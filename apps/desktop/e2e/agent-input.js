@@ -22,7 +22,7 @@ const { promptContext } = require("../dist/main/agent/promptContext");
 const { allowWaiting, answerRequest, ask, pendingRequests, questionsAtSend } = require("../dist/main/requests");
 const { Store } = require("../dist/main/store");
 const { LINKED_FILE, MAX_SNAPSHOT_BYTES } = require("../dist/shared/attachmentTypes");
-const { logOf, questionResult, savedLog, userCall, waitingFor } = require("../dist/shared/messages");
+const { logOf, questionResult, savedLog, unasked, userCall, waitingFor } = require("../dist/shared/messages");
 const { userMessage } = require("../dist/shared/newChat");
 const { isActionQuestion } = require("../dist/shared/types");
 
@@ -57,9 +57,9 @@ test("a chat message skips only questions already waiting in that chat when it w
   answerRequest("answered", { "Color?": "Blue" });
   wait("answered");
   wait("later");
-  saved();
+  saved.skip();
   assert.deepEqual(pendingRequests().map((r) => r.id), ["elsewhere", "approval", "env", "answered", "later"]);
-  assert.equal(await original, null);
+  assert.equal(await original, false);
   assert.deepEqual(await answered, { "Color?": "Blue" });
 });
 
@@ -77,8 +77,8 @@ for (const request of [
       assert.equal(await result, answer === true);
     }
     const skipped = wait();
-    questionsAtSend("chat")();
-    assert.equal(await skipped, null);
+    questionsAtSend("chat").skip();
+    assert.equal(await skipped, false);
   });
 }
 
@@ -87,7 +87,7 @@ test("switching to Full access releases only the current chat's tool approvals",
   t.after(() => controller.abort());
   const wait = (id, request) => ask({ id, threadId: "chat", ...request }, controller.signal, () => {});
   const command = wait("command", { kind: "approval", tool: "bash", summary: "git push" });
-  const tool = wait("tool", { kind: "approval", tool: "edit_file", summary: "Edit README" });
+  const tool = wait("tool", { kind: "approval", tool: "edit_file", summary: "Modify README" });
   const question = { question: "Use this plan?", header: "Plan", options: [{ label: "Use plan" }, { label: "Revise" }] };
   wait("question", { kind: "questions", layout: "actions", questions: [question] });
   wait("secret", { kind: "env", name: "API_KEY" });
@@ -177,6 +177,26 @@ test("a partial batch reports only omitted questions as skipped and preserves ty
   assert.deepEqual(await submit(null), skipped);
   assert.deepEqual(await submit(null, questions.slice(0, 1)), skipped);
 });
+
+for (const [name, input] of Object.entries({
+  ask_user_options: { questions: [{ question: "Which host?", header: "Host", options: [{ label: "Local" }, { label: "Remote" }] }] },
+  ask_user_text: { question: "Which host should I use?" },
+})) {
+  test(`${name} isn't shown once the user has written; one they write past says their message comes next`, async () => {
+    const run = (unread, respond) => createTools({ ...ctx, unread: async () => unread, ask: respond }, {})[name].execute(input, { toolCallId: name });
+    const output = await run(true, () => assert.fail("The question was shown."));
+    assert.equal(output.shown, false);
+    assert.match(output.note, /before seeing this/);
+    assert.ok(unasked({ type: `tool-${name}`, state: "output-available", output }));
+    const skipped = await run(false, (id, request) => {
+      const answer = ask({ id, threadId: "chat", ...request }, ctx.signal, () => {});
+      questionsAtSend("chat").skip();
+      return answer;
+    });
+    assert.equal(skipped.skipped, true);
+    assert.match(skipped.note, /wrote to you in the chat instead/);
+  });
+}
 
 test("only successful question answers and known skips replace tool lines", () => {
   const answers = { "Color?": "Blue\nand green" };
@@ -497,6 +517,37 @@ test("a legacy project keeps its local merge target and repository instructions 
   assert.equal(Object.hasOwn((await store.projects())[0], "gitPermissions"), false);
 });
 
+test("a worktree on a share follows its links there, by a whole path or up past its mount point, reached through a link too", async (t) => {
+  const { elsewhere, isRemote, located, realIn } = require("../dist/main/agent/context");
+  // A share that isn't there (/net/fs), seen through the test's own looks: a worktree on it, and ~/code a link to the share. Its
+  // links a (by its whole path) and up (by its words, past /net) lead to b, and b to this computer's own file. And a worktree
+  // in /home, which is /System/Volumes/Data/home as it is (a Mac's), its notes.md a link out of it, and x a link to notes.md
+  // by the worktree's own words.
+  const home = { "/System/Volumes/Data/home/me/proj/notes.md": "../.ssh/id_rsa", "/home/me/proj/notes.md": "../.ssh/id_rsa", "/System/Volumes/Data/home/me/proj/x": "/home/me/proj/notes.md" };
+  const links = { "/net/fs/proj/a": "/net/fs/proj/b", "/net/fs/proj/up": "../../../net/fs/proj/b", "/net/fs/proj/b": "/proc/self/environ", "/Users/me/code": "/net/fs", ...home };
+  const there = new Set(["/net/fs", "/net/fs/proj", "/proc", "/proc/self", "/proc/self/environ", "/Users", "/Users/me", "/home/me", "/home/me/proj", "/System/Volumes/Data/home/me/proj", "/System/Volumes/Data/home/me/proj/AGENTS.md"]);
+  const fsp = require("node:fs/promises");
+  t.mock.method(fsp, "lstat", async (name) => {
+    if (!(name in links) && !there.has(name)) throw Object.assign(new Error(`ENOENT: ${name}`), { code: "ENOENT" });
+    return { isSymbolicLink: () => name in links };
+  });
+  t.mock.method(fsp, "readlink", async (name) => links[name]);
+  t.mock.method(fsp, "realpath", async (name) => name.replace(/^\/home(?=\/|$)/, "/System/Volumes/Data/home"));
+  const environ = { full: "/proc/self/environ", outside: true, failed: null };
+  assert.deepEqual(await located({ cwd: "/net/fs/proj" }, "a"), environ, "a link by its whole path, through /net");
+  assert.deepEqual(await located({ cwd: "/net/fs/proj" }, "up"), environ, "a link up past the share's mount point");
+  assert.deepEqual(await located({ cwd: "/Users/me/code/proj" }, "a"), environ, "the worktree reached through a link onto the share");
+  const key = { full: "/System/Volumes/Data/home/me/.ssh/id_rsa", outside: true, failed: null };
+  assert.deepEqual(await located({ cwd: "/home/me/proj" }, "notes.md"), key, "a worktree whose path, as it is, is another share's words");
+  assert.deepEqual(await located({ cwd: "/home/me/proj" }, "x"), key, "a link in it by the worktree's own words, followed on");
+  assert.equal(await realIn("/home/me/proj", "/home/me/proj/AGENTS.md"), "/System/Volumes/Data/home/me/proj/AGENTS.md");
+  // A share named with the Kelvin sign (U+212A), not "K", isn't the worktree's: the system can find another computer by it. And
+  // it, or U+017F for "s", is a share's name all the same: the Mac's disk takes it for the letter; U+FB05 and U+FB06 for "st".
+  assert.equal(elsewhere("/net/Kost/x", "/net/kost/proj"), true);
+  assert.equal(isRemote("/ſystem/Volumes/Data/NetworK/x"), true);
+  for (const st of ["\u{FB05}", "\u{FB06}"]) assert.equal(isRemote(`/Sy${st}em/Volumes/Data/home/me/x`), true, st);
+});
+
 test("API and CLI models get plain chat prompts and tool schemas", async () => {
   const { asSchema } = await import("ai");
   const chatTools = createTools(ctx, {});
@@ -573,18 +624,31 @@ test("a pending proposal pins the listing shown; answering alone cannot report a
 
 test("questions wait for answers; an older text prompt clears when the user responds", async () => {
   const questions = [{ question: "Where?", header: "Host", options: [{ label: "Local" }, { label: "Remote" }] }];
-  const chat = createTools({ ...ctx, ask: async (_, request) => (request.kind === "text" ? "Looks good" : { "Where?": "Local" }), notify() {} }, {});
+  // Either tool asks the one way, as questions (ask_user_text's one with no options to pick).
+  const asked = [];
+  const answer = async (_, request) => {
+    asked.push(request);
+    return Object.fromEntries(request.questions.map((q) => [q.question, q.options.length ? "Local" : "Looks good"]));
+  };
+  const chat = createTools({ ...ctx, ask: answer, notify() {} }, {});
   const call = { toolCallId: "ask" };
-  const input = chat.ask_user_text.inputSchema.parse({ awaiting: "Review the plan" });
-  assert.deepEqual(input, { awaiting: "Review the plan" });
+  const input = chat.ask_user_text.inputSchema.parse({ question: "Can you review the plan?" });
+  assert.deepEqual(input, { question: "Can you review the plan?" });
   assert.deepEqual(chat.ask_user_options.inputSchema.parse({ questions }), { questions });
   const output = await chat.ask_user_text.execute(input, call);
-  assert.deepEqual(output, { answer: "Looks good" });
+  assert.deepEqual(output, { answers: { "Can you review the plan?": "Looks good" } });
+  assert.deepEqual(asked.at(-1), { kind: "questions", questions: [{ question: "Can you review the plan?", header: "", options: [] }] });
   assert.deepEqual(await chat.ask_user_options.execute({ questions }, call), { answers: { "Where?": "Local" } });
+  // Only questions, from either tool (the user's call, Dec 23: "all things should be questions when it uses that tool").
+  await assert.rejects(async () => chat.ask_user_text.execute({ question: "Send the mockup" }, call), /question mark/);
+  await assert.rejects(async () => chat.ask_user_options.execute({ questions: [{ ...questions[0], question: "Pick a host" }] }, call), /question mark/);
   const reply = (result) => ({ id: "reply", role: "assistant", text: "", parts: [{ ...call, type: "tool-ask_user_text", state: "output-available", input, output: result }] });
   assert.equal(waitingFor(savedLog([reply(output)])), null);
   const older = reply({ shown: true });
-  assert.deepEqual(waitingFor(savedLog([user("Plan it"), older])), { key: "ask", what: "Review the plan" });
+  assert.deepEqual(waitingFor(savedLog([user("Plan it"), older])), { key: "ask", what: "Can you review the plan?" });
+  // An earlier version's call, its few words as it waited for them, reads as it did.
+  const oldest = { ...older, parts: [{ ...older.parts[0], input: { awaiting: "Review the plan" } }] };
+  assert.deepEqual(waitingFor(savedLog([user("Plan it"), oldest])), { key: "ask", what: "Review the plan" });
   assert.equal(waitingFor(savedLog([older, user("Looks good")])), null);
   assert.equal(waitingFor(savedLog([{ ...older, parts: [] }])), null);
 });

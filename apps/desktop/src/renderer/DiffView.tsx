@@ -9,7 +9,8 @@ import "react-diff-view/style/index.css";
 import type { ChangesScope } from "../shared/types";
 import { api } from "./api";
 import { hoverAfterFold, useFileToggle } from "./changedFileToggle";
-import { isCommit, useAskedFile, useScope, type Asked } from "./changesScope";
+import { isCommit, useAskedFile, useScope, type Asked, type Turn } from "./changesScope";
+import { highlighters, loadHighlighter, loadHighlighters, nameOf } from "./diffColors";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { FileIcon } from "./FileIcon";
 import { useFileMenu } from "./fileMenu";
@@ -32,7 +33,6 @@ const HEADER = 28;
 const CHUNK = 200;
 
 const pathOf = (file: FileData) => (file.type === "delete" ? file.oldPath : file.newPath);
-const nameOf = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 export const keyOf = (file: FileData) => `${file.oldPath}\0${file.newPath}`;
 /** A hunk after the top of its file, shown under its @@ line. */
 const decorated = (hunk: HunkData) => hunk.oldStart > 1 || hunk.newStart > 1;
@@ -76,13 +76,6 @@ export function diffFiles(diff: string): FileData[] {
   return files;
 }
 
-/** Each file name's highlighter once its language has loaded (null for none). */
-const highlighters = new Map<string, ((hunks: HunkData[]) => HunkTokens) | null>();
-async function loadHighlighter(name: string): Promise<void> {
-  const { highlighterFor } = await import("./diffHighlight");
-  highlighters.set(name, await highlighterFor(name).catch(() => null));
-}
-
 /**
  * A worktree's changes, its files' highlighters loaded, so their lines show colored from the first frame; parsed, and the
  * lines of those it opens on colored, as it's read (as what shows it is reached), not once it's chosen.
@@ -92,8 +85,7 @@ export const diffQuery = (cwd: string, scope: ChangesScope) =>
     queryKey: ["diff", cwd, scope],
     queryFn: async () => {
       const diff = await api.getDiff(cwd, scope);
-      const names = new Set([...diff.matchAll(/^(?:\+\+\+ b|--- a)\/(.+)$/gm)].map(([, path = ""]) => nameOf(path)));
-      await Promise.all([...names].filter((name) => !highlighters.has(name)).map(loadHighlighter));
+      await loadHighlighters(diff);
       for (const file of firstOf(diffFiles(diff))) {
         const run = highlighters.get(nameOf(pathOf(file)));
         if (run) tokensOf(file, run);
@@ -103,6 +95,9 @@ export const diffQuery = (cwd: string, scope: ChangesScope) =>
   });
 
 export const commitsQuery = (cwd: string) => queryOptions({ queryKey: ["commits", cwd], queryFn: () => api.branchCommits(cwd) });
+
+/** A worktree's changes (those not committed, as it shows them first) and its commits, as its Changes tab shows them: read before it's drawn, so it's drawn whole. */
+export const readChanges = (cwd: string) => Promise.all([queryClient.ensureQueryData(diffQuery(cwd, "uncommitted")), queryClient.ensureQueryData(commitsQuery(cwd))]);
 
 /** The files in the first two window heights of the changes, as far as that's told before they're drawn: those it opens on. */
 function firstOf(files: FileData[]): FileData[] {
@@ -197,16 +192,17 @@ export function useDrawn(files: FileData[] | undefined, rootOf?: (box: HTMLEleme
 
 /**
  * A worktree's changes, file by file, looked at again every few seconds, taking all of the column's width: over them, one
- * bar (ChangesBar) with which changes show (all its branch's since it left its base, those not committed yet, or a commit's;
- * its branch's pull requests), its files (picking one goes to it), and their lines all told.
+ * bar (ChangesBar) with which changes show (all its branch's since it left its base, those not committed yet, a turn's, or a
+ * commit's; its branch's pull requests), its files (picking one goes to it), and their lines all told. `latest`: its chat's
+ * latest turn that changed files.
  */
-export function DiffView({ cwd, projectId, asked, onEdit, onOpenPr }: { cwd: string; projectId: string | null; asked?: Asked | undefined; onEdit: (file: string, line: number | null) => void; onOpenPr: (url: string) => void }) {
+export function DiffView({ cwd, projectId, asked, latest, onEdit, onOpenPr }: { cwd: string; projectId: string | null; asked?: Asked | undefined; latest?: Turn | undefined; onEdit: (file: string, line: number | null) => void; onOpenPr: (url: string) => void }) {
   const fileMenu = useFileMenu();
   // Read again while it's shown: kept out of sight, once it's shown again.
   const shown = useShown();
   const { data: commits = [] } = useQuery({ ...commitsQuery(cwd), refetchInterval: 5000, refetchOnWindowFocus: true, enabled: shown });
   const prs = useProjectStatus(projectId)?.[cwd]?.prs ?? [];
-  const [scope, setScope] = useScope(commits, asked);
+  const [scope, setScope, turn] = useScope(commits, asked, latest);
   const commit = isCommit(scope);
   const { data, error, refetch, isPlaceholderData } = useQuery({
     ...diffQuery(cwd, scope),
@@ -237,13 +233,13 @@ export function DiffView({ cwd, projectId, asked, onEdit, onOpenPr }: { cwd: str
     setOpen(key, true);
     reveal(key);
   };
-  const label = useAskedFile(asked, scope, isPlaceholderData ? undefined : files, (file) => {
+  useAskedFile(asked, scope, isPlaceholderData ? undefined : files, (file) => {
     setOpen(keyOf(file), true);
     revealDrawing(keyOf(file));
   });
   return (
     <div className="review">
-      <ChangesBar files={listed} commits={commits} prs={prs} scope={scope} scopeLabel={label} onShow={show} onRead={read} onGoTo={goTo} onOpenPr={onOpenPr} onReadPr={(url) => readPr(url, projectId)} />
+      <ChangesBar files={listed} commits={commits} prs={prs} scope={scope} turn={turn} onShow={show} onRead={read} onGoTo={goTo} onOpenPr={onOpenPr} onReadPr={(url) => readPr(url, projectId)} />
       {files?.length === 0 && <EmptyState>{scope === "uncommitted" ? "No uncommitted changes" : "No changes"}</EmptyState>}
       {!!files?.length && (
         <div className="changes" ref={scroller}>

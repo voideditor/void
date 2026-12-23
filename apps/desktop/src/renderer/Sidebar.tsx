@@ -9,8 +9,11 @@ import { DropdownMenu } from "radix-ui";
 import { memo, useLayoutEffect, useMemo, useRef, useState, type AnimationEvent, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 import { NO_PROJECT, type AppState, type CloudState, type Project, type ThreadInfo } from "../shared/types";
 import { api } from "./api";
+import { takesBots } from "./BoardBots";
 import { useOpenIn } from "./fileMenu";
-import { awayOf, boardState, menuOf, openRow, readOf, renameMenu, rowDetails, rowsOf, viewOnBoard, type BoardActions, type MenuContext, type Scope, type Statuses } from "./Kanban";
+import { boardState, rowsOf, type BoardActions, type MenuContext, type Scope, type Statuses } from "./Kanban";
+import { menuOf, openRow, rowDetails, viewOnBoard } from "./rowMenus";
+import { LabelNote } from "./labels";
 import { ownsRow, toggleProject, useOpenProjects } from "./openProjects";
 import { NameInput } from "./NameInput";
 import { useNewProjectMenu } from "./newProject";
@@ -21,27 +24,26 @@ import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClick
 import { readSettings } from "./SettingsModal";
 import { seenBeside } from "./seen";
 import type { ShellActions } from "./shellActions";
-import { reachRow, RowState, type Row as TaskRowData } from "./TaskRow";
+import { syncIconAnimation } from "./stateIcons";
+import { reachRow, RowState, useTeammatePrs, type Row as TaskRowData } from "./TaskRow";
 import { Tip } from "./Tip";
 import { showError } from "./ui/ErrorPopups";
+import { holdHover } from "./ui/holdHover";
 
 type SidebarActions = Pick<ShellActions, "openKanban" | "openSettings" | "openShare" | "openChatRequests" | "newTask" | "newTaskIn" | "askNewProject" | "nameProject" | "openPendingProject" | "openAll" | "reachProjectDelete" | "showProjectDelete"> & BoardActions;
 
 // The same object each time (DRAG's too): dnd-kit's sensors are made from them, and new ones would draw every row again.
 const VERTICAL = [restrictToVerticalAxis];
 
-/** Start each loading animation at the document timeline's origin so later arrivals join the same cycle. */
-function syncLoading({ target, animationName }: AnimationEvent) {
-  if (!(target instanceof Element) || !target.matches(".activity-dot, .spin")) return;
-  for (const animation of target.getAnimations()) {
-    if (animation instanceof CSSAnimation && animation.animationName === animationName) animation.startTime = 0;
-  }
+/** Keep the sidebar's spinners in step. ActivityDot synchronizes its own animation wherever it appears. */
+function syncSpinners({ target, animationName }: AnimationEvent) {
+  if (target instanceof Element && target.matches(".spin")) syncIconAnimation(target, animationName);
 }
 
 /**
  * The projects (dragged into order), No project, the projects being made (`pending`) and the one being named (`naming`), and
  * the app's own rows; `shown`, where the page is: a board, or the project of the task it shows (its row picked out then too,
- * but while it's opened out: then the task's own row is). Each project opened out by its arrow lists its sessions In progress
+ * but while it's opened out: then the task's own row is). Each project opened out by its arrow lists its sessions
  * under it (ProjectTasks), the task shown (`current`, of the chat shown: `thread`) marked there.
  */
 export const Sidebar = memo(function Sidebar(props: { state: AppState; projects: Project[]; shown: Scope | null; thread: ThreadInfo | null; current: string | null; pending: { key: string; name: string }[]; pendingShown: string | null; naming: boolean; actions: SidebarActions }) {
@@ -64,7 +66,7 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; projects:
     reorderProjects(next);
   };
   return (
-    <nav className="sidebar" onAnimationStart={syncLoading}>
+    <nav className="sidebar" onAnimationStart={syncSpinners}>
       <div className="titlebar" />
       <div className="sidebar-top">
         <TeamSwitcher cloud={state.cloud} onShare={actions.openShare} />
@@ -113,10 +115,10 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; projects:
         </RightClickMenu>
       </DndContext>
       <div className="sidebar-bottom">
+        <UpdateRow />
         {teammateRequests.length > 0 && (
-          <Row icon={<MessagesSquare size={14} />} label="Chat requests" end={<span className="count" role="status">{teammateRequests.length}</span>} onClick={actions.openChatRequests} />
+          <Row icon={<MessagesSquare size={14} />} label="Chat requests" end={<span className="row-end"><span className="count" role="status">{teammateRequests.length}</span></span>} onClick={actions.openChatRequests} />
         )}
-        <UpdateButton />
         <Row icon={<Settings size={14} />} label="Settings" onClick={actions.openSettings} onPointerEnter={() => void readSettings()} onFocus={() => void readSettings()} />
       </div>
     </nav>
@@ -153,8 +155,8 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; selected:
   // New session first: its board, its box making a Session, its description focused (the user's calls, Dec 17).
   const menu: MenuEntry[] = [
     { label: "New session", key: "n", run: () => actions.newTaskIn(project.id) },
-    // Its board's box making a Review bot, its description focused.
-    { label: "New review bot", key: "b", run: () => actions.newTaskIn(project.id, "reviewer") },
+    // Its onboarding, over the page shown, as its board's Bots' + opens it.
+    ...(takesBots(project) ? [{ label: "New review bot", key: "b", run: () => actions.newBot(project.id) }] : []),
     "separator",
     { label: "Rename", key: "r", run: () => setRenaming(project.id) },
     { label: "Project settings", key: "s", read: () => void readSettings(), run: () => actions.showProjectInSettings(project.id) },
@@ -211,7 +213,8 @@ type RowProps = {
   icon?: ReactNode;
   label: string;
   selected?: boolean;
-  onClick?: () => void;
+  /** Its click (the row's name's button's); `e`, that click, for what needs where it was (holdHover). */
+  onClick?: (e?: MouseEvent<HTMLElement>) => void;
   onDoubleClick?: () => void;
   /** dnd-kit's listeners and attributes. */
   dragProps?: object;
@@ -235,10 +238,10 @@ function Row({ icon, label, selected = false, onClick, onDoubleClick, dragProps,
     <div
       {...trigger}
       className={clsx("row", selected && "selected", className)}
-      onClick={(e) => onRow(e, "button") && onClick?.()}
+      onClick={(e) => onRow(e, "button") && onClick?.(e)}
       onDoubleClick={(e) => onRow(e, "button:not(.row-main)") && onDoubleClick?.()}
     >
-      <button type="button" className={clsx("row-main", after !== undefined && "fit")} aria-current={selected || undefined} {...dragProps} onClick={(e) => { if (!onDoubleClick || e.detail < 2) onClick?.(); }}>
+      <button type="button" className={clsx("row-main", after !== undefined && "fit")} aria-current={selected || undefined} {...dragProps} onClick={(e) => { if (!onDoubleClick || e.detail < 2) onClick?.(e); }}>
         {icon}
         <span className="label">{label}</span>
       </button>
@@ -265,22 +268,24 @@ const PAGE = 10;
 const NO_STATUSES: Statuses = {};
 const NO_ROWS: TaskRowData[] = [];
 
-/** My sessions In progress, in board order. Filter after grouping, so a task's agents stay with their session. */
-function useInProgress(board: AppState, project: Project, thread: ThreadInfo | null, open: boolean) {
+/** My sessions, in board order (newest written to first). Filter after grouping, so a task's agents stay with their session. */
+function useSessions(board: AppState, project: Project, thread: ThreadInfo | null, open: boolean) {
   const statuses = useQuery({ ...statusQuery(project.id), enabled: open }).data ?? NO_STATUSES;
+  // Pull requests as GitHub has them, for the user's tasks on another computer (the only shared ones listed here).
+  const prs = useTeammatePrs(board, open ? [project] : [], false);
   // The task shown seen, its dot never blue for the frames till that's saved (as on its board).
   const seen = useMemo(() => (open ? seenBeside(board, thread) : null), [open, board, thread]);
-  const rows = useMemo(() => (seen ? rowsOf(seen, "project", [project], statuses).filter((row) => row.group === "in_progress" && ownsRow(row, seen)) : NO_ROWS), [seen, project, statuses]);
+  const rows = useMemo(() => (seen ? rowsOf(seen, "project", [project], { statuses, prs }).filter((row) => ownsRow(row, seen)) : NO_ROWS), [seen, project, statuses, prs]);
   return { rows, statuses };
 }
 
 /**
- * A project's row and, while it's opened out, its sessions In progress under it. The task shown (`current`) is marked in
- * that list, the project's row then not; one not listed (not In progress, or archived), the project's row.
+ * A project's row and, while it's opened out, its sessions under it. The task shown (`current`) is marked in
+ * that list, the project's row then not; one not listed (archived), the project's row.
  */
 function ProjectEntry(props: { board: AppState; project: Project; here: boolean; thread: ThreadInfo | null; current: string | null; open: boolean; renaming: boolean; setRenaming: (id: string | null) => void; actions: SidebarActions }) {
   const { board, project, here, thread, current, open, renaming, setRenaming, actions } = props;
-  const { rows, statuses } = useInProgress(board, project, thread, open);
+  const { rows, statuses } = useSessions(board, project, thread, open);
   const listed = current !== null && rows.some((row) => row.key === current);
   return (
     <ProjectRow project={project} selected={here && !listed} renaming={renaming} setRenaming={setRenaming} open={open} onToggle={() => toggleProject(project.id)} actions={actions}>
@@ -290,7 +295,7 @@ function ProjectEntry(props: { board: AppState; project: Project; here: boolean;
 }
 
 /**
- * A project's sessions In progress (useInProgress), under its row while it's opened out.
+ * A project's sessions (useSessions), under its row while it's opened out.
  * PAGE at a time, See more for the next. The task shown (`current`) marked, and in view: the list goes as
  * far as it, and is scrolled to it as it's shown.
  */
@@ -320,18 +325,15 @@ function ProjectTasks({ board, project, rows, statuses, current, actions }: { bo
           onRename={row.kind === "local" ? () => setRenaming(row.key) : undefined}
         />
       ))}
-      {rows.length > pages * PAGE && <Row label="See more" className="see-more" onClick={() => setPages(pages + 1)} />}
+      {rows.length > pages * PAGE && <Row label="See more" className="see-more" onClick={(e) => { if (e) holdHover({ ...e, currentTarget: e.currentTarget.closest(".row") }); setPages(pages + 1); }} />}
     </div>
   );
 }
 
-/**
- * View on board reveals the session for both local and remote rows. The remaining actions depend on ownership.
- */
+/** View on board, then everything its board row's menu has (Label, Open in, its worktree's name…). */
 function menuIn(row: TaskRowData, context: MenuContext): MenuEntry[] {
   if (row.kind === "remote") return menuOf(row, context, "sidebar");
-  const edits = [...readOf(row, context), ...renameMenu(row.chat, context)];
-  return [viewOnBoard(row, context.actions), "separator", ...edits, ...(edits.length ? ["separator" as const] : []), ...awayOf(row, context)];
+  return [viewOnBoard(row, context.actions), "separator", ...menuOf(row, context, "sidebar")];
 }
 
 /**
@@ -341,11 +343,7 @@ function menuIn(row: TaskRowData, context: MenuContext): MenuEntry[] {
 function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuContext; renaming: boolean; onRenamed: (title: string | null) => void; onRename: (() => void) | undefined }) {
   const { row, selected, context, renaming, onRenamed, onRename } = props;
   // Where its status goes, as its board row's (RowState).
-  const mark = (
-    <span className="row-mark">
-      <RowState row={row} />
-    </span>
-  );
+  const mark = <RowState row={row} className="row-mark" />;
   if (renaming && onRename) {
     return (
       <RenameRow end={<span className="row-end" />}>
@@ -355,9 +353,15 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuCon
     );
   }
   const menu = menuIn(row, context);
-  const { lines, bots, history } = rowDetails(row, context);
+  const { lines, history } = rowDetails(row, context);
+  // Its group's sticky note where its ⋯ is, while the ⋯ isn't shown.
   const end = (
     <span className="row-end">
+      {row.label && (
+        <span className="row-mark">
+          <LabelNote color={row.label.color} />
+        </span>
+      )}
       <span className="row-buttons">
         <MoreMenu entries={menu} />
       </span>
@@ -376,7 +380,6 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuCon
         {...(onRename && { onDoubleClick: onRename })}
         end={
           <>
-            {bots}
             {lines}
             {history}
             {end}
@@ -389,11 +392,17 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuCon
   );
 }
 
-/** A newer version, found: it's put in once it's downloaded. */
-function UpdateButton() {
+/**
+ * A newer version, ready to put in at once: offered only once it's downloaded and (a Mac) prepared, so a click restarts
+ * straight away, never waiting on a download (the user's call, Dec 22). The first of the rows at the sidebar's bottom, a row
+ * of its own, "Download latest updates" and its round button at its right, all of it putting the update in (the user's call,
+ * Dec 22: "the download button outght to be above everything else that appears on bottom left ... it should be a box/row not
+ * a button Download latest updates and download button on right").
+ */
+function UpdateRow() {
   const update = useAppUpdate();
   const [updating, setUpdating] = useState(false);
-  if (!update) return null;
+  if (!update?.downloaded) return null;
   const label = `Update to ${update.version}`;
   const install = () => {
     if (updating) return;
@@ -402,8 +411,11 @@ function UpdateButton() {
   };
   return (
     <Tip label={label}>
-      <button type="button" className="update-button" aria-label={label} onClick={install}>
-        {updating ? <LoaderCircle size={12} className="spin" /> : <Download size={12} strokeWidth={2.5} />}
+      <button type="button" className="update-row" onClick={install}>
+        <span className="label">Download latest updates</span>
+        <span className="update-button" aria-hidden>
+          {updating ? <LoaderCircle size={12} className="spin" /> : <Download size={12} strokeWidth={2.5} />}
+        </span>
       </button>
     </Tip>
   );

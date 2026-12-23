@@ -39,7 +39,7 @@ let watched: ReturnType<typeof watchTranscript> | null = null;
 let wanted: { taskId: string; chatIds: string[] } | null = null;
 /** Others' shared tasks in the team picked, by id; their makers' names, by id; the team's projects, by repository (teamProjects.ts listedRepos). */
 let board = { others: new Map<string, Shared>(), names: new Map<string, string>() };
-let projectByRepo = new Map<string, string>();
+export let projectByRepo = new Map<string, string>();
 /** Two at once would follow a team's tasks twice, and Supabase keeps one channel per name (it refuses the second's callbacks). */
 let accountVersion = 0;
 const serial = oneAtATime();
@@ -50,6 +50,10 @@ const teamsWork = (work: () => Promise<void>, version = accountVersion) => seria
 
 let kept: Kept | null = null;
 let keeping: ReturnType<typeof setTimeout> | undefined;
+
+/** Before the window reads its first state. Without a saved board, ofTeam would hide every team chat until the team is known. */
+let opening = Promise.resolve();
+export const firstBoard = () => opening;
 
 const savedTeam = () => path.join(store.dir, "team.json");
 const keptPath = () => keptFile(store.dir);
@@ -410,7 +414,9 @@ export function registerCloud(deps: Deps) {
   keepTeamProjects(kept?.teamProjects ?? []);
   for (const row of kept?.others ?? []) if (row.org_id === kept?.current) board.others.set(row.id, row);
   onAccountChange(accountChanged);
-  void restart();
+  const started = restart().catch((err: unknown) => console.error("couldn't open the team's board:", why(err)));
+  // A saved board is ready now. Otherwise wait only for the first attempt, bounded as in the window's readFirst, not retries.
+  if (!kept) opening = Promise.race([started, new Promise<void>((resolve) => setTimeout(resolve, 4000))]);
   setInterval(() => void sendShared(session, deps), EVERY);
   app.on("browser-window-focus", () => void refreshTeams("focus").catch((err: unknown) => console.error("couldn't read the account's teams:", why(err))));
   return {

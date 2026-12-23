@@ -8,6 +8,7 @@ const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
 const http = require("node:http");
 const path = require("node:path");
+const { pathToFileURL } = require("node:url");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
@@ -52,6 +53,16 @@ const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example
 fs.writeFileSync(path.join(MAIN, "README.md"), "# Demo\n");
 for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "init"], ["worktree", "add", "-q", "-b", "work", REPO]]) execFileSync("git", args, { cwd: MAIN, env });
 fs.writeFileSync(path.join(REPO, "avatar.txt"), "a picture, as it were\n");
+// Pages of this Mac's files: the worktree's own; a file outside it, and a link to that in it; and a page that sends its tab
+// there, by its own address's way (../outside, beside the worktree).
+const OUTSIDE = path.join(WORK, "outside", "secret.txt");
+fs.mkdirSync(path.dirname(OUTSIDE));
+fs.writeFileSync(OUTSIDE, "OUTSIDE-SECRET\n");
+fs.symlinkSync(OUTSIDE, path.join(REPO, "notes.txt"));
+fs.writeFileSync(path.join(REPO, "inside.html"), "<!doctype html><title>Inside page</title><p>In the worktree</p>");
+fs.writeFileSync(path.join(REPO, "away.html"), `<!doctype html><title>Away</title><script>location.replace("../outside/secret.txt")</script>`);
+fs.writeFileSync(path.join(REPO, "conf.js"), `var CONF = "IN-WORKTREE-JS";`);
+fs.writeFileSync(path.join(WORK, "outside", "other.txt"), "OTHER\n");
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: MAIN }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 const earlier = randomUUID();
@@ -108,12 +119,41 @@ const LAB = `<!doctype html><html><head><title>Lab</title>
 // Its words joined by no-break spaces: the mock model streams a tool's result a word at a time, and a page of them spaced was
 // 700 words, 10 s.
 const LONG = `<!doctype html><title>Long</title><body>${"<p>" + "Lorem ipsum dolor sit amet. ".replaceAll(" ", "\u00a0").repeat(3000) + "</p>"}${Array.from({ length: 1200 }, (_, i) => `<button>Button ${i + 1}</button>`).join("")}</body>`;
+// A site in a frame of a page of the worktree's (it can learn that page's address: its origin): it tries a file of that page's,
+// by a fetch and as a script, and tells the page around it how that went.
+const PEEK = `<!doctype html><script>
+const u = new URLSearchParams(location.search).get("u");
+const told = (tried) => parent.postMessage(JSON.stringify(tried), "*");
+fetch(u, { mode: "no-cors" }).then(() => "fetched", () => "refused").then((fetched) => {
+  const s = document.createElement("script");
+  s.onload = () => told({ fetched, script: "ran " + typeof CONF });
+  s.onerror = () => told({ fetched, script: "refused" });
+  s.src = u;
+  document.head.append(s);
+});
+</script>`;
+// Such a site taking the key from the page around it (ancestorOrigins), then sending itself, and the tab, to a page under it:
+// it says it stayed, if it did.
+const SEND = `<!doctype html><script>
+const to = location.ancestorOrigins[0] + new URLSearchParams(location.search).get("p");
+setTimeout(() => parent.postMessage("stayed", "*"), 800);
+window.open(to);
+location.href = to;
+</script>`;
+/** How many pages the site's sent back where they came from (`to`), by a redirect. */
+let bounced = 0;
 const server = http.createServer((req, res) => {
   if (req.url === "/api/data") {
     res.setHeader("content-type", "application/json");
     return res.end(JSON.stringify({ answer: 42 }));
   }
+  if (req.url.startsWith("/bounce")) {
+    bounced++;
+    return res.writeHead(302, { location: new URL(req.url, "http://site").searchParams.get("to") }).end();
+  }
   res.setHeader("content-type", "text/html");
+  if (req.url.startsWith("/peek")) return res.end(PEEK);
+  if (req.url.startsWith("/send")) return res.end(SEND);
   res.end(req.url === "/long" ? LONG : LAB);
 });
 
@@ -121,7 +161,8 @@ const server = http.createServer((req, res) => {
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   const site = `http://127.0.0.1:${server.address().port}`;
   const errors = [];
-  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...process.env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA }, timeout: 30000 });
+  // A tab keeps 20 of the addresses it's shown here (500 in use), for a page to go past them in a check.
+  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...process.env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_BROWSER_SHOWN_KEPT: "20" }, timeout: 30000 });
   /** The call under way, for what the app prints meanwhile. */
   let doing = "starting";
   // Chromium's GPU process, now and then, as a tab's view goes: a frame it had begun of it, not the app's.
@@ -264,7 +305,7 @@ const server = http.createServer((req, res) => {
   // ---- upload: the user's asked first
   r = await call("browser_upload", { ref: fileRef, files: ["avatar.txt"] }, { answer: "Allow" });
   check((await js("document.getElementById('picked').textContent")) === "picked avatar.txt", "browser_upload gives a hidden file input the worktree's file", r);
-  check(r.asked === "Upload avatar.txt to the page" && r.title === "Uploaded avatar.txt", "asking, it names the files", r);
+  check(r.asked === `Upload ${fs.realpathSync(path.join(REPO, "avatar.txt"))} to the page` && r.title === "Uploaded avatar.txt", "asking, it names the files, as they are on disk", r);
   r = await call("browser_upload", { ref: fileRef, files: ["README.md"] }, { answer: "Deny" });
   check(r.error?.includes("declined") && (await js("document.getElementById('picked').textContent")) === "picked avatar.txt", "denied, nothing's given");
 
@@ -295,6 +336,89 @@ const server = http.createServer((req, res) => {
   check(out?.page === 3 && out.elements.at(-1) === '[e1200] button "Button 1200"', "page 3 has the rest", out?.elements?.at(-1));
   r = await call("browser_find", { query: "Button 1199" });
   check(r.title === "Scraped for <Button 1199>" && JSON.stringify(r.out?.found) === JSON.stringify(['[e1199] button "Button 1199"']), "browser_find finds one among them", r);
+
+  // ---- this Mac's files: the worktree's load (a card would keep the reply waiting), at an address of the tab's own (no page is
+  // a file: URL's, whose pages read any file), shown as the file's; one outside it asks first. A page gets none outside it: by
+  // a fetch of its own or its worker's, or by sending its tab there; nor does the user's Enter on the address it was sent to.
+  const outside = pathToFileURL(OUTSIDE).href;
+  const inside = pathToFileURL(path.join(REPO, "inside.html")).href;
+  const bar = () => page.locator(".side .browser-address").inputValue();
+  /** A tab's page at `url` (as the app shows its address), read in the main process: its text; null if no tab's there. */
+  const textAt = (url) =>
+    app.evaluate(({ webContents }, url) => {
+      const at = webContents.getAllWebContents().find((wc) => wc.getURL().replace(/^void-file:\/\/\w+/, "file://") === url);
+      return at ? at.executeJavaScript("document.body ? document.body.innerText : ''") : null;
+    }, url);
+  r = await call("browser_navigate", { url: inside });
+  check(r.out?.title === "Inside page" && r.out.url === inside && (await bar()) === inside, "browser_navigate opens a page of the worktree's files, unasked, shown at the file's address", { out: r.out, bar: await bar() });
+  const worker = `onmessage = async () => postMessage(await fetch(${JSON.stringify(outside)}).then((r) => r.text(), (e) => "failed: " + e))`;
+  r = await call("browser_eval", {
+    code: `const plain = await fetch(${JSON.stringify(outside)}).then((r) => r.text(), (e) => "failed: " + e); const w = new Worker(URL.createObjectURL(new Blob([${JSON.stringify(worker)}]))); w.postMessage(0); ({ plain, worker: await new Promise((r) => { w.onmessage = (e) => r(e.data); w.onerror = (e) => r("no worker: " + e.message); }) })`,
+  });
+  check(r.out?.value?.plain?.startsWith("failed") && r.out.value.worker?.startsWith("failed"), "the page reads no file outside it: by a fetch of its own, nor by its worker's", r.out);
+  // Its own files are its page's: a site in a frame of it, which can learn its address, gets none (no fetch, no script).
+  r = await call("browser_eval", {
+    code: `const own = await fetch("conf.js").then((r) => r.text()); const f = document.createElement("iframe"); f.src = ${JSON.stringify(`${site}/peek?u=`)} + encodeURIComponent(new URL("conf.js", location.href).href); document.body.append(f); ({ own, framed: JSON.parse(await new Promise((r) => addEventListener("message", (e) => r(e.data), { once: true }))) })`,
+  });
+  check(r.out?.value?.own?.includes("IN-WORKTREE-JS") && JSON.stringify(r.out.value.framed) === JSON.stringify({ fetched: "refused", script: "refused" }), "the page fetches its own files; a site in a frame of it, none (no fetch, no script)", r.out);
+  // Nor can that site send itself, or the tab, to a page under the key (where a page acting on its address could run its words).
+  r = await call("browser_eval", {
+    code: `const f = document.createElement("iframe"); f.src = ${JSON.stringify(`${site}/send?p=`)} + encodeURIComponent(location.pathname); document.body.append(f); await new Promise((r) => addEventListener("message", (e) => r(e.data), { once: true }))`,
+  });
+  check(r.out?.value === "stayed" && (await textAt(inside))?.includes("In the worktree"), "a site in a frame of it can't send itself or the tab to a page under its key", { out: r.out, text: await textAt(inside) });
+  // Nor can a site it goes to send it back under its key, by a redirect (the app's pages send none): its own next page, after,
+  // says it stayed.
+  await call("browser_eval", { code: `setTimeout(() => (location.href = "inside.html?stayed"), 800); location.href = ${JSON.stringify(`${site}/bounce?to=`)} + encodeURIComponent(location.href + "?bounced"); "sent"` });
+  await until(async () => (await textAt(`${inside}?stayed`)) !== null, "the page's own next page");
+  check(bounced === 1, "a site the page goes to can't send it back under its key, by a redirect", { bounced });
+  // A key is its own tab's: another chat's tab, given its address (as a page or a chat could let it out), gets nothing by it:
+  // no fetch, no worker's, and it can't go there (its own next page, after, says it stayed).
+  const keyed = await app.evaluate(({ webContents }) => webContents.getAllWebContents().map((wc) => wc.getURL()).find((u) => u.startsWith("void-file://")));
+  const other = await page.evaluate((chat) => window.api.browserOpen(chat), earlier);
+  await page.evaluate(([id, url]) => window.api.browserNavigate(id, url), [other, `${site}/`]);
+  await until(() => js("document.readyState === 'complete'").catch(() => false), "another chat's tab");
+  const steal = `onmessage = async () => postMessage(await fetch(${JSON.stringify(keyed)}).then((r) => r.text(), (e) => "failed: " + e))`;
+  const stolen = await js(`(async () => {
+    const fetched = await fetch(${JSON.stringify(keyed)}, { mode: "no-cors" }).then((r) => "fetched " + r.type, () => "refused");
+    const worker = await new Promise((r) => { const w = new Worker(URL.createObjectURL(new Blob([${JSON.stringify(steal)}]))); w.onmessage = (e) => r(String(e.data)); w.onerror = () => r("no worker"); w.postMessage(0); });
+    location.href = ${JSON.stringify(keyed)};
+    setTimeout(() => (location.href = ${JSON.stringify(`${site}/?stayed`)}), 300);
+    return { fetched, worker };
+  })()`);
+  await until(() => app.evaluate(({ webContents }, url) => webContents.getAllWebContents().some((wc) => wc.getURL() === url), `${site}/?stayed`), "the other tab's own next page");
+  check(keyed?.startsWith("void-file://") && stolen.fetched === "refused" && stolen.worker.startsWith("failed"), "another chat's tab can't use a tab's key: no fetch, no worker's, and it never went there", { keyed: keyed?.slice(0, 12), stolen });
+  await page.evaluate((id) => window.api.browserClose(id), other);
+  // An address its page set itself (pushState), sent from the bar (Enter), gives nothing either: it's loaded where it was
+  // shown, under the key it had, which hasn't the file.
+  await call("browser_eval", { code: `history.pushState(null, "", "../outside/secret.txt")` });
+  await until(async () => (await bar()) === outside, "the bar to show what the page set");
+  await page.locator(".side .browser-address").click();
+  await page.keyboard.press("Enter");
+  const pushed = (await call("browser_tabs")).out?.tabs?.find((t) => t.url === outside);
+  check(!(await textAt(outside))?.includes("OUTSIDE-SECRET") && pushed?.blocked, "an address its page set (pushState), sent from the bar, gives the tab nothing", { text: await textAt(outside), pushed });
+  await call("browser_navigate", { url: inside });
+  r = await call("browser_navigate", { url: pathToFileURL(path.join(REPO, "notes.txt")).href }, { answer: "Deny" });
+  check(r.asked === `Open ${fs.realpathSync(OUTSIDE)}, outside this worktree` && r.error?.includes("declined"), "one outside it asks first (a link in it to one too), naming the file itself", r);
+  check((await textAt(outside)) === null && (await textAt(pathToFileURL(path.join(REPO, "notes.txt")).href)) === null, "denied, it isn't loaded");
+  await call("browser_navigate", { url: pathToFileURL(path.join(REPO, "away.html")).href });
+  await until(async () => (await textAt(outside)) !== null, "the page to send its tab outside");
+  const sent = (await call("browser_tabs")).out?.tabs?.find((t) => t.url === outside);
+  check(!(await textAt(outside)).includes("OUTSIDE-SECRET") && sent?.blocked?.includes("browser_navigate"), "a page sending its tab there is caught, and the agent's told how to ask", { text: await textAt(outside), sent });
+  await page.locator(".side .browser-address").click();
+  await page.keyboard.press("Enter");
+  const again = (await call("browser_tabs")).out?.tabs?.find((t) => t.url === outside);
+  check(!(await textAt(outside)).includes("OUTSIDE-SECRET") && again?.blocked, "the user's Enter on the address it was sent to only loads it again: that gives nothing", { text: await textAt(outside), again });
+  r = await call("browser_navigate", { url: outside }, { answer: "Allow" });
+  check(r.asked === `Open ${fs.realpathSync(OUTSIDE)}, outside this worktree` && (await textAt(outside))?.includes("OUTSIDE-SECRET"), "allowed, it loads", r);
+  // Past the addresses a tab keeps (VOID_BROWSER_SHOWN_KEPT: a page pushing more), a file's from its bar loads nothing, even
+  // one it never showed: it can't be told from one a page set.
+  await call("browser_eval", { code: "for (let i = 0; i < 25; i++) history.pushState(null, '', 'pushed' + i + '.html')" });
+  const unseen = pathToFileURL(path.join(WORK, "outside", "other.txt")).href;
+  await page.fill(".side .browser-address", unseen);
+  await page.press(".side .browser-address", "Enter");
+  const capped = (await call("browser_tabs")).out?.tabs?.find((t) => t.blocked?.includes("other.txt"));
+  check((await textAt(unseen)) === null && capped, "past the addresses a tab keeps, a file's from its bar loads nothing", { capped, text: await textAt(unseen) });
+  await call("browser_navigate", { url: `${site}/long` });
 
   // ---- close
   await calls(["browser_open", { url: `${site}/` }]);

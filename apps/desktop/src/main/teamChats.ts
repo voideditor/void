@@ -1,4 +1,4 @@
-import { boardGroupName, boardGroupOf, type TaskStatus } from "../shared/kanban";
+import type { TaskStatus } from "../shared/kanban";
 import type { Message, ThreadInfo } from "../shared/types";
 import { ok } from "./account";
 import { cloudSession } from "./cloud";
@@ -18,12 +18,16 @@ export type Teams = "current" | "all";
 /** What a chat is in its task: the task's own (its first chat, its Main agent's), an agent's, a side chat, a background agent's. */
 export type ChatKind = "task" | "agent" | "side" | "background";
 
-/** What the chat tools narrow to, each left out for all: whose, which teams, project, branch, status, kind, title, when. */
+/**
+ * What the chat tools narrow to, each left out for all: whose, which teams, project, branch, group, status, kind, title, when.
+ * A group's the user's, on this computer (agent/groups.ts): the team's chats are in none.
+ */
 export interface ChatFilters {
   who?: string | undefined;
   teams?: Teams | undefined;
   project?: string | undefined;
   branch?: string | undefined;
+  group?: string | undefined;
   status?: TaskStatus[] | undefined;
   kind?: ChatKind[] | undefined;
   title?: string | undefined;
@@ -46,8 +50,8 @@ export interface ChatEntry {
   project: string;
   branch?: string;
   status?: TaskStatus;
-  /** Its task's group on its project's board (In progress, Done, Canceled, Recurring), as the board has it. */
-  board?: string;
+  /** The group the user put its task in, `Bugs (red)` (agent/groups.ts): only this computer's chats have one. */
+  group?: string;
   pullRequest?: string;
   active: string;
   /** A task's own chat: what it was asked (its first message), cut short. */
@@ -215,8 +219,6 @@ function entryOf(scope: Scope, task: TaskRow, chat: { id: string; kind: keyof ty
     project: project?.repo ?? project?.name ?? "",
     ...(task.branch && { branch: task.branch }),
     status: task.status,
-    // A teammate's, by its status, as the board puts their rows.
-    board: boardGroupName(boardGroupOf(task.status)),
     ...(task.pr_url && { pullRequest: task.pr_url }),
     active: ago(at),
     ...(kind === "task" && asked && { asked }),
@@ -236,7 +238,8 @@ export async function teamChats(threadId: string, filters: ChatFilters, here: Re
   if (!scope) return null;
   const teams = [...scope.teams.values()];
   const kinds = kindsOf(filters);
-  if (kinds.length === 0) return { teams, chats: [] };
+  // Asked for a group's: none of the team's is in one.
+  if (kinds.length === 0 || filters.group !== undefined) return { teams, chats: [] };
   const { client } = scope.s;
   const tasks = narrowed(client.from("tasks").select(TASK).in("org_id", [...scope.teams.keys()]).is("deleted_at", null), scope, filters, { at: "", when: "updated_at" });
   const rows: TaskRow[] = ok(await tasks.order("updated_at", { ascending: false }).limit(filters.title ? MOST_TASKS : TASKS));
@@ -286,7 +289,7 @@ export async function teamHits(threadId: string, words: string, filters: ChatFil
   const scope = await scopeOf(threadId, filters.teams ?? "current");
   if (!scope) return null;
   const kinds = kindsOf(filters);
-  if (kinds.length === 0) return [];
+  if (kinds.length === 0 || filters.group !== undefined) return [];
   const query = scope.s.client
     .from("messages")
     .select(`*, task_chats!inner(task_id, kind, title, tasks!inner(${TASK}))`)

@@ -55,7 +55,13 @@ async function check(page, cloud) {
     assert.equal(await secret.getAttribute("type"), "password");
     await shared.waitFor();
     assert.equal(await (scope === "shared" ? shared : local).getAttribute("aria-checked"), "true");
-    assert.ok(await button(scope === "shared" ? "Share" : "Save").isDisabled());
+    // Never off (docs/design.md, Asks: "No control in it is ever off or dimmed"): with nothing in its field, Save or Share takes
+    // you to it, nothing given.
+    const main = button(scope === "shared" ? "Share" : "Save");
+    assert.equal(await main.isDisabled(), false);
+    await main.click();
+    assert.ok(await secret.evaluate((el) => el === document.activeElement));
+    assert.ok(await card.isVisible());
   };
   const finish = async (action) => {
     await button(action).click();

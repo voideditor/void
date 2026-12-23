@@ -17,7 +17,7 @@ import { EmptyState } from "./ui/EmptyState";
 import { showError, useErrorPopup } from "./ui/ErrorPopups";
 import { NameIn } from "./ui/NameIn";
 import { RightClickMenus } from "./RightClickMenu";
-import { MessageList, ReplyPending } from "./ThreadView";
+import { MessageList } from "./ThreadView";
 import { UserBubble } from "./UserBubble";
 import { Remote } from "./Widget";
 
@@ -142,8 +142,7 @@ function SharedChat({ task, chat, viewer, thinking }: RemoteProps & { thinking: 
         {/* What's in it came from them: its visuals aren't drawn here (Widget.tsx). */}
         <Remote.Provider value>
           <div className="messages-inner" ref={contentRef}>
-            <MessageList messages={messages} />
-            {thinking && <ReplyPending />}
+            <MessageList messages={messages} working={thinking} />
             <Outbox task={task} chat={chat} viewer={viewer} />
           </div>
         </Remote.Provider>

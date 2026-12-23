@@ -119,15 +119,17 @@ const isOn = (project: StoredProject, team: string, row: TeamProject | undefined
 
 /**
  * The team's list, as the sidebar shows it: the projects here on it (No project on every team's; one not sorted into teams
- * yet, on each, as before), each by its name there, a repository's first project alone; then those not on this computer.
+ * yet, on each, as before), each by its name there, a repository's first project alone; then those not on this computer. An
+ * error if git's stuck and can't say a project's repository; the board looks it up its own way (`repoIn`, state.ts).
  */
-export async function listedIn(team: string, stored: StoredProject[], userId?: string): Promise<Listed[]> {
+export async function listedIn(team: string, stored: StoredProject[], userId?: string, repoIn = projectRepo): Promise<Listed[]> {
   const ofTeam = rows.filter((r) => r.org_id === team);
   const scope = (row?: TeamProject) => row && userId ? { teamScope: { projectId: row.id, teamId: team, userId } } : {};
   const here = new Set<string>();
   const listed: Listed[] = [];
-  for (const project of stored) {
-    const repo = project.id === NO_PROJECT ? null : await projectRepo(project);
+  // All at once: one after another, each that's stuck would be waited for in turn.
+  const asked = await Promise.all(stored.map(async (project) => ({ project, repo: project.id === NO_PROJECT ? null : await repoIn(project) })));
+  for (const { project, repo } of asked) {
     const row = repo === null ? undefined : ofTeam.find((r) => r.repo === repo);
     if (!isOn(project, team, row) || (repo !== null && here.has(repo))) continue;
     if (repo !== null) here.add(repo);

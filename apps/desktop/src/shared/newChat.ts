@@ -1,20 +1,30 @@
 import type { FileUIPart, UIMessage } from "ai";
 import { placedAt } from "./kanban";
-import type { Attachment, CreateThreadInput, Message, Steer, Thread, ThreadHead } from "./types";
+import type { Attachment, CreateThreadInput, Message, Steer, Thread, ThreadHead, UserRequest } from "./types";
 
 // A new chat as it's saved, the window's and the main process's alike: the window shows one being made as it will be.
 
 /** Only adjacent inputs typed here can be one message. Never fold an incoming message or report into the user's words. */
 export const localInput = (m: Steer | Message) => !m.app && !m.inboxId && !m.viaChat && !m.fromAgent;
 
+/**
+ * What a reset to `message` puts back in the input box (main/edits.ts resetChat; shown at once, renderer/chatEditing.ts): its
+ * words and files, then those of the user's own messages still queued (`steers`, of all queued).
+ */
+export function putBackOf(message: Message, steers: Steer[] = []): { text: string; files: FileUIPart[] } {
+  const queued = steers.filter(localInput);
+  const files = (message.parts ?? []).filter((part): part is FileUIPart => part.type === "file");
+  return { text: [message.text, ...queued.map((s) => s.text)].filter(Boolean).join("\n\n"), files: [...files, ...queued.flatMap((s) => s.files ?? [])] };
+}
+
+/** A chat's requests a message the user sends puts away, skipped (main/requests.ts questionsAtSend): the agent was waiting on them. */
+export const PUT_AWAY_BY_A_MESSAGE: ReadonlySet<UserRequest["kind"]> = new Set(["questions", "message", "plugin"]);
+
 export const joinedText = (first: string, next: string) => [first, next].filter(Boolean).join("\n");
 
-/** Use the newest ID so the save acknowledges the last preview. Keep the files in the order they were sent. */
+/** Each message waits as a steer of its own, never joined to the one before it (the user's call, Dec 23: "messages should be indepedent and not concatenated"). */
 export function queueSteer(queue: Steer[], next: Steer): Steer[] {
-  const last = queue.at(-1);
-  if (!last || !localInput(last) || !localInput(next) || last.sender?.id !== next.sender?.id) return [...queue, next];
-  const files = [...(last.files ?? []), ...(next.files ?? [])];
-  return [...queue.slice(0, -1), { ...next, text: joinedText(last.text, next.text), ...(files.length && { files }) }];
+  return [...queue, next];
 }
 
 /** A prompt is still replaceable during Thinking, but never once the model has spoken, called a tool or taken more input. */
@@ -30,15 +40,6 @@ export function extendPrompt(first: Message, next: Steer): Message {
   const { parts, ...original } = first;
   const files = [...(parts ?? []).filter((p) => p.type === "file"), ...(next.files ?? [])];
   return { ...original, ...userMessage({ id: next.id, createdAt: next.createdAt, typed: joinedText(first.text, next.text), files }) };
-}
-
-/** Reorder only the messages shown when dragging. Internal reports and new arrivals keep their places. */
-export function orderedSteers(steers: Steer[], ids: string[]): Steer[] {
-  const order = new Map(ids.map((id, i) => [id, i]));
-  const shown = (s: Steer) => !s.app && order.has(s.id);
-  const moved = steers.filter(shown).sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
-  let next = 0;
-  return steers.map((s) => shown(s) ? moved[next++] ?? s : s);
 }
 
 /** What goes with an archived or deleted chat: agents linked to its task, its child agents (including
@@ -64,6 +65,18 @@ export const namedAfter = (text: string, files: FileUIPart[]): string => text ||
 export const chatTitle = (given: string, name: string): string => (given || (name.split("\n")[0] ?? "").trim()).slice(0, 80);
 
 /** What a new chat's called (the name given, else its message's first line; with a file alone, the file's), and its branch. */
+/**
+ * A new worktree's branch, of what it's named after: e.g. "Fix the login bug" -> "fix-the-login-bug-3f9a", its four hex digits
+ * random, or a new task's chat's ID's first four (`id`, random as well). Here, so the page names a new task's branch from its
+ * chat's first frame (renderer/making.ts), the one the main process then makes its worktree on (main/threads.ts).
+ */
+export function branchName(text: string, id?: string): string {
+  const words = text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").slice(0, 5);
+  const slug = words.join("-").slice(0, 40).replace(/-+$/, "");
+  const hex = id?.replaceAll("-", "").slice(0, 4).toLowerCase() ?? [...crypto.getRandomValues(new Uint8Array(2))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return `${slug || "worktree"}-${hex}`;
+}
+
 export function namesOf(input: CreateThreadInput, text: string, files: FileUIPart[]) {
   const given = input.title?.trim() ?? "";
   const name = namedAfter(text, files);

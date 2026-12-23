@@ -370,8 +370,13 @@ function launch() {
   const image = page.locator(".image-viewer-image");
   await image.click({ position: { x: 80, y: 50 } });
   await atRest();
+  const clicked = await viewer();
+  const cursor = await image.evaluate((img) => getComputedStyle(img).cursor);
+  check(same(clicked.at, open.at) && cursor === "default", "viewer: a click on the image zooms nothing, under the plain arrow (no zoom-in cursor)", { clicked, cursor });
+  await page.keyboard.press("=");
+  await atRest();
   const zoomed = await viewer();
-  check(zoomed.at.width === 640 && near(zoomed.at.left, open.at.left - 80) && near(zoomed.at.top, open.at.top - 50), "viewer: click doubles the image around the pointer", zoomed);
+  check(zoomed.at.width === 400 && near(zoomed.at.left, open.at.left - 40) && near(zoomed.at.top, open.at.top - 25), "viewer: + zooms it at its middle", zoomed);
   const transform = await image.evaluate((img) => getComputedStyle(img).transform);
   await page.keyboard.press("Escape");
   const closing = await viewer();
@@ -396,76 +401,34 @@ function launch() {
   check(gone, "viewer: and gone at once");
   await page.emulateMedia({ reducedMotion: "no-preference" });
 
-  // ---- a message edited: its files in its edit box, taken off and added to there, sent with the edit
+  // ---- a message reset to (the user's call, Dec 23: Reset in place of Edit): its words and files back in the reply box, the
+  // files there as any, taken off and added to; sent again, each keeps where it came from
   const sentMessage = page.locator(".thread .messages-inner > .user-message").last();
   await sentMessage.locator(".message").hover();
-  await sentMessage.locator(".message-edit").click();
-  const editRow = ".thread .message.editing .message-edit-files";
-  check(same(await cards(editRow, 2), ["notes.txt", "shot.png"]), "edit: its files are in its edit box", await cards(editRow, 2));
-  check((await sentMessage.locator(".message-attachments").count()) === 0, "edit: not in a bubble as well, while it's edited");
-  check((await page.locator(`${editRow} .file-card-remove`).count()) === 2, "edit: each with its ×");
-  // Its ×, on its top-right corner, shown as the card's pointed at, in its card's color; pointed at itself, still a solid circle (--hover over that).
-  const cross = page.locator(`${editRow} .file-card[data-name="notes.txt"] .file-card-remove`);
-  const crossLooks = () =>
-    cross.evaluate((el) => {
-      const s = getComputedStyle(el);
-      const [card, box] = [el.closest(".file-card").getBoundingClientRect(), el.getBoundingClientRect()];
-      const own = getComputedStyle(el.closest(".file-card").querySelector(".file-card-open")).backgroundColor;
-      return { opacity: s.opacity, solid: !/rgba\([^)]*,\s*0(\.\d+)?\)/.test(s.backgroundColor) && s.backgroundColor !== "transparent", cards: s.backgroundColor === own, over: s.backgroundImage.includes("gradient"), corner: [Math.round(box.right - card.right), Math.round(box.top - card.top)] };
-    });
-  const unpointed = await crossLooks();
-  await page.locator(`${editRow} .file-card[data-name="notes.txt"]`).hover();
-  const cardPointed = await crossLooks();
-  await cross.hover();
-  const crossPointed = await crossLooks();
-  check(
-    unpointed.opacity === "0" && cardPointed.opacity === "1" && same(cardPointed.corner, [6, -6]) && cardPointed.solid && cardPointed.cards && crossPointed.opacity === "1" && crossPointed.solid && crossPointed.over,
-    "edit: a card's × shows on its top-right corner as it's pointed at, in its card's color, and stays a solid circle pointed at itself",
-    { unpointed, cardPointed, crossPointed },
-  );
-  await shot("edit-remove");
-  // The edit box has the focus: files dropped anywhere are its, not the reply box's.
-  await drag(".sidebar", [MORE], ["dragenter"]);
-  check(same(await marked(), { boxes: [], edit: 1 }), "edit: files dragged over the window mark the edit box (it has the focus), not the reply box", await marked());
-  await drag(".sidebar", [MORE], ["dragleave"]);
+  await sentMessage.getByRole("button", { name: "Reset to here" }).click();
+  check(same(await cards(".thread .composer-files", 2), ["notes.txt", "shot.png"]), "reset: its files back in the reply box", await cards(".thread .composer-files", 2));
+  check((await page.locator(".thread .composer textarea").inputValue()) === "Like these", "reset: its words too", await page.locator(".thread .composer textarea").inputValue());
+  check((await page.locator(".thread .reply").count()) === 1, "reset: it and its reply taken out of the chat");
   await drop(".sidebar", [MORE]);
-  check(same(await cards(editRow, 3), ["notes.txt", "shot.png", "more.md"]), "edit: a file dropped on the sidebar goes to the edit box", await cards(editRow, 3));
-  const deep = await words(`${editRow} .file-card[data-name="more.md"]`);
-  check(deep.words === `more.md\n${DEEP}` && same(deep.from, { cut: true, first: false, last: true }), "edit: a file from deep in the home folder: its folder under its name, too long for it, cut short at its start, so the folder it's in shows", deep);
-  check(same(await cards(".thread .composer-files", 0), []), "edit: and not to the reply box");
-  // The reply box clicked into: it has the focus, so it takes them.
-  await page.locator(".thread .composer textarea").click();
-  await drop(".thread .messages", [PLAN]);
-  check(same(await cards(".thread .composer-files", 1), ["plan.md"]) && same(await cards(editRow, 3), ["notes.txt", "shot.png", "more.md"]), "edit: with the reply box focused, a file dropped goes to it instead", { reply: await cards(".thread .composer-files", 1), edit: await cards(editRow, 3) });
-  await page.locator('.thread .composer-files .file-card[data-name="plan.md"]').hover();
-  await page.locator('.thread .composer-files .file-card[data-name="plan.md"] .file-card-remove').click();
-  // Neither focused: the message being edited takes them.
-  await blur();
-  await drop(".main-header", [PLAN]);
-  check(same(await cards(editRow, 4), ["notes.txt", "shot.png", "more.md", "plan.md"]) && same(await cards(".thread .composer-files", 0), []), "edit: with neither focused, the message being edited takes them", await cards(editRow, 4));
-  const level = await Promise.all(["notes.txt", "more.md", "plan.md"].map((name) => words(`${editRow} .file-card[data-name="${name}"]`)));
-  check(new Set(level.map((w) => w.nameAt)).size === 1 && level.every((w) => w.line === 14), "edit: in a row, the cards' names level, over a folder or Local file", level);
   await drop(".sidebar", [BINARY]);
-  const editedFiles = ["shot.png", "more.md", "plan.md", "data.bin"];
-  check(same(await cards(editRow, 5), ["notes.txt", ...editedFiles]), "edit: a binary file can be added too", await cards(editRow, 5));
-  check((await page.locator('.error-popup[data-state="open"]').count()) === 0, "edit: no error for a binary file");
-  await shot("edit-files");
-  await page.locator(`${editRow} .file-card[data-name="notes.txt"]`).hover();
-  await page.locator(`${editRow} .file-card[data-name="notes.txt"] .file-card-remove`).click();
-  check(same(await cards(editRow, 4), editedFiles), "edit: × takes a file off the edit", await cards(editRow, 4));
-  await page.locator(".thread .message-edit-buttons .button.primary").click();
+  const resent = ["shot.png", "more.md", "data.bin"];
+  await page.locator('.thread .composer-files .file-card[data-name="notes.txt"]').hover();
+  await page.locator('.thread .composer-files .file-card[data-name="notes.txt"] .file-card-remove').click();
+  check(same(await cards(".thread .composer-files", 3), resent), "reset: its files taken off and added to in the reply box", await cards(".thread .composer-files", 3));
+  check((await page.locator('.error-popup[data-state="open"]').count()) === 0, "reset: no error for a binary file");
+  await shot("reset-files");
+  await page.locator(".thread .composer textarea").press("Enter");
   await replied(2);
-  await page.waitForFunction(() => !document.querySelector(".thread .message.editing"), null, { timeout: 10000 });
-  const edited = savedChats(DATA).find((t) => t.id === chatId())?.messages.findLast((m) => m.role === "user");
+  const again = savedChats(DATA).find((t) => t.id === chatId())?.messages.findLast((m) => m.role === "user");
   check(
-    !!edited && same((edited.parts ?? []).map((p) => (p.type === "file" ? p.filename : `${p.type}:${p.text}`)), [...editedFiles, `text:${edited.text}`]) && edited.text === "Like these",
-    "edit: sent with its files as the edit box left them, then its words",
-    edited && edited.parts,
+    !!again && same((again.parts ?? []).map((p) => (p.type === "file" ? p.filename : `${p.type}:${p.text}`)), [...resent, `text:${again.text}`]) && again.text === "Like these",
+    "reset: sent again with the files the box had, then its words",
+    again && again.parts,
   );
-  const binary = edited?.parts?.find((p) => p.type === "file" && p.filename === BINARY.name);
-  check(binary?.mediaType === BINARY.type && binary.url === `data:${BINARY.type};base64,${Buffer.from(BINARY.bytes).toString("base64")}`, "edit: binary bytes are saved intact", binary);
-  check(same(await cards(sentRow, 4), editedFiles), "edit: and the chat shows them over it", await cards(sentRow, 4));
-  check(same(savedFrom(), [["shot.png", ORIGINALS], ["more.md", DEEP], ["plan.md", null], ["data.bin", null]]), "edit: each file keeps where it came from through the edit", savedFrom());
+  const binary = again?.parts?.find((p) => p.type === "file" && p.filename === BINARY.name);
+  check(binary?.mediaType === BINARY.type && binary.url === `data:${BINARY.type};base64,${Buffer.from(BINARY.bytes).toString("base64")}`, "reset: binary bytes are saved intact", binary);
+  check(same(await cards(sentRow, 3), resent), "reset: and the chat shows them over it", await cards(sentRow, 3));
+  check(same(savedFrom(), [["shot.png", ORIGINALS], ["more.md", DEEP], ["data.bin", null]]), "reset: each file keeps where it came from", savedFrom());
 
   // ---- text dragged is left alone, to drop into a field as usual
   const [overText, dropText] = await drag(".thread .composer textarea", [], ["dragover", "drop"]);
@@ -490,7 +453,13 @@ function launch() {
   await page.locator('.thread .send[aria-label="Send"]').waitFor({ timeout: 15000 });
 
   // ---- the chat's own copy: the original deleted, the app started again, the image's still there, whole; where it came from
-  // kept only as words, its folder's
+  // kept only as words, its folder's. Every reply over first: one a quit cut off would go on by itself as the app started
+  // again (main/resumeAfterQuit.ts).
+  // Polled here: page.waitForFunction takes an async predicate's promise for a truthy answer, waiting on nothing.
+  for (const until = Date.now() + 30000; (await page.evaluate(() => window.api.getState())).replying.length > 0;) {
+    if (Date.now() > until) throw new Error("timed out waiting for the replies to end before quitting");
+    await sleep(50);
+  }
   fs.rmSync(SHOT_PATH);
   await app.close();
   const saved = fs.readFileSync(path.join(DATA, "threads", `${chatId()}.json`), "utf8");
@@ -553,8 +522,8 @@ function launch() {
   await plus.waitFor({ timeout: 5000 });
   const placed = await plusIn(".thread");
   check(
-    placed.placeholder === "Reply" && placedWell(placed),
-    "chat: its box (Reply) has a + before its words, Add: its middle 22 in from the box's left as Send's is from its right, level with Send's, the words 6 after it",
+    placed.placeholder === "Send a message" && placedWell(placed),
+    "chat: its box (Send a message) has a + before its words, Add: its middle 22 in from the box's left as Send's is from its right, level with Send's, the words 6 after it",
     placed,
   );
   // Clicked, a menu of what it adds (the user's call, Dec 20: "+ should open a menu with optionns, not just have file system

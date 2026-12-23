@@ -1,13 +1,14 @@
 import type { FileUIPart, UIMessage } from "ai";
 import type { OwnSettings } from "./chatSettings";
 import type { WorkState } from "./kanban";
+import type { LabelsState } from "./labels";
 import type { Review, ReviewRun } from "./reviewRuns";
 import type { CloudState, MessagePermission, RemoteTask, TeammateRequest, TeammateSource } from "./teams";
 import type { WorkItem } from "./work";
 import type { EnvRequest, KeyScope } from "./keys";
 export { canShareKey, type EnvRequest, type KeyScope, type TeamKeyInfo } from "./keys";
-import type { QuestionRequest, TextRequest } from "./questions";
-export { answersTaken, isActionQuestion, replyTaken, type Question, type QuestionRequest, type TextRequest } from "./questions";
+import type { QuestionRequest } from "./questions";
+export { answersTaken, isActionQuestion, type Question, type QuestionRequest } from "./questions";
 import type { TurnEdits } from "./turnEdits";
 import type { ChatMessages, ThreadInfo } from "./threadInfo";
 
@@ -138,11 +139,7 @@ export interface Project {
 }
 
 /** The account, team and cloud project shown at the time of an edit. */
-export interface TeamProjectScope {
-  projectId: string;
-  teamId: string;
-  userId: string;
-}
+export type TeamProjectScope = { projectId: string; teamId: string; userId: string };
 
 /** A link in Settings for any of the signed-in account's teams, even one whose board isn't open. */
 export type TeamProjectLink = Pick<Project, "id" | "name" | "repo" | "teamScope">;
@@ -162,8 +159,11 @@ export interface Message {
   sender?: { id: string; name: string };
   /** Sender within this task. The first message also tells the model its assignment context. */
   fromAgent?: { id: string; name: string; background?: true; assignment?: string };
-  /** Sent by another chat's agent (message_chat). Only local delivery keeps the source title. */
-  viaChat?: TeammateSource | { id: string; title: string };
+  /**
+   * Sent by another chat's agent (message_chat). Only local delivery keeps the source title, and marks an answer: sent to the
+   * chat whose message it answers, which can't answer it in turn (shared/messages.ts answerable).
+   */
+  viaChat?: TeammateSource | { id: string; title: string; answer?: true };
   /** A message delivered by this inbox entry. Its text and sender stay together. */
   inboxId?: string;
   /** Its text, without a reply's tool calls or the files sent with it. */
@@ -180,13 +180,10 @@ export interface Message {
   finished?: true;
   /** A reply's (its last piece's): it ran out of steps before its agent ended it, and Resume goes on with it (docs/design.md, Working). */
   ranOut?: true;
-  /** The user's: its worktree's files as they were when it was sent, a checkpoint's commit (main/checkpoints.ts), which an edit of it can put back. */
+  /** The user's: its worktree's files as its reply started, a checkpoint's commit (main/checkpoints.ts), where that turn's edits count from. */
   checkpoint?: string;
-  /**
-   * The user's, made by editing one (main/edits.ts): the chat it replaced, that message on, which Undo edit brings back; and, if
-   * the edit put its files back, the checkpoint of the files as they were before it.
-   */
-  edit?: { previous: Message[]; files?: string };
+  /** The user's, made by editing one (main/edits.ts): the chat it replaced, that message on, which Undo edit brings back. */
+  edit?: { previous: Message[] };
   /** A reply's (its last piece's): the files its turn changed in its chat's worktree, shown under it (main/turnEdits.ts). */
   edits?: TurnEdits;
   /** The user's, sent while its chat's reply went: a steer, taken in, or sent as the reply ended (Steer). */
@@ -211,25 +208,41 @@ export interface Steer {
   files?: FileUIPart[];
   /** The app's words (Message.app), steered in as the user's are: its message is the app's too. */
   app?: true;
+  /**
+   * Which of the user's queues it waits in (the user's call, Dec 23): "now", sent 10 s after the newest of them came (never shown),
+   * the reply going interrupted for them; "later" (⌘↩), once the reply's turn has ended. None: another's (a teammate's, an
+   * agent's, the app's), taken in at the reply's next step.
+   */
+  queue?: "now" | "later";
+  /**
+   * Being sent (main/queues.ts flushNow): its queue's wait over, its send pressed, or written as the agent waited on the user's
+   * answer. Shown sent, the reply stopping for it, nothing to take back.
+   */
+  sending?: true;
   createdAt: number;
 }
 
 /** A newer version of the app, found among its GitHub releases. */
 export interface AppUpdate {
   version: string;
-  /** It's downloaded: it goes in as the app quits, or now, from Update. */
+  /** Ready: downloaded and, on a Mac, unpacked with its signature checked. It goes in as the app quits, or at once from Update. */
   downloaded: boolean;
+  /** Till then: how much of it has downloaded, 0–99. */
+  progress?: number;
+  /** Downloaded, being unpacked and checked (a Mac). */
+  preparing?: true;
 }
 
 /** A registry plugin the user can add from the chat. Only its outcome, never the values they give it, answers the call. */
 export type PluginRequest = { kind: "plugin"; server: RegistryServer; reason: string };
 
+/** A use of a file outside the chat's worktree, which the user allows each time: what's done ("Read"), and its full path. */
+export type OutsideUse = { verb: string; path: string };
+
 /** A tool call waiting for the user to approve it, answer questions, add a plugin or provide a secret for project commands. */
 export type UserRequest = { id: string; threadId: string; reviewer?: string } & (
-  | { kind: "approval"; tool: string; summary: string; always?: boolean; action?: string; input?: string }
-  | MessagePermission | QuestionRequest | TextRequest
-  | EnvRequest | PluginRequest
-);
+  | { kind: "approval"; tool: string; summary: string; always?: boolean; action?: string; input?: string; outside?: OutsideUse }
+  | MessagePermission | QuestionRequest | EnvRequest | PluginRequest);
 
 /** A tool call waiting for the user to allow it. `id` is the tool call's. */
 export type Approval = Extract<UserRequest, { kind: "approval" }>;
@@ -237,6 +250,7 @@ export type Approval = Extract<UserRequest, { kind: "approval" }>;
 /**
  * What the user said to a request: whether they allow it (or, a plugin's tool, "always": from then on, without asking), their
  * answer to each question (by question), their reply in their own words (a string), or the secret. null: skipped.
+ * false, to a question: they wrote in the chat instead (main/requests.ts questionsAtSend).
  */
 export type RequestAnswer = boolean | string | Record<string, string> | { value: string; scope?: KeyScope } | null;
 
@@ -362,10 +376,14 @@ export interface ThreadHead {
   finishedAt?: number;
   /** When it was last shown (any chat of its task's, on this computer): its task's agents finishing after that are new to you. */
   seenAt?: number;
+  /** How far it was read as it was last left (the chat put away, or the window): shown again, what's come since has a New line over it. */
+  seenUpTo?: SeenUpTo;
   /** Used for board order when an older task was started after it was created. */
   startedAt?: number;
   /** How soon it's wanted; unset, no priority. */
   priority?: Priority;
+  /** Its label (Label's id): its color's dot on its rows; unset, or a label since deleted, none. */
+  labelId?: string;
   /** A recurring task (its id): asked its words again every hour, day or week; on the board, in Recurring. */
   recurringId?: string;
   /**
@@ -404,6 +422,11 @@ export interface ThreadHead {
   waited?: true;
   /** Its conversation in the coding agent its replies last came from (Claude Code, Codex, an ACP agent), which the next goes on with. */
   agentSession?: { agent: string; id: string };
+  /**
+   * Its last reset (main/edits.ts resetChat): the messages it took out, from the one reset to on (`previous`), how many were left
+   * (`at`), and what went with them; Undo reset brings them back while nothing's been added since.
+   */
+  reset?: { previous: Message[]; at: number; agentSession?: Thread["agentSession"]; stopped?: Thread["stopped"] };
   /** What it is in its task (unset: the task's own chat, its main agent, or a chat of its own). */
   role?: Role;
   /** A side chat's (role "side"): the chat it was made beside, whose column it's a tab of and whose worktree it works in. */
@@ -418,6 +441,9 @@ export interface ThreadHead {
 
 /** A chat whole, as its file has it: its own fields, its messages, and its steers (what the user sent while its reply went). */
 export interface Thread extends ThreadHead { messages: Message[]; steers?: Steer[] }
+
+/** A place in a chat as it's shown (MessageList's messages): its message, and how many of that message's parts are before it. */
+export type SeenUpTo = { message: string; parts: number };
 
 /** How soon a task's wanted, most first, as Linear has it; a task without one has none. */
 export type Priority = "urgent" | "high" | "medium" | "low";
@@ -538,7 +564,7 @@ export type ProjectSetup = "clone" | "folder" | "clone-to";
 /** A task shared with the team, or kept on this Mac. */
 export type Visibility = "shared" | "private";
 
-export interface AppState {
+export interface AppState extends LabelsState {
   /** Identity for local sessions, including when no team is connected. */
   accountId?: string;
   teammateRequests: TeammateRequest[];
@@ -779,10 +805,8 @@ export interface PluginTool {
  * its server turned it away without; or failed, and why.
  */
 export type PluginStatus =
-  | { state: "connecting" } | { state: "connected"; tools: PluginTool[] }
-  | { state: "sign-in" } | { state: "signing-in" }
-  | { state: "keys"; inputs: PluginInput[]; error?: string }
-  | { state: "failed"; error: string };
+  | { state: "connecting" } | { state: "connected"; tools: PluginTool[] } | { state: "sign-in" } | { state: "signing-in" }
+  | { state: "keys"; inputs: PluginInput[]; error?: string } | { state: "failed"; error: string };
 
 /** A plugin: an MCP server whose tools the agent uses. */
 export interface PluginInfo extends PluginIcons {

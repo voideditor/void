@@ -11,6 +11,7 @@ import type { SetupState } from "../shared/types";
 import { api, on, platform } from "./api";
 import { App } from "./App";
 import { AppBoundary } from "./AppBoundary";
+import { readDrafts } from "./composerDrafts";
 import { ConfirmProvider } from "./ConfirmDialog";
 import { TeamLimitDialog } from "./TeamLimitDialog";
 import { ConnectGitHubProvider } from "./ConnectGitHub";
@@ -24,11 +25,22 @@ import { VoidBraille } from "./ui/VoidBraille";
 import "./styles.css";
 
 document.documentElement.dataset.platform = platform;
-// Chromium also matches :focus-visible on clicked and auto-focused text fields. Show the ring on Tab navigation only.
+// Show the ring on Tab, and in a newly opened modal until the first pointer press (styles.css).
 document.addEventListener("keydown", (event) => {
   if (event.key === "Tab") document.documentElement.toggleAttribute("data-tabbing", true);
 }, true);
-document.addEventListener("pointerdown", () => document.documentElement.removeAttribute("data-tabbing"), true);
+document.addEventListener("pointerdown", () => {
+  document.documentElement.removeAttribute("data-tabbing");
+  document.activeElement?.closest('[role="dialog"], [role="alertdialog"]')?.toggleAttribute("data-pointer-used", true);
+}, true);
+// A modal closed (a chat's Delete asked, say) takes the ring away, wherever the focus goes next, till the next Tab (the user's
+// call, Dec 22: "after a modal is closed we clear it"). Each is put straight in <body> (Radix's portals, the image viewer's);
+// a page (Settings) or a menu isn't one, as styles.css has it.
+const MODAL = ':is([role="dialog"], [role="alertdialog"]):not(.page, .menu)';
+new MutationObserver((changes) => {
+  const closed = changes.some((change) => [...change.removedNodes].some((node) => node instanceof Element && node.matches(MODAL)));
+  if (closed) document.documentElement.removeAttribute("data-tabbing");
+}).observe(document.body, { childList: true });
 // Every text field's undo, a run of typing at a time (textUndo.ts).
 installTextUndo();
 installScrollbars();
@@ -55,7 +67,8 @@ const welcomeFor = async (setup: SetupState): Promise<Welcome> => ({ screen: (aw
 /**
  * What the window first shows, read before it's drawn: on the first run, the Welcome screen; the GitHub account, the app's
  * state, its projects' git status and other agents' chats, and the models (the task box's pickers), each until it's read or
- * fails, for 4s at most. So the window shows with them, nothing popping in after.
+ * fails, for 4s at most; and what's in the input boxes, not sent (composerDrafts.ts), till it's read, never left out. So the
+ * window shows with them, nothing popping in after.
  */
 async function readFirst(): Promise<Welcome | null> {
   const setup = await api.setup();
@@ -67,6 +80,8 @@ async function readFirst(): Promise<Welcome | null> {
   void queryClient.prefetchQuery(linkedQuery);
   // The state asked for first, as before: the settings read after it never hold it up.
   const stateRead = queryClient.fetchQuery({ queryKey: stateKey, queryFn: () => api.getState() }).catch(() => null);
+  // The boards' drafts are the team shown's (composerDrafts.ts draftKey).
+  const drafts = readDrafts(stateRead.then((state) => state?.cloud ?? null)).catch((err: unknown) => console.error("Couldn't read the drafts:", err));
   // Settings' values, read now (not waited for), so its rows are all there as it opens, none coming in after.
   const settings: [string, () => Promise<unknown>][] = [
     ["Theme", api.getTheme],
@@ -89,6 +104,7 @@ async function readFirst(): Promise<Welcome | null> {
   void queryClient.prefetchQuery({ queryKey: ["own-system-prompt", state?.cloud.currentTeam ?? null], queryFn: api.ownSystemPrompt });
   const projects = (state?.projects ?? []).flatMap((project) => [queryClient.prefetchQuery(statusQuery(project.id)), queryClient.prefetchQuery(agentThreadsQuery(project.id))]);
   await Promise.race([Promise.all([...projects, account, update, queryClient.prefetchQuery(aiSettingsQuery)]), new Promise((wait) => setTimeout(wait, 4000))]);
+  await drafts;
   return welcome;
 }
 // Bring rejected startup reads into render so the same boundary handles them.
@@ -164,8 +180,10 @@ createRoot(document.getElementById("root") ?? document.body).render(
     <LucideProvider strokeWidth={1.75}>
       <AppBoundary showWindow={showWindow}>
         <QueryClientProvider client={queryClient}>
-          {/* Tooltips have nothing to click: closed as soon as the pointer leaves, or one on a hover-only button lingers. */}
-          <Tooltip.Provider delayDuration={400} skipDelayDuration={200} disableHoverableContent>
+          {/* Tooltips have nothing to click: closed as soon as the pointer leaves, or one on a hover-only button lingers. Slow to
+              show; one shown, the next pointed at within 0.6 s shows at once (the user's call, Dec 22: "once shown when user moves
+              to other elements with tooltips, those readily appear"). */}
+          <Tooltip.Provider delayDuration={400} skipDelayDuration={600} disableHoverableContent>
             <ConfirmProvider>
               <ConnectGitHubProvider>
                 <Boot />

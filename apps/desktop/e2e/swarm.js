@@ -14,7 +14,6 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
-const { pickStatus } = require("./lib/rowButtons");
 const MODES = ["cow", "git"];
 const mode = process.argv[2] ?? process.env.WORKTREE_MODE ?? "cow";
 if (mode === "--parts") {
@@ -294,12 +293,15 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   await addAgent(RECEIPT.title);
   const receiptAgent = await until(() => saved().find((t) => t.taskId === RECEIPT.id));
 
-  // ---- Started on the board (its row's status button's In progress, the user's call, Dec 19; no Run on a row, Dec 18): a
-  // task of its own, its own worktree, even one like the checkout's (no subtasks: nothing's put in another's swarm, nor shown
-  // under another's row)
-  const startByStatus = (title) => pickStatus(page, row(title), "In progress");
+  // ---- Started (its Status In progress, as main has it: no status button on a row now, the user's call, Dec 21; no Run on a
+  // row, Dec 18), the window told: a task of its own, its own worktree, even one like the checkout's (no subtasks: nothing's
+  // put in another's swarm, nor shown under another's row)
+  const start = async (id) => {
+    await page.evaluate((thread) => window.api.setStatus(thread, "in_progress"), id);
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
+  };
   await page.locator(".page-title .crumb").click();
-  await startByStatus("Show a receipt on the checkout page");
+  await start(RECEIPT.id);
   const receipt = await until(() => !byId(RECEIPT.id)?.unassigned && byId(RECEIPT.id), 15000);
   check(!!receipt && !receipt.role && !!receipt.worktreePath && receipt.worktreePath !== TASK, "Run gives the receipt task a separate worktree from the checkout", receipt && { role: receipt.role, worktreePath: receipt.worktreePath });
   const went = await until(() => !!receipt && branches()[byId(receiptAgent?.id)?.worktreePath] === receipt.worktreePath && byId(receiptAgent.id), 15000);
@@ -308,7 +310,7 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
     "the agent added before the task started gets its own branch off the task's worktree",
     went && { worktreePath: went.worktreePath, taskId: went.taskId },
   );
-  await startByStatus("Write the privacy policy");
+  await start(POLICY.id);
   const own = await until(() => !byId(POLICY.id)?.unassigned && byId(POLICY.id), 15000);
   check(!!own && !own.role && own.worktreePath && own.worktreePath !== TASK, "and one like no other: a task of its own too", own && { role: own.role, worktreePath: own.worktreePath });
   const rowsLook = await page.evaluate(() => ({ subs: document.querySelectorAll(".kanban .task-row.sub").length, branches: [...document.querySelectorAll(".kanban .task-row")].filter((r) => getComputedStyle(r, "::after").content !== "none").length }));

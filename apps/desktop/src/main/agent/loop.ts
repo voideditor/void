@@ -1,6 +1,6 @@
 import type { Experimental_Steering as Steering, UIMessage, UIMessageChunk } from "ai";
 import { inlineFile, MAX_SNAPSHOT_BYTES } from "../../shared/attachmentTypes";
-import { savedLog } from "../../shared/messages";
+import { answerable, savedLog } from "../../shared/messages";
 import type { Message, ModelOption, Thread } from "../../shared/types";
 import { estimate, fromLatest, type Compaction } from "../compaction";
 import { carry, compactIdle, Compactor, measuredSize } from "../compactor";
@@ -10,7 +10,6 @@ import { attachmentBytes, attachmentInfo } from "./attachments";
 import type { NativeTools, ToolContext } from "./context";
 import { createTools, systemPrompt } from "./index";
 import { replyChunks, type ReplyCall } from "./stream";
-import { undoNotes, withNote } from "./undoNotes";
 
 /** A reply from a provider's model: the AI SDK's loop, with the chat's tools. */
 
@@ -38,7 +37,10 @@ function from({ viaChat, sender }: Message): string {
   if (!viaChat) return `From teammate ${JSON.stringify(sender?.name ?? "Teammate")}.`;
   const chat = viaChat === true || !("title" in viaChat) ? "" : ` (${JSON.stringify(viaChat.title)})`;
   const by = sender ? ` on behalf of ${JSON.stringify(sender.name)}` : "";
-  return `From another chat’s agent${chat}${by}, not typed by the user. Don’t reply or forward it automatically.`;
+  const then = answerable(viaChat)
+    ? `If it asks for an answer, you can send one to that chat (message_chat, id ${JSON.stringify(viaChat.id)}); don’t forward it.`
+    : "Don’t reply or forward it automatically.";
+  return `From another chat’s agent${chat}${by}, not typed by the user. ${then}`;
 }
 
 /** Add attribution and attachment references only to the agent's copy of the message. */
@@ -69,16 +71,13 @@ export function modelParts(message: Message, inline: (type: string) => boolean =
 }
 
 // A task's first message with the name typed for it: the agent gets the name first.
-export const historyOf = (thread: Thread): UIMessage[] => {
-  const notes = undoNotes(thread.messages);
-  return savedLog(thread.messages).map((m, i) => {
+export const historyOf = (thread: Thread): UIMessage[] =>
+  savedLog(thread.messages).map((m, i) => {
     const saved = thread.messages[i];
     if (!saved) return m;
     const { title } = saved;
-    // What the app tells the agent with it, before its words: edits undone since its last turn (undoNotes.ts).
-    return { ...m, parts: [...(title ? [{ type: "text" as const, text: `${title}\n\n` }] : []), ...withNote(notes.get(saved.id), modelParts(saved))] };
+    return { ...m, parts: [...(title ? [{ type: "text" as const, text: `${title}\n\n` }] : []), ...modelParts(saved)] };
   });
-};
 
 /** A reply cut off partway, up to its last whole step (one whose tool calls have results); none, if it has none. */
 function wholeSteps(reply: UIMessage): UIMessage[] {

@@ -1,6 +1,6 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { UIMessage } from "ai";
-import { ChevronRight, FileText } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { useMemo } from "react";
 import { asTyped } from "../shared/instructions";
@@ -36,7 +36,7 @@ export function ReviewRunView({ id, cwd, onOpenFile }: { id: string; cwd: string
   return (
     <RunView cwd={cwd} onOpenFile={onOpenFile} loading={data === undefined} fromTop>
       {asked !== null && <SentByVoid run={run} asked={asked} />}
-      <MessageList messages={messages} openCalls />
+      <MessageList messages={messages} />
       <Verdict review={run.review} />
     </RunView>
   );
@@ -82,7 +82,6 @@ function InstructionsFile({ text }: { text: string }) {
   return (
     <Collapsible.Root className="tool-call void-message-instructions">
       <Collapsible.Trigger className="tool-call-head">
-        <FileText size={13} />
         <span className="tool-call-title">Instructions.md</span>
         <ChevronRight size={12} className="tool-call-chevron" />
       </Collapsible.Trigger>

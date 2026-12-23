@@ -90,21 +90,37 @@ async function spawn(command: string, cwd: string, env: Record<string, string>):
   return proc;
 }
 
-/** Runs a command to completion, or until it times out or `signal` stops it. */
+/** How long a command that's been stopped is waited for: all of it's killed by then (Proc's `stop`), 5 s on. */
+const STOPPED_MS = 6_000;
+
+/**
+ * Runs a command to completion, or until it times out or `signal` stops it. Stopped, it's over soon after, whatever it left
+ * running apart from it (a daemon, in a group of its own) with its output still open.
+ */
 // oxlint-disable-next-line eslint/max-params -- agent/shell.ts (another's, being cut too) calls it so
 export async function run(command: string, cwd: string, timeoutMs: number, signal: AbortSignal, env: Record<string, string> = {}) {
   const proc = await spawn(command, cwd, env);
   let timedOut = false;
+  let waiting: NodeJS.Timeout | undefined;
+  let giveUp = () => {};
+  const givenUp = new Promise<void>((resolve) => {
+    giveUp = resolve;
+  });
+  const stop = () => {
+    proc.stop();
+    waiting ??= setTimeout(giveUp, STOPPED_MS);
+  };
   const timer = setTimeout(() => {
     timedOut = true;
-    proc.stop();
+    stop();
   }, timeoutMs);
-  signal.addEventListener("abort", proc.stop, { once: true });
+  signal.addEventListener("abort", stop, { once: true });
   // Stopped as it was being started: it's stopped now.
-  if (signal.aborted) proc.stop();
-  await proc.done;
+  if (signal.aborted) stop();
+  await Promise.race([proc.done, givenUp]);
   clearTimeout(timer);
-  signal.removeEventListener("abort", proc.stop);
+  clearTimeout(waiting);
+  signal.removeEventListener("abort", stop);
   return { exitCode: proc.exitCode, output: clip(redact({ output: proc.output }, env).output), timedOut };
 }
 

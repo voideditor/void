@@ -4,6 +4,7 @@ import type { Project, ProjectSetup } from "../shared/types";
 import { Dropdown } from "./RightClickMenu";
 import { report } from "./ui/ErrorPopups";
 import { GitHubMark } from "./ui/GitHubMark";
+import { Notice } from "./ui/Notice";
 
 /** A disconnected folder can still be on disk. Only offer Clone when we know the repository. */
 export function SetUp({ project, onSetUp, inTask }: { project: Project; onSetUp: (id: string, how: ProjectSetup, onStart: () => void) => Promise<void>; inTask?: boolean }) {
@@ -22,12 +23,12 @@ export function SetUp({ project, onSetUp, inTask }: { project: Project; onSetUp:
   return (
     <div className={inTask ? "thread-composer set-up" : "new-chat set-up"}>
       <div className="new-chat-box">
-        <div className="notice" role="group" aria-label="Set up">
-          {project.repo ? <GitHubMark size={16} /> : <Folder size={16} />}
-          <div className="notice-words">
-            <p className="notice-title">Folder disconnected</p>
-            <p className="notice-detail">Pick a location for this project.</p>
-          </div>
+        <Notice
+          label="Set up"
+          icon={project.repo ? <GitHubMark /> : <Folder />}
+          title="Folder disconnected"
+          detail="Pick a location for this project."
+        >
           {project.repo ? (
             <div className="split-button">
               <button type="button" className="button primary" disabled={busy} onClick={() => start("clone")}>
@@ -52,7 +53,7 @@ export function SetUp({ project, onSetUp, inTask }: { project: Project; onSetUp:
               Choose folder…
             </button>
           )}
-        </div>
+        </Notice>
       </div>
     </div>
   );

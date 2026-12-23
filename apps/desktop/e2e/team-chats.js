@@ -14,6 +14,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
 const { quiet } = require("./lib/quiet");
+const { flashOf } = require("./lib/flash");
 const WORK = path.join(TMP, "team-chats");
 const HOME = path.join(WORK, "home");
 const DATA = path.join(WORK, "data");
@@ -124,7 +125,9 @@ const SEED = {
 // ---- scratch repo (on GitHub as acme/demo), data dir, gh stand-in
 fs.rmSync(WORK, { recursive: true, force: true });
 for (const dir of [HOME, BIN, MAIN, path.join(DATA, "threads")]) fs.mkdirSync(dir, { recursive: true });
-fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
+// gh's pull requests: Priya's Theme tokens', merged, though her task's still In PR (its Done is set by hand); else none.
+const LISTED = [{ number: 12, title: "Theme tokens", url: TASKS.tokens.pr_url, state: "MERGED", isDraft: false, author: { login: "priya" }, headRefName: "tokens", createdAt: ago(50), mergedAt: ago(26), closedAt: ago(26), isCrossRepository: false }];
+fs.writeFileSync(path.join(BIN, "gh"), `#!/bin/sh\nif [ "$1 $2" = "pr list" ]; then echo '${JSON.stringify(LISTED)}'; else echo '[]'; fi\n`, { mode: 0o755 });
 const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
 fs.writeFileSync(path.join(MAIN, "README.md"), "# Demo\n");
 for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "init"], ["remote", "add", "origin", "git@github.com:acme/demo.git"], ["worktree", "add", "-q", "-b", "work", REPO]]) {
@@ -219,6 +222,11 @@ const threads = () =>
   await showKanban();
   await page.locator('.kanban .task-row[data-title="Add dark mode"]').waitFor({ timeout: 20000 });
   check(true, "signed in to the stand-in cloud: Sam's shared task is on the board");
+  // A teammate's pull request as GitHub lists it, not guessed from their task's status (In PR, not Done: open).
+  const tokensPr = page.locator('.kanban .task-row[data-remote][data-title="Theme tokens"] .row-pr .pr-icon');
+  await tokensPr.and(page.locator(".merged")).waitFor({ timeout: 10000 }).catch(() => {});
+  const tokensIcon = await tokensPr.getAttribute("class", { timeout: 5000 }).catch(() => null);
+  check(/\bmerged\b/.test(tokensIcon ?? ""), "a teammate's pull request shows as GitHub has it: merged, though their task's still In PR", tokensIcon);
   const expand = page.locator('.tree .row-expand[aria-description="demo"]');
   const highlighted = page.locator('.sidebar .row.selected .label, .sidebar-head-label[aria-pressed="true"]');
   const login = page.locator('.project-tasks .row[data-title="Login page"]');
@@ -264,7 +272,7 @@ const threads = () =>
   await login.click({ button: "right" });
   await checkMenu();
   await page.keyboard.press("v");
-  await page.locator('.kanban .task-row[data-remote][data-title="Login page"][data-linked]').waitFor();
+  await flashOf(page, '.kanban .task-row[data-remote][data-title="Login page"]');
   await login.hover();
   await login.getByRole("button", { name: "More", exact: true }).click();
   await checkMenu();
@@ -377,9 +385,11 @@ const threads = () =>
 
   // ---- in a row, as an agent's scan makes them: one quiet line, opened, a line each
   ({ reply } = await ask([tool("list_chats", { who: "others", project: "acme/demo" }), tool("search_chats", { query: "dark mode", who: "others" }), tool("read_chat", { id: CHATS.dark.id })].join("\n")));
+  const scan = await reply.locator(".tool-group-title").textContent();
+  check(scan === "Looked through chats", "in a row, one line saying so", scan);
   await reply.locator(".tool-group-head").click();
   const lines = await reply.locator(".tool-group-body .tool-call-title").allTextContents();
-  check(same(lines, ["Read the team's chats", "Searched the team's chats", "Read a chat"]), "in a row, Ran tools; opened, a line each", lines);
+  check(same(lines, ["Read the team's chats", "Searched the team's chats", "Read a chat"]), "opened, a line each", lines);
   await reply.locator(".tool-group-head").scrollIntoViewIfNeeded();
   await shot("team-calls");
 

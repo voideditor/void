@@ -1,9 +1,8 @@
 import type { FileUIPart } from "ai";
 import { randomUUID } from "node:crypto";
-import { extendPrompt, savedFiles, unansweredPrompt } from "../shared/newChat";
+import { extendPrompt, putBackOf, savedFiles, unansweredPrompt } from "../shared/newChat";
 import type { Message, Steer, Thread } from "../shared/types";
 import { interrupt, replyTo, sendSteers } from "./ai";
-import { changedSince, checkpoint, restore } from "./checkpoints";
 import { noteTeamSend } from "./teamSync";
 import { store } from "./data";
 import { emit, type Handlers } from "./ipc";
@@ -14,9 +13,12 @@ import { loadState, stateChanged } from "./state";
 
 /**
  * Editing a message (docs/design.md, Editing a message) rewinds the chat to before it was sent, then sends it again,
- * edited. If the user asks, restore its worktree's files from its checkpoint (checkpoints.ts) too. Undo edit brings
- * back the chat it replaced and the files as they were before the edit.
+ * edited. Its worktree's files stay as they are: nothing rewinds them. Undo edit brings back the chat it replaced. A chat's
+ * messages are reset to now (resetChat), not edited; an edit made before stays undoable.
  */
+
+/** The user's own, typed in the chat's box: what a reset takes back to the box with its message, still queued. */
+const own = (s: Steer) => !s.app && !s.inboxId && !s.viaChat && !s.fromAgent;
 
 /** Where the user's message `id` is in the chat; an error, if it's gone. */
 function placeOf(thread: Thread, id: string): number {
@@ -81,16 +83,59 @@ export async function revisePrompt(threadId: string, id: string, next?: Steer): 
   return changed;
 }
 
-export const editHandlers: Pick<Handlers, "editChanged" | "editMessage" | "undoEdit" | "recallMessage"> = {
-  recallMessage: async (threadId, id) => (await revisePrompt(threadId, id)) ? loadState() : null,
-  editChanged: async (threadId, messageId) => {
-    const thread = await store.need(threadId);
-    const sent = messageAt(thread, messageId).checkpoint;
-    return !!sent && !!thread.worktreePath && (await changedSince(thread.worktreePath, sent).catch(() => false));
+export const editHandlers: Pick<Handlers, "editMessage" | "undoEdit" | "recallMessage" | "resetChat" | "undoReset"> = {
+  // The user's call, Dec 23: "removes everything below Message you reset, puts the message you reset in the main box ... and has
+  // undo reset button somewhere"; "should not affect files just messages".
+  resetChat: async (threadId, messageId, undoable = true) => {
+    messageAt(await store.need(threadId), messageId);
+    // A reply going stopped first, as Stop would; what's queued kept here, the user's own going back to the box below. Undo
+    // reset brings its turn back as Stop would have left it, stopped by the user (Resume there).
+    const stopping = replies.has(threadId);
+    await interrupt(threadId, true);
+    const taken = await store.update(threadId, (saved) => {
+      const at = placeOf(saved, messageId);
+      const message = saved.messages[at];
+      if (!message) throw new Error("That message is gone.");
+      const steers = saved.steers ?? [];
+      const queued = steers.filter(own);
+      const stopped = saved.stopped ?? (stopping ? { at: Date.now(), by: "you" as const } : undefined);
+      // Stop's has no Undo reset (the user's call, Dec 23: "if stop button resets it it shouldn't say undo reset").
+      if (undoable) saved.reset = { previous: saved.messages.slice(at), at, ...(saved.agentSession && { agentSession: saved.agentSession }), ...(stopped && { stopped }) };
+      else delete saved.reset;
+      saved.messages = saved.messages.slice(0, at);
+      if (queued.length < steers.length) saved.steers = steers.filter((s) => !own(s));
+      else delete saved.steers;
+      // Its agent's conversation has what's taken out: the next turn starts one afresh, the chat so far quoted (cli-agents/reply.ts).
+      delete saved.agentSession;
+      delete saved.stopped;
+      saved.updatedAt = Date.now();
+      return { message, queued };
+    });
+    failed.delete(threadId);
+    emit("chat:saved", threadId);
+    stateChanged();
+    return { state: await loadState(), ...putBackOf(taken.message, taken.queued) };
   },
-  editMessage: async (threadId, messageId, { text: typed, files: attached }, files) => {
+  undoReset: async (threadId) => {
+    await interrupt(threadId, true);
+    await store.update(threadId, (saved) => {
+      const made = saved.reset;
+      if (!made || saved.messages.length !== made.at) throw new Error("There's no reset to undo: the chat's gone on since.");
+      saved.messages = [...saved.messages, ...made.previous];
+      if (made.agentSession) saved.agentSession = made.agentSession;
+      if (made.stopped) saved.stopped = made.stopped;
+      delete saved.reset;
+      saved.updatedAt = Date.now();
+    });
+    failed.delete(threadId);
+    emit("chat:saved", threadId);
+    stateChanged();
+    return loadState();
+  },
+  recallMessage: async (threadId, id) => (await revisePrompt(threadId, id)) ? loadState() : null,
+  editMessage: async (threadId, messageId, { text: typed, files: attached }) => {
     const sender = await currentSender();
-    // Turned away before anything's stopped or put back: words or files, files as any sent are.
+    // Turned away before anything's stopped: words or files, files as any sent are.
     const original = await store.need(threadId);
     edited(messageAt(original, messageId), typed, attached);
     const id = randomUUID();
@@ -98,15 +143,10 @@ export const editHandlers: Pick<Handlers, "editChanged" | "editMessage" | "undoE
     await interrupt(threadId, true);
     const thread = await store.need(threadId);
     const old = messageAt(thread, messageId);
-    const worktree = thread.worktreePath;
-    const back = files && worktree && old.checkpoint ? old.checkpoint : null;
-    // The files as they are, for Undo edit, before they're put back as they were when it was sent.
-    const before = back && worktree ? await checkpoint(worktree, threadId) : null;
-    if (back && worktree) await restore(worktree, back);
-    const message: Message = { ...edited(old, typed, attached), id, role: "user", createdAt: Date.now(), ...(sender && { sender }), ...(old.title && { title: old.title }), ...(back && { checkpoint: back }) };
+    const message: Message = { ...edited(old, typed, attached), id, role: "user", createdAt: Date.now(), ...(sender && { sender }), ...(old.title && { title: old.title }) };
     await store.update(threadId, (saved) => {
       const at = placeOf(saved, messageId);
-      message.edit = { previous: saved.messages.slice(at), ...(before && { files: before }) };
+      message.edit = { previous: saved.messages.slice(at) };
       saved.messages = [...saved.messages.slice(0, at), message];
       saved.updatedAt = message.createdAt;
       noteTeamSend(saved, message);
@@ -119,7 +159,6 @@ export const editHandlers: Pick<Handlers, "editChanged" | "editMessage" | "undoE
     const thread = await store.need(threadId);
     const made = messageAt(thread, messageId).edit;
     if (!made) throw new Error("There's no edit to undo.");
-    if (made.files && thread.worktreePath) await restore(thread.worktreePath, made.files);
     await store.update(threadId, (saved) => {
       saved.messages = [...saved.messages.slice(0, placeOf(saved, messageId)), ...made.previous];
     });

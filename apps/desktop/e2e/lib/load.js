@@ -25,6 +25,14 @@ async function watch(app, page, cdp) {
         return original.call(this, file, args, ...rest);
       };
     }
+    // The times it lists every chat, as each read of its state does: a count too.
+    const files = process.getBuiltinModule("node:fs/promises");
+    const { readdir } = files;
+    globalThis.chatLists = 0;
+    files.readdir = function (dir, ...rest) {
+      if (/[\\/]threads$/.test(String(dir))) globalThis.chatLists++;
+      return readdir.call(this, dir, ...rest);
+    };
   });
   await page.evaluate(() => {
     window.longTasks = [];
@@ -47,6 +55,13 @@ async function watch(app, page, cdp) {
         const byCommand = {};
         for (const c of all) byCommand[c] = (byCommand[c] ?? 0) + 1;
         return { count: all.length, top: Object.entries(byCommand).sort((a, b) => b[1] - a[1]).slice(0, 5) };
+      }),
+    /** How many times it listed every chat. */
+    chatLists: () =>
+      app.evaluate(() => {
+        const n = globalThis.chatLists;
+        globalThis.chatLists = 0;
+        return n;
       }),
     /** The page's long tasks (50ms or more of its main thread): how many, the longest, all together. */
     longTasks: () =>

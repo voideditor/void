@@ -196,7 +196,7 @@ for (let b = 0; b < 12; b++) {
     if (spawnedAtMost !== undefined) check(started.count <= spawnedAtMost, `${what}: ${started.count} processes started (at most ${spawnedAtMost})`, started);
   };
 
-  // ---- the task opened from its board: its column opens on its changes, drawn
+  // ---- the task opened from its board, its column hidden; then its column's button, and Changes chosen in its new tab: drawn
   const selected = (kind) => [...document.querySelectorAll(".side-tab.selected")].some((t) => t.dataset.sideTab === kind);
   const DRAWN = {
     changes: ".review .changed-file .diff",
@@ -212,11 +212,17 @@ for (let b = 0; b < 12; b++) {
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("mono")') }).click();
   await page.locator('.kanban .task-row[data-title="Side load"]').waitFor();
   await idle();
-  // Its Changes there at once; drawn once git's read them, which takes as long as the disk does (noted, not timed).
   await spawned();
+  const pageShown = (title) => document.querySelector(".page-title .bar-title")?.textContent === title && !!document.querySelector(".thread");
+  const opened = await timed(await clickOn(page.locator('.kanban .task-row[data-title="Side load"]')), pageShown, "Side load");
+  within("a task opened", [opened], SHOWN);
+  await (await clickOn(page.locator('.panel-toggles button[aria-label="Side panel"]')))();
+  await page.locator(".side-body .side-new-option").first().waitFor();
+  await idle();
+  // Its Changes there at once; drawn once git's read them, which takes as long as the disk does (noted, not timed).
   const clicked = Date.now();
-  const opened = await timed(await clickOn(page.locator('.kanban .task-row[data-title="Side load"]')), drawn, ["changes", ".review"]);
-  within("a task opened, its Changes beside it", [opened], SHOWN);
+  const chosen = await timed(await clickOn(page.locator('.side-new-option:has-text("Changes")')), drawn, ["changes", ".review"]);
+  within("its Changes, chosen in a new tab beside it", [chosen], SHOWN);
   await page.waitForFunction(drawn, ["changes", DRAWN.changes], { timeout: 120000, polling: 100 });
   noted("its Changes drawn, 1500 files changed and 500 new read (git's time, as the disk is)", `${Date.now() - clicked}ms`);
   const reading = await spawned();

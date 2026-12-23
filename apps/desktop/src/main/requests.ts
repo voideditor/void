@@ -1,4 +1,5 @@
-import { answersTaken, replyTaken, type Approval, type EnvRequest, type KeyScope, type MessagePermission, type PluginRequest, type QuestionRequest, type RequestAnswer, type TextRequest, type UserRequest } from "../shared/types";
+import { PUT_AWAY_BY_A_MESSAGE } from "../shared/newChat";
+import { answersTaken, type Approval, type EnvRequest, type KeyScope, type MessagePermission, type PluginRequest, type QuestionRequest, type RequestAnswer, type UserRequest } from "../shared/types";
 
 const pending = new Map<string, { request: UserRequest; resolve: (answer: RequestAnswer) => void }>();
 
@@ -9,27 +10,30 @@ const ALLOW: Record<string, string> = {
   bash: "Allow a command",
   run_in_terminal: "Allow a command",
   start_preview: "Allow a command",
+  read_file: "Allow reading a file",
+  grep: "Allow a search",
+  glob: "Allow a search",
   write_file: "Allow a file change",
   edit_file: "Allow a file change",
   str_replace_based_edit_tool: "Allow a file change",
   browser_upload: "Allow an upload",
+  browser_open: "Allow opening a file",
+  browser_navigate: "Allow opening a file",
 };
 
-/** A request in a few words, as its notification says it: a text question, what it waits for. */
-export function requestLabel(request: { kind: "approval"; tool: string } | MessagePermission | PluginRequest | QuestionRequest | TextRequest | { kind: "env"; name: string }): string {
+/** A request in a few words, as its notification says it: one question, what it asks, whichever tool asked it. */
+export function requestLabel(request: { kind: "approval"; tool: string } | MessagePermission | PluginRequest | QuestionRequest | { kind: "env"; name: string }): string {
   switch (request.kind) {
-    case "text":
-      return request.what;
     case "approval":
       return ALLOW[request.tool] ?? "Allow a tool";
     case "env":
       return `Enter ${request.name}`;
     case "message":
-      return `Send a message to ${request.by}’s agent`;
+      return request.by ? `Send a message to ${request.by}’s agent` : `Send a message to ${request.title}`;
     case "plugin":
       return `Connect ${request.server.title}?`;
     case "questions":
-      return request.questions.length === 1 ? "Answer a question" : "Answer questions";
+      return request.questions.length === 1 ? (request.questions[0]?.question ?? "Answer a question") : "Answer questions";
   }
 }
 
@@ -74,8 +78,6 @@ function taken(request: UserRequest, answer: RequestAnswer): RequestAnswer {
     case "plugin":
     case "message":
       return answer === true;
-    case "text":
-      return replyTaken(answer);
     case "questions":
       return answersTaken(request.questions, answer);
   }
@@ -86,11 +88,18 @@ export function answerRequest(id: string, answer: RequestAnswer): void {
   waiting?.resolve(taken(waiting.request, answer));
 }
 
-/** Capture questions, message drafts and plugin proposals waiting when the user sent a chat message. Release them once that message is saved. */
-export function questionsAtSend(threadId: string): () => void {
-  const questions = [...pending.values()].filter(({ request }) => request.threadId === threadId && (request.kind === "questions" || request.kind === "text" || request.kind === "message" || request.kind === "plugin"));
-  return () => {
-    for (const question of questions) question.resolve(null);
+/**
+ * Capture questions, message drafts and plugin proposals waiting when the user sent a chat message (`asked`, whether any were).
+ * Release them once that message is saved (`skip`): skipped, but with false (Skip's is null), so an agent that asked is told
+ * they wrote instead.
+ */
+export function questionsAtSend(threadId: string): { asked: boolean; skip: () => void } {
+  const questions = [...pending.values()].filter(({ request }) => request.threadId === threadId && PUT_AWAY_BY_A_MESSAGE.has(request.kind));
+  return {
+    asked: questions.length > 0,
+    skip: () => {
+      for (const question of questions) question.resolve(false);
+    },
   };
 }
 

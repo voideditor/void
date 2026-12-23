@@ -1,8 +1,8 @@
 import { isAside, type Thread, type ThreadHead, type ThreadInfo, type Worktree } from "../shared/types";
 import { store } from "./data";
-import { createWorktree, git, hasCommit, renameBranch, worktreesOf } from "./git";
+import { createWorktree, git, hasCommit, renameBranch, slowGit, worktreesOf } from "./git";
 import { forgetPullRequests, repoPullRequests } from "./github";
-import { branchName } from "./messages";
+import { branchName } from "../shared/newChat";
 import { liveProject, shownWorktrees } from "./state";
 import { defaultBranchOf, fetchMergeBranch, worktreeChanged } from "./status";
 
@@ -16,12 +16,13 @@ import { defaultBranchOf, fetchMergeBranch, worktreeChanged } from "./status";
  */
 
 /** A task's own new branch, off the chosen branch's commit or the checkout's HEAD. Without either (a plain folder), the folder itself. */
-export async function newWorktree(repo: string, name: string, baseBranch?: string): Promise<Worktree> {
+export async function newWorktree(repo: string, name: string, baseBranch?: string, chatId?: string): Promise<Worktree> {
   const head = await hasCommit(repo);
   if (head || baseBranch !== undefined) {
     const start = baseBranch === undefined ? {} : { base: await fetchMergeBranch(repo, baseBranch, "new-task") };
     // The copy-on-write tool needs a source HEAD even when starting from another branch.
-    return createWorktree(repo, branchName(name), await store.worktreesFolder(), { ...start, mode: head ? await store.worktreeMode() : "git" });
+    // A new task's on the branch its chat's named from its first frame (`chatId`'s: shared/newChat.ts branchName).
+    return createWorktree(repo, branchName(name, chatId), await store.worktreesFolder(), { ...start, mode: head ? await store.worktreeMode() : "git" });
   }
   const worktree = (await worktreesOf(repo)).worktrees.find((w) => w.isMain);
   if (!worktree) throw new Error("Worktree not found.");
@@ -107,7 +108,7 @@ async function pastMerged(thread: Thread): Promise<void> {
   const moveOn = async (w: Worktree & { branch: string }, from: string) => {
     const name = await freeName(repo, w.branch);
     // What's not committed goes along, as switching branches takes it.
-    await git(w.path, "switch", "--quiet", "-c", name, from);
+    await slowGit(w.path, "switch", "--quiet", "-c", name, from);
     layout.pastBranches[w.path] = [...(layout.pastBranches[w.path] ?? []), w.branch];
     worktreeChanged(w.path);
     return name;

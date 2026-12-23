@@ -1,7 +1,7 @@
 import type { FileUIPart } from "ai";
 import { randomUUID } from "node:crypto";
 import { appOutput } from "../shared/messages";
-import { localInput, orderedSteers, queueSteer, userMessage } from "../shared/newChat";
+import { queueSteer, userMessage } from "../shared/newChat";
 import type { Message, Steer, Thread } from "../shared/types";
 import { store } from "./data";
 import { emit } from "./ipc";
@@ -11,8 +11,8 @@ import { noteTeamSend } from "./teamSync";
 
 /**
  * Steering a reply (docs/design.md, Steering a reply): what the user sends a chat while its reply goes waits, in order, as its
- * steers (Thread.steers), till the reply takes them in (takeSteers); each then the user's
- * message, by the steer's ID. What's left as the reply ends is sent then, all at once (ai.ts).
+ * steers (Thread.steers), each a message of its own, never joined: the user's in their queues (Steer.queue), sent as their
+ * queue goes; another's taken in at the reply's next step (takeSteers). What's left as the reply ends is sent then (ai.ts).
  */
 
 /** A steer of what was typed, and its files (as data URLs only). */
@@ -80,30 +80,83 @@ export async function addSteer(threadId: string, steer: Steer): Promise<boolean>
   return queued;
 }
 
-/** A steer taken back: it, unless it's been taken in (or sent) meanwhile. */
-export const takeBack = (threadId: string, id: string): Promise<Steer | null> =>
-  store.update(threadId, (thread) => {
-    const steer = thread.steers?.find((s) => s.id === id && localInput(s)) ?? null;
-    if (steer) keep(thread, (thread.steers ?? []).filter((s) => s !== steer));
-    return steer;
-  });
+/**
+ * Which waiting steers a take sends (Steer.queue): at a reply's step (`mid`), another's alone, the user's queues waiting; as a
+ * reply interrupted for the send-now queue ends (`interrupted`), all but the later ones; else all, the send-now ones first.
+ */
+export type Take = "all" | "mid" | "interrupted";
 
-/** Only the steers the user dragged change order. */
-export const reorder = (threadId: string, ids: string[]): Promise<void> =>
-  store.update(threadId, (thread) => {
-    if (thread.steers) keep(thread, orderedSteers(thread.steers, ids));
-  });
+function taking(steers: Steer[], take: Take): Steer[] {
+  const picked = steers.filter((s) => take === "all" || (take === "mid" ? !s.queue : s.queue !== "later"));
+  return [...picked.filter((s) => s.queue !== "later"), ...picked.filter((s) => s.queue === "later")];
+}
 
-/** Drain pending entries. During a reply include messages saved directly since its previous read. */
-export async function takeSteers(threadId: string, from?: number): Promise<Message[]> {
+/** Drain pending entries (`take`, which). During a reply include messages saved directly since its previous read. */
+export async function takeSteers(threadId: string, from?: number, take: Take = "all"): Promise<Message[]> {
   const saved = await store.whole(threadId);
   if (!saved?.steers) return from === undefined || !saved || saved.messages.length <= from ? [] : structuredClone(saved.messages.slice(from));
   const sent = await store.update(threadId, (thread) => {
-    const drained = appendSteers(thread);
+    const drained = appendSteers(thread, taking(thread.steers ?? [], take));
     return from === undefined ? drained : thread.messages.slice(from);
   }).catch(() => []);
   if (sent.length > 0) emit("state:changed");
   return sent;
+}
+
+/**
+ * How long the send-now queue waits after its newest message before it goes (the user's calls, Dec 23: "waits 5 secnods since
+ * last message was sent before sending all the messages in the send-now queue", then "make queue time 10s not 5 For
+ * everything"; "the 5 second counter tthing shouldnt be visible to user"). The checks' (e2e, --mock-ai): none, the queue
+ * sent at once, as an interrupt did, but where one asks for a wait of its own (--queue-wait=<ms>).
+ */
+const NOW_WAIT = Number(process.argv.find((a) => a.startsWith("--queue-wait="))?.slice("--queue-wait=".length) ?? (process.argv.includes("--mock-ai") ? 0 : 10_000));
+const nowWaits = new Map<string, ReturnType<typeof setTimeout>>();
+
+/** The send-now queue's wait begun again, from now; over, `go` (threads.ts flushNow). */
+export function waitToSendNow(threadId: string, go: (threadId: string) => void): void {
+  clearTimeout(nowWaits.get(threadId));
+  nowWaits.set(threadId, setTimeout(() => {
+    nowWaits.delete(threadId);
+    go(threadId);
+  }, NOW_WAIT));
+}
+
+/** The user's own, typed in this chat's box: not a teammate's, an agent's or the app's. */
+const own = (s: Steer) => !s.app && !s.inboxId && !s.viaChat && !s.fromAgent;
+
+/** The user's own queued messages (`ids`) out of the queues, as they were typed, for the input box (the page's edit and ×). */
+export async function takeBack(threadId: string, ids: string[]): Promise<Steer[]> {
+  const wanted = new Set(ids);
+  const back = await store.update(threadId, (thread) => {
+    const all = thread.steers ?? [];
+    const mine = all.filter((s) => wanted.has(s.id) && own(s));
+    const rest = all.filter((s) => !mine.includes(s));
+    if (rest.length > 0) thread.steers = rest;
+    else delete thread.steers;
+    return mine;
+  }).catch(() => []);
+  if (back.length > 0) emit("state:changed");
+  return back;
+}
+
+/** The user's own queued messages (`ids`) into the send-now queue, being sent with it at once (the page's send): one change. */
+export async function sendNext(threadId: string, ids: string[]): Promise<void> {
+  const wanted = new Set(ids);
+  await store.update(threadId, (thread) => {
+    if (thread.steers) thread.steers = thread.steers.map((s) => (wanted.has(s.id) && own(s) ? { ...s, queue: "now", sending: true } : s));
+  }).catch(() => {});
+}
+
+/** The send-now queue being sent (Steer.sending), shown sent from now: whether there's any of it. */
+export async function sendingNow(threadId: string): Promise<boolean> {
+  const any = await store.update(threadId, (thread) => {
+    const steers = thread.steers ?? [];
+    const now = steers.filter((s) => s.queue === "now");
+    if (now.some((s) => !s.sending)) thread.steers = steers.map((s) => (s.queue === "now" ? { ...s, sending: true } : s));
+    return now.length > 0;
+  }).catch(() => false);
+  if (any) emit("state:changed");
+  return any;
 }
 
 /** Only the final draft save can interleave assistant parts with these new messages. Until then, a cursor
@@ -111,7 +164,7 @@ export async function takeSteers(threadId: string, from?: number): Promise<Messa
 export function inputsAfter(thread: Thread) {
   let from = thread.messages.length;
   return async () => {
-    const arrived = await takeSteers(thread.id, from);
+    const arrived = await takeSteers(thread.id, from, "mid");
     from += arrived.length;
     return arrived.filter((m) => m.role === "user" && (!m.app || m.steered));
   };
@@ -135,22 +188,20 @@ export function needsFollowUp(thread: Thread, reply: Going, from: number, steere
   return !after.some((m) => m.viaChat || m.fromAgent) || after.some((m) => m.steered && !m.viaChat && !m.app);
 }
 
-function keep(thread: Thread, steers: Steer[]): void {
-  if (steers.length > 0) thread.steers = steers;
-  else delete thread.steers;
-}
-
-/** Keep older pending messages ahead of a direct send, even during startup. */
+/** Keep older pending messages ahead of a direct send, even during startup. Those of `steers` sent; the rest left waiting. */
 export function appendSteers(thread: Thread, steers = thread.steers): Message[] {
-  if (!steers) return [];
+  if (!steers?.length) return [];
   const now = Date.now();
-  const sent = steers.map(({ text, files, ...source }) => {
+  // Its queue and whether it was being sent are the steer's, not the message's.
+  const sent = steers.map(({ text, files, queue: _queue, sending: _sending, ...source }) => {
     const message: Message = { ...userMessage({ ...source, typed: text, files: files ?? [], createdAt: now }), steered: true };
     thread.messages.push(message);
     if (!source.app) noteTeamSend(thread, message);
     return message;
   });
-  delete thread.steers;
+  const rest = (thread.steers ?? []).filter((s) => !steers.includes(s));
+  if (rest.length > 0) thread.steers = rest;
+  else delete thread.steers;
   if (sent.length > 0) thread.updatedAt = now;
   return sent;
 }

@@ -1,35 +1,45 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { useStickToBottom, type StickToBottomInstance } from "use-stick-to-bottom";
 import { useShown } from "./kept";
 import { scrolledQuietly, scrollQuietly, stopsWith } from "./scroll";
 
-/** Only an idle chat left at its end tracks that end through layout changes. A live reply can grow within one row. */
-export interface ChatPosition { top: number; rows?: number | undefined }
+/**
+ * Where a chat was left (`end`: at its bottom). Only an idle chat left at its end tracks that end through layout changes. A
+ * live reply can grow within one row.
+ */
+export interface ChatPosition { top: number; rows?: number | undefined; end?: boolean }
 export const InitialChatTop = createContext<ChatPosition | undefined>(undefined);
 
 export function readingTop(scroll: HTMLElement, saved?: ChatPosition): number | undefined {
-  if (saved?.rows !== undefined && saved.rows === scroll.querySelector(".messages-inner")?.childElementCount) return undefined;
-  return saved?.top;
+  if (!saved || (saved.rows !== undefined && saved.rows === scroll.querySelector(".messages-inner")?.childElementCount)) return undefined;
+  // Left at its bottom, with a New line now (set as it was put away, newMark.tsx): back at its bottom still, but not past the
+  // line, which stays in sight. Else where it was left.
+  const line = saved.end ? scroll.querySelector<HTMLElement>(".divider.new") : null;
+  if (!line) return saved.top;
+  const lineTop = line.getBoundingClientRect().top - scroll.getBoundingClientRect().top + scroll.scrollTop;
+  return Math.max(saved.top, Math.min(scroll.scrollHeight - scroll.clientHeight, lineTop));
 }
 
 /**
  * The chat's scrolling box's way to stop keeping it at its bottom (the library's), for a message gone to in it (scroll.ts
  * stopFollowing); again once it's `hidden` no more, as a view's box is only there once it's first shown.
  */
-function useStops({ scrollRef, state, stopScroll, scrollToBottom }: StickToBottomInstance, hidden: boolean) {
+function useStops({ scrollRef, state, stopScroll, scrollToBottom }: StickToBottomInstance, hidden: boolean, followed: RefObject<number>) {
   useEffect(() => {
     const scroll = scrollRef.current;
     if (!scroll || hidden) return;
     stopsWith(scroll, stopScroll);
-    // Check before the disclosure grows. Afterwards the new gap looks just like a user scrolling up.
+    // Check before the disclosure grows. Afterwards the new gap looks just like a user scrolling up; so does what a chat kept at
+    // its bottom has grown since it was last followed (a reply streaming in, followed in the next frame or once the mouse is up).
     const toggle = (event: MouseEvent) => {
       if (!clickedDisclosure(event)) return;
-      if (state.targetScrollTop - scroll.scrollTop > 1) stopScroll();
+      const unseen = state.isAtBottom ? Math.max(0, scroll.scrollHeight - followed.current) : 0;
+      if (state.targetScrollTop - unseen - scroll.scrollTop > 1) stopScroll();
       else if (!state.isAtBottom) void scrollToBottom("instant");
     };
     scroll.addEventListener("click", toggle, true);
     return () => scroll.removeEventListener("click", toggle, true);
-  }, [scrollRef, hidden, state, stopScroll, scrollToBottom]);
+  }, [scrollRef, hidden, state, stopScroll, scrollToBottom, followed]);
 }
 
 /**
@@ -47,7 +57,9 @@ export function useChatScroll(ready: boolean, fromTop = false) {
   const initial = useRef(savedTop);
   const stick = useStickToBottom({ initial: "instant", resize: "instant" });
   const { scrollRef, contentRef: stickTo, state, stopScroll, scrollToBottom } = stick;
-  useStops(stick, hidden);
+  /** How tall the chat was as it was last followed: its observer's last look, but while it waits on a mouse button. */
+  const followed = useRef(0);
+  useStops(stick, hidden, followed);
   const opened = useRef(false);
   const follow = useRef<ResizeObserver | null>(null);
   const content = useRef<HTMLElement | null>(null);
@@ -73,6 +85,7 @@ export function useChatScroll(ready: boolean, fromTop = false) {
     follow.current ??= new ResizeObserver(() => {
       const scroll = scrollRef.current;
       if (!scroll || selecting(scroll)) return;
+      followed.current = scroll.scrollHeight;
       // At its bottom, or past where the library keeps it (a pixel short of the end), which it would scroll back to.
       if (state.isAtBottom || scroll.scrollTop > state.targetScrollTop) scrollQuietly(scroll, state);
     });

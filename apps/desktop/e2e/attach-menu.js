@@ -83,11 +83,6 @@ async function check(app) {
   fs.writeFileSync(file, "Changed later");
   await input.fill("Review these files\nand let me know");
   await shot("stacked");
-  await page.locator('.composer-more[aria-label="Expand"]').click();
-  await page.locator(".composer-title").waitFor();
-  await shot("expanded");
-  await page.locator('.composer-more[aria-label="Collapse"]').click();
-  await page.locator(".composer-title").waitFor({ state: "detached" });
   await input.press("Enter");
   await page.locator(".thread-composer textarea").waitFor();
   const savedFiles = () => savedChats(data).flatMap((chat) => chat.messages.flatMap((m) => m.parts ?? [])).filter((p) => p.type === "file");

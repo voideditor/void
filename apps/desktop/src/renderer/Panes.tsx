@@ -7,13 +7,12 @@ import { api } from "./api";
 import { isAttachment } from "./attachmentFiles";
 import { BrowserView } from "./BrowserView";
 import { CiView, ciQuery } from "./CiView";
-import { readChanges } from "./changesFirst";
-import { DiffView } from "./DiffView";
+import { DiffView, readChanges } from "./DiffView";
 import { FilesView } from "./FilesView";
 import { FindBar, FindPlace, useFind, type FindScope } from "./find/FindBar";
 import { KeptViews } from "./kept";
-import { prsQuery, PullRequestView } from "./PullRequestView";
-import { filesQuery, openWhenRead, queryClient, useProjectStatus } from "./queries";
+import { PullRequestView } from "./PullRequestView";
+import { filesQuery, openWhenRead, prsQuery, queryClient, useProjectStatus } from "./queries";
 import { RunningTab } from "./RunningTab";
 import type { SideActions } from "./shellActions";
 import type { Column, KeptTabs } from "./SideChats";
@@ -115,14 +114,14 @@ function SideBody({ tab, find, at: { column, cwd, projectId, actions, owner }, c
  * What a tab kept as it was left shows (isKept), for its column (`at`): its changes, files, pull request, CI or Running.
  * What it opens or picks goes to its own column, wherever the user is by then.
  */
-function keptView(tab: KeptTab, { column, cwd, projectId, actions, owner, runs }: Column): ReactNode {
+function keptView(tab: KeptTab, { column, cwd, projectId, actions, owner, turn, runs }: Column): ReactNode {
   const update = (change: (panes: Panes) => Panes) => actions.update(change, column);
   const open = (file: string, change: (panes: Panes) => Panes) => openWhenRead(queryClient, file, () => update(change), cwd);
   switch (tab.kind) {
     case "changes":
       return (
         cwd !== null && (
-          <DiffView key={cwd} cwd={cwd} projectId={projectId} asked={tab.commit && tab.at !== undefined ? { commit: tab.commit, at: tab.at, file: tab.file, label: tab.label } : undefined} onEdit={(file, line) => open(file, (p) => openFile(p, file, line))} onOpenPr={(url) => update((p) => openSide(p, "pr", url))} />
+          <DiffView key={cwd} cwd={cwd} projectId={projectId} asked={tab.at !== undefined && (tab.commit || tab.file) ? { commit: tab.commit, at: tab.at, turn: tab.turn, file: tab.file } : undefined} latest={turn} onEdit={(file, line) => open(file, (p) => openFile(p, file, line))} onOpenPr={(url) => update((p) => openSide(p, "pr", url))} />
         )
       );
     case "ci":
@@ -141,7 +140,7 @@ function keptView(tab: KeptTab, { column, cwd, projectId, actions, owner, runs }
     case "pr":
       return <PullRequestView key={tab.key} url={tab.url} part={tab.part} projectId={projectId} onChoose={(url) => update((p) => choosePullRequest(p, tab.key, url))} onPart={(part) => update((p) => pickPrPart(p, tab.key, part))} />;
     case "running":
-      return <RunningTab owner={owner} runs={runs} pick={tab.pick} cwd={cwd} onPick={(pick) => update((p) => openRunning(p, pick))} onOpenBot={actions.openBot} onOpenFile={(file, line) => open(file, (p) => openFile(p, file, line))} />;
+      return <RunningTab owner={owner} runs={runs} pick={tab.pick} cwd={cwd} onPick={(pick) => update((p) => openRunning(p, pick))} onOpenFile={(file, line) => open(file, (p) => openFile(p, file, line))} />;
   }
 }
 

@@ -1,5 +1,6 @@
 // Drive the ordinary command approval card with a stand-in agent and a recording runner. No command reaches a shell.
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
 const path = require("node:path");
 const { test } = require("node:test");
 const { folderless } = require("./lib/folderless");
@@ -17,7 +18,7 @@ const credited = "git -c trailer.co-authored-by.ifExists=addIfDifferent commit -
 const executed = commands.map((command) => command.replace(/^git commit/, credited));
 
 async function start(t) {
-  const { app, page, errors } = await folderless(t);
+  const { app, page, errors, data } = await folderless(t);
   const agent = await app.evaluateHandle(({ app, BrowserWindow }, commands) => {
     BrowserWindow.getAllWindows()[0].setSize(1200, 860);
     const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
@@ -62,7 +63,9 @@ async function start(t) {
   const card = page.locator(".messages:not([hidden]) .messages-inner > .asks");
   const approval = async (command) => {
     await card.getByText("Run " + command, { exact: true }).waitFor();
-    assert.deepEqual(await card.getByRole("button").allTextContents(), ["Allow", "Deny"]);
+    // What answers it at the box's right, its main one last (the user's call, Dec 22: "skip/select on right in that row"); one
+    // thing waiting, no ‹ 1 of N ›.
+    assert.deepEqual(await card.getByRole("button").allTextContents(), ["Deny", "Allow"]);
     const { requests } = await page.evaluate(() => window.api.getState());
     assert.equal(requests.length, 1);
     const [request] = requests;
@@ -79,8 +82,15 @@ async function start(t) {
     assert.deepEqual(errors, []);
     return seen;
   };
-  return { app, agent, card, page, approval, finished };
+  return { app, agent, card, page, approval, finished, data };
 }
+
+test("A chat waiting on an approval as Void quits is the user's to allow, not kept to go on by itself", async (t) => {
+  const { app, approval, data } = await start(t);
+  await approval(executed[0]);
+  await app.close();
+  assert.equal(fs.existsSync(path.join(data, "resume-after-quit.json")), false);
+});
 
 test("Full access releases a waiting commit and credits subsequent commits without another question", async (t) => {
   const { agent, page, approval, finished } = await start(t);

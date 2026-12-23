@@ -5,8 +5,6 @@ import { LineCounts } from "./LineCounts";
 import type { Lines } from "./toolLines";
 import { MenuOn } from "./RightClickMenu";
 
-const PREVIEWS = 3;
-
 /** Only use bytes the tool returned. A path or web address alone may no longer show what the agent saw. */
 function image(data: unknown, mediaType: unknown, filename: string): FileUIPart[] {
   if (typeof data !== "string" || !data || typeof mediaType !== "string" || !mediaType.startsWith("image/")) return [];
@@ -40,23 +38,28 @@ export function imagesOf(output: Record<string, unknown>): FileUIPart[] {
 /** Each call shows its own images but opens the whole run, in call order. */
 export type Pictures = { gallery: FileUIPart[]; start: number; count: number };
 
-/** At the right of a call or run: the lines it changed (toolLines.ts), then its pictures. */
-export function ToolImages({ lines, ...pictures }: Pictures & { lines: Lines | null }) {
-  if (!lines && !pictures.count) return null;
+/**
+ * In a call's or run's line, after its words and before its caret: the lines it changed (toolLines.ts), in its fold button
+ * (the user's call, Dec 22: "put after the ran tools thing instead of right aligning it", and in the line).
+ */
+export const ToolLines = ({ lines }: { lines: Lines | null }) => lines && <LineCounts className="tool-lines" lines={lines} />;
+
+/** Under a call's or run's line, outside its fold button: its pictures, on a row of their own at the left. */
+export function ToolImages(pictures: Pictures) {
+  if (pictures.count === 0) return null;
   return (
     <div className="tool-aside">
-      {lines && <LineCounts lines={lines} />}
       <Thumbnails {...pictures} />
     </div>
   );
 }
 
+/** Each of them, never a +N in place of some: they've the row under the line to themselves (the user's call, Dec 23: "don't say +1 etc just show them all since we have the space"). */
 function Thumbnails({ gallery, start, count }: Pictures) {
   if (!count) return null;
-  const more = count - PREVIEWS;
   return (
     <div className="tool-images">
-      {gallery.slice(start, start + Math.min(count, PREVIEWS)).map((file, i) => (
+      {gallery.slice(start, start + count).map((file, i) => (
         <MenuOn key={i} entries={() => imageMenu(file)}>
           <button
             type="button"
@@ -69,17 +72,6 @@ function Thumbnails({ gallery, start, count }: Pictures) {
           </button>
         </MenuOn>
       ))}
-      {more > 0 && (
-        <button
-          type="button"
-          className="tool-images-more"
-          aria-haspopup="dialog"
-          aria-label={`View ${more} more ${more === 1 ? "image" : "images"}`}
-          onClick={(e) => viewFrom(gallery, e.currentTarget, start + PREVIEWS)}
-        >
-          +{more}
-        </button>
-      )}
     </div>
   );
 }

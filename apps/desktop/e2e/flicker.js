@@ -15,7 +15,9 @@
 // chat doesn't move for it. A chat keeping to its bottom does so in every frame, without macOS's
 // scrollbar showing, as it does for a script's scroll. In light and dark, at a few widths, with the
 // column beside the chat open and closed (each tab's own, and each chat's outside one: opened in each task's own chat's and
-// one agent's, the other agents' kept closed, so tabs shown one after another have theirs open and closed).
+// one agent's, the other agents' kept closed, so tabs shown one after another have theirs open and closed). A browser tab's page,
+// a native view drawn over the window, beside a chat of 400 messages: shown only once the frame with its box is drawn, hidden
+// only once the one without it is, as chats, the Kanban, the column's tabs and the column itself are shown and hidden.
 // Its parts, in turn: PARTS. Run alone, it goes through all of them in one app; given one (e2e/run.js runs each apart, at
 // once: --parts lists them), just that one, on a world and app of its own, first left as the parts before it leave what it
 // relies on (its size and theme, the column beside the chat, a terminal started at another width).
@@ -56,6 +58,7 @@ const PARTS = [
   "900, dark: the column's tabs",
   "1600, light, no side column",
   "1600, light, no side column: long chats",
+  "the browser's page",
   "what's made",
 ];
 if (process.argv[2] === "--parts") {
@@ -138,7 +141,8 @@ const NONE = "No project";
 let calls = 0;
 const call = (name, input, output) => ({ type: `tool-${name}`, toolCallId: `c${++calls}`, state: "output-available", input, output });
 const links = [{ url: "https://example.com/a", title: "Example A" }, { url: "https://example.com/b", title: "Example B" }];
-// A reply: text, three commands in a row (one line, "Ran tools"), a web search (whose results open), text.
+// A reply: text, three calls in a row (one line, "Ran npm, read app.ts, searched for total"), a web search (whose results
+// open), text.
 const reply = (i) => [
   { type: "step-start" },
   { type: "text", text: `Looking into part ${i}.` },
@@ -246,6 +250,8 @@ function installRecorder() {
       // Whether it shows no words at all; a terminal, whether it's drawn to the width it's shown at.
       sideBlank: view ? !view.textContent.trim() : null,
       sideFits: view?.classList.contains("terminal-view") ? view.querySelector(".xterm-screen").getBoundingClientRect().width <= view.getBoundingClientRect().width : null,
+      // The box a browser tab's page is drawn over (a native view, not the page's: the browser's part checks it against each frame).
+      web: rect(document.querySelector(".browser-viewport[data-page]")),
       // The Kanban's box, what's typed and the other agents' chats on the board.
       page: page ? `${[...page.querySelectorAll(".pill .pill-label")].map((p) => p.textContent).join(" · ")} "${page.querySelector("textarea")?.value}" ${kanban?.querySelectorAll(".new-chat-agent").length ?? 0}` : null,
       // What's being made's page (a project's), there at once, quiet until it's made: its title.
@@ -266,11 +272,15 @@ function installRecorder() {
   document.body.appendChild(probe);
   let on = false;
   let frames = [];
+  /** When each frame was laid out, on the clock the main process keeps too. */
+  let times = [];
   const tick = () => {
     if (!on) return;
     const observer = new ResizeObserver(() => {
       observer.disconnect();
-      if (on) frames.push(sample());
+      if (!on) return;
+      frames.push(sample());
+      times.push(performance.timeOrigin + performance.now());
     });
     observer.observe(probe);
     requestAnimationFrame(tick);
@@ -278,6 +288,7 @@ function installRecorder() {
   window.flicker = {
     start() {
       frames = [];
+      times = [];
       on = true;
       requestAnimationFrame(tick);
     },
@@ -286,6 +297,7 @@ function installRecorder() {
       return frames.map((f) => JSON.parse(f));
     },
     last: () => frames.length ? JSON.parse(frames.at(-1)) : null,
+    times: () => times,
     /**
      * An app's chat is shown: its task's page, titled `task` (its first chat's title), and over it its tab `view` (an agent's:
      * `agent:` and its key), or with none given, no agent's (its task's own chat's).
@@ -475,7 +487,10 @@ function installRecorder() {
     const at = frames.findIndex((f) => JSON.stringify(f) !== first);
     const after = at > 0 ? frames.slice(at) : [];
     const odd = after.filter((f) => strip(f) !== strip(frames.at(-1)));
-    check(after.length > 0 && odd.length === 0, `${what}: no frame in between`, short(odd.length ? [frames[0], ...odd, frames.at(-1)] : frames.slice(-1)));
+    // Where the first odd frame isn't as the last: the short form leaves most of a frame out.
+    const last = frames.at(-1);
+    const differ = odd.length ? Object.keys(odd[0]).filter((k) => !changing.includes(k) && JSON.stringify(odd[0][k]) !== JSON.stringify(last[k])).map((k) => `${k}: ${JSON.stringify(odd[0][k])} → ${JSON.stringify(last[k])}`) : [];
+    check(after.length > 0 && odd.length === 0, `${what}: no frame in between`, odd.length ? [...differ, ...short([frames[0], ...odd, last])] : short(frames.slice(-1)));
     check(after.every((f) => f.gap === null || f.gap <= 1), `${what}: at its bottom in every frame`, short(after.filter((f) => f.gap > 1)));
     check(noBar(bars), `${what}: no scrollbar shows`, bars);
     return after;
@@ -686,9 +701,9 @@ function installRecorder() {
   };
 
   /**
-   * Each tab's column, and each chat's outside one, starts hidden (a task's with changes opens with them beside it, as they're
-   * read); a task's page has its board panel at the chat's right. The column opened on a lone new tab, or hidden, in each task's
-   * own chat the passes show, and in Alpha two; the other agents' kept hidden (theirs are their own).
+   * Each tab's column, and each chat's outside one, starts hidden, its changes or not; a task's page has its board panel at
+   * the chat's right. The column opened on a lone new tab, or hidden, in each task's own chat the passes show, and in Alpha
+   * two; the other agents' kept hidden (theirs are their own).
    */
   let othersClosed = false;
   const columns = async (opened) => {
@@ -696,27 +711,15 @@ function installRecorder() {
     const pressed = async () => (await button.getAttribute("aria-pressed")) === "true";
     for (const title of ["Alpha one", "Alpha two", "Beta chat", "Docs chat", "Heavy one", "Delta one", "Notes chat", "Notes two", "Loose chat"]) {
       await open(title);
-      // Shown by its button first, unless its changes have opened it already: once it's been changed, its changes don't open it
-      // after (changesFirst.ts), whenever they're read. Clicked again if they opened it just as it was clicked (hiding it).
-      for (let tries = 0; tries < 5 && !(await pressed()); tries++) {
-        await button.click();
-        await sleep(200);
-      }
-      await page.locator(".side .side-tab").first().waitFor();
-      // Close Changes if it opened with the chat, then reopen the column on a new tab.
-      const changes = page.locator('.side .side-tab[data-side-tab="changes"]');
-      if ((await changes.count()) > 0) {
-        await changes.hover();
-        await changes.locator(".side-tab-close").click();
-        await button.click();
-      }
+      // Shown by its button, on a new tab.
+      if (!(await pressed())) await button.click();
       await page.waitForFunction(() => document.querySelectorAll(".side .side-tab").length === 1 && !!document.querySelector(".side .side-tab.selected[data-side-tab=new]"));
       if (!opened) await button.click();
       await page.waitForFunction((opened) => (opened ? document.querySelectorAll(".side .side-tab").length === 1 && !!document.querySelector(".side .side-tab.selected[data-side-tab=new]") : !document.querySelector(".side .side-tab")), opened);
     }
     if (othersClosed) return;
     othersClosed = true;
-    // Their worktrees have no changes: their columns stay hidden as they start.
+    // Their columns stay hidden as they start.
     for (const title of ["Beta short", "Fix agent", "Heavy two", "Delta two", "Doomed 1", "Doomed 2", "Doomed 3"]) {
       await open(title);
       if (await pressed()) await button.click();
@@ -741,15 +744,16 @@ function installRecorder() {
     await resize(1200, 650);
     await open("Beta chat");
     const todos = ["Read the docs", "Update the app", "Run the tests"].map((content, i) => ({ content, status: ["completed", "in_progress", "pending"][i] }));
-    // Keep a group of calls running until the tab is back, then let it advance without adding any lines.
-    const hold = (name) => `bash {"command":"for i in {1..600}; do [ -f ../${name} ] && break; sleep 0.05; done"}`;
-    // The plan comes after the quick command, so the first Running tools we see with it is the held one.
-    // Give the mock a thinking interval between the two held calls (providers/mock.ts).
+    // Keep a group of calls running until the tab is back, then let it advance without adding any lines. Each says it's begun
+    // (../holding-<name>), so what's checked waits on it.
+    const hold = (name) => `bash {"command":"touch ../holding-${name}; for i in {1..600}; do [ -f ../${name} ] && break; sleep 0.05; done"}`;
+    // The plan comes after the quick command (Running echo), so the first Running touch we see with it is the held one (each
+    // held call's program is touch). Give the mock a thinking interval between the two held calls (providers/mock.ts).
     const prompt = [`/tool bash {"command":"echo one"}`, `/tool todo_write ${JSON.stringify({ todos })}`, `/tool ${hold("next")}`, `/tool@1000 ${hold("finish")}`, `/tool bash {"command":"echo w{1..700}"}`];
     await page.fill(".composer textarea", prompt.join("\n"));
     await page.press(".composer textarea", "Enter");
     await page.locator(".chat-plan .todo-step.in_progress").waitFor();
-    await page.locator('.tool-group-title:text-is("Running tools")').waitFor();
+    await page.locator('.tool-group-title:text-is("Running touch")').waitFor();
     const away = await show("leave a running tab with a plan", () => agentTab("Beta short").click(), shown("Beta short"));
     // Replay the switch with one old frame planted after the new tab painted.
     const reversal = between([away[0], away.at(-1), away[0], away.at(-1)]);
@@ -759,25 +763,28 @@ function installRecorder() {
       await backToMain();
       // Release the first call only once its frame was recorded, even on a busy Mac.
       const recorded = (tool) => page.waitForFunction((name) => window.flicker.last()?.tool === name, tool);
-      await recorded("Running tools");
+      await recorded("Running touch");
       fs.writeFileSync(path.join(WORK, "next"), "");
-      await recorded("Ran tools");
-      await recorded("Running tools");
+      // The next call comes after a second's thinking (the mock's /tool@1000), on the same line.
+      while (!fs.existsSync(path.join(WORK, "holding-finish"))) await sleep(50);
+      await recorded("Running touch");
     }, shown("Beta chat"), ["tool", "thinking"]);
     const states = tools.map((f) => `${f.tool}${f.thinking ? " Thinking" : ""}`).filter((s, i, all) => s !== all[i - 1]);
-    check(states.join(" / ") === "Running tools / Ran tools Thinking / Running tools", "Thinking shows between grouped calls, not while a tool runs", states);
+    check(states.join(" / ") === "Running touch", "the run's one line names its call between its calls too: Thinking never splits off it", states);
     fs.writeFileSync(path.join(WORK, "finish"), "");
     await page.locator(".messages-inner > .reply").last().getByText("Tool result").waitFor();
     await agentTab("Beta short").click();
     // More room while away: the new bottom is above the old one. That isn't the user scrolling up.
     await resize(1200);
     await page.waitForFunction(() => window.innerHeight === 800);
+    // Its reply's one line may change as the result streams in, naming each call as it goes at most once a second (the
+    // user's call, Dec 22), as the check above lets it: not the switch's doing.
     const stream = await arrive("⌃Tab back while the result streams above the plan", async () => {
       await shortcut("Tab", "control");
       await page.waitForFunction(...shown("Beta chat"));
       const height = await page.locator(".messages:not([hidden])").evaluate((el) => el.scrollHeight);
       await page.waitForFunction((h) => document.querySelector(".messages:not([hidden])").scrollHeight > h, height);
-    }, shown("Beta chat"), ["content", "top", "gap"]);
+    }, shown("Beta chat"), ["content", "top", "gap", "tool", "thinking"]);
     check([...tools, ...stream].every((f) => f.plan && f.buttons.includes("Stop")), "the open plan and Stop show from the first frame");
     await page.click('.composer button[aria-label="Stop"]');
     await page.waitForFunction(() => !document.querySelector('button[aria-label="Stop"]'));
@@ -795,13 +802,22 @@ function installRecorder() {
       const { frames } = await record(() => sleep(500), () => true);
       check(frames.length > 10 && frames.every((f) => f.gap <= 1), "while a reply streams, every frame shows the chat at its bottom", short(frames.filter((f) => f.gap > 1)));
       check(noBar([await scrollbar()]), "while a reply streams: no scrollbar shows");
-      // It moves as the reply streams: clicked where it is.
+      // It moves as the reply streams: clicked where it is, as the reply's just grown, before the chat follows it (the next frame).
       await page.evaluate(() => {
         document.querySelector("[data-clicked]")?.removeAttribute("data-clicked");
         [...document.querySelectorAll(".messages-inner > .reply")].at(-1).querySelector(".tool-group-head").setAttribute("data-clicked", "");
       });
       const opening = await record(
-        () => page.evaluate(() => document.querySelector("[data-clicked]").click()),
+        () => page.evaluate(() => new Promise((clicked) => {
+          const messages = document.querySelector(".messages:not([hidden])");
+          let height = messages.scrollHeight;
+          const grown = new MutationObserver(() => {
+            if (messages.scrollHeight <= height) return void (height = messages.scrollHeight);
+            grown.disconnect();
+            clicked(document.querySelector("[data-clicked]").click());
+          });
+          grown.observe(messages.querySelector(".messages-inner"), { childList: true, subtree: true, characterData: true });
+        })),
         () => document.querySelector("[data-clicked]").getAttribute("aria-expanded") === "true",
       );
       const at = opening.frames.findIndex((f) => f.open !== opening.frames[0].open);
@@ -866,6 +882,91 @@ function installRecorder() {
     await heavy("1600, light, no side column");
   }
 
+  // ---- a browser tab's page beside a chat of 400 messages. It's a native view, drawn over the window the moment it's told,
+  // while the window's frames take as long as they take to lay out and paint: so each change to it is checked against them.
+  if (part("the browser's page")) {
+    await resize(1200);
+    await open("Heavy two");
+    const column = page.locator('.panel-toggles button[aria-label="Side panel"]');
+    if ((await column.getAttribute("aria-pressed")) !== "true") await column.click();
+    await openByHand(page);
+    await page.locator('.side-new-option:has-text("Browser")').click();
+    const file = path.join(WORK, "page.html");
+    fs.writeFileSync(file, '<!doctype html><title>Green page</title><body style="background:#00cf60">');
+    await page.fill(".browser-address", `file://${file}`);
+    await page.press(".browser-address", "Enter");
+    await page.locator(".side-tab", { hasText: "Green page" }).waitFor();
+    // Its view, each time it's shown, moved or hidden: when, on the clock the window's frames are timed by, and how it's left.
+    const view = () => app.evaluate(({ BrowserWindow }) => {
+      const child = BrowserWindow.getAllWindows()[0].contentView.children.find((c) => c.webContents);
+      const b = child.getBounds();
+      return { visible: child.getVisible(), bounds: [b.x, b.y, b.width, b.height].join(" ") };
+    });
+    await app.evaluate(({ WebContentsView }) => {
+      globalThis.nativeLog = [];
+      for (const name of ["setVisible", "setBounds"]) {
+        const original = WebContentsView.prototype[name];
+        WebContentsView.prototype[name] = function (...args) {
+          const result = original.apply(this, args);
+          const b = this.getBounds();
+          globalThis.nativeLog.push({ at: performance.timeOrigin + performance.now(), visible: this.getVisible(), bounds: [b.x, b.y, b.width, b.height].join(" ") });
+          return result;
+        };
+      }
+    });
+    for (const end = Date.now() + 5000; !(await view()).visible && Date.now() < end; ) await sleep(25);
+    /** How long after its frame the page may follow: three frames at 60 Hz (it waits for the next to start). */
+    const LATE = 50;
+    /** A frame's box and the view's bounds are the same, but for rounding. */
+    const near = (box, bounds) => !!box && !!bounds && box.split(" ").every((v, i) => Math.abs(Number(v) - Number(bounds.split(" ")[i])) <= 1);
+    /**
+     * `act`, checked as `show` checks it; and each change to the page's view against the window's frames, the last laid out
+     * before it: shown, or moved, only over one drawn with its box there; hidden only once one's drawn without it; either within
+     * LATE of the first such frame, or three frames on a slow computer (a long frame laid out again at once not counted). Left
+     * shown over the last frame's box, or hidden with none.
+     */
+    const browserPage = async (what, act, isShown) => {
+      let was = await view();
+      await app.evaluate(() => (globalThis.nativeLog.length = 0));
+      const frames = await show(what, act, isShown);
+      const times = await page.evaluate(() => window.flicker.times());
+      const log = await app.evaluate(() => globalThis.nativeLog);
+      const bad = [];
+      for (const now of log) {
+        if (now.visible === was.visible && (!now.visible || now.bounds === was.bounds)) continue;
+        const at = times.findLastIndex((t) => t < now.at);
+        const first = now.visible ? frames.findIndex((f) => near(f.web, now.bounds)) : frames.findIndex((f) => !near(f.web, was.bounds));
+        const drawn = at >= 0 && first >= 0 && at >= first && (now.visible ? near(frames[at].web, now.bounds) : !near(frames[at].web, was.bounds));
+        const late = first >= 0 ? Math.round(now.at - times[first]) : null;
+        // Frames drawn since: those laid out apart (a long frame's laid out again within a millisecond or two).
+        const since = times.slice(first + 1, at + 1).filter((t, i, all) => t - (all[i - 1] ?? times[first]) > 4).length;
+        if (!drawn || (late > LATE && since > 3)) bad.push({ [now.visible ? `shown at ${now.bounds}` : "hidden"]: `${at < 0 ? "before any frame" : `after frame ${at} (${frames[at].web ?? "no box"})`}, its box ${now.visible ? "first drawn" : "first gone"} in frame ${first}, ${late} ms and ${since} frames after it` });
+        was = now;
+      }
+      check(bad.length === 0, `${what}: the page shows over its box once it's drawn, and goes as it does`, bad);
+      const last = frames.at(-1), end = await view();
+      check(last.web ? end.visible && near(last.web, end.bounds) : !end.visible, `${what}: the page ends ${last.web ? "over its box" : "hidden"}`, { box: last.web, view: end });
+    };
+    const shownWith = (kind) => [([row, view, kind]) => window.flicker.shows(row, view) && !!document.querySelector(`.side-tab.selected[data-side-tab="${kind}"]`), [...AGENTS["Heavy two"], kind]];
+    const withPage = shownWith("browser");
+    await browserPage("the browser's page: its task's own chat of 400 messages (Main agent), from the agent's beside it", await click(tabButton("Main agent")), shown("Heavy one"));
+    await browserPage("the browser's page: the agent's tab again, its chat of 400 messages", await click(agentTab("Heavy two")), withPage);
+    await browserPage("the browser's page: Back, from the chat beside it: its project's Kanban", await click(back), kanban());
+    await browserPage("the browser's page: its task's row, from the Kanban", await click(row("Heavy one")), shown("Heavy one"));
+    await browserPage("the browser's page: its agent's tab, from its task's chat", await click(agentTab("Heavy two")), withPage);
+    await browserPage("the browser's page: a new tab beside it (+)", await click(page.locator('.side-tabs button[aria-label="New tab"]')), shownWith("new"));
+    await browserPage("the browser's page: its tab again", await click(page.locator('.side-tab[data-side-tab="browser"] .side-tab-main')), withPage);
+    await browserPage("the browser's page: the column hidden", await click(column), () => !document.querySelector(".side"));
+    await browserPage("the browser's page: the column shown again", await click(column), withPage);
+    // Left as it was: its tab closed, the column hidden.
+    await page.locator('.side-tab[data-side-tab="browser"]').hover();
+    await page.locator('.side-tab[data-side-tab="browser"] .side-tab-close').click();
+    await page.waitForFunction(() => !document.querySelector('.side-tab[data-side-tab="browser"]'));
+    await column.click();
+    await page.waitForFunction(() => !document.querySelector(".side"));
+    await resize(1600);
+  }
+
   // ---- the column beside the chat open again: Refresh, what's made, the worktree shown archived and deleted
   if (part("what's made")) {
     // On its own, as wide as the 1600 pass leaves it.
@@ -910,9 +1011,10 @@ function installRecorder() {
         answered("Make the first page"),
         [...streaming, "said", "buttons", "placeholder"],
       );
+      // Its box's words (the user's call, Dec 22): Send a message, and while it replies, that ⌘↩ queues one.
       check(
-        after.every((f) => f.placeholder === (f.buttons.split(",").includes("Stop") ? "Steer" : "Reply")),
-        "the new chat offers Steer while replying, then Reply, in step with the send button",
+        after.every((f) => f.placeholder === (f.buttons.split(",").includes("Stop") ? "Send a message, ⌘↩ adds to queue" : "Send a message")),
+        "the new chat says ⌘↩ queues while replying, then Send a message, in step with the send button",
         [...new Set(after.map((f) => `${f.buttons}: ${f.placeholder}`))],
       );
       const [first] = after;
@@ -937,44 +1039,45 @@ function installRecorder() {
   const early = !saved().some((t) => t.title === "Make the second page");
   await page.fill(".chat-place .thread-composer textarea", "Add a footer");
   await page.press(".chat-place .thread-composer textarea", "Enter");
-  // Both sends precede the first reply. They now share one bubble, with exactly one newline between them.
-  const joined = "Make the second page\nAdd a footer";
-  await page.waitForFunction(...answered(joined));
+  // Both sends precede the first reply. Each is a message of its own, never joined (the user's call, Dec 23); the reply
+  // answers the last.
+  await page.waitForFunction(() => {
+    const chat = document.querySelector(".messages:not([hidden])");
+    const sent = [...(chat?.querySelectorAll(".user-message:not(.steer) .message-text") ?? [])].map((m) => m.textContent);
+    return sent.join("|") === "Make the second page|Add a footer" && [...chat.querySelectorAll(".reply .markdown")].at(-1)?.textContent.includes("Add a footer") &&
+      !document.querySelector('.chat-place button[aria-label="Stop"]');
+  });
   {
     const messages = saved().find((t) => t.title === "Make the second page")?.messages ?? [];
     const told = messages.filter((m) => m.role === "user").map((m) => m.text);
     const errors = await page.locator(".error-popup").allInnerTexts();
     check(
-      early && told.length === 1 && told[0] === joined && messages.some((m) => m.role === "assistant") && errors.length === 0,
-      "a message sent while making the chat joins its unanswered prompt and gets a reply, with no error",
+      early && told.join("|") === "Make the second page|Add a footer" && messages.some((m) => m.role === "assistant") && errors.length === 0,
+      "a message sent while making the chat is a message of its own after its prompt, never joined, and gets a reply, with no error",
       { sentBeforeSaved: early, told, errors },
     );
   }
 
   // + on that task, and ⌘T: each its agent's tab and its chat at once, as they'll be saved.
   const agentShown = (n) => [(n) => document.querySelector(".main-header .main-tab-item.selected .label")?.textContent === `Agent ${n}` && !!document.querySelector(".chat-place .thread-composer"), n];
+  // Its reply's activity line gone (.reply-left: fading out, then its row closing, a moment after the reply ends).
+  await page.locator(".reply-left").waitFor({ state: "detached" });
   await show("+, on a task: its agent's tab and chat at once", await click(page.locator('.main-header button[aria-label="New agent"]')), agentShown(1));
   await show("⌘T, on a task: another agent's tab and chat at once", () => shortcut("T", "meta"), agentShown(2));
 
-  // A review bot made (Review bot picked in the board's box, ↩): its page at once, no frame in between.
+  // A review bot made (its board's Bots' +, Write my own; its onboarding's first pages read before): once the onboarding has
+  // closed, its page at once, no frame in between.
   await (await click(projectRow("demo")))();
   await page.waitForFunction(...newPage("main", null));
-  await page.fill(".new-chat .composer textarea", "Plan the launch");
-  await page.locator('.new-chat .composer-actions > [aria-label="Makes"]').click();
-  await page.locator(".select-menu .menu-item", { hasText: "Review bot" }).click();
-  await page.locator(".select-menu").waitFor({ state: "detached" });
-  await sleep(300);
+  await page.evaluate(() => localStorage.setItem("bot-onboarding-seen", "1"));
+  await page.locator(".kanban .new-bot").click();
+  await page.locator(".onboard-own").waitFor();
   await show(
-    "Review bot, ↩ in the board's box: a review bot made, its page",
-    () => page.press(".new-chat .composer textarea", "Enter"),
-    [() => document.querySelector(".bot-page .page-title .bar-title")?.textContent === "Bot: Plan the launch", null],
+    "Bots' +, Write my own: a review bot made, its page",
+    await click(page.locator(".onboard-own")),
+    [() => document.querySelector(".bot-page .page-title .bar-title")?.textContent === "Bot: New bot", null],
     { bottom: false },
   );
-  // Its few words (under 5): its page opened on its onboarding, a dialog over everything (bot-page.js), which a click off
-  // it only closes; closed (Escape) before going on.
-  await page.locator(".onboard").waitFor();
-  await page.keyboard.press("Escape");
-  await page.locator(".onboard").waitFor({ state: "detached" });
   // A worktree picked in the Kanban's box (its project's Kanban, from its row; the Kanban stays): one with another agent's chats
   // to go on with, then one without.
   await (await click(projectRow("demo")))();

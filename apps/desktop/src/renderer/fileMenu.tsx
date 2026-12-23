@@ -2,10 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { api } from "./api";
 import { showError } from "./ui/ErrorPopups";
-import type { MenuEntry } from "./RightClickMenu";
-
-/** Its place's key in a menu, 1 to 9 (none past 9). */
-const numbered = (i: number): { key?: string } => (i < 9 ? { key: String(i + 1) } : {});
+import { numbered, type MenuEntry } from "./RightClickMenu";
 
 /**
  * A menu's Open in, for a file or a folder: the editors installed, then Finder (a folder opened there, a file shown in its

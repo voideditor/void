@@ -112,7 +112,7 @@ fs.writeFileSync(path.join(claudeDir, `${randomUUID()}.jsonl`), lines.map((e) =>
       const inner = document.querySelector(".messages-inner");
       return JSON.stringify({
         tab: document.querySelector(".main-header .main-tab-item.selected .label")?.textContent,
-        view: document.querySelector(".agent-continue") ? "agent" : document.querySelector(".thread") ? "thread" : document.querySelector(".new-chat") ? "new" : "?",
+        view: document.querySelector(".thread") ? "thread" : document.querySelector(".new-chat") ? "new" : "?",
         first: inner?.querySelector(".message")?.textContent?.slice(0, 30),
         count: inner?.querySelectorAll(".message, .reply").length,
         top: msgs ? Math.round(msgs.scrollTop) : null,

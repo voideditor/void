@@ -126,6 +126,13 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const field = page.locator(".thread-composer textarea:visible");
   await field.fill("keep this");
   await branch.click();
+  // Its menu open, its tooltip stays, at its right, pointed at or not (the user's call, Dec 22: "it's important information").
+  await page.mouse.move(0, 0);
+  const held = await until(() => branch.evaluate((pill) => {
+    const tip = document.querySelector(".tooltip");
+    return tip && document.querySelector(".command-list") ? { text: tip.textContent.trim(), right: tip.getBoundingClientRect().left >= pill.getBoundingClientRect().right } : null;
+  }));
+  check(held?.text === "Asks your agent to switch" && held.right, "its menu open: its tooltip at its right, pointed at or not", held);
   await page.getByRole("option", { name: "Switch to fix-totals" }).click();
   const said = (m) => m.role === "user" && m.text === "Switch to the fix-totals branch";
   const sent = await until(() => file("threads", `${checkout}.json`).messages.filter(said).length);

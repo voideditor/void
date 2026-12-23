@@ -7,6 +7,7 @@ import type { FileUIPart } from "ai";
 import { userMessage } from "../shared/newChat";
 import { listed } from "../shared/threadInfo";
 import { NO_PROJECT, type ChatMessages, type FolderSetting, type Holding, type Thread, type ThreadInfo } from "../shared/types";
+import { labelsFrom, type Label } from "../shared/labels";
 import { defaultWorktreeMode, type WorktreeMode } from "../shared/worktreeMode";
 import { migrateMessages } from "./migrateMessages";
 import { oneAtATime, serialized } from "./layout";
@@ -146,6 +147,15 @@ export class Store {
     return writeJson(this.file("projects.json"), projects);
   }
 
+  /** The labels sessions can be put under (Label), in the order made: one in a color no longer offered, in another (labelsFrom). */
+  async labels(): Promise<Label[]> {
+    return labelsFrom(await readJson<unknown>(this.file("labels.json")));
+  }
+
+  saveLabels(labels: Label[]): Promise<void> {
+    return writeJson(this.file("labels.json"), labels);
+  }
+
   /** Every thread, as listed (without its messages: `thread` or `whole` reads them), as kept: not to be changed in place. */
   async threads(): Promise<ThreadInfo[]> {
     const names = (await readdir(this.file("threads")).catch(orNone([]))).filter((name) => name.endsWith(".json"));
@@ -167,6 +177,11 @@ export class Store {
     const making = this.making.get(id);
     if (making) await making;
     return isThreadId(id) ? this.read(`${id}.json`) : null;
+  }
+
+  /** Whether a thread's saved, by its file alone, not read; one that can't be looked at is taken to be. */
+  async has(id: string): Promise<boolean> {
+    return isThreadId(id) && stat(this.file("threads", `${id}.json`)).then(() => true, (err: unknown) => !missing(err));
   }
 
   /** The thread `id` is being made till `saved` settles: reading, changing or deleting it till then waits for it. */

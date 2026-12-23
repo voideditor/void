@@ -1,7 +1,7 @@
 import clsx from "clsx";
-import { AppWindow, Check, Copy, Play } from "lucide-react";
-import { cloneElement, createContext, isValidElement, memo, useContext, useEffect, useMemo, useReducer, useState, type ComponentProps, type ReactElement, type ReactNode } from "react";
-import ReactMarkdown, { defaultUrlTransform, type Components, type ExtraProps } from "react-markdown";
+import { AppWindow, ArrowUpRight, Check, Copy, Play } from "lucide-react";
+import { cloneElement, createContext, Fragment, isValidElement, memo, useContext, useEffect, useMemo, useReducer, useState, type ComponentProps, type ReactElement, type ReactNode } from "react";
+import ReactMarkdown, { defaultUrlTransform, type Components, type ExtraProps, type UrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { linkedChat, linkedPreview } from "../shared/chatLinks";
 import { api, platform } from "./api";
@@ -9,14 +9,18 @@ import type * as CodeHighlight from "./codeHighlight";
 import { decoded, FileLink, parseFileRef, useFileLinks } from "./fileLinks";
 import { Tip } from "./Tip";
 import { useAppState } from "./queries";
+import { crumbsOf, taskOf } from "./chatCrumbs";
 import { tabNameOf } from "./shell";
 import { CrumbSeparator } from "./ui/CrumbSeparator";
 import { showError } from "./ui/ErrorPopups";
 import "./Markdown.css";
 
 const remarkPlugins = [remarkGfm];
-// Links to the app's own chats and previews kept as they are (see Anchor), the rest as react-markdown keeps them.
-const urlTransform = (url: string) => (linkedChat(url) || linkedPreview(url) ? url : defaultUrlTransform(url));
+/** An image that's in the reply itself, which shows: nothing's read for it. */
+const DATA_IMAGE = /^data:image\//i;
+// Links to the app's own chats and previews kept as they are (see Anchor), and an image's own data (Img), the rest as
+// react-markdown keeps them.
+const urlTransform: UrlTransform = (url, key) => (linkedChat(url) || linkedPreview(url) || (key === "src" && DATA_IMAGE.test(url)) ? url : defaultUrlTransform(url));
 // The languages a command in the user's terminal is in: on Windows, it's PowerShell.
 const SHELLS = new Set(platform === "win32" ? ["powershell", "pwsh", "ps1", "ps", "console"] : ["bash", "sh", "shell", "zsh", "console"]);
 
@@ -111,11 +115,19 @@ function Code({ children, node: _node, ...props }: ComponentProps<"code"> & Extr
   return typeof children === "string" && !children.includes("\n") ? <FileOf path={children} plain={code}>{code}</FileOf> : code;
 }
 
+/** Inside a reply's link: an image there is its words alone, in that link (a link in a link, or in a button, is none). */
+const InLink = createContext(false);
+
+/** A reply's link (LinkTo), with what's in it. */
+function Anchor(props: ComponentProps<"a"> & ExtraProps) {
+  return <InLink.Provider value><LinkTo {...props} /></InLink.Provider>;
+}
+
 /**
  * To a chat of the app's (a task's agent's, say), opened as its row would be; to a preview an agent made, its page opened
  * beside the chat; to a file the worktree has; or to the web.
  */
-function Anchor({ children, href, node: _node, ...props }: ComponentProps<"a"> & ExtraProps) {
+function LinkTo({ children, href, node: _node, ...props }: ComponentProps<"a"> & ExtraProps) {
   const chat = href ? linkedChat(href) : null;
   const preview = href ? linkedPreview(href) : null;
   if (preview) return <PreviewLink chat={preview.chat} id={preview.id}>{children}</PreviewLink>;
@@ -124,25 +136,54 @@ function Anchor({ children, href, node: _node, ...props }: ComponentProps<"a"> &
   return <ChatLink chat={chat}>{children}</ChatLink>;
 }
 
+/**
+ * A reply's image (docs/design.md, Link): shown if it's in the reply itself (data:); any other is never loaded, but a link to
+ * it, by its words (else its address). The app's page is a file, so `//host/x.png` would be read from another computer,
+ * which Windows sends the user's login to; and its policy (index.html, img-src) shows no web image.
+ */
+function Img({ src, alt, node: _node }: ComponentProps<"img"> & ExtraProps) {
+  const inLink = useContext(InLink);
+  if (src && DATA_IMAGE.test(src)) return <img src={src} alt={alt} />;
+  return src && !inLink ? <LinkTo href={src}>{alt || src}</LinkTo> : alt;
+}
+
 /** An agent's name as its tab on its task's page has it (Agent 1, 2…), if it's one of a task's agents here. */
 function useTabName(chat: string): string | null {
   const state = useAppState();
   return state ? tabNameOf(state, chat) : null;
 }
 
+/**
+ * Where a chat is, whole (crumbsOf), if it's away: in another task than the chat the link's in (ChatOf), or the link's in
+ * none; null if it's in the same one, or this computer doesn't have it.
+ */
+export function useAway(chat: string | undefined): string[] | null {
+  const here = useContext(ChatOf);
+  const state = useAppState();
+  return useMemo(() => {
+    const there = state && chat ? taskOf(state, chat) : null;
+    return state && chat && there && (!here || taskOf(state, here) !== there) ? crumbsOf(state, chat) : null;
+  }, [state, here, chat]);
+}
+
 /** A link to a chat (docs/design.md, Link): an agent's named as its tab is (Agent 1…), any other's by its words; clicked, it opens. */
 function ChatLink({ chat, children }: { chat: string; children: ReactNode }) {
   const tab = useTabName(chat);
-  return <ChatButton chat={chat}>{tab ?? children}</ChatButton>;
+  return <ChatButton chat={chat} away={useAway(chat)}>{tab ?? children}</ChatButton>;
 }
 
-/** A link in a reply or a message between sessions. */
-export function ChatButton({ chat, children, cut = false }: { chat: WindowEventMap["void:open-chat"]["detail"]; children: ReactNode; cut?: boolean }) {
+/**
+ * A link in a reply or a message between sessions: an arrow after its words (ArrowUpRight), as every link to a chat has (the
+ * user's call, Dec 22). `away`, where its chat is, whole, if it's in another task: that on hover, crumb › crumb.
+ */
+export function ChatButton({ chat, children, cut = false, away = null }: { chat: WindowEventMap["void:open-chat"]["detail"]; children: ReactNode; cut?: boolean; away?: readonly string[] | null | undefined }) {
   const button = (
-    <button type="button" className={clsx("chat-link link", cut && "label")} onClick={() => window.dispatchEvent(new CustomEvent("void:open-chat", { detail: chat }))}>
-      {children}
+    <button type="button" className={clsx("chat-link link", cut && "cut")} onClick={() => window.dispatchEvent(new CustomEvent("void:open-chat", { detail: chat }))}>
+      {cut ? <span className="label">{children}</span> : children}
+      <ArrowUpRight size={12} className="away" aria-hidden />
     </button>
   );
+  if (away) return <Tip label={away.map((crumb, i) => <Fragment key={i}>{i > 0 && <CrumbSeparator />}<bdi>{crumb}</bdi></Fragment>)}>{button}</Tip>;
   return cut ? <Tip label={children} cut>{button}</Tip> : button;
 }
 
@@ -176,7 +217,7 @@ function PreviewLink({ chat, id, children }: { chat: string; id: string; childre
 }
 
 /** The same for every reply, so its text is parsed once (see `parsed`): what they do comes from `Reply`. */
-const components: Components = { pre: Pre, code: Code, a: Anchor };
+const components: Components = { pre: Pre, code: Code, a: Anchor, img: Img };
 
 /** Texts as parsed, latest last, a few long chats' worth: a chat shown again, or a reply drawn again as its links come, isn't parsed again. */
 const parsed = new Map<string, ReactElement>();

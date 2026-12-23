@@ -7,10 +7,10 @@ export function takeDeleteLight(projectId: string): boolean {
   return lit;
 }
 
-/** The board and Settings share one active link highlight. */
+/** What's lit in Settings: one thing at a time (a board's rows and a bot's Onboard me flash blue instead: moved.ts). */
 let putOut: (() => void) | null = null;
 
-/** Restart the two flashes on each visit and clear the previous link immediately. */
+/** Restart the flash on each visit and clear the previous link immediately. */
 export function light(el: HTMLElement): null {
   putOut?.();
   // A layout between, so its animation starts over.
@@ -21,7 +21,7 @@ export function light(el: HTMLElement): null {
     el.removeEventListener("animationend", ended);
     if (putOut === out) putOut = null;
   };
-  // Its flashes' end (a card's row's, inside it: linked-in).
+  // Its flash's end (a card's row's, inside it: linked-in).
   const ended = (e: AnimationEvent) => e.target === el && (e.animationName === "linked" || e.animationName === "linked-in") && out();
   el.addEventListener("animationend", ended);
   putOut = out;

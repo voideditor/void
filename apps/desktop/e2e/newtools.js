@@ -238,14 +238,16 @@ const server = http.createServer((req, res) => {
   // A call whose input didn't fit the tool's schema is saved as a dynamic tool's.
   const partOf = (message, type) => message.parts?.find((p) => p.type === type || (p.type === "dynamic-tool" && `tool-${p.toolName}` === type));
   const short = (output) => output && { ...output, data: output.data?.slice(0, 16) };
-  const showsLogo = async (reply) => !(await reply.locator("button.tool-call-head").count()) && await until(() => reply.locator(".tool-thumbnail img").evaluate((el) => el.complete && el.naturalWidth === 1));
+  // A call that returns an image has no fold of its own for it (no caret, nothing under its line): its thumbnail alone. A file's
+  // read is a line that opens the file, never a fold (the user's call, Dec 22: "when I click one IT should open that file").
+  const showsLogo = async (reply) => !(await reply.locator(".tool-call-chevron, .tool-call-body, .tool-call-head[aria-expanded]").count()) && await until(() => reply.locator(".tool-thumbnail img").evaluate((el) => el.complete && el.naturalWidth === 1));
   const answer = (button) => async () => {
     await page.locator('.asks button:text-is("Allow")').last().waitFor({ timeout: 15000 });
     await page.locator(`.asks button:text-is("${button}")`).last().click();
   };
-  /** A text question (ask_user_text) answered on its card's line: its reply waits on it till then. */
+  /** A text question (ask_user_text) answered on its line in the box, as any question with no options is: its reply waits on it till then. */
   const replyOnLine = (text) => async () => {
-    const line = page.locator(".asks .reply-field").last();
+    const line = page.locator(".asks .question-option-other textarea.question-other").last();
     await line.waitFor({ timeout: 15000 });
     await line.fill(text);
     await line.press("Enter");
@@ -366,6 +368,105 @@ const server = http.createServer((req, res) => {
   ({ message } = await ask(C, tool("read_file", { path: "notes.txt", offset: 2, limit: 1 })));
   part = partOf(message, "tool-read_file");
   check(part?.output?.content === "     2\tone and a half" && part.output.totalLines === 6, "and text as numbered lines", part?.output);
+  // A file outside the worktree asks first, never just refused: its card says so, the path cut short (long here, its name too,
+  // so it is anywhere) and whole in its tooltip. Denied, it isn't read; allowed, it is.
+  const away = path.join(WORK, "notes kept outside the worktree for the read check", "older drafts of the release notes", "an outside note whose name alone is longer than the whole of its card's line, so that it is cut short too.txt");
+  fs.mkdirSync(path.dirname(away), { recursive: true });
+  fs.writeFileSync(away, "kept outside");
+  const outsideCard = async () => {
+    const title = page.locator(".asks .asks-title").last();
+    await title.locator(".asks-outside").waitFor({ timeout: 15000 });
+    const shown = await title.textContent();
+    // As it asks, the reply's activity line fades out and its row closes (.reply-left), moving the card: pointed at only once
+    // the line's gone, else the pointer's left off the path before its tooltip's delay is up and none opens.
+    await page.waitForFunction(() => !document.querySelector(".messages:not([hidden]) .messages-inner > :is(.reply-pending, .reply-left)"), null, { timeout: 5000 });
+    await title.locator(".asks-outside-path").hover();
+    const tip = await page.locator(".tooltip").innerText({ timeout: 5000 }).catch(() => "");
+    await page.mouse.move(0, 0);
+    check(shown === `Read ${away}, outside this worktree`, "its card: what's done, the path, outside this worktree", shown);
+    const cut = await title.locator(".asks-outside-path").evaluate((el) => {
+      const text = el.querySelector(".asks-outside-folder bdi").firstChild;
+      const box = el.firstElementChild.getBoundingClientRect();
+      const letter = (i) => {
+        const range = document.createRange();
+        range.setStart(text, i);
+        range.setEnd(text, i + 1);
+        return range.getBoundingClientRect();
+      };
+      return {
+        least: parseFloat(getComputedStyle(el).getPropertyValue("--path-least")),
+        parts: [...el.children].map((part) => [part.clientWidth, part.scrollWidth]),
+        startShown: letter(0).left >= box.left - 0.5,
+        endShown: letter(text.length - 1).right <= box.right + 0.5,
+      };
+    });
+    const [folder, name] = cut.parts;
+    check(folder[0] < folder[1] && !cut.startShown && cut.endShown && Math.abs(folder[0] - cut.least) <= 1 && name[0] < name[1],
+      "the path cut short where there isn't room: its folder first, at its start (its end, by the name, shows), down to the least of it (--path-least), then its name", cut);
+    check(tip === away, "and whole in a tooltip", tip);
+    await answer("Deny")();
+  };
+  ({ message } = await ask(C, tool("read_file", { path: away }), { during: outsideCard }));
+  part = partOf(message, "tool-read_file");
+  check(part?.state === "output-error" && part.errorText.includes("The user declined this.") && !message.text.includes("kept outside"), "a file outside the worktree asks first: denied, it isn't read", part);
+  ({ message } = await ask(C, tool("read_file", { path: away }), { during: answer("Allow") }));
+  part = partOf(message, "tool-read_file");
+  check(part?.output?.content === "     1\tkept outside", "allowed, it is", part?.output);
+  // A link in the worktree to a file outside it is that file: asked of by where it leads, and, allowed, written there.
+  const linkedTo = path.join(WORK, "settings kept outside.json");
+  const link = path.join(FEATURE, "linked.json");
+  fs.writeFileSync(linkedTo, "old");
+  fs.symlinkSync(linkedTo, link);
+  let asked = null;
+  await ask(C, tool("write_file", { path: "linked.json", content: "new" }), {
+    during: async () => {
+      asked = await page.locator(".asks .asks-title .asks-outside").last().textContent({ timeout: 15000 });
+      await answer("Allow")();
+    },
+  });
+  check(asked === `Write ${linkedTo}, outside this worktree` && fs.readFileSync(linkedTo, "utf8") === "new" && fs.lstatSync(link).isSymbolicLink(),
+    "a link in the worktree to a file outside it: asked of by where it leads, and written there", { asked, text: fs.readFileSync(linkedTo, "utf8") });
+  fs.rmSync(link);
+  // Nor can links lead a read out unasked. `file` read in this chat, denied if it asks: what its card said, if it did, its
+  // call, and whether it was read.
+  const readDenied = async (file) => {
+    const before = saved(C).messages.length;
+    const deny = page.locator('.asks button:text-is("Deny")').last();
+    let said = null;
+    const { message: answered } = await ask(C, tool("read_file", { path: file }), {
+      during: async () => {
+        await until(async () => (await deny.count()) > 0 || (saved(C).messages.length >= before + 2 && !(await replying(C))), 15000);
+        if (!(await deny.count())) return;
+        said = await page.locator(".asks .asks-title").last().textContent();
+        await deny.click();
+      },
+    });
+    const call = partOf(answered, "tool-read_file");
+    return { said, call, read: call?.state === "output-available" || JSON.stringify(answered).includes("PRIVATE-KEY") };
+  };
+  const loop = path.join(FEATURE, "loop");
+  const key = path.join(WORK, "id_rsa");
+  fs.mkdirSync(loop);
+  fs.writeFileSync(key, "PRIVATE-KEY");
+  // "s" its own folder, in the worktree, fifty times over (more links than the system follows), then a link out: where it
+  // leads can't be found, so it's asked of as it's given (nothing on disk told of before), and then it fails.
+  fs.symlinkSync(".", path.join(loop, "s"));
+  fs.symlinkSync(key, path.join(loop, "key"));
+  const fifty = `loop/${"s/".repeat(50)}key`;
+  let denied = await readDenied(fifty);
+  check(!denied.read && denied.said === `Read ${path.join(FEATURE, fifty)}, outside this worktree` && denied.call?.state === "output-error", "fifty links back into the worktree, then one out: asked of as given, never read", denied);
+  ({ message } = await ask(C, tool("read_file", { path: fifty }), { during: answer("Allow") }));
+  check(partOf(message, "tool-read_file")?.state === "output-error" && !JSON.stringify(message).includes("PRIVATE-KEY"), "and allowed, it fails: still never read", partOf(message, "tool-read_file"));
+  // A link up past a name that isn't there ("x/..", which the system won't follow though its words cancel), then one out:
+  // what's under the first looked at again where it leads, so it asks of the file it comes to.
+  fs.symlinkSync("x/..", path.join(loop, "up"));
+  fs.symlinkSync(WORK, path.join(loop, "out"));
+  denied = await readDenied("loop/up/out/id_rsa");
+  check(!denied.read && denied.said === `Read ${key}, outside this worktree`, "a link up past a missing name, then one out: asked of as where it leads, never read unasked", denied);
+  // A bidirectional control in a file's name (a\u{202E}txt.plist would read "atsilp.txt"): shown as what it is.
+  denied = await readDenied(path.join(WORK, "a\u{202E}txt.plist"));
+  check(denied.said === `Read ${WORK}/a\\u{202E}txt.plist, outside this worktree`, "a name's bidirectional control is shown as what it is, never acted on", denied);
+  fs.rmSync(loop, { recursive: true });
 
   // ---- todo_write: the current plan opens at the end of the scrolling chat. Earlier ones fold into their replies.
   await open("feature", "Read the docs");
@@ -375,18 +476,26 @@ const server = http.createServer((req, res) => {
   ({ message } = await ask(A, tool("todo_write", plan(["completed", "in_progress", "pending"]))));
   check(message.text.includes('{"done":1,"of":3}'), "todo_write tells the model how far along it is", message.text);
   const currentPlan = page.locator(".messages:visible .messages-inner > .chat-plan > .todo");
-  await currentPlan.locator(".in_progress .lucide-circle-pause").waitFor();
+  await currentPlan.locator(".in_progress .lucide-step-dot").waitFor();
+  // The reply's activity line fades out under it (.reply-left), gone a moment on.
+  await page.locator(".messages:not([hidden]) .messages-inner > .reply-left").waitFor({ state: "detached" });
   check(!(await currentPlan.locator(".spin").count()) && (await currentPlan.locator("..").evaluate((el) => !el.nextElementSibling)), "an unfinished plan is paused at the bottom once idle");
+  const iconColors = await currentPlan.locator(".todo-step > svg").evaluateAll((icons) => icons.map((icon) => getComputedStyle(icon).color));
+  check(iconColors.length === 3 && new Set(iconColors).size === 1, "its steps' icons are one gray, done and current too", iconColors);
   const inline = page.locator(".messages:visible .reply .todo");
-  const planAtEnd = async (title) => (await page.locator(".messages:visible .chat-plan").count()) === 1 &&
-    (await currentPlan.isVisible()) && (await currentPlan.getAttribute("data-state")) === "open" && (await currentPlan.locator(".tool-call-title").innerText()) === title;
-  check((await planAtEnd("Plan · 1 of 3 done")) && !(await inline.count()), "one plan, the last item in the conversation, saying how far along it is");
+  // The plan at the chat's end, its line Plan alone (never how far it's got), `done` of its steps done.
+  const planAtEnd = async (done) => (await page.locator(".messages:visible .chat-plan").count()) === 1 &&
+    (await currentPlan.isVisible()) && (await currentPlan.locator("button, [aria-expanded]").count()) === 0 && (await currentPlan.locator(".todo-list").isVisible()) && (await currentPlan.locator(".tool-call-title").innerText()) === "Plan" && (await currentPlan.locator(".todo-step.completed").count()) === done;
+  check((await planAtEnd(1)) && !(await inline.count()), "one plan, the last item in the conversation, Plan alone, its steps shown, nothing to fold");
+  check((await currentPlan.locator(".todo-step.completed > svg.lucide-step-done").count()) === 1, "a done step's check a solid disc, not a ring");
   const steps = await currentPlan.locator(".todo-step").evaluateAll((els) => els.map((el) => [el.innerText.trim(), el.className.replace("todo-step", "").trim()]));
   check(
     JSON.stringify(steps) === JSON.stringify([["Read the docs", "completed"], ["Add the widget", "in_progress"], ["Run the tests", "pending"]]),
     "open, with each step and whether it's done",
     steps,
   );
+  const pending = await currentPlan.locator(".todo-step.pending").evaluate((el) => ({ ring: !!el.querySelector(":scope > svg.lucide-circle"), select: getComputedStyle(el).userSelect, cursor: getComputedStyle(el).cursor }));
+  check(pending.ring && pending.select === "none" && pending.cursor === "default", "a step not started is a solid ring; steps are the app's, not text to select", pending);
   const position = () => currentPlan.evaluate((plan) => {
     const scroll = plan.closest(".messages");
     const box = scroll.closest(".thread").querySelector(".thread-composer");
@@ -413,37 +522,62 @@ const server = http.createServer((req, res) => {
   });
   await shot("todo");
   await ask(A, "How is the widget coming along?");
-  check((await planAtEnd("Plan · 1 of 3 done")) && !(await inline.count()), "a follow-up without a plan keeps the same plan open once at the end");
-  await ask(A, tool("todo_write", plan(["completed", "completed", "pending"])));
-  check(await planAtEnd("Plan · 2 of 3 done"), "a new unfinished plan takes its place there, open");
+  // The plan's the turn's (the user's call, Dec 23): a turn that doesn't touch it shows none at the chat's end, the earlier one
+  // left behind, folded into the reply that wrote it.
   check(
-    (await inline.count()) === 1 && (await inline.locator(".tool-call-title").innerText()) === "Plan · 1 of 3 done" &&
+    !(await page.locator(".messages:visible .chat-plan").count()) && (await inline.count()) === 1 &&
+      (await inline.locator(".tool-call-title").innerText()) === "Updated the plan" && (await inline.getAttribute("data-state")) === "closed",
+    "a follow-up without a plan shows none at the chat's end: the earlier one folded into the reply that wrote it",
+  );
+  // Last, but for the reply's activity line fading out under it (.reply-left), gone a moment on.
+  const last = (el) => [...el.parentElement.children].slice([...el.parentElement.children].indexOf(el) + 1).every((next) => next.matches(".reply-left"));
+  await ask(A, tool("todo_write", plan(["completed", "completed", "pending"])));
+  check((await planAtEnd(2)) && (await currentPlan.locator("..").evaluate(last)), "a new unfinished plan takes its place, at the end again, below the follow-up, open");
+  check(
+    (await inline.count()) === 1 && (await inline.locator(".tool-call-title").innerText()) === "Updated the plan" &&
       (await inline.getAttribute("data-state")) === "closed" && (await inline.locator(".todo-step").count()) === 0,
     "only the earlier plan is folded into its reply",
   );
   await inline.locator(".tool-call-head").click();
   check((await inline.locator(".todo-step").count()) === 3, "which opens to it");
-  ({ message, reply } = await ask(A, tool("todo_write", { todos: [] })));
-  check(partOf(message, "tool-todo_write")?.state === "output-error", "an empty plan is refused", partOf(message, "tool-todo_write"));
+  // A plan call that fails never displaces the turn's plan: one written again, then an empty one, refused, in the same turn (a turn
+  // of its own would show none, as above).
+  ({ message, reply } = await ask(A, [tool("todo_write", plan(["completed", "completed", "pending"])), tool("todo_write", { todos: [] })].join("\n")));
+  const refused = message.parts?.filter((p) => p.type === "tool-todo_write" || (p.type === "dynamic-tool" && p.toolName === "todo_write")).at(-1);
+  check(refused?.state === "output-error", "an empty plan is refused", refused);
   check(
-    (await planAtEnd("Plan · 2 of 3 done")) && (await inline.count()) === 1 && (await reply.locator(".tool-call.failed").count()) === 1,
-    "a failed call shows as an error without displacing the unfinished plan",
+    (await planAtEnd(2)) && (await inline.count()) === 2 && (await reply.locator(".tool-call.failed").count()) === 1,
+    "a failed call shows as an error without displacing the turn's plan",
     { current: await currentPlan.count(), inline: await inline.count() },
   );
-  ({ reply } = await ask(A, tool("todo_write", plan(["completed", "completed", "completed"]))));
-  const finished = reply.locator('.todo[data-state="closed"]', { hasText: "Plan · 3 of 3 done" });
+  // That reply, by its message (the last reply moves on).
+  const withRefused = page.locator(`.messages:visible .reply[data-message="${message.id}"]`);
+  await ask(A, tool("todo_write", plan(["completed", "completed", "completed"])));
+  // Done, it's still the turn's (the user's call, Dec 23: the latest a reply wrote since the last message sent, done or not): at
+  // the chat's end, every step checked; the earlier ones stay folded into their replies, none brought back. The one written
+  // with the refused call is back in that reply's run of calls, one group as every run is, there once it's opened.
+  await withRefused.locator(".tool-group-head").click();
   check(
-    !(await page.locator(".messages:visible .chat-plan").count()) && (await inline.count()) === 3 && (await finished.isVisible()),
-    "a completed plan folds into its own reply without bringing back an older plan at the bottom",
+    (await planAtEnd(3)) && (await inline.count()) === 3 && (await inline.locator(".tool-call-title").allTextContents()).every((title) => title === "Updated the plan"),
+    "a completed plan stays at the chat's end, its turn's, every step done, without bringing back an older plan",
     await inline.locator(".tool-call-title").allTextContents(),
   );
 
   // ---- notifications: when a chat waits on the user and they're in another app
-  check((await notes()).length === 1, "so far one notification: for the change that waited to be allowed", await notes());
-  check(JSON.stringify((await notes())[0]) === JSON.stringify({ title: "Read the docs", body: "Allow a file change: Edit notes.txt" }), "named for the chat, saying what it needs", (await notes())[0]);
+  const outsideRead = { title: "GPT chat", body: `Allow reading a file: Read ${away}, outside this worktree` };
+  const linkedWrite = { title: "GPT chat", body: `Allow a file change: Write ${linkedTo}, outside this worktree (1 lines)` };
+  const keyRead = { title: "GPT chat", body: `Allow reading a file: Read ${key}, outside this worktree` };
+  const fiftyRead = { title: "GPT chat", body: `Allow reading a file: Read ${path.join(FEATURE, fifty)}, outside this worktree` };
+  const controlRead = { title: "GPT chat", body: `Allow reading a file: Read ${WORK}/a\\u{202E}txt.plist, outside this worktree` };
+  check(JSON.stringify((await notes()).slice(1)) === JSON.stringify([outsideRead, outsideRead, linkedWrite, fiftyRead, fiftyRead, keyRead, controlRead]),
+    "so far eight notifications: for the change that waited to be allowed, the file outside the worktree, twice, the link to one, fifty links (asked of as given) twice, where links led, and the name with a control in it", await notes());
+  // A file changed is Modified, never Edited (the user's call, Dec 23: "where Edited is used as an action word you should say Modified").
+  check(JSON.stringify((await notes())[0]) === JSON.stringify({ title: "Read the docs", body: "Allow a file change: Modify notes.txt" }), "named for the chat, saying what it needs", (await notes())[0]);
   await app.evaluate(() => (globalThis.notes = []));
-  await ask(A, tool("ask_user_text", { awaiting: "Review the plan" }), { during: replyOnLine("Looks good") });
-  check(JSON.stringify(await notes()) === JSON.stringify([{ title: "Read the docs", body: "Review the plan" }]), "ask_user_text notifies with what it waits for", await notes());
+  // A text question is asked as any question is (the user's call, Dec 23: "all things should be questions when it uses that
+  // tool"): its notification says what it asks, as a question's does.
+  await ask(A, tool("ask_user_text", { question: "Can you review the plan?" }), { during: replyOnLine("Looks good") });
+  check(JSON.stringify(await notes()) === JSON.stringify([{ title: "Read the docs", body: "Can you review the plan?" }]), "ask_user_text notifies with what it asks", await notes());
   await ask(A, tool("bash", { command: "echo notified" }), { during: answer("Deny") });
   check(JSON.stringify((await notes())[1]) === JSON.stringify({ title: "Read the docs", body: "Allow a command: echo notified" }), "so does a command waiting to be allowed", await notes());
   await ask(A, tool("ask_user_options", { questions: [{ question: "Which one?", header: "Pick", options: [{ label: "This" }, { label: "That" }] }] }), {
@@ -452,7 +586,7 @@ const server = http.createServer((req, res) => {
       await page.click('.asks button:text-is("Skip")');
     },
   });
-  check(JSON.stringify((await notes())[2]) === JSON.stringify({ title: "Read the docs", body: "Answer a question" }), "and a question", await notes());
+  check(JSON.stringify((await notes())[2]) === JSON.stringify({ title: "Read the docs", body: "Which one?" }), "and a question, with what it asks", await notes());
   // Clicked, it brings the app up on that chat.
   await open("other", "Other work");
   await app.evaluate(() => globalThis.notes[0].emit("click"));
@@ -467,13 +601,13 @@ const server = http.createServer((req, res) => {
     globalThis.notes = [];
     globalThis.focused = true;
   });
-  await ask(A, tool("ask_user_text", { awaiting: "Check it" }), { during: replyOnLine("Checked") });
+  await ask(A, tool("ask_user_text", { question: "Can you check it?" }), { during: replyOnLine("Checked") });
   check((await notes()).length === 0, "none while the app has focus", await notes());
 
   // A plan and a question in the same turn. Also check the folded header when another call precedes the question.
   const transcript = page.locator(`.thread[data-chat="${A.id}"] .messages:visible .messages-inner`);
   const card = transcript.locator(":scope > .asks");
-  const askingStep = currentPlan.locator('.todo-step.in_progress .activity-dot[data-activity="asking"]');
+  const circledStep = currentPlan.locator(".todo-step.in_progress .lucide-step-dot");
   for (const grouped of [false, true]) {
     const question = grouped ? "Which color?" : "Which style?";
     const calls = [
@@ -487,29 +621,36 @@ const server = http.createServer((req, res) => {
     const result = await ask(A, calls.join("\n"), {
       during: async () => {
         await card.getByText(question, { exact: true }).waitFor({ timeout: 15000 });
-        await askingStep.waitFor({ timeout: 5000 });
-        await (grouped ? group : head).locator(".tool-waiting").waitFor({ timeout: 5000 });
+        await circledStep.waitFor({ timeout: 5000 });
+        // Waiting on the user, its line says so in words alone, no mark of its own (what waits says so: the box): a run's
+        // "Waiting for you", a lone call's its question.
+        await (grouped ? group.filter({ hasText: "Waiting for you" }) : head).waitFor({ timeout: 5000 });
+        await transcript.locator(":scope > .reply-left").waitFor({ state: "detached" });
         check((await transcript.locator(":scope > .chat-plan + .asks:last-child").count()) === 1 && (await transcript.locator(".chat-plan").count()) === 1,
           "the question comes immediately below the open plan at the end of the scrolling chat");
-        check((await askingStep.count()) === 1 && !(await currentPlan.locator(".spin").count()) && !(await transcript.locator(".reply-pending").count()),
-          "the active step waits with a dot and the chat shows no thinking indicator");
+        check((await circledStep.count()) === 1 && !(await currentPlan.locator(".spin").count()) && !(await transcript.locator(".reply-pending").count()),
+          "the active step waits as a circled dot and the chat shows no thinking indicator");
         if (grouped) {
-          check((await group.innerText()) === "Waiting for you" && !(await group.locator(".spin").count()), "the closed group shows it's waiting for the user");
+          check((await group.innerText()) === "Waiting for you" && !(await group.locator(".spin, canvas").count()), "the closed group shows it's waiting for the user");
           await group.click();
         }
         await head.waitFor({ timeout: 5000 });
-        check((await head.locator(".lucide-message-circle-question").count()) === 1 && !(await head.locator(".spin").count()),
-          "an unanswered question shows its question icon without a spinner");
+        // Its words first, no icon before them (the user's call, Dec 22: "Remove the icon to the left of Edited... etc those
+        // colapsible lines").
+        check(!(await head.locator("svg, canvas").count()),
+          "an unanswered question's line is its words alone: no icon, no spinner");
         await card.getByText("Second", { exact: true }).click();
-        await card.getByRole("button", { name: "Submit" }).click();
+        // Picked, its one button says Select (the user's call, Dec 22: "Done -> select").
+        await card.getByRole("button", { name: "Select", exact: true }).click();
       },
     });
-    check(partOf(result.message, "tool-ask_user_options")?.output?.answers?.[question] === "Second" && !(await card.count()) && !(await askingStep.count()),
-      "submitting the choice resumes the reply and clears the waiting state");
-    const answer = currentReply.locator(":scope > .message-row .message-text");
+    check(partOf(result.message, "tool-ask_user_options")?.output?.answers?.[question] === "Second" && !(await card.count()),
+      "Select gives the choice: the reply goes on and the question's gone");
+    // In a box of its own where it was asked (Answered), outside the calls around it: never the user's bubble, nor the call's line.
+    const answer = currentReply.locator(":scope > .answered .answered-row");
     await answer.waitFor();
     check((await answer.innerText()) === question + "\nSecond" && !(await head.count()),
-      "the question and answer stay visible outside the surrounding tool calls");
+      "the question and answer stay visible outside the surrounding tool calls, in their own box");
   }
 
   // A command can be pending before it starts. A request only pauses its own call.
@@ -517,11 +658,13 @@ const server = http.createServer((req, res) => {
     during: async () => {
       const deny = card.getByRole("button", { name: "Deny" });
       await deny.waitFor({ timeout: 15000 });
-      await askingStep.waitFor({ timeout: 5000 });
+      await circledStep.waitFor({ timeout: 5000 });
+      await transcript.locator(":scope > .reply-left").waitFor({ state: "detached" });
       check((await transcript.locator(":scope > .chat-plan + .asks:last-child").count()) === 1, "the approval scrolls with the chat just after the plan");
+      // Waiting to be allowed, its line says what it will run, in words alone: no mark of its own, no spinner.
       const line = transcript.locator(":scope > .reply").last().locator(".tool-call-head");
-      await line.locator(".tool-waiting").waitFor({ timeout: 5000 });
-      check((await line.innerText()) === "Run echo" && !(await line.locator(".spin").count()), "a command awaiting approval isn't shown as running");
+      await line.getByText("Run echo", { exact: true }).waitFor({ timeout: 5000 });
+      check((await line.innerText()) === "Run echo" && !(await line.locator(".spin, canvas, svg").count()), "a command awaiting approval isn't shown as running");
       await deny.click();
     },
   });
@@ -535,9 +678,15 @@ const server = http.createServer((req, res) => {
       during: async () => {
         try {
           await card.getByRole("button", { name: "Allow", exact: true }).click({ timeout: 15000 });
-          const active = transcript.locator(".reply > .chat-plan + .tool-group");
+          // The run's on the reply's activity line, right below the plan, with the chat's one cube.
+          const active = transcript.locator(":scope > .reply-pending");
           await active.locator(".tool-group-head canvas.void-braille").waitFor({ timeout: 10000 });
-          check(await active.innerText() === "Running tools" && !(await transcript.locator(".reply-pending").count()), "one cube in the running tool group immediately below the plan");
+          // Its words change at most once a second, naming the call that runs (`until test …`'s program); the line before
+          // (waiting on the approval) fades out a moment.
+          await active.locator(".tool-group-title", { hasText: /^Running test$/ }).waitFor({ timeout: 5000 });
+          await transcript.locator(":scope > .reply-left").waitFor({ state: "detached" });
+          const belowPlan = await active.evaluate((line) => !!line.previousElementSibling?.matches(".reply") && !!line.previousElementSibling.lastElementChild?.matches(".chat-plan"));
+          check(belowPlan && await active.innerText() === "Running test" && (await transcript.locator("canvas.void-braille").count()) === 1, "one cube, on the activity line immediately below the plan, naming its call: Running test");
           await active.locator(".tool-group-head").click();
           check(await active.locator(".tool-call-head").count() === (grouped ? 2 : 1), "expanding the group shows its tools");
         } finally {
@@ -546,6 +695,48 @@ const server = http.createServer((req, res) => {
       },
     });
   }
+
+  // ---- glob: a pattern outside the worktree (../, absolute, or a link out) asks first, of the folder it starts in, as it is on
+  // disk; denied, nothing's listed; allowed, its files by their full paths. No link is walked, and a pattern that only begins
+  // like ".." (which tinyglobby would start above the worktree for) is refused.
+  /** `pattern` looked for in chat A, its card answered `button` if it asks: what the card said, if it did, and the call. */
+  const globbed = async (pattern, button = "Deny") => {
+    const before = saved(A).messages.length;
+    const pick = page.locator(`.asks button:text-is("${button}")`).last();
+    let said = null;
+    const { message: done } = await ask(A, tool("glob", { pattern }), {
+      during: async () => {
+        await until(async () => (await pick.count()) > 0 || (saved(A).messages.length >= before + 2 && !(await replying(A))), 15000);
+        if (!(await pick.count())) return;
+        said = await page.locator(".asks .asks-title").last().textContent();
+        await pick.click();
+      },
+    });
+    return { said, call: partOf(done, "tool-glob") };
+  };
+  const listsKey = (call) => JSON.stringify(call ?? null).includes("id_rsa");
+  fs.symlinkSync(WORK, path.join(FEATURE, "out"));
+  let globs = await globbed("../*");
+  check(globs.said === `List ${WORK}, outside this worktree` && globs.call?.state === "output-error" && !listsKey(globs.call), "glob ../* asks first, of the folder: denied, nothing's listed", globs);
+  globs = await globbed(`${WORK}/*`);
+  check(globs.said === `List ${WORK}, outside this worktree` && globs.call?.state === "output-error" && !listsKey(globs.call), "an absolute pattern too", globs);
+  globs = await globbed("out/*", "Allow");
+  check(globs.said === `List ${WORK}, outside this worktree` && !!globs.call?.output?.files?.includes(key), "one starting in a link out: asked of where it leads; allowed, its files by their full paths", globs);
+  globs = await globbed("**/id_rsa");
+  check(globs.said === null && globs.call?.output?.count === 0, "a link in the worktree isn't walked", globs);
+  globs = await globbed("..*/*");
+  check(globs.said === null && globs.call?.state === "output-error" && !listsKey(globs.call), "a pattern that only begins like .. is refused, unasked", globs);
+  fs.rmSync(path.join(FEATURE, "out"));
+  // tinyglobby takes every "\" out of where it starts: "u\p/\.." starts in up/.., as words the worktree, on disk the folder
+  // above where the link leads (here, WORK, its files listed as the worktree's): refused, unasked.
+  fs.symlinkSync(DATA, path.join(FEATURE, "up"));
+  globs = await globbed("u\\p/\\../*");
+  check(globs.said === null && globs.call?.state === "output-error" && !listsKey(globs.call), "a pattern starting in a link's .. once its \\ are out is refused, unasked, nothing listed", globs);
+  fs.rmSync(path.join(FEATURE, "up"));
+  // One past 4096 characters is refused as it comes, nothing done with it (a long run of / in one took its square in time).
+  const sent = Date.now();
+  globs = await globbed(`a${"/".repeat(5000)}b`);
+  check(globs.said === null && globs.call?.state === "output-error" && Date.now() - sent < 10_000, "a 5000-character pattern is refused at once", { said: globs.said, state: globs.call?.state, ms: Date.now() - sent });
 
   check(logs.length === 0, "no errors or warnings in the page", logs);
   await app.close();

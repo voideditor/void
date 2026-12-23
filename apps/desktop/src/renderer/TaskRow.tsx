@@ -1,58 +1,80 @@
-import { ArrowUp, LoaderCircle } from "lucide-react";
+import { useQueries } from "@tanstack/react-query";
+import { GitCommitHorizontal, LoaderCircle } from "lucide-react";
 import { useContext, type MouseEvent, type ReactNode } from "react";
-import { boardGroupName, type BoardGroup, type TaskStatus } from "../shared/kanban";
-import type { Priority, Project, PullRequestSummary, Recurring, RemoteTask, ThreadInfo } from "../shared/types";
-import type { Drag } from "./boardOrder";
-import { statusMenu } from "./boardStatus";
-import { readChangesOf } from "./changesFirst";
+import type { BoardGroup, TaskStatus } from "../shared/kanban";
+import type { Label } from "../shared/labels";
+import type { AppState, Project, PullRequestSummary, Recurring, RemoteTask, ThreadInfo } from "../shared/types";
 import { readAhead } from "./chatMessages";
 import type { Statuses } from "./Kanban";
 import { LineCounts } from "./LineCounts";
 import { linesOf } from "./taskTabs";
 import { NameInput } from "./NameInput";
-import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
-import { priorityMenu } from "./priorityMenu";
+import { LabelNote, LabelPicker } from "./labels";
 import { PullRequestIcon } from "./PullRequestIcon";
-import { readPr, useReadMenu } from "./queries";
+import { prsQuery, readPr, useReadMenu } from "./queries";
 import { OpeningRemote, readRemote } from "./remoteReads";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
+import { Tip } from "./Tip";
 import { RowPerson } from "./RowPeople";
-import { ActivityDot, InterruptedIcon, StateIcon, type Activity } from "./stateIcons";
+import { ActivityDot, IconIn, InterruptedIcon, StateIcon, type Activity } from "./stateIcons";
 import { useNow } from "./clock";
 import { NameIn } from "./ui/NameIn";
 
 /** A pull request a task made (its branch's, its earlier branches', its agents'), as its row lists it. */
 export type RowPr = Pick<PullRequestSummary, "number" | "title" | "url" | "state" | "isDraft">;
 
-/** What was done with a task's work, as its row's history lists it: a push, or a pull request (opened, or merged since). */
+/** What was done with a task's work, as its row's history lists it: a push, or a pull request (opened, or merged or closed since). */
 export type RowEvent = { kind: "push"; at: number } | { kind: "pr"; at: number; pr: RowPr };
+
+/** When a pull request was last moved on: merged, closed, else opened. */
+const prAt = (pr: Pick<PullRequestSummary, "state" | "createdAt" | "mergedAt" | "closedAt">) => pr.mergedAt || (pr.state === "CLOSED" ? pr.closedAt : 0) || pr.createdAt;
 
 /**
  * A local task opens its main chat unless a chat needs attention or was interrupted. A remote task opens the shared view.
  * `status`, its own; `group`, where it shows (boardGroupOf). `shared` null: a task never shared.
- * `unread`: its agents finished since it was last shown. `history`: its pushes and pull requests, newest first.
+ * `unread`: its agents finished since it was last shown. `history`: its pushes and pull requests, newest first. `at`: when
+ * you last sent it a message (a teammate's, when it last changed), what the board's ordered by, newest first.
  */
-export type Row = { key: string; title: string; group: BoardGroup; status: TaskStatus; repeats: Recurring | null; at: number; since: number; shared: boolean | null; priority: Priority | undefined; rank: string | null; place: string | null; unread: boolean; history: RowEvent[] } & (
+export type Row = { key: string; title: string; group: BoardGroup; status: TaskStatus; repeats: Recurring | null; at: number; since: number; shared: boolean | null; label: Label | undefined; place: string | null; unread: boolean; history: RowEvent[] } & (
   | { kind: "local"; chat: ThreadInfo; worktreePath: string | null; attentionId: string | undefined; interruptedId: string | undefined }
   | { kind: "remote"; task: RemoteTask }
 );
 
 /**
  * A task's pushes and pull requests, including its agents' and earlier branches, newest first.
- * Each pull request appears once, at its merge time if merged, otherwise when opened.
+ * Each pull request appears once, when it was merged or closed, otherwise when it was opened.
  */
 export function historyOf(projects: Project[], statuses: Statuses, task: string): RowEvent[] {
   const paths = [task, ...projects.flatMap((p) => p.worktrees).filter((w) => w.task === task).map((w) => w.path)];
   const pushes = paths.flatMap((path) => (statuses[path]?.pushes ?? []).map((at): RowEvent => ({ kind: "push", at })));
   const all = paths.flatMap((path) => statuses[path]?.prs ?? []);
-  const prs = all.filter((pr, i) => all.findIndex((other) => other.url === pr.url) === i).map((pr): RowEvent => ({ kind: "pr", at: pr.mergedAt || pr.createdAt, pr }));
+  const prs = all.filter((pr, i) => all.findIndex((other) => other.url === pr.url) === i).map((pr): RowEvent => ({ kind: "pr", at: prAt(pr), pr }));
   // Pushes have second precision. Prefer the PR when both timestamps are identical.
   return [...prs, ...pushes].sort((a, b) => b.at - a.at);
 }
 
-/** A teammate's task's pull request, as the team's cloud has it: open, or merged once its task's done (when, its task's last change). */
-export const remoteHistory = (task: RemoteTask): RowEvent[] =>
-  task.prNumber && task.prUrl ? [{ kind: "pr", at: task.updatedAt, pr: { number: task.prNumber, title: task.title, url: task.prUrl, state: task.status === "done" ? "MERGED" : "OPEN", isDraft: false } }] : [];
+/**
+ * A teammate's task's pull request (their app shares it while it's open or merged), as GitHub lists it (`prs`, by its URL):
+ * its state, and when it was merged, closed or opened. One not listed, as the team's cloud has it: open, or merged once its
+ * task's Done (when, its task's last change), a guess, as Done's set by hand.
+ */
+export function remoteHistory(task: RemoteTask, prs: ReadonlyMap<string, PullRequestSummary>): RowEvent[] {
+  if (!task.prNumber || !task.prUrl) return [];
+  const listed = prs.get(task.prUrl);
+  if (listed) return [{ kind: "pr", at: prAt(listed), pr: listed }];
+  return [{ kind: "pr", at: task.updatedAt, pr: { number: task.prNumber, title: task.title, url: task.prUrl, state: task.status === "done" ? "MERGED" : "OPEN", isDraft: false } }];
+}
+
+const prsByUrl = (lists: { data?: PullRequestSummary[] | undefined }[]): ReadonlyMap<string, PullRequestSummary> => new Map(lists.flatMap((q) => q.data ?? []).map((pr) => [pr.url, pr]));
+
+/**
+ * The pull requests of `projects` with a shared task in one (a teammate's, or the user's on another computer), as GitHub
+ * lists them, by their URL (remoteHistory); read again `every` ms (a project's own board's, as its statuses are), or not.
+ */
+export function useTeammatePrs(state: AppState, projects: Project[], every: number | false): ReadonlyMap<string, PullRequestSummary> {
+  const ids = projects.filter((p) => state.remoteTasks.some((t) => t.projectId === p.id && t.prUrl)).map((p) => p.id);
+  return useQueries({ queries: ids.map((id) => ({ ...prsQuery(id), refetchInterval: every })), combine: prsByUrl });
+}
 
 /**
  * A started task's lines (+N −M), each worktree's as its tab counts them (what it hasn't committed yet): the Main agent's,
@@ -84,10 +106,8 @@ interface TaskRowProps {
   person: string | null;
   menu: MenuEntry[];
   renaming: boolean;
-  /** Picked (⌘ or ⇧ clicked), to drag with others. */
+  /** Picked (⌘ or ⇧ clicked), to act on with the others picked. */
   selected: boolean;
-  /** What drags it. */
-  drag?: Drag;
   onRenamed: (title: string | null) => void;
   /** Clicked (`e`, maybe with ⌘ or ⇧), or Enter. */
   onOpen: (e?: MouseEvent) => void;
@@ -95,28 +115,25 @@ interface TaskRowProps {
   history: ReactNode;
   /** Its lines not committed (+N −M), its agents' branches' too. */
   lines: ReactNode;
-  /** Its review bots' verdicts (icon, N/M passed), once its Main agent's run them (BotTally). */
-  bots?: ReactNode;
+  /** Yours: its group's note a button, its picker changing it (`labels`, all of them). */
+  relabel?: { labels: Label[]; onChange: (id: string | null) => void } | undefined;
 }
 
-/** What a task's row opens, read as it's reached (pointed at, or come to by the keyboard): its chat and its changes; a teammate's, theirs. */
+/** What a task's row opens, read as it's reached (pointed at, or come to by the keyboard): its chat; a teammate's, theirs. */
 export function reachRow(row: Row): void {
   if (row.kind === "remote") return readRemote(row.task);
   readAhead(row.attentionId ?? row.interruptedId ?? row.chat.id);
-  readChangesOf(row.chat.projectId, row.worktreePath);
 }
 
 /**
- * A task's dot under its heading's icon (in progress, alone; else over its group's icon), its title under its heading's name,
- * then its review verdict and uncommitted lines. Line counts end at the same edge with or without reviews or history.
- * Then its pull requests, priority, who made it (or Just me) and when it last changed. The ⋯ covers the time on hover. No Run (the user's call, Dec 18).
+ * A task's dot under its heading's icon, its title under its heading's name, then its uncommitted lines. Line counts end at
+ * the same edge with or without history. Then its pull requests, its group's note, who made it (or Just me) and when you
+ * last wrote to it. The ⋯ covers the time on hover. No Run (the user's call, Dec 18).
  */
-export function TaskRow({ row, person, menu, renaming, selected, drag, onRenamed, onOpen, history, lines, bots }: TaskRowProps) {
+export function TaskRow({ row, person, menu, renaming, selected, onRenamed, onOpen, history, lines, relabel }: TaskRowProps) {
   const read = () => reachRow(row);
   const line = (
     <div
-      {...drag?.listeners}
-      ref={drag?.setActivatorNodeRef}
       className="list-item task-row"
       role="button"
       aria-description={row.shared ? "Shared with team" : undefined}
@@ -138,19 +155,16 @@ export function TaskRow({ row, person, menu, renaming, selected, drag, onRenamed
         onOpen();
       }}
     >
-      {/* Where its status goes, as a sidebar row's (RowState); here a button that changes it (RowStatus). */}
-      <span className="task-state">
-        <RowStatus row={row} />
-      </span>
+      {/* Where its status goes, as a sidebar row's (RowState). */}
+      <RowState row={row} className="task-state" />
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
-        {bots}
         {lines}
         {/* On every project's board, its project's name, at its column's right end, so every row's line up there. */}
         {row.place && <span className="task-place">{row.place}</span>}
       </span>
       <span className="task-history">{history}</span>
-      <RowPriority row={row} />
+      <RowLabel label={row.label} relabel={relabel} />
       <RowPerson person={person} shared={row.shared} />
       <RowTime at={row.at} />
       <span className="row-buttons task-more">
@@ -162,27 +176,32 @@ export function TaskRow({ row, person, menu, renaming, selected, drag, onRenamed
 }
 
 /**
- * Where a task's status goes, on its board row and its sidebar row alike: In progress, its dot alone (what its agents are
- * doing); Todo and Backlog, their icon with that dot over it while there's something to see (the user's call, Dec 19:
- * "todo/backlog should show the dot overlayed on the status symbol keep that"); Repeats, its icon with the dot over it only
- * while it's for you (overOf); Done and Canceled, the icon alone, never a dot (the user's calls, Dec 18: "done and canceled
- * shouldnt show status dot just the icon").
+ * What a session's doing, on its board row and its sidebar row alike, in its place there (`className`), changing in place
+ * (IconIn): its dot alone (its agents at work, one asking you, or done since you last looked); Repeats, its icon with the dot
+ * over it only while it's for you (overOf).
  */
-export function RowState({ row }: { row: Row }) {
-  if (useContext(OpeningRemote) === row.key && row.kind === "remote") return <LoaderCircle className="spin" size={14} aria-label="Opening session" />;
-  if (row.kind === "local" && row.interruptedId && !row.attentionId) return <InterruptedIcon />;
-  if (row.group === "in_progress") return <ActivityDot activity={activityOf(row)} />;
-  return <StateIcon state={row.group} activity={overOf(row)} />;
+export function RowState({ row, className }: { row: Row; className: string }) {
+  return <IconIn className={className} {...stateOf(row, useContext(OpeningRemote) === row.key && row.kind === "remote")} />;
+}
+
+/** A row's state's icon, and what it shows (IconIn's `shows`). */
+function stateOf(row: Row, opening: boolean): { shows: string; icon: ReactNode } {
+  if (opening) return { shows: "opening", icon: <LoaderCircle className="spin" size={14} aria-label="Opening session" /> };
+  if (row.kind === "local" && row.interruptedId && !row.attentionId) return { shows: "interrupted", icon: <InterruptedIcon /> };
+  // No statuses (the user's call, Dec 21): every session's its dot alone, what its agents are doing; Repeats', its icon.
+  if (row.group !== "recurring") {
+    const activity = activityOf(row);
+    return { shows: activity ?? "", icon: <ActivityDot activity={activity} /> };
+  }
+  return { shows: "recurring", icon: <StateIcon state={row.group} activity={overOf(row)} /> };
 }
 
 /**
- * The dot over a row's icon: Todo's and Backlog's whatever it is; Repeats', only one for you, asking you (orange) or new to
- * you (blue), not its agents at work (the user's call, Dec 20: "repeats should be able to have a status (read/unread,
- * orange) which showsup in middle as a dot if present overlayed over status symbol"); none on Done's or Canceled's.
+ * The dot over a Repeats row's icon: only one for you, asking you (orange) or new to you (blue), not its agents at work (the
+ * user's call, Dec 20: "repeats should be able to have a status (read/unread, orange) which showsup in middle as a dot if
+ * present overlayed over status symbol").
  */
 function overOf(row: Row): Activity | null {
-  if (row.group === "todo" || row.group === "backlog") return activityOf(row);
-  if (row.group !== "recurring") return null;
   if (row.status === "needs_you") return "asking";
   return row.unread ? "new" : null;
 }
@@ -200,20 +219,32 @@ function RowTime({ at }: { at: number }) {
   return <span className="task-time">{since(at, now)}</span>;
 }
 
-/** A push's icon (the green button's), or a pull request's in its state's color. */
-const EventIcon = ({ event }: { event: RowEvent }) => (event.kind === "push" ? <ArrowUp size={14} className="push-icon" /> : <PullRequestIcon pr={event.pr} />);
+/** A push's icon (--muted, as its button's or its menu line's words are), or a pull request's in its state's color. */
+const EventIcon = ({ event }: { event: RowEvent }) => (event.kind === "push" ? <GitCommitHorizontal size={14} className="push-icon" /> : <PullRequestIcon pr={event.pr} />);
+
+/** A history's events, pushes one after another as one: the newest of them, and how many. */
+function runsOf(history: RowEvent[]): { event: RowEvent; pushes: number }[] {
+  const runs: { event: RowEvent; pushes: number }[] = [];
+  for (const event of history) {
+    const last = runs.at(-1);
+    if (event.kind === "push" && last?.event.kind === "push") last.pushes++;
+    else runs.push({ event, pushes: 1 });
+  }
+  return runs;
+}
 
 /**
- * Show the newest event's icon on the history button. The menu lists the same events in order:
- * a push opens Changes, a pull request opens the PR.
+ * Show the newest event's icon on the history button. The menu lists the same events in order, pushes one after another
+ * as one line ("Pushed 3 times", the newest's age): a pull request opens the PR; a push is only said, nothing to pick (the
+ * user's call, Dec 22: Changes shows what isn't committed, a branch or a commit, never what one push sent).
  */
-export function RowHistory({ row, onOpen, onChanges }: { row: Row; onOpen: (url: string) => void; onChanges: () => void }) {
+export function RowHistory({ row, onOpen }: { row: Row; onOpen: (url: string) => void }) {
   const { menu, entry, loading } = useReadMenu();
   const { history } = row;
   const [newest] = history;
   if (!newest) return null;
-  const entries: MenuEntry[] = history.map((event, index) => {
-    if (event.kind === "push") return { id: `push ${event.at} ${index}`, label: "Pushed", icon: <EventIcon event={event} />, detail: since(event.at), run: onChanges };
+  const entries = runsOf(history).map(({ event, pushes }, index): MenuEntry => {
+    if (event.kind === "push") return { id: `push ${event.at} ${index}`, note: pushes > 1 ? `Pushed ${pushes} times` : "Pushed", icon: <EventIcon event={event} />, detail: since(event.at) };
     const { url, number, title } = event.pr;
     const show = () => onOpen(url);
     const pick = row.kind === "remote" ? { run: show } : entry(url, () => readPr(url, row.chat.projectId), show);
@@ -229,38 +260,32 @@ export function RowHistory({ row, onOpen, onChanges }: { row: Row; onOpen: (url:
 }
 
 /**
- * Its priority, once it has one: a button its menu opens from, as its ⋯'s Priority does (the user's call, Dec 19: "priority
- * should definitely live in the menu"); none on a task shared from elsewhere: it's not its to set.
+ * Yours: a button whose picker changes the group (with none, an outline while the row's pointed at, to give it one).
+ * A teammate's: the sticky note alone, its name its tooltip.
  */
-function RowPriority({ row }: { row: Row }) {
+function RowLabel({ label, relabel }: { label: Label | undefined; relabel: TaskRowProps["relabel"] }) {
+  const name = label ? `Group: ${label.name}` : "Group";
+  if (relabel) {
+    const button = (
+      <button type="button" className="row-button task-label-button" aria-label={name} data-empty={label ? undefined : ""}>
+        <LabelNote color={label?.color} />
+      </button>
+    );
+    return (
+      <span className="task-label">
+        <LabelPicker labels={relabel.labels} value={label?.id ?? null} onChange={relabel.onChange} side="bottom" align="end" trigger={button} />
+      </span>
+    );
+  }
   return (
-    <span className="task-priority">
-      {row.kind === "local" && row.priority && (
-        <MoreMenu entries={priorityMenu(row.chat)} label={`Priority: ${PRIORITY_LABEL[row.priority]}`} className="row-button">
-          <PriorityIcon priority={row.priority} />
-        </MoreMenu>
+    <span className="task-label">
+      {label && (
+        <Tip label={label.name}>
+          <span className="task-label-note" role="img" aria-label={name}>
+            <LabelNote color={label.color} />
+          </span>
+        </Tip>
       )}
     </span>
-  );
-}
-
-/**
- * A board row's status, a button (the user's call, Dec 19: "remove the status from the dropdown menu, add it so you can click
- * it (on the project board only) to change it"): RowState as it was (In progress: its dot, or nothing once seen), and over it
- * the button, a square of 28 round the icon, its status's own icon (In progress's gray dot) fading in over RowState while the button
- * itself is pointed at or its picker's open (ui.css). A teammate's, theirs to set: RowState alone; one in Repeats too, its
- * icon its schedule's place, not a status to pick (the user's call, Dec 19: "u shouldnt be able to click on the status for
- * repeats nor bots"; a bot's row, BoardBots, has its mark there, no button either).
- */
-function RowStatus({ row }: { row: Row }) {
-  return (
-    <>
-      <RowState row={row} />
-      {row.kind === "local" && row.group !== "recurring" && (
-        <MoreMenu entries={statusMenu(row)} label={`Status: ${boardGroupName(row.group)}`} className="row-button task-status" align="start">
-          <StateIcon state={row.group} />
-        </MoreMenu>
-      )}
-    </>
   );
 }

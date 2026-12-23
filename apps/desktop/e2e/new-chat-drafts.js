@@ -11,6 +11,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
+const { flashOf } = require("./lib/flash");
 const WORK = path.join(TMP, "new-chat-drafts");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -127,7 +128,7 @@ fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo
   await page.locator(`.kanban .task-row[data-title="beta's task"]`).click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "beta's task");
   await page.locator(".page-title .crumb").click();
-  await page.locator(`.kanban .task-row[data-title="beta's task"][data-linked]`).waitFor({ timeout: 5000 });
+  await flashOf(page, `.kanban .task-row[data-title="beta's task"]`);
   await showing("alpha");
   check((await typed()) === "alpha's task", "opening another task doesn't change the pick", await typed());
 
@@ -213,8 +214,8 @@ fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo
   await showing("Detached HEAD");
   check(git(REPO, "branch", "--show-current") === "" && git(REPO, "rev-parse", "HEAD") === original, "the checkout stays detached at its original commit");
 
-  const saved = await page.evaluate(() => localStorage.getItem("new-chat-drafts"));
-  check(saved === "{}", "nothing's kept once everything typed is sent", saved);
+  const kept = await page.evaluate(async () => Object.keys(await window.api.composerDrafts()));
+  check(kept.length === 0, "nothing's kept once everything typed is sent", kept);
   check(logs.length === 0, "no errors or warnings in the console", logs);
   await app.close();
   console.log(failures ? `\n${failures} failed` : "\nall passed");

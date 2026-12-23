@@ -166,6 +166,8 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
     sent.map((s) => s.slice(0, 80)),
   );
   const marker = page.locator(".messages:not([hidden]) .reply .compacted");
+  // Saved a moment before the page has drawn it so.
+  await marker.first().waitFor({ timeout: 5000 }).catch(() => {});
   check((await marker.count()) === 1 && (await marker.locator(".tool-call-title").innerText()) === "Compacted", "the reply shows Compacted where it was compacted");
   await marker.locator(".tool-call-head").click();
   const shown = await marker.locator(".compacted-summary").innerText().catch(() => "");
@@ -219,17 +221,18 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
   );
   check((await page.locator('.error-popup[data-state="open"]').count()) === 0, "no error shows: no popup");
 
-  // ---- while its summary's written: Compacting replaces the reply's thinking cube; then,
-  // in its place, Compacted; and only the compaction made is kept
+  // ---- while its summary's written: the reply's activity line says Compacting, with its one cube; then, in its place in the
+  // reply, Compacted; and only the compaction made is kept
   await open("Slow (slow compaction)");
   const slowBefore = saved(SLOW).messages.length;
   await page.fill(".thread-composer textarea", "Carry on.");
   await page.press(".thread-composer textarea", "Enter");
   const titles = () => page.locator(".messages:not([hidden]) .reply .compacted .tool-call-title").allInnerTexts();
-  const going = await until(async () => (await titles()).includes("Compacting"), 5000);
-  const spinner = await page.locator(".messages:not([hidden]) .reply-pending").count();
-  const spun = await page.locator(".messages:not([hidden]) .reply .compacted .tool-call-head .spin").count();
-  check(!!going && spinner === 0 && spun === 1, "Compacting shows its spinner instead of the reply's cube", { titles: await titles(), spinner, spun });
+  const activity = page.locator(".messages:not([hidden]) .reply-pending .tool-group-title");
+  const cubes = () => page.locator(".messages:not([hidden]) canvas.void-braille").count();
+  const going = await until(async () => (await activity.allInnerTexts()).join() === "Compacting", 5000);
+  const spun = await page.locator(".messages:not([hidden]) .reply .spin").count();
+  check(!!going && (await cubes()) === 1 && spun === 0 && !(await titles()).includes("Compacting"), "Compacting is the activity line's, its one cube, no line or spinner of its own", { titles: await titles(), cubes: await cubes(), spun });
   await until(async () => saved(SLOW).messages.length >= slowBefore + 2 && !(await replying(SLOW)), 30000);
   const after = await titles();
   check(after.at(-1) === "Compacted" && !after.includes("Compacting"), "then, in its place, Compacted", after);
@@ -277,12 +280,11 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
   const slowAheadBefore = saved(AHEAD_SLOW).messages.length;
   await page.fill(".thread-composer textarea", views);
   await page.press(".thread-composer textarea", "Enter");
-  const awaited = await until(async () => (await titles()).includes("Compacting"), 15000);
-  const cubes = await page.locator(".messages:not([hidden]) .reply-pending").count();
-  check(!!awaited && cubes === 0, "no extra cube while waiting for compaction to finish", { titles: await titles(), cubes });
+  const awaited = await until(async () => (await activity.allInnerTexts()).join() === "Compacting", 15000);
+  check(!!awaited && (await cubes()) === 1, "one cube, on the activity line, while waiting for compaction to finish", { titles: await titles(), cubes: await cubes() });
   await until(async () => saved(AHEAD_SLOW).messages.length >= slowAheadBefore + 2 && !(await replying(AHEAD_SLOW)), 60000);
   const group = page.locator(".messages:not([hidden]) .reply .tool-group");
-  const head = group.locator(".tool-group-head", { hasText: "Ran tools" });
+  const head = group.locator(".tool-group-head", { hasText: "Read 4 files" });
   await head.waitFor();
   await marker.waitFor({ state: "detached" });
   check((await head.getAttribute("aria-expanded")) === "false", "the four reads and Compacted fold together by default");
@@ -298,11 +300,16 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
   const stopBefore = saved(AHEAD_STOP).messages.length;
   await page.fill(".thread-composer textarea", views);
   await page.press(".thread-composer textarea", "Enter");
-  const stopWaiting = await until(async () => (await titles()).includes("Compacting"), 15000);
+  const stopWaiting = await until(async () => (await activity.allInnerTexts()).join() === "Compacting", 15000);
   await page.locator('.composer button[aria-label="Stop"]').click();
-  await until(async () => saved(AHEAD_STOP).messages.length > stopBefore && !(await replying(AHEAD_STOP)), 15000);
-  await until(async () => !(await titles()).includes("Compacting"), 5000);
-  check(!!stopWaiting && compactions(AHEAD_STOP).length === 0 && !(await titles()).includes("Compacting"), "stopped while its summary's awaited: none's kept, and Compacting's gone", { titles: await titles(), made: compactions(AHEAD_STOP).length });
+  // Its turn's one message: Stop resets the chat to it within 5 s of its send, its words back in the box; later, it stops it
+  // (the user's calls, Dec 23). Either way, nothing's compacted.
+  await until(async () => !(await replying(AHEAD_STOP)), 15000);
+  await until(async () => !(await titles()).includes("Compacting") && !(await activity.count()), 5000);
+  const resetTo = saved(AHEAD_STOP).messages.length === stopBefore && (await page.locator(".thread-composer textarea").inputValue()) === views;
+  // Stopped, its message kept (with what reply there was: none, before its summary came), stopped by the user.
+  const stoppedAt = saved(AHEAD_STOP).messages[stopBefore]?.text === views && saved(AHEAD_STOP).messages.length <= stopBefore + 2 && saved(AHEAD_STOP).stopped?.by === "you";
+  check(!!stopWaiting && compactions(AHEAD_STOP).length === 0 && (resetTo || stoppedAt) && !(await titles()).includes("Compacting") && !(await activity.count()), "stopped while its summary's awaited: none's kept, and Compacting's gone", { titles: await titles(), made: compactions(AHEAD_STOP).length, resetTo, stoppedAt });
   check((await page.locator('.error-popup[data-state="open"]').count()) === 0, "and no error shows");
 
   // ---- a reply answered without tools, ending within reach: the chat's summary's written for the next (compactor.ts's

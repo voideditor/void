@@ -1,6 +1,7 @@
 // Only the project's PR reviewers can run. A reviewer agent and its saved copy from an older version stay on disk,
 // hidden and untouched. The Main agent lists the project's reviewers, requests their verdicts in a report,
-// then waits for a named reviewer on a new commit. Nothing starts a review on its own.
+// then waits for a named reviewer on a new commit. Nothing starts a review on its own. One with nothing written yet isn't run,
+// even asked for by name; given a few words, it's not said to be named from them.
 // Usage: node e2e/reviewers.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -181,6 +182,18 @@ const results = (tool) => chat(ROOT).messages.flatMap((m) => m.parts ?? [])
     "through it all: only the PR reviewer ran; the reviewer agent's chat from before never asked anything, and still no tab",
     { ranBy: ranBy(), tabs: await tabs() },
   );
+
+  // A bot with nothing written yet (made by its board's Bots' +, New bot; an earlier version's `# Instructions` line alone),
+  // asked for by name: refused, never run. Then given a few words: saved, and not said to be named from them (under five).
+  await page.evaluate(() => window.api.addRepoReviewer({ projectId: "p-demo", name: "New bot", instructions: "# Instructions", runs: "local" }));
+  await send('/tool run_reviewers {"reviewers":["New bot"]}');
+  const refused = await until(() => chat(ROOT).messages.flatMap((m) => m.parts ?? []).find((p) => (p.type === "tool-run_reviewers" || p.toolName === "run_reviewers") && p.state === "output-error")?.errorText);
+  await quiet();
+  check(/New bot: no instructions yet/.test(refused ?? "") && same(ranBy(), ["r-quality"]), "a bot with nothing written yet, asked for by name: refused, never run", { refused, ranBy: ranBy() });
+  await send('/tool set_reviewer_instructions {"reviewer":"New bot","instructions":"Check the notes."}');
+  const written = await until(() => results("set_reviewer_instructions")[0]);
+  await quiet();
+  check(written?.saved === "New bot" && !/being named/.test(written.note), "its instructions saved, under five words: not said to be named from them", written);
 
   check(logs.length === 0, "no errors in the page", logs);
   await app.close();

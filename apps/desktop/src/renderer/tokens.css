@@ -6,6 +6,8 @@
 :root {
   color-scheme: light dark;
   --name-fade: 250ms;
+  /* A line's words crossfading (WordsIn), and the chat's activity line fading out: slower than a name's ("too fast" at 200). */
+  --line-fade: 400ms;
 
   /* Colors, neutral: warm grays, and an accent that's the text's own color, so only what means something is in color. The
      page and the sidebar; what floats over the page (--input), blocks in it (--bubble) and what sits on a block (--raised, a
@@ -35,8 +37,10 @@
   --warning: var(--bot-yellow);
   --busy: #ea7a0c;
   --running: #746f68;
-  --added: #1a7f37;
-  --removed: #cf222e;
+  /* Lines added and removed: a calm green and red, as light as GitHub's but less saturated (the user's call, Dec 23: "the red
+     and green colors we use for +- are a bit too harsh? dont make too dim erither tho"; GitHub's #1a7f37 and #cf222e till then). */
+  --added: #307e4a;
+  --removed: #be3740;
   --tooltip: #262422;
   --on-tooltip: #f4f2ee;
   --scrollbar: rgb(0 0 0 / 0.16);
@@ -47,6 +51,8 @@
   --pr-closed: #cf222e;
   /* Something new to you (a task's agents done since you last looked): GitHub's blue, as the pull requests' are GitHub's. */
   --unread: #0969da;
+  /* A chat's New line (.divider.new): what's come since it was left, in Claude's orange (the user's pick, Dec 22). */
+  --new: #d97757;
   --banner-create: #1f883d;
   --banner-review: #9a6700;
   --banner-merge: #8250df;
@@ -60,6 +66,22 @@
   --bot-blue: #2f6fed;
   --bot-purple: #8250df;
   --bot-pink: #bf3989;
+  /*
+   * Group notes and a row's asking and new-to-you dots: each a hue shift, DeriveIt's, at 134° from its hue to its
+   * neighbour's (the user's call, Dec 21: "i like hue shift a lot"). The same in light and dark.
+   */
+  --label-size: 12px;
+  --label-fold: rgb(0 0 0 / 0.25);
+  --label-gray: linear-gradient(134deg, #adb5bd, #868e96);
+  --label-red: linear-gradient(134deg, #ff6b6b, #e64980);
+  --label-yellow: linear-gradient(134deg, #ffd43b, #fab005);
+  --label-green: linear-gradient(134deg, #51cf66, #12b886);
+  --label-teal: linear-gradient(134deg, #38d9a9, #15aabf);
+  --label-purple: linear-gradient(134deg, #cc5de8, #7950f2);
+  --label-pink: linear-gradient(134deg, #f783ac, #e64980);
+  /* No group's orange or blue: these (the user's call, Dec 22: "they look identical to other states in the app"). */
+  --dot-asking: linear-gradient(134deg, #ffa94d, #f76707);
+  --dot-new: linear-gradient(134deg, #339af0, #15aabf);
   /* Files' icons (FileIcon), in VS Code's colors for its Seti icons. */
   --seti-blue: #498ba7;
   --seti-grey: #455155;
@@ -126,16 +148,19 @@
      seems better instead of making it the full size", its rows' places "look way better"; 1100 till then). */
   --bar-width: 760px;
   --inset-board-row: 12px;
-  /* Keep room for the cube and Thinking beside a plan heading between calls. */
-  --thinking-width: 11ch;
+  /* A path cut short at its start (an ask's file outside the worktree): the least of its folder that stays, its end beside
+     the file's name, so where it is never goes; the name gives way after. */
+  --path-least: 64px;
 
   /* Elevation: dragged; floating (menus, tooltips); a dialog. */
   --shadow-sm: 0 4px 12px rgb(0 0 0 / 0.12);
   --shadow-md: 0 8px 24px rgb(0 0 0 / 0.12), 0 1px 3px rgb(0 0 0 / 0.06);
   --shadow-lg: 0 24px 64px rgb(0 0 0 / 0.22);
 
-  /* Dimmed content previews what a message edit would remove. */
+  /* Dimmed content previews what a message edit would remove; and the later queue's messages, waiting for the turn's end. */
   --dimmed: 0.5;
+  /* The send-now queue's messages: grayed, a little less than the later queue's (the user's call, Dec 23). */
+  --dimmed-less: 0.65;
 
   font-family: var(--ui-font);
   font-size: var(--text-md);
@@ -167,8 +192,8 @@
     --on-danger: #2b0b08;
     --busy: #f59a3c;
     --running: #96918a;
-    --added: #3fb950;
-    --removed: #f85149;
+    --added: #61b876;
+    --removed: #e36963;
     --tooltip: #3a3835;
     --scrollbar: rgb(255 255 255 / 0.16);
     --scrollbar-hover: rgb(255 255 255 / 0.3);
@@ -176,6 +201,7 @@
     --pr-merged: #a371f7;
     --pr-closed: #f85149;
     --unread: #4493f8;
+    --new: #e08a6d;
     --bot-red: #f85149;
     --bot-orange: #f0883e;
     --bot-yellow: #d29922;
@@ -321,5 +347,30 @@
     --border: #342e44;
     --hover: rgb(200 180 255 / 0.06);
     --selected: rgb(200 180 255 / 0.11);
+  }
+}
+
+/*
+ * The chat's (the user's chat style rules, Dec 22): links in --link ("blue links", calm, never too bright); a box's outline
+ * --hairline of --edge, nothing filled ("suble thin outlines around collapsible boxes"); a picked row --picked; a reply's
+ * prose stopping --prose-end short of its column's end, fluid ("--prose-end: clamp(0rem, (100% - 20rem) * 0.16, 3.5rem)").
+ */
+:root {
+  --link: #1d5bb5;
+  --hairline: 0.5px;
+  --edge: rgb(0 0 0 / 0.1);
+  --picked: color-mix(in srgb, var(--text) 13%, transparent);
+  --prose-end: clamp(0rem, (100% - 20rem) * 0.16, 3.5rem);
+  /* What waits on the user, at its widest, every kind alike, and what they answered. */
+  --ask-width: 520px;
+  /* How far a chat's input box reaches past its words, each side, at every width: a little wider than all that's over it (the
+     user's call, Dec 22: "chat bar should be slightly larger width than chat content"); 720 in its 760. */
+  --bar-past: 20px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --link: #6a9fd8;
+    --edge: rgb(255 255 255 / 0.11);
   }
 }

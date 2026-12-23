@@ -1,4 +1,4 @@
-import { fieldsOf } from "../shared/messages";
+import { fieldsOf, RESUME_WORDS } from "../shared/messages";
 import type { Message, Thread } from "../shared/types";
 import { textOf } from "./transcript";
 
@@ -44,7 +44,7 @@ function words(m: Message, requests: Map<string, string>): string {
     if (!requests.has(match[1])) requests.set(match[1], text);
     return text;
   }
-  if (m.text === "[keep going]") return "Continue from where you stopped.";
+  if (m.text === "[keep going]") return RESUME_WORDS;
   const [, action, id] = /^\[(revoke|unrevoke|done|undone) (\d+)\]$/.exec(m.text) ?? [];
   if (action && id) return `${actions.get(action)} request — ${requests.get(id)?.slice(0, 200) || "earlier request"}`;
   return m.text.replace(/^\[(?:question|response(?: "[^"]*")?)\] /, "");

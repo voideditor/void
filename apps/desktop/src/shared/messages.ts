@@ -1,12 +1,15 @@
 import type { DynamicToolUIPart, ToolUIPart, UIMessage } from "ai";
-import { discardedText } from "./compacting";
-import { saidNo } from "./saidNo";
-import { answersTaken, replyTaken, type Message, type RequestAnswer, type Thread, type UserRequest } from "./types";
+import { compactionShown, discardedText } from "./compacting";
+import { SAID_NO, saidNo } from "./saidNo";
+import { answersTaken, type Message, type RequestAnswer, type Thread, type UserRequest } from "./types";
 
 type UserCall =
   | { name: "message"; text: string }
   | { name: "report"; text: string }
   | { name: "terminal"; text: string };
+
+/** Resume's words, for a reply cut off partway: the Resume button's (renderer/Resume.tsx), and the app's after a quit. */
+export const RESUME_WORDS = "Continue from where you stopped.";
 
 /** The app's reports and command output share the user's side of the conversation. */
 export function userCall(text: string): UserCall {
@@ -20,6 +23,13 @@ export function userCall(text: string): UserCall {
 export const fromApp = (call: UserCall): call is Extract<UserCall, { name: "report" | "terminal" }> => call.name === "report" || call.name === "terminal";
 export const appOutput = (message: Pick<Message, "text" | "sender" | "inboxId" | "viaChat" | "fromAgent">) =>
   !message.sender && !message.inboxId && !message.viaChat && !message.fromAgent && fromApp(userCall(message.text));
+
+/**
+ * Whether a chat whose last message came from this source can answer it (main/agent/messageChat.ts): one from another of the
+ * user's own chats, there alone, its answer marked; not a teammate's chat's, nor an answer, so chats can't go on in a loop.
+ */
+export const answerable = (via: Message["viaChat"]): via is { id: string; title: string; answer?: true } =>
+  via !== undefined && via !== true && "id" in via && !via.answer;
 
 /**
  * A report that went on with the reply before it, no one's words (renderer/backgroundReports.ts joins them so): an agent's or
@@ -41,6 +51,9 @@ const toolName = (part: ToolPart): string => {
   return RENAMED[name] ?? name;
 };
 
+/** Tools that put a question to the user in the chat. */
+const ASKS = new Set(["ask_user_options", "ask_user_text"]);
+
 /** A tool call's input or output, which the model wrote: each field unknown until it's checked. */
 export const fieldsOf = (value: unknown): Fields => (typeof value === "object" && value !== null ? { ...value } : {});
 
@@ -48,14 +61,15 @@ export const fieldsOf = (value: unknown): Fields => (typeof value === "object" &
 export function questionResult(part: ToolPart): "skipped" | Fields | null {
   const name = toolName(part);
   const commandReply = name === "bash" && part.state === "output-available" && fieldsOf(part.output).ran === false;
-  if (!commandReply && name !== "ask_user_options" && name !== "ask_user_text") return null;
+  if (!commandReply && !ASKS.has(name)) return null;
   if (part.state === "output-error" && saidNo(part.errorText) === "Skipped") return "skipped";
   if (part.state !== "output-available") return null;
   const { skipped, answers, answer } = fieldsOf(part.output);
   if (skipped === true) return "skipped";
-  if (name === "ask_user_text") {
-    const { awaiting } = fieldsOf(part.input);
-    return typeof answer === "string" && typeof awaiting === "string" ? { [awaiting]: answer } : null;
+  // An earlier version's ask_user_text answer, the one string; now its answers, as questions' are.
+  if (name === "ask_user_text" && typeof answer === "string") {
+    const question = askedOf(part.input);
+    return question ? { [question]: answer } : null;
   }
   return typeof answers === "object" && answers !== null ? fieldsOf(answers) : null;
 }
@@ -66,9 +80,7 @@ export function answeredAs(request: UserRequest, answer: RequestAnswer): Fields 
     const answers = answersTaken(request.questions, answer);
     return answers ? { answers } : { skipped: true };
   }
-  if (request.kind !== "text") return null;
-  const reply = replyTaken(answer);
-  return reply === null ? { skipped: true } : { answer: reply };
+  return null;
 }
 
 /** Show the user's answers from the frame the question goes, even before the call returns. */
@@ -85,15 +97,37 @@ export function withAnswers(messages: UIMessage[], given: ReadonlyMap<string, Fi
   });
 }
 
+/**
+ * A reply as it's saved once it's stopped (main/replies.ts endedAsStopped, compacting.ts savedPart), shown so from the frame
+ * the user's message stops it, however long its agent takes to: each call it had going ended Stopped, and a call whose input
+ * was still coming, or a compaction being written, gone. A text question waiting on its card is left as it is, out of sight:
+ * stopped, an agent's ends skipped (nothing to show), not Stopped.
+ */
+export function withStopped(reply: UIMessage): UIMessage {
+  const parts = reply.parts.flatMap((part): UIMessage["parts"] => {
+    if (part.type === "data-compaction") return compactionShown(part.data) === "compacting" ? [] : [part];
+    if (!isTool(part) || chatAsk(part)) return [part];
+    if (part.state === "input-streaming") return [];
+    return part.state === "input-available" ? [{ ...part, state: "output-error", errorText: SAID_NO.stopped }] : [part];
+  });
+  return parts.length === reply.parts.length && parts.every((part, i) => part === reply.parts[i]) ? reply : { ...reply, parts };
+}
+
 export const chatAsk = (call: ToolPart): boolean => toolName(call) === "ask_user_text";
+
+/** What ask_user_text asked: its question; an earlier version's few words of what it waited for. */
+export function askedOf(input: unknown): string | null {
+  const { question, awaiting } = fieldsOf(input);
+  const asked = typeof question === "string" ? question : awaiting;
+  return typeof asked === "string" && asked.trim() ? asked : null;
+}
 /** The user wrote before seeing the question, so nothing was put to them. */
-export const unasked = (call: ToolPart): boolean => chatAsk(call) && call.state === "output-available" && fieldsOf(call.output).shown === false;
+export const unasked = (call: ToolPart): boolean => ASKS.has(toolName(call)) && call.state === "output-available" && fieldsOf(call.output).shown === false;
 
 /** An earlier version's text question ended its reply, answered by the next message. */
 export function textPrompt(call: ToolPart): string | null {
   if (call.state !== "output-available" || !chatAsk(call) || unasked(call) || questionResult(call)) return null;
-  const { awaiting } = fieldsOf(call.input);
-  return typeof awaiting === "string" && awaiting.trim() ? awaiting : null;
+  return askedOf(call.input);
 }
 
 /** What the last reply ended waiting on the user for: its call, and its few words. */

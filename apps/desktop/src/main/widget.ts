@@ -1,4 +1,4 @@
-import { protocol } from "electron";
+import { protocol, type CustomScheme } from "electron";
 import { WIDGET_SCHEME } from "../shared/widget";
 
 const CDNS = "https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com https://esm.sh";
@@ -19,10 +19,8 @@ const POLICY = [
   "base-uri 'none'",
 ].join("; ");
 
-/** The scheme, standard and secure as a page's own origin is: before the app's ready. */
-export function registerWidgetScheme(): void {
-  protocol.registerSchemesAsPrivileged([{ scheme: WIDGET_SCHEME, privileges: { standard: true, secure: true } }]);
-}
+/** The scheme, standard and secure as a page's own origin is: registered before the app's ready (main.ts). */
+export const widgetScheme: CustomScheme = { scheme: WIDGET_SCHEME, privileges: { standard: true, secure: true } };
 
 /**
  * Serves each visual's page from its address (see the renderer's Widget): its HTML or SVG, with the app's colors and fonts as

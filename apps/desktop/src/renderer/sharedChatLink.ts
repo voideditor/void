@@ -2,6 +2,7 @@ import { skipToken, useQuery } from "@tanstack/react-query";
 import { ownsSession, type AppState } from "../shared/types";
 import { api } from "./api";
 import { useAppState } from "./queries";
+import { crumbsOf, remoteCrumbs } from "./chatCrumbs";
 import { taskRootOf } from "./shell";
 
 /** Opening a shared task on the sending computer can link straight back to the sender's own chat. */
@@ -25,7 +26,9 @@ export function useSharedChat(id: string) {
     refetchOnWindowFocus: true,
   });
   if (!state || !data || isError) return;
-  if (data.local) return activeHere(state, id, data.taskId) ? { title: data.title, chat: id } : undefined;
-  if (!state.remoteTasks.some((t) => t.teamId === teamId && t.id === data.taskId)) return;
-  return { title: data.title, chat: { taskId: data.taskId, chatId: id } };
+  // A chat from another session, this computer's or a teammate's: away (docs/design.md, Link), where it is on hover.
+  if (data.local) return activeHere(state, id, data.taskId) ? { title: data.title, chat: id, away: crumbsOf(state, id) } : undefined;
+  const task = state.remoteTasks.find((t) => t.teamId === teamId && t.id === data.taskId);
+  if (!task) return;
+  return { title: data.title, chat: { taskId: data.taskId, chatId: id }, away: remoteCrumbs(state, task, data.title) };
 }

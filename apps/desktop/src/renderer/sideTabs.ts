@@ -18,7 +18,7 @@ export type PrPart = "conversation" | "files";
  * new tab.
  */
 export type SideTab = { key: string } & (
-  | { kind: "changes"; commit?: string; at?: number; file?: string; label?: string }
+  | { kind: "changes"; commit?: string; at?: number; turn?: true; file?: string }
   | { kind: "ci" }
   | { kind: "terminal" }
   | { kind: "new" }
@@ -107,13 +107,6 @@ function show(panes: Panes, tab: SideTab): Panes {
 /** The tab `key` shown, in its half. */
 export const showKey = (panes: Panes, key: string): Panes => inHalf(panes, key, (half) => (half.shown === key ? half : { ...half, shown: key }));
 
-/** The tab of `kind` added at the end of the top half if there's none, behind the tab in front there (with none, in front). */
-export function addSide(panes: Panes, kind: SingleKind): Panes {
-  if (tabsOf(panes).some((t) => t.kind === kind)) return panes;
-  const tab = tabOf(kind);
-  return inHalf(panes, "top", (half) => ({ side: [...half.side, tab], shown: half.shown ?? tab.key }));
-}
-
 /** Shows the tab of `kind`, added at the end if there's none: for "pr", the one for `url` (with none, a new one to choose in). A new tab is always another. */
 export function openSide(panes: Panes, kind: SingleKind | "new" | "pr", url: string | null = null): Panes {
   const open = kind !== "new" && tabsOf(panes).find((t) => t.kind === kind && (t.kind !== "pr" || (url !== null && t.url === url)));
@@ -151,19 +144,21 @@ export function closeFile(panes: Panes, path: string): Panes {
 
 export const openBrowser = (panes: Panes, id: string): Panes => show(panes, { kind: "browser", key: `browser:${id}`, id });
 
-/** What Changes' bar calls a turn's changes, opened from a file under its reply. */
-export const TURN_CHANGES = "This turn";
-
 /**
- * The Changes tab (one to a column), shown, added at the end if there's none, on a commit's changes (its hash): Go to commit,
- * from a bot's Runs; a turn's (its edits' second checkpoint, named `label` in its bar), gone to `file`, one of its files picked
- * under its reply (A turn's edits). `at` tells it's asked for again, the same commit too (DiffView).
+ * The Changes tab (one to a column), shown, added at the end if there's none, on a commit's changes (its hash): a turn's
+ * (openTurn). `at` tells it's asked for again, the same commit too (DiffView).
  */
-export function openCommit(panes: Panes, hash: string, file?: string, label?: string): Panes {
-  const tab: SideTab = { kind: "changes", key: "changes", commit: hash, at: Date.now(), ...(file && { file }), ...(label && { label }) };
+export function openCommit(panes: Panes, hash: string | null, of: { turn?: true; file?: string } = {}): Panes {
+  const tab: SideTab = { kind: "changes", key: "changes", ...(hash && { commit: hash }), at: Date.now(), ...of };
   if (!tabsOf(panes).some((t) => t.key === tab.key)) return added(panes, tab);
   return inHalf(panes, tab.key, (half) => ({ side: half.side.map((t) => (t.key === tab.key ? tab : t)), shown: tab.key }));
 }
+
+/**
+ * Changes on a turn's (`to`, its edits' second checkpoint), from the card under its reply; gone to `file`, one of its files picked
+ * there, or a line's of a call that changed it. A turn still going (no `to`): on what's not committed, gone to `file`.
+ */
+export const openTurn = (panes: Panes, to: string | null, file?: string): Panes => openCommit(panes, to, { ...(to && { turn: true as const }), ...(file && { file }) });
 
 const RUNNING_KEY = "running";
 
@@ -294,8 +289,6 @@ export interface Side {
   open: boolean;
   panes: Panes;
   size?: number;
-  /** Changed only while its chat wasn't shown (an agent's terminal or page opened in it): as it's first shown, it's fresh still (changesFirst). */
-  offScreen?: boolean;
 }
 /** A column till it's first changed: hidden, with no tabs (docs/design.md, The side column). */
 export const closedSide: Side = { open: false, panes: noPanes };

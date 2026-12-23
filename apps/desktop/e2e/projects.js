@@ -539,10 +539,30 @@ const threads = () =>
       (await projectRow("sketches").count()) === 0 && (await page.locator(".page-pending").count()) === 0,
     "a suggested folder asks first, before making a project or opening its board",
   );
-  await alert.getByRole("button", { name: "Add project", exact: true }).click();
+  /**
+   * Whether `act` shows a project's page, `name` over it, quiet till it's made: watched from before `act`, every change to the
+   * page, so one shown only a moment (a folder added fast, on a busy computer) is seen, not missed between polls after it.
+   */
+  const pageAtOnce = async (name, act) => {
+    await page.evaluate((name) => {
+      window.pendingPageSeen = new Promise((resolve) => {
+        const seen = () => document.querySelector(".page-pending .bar-title")?.textContent === name;
+        const observer = new MutationObserver(() => seen() && finish(true));
+        const timer = setTimeout(() => finish(seen()), 5000);
+        function finish(shown) {
+          observer.disconnect();
+          clearTimeout(timer);
+          resolve(shown);
+        }
+        observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+      });
+    }, name);
+    await act();
+    return page.evaluate(() => window.pendingPageSeen);
+  };
   // Its page at once, its folder's name over it, as a project made's: never waiting on the folder to be added (a page that
   // waited would show none of its own).
-  const addedAtOnce = await page.waitForFunction(() => document.querySelector(".page-pending .bar-title")?.textContent === "sketches", null, { polling: "raf", timeout: 3000 }).then(() => true, () => false);
+  const addedAtOnce = await pageAtOnce("sketches", () => alert.getByRole("button", { name: "Add project", exact: true }).click());
   await projectRow("sketches").waitFor({ timeout: 5000 });
   await kanbanOf("sketches");
   check(addedAtOnce && (await page.locator(".menu").count()) === 0, "chosen, the suggestion's page shows at once (its folder's name, quiet), then it's a project, its board, the menu closed", addedAtOnce);
@@ -723,8 +743,7 @@ const threads = () =>
   const naming = page.locator(".tree .row-input");
   await naming.waitFor({ timeout: 5000 });
   await naming.fill("Logo");
-  await naming.press("Enter");
-  const madeAtOnce = await page.waitForFunction(() => document.querySelector(".page-pending .bar-title")?.textContent === "Logo", null, { polling: "raf", timeout: 3000 }).then(() => true, () => false);
+  const madeAtOnce = await pageAtOnce("Logo", () => naming.press("Enter"));
   await kanbanOf("Logo");
   const madeFrom = { typed: await page.locator(".kanban .composer textarea").inputValue(), selected: await selected("Logo") };
   await projectRow("No project").locator(".row-main").click();

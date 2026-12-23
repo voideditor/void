@@ -8,17 +8,18 @@ import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
 import { ImageViewer, useWindowDrops } from "./FileCards";
 import { Find } from "./find/FindBar";
+import { NewBotOnboard } from "./BotOnboard";
 import { KeptBots } from "./BotPage";
 import { PanelToggles, useRowWidths } from "./rowLayout";
 import { agentKey, agentTabValue, MainTabs } from "./ChatTabs";
-import { agentTabs, linesOf, reachTab, tabAttention } from "./taskTabs";
+import { agentTabs, linesOf, tabAttention } from "./taskTabs";
 import { useIncognito, useIncognitoLeft } from "./incognito";
 import { boardState, Kanban, TaskFacts, type Scope } from "./Kanban";
-import { chatIn, useHeldKept } from "./chatMessages";
+import { chatIn, readAhead, useHeldKept } from "./chatMessages";
 import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
 import { AgentChats, NewChat } from "./NewChat";
 import { PopupBoundary } from "./popups";
-import { answer, changeSettings, renameProject, renameThread, setProjectFolder, setUpFolder, updateState, useAppState, useProjectStatus, useStatusFocus } from "./queries";
+import { answer, changeSettings, goingOn, renameProject, renameThread, setProjectFolder, setUpFolder, updateState, useAppState, useProjectStatus, useStatusFocus } from "./queries";
 import { RemoteTaskPage } from "./RemoteTask";
 import { OpeningRemote } from "./remoteReads";
 import { ChatRequests } from "./ChatRequests";
@@ -35,7 +36,7 @@ import { useShell, type Box, type Shell as ShellModel, type View } from "./shell
 import { useShellActions, type ShellActions, type SideActions } from "./shellActions";
 import { columnOf, KeptSideChats, KeptSideTabs, keptTabId, shownSideChats, SIDE_WIDTH, useKeptTabs, type KeptTabs } from "./SideChats";
 import { KeptPlace } from "./kept";
-import { openCommit, openRunning, shownTabs, TURN_CHANGES } from "./sideTabs";
+import { openRunning, openTurn, shownTabs } from "./sideTabs";
 import { Sidebar } from "./Sidebar";
 import { chatRepo } from "./target";
 import { CrumbSeparator } from "./ui/CrumbSeparator";
@@ -45,7 +46,6 @@ import { NameIn } from "./ui/NameIn";
 import "./panels.css";
 import { pastMerge, useSeen } from "./seen";
 import { restoreOf } from "./boardStatus";
-import { useChangesFirst } from "./changesFirst";
 
 // Loaded once the window's first idle, so they draw at once from then on (`lazy` alone waits on the import even once it's
 // loaded, its fallback up for 300ms).
@@ -251,7 +251,6 @@ function ChatPage(props: PageProps & ChatProps) {
   const { shell, actions } = props;
   const { state, thread, agentThread, taskRoot } = shell;
   useSeen(state, thread ?? null);
-  useChangesFirst(shell);
   return (
     <OpenAttachment.Provider value={actions.openAttachment}>
       <header className="bar page-title">
@@ -350,7 +349,7 @@ function useTaskStatusFocus({ task, taskRoot, agentChats }: PageProps["shell"]) 
 function TaskTabs({ shell, actions }: PageProps) {
   const { thread, taskRoot: chat, agentChats, agentThread } = shell;
   const shownAgent = agentChats?.find((a) => a.chat.id === thread?.id);
-  const pickMain = () => { if (chat && shownAgent) shell.pickThread(chat.id); };
+  const pickMain = () => { if (chat && shownAgent) shell.openThread(chat.id); };
   const statuses = useProjectStatus(shell.task?.projectId ?? null);
   useTaskStatusFocus(shell);
   return (
@@ -361,7 +360,7 @@ function TaskTabs({ shell, actions }: PageProps) {
       // A task's page (its agents' + there): its slot from the first frame, its worktree made or not yet.
       lines={shell.agentChats ? linesOf(shell.task ? statuses?.[shell.task.worktreePath] : undefined) : undefined}
       {...(chat && {
-        read: () => reachTab(chat, chat.worktreePath),
+        read: () => readAhead(chat.id),
         onClose: ownsSession(chat, shell.state.accountId) ? actions.closeManager : null,
       })}
       onChange={pickMain}
@@ -378,7 +377,7 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
     return mine.length > 0 ? mine : noRequests;
   }, [state.requests, thread?.id]);
   // Don't count background agents or finished replies whose reports are held for the rest.
-  const runningAgents = shell.agentChats?.filter(({ chat }) => chat.role === "agent" && state.replying.includes(chat.id)).length ?? 0;
+  const runningAgents = shell.agentChats?.filter(({ chat }) => chat.role === "agent" && state.replying.includes(chat.id) && !state.stopping.includes(chat.id)).length ?? 0;
   // Its task's bots reviewing, as its column's Background tab lists them (under Running, with the others).
   const runningBots = shell.reviewRuns.filter((r) => r.review.state === "running").length;
   const incoming = state.teammateRequests.filter((r) => r.chatId === thread?.id);
@@ -405,9 +404,9 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
                 onAnswer={answer}
                 onRun={chat.worktreePath !== null ? actions.runCommand : undefined}
                 onOpenFile={actions.openFile}
-                onOpenEdits={(to, file) => actions.openBesideChat(chat.id, (p) => openCommit(p, to, file, TURN_CHANGES))}
+                onOpenEdits={(to, file) => actions.openBesideChat(chat.id, (p) => openTurn(p, to, file))}
                 onSend={(text, files, id) => updateState(() => api.sendMessage(chat.id, text, files, { id, pastMerge: pastMerge(state, chat) }))}
-                onSteer={(text, files, id, appendTo) => updateState(() => api.sendSteer(chat.id, text, files, { id, appendTo, pastMerge: pastMerge(state, chat) }))}
+                onSteer={(text, files, id, { sending, ...how } = {}) => updateState(() => api.sendSteer(chat.id, text, files, { id, ...how, pastMerge: pastMerge(state, chat) }), sending && goingOn(chat.id))}
                 onSettingsChange={(change) => changeSettings(chat.id, change)}
                 onOpenSettings={actions.openApiKeys}
                 restore={restoreOf(state, chat)}
@@ -421,13 +420,13 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
   );
 }
 
-function Dialogs({ shell, actions }: PageProps) {
-  const { state } = shell;
+function Dialogs({ shell, shell: { state }, actions }: PageProps) {
   const project = state.projects.find((p) => p.id === shell.projectSettingsFor);
   return (
     <>
       <SettingsModal open={shell.settingsOpen} onOpenChange={shell.setSettingsOpen} section={shell.settingsSection} onSectionChange={shell.setSettingsSection} state={state} actions={actions} />
       {shell.inviting && <InviteDialog cloud={state.cloud} onClose={() => shell.setInviting(false)} onNewTeam={actions.openNewTeam} />}
+      {shell.newBotFor !== null && <NewBotOnboard projectId={shell.newBotFor} shell={shell} />}
       {shell.searching && (
         <ChatSearch
           state={state}

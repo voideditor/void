@@ -7,7 +7,7 @@ import path from "node:path";
 import { getSystemErrorMessage } from "node:util";
 import type { Worktree, WorktreesFolder } from "../shared/types";
 import type { WorktreeMode } from "../shared/worktreeMode";
-import { exec, ExecError } from "./children";
+import { exec, ExecError, GIT_MS, NO_LIMIT, timedOut } from "./children";
 
 // Packaged, in the app's Resources (electron-builder.yml's extraResources), where python3 can read it.
 const COW_WORKTREE = app.isPackaged ? path.join(process.resourcesPath, "cow-worktree", "cow_worktree.py") : path.join(__dirname, "../../../../packages/cow-worktree/cow_worktree.py");
@@ -17,7 +17,19 @@ const COW_WORKTREE = app.isPackaged ? path.join(process.resourcesPath, "cow-work
  * reads), so the app's looks every few seconds never make an agent's own commit, or the user's, fail on index.lock; what
  * must lock (a commit, a checkout) still does.
  */
-export const git = async (cwd: string, ...args: string[]) => (await exec("git", args, { cwd, env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" }, maxBuffer: 256 * 1024 * 1024 })).stdout;
+const gitFor = async (timeout: number, cwd: string, args: string[]) => (await exec("git", args, { cwd, timeout, env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" }, maxBuffer: 256 * 1024 * 1024 })).stdout;
+
+/** Something quick asked of git: stopped, an error, past GIT_MS. */
+export const git = (cwd: string, ...args: string[]): Promise<string> => gitFor(GIT_MS, cwd, args);
+
+/** As long as it takes: what writes a worktree's files (stopped partway, some of them), and what the user asked for. */
+export const slowGit = (cwd: string, ...args: string[]): Promise<string> => gitFor(NO_LIMIT, cwd, args);
+
+/** What git's failing answers (no such ref, no commit yet), unless it timed out: that's no answer, still an error. */
+export const failing = <T>(answer: T) => (err: unknown): T => {
+  if (timedOut(err)) throw err;
+  return answer;
+};
 
 /** What git (or the copy-on-write tool) said, without its hints and "fatal: " prefixes. */
 function failure(err: unknown): Error {
@@ -82,10 +94,15 @@ export async function listWorktrees(repo: string): Promise<Worktree[]> {
 
 const refs: Answers<string> = new Map();
 
-/** `git symbolic-ref --short <ref>` until the ref's file (or the reftable) changes; "" when it's not there. */
+/**
+ * `git symbolic-ref --short <ref>` until the ref's file (or the reftable) changes; "" when it's not there. Git stuck, what it
+ * last said.
+ */
 export async function symbolicRef(repo: string, ref: string): Promise<string> {
+  const key = `${repo}\0${ref}`;
   const files = (await ownGit(repo)) ? [path.join(repo, ".git", ref), path.join(repo, ".git", "reftable", "tables.list")] : null;
-  return unlessChanged(refs, `${repo}\0${ref}`, files, () => git(repo, "symbolic-ref", "--quiet", "--short", ref).then((out) => out.trim(), () => ""));
+  const ask = () => git(repo, "symbolic-ref", "--quiet", "--short", ref).then((out) => out.trim(), failing(""));
+  return unlessChanged(refs, key, files, ask).catch(() => refs.get(key)?.value ?? "");
 }
 
 /**
@@ -105,15 +122,29 @@ export async function filesTree(worktree: string): Promise<string> {
   }
 }
 
-export const hasCommit = (repo: string): Promise<boolean> => git(repo, "rev-parse", "--verify", "--quiet", "HEAD^{commit}").then(() => true, () => false);
+export const hasCommit = (repo: string): Promise<boolean> => git(repo, "rev-parse", "--verify", "--quiet", "HEAD^{commit}").then(() => true, failing(false));
 
-export const isRepository = (dir: string): Promise<boolean> => git(dir, "rev-parse", "--git-dir").then(() => true, () => false);
+/** Git stuck, an error: taken for a plain folder, the agent's grep would search the ignored files too (agent/files.ts). */
+export const isRepository = (dir: string): Promise<boolean> => git(dir, "rev-parse", "--git-dir").then(() => true, failing(false));
 
-/** The worktrees of the repository at `dir`, and whether it is one: a plain folder is its own one worktree. */
+const plainFolder = (dir: string) => ({ git: false, worktrees: [{ path: dir, label: path.basename(dir), branch: null, isMain: true }] });
+
+/** The worktrees of the repository at `dir`, and whether it is one: a plain folder is its own one worktree. Git stuck, an error. */
 export async function worktreesOf(dir: string): Promise<{ git: boolean; worktrees: Worktree[] }> {
-  const worktrees = await listWorktrees(dir).catch(() => null);
-  return worktrees ? { git: true, worktrees } : { git: false, worktrees: [{ path: dir, label: path.basename(dir), branch: null, isMain: true }] };
+  const worktrees = await listWorktrees(dir).catch(failing(null));
+  return worktrees ? { git: true, worktrees } : plainFolder(dir);
 }
+
+/**
+ * worktreesOf to show (the board, the sidebar): git stuck, as it last listed them. Never to act on: what deletes, moves or
+ * starts a chat in one asks worktreesOf, as a folder listed then may be another's now.
+ */
+export const shownWorktreesOf = (dir: string): Promise<{ git: boolean; worktrees: Worktree[] }> =>
+  worktreesOf(dir).catch((err: unknown) => {
+    if (!timedOut(err)) throw err;
+    const last = listings.get(dir)?.value.worktrees;
+    return last ? { git: true, worktrees: last.map((w) => ({ ...w })) } : plainFolder(dir);
+  });
 
 /** The main worktree of the repository containing `dir`; null if it's in none. */
 export const mainWorktreePath = async (dir: string): Promise<string | null> => (await listWorktrees(dir).catch(() => [])).find((w) => w.isMain)?.path ?? null;
@@ -127,11 +158,11 @@ export async function deleteWorktree(repo: string, worktree: Worktree): Promise<
   const away = path.join(path.dirname(archivedFrom(worktree.path) ?? worktree.path), `.deleting-${path.basename(worktree.path)}-${Date.now()}`);
   try {
     if (await rename(worktree.path, away).then(() => true, () => false)) {
-      await git(repo, "worktree", "prune");
+      await slowGit(repo, "worktree", "prune");
       void rm(away, { recursive: true, force: true });
-    } else await git(repo, "worktree", "remove", "--force", worktree.path);
+    } else await slowGit(repo, "worktree", "remove", "--force", worktree.path);
     await leftArchive(worktree.path);
-    if (worktree.branch) await git(repo, "branch", "-D", worktree.branch);
+    if (worktree.branch) await slowGit(repo, "branch", "-D", worktree.branch);
   } catch (err) {
     throw failure(err);
   }
@@ -157,7 +188,7 @@ export async function moveWorktree(repo: string, from: string, to: string): Prom
   await rmdir(to).catch(() => {});
   if (existsSync(to)) throw new Error(`There’s already a folder at ${to}.`);
   await mkdir(path.dirname(to), { recursive: true })
-    .then(() => git(repo, "worktree", "move", from, to))
+    .then(() => slowGit(repo, "worktree", "move", from, to))
     .catch((err: unknown) => Promise.reject(failure(err)));
   await leftArchive(from);
 }
@@ -201,12 +232,12 @@ function python3(): Promise<string[] | null> {
  * tests' state. Unresolved conflicts can't be stashed: then none come.
  */
 async function carryChanges(from: string, to: string): Promise<void> {
-  if ((await git(from, "ls-files", "-u")).trim()) return;
-  const stash = (await git(from, "-c", "user.name=Void", "-c", "user.email=void@localhost", "stash", "create")).trim();
+  if ((await slowGit(from, "ls-files", "-u")).trim()) return;
+  const stash = (await slowGit(from, "-c", "user.name=Void", "-c", "user.email=void@localhost", "stash", "create")).trim();
   // What's staged that can't be told apart (an intent to add, say) comes as edits.
-  if (stash) await git(to, "stash", "apply", "--index", stash).catch(() => git(to, "stash", "apply", stash));
+  if (stash) await slowGit(to, "stash", "apply", "--index", stash).catch(() => slowGit(to, "stash", "apply", stash));
   // A folder (it ends in /) is a repository of its own, which git lists so and doesn't look in.
-  const untracked = (await git(from, "ls-files", "-z", "--others", "--exclude-standard")).split("\0").filter((file) => file && !file.endsWith("/") && file !== ".void/test-state.json");
+  const untracked = (await slowGit(from, "ls-files", "-z", "--others", "--exclude-standard")).split("\0").filter((file) => file && !file.endsWith("/") && file !== ".void/test-state.json");
   for (const file of untracked) await cp(path.join(from, file), path.join(to, file), { verbatimSymlinks: true, preserveTimestamps: true });
 }
 

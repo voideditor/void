@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { useConnectGitHub, useGitHub } from "./ConnectGitHub";
 import { outputText } from "./ToolCall";
 import { GitHubMark } from "./ui/GitHubMark";
+import { Notice } from "./ui/Notice";
 
 /** What a reply's tools said for want of GitHub: the CLI signed out, or git with nothing to sign in to GitHub with. */
 const NO_GITHUB = /gh auth login|not logged in(?:to)? any GitHub hosts|could not read Username for 'https:\/\/github\.com'|Authentication failed for 'https:\/\/github\.com|HTTP 401: Bad credentials/i;
@@ -25,22 +26,17 @@ function wantedGitHub(messages: UIMessage[]): boolean {
  */
 export function GitHubWanted({ messages, onConnected }: { messages: UIMessage[]; onConnected: () => void }) {
   const wanted = useMemo(() => wantedGitHub(messages), [messages]);
-  return wanted ? <GitHubCard onConnected={onConnected} /> : null;
+  return wanted ? <GitHubNotice onConnected={onConnected} /> : null;
 }
 
-function GitHubCard({ onConnected }: { onConnected: () => void }) {
+function GitHubNotice({ onConnected }: { onConnected: () => void }) {
   const { connected } = useGitHub();
   const connect = useConnectGitHub();
   if (connected) return null;
   return (
-    <div className="notice" role="group" aria-label="GitHub isn’t connected">
-      <GitHubMark size={16} />
-      <div className="notice-words">
-        <p className="notice-title">GitHub isn’t connected</p>
-        <p className="notice-detail">We need to connect so we can push your changes.</p>
-      </div>
+    <Notice icon={<GitHubMark />} title="GitHub isn’t connected" detail="We need to connect so we can push your changes.">
       <button type="button" className="button primary" onClick={() => void connect().then((done) => done && onConnected())}>Connect GitHub</button>
-    </div>
+    </Notice>
   );
 }
 

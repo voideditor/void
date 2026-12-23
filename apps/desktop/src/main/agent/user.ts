@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { SAID_NO } from "../../shared/saidNo";
-import { isActionQuestion, type EnvRequest, type PluginStatus } from "../../shared/types";
+import { isActionQuestion, type EnvRequest, type PluginStatus, type QuestionRequest } from "../../shared/types";
 import { ENV_NAME } from "../envVars";
 import { pluginState } from "../plugins";
 import { pluginProposal } from "../plugins/registry";
@@ -13,10 +13,20 @@ export const ASK_TEXT_TOOL = "ask_user_text";
 /** What it says, the user having written since without seeing it: what they wrote comes next, in this turn or the next. */
 const NOT_ASKED = "Not shown: the user sent you a message while you were working, before seeing this. It comes next. Answer it, then ask again only if you still need to.";
 
-/** What it says, skipped by the user writing in the chat instead of on its line: what they wrote is no answer to it. */
+/** What it says, skipped by the user writing in the chat instead of answering it: what they wrote is no answer to it. */
 const WROTE_INSTEAD = "The user skipped this and wrote to you in the chat instead. Their message comes next.";
 
 const ACTIONS = "Use actions for one decision with two short, distinct, single-line labels, primary first. Put context in the question. Omit descriptions and multi-select.";
+
+/**
+ * A question for the user as it's taken, whichever tool asks it: the whole of it, ending with a question mark (the user's call,
+ * Dec 23: "all things should be questions when it uses that tool"), never a command or a label.
+ */
+function asked(text: string): string {
+  const question = text.trim();
+  if (!question.endsWith("?")) throw new Error(`Ask it as a question, ending with a question mark (not "${question.slice(0, 80)}").`);
+  return question;
+}
 
 /** What the agent can ask for and show in the chat. */
 export function userTools(ctx: ToolContext) {
@@ -41,25 +51,30 @@ export function userTools(ctx: ToolContext) {
   };
 }
 
+/**
+ * Questions put to the user in the chat's question box, whichever tool asks them, and what they answered. What they've sent
+ * since, they sent without seeing them: no answer to them, they're not asked, the reply goes on to it. Written in the chat
+ * instead, they're skipped.
+ */
+async function put(ctx: ToolContext, toolCallId: string, request: QuestionRequest) {
+  if (await ctx.unread?.()) return { shown: false, note: NOT_ASKED };
+  const answers = await ctx.ask(toolCallId, request);
+  if (typeof answers !== "object" || answers === null) return { skipped: true, note: answers === false ? WROTE_INSTEAD : SAID_NO.skipped };
+  const skippedQuestions = request.questions.flatMap(({ question }) => (Object.hasOwn(answers, question) ? [] : [question]));
+  return skippedQuestions.length ? { answers, skippedQuestions } : { answers };
+}
+
 /** That the chat waits on the user, a checklist, and questions with options. */
 function askTools(ctx: ToolContext) {
   return {
     [ASK_TEXT_TOOL]: tool({
       description:
-        "Ask the user for a reply in their own words when you can't go on without them (the app marks the chat in its sidebar until they reply): an answer, a review, a decision, or something only they can do. Say what you need in your reply first. It waits for their reply, on a line of its own, and returns it. Not for questions with options to pick: those are ask_user_options. If they write to you in the chat instead, it's skipped, and their message comes next.",
+        "Ask the user a question they answer in their own words, when you can't go on without them (the app marks the chat in its sidebar until they answer): for an answer, a review, a decision, or something only they can do. Say what you need in your reply first. It shows the question in the chat, waits for their answer and returns it. Not for questions with options to pick: those are ask_user_options. If they write to you in the chat instead, it's skipped, and their message comes next.",
       inputSchema: z.object({
-        awaiting: z.string().describe('What you\'re waiting for, in 4 words or fewer, e.g. "Review the plan"'),
+        question: z.string().max(500).describe('The whole question, ending with a question mark, e.g. "Can you send the mockup?"'),
       }),
-      execute: async (input, { toolCallId }) => {
-        const awaiting = input.awaiting.trim();
-        if (!awaiting || awaiting.split(/\s+/).length > 4) throw new Error("Say what you're waiting for in 1 to 4 words.");
-        // What they've sent since, they sent without seeing this: it's no answer to it. Not asked; the reply goes on to it.
-        if (await ctx.unread?.()) return { shown: false, note: NOT_ASKED };
-        // A chat's waits for their reply on its card's line. Written in the chat instead (a steer), it's skipped, as questions are.
-        const answer = await ctx.ask(toolCallId, { kind: "text", what: awaiting });
-        if (typeof answer === "string") return { answer };
-        return ctx.signal.aborted ? { skipped: true } : { skipped: true, note: WROTE_INSTEAD };
-      },
+      // Asked as any question is, with no options to pick: answered in their own words.
+      execute: (input, { toolCallId }) => put(ctx, toolCallId, { kind: "questions", questions: [{ question: asked(input.question), header: "", options: [] }] }),
     }),
     todo_write: tool({
       description:
@@ -71,7 +86,7 @@ function askTools(ctx: ToolContext) {
     }),
     ask_user_options: tool({
       description:
-        'Ask 1 to 4 questions with 2 to 4 options each when the choice changes what you do. The user can type an answer or skip individual questions. For a simple decision, layout "actions" offers two buttons that answer immediately and a text reply, with no Skip or Submit. Answers never authorize commands. Waits for answers. If the user answers only some questions, skippedQuestions lists the others.',
+        'Ask the user 1 to 4 questions with 2 to 4 options each when the choice changes what you do. Say what they need to know in your reply first. It waits for their answers and returns them. They can type an answer or skip individual questions: if they answer only some, skippedQuestions lists the others. If they write to you in the chat instead, the questions are skipped, and their message comes next. For a simple decision, layout "actions" offers two buttons that answer immediately and a text reply, with no Skip or Submit. Answers never authorize commands.',
       inputSchema: z.object({
         layout: z.enum(["actions"]).optional().describe(ACTIONS),
         questions: z
@@ -86,12 +101,10 @@ function askTools(ctx: ToolContext) {
           .min(1)
           .max(4),
       }).refine((input) => !input.layout || isActionQuestion(input), ACTIONS),
-      execute: async ({ questions, layout }, { toolCallId }) => {
+      execute: (input, { toolCallId }) => {
+        const questions = input.questions.map((q) => ({ ...q, question: asked(q.question) }));
         if (new Set(questions.map((q) => q.question)).size < questions.length) throw new Error("Each question must be different.");
-        const answers = await ctx.ask(toolCallId, { kind: "questions", questions, ...(layout && { layout }) });
-        if (typeof answers !== "object" || answers === null) return { skipped: true, note: SAID_NO.skipped };
-        const skippedQuestions = questions.flatMap(({ question }) => Object.hasOwn(answers, question) ? [] : [question]);
-        return skippedQuestions.length ? { answers, skippedQuestions } : { answers };
+        return put(ctx, toolCallId, { kind: "questions", questions, ...(input.layout && { layout: input.layout }) });
       },
     }),
   };
@@ -140,7 +153,7 @@ function envTool(ctx: ToolContext) {
   if (!env || ctx.cwd === null) return {};
   return {
     ask_user_env_var: tool({
-      description: "Ask for a secret your project's commands need, like an API key. The user enters it in a hidden field and chooses where to save it. Commands get the environment variable. This tool returns only its status. Never ask for secrets in chat or print their values.",
+      description: "Ask for a secret your project's commands need, like an API key. The user enters it in a hidden field and chooses where to save it. It waits for them to save or skip it, and returns only its status. Commands get the environment variable. Never ask for secrets in chat or print their values.",
       inputSchema: z.object({
         name: z.string().regex(ENV_NAME).describe("e.g. STRIPE_SECRET_KEY"),
         reason: z.string().describe("What it's for, in a sentence the user sees"),

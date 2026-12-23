@@ -1,7 +1,7 @@
 import type { AppState, NewProjectKind } from "../shared/types";
 import { api } from "./api";
-import { draftKey, moveDraft } from "./newChatDrafts";
-import { addProject, queryClient, stateKey } from "./queries";
+import { boardKey, moveDraft, shownTeam } from "./composerDrafts";
+import { addProject, putState, queryClient, stateKey } from "./queries";
 import type { Box, Shell } from "./shell";
 import { boardTarget } from "./target";
 import { report } from "./ui/ErrorPopups";
@@ -14,6 +14,8 @@ import { report } from "./ui/ErrorPopups";
 export function makeProject(s: Shell, name: string, make: () => Promise<string | null>, from?: Box) {
   const key = `project:${Date.now()}:${Math.random()}`;
   const before = s.view;
+  // The box it's asked from is this team's, and so is the project: its draft goes with it there, whichever team's shown once it's made.
+  const team = shownTeam();
   s.setMakingProjects((all) => [...all, { key, name }]);
   s.setView({ kind: "making-project", key });
   const done = (projectId: string | null) => {
@@ -23,10 +25,10 @@ export function makeProject(s: Shell, name: string, make: () => Promise<string |
     if (projectId === null) return s.setView(before);
     const to = boardTarget(queryClient.getQueryData<AppState>(stateKey)?.projects ?? s.state.projects, projectId);
     if (from) {
-      moveDraft(draftKey(from.target), draftKey(to));
+      moveDraft(boardKey(from.target, team), boardKey(to, team));
       s.markBox(from.target, false);
     }
-    s.startNew(to, from?.files);
+    s.startNew(to);
   };
   void make().then(done, (err: unknown) => {
     done(null);
@@ -37,7 +39,7 @@ export function makeProject(s: Shell, name: string, make: () => Promise<string |
 /** A new project: its folder made, and (`how` says) its private repository on GitHub; one whose first push failed, said. */
 export const created = (name: string, how: NewProjectKind) => () =>
   api.createProject(name, how).then(({ state: next, projectId, error }) => {
-    queryClient.setQueryData(stateKey, next);
+    putState(next);
     if (error) report(new Error(error));
     return projectId;
   });

@@ -74,22 +74,59 @@ function watchPortals(report: () => void) {
   };
 }
 
-/** Keep the page aligned with its box. An unrelated popup leaves the native view alone. */
+/**
+ * Once the frame with what's changed now is painted: as the next one starts (a task after it can wait behind the app's work
+ * for frames on end). What it returns cancels it.
+ */
+function afterPaint(run: () => void) {
+  let frame = requestAnimationFrame(() => (frame = requestAnimationFrame(run)));
+  return () => cancelAnimationFrame(frame);
+}
+
+/** Which BrowserView last showed each tab's page: a late hide from one gone mustn't hide it from the one there now. */
+const showing = new Map<string, object>();
+
+/**
+ * Keep the page aligned with its box. An unrelated popup leaves the native view alone. The native view is drawn the moment
+ * it's told, over whatever the window shows then; the window's frame only once it's laid out and painted, which takes a while
+ * for a long chat. So it's shown once the frame with its box is painted, never over the tab before; and hidden once the frame
+ * without it is, never leaving a hole in the tab going. Only a box moved while it's shown takes it along at once.
+ */
 function showBrowser(id: string, el: HTMLElement) {
-  let mode: ReturnType<typeof pageMode> | undefined;
+  const self = {};
+  /** What the native view was last told. */
+  let mode: ReturnType<typeof pageMode> = "hidden";
   let uncover: ReturnType<typeof coverPage> | undefined;
-  const update = (resized: boolean) => {
-    const r = el.getBoundingClientRect();
-    const next = pageMode(r);
-    if (next === mode && !(resized && next === "live")) return;
+  /** A change on its way, once the frame now is painted: the box read as it's made. */
+  let pending: { to: "live" | "hidden"; cancel: () => void } | undefined;
+  const tell = (next: "live" | "hidden") => {
     mode = next;
-    if (mode === "covered") {
+    const r = el.getBoundingClientRect();
+    if (next === "live") showing.set(id, self);
+    return api.browserBounds(id, next === "live" ? { x: r.left, y: r.top, width: r.width, height: r.height } : null);
+  };
+  const later = (to: "live" | "hidden") => {
+    const cancel = afterPaint(() => {
+      pending = undefined;
+      void tell(to);
+    });
+    pending = { to, cancel };
+  };
+  const update = (resized: boolean) => {
+    const next = pageMode(el.getBoundingClientRect());
+    if (pending?.to === next) return;
+    pending?.cancel();
+    pending = undefined;
+    if (next === mode && !(resized && next === "live")) return;
+    if (next === "covered") {
+      mode = next;
       uncover = coverPage(id, el);
-      return;
-    }
-    const restored = api.browserBounds(id, mode === "live" ? { x: r.left, y: r.top, width: r.width, height: r.height } : null);
-    uncover?.(restored);
-    uncover = undefined;
+    } else if (mode === "covered") {
+      // Its last frame fills its box meanwhile.
+      uncover?.(tell(next));
+      uncover = undefined;
+    } else if (mode === next) void tell(next);
+    else later(next);
   };
   const stop = watchPortals(() => update(false));
   const resize = () => update(true);
@@ -100,11 +137,18 @@ function showBrowser(id: string, el: HTMLElement) {
   for (const moved of [main, main?.querySelector(".main-pane")]) if (moved) observer.observe(moved);
   window.addEventListener("resize", resize);
   return () => {
+    pending?.cancel();
     stop();
     observer.disconnect();
     window.removeEventListener("resize", resize);
     uncover?.();
-    void api.browserBounds(id, null);
+    const hide = () => {
+      if ((showing.get(id) ?? self) !== self) return;
+      showing.delete(id);
+      void api.browserBounds(id, null);
+    };
+    if (mode === "live") afterPaint(hide);
+    else hide();
   };
 }
 

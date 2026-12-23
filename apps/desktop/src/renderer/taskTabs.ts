@@ -1,5 +1,4 @@
 import type { AppState, ThreadInfo, WorktreeStatus } from "../shared/types";
-import { readChangesOf } from "./changesFirst";
 import { readAhead } from "./chatMessages";
 import type { AgentTab } from "./ChatTabs";
 import { tabNames, type AgentChat, type Shell } from "./shell";
@@ -25,12 +24,6 @@ function ownWorktree(branch: string | undefined, chat: string | null, task: stri
   return chat && chat !== task ? chat : undefined;
 }
 
-/** As a chat's tab is reached (pointed at, or come to by the keyboard): its messages read, and the changes of where it works. */
-export function reachTab(chat: Pick<ThreadInfo, "id" | "projectId">, worktree: string | null): void {
-  readAhead(chat.id);
-  readChangesOf(chat.projectId, worktree);
-}
-
 export function tabAttention(state: AppState, chat: ThreadInfo | undefined): AgentTab["attention"] {
   if (!chat) return;
   if (state.teammateRequests.some((request) => request.chatId === chat.id)) return "asking";
@@ -38,14 +31,14 @@ export function tabAttention(state: AppState, chat: ThreadInfo | undefined): Age
 }
 
 export function agentTabs(shell: Shell, actions: ShellActions, statuses: Record<string, WorktreeStatus> | undefined): AgentTab[] {
-  const { agentChats, task, pickThread } = shell;
+  const { agentChats, task, openThread } = shell;
   const toTab = ({ key, branch, chat }: AgentChat, label: string): AgentTab => ({
     key,
     label,
     attention: tabAttention(shell.state, chat),
     lines: linesOf(statuses?.[ownWorktree(branch?.path, chat.worktreePath, task?.worktreePath) ?? ""]),
-    read: () => reachTab(chat, branch?.path ?? chat.worktreePath),
-    onPick: () => pickThread(chat.id),
+    read: () => readAhead(chat.id),
+    onPick: () => openThread(chat.id),
     // A branch's agent goes with its branch, one working here with its chat: asking first, either way.
     onClose: () => (branch && task ? actions.removeAgent(chat.id, task.projectId, branch.path, label) : actions.remove(chat.id, label)),
   });

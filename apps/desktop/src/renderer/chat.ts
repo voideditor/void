@@ -82,14 +82,25 @@ export function replyGoing(threadId: string): boolean {
   return status === "submitted" || status === "streaming";
 }
 
+/** The chats this page stopped (stopReply), till their stop's ended: shown stopped by the user meanwhile (ThreadView). */
+export const stoppedHere = new Set<string>();
+
 /**
  * The user's Stop: its stream here stopped stops it there too (the transport's abort); with none here (closing, or going there
- * alone), there. Shown stopping at once (AppState.stopping): an agent can take a while to end its turn.
+ * alone), there. Shown stopped at once (AppState.stopping), as it'll be once it's ended (ThreadView): an agent can take a while
+ * to end its turn, which the user never waits on (the user's call, Dec 23: "stops and their subsequent behavior should appear
+ * to happen instantly").
  */
 export function stopReply(threadId: string): void {
   const chat = chats.get(threadId);
+  stoppedHere.add(threadId);
   void (chat && replyGoing(threadId) ? chat.stop() : api.stopReply(threadId));
   showStopping(threadId);
+}
+
+/** The chat as `thread` has it, no reply going in it here: an Undo reset shown before it's saved (chatEditing.ts). */
+export function showAs(thread: Thread): void {
+  if (chats.has(thread.id)) asSaved(thread);
 }
 
 /** The chat as saved, to reply in, unless a reply's going. */
@@ -160,6 +171,10 @@ export async function showSaved(threadId: string): Promise<void> {
   for (let waited = 0; replyGoing(threadId) && waited < 10_000; waited += 50) await new Promise((r) => setTimeout(r, 50));
   // One not drawn (its Chat kept for its failed reply's error) is made as saved as it's drawn (chatFor).
   const saved = drawn.get(threadId) ? await savedNow(threadId) : null;
+  // Once the page's state has it too, as replyToSaved waits: a Chat ahead of it ends with a message the state hasn't (the one
+  // an interrupted reply stopped for), which the chat reads as taken back, showing the state's older log, without the reply.
+  const last = saved?.messages.at(-1);
+  if (last) await inState(threadId, last.id);
   if (saved) asSaved(saved);
 }
 

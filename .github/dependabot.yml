@@ -1,0 +1,19 @@
+# Claude Code comes with the app, the Agent SDK's (apps/desktop/src/main/cli-agents/claude-code.ts, bundledClaude), and knows
+# only the Claude models that were out when it was made: on a Claude plan, a new model takes an app with a newer SDK. So a
+# pull request for each new SDK, checked as any other is (e2e.yml, speed.yml); merged, it's in the next release. A newer one
+# replaces the last. Looked for each weekday (daily) at noon Pacific: every SDK that brought a new model from May to December
+# 2026 came out on a weekday, by about 11 in the morning. With no wait once it's out (Dependabot's own is 3 days): a model's
+# wanted the day it's announced.
+# Codex isn't here: it asks OpenAI which models there are, and its license is copied by hand (apps/desktop/scripts/codex.mjs).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    allow:
+      - dependency-name: "@anthropic-ai/claude-agent-sdk"
+    schedule:
+      interval: daily
+      time: "12:00"
+      timezone: America/Los_Angeles
+    cooldown:
+      default-days: 0

@@ -9,8 +9,6 @@ import { DialogClose } from "./ui/DialogClose";
  * `cancelOnBackdrop`: a click outside replaces the footer Cancel. The header × takes its initial focus.
  * `typed`: what's to be typed first, as GitHub has it for what can't be undone: its action's off till it's typed exactly.
  * `choices`: its action a menu of them, opening as it's pointed at or clicked; one picked is the answer (useChoose).
- * `also`: a second way to go ahead, a plain button before its action: useChoose answers "also" for it, and
- * "action" for its action.
  */
 export interface Confirmation {
   title: string;
@@ -21,13 +19,12 @@ export interface Confirmation {
   cancelOnBackdrop?: boolean;
   typed?: string;
   choices?: { value: string; label: string }[];
-  also?: string;
 }
 
 /** Resolves true if its action was chosen. */
 export type Confirm = (question: Confirmation) => Promise<boolean>;
-/** Resolves with the choice picked from its action's menu, or "also" or "action" (`also`); null, if none was. */
-export type Choose = (question: Confirmation & ({ choices: { value: string; label: string }[] } | { also: string })) => Promise<string | null>;
+/** Resolves with the choice picked from its action's menu; null, if none was. */
+export type Choose = (question: Confirmation & { choices: { value: string; label: string }[] }) => Promise<string | null>;
 
 const ConfirmContext = createContext<Confirm>(async () => false);
 const ChooseContext = createContext<Choose>(async () => null);
@@ -78,20 +75,15 @@ function TypedField({ typed, value, onChange, onDone }: { typed: string; value: 
   );
 }
 
-/** Optional Cancel and secondary action, followed by the primary action or its menu of choices. */
+/** Optional Cancel, followed by the primary action or its menu of choices. */
 function AlertButtons({ question, ready, onAnswer }: { question: Confirmation; ready: boolean; onAnswer: (answer: boolean | string) => void }) {
   return (
     <div className="alert-buttons">
       {!question.cancelOnBackdrop && <AlertDialog.Cancel className="button">{question.cancel ?? "Cancel"}</AlertDialog.Cancel>}
-      {question.also && (
-        <AlertDialog.Action className="button" onClick={() => onAnswer("also")}>
-          {question.also}
-        </AlertDialog.Action>
-      )}
       {question.choices ? (
         <ChoicesAction question={question} onPick={onAnswer} />
       ) : (
-        <AlertDialog.Action className={clsx("button", question.danger ? "danger" : "primary")} disabled={!ready} onClick={() => onAnswer(question.also ? "action" : true)}>
+        <AlertDialog.Action className={clsx("button", question.danger ? "danger" : "primary")} disabled={!ready} onClick={() => onAnswer(true)}>
           {question.action}
         </AlertDialog.Action>
       )}

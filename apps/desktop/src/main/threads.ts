@@ -1,20 +1,21 @@
+import type { FileUIPart } from "ai";
 import { randomUUID } from "node:crypto";
 import { changedSettings, inheritedSettings, kindOf, newSettings, putSettings, type SettingsChange } from "../shared/chatSettings";
 import { boardGroupOf, moveTo } from "../shared/kanban";
 import { chatFamily, chatTitle, givenOf, namesOf, userMessage } from "../shared/newChat";
-import { ownsSession, isAside, NO_PROJECT, type CreateThreadInput, type Recurring, type Thread, type ThreadHead, type Worktree } from "../shared/types";
+import { ownsSession, isAside, NO_PROJECT, type CreateThreadInput, type Message, type Recurring, type Thread, type ThreadHead, type Worktree } from "../shared/types";
 import { branchOf } from "./agent/agentTools";
 import { cutOff } from "./agent/agents";
 import { incomingSaved } from "./agent/incoming";
 import { aiSettings, nameTask, replyTo } from "./ai";
 import { track, trackStatusChange } from "./analytics";
+import { nameBotByModel, nameNewBot } from "./botNames";
 import { keepLatest } from "./chatSettings";
 import { forgetBackgroundChat, noteBackgroundChat } from "./backgroundChats";
 import { handOver } from "./checkpoints";
 import { setRanks } from "./cloud";
 import { noteTeamSend } from "./teamSync";
 import { store } from "./data";
-import { revisePrompt } from "./edits";
 import { filesTree, git, hasCommit, worktreesOf } from "./git";
 import type { Handlers } from "./ipc";
 import { oneAtATime, sharePending } from "./layout";
@@ -23,17 +24,18 @@ import { currentSender, origin } from "./origin";
 import { deleteTask, noProject } from "./projects";
 import * as recurring from "./recurring";
 import { going } from "./replies";
+import { sendNowAtOnce, sendNowSoon } from "./queues";
 import * as repoReviewers from "./repoReviewers";
 import { allowWaiting, questionsAtSend } from "./requests";
 import { liveProject, loadState, oneLine, say, stateChanged, stated, statedIfThere, steered, stopChat } from "./state";
-import { acceptTeammate, appendSteers, reorder, takeBack, type TeammateMessage } from "./steering";
+import { acceptTeammate, appendSteers, type TeammateMessage } from "./steering";
 import { isThreadId, type StoredProject } from "./store";
 import { goOnPastMerge, nameBranch, newWorktree } from "./taskLife";
 
 /** Use the selected worktree or create one when the project has a folder. */
-async function worktreeFor(project: StoredProject | null, { worktreePath, baseBranch }: CreateThreadInput, name: string) {
+async function worktreeFor(project: StoredProject | null, { worktreePath, baseBranch }: CreateThreadInput, name: string, chatId: string) {
   if (baseBranch !== undefined && (worktreePath !== null || !project?.path)) throw new Error("Only a new worktree in a Git repository can start from a branch.");
-  if (worktreePath === null) return project?.path ? newWorktree(project.path, name, baseBranch) : null;
+  if (worktreePath === null) return project?.path ? newWorktree(project.path, name, baseBranch, chatId) : null;
   const worktrees = project?.path ? (await worktreesOf(project.path)).worktrees : [];
   const worktree = worktrees.find((w) => w.path === worktreePath);
   if (!worktree) throw new Error("Worktree not found.");
@@ -60,7 +62,7 @@ async function saveChat(id: string, input: CreateThreadInput, automatic: boolean
   const project = await liveProject(projectId);
   const fresh = input.worktreePath === null;
   const source = automatic ? { app: true as const } : who.creator && { sender: who.creator };
-  const worktree = await worktreeFor(project, input, names.branch);
+  const worktree = await worktreeFor(project, input, names.branch, id);
   const now = Date.now();
   const first = userMessage({ id: messageId, typed: text, files, createdAt: now, ...source });
   const thread: Thread = {
@@ -116,12 +118,6 @@ async function nameByModel(threadId: string, was: string, text: string, worktree
   stateChanged();
 }
 
-/** A review bot named by the model (ai.ts nameTask) in place of `was`, its first line: unless it's been renamed since. */
-async function nameBotByModel(id: string, was: string, instructions: string): Promise<void> {
-  const name = await nameTask(instructions, true);
-  if (name && name !== was && (await repoReviewers.renameIf(id, was, name).catch(() => false))) stateChanged();
-}
-
 /** A recurring task, due: its task asked its words again, as the user would; with none (the first time, or it's gone), made. */
 export async function makeRecurring(r: Recurring, hasCustomTitle = false): Promise<void> {
   const [task] = (await store.threads()).filter((t) => t.recurringId === r.id && !t.archivedAt).sort((a, b) => b.createdAt - a.createdAt);
@@ -138,24 +134,41 @@ export async function makeRecurring(r: Recurring, hasCustomTitle = false): Promi
 async function prepare([threadId, value, attached, options]: Parameters<Handlers["sendMessage"]>) {
   const { text, files } = messageInput(value, attached);
   const id = newId(options?.id, "message");
-  const skipQuestions = questionsAtSend(threadId);
+  const questions = questionsAtSend(threadId);
   const [thread, sender] = await Promise.all([store.need(threadId), currentSender()]);
   if (thread.unassigned) await start(threadId);
   if (options?.pastMerge) await goOnPastMerge(threadId);
-  return { threadId, text, files, id, sender, skipQuestions };
+  return { threadId, text, files, id, sender, questions };
+}
+
+/**
+ * A message of its own, never joined to the prompt or the one before it, waiting in its queue (the user's call, Dec 23): send-now
+ * (Enter) goes 10 s after the newest of it came, the reply interrupted for it; `later` (⌘↩) once the turn's ended. An agent
+ * waiting on the user's answer (`asked`) has its question put away by Enter's, so it goes at once, the reply interrupted before
+ * the agent's told they wrote instead; one for later leaves the question up, the turn's end waiting on it. As a reply the user
+ * stopped ends, Enter's goes at once, its turn's next: nothing's left to wait for (the user's call, Dec 23: "stops and their
+ * subsequent behavior should appear to happen instantly"). An edit's or reset's stop takes the user's own back to the box
+ * (edits.ts), so one sent meanwhile waits for it.
+ */
+async function queued(threadId: string, { text, files, source, later, asked }: { text: string; files: FileUIPart[]; source: Pick<Message, "id" | "sender">; later: boolean; asked: boolean }) {
+  const ending = going(threadId);
+  const editing = !!ending?.stopped && ending.keepSteers;
+  const atOnce = !later && (asked || (!!ending?.stopped && !editing));
+  await steered(threadId, text, files, { ...source, queue: later ? "later" : "now", ...(atOnce && { sending: true as const }) });
+  if (!later && !editing) await (atOnce ? sendNowAtOnce(threadId) : sendNowSoon(threadId));
 }
 
 /** The page starts an idle chat's reply. If a steer misses the end of a reply, start the next one here. */
 async function send(args: Parameters<Handlers["sendMessage"]>, steer: boolean) {
-  const { threadId, text, files, id, sender, skipQuestions } = await prepare(args);
+  const { threadId, text, files, id, sender, questions } = await prepare(args);
   const source = { id, ...(sender && { sender }) };
-  if (steer) {
-    const appendTo = args[3]?.appendTo;
-    const combined = appendTo && await revisePrompt(threadId, appendTo, { ...source, text, files, createdAt: Date.now() });
-    if (!combined) await steered(threadId, text, files, source);
-  } else {
+  const later = steer && args[3]?.queue === "later";
+  if (steer) await queued(threadId, { text, files, source, later, asked: questions.asked });
+  else {
     await store.update(threadId, (thread) => {
       appendSteers(thread);
+      // The chat's gone on from its last reset: Undo reset's gone (main/edits.ts).
+      delete thread.reset;
       thread.updatedAt = Date.now();
       const message = userMessage({ ...source, typed: text, files, createdAt: thread.updatedAt });
       thread.messages.push(message);
@@ -164,7 +177,7 @@ async function send(args: Parameters<Handlers["sendMessage"]>, steer: boolean) {
     // A reply may have started after the page chose the idle-chat path. Its cursor skips inputs already in the prompt.
     going(threadId)?.onQueued?.();
   }
-  skipQuestions();
+  if (!later) questions.skip();
   track("message_sent", { kind: "message", with_files: files.length > 0 });
   return loadState();
 }
@@ -328,8 +341,6 @@ export const threadHandlers = {
   // Sending another message preserves the saved task status.
   sendMessage: (...args) => send(args, false),
   sendSteer: (...args) => send(args, true),
-  unsteer: async (threadId, id) => ({ steer: await takeBack(threadId, id), state: await loadState() }),
-  moveSteers: (threadId, ids) => stated(reorder(threadId, ids)),
   // This computer's chats keep theirs; the shared ones' (and the team's others') go to the cloud too.
   setTaskRanks: async (ranks) => {
     const here = new Set((await store.threads()).map((t) => t.id));
@@ -353,7 +364,11 @@ export const threadHandlers = {
     return state;
   },
   // The chat shown, marked seen as it's shown, which may be as it's deleted: one gone meanwhile has nothing to mark.
-  setSeen: (threadId) => statedIfThere(threadId, store.update(threadId, (thread) => void (thread.seenAt = Date.now()))),
+  setSeen: (threadId, upTo) =>
+    statedIfThere(threadId, store.update(threadId, (thread) => {
+      thread.seenAt = Date.now();
+      if (upTo) thread.seenUpTo = { message: String(upTo.message), parts: Number(upTo.parts) || 0 };
+    })),
   setUnseen: (threadIds) =>
     stated(
       Promise.all(
@@ -472,9 +487,9 @@ export const threadHandlers = {
   },
   // One that runs here, whatever it's asked to run as: the cloud's off for now.
   addRepoReviewer: async ({ projectId, name, instructions, model, effort, fast, priority }) => {
-    if (!instructions.trim()) throw new Error("A review bot needs a project and what it checks.");
-    // The box's model it was made with, and that model's effort and fast mode, its reviews' (none: its session's); its Priority
-    // picked in the box (a task's; its row's ⋯ changes it after).
+    // Nothing written yet, it has a name (New bot): its instructions are written on its page, or by the session that builds it.
+    if (!name.trim() && !instructions.trim()) throw new Error("A review bot needs a name, or what it checks.");
+    // The model a new session starts with, and that model's effort and fast mode, its reviews' (none: its session's).
     const [bot] = await repoReviewers.add({ projectId, name, instructions: instructions.trim(), ...(model && { model, ...(effort && { effort }), ...(fast && { fast: true as const }) }), ...(priority && { priority }) });
     // No name given: its first line's till the model names it, as a session's is (the user's call, Dec 18), unless it's
     // renamed meanwhile.
@@ -482,6 +497,7 @@ export const threadHandlers = {
     return loadState();
   },
   setRepoReviewerInstructions: (id, instructions) => stated(repoReviewers.setInstructions(id, instructions.trim())),
+  nameRepoReviewer: (id) => void nameNewBot(id),
   deleteRepoReviewer: (id) => stated(repoReviewers.remove(id)),
   renameRepoReviewer: (id, name) => stated(repoReviewers.rename(id, name)),
   setRepoReviewerPriority: (id, priority) => stated(repoReviewers.setPriority(id, priority)),

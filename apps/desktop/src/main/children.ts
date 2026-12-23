@@ -84,6 +84,21 @@ export class ExecError extends Error {
   }
 }
 
+/** A command stopped for running past its `timeout`: it gave no answer, where failing often is one ("no such ref"). */
+export const timedOut = (err: unknown): boolean => err instanceof ExecError && err.code === "ETIMEDOUT";
+
+/**
+ * How long git has where the app asks it something quick, as long as a command has unless told otherwise (agent/shell.ts): far
+ * more than it needs, even on a busy computer, so only one that's stuck is stopped, and what waits on it goes on.
+ */
+export const GIT_MS = 120_000;
+
+/** The `timeout` of a command that takes as long as it takes. */
+export const NO_LIMIT = 0;
+
+/** How long a command that's timed out has to end: past it, it's not waited for (stuck on a dead network drive, it can't end). */
+const ENDING_MS = 5_000;
+
 /**
  * Programs named alone, by the PATH they were looked for in, and where they were found. Started by its name, a program's
  * looked for in each of PATH's folders in turn, every folder without it a failed start on the main thread (a terminal's PATH
@@ -143,19 +158,30 @@ function startNext(): void {
  */
 const HELPER_PRIORITY = 10;
 
-/** execFile, promised, started in turn (startInTurn), at a helper's priority, adopted until it exits. */
+/**
+ * execFile, promised, started in turn (startInTurn), at a helper's priority, adopted until it exits. Its `timeout`, if it's
+ * given one, counts from its start: past it, it's asked to end, and fails saying so (timedOut).
+ */
 export function exec(file: string, args: readonly string[], options: ExecFileOptions = {}): Promise<{ stdout: string; stderr: string }> {
   return new Promise((resolve, reject) =>
     startInTurn(() => {
       const PATH = options.env ? options.env.PATH : process.env.PATH;
+      const { timeout = NO_LIMIT } = options;
+      // Without what it printed, which is said of a failure rather than its message (git.ts failure).
+      const late = () => reject(new ExecError(`${[file, ...args].join(" ")} timed out after ${timeout / 1000} s.`, "ETIMEDOUT", "", ""));
+      let stuck: NodeJS.Timeout | undefined;
       try {
         const child = execFile(programFile(file, PATH), args, { windowsHide: true, ...options, encoding: "utf8" }, (err, stdout, stderr) => {
           release(child.pid);
+          clearTimeout(stuck);
           // Gone from where it was found (uninstalled, moved): looked for again next time.
           if (err?.code === "ENOENT") programs.delete(programKey(file, PATH));
-          if (err) reject(new ExecError(err.message, err.code ?? undefined, stdout, stderr));
+          // Killed by execFile: only past its timeout.
+          if (err?.killed) late();
+          else if (err) reject(new ExecError(err.message, err.code ?? undefined, stdout, stderr));
           else resolve({ stdout, stderr });
         });
+        if (timeout > 0) stuck = setTimeout(late, timeout + ENDING_MS);
         adopt(child.pid, false);
         try {
           if (child.pid !== undefined) setPriority(child.pid, HELPER_PRIORITY);

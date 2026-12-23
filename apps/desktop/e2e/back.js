@@ -116,11 +116,9 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
   };
   const BOT_RUNS = "bot Bot: Tests / Runs";
   const RUN = "task Fix the totals / Main agent";
-  /** The bot's page from the board shown, on Runs. */
+  /** The bot's page from the board shown: on Runs, its first tab. */
   const openRuns = async () => {
     await page.locator('.kanban .bot-row[data-bot="Tests"]').click();
-    await shows("bot Bot: Tests / Instructions");
-    await page.locator(".bot-page .main-header .main-tab", { hasText: "Runs" }).click();
     return shows(BOT_RUNS);
   };
   /** The totals' run, from the bot's Runs (its Transcript beside them), then the file it names: its task's page, the file beside its chat. */

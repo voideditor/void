@@ -1,4 +1,4 @@
-import { exec } from "./children";
+import { exec, GIT_MS, timedOut } from "./children";
 import { store } from "./data";
 import type { StoredProject } from "./store";
 
@@ -12,10 +12,15 @@ export function repoOf(folder: string, refresh = false): Promise<string | null> 
   if (refresh) repos.delete(folder);
   const found =
     repos.get(folder) ??
-    exec("git", ["remote", "get-url", "origin"], { cwd: folder }).then(({ stdout }) => {
+    exec("git", ["remote", "get-url", "origin"], { cwd: folder, timeout: GIT_MS }).then(({ stdout }) => {
       const match = /github\.com[/:]([^/]+)\/([^/]+?)(?:\.git)?\/?$/i.exec(stdout.trim());
       return match ? `github.com/${match[1]}/${match[2]}`.toLowerCase() : null;
-    }, () => null);
+    }, (err: unknown) => {
+      if (!timedOut(err)) return null;
+      // Not known, so asked again next time: taken for none, its shared tasks would be off the team (cloudSync.ts takeDown).
+      repos.delete(folder);
+      throw err;
+    });
   repos.set(folder, found);
   return found;
 }

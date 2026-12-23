@@ -2,10 +2,13 @@ import { z } from "zod";
 import { inlineFile } from "../../shared/attachmentTypes";
 import { normalizeUrl } from "../browser";
 import { clip } from "../tasks";
+import { MAX_PAGE_S, PAGE_S, timeLimited } from "../timeLimit";
 import { tool, type ToolContext } from "./context";
 import { asModelOutput, type FileOutput } from "./files";
 
 const MAX_BYTES = 20 * 1024 * 1024;
+/** Node's fetch gives up by itself on a server that sends nothing for this long, whatever its limit here. */
+const NODE_SILENCE_S = 300;
 
 /** The provider's own web search, run on its servers, and reading a page here (a local dev server's too). */
 export function webTools(ctx: ToolContext) {
@@ -14,8 +17,11 @@ export function webTools(ctx: ToolContext) {
     web_fetch: tool({
       description:
         "Read a web page as Markdown: its main text, with links, without opening a browser tab. Works for local dev servers too. A PDF or an image comes back as itself. Use it for docs, issues and pages from search results.",
-      inputSchema: z.object({ url: z.string() }),
-      execute: async ({ url }, { abortSignal }) => fetchPage(url, abortSignal ?? ctx.signal),
+      inputSchema: z.object({ url: z.string(), timeout_seconds: z.number().int().min(1).max(MAX_PAGE_S).optional().describe(`Default ${PAGE_S}`) }),
+      execute: async ({ url, timeout_seconds = PAGE_S }, { abortSignal }) => {
+        const late = `${url} timed out after ${timeout_seconds} s. If it's just slow, pass a longer timeout_seconds (${MAX_PAGE_S} at most).`;
+        return timeLimited(timeout_seconds * 1000, late, (signal) => fetchPage(url, signal), abortSignal ?? ctx.signal);
+      },
       toModelOutput: asModelOutput,
     }),
   };
@@ -25,15 +31,17 @@ export function webTools(ctx: ToolContext) {
 async function fetchPage(input: string, signal: AbortSignal): Promise<FileOutput | { url: string; title?: string; content: string; truncated: boolean }> {
   const url = normalizeUrl(input);
   if (!/^https?:\/\//i.test(url)) throw new Error(`Can't fetch ${input}: only web pages (http or https) can be.`);
-  const response = await fetch(url, { signal, headers: { accept: "text/html,application/xhtml+xml,application/json,text/plain;q=0.9,*/*;q=0.8" } }).catch((err: unknown) => {
+  const failed = (what: string) => (err: unknown) => {
     if (signal.aborted) throw err;
     // Why it failed (ECONNREFUSED: nothing is listening there), not just "fetch failed".
     const cause = err instanceof Error && err.cause instanceof Error ? err.cause : null;
     const why = cause && "code" in cause && typeof cause.code === "string" ? cause.code : cause?.message;
-    throw new Error(`Couldn't reach ${url}: ${why ?? String(err)}.`);
-  });
+    const silent = why === "UND_ERR_HEADERS_TIMEOUT" || why === "UND_ERR_BODY_TIMEOUT";
+    throw new Error(`${what} ${url}: ${silent ? `it timed out, having sent nothing for ${NODE_SILENCE_S} s` : (why ?? String(err))}.`);
+  };
+  const response = await fetch(url, { signal, headers: { accept: "text/html,application/xhtml+xml,application/json,text/plain;q=0.9,*/*;q=0.8" } }).catch(failed("Couldn't reach"));
   if (!response.ok) throw new Error(`${response.url} answered ${response.status} ${response.statusText}.`);
-  const bytes = await readUpTo(response, MAX_BYTES);
+  const bytes = await readUpTo(response, MAX_BYTES).catch(failed("Couldn't read all of"));
   if (!bytes) throw new Error(`${response.url} is more than ${MAX_BYTES / 1024 / 1024} MB, too big to read.`);
   const type = (response.headers.get("content-type") ?? "").replace(/;.*/, "").trim().toLowerCase();
   if (inlineFile(type)) return { url: response.url, mediaType: type, data: bytes.toString("base64") };

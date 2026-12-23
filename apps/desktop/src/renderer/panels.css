@@ -533,16 +533,39 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
 
 /*
  * A PR review's verdict (docs/design.md, Running): a magnifier, a check (--added) once it passed the commit, a cross
- * (--removed) once it failed it. An icon on a tab (a bot's Runs'), 6 before its words.
+ * (--removed) once it failed it.
  */
-.reviewer-icon,
-.tab-icon {
+.reviewer-icon {
   flex: none;
   color: var(--muted);
 }
 
-.main-tab > .tab-icon {
-  margin-right: 6px;
+/*
+ * A chat tab's state (MainTabs: an agent asking you, its dot; interrupted, the triangle), before its words: its room its
+ * icon and the 6 after it, gliding open and shut as one comes and goes (IconIn; docs/design.md, State icon), so its words
+ * slide, never jump; what's past its edge as it shuts cut off.
+ */
+.tab-mark {
+  display: grid;
+  flex: none;
+  place-items: center start;
+  width: 0;
+  overflow: hidden;
+  transition: width var(--name-fade) ease-in-out;
+}
+
+.tab-mark:has(> .activity-dot) {
+  width: calc(var(--dot) + 6px);
+}
+
+.tab-mark:has(> .interrupted-icon) {
+  width: calc(14px + 6px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab-mark {
+    transition: none;
+  }
 }
 
 .reviewer-icon[data-verdict="passed"] {

@@ -4,7 +4,7 @@ import { Tabs } from "radix-ui";
 import { useRef, type HTMLAttributes, type MouseEvent, type ReactNode } from "react";
 import type { AgentThread, Review } from "../shared/types";
 import { LineCounts } from "./LineCounts";
-import { ActivityDot, InterruptedIcon } from "./stateIcons";
+import { ActivityDot, IconIn, InterruptedIcon } from "./stateIcons";
 import { useShownTabInView, useTabScrollbar } from "./tabScrollbar";
 import { Tip } from "./Tip";
 import { Keys } from "./ui/Keys";
@@ -77,7 +77,9 @@ export function MainTabs({ view, manager = false, attention, lines, read, onChan
     <Tabs.Root className="main-tabs" value={view} activationMode="manual" onValueChange={(value) => tabs.find((t) => t.value === value)?.onPick()}>
       <Tabs.List ref={list} className="main-tab-list" aria-label="Task chats" {...scrollbar.events}>
         {tabs.map(({ key, value, label, attention: pending, onPick, onClose, lines: counts, read: reach }) => {
-          const icon = pending === "asking" ? <ActivityDot activity="asking" tab /> : tabs.length > 1 && pending === "interrupted" && <InterruptedIcon tab />;
+          // Its state's room there with none in it too, so one coming or going glides in and out (.tab-mark).
+          const mark = pending === "asking" || (tabs.length > 1 && pending === "interrupted") ? pending : undefined;
+          const icon = <IconIn className="tab-mark" shows={mark ?? ""} icon={mark === "asking" ? <ActivityDot activity="asking" /> : mark && <InterruptedIcon />} />;
           return <TabItem key={key} value={value} label={label} icon={icon} selected={value === view} onPick={onPick} onClose={onClose} lines={counts} onPointerEnter={reach} onFocus={reach} />;
         })}
         {onAddAgent && (
@@ -94,7 +96,7 @@ export function MainTabs({ view, manager = false, attention, lines, read, onChan
 interface TabItemProps extends HTMLAttributes<HTMLDivElement> {
   value: string;
   label: string;
-  /** Before its words: an icon (`.tab-icon`). */
+  /** Before its words: an icon (MainTabs': its state's, `.tab-mark`). */
   icon?: ReactNode;
   selected: boolean;
   onPick: () => void;

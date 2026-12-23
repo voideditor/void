@@ -7,7 +7,7 @@ import { api } from "./api";
 import { useChatScroll } from "./chatScroll";
 import { CommandTerminal } from "./CommandTerminal";
 import { useShown } from "./kept";
-import { InterruptedIcon } from "./stateIcons";
+import { IconIn, InterruptedIcon } from "./stateIcons";
 import { elapsed, Stopwatch } from "./Stopwatch";
 import { ChatPane, MessageList } from "./ThreadView";
 import { Tip } from "./Tip";
@@ -47,19 +47,25 @@ function standing(item: WorkItem): string {
   return item.kind === "agent" ? "Failed" : `Exited with ${item.exitCode ?? "?"}`;
 }
 
-/** A background run's state in its row and on its page. Keep the words (including a command's exit code) in the tooltip. */
+/**
+ * A background run's state in its row and on its page, changing in place (IconIn). Keep the words (including a command's
+ * exit code) in the tooltip.
+ */
 export function StateIcon({ item }: { item: WorkItem }) {
   const label = standing(item);
-  let icon: ReactNode;
-  if (item.endedAt === null) icon = <span className="state-icon-progress" />;
-  else if (item.interrupted) icon = <InterruptedIcon />;
-  else if (item.exitCode === 0 && !item.stopped) icon = <CircleCheck size={14} className="run-state" data-ok="true" aria-hidden />;
-  else icon = <CircleX size={14} className="run-state" data-ok="false" aria-hidden />;
   return (
     <Tip label={label}>
-      <span className="state-icon" role="img" aria-label={label}>{icon}</span>
+      <IconIn className="state-icon" role="img" aria-label={label} {...runState(item)} />
     </Tip>
   );
+}
+
+/** A run's state's icon, and what it shows (IconIn's `shows`): at it, interrupted, done, or failed or stopped. */
+function runState(item: WorkItem): { shows: string; icon: ReactNode } {
+  if (item.endedAt === null) return { shows: "progress", icon: <span className="state-icon-progress" /> };
+  if (item.interrupted) return { shows: "interrupted", icon: <InterruptedIcon /> };
+  if (item.exitCode === 0 && !item.stopped) return { shows: "done", icon: <CircleCheck size={14} className="run-state" data-ok="true" aria-hidden /> };
+  return { shows: "failed", icon: <CircleX size={14} className="run-state" data-ok="false" aria-hidden /> };
 }
 
 /** Under the crumb: its state and how long (Stop is on its row, in the Background tab's list). */

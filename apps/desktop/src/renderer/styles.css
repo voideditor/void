@@ -1018,33 +1018,44 @@ svg {
   color: var(--added);
 }
 
-/* In progress's own icon: a gray dot alone, a row's dot's size (--dot, 8), no ring (the user's call, Dec 19). */
-.state-icon-progress {
+/*
+ * In progress's own icon: a gray dot alone, a row's dot's size (--dot, 8), no ring (the user's call, Dec 19). A run's, fading
+ * out as it ends, the same (IconIn's ::before).
+ */
+.state-icon-progress,
+[data-icon-was="progress"]::before {
   width: var(--dot);
   height: var(--dot);
   border-radius: var(--radius-full);
   background: var(--muted);
 }
 
-/* A row's at work, asking or new to you: its dot over its group's icon (StateIcon's `activity`), as small as a ring's dot. */
-/* Over a Todo or Backlog row's icon, in its ring (StateIcon's activity): 6 across. */
-.state-icon > .activity-dot {
-  width: 6px;
-  height: 6px;
-}
-
-/* A row's dot uses --busy for a question, --unread for a new result and Beacon over --running while at work. */
-.activity-dot {
+/*
+ * A row's dot uses --busy for a question, --unread for a new result and Beacon over --running while at work. One fading out
+ * as its state changes is drawn the same, as its place's ::before (IconIn).
+ */
+.activity-dot,
+:is([data-icon-was="running"], [data-icon-was="asking"], [data-icon-was="new"])::before {
   width: var(--dot);
   height: var(--dot);
   border-radius: var(--radius-full);
 }
 
-.activity-dot[data-activity="asking"] {
+/* A row's at work, asking or new to you: its dot over its group's icon (StateIcon's `activity`), as small as a ring's dot. */
+/* Over a Todo or Backlog row's icon, in its ring (StateIcon's activity): 6 across. */
+.state-icon > .activity-dot,
+.state-icon:is([data-icon-was="running"], [data-icon-was="asking"], [data-icon-was="new"])::before {
+  width: 6px;
+  height: 6px;
+}
+
+.activity-dot[data-activity="asking"],
+[data-icon-was="asking"]::before {
   background: var(--dot-asking);
 }
 
-.activity-dot[data-activity="new"] {
+.activity-dot[data-activity="new"],
+[data-icon-was="new"]::before {
   background: var(--dot-new);
 }
 
@@ -1052,7 +1063,8 @@ svg {
  * At work: silver in a hue shift that flows through it, lit at its top left, a faint glow of its own breathing out (the
  * user's call, Dec 21: "lit+glow for the in-progress"). Still, with reduced motion.
  */
-.activity-dot[data-activity="running"] {
+.activity-dot[data-activity="running"],
+[data-icon-was="running"]::before {
   box-shadow: 0 0 2px 0.5px var(--running-glow);
   background:
     radial-gradient(circle at 30% 25%, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0) 55%) 0 0 / 100% 100%,
@@ -1060,7 +1072,8 @@ svg {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .activity-dot[data-activity="running"] {
+  .activity-dot[data-activity="running"],
+  [data-icon-was="running"]::before {
     animation: running-flow 2.4s linear infinite, running-glow 2.4s ease-in-out infinite;
   }
 }
@@ -1080,6 +1093,47 @@ svg {
 
   50% {
     box-shadow: 0 0 4px 1px var(--running-glow);
+  }
+}
+
+/*
+ * A state's icon changing in its place (IconIn: a row's, the dot over Repeats' arrows, a tab's, a run's; docs/design.md,
+ * State icon): the new fading in over the old in --name-fade, in its one cell; the old drawn alone, as its place's ::before
+ * (data-icon-was: its look, with the one it was, above), so nothing reads it as what's there now. Both add up to one where
+ * they overlap (plus-lighter, as a name's crossfade: NameIn), never dimmer midway.
+ */
+[data-icon-was] {
+  isolation: isolate;
+}
+
+[data-icon-was] > *,
+[data-icon-was]::before {
+  grid-area: 1 / 1;
+  mix-blend-mode: plus-lighter;
+  transition: opacity var(--name-fade) ease-in-out;
+}
+
+/* Drawn alone only as a dot, the triangle, or a run's gray dot: a spinner or Repeats' arrows leaving go at once. */
+:is([data-icon-was="running"], [data-icon-was="asking"], [data-icon-was="new"], [data-icon-was="progress"], [data-icon-was="interrupted"])::before {
+  content: "";
+  opacity: 0;
+}
+
+@starting-style {
+  [data-icon-was] > * {
+    opacity: 0;
+  }
+
+  [data-icon-was]::before {
+    opacity: 1;
+  }
+}
+
+/* Less motion asked for as one's fading: it's done. */
+@media (prefers-reduced-motion: reduce) {
+  [data-icon-was] > *,
+  [data-icon-was]::before {
+    transition: none;
   }
 }
 
@@ -1139,6 +1193,14 @@ svg {
 
 svg.interrupted-icon {
   color: var(--warning);
+}
+
+/* Fading out as its chat goes on (IconIn): lucide's TriangleAlert, drawn alone as it is (14, its strokes 2 of 24), in its color. */
+[data-icon-was="interrupted"]::before {
+  width: 14px;
+  height: 14px;
+  background: var(--warning);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3'/%3E%3Cpath d='M12 9v4'/%3E%3Cpath d='M12 17h.01'/%3E%3C/svg%3E") center / 14px 14px no-repeat;
 }
 
 /*

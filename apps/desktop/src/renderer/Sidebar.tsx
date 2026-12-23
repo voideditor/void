@@ -339,11 +339,7 @@ function menuIn(row: TaskRowData, context: MenuContext): MenuEntry[] {
 function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuContext; renaming: boolean; onRenamed: (title: string | null) => void; onRename: (() => void) | undefined }) {
   const { row, selected, context, renaming, onRenamed, onRename } = props;
   // Where its status goes, as its board row's (RowState).
-  const mark = (
-    <span className="row-mark">
-      <RowState row={row} />
-    </span>
-  );
+  const mark = <RowState row={row} className="row-mark" />;
   if (renaming && onRename) {
     return (
       <RenameRow end={<span className="row-end" />}>

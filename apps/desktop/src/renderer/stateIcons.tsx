@@ -1,5 +1,7 @@
 import { Circle, CircleCheck, CircleDashed, CircleX, createLucideIcon, TriangleAlert, type LucideIcon } from "lucide-react";
+import { Fragment, useCallback, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { boardGroupName, type BoardGroup } from "../shared/kanban";
+import { useShown } from "./kept";
 
 /**
  * The board's states, each one icon, drawn the same wherever it's shown: on a row where its status goes and by its name in a
@@ -96,12 +98,57 @@ export function StateIcon({ state, activity = null }: { state: BoardState; activ
     );
   }
   const Icon = ICONS[state];
+  // No dot of its own in Repeats' arrows (the user's call, Dec 20: "the repeats shouldnt have a dot in it"): a row's activity
+  // dot alone, while it's for you (TaskRow's overOf), fading in and out over them.
   return (
-    <span className="state-icon" data-state={state} role="img" aria-label={label}>
+    <IconIn className="state-icon" data-state={state} role="img" aria-label={label} shows={activity ?? ""} icon={activity && <ActivityDot activity={activity} />}>
       <Icon size={14} />
-      {/* No dot of its own in Repeats' arrows (the user's call, Dec 20: "the repeats shouldnt have a dot in it"): a row's
-          activity dot alone, while it's for you (TaskRow's overOf). */}
-      {activity && <ActivityDot activity={activity} />}
+    </IconIn>
+  );
+}
+
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+/**
+ * Where a state's icon goes (`className`, one grid cell: a row's, a tab's, a run's), showing `icon`, which `shows` names: an
+ * Activity, "interrupted" or "progress" (the looks its ::before draws, styles.css), or another. Changed while it's seen, the
+ * new fades in over the old in --name-fade, as a name does (NameIn), the old drawn alone, as its ::before (`data-icon-was`,
+ * as a line's old words are: WordsIn), so a check or a screen reader reads only what it shows now; both faded, it's let go,
+ * and it's just its place again. `children`: what's there whatever it shows (Repeats' arrows, under its dot). Out of sight,
+ * or with reduced motion, at once.
+ */
+export function IconIn({ ref, shows, icon, children, ...props }: ComponentProps<"span"> & { shows: string; icon: ReactNode }) {
+  const fades = useShown() && !reducedMotion.matches;
+  const [state, setState] = useState<{ shows: string; was: string | null }>({ shows, was: null });
+  // Fading out, what it showed; or, if that was nothing, what still was (a dot gone a moment as the next comes).
+  if (state.shows !== shows) setState({ shows, was: fades ? state.shows || (state.was ?? "") : null });
+  else if (!fades && state.was !== null) setState({ shows, was: null });
+  const slot = useRef<HTMLSpanElement | null>(null);
+  // Its own, and the one it's given (a tooltip's, on a run's: Tip).
+  const refs = useCallback((el: HTMLSpanElement | null) => {
+    slot.current = el;
+    if (typeof ref === "function") ref(el);
+    else if (ref) ref.current = el;
+  }, [ref]);
+  useLayoutEffect(() => {
+    const el = slot.current;
+    if (!el || state.was === null) return;
+    const all = el.getAnimations({ subtree: true });
+    // The old one's own (the running dot's flow and glow) in step with every dot's from its first frame (syncIconAnimation).
+    for (const a of all) if (a instanceof CSSAnimation && a.effect instanceof KeyframeEffect && a.effect.pseudoElement === "::before") a.startTime = 0;
+    // Once the old's faded out and the new in (or either's cut short: the view gone, less motion asked for).
+    let mounted = true;
+    const fading = all.filter((a) => a instanceof CSSTransition && a.transitionProperty === "opacity").map((a) => a.finished);
+    void Promise.allSettled(fading).then(() => mounted && setState((s) => ({ ...s, was: null })));
+    return () => {
+      mounted = false;
+    };
+  }, [state]);
+  return (
+    <span {...props} ref={refs} data-icon-was={state.was ?? undefined}>
+      {children}
+      {/* Drawn anew as what it shows changes, so it fades in (@starting-style). */}
+      <Fragment key={shows}>{icon}</Fragment>
     </span>
   );
 }
@@ -127,12 +174,12 @@ function syncBeacon(dot: HTMLSpanElement | null) {
  * (blue). Nothing once you've seen it: its place blank (the user's call, Dec 17, after a faint dot there: "no longer put a
  * dot if it should be blank").
  */
-export function ActivityDot({ activity, tab = false }: { activity: Activity | null; tab?: boolean }) {
+export function ActivityDot({ activity }: { activity: Activity | null }) {
   return activity && (
     <span
       ref={activity === "running" ? syncBeacon : undefined}
       onAnimationStart={(e) => syncBeacon(e.currentTarget)}
-      className={tab ? "activity-dot tab-icon" : "activity-dot"}
+      className="activity-dot"
       data-activity={activity}
       role="img"
       aria-label={ACTIVITY[activity]}
@@ -140,6 +187,6 @@ export function ActivityDot({ activity, tab = false }: { activity: Activity | nu
   );
 }
 
-export function InterruptedIcon({ tab = false }: { tab?: boolean }) {
-  return <TriangleAlert size={14} className={tab ? "interrupted-icon tab-icon" : "interrupted-icon"} role="img" aria-label="Interrupted" />;
+export function InterruptedIcon() {
+  return <TriangleAlert size={14} className="interrupted-icon" role="img" aria-label="Interrupted" />;
 }

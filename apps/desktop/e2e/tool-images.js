@@ -198,13 +198,15 @@ async function check(page, app) {
         const box = el.getBoundingClientRect();
         return box.top + box.height / 2;
       };
-      return heads.flatMap((head) => [...head.children].map((part) => {
+      // A line's +N −M sits a pixel up, on its words' baseline, not their middle (docs/design.md; tool-lines.js checks it).
+      return heads.flatMap((head) => [...head.children].filter((part) => !part.matches(".line-counts")).map((part) => {
         // align-chat measures the lowercase letters themselves, not the center of their line box.
         const lift = part.matches(".tool-call-title, .tool-group-title") ? 1.5 : 0;
-        return middle(part) + lift - middle(head);
+        return { part: `${head.className} > ${part.tagName.toLowerCase()}.${[...part.classList].join(".")}`, offset: middle(part) + lift - middle(head) };
       }));
     });
-    assert.ok(offsets.length && offsets.every((offset) => Math.abs(offset) <= 0.5), JSON.stringify(offsets));
+    // Each part off its line named, with how far: a bare list of numbers says nothing of which.
+    assert.ok(offsets.length && offsets.every(({ offset }) => Math.abs(offset) <= 0.5), JSON.stringify(offsets.filter(({ offset }) => Math.abs(offset) > 0.5)));
     // A single image, several in an opened group, or the folded group's +N all end at their row's right edge.
     const ends = await page.locator(".tool-images").evaluateAll((strips) => strips.map((strip) => {
       const row = strip.closest(".tool-call, .tool-group");

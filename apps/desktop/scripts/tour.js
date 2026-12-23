@@ -649,6 +649,16 @@ async function teamScreens() {
   await send(CHAT, '/tool read_file {"path":"src/cart.ts"}\n/tool bash {"command":"git status --short"}');
   await send(CHAT, "Add a checkout page that shows the cart's total, and a receipt after paying.");
   await shot("chat");
+  // Its branch's menu open, what picking one does said at its right all the while (A chat's branch).
+  if (!ONLY.length || ONLY.includes("chat-branch")) {
+    await page.locator('.thread-composer [aria-label="Branch"]:visible').click();
+    await page.locator(".command-list").waitFor();
+    await page.locator(".tooltip").waitFor();
+    await page.mouse.move(0, 0);
+    await shot("chat-branch");
+    await page.keyboard.press("Escape");
+    await page.locator(".command-list").waitFor({ state: "detached" });
+  }
   // The last message keeps its width with Cancel and Send inside the bubble at the bottom right.
   if (!ONLY.length || ONLY.includes("chat-edit")) {
     const asked = page.locator(".messages:not([hidden]) .messages-inner > .user-message").last();

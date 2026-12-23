@@ -996,7 +996,8 @@ its own is picked, then all of them are its own.
 **A chat's branch** (`ChatBranch`, the user's call, Dec 22: "below each chat ... a branch indicator saying what branch the
 worktree ... is working off of"): under a chat's input box, at its left, where the board's box has its Worktree picker, a
 pill (`GitBranch`) names the branch its worktree's on (Detached HEAD on none); a chat with no folder, or in a plain one, has
-none. Its tooltip says what picking does: "Asks your agent to switch". Its menu is the Worktree picker's search (Search
+none. Its tooltip, at its right, says what picking does: "Asks your agent to switch", there while it's pointed at and all the
+while its menu's open (the user's call, Dec 22: "it's important information"). Its menu is the Worktree picker's search (Search
 branches focused), listing the branch it's on first, picked, then its repository's others, local then origin's, each read
 out as Switch to its name. Picking one switches nothing itself: it sends the chat "Switch to the X branch" as if typed (an
 interrupt while a reply goes), alone, what's typed in the box and its files left there; once its agent has switched, the pill
@@ -1054,7 +1055,8 @@ clicking it does, a command ("Start", "View on GitHub"); on anything else (a sta
 does, never a command (a verb in its -s form: "Runs locally", not "Run locally"). A first word that's
 a verb and an adjective or a noun too (Open, Clear, Close, Copy, Live) only where the rest says which ("View on GitHub",
 not "Open on GitHub" by a pull request's Open; "Slower copy", not "Copy (slower)"). It shows while its thing is pointed at,
-or focused from the keyboard; never when a menu its thing opened closes and gives it focus back. Every tooltip is one of
+or focused from the keyboard (a chat's branch's too while its menu's open: `held`); never when a menu its thing opened closes
+and gives it focus back. Every tooltip is one of
 these (`Tip`), never a native one: no `title` attribute (an iframe's, for screen readers, is none), no SVG with its own
 `<title>` (a logo's taken off). `Tip`'s `cut`: only while what it's on is cut short (an ellipsis), saying it whole (a
 model menu's long name). Over its thing's middle; on a row as wide as the sidebar (Projects, whose words don't say it

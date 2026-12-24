@@ -990,9 +990,20 @@ svg.group-icon {
 }
 
 /* Its title, pointed at, --hover behind its words (the user's call, Dec 23: "on hover the name of the tag shoud have bg effect"),
-   as anything you'd click is; typed in, as a field is. */
-.group-picker > .input:hover:not(:focus) {
+   as anything you'd click is; no outline till it's typed in (Dec 23: "the box initially (when unfocused etc) shouldnt have an
+   outline/border just the hover effect"), then a field's (its border kept, unseen, so its words never move). None's (readonly),
+   nothing to type in: the arrow over it, nothing to pick out, no hover. */
+.group-picker > .input:not(:focus) {
+  border-color: transparent;
+}
+
+.group-picker > .input:hover:not(:focus, [readonly]) {
   background: var(--hover);
+}
+
+.group-picker > .input[readonly] {
+  cursor: default;
+  user-select: none;
 }
 
 .task-share-icon,

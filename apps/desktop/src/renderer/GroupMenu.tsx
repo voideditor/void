@@ -121,9 +121,10 @@ function GroupPicker({ labels, picked, none, onPick, close, focus = false }: Pic
     <div ref={root} className="group-picker" role="group" aria-label="Group" onKeyDown={onKeyDown}>
       <div className="group-looks-row">{CHOICES.slice(0, ROW).map(option)}</div>
       <div className="group-looks-row">{CHOICES.slice(ROW).map((l, i) => option(l, ROW + i))}</div>
-      {/* With none picked, no title: there's no tag to name (the user's call, Dec 23: "for notag it shouldnt ket me select/type in a
-          title yea?"). */}
-      {picked && <TitleField label={picked} close={close} />}
+      {/* With none picked, its title None, there as a title is but not to pick out or type in: no tag to name (the user's calls,
+          Dec 23: "for notag it shouldnt ket me select/type in a title yea?", "it should show the title for notag None but just not
+          let u select it"). */}
+      {picked ? <TitleField label={picked} /> : <input className="input" aria-label="Title" value="None" readOnly tabIndex={-1} onMouseDown={(e) => e.preventDefault()} />}
     </div>
   );
 }
@@ -137,10 +138,10 @@ type Draft = { id: string; text: string };
  * tag its shit dont do that", "when i click other tags it shouldnt kepe them focused if i was editing anothe tag"): its title
  * (titleOf: its name, else its look's own, "Red", "Backlog"), there to change, nothing picked out till it's clicked into, then
  * all of it (the user's call, Dec 23: "the default names of the tags should appear in title ... allow user to change it
- * obvoisouly and dont start it preselected"). What's typed is its title, kept as it's left (Enter, elsewhere, another look
- * picked, the picker shut; blank, its look's own again).
+ * obvoisouly and dont start it preselected"). What's typed is its title, kept as it's left (Enter, which only leaves it,
+ * elsewhere, another look picked, the picker shut; blank, its look's own again).
  */
-function TitleField({ label, close }: { label: Label; close: (from: Element) => void }) {
+function TitleField({ label }: { label: Label }) {
   const { id } = label;
   const [draft, setDraft] = useState<Draft | null>(null);
   const typed = useRef<Draft | null>(null);
@@ -182,11 +183,12 @@ function TitleField({ label, close }: { label: Label; close: (from: Element) => 
         field.select();
       }}
       onBlur={keep}
+      // Enter: its title kept and the field left, the picker still open (the user's call, Dec 23: "pressing enter shouldnt close
+      // it it should just unfocus the tagname").
       onKeyDown={(e) => {
         if (e.key !== "Enter") return;
         e.preventDefault();
-        keep();
-        close(e.currentTarget);
+        e.currentTarget.blur();
       }}
     />
   );
@@ -215,8 +217,9 @@ const LOOK_IN = MENU_INSET + 4;
 
 /**
  * The group picker from `trigger` (a row's tag), its first look (the blank tag, none) right under it (LOOK_IN), as a menu from a
- * button at a row's start is lined up with it. Not modal: a click elsewhere shuts it and does what it does (the next row's tag,
- * its own picker). Opened from the keys, its picked look's focused; clicked open, the focus stays.
+ * button at a row's start is lined up with it. Modal, as a menu is: a click outside only shuts it, nothing under it clicked (the
+ * user's call, Dec 23: "clicking outside of it closes it but doesnt immeditately clcik on the thing u clicked on"). Opened from
+ * the keys, its picked look's focused; clicked open, the focus stays.
  */
 export function LabelPicker({ labels, value, onChange, trigger }: { labels: Label[]; value: string | null; onChange: (id: string | null) => void; trigger: ReactElement }) {
   const bounds = usePopupBounds();
@@ -228,7 +231,7 @@ export function LabelPicker({ labels, value, onChange, trigger }: { labels: Labe
   const [byKeys, setByKeys] = useState(false);
   const picked = labels.find((l) => l.id === value) ?? null;
   return (
-    <Popover.Root open={open} onOpenChange={setOpen} modal={false}>
+    <Popover.Root open={open} onOpenChange={setOpen} modal>
       <Popover.Trigger asChild onPointerDown={() => setByKeys(false)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setByKeys(true)}>
         {trigger}
       </Popover.Trigger>

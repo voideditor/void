@@ -87,8 +87,8 @@ async function run(app, page) {
   const row = page.locator(".kanban .task-row").first();
   await row.hover();
   await row.locator("button.group-button").click();
-  // A tag picked, its title there to change (with none, no title: the user's call, Dec 23); clicked into, all of it picked out,
-  // cleared, then typed in.
+  // A tag picked, its title there to change (with none, None, not to type in: the user's call, Dec 23); clicked into, all of it
+  // picked out, cleared, then typed in.
   await page.locator('.group-picker .group-look[data-look="1"]').click();
   const name = page.locator('.group-picker input[aria-label="Title"]');
   await name.waitFor({ timeout: 3000 });

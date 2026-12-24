@@ -92,7 +92,20 @@ async function check(app) {
     assert.equal(await send.getAttribute("aria-label"), "Send");
     assert.equal(await send.isEnabled(), !!(await input.textContent()).trim());
   };
-  const draft = (text) => page.waitForFunction((text) => [...document.querySelectorAll(".composer [role=textbox]")].some((el) => el.checkVisibility() && [...el.querySelectorAll(".cm-line")].map((line) => line.textContent).join("\n") === text), text);
+  /** Waits for the box shown to hold `text`; if it never does, says what it holds, where its caret is and if dictation's on. */
+  const draft = async (text) => {
+    const shown = (text) => {
+      const el = [...document.querySelectorAll(".composer [role=textbox]")].find((el) => el.checkVisibility());
+      const held = el && [...el.querySelectorAll(".cm-line")].map((line) => line.textContent).join("\n");
+      if (held === text) return true;
+      const { anchorNode, anchorOffset } = getSelection();
+      const mic = el?.closest(".composer").querySelector(".dictation")?.ariaLabel;
+      return text === null ? { held, mic, caret: [anchorNode?.textContent, anchorOffset], focused: document.activeElement === el } : false;
+    };
+    await page.waitForFunction(shown, text).catch(async (err) => {
+      throw new Error(`The box never held ${JSON.stringify(text)}: ${JSON.stringify(await page.evaluate(shown, null))}`, { cause: err });
+    });
+  };
   /** From `start` to `end` in its first line selected (the caret there, with no end). */
   const select = (start, end = start) => input.evaluate((el, [start, end]) => {
     const words = el.querySelector(".cm-line").firstChild;

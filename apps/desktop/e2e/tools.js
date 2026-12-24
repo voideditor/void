@@ -559,6 +559,11 @@ const mutedNow = (page) => page.evaluate(() => {
   await page.locator(".side").waitFor({ state: "detached" });
   await ask(tool("browser_open", { url: `${site}/second` }));
   await tab("browser").waitFor({ timeout: 5000 });
+  await shortcut("W", "meta");
+  const chatAsked = await page.locator(".alert").waitFor({ timeout: 5000 }).then(() => true, () => false);
+  await page.keyboard.press("Escape");
+  await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+  check(chatAsked && (await tab("browser").count()) === 1, "a page the agent opens leaves the user in the chat: ⌘W there asks about the chat, and the page stays", { chatAsked });
   const sent = await app.evaluate(({ webContents }) => {
     const wc = webContents.getAllWebContents().find((w) => w.getURL().endsWith("/second"));
     if (!wc) return false;

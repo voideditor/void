@@ -213,6 +213,15 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
     }),
   );
   check(!!opened && same(opened.names, ["a.ts", "gone.ts", "new.ts"]), "its head opens just this turn", opened);
+  // Opened from the chat, Changes is where the user is (docs/design.md, The side column): ⌘W closes it, ⌘F finds in it.
+  const command = (name) => app.evaluate(({ BrowserWindow }, name) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", name, false), name);
+  await command("close-tab");
+  check((await until(async () => !(await changesShown()), 3000)) && !(await page.locator(".alert").count()), "⌘W then closes Changes, not the chat");
+  await block(0).locator(".turn-edits-head").click();
+  await until(changesShown);
+  await command("find");
+  check(await until(() => page.evaluate(() => !!document.activeElement?.matches('[data-pane="side"] .find-input')), 3000), "opened again, ⌘F finds in it");
+  await page.keyboard.press("Escape");
   check((await rows(0)).length === 3, "and its files stay listed under it", await rows(0));
   await block(0).locator('.turn-edits-file[data-path="src/a.ts"]').click();
   const atTop = await until(() =>

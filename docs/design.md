@@ -651,7 +651,8 @@ Background tab, its project's Review bots. Only a bot has its own robot, this on
 Bots heading). Use `Sparkles` in `--muted` for a background agent everywhere: its calls, messages and reports,
 its row and the filter in Background. A plugin's tool (or any the app doesn't know) has `Blocks`, as a plugin
 with no logo has. Its chat line uses the provider's name, not an MCP tool id: “Using PostHog” while it runs,
-“Used PostHog” when done. Approval still names the specific tool and shows its input.
+“Used PostHog” when done; its tools only looked up (`use_plugin`), “Read PostHog's tools”. Approval still names the specific
+tool and shows its input.
 
 ### Task row — `.task-row`
 
@@ -1557,6 +1558,11 @@ package offers **+ Add** and **Skip**, with confirmation of its command before i
 Keys stay in the setup dialog, never in the chat. The card waits through sign-in. Cancel or failure leaves it open to
 retry or skip. Once connected, even from elsewhere, the card closes without a second prompt. The agent can use the plugin
 in that reply (`use_plugin`); a tool that needs permission still shows its actual action and input before it can run.
+
+A plugin's tools go to the AI with every request only while they're short (4,000 characters in all). With more, its prompt
+only names the plugin, and it looks its tools up as it needs them (`use_plugin`): all of them, or a line about each where
+that's over 30,000 characters, then what one takes (`main/plugins/listing.ts`; the user's call, Dec 24: every plugin's tools
+were two thirds of what a chat started with, and few chats used one).
 
 ### Empty — `EmptyState`, `.empty`
 

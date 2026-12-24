@@ -173,7 +173,9 @@ const TOOLS: [string, Describe][] = [
   ["ask_user_env_var request_env_var", (i) => named(KeyRound, `Asked for ${str(i.name)}`)],
   ["use_plugin", (i) => {
     const provider = pluginProvider(str(i.name));
-    return step(Blocks, "Use", clip(provider), str(i.tool) ? `${provider}: ${str(i.tool)}` : provider);
+    // Its tools looked up, or what one takes: none of them run.
+    if (!str(i.tool) || !i.input) return step(Blocks, "Read", clip(`${provider}'s tools`), `${provider}'s tools`);
+    return step(Blocks, "Use", clip(provider), `${provider}: ${str(i.tool)}`);
   }],
   ["show_widget", () => named(Shapes, "Visual")],
   // Its background commands and agents (an earlier version's names too: task_output, task_stop).

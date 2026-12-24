@@ -827,6 +827,8 @@ A page whose content is on its way, quietly: in its middle, `LoaderCircle` (14, 
 taken 0.4s (most don't), fading in over 0.3s; no words, and nothing else on the page or its tab says it's loading. Changes
 slow to read (a huge repository) has it under its bar, which is there at once, its files not counted till they're read, never
 “0 files”; a turn's asked for while others show, those stay for the 0.4s, then it takes their place.
+A pull request typed by its number, in the PR tab, has it in its field instead, after as long: 14, `--muted`, at its right,
+as a search's.
 
 ### Skeleton — `.skeleton`
 

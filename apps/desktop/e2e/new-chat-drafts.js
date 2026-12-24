@@ -10,6 +10,7 @@ const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
+const { select } = require("./lib/box");
 const { TMP } = require("./lib/scratch");
 const { flashOf } = require("./lib/flash");
 const WORK = path.join(TMP, "new-chat-drafts");
@@ -137,7 +138,7 @@ fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo
   const search = page.getByPlaceholder("Search branches");
   const options = page.getByRole("option");
   await box.focus();
-  await box.evaluate((el) => getSelection().collapse(el.querySelector(".cm-line").firstChild, 3));
+  await select(box, 3);
   await picker.click();
   await page.waitForFunction(() => document.activeElement?.placeholder === "Search branches");
   await page.getByRole("option", { name: "local-only", exact: true }).waitFor();

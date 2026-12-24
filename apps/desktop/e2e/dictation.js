@@ -7,7 +7,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { _electron: electron } = require("playwright-core");
 const { TMP } = require("./lib/scratch");
-const { typedIn } = require("./lib/box");
+const { select, typedIn } = require("./lib/box");
 const { RETINA } = require("./lib/retina");
 const { describe, settle, watch } = require("./lib/frames");
 
@@ -103,15 +103,9 @@ async function check(app) {
       return text === null ? { held, mic, caret: [anchorNode?.textContent, anchorOffset], focused: document.activeElement === el } : false;
     };
     await page.waitForFunction(shown, text).catch(async (err) => {
-      console.log("TRACE " + JSON.stringify(await page.evaluate(() => [document.visibilityState, document.hasFocus(), window.__trace.slice(-45)])));
       throw new Error(`The box never held ${JSON.stringify(text)}: ${JSON.stringify(await page.evaluate(shown, null))}`, { cause: err });
     });
   };
-  /** From `start` to `end` in its first line selected (the caret there, with no end). */
-  const select = (start, end = start) => input.evaluate((el, [start, end]) => {
-    const words = el.querySelector(".cm-line").firstChild;
-    getSelection().setBaseAndExtent(words, start, words, end);
-  }, [start, end]);
   const listen = async (key) => {
     const idle = await geometry();
     assert.ok(idle.controls.includes("Model"));
@@ -203,7 +197,7 @@ async function check(app) {
   console.log("ok  Setup progress appears in the task box. Focusing its model picker stops dictation.");
 
   await input.fill("Review the draft today");
-  await select(11, 16);
+  await select(input, 11, 16);
   const taskIdle = await geometry();
   const first = await listen();
   await say(first, "new", "Review the new today");
@@ -232,7 +226,7 @@ async function check(app) {
   console.log("ok  Interim text replaces the selection without jitter. Enter waits for corrections and leaves the draft unsent.");
 
   await input.fill("Keep this draft");
-  await select(5, 9);
+  await select(input, 5, 9);
   const second = await listen("Alt+d");
   await say(second, "the", "Keep the draft");
   await escapeAndUndo(second, "Keep the draft", "Keep this draft");
@@ -253,7 +247,7 @@ async function check(app) {
   await page.locator(".thread-composer [role=textbox]").waitFor();
   await empty("chat");
   await input.fill("Please today");
-  await select(7);
+  await select(input, 7);
   const chatIdle = await geometry();
   const chat = await listen();
   await say(chat, "rev", "Please rev today");
@@ -282,15 +276,6 @@ async function check(app) {
   console.log("ok  Dictation inserts at the chat cursor, stops on click and reports errors without losing the draft.");
 
   // Typing keeps its words, even ones the recognizer finishes later ("bu", "bug"). Speech goes on at the caret.
-  await input.evaluate((el) => {
-    const view = el.cmTile.root.view, t0 = performance.now(), log = (window.__trace = []);
-    const note = (what) => log.push([Math.round((performance.now() - t0) * 10) / 10, what, view.state.selection.main.head, getSelection().anchorNode?.textContent?.slice(-12), getSelection().anchorOffset]);
-    document.addEventListener("selectionchange", () => note("selectionchange"));
-    const { dispatchTransactions } = view; view.dispatchTransactions = (trs, v) => { note("tr " + trs.map((tr) => `${tr.isUserEvent("input.type.compose") ? "speech" : tr.isUserEvent("select") ? "select" : tr.docChanged ? "edit" : "-"}${tr.selection ? " to " + tr.newSelection.main.head : ""}`).join(";")); dispatchTransactions(trs, v); };
-    for (const name of ["collapse", "extend", "setBaseAndExtent"]) { const own = Selection.prototype[name]; Selection.prototype[name] = function (...a) { note(`${name} ${name === "setBaseAndExtent" ? a[1] : a[1] ?? ""}`); return own.apply(this, a); }; }
-    const own = view.setState.bind(view); view.setState = (state) => { note("setState"); own(state); };
-    const focus = el.focus; el.focus = (o) => { note("focus()"); focus(o); };
-  });
   await input.fill("Fix");
   const editing = await listen();
   await say(editing, "the bu", "Fix the bu");
@@ -298,7 +283,7 @@ async function check(app) {
   await input.pressSequentially("in Composer");
   await say(editing, "the bug and its test", "Fix the bu\nin Composer and its test");
   assert.equal(await tentative(), "test");
-  await select(3);
+  await select(input, 3);
   await say(editing, "the bug and its test now", "Fix now the bu\nin Composer and its test");
   await escapeAndUndo(editing, "Fix now the bu\nin Composer and its test", "Fix the bu\nin Composer and its test");
   // The words said after typing are a step apart from it.

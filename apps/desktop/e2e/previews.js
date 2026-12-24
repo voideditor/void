@@ -286,7 +286,7 @@ const saved = (id) => threads().find((t) => t.id === id);
   await page.evaluate((id) => window.api.stopReply(id), threadId);
   await until(async () => !(await page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), threadId)), "the Main agent's reply stopped");
   const told = saved(branchChat?.id)?.messages.at(-1)?.text ?? "";
-  check(told.includes("start a preview of it with start_preview") && !/wrap_up|start_agent|message_parent/.test(told), "agents get the same preview guidance without a reporting protocol", told.slice(-600));
+  check(told.includes("start a preview with start_preview") && !/wrap_up|start_agent|message_parent/.test(told), "agents get the same preview guidance without a reporting protocol", told.slice(-600));
 
   // ---- the Main agent reads its agent's chat, as Claude's agents read their other sessions: the newest messages, each the
   // words and the tool calls, a line each, paged back; and finds it by what was run in it

@@ -433,7 +433,7 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
     const reply = asked >= 0 ? messages[asked + 1] : undefined;
     return reply?.role === "assistant" && reply.text;
   }, 15000);
-  check(String(system).includes("give its path from the worktree in backticks, with :line for a line"), "the agent is asked to write files' paths so they link", String(system).slice(-400));
+  check(String(system).includes("put its path from the worktree in backticks, with a line number if that helps"), "the agent is asked to write files' paths so they link", String(system).slice(-400));
 
   check(logs.length === 0, "no errors or warnings in the page", logs);
   await app.close();

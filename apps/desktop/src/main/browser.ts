@@ -189,6 +189,8 @@ function place(tab: Tab): void {
 const DRAWN_MS = 2000;
 const SHOWN_MS = 1000;
 const LOOK_MS = 20;
+/** How long one capture can take: never answered, its page still goes back where it was. */
+const CAPTURE_MS = 5000;
 /** The tabs being drawn out of sight: two pictures asked of one at once are the one. */
 const drawing = new Map<string, Promise<NativeImage | null>>();
 
@@ -196,7 +198,7 @@ const drawing = new Map<string, Promise<NativeImage | null>>();
 async function drawnWithin(tab: Tab, ms: number): Promise<NativeImage | null> {
   const end = Date.now() + ms;
   while (tabs.get(tab.id) === tab && !tab.dropped) {
-    const image = await tab.view.webContents.capturePage().catch(() => null);
+    const image = await Promise.race([tab.view.webContents.capturePage().catch(() => null), sleep(CAPTURE_MS, null, { ref: false })]);
     if (image && !image.isEmpty()) return image;
     if (Date.now() >= end) break;
     await sleep(LOOK_MS);

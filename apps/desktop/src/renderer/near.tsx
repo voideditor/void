@@ -109,6 +109,11 @@ export class NearView {
     return this.parts.get(el);
   }
 
+  /** Whether the part that shows `id` is drawn. */
+  has(id: object): boolean {
+    return [...this.parts.values()].some((part) => part.id === id && part.drawn);
+  }
+
   /** What the part `el` is in shows (the innermost). */
   holding(el: Element | null): object | undefined {
     for (let at = el; at; at = at.parentElement) {

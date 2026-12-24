@@ -202,7 +202,11 @@ function LongItems({ entries, item, reach }: { entries: MenuEntry[]; item: (entr
   const [near] = useState(() => new NearView());
   const runs = useMemo(() => runsOf(entries), [entries]);
   useImperativeHandle(reach, () => ({
-    to: (i) => near.goTo(runs.find((run) => i < run.first + run.items.length)),
+    to: (i) => {
+      const run = runs.find((run) => i < run.first + run.items.length);
+      // Drawn already, the menu's own keys bring it in sight: the one it's on could go out of it.
+      if (run && !near.has(run)) near.goTo(run);
+    },
     from: () => {
       const { activeElement: on } = document;
       const id = near.holding(on);

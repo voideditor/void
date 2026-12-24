@@ -1,16 +1,14 @@
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
-import type { View } from "./shell";
 import { scrollQuietly, stopFollowing } from "./scroll";
 
 /**
- * Back to a board: the board where it was left scrolled (useBoardScroll), the page's row revealed there, scrolled to only if
- * it's out of sight (the user's call, Dec 22). A task's agent tabs lead back to the same row as its Main tab.
+ * Back to a board: the board where it was left scrolled (useBoardScroll), the `row` of the page left revealed there (none, if it's
+ * not on it), scrolled to only if it's out of sight (the user's call, Dec 22).
  */
-export function returnToBoard(view: View, task: string | undefined, open: () => void) {
+export function returnToBoard(row: string | null, open: () => void) {
   returnedAt = performance.now();
-  if (view.kind === "remote") return revealOnBoard(view.taskId, open);
-  if (view.kind === "bot") return revealOnBoard(view.botId, open);
-  return task ? revealOnBoard(task, open) : open();
+  if (row) revealOnBoard(row, open);
+  else open();
 }
 
 /**

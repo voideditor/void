@@ -12,6 +12,8 @@ import { takesBots } from "./BoardBots";
 import { boardState, type BoardActions, type Scope } from "./Kanban";
 import { toggleProject, useOpenProjects } from "./openProjects";
 import { NameInput } from "./NameInput";
+import type { PageHistory } from "./pageHistory";
+import { PageNav } from "./PageNav";
 import { useNewProjectMenu } from "./newProject";
 import { usePopupBounds } from "./popups";
 import { renameProject, reorderProjects, switchTeam, useAppUpdate } from "./queries";
@@ -26,7 +28,7 @@ import { syncIconAnimation } from "./stateIcons";
 import { Tip } from "./Tip";
 import { showError } from "./ui/ErrorPopups";
 
-type SidebarActions = Pick<ShellActions, "openKanban" | "openSettings" | "openShare" | "openChatRequests" | "newTask" | "newTaskIn" | "askNewProject" | "nameProject" | "openPendingProject" | "openAll" | "reachProjectDelete" | "showProjectDelete"> & BoardActions;
+type SidebarActions = Pick<ShellActions, "openKanban" | "openSettings" | "openShare" | "openChatRequests" | "newTask" | "newTaskIn" | "askNewProject" | "nameProject" | "openPendingProject" | "openAll" | "reachProjectDelete" | "showProjectDelete" | "goBack" | "goForward"> & BoardActions;
 
 // The same object each time (DRAG's too): dnd-kit's sensors are made from them, and new ones would draw every row again.
 const VERTICAL = [restrictToVerticalAxis];
@@ -40,10 +42,11 @@ function syncSpinners({ target, animationName }: AnimationEvent) {
  * The projects (dragged into order), No project, the projects being made (`pending`) and the one being named (`naming`), and
  * the app's own rows; `shown`, where the page is: a board, or the project of the task it shows (its row picked out then too,
  * but while it's opened out: then the task's own row is). Each project opened out by its arrow lists its sessions
- * under it (ProjectTasks), the task shown (`current`, of the chat shown: `thread`) marked there.
+ * under it (ProjectTasks), the task shown (`current`, of the chat shown: `thread`) marked there. At its very top, by the
+ * window's buttons, Back and Forward through the pages viewed (`history`).
  */
-export const Sidebar = memo(function Sidebar(props: { state: AppState; projects: Project[]; shown: Scope | null; thread: ThreadInfo | null; current: string | null; pending: { key: string; name: string }[]; pendingShown: string | null; naming: boolean; actions: SidebarActions }) {
-  const { state, projects, shown, thread, current, pending, pendingShown, naming, actions } = props;
+export const Sidebar = memo(function Sidebar(props: { state: AppState; history: PageHistory; projects: Project[]; shown: Scope | null; thread: ThreadInfo | null; current: string | null; pending: { key: string; name: string }[]; pendingShown: string | null; naming: boolean; actions: SidebarActions }) {
+  const { state, history, projects, shown, thread, current, pending, pendingShown, naming, actions } = props;
   const opened = useOpenProjects();
   const { teammateRequests } = state;
   const newProjectMenu = useNewProjectMenu(actions.askNewProject);
@@ -65,7 +68,9 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; projects:
   const drop = useDropTarget("sidebar", SIDEBAR);
   return (
     <nav className="sidebar" onAnimationStart={syncSpinners} {...drop}>
-      <div className="titlebar" />
+      <div className="titlebar">
+        <PageNav state={state} history={history} actions={actions} />
+      </div>
       <div className="sidebar-top">
         <TeamSwitcher cloud={state.cloud} onShare={actions.openShare} />
         {/* + New (the user's call, Dec 17: "[[create new icon]] New session -> change to just [[+ icon]] New"). */}

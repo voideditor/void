@@ -758,7 +758,8 @@ test("what's typed and pasted in a chat's box and the board's, not sent, is ther
   await paste(chat.locator("textarea"), "#238baf");
   await chat.locator(".file-card img").waitFor();
   const inChat = await boxNow(chat);
-  await page.locator(".page-title .crumb").click();
+  // Its project's board (started from All projects, as the app opens with no projects: its first crumb).
+  await page.locator(".page-title .crumb").last().click();
   await board.locator("textarea").fill("Plan the refund flow like this");
   await paste(board.locator("textarea"), "#d9480f");
   await board.locator(".file-card img").waitFor();

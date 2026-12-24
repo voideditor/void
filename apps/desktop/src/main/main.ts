@@ -324,6 +324,11 @@ function createWindow(): BrowserWindow {
   // Where the user is: a chat left with the window (renderer/newMark.ts) has what comes meanwhile under a New line.
   win.on("focus", () => emit("window:focus", true));
   win.on("blur", () => emit("window:focus", false));
+  // Said again as the page loads: it may be reloaded there.
+  const full = () => emit("window:full-screen", win.isFullScreen());
+  win.on("enter-full-screen", full);
+  win.on("leave-full-screen", full);
+  win.webContents.on("did-finish-load", full);
   handleShortcuts(win.webContents, false);
   registerAttachmentLinks(win);
   dictationWindow.watch(win);

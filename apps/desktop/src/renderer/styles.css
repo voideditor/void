@@ -227,6 +227,28 @@ svg {
   height: 48px;
 }
 
+/*
+ * The sidebar's, as tall on every platform, has Back and Forward (PageNav), level with the title bar's words beside it: 8
+ * after a Mac's window buttons, which end 76 in (main.ts: 16 in, each 14 wide, 9 apart); with none (another platform, full
+ * screen), as far in as the rows under it.
+ */
+.sidebar > .titlebar {
+  display: flex;
+  align-items: flex-start;
+  height: 48px;
+  padding: calc(1px + (var(--title-bar) - var(--control-md)) / 2) 8px 0;
+}
+
+[data-platform="darwin"]:not([data-full-screen]) .sidebar > .titlebar {
+  padding-left: 84px;
+}
+
+.title-nav {
+  display: flex;
+  gap: 2px;
+  -webkit-app-region: no-drag;
+}
+
 /* Sidebar */
 
 /*

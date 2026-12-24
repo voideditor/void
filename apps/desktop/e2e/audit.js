@@ -517,8 +517,8 @@ const byId = (id) => saved().find((t) => t.id === id);
   await openTask();
   const title = await page.evaluate(() => [...document.querySelector(".page-title").children].map((el) => (el.matches(".bar-back") ? "back" : el.matches(".crumb") ? `crumb:${el.textContent}` : el.matches(".crumb-sep") ? "›" : el.className)));
   const backs = await page.locator(".main-header .bar-back").count();
-  const arrow = await page.locator(".page-title > .crumb .crumb-arrow").count();
-  check(same(title, ["crumb:demo", "›", "bar-title session-title", "task-facts"]) && arrow === 1 && backs === 0, "19. A task's title: ← its project (Back's arrow in its first crumb) › its title, then its facts; no Back in the bar under it", { title, arrow, backs });
+  const nav = await page.locator(".sidebar > .titlebar button").evaluateAll((all) => all.map((b) => b.getAttribute("aria-label")));
+  check(same(title, ["crumb:demo", "›", "bar-title session-title", "task-facts"]) && backs === 0 && same(nav, ["Back", "Forward"]), "19. A task's title: its project › its title, then its facts; no Back in it, nor in the bar under it, but at the sidebar's top, with Forward", { title, backs, nav });
   // Its facts at its title bar's right, as its row on the board has them: who made it; no status (nor a priority: the user's
   // call, Dec 21).
   const facts = await page.evaluate(() => {

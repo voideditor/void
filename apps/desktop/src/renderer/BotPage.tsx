@@ -49,7 +49,7 @@ export function BotPage({ shell, view, crumb }: { shell: Shell; view: Extract<Vi
   const picked = open === null ? undefined : runs.find(({ run }) => run.id === open);
   // Its task's page (⌘← comes back here), with this beside its chat, in its column.
   const besideTask = (threadId: string, change: (panes: Panes) => Panes) => {
-    shell.openFrom({ kind: "thread", threadId });
+    shell.setView({ kind: "thread", threadId });
     shell.openBeside(change, threadId);
   };
   return (

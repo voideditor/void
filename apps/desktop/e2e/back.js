@@ -1,9 +1,10 @@
-// Going back (docs/design.md, Project › title: Back before its crumbs; ⌘← with nothing focused) goes to where its page was opened from.
-// A page a link on another page opened (a file a bot's run names, from its Runs: its task's page) goes back to that page, on the
-// tab it had, and from it on back as that page goes, to its board; the task's tabs picked meanwhile change nothing;
-// ⌘W, and ⌘← with its input box empty, go back too; its crumbs start with All projects only when it was opened from there; a board shown starts the way back again; opened from All
-// projects, back there in the end; a page gone since is passed over. Bots and runs are seeded (review-runs.json); its tasks
-// have no commits of their own, so nothing's reviewed meanwhile. Driven through the built app, hidden, --mock-ai.
+// Going back and forward through the pages viewed (docs/design.md, Back and forward), by the buttons at the sidebar's top, by
+// the window's own (and where those are, in full screen), and by ⌘←: one session after another, an agent's too, a page at a
+// time. A page a link on another page opened (a file a bot's run names, from its Runs: its task's page) goes back to that page,
+// on the tab it had, then to its board; ⌘← goes back with its input box empty too; its crumbs start with All projects only when
+// it was opened from there; opened from All projects, back there in the end; a page gone since is passed over. Bots and runs
+// are seeded (review-runs.json); its tasks have no commits of their own, so nothing's reviewed meanwhile. Driven through the
+// built app, hidden, --mock-ai.
 // Usage: node e2e/back.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -106,7 +107,7 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
     }, ms);
     return { ok: !!ok, ...last };
   };
-  // Back, with no button for it: ⌘← with nothing focused (backKeys.ts).
+  // Back, by its keys: ⌘← with nothing focused (backKeys.ts).
   const back = async () => {
     await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
     await page.keyboard.press("Meta+ArrowLeft");
@@ -145,7 +146,8 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
     { atRun, atBot, atBoard },
   );
 
-  // ---- the task's page changed meanwhile changes nothing: the file beside it closed, Main agent picked, then back: still the bot's page
+  // ---- the task's page changed meanwhile changes nothing: the file beside it closed, its tab picked again, then back: still the
+  // bot's page
   await openRuns();
   await openRun();
   await page.locator('button[aria-label="Side panel"]').first().click();
@@ -157,7 +159,7 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
   const afterTabs = await shows(BOT_RUNS);
   check(
     list.ok && manager.ok && afterTabs.ok,
-    "its page changed meanwhile (the file beside it closed, Main agent picked): ⌘← still goes back to the bot's page, on Runs",
+    "its page changed meanwhile (the file beside it closed, its tab picked again): ⌘← still goes back to the bot's page, on Runs",
     { list, manager, afterTabs },
   );
 
@@ -180,8 +182,7 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
     { asked, stayed, viaKeys },
   );
 
-  // ---- a board shown starts the way back again: the run's page, its project's name (its board), the task from there: back
-  // goes to the board
+  // ---- a board is a page as any: the run's page, its project's name (its board), the task from there: back goes to the board
   await openRun();
   await page.locator(".page-title .crumb").locator("visible=true").click();
   const crumbBoard = await shows("board demo");
@@ -191,7 +192,7 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
   const boardAgain = await shows("board demo");
   check(
     crumbBoard.ok && fromBoard.ok && fromBoard.back === "demo" && boardAgain.ok,
-    "a board shown starts the way back again: the task opened from its board after a run's page (demo › its title) goes back to the board",
+    "a board is a page as any: the task opened from its board after a run's page (demo › its title) goes back to the board",
     { crumbBoard, fromBoard, boardAgain },
   );
 
@@ -210,6 +211,46 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
     "opened from All projects: its crumbs All projects › demo; a run's ⌘← goes to its bot's page, and its ⌘← to All projects",
     { allRun, allBot, allBoard },
   );
+
+  // ---- one session after another, by the sidebar's Back and Forward, a page at a time: a session, its new agent (a session
+  // too), then another from the sidebar; pressed twice at once, two pages back
+  const nav = (name) => page.locator(`.sidebar .title-nav button[aria-label="${name}"]`);
+  const sideRow = (title) => page.locator(".project-tasks .row .row-main", { has: page.locator(`.label:text-is("${title}")`) });
+  await openBoard();
+  await page.locator('.kanban .task-row[data-title="Add the receipt"]').click();
+  const session = await shows("task Add the receipt / Main agent");
+  await page.locator('.main-header button[aria-label="New agent"]').click();
+  const agent = await shows("task Add the receipt / Agent 1");
+  await sideRow("Fix the totals").click();
+  const other = await shows(RUN);
+  await nav("Back").click();
+  const backToAgent = await shows("task Add the receipt / Agent 1");
+  await nav("Forward").click();
+  const forward = await shows(RUN);
+  const nothingAhead = await nav("Forward").isDisabled();
+  await nav("Back").evaluate((button) => [1, 2].forEach(() => button.click()));
+  const twice = await shows("task Add the receipt / Main agent");
+  await nav("Back").click();
+  const toBoard = await shows("board demo");
+  check(
+    [session, agent, other, backToAgent, forward, twice, toBoard].every((shown) => shown.ok) && nothingAhead,
+    "a session, its new agent, then another session from the sidebar: Back to the agent, Forward again (nothing past it), Back twice at once to the session, Back to the board",
+    { session, agent, other, backToAgent, forward, nothingAhead, twice, toBoard },
+  );
+
+  // ---- right after a Mac's window buttons (they end 76 in), level with the title bar's words; in full screen, which has none, as
+  // far in as the sidebar's rows
+  const place = () => page.evaluate(() => {
+    const [back, title] = [".title-nav button", ".page-title .bar-title"].map((s) => document.querySelector(s).getBoundingClientRect());
+    return { left: back.left, level: Math.abs(back.top + back.height / 2 - (title.top + title.height / 2)) <= 1 };
+  });
+  const fullScreen = (on) => app.evaluate(({ BrowserWindow }, on) => BrowserWindow.getAllWindows()[0].webContents.send("window:full-screen", on), on);
+  const places = [];
+  for (const [on, left] of [[false, 84], [true, 8], [false, 84]]) {
+    await fullScreen(on);
+    places.push(await until(async () => ((await place()).left === left ? place() : null), 3000));
+  }
+  check(places.every((at) => at?.level), "Back is right after the window's buttons, level with the title; in full screen, as far in as the sidebar's rows, then back", places);
 
   // Remove the bot externally so the run stays open. Back should skip the missing bot and return to the board.
   await openBoard();

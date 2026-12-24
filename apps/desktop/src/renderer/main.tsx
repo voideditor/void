@@ -26,6 +26,7 @@ import { installUserAt } from "./userAt";
 import "./styles.css";
 
 document.documentElement.dataset.platform = platform;
+on("window:full-screen", (full) => document.documentElement.toggleAttribute("data-full-screen", full));
 installFreezeLog();
 // Show the ring on Tab, and in a newly opened modal until the first pointer press (styles.css).
 document.addEventListener("keydown", (event) => {

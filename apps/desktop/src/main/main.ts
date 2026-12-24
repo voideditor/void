@@ -25,7 +25,7 @@ import { openStore, store } from "./data";
 import { blockPageMicrophone, dictationHandlers, dictationWindow } from "./dictation";
 import { editorHandlers } from "./editors";
 import { createWorktree } from "./git";
-import { gitHubHandlers } from "./github";
+import { forgetPullRequests, gitHubHandlers } from "./github";
 import { appWindow, emit, serve, type Handlers } from "./ipc";
 import { pickAttachments, registerAttachmentLinks } from "./pickAttachments";
 import { previewHandlers } from "./previews";
@@ -378,7 +378,11 @@ if (process.platform === "win32") app.setAppUserModelId("com.void.desktop");
 // still: previews are all localhost's, and each had a renderer of its own, 80 MB or more (e2e/load.js: 28 previews took
 // 2.4 GB, 325 MB in one). The app's own page is a site of its own.
 app.commandLine.appendSwitch("process-per-site");
-app.on("browser-window-focus", clearStatusCache);
+// Back from elsewhere: a worktree may have been edited there, a pull request merged.
+app.on("browser-window-focus", () => {
+  clearStatusCache();
+  forgetPullRequests();
+});
 
 void app.whenReady().then(async () => {
   // Let the download run alongside account setup and the first window's load.

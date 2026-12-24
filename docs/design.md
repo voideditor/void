@@ -679,7 +679,9 @@ hover for PR/merge history column is bad remove", and Dec 22: "no bg on hover or
 `--pr-merged`, closed `--pr-closed`, draft `--muted`. Clicking always opens history, never pushes.
 The menu aligns to the button’s right edge. List pushes from this computer and PRs for the session’s current, earlier
 and agent branches together, newest first, with the age on the right. Show each PR once, dated by when it was merged or
-closed, otherwise when it was opened. A PR takes precedence over a push with the same timestamp. Pushes one after another
+closed, otherwise when it was opened. A PR takes precedence over a push with the same timestamp. PRs are read again as an
+agent's command that may have changed one ends (a push, `gh pr merge`), as a reply ends, and as you come back to the window,
+else once a minute while their project's shown; GitHub not reached, they stay as last read. Pushes one after another
 are one line (“Pushed 3 times”, the newest's age). A push is only said, in `--muted`, nothing to point at or pick (a menu
 note): Changes shows what isn't committed, a branch or a commit, never what one push sent (the user's call, Dec 22). A PR
 (`#N` and its title) opens in a tab beside the chat named “PR 12” (no #). A teammate’s PR opens on GitHub; its state and

@@ -82,7 +82,10 @@ export async function projectStatus(project: StoredProject, shown: Worktree[], f
   const current = new Map(listed.map((w) => [w.path, w]));
   const worktrees = shown.map((w) => {
     const latest = current.get(w.path);
-    return latest && latest.branch !== w.branch ? { ...w, branch: latest.branch } : w;
+    if (!latest || latest.branch === w.branch) return w;
+    // Switched since `shown` was read (a task going on past its merge, taskLife.ts): the branch it was on is still its own.
+    const left = w.branch && w.branch !== defaultBranch ? [w.branch] : [];
+    return { ...w, branch: latest.branch, past: [...(w.past ?? []), ...left] };
   });
   // A review's worktree's branch, at the commit it reviews, or a background agent's own, off a chat's: not another branch that
   // has a task's commits.

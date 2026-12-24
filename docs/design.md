@@ -1210,10 +1210,11 @@ typed, its placeholder "Find"; which of how many ("3/12", `--text-sm` in `--mute
 past the most it finds, 10,000 in words or a file and 1,000 in a terminal, "3/10000+"; nothing with nothing typed);
 Previous match and Next match (small icon buttons, `ChevronUp` and `ChevronDown` 14, their tooltips under them with their
 keys, ⇧↩ and ↩), off with no match; and × (12, no tooltip), 2 in from its end as from its top and bottom, the buttons 2
-apart, none of them taking the focus from what's typed. A browser tab's sits in its toolbar instead, after its address,
-which narrows for it (nothing of the app's can be drawn over a page), outlined and not floating. Every match is lit
-`--find`, the one picked `--find-current` over it (the CSS highlight API: nothing's added to the page), and the one picked is scrolled to
-at once (no smooth scroll), to its view's middle, when it isn't in sight clear of the bar. What's typed finds as it's typed,
+apart, none of them taking the focus from what's typed. A browser tab's sits in a bar of its own under its toolbar (the
+user's call, Dec 23: "should not appear in the browsers search thing, but below it"), at its right, ending where the
+address does, outlined and not floating; the page moves down for it (nothing of the app's can be drawn over a page). Every
+match is lit `--find`, the one picked `--find-current` over it (the CSS highlight API: nothing's added to the page), and the
+one picked is scrolled to at once (no smooth scroll), to its view's middle, when it isn't in sight clear of the bar. What's typed finds as it's typed,
 from the match picked (the first time, the first in sight); ↩ and ⇧↩ go on and back, round the ends, as ⌘G and ⇧⌘G do
 anywhere in its place; Escape or × closes it and its lights go; ⌘F with it open picks what's typed in it again. Case doesn't
 matter, and a space finds any run of space, a line's end too. It finds what's shown: nothing folded, in a bar or in an input

@@ -42,10 +42,11 @@ const TEAMMATES = [
   ]],
 ];
 
-/** Yours: [title, minutes ago, its worktree's branch, how it ended]. */
+/** Yours: [title, minutes ago, its worktree's branch, how it ended, its group]. */
+const GROUPS = [{ id: randomUUID(), name: "Checkout", color: "purple" }, { id: randomUUID(), name: "Bugs", color: "red" }];
 const MINE = [
-  ["Add gift cards", 4, "gift-cards", "working"],
-  ["Round totals to cents", 22, "round-totals", "new"],
+  ["Add gift cards", 4, "gift-cards", "working", 0],
+  ["Round totals to cents", 22, "round-totals", "new", 1],
   ["Email receipts", 65, "email-receipts", "asking"],
   ["Cache product images", 180, "cache-images"],
   ["Speed up search", 420, "speed-up-search"],
@@ -159,12 +160,12 @@ async function seed(work) {
     const saved = { id: chat, projectId: "shop", teamId: TEAM, title, worktreePath: null, worktreeLabel: "", createdAt: at, updatedAt: at, finishedAt: at + MINUTE, seenAt: seen, model: "claude-opus-5-5", autoApprove: true, visibility: "shared", creator: { id: ME, name: "Andrew" }, messages: [asked, { ...said, createdAt: at + 1000 }], ...extra };
     fs.writeFileSync(path.join(data, "threads", `${chat}.json`), JSON.stringify(saved));
   };
-  MINE.forEach(([title, minutes, branch, how], i) => {
+  MINE.forEach(([title, minutes, branch, how, group], i) => {
     if (!branch) return thread(title, ago(minutes), how);
     const tree = path.join(work, "worktrees", branch);
     git(main, "worktree", "add", "-q", "-b", branch, tree);
     if (i < 3) write(tree, "src/cart.ts", `export function total(items: { price: number }[]) {\n  const sum = items.reduce((all, item) => all + item.price, 0);\n${"  // …\n".repeat(4 + i * 9)}  return Math.round(sum * 100) / 100;\n}\n`);
-    return thread(title, ago(minutes), how, { worktreePath: tree, worktreeLabel: branch });
+    return thread(title, ago(minutes), how, { worktreePath: tree, worktreeLabel: branch, ...(GROUPS[group] && { labelId: GROUPS[group].id }) });
   });
   for (const [botId, title, at, how] of RUNS) {
     const tree = how === "working" ? path.join(work, "worktrees", "bug-triage") : null;
@@ -175,6 +176,7 @@ async function seed(work) {
   const json = (name, value) => fs.writeFileSync(path.join(data, `${name}.json`), JSON.stringify(value));
   json("projects", [{ id: "shop", name: "shop", path: main, teams: [TEAM] }, { id: "mobile", name: "mobile", detachedRepo: "github.com/acme/mobile", teams: [TEAM] }]);
   json("team", { current: TEAM });
+  json("labels", GROUPS);
   json("bots", BOTS);
   json("bot-reviews", REVIEWS.map(([botId, number, state, summary, minutes]) => ({ id: randomUUID(), botId, projectId: "shop", number, title: PRS.find(([n]) => n === number)[1], url: prUrl(number), state, ...(summary && { summary }), at: ago(minutes) })));
   json("api-keys", { anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } });

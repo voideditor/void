@@ -982,7 +982,7 @@
   line-height: 32px;
 }
 
-/* With no room for them all, a card's rows keep their title, their pull request and their time. */
+/* With no room for them all, a card's rows keep their title, their pull request and their time; and their group's note, on a card with a session in one. */
 @container card (width < 520px) {
   .list-item.task-row {
     grid-template-columns:
@@ -990,7 +990,14 @@
       [history] var(--control-sm) [time] var(--control-sm);
   }
 
-  .task-row > :is(.task-label, .task-person),
+  .card:has(.label-note[data-color]) > .list-item.task-row {
+    grid-template-columns:
+      [state] calc(var(--title-in) - var(--inset-row) - 8px) [title] minmax(0, 1fr)
+      [history] var(--control-sm) [label] var(--control-sm) [time] var(--control-sm);
+  }
+
+  .card:not(:has(.label-note[data-color])) > .task-row > .task-label,
+  .task-row > .task-person,
   .task-row > .task-title > .line-counts {
     display: none;
   }

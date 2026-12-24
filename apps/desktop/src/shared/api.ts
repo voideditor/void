@@ -82,8 +82,8 @@ export interface Api {
   setUnseen: (threadIds: string[]) => Promise<AppState>;
   /** Where tasks are on their boards, as they were dragged (by a chat's id, or a shared task's): theirs here, and the team's in the cloud. */
   setTaskRanks: (ranks: { id: string; rank: string }[]) => Promise<AppState>;
-  /** A bot (docs/design.md, A bot), or a PR reviewer: its id. */
-  addBot: (bot: NewBot) => Promise<{ state: AppState; botId: string }>;
+  /** A bot (docs/design.md, A bot), or a PR reviewer. */
+  addBot: (bot: NewBot) => Promise<AppState>;
   /** What's changed on its page: its name, instructions, triggers or settings. */
   changeBot: (id: string, change: BotChange) => Promise<AppState>;
   /** One still called New bot, its instructions left: named by the model from them, once there's enough. */

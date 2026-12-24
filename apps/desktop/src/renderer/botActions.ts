@@ -3,7 +3,7 @@ import { newSettings } from "../shared/chatSettings";
 import type { Bot } from "../shared/types";
 import { api } from "./api";
 import { startBotSession } from "./boxTasks";
-import { putState, updateState } from "./queries";
+import { updateState } from "./queries";
 import { botPage, type BotTab, type Shell } from "./shell";
 import { report, showError } from "./ui/ErrorPopups";
 
@@ -21,16 +21,14 @@ export function botActions(s: Shell) {
     openPerson: (personId: string, projectId: string | null) => s.setView({ kind: "person", personId, projectId }),
     /** A bot's card's head, or a PR reviewer's row: its page (docs/design.md, A bot), on `tab`, else the one it was last on. */
     openBot: (bot: Bot, tab?: BotTab) => s.setView(botPage(bot, tab)),
-    /** A new bot in a project, or a PR reviewer: made with a new session's settings, its page open on what it does. */
-    newBot: (projectId: string, reviewer: boolean) =>
-      void (async () => {
-        const taken = new Set(s.state.bots.flatMap((b) => (b.projectId === projectId ? [b.name] : [])));
-        const bot = { projectId, name: freeName(newBotName(reviewer), taken), instructions: "", ...(s.aiSettings && newSettings(s.aiSettings, "main")), ...(reviewer && { reviewer: true as const }) };
-        const { state, botId } = await api.addBot(bot);
-        putState(state);
-        const made = state.bots.find((b) => b.id === botId);
-        if (made) s.setView(botPage(made, "setup"));
-      })().catch((err: unknown) => showError("Couldn’t make the bot", err)),
+    /** A new bot in a project, or a PR reviewer: made with a new session's settings, its page there at once, open on what it does. */
+    newBot: (projectId: string, reviewer: boolean) => {
+      const taken = new Set(s.state.bots.flatMap((b) => (b.projectId === projectId ? [b.name] : [])));
+      const made = { id: crypto.randomUUID(), projectId, name: freeName(newBotName(reviewer), taken), instructions: "", ...(s.aiSettings && newSettings(s.aiSettings, "main")), ...(reviewer && { reviewer: true as const }) };
+      const bot: Bot = { ...made, triggers: [] };
+      void updateState(() => api.addBot(made), (st) => ({ ...st, bots: [...st.bots.filter((b) => b.id !== bot.id), bot] })).catch((err: unknown) => showError("Couldn’t make the bot", err));
+      s.setView(botPage(bot, "setup"));
+    },
     /** Run now: a session of the bot's, sent what its first schedule sends, as if it were due. */
     runBot: (bot: Bot) => {
       const schedule = bot.triggers.find((t) => t.kind === "schedule");

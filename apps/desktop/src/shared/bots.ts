@@ -42,8 +42,8 @@ export const settingsOf = ({ model, effort, fast, autoApprove }: Bot): OwnSettin
   ...(autoApprove !== undefined && { autoApprove }),
 });
 
-/** What makes a bot: the rest is as a new one's. */
-export type NewBot = Pick<Bot, "projectId" | "name" | "instructions"> & Partial<Pick<Bot, "reviewer" | "model" | "effort" | "fast" | "autoApprove">>;
+/** What makes a bot, its ID the page's, which shows it at once: nothing triggers a new one. */
+export type NewBot = Omit<Bot, "triggers">;
 
 /** What's changed on a bot's page. `triggers`, all of them, as they now are. */
 export type BotChange = Partial<Pick<Bot, "name" | "instructions" | "triggers">> & SettingsChange;

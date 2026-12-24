@@ -84,9 +84,9 @@ async function saveChat(id: string, input: CreateThreadInput, automatic: boolean
   return { thread, worktree, given: names.given, text, files, fresh };
 }
 
-/** Save a new chat and return its ID. The caller starts its first reply. */
-export async function createThread(input: CreateThreadInput, repeat?: { automatic: boolean; hasCustomTitle: boolean }): Promise<string> {
-  const saving = saveChat(newId(input.id), input, repeat?.automatic ?? false);
+/** Save a new chat and return its ID. The caller starts its first reply. `automatic`: its message is the app's (a bot's schedule's), not the user's. */
+export async function createThread(input: CreateThreadInput, automatic = false): Promise<string> {
+  const saving = saveChat(newId(input.id), input, automatic);
   // Till it's saved, what's asked of it waits: the page shows it at once, and may ask.
   if (input.id !== undefined) store.makes(input.id, saving);
   const { thread, worktree, given, text, files, fresh } = await saving;
@@ -94,7 +94,8 @@ export async function createThread(input: CreateThreadInput, repeat?: { automati
   // worktree's branch too, unless it was given a name of its own.
   const branch = worktree?.isMain === false && !input.worktreeName?.trim() ? worktree : null;
   if (fresh && given === "" && text) void nameByModel(thread.id, thread.title, text, branch);
-  track("chat_created", { new_worktree: fresh && worktree?.isMain === false, with_files: files.length > 0, has_custom_title: repeat?.hasCustomTitle ?? (given !== "") });
+  // A bot's run's name, when it ran, is the app's, not typed.
+  track("chat_created", { new_worktree: fresh && worktree?.isMain === false, with_files: files.length > 0, has_custom_title: given !== "" && !input.botId });
   return thread.id;
 }
 
@@ -128,7 +129,7 @@ export async function runBot(bot: Bot, trigger: ScheduleTrigger): Promise<void> 
   const baseBranch = project?.path ? await branchFor(project.path, project.mergeInto) : null;
   const place = { projectId: bot.projectId, worktreePath: null, worktreeName: bot.name, ...(baseBranch && { baseBranch }) };
   const said = { title: runName(Date.now()), text: trigger.message.trim() || SCHEDULED };
-  const threadId = await createThread({ ...place, ...said, ...settingsOf(bot), botId: bot.id, visibility: "private" }, { automatic: true, hasCustomTitle: false });
+  const threadId = await createThread({ ...place, ...said, ...settingsOf(bot), botId: bot.id, visibility: "private" }, true);
   replyTo(threadId);
   stateChanged();
 }
@@ -470,10 +471,7 @@ export const threadHandlers = {
     }
     return loadState();
   },
-  addBot: async (input) => {
-    const { id } = await bots.add(input);
-    return { state: await loadState(), botId: id };
-  },
+  addBot: (bot) => stated(bots.add(bot)),
   changeBot: (id, change) => stated(bots.change(id, change)),
   nameBot,
   removeBot: (id) => stated(bots.remove(id)),

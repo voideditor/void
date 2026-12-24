@@ -1,8 +1,8 @@
-import { randomUUID } from "node:crypto";
 import type { Bot, BotChange, NewBot, PrReview, ScheduleTrigger, Trigger } from "../shared/bots";
 import { putSettings } from "../shared/chatSettings";
 import { nextRun } from "../shared/schedule";
 import { dataFile } from "./data";
+import { isThreadId } from "./store";
 
 /**
  * The projects' bots (bots.json; docs/design.md, A bot), PR reviewers among them. A bot's schedules send it their messages while
@@ -16,11 +16,10 @@ export const list = (): Promise<Bot[]> => file.read();
 export const reviews = (): Promise<PrReview[]> => reviewed.read();
 export const botOf = async (id: string): Promise<Bot | undefined> => (await list()).find((b) => b.id === id);
 
-export async function add({ name, instructions, ...given }: NewBot): Promise<Bot> {
-  const bot: Bot = { ...given, id: randomUUID(), name: name.trim(), instructions: instructions.trim(), triggers: [] };
-  if (!bot.name) throw new Error("A bot needs a name.");
-  await file.change((all) => [...all, bot]);
-  return bot;
+export async function add(given: NewBot): Promise<void> {
+  const bot: Bot = { ...given, name: given.name.trim(), instructions: given.instructions.trim(), triggers: [] };
+  if (!isThreadId(bot.id) || !bot.name) throw new Error("A bot needs an ID and a name.");
+  await file.change((all) => [...all.filter((b) => b.id !== bot.id), bot]);
 }
 
 export const remove = (id: string): Promise<unknown> => file.change((all) => all.filter((b) => b.id !== id));

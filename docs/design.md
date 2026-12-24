@@ -657,7 +657,8 @@ started (one an older version saved so) starts as a message is sent to it. On th
 right-aligned details are the `+N −M` line counts (3px between the two) and history. On All projects, the project
 name follows by 8px (`--text-sm`, `--faint`, right-aligned, 96px capped at a third of the title column, with an ellipsis
 if needed). Below 180px of title space, the project name disappears to keep the task name visible. On a card narrower than
-520, a row keeps its title, its project's name, its history and its time: its line counts, its group's note and its who go.
+520, a row keeps its title, its project's name, its history and its time (and its group's note, on a card with a session in a
+group): its line counts and its who go.
 History is a row button (24) showing the newest event's icon alone, no words or tooltip ("See history" for screen
 readers; on the board, never a background, pointed at, pressed or its menu open, the users' calls, Dec 21: "the bg on
 hover for PR/merge history column is bad remove", and Dec 22: "no bg on hover or active or any time"; in the sidebar,

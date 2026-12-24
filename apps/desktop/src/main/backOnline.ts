@@ -37,9 +37,9 @@ async function isBack(): Promise<boolean> {
 /** Back online: it goes on; or, where it can't (its model gone, it's waiting on the user), it's left Interrupted, for the user's Resume. */
 async function goOn(store: Store, id: string): Promise<void> {
   const chat = await store.thread(id);
-  if (!chat?.failed?.offline || !chat.model || isBusy(id)) return;
+  if (!chat?.failed?.offline || isBusy(id)) return;
   // Its agent looked for while offline can have lost its models.
-  if (!hasItsModel(chat, await aiSettings())) await lookAgainFor(chat.model).catch(() => null);
+  if (chat.model && !hasItsModel(chat, await aiSettings())) await lookAgainFor(chat.model).catch(() => null);
   if (await mayGoOn(store, chat, await aiSettings())) return replyTo(id, chat.model);
   await store.update(id, (t) => {
     delete t.failed?.offline;

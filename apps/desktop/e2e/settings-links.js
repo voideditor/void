@@ -201,7 +201,7 @@ async function connected(world, options) {
   const words = await said(line);
   check(words.message === `Interrupted: ${SIGNED_OUT}` && JSON.stringify(words.links) === JSON.stringify(["Settings › Providers"]), "signed out: the chat says where to sign in again, Settings › Providers a link", words);
   await follow(page, "the chat's Settings › Providers", line.locator("button.link"), { text: "Sign in", section: "providers", chosen: "Providers" });
-  await page.keyboard.press("Escape");
+  await page.locator(".page-back").click();
   await settingsShut(page);
 
   // ---- an error popup's words too (a reply refused before it's begun), which stays over Settings, for the last of these

@@ -649,6 +649,27 @@ test("a background agent cut off as Void quits goes on by itself, its report rea
   assert.deepEqual([done.messages[2].text, done.messages[2].app], [resumeWords, true]);
 });
 
+test("a chat the connection cut off whose model isn't there once it's back is left Interrupted, saying why, for Resume", async (t) => {
+  await internet(t);
+  const first = await folderless(t);
+  await first.app.close();
+  const at = Date.now();
+  const chat = {
+    id: randomUUID(), projectId: "no-project", worktreePath: null, worktreeLabel: "", title: "Review changes", createdAt: at, updatedAt: at, model: "codex/gone", autoApprove: false,
+    messages: [{ id: randomUUID(), role: "user", text: question, createdAt: at }], failed: { at, why: "Internal error", offline: true },
+  };
+  fs.mkdirSync(path.join(first.data, "threads"), { recursive: true });
+  fs.writeFileSync(path.join(first.data, "threads", chat.id + ".json"), JSON.stringify(chat));
+  const { page, prepared: live, errors } = await first.relaunch((app) => agent(app, false));
+  await page.locator(".kanban .task-row").click();
+  await page.locator(".messages:not([hidden]) .interrupted-why", { hasText: "Interrupted: Internal error" }).waitFor();
+  await page.locator(resumeButton).waitFor();
+  const [saved] = savedChats(first.data);
+  assert.deepEqual([saved.failed, saved.messages.length], [{ at, why: "Internal error" }, 1]);
+  assert.deepEqual(await live.evaluate((c) => c.prompts), [], "never sent to another model");
+  assert.deepEqual(errors, []);
+});
+
 test("a background agent the connection cuts off still owes its parent its report, which comes once it's back and done", async (t) => {
   const net = await internet(t);
   const { app, page, data, errors } = await folderless(t);

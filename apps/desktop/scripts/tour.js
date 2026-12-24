@@ -91,7 +91,7 @@ const thread = (id, worktreePath, worktreeLabel, title, extra = {}) =>
   );
 const CHAT = randomUUID();
 // Its agent done since it was last shown: new to you, its row's blue dot.
-thread(CHAT, WT, "checkout-flow", "Add the checkout flow", { labelId: checkout, finishedAt: at + 60_000, seenAt: at });
+thread(CHAT, WT, "checkout-flow", "Add the checkout flow", { labelId: checkout, finishedAt: at + 60_000, seenAt: at, model: "claude-opus-5-5" });
 // An unfinished checklist, paused between steps.
 const todos = [
   { content: "Round totals to cents", status: "completed" },
@@ -429,7 +429,7 @@ async function teamScreens() {
     executablePath: ELECTRON,
     args: [APP, "--hidden", "--mock-ai"],
     // GitHub's page, while Void's authorized there, waits till the tour says it's approved (account.ts's stand-in).
-    env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_MCP_REGISTRY: pluginBase, VOID_PLUGIN_HOME: PLUGIN_HOME, VOID_MODELS_PATH: MODELS, VOID_FAKE_GITHUB: "wait", VOID_ONLINE_SITES: `http://127.0.0.1:${internet.address().port}` },
+    env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_MCP_REGISTRY: pluginBase, VOID_PLUGIN_HOME: PLUGIN_HOME, VOID_MODELS_PATH: MODELS, VOID_FAKE_GITHUB: "wait", VOID_ONLINE_SITES: `http://127.0.0.1:${internet.address().port}`, VOID_ONLINE_EVERY_MS: "100" },
     timeout: 30000,
   });
   const page = await app.firstWindow();
@@ -975,7 +975,7 @@ async function teamScreens() {
   }
 
   // A reply that failed: the chat Interrupted, and why, where its agent sends you to Settings a link, Resume in the box; then one
-  // the connection cut off partway, the ⚠ on its board row too. Its next reply comes once it's back.
+  // the connection cut off partway, the ⚠ on its board row too, and gone on once it's back.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("chat-interrupted"))) {
     await openTask("Add the checkout flow");
     await page.locator(".thread-composer textarea").waitFor();
@@ -1000,7 +1000,8 @@ async function teamScreens() {
     await sleep(300);
     await shot("chat-interrupted-board");
     await new Promise((resolve) => internet.listen(port, "127.0.0.1", resolve));
-    await until(async () => !(await page.evaluate((id) => window.api.getState().then((s) => s.threads.find((t) => t.id === id).failed), CHAT)) && !(await replying(CHAT)), 60000);
+    await page.locator('.kanban .task-row[data-title="Add the checkout flow"] .interrupted-icon').waitFor({ state: "detached" });
+    await until(async () => !(await replying(CHAT)), 30000);
   }
 
   // A question to answer in your own words (ask_user_text), in the question box as any question is: its one field, Enter your
@@ -1308,14 +1309,17 @@ async function teamScreens() {
   await gitHubRow.locator(".setting-value", { hasText: "@octo" }).waitFor();
   await shot("settings-github-connected");
   await page.keyboard.press("Escape");
-  // What went wrong, an error popup at the window's top right (last, as it stays till it's closed): a reply that failed, why
-  // under it (a long error, a host in it), and Retry.
+  // What went wrong, an error popup at the window's top right (last, as it stays till it's closed): a reply refused before it's
+  // begun, why under it (a long error, a host in it), and Retry.
   if (!ONLY.length || ONLY.includes("error")) {
     await openTask("Add the checkout flow");
     // The chat's own box (a side chat beside it has one too).
     await page.locator(".conversation .thread-composer textarea").waitFor();
-    await send(CHAT, "fail long");
-    await page.locator('.error-popup[data-state="open"]').waitFor();
+    await refusingReplies(app, `Failed after 3 attempts. Last error: Cannot connect to API: getaddrinfo ENOTFOUND ${"bedrock-runtime.us-east-1.amazonaws.com/".repeat(3)}`, async () => {
+      await page.locator(".conversation .thread-composer textarea").fill("Round the totals too");
+      await page.locator(".conversation .thread-composer textarea").press("Enter");
+      await page.locator('.error-popup[data-state="open"]').waitFor();
+    });
     await page.mouse.move(0, 0);
     await shot("error");
   }

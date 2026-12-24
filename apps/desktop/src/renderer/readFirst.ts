@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState, type SetStateAction } from "react";
 import type { AppState } from "../shared/types";
-import { holdOnly, readNow } from "./chatMessages";
+import { holdOnly, readNow, whenRead } from "./chatMessages";
 import type { AllBoard, View } from "./shell";
 import { shownTabs, sideChatsOf, withChats, type Side } from "./sideTabs";
 
@@ -24,7 +24,8 @@ function chatsShown(state: AppState, { nav: { view }, sides }: Shown): string[] 
  * only for the chats in use (chatMessages.ts), and has them all by the frame it shows a chat in, so each shows whole from its
  * first frame, never empty first, and in the frame whatever else asked for it changed (a row's project opened out in the
  * sidebar, say). Read ahead as what opens them is reached (pointed at, or by the keyboard: readAhead), they're there; else
- * (a key, Back, a notification) they're read at once.
+ * (a key, Back, a notification) they're read at once. But a long one's, not read ahead: that would freeze the window, so what's
+ * shown stays till they're read, 150 ms at most, then its page shows, saying it's reading (docs/design.md, Page loading).
  */
 export function useReadFirst(state: AppState) {
   const [shown, setShown] = useState<Shown>({ nav: { view: null, allBoard: null, trail: [], ahead: null }, sides: {} });
@@ -37,8 +38,10 @@ export function useReadFirst(state: AppState) {
   const show = useCallback(() => {
     const chats = chatsShown(stateNow.current, asked.current);
     holdOnly("shown", chats);
-    for (const id of chats) readNow(id, "shown");
-    setShown(asked.current);
+    const asking = asked.current;
+    const reads = chats.flatMap((id) => (readNow(id, "shown") ? [] : (whenRead(id) ?? [])));
+    if (reads.length === 0) return setShown(asking);
+    void Promise.race([Promise.all(reads), new Promise((wait) => setTimeout(wait, 150))]).then(() => asked.current === asking && setShown(asking));
   }, []);
   const setNav = useCallback(
     (change: (was: Nav) => Nav) => {

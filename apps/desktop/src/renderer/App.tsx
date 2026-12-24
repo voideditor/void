@@ -16,7 +16,7 @@ import { agentTabs, linesOf, tabAttention } from "./taskTabs";
 import { useIncognito, useIncognitoLeft } from "./incognito";
 import { boardState, Kanban, TaskFacts, type Scope } from "./Kanban";
 import { chatIn, readAhead, useHeldKept } from "./chatMessages";
-import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
+import { ChatPlace, KeptChats, ReadingChat, useKeptChats } from "./KeptChats";
 import { AgentChats, NewChat } from "./NewChat";
 import { PopupBoundary } from "./popups";
 import { answer, changeSettings, goingOn, renameProject, renameThread, setProjectFolder, setUpFolder, updateState, useAppState, useProjectStatus, useStatusFocus } from "./queries";
@@ -387,33 +387,32 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
       {(id) => {
         // Whole, its messages the page holds while it's kept (chatMessages.ts): read before it's shown (shell.ts useReadFirst).
         const chat = chatIn(state, id);
-        const shown = chat?.id === thread?.id;
+        const shown = id === thread?.id;
+        if (!chat) return shown && <ReadingChat />;
         return (
-          chat && (
-            <Suspense fallback={null}>
-              <ThreadView
-                thread={chat}
-                requests={shown ? requests : noRequests}
-                pendingMessages={shown && (shared || incoming.length > 0) && <ChatRequests chat={chat} requests={incoming} shell={shell} />}
-                runningAgents={chat.id === shell.taskRoot?.id ? runningAgents : 0}
-                runningBots={chat.id === shell.taskRoot?.id ? runningBots : 0}
-                work={state.work[chat.id] ?? noWork}
-                onOpenWork={(id) => actions.openBesideChat(chat.id, (p) => openRunning(p, { kind: "work", chat: chat.id, id }))}
-                onOpenRunning={() => actions.openBesideChat(chat.id, (p) => openRunning(p, null))}
-                going={state.replying.includes(chat.id)} stopping={state.stopping.includes(chat.id)}
-                onAnswer={answer}
-                onRun={chat.worktreePath !== null ? actions.runCommand : undefined}
-                onOpenFile={actions.openFile}
-                onOpenEdits={(to, file) => actions.openBesideChat(chat.id, (p) => openTurn(p, to, file))}
-                onSend={(text, files, id) => updateState(() => api.sendMessage(chat.id, text, files, { id, pastMerge: pastMerge(state, chat) }))}
-                onSteer={(text, files, id, { sending, ...how } = {}) => updateState(() => api.sendSteer(chat.id, text, files, { id, ...how, pastMerge: pastMerge(state, chat) }), sending && goingOn(chat.id))}
-                onSettingsChange={(change) => changeSettings(chat.id, change)}
-                onOpenSettings={actions.openApiKeys}
-                restore={restoreOf(state, chat)}
-                repo={chatRepo(state.projects, chat)}
-              />
-            </Suspense>
-          )
+          <Suspense fallback={null}>
+            <ThreadView
+              thread={chat}
+              requests={shown ? requests : noRequests}
+              pendingMessages={shown && (shared || incoming.length > 0) && <ChatRequests chat={chat} requests={incoming} shell={shell} />}
+              runningAgents={chat.id === shell.taskRoot?.id ? runningAgents : 0}
+              runningBots={chat.id === shell.taskRoot?.id ? runningBots : 0}
+              work={state.work[chat.id] ?? noWork}
+              onOpenWork={(id) => actions.openBesideChat(chat.id, (p) => openRunning(p, { kind: "work", chat: chat.id, id }))}
+              onOpenRunning={() => actions.openBesideChat(chat.id, (p) => openRunning(p, null))}
+              going={state.replying.includes(chat.id)} stopping={state.stopping.includes(chat.id)}
+              onAnswer={answer}
+              onRun={chat.worktreePath !== null ? actions.runCommand : undefined}
+              onOpenFile={actions.openFile}
+              onOpenEdits={(to, file) => actions.openBesideChat(chat.id, (p) => openTurn(p, to, file))}
+              onSend={(text, files, id) => updateState(() => api.sendMessage(chat.id, text, files, { id, pastMerge: pastMerge(state, chat) }))}
+              onSteer={(text, files, id, { sending, ...how } = {}) => updateState(() => api.sendSteer(chat.id, text, files, { id, ...how, pastMerge: pastMerge(state, chat) }), sending && goingOn(chat.id))}
+              onSettingsChange={(change) => changeSettings(chat.id, change)}
+              onOpenSettings={actions.openApiKeys}
+              restore={restoreOf(state, chat)}
+              repo={chatRepo(state.projects, chat)}
+            />
+          </Suspense>
         );
       }}
     </KeptChats>

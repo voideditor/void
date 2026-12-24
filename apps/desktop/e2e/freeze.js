@@ -1,12 +1,12 @@
 // Nothing freezes (docs/design.md), on a Mac of its own in CI (.github/workflows/speed.yml): what someone does who's used Void
-// for months, on what that leaves. A chat of about 28 MB (300 messages, most of it files read whole, tool output it shows a
-// line of), its last turn's changes a merge's: 549 files, some 90000 lines of diff (the biggest of the user's own turns, Dec 23;
+// for months, on what that leaves. A chat of about 28 MB (300 messages, four fifths of it pictures its agent looked at, the rest
+// files read whole: as the user's own big ones are, Dec 24), its last turn's changes a merge's: 549 files, some 90000 lines of diff (the biggest of the user's own turns, Dec 23;
 // one in eight of those changed 400 files or more), a lock file's last lines among them. For each action: how long till it
 // shows; how long the page was held at most (as long as a click or a key then waits: the Long Animation Frames API) and what
 // by; how long the main process's loop was (it carries input to the window too); and where both processes' time went, by our
 // code (its nearest function in src/, by the build's source maps: VOID_SOURCEMAP=1 at the build) and by what ran itself.
-// What's done with changes must never hold the page past HELD, however many there are. The rest (a long chat's) is measured,
-// for the work to come. Its profiles are kept in its scratch folder (profiles/: open them in Chrome's DevTools, Performance),
+// What's done with changes, and opening the chat, must never hold the page past HELD, however much there is. The rest (a message
+// sent in it) is measured, for the work to come. Its profiles are kept in its scratch folder (profiles/: open them in Chrome's DevTools, Performance),
 // its numbers in freeze.json there.
 // Usage: node e2e/freeze.js
 const { randomUUID } = require("node:crypto");
@@ -15,6 +15,7 @@ const path = require("node:path");
 const { seed, launch, turnEdits } = require("./lib/world");
 const { installTimer, calibration } = require("./lib/timing");
 const { watch, sleep } = require("./lib/load");
+const { noise } = require("./lib/png");
 const { profiler, pageMapped } = require("./lib/profile");
 
 /**
@@ -76,6 +77,8 @@ const edits = turn(lastFiles, () => put("lock.yaml", lock(2)));
 // turn the big one.
 const POOL = sources.map((s) => s.text).join("\n");
 const READ = 180_000;
+/** A picture's bytes, in base64, as long as a screenshot's: a PNG of noise, which nothing makes smaller. */
+const shot = noise(210);
 let calls = 0;
 const call = (tool, input, output) => ({ type: `tool-${tool}`, toolCallId: `big${++calls}`, state: "output-available", input, output });
 const at = Date.now() - 3_600_000;
@@ -90,7 +93,8 @@ for (let i = 0; i < 150; i++) {
     parts: [
       { type: "step-start" },
       { type: "text", text: `Reading \`${source.file}\` first.` },
-      call("read_file", { path: source.file }, `${i}\n${POOL.slice(from, from + READ)}`),
+      // One in five a file's text, the others a picture.
+      i % 5 === 0 ? call("read_file", { path: source.file }, `${i}\n${POOL.slice(from, from + READ)}`) : call("read_file", { path: `shots/${i}.png` }, { path: `shots/${i}.png`, mediaType: "image/png", data: shot }),
       call("grep", { pattern: "export function" }, sources.slice(0, 12).map((s, n) => `${s.file}:${n + 1}: export function`).join("\n")),
       { type: "text", text: `It starts like this, in \`${source.file}:1\`:\n\n\`\`\`ts\n${snippet}\n\`\`\`\n\n- It's read whole\n- Part ${i}'s done` },
     ],
@@ -229,12 +233,18 @@ const far = (turnEdits, share) => {
     await page.waitForFunction(boardShown);
   };
 
+  /** Never to hold the page past the limit. */
+  const NEVER = { never: true };
+
   // ---- the long chat
   await toBoard();
   await row.waitFor({ timeout: 30000 });
-  await measure(`the ${mb} MB chat opened from its board, pressed without pausing over it first`, async () => timed(await pressAt(row), chatShown, TITLE));
+  await measure(`the ${mb} MB chat opened from its board, pressed without pausing over it first`, async () => timed(await pressAt(row), chatShown, TITLE), NEVER);
   await measure("back to its board", async () => timed(await clickOn(projectRow), boardShown));
-  await measure(`the ${mb} MB chat opened again, pointed at first (read ahead)`, async () => timed(await clickOn(row), chatShown, TITLE));
+  await measure(`the ${mb} MB chat opened again, pointed at first (read ahead)`, async () => timed(await clickOn(row), chatShown, TITLE), NEVER);
+  const picture = await page.waitForFunction(() => { const last = [...document.querySelectorAll(".messages:not([hidden]) .tool-thumbnail img")].at(-1); return last?.naturalWidth && `${last.naturalWidth} wide, from ${new URL(last.src).protocol}`; }, null, { timeout: 10000 }).then((got) => got.jsonValue(), () => null);
+  console.log(`${picture ? "ok  " : "FAIL"} its last picture, drawn: ${picture}\n`);
+  if (!picture) failed++;
 
   // ---- a turn's files (its card shows four, then all), each gone to in Changes beside the chat; and ones far down, from Changes' Files menu
   const cardFile = (file) => page.locator(`.messages:not([hidden]) .turn-edits-file[data-path="${file.path}"]`);
@@ -242,7 +252,6 @@ const far = (turnEdits, share) => {
   const filesPill = page.locator('.side .review-bar button.pill[aria-label="Files"]');
   const menuItem = (file) => page.locator(".menu .menu-item", { has: page.locator(`.label:text-is("${path.basename(file.path)}")`) });
   const menuOpen = () => document.querySelectorAll(".menu .menu-item").length > 20;
-  const NEVER = { never: true };
   /** A file of the turn's brought in sight in the open Files menu, as its first letters typed do: not all of a long one is drawn. */
   const inMenu = async (file) => {
     await page.keyboard.type(path.basename(file.path), { delay: 15 });

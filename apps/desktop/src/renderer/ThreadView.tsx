@@ -1,7 +1,7 @@
 import { useChat } from "@ai-sdk/react";
 import { getToolName, isToolUIPart, type FileUIPart, type UIMessage } from "ai";
 import { Archive } from "lucide-react";
-import { Fragment, memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, memo, useCallback, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { compactionShown, discardedText } from "../shared/compacting";
 import { answeredAs, chatAsk, logOf, questionResult, savedLog, textPrompt, unasked, weave, withAnswers, withStopped, type Fields } from "../shared/messages";
 import type { SettingsChange } from "../shared/chatSettings";
@@ -21,6 +21,7 @@ import { OutgoingMessage } from "./ChatMessage";
 import { ChatBranch, ChatPickers } from "./ChatPickers";
 import { Composer } from "./Composer";
 import { GitHubWanted, TRY_AGAIN } from "./GitHubWanted";
+import { useDrawnFrom } from "./drawnFrom";
 import { FileLinks } from "./fileLinks";
 import { ChatOf, Markdown } from "./Markdown";
 import { useStableCallbacks } from "./queries";
@@ -339,19 +340,6 @@ interface ItemProps {
   newFrom?: number | undefined;
 }
 
-/** Draw more messages than can fit in the viewport on first paint. */
-const FIRST_DRAWN = 60;
-
-/** Start with the latest messages, then fill in older replies in the background. */
-function useDrawnFrom(count: number): number {
-  const [from, setFrom] = useState<number | null>(null);
-  if (from === null && count > 0) setFrom(Math.max(0, count - FIRST_DRAWN));
-  useEffect(() => {
-    if (from) startTransition(() => setFrom(0));
-  }, [from]);
-  return from ?? 0;
-}
-
 interface ListProps extends Omit<Partial<ItemProps>, "message" | "edits" | "live" | "newFrom" | "workingPlan"> {
   messages: UIMessage[];
   /** Last in the chat, under all that's been said, the activity line under it (placePlan). */
@@ -379,7 +367,7 @@ interface ListProps extends Omit<Partial<ItemProps>, "message" | "edits" | "live
 export function MessageList({ messages, incoming, edits, saved, working, interrupting = false, stopping = false, end, mark, children, planId = null, plan = null, going = false, ...props }: ListProps) {
   const edited = useMemo(() => new Set(edits?.keys()), [edits]);
   const { shown, previous, editsOf } = useMemo(() => groupReports(messages.flatMap((m) => steered(m, incoming)), edited), [messages, incoming, edited]);
-  const from = useDrawnFrom(shown.length);
+  const from = useDrawnFrom(shown);
   const line = useNewLine(shown, mark, going);
   const lastAt = shown.length - 1;
   const { inReply, card } = placePlan(shown, plan);

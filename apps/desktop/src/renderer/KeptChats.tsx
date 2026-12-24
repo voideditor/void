@@ -1,3 +1,4 @@
+import { LoaderCircle } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { KeptViews, useKept } from "./kept";
 import { InitialChatTop, readingTop, type ChatPosition } from "./chatScroll";
@@ -36,6 +37,13 @@ export function KeptChats({ children, tops, ...views }: Chats & { children: (id:
   const view = (id: string) => <InitialChatTop.Provider value={tops.get(id)}>{children(id)}</InitialChatTop.Provider>;
   return <KeptViews {...views} view={view} />;
 }
+
+/** A long chat's place while it's read (readFirst.ts), its page there already. */
+export const ReadingChat = () => (
+  <div className="page-loading" role="status" aria-label="Reading the chat">
+    <LoaderCircle size={14} className="spin" />
+  </div>
+);
 
 const scrollerOf = (box: HTMLElement) => box.querySelector<HTMLElement>(".messages:not([hidden])");
 

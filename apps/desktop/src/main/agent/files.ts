@@ -7,7 +7,7 @@ import { z } from "zod";
 import { exec } from "../children";
 import { isRepository } from "../git";
 import { clip } from "../tasks";
-import { approve, approveOutside, located, tool, type NativeTools, type WorktreeContext } from "./context";
+import { approve, approveOutside, ASKS, located, tool, type NativeTools, type WorktreeContext } from "./context";
 
 const MB = 1024 * 1024;
 /** Files the model reads as they are: images and PDFs, up to what the providers take. */
@@ -125,14 +125,14 @@ function textEditorTool(ctx: WorktreeContext, define: NonNullable<NativeTools["t
 }
 
 export function editTools(ctx: WorktreeContext) {
-  const where = z.string().describe("Relative to the worktree, or absolute: outside it, the user is asked first");
+  const where = z.string().describe("The file's path, from the worktree or in full.");
   return {
     read_file: tool({
-      description: "Read a file: a text file as numbered lines (use offset and limit for long files); an image (PNG, JPEG, GIF, WebP) or a PDF as itself, so you can see it. Outside the worktree, the user is asked first.",
+      description: "Read a file. Text comes back with line numbers, and you can see images (PNG, JPEG, GIF, WebP) and PDFs as they are. If a file is long, read it in parts with offset and limit. You can read files outside the worktree too, but Void may ask the user first.",
       inputSchema: z.object({
         path: where,
-        offset: z.number().int().min(1).optional().describe("First line to read, from 1"),
-        limit: z.number().int().min(1).max(2000).optional().describe("How many lines (default 1000)"),
+        offset: z.number().int().min(1).optional().describe("The line to start from (1 is the first)."),
+        limit: z.number().int().min(1).max(2000).optional().describe("How many lines to read (1,000 by default)."),
       }),
       execute: async ({ path: file, offset = 1, limit = 1000 }, { toolCallId }): Promise<FileOutput | { path: string; totalLines: number; content: string }> => {
         const { full, outside, failed } = await located(ctx, file);
@@ -146,8 +146,8 @@ export function editTools(ctx: WorktreeContext) {
       toModelOutput: asModelOutput,
     }),
     write_file: tool({
-      description: "Create a file, or replace all of one's contents (to change part of one, use edit_file). The user is asked first.",
-      inputSchema: z.object({ path: where, content: z.string() }),
+      description: `Create a file, or replace everything in one that's already there. To change part of a file, use edit_file. ${ASKS}`,
+      inputSchema: z.object({ path: where, content: z.string().describe("Everything the file should contain.") }),
       execute: async ({ path: file, content }, { toolCallId }) => {
         const { full, outside, failed } = await located(ctx, file);
         const lines = `(${content.split("\n").length} lines)`;
@@ -160,8 +160,13 @@ export function editTools(ctx: WorktreeContext) {
       },
     }),
     edit_file: tool({
-      description: "Replace text in a file. old_string must appear exactly once (include enough context), unless replace_all is set. The user is asked first.",
-      inputSchema: z.object({ path: where, old_string: z.string().min(1), new_string: z.string(), replace_all: z.boolean().optional() }),
+      description: `Change part of a file by replacing some of its text. The text you replace has to appear exactly once, so include enough around it to make it unique, or set replace_all to change every copy. ${ASKS}`,
+      inputSchema: z.object({
+        path: where,
+        old_string: z.string().min(1).describe("The text to replace, exactly as it is in the file, spaces included."),
+        new_string: z.string().describe("The text to put there instead."),
+        replace_all: z.boolean().optional().describe("Set this to replace every copy, not just one."),
+      }),
       execute: async ({ path: file, old_string, new_string, replace_all }, { toolCallId }) => {
         const { full, outside, failed } = await located(ctx, file);
         // Outside the worktree the user allows it before it's read: a failed match would say what's there.
@@ -201,6 +206,9 @@ async function searchIn(ctx: WorktreeContext, where: string | undefined, toolCal
 
 /** A name with a wildcard in it (or an escape): a pattern's start, the folder it looks in, ends before it. */
 const WILD = /[*?[\]{}()!\\]/;
+/** How many files glob gives, and how many matching lines grep does. */
+const FILES_LISTED = 500;
+const LINES_LISTED = 300;
 /** The longest glob pattern: past it, no folder's that deep (and it's work for nothing). */
 const MAX_PATTERN = 4096;
 
@@ -247,8 +255,8 @@ async function startOf(pattern: string, options: GlobOptions): Promise<string | 
 export function searchTools(ctx: WorktreeContext) {
   return {
     glob: tool({
-      description: "Find files by glob pattern, e.g. src/**/*.ts, in the worktree. Skips node_modules and .git, and doesn't follow links. A pattern outside the worktree (../x/*, /x/*) asks the user first.",
-      inputSchema: z.object({ pattern: z.string().max(MAX_PATTERN) }),
+      description: `Find files by name, using a pattern like src/**/*.ts. You get up to ${FILES_LISTED} paths. It skips node_modules and .git, and doesn't follow links. The pattern can point outside the worktree, like ../notes/*.md, but Void may ask the user first. To search inside files, use grep.`,
+      inputSchema: z.object({ pattern: z.string().max(MAX_PATTERN).describe("The pattern. Start it with the folder to look in, if you know it.") }),
       // Where it looks is its pattern's start, as it is on disk (located): outside the worktree, once the user allows it, its
       // files by their full paths. tinyglobby is given the rest, from there, and mustn't start anywhere else.
       execute: async ({ pattern }, { toolCallId }) => {
@@ -259,16 +267,16 @@ export function searchTools(ctx: WorktreeContext) {
         if (outside) await approveOutside(ctx, toolCallId, "glob", { verb: "List", path: full });
         if (failed) throw failed;
         const files = (await glob(rest, options)).map((file) => (outside ? path.join(full, file) : path.posix.join(start, file))).sort();
-        return { count: files.length, files: files.slice(0, 500), truncated: files.length > 500 };
+        return { count: files.length, files: files.slice(0, FILES_LISTED), truncated: files.length > FILES_LISTED };
       },
     }),
     grep: tool({
       description:
-        "Search file contents in the worktree with a regular expression (git grep: tracked and untracked files, not ignored ones; in a folder that isn't a repository, all but node_modules). Returns path:line:text matches. A path outside the worktree asks the user first.",
+        `Search inside files with a regular expression. You get up to ${LINES_LISTED} matching lines, each with its path and line number. Files that git ignores are left out. You can search outside the worktree by giving a path, but Void may ask the user first. To find files by name, use glob.`,
       inputSchema: z.object({
-        pattern: z.string().describe("An extended regular expression"),
-        path: z.string().optional().describe("A file, folder or glob to search in"),
-        ignore_case: z.boolean().optional(),
+        pattern: z.string().describe("An extended regular expression, like the ones grep -E takes."),
+        path: z.string().optional().describe("The file, folder or glob to search in. Leave it out to search the whole worktree."),
+        ignore_case: z.boolean().optional().describe("Set this to match upper and lower case alike."),
       }),
       execute: async ({ pattern, path: where, ignore_case }, { toolCallId }) => {
         const { cwd, plain, scope, base } = await searchIn(ctx, where, toolCallId);
@@ -280,7 +288,7 @@ export function searchTools(ctx: WorktreeContext) {
           throw new Error((err instanceof Error && "stderr" in err && typeof err.stderr === "string" && err.stderr.trim()) || String(err));
         });
         const lines = stdout.split("\n").filter(Boolean).map((line) => base + line);
-        return { count: lines.length, matches: clip(lines.slice(0, 300).join("\n")), truncated: lines.length > 300 };
+        return { count: lines.length, matches: clip(lines.slice(0, LINES_LISTED).join("\n")), truncated: lines.length > LINES_LISTED };
       },
     }),
   };

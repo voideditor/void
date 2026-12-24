@@ -11,6 +11,9 @@ type UserCall =
 /** Resume's words, for a reply cut off partway: the Resume button's (renderer/Resume.tsx), and the app's after a quit. */
 export const RESUME_WORDS = "Continue from where you stopped.";
 
+/** Whether a chat has something to reply to: a message to it, last, or a reply that failed partway, to go on from. */
+export const awaitsReply = ({ messages, failed }: Pick<Thread, "messages" | "failed">): boolean => messages.at(-1)?.role === "user" || (!!failed && messages.length > 0);
+
 /** The app's reports and command output share the user's side of the conversation. */
 export function userCall(text: string): UserCall {
   const report = /^\[agent report\] ([\s\S]+)$/.exec(text)?.[1];

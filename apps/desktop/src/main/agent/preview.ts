@@ -2,7 +2,7 @@ import { z } from "zod";
 import { withCommitCredit } from "../commitCredit";
 import { makePreview, PREVIEW_WAIT_S, type PreviewSource } from "../previews";
 import { commandShellName } from "../shellEnv";
-import { approve, approveOutside, located, tool, type ToolContext } from "./context";
+import { approve, approveOutside, ASKS, located, tool, type ToolContext } from "./context";
 
 /** How a command reads PORT, in the shell that runs it. */
 const PORT = commandShellName === "PowerShell" ? "$env:PORT" : "$PORT";
@@ -13,19 +13,19 @@ export function previewTools(ctx: ToolContext) {
   return {
     start_preview: tool({
       description: [
-        "Start a preview of your work for the user to look at: a page they open from its link, beside their chat.",
+        "Give the user something to look at, like a page you changed, a design, a report or a prototype. It opens in a browser tab beside this chat, so check it there with the browser tools before you tell the user about it. You get back a link. Put it in your reply, because that's how they open it.",
         cwd === null
-          ? "Give it html: a page of its own (a prototype, a design to click through, a report), kept by the app."
-          : `Give one of: html, a page of its own (a prototype, a design to click through, a report), kept by the app, out of the repository; file, an HTML file of the work's; or command, the work's dev server, which the app runs in this worktree with PORT set to a port that's free as it starts it (a new one each time), so it must serve on ${PORT}. The user is asked before a command runs.`,
-        "It opens in a browser tab beside this chat, to check with the browser tools. It gives its link, [title](void-desktop://chat/…/preview/…): put it in what you tell the user of it. Clicked, it opens the page, starting its server again if it's stopped (the app quit, say); its address changes each time, so never give that. Made again with the same title, it replaces that preview, its link the same.",
-      ].join(" "),
+          ? "Give html: a whole page that you write here. Void keeps it."
+          : `Give one of these:\n- html: a whole page that you write here. Void keeps it, so nothing is added to the repository.\n- file: an HTML file.\n- command: a command that starts your dev server. Void runs it in this worktree and picks a free port each time, so the server has to use ${PORT}. ${ASKS}`,
+        "The link keeps working later. If the server has stopped, opening the link starts it again. Always share the link and never the page's address, which changes every time. To update a preview, make it again with the same title, and its link stays the same.",
+      ].join("\n\n"),
       inputSchema: z.object({
-        title: z.string().min(1).describe('What it shows, in a few words, e.g. "Settings page": its link\'s words'),
-        html: z.string().min(1).max(2_000_000).optional().describe("A whole HTML document, self-contained: its styles and scripts in it (libraries from the web)"),
-        file: z.string().min(1).optional().describe("Instead: an HTML file, by its path in the worktree (outside it, the user is asked first, and it's served alone: files beside it, its styles or images, don't load)"),
-        command: z.string().min(1).optional().describe(`Instead: the dev server's command, serving on ${PORT}, e.g. \`npm run dev -- --port ${PORT}\`, \`python3 -m http.server ${PORT}\``),
-        path: z.string().optional().describe("With command: the page on its server to open, e.g. /settings (/ if not given)"),
-        wait_seconds: z.number().int().min(5).max(600).optional().describe(`With command: how long it may take to serve on ${PORT}, then for its page to load (${PREVIEW_WAIT_S} if not given)`),
+        title: z.string().min(1).describe('A short name for it, like "Settings page". The link shows this.'),
+        html: z.string().min(1).max(2_000_000).optional().describe("The whole HTML document, with its styles and scripts inside it. It can load libraries from the web."),
+        file: z.string().min(1).optional().describe("The HTML file's path. It can be outside the worktree, but then Void may ask the user first, and images or styles next to it won't load."),
+        command: z.string().min(1).optional().describe(`The command that starts the server, like \`npm run dev -- --port ${PORT}\` or \`python3 -m http.server ${PORT}\`.`),
+        path: z.string().optional().describe("With command, the page to open, like /settings (/ by default)."),
+        wait_seconds: z.number().int().min(5).max(600).optional().describe(`With command, how long to wait for the server to start, and then for the page to load, in seconds (${PREVIEW_WAIT_S} by default).`),
       }),
       execute: async ({ title, html, file, command, path: page, wait_seconds = PREVIEW_WAIT_S }, { toolCallId }) => {
         if ([html, file, command].filter((given) => given !== undefined).length !== 1) throw new Error(cwd === null ? "Give it html." : "Give one of html, file or command.");

@@ -1,7 +1,7 @@
 // Undo in every box the user types in (docs/design.md, Undo in text; renderer/textUndo.ts): typing taken back a run at a time,
 // not a character at a time (a pause, the caret moved, or typing turned to deleting ends a run); redo puts it back, the next
 // edit drops what's left to redo; the Edit menu's Undo the same; a box the app sets (a sent message cleared) starts again
-// there. In the board's box, a bot's instructions and an input (a board row's group picker's search), as a person types: words,
+// there. In the board's box, a bot's instructions and an input (a group's title, in a board row's group picker), as a person types: words,
 // a pause between.
 // Driven through the built app, hidden, --mock-ai, on lib/world.js's world.
 // Usage: node e2e/undo.js
@@ -83,21 +83,23 @@ async function run(app, page) {
   const menu = await box.inputValue();
   check(menu === "one ", "the Edit menu's Undo: a word taken back, as ⌘Z does", menu);
 
-  // ---- an input (the search of a row's group picker, its dot on your page, shown while its row's pointed at; the box has
-  // none: the user's call, Dec 22, "remove the group picker thing under the chatbar"): the same
-  const board = page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') });
-  await openPerson(page);
-  const row = page.locator(".person-page .task-row").first();
+  // ---- an input (a group's title, in its row's group picker: its tag on the board, shown while its row's pointed at; the box
+  // has none: the user's call, Dec 22, "remove the group picker thing under the chatbar"): the same
+  const row = page.locator(".kanban .task-row").first();
   await row.hover();
-  await row.locator("button.task-label-button").click();
-  const search = page.locator(".label-menu .command-input");
-  await search.waitFor({ timeout: 3000 });
-  await search.click();
+  await row.locator("button.group-button").click();
+  // A tag picked, its title there to change (with none, None, not to type in: the user's call, Dec 23); clicked into, all of it
+  // picked out, cleared, then typed in.
+  await page.locator('.group-picker .group-look[data-look="1"]').click();
+  const name = page.locator('.group-picker input[aria-label="Title"]');
+  await name.waitFor({ timeout: 3000 });
+  await name.click();
+  await page.keyboard.press("Backspace");
   await typeWords(page, ["Release ", "notes"]);
-  const searched = await presses(page, search, "Meta+z", 2);
-  check(same(searched, ["Release ", ""]), "an input (a row's group search): a word at a time too", searched);
+  const named = await presses(page, name, "Meta+z", 2);
+  check(same(named, ["Release ", ""]), "an input (a group's title): a word at a time too", named);
   await page.keyboard.press("Escape");
-  await search.waitFor({ state: "detached", timeout: 3000 });
+  await name.waitFor({ state: "detached", timeout: 3000 });
 
   // ---- a PR reviewer's instructions: the same
   await board.click();

@@ -8,17 +8,17 @@ import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
 import { ImageViewer, useWindowDrops } from "./FileCards";
 import { Find } from "./find/FindBar";
-import { ChatTitle, Crumb, openedFrom } from "./PageTitle";
+import { ChatTitle, Crumb, pageOver } from "./PageTitle";
 import { PersonPage } from "./PersonPage";
 import { PanelToggles, useRowWidths } from "./rowLayout";
 import { agentKey, agentTabValue, MainTabs } from "./ChatTabs";
-import { agentTabs, linesOf, tabAttention } from "./taskTabs";
+import { agentTabs, closeOf, linesOf, ownTabDrag, ownTabLabel, tabBarOf, tabState } from "./taskTabs";
 import { useIncognito, useIncognitoLeft } from "./incognito";
 import { KeptBots } from "./BotPage";
 import { NewBotOnboard } from "./BotOnboard";
 import { boardState, Kanban, TaskFacts, type Scope } from "./Kanban";
 import { chatIn, readAhead, useHeldKept } from "./chatMessages";
-import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
+import { ChatPlace, KeptChats, ReadingChat, useKeptChats } from "./KeptChats";
 import { AgentChats, NewChat } from "./NewChat";
 import { PopupBoundary } from "./popups";
 import { answer, changeSettings, goingOn, renameProject, setProjectFolder, setUpFolder, updateState, useAppState, useProjectStatus, useStatusFocus } from "./queries";
@@ -44,6 +44,7 @@ import { chatRepo } from "./target";
 import { EmptyState } from "./ui/EmptyState";
 import "./panels.css";
 import { pastMerge, useSeen } from "./seen";
+import { DragLook } from "./sessionDrag";
 import { restoreOf } from "./boardStatus";
 
 // Loaded once the window's first idle, so they draw at once from then on (`lazy` alone waits on the import even once it's
@@ -110,7 +111,7 @@ function Shell({ state }: { state: AppState }) {
     <OpeningRemote.Provider value={shell.openingRemote}>
       <Group orientation="horizontal" className={clsx("app", incognito && "incognito")} defaultLayout={sidebarLayout.defaultLayout} onLayoutChanged={sidebarLayout.onLayoutChanged}>
         <Panel id="sidebar" defaultSize="264px" minSize="200px" maxSize="480px" groupResizeBehavior="preserve-pixel-size">
-          <Sidebar state={state} projects={shell.listedProjects} shown={teammate ? null : shell.here} thread={shell.thread ?? null} current={view.kind === "remote" ? view.taskId : (shell.taskRoot?.id ?? null)} pending={shell.makingProjects} pendingShown={view.kind === "making-project" ? view.key : null} naming={shell.naming !== null} actions={actions} />
+          <Sidebar state={state} history={shell.history} projects={shell.listedProjects} shown={teammate ? null : shell.here} thread={shell.thread ?? null} current={view.kind === "remote" ? view.taskId : (shell.taskRoot?.id ?? null)} pending={shell.makingProjects} pendingShown={view.kind === "making-project" ? view.key : null} naming={shell.naming !== null} actions={actions} />
         </Panel>
         <Separator className="split-handle" />
         <Panel id="main" minSize="400px">
@@ -130,6 +131,7 @@ function Shell({ state }: { state: AppState }) {
       </Group>
       <Dialogs {...page} />
       <ImageViewer />
+      <DragLook />
     </OpeningRemote.Provider>
   );
 }
@@ -214,14 +216,14 @@ function PendingPage({ shell, view }: PageProps & { view: Extract<View, { kind: 
 function ChatPage(props: PageProps & ChatProps) {
   const { shell, actions } = props;
   const { state, thread, taskRoot } = shell;
-  useSeen(state, thread ?? null);
+  useSeen(thread ?? null);
   return (
     <OpenAttachment.Provider value={actions.openAttachment}>
       <header className="bar page-title">
         <Crumb shell={shell} />
         <ChatTitle shell={shell} />
         {/* Whose it is, unless its crumbs say. */}
-        {taskRoot && !openedFrom(shell) && <TaskFacts state={state} task={taskRoot} onBot={actions.openBot} />}
+        {taskRoot && !pageOver(shell) && <TaskFacts state={state} task={taskRoot} />}
       </header>
       <ChatRow {...props} />
     </OpenAttachment.Provider>
@@ -308,24 +310,24 @@ function useTaskStatusFocus({ task, taskRoot, agentChats }: PageProps["shell"]) 
 
 /** Selecting the main tab returns to the task's own chat. */
 function TaskTabs({ shell, actions }: PageProps) {
-  const { thread, taskRoot: chat, agentChats, agentThread } = shell;
+  const { thread, taskRoot: chat, agentChats } = shell;
   const shownAgent = agentChats?.find((a) => a.chat.id === thread?.id);
   const pickMain = () => { if (chat && shownAgent) shell.openThread(chat.id); };
   const statuses = useProjectStatus(shell.task?.projectId ?? null);
   useTaskStatusFocus(shell);
   return (
     <MainTabs
-      manager={!!chat || !agentThread}
-      attention={tabAttention(shell.state, chat)}
+      label={ownTabLabel(shell)}
+      state={tabState(shell, chat)}
       view={shownAgent ? agentTabValue(shownAgent.key) : "chat"}
       // A task's page (its agents' + there): its slot from the first frame, its worktree made or not yet.
       lines={shell.agentChats ? linesOf(shell.task ? statuses?.[shell.task.worktreePath] : undefined) : undefined}
       {...(chat && {
         read: () => readAhead(chat.id),
-        onClose: ownsSession(chat, shell.state.accountId) ? actions.closeManager : null,
+        onClose: closeOf(shell, chat, actions),
       })}
       onChange={pickMain}
-      {...(shell.agentChats && { agents: agentTabs(shell, actions, statuses), onAddAgent: shell.addAgent })}
+      {...(shell.agentChats && { agents: agentTabs(shell, actions, statuses), onAddAgent: shell.addAgent, into: tabBarOf(shell), drag: ownTabDrag(shell) })}
     />
   );
 }
@@ -337,8 +339,6 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
     const mine = state.requests.filter((r) => r.threadId === thread?.id);
     return mine.length > 0 ? mine : noRequests;
   }, [state.requests, thread?.id]);
-  // Don't count background agents or finished replies whose reports are held for the rest.
-  const runningAgents = shell.agentChats?.filter(({ chat }) => chat.role === "agent" && state.replying.includes(chat.id) && !state.stopping.includes(chat.id)).length ?? 0;
   const incoming = state.teammateRequests.filter((r) => r.chatId === thread?.id);
   const shared = shell.taskRoot?.visibility === "shared" && !!state.cloud.me;
   return (
@@ -346,32 +346,30 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
       {(id) => {
         // Whole, its messages the page holds while it's kept (chatMessages.ts): read before it's shown (shell.ts useReadFirst).
         const chat = chatIn(state, id);
-        const shown = chat?.id === thread?.id;
+        const shown = id === thread?.id;
+        if (!chat) return shown && <ReadingChat />;
         return (
-          chat && (
-            <Suspense fallback={null}>
-              <ThreadView
-                thread={chat}
-                requests={shown ? requests : noRequests}
-                pendingMessages={shown && (shared || incoming.length > 0) && <ChatRequests chat={chat} requests={incoming} shell={shell} />}
-                runningAgents={chat.id === shell.taskRoot?.id ? runningAgents : 0}
-                work={state.work[chat.id] ?? noWork}
-                onOpenWork={(id) => actions.openBesideChat(chat.id, (p) => openRunning(p, { chat: chat.id, id }))}
-                onOpenRunning={() => actions.openBesideChat(chat.id, (p) => openRunning(p, null))}
-                going={state.replying.includes(chat.id)} stopping={state.stopping.includes(chat.id)}
-                onAnswer={answer}
-                onRun={chat.worktreePath !== null ? actions.runCommand : undefined}
-                onOpenFile={actions.openFile}
-                onOpenEdits={(to, file) => actions.openBesideChat(chat.id, (p) => openTurn(p, to, file))}
-                onSend={(text, files, id) => updateState(() => api.sendMessage(chat.id, text, files, { id, pastMerge: pastMerge(state, chat) }))}
-                onSteer={(text, files, id, { sending, ...how } = {}) => updateState(() => api.sendSteer(chat.id, text, files, { id, ...how, pastMerge: pastMerge(state, chat) }), sending && goingOn(chat.id))}
-                onSettingsChange={(change) => changeSettings(chat.id, change)}
-                onOpenSettings={actions.openApiKeys}
-                restore={restoreOf(state, chat)}
-                repo={chatRepo(state.projects, chat)}
-              />
-            </Suspense>
-          )
+          <Suspense fallback={null}>
+            <ThreadView
+              thread={chat}
+              requests={shown ? requests : noRequests}
+              pendingMessages={shown && (shared || incoming.length > 0) && <ChatRequests chat={chat} requests={incoming} shell={shell} />}
+              work={state.work[chat.id] ?? noWork}
+              onOpenWork={(id) => actions.openBesideChat(chat.id, (p) => openRunning(p, { chat: chat.id, id }))}
+              onOpenRunning={() => actions.openBesideChat(chat.id, (p) => openRunning(p, null))}
+              going={state.replying.includes(chat.id)} stopping={state.stopping.includes(chat.id)} steering={state.steering.includes(chat.id)}
+              onAnswer={answer}
+              onRun={chat.worktreePath !== null ? actions.runCommand : undefined}
+              onOpenFile={actions.openFile}
+              onOpenEdits={(to, file) => actions.openBesideChat(chat.id, (p) => openTurn(p, to, file))}
+              onSend={(text, files, id) => updateState(() => api.sendMessage(chat.id, text, files, { id, pastMerge: pastMerge(state, chat) }))}
+              onSteer={(text, files, id, { sending, ...how } = {}) => updateState(() => api.sendSteer(chat.id, text, files, { id, ...how, pastMerge: pastMerge(state, chat) }), sending && goingOn(chat.id))}
+              onSettingsChange={(change) => changeSettings(chat.id, change)}
+              onOpenSettings={actions.openApiKeys}
+              restore={restoreOf(state, chat)}
+              repo={chatRepo(state.projects, chat)}
+            />
+          </Suspense>
         );
       }}
     </KeptChats>

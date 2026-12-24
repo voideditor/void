@@ -1,9 +1,10 @@
 import type { Experimental_Steering as Steering, UIMessage, UIMessageChunk } from "ai";
 import { inlineFile, MAX_SNAPSHOT_BYTES } from "../../shared/attachmentTypes";
-import { answerable, savedLog } from "../../shared/messages";
+import { answerable, reportOnly, savedLog } from "../../shared/messages";
 import type { Message, ModelOption, Thread } from "../../shared/types";
 import { estimate, fromLatest, type Compaction } from "../compaction";
 import { carry, compactIdle, Compactor, measuredSize } from "../compactor";
+import { takingInput } from "../replies";
 import { worktreeChanged } from "../status";
 import type { Store } from "../store";
 import { attachmentBytes, attachmentInfo } from "./attachments";
@@ -106,6 +107,8 @@ export type Steered = {
   /** An agent able to accept input at any time listens for new entries after their save. */
   onQueued?: () => void;
   undelivered: boolean;
+  /** It takes the user's messages as it goes (`takingInput`): the send-now queue goes into it, never stopping it. */
+  takesInput?: boolean;
 };
 
 /** A reply being made: its chat as it began, its model and its window, its tools' context, and its steering. */
@@ -128,6 +131,8 @@ async function steerIn(steering: Steering, reply: Steered): Promise<void> {
 
 /** The AI SDK's loop: the chat from its latest compaction, steered as its steps end, compacted as it nears the window. */
 export async function apiChunks({ thread, option, window, ctx, store, reply }: ApiTurn): Promise<Produced> {
+  // The user's messages taken in before each next step (steerIn).
+  takingInput(reply, true);
   const { experimental_createSteering, stepCountIs } = await import("ai");
   const tools = createTools(ctx, store);
   const history = historyOf(thread);
@@ -188,6 +193,14 @@ export async function apiChunks({ thread, option, window, ctx, store, reply }: A
 function replyOptions(option: ModelOption, chat: string): ReplyCall["providerOptions"] {
   if (option.provider === "anthropic" && option.id !== "claude-haiku-5-5") return { anthropic: { fallbacks: "default" } };
   return option.provider === "openai" ? { openai: { promptCacheKey: chat } } : undefined;
+}
+
+/** Why a reply that ended with nothing in it failed; none, stopped, nor to a report alone (a command's, an agent's), which may need no words. */
+export function noReply(thread: Thread, stopped: boolean, finishReason: string | undefined): string | undefined {
+  if (stopped) return;
+  if (finishReason === "content-filter") return "The model declined to answer.";
+  const last = thread.messages.at(-1);
+  return last && reportOnly(last) ? undefined : "The reply came back empty.";
 }
 
 /** How a reply ended: as its agent ended it (not stopped, failed or out of steps); or out of steps (MAX_STEPS), to go on from. */

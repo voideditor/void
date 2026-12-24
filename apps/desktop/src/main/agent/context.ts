@@ -5,7 +5,7 @@ import { lstat, readlink, realpath } from "node:fs/promises";
 import path from "node:path";
 import type { Label } from "../../shared/labels";
 import { SAID_NO } from "../../shared/saidNo";
-import type { EnvRequest, KeyScope, MemoryScope, MessagePermission, OutsideUse, PluginRequest, QuestionRequest, RequestAnswer } from "../../shared/types";
+import type { EnvRequest, KeyScope, MemoryScope, MergeProposal, MessagePermission, OutsideUse, PluginRequest, QuestionRequest, RequestAnswer, SessionProposal } from "../../shared/types";
 import type { ProviderModel } from "../providers";
 
 /** What the system prompt says that's the chat's. */
@@ -13,6 +13,8 @@ export interface PromptContext {
   /** The chat's worktree; null: the chat has no folder. */
   cwd: string | null;
   worktreeLabel: string;
+  /** Its project's name, as the sidebar has it: what "this project" means in its tools. None, null. */
+  project?: string | null;
   instructions: string | null;
   /** Its team, signed in to one (its shared tasks the agent's to read), and a task's own chat's Check for overlap. */
   team: TeamPrompt | null;
@@ -22,6 +24,8 @@ export interface PromptContext {
   skills?: SkillsPrompt | null;
   /** The group the user put its task in (agent/groups.ts), its agents' theirs: the system prompt says which. None, null. */
   group?: Label | null;
+  /** The user's plugins whose tools it looks up as it needs them (plugins/hub.ts forReply), by the name use_plugin takes. */
+  lookups?: string[];
 }
 
 /** A project's skills for a reply: the project (read_skill reads them from its team's server, or this Mac) and their list. */
@@ -46,6 +50,8 @@ export interface TeamPrompt {
 
 /** Roles constrain tools, not the shared system prompt. */
 export interface Capabilities {
+  /** It's its session's own chat (Main), in a repository or not: who proposes new sessions (agent/sessions.ts). */
+  main: boolean;
   lead: TaskLead | null;
   branch: boolean;
   background: { readOnly: boolean } | null;
@@ -62,8 +68,8 @@ export interface ToolContext extends PromptContext, Capabilities {
   signal: AbortSignal;
   /** Asks the user before something that changes their machine, or reaches outside the worktree (`outside`); false if they decline. */
   approve: (toolCallId: string, tool: string, summary: string, outside?: OutsideUse) => Promise<boolean>;
-  /** A message, questions, a plugin proposal, a reply in their own words or a secret, waited for even with Full access. */
-  ask: (toolCallId: string, request: QuestionRequest | MessagePermission | PluginRequest | EnvRequest) => Promise<RequestAnswer>;
+  /** A message, questions, a proposal (a plugin, a session, a move), a reply in their own words or a secret, waited for even with Full access. */
+  ask: (toolCallId: string, request: QuestionRequest | MessagePermission | PluginRequest | SessionProposal | MergeProposal | EnvRequest) => Promise<RequestAnswer>;
   env: EnvAccess | null;
   native: NativeTools;
   plugins: ToolSet;
@@ -78,13 +84,16 @@ export interface ToolContext extends PromptContext, Capabilities {
 /** A model a chat can be put on: its id and its name. */
 export type ModelChoice = { id: string; label: string };
 
-/** The task a main agent leads: its worktree, in its project's repository, and the model its branches' chats get. */
+/**
+ * The session a main agent leads (its own chat: lead.ts): where it works (`task`), in its project's repository, and the model
+ * its tabs' chats get; each tab it starts works on a branch of its own off `task`, linked to it by its `taskId`.
+ */
 export interface TaskLead {
   repo: string;
   task: string;
   projectId: string;
   model: string;
-  /** The team the task was made in, which its branches' chats are in too. */
+  /** The team the session was made in, which its tabs are in too. */
   teamId?: string;
 }
 
@@ -110,6 +119,9 @@ export function tool<INPUT, OUTPUT>(definition: Tool<INPUT, OUTPUT>): Tool<INPUT
 }
 
 export type WorktreeContext = ToolContext & { cwd: string };
+
+/** What a tool that asks the user says of it: not that they're asked, as with Full access nobody is. */
+export const ASKS = "Void asks the user for permission when it needs to.";
 
 /** Throws (so the model sees why) unless the user allows it. */
 export async function approve(ctx: ToolContext, toolCallId: string, tool: string, summary: string): Promise<void> {

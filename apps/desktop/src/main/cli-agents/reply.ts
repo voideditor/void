@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import type { FileUIPart, ToolSet, UIMessage, UIMessageChunk } from "ai";
 import { inlineImage } from "../../shared/attachmentTypes";
+import { savedLog } from "../../shared/messages";
 import type { Message, ModelOption, Thread } from "../../shared/types";
 import { createTools, systemPrompt, type ToolContext } from "../agent";
 import { modelParts, type Produced, type Steered } from "../agent/loop";
@@ -11,6 +12,7 @@ import { NO_IMAGE } from "../agent/stream";
 import { oneAtATime } from "../layout";
 import type { AgentModelOf, ProviderModel } from "../providers";
 import { shellEnv } from "../shellEnv";
+import { takingInput } from "../replies";
 import { worktreeChanged } from "../status";
 import type { Store } from "../store";
 import { serve, type McpContent, type Tool } from "./bridge";
@@ -136,12 +138,18 @@ function delivery(steers: Steered | undefined, signal: AbortSignal, accepted: (m
   });
   const steerable: NonNullable<AgentTurn["steerable"]> = (given, when) => {
     take = given;
-    if (!steers || when !== "immediate") return;
+    if (!steers) return;
+    // Its way in said: the user's messages go into it (queues.ts flushNow), never stopping it.
+    takingInput(steers, true);
+    if (when !== "immediate") return;
     steers.onQueued = () => void steer().catch((err: unknown) => console.error("Couldn't deliver queued messages", err));
     steers.onQueued(); // Include messages saved while the agent was starting.
   };
   const finish = () => {
-    if (steers) delete steers.onQueued;
+    if (steers) {
+      delete steers.onQueued;
+      takingInput(steers, false);
+    }
     take = null;
     return serialize(async () => {});
   };
@@ -184,7 +192,7 @@ async function agentReply({ agent, found, tools, write, keepPartial, steers, ...
   /** One of its own calls ended; or, its turn stopped, left to end as every call going then does, saying who stopped it (replies.ts endedAsStopped). */
   const ended = ({ id, output, error }: Extract<AgentEvent, { type: "tool-end" }>) => {
     if (!own.delete(id) || turn.signal.aborted) return;
-    write(error ? { type: "tool-output-error", toolCallId: id, errorText: output || "Failed.", dynamic: true } : { type: "tool-output-available", toolCallId: id, output, dynamic: true });
+    write(error ? { type: "tool-output-error", toolCallId: id, errorText: (typeof output === "string" && output) || "Failed.", dynamic: true } : { type: "tool-output-available", toolCallId: id, output, dynamic: true });
   };
   const emit = (event: AgentEvent) => {
     // A stopped turn says no more, whatever its agent: a line it streams as it winds down (on a call the stop ended, say) isn't
@@ -262,18 +270,20 @@ export async function agentAnswer({ agent, found, model }: AgentModelOf, ask: { 
 
 /**
  * A chat's reply from a coding agent: one of its turns, with the chat's system prompt and tools (its background agents chats of
- * their own, agent/agents.ts); its conversation's kept with the chat (`keep`), and the next goes on with it.
+ * their own, agent/agents.ts); its conversation's kept with the chat (`keep`), and the next goes on with it. After a reply that
+ * failed partway, it goes on in that one (`resumed`), as an API key's model does (agent/loop.ts).
  */
 export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; store: Store; via: AgentModelOf & Pick<AgentTurn, "effort" | "fast">; steers: Steered; learned: (levels: Levels) => void; keep: (session: string) => Promise<unknown> }): Promise<Produced> {
   const { thread, ctx, store, via, steers, learned, keep } = turn;
   const chat: ChatAgent = { ...via, learned, env: await shellEnv() };
   const tools = createTools(ctx, store);
   const session = thread.agentSession?.agent === via.agent.id ? thread.agentSession.id : null;
+  const resumed = savedLog(thread.messages.slice(-1)).find((m) => m.role === "assistant");
   const chunks = new ReadableStream<UIMessageChunk>({
     start: async (controller) => {
       let partial = false;
       const write = (chunk: UIMessageChunk) => controller.enqueue(chunk);
-      write({ type: "start", messageId: randomUUID(), messageMetadata: { from: thread.messages.length } });
+      write({ type: "start", messageId: resumed?.id ?? randomUUID(), messageMetadata: { from: thread.messages.length, ...(resumed && { resumes: true }) } });
       try {
         const done = await agentReply({
           ...chat,
@@ -305,7 +315,7 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
       controller.close();
     },
   });
-  return { chunks };
+  return { chunks, resumed };
 }
 
 /** Only the local copies made by attachments.ts. Never ask an agent to fetch a URL or reopen a local file. */

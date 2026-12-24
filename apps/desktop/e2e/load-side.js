@@ -121,8 +121,8 @@ else if (cmd === "pr" && (sub === "view" || sub === "diff")) {
   if (!found) fail("GraphQL: Could not resolve to a PullRequest with the number of " + args[2] + ".");
   else if (sub === "diff") process.stdout.write(found.diff);
   else process.stdout.write(JSON.stringify(flag("--json") === "url" ? { url: found.view.url } : found.view));
-} else if (cmd === "api" && /pulls\\/(\\d+)\\/comments/.test(args.join(" "))) {
-  const number = /pulls\\/(\\d+)\\/comments/.exec(args.join(" "))[1];
+} else if (cmd === "api" && args.includes("graphql")) {
+  const number = args.find((a) => a.startsWith("number=")).slice("number=".length);
   process.stdout.write(data.prs[number].lines.map((l) => JSON.stringify(l)).join("\\n"));
 } else fail("unknown command: " + args.join(" "));
 `,

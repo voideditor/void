@@ -1,9 +1,9 @@
 import { useQueries } from "@tanstack/react-query";
 import clsx from "clsx";
-import { House } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { boardGroupOf, taskStatus } from "../shared/kanban";
-import { isSideChat, type AppState, type Bot, type Project, type PullRequestSummary, type ThreadInfo, type WorktreeStatus } from "../shared/types";
+import { lookup, sessionIdOf, tabsIn } from "../shared/sessions";
+import { isSideChat, type AppState, type Project, type PullRequestSummary, type ThreadInfo, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
 import { BoardContent, newEntries } from "./BoardContent";
 import { Find } from "./find/FindBar";
@@ -12,11 +12,11 @@ import { labelOf } from "./labels";
 import { useBackScroll } from "./moved";
 import { NameInput } from "./NameInput";
 import { renameProject, STATUS_EVERY, statusQuery } from "./queries";
+import { chatState, goingOf, isNew, pressing, type Going } from "./sessionState";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { useSessionRows } from "./SessionRows";
 import { reachLink } from "./settingsLinks";
 import type { ShellActions } from "./shellActions";
-import { chatsIn } from "./target";
 import { historyOf, remoteHistory, useTeammatePrs, type Row } from "./TaskRow";
 import { Avatar } from "./ui/Avatar";
 
@@ -24,85 +24,61 @@ export type Scope = { kind: "project"; project: Project } | { kind: "all" };
 
 export type Statuses = Record<string, WorktreeStatus>;
 
-const isChats = (chats: ThreadInfo[]): chats is [ThreadInfo, ...ThreadInfo[]] => chats.length > 0;
-
-/** A quit may have cut off a different agent from the one the task normally opens. */
-function interruptedChat(chat: ThreadInfo, chats: ThreadInfo[], replying: ReadonlySet<string>) {
-  if (chat.doneAt !== undefined || chat.canceledAt) return;
-  return chats.find((t) => t.stopped?.by === "quit" && !replying.has(t.id));
-}
-
-/** A session's chats, its own first, and where it works. */
-type Group = { chats: [ThreadInfo, ...ThreadInfo[]]; worktreePath: string | null };
-
-/** Which of `chats` are at work: replying, or with something going in the background. */
-function busyOf(state: AppState, chats: ThreadInfo[]) {
-  // A chat stopped is idle from the frame it's stopped, not once its agent's ended its turn (ThreadView).
-  const replying = new Set(state.replying.filter((id) => !state.stopping.includes(id)));
-  const background = new Set(chats.flatMap((t) => (state.work[t.id]?.some((w) => w.background && w.endedAt === null) ? [t.id] : [])));
-  return { replying, background };
-}
-
-/** What a session's chats are doing, taken together: what its row says. */
-function taskOf(state: AppState, statuses: Statuses, busy: ReturnType<typeof busyOf>, { chats, worktreePath }: Group) {
-  // Its main agent: its first chat with no role.
-  const chat = chats.find((t) => !t.role) ?? chats[0];
-  const activity = { ...busy, requests: state.requests, subagents: state.subagents, merge: worktreePath === null ? undefined : statuses[worktreePath]?.merge };
-  const status = taskStatus(chats, activity);
-  // Open a question first, then a teammate's request, then a chat interrupted by a quit.
-  const request = state.teammateRequests.find((r) => chats.some((t) => t.id === r.chatId));
-  const interrupted = interruptedChat(chat, chats, busy.replying);
-  const waiting = (request || interrupted) && status === "needs_you" ? chats.find((t) => taskStatus([t], activity) === "needs_you") : undefined;
-  return {
-    chat,
-    worktreePath,
-    attentionId: waiting?.id ?? request?.chatId,
-    interruptedId: interrupted?.id,
-    status: request ? "needs_you" as const : status,
-    // When you last wrote to it (its own chats, not its agents'), what its row says and the board's ordered by.
-    at: Math.max(...chats.filter((t) => !t.role || t === chat).map((t) => t.sentAt || t.startedAt || t.createdAt)),
-    since: chat.startedAt ?? chat.createdAt,
-    // Its agents finished since any of its chats was last shown: new to you (its row's blue dot).
-    unread: Math.max(...chats.map((t) => t.finishedAt ?? 0)) > Math.max(...chats.map((t) => t.seenAt ?? 0)),
-  };
-}
-
 /**
- * A project's tasks. In a repository, a task is a worktree the app made (not a task's branch): its chats and its branches'
- * agents'. Elsewhere, and for a chat without a folder, each chat, with the agents linked to it.
+ * A project's sessions: each open chat that's a session's own (shared/sessions.ts: linked to no other's), with its open tabs
+ * (those linked to it), wherever each works; its folder, where its own chat works.
  */
-function tasksOf(state: AppState, project: Project, statuses: Statuses) {
-  const open = state.threads.filter((t) => t.projectId === project.id && !t.archivedAt);
-  const worktrees = project.path && project.git ? project.worktrees : null;
-  // Those not in a worktree of the project's: each a task, its agents with it (linked to its own chat).
-  const loose = open.filter((t) => !worktrees || t.worktreePath === null);
-  const ownTask = (t: ThreadInfo) => !t.taskId || !loose.some((r) => r.id === t.taskId);
-  const groups: Group[] = [
-    ...loose.filter(ownTask).map((t) => ({ chats: [t, ...loose.filter((a) => a.taskId === t.id)] satisfies Group["chats"], worktreePath: t.worktreePath })),
-    ...(worktrees ?? []).flatMap((w) => {
-      const own = chatsIn(open, w.path);
-      const branches = worktrees?.filter((b) => b.task === w.path).flatMap((b) => chatsIn(open, b.path)) ?? [];
-      return w.task || !isChats(own) ? [] : [{ chats: [...own, ...branches] satisfies Group["chats"], worktreePath: w.path }];
-    }),
-  ];
-  const busy = busyOf(state, open);
-  return groups.map((group) => taskOf(state, statuses, busy, group));
+function tasksOf(state: AppState, project: Project, statuses: Statuses, going: Going) {
+  const { replying } = going;
+  const open = state.threads.filter((t) => t.projectId === project.id && !t.archivedAt && !isSideChat(t));
+  const background = new Set<string>();
+  for (const t of open) if (state.work[t.id]?.some((w) => w.background && w.endedAt === null)) background.add(t.id);
+  const byId = lookup(state.threads);
+  // Each session's open tabs, the chats gone through once for all of them.
+  const tabs = new Map<string, ThreadInfo[]>();
+  for (const t of open) if (t.taskId) (tabs.get(t.taskId) ?? tabs.set(t.taskId, []).get(t.taskId))?.push(t);
+  const groups = open.filter((t) => sessionIdOf(t, byId) === t.id).map((root) => ({ chats: [root, ...tabsIn(tabs.get(root.id) ?? [], root.id)] satisfies [ThreadInfo, ...ThreadInfo[]], worktreePath: root.worktreePath }));
+  return groups.map(({ chats, worktreePath }) => {
+    // Its main agent: its own chat.
+    const [chat] = chats;
+    const activity = { replying, background, requests: state.requests, subagents: state.subagents, merge: worktreePath === null ? undefined : statuses[worktreePath]?.merge };
+    const request = state.teammateRequests.some((r) => chats.some((t) => t.id === r.chatId));
+    const settled = chat.doneAt !== undefined || !!chat.canceledAt;
+    // Whose state its row shows: a bot's session's, all its tabs', as they're in no list of their own (a bot isn't in the sidebar).
+    const said = chat.botId ? chats : [chat];
+    return {
+      chat,
+      worktreePath,
+      // Where its chats work, its own chat's first, each once: its lines and history add up over them.
+      folders: [...new Set(chats.flatMap((t) => (t.worktreePath === null ? [] : [t.worktreePath])))],
+      status: request ? "needs_you" as const : taskStatus(chats, activity),
+      // Its dot: its own chat's state alone (sessionState.ts), as each of its tabs has its own, on its tab and on its row
+      // under this one in the sidebar (the user's call, Dec 22: "just give each one its own state").
+      state: pressing(said.map((t) => chatState(t, going, settled))),
+      // When you last wrote to it (its own chats, not its agents'), what its row says and the board's ordered by.
+      at: Math.max(...chats.filter((t) => !t.role || t === chat).map((t) => t.sentAt || t.startedAt || t.createdAt)),
+      since: chat.startedAt ?? chat.createdAt,
+      // Its own chat new to you (its blue dot); each of its tabs is, or isn't, on its own.
+      unread: said.some(isNew),
+    };
+  });
 }
 
 /** A session's row. */
-function localRow(state: AppState, projects: Project[], statuses: Statuses, { chat, worktreePath, status, ...task }: ReturnType<typeof taskOf>): LocalRow {
+function localRow(state: AppState, projects: Project[], statuses: Statuses, { chat, folders, status, ...task }: ReturnType<typeof tasksOf>[number]): LocalRow {
   // Only a project on GitHub has its tasks sent to its team (cloud.ts); any other's, just its maker's. A bot's session never is
   // yet, so none says so.
   const shared = !chat.botId && projects.some((p) => p.id === chat.projectId && p.repo !== null) ? chat.visibility === "shared" : null;
-  const history = worktreePath ? historyOf(projects, statuses, worktreePath) : [];
-  return { kind: "local", ...task, chat, worktreePath, status, group: boardGroupOf(status, chat), key: chat.id, title: chat.title, shared, label: labelOf(state, chat), place: null, history };
+  const history = task.worktreePath ? historyOf(statuses, folders) : [];
+  return { kind: "local", ...task, chat, folders, status, group: boardGroupOf(status, chat), key: chat.id, title: chat.title, shared, label: labelOf(state, chat), place: null, history };
 }
 
 /** `statuses`, each worktree's; `prs`, GitHub's pull requests by their URL, a teammate's task's own among them (useTeammatePrs). */
 export function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[], { statuses, prs }: { statuses: Statuses; prs: ReadonlyMap<string, PullRequestSummary> }): Row[] {
   const placeOf = (projectId: string | null) => (scope === "all" ? (projects.find((p) => p.id === projectId)?.name ?? null) : null);
   // A project's board, its tasks; every project's, all of them.
-  const tasks = projects.flatMap((p) => tasksOf(state, p, statuses));
+  const going = goingOf(state);
+  const tasks = projects.flatMap((p) => tasksOf(state, p, statuses, going));
   const local = tasks.map((task): Row => ({ ...localRow(state, projects, statuses, task), place: placeOf(task.chat.projectId) }));
   const remote = state.remoteTasks
     .filter((t) => projects.some((p) => p.id === t.projectId))
@@ -111,18 +87,12 @@ export function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[
   return [...local, ...remote].sort((a, b) => b.at - a.at);
 }
 
-/** A task's facts at its title bar's right: who made it; a bot's session's, its bot, which opens its page. */
-export function TaskFacts({ state, task, onBot }: { state: AppState; task: ThreadInfo; onBot: (bot: Bot) => void }) {
-  const bot = state.bots.find((b) => b.id === task.botId);
+/** A task's facts at its title bar's right, as its row on the board has them: who made it. */
+export function TaskFacts({ state, task }: { state: AppState; task: ThreadInfo }) {
   const person = state.cloud.me?.name ?? task.creator?.name ?? null;
   return (
     <span className="task-facts">
-      {bot && (
-        <button type="button" className="pill" aria-label="Bot" onClick={() => onBot(bot)}>
-          <span className="pill-label">{bot.name}</span>
-        </button>
-      )}
-      {!bot && person && (
+      {person && (
         <span className="pill static" aria-label="Made by">
           <Avatar name={person} />
           <span className="pill-label">{person}</span>
@@ -135,7 +105,7 @@ export function TaskFacts({ state, task, onBot }: { state: AppState; task: Threa
 /** Side chats aren't rows and their work never lights up the owner's row on the board or in the sidebar. */
 export const boardState = (state: AppState): AppState => (state.threads.some(isSideChat) ? { ...state, threads: state.threads.filter((t) => !isSideChat(t)) } : state);
 
-export type BoardActions = Pick<ShellActions, "openChat" | "openBesideChat" | "openRemote" | "openPerson" | "openBot" | "newBot" | "runBot" | "removeBot" | "openSettings" | "showProjectInSettings" | "openKanban" | "archiveWorktree" | "deleteWorktree" | "remove">;
+export type BoardActions = Pick<ShellActions, "openChat" | "openBesideChat" | "openRemote" | "openPerson" | "openBot" | "newBot" | "runBot" | "removeBot" | "openSettings" | "showProjectInSettings" | "openKanban" | "archiveSession" | "deleteSession" | "remove">;
 
 export type LocalRow = Extract<Row, { kind: "local" }>;
 
@@ -146,8 +116,8 @@ export interface MenuContext {
   statuses: Statuses;
   actions: BoardActions;
   openIn: (target: string) => MenuEntry;
-  /** Its name typed over, in the row the menu's of. */
-  rename: () => void;
+  /** Its row's name typed over, by its key. */
+  rename: (key: string) => void;
 }
 
 /** The board background and ⋯ offer the same actions. A side board shares its project's next task preference. */
@@ -216,16 +186,11 @@ function BoardHead({ project, menu }: { project: Project | null; menu: MenuEntry
   );
 }
 
-/**
- * A board's title bar: its icon, a home (`House`, every board's: a project's, All projects', No project's), where a
- * page under it has Back's arrow, so its name stays put between them (.title-mark); its name (a project's renamed in place, double-clicked);
- * at its right, its tools (`children`).
- */
+/** A board's title bar: its name (a project's renamed in place, double-clicked); at its right, its tools (`children`). */
 function BoardTitle({ project, children }: { project: Project | null; children: ReactNode }) {
   const [renaming, setRenaming] = useState(false);
   return (
     <header className="bar board-bar page-title">
-      <House size={16} className="title-mark" aria-hidden />
       {renaming && project ? (
         <NameInput
           className="board-rename"
@@ -237,7 +202,7 @@ function BoardTitle({ project, children }: { project: Project | null; children: 
           }}
         />
       ) : (
-        <span className="bar-title board-title" onDoubleClick={() => project && setRenaming(true)}>
+        <span className="bar-title board-title" data-renames={project ? "" : undefined} onClick={() => project && setRenaming(true)}>
           {project ? project.name : "All projects"}
         </span>
       )}

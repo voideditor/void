@@ -48,7 +48,7 @@ function bridge() {
   const read = (id) => (id === "chat" ? { version: 1, messages } : null);
   const defaults = { model: null, autoApprove: false, efforts: {}, fast: {} };
   const cloud = { available: false, currentTeam: null, me: null, teams: [] };
-  const state = { projects, cloud, threads, closedBackgroundAgents: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], stopping: [], replyingSince: {}, subagents: {}, work: {}, requests: [], bots: [], prReviewers: [], prReviews: [] };
+  const state = { projects, cloud, threads, closedBackgroundAgents: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], stopping: [], steering: [], replyingSince: {}, subagents: {}, work: {}, requests: [], recurring: [], repoReviewers: [], reviewRuns: [] };
   window.bridge = {
     platform: "darwin", home: "/tmp", on: () => () => {}, readChatNow: read,
     invoke: async (name, args) => {

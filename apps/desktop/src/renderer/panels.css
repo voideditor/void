@@ -421,6 +421,17 @@
   width: min(240px, 100%);
 }
 
+/* An empty browser tab's previews (docs/design.md, A preview): as wide as the longest needs, its chat's name cut short before its own. */
+.side-new-group.linked-previews {
+  width: calc-size(max-content, round(up, size, 2px));
+  min-width: min(240px, 100%);
+  max-width: min(360px, 100%);
+}
+
+.linked-previews .list-detail {
+  flex: 1;
+}
+
 .ci {
   flex: 1;
   min-height: 0;
@@ -526,15 +537,15 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   padding-left: 6px;
 }
 
+/* Its right end at the side panel button's over it: as far in as any bar's last thing. */
 .browser-address {
   flex: 1;
-  margin: 0 4px;
+  margin-left: 4px;
 }
 
 /*
  * A chat tab's state (MainTabs: an agent asking you, its dot; interrupted, the triangle), before its words: its room its
- * icon and the 6 after it, gliding open and shut as one comes and goes (IconIn; docs/design.md, State icon), so its words
- * slide, never jump; what's past its edge as it shuts cut off.
+ * icon and the 6 after it, there at once as one comes and gone as it goes, as the icon is (IconIn; docs/design.md, State icon).
  */
 .tab-mark {
   display: grid;
@@ -542,21 +553,14 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   place-items: center start;
   width: 0;
   overflow: hidden;
-  transition: width var(--name-fade) ease-in-out;
 }
 
-.tab-mark:has(> .activity-dot) {
+.tab-mark:has(> :is(.activity-dot, .status-none)) {
   width: calc(var(--dot) + 6px);
 }
 
 .tab-mark:has(> .interrupted-icon) {
   width: calc(14px + 6px);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tab-mark {
-    transition: none;
-  }
 }
 
 /* A background agent or command's page (docs/design.md, A run): a status icon and elapsed time, as in the list. */
@@ -696,23 +700,21 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   color: var(--removed);
 }
 
-/* A person's or a bot's sessions, all of them, on their page: no heading over them, so their dots start where its rows do. */
-.kanban-tasks.session-list {
-  --title-in: calc(var(--inset-row) + 14px + 8px);
-}
-
 /*
- * A bot's page (BotPage.tsx; docs/design.md, A bot), in the column a person's sessions have: its parts one under another, 24
- * apart, each under its name: its first message till it has started, what triggers it, then its session's row; what's under them
- * starts where the row's dot does and ends where its time does. At the page's very bottom, till it has started, its model, its
- * Permissions and its Onboard me.
+ * A bot's page (BotPage.tsx; docs/design.md, A bot), in the column a person's sessions have: its parts one under another, each
+ * under its name, a line as tall as a board's headings: its first message till it has started, what triggers it, then its
+ * session's row; what's under them starts where the row's tag does. At the page's very bottom, till it has started, its model,
+ * its Permissions and its Onboard me.
  */
 .bot-page .session-list > section:not(:first-child) {
-  margin-top: 24px;
+  margin-top: 12px;
 }
 
 .setup-head {
-  margin: 0 0 4px var(--inset-row);
+  display: flex;
+  align-items: center;
+  height: 36px;
+  margin: 0 0 0 var(--inset-row);
   font-size: var(--text-md);
   font-weight: var(--weight-medium);
 }

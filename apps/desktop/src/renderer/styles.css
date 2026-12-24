@@ -226,6 +226,28 @@ svg {
   height: 48px;
 }
 
+/*
+ * The sidebar's, as tall on every platform, has Back and Forward (PageNav), level with the title bar's words beside it: 8
+ * after a Mac's window buttons, which end 76 in (main.ts: 16 in, each 14 wide, 9 apart); with none (another platform, full
+ * screen), as far in as the rows under it.
+ */
+.sidebar > .titlebar {
+  display: flex;
+  align-items: flex-start;
+  height: 48px;
+  padding: calc(1px + (var(--title-bar) - var(--control-md)) / 2) 8px 0;
+}
+
+[data-platform="darwin"]:not([data-full-screen]) .sidebar > .titlebar {
+  padding-left: 84px;
+}
+
+.title-nav {
+  display: flex;
+  gap: 2px;
+  -webkit-app-region: no-drag;
+}
+
 /* Sidebar */
 
 /*
@@ -272,7 +294,7 @@ svg {
  */
 .sidebar-head,
 .row,
-.list-item:is(.task-row, .bot-row, .running-row, .kanban-more),
+.list-item:is(.task-row, .whose-row, .running-row, .kanban-more),
 .kanban-heading {
   position: relative;
   isolation: isolate;
@@ -280,7 +302,7 @@ svg {
 
 .sidebar-head::before,
 .row::before,
-.list-item:is(.task-row, .bot-row, .running-row, .kanban-more)::before,
+.list-item:is(.task-row, .whose-row, .running-row, .kanban-more)::before,
 .kanban-heading::before {
   content: "";
   position: absolute;
@@ -289,14 +311,15 @@ svg {
   border-radius: 7px;
 }
 
-.list-item:is(.task-row, .bot-row, .running-row, .kanban-more)::before,
+.list-item:is(.task-row, .whose-row, .running-row, .kanban-more)::before,
 .kanban-heading::before {
   border-radius: var(--radius-md);
 }
 
 /*
- * The projects' heading: a row of its own, as a project's is, all of it a button but New project's + at its right: clicked,
- * every project's tasks on one board. Pointed at, --hover behind the whole row; --selected while that board shows.
+ * All projects, over the projects: a line as a project's is (the user's call, Dec 24: "style it like a normal project line"; it
+ * was a heading, Projects), all of it a button but New project's + at its right: clicked, every project's tasks on one board.
+ * Pointed at, --hover behind the whole row; --selected while that board shows.
  */
 .sidebar-head {
   display: flex;
@@ -308,25 +331,27 @@ svg {
   padding-right: calc((32px - var(--control-sm)) / 2);
 }
 
-/* Its name, in a row's words (their size and weight), where the projects' names start; the button's the row, all but its +. */
+/*
+ * Its name, where the projects' names start, a pixel up as theirs are (by room under it), in their size and color (below, with
+ * theirs); the button's the row, all but its +.
+ */
 .sidebar-head-label {
   flex: 1;
   align-self: stretch;
   min-width: 0;
-  padding: 0 8px;
-  color: var(--text);
+  padding: 0 8px 2px;
   text-align: left;
 }
 
 /*
- * Its +, as a row's ⋯ (Hover buttons): shown only while the heading's pointed at, its menu's open or the keys are on it, its
+ * Its +, as a project's (Hover buttons): shown only while its row's pointed at, its menu's open or the keys are on it, its
  * space kept meanwhile so nothing moves. Unseen rather than hidden, so Tab still comes to it.
  */
-.sidebar-head .icon-button {
+.sidebar-head .row-button {
   opacity: 0;
 }
 
-.sidebar-head:is(:hover, :has([aria-expanded="true"], :focus-visible)) .icon-button {
+.sidebar-head:is(:hover, :has([aria-expanded="true"], :focus-visible)) .row-button {
   opacity: 1;
 }
 
@@ -357,6 +382,96 @@ svg {
   box-shadow: var(--shadow-sm);
 }
 
+/*
+ * Sessions dragged together (sessionDrag.tsx; docs/design.md): what's dragged follows the pointer just below and right of
+ * it, as VS Code's drag image does, on a lifted card (as a dragged board task's was: --input, --shadow-md, no outline), its
+ * icon and name as its row or tab has them, as tall as what was pressed and no wider. Over a cover the window's size, which
+ * has the pointer the whole drag (grabbing), so nothing under it looks pointed at.
+ */
+.drag-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  cursor: grabbing;
+}
+
+.drag-look {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  width: max-content;
+  border-radius: var(--radius-md);
+  background: var(--input);
+  box-shadow: var(--shadow-md);
+}
+
+.drag-look > :is(.row-main, .main-tab) {
+  min-width: 0;
+  cursor: grabbing;
+}
+
+/*
+ * Where it'd go, lit while it's over it, as a side tab's half is (panels.css .side-drop): a session's rows, its own and its
+ * tabs' under it, as one (what's dragged goes under that session), a project (a tab leaves for a session of its own there),
+ * the tab bar shown (a session joins it). --accent at 10% over it, outlined in it at 40%.
+ */
+.sidebar :is(.group, .session-rows)[data-lit],
+.main-tabs[data-lit] {
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+/*
+ * Where a tab dragged along its bar would go (sessionDrag.tsx): a line between the tabs there, 2 wide in the 2 between them,
+ * --accent, as tall as a tab's words; never before the session's own tab, the first.
+ */
+.main-tab-item[data-insert]::before {
+  content: "";
+  position: absolute;
+  top: calc((var(--control-md) - var(--control-sm)) / 2);
+  bottom: calc((var(--control-md) - var(--control-sm)) / 2);
+  width: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+
+.main-tab-item[data-insert="before"]::before {
+  left: -2px;
+}
+
+.main-tab-item[data-insert="after"]::before {
+  right: -2px;
+}
+
+/*
+ * A session's tabs under its row in the sidebar (Sidebar.tsx SubItem), a level in: their marks where its title starts (its
+ * mark's 14 and its gap's 8 past its own), as its row is a level past its project's.
+ */
+.project-tasks .row.sub > .row-main {
+  padding-left: calc(8px + 14px + 8px);
+}
+
+/* A session's arrow (its tabs under it shown or folded) right after its name, as a project's is: no room kept for buttons after it. */
+.project-tasks .row > .row-fill {
+  min-width: 0;
+}
+
+/*
+ * A tab named as its session is: as wide as its name, between a side tab's least and most (64, 220), its name cut short past
+ * that and filling it, so a short name's middle is never under the × laid over its end (panels.css .main-tab-end).
+ */
+.main-tab-item {
+  min-width: 64px;
+  max-width: 220px;
+}
+
+.main-tab-item > .main-tab {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 /* A sidebar row: 34 tall, its background 32. */
 .row {
   --row-bg: 32px;
@@ -384,11 +499,12 @@ svg {
 }
 
 /*
- * In the sidebar, a row's icon (New's +, Settings' gear) 3 in, its name 6 past its box (the user's call, Dec 17: "too much
- * space between + and New"; it was a project's letter's 20 wide room, then 9): New's and Settings' names at one edge.
+ * In the sidebar, a row's icon (New's +, Settings' gear; a session's room for its group's tag) 3 in, its name 6 past its box (the
+ * user's call, Dec 17: "too much space between + and New"; it was a project's letter's 20 wide room, then 9): New's and
+ * Settings' names at one edge.
  */
 .sidebar .row-main > svg,
-.row-mark {
+:is(.row-main, .row-edit) > .row-mark {
   margin: 0 -3px 0 3px;
 }
 
@@ -419,13 +535,22 @@ svg {
   mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
 }
 
+/* Its arrow right after it, a title's only as wide as its words: its end faded only while there's more past it (fade-end, above). */
+.project-tasks .row > .row-main.fit > .label {
+  mask-image: linear-gradient(to right, #000 calc(100% - min(16px, var(--fade-end))), transparent);
+  animation: fade-end linear both;
+  animation-timeline: scroll(self inline);
+  animation-range: calc(100% - 24px) 100%;
+}
+
 /*
  * A project's name in the sidebar, as Claude has a group's (the user's call, Dec 17: "make it so the project name is smaller
  * and slightly dimmer like how claude does it"): a step under its sessions' titles (12, regular: never the small medium
- * label) in --muted, kept so pointed at or picked (hover never recolors); typed over, the same.
+ * label) in --muted, kept so pointed at or picked (hover never recolors); typed over, the same. All projects' too.
  */
 .tree .group > .row > .row-main > .label,
-.tree .group > .row .row-input {
+.tree .group > .row .row-input,
+.sidebar-head-label {
   color: var(--muted);
   font-size: var(--text-sm);
 }
@@ -447,7 +572,7 @@ svg {
 .internal-prompt-trigger > .internal-prompt-name,
 .skill-trigger > .skill-name,
 .block-head > .label,
-.task-title > :is(.task-place, .line-counts),
+.task-title > :is(.task-place, .line-counts, .whose-about),
 .project-tasks .row > .line-counts,
 .task-time,
 .modal-title,
@@ -517,9 +642,9 @@ svg {
 .row:hover .row-buttons,
 .row[data-state="open"] .row-buttons,
 .row:has(.row-button[aria-expanded="true"]) .row-buttons,
-:is(.task-row, .bot-row):hover .row-buttons,
-:is(.task-row, .bot-row)[data-state="open"] .row-buttons,
-:is(.task-row, .bot-row):has(.row-button[aria-expanded="true"]) .row-buttons {
+:is(.task-row, .whose-row):hover .row-buttons,
+:is(.task-row, .whose-row)[data-state="open"] .row-buttons,
+:is(.task-row, .whose-row):has(.row-button[aria-expanded="true"]) .row-buttons {
   visibility: visible;
 }
 
@@ -540,7 +665,9 @@ svg {
  * A project's arrow: very small (10, the user's call, Dec 17: "arrow should be very small even smaller"), 24 to click,
  * --muted; pointed at, no background of its own, the arrow a little brighter, a third of the way to --text (the user's
  * calls, Dec 17: "just make it so u can click the downarrow and it changes textcolor on hover", then "the hover effect
- * should also be subtler and not as strong color on hover"). Never pressed: open is its arrow pointing down.
+ * should also be subtler and not as strong color on hover"), and its row's fill off meanwhile, as the arrow only folds
+ * (Dec 23: "pair the bg hover effect to the action that hapens with it, it shouldnt be present if clicking wouldnt do it").
+ * Never pressed: open is its arrow pointing down.
  */
 .row-expand {
   display: grid;
@@ -592,16 +719,16 @@ svg {
   margin-right: 0;
 }
 
-.row:is(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])) .row-end:has(.row-buttons) > .row-mark {
+.row:is(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])) .row-end:has(.row-buttons) > .row-mark:not(:has(> .spin)) {
   visibility: hidden;
 }
 
-/* The hover buttons sit on the row's own background. Only project rows let them cover the name. */
+/* The hover buttons sit on the row's own background, in the same states (ui.css). Only project rows let them cover the name. */
 .sidebar .row {
   --row-tint: transparent;
 }
 
-.sidebar .row:where(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])) {
+.sidebar .row:where(:hover:not(:has(.row-expand:hover)), [data-state="open"], :has(.row-button[aria-expanded="true"])) {
   --row-tint: var(--hover);
 }
 
@@ -635,10 +762,9 @@ svg {
 }
 
 /* The pointer marks actions separate from clicking the row or attachment. */
-.row .row-button,
+:is(.row, .sidebar-head) .row-button,
 .file-card-remove,
-.row-expand,
-.sidebar-head .icon-button {
+.row-expand {
   cursor: pointer;
 }
 
@@ -700,7 +826,7 @@ svg {
 }
 
 /*
- * As big and as dark as the Projects heading's +; as far in from its row's end as from its background's top and bottom (32
+ * As big and as dark as All projects' +; as far in from its row's end as from its background's top and bottom (32
  * tall, it 14: 9), over the +'s and ⋯'s middles.
  */
 .team-switcher-chevron {
@@ -710,36 +836,54 @@ svg {
 }
 
 /*
- * A newer version of the app, ready (UpdateRow): the first of the rows at the sidebar's bottom, a row's height, in a hairline box
- * with a row's corners; "Download latest updates" in the words' color where the rows' icons start, and a small round button in
- * the words' color at its right, centered on the rows' ⋯ (24 wide, 4 in from their end). All of it puts the update in, --hover
- * behind it as it's pointed at.
+ * A newer version of the app, ready (UpdateRow): a notification over the rest of the sidebar's bottom, 8 over its rows (the
+ * user's call, Dec 23: "make the download button more of a nofitication tab that goes above all the other things on the bottom
+ * left"), an error popup's card (its border, --input, --shadow-md, --radius-md); "Download latest updates" (--text-md, 500) over
+ * the version it puts in (--muted, --text-sm), where the rows' icons start, and a small round button in the words' color at its
+ * right, centered on the rows' ⋯ (24 wide, 4 in from their end). All of it puts the update in, a film of --hover over it as it's
+ * pointed at.
  */
-.update-row {
+.update-card {
   display: flex;
   flex: none;
   align-items: center;
   gap: 8px;
-  height: calc(var(--row-height, 34px) - 2px);
-  margin: 1px 0;
-  padding: 0 calc((32px - var(--control-sm)) / 2 + 0.5px) 0 calc(11px - var(--hairline));
-  border: var(--hairline) solid var(--edge);
-  border-radius: 7px;
+  margin-bottom: 8px;
+  padding: 8px calc((32px - var(--control-sm)) / 2 + 0.5px - 1px + var(--hairline)) 8px calc(11px - 1px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--input);
+  box-shadow: var(--shadow-md);
   color: var(--text);
   text-align: left;
 }
 
-.update-row:hover {
-  background: var(--hover);
+.update-card:hover {
+  background-image: linear-gradient(var(--hover) 0 0);
 }
 
-.update-row:focus-visible > .label {
+.update-card:focus-visible .label {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
-.update-row > .label {
+.update-words {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.update-words > .label {
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-md);
+}
+
+.update-version {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
 }
 
 .update-button {
@@ -854,11 +998,16 @@ svg {
   max-width: var(--kanban-width);
 }
 
-/* Its title double-clicked renames its project (Kanban.tsx's board-rename), so it doesn't move the window. */
+/* Its title clicked renames its project (Kanban.tsx's board-rename), so it doesn't move the window; under the text cursor where it
+   does, as a session's title is (the user's call, Dec 23: "click on projectname ... should let me rename it"). */
 .bar.board-bar > .board-title {
   min-width: 0;
   flex: 0 1 auto;
   -webkit-app-region: no-drag;
+}
+
+.bar.board-bar > .board-title[data-renames] {
+  cursor: text;
 }
 
 /* Its name typed where it shows, as a row's is: no box, picked out to type over. */
@@ -874,11 +1023,13 @@ svg {
   user-select: text;
 }
 
+/* A session's name, typed in as it's clicked (SessionTitle): the text cursor over it. */
 .bar.page-title > .session-title {
+  cursor: text;
   -webkit-app-region: no-drag;
 }
 
-/* A session's name typed where it shows (its title bar, double-clicked), as a row's is: no box, picked out to type over. */
+/* A session's name typed where it shows (its title bar, clicked), as a row's is: no box, picked out to type over. */
 .bar.page-title > .session-rename {
   width: auto;
   height: 32px;
@@ -905,12 +1056,12 @@ svg {
   margin-bottom: auto;
 }
 
-/* Its rows in a level from their headings (the user's call, Dec 17: "tab all the rows on projectboard out so they dont all
-   align with the dropdown"): their icons where their headings' names start (past the arrow's room, 14, and its gap, 8,
-   8 in), their titles past those (another 14 and 8). */
+/* Its rows not a level in from their headings (the user's call, Dec 23: "besides the natural left tabbing from the icon, do not
+   tab it out in the projectboard ; text should naturally align from dropdown container to subitems"; a level in from Dec 17):
+   their icons where their headings' arrows are (8 in, an icon's room, 14), their titles where their headings' names start. */
 .kanban-tasks,
 .drag-stack {
-  --title-in: calc(var(--inset-row) + 14px + 8px + 14px + 8px);
+  --title-in: calc(var(--inset-row) + 14px + 8px);
 }
 
 .kanban-group {
@@ -919,8 +1070,9 @@ svg {
 }
 
 /*
- * See more under a page's sessions (SessionRows.tsx): a row as tall as theirs, its words in
- * --muted where their titles start, as the sidebar's See more; pointed at, a row's background.
+ * Under rows, for more of them: See more on a person's page (SessionRows.tsx), See all under someone's on the board
+ * (BoardRows.tsx): a row as tall as theirs, its words in --muted where their titles start, as the sidebar's See more; pointed
+ * at, a row's background.
  */
 .list-item.kanban-more {
   height: 36px;
@@ -1024,42 +1176,44 @@ svg {
   margin: 0 1px;
 }
 
-/*
- * A row's dot uses --busy for a question, --unread for a new result and --running, breathing, while at work. One fading out
- * as its state changes is drawn the same, as its place's ::before (IconIn).
- */
+/* A row's dot uses --busy for a question, --unread for a new result and --running, breathing, while at work; a tab's quiet twin (.status-none), with none of those, too. */
 .activity-dot,
-:is([data-icon-was="running"], [data-icon-was="asking"], [data-icon-was="new"])::before {
+.status-none {
   width: var(--dot);
   height: var(--dot);
   border-radius: var(--radius-full);
 }
 
-.activity-dot[data-activity="asking"],
-[data-icon-was="asking"]::before {
+/*
+ * A tab's no status (ActivityDot's `quiet`), where its dot would be, never a blank: the at-work dot's gray, still, at 15%
+ * (Andrew's calls, Dec 22: "a gray version of the in-progress thing", then "a dimmer version"): fainter than that one at its
+ * faintest (half: running-pulse), so the two never look alike, even in a still picture. A row's stays blank (ActivityDot).
+ */
+.status-none {
+  background: color-mix(in srgb, var(--running) 15%, transparent);
+}
+
+.activity-dot[data-activity="asking"] {
   background: var(--dot-asking);
 }
 
-.activity-dot[data-activity="new"],
-[data-icon-was="new"]::before {
+.activity-dot[data-activity="new"] {
   background: var(--dot-new);
 }
 
 /*
- * At work: a calm gray (--running), breathing slowly, all the way from full to faint and back every 3s, so it's plain it's
- * alive (the user's call, Dec 22: "the pulse animation thing color looks too prominent should be less prominent color, and
- * pulse should be slow ... and more visible"; it was silver flowing through a hue shift, lit, its glow breathing, Dec 21).
- * Full from its first frame. Still, and full, with reduced motion.
+ * At work: a calm gray (--running), breathing from full to half and back every 2s, so it's plain it's alive and never near gone
+ * (the user's call, Dec 23: "the pulsihng dot is too slow and it becomes too invisible"; to a quarter every 3s from Dec 22,
+ * "pulse should be slow ... and more visible"; silver flowing through a hue shift, lit, its glow breathing, Dec 21). Full from
+ * its first frame. Still, and full, with reduced motion.
  */
-.activity-dot[data-activity="running"],
-[data-icon-was="running"]::before {
+.activity-dot[data-activity="running"] {
   background: var(--running);
 }
 
-/* The dot leaving (its place's ::before) only fades (IconIn, below): a pulse would take its opacity over. */
 @media (prefers-reduced-motion: no-preference) {
   .activity-dot[data-activity="running"] {
-    animation: running-pulse 3s ease-in-out infinite;
+    animation: running-pulse 2s ease-in-out infinite;
   }
 }
 
@@ -1070,63 +1224,32 @@ svg {
   }
 
   50% {
-    opacity: 0.25;
+    opacity: 0.5;
   }
 }
 
 /*
- * A state's icon changing in its place (IconIn: a row's, a tab's, a run's; docs/design.md,
- * State icon): the new fading in over the old in --name-fade, in its one cell; the old drawn alone, as its place's ::before
- * (data-icon-was: its look, with the one it was, above), so nothing reads it as what's there now. Both add up to one where
- * they overlap (plus-lighter, as a name's crossfade: NameIn), never dimmer midway.
+ * Pointed at (or a menu of its open), a row's ⋯ at its rightmost, over its status, which hides under it: exactly while the ⋯
+ * shows (.row-buttons), so a button of its focused once its menu's shut (its history's) never leaves the status hidden with
+ * nothing over it. Its time stays shown.
  */
-[data-icon-was] {
-  isolation: isolate;
+:is(.task-row, .whose-row):where(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])):has(> .task-more) > .task-state:not(:has(> .spin)) {
+  visibility: hidden;
 }
 
-[data-icon-was] > *,
-[data-icon-was]::before {
-  grid-area: 1 / 1;
-  mix-blend-mode: plus-lighter;
-  transition: opacity var(--name-fade) ease-in-out;
-}
-
-/* Drawn alone only as a dot or the triangle: a spinner or a run's check or cross leaving goes at once. */
-:is([data-icon-was="running"], [data-icon-was="asking"], [data-icon-was="new"], [data-icon-was="interrupted"])::before {
-  content: "";
-  opacity: 0;
-}
-
-@starting-style {
-  [data-icon-was] > * {
-    opacity: 0;
-  }
-
-  [data-icon-was]::before {
-    opacity: 1;
-  }
-}
-
-/* Less motion asked for as one's fading: it's done. */
-@media (prefers-reduced-motion: reduce) {
-  [data-icon-was] > *,
-  [data-icon-was]::before {
-    transition: none;
-  }
-}
-
-/*
- * Pointed at (or a menu of its open), a row's ⋯ over its time, which hides
- * under it: exactly while the ⋯ shows (.row-buttons), so a button of its focused once its menu's shut (its history's) never
- * leaves the time hidden with nothing over it. :where() lets the board's [data-dragging] rule keep the time visible.
- */
-:is(.task-row, .bot-row):where(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])):has(> .task-more) > .task-time {
+/* Its session still opening (RowState's spinner), on the board or in the sidebar: the pointer's on the row it was just clicked on,
+   so the spinner keeps the place, and the ⋯ has it once the session's open. */
+.row-end:has(> .row-mark > .spin) > .row-buttons,
+.task-row:has(> .task-state > .spin) > .row-buttons {
   visibility: hidden;
 }
 
 /* A task row's buttons (Send, its pull requests, its priority, its ⋯) show the pointing hand, the row itself the arrow: a
-   click on one of them reads apart from a click on the row, which opens the task. A bot's row's (its priority, its ⋯) alike. */
-:is(.task-row, .bot-row) .row-button {
+   click on one of them reads apart from a click on the row, which opens the task. A bot's row's (its priority, its ⋯) alike,
+   and a heading's + over them (New session, New review bot), as the sidebar's project rows' + (the user's call, Dec 23: "why
+   ... is the new session thing not cursor pointer then the other thing is"). */
+:is(.task-row, .whose-row) .row-button,
+.kanban-group > .heading-add {
   cursor: pointer;
 }
 
@@ -1171,14 +1294,6 @@ svg {
 
 svg.interrupted-icon {
   color: var(--warning);
-}
-
-/* Fading out as its chat goes on (IconIn): lucide's TriangleAlert, drawn alone as it is (14, its strokes 2 of 24), in its color. */
-[data-icon-was="interrupted"]::before {
-  width: 14px;
-  height: 14px;
-  background: var(--warning);
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3'/%3E%3Cpath d='M12 9v4'/%3E%3Cpath d='M12 17h.01'/%3E%3C/svg%3E") center / 14px 14px no-repeat;
 }
 
 /*
@@ -1537,10 +1652,10 @@ svg.interrupted-icon {
  * diff's chunks are: shown, switched to, or laid out again at a new width, a chat of 500 costs what's in view. Till one's
  * drawn, it's as tall as it was last drawn, or less than any is (a line, a message's bubble), so those drawn first, near its
  * bottom, are all it needs once they're as tall as they are: it's whole from that frame, nothing more drawn the next. Not its
- * last 50 (all of a shorter chat), where what's new comes in: those are always laid out as they are. Nothing of one is drawn
- * past its box, so a reply's box goes 1 out above and below its words and 6 out at their sides, as far as a line's --hover
- * does (ToolCall.css), its words where they were. A reply not drawn yet (MessageList's, far up a chat just shown) is its empty
- * box, as tall as one not laid out, till it is.
+ * last 50 (all of a shorter chat), where what's new comes in: those are always laid out as they are, but for replies too far
+ * to be near as it's first shown (data-far: farReplies.ts). Nothing of one is drawn past its box, so a reply's box goes 1 out
+ * above and below its words and 6 out at their sides, as far as a line's --hover does (ToolCall.css), its words where they
+ * were. A reply not drawn yet (one of those, in a chat just shown) is its empty box, as tall as one not laid out, till it is.
  */
 .messages-inner > :is(.message-row, .user-message) {
   contain-intrinsic-block-size: auto 60px;
@@ -1552,7 +1667,8 @@ svg.interrupted-icon {
   padding: 1px 6px;
 }
 
-.messages-inner > :is(.reply, .message-row, .user-message, .chat-message):nth-last-child(n + 51) {
+.messages-inner > :is(.reply, .message-row, .user-message, .chat-message):nth-last-child(n + 51),
+.messages-inner > .reply[data-far] {
   content-visibility: auto;
 }
 
@@ -1561,7 +1677,7 @@ svg.interrupted-icon {
 }
 
 /*
- * A message ⌘K went to (docs/design.md, Search chats): a film of --flash over it that fades, as over a moved row (moved.ts
+ * A message ⌘K went to (docs/design.md, Search chats): a ring round it that fades slowly, as round a moved row (moved.ts
  * flash): a reply's words, a user's bubble (its corners); in a layer of its own, never over what's round it, and never in the
  * way of a click.
  */
@@ -1758,7 +1874,7 @@ svg.interrupted-icon {
 
 /*
  * The user's message sits at the column's right, at most 85% of the column.
- * Reserve the row below it for Copy and Edit, even when hidden.
+ * Reserve the row below it for Copy and Edit (a steer's × in place of Edit), even when hidden.
  */
 .message-row {
   display: grid;
@@ -1780,8 +1896,8 @@ svg.interrupted-icon {
 
 /*
  * A message the user sent has its Copy and Reset right under it (the row below, kept); one with the next of its stack 2 under
- * it (above) has them at its left instead, shown as it's pointed at (the user's call, Dec 23: "buttons should normally go
- * immediately below messages, except if in stack the non-bottommost ones should get it to the left").
+ * it (above) has them at its left instead, shown as it's pointed at, as a queued message's are (the user's call, Dec 23:
+ * "buttons should normally go immediately below messages, except if in stack the non-bottommost ones should get it to the left").
  */
 :is(.messages-inner, .steers) > .user-message:is(:has(+ .user-message), :has(+ .steers > .user-message:first-child)):not(.editing) > .message-row:not(.chat-request, .pending-request, .declined-request) {
   grid-template: "undo copy edit message" auto / auto auto auto auto;
@@ -1918,35 +2034,53 @@ svg.interrupted-icon {
 
 /*
  * The user's messages waiting to be sent (Steers.tsx useSteers; the user's calls, Dec 23): the send-now queue's, then the later
- * one's, each its own bubble at the column's right, all 2 apart, almost on top of each other: one stack, one Edit and one Send
- * under all of it. Every queued bubble grayed: the send-now queue's a little (--dimmed-less), the later one's more (--dimmed).
+ * one's, each its own bubble at the column's right, a queue's 2 apart, almost on top of each other. Pointed at, a message's edit
+ * and send show at its left; under each queue, always, its Edit all and Send all. Every queued bubble grayed: the send-now
+ * queue's a little (--dimmed-less), the later one's more (--dimmed).
  */
-.steer-stack,
 .steer-queue {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
-.steer-queue[data-queue="now"] {
-  opacity: var(--dimmed-less);
-}
-
-.steer-queue[data-queue="later"] {
-  opacity: var(--dimmed);
-}
-
-.queued {
+.queued-row {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
+  gap: 4px;
 }
 
-/* Where a sent message's Copy and Reset are (4 under it, 4 apart), so nothing moves as the stack's sent. Always shown. */
+.queued-row > .message {
+  align-self: auto;
+}
+
+.queued-actions {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  opacity: 0;
+}
+
+.queued-row:is(:hover, :focus-within) > .queued-actions {
+  opacity: 1;
+}
+
+/* Under each queue, its Edit all and Send all (Edit and Send with one): words, always shown. */
 .steer-queue-actions {
   display: flex;
   justify-content: flex-end;
   gap: 4px;
-  margin-top: 2px;
+  margin-top: 4px;
+}
+
+/* Every queued message grayed: the send-now queue's a little less than the later one's. */
+.steer-queue[data-queue="now"] .queued-row > :is(.message, .message-files) {
+  opacity: var(--dimmed-less);
+}
+
+.steer-queue[data-queue="later"] .queued-row > :is(.message, .message-files) {
+  opacity: var(--dimmed);
 }
 
 .steer .message-row > .message-files {
@@ -1961,9 +2095,11 @@ svg.interrupted-icon {
   outline-offset: -1px;
 }
 
-/* Pending words use secondary text. Keep initials and actions at full contrast. */
-.pending-request > .message > .message-text,
-.pending-request > .chat-message .chat-message-body {
+/* Pending words use secondary text (its message's, however deep in it): a message of yours a teammate's yet to take in. Keep
+   initials and actions at full contrast. One that waits on you (a chat request, a message to allow: .chat-request) reads as a
+   message, its words --text (the user's call, Dec 23: "chat request row text looks faded it should looj like nromal text for
+   this type of thing"). */
+.pending-request:not(.chat-request) :is(.message > .message-text, .chat-message .chat-message-body) {
   color: var(--muted);
 }
 
@@ -1973,27 +2109,29 @@ svg.interrupted-icon {
   justify-content: space-between;
 }
 
-/* Each teammate request has its own decision, always visible. */
+/*
+ * Each teammate request its own decision, always visible (RequestRow; the user's calls, Dec 23: "the dot chat request thing
+ * should go above the prospective message", "should go left aligned ... sgould look lie all other orange dot indicators look"):
+ * over it at the column's left, its dot and "Chat request" as everything waiting on the user has (.asks-head, 6 over what it's
+ * for), with as much room over it as between messages; its message at the column's right, as a message is, Copy, Decline and
+ * Accept under it, 8 down, lined up with its right edge, the ask boxes' buttons (Decline words alone, Accept filled), 4 apart.
+ */
 .chat-request {
-  grid-template-rows: auto auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.chat-request > .message-row {
+  grid-template: "message" auto "actions" auto / minmax(0, auto);
+  justify-items: end;
   row-gap: 8px;
-  border-radius: var(--radius-lg);
 }
 
-/* Its status, then Approve and Reject on the line under it: at the row's left, as every ask's buttons are (docs/design.md, Asks). */
 .chat-request-actions {
-  grid-area: 2 / 1 / 3 / -1;
+  grid-area: actions;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-}
-
-.chat-request-actions .field-about {
-  display: flex;
-  flex-basis: 100%;
-  align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
 /*

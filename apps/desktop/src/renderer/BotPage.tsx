@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { sessionOf } from "../shared/bots";
-import type { AppState, Bot, ThreadInfo } from "../shared/types";
+import type { Bot } from "../shared/types";
 import { BotOnboard } from "./BotOnboard";
 import { canRun } from "./botActions";
 import { BotModel, FirstMessage } from "./BotSetup";
@@ -13,7 +13,6 @@ import { EditableTitle } from "./PageTitle";
 import { PermissionPicker } from "./PermissionPicker";
 import { changeBot, renameThread, STATUS_EVERY } from "./queries";
 import { menuOf, openRow, rowDetails } from "./rowMenus";
-import { taskChats } from "./seen";
 import type { Shell } from "./shell";
 import type { ShellActions } from "./shellActions";
 import { TaskRow } from "./TaskRow";
@@ -87,12 +86,6 @@ function RunNow({ bot, ready, onRun }: { bot: Bot; ready: boolean; onRun: ShellA
   );
 }
 
-/** Which of its session's tabs waits on your answer, when its own chat doesn't: where its orange dot leads. */
-function waitingTab(state: AppState, own: ThreadInfo): string | undefined {
-  const waits = (chat: ThreadInfo) => state.requests.some((r) => r.threadId === chat.id) || (!chat.archivedAt && chat.awaiting);
-  return waits(own) ? undefined : taskChats(state, own).find(waits)?.id;
-}
-
 /** Its one session, the row a person's page would have it on, what it has started its tabs (the user's call, Dec 24: "you should maek it 1 session like this"); nothing till it has run. */
 function Session({ shell: { state }, actions, bot }: Page) {
   const [renaming, setRenaming] = useState(false);
@@ -117,7 +110,7 @@ function Session({ shell: { state }, actions, bot }: Page) {
           setRenaming(false);
           renameThread(row.key, title);
         }}
-        onOpen={() => openRow({ ...row, attentionId: row.attentionId ?? waitingTab(board, row.chat) }, context)}
+        onOpen={() => openRow(row, context)}
         {...rowDetails(row, context)}
         relabel={{ labels: labelsOf(state), onChange: (id) => setLabel([row.key], id) }}
       />

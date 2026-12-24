@@ -82,55 +82,54 @@ const BOTS = [
   {
     id: SUMMARY, projectId: "shop", name: "Morning summary", autoApprove: true, model: "claude-opus-5-5",
     instructions: "Read what merged into main since your last run, and every open pull request.\n\nWrite a short summary for the team: what shipped, what’s waiting on a review and on whom, and anything that’s been stuck for more than two days. Keep it under ten lines.",
-    triggers: [{ id: randomUUID(), kind: "schedule", schedule: weekdays, message: "Summarize what happened since yesterday.", nextAt: Date.now() + DAY }],
+    triggers: [{ id: randomUUID(), kind: "schedule", schedule: weekdays, nextAt: Date.now() + DAY }],
   },
   {
     id: TRIAGE, projectId: "shop", name: "Bug triage", autoApprove: false, model: "claude-opus-5-5",
     instructions: "Look for new bugs in our GitHub issues. Start an agent for each: find the code it’s in, reproduce it, and if the fix is small, open a pull request.\n\nIf it isn’t, write up the cause and where to look, and ask who should take it.",
-    triggers: [{ id: randomUUID(), kind: "schedule", schedule: hourly, message: "", nextAt: Date.now() + DAY }],
+    triggers: [{ id: randomUUID(), kind: "schedule", schedule: hourly, nextAt: Date.now() + DAY }],
   },
   {
     id: DEPS, projectId: "shop", name: "Dependency updates", autoApprove: true, model: "claude-opus-5-5",
     instructions: "Update dependencies one at a time, oldest first. Run the tests after each. Open one pull request with everything that passed, and list what you left out and why.",
-    triggers: [{ id: randomUUID(), kind: "schedule", schedule: { ...weekdays, days: [1], hour: 8 }, message: "", nextAt: Date.now() + DAY }],
+    triggers: [{ id: randomUUID(), kind: "schedule", schedule: { ...weekdays, days: [1], hour: 8 }, nextAt: Date.now() + DAY }],
   },
   {
     id: QUALITY, projectId: "shop", name: "Code quality", autoApprove: true, model: "claude-opus-5-5",
     instructions: `${REVIEWS}Check that the code is as simple as it can be: no duplicated logic, dead code, needless abstraction or complexity. Fail on anything a reader would have to work to follow.`,
-    triggers: [{ id: randomUUID(), kind: "schedule", schedule: hourly, message: "", nextAt: Date.now() + DAY }],
+    triggers: [{ id: randomUUID(), kind: "schedule", schedule: hourly, nextAt: Date.now() + DAY }],
   },
   {
     id: SECURITY, projectId: "shop", name: "Security", autoApprove: true, model: "claude-opus-5-5",
     instructions: `${REVIEWS}Check for secrets or keys committed, user input reaching a query, command or path unchecked, new endpoints without an auth check, and dependencies added with known vulnerabilities. Fail on anything that could expose data or credentials.`,
-    triggers: [{ id: randomUUID(), kind: "schedule", schedule: hourly, message: "", nextAt: Date.now() + DAY }],
+    triggers: [{ id: randomUUID(), kind: "schedule", schedule: hourly, nextAt: Date.now() + DAY }],
   },
 ];
-const FOLLOW = "Do what your instructions say.";
-/** The bots' sessions, one each: its branch, whether you've seen its last run, and its runs: [when, what it was sent, what it said]. */
+/** The bots' sessions, one each: its branch, whether you've seen its last run, and its runs: [when, what it said]. */
 const SESSIONS = [
   [SUMMARY, "morning-summary", "new", [
-    [morning(2), "Summarize what happened since yesterday.", "**Shipped:** store pickup (#36) and rotated API keys (#35).\n\n**Waiting on review:** nothing.\n\n**Stuck:** nothing."],
-    [morning(1), "Summarize what happened since yesterday.", "**Shipped:** cached product images (#37). The product page loads about a second faster.\n\n**Waiting on review:** the rate limit (#38), on Priya.\n\n**Stuck:** nothing."],
-    [morning(0), "Summarize what happened since yesterday.", "**Shipped:** nothing merged since yesterday.\n\n**Waiting on review:**\n- Order history page (#40), on Sam. Code quality found a repeated date helper.\n- Fix the sitemap (#41), on you.\n\n**Stuck:** the rate limit (#38) has waited two days. Security found that its new endpoint has no auth check."],
+    [morning(2), "**Shipped:** store pickup (#36) and rotated API keys (#35).\n\n**Waiting on review:** nothing.\n\n**Stuck:** nothing."],
+    [morning(1), "**Shipped:** cached product images (#37). The product page loads about a second faster.\n\n**Waiting on review:** the rate limit (#38), on Priya.\n\n**Stuck:** nothing."],
+    [morning(0), "**Shipped:** nothing merged since yesterday.\n\n**Waiting on review:**\n- Order history page (#40), on Sam. Code quality found a repeated date helper.\n- Fix the sitemap (#41), on you.\n\n**Stuck:** the rate limit (#38) has waited two days. Security found that its new endpoint has no auth check."],
   ]],
   [TRIAGE, "bug-triage", null, [
-    [hour(25), FOLLOW, "One new issue: order emails are sent twice when a payment is retried. I started an agent to fix it."],
-    [hour(1), FOLLOW, "Two new issues, and I started an agent for each: the wrong tax for Oregon, and checkout spinning on Safari."],
-    [hour(0), FOLLOW, "No new issues. Checkout spins on Safari is reproduced and being fixed. Wrong tax for Oregon needs an answer from you."],
+    [hour(25), "One new issue: order emails are sent twice when a payment is retried. I started an agent to fix it."],
+    [hour(1), "Two new issues, and I started an agent for each: the wrong tax for Oregon, and checkout spinning on Safari."],
+    [hour(0), "No new issues. Checkout spins on Safari is reproduced and being fixed. Wrong tax for Oregon needs an answer from you."],
   ]],
   [DEPS, "dependency-updates", null, [
-    [monday - 7 * DAY, FOLLOW, "Updated 6 packages, and the tests pass. I left out React 20: its types break our forms."],
-    [monday, FOLLOW, "Updated 4 packages, and the tests pass. React 20 still breaks our forms, so I left it out again."],
+    [monday - 7 * DAY, "Updated 6 packages, and the tests pass. I left out React 20: its types break our forms."],
+    [monday, "Updated 4 packages, and the tests pass. React 20 still breaks our forms, so I left it out again."],
   ]],
   [QUALITY, "code-quality", null, [
-    [hour(27), FOLLOW, "Reviewed #38, Rate limit the API. It passes: the limit is set in one place, and nothing’s repeated."],
-    [hour(20), FOLLOW, "Reviewed #40, Order history page. It doesn’t pass: its date formatting repeats what `src/dates.ts` already does. I left a comment saying which helper to use."],
-    [hour(0), FOLLOW, "Reviewed #41, Fix the sitemap. It passes."],
+    [hour(27), "Reviewed #38, Rate limit the API. It passes: the limit is set in one place, and nothing’s repeated."],
+    [hour(20), "Reviewed #40, Order history page. It doesn’t pass: its date formatting repeats what `src/dates.ts` already does. I left a comment saying which helper to use."],
+    [hour(0), "Reviewed #41, Fix the sitemap. It passes."],
   ]],
   [SECURITY, "security", null, [
-    [hour(27), FOLLOW, "Reviewed #38, Rate limit the API. It doesn’t pass: the new `/limits` endpoint has no auth check, so anyone could read a customer’s limits. I left a comment with the fix."],
-    [hour(20), FOLLOW, "Reviewed #40, Order history page. It passes."],
-    [hour(0), FOLLOW, "Reviewed #41, Fix the sitemap. It passes."],
+    [hour(27), "Reviewed #38, Rate limit the API. It doesn’t pass: the new `/limits` endpoint has no auth check, so anyone could read a customer’s limits. I left a comment with the fix."],
+    [hour(20), "Reviewed #40, Order history page. It passes."],
+    [hour(0), "Reviewed #41, Fix the sitemap. It passes."],
   ]],
 ];
 /** The agents Bug triage has started, its session's tabs: [title, when, its branch, how it ended]. */
@@ -207,15 +206,17 @@ async function seed(work) {
   for (const [botId, branch, how, runs] of SESSIONS) {
     const place = treeAt(branch);
     const at = runs.at(-1)[0];
-    const messages = runs.flatMap(([ran, text, said]) => [{ id: randomUUID(), role: "user", title: RUN_AT.format(ran), text, app: true, createdAt: ran }, { ...reply(said), createdAt: ran + MINUTE }]);
-    const { name, autoApprove } = BOTS.find((b) => b.id === botId);
+    const { name, autoApprove, instructions } = BOTS.find((b) => b.id === botId);
+    // Its instructions, its first message; from then on, each run says it's time (shared/bots.ts NEXT_RUN).
+    const asked = (ran, i) => (i === 0 ? { text: instructions } : { title: RUN_AT.format(ran), text: "It’s time for your next run.", app: true });
+    const messages = runs.flatMap(([ran, said], i) => [{ id: randomUUID(), role: "user", ...asked(ran, i), createdAt: ran }, { ...reply(said), createdAt: ran + MINUTE }]);
     const chat = thread(name, runs[0][0], how, { botId, autoApprove, visibility: "private", ...place, updatedAt: at, finishedAt: at + MINUTE, seenAt: how === "new" ? at : Date.now(), messages });
     if (botId !== TRIAGE) continue;
     for (const [title, started, on, ended] of STARTED) {
       const own = treeAt(on);
       branches[own.worktreePath] = place.worktreePath;
       // On its bot's Permissions, as it starts with; the one at work given Full access since, so its command runs (launch).
-      thread(title, started, ended, { role: "agent", parentId: chat, visibility: "private", autoApprove: ended === "working", ...own });
+      thread(title, started, ended, { role: "agent", parentId: chat, taskId: chat, visibility: "private", autoApprove: ended === "working", ...own });
     }
   }
 
@@ -259,7 +260,7 @@ async function launch(world, { hidden = false } = {}) {
     // Its pull requests aren't on GitHub.
     shell.openExternal = async () => {};
   });
-  await page.locator('.kanban .card[data-key="me"]').waitFor({ timeout: 20_000 });
+  await page.locator('.kanban .whose-row[data-key="me"]').waitFor({ timeout: 20_000 });
   const working = ["Add gift cards", "Checkout spins on Safari"].map((title) => world.threads[title]);
   await page.evaluate((chats) => Promise.all(chats.map((chat) => window.api.sendSteer(chat, '/tool bash {"command":"sleep 900"}', [], {}))), working);
   return { app, page };

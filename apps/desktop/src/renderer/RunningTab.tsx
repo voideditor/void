@@ -228,7 +228,7 @@ function CommandCrumb({ title, command }: { title: string; command: string }) {
 
 /**
  * One's page, as a task's is from its board: ← Background (Back's arrow and its name: one button, which goes back to the
- * list, as a page's title bar has its first crumb; the user's call, Dec 22: "remoev the background icon ... and replace it
+ * list; the user's call, Dec 22: "remoev the background icon ... and replace it
  * with a back button") › what it is, then what it did (A run).
  */
 function RunningItem({ pick, entry, cwd, onBack, onOpenFile }: { pick: Pick; entry: Entry | undefined; cwd: string | null; onBack: () => void; onOpenFile: OpenFile }) {

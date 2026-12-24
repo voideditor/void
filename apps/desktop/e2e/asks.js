@@ -109,7 +109,7 @@ const saved = (t) => JSON.parse(threadFile(t));
   /** A task's row on the project's Kanban, by its first chat's title; clicked, it opens that chat. */
   const taskRow = (title) => page.locator(`.kanban .card-session[data-title="${title}"]`);
   /** The shown task's tab over its chat: its own chat's (Main agent), or an agent's (Agent 1…). */
-  const shownTab = () => page.locator(".main-header .main-tab-item.selected .label").innerText({ timeout: 2000 }).catch(() => null);
+  const shownTab = () => page.locator(`.main-header .main-tab-item.selected`).getAttribute("data-place", { timeout: 2000 }).catch(() => null);
   // Its other chats, its agents, have no rows: they're its tabs (Fix the tests, Plan the API's agent).
   const AGENTS = { "Fix the tests": ["Plan the API", "Agent 1"] };
   const open = async (title) => {
@@ -117,7 +117,7 @@ const saved = (t) => JSON.parse(threadFile(t));
     await projectRow.locator(".row-main").click();
     await openSession(page, task);
     await page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t, task);
-    if (tab !== "Main agent") await page.locator(".main-header .main-tab", { hasText: tab }).click();
+    if (tab !== "Main agent") await page.locator(`.main-header .main-tab-item[data-place="${tab}"] .main-tab`).click();
     await until(async () => (await shownTab()) === tab);
   };
   const send = async (text) => {
@@ -200,7 +200,8 @@ const saved = (t) => JSON.parse(threadFile(t));
     first,
   );
   // Something else, a row as the options are: its number in their column, what's typed in it where their words are, no field of
-  // its own (no outline, no fill).
+  // its own (no outline, no fill). The text cursor over it alone: an option's words, though selectable, under the arrow as the
+  // option is (the user's call, Dec 23: "the cursor is line editor thing" over options that can't be edited).
   const own = await asks.evaluate((el) => {
     const rows = [...el.querySelectorAll(".question-options > .question-option")];
     const [option, last] = [rows[0], rows.at(-1)];
@@ -211,9 +212,14 @@ const saved = (t) => JSON.parse(threadFile(t));
       fill: typed && getComputedStyle(typed).backgroundColor,
       number: !!typed && left(last, ".question-place") === left(option, ".question-place"),
       words: !!typed && left(last, ".question-other") === left(option, ".question-option-label"),
+      cursors: [option, option.querySelector(".question-option-label"), option.querySelector(".question-option-description"), last, typed].map((e) => e && getComputedStyle(e).cursor),
     };
   });
-  check(own.outline === "0px" && own.fill === "rgba(0, 0, 0, 0)" && own.number && own.words, "Something else a row as the options are: its number in their column, its words where theirs are, no field of its own", own);
+  check(
+    own.outline === "0px" && own.fill === "rgba(0, 0, 0, 0)" && own.number && own.words && JSON.stringify(own.cursors) === JSON.stringify(["default", "default", "default", "text", "text"]),
+    "Something else a row as the options are: its number in their column, its words where theirs are, no field of its own; the text cursor over it alone, an option's words under the arrow",
+    own,
+  );
   // One surface: its last row on the box's own background (no strip of a gray of its own), ‹ 1 of 2 › at its left, what answers
   // the one shown at its right, as far in from the box's right as its words are from its left (the user's call, Dec 22: "the <n
   // of N> should go in last row, skip/select on right in that row").
@@ -341,7 +347,13 @@ const saved = (t) => JSON.parse(threadFile(t));
   await replyDone(A);
   const messages = saved(A).messages;
   const skippedCall = messages.flatMap((m) => m.parts ?? []).findLast((p) => p.type === "tool-ask_user_options");
-  check(skippedCall?.state === "output-error" && skippedCall.errorText === "The user stopped this.", "a message sent instead interrupts the reply: the waiting call ends stopped", skippedCall);
+  // Taken into the reply, nothing stopped for it (the user's call, Dec 23: "it should operate like a stanard cjhat"): the waiting
+  // call says the user wrote instead, their message next, and the message comes with it.
+  check(
+    skippedCall?.state === "output-available" && JSON.stringify(skippedCall.output).includes("wrote to you in the chat instead"),
+    "a message sent instead goes into the reply: the waiting call says the user wrote instead",
+    skippedCall && { state: skippedCall.state, output: skippedCall.output, error: skippedCall.errorText },
+  );
   check(messages.filter((m) => m.role === "user" && m.text === "Skip those and use the defaults").length === 1 &&
     messages.at(-1).text.includes("Skip those and use the defaults"), "the user's reply reaches the agent once");
   check(!(await transcript.locator(".asks, .steer-queue").count()) && (await bubbles.count()) === 2,
@@ -561,8 +573,8 @@ const saved = (t) => JSON.parse(threadFile(t));
     { reply: saved(C).messages.at(-1).text, notes, other },
   );
 
-  // Written in the input box instead: it interrupts the reply (docs/design.md, Interrupting a reply), its call ending stopped,
-  // titled with nothing, and the next turn answers it.
+  // Written in the input box instead: it goes into the reply (docs/design.md, Sending while a reply goes), its call saying the
+  // user wrote instead, titled with nothing, and the reply answers it.
   await open("Other work");
   await send(`/tool ask_user_text ${JSON.stringify({ question: NAME })}`);
   await waitingOn(NAME);
@@ -576,8 +588,8 @@ const saved = (t) => JSON.parse(threadFile(t));
   const skippedAsk = turnAfter.flatMap((m) => m.parts ?? []).find((p) => p.type === "tool-ask_user_text");
   const sent = turnAfter.find((m) => m.role === "user");
   check(
-    skippedAsk?.state === "output-error" && skippedAsk.errorText === "The user stopped this." && sent?.text === "Not now, fix the tests first" && turnAfter.at(-1).text.includes("Not now, fix the tests first"),
-    "its call ends stopped, and the message goes as the next turn, which answers it",
+    skippedAsk?.state === "output-available" && JSON.stringify(skippedAsk.output).includes("wrote to you in the chat instead") && sent?.text === "Not now, fix the tests first" && turnAfter.at(-1).text.includes("Not now, fix the tests first"),
+    "its call says the user wrote instead, and the message goes into the reply, which answers it",
     { ask: skippedAsk && { state: skippedAsk.state, error: skippedAsk.errorText }, kinds: turnAfter.map((m) => `${m.role}${m.steered ? " steered" : ""}: ${m.text.slice(0, 40)}`) },
   );
   // Its call's line, stopped, reads as its question, as any question's does; but no title over the message, no answer to it.
@@ -597,9 +609,14 @@ const saved = (t) => JSON.parse(threadFile(t));
   const closeAsked = await page.locator(".alert").waitFor({ timeout: 5000 }).then(() => true, () => false);
   await page.keyboard.press("Escape");
   await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
-  // Back (no button: ⌘← with nothing focused).
-  await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
-  await page.keyboard.press("Meta+ArrowLeft");
+  // Back (⌘← with nothing focused), twice: its session's own tab, opened before it, then its board.
+  const goBack = async () => {
+    await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+    await page.keyboard.press("Meta+ArrowLeft");
+  };
+  await goBack();
+  await until(async () => (await shownTab()) === "Main agent");
+  await goBack();
   const kanbanBack = await page.waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "demo", null, { timeout: 5000 }).then(() => true, () => false);
   await sleep(300);
   const back = await taskRow("Plan the API").evaluate((el) => el.querySelector(".task-title > .task-why")?.textContent ?? null).catch(() => null);

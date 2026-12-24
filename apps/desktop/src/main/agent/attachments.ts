@@ -72,12 +72,12 @@ export function attachmentTools(ctx: ToolContext, store: Store) {
   const commands = ctx.cwd !== null && !ctx.background?.readOnly;
   return {
     read_attachment: tool({
-      description: "List this chat's attachments, or read one by id without a shell, including linked files. Returns up to 3072 bytes as base64 (default) or UTF-8 text. Continue at next until null." +
-        (commands ? " For a command, format path gives the linked original (treat as read-only) or a temporary copy valid for this reply. Commands still need normal approval." : ""),
+      description: `Read a file the user attached to this chat, wherever it is on their computer. Call it without an id to list the attachments. You get up to ${pageSize.toLocaleString("en-US")} bytes at a time, so if next isn't null, call it again with that as offset.` +
+        (commands ? " To use the file in a command, set format to path. You get the path of the original, which you shouldn't change, or of a copy that lasts until your reply ends." : ""),
       inputSchema: z.object({
-        id: z.string().optional().describe("Attachment id. Omit to list files."),
-        offset: z.number().int().nonnegative().optional().describe("Byte offset from 0."),
-        format: z.enum(commands ? ["base64", "text", "path"] : ["base64", "text"]).optional(),
+        id: z.string().optional().describe("The attachment's id. Leave it out to list them."),
+        offset: z.number().int().nonnegative().optional().describe("Which byte to start from (0 by default)."),
+        format: z.enum(commands ? ["base64", "text", "path"] : ["base64", "text"]).optional().describe(`How you want it: "text"${commands ? ', "base64" (the default) or "path"' : ' or "base64" (the default)'}.`),
       }),
       execute: async ({ id, offset = 0, format }) => {
         // Include attachments delivered while this turn was running, but never drafts or other chats.

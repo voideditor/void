@@ -127,7 +127,7 @@ async function checkCopy(page, item, text) {
 }
 
 async function checkRemoteMainClose(page, selected) {
-  const tab = page.locator(".remote-task .main-tab-item", { hasText: "Main agent" });
+  const tab = page.locator(`.remote-task .main-tab-item[data-place="Main agent"]`);
   const close = tab.locator("button.main-tab-close");
   await close.waitFor();
   assert.ok(await close.isDisabled(), "a teammate's Main agent × is disabled");
@@ -136,7 +136,8 @@ async function checkRemoteMainClose(page, selected) {
   const { x, y, width, height } = await close.boundingBox();
   await page.mouse.click(x + width / 2, y + height / 2);
   assert.equal(await page.getByRole("dialog").count(), 0);
-  assert.equal(await page.locator('.remote-task .main-tab[data-state="active"]').innerText(), selected);
+  // By its place (ChatTabs data-place), as each's named after its session now.
+  assert.equal(await page.locator('.remote-task .main-tab-item:has(> .main-tab[data-state="active"])').getAttribute("data-place"), selected);
 }
 
 // A teammate's session has its ⋯ and right-click menu on their page, and pinned, on the boards. team-chats.js checks the
@@ -175,9 +176,8 @@ async function checkRemoteMenus(page) {
   await pin();
   // Pinned, each has a row on the boards: from All projects', View on board goes to its project's.
   await page.locator(".sidebar-head-label").click();
-  await page.getByText("All projects", { exact: true }).first().waitFor();
-  const pinned = (title) => page.locator(`.kanban .task-row[data-remote][data-title="${title}"]`);
-  await check(pinned("Review receipts"), false, ["View on board", "Open pull request", "Unpin"]);
+  await page.locator(".kanban .board-title", { hasText: "All projects" }).waitFor();
+  await check(withPr, false, ["View on board", "Open pull request"]);
   await closeMenu();
   await check(pinned("Review checkout"), true, ["View on board", "Unpin"]);
   await capture(page, "remote-menu");
@@ -278,6 +278,8 @@ async function caller(cloud, page, who) {
     const outgoingRows = thread.locator(".messages:visible .chat-message.outgoing");
     const next = await outgoingRows.count();
     const text = "/tool message_chat " + JSON.stringify({ id: agent, message });
+    // How long its chat is before: the same message sent again, its result's the new one's, never the last one's.
+    const before = (await page.evaluate((chat) => window.api.readChat(chat), id)).messages.length;
     await box.fill(text);
     await thread.locator(send + ":enabled").waitFor();
     await box.press("Enter");
@@ -318,7 +320,7 @@ async function caller(cloud, page, who) {
     const call = await until(async () => {
       const [state, { messages: log }] = await page.evaluate((chat) => Promise.all([window.api.getState(), window.api.readChat(chat)]), id);
       if (!answer) assert.equal(state.requests.length, 0, "no sender prompt for an allowed send or one's own chat");
-      if (!state.replying.length && log.at(-2)?.text === text && log.at(-1).finished) {
+      if (!state.replying.length && log.length >= before + 2 && log.at(-2)?.text === text && log.at(-1).finished) {
         return log.at(-1).parts.find((p) => p.type === "tool-message_chat");
       }
     }, "message_chat result");
@@ -361,7 +363,7 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   const before = db.chat_inbox.length;
   const canceled = await call("Do not send this.", "Reject", async (link, ask) => {
     await link.click();
-    await viewer.locator('.remote-task[data-title="Review checkout"] .main-tab[data-state="active"]', { hasText: "Agent 1" }).waitFor();
+    await viewer.locator('.remote-task[data-title="Review checkout"] .main-tab-item[data-place="Agent 1"] > .main-tab[data-state="active"]').waitFor();
     await row(viewer, "Coordinate receipts").click();
     await ask.locator(".chat-message-body:visible").waitFor();
     assert.equal(db.chat_inbox.length, before, "inspecting the destination leaves the decision open");
@@ -574,7 +576,7 @@ async function checkRemoteThinking({ db, realtime }, viewer) {
     db.messages.push({ ...reply, id: uuid(), chat_id: child, done: false });
   });
   await cube.waitFor({ state: "detached" });
-  await chat.getByRole("tab", { name: "Agent 1" }).click();
+  await chat.locator(`.main-tab-item[data-place="Agent 1"] .main-tab`).click();
   await cube.waitFor();
   realtime.writing(() => { shared.status = "ready"; });
   await cube.waitFor({ state: "detached" });
@@ -740,9 +742,9 @@ async function exercise(cloud) {
   await apps.get(owner).evaluate(({ BrowserWindow }, id) => BrowserWindow.getAllWindows()[0].webContents.send("chat:review", id), another.id);
   await until(() => queued(another).evaluate((el) => el === document.activeElement), "notification focusing its request");
   assert.equal(await host.locator(".chat-request:visible").count(), 2);
-  await host.locator(".main-tab", { hasText: "Agent 1" }).first().click();
+  await host.locator(`.main-tab-item[data-place="Agent 1"] .main-tab`).first().click();
   await queued(another).waitFor({ state: "hidden" });
-  await host.locator(".main-tab", { hasText: "Main agent" }).first().click();
+  await host.locator(`.main-tab-item[data-place="Main agent"] .main-tab`).first().click();
   await queued(another).waitFor();
   await host.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   assert.ok(!await queued(another).evaluate((el) => el === document.activeElement), "a notification only moves focus once");
@@ -764,7 +766,7 @@ async function exercise(cloud) {
   // Opened out, nothing under it and nothing saying so (Mathew's call, Dec 20: "just dont say these things"), as project-tasks.js has it.
   await until(async () => (await demoArrow(observer).getAttribute("aria-expanded")) === "true", "Demo opened");
   const demo = observer.locator(".tree .group", { has: observer.locator('.row-expand[aria-description="Demo"]') });
-  assert.equal(await demo.locator(".project-tasks > .row").count(), 0);
+  assert.equal(await demo.locator(".project-tasks .row").count(), 0);
   assert.equal(await demo.locator(".project-tasks").textContent(), "");
   await until(() => realtime.joined(teammate, "chat_inbox", "task_id=eq." + task), "third teammate subscribed");
   for (const request of [held, another, withdrawn]) {
@@ -818,10 +820,10 @@ async function exercise(cloud) {
   assert.ok(!db.messages.some((m) => m.inbox_id === another.id || m.inbox_id === withdrawn.id));
   console.log("ok   the team sees the attributed decline without the pending or revoked prompts");
   console.log("ok   retry preserves the draft and a notification opens the right request");
-  await viewer.locator(".remote-task").getByText("Agent 1", { exact: true }).first().click();
+  await viewer.locator('.remote-task .main-tab-item[data-place="Agent 1"] .main-tab').first().click();
   await checkRemoteMainClose(viewer, "Agent 1");
   const agentRequest = await send("Check refund totals.");
-  const tab = host.locator(".main-tab", { hasText: "Agent 1" }).first();
+  const tab = host.locator(`.main-tab-item[data-place="Agent 1"] .main-tab`).first();
   await tab.locator(dot).waitFor();
   assert.equal(await queued(agentRequest).count(), 0);
   await row(host, "Chat requests").click();
@@ -881,7 +883,7 @@ async function exercise(cloud) {
   await viewer.locator(".remote-task .messages:visible .message", { hasText: next.text }).locator('.message-sender[aria-label="Priya Shah"]').waitFor();
   await capture(viewer, "agent");
   assert.equal(held.status, "pending");
-  await host.locator(".main-tab", { hasText: "Agent 1" }).first().click();
+  await host.locator(`.main-tab-item[data-place="Agent 1"] .main-tab`).first().click();
   assert.equal(await host.locator(".chat-request.pending-request:visible").count(), 0);
   await declined(host, agentRequest);
   await row(host, "Chat requests").click();
@@ -889,13 +891,13 @@ async function exercise(cloud) {
   await row(host, "Chat requests").waitFor({ state: "hidden" });
   assert.equal(await draft.inputValue(), "Keep this local draft");
   await until(() => held.status === "declined", "decline");
-  await viewer.locator(".remote-task").getByText("Main agent", { exact: true }).first().click();
+  await viewer.locator('.remote-task .main-tab-item[data-place="Main agent"] .main-tab').first().click();
   await until(async () => (await viewer.getByText("Declined", { exact: true }).count()) === 2, "both declined statuses");
   assert.equal(await box.inputValue(), restored);
   await declined(observer, held);
   await declined(host, held);
   await capture(viewer, "declined");
-  await viewer.locator(".remote-task").getByText("Agent 1", { exact: true }).first().click();
+  await viewer.locator('.remote-task .main-tab-item[data-place="Agent 1"] .main-tab').first().click();
   assert.ok(!read(task).some((m) => m.inboxId === held.id || m.inboxId === next.id));
   console.log("ok   incoming Allow targets the selected agent and leaves previous requests in Ask");
 
@@ -909,8 +911,8 @@ async function exercise(cloud) {
   assert.equal(read(agent).filter((m) => m.inboxId === next.id).length, 1);
   assert.equal(db.chat_inbox.length, 7);
   assert.deepEqual(db.tasks.map((r) => r.id), [task], "a restored copy must not take over the original device’s route");
-  await openSession(host, "Review checkout");
-  await host.locator(".main-tab", { hasText: "Main agent" }).first().click();
+  await host.locator('.task-row[data-title="Review checkout"]:visible').first().click();
+  await host.locator(`.main-tab-item[data-place="Main agent"] .main-tab`).first().click();
   await declined(host, another);
   await declined(host, held);
   assert.equal(await host.locator(".main-tab " + dot).count(), 0);

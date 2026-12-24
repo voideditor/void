@@ -66,6 +66,29 @@ button:is(.tool-call-head, .tool-group-head),
   margin-left: -5px;
 }
 
+/*
+ * Why a chat's last reply failed, after "Interrupted: " (docs/design.md, Interrupted): all of it, however long, wrapped, to read,
+ * select and copy as an error popup's words are (up to 8 lines, then it scrolls), its ⚠ (13) in the middle of its first line.
+ */
+.interrupted-why {
+  min-width: 0;
+  max-height: calc(8 * var(--leading-md));
+  margin-block: -1.5px 1.5px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: auto;
+  user-select: text;
+}
+
+.tool-call-head:has(> .interrupted-why) {
+  align-items: flex-start;
+}
+
+.tool-call-head > .interrupted-icon:has(+ .interrupted-why) {
+  margin-top: calc((var(--leading-md) - 13px) / 2);
+}
+
 /* How a line's turn ended, after its words ("failed", "stopped"), as they are. */
 .tool-call-end {
   flex: none;
@@ -122,10 +145,10 @@ button:is(.tool-call-head, .tool-group-head),
 }
 
 .tool-thumbnail {
-  height: var(--control-sm);
-  border-radius: var(--radius-sm);
+  height: var(--thumbnail);
+  border-radius: var(--radius-md);
   cursor: zoom-in;
-  width: var(--control-sm);
+  width: var(--thumbnail);
   overflow: hidden;
   border: 1px solid var(--border);
   background: var(--bubble);

@@ -1,6 +1,7 @@
 import type { UIMessage } from "ai";
 import { existsSync } from "node:fs";
 import { taskStatus } from "../shared/kanban";
+import { lookup, sessionIdOf, tabsIn } from "../shared/sessions";
 import { isAside, isHiddenChat, type Team, type Thread, type ThreadHead, type ThreadInfo, type WorktreeStatus } from "../shared/types";
 import { ok, type Cloud } from "./account";
 import { installId } from "./analytics";
@@ -93,17 +94,14 @@ export function hostedHere(s: Session, thread: ThreadHead): boolean {
   return (!thread.creator || thread.creator.id === s.me.id) && (!thread.deviceId || thread.deviceId === installId());
 }
 
-/** A worktree and its branches can be archived without marking any chat archived: its worktree's, or (a branch's) its task's. */
-function inArchivedWorktree({ worktreePath: path }: ThreadHead, { archivedWorktrees, branches }: Layout): boolean {
-  const task = path ? branches[path] : undefined;
-  return !!path && (archivedWorktrees.includes(path) || (task !== undefined && archivedWorktrees.includes(task)));
+/** A worktree can be archived without marking a chat in it archived (one archived by its path, or before chats were). */
+function inArchivedWorktree({ worktreePath: path }: ThreadHead, { archivedWorktrees }: Layout): boolean {
+  return !!path && archivedWorktrees.includes(path);
 }
 
 export function availableWorktree(chat: ThreadHead, layout: Layout): boolean {
   const path = chat.worktreePath;
-  if (!path) return true;
-  const task = layout.branches[path];
-  return !inArchivedWorktree(chat, layout) && existsSync(path) && (!task || existsSync(task));
+  return !path || (!inArchivedWorktree(chat, layout) && existsSync(path));
 }
 
 /** Don't publish a deleted project's tasks into its replacement or wake them with a chat message. */
@@ -112,25 +110,18 @@ export function afterProjectCutoff({ root, repo }: LocalTask, active: string | n
   return cutoff === undefined || Math.min(root.createdAt, chat.createdAt) > cutoff;
 }
 
-/** This computer's shared tasks, grouped as its Kanban groups them (Kanban.tsx's kanbanTasks), in projects on GitHub. */
+/** This computer's shared tasks, grouped as its Kanban groups them (Kanban.tsx's rowsOf: by their links), in projects on GitHub. */
 export async function sharedTasks(threads: ThreadInfo[]) {
   const [layout, projects] = await Promise.all([store.layout(), gitHubProjects()]);
-  const { branches } = layout;
+  const byId = lookup(threads);
   return projects.flatMap(({ project, repo }) => {
     // A side chat is no task's, nor any of its chats (docs/design.md, A side chat); nor is an earlier version's review's (isHiddenChat).
-    // Nor an archived task's, its worktree archived: archived tasks stay off the team (docs/design.md, Team limits), so it's
-    // taken down as it's archived, and sent again as it's restored (the user's call, Dec 21, on one stuck on another copy's board).
+    // Nor an archived task's: archived tasks stay off the team (docs/design.md, Team limits), so it's taken down as it's
+    // archived, and sent again as it's restored (the user's call, Dec 21, on one stuck on another copy's board).
     const open = threads.filter((t) => t.projectId === project.id && !t.archivedAt && !inArchivedWorktree(t, layout) && !isAside(t) && !isHiddenChat(t));
-    const first = (worktree: string) => open.filter((t) => t.worktreePath === worktree).sort((a, b) => a.createdAt - b.createdAt).at(0);
-    // A task's first chat: alone without a worktree (Unassigned), else the oldest in a worktree that isn't a branch; its
-    // agents, its branches' first chats.
-    // A task with no worktree's agents link to its own chat (taskId): theirs, not tasks of their own.
-    const roots = open.filter((t) => t.visibility === "shared" && !t.taskId && (t.worktreePath === null || (!Object.hasOwn(branches, t.worktreePath) && first(t.worktreePath) === t)));
-    return roots.map((root) => {
-      const ofTask = Object.entries(branches).filter(([, task]) => task === root.worktreePath);
-      const linked = open.filter((t) => t.taskId === root.id);
-      return { root, project, repo, layout, agents: [...ofTask.flatMap(([branch]) => first(branch) ?? []), ...linked].sort((a, b) => a.createdAt - b.createdAt) };
-    });
+    // A session's own chat, and its tabs, by their links, wherever each works.
+    const roots = open.filter((t) => t.visibility === "shared" && sessionIdOf(t, byId) === t.id);
+    return roots.map((root) => ({ root, project, repo, layout, agents: tabsIn(open, root.id) }));
   });
 }
 
@@ -284,7 +275,7 @@ async function upload(s: Session, deps: Deps): Promise<void> {
   }
 }
 
-async function shareTeam(s: Session, tasks: LocalTask[], sends: ThreadHead[], snapshot: Omit<Upload, "plan">) {
+async function shareTeam(s: Session, tasks: LocalTask[], sends: ThreadHead[], snapshot: Omit<Upload, "plan" | "shared">) {
   const shared = new Set(tasks.flatMap(({ root, agents }) => [root.id, ...agents.map((a) => a.id)]));
   if (!sending) return;
   const plan = await checkTeamSync(s, snapshot.team, sends, { shared, signal: sending.signal });
@@ -294,7 +285,7 @@ async function shareTeam(s: Session, tasks: LocalTask[], sends: ThreadHead[], sn
     const chats = [task.root, ...task.agents].map((t) => asRead(t, snapshot));
     if (plan.seats && !chats.some((t) => t.pendingTeamSends?.some(({ id }) => plan.accepted.has(id)))) continue;
     if (limits.paused(s.me.id, task.root.id)) continue;
-    await tried(s.me.id, task.root.id, "couldn't share a task:", publish(s, task, { ...snapshot, plan }));
+    await tried(s.me.id, task.root.id, "couldn't share a task:", publish(s, task, { ...snapshot, plan, shared }));
   }
   checkSession();
   await acknowledgeSends(sends.filter((t) => !shared.has(t.id)), plan.accepted);
@@ -302,7 +293,8 @@ async function shareTeam(s: Session, tasks: LocalTask[], sends: ThreadHead[], sn
 
 /** A shared chat as a round sends it, read as the round starts: its rows, its version then, and (with sends waiting) it whole. */
 type Read = { version: number; rows: ReturnType<typeof messageRows>; whole: Thread | null };
-type Upload = { team: string; deps: Deps; replying: ReadonlySet<string>; read: ReadonlyMap<string, Read>; plan: SyncPlan };
+/** A team's round: `shared`, every chat of its shared tasks then, whichever task each is in now. */
+type Upload = { team: string; deps: Deps; replying: ReadonlySet<string>; read: ReadonlyMap<string, Read>; plan: SyncPlan; shared: ReadonlySet<string> };
 
 /** A chat's own fields as the round read it (its sends waiting then), else as listed. */
 const asRead = (chat: ThreadHead, { read }: Pick<Upload, "read">): ThreadHead => read.get(chat.id)?.whole ?? chat;
@@ -435,11 +427,14 @@ function memoriesUp(s: Session, team: string, id: string, root: ThreadHead): voi
     .catch((err: unknown) => console.error("couldn't move a session's memories to its team:", why(err)));
 }
 
-async function sendChats(client: Cloud, chats: ThreadInfo[], root: ThreadInfo, { deps, read, plan }: Upload) {
+async function sendChats(client: Cloud, chats: ThreadInfo[], root: ThreadInfo, { deps, read, plan, shared }: Upload) {
   const chatRows = chats.map((chat, i) => ({
     id: chat.id, task_id: root.id, conversation_id: chat.conversationId ?? null, kind: i === 0 ? ("manager" as const) : ("agent" as const), ordinal: i, title: chat.title, branch: branch(chat),
   }));
   const keptChats = await keptOf(sentChats, root.id, (from, to) => client.from("task_chats").select("id").eq("task_id", root.id).order("id").range(from, to));
+  // One that moved to another of these tasks (a tab dragged off, a session merged) is that one's now, its row its: upserted
+  // there with its new task, never deleted from here (after that, it'd be taken from there too).
+  for (const id of keptChats.keys()) if (shared.has(id) && !chats.some((chat) => chat.id === id)) keptChats.delete(id);
   // Ordinary batches omit via_chat (including before the migration). Mixed batches default it to false, not null.
   const upsert = (rows: ReturnType<typeof messageRows>) => client.from("messages").upsert(rows, { defaultToNull: false });
   // The batch that reaches the limit can contain messages on both sides of it. Only add

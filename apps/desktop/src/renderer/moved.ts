@@ -1,27 +1,24 @@
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
-import type { View } from "./shell";
 import { scrollQuietly, stopFollowing } from "./scroll";
 
 /**
- * Back to a board: the board where it was left scrolled (useBackScroll), the page's row revealed there, scrolled to only if
- * it's out of sight (the user's call, Dec 22). A task's agent tabs lead back to the same row as its Main tab.
+ * Back to a board: the board where it was left scrolled (useBackScroll), the `row` of the page left revealed there (none, if it's
+ * not on it), scrolled to only if it's out of sight (the user's call, Dec 22).
  */
-export function returnToBoard(view: View, task: string | undefined, open: () => void) {
+export function returnToBoard(row: string | null, open: () => void) {
   returnedAt = performance.now();
-  if (view.kind === "remote") return revealOnBoard(view.taskId, open);
-  if (view.kind === "bot") return revealOnBoard(view.botId, open);
-  if (view.kind === "person") return revealOnBoard(view.personId, open);
-  return task ? revealOnBoard(task, open) : open();
+  if (row) revealOnBoard(row, open);
+  else open();
 }
 
-/** Back to the page a session was opened from, a person's or a bot's: its list as it was left (useBackScroll), the session's row flashing there. */
-export function returnToList(session: string | undefined, open: () => void) {
+/** Back to a page that lists sessions, a person's or a bot's: its list as it was left (useBackScroll), the `row` of the session left lit there. */
+export function returnToList(row: string | null, open: () => void) {
   returnedAt = performance.now();
   open();
-  if (session) revealRow(`:is(.person-page, .bot-page) .task-row[data-key="${CSS.escape(session)}"]`);
+  if (row) revealRow(`:is(.person-page, .bot-page) .task-row[data-key="${CSS.escape(row)}"]`);
 }
 
-/** How long a row gone to is looked for, and how long it flashes: slowly, its blue held a moment, then fading over the rest. */
+/** How long a row gone to is looked for, and how long it's ringed: slowly, its ring held a moment, then fading over the rest. */
 const WATCH = 2000;
 const FLASH = 3200;
 
@@ -36,21 +33,24 @@ function rowOf(key: string): HTMLElement | null {
 const flashedAt = new WeakMap<HTMLElement, number>();
 
 /**
- * It there now: the view scrolled to it at once if it's out of it, and a film of --flash over it that fades away: a row's or
- * a message's on its ::before, behind its words, where its --hover is; a button with no fill of its own (a bot's Onboard me)
- * on `itself`. Null if it flashed just now.
+ * It there now: the view scrolled to it at once if it's out of it, and a ring round it, 2 of --accent (white in the dark),
+ * that fades slowly away, as what a link points at has (Lit, [data-linked]; the user's call, Dec 23: "universally remove the
+ * blue fadeout thing it should just be a white ring type thing that slowly fades instead"): a row's or a message's inside its
+ * ::before, where its --hover is, which its box would clip outside; a button's round it (`itself`, a bot's Onboard me). Its
+ * fill, words and outline as they were. Null if it rang just now.
  */
 export function flash(el: HTMLElement, on: "::before" | "itself" = "::before"): Animation | null {
   const now = performance.now();
   if (now - (flashedAt.get(el) ?? -Infinity) < 300) return null;
   flashedAt.set(el, now);
   el.scrollIntoView({ block: "nearest", behavior: "instant" });
-  const color = getComputedStyle(el).getPropertyValue("--flash").trim();
+  const color = getComputedStyle(el).getPropertyValue("--accent").trim();
+  const ring = (c: string) => `${on === "itself" ? "" : "inset "}0 0 0 2px ${c}`;
   return el.animate(
     [
-      { backgroundColor: color, offset: 0 },
-      { backgroundColor: color, offset: 0.2 },
-      { backgroundColor: "transparent", offset: 1 },
+      { boxShadow: ring(color), offset: 0 },
+      { boxShadow: ring(color), offset: 0.2 },
+      { boxShadow: ring("transparent"), offset: 1 },
     ],
     { duration: FLASH, easing: "ease-out", pseudoElement: on === "itself" ? null : on },
   );
@@ -67,7 +67,7 @@ export function whenDrawn(selector: string, show: (el: HTMLElement) => void): vo
   requestAnimationFrame(look);
 }
 
-/** A row (`selector`) of a list other than a board's (the Background tab's, come back to from its page): scrolled to and flashing, once it's drawn. */
+/** A row (`selector`) of a list other than a board's (a person's or a bot's page's, the Background tab's), come back to: scrolled to and flashing, once it's drawn. */
 export const revealRow = (selector: string): void => whenDrawn(selector, flash);
 
 /** How far under its chat's top a message gone to that's too tall for the middle is put, as far as a fade's clear of (styles.css). */
@@ -76,7 +76,7 @@ const CLEAR = 24;
 /**
  * A chat's message ⌘K found (docs/design.md, Search chats), once its chat's shown and it's drawn (a long chat's far up are
  * drawn just after the rest): its chat no longer kept at its bottom, the message in the chat's middle (taller than half of it,
- * its top CLEAR under the chat's), at once, and a film of --flash over it that fades, as over a moved row: a user's, over its
+ * its top CLEAR under the chat's), at once, and a ring round it that fades slowly, as round a row gone to: a user's, round its
  * bubble.
  */
 export function revealMessage(id: string): void {
@@ -131,9 +131,8 @@ const told = () => {
 };
 
 /**
- * Its board opened (`open`) to show the task `key`'s row: the board opens its group if it's folded and lets it through its
- * filter (useRevealing). The visible row flashes blue (Rows gone to), not ringed as a link into Settings is
- * (the user's call, Dec 22: "for board we should do blue pang"), scrolled to only if it's out of sight (flash).
+ * Its board opened (`open`) to show the row with `key`: the board opens what it's in (useRevealing). The visible row flashes
+ * (Rows gone to), scrolled to only if it's out of sight (flash).
  */
 export function revealOnBoard(key: string, open: () => void): void {
   revealing = key;
@@ -155,7 +154,7 @@ export function revealOnBoard(key: string, open: () => void): void {
   requestAnimationFrame(look);
 }
 
-/** The task a board's to show (revealOnBoard), till it's shown. */
+/** What a board's to show (revealOnBoard), by its key, till it's shown. */
 export const useRevealing = (): string | null =>
   useSyncExternalStore(
     (changed) => {

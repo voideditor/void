@@ -6,6 +6,7 @@ import { BOARD_GROUPS, type BoardGroup, type WorkState } from "../shared/kanban"
 import type { ConnectMethod, ModelOption, Pane } from "../shared/types";
 import type { Tokens } from "./agent/loop";
 import type { Handlers } from "./ipc";
+import type { ReplyOutcome } from "./replies";
 import { readJson, writeJson } from "./store";
 
 /** The PostHog project's (US Cloud). It's public: it can only send events. */
@@ -72,7 +73,9 @@ export function modelOf(option: Pick<ModelOption, "id" | "provider">): { provide
 }
 
 /** A reply's reply_finished: its model, how it ended, its steps and seconds, and (a provider's model's) its input tokens, of those read from its cache and written to it. */
-export function trackReply(option: ModelOption, { outcome, steps, began, used }: { outcome: Events["reply_finished"]["outcome"]; steps: number; began: number; used: Tokens | undefined }): void {
+export function trackReply(option: ModelOption, { outcome: how, steps, began, used }: { outcome: ReplyOutcome; steps: number; began: number; used: Tokens | undefined }): void {
+  // One the connection cut off counts as failed, as it did before it could go on by itself.
+  const outcome = how === "offline" ? "error" : how;
   const cache = used && { input_tokens: used.input, cache_read_tokens: used.cacheRead, cache_write_tokens: used.cacheWrite };
   track("reply_finished", { ...modelOf(option), outcome, steps, seconds: Math.round((Date.now() - began) / 1000), ...cache });
 }

@@ -29,37 +29,34 @@ export function useSessionRows({ state, projects, statuses, actions, from }: Lis
   const [renaming, setRenaming] = useState<string | null>(null);
   const selection = useSelection();
   const confirm = useConfirm();
-  const context: Omit<MenuContext, "rename"> = { state, projects, statuses, actions, openIn: useOpenIn() };
+  const context: MenuContext = { state, projects, statuses, actions, openIn: useOpenIn(), rename: setRenaming };
   const drawer = (drawn: Row[]) => {
     const keys = [...new Set(drawn.map((r) => r.key))];
     const picked = drawn.filter((r, i) => selection.selected.has(r.key) && drawn.findIndex((d) => d.key === r.key) === i);
-    const many = picked.length > 1 ? manyMenuOf(picked, { ...context, rename: () => {} }, confirm) : null;
+    const many = picked.length > 1 ? manyMenuOf(picked, context, confirm) : null;
     const mine = (row: Row) => row.kind === "local" && ownsSession(row.chat, state.accountId);
     // A row's group changed: one of several picked, all of them (yours); else its own.
     const relabelled = (row: Row) => (many && selection.selected.has(row.key) ? picked : [row]).flatMap((r) => (r.kind === "local" && mine(r) ? [r.chat.id] : []));
-    return (row: Row) => {
-      const own: MenuContext = { ...context, rename: () => setRenaming(row.key) };
-      return (
-        <TaskRow
-          key={row.key}
-          row={row}
-          // One of several picked: what's done to them all; else its own.
-          menu={many && selection.selected.has(row.key) ? many : menuOf(row, own, from)}
-          renaming={renaming === row.key}
-          selected={selection.selected.has(row.key)}
-          onRenamed={(title) => {
-            setRenaming(null);
-            renameThread(row.key, title);
-          }}
-          onOpen={(e) => {
-            if (e && selection.pick(keys, row.key, e)) return;
-            openRow(row, own);
-          }}
-          {...rowDetails(row, own)}
-          relabel={mine(row) ? { labels: labelsOf(state), onChange: (id) => setLabel(relabelled(row), id) } : undefined}
-        />
-      );
-    };
+    return (row: Row) => (
+      <TaskRow
+        key={row.key}
+        row={row}
+        // One of several picked: what's done to them all; else its own.
+        menu={many && selection.selected.has(row.key) ? many : menuOf(row, context, from)}
+        renaming={renaming === row.key}
+        selected={selection.selected.has(row.key)}
+        onRenamed={(title) => {
+          setRenaming(null);
+          renameThread(row.key, title);
+        }}
+        onOpen={(e) => {
+          if (e && selection.pick(keys, row.key, e)) return;
+          openRow(row, context);
+        }}
+        {...rowDetails(row, context)}
+        relabel={mine(row) ? { labels: labelsOf(state), onChange: (id) => setLabel(relabelled(row), id) } : undefined}
+      />
+    );
   };
   return { drawer, letGo: selection.letGo };
 }

@@ -106,10 +106,12 @@ const firstLine = (m) => m.text.split("\n")[0];
   const turnOver = (had, what) => until(async () => saved().messages.length >= had + 2 && saved().messages.at(-1).role === "assistant" && !(await replying()), what);
 
   // ---- one that fails on its own, the chat idle: its report starts its turn, its exit code and the end of what it printed
-  await send(background("sleep 1; echo first; echo bg-done; exit 3"));
+  // Named for its program, not for a word of the one it sets a variable from ("Ran -d in the background").
+  const failing = "D=$(echo -d); sleep 1; echo first; echo bg-done; exit 3";
+  await send(background(failing));
   await reported(1, "the failed command's report, answered");
   let report = reports()[0];
-  check(firstLine(report) === '[agent report] Background command "sleep 1; echo first; echo bg-done; exit 3" failed (exit code 3)', "a command that fails on its own: its report says so, with its exit code", firstLine(report));
+  check(firstLine(report) === `[agent report] Background command "${failing}" failed (exit code 3)`, "a command that fails on its own: its report says so, with its exit code", firstLine(report));
   check(report.text.includes("- Its id: bg-1") && report.text.includes("The end of its output:\n\n```\nfirst\nbg-done\n```"), "then its id, and the end of what it printed", report.text);
   check(same(kinds(saved().messages), ["message", "reply", "report", "reply"]) && saved().messages[3].text.includes("> [agent report] Background command"), "which starts the chat's turn, the chat idle", kinds(saved().messages));
   const fold = page.locator(".messages:not([hidden]) .agent-report").last();
@@ -119,7 +121,7 @@ const firstLine = (m) => m.text.split("\n")[0];
   const end = await fold.locator(".tool-call-end").textContent().catch(() => "");
   await fold.locator(".tool-call-head").click();
   const opened = await fold.locator(".agent-report-body").innerText().catch(() => "");
-  check(title === "Ran sleep in the background" && end === "failed, exit code 3" && opened.includes("sleep 1; echo first; echo bg-done; exit 3") && opened.includes("first\nbg-done"), "in the chat, the program opens to the command and what it printed", { title, end, opened });
+  check(title === "Ran sleep in the background" && end === "failed, exit code 3" && opened.includes(failing) && opened.includes("first\nbg-done"), "in the chat, the program opens to the command and what it printed", { title, end, opened });
   await fold.locator(".tool-call-head").click();
 
   // ---- a report that comes while the reply waits on a question waits too: answered on its card's line, the reply goes on with

@@ -174,10 +174,11 @@ function WorktreePicker({ target, project, onPick }: { target: Target; project: 
       onOpenChange={onOpenChange}
       onWarm={onWarm}
       options={[
+        // Each worktree, those the app made off it (its tabs' branches) under it.
         ...worktrees.flatMap((w) =>
-          w.task
+          w.from
             ? []
-            : [{ value: w.path, label: w.label, icon: <GitBranch size={14} /> }, ...worktrees.filter((b) => b.task === w.path).map((b) => ({ value: b.path, label: b.label, icon: <CornerDownRight size={14} /> }))],
+            : [{ value: w.path, label: w.label, icon: <GitBranch size={14} /> }, ...worktrees.filter((b) => b.from === w.path).map((b) => ({ value: b.path, label: b.label, icon: <CornerDownRight size={14} /> }))],
         ),
         // A new worktree, named by the branch it comes off (its project's own checkout's, the default one as a rule); with no
         // folder to make one in, none.

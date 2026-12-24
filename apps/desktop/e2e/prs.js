@@ -155,6 +155,8 @@ const answer = (stdin) => {
   if (cmd === "auth" && sub === "token") return process.stdout.write("gho_standin\\n");
   if (cmd === "pr" && sub === "list") return process.stdout.write(JSON.stringify(data.list));
   if (cmd === "pr" && (sub === "view" || sub === "diff")) {
+    // GitHub slow to answer, while this file's there.
+    if (fs.existsSync(process.env.FAKE_GH_DATA + ".slow")) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 900);
     const found = data.prs[args[2]];
     if (!found) fail("GraphQL: Could not resolve to a PullRequest with the number of " + args[2] + ".");
     if (sub === "diff") return process.stdout.write(found.diff);
@@ -166,7 +168,9 @@ const answer = (stdin) => {
       fs.writeFileSync(process.env.FAKE_GH_POSTED, JSON.stringify({ route, body: JSON.parse(stdin) }));
       return process.stdout.write("{}");
     }
-    const number = /pulls\\/(\\d+)\\/comments/.exec(route)[1];
+    // GitHub's answer once agents have spent the hour's REST requests (Dec 24): a pull request's page needs none of them.
+    if (!args.includes("graphql")) fail("gh: API rate limit exceeded for user ID 1. If you reach out to GitHub Support for help, please include the request ID 1. (HTTP 403)");
+    const number = args.find((a) => a.startsWith("number=")).slice("number=".length);
     return process.stdout.write(data.prs[number].lines.map((l) => JSON.stringify(l)).join("\\n"));
   }
   fail("unknown command: " + args.join(" "));
@@ -604,13 +608,11 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await page.locator(".side-tabs .side-tab", { hasText: "Changes" }).locator(".side-tab-main").click();
   await until(async () => (await shownSideTab()) === "Changes");
   check(
-    JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR 7", "CI"]) && (await shownSideTab()) === "Changes" && (await page.locator('.side-body .review-bar button[aria-label="Changes shown"] .pill-label').innerText()) === "Uncommitted",
-    "clicking a tab shows it: Changes again, what's changed since the latest commit shown",
+    JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR 7", "CI"]) && (await shownSideTab()) === "Changes" && (await page.locator('.side-body .review-bar button[aria-label="Changes shown"] .pill-label').innerText()) === "All changes",
+    "clicking a tab shows it: Changes again, all of the branch's since it was made shown",
     await sideTabs(),
   );
-  // Changes' lines take no comment: pointed at, no + (Add a comment). All changes, the branch's (none's uncommitted).
-  await page.locator('.side .review-bar button[aria-label="Changes shown"]').click();
-  await page.locator(".menu .menu-item", { hasText: "All changes" }).click();
+  // Changes' lines take no comment: pointed at, no + (Add a comment). All changes, the branch's (none's uncommitted), shown.
   const changedLine = page.locator(".side .review .changes tr.diff-line").first();
   await changedLine.locator("td.diff-code").hover();
   check(
@@ -655,8 +657,11 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await notOne.waitFor({ timeout: 5000 }).catch(() => {});
   const why = await notOne.locator(".error-popup-message").innerText({ timeout: 1000 }).catch(() => null);
   check(why === "That isn’t a pull request: give its number or its URL.", "something that isn't one says so, in a popup", why);
+  fs.writeFileSync(`${GH_DATA}.slow`, "");
   await page.fill(".pr-choose-input", "#5");
   await page.press(".pr-choose-input", "Enter");
+  check(await until(() => page.locator(".pr-choose-field > .spin").isVisible()), "GitHub slow to answer: a spinner in the field");
+  fs.rmSync(`${GH_DATA}.slow`);
   await page.locator(".pr-title", { hasText: "Other work" }).waitFor();
   check((await shownSideTab()) === "PR 5", "a number opens that pull request, its tab named for it", await shownSideTab());
   check(ghCalls().some((c) => c.args.join(" ") === "pr view 5 --json url" && fs.realpathSync(c.cwd) === fs.realpathSync(REPO)), "found by number in the project's repository");
@@ -674,7 +679,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await page.locator(".side").waitFor();
   check(JSON.stringify(await sideTabs()) === '["New tab"]', "the side panel button opens it on a new tab", await sideTabs());
 
-  // ---- Settings › Internal prompts: what titles a new chat (the user's call, Dec 22: "1-4 plain words"),
+  // ---- Settings › Internal prompts: what titles a new chat (the user's call, Dec 22: "make it 1-3"),
   // then the read-only System prompt.
   await page.locator(".sidebar .row-main", { hasText: "Settings" }).click();
   await page.locator(".settings-nav-item", { hasText: "Internal prompts" }).click();
@@ -684,7 +689,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   const systemPrompt = page.locator('.internal-prompt[data-prompt="system-prompt"]');
   await systemPrompt.locator(".internal-prompt-trigger").click();
   const promptNames = await page.locator(".internal-prompt-name").allInnerTexts();
-  check(same(promptNames, ["Chat title", "System prompt"]) && titleText.includes("one to four plain words"), "Internal prompts shows the Chat title prompt (one to four words), then the System prompt", { promptNames, titleText });
+  check(same(promptNames, ["Chat title", "System prompt"]) && titleText.includes("one to three plain words"), "Internal prompts shows the Chat title prompt (one to three words), then the System prompt", { promptNames, titleText });
   const promptText = systemPrompt.locator(".internal-prompt-text");
   check(
     (await promptText.inputValue()).length > 0 &&

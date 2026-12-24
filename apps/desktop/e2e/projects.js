@@ -138,7 +138,7 @@ const threads = () =>
   const shown = () =>
     page.evaluate(() => ({
       title: document.querySelector(".page-title .bar-title")?.textContent ?? null,
-      tab: document.querySelector(".main-header .main-tab-item.selected .label")?.textContent ?? null,
+      tab: document.querySelector(`.main-header .main-tab-item.selected`)?.dataset.place ?? null,
       back: document.querySelector(".page-title .crumb")?.textContent ?? null,
     }));
   const titled = (title) => page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t, title, { timeout: 15000 });
@@ -299,7 +299,7 @@ const threads = () =>
   const nav = await page.locator(".settings-nav-item").evaluateAll((items) => items.map((el) => `${el.textContent}${el.querySelector("svg") ? " +icon" : ""}`));
   check(
     // Each its icon, then its name (the redesign's, Dec 20).
-    same(nav, ["Account", "Team", "New projects", "Providers", "Toggles", "Internal prompts", "Closed chats", "Archived worktrees", "Plugins", "About"].map((name) => `${name} +icon`)),
+    same(nav, ["Account", "Team", "New projects", "Providers", "Toggles", "Internal prompts", "Archived sessions", "Archived sidebar items", "Plugins", "About"].map((name) => `${name} +icon`)),
     "The app's Settings sidebar lists Team before New projects, with no duplicate project list",
     nav,
   );

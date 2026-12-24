@@ -6,6 +6,8 @@ import { showError } from "./ui/ErrorPopups";
 /** Clipboard images use PNG, including when the thumbnail is a cropped WebP or JPEG. */
 async function asPng(url: string): Promise<Blob> {
   const image = new Image();
+  // A saved chat's comes from an address of its own (main/chatImages.ts): asked for so, its pixels can be read.
+  image.crossOrigin = "anonymous";
   image.src = url;
   await image.decode();
   const canvas = new OffscreenCanvas(image.naturalWidth, image.naturalHeight);

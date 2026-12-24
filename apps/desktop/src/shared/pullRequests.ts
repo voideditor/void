@@ -13,8 +13,8 @@ export interface WorktreeStatus {
   added: number;
   removed: number;
   /**
-   * Its branch's lines since it left its base branch (its task's, or the default one), committed or not: what the Changes
-   * tab's All changes shows. Nothing counts them on screen: what's shown counts from the latest commit (added, removed).
+   * Its lines since its work started, committed or not (docs/design.md, Line counts: main/status.ts startOf): what the Changes
+   * tab's All changes shows, and what every count of it on screen says (its tab, its task's row, New tab's Changes).
    */
   total: { added: number; removed: number };
   merge: MergeState;

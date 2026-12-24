@@ -238,8 +238,8 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   const [group, openIn, rename] = [await entryAt("Group"), await entryAt("Open in"), await entryAt("Rename")];
   /** Open in's submenu open (its editors, then Finder, always there). */
   const openInShown = () => page.waitForFunction(() => document.querySelectorAll('[role="menu"]').length === 2 && document.querySelectorAll('[role="menu"]')[1].textContent.includes("Finder"));
-  /** Group's submenu open (No group, always there). */
-  const groupShown = () => page.waitForFunction(() => document.querySelectorAll('[role="menu"]').length === 2 && document.querySelectorAll('[role="menu"]')[1].textContent.includes("No group"));
+  /** Group's submenu open (its picker, always there). */
+  const groupShown = () => page.waitForFunction(() => document.querySelectorAll('[role="menu"]').length === 2 && !!document.querySelectorAll('[role="menu"]')[1].querySelector(".group-picker"));
   await page.mouse.move(group.x, group.y);
   await groupShown();
   let t0 = await watchLit();
@@ -258,14 +258,14 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await groupShown();
   const groupMenu = await page.getByRole("menu").nth(1).boundingBox();
   const right = groupMenu.x > group.x;
-  // 40 down: over Archive on the way, then in the submenu (No group, a line, then its New group… field).
+  // 40 down: over Archive on the way, then in the submenu (None, the groups, then New).
   const into = { x: right ? groupMenu.x + 24 : groupMenu.x + groupMenu.width - 24, y: group.y + 40 };
   t0 = await watchLit();
   await page.mouse.move(into.x, into.y, { steps: 10 });
   await sleep(150);
   const across = (await litSince(t0)).map((l) => l.label);
-  const still = await page.getByRole("menu").nth(1).textContent().catch(() => "");
-  check(!across.includes("Archive") && (await menus()) === 2 && still.includes("No group"), "heading across to Group's submenu over Archive: Archive stays dark, the submenu open, the pointer in it", { across, still });
+  const still = await page.getByRole("menu").nth(1).locator(".group-picker").count().catch(() => 0);
+  check(!across.includes("Archive") && (await menus()) === 2 && still === 1, "heading across to Group's submenu over Archive: Archive stays dark, the submenu open, the pointer in it", { across, still });
   await page.mouse.move(rename.x, rename.y, { steps: 4 });
   await page.waitForFunction(() => document.querySelectorAll('[role="menu"]').length === 1);
   await page.mouse.move(700, 400);
@@ -487,11 +487,15 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
     const popup = page.locator(".menu").first();
     await popup.waitFor();
     const m = await popup.boundingBox();
+    // A group picker's first look (the blank tag).
+    const looks = popup.locator(".group-look");
+    const look = (await looks.count()) ? await looks.first().boundingBox() : null;
     await page.keyboard.press("Escape");
     await popup.waitFor({ state: "detached" });
+    if (look && Math.abs(b.x - look.x) <= 1) return "under";
     if (Math.abs(b.x + b.width - (m.x + m.width)) <= 1) return "end";
     if (Math.abs(b.x - m.x) <= 1) return "start";
-    return { button: b, menu: m };
+    return { button: b, menu: m, look };
   };
   const rowEdges = {
     "a task's ⋯": await edgeOf(task("Jot it down").getByRole("button", { name: "More" }), task("Jot it down")),
@@ -517,15 +521,18 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
       "Projects' +": "end",
       "a project's ⋯": "end",
       "the board's ⋯": "end",
-      // At the row's right end, over its time.
+      "the board's filter": "end",
+      // At the row's right end, over its status.
       "a task's ⋯": "end",
-      "a task's group on its row": "end",
-      // At its card's right end.
+      // At the row's start, before its title (the user's call, Dec 23), its picker's first look (the blank tag) right under it
+      // (the user's call, Dec 23: "the none tag is fully haligned with the tag buton").
+      "a task's group on its row": "under",
+      // At its right end too, as a task's.
       "a bot's ⋯": "end",
       // At the box's left.
       "the box's worktree": "start",
     }),
-    "every menu lines up with its button: its right edge for one at the right of what it's in, its left for one at the left",
+    "every menu lines up with its button: its right edge for one at the right of what it's in, its left for one at the left (a group picker's first look under its tag)",
     edges,
   );
 

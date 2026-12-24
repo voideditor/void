@@ -48,6 +48,8 @@ async function canWake(thread: Thread, from?: Sender): Promise<boolean> {
     if (from) throw new Error("This chat is no longer available.");
     return false;
   }
+  // Cut off by a lost connection, it has what comes meanwhile as it goes on (backOnline.ts), not a turn that'd fail as the last did.
+  if (thread.failed?.offline && !from) return false;
   return !going(thread.id)?.stopped && (!thread.stopped || (!!from && thread.stopped.by === "parent"));
 }
 

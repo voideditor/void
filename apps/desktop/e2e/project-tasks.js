@@ -1,5 +1,6 @@
 // A project's tasks in the sidebar (docs/design.md, The sidebar): its arrow right after its name opens it out; all my
-// sessions under it, in its board's order, newest written to first (a dot, or none, before the title); ten
+// sessions under it, in its board's order, newest written to first (its group's room before the title, a dot or none at its
+// end, where its ⋯ shows when it's pointed at; Repeats' its icon); ten
 // at a time, See more for ten more; a task's ⋯ while it's pointed at, its board row's menu (View on board first: its board,
 // its row shown there; then Mark as unread, Rename, Group, Archive, Delete…); clicked, its page, its row marked (the
 // project's not, while it's open); one shown from elsewhere past the ten, the list goes as far as it, scrolled to it; one
@@ -98,7 +99,7 @@ const launch = async () => {
   /** The project's tasks as listed: each its mark (its group's icon, a dot, or none) and title, * on the one marked. */
   const listed = () =>
     page.evaluate(() =>
-      [...document.querySelectorAll(".project-tasks > .row:not(.see-more)")].map((r) => {
+      [...document.querySelectorAll(".project-tasks .row:not(.see-more)")].map((r) => {
         const icon = r.querySelector(".row-mark .state-icon")?.dataset.state;
         const dot = r.querySelector(".row-mark .activity-dot")?.dataset.activity;
         return `${r.classList.contains("selected") ? "*" : ""}${icon ?? (dot ? `dot:${dot}` : "-")} ${r.querySelector(".label").textContent}`;
@@ -163,23 +164,25 @@ const launch = async () => {
     "an empty project, opened from the keyboard: nothing under it, no line saying so", { closed, ...none });
   await toggle.click();
 
-  // A session keeps its title and status in place as the menu appears in a dedicated slot.
-  const listRow = page.locator('.project-tasks > .row[data-title="Started two"]');
+  // A session keeps its title in place, its group's room (14) left of it, its status at its end, where its ⋯ takes its place
+  // when it's pointed at (the user's call, Dec 23: the tag "on the left of its title", the dot "at the row's rightmost side").
+  const listRow = page.locator('.project-tasks .row[data-title="Started two"]');
   const rowLook = () =>
     listRow.evaluate((row) => {
       const r = (el) => el.getBoundingClientRect();
       const title = r(row.querySelector(".row-main > .label"));
       const end = row.querySelector(".row-end");
-      const mark = row.querySelector(".row-mark");
+      const lead = row.querySelector(".row-main > .row-mark");
+      const status = end.querySelector(":scope > .row-mark");
       const more = end.querySelector(".row-buttons");
       return {
         aligned: [...row.parentElement.querySelectorAll(".row-main > .label")].every((label) => r(label).left === title.left),
         end: Math.round(r(row).right - r(end).right),
-        status: getComputedStyle(mark).visibility,
+        status: getComputedStyle(status).visibility,
         more: getComputedStyle(more).visibility,
-        separate: r(mark).width === 14 && r(mark).right < title.left && title.right <= r(end).left && r(end).width === 24,
+        separate: r(lead).width === 14 && r(lead).right < title.left && title.right <= r(end).left && r(end).width === 24,
         titleWidth: title.width,
-        statusLeft: r(mark).left,
+        leadLeft: r(lead).left,
       };
     });
   const atRest = await rowLook();
@@ -188,26 +191,26 @@ const launch = async () => {
   await page.mouse.move(700, 400);
   check(
     atRest.aligned && atRest.end === 4 && atRest.separate && atRest.status === "visible" && atRest.more === "hidden" &&
-      same(pointed, { ...atRest, more: "visible" }) && !(await listRow.locator(".avatar").count()),
-    "the status stays left of aligned titles, with no avatar, when ⋯ appears on the right",
+      same(pointed, { ...atRest, status: "hidden", more: "visible" }) && !(await listRow.locator(".avatar").count()),
+    "a session's group's room left of aligned titles, its status at its end, its ⋯ there in its place when it's pointed at, no avatar",
     { atRest, pointed },
   );
   // The session shown, the pointer away: no ⋯ (the user's call, Dec 22: "for the left sidebar row that's currently selected, i
   // dont want ... to be foreced to be there. only do it on hover like everyting else"; Mathew's, Dec 20, had it there), its
-  // status still at its start (Andrew's, Dec 21: "I want status on the left side").
-  const shownRow = page.locator('.project-tasks > .row[data-title="Started three"]');
+  // status at its end.
+  const shownRow = page.locator('.project-tasks .row[data-title="Started three"]');
   await shownRow.locator(".row-main").click();
   await page.mouse.move(700, 400);
   const endLook = () => shownRow.evaluate((row) => ({
     selected: row.classList.contains("selected"),
-    status: getComputedStyle(row.querySelector(".row-main > .row-mark")).visibility,
+    status: getComputedStyle(row.querySelector(".row-end > .row-mark")).visibility,
     more: getComputedStyle(row.querySelector(".row-end > .row-buttons")).visibility,
   }));
   const shownEnd = await until(async () => {
     const got = await endLook();
     return got.selected && got.status === "visible" && got.more === "hidden" ? got : null;
   }, 3000);
-  check(!!shownEnd, "the session shown, the pointer away: no ⋯, its status still left of its title", shownEnd ?? (await endLook()));
+  check(!!shownEnd, "the session shown, the pointer away: no ⋯, its status at its end", shownEnd ?? (await endLook()));
   // Back to its board, no session shown, as the checks after this have it.
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban").waitFor();
@@ -264,15 +267,15 @@ const launch = async () => {
       side: [...document.querySelectorAll(".project-tasks .row")].find((r) => r.querySelector(".label")?.textContent === t)?.querySelector(".activity-dot")?.dataset.activity ?? null,
       board: document.querySelector(`.kanban .card-session[data-title="${t}"] .activity-dot`)?.dataset.activity ?? null,
     }), title);
-  // Its dot on my card each frame meanwhile (docs/design.md, State icon): its opacity, and what its place draws fading out
-  // (data-icon-was, its ::before's opacity).
+  // Its board row's dot each frame meanwhile (docs/design.md, State icon): its opacity, and anything its place draws besides
+  // (none: nothing fades out).
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.evaluate(() => {
     const frames = (window.__dotFrames = []);
     const tick = () => {
       const slot = document.querySelector('.kanban .card-session[data-title="Started one"] .card-state');
       const dot = slot?.querySelector(".activity-dot");
-      frames.push({ dot: dot ? Number(getComputedStyle(dot).opacity) : null, was: slot?.dataset.iconWas ?? null, ghost: slot ? Number(getComputedStyle(slot, "::before").opacity) : null });
+      frames.push({ dot: dot ? Number(getComputedStyle(dot).opacity) : null, drawn: slot ? slot.childElementCount : null, before: slot ? getComputedStyle(slot, "::before").content : null });
       if (frames.length < 1200 && !window.__dotDone) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -289,15 +292,16 @@ const launch = async () => {
     const got = await dots("Started one");
     return got.side === null && got.board === null ? got : null;
   }, 3000);
-  check(!!unread && again.labels[2] === "Mark as read" && !!read, "Mark as unread: its blue dot in the sidebar and on its board; its menu then Mark as read, which takes it off", { unread, again: again.labels, read: read ?? (await dots("Started one")) });
-  // Faint its first frame, then more; gone, still drawn fading out (its place's ::before), then let go: never a pop either way.
-  await sleep(500);
+  check(!!unread && again.labels[1] === "Mark as read" && !!read, "Mark as unread: its blue dot in the sidebar and on its board; its menu then Mark as read, which takes it off", { unread, again: again.labels, read: read ?? (await dots("Started one")) });
+  // Full its first frame, and gone the frame it's read, nothing fading out after it (the user's call, Dec 23: "the fadein and
+  // out effect of the status dot things is stupid it should immediately appear").
+  await sleep(300);
   const dotFrames = await page.evaluate(() => ((window.__dotDone = true), window.__dotFrames));
   const lit = dotFrames.filter((f) => f.dot !== null);
   const unlit = dotFrames.slice(dotFrames.findLastIndex((f) => f.dot !== null) + 1);
-  const fadedIn = lit.length > 0 && lit[0].dot < 0.5 && lit.some((f) => f.dot > 0.05 && f.dot < 0.95);
-  const fadedOut = unlit[0]?.was === "new" && unlit[0].ghost > 0.5 && unlit.some((f) => f.was === "new" && f.ghost > 0.05 && f.ghost < 0.95);
-  check(fadedIn && fadedOut && unlit.at(-1)?.was === null, "its dot fades in as it's marked unread and out as it's read, never popping; its place let go once faded", { first: lit[0], unlit: unlit.slice(0, 3), last: unlit.at(-1), frames: dotFrames.length });
+  const atOnce = lit.length > 0 && lit.every((f) => f.dot === 1);
+  const goneAtOnce = unlit.length > 0 && unlit.every((f) => f.drawn === 0 && (f.before === "none" || f.before === "normal"));
+  check(atOnce && goneAtOnce, "its dot there at once as it's marked unread, full from its first frame, and gone at once as it's read, nothing fading", { first: lit[0], unlit: unlit.slice(0, 3), frames: dotFrames.length });
 
   // ---- View on board, from a task's page: its board, its line (older than its card's three) on it, flashing blue, no ring (the
   // user's call, Dec 22: "for board we should do blue pang")
@@ -356,7 +360,7 @@ const launch = async () => {
     await box.press("Enter");
     await page.locator(".messages:not([hidden]) .message-text", { hasText: text }).waitFor();
     const open = (await toggle.getAttribute("aria-expanded")) === "true";
-    check(open && (await arrow().getAttribute("aria-expanded")) === "false" && (await empty.locator(".project-tasks > .row.selected:only-child").count()) === 1,
+    check(open && (await arrow().getAttribute("aria-expanded")) === "false" && (await empty.locator(".project-tasks > .session-rows:only-child > .row.selected:only-child").count()) === 1,
       `${text}: sending opens only the session's project and selects its row`, await listed());
     if (open) await toggle.click();
   }
@@ -375,7 +379,7 @@ const launch = async () => {
       const row = document.querySelector(".project-tasks .row.selected");
       const tree = document.querySelector(".tree").getBoundingClientRect();
       const box = row?.getBoundingClientRect();
-      return { rows: document.querySelectorAll(".project-tasks > .row:not(.see-more)").length, marked: row?.querySelector(".label").textContent ?? null, inView: !!box && box.top >= tree.top && box.bottom <= tree.bottom };
+      return { rows: document.querySelectorAll(".project-tasks .row:not(.see-more)").length, marked: row?.querySelector(".label").textContent ?? null, inView: !!box && box.top >= tree.top && box.bottom <= tree.bottom };
     });
     return got.marked && got.inView ? got : null;
   }, 3000);
@@ -447,7 +451,7 @@ const launch = async () => {
       const row = document.querySelector(".project-tasks .row.selected");
       const tree = document.querySelector(".tree").getBoundingClientRect();
       const box = row?.getBoundingClientRect();
-      return { rows: document.querySelectorAll(".project-tasks > .row:not(.see-more)").length, marked: row?.querySelector(".label").textContent ?? null, inView: !!box && box.top >= tree.top && box.bottom <= tree.bottom };
+      return { rows: document.querySelectorAll(".project-tasks .row:not(.see-more)").length, marked: row?.querySelector(".label").textContent ?? null, inView: !!box && box.top >= tree.top && box.bottom <= tree.bottom };
     });
     return got.marked === "Task 20" && got.inView ? got : null;
   }, 3000);

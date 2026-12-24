@@ -1,8 +1,9 @@
-// Going back (docs/design.md, Project › title: Back before its crumbs; ⌘← with nothing focused) goes to where its page was opened from.
-// A page another page opened (a session, from its bot's page or its maker's) goes back to that page, on the tab it had, and from
-// it on back as that page goes, to its board; the task's tabs picked meanwhile change nothing;
-// ⌘W, and ⌘← with its input box empty, go back too; its crumbs start with All projects only when it was opened from there; a board shown starts the way back again; opened from All
-// projects, back there in the end; a page gone since is passed over. The bot and its sessions are seeded. Driven through the
+// Going back and forward through the pages viewed (docs/design.md, Back and forward), by the buttons at the sidebar's top, by
+// the window's own (and where those are, in full screen), and by ⌘←: one session after another, an agent's too, a page at a
+// time. A page a link on another page opened (a file a bot's run names, from its Runs: its task's page) goes back to that page,
+// on the tab it had, then to its board; ⌘← goes back with its input box empty too; its crumbs start with All projects only when
+// it was opened from there; opened from All projects, back there in the end; a page gone since is passed over. Bots and runs
+// are seeded (review-runs.json); its tasks have no commits of their own, so nothing's reviewed meanwhile. Driven through the
 // built app, hidden, --mock-ai.
 // Usage: node e2e/back.js
 const { _electron: electron } = require("playwright-core");
@@ -79,7 +80,9 @@ thread("aaaaaaaa-0000-4000-8000-000000000003", null, "Write the docs");
       if (seen(".bot-page")) return { at: `bot ${text(".bot-page .page-title .bar-title")} / ${text(".bot-page .main-tab-item.selected .label")}`, back };
       if (seen(".person-page")) return { at: `person ${text(".person-page .page-title .bar-title")}`, back };
       if (seen(".kanban .board-title")) return { at: `board ${text(".kanban .board-title")}`, back };
-      return { at: `task ${text(".page-title .bar-title")} / ${text(".main-header .main-tab-item.selected .label")}`, back };
+      // Its tab by its place (Main agent, Agent 1…: ChatTabs data-place), as each's named after its session now.
+      const tab = seen(".main-header .main-tab-item.selected") instanceof HTMLElement ? seen(".main-header .main-tab-item.selected").dataset.place : null;
+      return { at: `task ${text(".page-title .bar-title")} / ${tab}`, back };
     });
   /** Waits till `at` shows (where()'s), giving what showed last. */
   const shows = async (wanted, ms = 5000) => {
@@ -90,7 +93,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000003", null, "Write the docs");
     }, ms);
     return { ok: !!ok, ...last };
   };
-  // Back, with no button for it: ⌘← with nothing focused (backKeys.ts).
+  // Back, by its keys: ⌘← with nothing focused (backKeys.ts).
   const back = async () => {
     await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
     await page.keyboard.press("Meta+ArrowLeft");
@@ -137,19 +140,21 @@ thread("aaaaaaaa-0000-4000-8000-000000000003", null, "Write the docs");
   const afterPerson = await shows("board demo");
   check(person.ok && person.back === "demo" && theirs.ok && personAgain.ok && afterPerson.ok, "from a person's page: a session of theirs, ⌘← to their page, then to its board", { person, theirs, personAgain, afterPerson });
 
-  // ---- the task's page changed meanwhile changes nothing: its column opened, Main agent picked, then back: still the bot's page
-  await openBot();
-  await openFromBot();
+  // ---- the task's page changed meanwhile changes nothing: the file beside it closed, its tab picked again, then back: still the
+  // bot's page
+  await openRuns();
+  await openRun();
   await page.locator('button[aria-label="Side panel"]').first().click();
-  await page.locator('[data-pane="side"]').waitFor({ timeout: 3000 });
-  await page.locator(".main-header .main-tab", { hasText: "Main agent" }).locator("visible=true").click();
-  const manager = await shows(SESSION);
+  await page.locator(".side-body").waitFor({ state: "detached", timeout: 3000 });
+  const list = await shows(RUN);
+  await page.locator(`.main-header .main-tab-item[data-place="Main agent"] .main-tab`).locator("visible=true").click();
+  const manager = await shows(RUN);
   await back();
   const afterTabs = await shows(BOT);
   check(
-    manager.ok && afterTabs.ok,
-    "its page changed meanwhile (its column opened, Main agent picked): ⌘← still goes back to the bot's page, on Sessions",
-    { manager, afterTabs },
+    list.ok && manager.ok && afterTabs.ok,
+    "its page changed meanwhile (the file beside it closed, its tab picked again): ⌘← still goes back to the bot's page, on Runs",
+    { list, manager, afterTabs },
   );
 
   // ---- ⌘W is its tab's ×, asking first; ⌘← in its input box with nothing in it: back as ⌘← goes with nothing focused
@@ -158,22 +163,21 @@ thread("aaaaaaaa-0000-4000-8000-000000000003", null, "Write the docs");
   const asked = await page.locator(".alert-title").textContent({ timeout: 5000 }).catch(() => null);
   await page.keyboard.press("Escape");
   await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
-  const stayed = await shows(SESSION);
-  await page.locator(".main-header .main-tab", { hasText: "Main agent" }).locator("visible=true").click();
+  const stayed = await shows(RUN);
+  await page.locator(`.main-header .main-tab-item[data-place="Main agent"] .main-tab`).locator("visible=true").click();
   await shows("task Fix the totals / Main agent");
   const box = page.locator(".conversation .composer textarea").locator("visible=true");
   await box.click();
   await box.press("Meta+ArrowLeft");
   const viaKeys = await shows(BOT);
   check(
-    asked === "Close Main agent?" && stayed.ok && viaKeys.ok,
-    "⌘W is its tab's ×, asking first (Escape: nothing closed, the page as it was); ⌘← with its input box empty goes back: the bot's page, on Sessions",
+    asked === "Archive “Fix the totals”?" && stayed.ok && viaKeys.ok,
+    "⌘W is its tab's ×, asking first (Escape: nothing closed, the page as it was); ⌘← with its input box empty goes back: the bot's page, on Runs",
     { asked, stayed, viaKeys },
   );
 
-  // ---- a board shown starts the way back again: the session's page, its project's name (its board), the session opened there:
-  // back goes to the board
-  await openFromBot();
+  // ---- a board is a page as any: the run's page, its project's name (its board), the task from there: back goes to the board
+  await openRun();
   await page.locator(".page-title .crumb").locator("visible=true").click();
   const crumbBoard = await shows("board demo");
   await openSession(page, "Fix the totals");
@@ -182,7 +186,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000003", null, "Write the docs");
   const boardAgain = await shows("board demo");
   check(
     crumbBoard.ok && fromBoard.ok && fromBoard.back === "demo" && boardAgain.ok,
-    "a board shown starts the way back again: the session opened on its board after its bot's page (demo › its title) goes back to the board",
+    "a board is a page as any: the task opened from its board after a run's page (demo › its title) goes back to the board",
     { crumbBoard, fromBoard, boardAgain },
   );
 
@@ -202,7 +206,47 @@ thread("aaaaaaaa-0000-4000-8000-000000000003", null, "Write the docs");
     { allSession, allBot, allBoard },
   );
 
-  // Remove the bot externally so its session stays open. Back should skip the missing bot and return to the board.
+  // ---- one session after another, by the sidebar's Back and Forward, a page at a time: a session, its new agent (a session
+  // too), then another from the sidebar; pressed twice at once, two pages back
+  const nav = (name) => page.locator(`.sidebar .title-nav button[aria-label="${name}"]`);
+  const sideRow = (title) => page.locator(".project-tasks .row .row-main", { has: page.locator(`.label:text-is("${title}")`) });
+  await openBoard();
+  await page.locator('.kanban .task-row[data-title="Add the receipt"]').click();
+  const session = await shows("task Add the receipt / Main agent");
+  await page.locator('.main-header button[aria-label="New agent"]').click();
+  const agent = await shows("task Add the receipt / Agent 1");
+  await sideRow("Fix the totals").click();
+  const other = await shows(RUN);
+  await nav("Back").click();
+  const backToAgent = await shows("task Add the receipt / Agent 1");
+  await nav("Forward").click();
+  const forward = await shows(RUN);
+  const nothingAhead = await nav("Forward").isDisabled();
+  await nav("Back").evaluate((button) => [1, 2].forEach(() => button.click()));
+  const twice = await shows("task Add the receipt / Main agent");
+  await nav("Back").click();
+  const toBoard = await shows("board demo");
+  check(
+    [session, agent, other, backToAgent, forward, twice, toBoard].every((shown) => shown.ok) && nothingAhead,
+    "a session, its new agent, then another session from the sidebar: Back to the agent, Forward again (nothing past it), Back twice at once to the session, Back to the board",
+    { session, agent, other, backToAgent, forward, nothingAhead, twice, toBoard },
+  );
+
+  // ---- right after a Mac's window buttons (they end 76 in), level with the title bar's words; in full screen, which has none, as
+  // far in as the sidebar's rows
+  const place = () => page.evaluate(() => {
+    const [back, title] = [".title-nav button", ".page-title .bar-title"].map((s) => document.querySelector(s).getBoundingClientRect());
+    return { left: back.left, level: Math.abs(back.top + back.height / 2 - (title.top + title.height / 2)) <= 1 };
+  });
+  const fullScreen = (on) => app.evaluate(({ BrowserWindow }, on) => BrowserWindow.getAllWindows()[0].webContents.send("window:full-screen", on), on);
+  const places = [];
+  for (const [on, left] of [[false, 84], [true, 8], [false, 84]]) {
+    await fullScreen(on);
+    places.push(await until(async () => ((await place()).left === left ? place() : null), 3000));
+  }
+  check(places.every((at) => at?.level), "Back is right after the window's buttons, level with the title; in full screen, as far in as the sidebar's rows, then back", places);
+
+  // Remove the bot externally so the run stays open. Back should skip the missing bot and return to the board.
   await openBoard();
   await openBot();
   await openFromBot();

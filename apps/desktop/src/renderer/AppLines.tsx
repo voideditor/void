@@ -8,7 +8,6 @@ import { ChatButton, ChatOf, Markdown } from "./Markdown";
 import { MenuOn } from "./RightClickMenu";
 import { Caret } from "./ui/Caret";
 import { useAppState } from "./queries";
-import { tabNameOf } from "./shell";
 import { agentLabel, CallState, commandPreview, inputOf, isRecord, menuOf, running, WorkLinks, type Part } from "./ToolCall";
 
 export const chevron = <ChevronRight size={12} className="tool-call-chevron" />;
@@ -66,7 +65,8 @@ function AgentName({ id, name }: Pick<AgentLineProps, "id" | "name">) {
   const chat = useContext(ChatOf);
   const links = useContext(WorkLinks);
   const local = state?.threads.find((t) => t.id === id);
-  if (local && state) return <ChatButton chat={id} cut>{tabNameOf(state, id) ?? agentLabel(name || local.title)}</ChatButton>;
+  // A chat here by its name as it is now (a tab's, its session's: never its place).
+  if (local) return <ChatButton chat={id} cut>{local.title}</ChatButton>;
   const work = chat ? state?.work[chat]?.find((w) => w.kind === "agent" && w.id === id) : undefined;
   if (work && links) {
     return (
@@ -104,6 +104,8 @@ function reportWords(line: string, name: string, ended: string): { title: string
     return { title: `Ran ${commandPreview(command)} in the background`, end: end || undefined };
   }
   if (REVIEWS.test(name)) return { title: "Received reviews from the review bots" };
+  // CI an agent waited on (main/agent/checks.ts), its line whole: "Checks on #12 finished: 17 passed, 1 failed".
+  if (line.startsWith("Checks on ")) return { title: line };
   const did = ended === SAYS ? "Received a message from" : "Received the result from";
   return { title: `${did} ${name.replace(/^Background agent /, "")}`, end: ENDS[ended] };
 }

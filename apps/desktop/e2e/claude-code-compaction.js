@@ -164,7 +164,7 @@ async function chat(port, { model, tokens, control = false, resumed = false }) {
   check(given.settings?.autoCompactWindow === 1_000_000, "Void runs Claude Code with a 1M auto-compact window, which Claude Code caps at the model's own", given.settings);
   check(same(given.settingSources, []) && !("CLAUDE_CODE_AUTO_COMPACT_WINDOW" in given.env) && !("ANTHROPIC_BASE_URL" in given.env), "and none of the user's settings or variables can change it", { settingSources: given.settingSources, env: Object.keys(given.env) });
   const fast = options({ path: CLAUDE }, { ...base, fast: "fast", env: { PATH: process.env.PATH, HOME } });
-  check(same(fast.settings, { autoCompactWindow: 1_000_000, fastMode: true }), "fast mode keeps the window", fast.settings);
+  check(same(fast.settings, { ...given.settings, fastMode: true }), "fast mode keeps the window", fast.settings);
 
   // ---- a 1M model, as Void runs it: where Claude Code says it'll compact, and that it does, there and not before
   const STEPS = [SMALL, 380_000, 600_000, 980_000, 5_000];

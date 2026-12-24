@@ -5,8 +5,9 @@ import path from "node:path";
 import { WIDGET_SCHEME } from "../shared/widget";
 import { firstRun, registerAccount, registerSetup } from "./account";
 import { afterRestart, agentTurnEnded, backgroundLog, stopBackground } from "./agent/agents";
+import { goOnWaiting } from "./agent/checks";
 import { terminalRan } from "./agent/reports";
-import { liveReply, onReplyEnded, registerAiIpc, replyingThreads } from "./ai";
+import { liveReply, onReplyEnded, registerAiIpc, replyingThreads, type ReplyOutcome } from "./ai";
 import { flushAnalytics, newInstall, registerAnalytics, track } from "./analytics";
 import { appearance, windowBackground } from "./appearance";
 import { forgetBackgroundWorktrees } from "./backgroundWorktrees";
@@ -31,10 +32,12 @@ import { createWorktree } from "./git";
 import { freezeHandlers, watchFreezes } from "./freezes";
 import { forgetPullRequests, gitHubHandlers } from "./github";
 import { appWindow, emit, serve, type Handlers } from "./ipc";
+import { linkTabs } from "./linkTabs";
 import { pickAttachments, registerAttachmentLinks } from "./pickAttachments";
 import { previewHandlers } from "./previews";
 import { flushReplies, recoverReplies } from "./replyDrafts";
 import { resumableOnQuit, stopRepliesOnQuit } from "./replies";
+import { goOnOnceOnline } from "./backOnline";
 import { rememberCutOff, resumeCutOff, takeCutOff } from "./resumeAfterQuit";
 import { ensureNoProject, projectHandlers, projectWorktreeStatus } from "./projects";
 import { reviewHandlers } from "./reviews";
@@ -45,14 +48,16 @@ import { liveProject, stateChanged } from "./state";
 import { clearStatusCache } from "./status";
 import { onTasksChange, run, stopAllTasks, stopWork, workLog } from "./tasks";
 import { closeTerminals, onCommandRan, smokeShell, terminalHandlers } from "./terminal";
-import { finished, turnEnded } from "./taskLife";
+import { finished, seenByTab, turnEnded } from "./taskLife";
 import { labelHandlers } from "./labels";
+import { sessionHandlers } from "./sessionMoves";
 import { threadHandlers } from "./threads";
 import { queueHandlers } from "./queues";
 import { editHandlers } from "./edits";
 import { searchHandlers } from "./chatSearch";
 import { sendLeftOver } from "./steering";
 import { confirmUpdateOnQuit, disarmUpdatesOnQuit, keepUpdated, prepareUpdateOnQuit, updateHandlers, updateReady } from "./updates";
+import { chatImageScheme, serveChatImages } from "./chatImages";
 import { serveWidgets, widgetScheme } from "./widget";
 
 // Before anything's started: what stops whatever the app starts if it's killed outright.
@@ -92,8 +97,8 @@ app.on("open-url", (event, url) => {
   openBillingSettings();
 });
 if (hidden) quitWithParent();
-// The app's own schemes, both at once (Electron takes them once, before it's ready): agents' visuals, and browser tabs' files.
-protocol.registerSchemesAsPrivileged([widgetScheme, filesScheme]);
+// The app's own schemes, all at once (Electron takes them once, before it's ready): agents' visuals, browser tabs' files, and chats' pictures.
+protocol.registerSchemesAsPrivileged([widgetScheme, filesScheme, chatImageScheme]);
 if (process.platform === "darwin") app.on("session-created", blockPageMicrophone);
 openStore();
 watchFreezes();
@@ -125,9 +130,23 @@ function quitWithParent(): void {
  */
 const NAME = "Void";
 
+/** A chat's reply ended: said in its row, and what waited for its end goes. */
+function replyEnded(threadId: string, outcome: ReplyOutcome): void {
+  void finished(threadId).then(stateChanged);
+  // A task's chat may have opened or merged a pull request; its task's chats all done, one merged, it goes on past it (taskLife.ts).
+  void turnEnded(threadId, replyingThreads()).then(stateChanged, () => {});
+  // The agents' reports held for it as it replied, and its own to its parent, if it has one (agent/reports.ts, agent/agents.ts).
+  void agentTurnEnded(threadId, outcome).catch((err: unknown) => console.error("An agent's report failed:", err));
+  // Cut off by a lost connection: it goes on once that's back.
+  if (outcome === "offline") goOnOnceOnline(store);
+}
+
 /** Every call the page makes, by name (shared/types.ts Api). */
 async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>): Promise<Handlers> {
   await recoverReplies(store);
+  // Once each: every chat linked to its session first, as what's read of sessions from here on goes by those links; then each
+  // tab seen as its session was, which goes by them too. One that fails is tried again at the next start.
+  await linkTabs(store).then(seenByTab).catch((err: unknown) => console.error("Couldn't link each chat to its session:", err));
   // The chats the last quit cut off: they go on by themselves once the window's drawn (resumeAfterQuit.ts).
   const cutOff = await takeCutOff(store).catch((err: unknown) => {
     console.error("Couldn't read the chats the last quit cut off:", err);
@@ -143,13 +162,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
   const ai = await registerAiIpc(store, changed);
   // Its background agents' chats known, and turns a quit cut off told of (agent/agents.ts), before any reply starts.
   await afterRestart(store, cutOff).catch((err: unknown) => console.error("Agents cut off by the last quit couldn't be told of:", err));
-  onReplyEnded((threadId, outcome) => {
-    void finished(threadId).then(stateChanged);
-    // A task's chat may have opened or merged a pull request; its task's chats all done, one merged, it goes on past it (taskLife.ts).
-    void turnEnded(threadId, replyingThreads()).then(stateChanged, () => {});
-    // The agents' reports held for it as it replied, and its own to its parent, if it has one (agent/reports.ts, agent/agents.ts).
-    void agentTurnEnded(threadId, outcome).catch((err: unknown) => console.error("An agent's report failed:", err));
-  });
+  onReplyEnded(replyEnded);
   void sendLeftOver().catch((err: unknown) => console.error("Couldn't send what waited to be steered in:", err));
   onTasksChange(changed);
   // A chat deleted: its checkpoints' refs too (checkpoints.ts), from its worktree's repository, or its project's once that's gone.
@@ -179,6 +192,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...projectHandlers,
     ...threadHandlers,
     ...botHandlers,
+    ...sessionHandlers,
     ...queueHandlers,
     ...labelHandlers,
     ...editHandlers,
@@ -203,13 +217,16 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
       settingsReady = ready;
       if (ready && pendingBilling) openBillingSettings();
     },
-    // The page has drawn what it first shows (main.tsx): the window shows, and the chats the last quit cut off go on in it.
+    // The page has drawn what it first shows (main.tsx): the window shows, and the chats the last quit cut off go on in it, those
+    // waiting for the connection once it's back.
     windowDrawn: () => {
       const win = appWindow();
       if (win && !hidden && !win.isVisible()) win.show();
       drawn = true;
       if (pendingBilling) openBillingSettings();
       void resumeCutOff(store);
+      goOnOnceOnline(store);
+      void goOnWaiting().catch((err: unknown) => console.error("Couldn't go on waiting for CI:", err));
     },
   };
 }
@@ -301,6 +318,11 @@ function createWindow(): BrowserWindow {
   // Where the user is: a chat left with the window (renderer/newMark.ts) has what comes meanwhile under a New line.
   win.on("focus", () => emit("window:focus", true));
   win.on("blur", () => emit("window:focus", false));
+  // Said again as the page loads: it may be reloaded there.
+  const full = () => emit("window:full-screen", win.isFullScreen());
+  win.on("enter-full-screen", full);
+  win.on("leave-full-screen", full);
+  win.webContents.on("did-finish-load", full);
   handleShortcuts(win.webContents, false);
   registerAttachmentLinks(win);
   dictationWindow.watch(win);
@@ -394,6 +416,7 @@ void app.whenReady().then(async () => {
   await registerAccount(store.dir);
   track("app_opened", { first_open: newInstall() && (await firstRun(store.dir)) });
   serveWidgets();
+  serveChatImages((id) => store.whole(id));
   // No project, a project as any other, there before the window asks for any.
   await ensureNoProject().catch((err: unknown) => console.error("couldn't make No project:", err));
   serve(await handlers(analytics), store);

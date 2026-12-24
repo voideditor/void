@@ -213,13 +213,13 @@ const server = http.createServer((req, res) => {
   /** The title of the task whose page shows (its first chat's). */
   const taskShown = () => page.evaluate(() => document.querySelector(".page-title .bar-title")?.textContent ?? null);
   /** The shown task's tab over its chat: its own chat's (Main agent), or an agent's. */
-  const shownTab = () => page.locator(".main-header .main-tab-item.selected .label").innerText({ timeout: 2000 }).catch(() => null);
+  const shownTab = () => page.locator(`.main-header .main-tab-item.selected`).getAttribute("data-place", { timeout: 2000 }).catch(() => null);
   const open = async (label, title) => {
     const tab = AGENTS[title] ?? "Main agent";
     await projectRow.locator(".row-main").click();
     await openSession(page, NAMES[label]);
     await page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t, NAMES[label]);
-    if (tab !== "Main agent") await page.locator(".main-header .main-tab", { hasText: tab }).click();
+    if (tab !== "Main agent") await page.locator(`.main-header .main-tab-item[data-place="${tab}"] .main-tab`).click();
     await until(async () => (await shownTab()) === tab);
   };
   const replying = (t) => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), t.id);
@@ -553,20 +553,16 @@ const server = http.createServer((req, res) => {
   );
   // That reply, by its message (the last reply moves on).
   const withRefused = page.locator(`.messages:visible .reply[data-message="${message.id}"]`);
-  ({ reply } = await ask(A, tool("todo_write", plan(["completed", "completed", "completed"]))));
-  // Done, it's not at the chat's end (the user's call, Dec 23: "a 100% finished plan doesnt get glued to the bottom"): it's folded
-  // into its reply, as the earlier ones are, none brought back. The one written with the refused call is back in that reply's
-  // run of calls, one group as every run is, there once it's opened.
+  await ask(A, tool("todo_write", plan(["completed", "completed", "completed"])));
+  // Done, it's still the turn's (the user's call, Dec 23: the latest a reply wrote since the last message sent, done or not): at
+  // the chat's end, every step checked; the earlier ones stay folded into their replies, none brought back. The one written
+  // with the refused call is back in that reply's run of calls, one group as every run is, there once it's opened.
   await withRefused.locator(".tool-group-head").click();
-  const chatPlans = page.locator(".messages:visible .chat-plan");
   check(
-    !(await chatPlans.count()) && (await inline.count()) === 4 && (await reply.locator('.todo[data-state="closed"]', { hasText: "Updated the plan" }).isVisible()),
-    "a completed plan folds into its own reply, without bringing back an older plan at the chat's end",
+    (await planAtEnd(3)) && (await inline.count()) === 3 && (await inline.locator(".tool-call-title").allTextContents()).every((title) => title === "Updated the plan"),
+    "a completed plan stays at the chat's end, its turn's, every step done, without bringing back an older plan",
     await inline.locator(".tool-call-title").allTextContents(),
   );
-  // So does one whose last step was never checked off, once its turn's over.
-  await ask(A, tool("todo_write", plan(["completed", "completed", "in_progress"])));
-  check(!(await chatPlans.count()) && (await inline.count()) === 5, "and so does one left with its last step going as its turn ended");
 
   // ---- notifications: when a chat waits on the user and they're in another app
   const outsideRead = { title: "GPT chat", body: `Allow reading a file: Read ${away}, outside this worktree` };

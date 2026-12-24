@@ -7,11 +7,7 @@ import { askToShare } from "./ShareTeamDialog";
 import type { Shell } from "./shell";
 import { report } from "./ui/ErrorPopups";
 
-/**
- * Settings › Closed chats' and Archived worktrees' Delete all (the user's call, Dec 20: "for archived worktrees/closed chats,
- * top right side should have a delete all button"): every one of them gone, asked once ("obviously with delete ask for
- * permission").
- */
+/** Settings' Delete all: ask once, then delete sessions in sequence so the last user of a shared worktree removes it. */
 export function archivedActions(s: Shell) {
   const asked = (what: string, n: number, gone: string) =>
     s.confirm({ title: `Delete ${n === 1 ? `1 ${what}` : `${n} ${what}s`}?`, description: `Deletes ${gone}. Can’t be undone.`, action: "Delete all", danger: true });
@@ -19,15 +15,19 @@ export function archivedActions(s: Shell) {
     removeAll: (threadIds: string[]) => {
       if (!threadIds.length) return;
       void (async () => {
-        if (!(await asked("closed chat", threadIds.length, threadIds.length === 1 ? "its chat" : "their chats"))) return;
+        const agents = s.state.closedBackgroundAgents.some((t) => threadIds.includes(t.id));
+        const chats = threadIds.length === 1 ? "the chat" : "the chats";
+        const gone = agents ? `${chats} and any dedicated background agent worktrees and local branches` : chats;
+        if (!(await asked("archived sidebar item", threadIds.length, gone))) return;
         for (const id of threadIds) putState(await api.deleteThread(id));
       })().catch(report);
     },
-    deleteWorktrees: (trees: { projectId: string; path: string }[]) => {
-      if (!trees.length) return;
+    deleteSessions: (ids: string[]) => {
+      if (!ids.length) return;
       void (async () => {
-        if (!(await asked("archived worktree", trees.length, trees.length === 1 ? "its folder" : "their folders"))) return;
-        for (const { projectId, path } of trees) putState((await api.deleteWorktree(projectId, path)).state);
+        const chats = `${ids.length === 1 ? "its" : "their"} chats, including closed side chats and background agents`;
+        if (!(await asked("archived session", ids.length, `${chats}, and unshared Void worktrees with their local branches and uncommitted changes`))) return;
+        for (const id of ids) putState(await api.deleteSession(id));
       })().catch(report);
     },
   };

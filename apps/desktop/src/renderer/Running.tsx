@@ -15,26 +15,18 @@ function runningWords(work: WorkItem[]): string {
 }
 
 /**
- * Activity at the end of the chat (docs/design.md, Running). Task agents have their own tabs, so only the background count
- * is a link: the chat's background agents and commands, in the Background tab it opens.
+ * Activity at the end of the chat (docs/design.md, Running): the chat's background agents and commands, a link to the
+ * Background tab that lists them. Not its task's agents: each tab shows its own (ChatTabs).
  */
-export function Running({ agents = 0, work, onOpen }: { agents: number | undefined; work: WorkItem[]; onOpen: () => void }) {
+export function Running({ work, onOpen }: { work: WorkItem[]; onOpen: () => void }) {
   const going = work.filter((w) => w.background && w.endedAt === null);
-  if (agents === 0 && going.length === 0) return null;
+  if (going.length === 0) return null;
   return (
     <div className="running">
-      {agents > 0 && (
-        <div className="tool-call-head" role="status">
-          <Layers size={13} />
-          <span className="tool-call-title">{counted(agents, "agent")} running</span>
-        </div>
-      )}
-      {going.length > 0 && (
-        <button type="button" className="tool-call-head tool-call-opens running-line" onClick={onOpen}>
-          <Layers size={13} />
-          <span className="tool-call-title">{runningWords(going)}</span>
-        </button>
-      )}
+      <button type="button" className="tool-call-head tool-call-opens running-line" onClick={onOpen}>
+        <Layers size={13} />
+        <span className="tool-call-title">{runningWords(going)}</span>
+      </button>
     </div>
   );
 }

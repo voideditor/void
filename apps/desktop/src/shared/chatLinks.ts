@@ -22,3 +22,13 @@ export function linkedPreview(href: string): { chat: string; id: string } | null
   const [, chat, id] = /^void-desktop:\/\/chat\/([\w-]+)\/preview\/([\w-]+)$/.exec(href) ?? [];
   return chat && id ? { chat, id } : null;
 }
+
+/** The previews a reply's `text` links, by their ids, in the order it does. */
+export const previewsIn = (text: string): string[] => [...text.matchAll(/void-desktop:\/\/chat\/[\w-]+\/preview\/([\w-]+)/g)].map(([, id = ""]) => id);
+
+/** A preview a chat's replies link, as an empty browser tab beside it offers it: by its title; one another chat made, by that chat's name too. */
+export interface LinkedPreview {
+  id: string;
+  title: string;
+  by?: string;
+}

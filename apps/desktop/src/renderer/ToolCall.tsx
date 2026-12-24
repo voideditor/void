@@ -1,8 +1,7 @@
 import { getToolName, type DynamicToolUIPart, type FileUIPart, type ToolUIPart } from "ai";
 import clsx from "clsx";
 import { Blocks, BookOpen, Camera, Circle, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
-import { Sparkles, MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, SquareTerminal, Timer, TriangleAlert, Type, type LucideIcon } from "lucide-react";
-import { AppWindow, ArrowDownUp, ArrowUpRight, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
+import { Sparkles, MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, SquareTerminal, Timer, TriangleAlert, Type, AppWindow, ArrowDownUp, ArrowUpRight, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X, type LucideIcon } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { createContext, use, useContext, type ReactNode } from "react";
 import { askedOf } from "../shared/messages";
@@ -13,6 +12,7 @@ import { AgentLine, AgentReport, chevron, Compacted, Fold, SentToAgent } from ".
 import { useOpenFile } from "./fileLinks";
 import { useOpenChange } from "./TurnEdits";
 import { pluginCall, pluginProvider, proposalLabel } from "./plugins/toolName";
+import { isProposal, proposalLine } from "./proposalLines";
 import { MenuOn, type MenuEntry } from "./RightClickMenu";
 import { arrived, runWords, type Said } from "./runWords";
 import { BotIcon, StepDoneIcon, StepDotIcon } from "./stateIcons";
@@ -49,9 +49,12 @@ const site = (url: string) => URL.parse(url)?.host.replace(/^www\./, "") || clip
 const LEADING = new Set("sudo env time nohup exec command builtin noglob if elif then else do while until ! {".split(" "));
 const SETUP = new Set("cd pushd popd export unset set source . for done fi esac } [ [[ true false :".split(" "));
 
+/** A variable set from what a command prints (`D=$(mktemp -d)`), its command's words and all: it only sets up, whatever's in it. */
+const FROM_OUTPUT = /(?<![\w$])[A-Za-z_]\w*="?\$\([^()]*\)"?/g;
+
 /** "npm" for `cd app && FOO=1 npm test`. */
 function programOf(command: string): string {
-  for (const step of command.split(/&&|\|\||[;|&\n]/)) {
+  for (const step of command.replace(FROM_OUTPUT, "").split(/&&|\|\||[;|&\n]/)) {
     const word = step.trim().split(/\s+/).map((w) => w.replace(/^[("']+|[)"']+$/g, "")).find((w) => w && !LEADING.has(w) && !/^[A-Za-z_]\w*=/.test(w));
     if (word && !SETUP.has(word)) return short(baseName(word));
   }
@@ -173,12 +176,16 @@ const TOOLS: [string, Describe][] = [
   ["ask_user_env_var request_env_var", (i) => named(KeyRound, `Asked for ${str(i.name)}`)],
   ["use_plugin", (i) => {
     const provider = pluginProvider(str(i.name));
-    return step(Blocks, "Use", clip(provider), str(i.tool) ? `${provider}: ${str(i.tool)}` : provider);
+    // Its tools looked up, or what one takes: none of them run.
+    if (!str(i.tool) || !i.input) return step(Blocks, "Read", clip(`${provider}'s tools`), `${provider}'s tools`);
+    return step(Blocks, "Use", clip(provider), `${provider}: ${str(i.tool)}`);
   }],
   ["show_widget", () => named(Shapes, "Visual")],
   // Its background commands and agents (an earlier version's names too: task_output, task_stop).
   ["check_background task_output", (i) => step(Timer, "Check", "terminal", str(i.id))],
   ["stop_background task_stop", on(Timer, "Stop", field("id"), short)],
+  // Finished as it was asked; still going, it's a line of the Background tab's (WorkLine).
+  ["watch_checks", () => step(ListChecks, "Check", "CI")],
   ["run_in_terminal", (i) => step(SquareTerminal, "Run", `${programOf(command(i))} in the terminal`, `${command(i)} in the terminal`)],
   ["read_terminal", () => step(SquareTerminal, "Read", "the terminal")],
   ["exec", () => step(SquareTerminal, "Run", "code")],
@@ -203,7 +210,8 @@ const TOOLS: [string, Describe][] = [
   ["browser_console", () => step(ScrollText, "Read", "the browser console")],
   ["read_lints", () => step(ScrollText, "Check", "for errors")],
   ["list_chats", chatsListed],
-  ["list_memories", () => step(BookOpen, "List", "project memories")],
+  ["list_memories", (i) => (str(i.query) ? step(BookOpen, "Look for", `project memories about ${clip(str(i.query))}`, `project memories about ${str(i.query)}`) : step(BookOpen, "Read", "project memories"))],
+  // An earlier version's, one at a time.
   ["read_memory", () => step(BookOpen, "Read", "a project memory")],
   ["create_memory", (i) => step(BookOpen, "Write", `a project memory: ${clip(str(i.name))}`, `a project memory: ${str(i.name)}`)],
   ["update_memory", () => step(BookOpen, "Update", "a project memory")],
@@ -239,12 +247,10 @@ const tools = new Map(TOOLS.flatMap(([names, describe]) => names.split(" ").map(
 type View = "short" | "whole" | "waiting" | "doing";
 
 function otherCall(name: string, part: Part, view: View): Step {
-  if (name === "propose_plugin") {
-    const requested = str(inputOf(part).name);
-    if (running(part) && view !== "waiting") return step(Blocks, "Check", `for ${clip(pluginProvider(requested))}`);
-    const result = part.state === "output-available" && isRecord(part.output) ? part.output : {};
-    return named(Blocks, proposalLabel(requested, result));
-  }
+  const result = part.state === "output-available" && isRecord(part.output) ? part.output : {};
+  if (isProposal(name)) return named(...proposalLine(name, inputOf(part), result));
+  const requested = str(inputOf(part).name);
+  if (name === "propose_plugin") return running(part) && view !== "waiting" ? step(Blocks, "Check", `for ${clip(pluginProvider(requested))}`) : named(Blocks, proposalLabel(requested, result));
   const plugin = pluginCall(name, part.title);
   if (!plugin) return named(Blocks, part.title || name);
   return view === "whole" ? named(Blocks, plugin.action) : step(Blocks, "Use", clip(plugin.provider));
@@ -291,10 +297,15 @@ export const failedCall = (part: Part) => part.state === "output-error" && !said
 
 /** A checklist an agent keeps; one it got wrong shows as a failed call instead. */
 export const isTodo = (part: Part) => tools.get(getToolName(part)) === plan && part.state !== "output-error";
-/** Every step done. Its turn over (`ended`), the last counts as done if it's still going: its agent ended without checking it off. */
-export function planDone(part: Part, ended: boolean): boolean {
-  const todos = todosOf(inputOf(part));
-  return todos.every((t, i) => t.status === "completed" || (ended && t.status === "in_progress" && i === todos.length - 1));
+export const planDone = (part: Part) => todosOf(inputOf(part)).every((t) => t.status === "completed");
+
+/** Its steps with the last done too, if every one before it is and it's still going (ChatPlan checkedOff); else as it is. */
+export function lastStepDone(part: Part): Part {
+  const input = inputOf(part);
+  const todos = todosOf(input);
+  const last = todos.at(-1);
+  if (last?.status !== "in_progress" || !todos.slice(0, -1).every((t) => t.status === "completed")) return part;
+  return { ...part, input: { ...input, todos: [...todos.slice(0, -1), { ...last, status: "completed" }] } };
 }
 
 export function showsToolCall(part: Part): boolean {

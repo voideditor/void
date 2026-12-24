@@ -12,14 +12,14 @@ import { going } from "../replies";
 import { acceptIncoming } from "../steering";
 import type { Store } from "../store";
 import { listedIn } from "../teamProjects";
-import { parentOf } from "./agents";
+import { rootOf } from "./agents";
 import { tool, type ToolContext } from "./context";
 import { incomingSaved } from "./incoming";
 
 /** A one-way message between ordinary chats. No parent, report, permission change or automatic answer. */
 const inputSchema = z.strictObject({
-  id: z.guid().describe("The other chat’s id from list_chats or search_chats"),
-  message: z.string().trim().min(1).max(16_000).describe("The exact message to send, as plain text"),
+  id: z.guid().describe("The chat's id, from list_chats or search_chats."),
+  message: z.string().trim().min(1).max(16_000).describe("The message, exactly as it should be sent, in plain text."),
 });
 
 /** The app supplies the destination. Full access and typed replies cannot approve a message. */
@@ -37,23 +37,11 @@ function checkHere(chat: ThreadHead, sender: Thread["creator"]): void {
   if ((chat.teamId ?? null) !== cloudState().currentTeam) throw new Error("This chat isn’t in the current team.");
 }
 
-/** Walk only the parent chain, not the whole family, including agents from before parentId was saved. */
-async function rootOf(store: Store, chat: ThreadHead): Promise<ThreadHead> {
-  const seen = new Set<string>();
-  let root = chat;
-  while (root.parentId || root.role === "agent") {
-    seen.add(root.id);
-    const parent = await parentOf(store, root);
-    if (!parent || seen.has(parent.id)) throw new Error("This agent’s parent is no longer available.");
-    root = parent;
-  }
-  return root;
-}
-
 /**
  * Who sends, and whether the user must allow it first (`held`): a chat whose last message came from another chat mustn't go
  * on to message chats by itself, including when it resumes with a report, or two could loop. It can answer that one, if
- * it's another of the user's own (`to`), its answer marked so that one can't answer it in turn; any other send asks.
+ * it's another of the user's own (`to`), its answer marked so that one can't answer it in turn; any other send asks. Only a
+ * message the user writes in the chat lifts that: what they answer a question of its agent's is a tool's result, no message.
  */
 async function senderFor(ctx: ToolContext, store: Store, to?: ThreadHead) {
   const source = await store.need(ctx.threadId);
@@ -131,7 +119,9 @@ async function sendHere(ctx: ToolContext, store: Store, target: Thread, { text, 
 
 export function messageChatTool(ctx: ToolContext, store: Store) {
   return tool({
-    description: 'Send one message to another chat by id. Default to the user’s own Main chats in this project (list_chats with who: "me", kind: ["task"] and project). A busy chat takes it in without interruption. Void follows the user’s outgoing message setting for teammates. The user’s own chats need no approval, unless this chat’s last message came from another chat: then only an answer to that chat goes unasked. Returns sent, queued, requested (a teammate request) or declined, never proof of action. No report follows; use read_chat to check. For your own agents use message_agent.',
+    description:
+      'Send a message to a chat outside your session, for example to hand something over or to let it know about a change. Unless the user tells you who to message, stick to the main chats of their own sessions in this project (list_chats with who: "me", kind: ["task"] and this project). For anyone in your own session, use message_agent.\n\n' +
+      "If that chat is busy, it reads your message as it works, without being interrupted. Messages to the user's own chats go straight through, with one exception: if the last message you got came from another chat, only your answer to that chat does, and anything you send elsewhere waits for the user to allow it. For a teammate's chat, Void follows the user's setting, so it may ask them first. The result tells you whether it was sent, queued, requested (a teammate has to accept it) or declined. That only means it was delivered, not that anyone has read it or acted on it. You won't get a report when it's done, so if you want to check, use read_chat later.",
     inputSchema,
     execute: async ({ id, message }, { toolCallId }) => {
       const key = id.toLowerCase();

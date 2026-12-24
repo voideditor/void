@@ -188,8 +188,8 @@ const HELPERS = () => {
     await projectRow.locator(".row-main").click();
     await openSession(page, task);
     await page.waitForFunction((task) => document.querySelector(".page-title .bar-title")?.textContent === task, task);
-    await page.getByRole("tab", { name: tab, exact: true }).click();
-    await page.locator(".main-header .main-tab-item.selected", { hasText: tab }).waitFor();
+    await page.locator(`.main-tab-item[data-place="${tab}"] .main-tab`).click();
+    await page.locator(`.main-header .main-tab-item.selected[data-place="${tab}"]`).waitFor();
   };
 
   // ---- a conversation: tool calls' lines, a run of them, a checklist, files sent, a shell block, the composer
@@ -232,7 +232,13 @@ const HELPERS = () => {
         // A file sent, as its card: its icon, and its words (its name over what it is), each on the card's middle.
         sentFile: a.centered(q(".messages .file-card-open"), q(".messages .file-card-open > svg")),
         sentFileInChip: a.centered(q(".messages .file-card-open"), q(".messages .file-card-words")),
-        runButton: a.off(q(".messages .run-button svg"), q(".messages .code-block code")),
+        // A one-line command's Run in terminal under it (the user's call, Dec 23: "the command on 1 line then the 2 buttons on
+        // next line"): its icon's left at the command's first letter, on the line below; 0 when so.
+        runButton: (() => {
+          const icon = a.box(q(".messages .run-button svg"));
+          const words = a.words(q(".messages .code-block code"));
+          return icon.top >= words.baseline ? a.round(icon.left - words.left) : 99;
+        })(),
       };
     });
     // The composer's text (a textarea's isn't in the page's tree): its line's baseline worked out from its box.
@@ -259,7 +265,7 @@ const HELPERS = () => {
     check(near(got.runLines) && near([got.box]), `${theme}: a run's lines in a box under its line, its edge where the line's words start, its rows 4 in, their words 8 into them`, { runLines: got.runLines, box: got.box });
     check(near(got.steps), `${theme}: a checklist's icons on their steps' lowercase letters' middle`, got.steps);
     check(near([got.sentFile, got.sentFileInChip]), `${theme}: a file sent, as its card: its icon and its words (name over what it is) on the card's middle`, { icon: got.sentFile, words: got.sentFileInChip });
-    check(near([got.runButton]), `${theme}: a shell block's run button on its command's lowercase letters' middle`, got.runButton);
+    check(near([got.runButton]), `${theme}: a shell block's run button under its command, at its first letter`, got.runButton);
     check(near([send.off]) && new Set(send.inset).size === 1, `${theme}: the composer's ↵ on its line's lowercase letters' middle, as far in from the box's right as from its top and bottom`, send);
   });
 

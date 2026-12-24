@@ -188,10 +188,12 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   await until(async () => (await links.count()) === 4);
   const linked = await links.allInnerTexts();
   check(
-    JSON.stringify(linked) === JSON.stringify(["src/app.ts:250", "readme", `${FEATURE}/docs/guide.md#L3`, "assets/logo.png"]),
-    "files a reply mentions are links: a path with its line, a link to one, an absolute path",
+    JSON.stringify(linked) === JSON.stringify(["app.ts:250", "readme", "guide.md#L3", "logo.png"]),
+    "files a reply mentions are links, by their names (the user's call, Dec 23: \"jst say the filename\"): a path with its line, a link to one, an absolute path",
     linked,
   );
+  // Laid out as words: an `a`, never a box a line could break beside (the user's call, Dec 23: "linewrap from ( to the g").
+  check((await links.evaluateAll((els) => els.every((el) => el.tagName === "A" && getComputedStyle(el).display === "inline"))), "each an inline link, laid out as the words around it");
   const plainCode = await reply.locator("code:not(.file-link code)").evaluateAll((els) => els.map((el) => el.textContent));
   check(["missing/file.ts", "npm test", "true"].every((c) => plainCode.includes(c)), "but not a path that isn't there, or other code", plainCode);
   check((await reply.locator('a[href="https://example.com"]').count()) === 1, "and a web link stays a web link");
@@ -266,7 +268,10 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   await links.nth(3).click();
   await until(async () => (await fileTabs()).includes("logo.png *"));
   check((await page.locator(".file-editor-pane .empty-state p").innerText()) === "Binary file", "a binary file says so");
-  // The tab follows the file as it changes.
+  // The tab follows the file as it changes. (The pointer off the link it clicked first, its tooltip shut: over the line above
+  // it, as a link's tooltip is, it can cover another link there.)
+  await page.mouse.move(700, 800);
+  await until(async () => (await page.locator(".tooltip").count()) === 0, 2000);
   await links.nth(1).click();
   fs.appendFileSync(path.join(FEATURE, "README.md"), "Added since.\n");
   check(!!(await until(async () => (await page.locator(".code-editor .cm-line", { hasText: "Added since." }).count()) === 1, 9000)), "a file's tab shows it as it changes");
@@ -420,7 +425,7 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   await page.keyboard.type("x");
   await command("close-tab");
   const question = await page.locator(".alert-title").textContent({ timeout: 5000 }).catch(() => null);
-  check(question === "Close Main agent?" && JSON.stringify(await sideTabs()) === '["Files"]', "opened by ⌥⌘B, then typed on in the chat's box: ⌘W asks about the chat", { question, side: await sideTabs() });
+  check(question === "Archive “Where is the port”?" && JSON.stringify(await sideTabs()) === '["Files"]', "opened by ⌥⌘B, then typed on in the chat's box: ⌘W asks about the chat", { question, side: await sideTabs() });
   await page.keyboard.press("Escape");
   await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 });
 
@@ -434,7 +439,7 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
     const reply = asked >= 0 ? messages[asked + 1] : undefined;
     return reply?.role === "assistant" && reply.text;
   }, 15000);
-  check(String(system).includes("give its path from the worktree in backticks, with :line for a line"), "the agent is asked to write files' paths so they link", String(system).slice(-400));
+  check(String(system).includes("put its path from the worktree in backticks, with a line number if that helps"), "the agent is asked to write files' paths so they link", String(system).slice(-400));
 
   check(logs.length === 0, "no errors or warnings in the page", logs);
   await app.close();

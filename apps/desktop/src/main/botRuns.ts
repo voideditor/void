@@ -1,4 +1,4 @@
-import { NEXT_RUN, runName, sessionOf, settingsOf, type Bot } from "../shared/bots";
+import { isNewBot, NEXT_RUN, runName, sessionOf, settingsOf, type Bot } from "../shared/bots";
 import { compactionShown } from "../shared/compacting";
 import type { Message, Thread } from "../shared/types";
 import { replyTo } from "./ai";
@@ -24,12 +24,13 @@ export async function runBot(bot: Bot): Promise<void> {
 
 /**
  * A bot's session: with the bot's own settings, in a new worktree off the project's default branch, whatever its checkout is
- * on. Kept on this computer: the team's cloud has no bots yet, so a teammate would see it as its maker's.
+ * on, its branch named after it (with no name yet, after its first message, as any session's is). Kept on this computer: the
+ * team's cloud has no bots yet, so a teammate would see it as its maker's.
  */
 async function startSession(bot: Bot): Promise<void> {
   const project = await liveProject(bot.projectId);
   const baseBranch = project?.path ? await branchFor(project.path, project.mergeInto) : null;
-  const place = { projectId: bot.projectId, worktreePath: null, worktreeName: bot.name, ...(baseBranch && { baseBranch }) };
+  const place = { projectId: bot.projectId, worktreePath: null, ...(!isNewBot(bot.name) && { worktreeName: bot.name }), ...(baseBranch && { baseBranch }) };
   replyTo(await createThread({ ...place, text: bot.instructions, ...settingsOf(bot), botId: bot.id, visibility: "private" }));
 }
 

@@ -29,12 +29,18 @@ disable buttons and change labels only after the user selects a path. Cancel mus
   launching nothing.
 - Read failures with `gh pr checks <pr>` and `gh run view <run> --log-failed`; a failed share's logs and screenshots are
   its artifact (`gh run download <run>`).
+- Every session here spends the same 5,000 GitHub requests an hour, and a few reading CI job by job use them up for all.
+  Read a run's logs at once, `gh run view <run> --log` (4 requests), not each of its jobs' by `gh api`. Wait on CI with
+  watch_checks (Void's own tool: a pull request, a commit, or up to 20 runs), one request for every session waiting. Without
+  it, `gh pr checks <pr> --watch --interval 30` (GraphQL: a limit of its own), or for several runs one `gh run list
+  --workflow e2e.yml --limit 20 --json databaseId,status,conclusion` every 30 s, never `gh run watch` or a `gh run view` for
+  each. `gh api rate_limit` can say thousands are left when none are: `gh api -i user` has the real count.
 - The timed tests aren't in that run: `speed.js` (how fast the app answers), `load.js` (a hundred chats, long threads and
   many previews), `load-side.js` (large side tabs), and `freeze.js` (nothing freezes: how long each action holds the page,
   on a turn of 549 files and a 28 MB chat, and which of our functions its time went to; what's done with changes fails past
-  100 ms, on the Mac the limits are for). Run them only in GitHub Actions. `.github/workflows/speed.yml` runs each on its own
-  Mac, in parallel, on every pull request and each push to main that changes the app; by hand,
-  `gh workflow run speed.yml --ref <branch>`. freeze.js's CPU profiles are its run's artifact.
+  100 ms, and opening that chat past 200, on the Mac the limits are for). Run them only in GitHub Actions.
+  `.github/workflows/speed.yml` runs each on its own Mac, in parallel, on every pull request and each push to main that changes
+  the app; by hand, `gh workflow run speed.yml --ref <branch>`. freeze.js's CPU profiles are its run's artifact.
 - After a UI change, run the jitter sweep of the part it's in (`-f checks=jitter-boards`, `jitter-chat`, `jitter-side`,
   `jitter-settings`; `jitter-boards›the boards` for a group of its screens): every control there clicked, its menus picked
   from, typed in, each frame checked for a flash or a jump. A control it can't undo is named in its `DENY`

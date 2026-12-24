@@ -11,8 +11,8 @@ import { noteTeamSend } from "./teamSync";
 
 /**
  * Steering a reply (docs/design.md, Steering a reply): what the user sends a chat while its reply goes waits, in order, as its
- * steers (Thread.steers), each a message of its own, never joined: the user's in their queues (Steer.queue), sent as their
- * queue goes; another's taken in at the reply's next step (takeSteers). What's left as the reply ends is sent then (ai.ts).
+ * steers (Thread.steers), each a message of its own, never joined: the user's in their queues (Steer.queue) till their queue
+ * goes, then, as another's is, taken in at the reply's next step (takeSteers). What's left as the reply ends is sent then (ai.ts).
  */
 
 /** A steer of what was typed, and its files (as data URLs only). */
@@ -48,8 +48,8 @@ export function acceptTeammate(thread: Thread, { text, inboxId, sender, viaChat,
 export function acceptIncoming(thread: Thread, { text, ...by }: Pick<Steer, "text" | "id" | "inboxId" | "sender" | "viaChat">, reply?: Going): Incoming {
   const source = { ...by, createdAt: Date.now() };
   thread.updatedAt = source.createdAt;
-  // Another chat cannot undo Stop. Its message waits in the transcript for the next turn.
-  const paused = source.viaChat && (thread.stopped || reply?.stopped);
+  // Another chat cannot undo Stop. Its message waits in the transcript for the next turn, as it does for a lost connection's.
+  const paused = source.viaChat && (thread.stopped || thread.failed?.offline || reply?.stopped);
   // Let settlement drain any older user input. Saving a paused message mustn't suppress that follow-up.
   if (reply && (paused ? !!thread.steers?.length : !reply.over)) {
     thread.steers = [...(thread.steers ?? []), { ...source, text }];
@@ -86,8 +86,12 @@ export async function addSteer(threadId: string, steer: Steer): Promise<boolean>
  */
 export type Take = "all" | "mid" | "interrupted";
 
+/**
+ * Which steers go (`take`): all; or mid-turn, another's and the user's send-now queue once it's sent (Steer.sending: it goes into
+ * the reply, as another's does); or, a reply stopped for that queue, all but the later queue.
+ */
 function taking(steers: Steer[], take: Take): Steer[] {
-  const picked = steers.filter((s) => take === "all" || (take === "mid" ? !s.queue : s.queue !== "later"));
+  const picked = steers.filter((s) => take === "all" || (take === "mid" ? !s.queue || (s.queue === "now" && !!s.sending) : s.queue !== "later"));
   return [...picked.filter((s) => s.queue !== "later"), ...picked.filter((s) => s.queue === "later")];
 }
 
@@ -177,8 +181,12 @@ export function unanswered(thread: Thread, from: number): boolean {
   return after.some((m) => m.role === "user" && (m.fromAgent || !m.app || appOutput(m)));
 }
 
-/** Stop leaves incoming chat messages for the next turn. A user steer or explicit follow-up still goes. */
+/**
+ * Stop leaves incoming chat messages for the next turn. A user steer or explicit follow-up still goes. With the connection lost,
+ * nothing does: the reply answers it all as it goes on (backOnline.ts).
+ */
 export function needsFollowUp(thread: Thread, reply: Going, from: number, steered: boolean): boolean {
+  if (reply.offline) return false;
   if (reply.more) return true;
   if (!reply.stopped) return steered || unanswered(thread, from);
   if (!steered) return false;

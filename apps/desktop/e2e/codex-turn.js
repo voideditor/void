@@ -1,6 +1,7 @@
 // A Codex turn as the app has it (cli-agents/codex.ts, from the build), against a stand-in app-server: what it's run with
-// (its code mode's host off; in its thread's settings its own tools off, the user's own MCP servers off, the app's server's
-// tools offered directly, and its model told to ask with them); its words, two messages one after the other a paragraph
+// (its code mode's host off; in its thread's settings its own tools off but its web search, the user's own MCP servers off, the
+// app's server's tools offered directly, and its model told to ask with them); a web search, with what it found, and a page it
+// opened from it; its words, two messages one after the other a paragraph
 // apart, never run together (a question and "Sent the question through the tool." came as "…BothSent …"), and a message
 // after a call; its own questions (none's offered), answered, and when said as its words followed, by telling it to
 // ask with ask_user_options. A turn with no tools (a quick answer) has nothing said of them. New chats and their
@@ -79,6 +80,11 @@ async function play() {
   note("item/completed", { item: { type: "agentMessage", id: "m1", text: "Sent the question through the tool." } });
   item({ type: "mcpToolCall", id: "c3", server: "void", tool: "list_agents", status: "completed", arguments: {}, result: { content: [{ type: "text", text: "[]" }] } });
   note("item/completed", { item: { type: "agentMessage", id: "m2", text: "Done." } });
+  // As Codex says them: which it is, and what it found, only as it ends; a page opened from the search's results by no address.
+  const web = (id, ended) => (note("item/started", { item: { type: "webSearch", id, query: "", action: null, results: null } }), note("item/completed", { item: { type: "webSearch", id, ...ended } }));
+  const found = (title, url) => ({ type: "text_result", title, url, snippet: "…" });
+  web("w1", { query: "newest electron", action: { type: "search", query: "newest electron", queries: null }, results: [found("Electron Releases", "https://releases.electronjs.org/"), found("Electron", "https://www.electronjs.org/")] });
+  web("w2", { query: "", action: { type: "other" }, results: [found("Electron Releases", "https://releases.electronjs.org/")] });
   await steered;
   end();
 }
@@ -133,8 +139,10 @@ process.stdin.on("data", (chunk) => {
 async function turn(mcp, { session = null, ephemeral = false, steerable, login = "chatgpt" } = {}) {
   fs.rmSync(LOG, { force: true });
   const parts = [""];
+  const calls = [];
   let saved;
   const emit = (event) => {
+    if (event.type.startsWith("tool") && event.id.startsWith("w")) return void calls.push(event);
     if (event.type === "session") saved = event.id;
     else if (event.type === "text") parts[parts.length - 1] += event.delta;
     else if (parts.at(-1) !== "") parts.push("");
@@ -142,14 +150,14 @@ async function turn(mcp, { session = null, ephemeral = false, steerable, login =
   const env = { PATH: process.env.PATH, HOME: WORK, CODEX_HOME: HOME, TEST_LOGIN: login };
   await codex.run({ path: STAND_IN, how: "ChatGPT plan" }, { cwd: WORK, model: "", effort: null, fast: null, session, prompt: "call a tool to ask me the q", system: "You're in Void.", mcp, ephemeral, approve: async () => false, emit, steerable, signal: new AbortController().signal, env });
   const said = messages();
-  return { said, saved, parts: parts.filter(Boolean), of: (method) => said.find((entry) => entry.method === method)?.params };
+  return { said, saved, calls, parts: parts.filter(Boolean), of: (method) => said.find((entry) => entry.method === method)?.params };
 }
 
 const messages = () => fs.readFileSync(LOG, "utf8").trim().split("\n").map((line) => JSON.parse(line));
 
 (async () => {
   const appServer = { name: "void", url: "http://127.0.0.1:9/mcp", token: "t0ken" };
-  const { said, saved, parts, of } = await turn(appServer);
+  const { said, saved, calls, parts, of } = await turn(appServer);
   const { clientInfo } = of("initialize");
   check(clientInfo.name === "void" && clientInfo.title === "Void" && clientInfo.version === require("../package.json").version, "Codex receives Void's name and the desktop app's version", clientInfo);
   const helper = said.find((m) => m.home === HOME && m.argv);
@@ -163,7 +171,8 @@ const messages = () => fs.readFileSync(LOG, "utf8").trim().split("\n").map((line
   check(saved === "void:t1" && said.find((m) => m.method === "thread/start")?.home === PRIVATE && !of("thread/start").ephemeral, "a new persistent chat saves a private session ID", saved);
   const { config, developerInstructions } = of("thread/start");
   const off = ["shell_tool", "unified_exec", "view_image", "image_generation", "computer_use", "browser_use", "in_app_browser", "apps", "plugins", "goals", "sleep_tool", "tool_suggest", "hooks"].filter((f) => config[`features.${f}`] !== false);
-  check(off.length === 0 && config.web_search === "disabled", "its shell, images, browsers, apps, plugins, goals, sleep, tool suggestions, hooks and web search off", off);
+  check(off.length === 0, "its shell, images, browsers, apps, plugins, goals, sleep, tool suggestions and hooks off", off);
+  check(config.web_search === "live" && isDeepStrictEqual(config["features.code_mode"]?.direct_only_tool_namespaces, ["web"]), "its web search on, offered directly: only inside exec otherwise, which runs nothing here", config);
   check(config["tools.experimental_request_user_input"]?.enabled === false, "its own questions off (request_user_input and its async twin)", config["tools.experimental_request_user_input"]);
   check(config["agents.enabled"] === false, "its subagents off (spawn_agent and the rest)", config["agents.enabled"]);
   check(JSON.stringify(config["features.code_mode"]?.excluded_tool_namespaces) === JSON.stringify(["functions", "clock"]), "its own tools inside exec (apply_patch, its MCP resources', its clock's) off", config["features.code_mode"]);
@@ -178,6 +187,13 @@ const messages = () => fs.readFileSync(LOG, "utf8").trim().split("\n").map((line
   check(/ask_user_options/.test(answered?.answers?.q1?.answers?.[0] ?? ""), "its own question (item/tool/requestUserInput) answered by telling it to ask with ask_user_options, not with nothing", answered);
   const steered = of("turn/steer");
   check(steered?.threadId === "t1" && steered.expectedTurnId === "u1" && /ask_user_options/.test(steered.input?.[0]?.text ?? ""), "its own question said as its words: it's told, as its turn goes on, to ask with ask_user_options", steered);
+
+  const call = (id, name, input) => ({ type: "tool-start", id, name, server: null, input });
+  const ended = (id, output) => ({ type: "tool-end", id, output, error: false });
+  check(isDeepStrictEqual(calls, [
+    call("w1", "web_search", {}), call("w1", "web_search", { query: "newest electron" }), ended("w1", [{ title: "Electron Releases", url: "https://releases.electronjs.org/" }, { title: "Electron", url: "https://www.electronjs.org/" }]),
+    call("w2", "web_search", {}), call("w2", "web_fetch", { url: "https://releases.electronjs.org/" }), ended("w2", "Done."),
+  ]), "a web search says what it looked for, with links to what it found, and a page opened from it is a page read", calls);
 
   const words = [ASKED, "Sent the question through the tool.", "Done."];
   check(isDeepStrictEqual(parts, words), "consecutive completed messages and the message after a call each get their own text part", parts);
@@ -236,7 +252,7 @@ const messages = () => fs.readFileSync(LOG, "utf8").trim().split("\n").map((line
   const quick = await turn(null, { ephemeral: true });
   check(quick.said.every((m) => m.home === HOME) && !quick.of(update), "an ephemeral answer uses the original home without read receipts", quick.of(update));
   const bare = quick.of("thread/start");
-  check(bare.developerInstructions === null && !Object.keys(bare.config).some((key) => key.startsWith("mcp_servers.void")), "a turn with no tools (a quick answer): no app's server, nothing said of its tools", bare);
+  check(bare.developerInstructions === null && !Object.keys(bare.config).some((key) => key.startsWith("mcp_servers.void")) && bare.config.web_search === "disabled", "a turn with no tools (a quick answer): no app's server, nothing said of its tools, no web search", bare);
   check(JSON.stringify(quick.parts) === JSON.stringify(["Short answer."]), "its one message said as it is", quick.parts);
 
   console.log(failures ? `\n${failures} failed` : "\nall passed");

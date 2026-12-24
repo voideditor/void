@@ -307,7 +307,7 @@ const heaviest = (profile, n) => {
     const messages = document.querySelector(".messages:not([hidden])");
     return (
       document.querySelector(".page-title .bar-title")?.textContent === task &&
-      document.querySelector(".main-header .main-tab-item.selected .label")?.textContent === tab &&
+      document.querySelector(`.main-header .main-tab-item.selected`)?.dataset.place === tab &&
       [...document.querySelectorAll(".messages:not([hidden]) .messages-inner .message")].at(-1)?.textContent === last &&
       !!messages && messages.scrollHeight - messages.clientHeight - messages.scrollTop <= 1
     );
@@ -360,7 +360,7 @@ const heaviest = (profile, n) => {
   // Big's first task again, its three long chats switched between by their tabs (each drawn the first time, then kept).
   await (await clickOn(await taskRow(trio[0].title)))();
   await page.waitForFunction(chatShown, [trio[0].title, "Main agent", lastSaid(trio[0])]);
-  const tabOf = (name) => page.locator(".main-header .main-tab", { hasText: name });
+  const tabOf = (name) => page.locator(`.main-header .main-tab-item[data-place="${name}"] .main-tab`);
   const names = ["Main agent", "Agent 1", "Agent 2"];
   for (const [i, name] of names.entries()) {
     await (await clickOn(tabOf(name)))();

@@ -126,8 +126,8 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
     await page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') }).locator(".row-main").click();
     await openSession(page, "Long");
     await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Long");
-    if (tab !== "Main agent") await page.locator(".main-header .main-tab", { hasText: tab }).click();
-    await page.locator(".main-header .main-tab-item.selected", { hasText: tab }).waitFor();
+    if (tab !== "Main agent") await page.locator(`.main-header .main-tab-item[data-place="${tab}"] .main-tab`).click();
+    await page.locator(`.main-header .main-tab-item.selected[data-place="${tab}"]`).waitFor();
     await page.locator(".thread-composer textarea").waitFor();
   };
   const replying = (id) => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), id);
@@ -307,10 +307,12 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
   // (the user's calls, Dec 23). Either way, nothing's compacted.
   await until(async () => !(await replying(AHEAD_STOP)), 15000);
   await until(async () => !(await titles()).includes("Compacting") && !(await activity.count()), 5000);
-  const resetTo = saved(AHEAD_STOP).messages.length === stopBefore && (await page.locator(".thread-composer textarea").inputValue()) === views;
+  const resetTo = async () => saved(AHEAD_STOP).messages.length === stopBefore && (await page.locator(".thread-composer textarea").inputValue()) === views;
   // Stopped, its message kept (with what reply there was: none, before its summary came), stopped by the user.
-  const stoppedAt = saved(AHEAD_STOP).messages[stopBefore]?.text === views && saved(AHEAD_STOP).messages.length <= stopBefore + 2 && saved(AHEAD_STOP).stopped?.by === "you";
-  check(!!stopWaiting && compactions(AHEAD_STOP).length === 0 && (resetTo || stoppedAt) && !(await titles()).includes("Compacting") && !(await activity.count()), "stopped while its summary's awaited: none's kept, and Compacting's gone", { titles: await titles(), made: compactions(AHEAD_STOP).length, resetTo, stoppedAt });
+  const stoppedAt = () => saved(AHEAD_STOP).messages[stopBefore]?.text === views && saved(AHEAD_STOP).messages.length <= stopBefore + 2 && saved(AHEAD_STOP).stopped?.by === "you";
+  // Saved once the reply's ended (main/edits.ts resetChat), a moment after the page shows it: waited for.
+  const how = await until(async () => ((await resetTo()) && "reset") || (stoppedAt() && "stopped"), 5000);
+  check(!!stopWaiting && compactions(AHEAD_STOP).length === 0 && !!how && !(await titles()).includes("Compacting") && !(await activity.count()), "stopped while its summary's awaited: none's kept, and Compacting's gone", { waited: stopWaiting, titles: await titles(), made: compactions(AHEAD_STOP).length, how, messages: saved(AHEAD_STOP).messages.length - stopBefore });
   check((await page.locator('.error-popup[data-state="open"]').count()) === 0, "and no error shows");
 
   // ---- a reply answered without tools, ending within reach: the chat's summary's written for the next (compactor.ts's

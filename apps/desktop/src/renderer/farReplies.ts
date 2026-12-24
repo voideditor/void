@@ -10,6 +10,8 @@ const LINE_CHARS = 110;
 const LONGEST = 20;
 /** What's near where a chat's read, each way, in windows' heights: what's in sight, and as far past it as the browser lays out (content-visibility). */
 const NEAR = 2.5;
+/** A chat this tall at most, in windows' heights, is drawn whole at once: soon done, and each of its messages as tall as it is. */
+const SHORT = 2 * NEAR;
 
 /** How tall a message is, about: a reply's lines of words, or its calls' one; a user's, which folds, one. */
 function heightOf({ role, parts }: UIMessage): number {
@@ -18,9 +20,9 @@ function heightOf({ role, parts }: UIMessage): number {
   return LINE * Math.max(1, lines);
 }
 
-/** The replies among `messages` that aren't near the first of them. */
-function farOf(messages: UIMessage[]): string[] {
-  let room = window.innerHeight * NEAR;
+/** The replies among `messages` more than `windows` of them away from the first. */
+function farOf(messages: UIMessage[], windows = NEAR): string[] {
+  let room = window.innerHeight * windows;
   return messages.flatMap((message) => {
     if (room <= 0) return message.role === "assistant" ? [message.id] : [];
     room -= heightOf(message);
@@ -47,7 +49,8 @@ export function useFarReplies(messages: UIMessage[]): (id: string) => "far" | "l
   const [drawn, setDrawn] = useState(0);
   if (!far && messages.length > 0) {
     const read = readAt(messages, use(InitialChatTop));
-    setFar(new Map([...farOf(messages.slice(read)), ...farOf(messages.slice(0, read).reverse())].map((id, i) => [id, i])));
+    const ids = farOf(messages, SHORT).length > 0 ? [...farOf(messages.slice(read)), ...farOf(messages.slice(0, read).reverse())] : [];
+    setFar(new Map(ids.map((id, i) => [id, i])));
   }
   useEffect(() => {
     if (far && drawn < far.size) startTransition(() => setDrawn(drawn + TOGETHER));

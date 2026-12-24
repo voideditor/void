@@ -59,11 +59,11 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
   without moving anything: a line's code shows plain, then in its colors. The page never waits on another process (but for a
   short chat's messages, where it's shown without having been pointed at: `readChatNow`), or draws in one frame what can't be
   told to be small. A long chat (its file 2 MB or more) opened so shows once it's read, 150ms at most, then its page with Page
-  loading's mark in its messages' place. What's near where a chat's read (its end, or where it was left) is drawn first, its
-  other replies after, a few at a time (`farReplies.ts`). A chat's pictures, four fifths of a long one, aren't handed to the
-  page with it: each loads as it's drawn (`main/chatImages.ts`). `e2e/freeze.js` fails past 100 ms on a turn of 549 files and
-  a 28 MB chat; and the app notes its own freezes, 200 ms or more, in `freezes.jsonl` in its data folder, with what ran
-  (`main/freezes.ts`): kept on the computer, never what's in a chat or a file.
+  loading's mark in its messages' place. Of a chat more than five windows tall, what's near where it's read (its end, or where
+  it was left) is drawn first, its other replies after, a few at a time (`farReplies.ts`). A chat's pictures, four fifths of a
+  long one, aren't handed to the page with it: each loads as it's drawn (`main/chatImages.ts`). `e2e/freeze.js` fails past
+  100 ms on a turn of 549 files and a 28 MB chat; and the app notes its own freezes, 200 ms or more, in `freezes.jsonl` in its
+  data folder, with what ran (`main/freezes.ts`): kept on the computer, never what's in a chat or a file.
 - **As it was left.** A tab, a part of one (a pull request's Conversation or Files changed, an open file, a list under a
   page opened from it) or a page, left and come back to (another tab, another task, the board, the column hidden), is as it
   was: the part in front, where each part of it was scrolled, what's folded or opened, what's half typed, an edit's undo.

@@ -38,6 +38,9 @@ declare global {
 
 const PR_URL = /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+/;
 
+/** A browser tab just made, known from its first frame: empty, which it says (BrowserView), or `loading` the page it's for, which it never does. */
+const tabMade = (id: string, loading: boolean) => queryClient.setQueryData<BrowserState>(["browser", id], { url: "", title: "", loading, canGoBack: false, canGoForward: false });
+
 /** A page's address as browsers tell pages apart: the same page written two ways is one (a bare host gets its /). */
 const address = (url: string) => URL.parse(url)?.href ?? url;
 
@@ -250,6 +253,7 @@ function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
       void api.browserOpen(s.shownKey).then(
         (id) => {
           tab.id = id;
+          tabMade(id, true);
           void api.browserNavigate(id, url).catch(() => {});
           // Reveal the column and select the new tab together, never flashing the previous tab first.
           s.openBeside((p) => openBrowser(p, id), owner);
@@ -383,10 +387,13 @@ export function useShellActions(s: Shell) {
     /** The column shown changed; or the one `key` (a tab kept drawn's, which may be shown elsewhere by the time it's changed). */
     update: (change: (panes: Panes) => Panes, key?: string) => s.updatePanes(s.byUser(change, key), key),
     close: s.closeSideTab,
-    /** The new tab `key` a browser tab, its page made first, for the tab shown now, wherever the user is by then. */
-    openBrowser: (key: string) => {
+    /** The new tab `key` a browser tab, its page made and what it offers read (`ready`) first, for the tab shown now, wherever the user is by then. */
+    openBrowser: (key: string, ready?: Promise<unknown>) => {
       const owner = s.sideKey;
-      void api.browserOpen(s.shownKey).then((id) => s.updatePanes((p) => chooseBrowser(p, key, id), owner), report);
+      void Promise.all([api.browserOpen(s.shownKey), ready?.catch(() => {})]).then(([id]) => {
+        tabMade(id, false);
+        s.updatePanes((p) => chooseBrowser(p, key, id), owner);
+      }, report);
     },
     newChat: (key: string) => newSideChat(s, key),
   });

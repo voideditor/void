@@ -534,7 +534,7 @@ in the conversation shows a yellow `TriangleAlert` (13px, `--warning`). Use the 
 background agents and the affected tab in a task with several agents. An intentional Stop gets no warning.
 A quit or an update (⌘Q, Quit, the last window closed, logging out: any quit Void sees) resumes the chats it cut off by
 itself, once Void has started again and its window is drawn (the user's call, Dec 22): as Resume would, “Continue from
-where you stopped.” (the app's words) for a reply cut off partway, the prompt asked again for one cut off before its first
+where you were interrupted.” (the app's words) for a reply cut off partway, the prompt asked again for one cut off before its first
 words. Agents too, each still owing its parent its report. Not a PR review's chat (its run settles it), one just stopped
 (its Stop not yet saved), one waiting on the user (an approval, an answer, a key), nor one whose own model isn't there as
 Void starts (a local one not up yet: its reply would fall back to another, maybe a cloud one, which only the user may
@@ -727,9 +727,9 @@ if needed). Below 180px of title space, the project name disappears to keep the 
 History is a row button (24) showing the newest event's icon alone, no words or tooltip ("See history" for screen
 readers; on the board, never a background, pointed at, pressed or its menu open, the users' calls, Dec 21: "the bg on
 hover for PR/merge history column is bad remove", and Dec 22: "no bg on hover or active or any time"; in the sidebar,
-`--selected` on hover and while its menu is open, as its ⋯ has, Andrew's call, Dec 22). A push shows our own push icon, a
-circle with a line coming out below it (the stem every PR icon starts from, so the five read as one; `--muted`; no
-arrows, the user's call, Dec 22), even after a PR was opened. A PR shows `PullRequestIcon`: open `--pr-open`, merged
+`--selected` on hover and while its menu is open, as its ⋯ has, Andrew's call, Dec 22). A push shows the branch picker's
+icon (`GitBranch`, 14, `--muted`; the user's call, Dec 24: "show it as a branch icon, the same one we use elsewhere in the
+branch selector"), even after a PR was opened. A PR shows `PullRequestIcon`: open `--pr-open`, merged
 `--pr-merged`, closed `--pr-closed`, draft `--muted`. Clicking always opens history, never pushes.
 The menu aligns to the button’s right edge. List pushes from this computer and PRs for the session’s current, earlier
 and agent branches together, newest first, with the age on the right. Show each PR once, dated by when it was merged or

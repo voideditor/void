@@ -22,7 +22,7 @@ const partial = "I found a rounding error.";
 const latest = " It affects refunds.";
 const continuation = "The refund tests now pass.";
 const resumeButton = '.thread-composer .send[aria-label="Resume"]';
-const resumeWords = "Continue from where you stopped.";
+const resumeWords = "Continue from where you were interrupted.";
 
 // Hold the stream open in the first process. Only the next process can finish the work. Given to a relaunch (folderless's
 // `setup`), it's there before the window is, and so before the chats the last quit cut off go on.

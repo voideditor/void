@@ -98,7 +98,6 @@ function drawnOn({ people, bots, pinned }: Content, folded: ReadonlySet<SectionI
   ];
 }
 
-
 interface BoardContentProps {
   state: AppState;
   scope: Scope["kind"];

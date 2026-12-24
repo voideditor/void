@@ -255,7 +255,7 @@ async function caller(cloud, page, who) {
     await remote.click({ button: "right" });
     const menu = page.locator('.menu[role="menu"]:visible');
     await menu.waitFor();
-    assert.deepEqual(await menu.locator(".menu-item > .label").allTextContents(), ["View on board"], "a session on your other device is your own");
+    assert.deepEqual(await menu.locator(".menu-item > .label").allTextContents(), ["Pin to board"], "a session on your other device can be pinned, on its own project's board");
     await page.keyboard.press("Escape");
     await menu.waitFor({ state: "hidden" });
   }
@@ -830,7 +830,7 @@ async function exercise(cloud) {
   const outgoingLabel = "My AI can message teammates";
   const incomingLabel = "Teammates can message my AI";
   for (const [tabName, label, text, shot] of [
-    ["Toggles", "Interrupt review bots", "Should we cancel old review bots?", "review-info"],
+    ["Toggles", "Credit Void on commits", "Add void-editor as a co-author on agent commits and the first commit in new projects.", "credit-info"],
     ["Team", outgoingLabel, "Ask before your AI sends a message to a teammate’s chat.", "outgoing-info"],
     ["Team", incomingLabel, "Ask before your AI accepts a message from a teammate or their AI.", "teammate-info"],
   ]) {

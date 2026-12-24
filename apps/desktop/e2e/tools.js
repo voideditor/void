@@ -11,6 +11,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
 const { quiet } = require("./lib/quiet");
+const { openSession } = require("./lib/open");
 const WORK = path.join(TMP, "tools");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
 const HOME = path.join(WORK, "home");
@@ -121,12 +122,10 @@ const mutedNow = (page) => page.evaluate(() => {
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
     await page.locator(".kanban").waitFor();
   };
-  /** The "work" worktree's task's row on the Kanban, named for its first chat. */
-  const workRow = () => page.locator('.kanban .task-row[data-title="Earlier work on the login page"]');
-  /** Shows the "work" worktree's chats: its task's row, clicked, on the Kanban. */
+  /** Shows the "work" worktree's chats: its task, named for its first chat, opened from the Kanban. */
   const openWork = async () => {
     await showKanban();
-    await workRow().click();
+    await openSession(page, "Earlier work on the login page");
     await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Earlier work on the login page");
   };
   // A new chat there, beside the earlier one: the project's row opens its Kanban, whose Worktree picker puts it in work.

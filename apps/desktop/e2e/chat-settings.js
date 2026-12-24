@@ -8,6 +8,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { seed, launch } = require("./lib/world");
+const { openSession } = require("./lib/open");
 
 let failures = 0;
 function check(ok, what, got) {
@@ -43,7 +44,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const pills = async () => ({ model: (await pill("Model").textContent()).trim(), access: (await pill("Permissions").textContent()).trim() });
   const open = async (title) => {
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
-    await page.locator(`.kanban .task-row[data-title="${title}"]`).click();
+    await openSession(page, title);
     await pill("Model").waitFor();
   };
 

@@ -10,6 +10,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
+const { openSession } = require("./lib/open");
 const WORK = path.join(TMP, "browser-idle");
 const DATA = path.join(WORK, "data");
 const HOME = path.join(WORK, "home");
@@ -55,7 +56,7 @@ const saved = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${CHA
   page.on("pageerror", (e) => errors.push(`[exception] ${e.message}`));
   await page.waitForSelector(".sidebar .row");
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("No project")') }).click();
-  await page.locator('.kanban .task-row[data-title="Pages"]').click();
+  await openSession(page, "Pages");
   await page.locator(".thread-composer textarea").waitFor();
 
   /** The browser tabs' pages there now: each one's address. */

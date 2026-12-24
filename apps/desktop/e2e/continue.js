@@ -158,7 +158,7 @@ const dataText = (url) => Buffer.from(url.slice(url.indexOf(",") + 1), "base64")
   const projectRow = page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') });
   await projectRow.locator(".row-main").click();
   await page.locator(".kanban").waitFor({ timeout: 5000 });
-  check((await page.locator(".kanban .task-row").count()) === 0, "a worktree with only other agents' chats has no task on the Kanban");
+  check((await page.locator(".kanban .card").count()) === 0, "a worktree with only other agents' chats has no card on the Kanban");
   await page.click('.kanban .new-chat button[aria-label="Worktree"]');
   await page.getByRole("option", { name: "work", exact: true }).click();
   await until(async () => (await page.locator(".new-chat-agent").count()) === 2);

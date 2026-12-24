@@ -12,6 +12,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
 const { flashOf } = require("./lib/flash");
+const { openSession } = require("./lib/open");
 const WORK = path.join(TMP, "new-chat-drafts");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -125,10 +126,10 @@ fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo
   check((await typed()) === "", "sending clears the draft, not the pick", await typed());
   await pick("alpha");
   check((await typed()) === "alpha's task", "with a chat shown in between, the first draft is still there", await typed());
-  await page.locator(`.kanban .task-row[data-title="beta's task"]`).click();
+  await openSession(page, "beta's task");
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "beta's task");
   await page.locator(".page-title .crumb").click();
-  await flashOf(page, `.kanban .task-row[data-title="beta's task"]`);
+  await flashOf(page, `.kanban .card-session[data-title="beta's task"]`);
   await showing("alpha");
   check((await typed()) === "alpha's task", "opening another task doesn't change the pick", await typed());
 
@@ -169,7 +170,7 @@ fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo
   await showing("main");
   check((await typed()) === "alpha's task" && (await page.locator(".kanban").count()) === 1, "a place picked in the box has what's typed: a new worktree's (main), on the project's Kanban", await typed());
   // Another page between: beta's task.
-  await page.locator(`.kanban .task-row[data-title="beta's task"]`).click();
+  await openSession(page, "beta's task");
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "beta's task");
   await openBoard("main");
   check((await typed()) === "alpha's task", "the place picked keeps it", await typed());

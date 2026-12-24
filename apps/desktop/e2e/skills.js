@@ -12,6 +12,7 @@ const path = require("node:path");
 const { fakeCloud } = require("./fakes/cloud");
 const { followProjectLink } = require("./lib/projectSettings");
 const { TMP } = require("./lib/scratch");
+const { openSession } = require("./lib/open");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
@@ -162,7 +163,7 @@ const own = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${OWN}.
     // ---- every agent of the project: their list in its system prompt; read_skill reads one
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
     await page.locator(".kanban").waitFor();
-    await page.locator(`.kanban .task-row[data-title="Write the notes"]`).click();
+    await openSession(page, "Write the notes");
     const box = ".thread:not([hidden]) .composer textarea";
     await page.locator(box).waitFor();
     const reply = async (words) => {

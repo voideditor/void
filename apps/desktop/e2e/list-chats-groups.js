@@ -10,6 +10,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { randomUUID } = require("node:crypto");
 const { seed, launch } = require("./lib/world");
+const { openSession } = require("./lib/open");
 
 let failures = 0;
 function check(ok, what, got) {
@@ -64,7 +65,7 @@ const textOf = (message) => (message?.parts ?? []).filter((p) => p.type === "tex
   /** A task's chat opened from its row on the board. */
   const open = async (title) => {
     await board();
-    await page.locator(`.kanban .task-row[data-title="${title}"]`).click();
+    await openSession(page, title);
     await page.locator(".thread-composer textarea:visible").waitFor();
   };
   /** `text` sent in the open chat (`chat`): the mock model's reply, its last message. */

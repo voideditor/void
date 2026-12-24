@@ -17,6 +17,7 @@ const path = require("node:path");
 const { seed, launch, registry } = require("./world");
 const { selfTest, describe, watch } = require("./frames");
 const { crawl } = require("./crawl");
+const { openSession } = require("./open");
 const { fakeCloud } = require("../fakes/cloud");
 
 // Signed in, the account's teams: one it owns, others in it, and one it was invited to.
@@ -114,7 +115,7 @@ async function sweep(part, names, only = []) {
   const boardHere = (name) => [(n) => document.querySelector(".kanban .board-title")?.textContent === n && !document.querySelector(".page.settings"), name];
   const task = async (title) => {
     await board("shop");
-    await page.locator(`.kanban .task-row[data-title="${title}"]`).click();
+    await openSession(page, title);
     await page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t && !!document.querySelector(".thread"), title);
   };
   const side = async (open) => {
@@ -177,13 +178,13 @@ async function sweep(part, names, only = []) {
     });
   });
 
-  /** A bot's page, opened from the board (`from`: its card's head, or a PR reviewer's row), on one of its tabs. */
-  const botPage = async (from, name, tab) => {
+  /** A bot's page, or a PR reviewer's (`its`), opened from the board (`from`: its card, or its row), on one of its tabs. */
+  const agentPage = async (from, its, name, tab) => {
     await board("shop");
     await page.locator(`.kanban ${from}`, { hasText: name }).click();
-    await page.locator(".bot-page .main-header .main-tab", { hasText: tab }).click();
+    await page.locator(`${its} .main-header .main-tab`, { hasText: tab }).click();
   };
-  const onBot = (name, tab) => [([n, t]) => document.querySelector(".bot-page .page-title .bar-title")?.textContent === n && document.querySelector(".bot-page .main-header .main-tab-item.selected .label")?.textContent === t && !document.querySelector(".page.settings"), [name, tab]];
+  const onAgent = (its, name, tab) => [([p, n, t]) => document.querySelector(`${p} .page-title .bar-title`)?.textContent === n && document.querySelector(`${p} .main-header .main-tab-item.selected .label`)?.textContent === t && !document.querySelector(".page.settings"), [its, name, tab]];
 
   // The checkout has changes. Keep watching the new tab until Git has counted them on its branch, before hovering its end.
   const newAgent = {
@@ -230,12 +231,12 @@ async function sweep(part, names, only = []) {
     // instructions, its schedule's menu); a PR reviewer's reviews.
     screen("a person's page", async () => {
       await board("shop");
-      await page.locator('.kanban .card-head[data-key="me"]').click();
+      await page.locator('.kanban .card[data-key="me"]').click();
       await page.locator(".person-page .task-row").first().waitFor();
     }, [() => !!document.querySelector(".person-page") && !document.querySelector(".page.settings"), null], [".person-page"], { group: "a person and a bot" }),
-    screen("a bot's page", () => botPage(".card-head", "Morning summary", "Sessions"), onBot("Morning summary", "Sessions"), [".bot-page"], { group: "a person and a bot" }),
-    screen("a bot's setup", () => botPage(".card-head", "Morning summary", "Setup"), onBot("Morning summary", "Setup"), [".bot-page .bot-setup"], { group: "a person and a bot" }),
-    screen("a PR reviewer's page", () => botPage(".bot-row", "Code quality", "Reviews"), onBot("Code quality", "Reviews"), [".bot-page"], { group: "a person and a bot" }),
+    screen("a bot's page", () => agentPage(".card", ".bot-page", "Morning summary", "Sessions"), onAgent(".bot-page", "Morning summary", "Sessions"), [".bot-page"], { group: "a person and a bot" }),
+    screen("a bot's setup", () => agentPage(".card", ".bot-page", "Morning summary", "Setup"), onAgent(".bot-page", "Morning summary", "Setup"), [".bot-page .agent-setup"], { group: "a person and a bot" }),
+    screen("a PR reviewer's page", () => agentPage(".reviewer-row", ".reviewer-page", "Code quality", "Reviews"), onAgent(".reviewer-page", "Code quality", "Reviews"), [".reviewer-page"], { group: "a person and a bot" }),
   ];
   // ---- the shortcuts, each and its undoing, as a real key press (before-input-event) does them
   const shortcut = (keyCode, ...modifiers) =>
@@ -264,16 +265,18 @@ async function sweep(part, names, only = []) {
   const signedIn = async () => {
     const go = switches("signed in");
     await board("checkout");
-    const row = page.locator('.kanban .task-row[data-title="Shared checkout"]');
+    const card = page.locator(".kanban .card", { has: page.locator('.card-session[data-title="Shared checkout"]') });
+    const row = page.locator('.person-page .task-row[data-title="Shared checkout"]');
     const chat = page.locator('.remote-task[data-title="Shared checkout"]');
     const message = (text) => chat.locator(".message", { hasText: text });
+    await go("open a teammate's card", card, row);
     await go("open a teammate's task", row, message("Plan the checkout"));
     for (const [tab, text] of [["Agent 1", "Build the cart"], ["Agent 2", "Test the receipt"], ["Main agent", "Plan the checkout"]]) {
       const button = chat.locator(".main-tab", { hasText: tab });
       await go(tab, tab === "Agent 2" ? cold(button) : button, message(text));
       check(await chat.locator(".main-tab-item.selected .label").textContent() === tab, `${tab} selected with its own transcript`);
     }
-    await go("back to the project", projectRow("checkout"), row);
+    await go("back to the project", projectRow("checkout"), card);
     for (const [name, project, old] of [["Side project", "studio", "checkout"], ["Acme", "checkout", "studio"]]) {
       const choice = page.locator(".team-menu .menu-item", { hasText: name });
       await go("open the team switcher", page.locator(".team-switcher"), choice);
@@ -396,11 +399,11 @@ async function sweep(part, names, only = []) {
     for (let i = 1; i <= 5; i++) await watched(`${what}: dragged (${i})`, () => page.mouse.move(x0 + ((x1 - x0) * i) / 5, y0 + ((y1 - y0) * i) / 5), { stops: 1, minStop: 0 });
     await watched(`${what}: let go`, () => page.mouse.up());
   };
-  // A task's row on its board dragged below the next, step by step, and let go there.
+  // A card on its board dragged onto the next, step by step, and let go there: nothing's dragged, and it isn't opened.
   const boardDrags = async () => {
     await board("shop");
-    const rows = page.locator(".kanban .task-row");
-    await move("a task's row, dragged below the next", rows.nth(0), rows.nth(1));
+    const cards = page.locator(".kanban .card");
+    await move("a card, dragged onto the next", cards.nth(0), cards.nth(1));
   };
 
   const lower = (s) => s.toLowerCase();

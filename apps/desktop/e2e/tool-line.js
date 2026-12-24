@@ -11,6 +11,7 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { folderless } = require("./lib/folderless");
 const { RETINA } = require("./lib/retina");
+const { openSession } = require("./lib/open");
 
 /** Keeps, each frame, what the chat's end shows: its cubes, its activity line's words and place, and what's above it. */
 function watch(page) {
@@ -337,7 +338,7 @@ test("come back to while a call of its run still goes, the New line over it: eac
   await line.locator(".tool-group-title", { hasText: /^Reading c\.ts$/ }).waitFor();
   // Put away (its board shown) and come back to, c still going: c's new (a call not over), the New line over it.
   await page.locator(".tree .row-main", { hasText: "No project" }).click();
-  await page.locator(".kanban .task-row").click();
+  await openSession(page);
   await log.locator(".divider.new").waitFor();
   // Every run opened, the line's and any in its reply: each call once.
   for (let i = 0; i < 4; i++) {

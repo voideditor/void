@@ -16,6 +16,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { RETINA } = require("./lib/retina");
 const { flashOf } = require("./lib/flash");
+const { openPerson, openSession } = require("./lib/open");
 const WORK = path.join(TMP, "project-tasks");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -134,8 +135,8 @@ const launch = async () => {
   check(looks.arrow === "pointer" && looks.more === "pointer" && looks.plus === "pointer", "the pointing hand over a project's arrow and ⋯, and over Projects' +", looks);
 
   // ---- opening the project shows my first ten tasks and See more
-  const cards = await page.locator(".kanban .card").evaluateAll((all) => all.map((c) => [...c.querySelectorAll(".task-row")].map((r) => r.dataset.title)));
-  check(same(cards, [["Started one", "Started two", "Started three", "Task 1", "Task 2"], ...["Ana", "Kim", "Lee", "Max", "Sam"].map((name) => [`${name}'s session`])]), "each account's sessions are on their card, mine first, then A–Z, whoever's is newest", cards);
+  const cards = await page.locator(".kanban .card").evaluateAll((all) => all.map((c) => [...c.querySelectorAll(".card-session")].map((r) => r.dataset.title)));
+  check(same(cards, [["Started one", "Started two", "Started three"], ...["Ana", "Kim", "Lee", "Max", "Sam"].map((name) => [`${name}'s session`])]), "each account's latest sessions are on their card, mine first, then A–Z, whoever's is newest", cards);
   await arrow().click();
   await page.locator(".project-tasks").waitFor();
   const first = await listed();
@@ -228,7 +229,7 @@ const launch = async () => {
   await page.mouse.move(700, 400);
 
   // The sidebar menu starts with View on board, then its board row's: Pin to board, Mark as unread, Rename, Group, Archive and Delete.
-  // On the board, no Priority or Status (the user's call, Dec 21), nor a Status button on its row.
+  // On my page, no Priority or Status (the user's call, Dec 21), nor a Status button on its row.
   const sideRow = (title) => page.locator(".project-tasks .row", { has: page.locator(`.label:text-is("${title}")`) });
   const taskThree = sideRow("Task 3");
   /** The menu of the sidebar's row `title`, from its ⋯: its entries' words, and whether the first has an icon. */
@@ -242,31 +243,34 @@ const launch = async () => {
   const shown = await taskThree.locator(".row-buttons").evaluate((el) => getComputedStyle(el).visibility);
   const short = await sideMenu("Task 3");
   await page.keyboard.press("Escape");
-  check(shown === "visible" && same(short.labels, ["View on board", "Pin to board", "Mark as unread", "Rename", "Group", "Archive", "Delete…"]) && short.icon, "a task's ⋯ starts with View on board, then its board row's menu", { shown, short });
-  await page.locator('.kanban .task-row[data-title="Task 1"]').hover();
-  await page.locator('.kanban .task-row[data-title="Task 1"] .row-buttons button[aria-label="More"]').click();
+  check(shown === "visible" && same(short.labels, ["View on board", "Pin to board", "Mark as unread", "Rename", "Group", "Archive", "Delete…"]) && short.icon, "a task's ⋯ starts with View on board, then its row's menu on my page", { shown, short });
+  const taskOne = (await openPerson(page))("Task 1");
+  await taskOne.hover();
+  await taskOne.locator('.row-buttons button[aria-label="More"]').click();
   const boardMenu = await page.locator(".menu .menu-item > .label").allTextContents();
   await page.keyboard.press("Escape");
-  const status = await page.evaluate(() => document.querySelector('.kanban .task-row[data-title="Task 1"] .task-state > .task-status')?.getAttribute("aria-label") ?? null);
+  const status = await taskOne.evaluate((r) => r.querySelector(".task-state > .task-status")?.getAttribute("aria-label") ?? null);
   check(
     same(boardMenu, ["Pin to board", "Mark as unread", "Rename", "Group", "Archive", "Delete…"]) && status === null,
-    "a task's board menu: Pin to board, Mark as unread, Rename, Group, Archive, Delete… (no Priority), and no Status button on its row",
+    "a task's menu on my page: Pin to board, Mark as unread, Rename, Group, Archive, Delete… (no Priority), and no Status button on its row",
     { boardMenu, status },
   );
+  await page.locator(".page-title .crumb").click();
+  await page.locator(".kanban").waitFor();
 
-  // ---- Mark as unread: its blue dot, on its board row and in the sidebar; then Mark as read, gone
+  // ---- Mark as unread: its blue dot, on my card and in the sidebar; then Mark as read, gone
   const dots = (title) =>
     page.evaluate((t) => ({
       side: [...document.querySelectorAll(".project-tasks .row")].find((r) => r.querySelector(".label")?.textContent === t)?.querySelector(".activity-dot")?.dataset.activity ?? null,
-      board: document.querySelector(`.kanban .task-row[data-title="${t}"] .activity-dot`)?.dataset.activity ?? null,
+      board: document.querySelector(`.kanban .card-session[data-title="${t}"] .activity-dot`)?.dataset.activity ?? null,
     }), title);
-  // Its board row's dot each frame meanwhile (docs/design.md, State icon): its opacity, and what its place draws fading out
+  // Its dot on my card each frame meanwhile (docs/design.md, State icon): its opacity, and what its place draws fading out
   // (data-icon-was, its ::before's opacity).
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.evaluate(() => {
     const frames = (window.__dotFrames = []);
     const tick = () => {
-      const slot = document.querySelector('.kanban .task-row[data-title="Started one"] .task-state');
+      const slot = document.querySelector('.kanban .card-session[data-title="Started one"] .card-state');
       const dot = slot?.querySelector(".activity-dot");
       frames.push({ dot: dot ? Number(getComputedStyle(dot).opacity) : null, was: slot?.dataset.iconWas ?? null, ghost: slot ? Number(getComputedStyle(slot, "::before").opacity) : null });
       if (frames.length < 1200 && !window.__dotDone) requestAnimationFrame(tick);
@@ -295,7 +299,7 @@ const launch = async () => {
   const fadedOut = unlit[0]?.was === "new" && unlit[0].ghost > 0.5 && unlit.some((f) => f.was === "new" && f.ghost > 0.05 && f.ghost < 0.95);
   check(fadedIn && fadedOut && unlit.at(-1)?.was === null, "its dot fades in as it's marked unread and out as it's read, never popping; its place let go once faded", { first: lit[0], unlit: unlit.slice(0, 3), last: unlit.at(-1), frames: dotFrames.length });
 
-  // ---- View on board, from a task's page: its board, its row (older than its card's five) on it, flashing blue, no ring (the
+  // ---- View on board, from a task's page: its board, its line (older than its card's three) on it, flashing blue, no ring (the
   // user's call, Dec 22: "for board we should do blue pang")
   await sideRow("Started three").locator(".row-main").click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Started three");
@@ -303,7 +307,7 @@ const launch = async () => {
   check(await page.getByRole("menuitem", { name: "View on board" }).getAttribute("aria-keyshortcuts") === "V", "View on board advertises V");
   await page.keyboard.press("v");
   const revealOf = async (title) => {
-    const selector = `.kanban .task-row[data-title="${title}"]`;
+    const selector = `.kanban .card-session[data-title="${title}"]`;
     const lit = await flashOf(page, selector, 3000).catch(() => null);
     const inView = await page.evaluate((s) => {
       const row = [...document.querySelectorAll(s)].find((e) => e.getClientRects().length > 0);
@@ -316,14 +320,14 @@ const launch = async () => {
   const revealed = await revealOf("Task 20");
   check(
     same(revealed, flash) && (await page.locator(".kanban").count()) === 1,
-    "View on board shows the entire row and flashes it blue, without a ring",
+    "View on board shows the entire line and flashes it blue, without a ring",
     revealed,
   );
 
   // ---- archived tasks: none on its board (no Archived group: Settings has them, to restore), none in its list
   const archivedNowhere = await page.evaluate(() => ({
     group: document.querySelectorAll('.kanban-group[data-group="archived"]').length,
-    rows: [...document.querySelectorAll(".kanban .task-row")].filter((r) => r.dataset.title?.startsWith("Archived")).length,
+    rows: [...document.querySelectorAll(".kanban .card-session")].filter((r) => r.dataset.title?.startsWith("Archived")).length,
   }));
   check(same(archivedNowhere, { group: 0, rows: 0 }) && !(await listed()).some((l) => l.includes("Archived")), "archived tasks: none on its board (no Archived group), none in its list", archivedNowhere);
 
@@ -357,13 +361,12 @@ const launch = async () => {
     if (open) await toggle.click();
   }
 
-  // ---- one shown from my page (the board's card has my latest five), past the ten, its project closed: its project opened
+  // ---- one shown from my page (the board's card has my latest three), past the ten, its project closed: its project opened
   // out (as its arrow would), the list going as far as it, scrolled to it, marked
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban").waitFor();
   const openFromPage = async (title) => {
-    await page.locator('.kanban .card-head[data-key="me"]').click();
-    await page.locator(`.person-page .task-row[data-title="${title}"]`).click();
+    await (await openPerson(page))(title).click();
     await page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t, title);
   };
   await openFromPage("Task 14");
@@ -386,7 +389,11 @@ const launch = async () => {
   // ---- Back puts the board where it was left scrolled (the user's call, Dec 22: "we shouldnt scroll them to the place on
   // the board where the thing is"), from its first frame: its row, in sight there, lit where it is; one out of sight there,
   // scrolled to. The window short enough that the board scrolls.
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1200, 480));
+  await app.evaluate(({ BrowserWindow }) => {
+    const [win] = BrowserWindow.getAllWindows();
+    win.setMinimumSize(760, 300);
+    win.setSize(1200, 380);
+  });
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban").waitFor();
   const board = page.locator(".kanban .kanban-scroll");
@@ -408,16 +415,16 @@ const launch = async () => {
     await page.waitForFunction(() => window.__tops.length >= 20);
     return { lit, tops: await page.evaluate(() => window.__tops), top: await board.evaluate((el) => el.scrollTop) };
   };
-  // Task 1's row a third down the board's view, not at an edge as scrolling to it would leave it.
+  // Started three a third down the board's view, not at an edge as scrolling to it would leave it.
   const left = await board.evaluate((el) => {
-    const row = el.querySelector('.task-row[data-title="Task 1"]');
+    const row = el.querySelector('.card-session[data-title="Started three"]');
     el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top - el.clientHeight / 3;
     return el.scrollTop;
   });
   await settle();
-  await page.locator('.kanban .task-row[data-title="Task 1"]').click();
-  await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Task 1");
-  const kept = await backFrames("Task 1");
+  await openSession(page, "Started three");
+  await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Started three");
+  const kept = await backFrames("Started three");
   check(left > 0 && same(kept.lit, flash) && kept.tops.every((top) => Math.abs(top - left) < 1),
     "Back puts the board where it was left scrolled, from its first frame, its row in sight there lit where it is", { left, ...kept });
   // The board left at its end, the session opened from the sidebar: its row (my card's first) out of sight there.
@@ -449,7 +456,7 @@ const launch = async () => {
   // session leaves the sidebar be)
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban").waitFor();
-  await page.locator('.kanban .task-row[data-title="Sam\'s session"]').click();
+  await openSession(page, "Sam's session");
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Sam's session");
   const notListed = await until(async () => {
     const got = { list: await listed(), project: await projectMarked() };
@@ -471,7 +478,7 @@ const launch = async () => {
     await project().locator(':scope > .row .row-buttons button[aria-label="More"]').click();
     await page.locator(".menu .menu-item", { has: page.locator(`.label:text-is("${label}")`) }).click();
   };
-  await page.locator('.kanban .task-row[data-title="Started one"]').click();
+  await openSession(page, "Started one");
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Started one");
   await pickFromMenu("New bot");
   await page.locator(".bot-page .bar-title", { hasText: "New bot" }).waitFor();

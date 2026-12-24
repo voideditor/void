@@ -12,6 +12,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
+const { openSession } = require("./lib/open");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "widgets");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
@@ -86,7 +87,7 @@ const BOX = '<div id="box" style="height:140px;background:var(--accent);color:va
   };
   const openTask = async (title) => {
     await page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') }).locator(".row-main").click();
-    await page.locator(`.kanban .task-row[data-title="${title}"]`).click();
+    await openSession(page, title);
     await page.waitForFunction((title) => document.querySelector(".page-title .bar-title")?.textContent === title, title);
   };
   await page.waitForSelector(".sidebar");

@@ -18,6 +18,7 @@ const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
 const { settingsAction } = require("./lib/settingsMenu");
 const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
+const { openPerson, openSession } = require("./lib/open");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "settings");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
@@ -122,7 +123,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   /** Opens a task from its project's Kanban: the project's row in the sidebar, then the task's, named for its first chat. */
   const openTask = async (project, title) => {
     await projectRow(project).locator(".row-main").click();
-    await page.locator(`.kanban .task-row[data-title="${title}"]`).click();
+    await openSession(page, title);
   };
   // Where each section's top is in the page (0: at its top), how tall it is and how far down what's in it goes, the name in
   // the divider it starts with, the sidebar's names, and which one the sidebar has chosen.
@@ -455,7 +456,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await modal.waitFor({ state: "detached" });
   // Another project's worktree archived too: the blog's drafts, from its task's menu on the blog's Kanban.
   await projectRow("blog").locator(".row-main").click();
-  const drafts = page.locator('.kanban .task-row[data-title="Draft posts"]');
+  const drafts = (await openPerson(page))("Draft posts");
   await drafts.click({ button: "right" });
   await page.locator('[role="menu"]').waitFor();
   await page.keyboard.press("a");

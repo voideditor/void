@@ -7,6 +7,7 @@ const path = require("node:path");
 const { _electron: electron } = require("playwright-core");
 const { TMP } = require("./lib/scratch");
 const { savedChats } = require("./lib/saved");
+const { openSession } = require("./lib/open");
 
 const work = fs.mkdtempSync(path.join(TMP, "cursor-turn-"));
 const data = path.join(work, "data");
@@ -49,7 +50,7 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", (l
 
 async function check(page) {
   page.setDefaultTimeout(15000);
-  await page.locator('.kanban .task-row[data-title="Images"]').click();
+  await openSession(page, "Images");
   const box = page.locator(".thread-composer textarea");
   const popup = page.locator('.error-popup[data-state="open"]');
   const retry = popup.locator(".error-popup-retry");

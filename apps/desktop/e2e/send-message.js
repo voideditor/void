@@ -2,6 +2,7 @@
 // A failed save puts the draft back. A successful one keeps the bubble through the handoff to the saved message.
 // Usage: node e2e/send-message.js
 const { seed, launch } = require("./lib/world");
+const { openSession } = require("./lib/open");
 
 let failures = 0;
 function check(ok, what, got) {
@@ -43,7 +44,7 @@ function record(box, text) {
   const world = seed("send-message");
   const { app, page, errors } = await launch(world);
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
-  await page.locator('.kanban .task-row[data-title="Add the checkout flow"]').click();
+  await openSession(page, "Add the checkout flow");
   const input = page.locator(".thread-composer textarea");
   const draft = "What I'm typing next";
   const bubble = (text) => page.locator(".messages:not([hidden]) .message-text", { hasText: text });

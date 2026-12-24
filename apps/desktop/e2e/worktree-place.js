@@ -13,6 +13,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
 const { quiet } = require("./lib/quiet");
+const { openSession } = require("./lib/open");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "worktree-place");
 const DATA = path.join(WORK, "data");
@@ -185,7 +186,7 @@ const saved = () => (fs.existsSync(path.join(DATA, "worktrees.json")) ? readJson
   check(worktrees().includes(firstAt) && threads().find((t) => t.id === first?.id)?.worktreePath === firstAt, "the one made before stays where it is", worktrees());
   await project.locator(".row-main").click();
   await page.locator(".kanban").waitFor();
-  const rows = await page.locator(".kanban .task-row").evaluateAll((els) => els.map((el) => el.dataset.title));
+  const rows = await page.locator(".kanban .card-session").evaluateAll((els) => els.map((el) => el.dataset.title));
   check([first?.title, second?.title].every((t) => rows.includes(t)), "both are tasks on the project's Kanban, each named for its chat", rows);
 
   // ---- Reset: the default folder again
@@ -234,7 +235,7 @@ const saved = () => (fs.existsSync(path.join(DATA, "worktrees.json")) ? readJson
   check(!fs.existsSync(path.join(plainAt, "deps")), "without the repository's ignored files");
   // A branch's worktree too (its Main agent's start_agent, the mock model's "/tool"): off a task whose worktree has them.
   await project.locator(".row-main").click();
-  await page.locator('.kanban .task-row[data-title="third chat"]').click();
+  await openSession(page, "third chat");
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "third chat", null, { timeout: 15000 });
   const gitBranch = await startBranch("Git branch");
   check(

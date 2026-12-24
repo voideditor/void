@@ -7,6 +7,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { seed, launch } = require("./lib/world");
+const { openSession } = require("./lib/open");
 
 let failures = 0;
 function check(ok, what, got) {
@@ -100,7 +101,7 @@ function measure([scroller, content, outside]) {
   await size(TALL);
   await projectRow("blog").click();
   await page.waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "blog");
-  await page.locator('.kanban .task-row[data-title="Draft the launch post"]').click();
+  await openSession(page, "Draft the launch post");
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Draft the launch post" && !!document.querySelector(".thread .messages-inner .reply"));
   if ((await page.locator(".board-pane").count()) > 0) await page.click('button[aria-label="Board panel"]');
   await page.locator(".board-pane").waitFor({ state: "detached" });

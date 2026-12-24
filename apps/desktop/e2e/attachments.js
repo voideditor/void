@@ -20,6 +20,7 @@ const { TMP, shotPrefix } = require("./lib/scratch");
 const { RETINA } = require("./lib/retina");
 const PREFIX = shotPrefix();
 const { savedChats } = require("./lib/saved");
+const { openSession } = require("./lib/open");
 const WORK = path.join(TMP, "attachments");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -475,7 +476,7 @@ function launch() {
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1200, 800));
   page.on("pageerror", (err) => check(false, "no page errors", err.message));
   await page.waitForSelector(".sidebar .row");
-  await page.locator('.kanban .task-row[data-title="Plan the shelves"]').click();
+  await openSession(page, "Plan the shelves");
   await page.locator(sentRow).waitFor({ timeout: 15000 });
   const kept = await page.locator(`${sentRow} .file-card[data-name="shot.png"] img`).evaluate((img) => ({ src: img.getAttribute("src"), loaded: img.complete && img.naturalWidth === 320 }));
   check(kept.src === SHOT_URL && kept.loaded, "kept: its original deleted and the app started again, the image's still in the chat, whole", { loaded: kept.loaded, same: kept.src === SHOT_URL });

@@ -276,7 +276,7 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
       `While ${label} is open, Default location keeps its label and both buttons remain enabled`, await setUp.locator("button").allTextContents());
     await app.evaluate(({ dialog }, dir) => dialog.finishFolderPick(dir), folder);
   };
-  const titles = () => page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => r.dataset.title));
+  const titles = () => page.locator(".kanban .card-session").evaluateAll((rows) => rows.map((r) => r.dataset.title));
   check(
     (await page.locator(".kanban .composer").count()) === 0 && await setupShown() && (await within(async () => same(await titles(), ["Speed up the parser"]))),
     "tool's board has Lee's task and the disconnected folder notice with Default location and its menu",

@@ -12,6 +12,7 @@ const { DatabaseSync } = require("node:sqlite");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
+const { openSession } = require("./lib/open");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "agents");
 const DATA = path.join(WORK, "data");
@@ -306,11 +307,11 @@ chatFile("s3.jsonl", JSON.stringify({ kind: 0, v: { version: 3, sessionId: "copi
   /** The project's row in the sidebar, which opens its Kanban; the sidebar's only row here. */
   const projectRow = page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') });
   /** The tasks on the project's Kanban, by name: their first chats'. */
-  const tasks = () => page.locator(".kanban .task-row").evaluateAll((els) => els.map((el) => el.dataset.title));
+  const tasks = () => page.locator(".kanban .card-session").evaluateAll((els) => els.map((el) => el.dataset.title));
   /** Opens the task titled `title` from the project's Kanban: its row there. */
   const openTask = async (title) => {
     await projectRow.locator(".row-main").click();
-    await page.locator(`.kanban .task-row[data-title="${title}"]`).click();
+    await openSession(page, title);
     await page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t, title);
   };
   /** The Kanban's box's Worktree picker, set to the worktree `label`: the box starts a chat there (the Kanban still shown). */
@@ -330,7 +331,7 @@ chatFile("s3.jsonl", JSON.stringify({ kind: 0, v: { version: 3, sessionId: "copi
   };
 
   // ---- other agents' chats aren't rows: the Kanban's tasks are the app's chats' worktrees
-  await page.locator(".kanban .task-row").first().waitFor({ timeout: 10000 });
+  await page.locator(".kanban .card-session").first().waitFor({ timeout: 10000 });
   check(
     JSON.stringify(await tasks()) === JSON.stringify(["App chat"]) && JSON.stringify(await page.locator(".tree .row .label").allTextContents()) === JSON.stringify(["demo"]),
     "only the worktree with an app chat appears on the board. Other agents' chats and an empty No project stay out of the sidebar",

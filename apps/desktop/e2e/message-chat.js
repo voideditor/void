@@ -5,6 +5,7 @@ const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { launch, theme, TMP } = require("./lib/world");
+const { openSession } = require("./lib/open");
 
 const shots = process.env.VOID_MESSAGE_SHOTS;
 const work = fs.mkdtempSync(path.join(TMP, "message-chat-"));
@@ -279,7 +280,7 @@ async function exercise(takeShots) {
   const { app, page, errors } = await launch(world, { width: 1080, height: 680 });
   try {
     await page.locator('.tree .row-main .label:text-is("Atlas")').click();
-    await page.locator(`.kanban .task-row[data-title="${source.title}"]`).click();
+    await openSession(page, source.title);
     const chats = takeShots ? null : await delivery(page);
     await bothSides(page, takeShots);
     if (!takeShots) {

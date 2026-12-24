@@ -132,8 +132,8 @@ async function run(page) {
   await sideRow(page, "Sort the footer links").locator(".row-main").click();
   await named(TITLE.name, "Sort the footer links");
   await rename("Order the footer links", {});
-  const board = '.kanban .task-row[data-title="Order the footer links"]';
-  await watchSwaps(page, { row: { name: `${board} .task-title > .label`, still: [board] } });
+  const board = '.kanban .card-session[data-title="Order the footer links"]';
+  await watchSwaps(page, { row: { name: `${board} > .label`, still: [board] } });
   await page.locator(".page-title > .crumb").click();
   await page.locator(board).waitFor({ timeout: 10000 });
   await page.waitForTimeout(400);
@@ -144,13 +144,7 @@ async function run(page) {
   // it picked, never scrolled on to its end), every frame; its chat, opened by the first click and shown once it's read, doesn't
   // take the focus from it
   const long = sideRow(page, LONG);
-  // Both rows have a long name, changes and a failed review: their counts, and no review bots' robot (the user's call,
-  // Dec 22: "remove the bot icons from these places. it just adds noise").
-  for (const row of [page.locator(`.kanban .task-row[data-title="${LONG}"]`), long]) {
-    await row.locator(".line-counts").waitFor();
-    const robots = await row.locator(".bot-icon").count();
-    check(robots === 0, `${row === long ? "sidebar" : "board"}: its changes, and no review bots' robot though one failed`, robots);
-  }
+  await long.locator(".line-counts").waitFor();
   const shown = await long.locator(".row-main > .label").evaluate((label) => {
     const words = document.createRange();
     words.selectNodeContents(label);

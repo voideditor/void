@@ -923,7 +923,7 @@ svg {
 }
 
 /*
- * See more under a page's sessions, and See all under a card's (SessionRows.tsx): a row as tall as theirs, its words in
+ * See more under a page's sessions (SessionRows.tsx): a row as tall as theirs, its words in
  * --muted where their titles start, as the sidebar's See more; pointed at, a row's background.
  */
 .list-item.kanban-more {

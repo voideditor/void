@@ -16,6 +16,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { RETINA } = require("./lib/retina");
 const { TMP } = require("./lib/scratch");
+const { openSession } = require("./lib/open");
 const WORK = path.join(TMP, "resize");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -93,7 +94,7 @@ const fits = (m) => Math.abs(m.has - m.wants) <= 1 && (m.capped || m.hidden <= 1
   /** Opens a task, from the project's Kanban (its row in the sidebar): the task's row, named for its first chat. */
   const openTask = async (title) => {
     await projectRow.click();
-    await page.locator(`.kanban .task-row[data-title="${title}"]`).click();
+    await openSession(page, title);
   };
   const measured = (selector) => page.evaluate(measure, selector);
   /** Drags a panel's edge (`handle`, the nth `.split-handle`) by `dx`. */

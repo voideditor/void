@@ -10,6 +10,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
+const { openSession } = require("./lib/open");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "links");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
@@ -177,7 +178,7 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
 
   // Its task, from the project's Kanban (the project's row in the sidebar opens it).
   await page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') }).locator(".row-main").click();
-  await page.locator('.kanban .task-row[data-title="Where is the port"]').click();
+  await openSession(page, "Where is the port");
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Where is the port");
   const reply = page.locator(".reply:visible").last();
   await reply.waitFor();

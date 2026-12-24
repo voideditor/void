@@ -20,6 +20,7 @@ const zlib = require("node:zlib");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
+const { openSession } = require("./lib/open");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "analytics");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
@@ -171,7 +172,7 @@ const openToggles = async (page) => {
     // A pane, from a new tab beside the chat (its task's, opened from the project's Kanban, which its row in the sidebar
     // opens).
     await page.locator(".tree .row-main", { hasText: "secret-repo" }).click();
-    await page.locator(".kanban .task-row").click();
+    await openSession(page, threadId);
     await page.locator(".thread-composer textarea").waitFor();
     if ((await page.locator('.panel-toggles button[aria-label="Side panel"][aria-pressed="true"]').count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
     await openByHand(page);

@@ -6,6 +6,7 @@ const { test } = require("node:test");
 const { LINKED_FILE, MAX_SNAPSHOT_BYTES } = require("../dist/shared/attachmentTypes");
 const { folderless } = require("./lib/folderless");
 const { savedChats } = require("./lib/saved");
+const { openSession } = require("./lib/open");
 
 test("a CLI agent reads the exact binary and PDF snapshots without inline media", async (t) => {
   const { app, page, data, errors } = await folderless(t);
@@ -116,7 +117,7 @@ test("after restart a folderless agent can read only the linked file, without a 
     };
     return seen;
   }, { offset, sibling });
-  await page.locator(".kanban .task-row").click();
+  await openSession(page);
   const box = page.locator(".thread-composer textarea");
   await box.fill("Read the end of the linked file");
   await box.press("Enter");

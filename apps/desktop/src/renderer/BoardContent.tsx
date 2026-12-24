@@ -159,7 +159,7 @@ export function BoardContent({ state, scope, scopeKey, projects, rows, actions, 
       )}
       {pinned.length > 0 && (
         <BoardSection {...section("pinned")} name="Pinned" count={pinned.length}>
-          <div className="kanban-rows">{pinned.map((row) => draw(row, "pinned", whoseOf(state, row)))}</div>
+          <div className="kanban-rows">{pinned.map((row) => draw(row, whoseOf(state, row)))}</div>
         </BoardSection>
       )}
     </>

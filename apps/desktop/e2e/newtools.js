@@ -14,6 +14,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
+const { openSession } = require("./lib/open");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "newtools");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
@@ -216,7 +217,7 @@ const server = http.createServer((req, res) => {
   const open = async (label, title) => {
     const tab = AGENTS[title] ?? "Main agent";
     await projectRow.locator(".row-main").click();
-    await page.locator(`.kanban .task-row[data-title="${NAMES[label]}"]`).click();
+    await openSession(page, NAMES[label]);
     await page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t, NAMES[label]);
     if (tab !== "Main agent") await page.locator(".main-header .main-tab", { hasText: tab }).click();
     await until(async () => (await shownTab()) === tab);

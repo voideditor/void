@@ -16,6 +16,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
 const { savedChats } = require("./lib/saved");
+const { openSession } = require("./lib/open");
 const WORK = path.join(TMP, "stop-tools");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -90,7 +91,7 @@ async function launch(extra = {}) {
   const page = await app.firstWindow();
   page.setDefaultTimeout(15000);
   await page.waitForSelector(".sidebar .row");
-  await page.locator('.kanban .task-row[data-title="Work"]').click();
+  await openSession(page, "Work");
   await page.locator(".thread-composer textarea").waitFor();
   return { app, page };
 }

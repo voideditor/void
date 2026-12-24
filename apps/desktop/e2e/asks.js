@@ -11,6 +11,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
 const { followProjectLink, askRemoveKey, closeSettingsAfterProject } = require("./lib/projectSettings");
+const { openSession } = require("./lib/open");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "asks");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
@@ -106,7 +107,7 @@ const saved = (t) => JSON.parse(threadFile(t));
   // The project's row in the sidebar: its name alone; clicked, its Kanban.
   const projectRow = page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') });
   /** A task's row on the project's Kanban, by its first chat's title; clicked, it opens that chat. */
-  const taskRow = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
+  const taskRow = (title) => page.locator(`.kanban .card-session[data-title="${title}"]`);
   /** The shown task's tab over its chat: its own chat's (Main agent), or an agent's (Agent 1…). */
   const shownTab = () => page.locator(".main-header .main-tab-item.selected .label").innerText({ timeout: 2000 }).catch(() => null);
   // Its other chats, its agents, have no rows: they're its tabs (Fix the tests, Plan the API's agent).
@@ -114,7 +115,7 @@ const saved = (t) => JSON.parse(threadFile(t));
   const open = async (title) => {
     const [task, tab] = AGENTS[title] ?? [title, "Main agent"];
     await projectRow.locator(".row-main").click();
-    await taskRow(task).click();
+    await openSession(page, task);
     await page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t, task);
     if (tab !== "Main agent") await page.locator(".main-header .main-tab", { hasText: tab }).click();
     await until(async () => (await shownTab()) === tab);
@@ -512,7 +513,7 @@ const saved = (t) => JSON.parse(threadFile(t));
   const needsYou = await onKanban("Plan the API");
   check(needsYou.group === "needs_you" && needsYou.why === null, "with two waiting, the project's Kanban has their task's icon Needs you's", needsYou);
   await shot("light-waiting-two");
-  await taskRow("Plan the API").click();
+  await openSession(page, "Plan the API");
   await until(async () => (await shownTab()) === "Main agent", 3000);
   check(
     (await page.locator(".page-title .bar-title").textContent()) === "Plan the API" && (await shownTab()) === "Main agent",
@@ -538,7 +539,7 @@ const saved = (t) => JSON.parse(threadFile(t));
   // The task's row on the Kanban is its own chat, always: not the one of its chats that waits.
   await open("Other work");
   await projectRow.locator(".row-main").click();
-  await taskRow("Plan the API").click();
+  await openSession(page, "Plan the API");
   await until(async () => (await shownTab()) === "Main agent", 3000);
   check(
     (await page.locator(".page-title .bar-title").textContent()) === "Plan the API" && (await shownTab()) === "Main agent",

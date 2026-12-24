@@ -11,6 +11,7 @@ const path = require("node:path");
 const { seed, launch, registry } = require("./lib/world");
 const { watch, describe } = require("./lib/frames");
 const { fakeCloud } = require("./fakes/cloud");
+const { openSession } = require("./lib/open");
 
 let failures = 0;
 function check(ok, what, got) {
@@ -138,7 +139,7 @@ async function follow(page, what, link, lit) {
 /** The checkout's chat, on its own. */
 async function openChat(page) {
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
-  await page.locator('.kanban .task-row[data-title="Add the checkout flow"]').click();
+  await openSession(page, "Add the checkout flow");
   await page.locator(".thread-composer textarea").waitFor();
 }
 

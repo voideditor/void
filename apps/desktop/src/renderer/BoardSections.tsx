@@ -51,7 +51,9 @@ export function byPerson(state: AppState, rows: Row[]): PersonSessions[] {
  */
 export function latestOf(rows: Row[], count: number, must: ReadonlySet<string>): Row[] {
   if (rows.length <= count) return rows;
-  const first = rows.filter((r) => must.has(r.key) || r.status === "needs_you").slice(0, count);
+  // The one last gone to before any other, so it's always there to flash.
+  const gone = [...must].reverse().flatMap((key) => rows.find((r) => r.key === key) ?? []);
+  const first = [...new Set([...gone, ...rows.filter((r) => r.status === "needs_you")])].slice(0, count);
   const kept = new Set([...first, ...rows.filter((r) => !first.includes(r)).slice(0, count - first.length)]);
   return rows.filter((r) => kept.has(r));
 }

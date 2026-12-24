@@ -165,11 +165,11 @@ function seed(name) {
   const schedule = { every: "day", interval: 1, minute: 0, hour: 9, days: [1], date: 1 };
   fs.writeFileSync(path.join(DATA, "bots.json"), JSON.stringify([
     { id: summary, projectId: "p-shop", name: "Morning summary", instructions: "Say what merged since yesterday, and what's waiting on a review.", triggers: [{ id: randomUUID(), kind: "schedule", schedule, message: "", nextAt: now + 86_400_000 }] },
-    { id: quality, projectId: "p-shop", reviewer: true, name: "Code quality", instructions: "Ensure tests exist to cover each change, and that the code is simple.", triggers: [] },
   ]));
+  fs.writeFileSync(path.join(DATA, "pr-reviewers.json"), JSON.stringify([{ id: quality, projectId: "p-shop", name: "Code quality", instructions: "Ensure tests exist to cover each change, and that the code is simple." }]));
   thread("botRun", { botId: summary, title: "Thu, Dec 24, 9:00 AM", createdAt: at - 2000, messages: conversation("The summary", 1) });
-  const pr = (number, title, state, found) => ({ id: randomUUID(), botId: quality, projectId: "p-shop", number, title, url: `https://github.com/acme/shop/pull/${number}`, state, ...(found && { summary: found }), at: at + number });
-  fs.writeFileSync(path.join(DATA, "bot-reviews.json"), JSON.stringify([pr(12, "Round totals to cents", "failed", "Nothing tests an empty cart"), pr(9, "Fix totals", "passed")]));
+  const pr = (number, title, state, found) => ({ id: randomUUID(), reviewerId: quality, projectId: "p-shop", number, title, url: `https://github.com/acme/shop/pull/${number}`, state, ...(found && { summary: found }), at: at + number });
+  fs.writeFileSync(path.join(DATA, "pull-request-reviews.json"), JSON.stringify([pr(12, "Round totals to cents", "failed", "Nothing tests an empty cart"), pr(9, "Fix totals", "passed")]));
   return { WORK, DATA, BIN, HOME, MAIN, CHECKOUT, TOTALS, MODELS, env, ids, git };
 }
 

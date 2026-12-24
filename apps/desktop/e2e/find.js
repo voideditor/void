@@ -7,6 +7,7 @@
 // Driven through the built app, hidden, --mock-ai, on lib/world.js's world.
 // Usage: node e2e/find.js
 const { seed, launch } = require("./lib/world");
+const { openSession } = require("./lib/open");
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failures = 0;
@@ -49,7 +50,7 @@ async function run(app, page) {
   const shop = page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') });
   await shop.click();
   await page.locator(".kanban").waitFor();
-  await page.locator('.kanban .task-row[data-title="Add the checkout flow"]').click();
+  await openSession(page, "Add the checkout flow");
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Add the checkout flow" && !document.querySelector(".kanban"));
   await page.locator(`${MAIN} .messages .reply`).first().waitFor();
   // Its Changes beside it: the column's button, then Changes in its new tab.
@@ -154,7 +155,7 @@ async function run(app, page) {
   await shop.click();
   await page.locator(".kanban").waitFor();
   check(!(await page.locator(".kanban .find-bar").count()), "the board: its own find, shut");
-  await page.locator('.kanban .task-row[data-title="Add the checkout flow"]').click();
+  await openSession(page, "Add the checkout flow");
   await page.locator(`${MAIN} .find-bar`).waitFor({ timeout: 5000 });
   check((await count(MAIN)) === mainWas && (await count(SIDE)) === sideWas, "the task again: both finds as they were left", { main: await count(MAIN), side: await count(SIDE) });
 

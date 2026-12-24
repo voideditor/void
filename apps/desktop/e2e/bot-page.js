@@ -41,10 +41,12 @@ const json = (name, value) => fs.writeFileSync(path.join(DATA, `${name}.json`), 
 json("projects", [{ id: "p-demo", name: "demo", path: REPO }]);
 json("api-keys", { anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } });
 const QUALITY = "b-quality";
-json("bots", [{ id: QUALITY, projectId: "p-demo", reviewer: true, name: "Code quality", instructions: "Check that it's simple.", triggers: [] }]);
-const review = (number, title, state, minutes, summary) => ({ id: `r-${number}`, botId: QUALITY, projectId: "p-demo", number, title, url: `https://github.com/acme/demo/pull/${number}`, state, at: Date.now() - minutes * 60_000, ...(summary && { summary }) });
-json("bot-reviews", [review(4, "Add receipts", "passed", 90), review(7, "Round totals", "failed", 5, "Nothing tests half cents")]);
-const bots = () => JSON.parse(fs.readFileSync(path.join(DATA, "bots.json"), "utf8"));
+json("bots", []);
+json("pr-reviewers", [{ id: QUALITY, projectId: "p-demo", name: "Code quality", instructions: "Check that it's simple." }]);
+const review = (number, title, state, minutes, summary) => ({ id: `r-${number}`, reviewerId: QUALITY, projectId: "p-demo", number, title, url: `https://github.com/acme/demo/pull/${number}`, state, at: Date.now() - minutes * 60_000, ...(summary && { summary }) });
+json("pull-request-reviews", [review(4, "Add receipts", "passed", 90), review(7, "Round totals", "failed", 5, "Nothing tests half cents")]);
+const saved = (name) => JSON.parse(fs.readFileSync(path.join(DATA, `${name}.json`), "utf8"));
+const bots = () => saved("bots");
 const threads = () => fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8")));
 
 (async () => {
@@ -69,13 +71,13 @@ const threads = () => fs.readdirSync(path.join(DATA, "threads")).filter((f) => f
     return got;
   };
   const openBoard = () => page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
-  const card = (name) => page.locator(".kanban .card-head", { hasText: name });
+  const card = (name) => page.locator(".kanban .card", { has: page.locator(`.card-who > .label:text-is("${name}")`) });
   const title = (name) => page.locator(".page-title .bar-title", { hasText: name }).waitFor();
   const tab = (name) => page.locator(".bot-page .main-tab", { hasText: name }).click();
   const add = async (section) => {
     await page.locator(`.kanban-group[data-group="${section}"] > .kanban-heading`).hover();
     await page.locator(`.kanban-group[data-group="${section}"] > .heading-add`).click();
-    await page.locator(".bot-page .bot-instructions:focus").waitFor();
+    await page.locator(".agent-instructions:focus").waitFor();
   };
   /** ⌘←, with nothing focused (backKeys.ts). */
   const goBack = async () => {
@@ -169,12 +171,12 @@ const threads = () => fs.readdirSync(path.join(DATA, "threads")).filter((f) => f
   await page.keyboard.press("Escape");
   const days = words[0].replace(" at 9:30 AM", "");
   check(same(words, [`${days} at 9:30 AM`, "Every hour at 30 minutes past", "Every 2 hours at 30 minutes past", `${days} at 9:30 AM`]) && /Mon.*Fri|Fri.*Mon/.test(days), "its schedule: Hourly keeps Weekly's minute, Weekly again its days and time", words);
-  const saved = await until(() => bots().find((b) => b.id === id).triggers.find((t) => {
+  const scheduled = await until(() => bots().find((b) => b.id === id).triggers.find((t) => {
     if (t.kind !== "schedule" || t.message !== "What's new?" || t.schedule.every !== "week") return false;
     const next = new Date(t.nextAt);
     return same([...t.schedule.days].sort(), [1, 5]) && next > new Date() && [1, 5].includes(next.getDay()) && next.getHours() === 9 && next.getMinutes() === 30;
   }));
-  check(!!saved, "it's saved with what it sends, next due at the first of its times", bots());
+  check(!!scheduled, "it's saved with what it sends, next due at the first of its times", bots());
   for (const kind of ["slack", "webhook"]) {
     await trigger(kind).hover();
     await trigger(kind).getByRole("button", { name: "More" }).click();
@@ -190,34 +192,35 @@ const threads = () => fs.readdirSync(path.join(DATA, "threads")).filter((f) => f
   // ---- renamed and deleted from its card
   await openBoard();
   await menu(card("Morning summary"), "Rename");
-  await page.locator(".kanban .card-head input").fill("Daily news");
+  await page.locator(".kanban .card input").fill("Daily news");
   await page.keyboard.press("Enter");
   await card("Daily news").waitFor();
   await card("Daily news").click();
   await title("Daily news");
   await goBack();
-  await flashOf(page, `.kanban .card-head[data-key="${id}"]`);
+  await flashOf(page, `.kanban .card[data-key="${id}"]`);
   check(bots().find((b) => b.id === id)?.name === "Daily news", "renamed on its card; Back from its page flashes its card");
   await menu(card("Daily news"), /Delete/);
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await card("Daily news").waitFor({ state: "detached" });
-  const yours = await page.locator('.kanban .card[data-card="me"] .task-row').count();
+  const yours = await page.locator('.kanban .card[data-card="me"] .card-session').count();
   check(!bots().some((b) => b.id === id) && yours === 3, "deleted: its sessions stay, on your card", yours);
 
   // ---- a PR reviewer: its latest review on its row, all of them on its page; a new one started from a starter
-  const row = page.locator('.kanban .bot-row[data-bot="Code quality"]');
+  const row = page.locator('.kanban .reviewer-row[data-reviewer="Code quality"]');
   check((await row.textContent()).includes("Round totals#7") && (await row.locator('[data-verdict="failed"]').count()) === 1, "a PR reviewer's row shows its latest review", await row.textContent());
   await row.click();
-  const reviews = page.locator(".bot-page .review-row");
+  const reviews = page.locator(".reviewer-page .review-row");
   await reviews.first().click();
   const shown = await reviews.evaluateAll((all) => all.map((r) => [r.querySelector(".label").textContent, r.querySelector("[data-verdict]").dataset.verdict, r.querySelector(".list-detail")?.textContent ?? ""]));
   const opened = await until(() => app.evaluate(() => (globalThis.opened.length ? globalThis.opened : null)));
   check(same(shown, [["Round totals", "failed", "Nothing tests half cents"], ["Add receipts", "passed", ""]]) && same(opened, ["https://github.com/acme/demo/pull/7"]), "its page lists its reviews, newest first; one clicked opens its pull request", { shown, opened });
   await openBoard();
   await add("reviewers");
-  await page.locator(".bot-page .starters button", { hasText: "Security" }).click();
-  const started = await until(() => bots().find((b) => b.reviewer && b.name === "Security" && b.instructions));
-  check(!!started && (await trigger("pull-request").textContent()).includes("Not connected yet"), "PR Reviewers' + makes one; a starter fills it in; it says it's not connected yet", bots());
+  await page.locator(".reviewer-page .starters button", { hasText: "Security" }).click();
+  const started = await until(() => saved("pr-reviewers").find((r) => r.name === "Security" && r.instructions));
+  const connected = page.locator('.reviewer-page .trigger[data-trigger="pull-request"]');
+  check(!!started && (await connected.textContent()).includes("Not connected yet") && bots().length === 0, "PR Reviewers' + makes one, no bot; a starter fills it in; it says it's not connected yet", { reviewers: saved("pr-reviewers"), bots: bots() });
 
   check(logs.length === 0, "no errors in the page", logs);
   await app.close();

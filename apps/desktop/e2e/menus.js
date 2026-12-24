@@ -16,6 +16,7 @@ const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
 const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
 const { quiet } = require("./lib/quiet");
+const { openPerson, openSession } = require("./lib/open");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "menus");
 const DATA = path.join(WORK, "data");
@@ -156,16 +157,20 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   };
   /** A project's row in the sidebar, by its name. */
   const project = (name) => page.locator(".tree .row", { has: page.locator(`.row-main .label:text-is("${name}")`) });
-  /** A task's row on the project's Kanban, named for its first chat. */
-  const task = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
+  /** A task's row on your page, named for its first chat: what your card on the project's Kanban opens (`toRows`). */
+  const task = (title) => page.locator(`.person-page .task-row[data-title="${title}"]`);
+  const toRows = () => openPerson(page);
+  const toBoard = async () => {
+    await page.locator(".page-title .crumb").click();
+    await page.locator(".kanban").waitFor();
+  };
   const buttons = (row) => row.locator(".row-buttons button").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
   const alert = page.getByRole("alertdialog");
   /** The page shown is the task titled `title`'s (its title bar's). */
   const taskShown = (title) => page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t, title, { timeout: 10000 });
 
-  // ---- tasks, on the project's Kanban (the app opens on it), each row named for its chat: ⋯ instead of an archive button,
-  // the same menu as right-clicking
-  await task("Plan the store").waitFor({ timeout: 15000 });
+  // ---- the project's Kanban (the app opens on it), your sessions on your card
+  await page.locator('.kanban .card-session[data-title="Plan the store"]').waitFor({ timeout: 15000 });
   // Use the board's left inset so the click misses every task and group heading.
   const boardMenu = async () => {
     await page.locator(".kanban .kanban-scroll").click({ button: "right", position: { x: 6, y: 16 } });
@@ -189,6 +194,8 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await justMe.click();
   await page.locator(".new-chat .just-me").waitFor({ state: "detached" });
 
+  // ---- tasks, on your page, each row named for its chat: ⋯ instead of an archive button, the same menu as right-clicking
+  await toRows();
   check(same(await buttons(task("Plan the store")), ["More"]), "a task's hover buttons: just ⋯, no archive button", await buttons(task("Plan the store")));
   const frontRight = await rightClickMenu(task("Plan the store"));
   await closeMenu();
@@ -330,7 +337,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   check((await task("Spare parts").count()) === 0, "a worktree whose chats are all closed is no task: it has no row");
 
   // ---- projects: ⋯ (everything, as right-clicking, its settings too). Over a task's page, so a click on the project would show.
-  await task("Plan the store").click();
+  await openSession(page, "Plan the store");
   await taskShown("Plan the store");
   await project("shop").hover();
   await project("shop").getByRole("button", { name: "More" }).waitFor({ timeout: 15000 });
@@ -382,10 +389,11 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
       const el = document.activeElement;
       return el?.matches(".row-input") && el.selectionStart === 0 && el.selectionEnd === el.value.length;
     });
-  // The project's Kanban: its row, clicked.
+  // The project's Kanban: its row, clicked; then your page.
   await project("Shop").locator(".row-main").click();
+  await toRows();
   await task("Plan the store").waitFor({ timeout: 5000 });
-  const taskInput = page.locator(".kanban .task-row .row-input");
+  const taskInput = page.locator(".person-page .task-row .row-input");
   await moreMenu(task("Plan the store"));
   await page.keyboard.press("r");
   await taskInput.waitFor();
@@ -409,8 +417,9 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   check(readJson(chatFile).title === "Plan the shop front" && (await task("Plan the shop front").count()) === 1, "Escape leaves it as it was");
 
   // ---- a task's row stands for its chats of the app's; Claude Code's chat is no task: a new chat there suggests going on with it
-  const titles = await page.locator(".kanban .task-row").evaluateAll((els) => els.map((el) => el.dataset.title).sort());
-  check(same(titles, ["Jot it down", "Loose ends", "Plan the shop front"]), "the Kanban's rows are the app's chats' tasks; Claude Code's chat has none", titles);
+  const titles = await page.locator(".person-page .task-row").evaluateAll((els) => els.map((el) => el.dataset.title).sort());
+  check(same(titles, ["Jot it down", "Loose ends", "Plan the shop front"]), "your page's rows are the app's chats' tasks; Claude Code's chat has none", titles);
+  await toBoard();
   // From the project's Kanban, the worktree's new chat is its box's Worktree picker away.
   await page.click('.kanban .new-chat button[aria-label="Worktree"]');
   await page.getByRole("option", { name: "storefront", exact: true }).click();
@@ -441,8 +450,9 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   // No project picker: the box is its Kanban's, and the project the Kanban's.
   check((await page.locator(".kanban .new-chat").count()) === 1 && (await page.locator('.new-chat button[aria-label="Project"]').count()) === 0, "the box, its Kanban's, has no project picker: the project's the Kanban's");
 
-  // ---- A archives, D asks to delete: the detached HEAD's task, on the Kanban
+  // ---- A archives, D asks to delete: the detached HEAD's task, on your page
   await project("Shop").locator(".row-main").click();
+  await toRows();
   await task("Loose ends").waitFor({ timeout: 5000 });
   await moreMenu(task("Loose ends"));
   await page.keyboard.press("d");
@@ -483,18 +493,22 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
     if (Math.abs(b.x - m.x) <= 1) return "start";
     return { button: b, menu: m };
   };
-  // A bot on the board too; the window told, as nothing in it made it.
+  const rowEdges = {
+    "a task's ⋯": await edgeOf(task("Jot it down").getByRole("button", { name: "More" }), task("Jot it down")),
+    "a task's group on its row": await edgeOf(task("Jot it down").getByRole("button", { name: "Group", exact: true }), task("Jot it down")),
+  };
+  await toBoard();
+  // A bot on the board; the window told, as nothing in it made it.
   await page.evaluate((id) => window.api.addBot({ id, projectId: "p-shop", name: "Morning summary", instructions: "Say what merged." }), "bbbbbbbb-0000-4000-8000-000000000001");
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
   const box = page.locator(".kanban .new-chat");
-  const bot = page.locator(".kanban .card-head", { hasText: "Morning summary" });
+  const bot = page.locator(".kanban .card", { hasText: "Morning summary" });
   await bot.waitFor();
   const edges = {
     "Projects' +": await edgeOf(page.locator('.sidebar-head button[aria-label="New project"]')),
     "a project's ⋯": await edgeOf(project("Shop").getByRole("button", { name: "More" }), project("Shop")),
     "the board's ⋯": await edgeOf(page.locator('.board-tools button[aria-label="More"]')),
-    "a task's ⋯": await edgeOf(task("Jot it down").getByRole("button", { name: "More" }), task("Jot it down")),
-    "a task's group on its row": await edgeOf(task("Jot it down").getByRole("button", { name: "Group", exact: true }), task("Jot it down")),
+    ...rowEdges,
     "a bot's ⋯": await edgeOf(bot.getByRole("button", { name: "More" }), bot),
     "the box's worktree": await edgeOf(box.locator('button[aria-label="Worktree"]')),
   };
@@ -506,7 +520,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
       // At the row's right end, over its time.
       "a task's ⋯": "end",
       "a task's group on its row": "end",
-      // At its right end too, as a task's.
+      // At its card's right end.
       "a bot's ⋯": "end",
       // At the box's left.
       "the box's worktree": "start",

@@ -8,6 +8,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { seed, launch } = require("./lib/world");
+const { openSession } = require("./lib/open");
 
 let failures = 0;
 function check(ok, what, got) {
@@ -63,7 +64,7 @@ async function run(page, app) {
   const openTask = async (title) => {
     await shop.click();
     await page.locator(".kanban").waitFor();
-    await page.locator(`.kanban .task-row[data-title="${title}"]`).click();
+    await openSession(page, title);
     await page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t && !document.querySelector(".kanban"), title);
     await page.locator(".chat-place .messages-inner > *").first().waitFor();
   };

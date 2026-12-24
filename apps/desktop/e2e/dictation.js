@@ -9,6 +9,7 @@ const { _electron: electron } = require("playwright-core");
 const { TMP } = require("./lib/scratch");
 const { RETINA } = require("./lib/retina");
 const { describe, settle, watch } = require("./lib/frames");
+const { openSession } = require("./lib/open");
 
 const WORK = fs.mkdtempSync(path.join(TMP, "dictation-"));
 const DATA = path.join(WORK, "data");
@@ -228,7 +229,7 @@ async function check(app) {
   assert.equal(await input.inputValue(), "Keep this draft here");
   console.log("ok  Both shortcuts start dictation. ⌘Z restores the draft and selection, late updates are ignored and toggling finishes.");
 
-  await page.locator(`.kanban .task-row[data-title="${title}"]`).click();
+  await openSession(page, title);
   await page.locator(".thread-composer textarea").waitFor();
   await empty("chat");
   await input.fill("Please today");

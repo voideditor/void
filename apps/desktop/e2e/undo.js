@@ -6,6 +6,7 @@
 // Driven through the built app, hidden, --mock-ai, on lib/world.js's world.
 // Usage: node e2e/undo.js
 const { seed, launch } = require("./lib/world");
+const { openPerson, openSession } = require("./lib/open");
 
 let failures = 0;
 function check(ok, what, got) {
@@ -82,9 +83,11 @@ async function run(app, page) {
   const menu = await box.inputValue();
   check(menu === "one ", "the Edit menu's Undo: a word taken back, as ⌘Z does", menu);
 
-  // ---- an input (the search of a row's group picker, its dot on the board, shown while its row's pointed at; the box has
+  // ---- an input (the search of a row's group picker, its dot on your page, shown while its row's pointed at; the box has
   // none: the user's call, Dec 22, "remove the group picker thing under the chatbar"): the same
-  const row = page.locator(".kanban .task-row").first();
+  const board = page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') });
+  await openPerson(page);
+  const row = page.locator(".person-page .task-row").first();
   await row.hover();
   await row.locator("button.task-label-button").click();
   const search = page.locator(".label-menu .command-input");
@@ -96,22 +99,23 @@ async function run(app, page) {
   await page.keyboard.press("Escape");
   await search.waitFor({ state: "detached", timeout: 3000 });
 
-  // ---- a bot's instructions: the same
-  await page.locator('.kanban .bot-row[data-bot="Code quality"]').click();
-  await page.locator(".bot-page .main-header .main-tab", { hasText: "Setup" }).click();
-  const instructions = page.locator(".bot-page .bot-instructions");
+  // ---- a PR reviewer's instructions: the same
+  await board.click();
+  await page.locator('.kanban .reviewer-row[data-reviewer="Code quality"]').click();
+  await page.locator(".reviewer-page .main-header .main-tab", { hasText: "Setup" }).click();
+  const instructions = page.locator(".reviewer-page .agent-instructions");
   await instructions.waitFor({ timeout: 5000 });
   await instructions.click();
   await page.keyboard.press("Meta+ArrowDown");
   const before = await instructions.inputValue();
   await typeWords(page, [" Check ", "the ", "docs."]);
   const bot = await presses(page, instructions, "Meta+z", 3);
-  check(same(bot, [`${before} Check the `, `${before} Check `, before]), "a bot's instructions: a word at a time too, back to what they were", { before, bot });
+  check(same(bot, [`${before} Check the `, `${before} Check `, before]), "a PR reviewer's instructions: a word at a time too, back to what they were", { before, bot });
 
   // ---- a box the app sets (a message sent, the box cleared): its history starts again there, what was sent never put back
-  await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
+  await board.click();
   await box.waitFor({ timeout: 5000 });
-  await page.locator(".kanban .task-row").first().click();
+  await openSession(page);
   const reply = page.locator(".thread-composer textarea").first();
   await reply.waitFor({ timeout: 5000 });
   await reply.click();

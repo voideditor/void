@@ -7,6 +7,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { fakeCloud } = require("./fakes/cloud");
 const { launch, theme, TMP } = require("./lib/world");
+const { openSession } = require("./lib/open");
 
 const ME = randomUUID(), LEE = randomUUID(), SAM = randomUUID(), PAT = randomUUID();
 const ACME = randomUUID(), SIDE = randomUUID();
@@ -248,7 +249,7 @@ async function limits(app, page, db, data) {
   console.log("ok   activation catches up each task in order, including edits and replies, without duplicates");
 
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("Releases")') }).click();
-  await page.locator('.kanban .task-row[data-title="Plan the next release"]').click();
+  await openSession(page, "Plan the next release");
   await page.locator(".thread .reply:visible").nth(3).waitFor();
   await page.mouse.move(0, 0);
   await capture(page, "sync-restored");

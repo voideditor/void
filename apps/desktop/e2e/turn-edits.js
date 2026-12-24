@@ -15,6 +15,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
+const { openSession } = require("./lib/open");
 const WORK = path.join(TMP, "turn-edits");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -130,7 +131,7 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
   page.on("console", (m) => m.type() === "error" && logs.push(`[error] ${m.text()}`));
   await page.waitForSelector(".sidebar .row");
   await page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') }).locator(".row-main").click();
-  await page.locator('.kanban .task-row[data-title="Edits"]').click();
+  await openSession(page, "Edits");
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Edits");
   await page.locator(".thread-composer textarea").waitFor();
 
@@ -289,7 +290,7 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
   // ---- turns reports set going (no one's words): the edits of all of them, since the message sent, one block under the last;
   // the turn before keeps none. A change between them that's no turn's: a block each.
   await page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') }).locator(".row-main").click();
-  await page.locator('.kanban .task-row[data-title="Resumed"]').click();
+  await openSession(page, "Resumed");
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Resumed");
   await page.locator(".thread-composer textarea").waitFor();
   const resumed = () => saved(RESUMED).messages.filter((m) => m.role === "assistant");
@@ -336,7 +337,7 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
   // ---- a report between two turns that each changed files, saved so: each turn's block right under its own reply, the
   // second's under the report's reply
   await page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') }).locator(".row-main").click();
-  await page.locator('.kanban .task-row[data-title="Reports"]').click();
+  await openSession(page, "Reports");
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Reports");
   await until(async () => (await blocks().count()) === 2, 5000);
   const more = block(1).locator(".turn-edits-more");

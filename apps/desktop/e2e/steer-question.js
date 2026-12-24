@@ -17,6 +17,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
 const { quiet } = require("./lib/quiet");
+const { openSession } = require("./lib/open");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "steer-question");
 const DATA = path.join(WORK, "data");
@@ -86,7 +87,7 @@ const saved = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${CHA
   page.on("console", (m) => ["error", "warning"].includes(m.type()) && errors.push(`[${m.type()}] ${m.text()}`));
   page.on("pageerror", (e) => errors.push(`[exception] ${e.message}`));
   await page.waitForSelector(".sidebar .row");
-  await page.locator('.kanban .task-row[data-title="Work"]').click();
+  await openSession(page, "Work");
   const box = page.locator(".thread-composer textarea");
   await box.waitFor();
   const chat = page.locator(".messages:not([hidden])");

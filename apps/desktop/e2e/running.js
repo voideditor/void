@@ -18,6 +18,7 @@ const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
 const { RETINA } = require("./lib/retina");
 const { flashOf } = require("./lib/flash");
+const { openSession } = require("./lib/open");
 const WORK = path.join(TMP, "running");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -67,7 +68,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai", RETINA], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_MAX_STEPS: "6" } });
   const page = await app.firstWindow();
   await page.waitForSelector(".sidebar .row");
-  await page.locator('.kanban .task-row[data-title="Work"]').click();
+  await openSession(page, "Work");
   await page.locator(".thread-composer textarea").waitFor();
   // Its column starts hidden: the Background tab opens it, alone in it, with all its height.
   const replying = () => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), CHAT);
@@ -101,10 +102,10 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   const dot = '[data-activity="running"]';
   const busy = () => sidebarTask.locator(dot).isVisible();
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
-  const task = page.locator('.kanban .task-row[data-title="Work"]');
+  const task = page.locator('.kanban .card-session[data-title="Work"]');
   await task.waitFor();
   check(!(await replying()) && await until(async () => (await busy()) && task.locator(dot).isVisible()), "a background command alone shows Working in the sidebar and on the board");
-  await task.click();
+  await openSession(page, "Work");
   await ask(tool("start_background_agent", { title: "Look around", prompt: [view("README.md"), tool("bash", { command: "sleep 60.4472" })].join("\n") }));
   const agent = resultOf("start_background_agent")?.id;
   const said = await until(async () => ((await stripSays()) === "1 background agent and 1 command running" ? stripSays() : null), 8000);

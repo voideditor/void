@@ -16,6 +16,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { RETINA } = require("./lib/retina");
 const { TMP } = require("./lib/scratch");
+const { openSession } = require("./lib/open");
 const WORK = path.join(TMP, "edit-message");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -98,7 +99,7 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
   page.on("pageerror", (e) => logs.push(`[pageerror] ${e.message}`));
   await page.waitForSelector(".sidebar .row");
   await page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') }).locator(".row-main").click();
-  await page.locator('.kanban .task-row[data-title="Edits"]').click();
+  await openSession(page, "Edits");
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Edits");
   await page.locator(".thread-composer textarea").waitFor();
 
@@ -241,7 +242,7 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
 
   // ---- an older chat, from before checkpoints were kept: reset as any is.
   await page.locator(".page-title .crumb", { hasText: "demo" }).click();
-  await page.locator('.kanban .task-row[data-title="Old edits"]').click();
+  await openSession(page, "Old edits");
   await reset("Later");
   await until(() => same(texts(OLD), ["Hello (quiet)", "> Noted."]), 5000);
   check(!(await alert()) && same(texts(OLD), ["Hello (quiet)", "> Noted."]) && (await until(async () => (await box()) === "Later (quiet)", 3000)), "the older chat reset as any is", { texts: texts(OLD), box: await box() });

@@ -80,7 +80,7 @@ function CardSession({ row }: { row: Row }) {
   const { shows, icon } = stateOf(row, false);
   const made = row.history.find((e) => e.kind === "pr");
   return (
-    <div className="card-session" data-key={row.key} data-title={row.title} data-status={row.status} data-live={shows ? "" : undefined} data-remote={row.kind === "remote" ? "" : undefined}>
+    <div className="card-session" data-key={row.key} data-title={row.title} data-status={row.group === "in_progress" ? row.status : row.group} data-live={shows ? "" : undefined} data-remote={row.kind === "remote" ? "" : undefined}>
       <NameIn id={row.key} className="label" text={row.title} />
       {row.place && <span className="card-place">{row.place}</span>}
       <span className="card-pr">{made && <PullRequestIcon pr={made.pr} />}</span>

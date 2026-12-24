@@ -26,7 +26,7 @@ function finder() {
   // A class that's what a control is now (picked, open), not what it is.
   const STATE = /^(selected|open|on|active|current|checked|expanded|dragging|done|unread|busy|running|focused|disabled|hovered|shown|empty|stuck|cut|picked|over)$/;
   // Where it is on the screen: the first of these it's in.
-  const PLACES = ".menu, .alert, [role=dialog], .page.settings, .sidebar, .main-header, .side, .kanban .new-chat, .kanban, .thread-composer, .composer, .messages, .bot-page, .page, main";
+  const PLACES = ".menu, .alert, [role=dialog], .page.settings, .sidebar, .main-header, .side, .kanban .new-chat, .kanban, .thread-composer, .composer, .messages, .bot-page, .reviewer-page, .page, main";
   const props = (el) => {
     for (const key in el) if (key.startsWith("__reactProps$")) return el[key];
     return null;

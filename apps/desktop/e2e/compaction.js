@@ -18,6 +18,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
+const { openSession } = require("./lib/open");
 const WORK = path.join(TMP, "compaction");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -123,7 +124,7 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
   const open = async (title) => {
     const tab = { Long: "Main agent", Mid: "Agent 1", Unknown: "Agent 2", "Slow (slow compaction)": "Agent 3", Ahead: "Agent 4", "Ahead slow (slow compaction)": "Agent 5", "Ahead stopped (slow compaction)": "Agent 6", Chatty: "Agent 7", "Chatty past": "Agent 8" }[title];
     await page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') }).locator(".row-main").click();
-    await page.locator('.kanban .task-row[data-title="Long"]').click();
+    await openSession(page, "Long");
     await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Long");
     if (tab !== "Main agent") await page.locator(".main-header .main-tab", { hasText: tab }).click();
     await page.locator(".main-header .main-tab-item.selected", { hasText: tab }).waitFor();

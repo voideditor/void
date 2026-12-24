@@ -11,6 +11,7 @@ const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
 const { removeProvider } = require("./lib/settingsMenu");
 const { quiet } = require("./lib/quiet");
+const { openSession } = require("./lib/open");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "ai");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
@@ -668,7 +669,7 @@ const litIn = (page, selector) =>
   // 6. A new chat gets its first reply: from the project's Kanban (its row in the sidebar opens it), in the worktree picked in its
   // box.
   const projectRow = page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("void")') });
-  const taskRow = page.locator('.kanban .task-row[data-title^="Hello there"]');
+  const taskRow = page.locator('.kanban .card-session[data-title^="Hello there"]');
   await projectRow.locator(".row-main").click();
   await pickWorktree(page);
   // On the latest a task's chats start with: the model last picked anywhere, the first chat's (docs/design.md, A chat's settings).
@@ -720,7 +721,7 @@ const litIn = (page, selector) =>
   await send(page, "Keep going while I look away");
   await page.waitForSelector('button[aria-label="Stop"]');
   await projectRow.locator(".row-main").click();
-  await taskRow.click();
+  await openSession(page, threads()[0].title);
   await page.waitForSelector('.thread-composer button[aria-label="Send"]');
   check(!(await page.isVisible('button[aria-label="Stop"]')), "other chat isn't replying");
   // Back by its tab over the task's chat: it's the task's agent.
@@ -731,7 +732,7 @@ const litIn = (page, selector) =>
   check(threads()[1].messages.length === 4, "back: reply saved");
 
   // Chat status: while a reply streams in a chat that isn't open, its task's Working, in Sessions on its project's Kanban (the
-  // project's row in the sidebar has nothing), its row with no mark of its own, nothing before its title's column; once it's
+  // project's row in the sidebar has nothing), its line on your card with nothing before its title; once it's
   // done, out of Working. The task's row is named for its first chat (Hello there); the other chat, its agent, has no row of
   // its own: its state is the task's.
   await send(page, "Status check ".repeat(40));
@@ -740,35 +741,34 @@ const litIn = (page, selector) =>
   // The icon before the session name shows its status.
   const statusIs = (want, timeout) =>
     page
-      .waitForFunction((want) => document.querySelector('.kanban .task-row[data-title^="Hello there"]')?.dataset.status === want, want, { timeout, polling: 25 })
+      .waitForFunction((want) => document.querySelector('.kanban .card-session[data-title^="Hello there"]')?.dataset.status === want, want, { timeout, polling: 25 })
       .then(() => true, () => false);
   const working = await statusIs("working", 5000);
   await shot(app, "7-in-progress.png");
   // Its dot faded in, if it came while the board was shown (docs/design.md, State icon: over 250ms).
-  await until(() => taskRow.evaluate((row) => [...row.querySelectorAll(".task-state .activity-dot")].every((dot) => getComputedStyle(dot).opacity === "1")), 2000);
+  await until(() => taskRow.evaluate((row) => [...row.querySelectorAll(".card-state .activity-dot")].every((dot) => getComputedStyle(dot).opacity === "1")), 2000);
   const marks = await taskRow.evaluate((row) => {
-    const title = [...row.querySelector(".task-title").children];
-    const dot = row.querySelector(".task-state .activity-dot");
+    const dot = row.querySelector(".card-state .activity-dot");
     const style = dot && getComputedStyle(dot);
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     return {
       group: row.closest(".kanban-group").dataset.group,
-      first: row.firstElementChild.className,
+      last: row.lastElementChild.className,
       dot: dot?.dataset.activity ?? null,
       beacon: !!style && style.backgroundColor !== "rgba(0, 0, 0, 0)" && (reduced ? style.animationName === "none" : style.animationName === "running-pulse"),
-      // Before its name: nothing (its state's in its own column).
-      before: title.slice(0, title.findIndex((el) => el.matches(".label"))).length,
+      // Before its name: nothing (its state's at its end).
+      first: row.firstElementChild.className,
       spinners: row.querySelectorAll(".spin, .activity").length,
     };
   });
   check(
-    working && JSON.stringify(marks) === JSON.stringify({ group: "people", first: "task-state", dot: "running", beacon: true, before: 0, spinners: 0 }),
-    `status: while the reply streams, its session's first column shows its at-work dot, breathing, nothing before its title, no spinner (${JSON.stringify(marks)})`,
+    working && JSON.stringify(marks) === JSON.stringify({ group: "people", last: "card-state", dot: "running", beacon: true, first: "label", spinners: 0 }),
+    `status: while the reply streams, its session on your card ends with its at-work dot, breathing, nothing before its title, no spinner (${JSON.stringify(marks)})`,
   );
   check((await projectRow.locator(".row-main > :not(.label)").count()) === 0, "status: the project's row in the sidebar has none: its name alone");
   const finished = await statusIs("ready", 20000);
   await shot(app, "8-finished.png");
-  const newDot = await taskRow.locator(".task-state .activity-dot").getAttribute("data-activity").catch(() => null);
+  const newDot = await taskRow.locator(".card-state .activity-dot").getAttribute("data-activity").catch(() => null);
   check(finished && newDot === "new" && (await projectRow.locator(".row-main > :not(.mark, .label)").count()) === 0, "status: once it's done, its task's Ready (still on your card), its dot blue (done while it wasn't shown), the project's row still with nothing", newDot);
 
   await app.close();
@@ -776,7 +776,7 @@ const litIn = (page, selector) =>
   // 7. After a restart, the saved replies render as Markdown.
   ({ app, page } = await launch());
   // It opens on the project's Kanban: the chats are its task's.
-  await page.click('.kanban .task-row[data-title^="Hello there"]');
+  await openSession(page, threads()[0].title);
   await page.waitForSelector(".markdown table");
   // Its three, the two that told what effort they were asked for, the one that told where it's cached, the two retried, and
   // the answer to the message that interrupted one; and the one it interrupted, kept since a stopped call stays in its reply

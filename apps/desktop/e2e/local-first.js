@@ -107,7 +107,7 @@ const readJson = (file) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(fil
   // ---- its own team, shown; nothing up to it, no invite link
   await page.locator(".team-switcher .label").filter({ hasText: "Andrew’s team" }).waitFor({ timeout: 15000 });
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
-  await page.locator('.kanban .task-row[data-title="Make a dark mode toggle"]').waitFor({ timeout: 10000 });
+  await page.locator('.kanban .card-session[data-title="Make a dark mode toggle"]').waitFor({ timeout: 10000 });
   // A few rounds of sharing (a quarter second each), for anything that would go up to.
   await sleep(2000);
   await showTeam();

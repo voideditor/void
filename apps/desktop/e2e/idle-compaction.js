@@ -12,6 +12,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
+const { openSession } = require("./lib/open");
 const WORK = path.join(TMP, "idle-compaction");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -86,7 +87,7 @@ const compactions = (id) => saved(id).messages.flatMap((m, i) => (m.parts ?? [])
   const open = async (title) => {
     const tab = { Big: "Main agent", Small: "Agent 1", Busy: "Agent 2" }[title];
     await page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') }).locator(".row-main").click();
-    await page.locator('.kanban .task-row[data-title="Big"]').click();
+    await openSession(page, "Big");
     await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Big");
     if (tab !== "Main agent") await page.locator(".main-header .main-tab", { hasText: tab }).click();
     await page.locator(".main-header .main-tab-item.selected", { hasText: tab }).waitFor();

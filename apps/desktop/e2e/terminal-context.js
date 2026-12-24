@@ -16,6 +16,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
 const { quiet } = require("./lib/quiet");
+const { openSession } = require("./lib/open");
 const WORK = path.join(TMP, "terminal-context");
 const DATA = path.join(WORK, "data");
 const HOME = path.join(WORK, "home");
@@ -78,7 +79,7 @@ async function launch(shell) {
   page.on("console", (m) => ["error", "warning"].includes(m.type()) && errors.push(`[${m.type()}] ${m.text()}`));
   page.on("pageerror", (e) => errors.push(`[exception] ${e.message}`));
   await page.locator('.tree .row-main:has(.label:text-is("demo"))').click();
-  await page.locator('.kanban .task-row[data-title="Work"]').click();
+  await openSession(page, "Work");
   await page.locator(".thread-composer textarea").waitFor();
   return { app, page, errors };
 }

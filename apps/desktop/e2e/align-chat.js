@@ -15,6 +15,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
 const { RETINA } = require("./lib/retina");
+const { openSession } = require("./lib/open");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "align-chat");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
@@ -185,7 +186,7 @@ const HELPERS = () => {
     const task = title === "Asks" ? "Conversation" : title;
     const tab = title === "Asks" ? "Agent 1" : "Main agent";
     await projectRow.locator(".row-main").click();
-    await page.locator(`.kanban .task-row[data-title="${task}"]`).click();
+    await openSession(page, task);
     await page.waitForFunction((task) => document.querySelector(".page-title .bar-title")?.textContent === task, task);
     await page.getByRole("tab", { name: tab, exact: true }).click();
     await page.locator(".main-header .main-tab-item.selected", { hasText: tab }).waitFor();

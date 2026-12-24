@@ -17,6 +17,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
 const { quiet } = require("./lib/quiet");
+const { openPerson, openSession } = require("./lib/open");
 const WORK = path.join(TMP, "sharing");
 const HOME = path.join(WORK, "home");
 const DATA = path.join(WORK, "data");
@@ -128,7 +129,7 @@ const here = () => JSON.parse(fs.readFileSync(ownFile, "utf8")).messages;
   const sent = () => same(inCloud(OWN), shown());
   const open = async (page) => {
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
-    await page.locator('.kanban .task-row[data-title="Make a dark mode toggle"]').click();
+    await openSession(page, "Make a dark mode toggle");
     await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Make a dark mode toggle");
   };
   const type = async (page, words) => {
@@ -187,7 +188,7 @@ const here = () => JSON.parse(fs.readFileSync(ownFile, "utf8")).messages;
   const up = () => cloud.db.tasks.some((t) => t.id === OWN);
   const kept = () => cloud.db.task_chats.filter((c) => c.task_id === OWN).length + inCloud(OWN).length;
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
-  await page.locator('.kanban .task-row[data-title="Make a dark mode toggle"]').click({ button: "right" });
+  await (await openPerson(page))("Make a dark mode toggle").click({ button: "right" });
   await page.locator(".menu .menu-item", { hasText: "Archive" }).click();
   check(await within(() => !up() && kept() === 0), "archived: the task taken down from the team, its chats and messages with it", { up: up(), kept: kept() });
   await page.evaluate((chat) => window.dispatchEvent(new CustomEvent("void:open-chat", { detail: chat })), OWN);

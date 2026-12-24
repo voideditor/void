@@ -12,8 +12,8 @@ import { manyMenuOf, menuOf, openRow, rowDetails } from "./rowMenus";
 import { TaskRow, type Row } from "./TaskRow";
 import { holdHover } from "./ui/holdHover";
 
-/** Draws a row in `place` (a card's, Pinned): one session can be in two, and only the one its menu renames becomes a field. */
-export type DrawRow = (row: Row, place: string, who?: Who | null) => ReactNode;
+/** Draws a row; `who`, whose it is, where nothing around it says. */
+export type DrawRow = (row: Row, who?: Who | null) => ReactNode;
 
 interface Listed {
   state: AppState;
@@ -25,7 +25,7 @@ interface Listed {
 }
 
 /**
- * Sessions as rows, wherever they're listed (docs/design.md, Task row): on the board's cards, in Pinned, on a person's or a
+ * Sessions as rows, wherever they're listed to open (docs/design.md, Task row): in the board's Pinned, on a person's or a
  * bot's page. Clicked, one opens; ⌘ and ⇧ clicks pick several (no boxes: the user's call, Dec 21), and right-clicking one of
  * those picked acts on them all (manyMenuOf). `drawer`, told every row drawn, top to bottom (what ⇧ picks along), draws them.
  */
@@ -41,9 +41,8 @@ export function useSessionRows({ state, projects, statuses, actions, from }: Lis
     const mine = (row: Row) => row.kind === "local" && ownsSession(row.chat, state.accountId);
     // A row's group changed: one of several picked, all of them (yours); else its own.
     const relabelled = (row: Row) => (many && selection.selected.has(row.key) ? picked : [row]).flatMap((r) => (r.kind === "local" && mine(r) ? [r.chat.id] : []));
-    return (row, place, who = null) => {
-      const at = `${place} ${row.key}`;
-      const own: MenuContext = { ...context, rename: () => setRenaming(at) };
+    return (row, who = null) => {
+      const own: MenuContext = { ...context, rename: () => setRenaming(row.key) };
       return (
         <TaskRow
           key={row.key}
@@ -51,7 +50,7 @@ export function useSessionRows({ state, projects, statuses, actions, from }: Lis
           who={who}
           // One of several picked: what's done to them all; else its own.
           menu={many && selection.selected.has(row.key) ? many : menuOf(row, own, from)}
-          renaming={renaming === at}
+          renaming={renaming === row.key}
           selected={selection.selected.has(row.key)}
           onRenamed={(title) => {
             setRenaming(null);
@@ -91,18 +90,18 @@ export function SessionList({ rows, empty, ...listed }: Listed & { rows: Row[]; 
   return (
     <div className="kanban-scroll" onClick={(e) => e.target === e.currentTarget && letGo()}>
       <div className="kanban-tasks session-list">
-        {drawn.map((row) => draw(row, "page"))}
-        {rows.length > drawn.length && <SeeMore label="See more" onClick={() => setPages(pages + 1)} />}
+        {drawn.map((row) => draw(row))}
+        {rows.length > drawn.length && <SeeMore onClick={() => setPages(pages + 1)} />}
       </div>
     </div>
   );
 }
 
-/** Under rows, for the rest of them: a row as tall as theirs, its words in --muted where their titles start, as the sidebar's. */
-export function SeeMore({ label, onClick }: { label: string; onClick: () => void }) {
+/** Under rows, for more of them: a row as tall as theirs, its words in --muted where their titles start, as the sidebar's. */
+function SeeMore({ onClick }: { onClick: () => void }) {
   return (
     <button type="button" className="list-item kanban-more" onClick={(e) => { holdHover(e); onClick(); }}>
-      <span className="label">{label}</span>
+      <span className="label">See more</span>
     </button>
   );
 }

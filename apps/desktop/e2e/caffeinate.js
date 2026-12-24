@@ -16,6 +16,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
+const { openSession } = require("./lib/open");
 const WORK = path.join(TMP, "caffeinate");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -92,7 +93,7 @@ async function launch() {
   const replying = async () => (await state()).replying.includes(CHAT);
   const openChat = async () => {
     const box = page.locator(".thread-composer textarea");
-    if (!(await box.isVisible())) await page.locator('.kanban .task-row[data-title="Work"]').click();
+    if (!(await box.isVisible())) await openSession(page, "Work");
     await box.waitFor();
   };
   const send = async (text) => {

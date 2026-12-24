@@ -14,6 +14,7 @@ import { whenSettingsRead } from "./SettingsModal";
 import { closeFileTab } from "./fileDrafts";
 import { findCommand } from "./find/state";
 import { startDeleting } from "./making";
+import { WORDS } from "./MessageField";
 import type { NewTask } from "./NewChat";
 import { addFolder, created, makeProject } from "./projectMaking";
 import { archiveSession, closeTab, deleteSession } from "./sessionActions";
@@ -344,9 +345,8 @@ function typeIntoChat(event: KeyboardEvent) {
   if (focused && focused !== document.body && !onButton) return;
   // A button takes Space as a click; menus, dialogs and lists take keys of their own.
   if (onButton && (event.key === " " || focused.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="tree"]'))) return;
-  const box = document.querySelector<HTMLTextAreaElement>(".conversation .composer textarea, .kanban .composer textarea, .remote-task .composer textarea");
   // Focused as the key goes down, the box gets the character.
-  if (box && !box.disabled) box.focus();
+  document.querySelector<HTMLElement>(`:is(.conversation, .kanban, .remote-task) ${WORDS}`)?.focus();
 }
 
 function listen<K extends keyof WindowEventMap>(type: K, handler: (event: WindowEventMap[K]) => void, capture = false) {

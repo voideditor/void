@@ -274,7 +274,7 @@
   color: var(--faint);
 }
 
-::highlight(dictating) {
+.dictating {
   color: var(--muted);
 }
 
@@ -321,7 +321,6 @@
 .input::placeholder,
 .command-input::placeholder,
 .row-input::placeholder,
-.composer textarea::placeholder,
 .setting input::placeholder,
 .secret-input::placeholder,
 .pr-comment-editor textarea::placeholder,
@@ -1849,6 +1848,54 @@
   width: min(360px, var(--radix-popover-content-available-width));
   max-height: var(--radix-popover-content-available-height);
   padding-bottom: 0;
+}
+
+/*
+ * A skill called, one thing among an input box's words (skillChip.ts), a line tall: its icon as in Project settings (lucide's
+ * BookOpen, drawn here at 12, as it isn't the page's React that draws it) and its name, cut short where it's wider than the
+ * box; the space typed after it, 2 on.
+ */
+.skill-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  height: 21px;
+  margin-right: 2px;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  background: var(--selected);
+  vertical-align: top;
+  cursor: default;
+}
+
+.skill-chip::before {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  background: var(--muted);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v16'/%3E%3Cpath d='M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z'/%3E%3C/svg%3E") center / 12px 12px no-repeat;
+  content: "";
+}
+
+.skill-chip > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Selected, all of it, in one color with the words beside it: --selection, as the system's own isn't one a page can match. */
+.composer-words .cm-content:has(.skill-call) ::selection {
+  background: var(--selection);
+}
+
+.cm-content:focus .skill-call.selected > .skill-chip {
+  background: linear-gradient(var(--selection), var(--selection)), var(--selected);
+}
+
+.composer-words .cm-content .skill-call::selection,
+.composer-words .cm-content .skill-call ::selection {
+  background: transparent;
 }
 
 /* The skills an input box's / offers (SkillMenu): as wide however few a name typed leaves, never wider than the box, no scrollbar

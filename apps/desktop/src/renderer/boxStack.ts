@@ -1,13 +1,12 @@
+import type { EditorView } from "@codemirror/view";
 import { useEffect, useEffectEvent, useLayoutEffect, type RefObject } from "react";
 
-/** Measures words in a field's font, on one line. */
-const ruler = document.createElement("canvas").getContext("2d");
-
-function widthOf(text: string, field: HTMLElement): number {
-  if (!ruler) return 0;
-  const style = getComputedStyle(field);
-  ruler.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-  return ruler.measureText(text).width;
+/** How wide a field's words are on one line, as they're drawn; on more than one, wider than any. */
+function widthOf(words: EditorView): number {
+  const from = words.coordsAtPos(0, 1);
+  const to = words.coordsAtPos(words.state.doc.length, -1);
+  if (!words.state.doc.length) return 0;
+  return from && to && to.top < from.bottom ? to.right - from.left : Infinity;
 }
 
 /**
@@ -18,21 +17,21 @@ function widthOf(text: string, field: HTMLElement): number {
  * out now, so it never flips back and forth at the edge; again as the box or its buttons change width (Just me on or off).
  * Its form (`area`) has .stacked then, set before it's painted (a ResizeObserver's callback comes before the paint).
  */
-export function useStacked(area: RefObject<HTMLElement | null>, text: string): void {
+export function useStacked(area: RefObject<HTMLElement | null>, input: RefObject<EditorView | null>, text: string): void {
   const measure = useEffectEvent(() => {
     const wrap = area.current;
+    const words = input.current;
     const box = wrap?.querySelector<HTMLElement>(".composer-box");
-    const field = box?.querySelector<HTMLTextAreaElement>(":scope > textarea");
     const buttons = box?.querySelector<HTMLElement>(":scope > .composer-actions");
-    if (!wrap || !box || !field || !buttons) return;
+    if (!wrap || !box || !words || !buttons) return;
     const pad = getComputedStyle(box);
     const inside = box.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight);
     // Less the buttons, the gap before them, a scrollbar's room (kept, shown or not) and the caret's.
     // Its + too, before the words on their line (Composer's AddFiles), with its margins.
     const add = box.querySelector<HTMLElement>(":scope > .composer-add");
     const plus = add ? add.offsetWidth + parseFloat(getComputedStyle(add).marginLeft) + parseFloat(getComputedStyle(add).marginRight) : 0;
-    const room = inside - plus - buttons.offsetWidth - parseFloat(getComputedStyle(buttons).marginLeft) - (field.offsetWidth - field.clientWidth) - 2;
-    wrap.classList.toggle("stacked", text.includes("\n") || widthOf(text, field) > room);
+    const room = inside - plus - buttons.offsetWidth - parseFloat(getComputedStyle(buttons).marginLeft) - (words.scrollDOM.offsetWidth - words.scrollDOM.clientWidth) - 2;
+    wrap.classList.toggle("stacked", text.includes("\n") || widthOf(words) > room);
   });
   useLayoutEffect(() => measure(), [text]);
   useEffect(() => {

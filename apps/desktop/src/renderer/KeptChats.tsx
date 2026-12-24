@@ -2,6 +2,7 @@ import { LoaderCircle } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { KeptViews, useKept } from "./kept";
 import { InitialChatTop, messageAt, readingTop, type ChatPosition } from "./chatScroll";
+import { WORDS } from "./MessageField";
 import { typingName } from "./NameInput";
 import { keepHeights, scrollQuietly } from "./scroll";
 
@@ -66,7 +67,7 @@ export function ChatPlace({ chats: { boxes, tops }, id, focus = true }: { chats:
       const top = readingTop(scroll, tops.get(id));
       if (top !== undefined) scrollQuietly(scroll, top);
     }
-    if (focus && !typingName()) box.querySelector<HTMLTextAreaElement>(".thread-composer textarea")?.focus({ preventScroll: true });
+    if (focus && !typingName()) box.querySelector<HTMLElement>(WORDS)?.focus({ preventScroll: true });
     // Before the next chat shows (as it's being committed, before the chat going is hidden): where this one is scrolled, and
     // how tall its messages are, to be laid out as they were when it's back.
     return () => {

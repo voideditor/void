@@ -2,7 +2,7 @@ import { Folder, Paperclip, Plus } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import type { RefObject } from "react";
 import { platform } from "./api";
-import { isAttachShortcut, pickFor } from "./FileCards";
+import { fieldOf, isAttachShortcut, pickFor } from "./FileCards";
 import { usePopupBounds } from "./popups";
 import { Tip } from "./Tip";
 import { Keys } from "./ui/Keys";
@@ -38,7 +38,7 @@ export function AttachMenu({ box, disabled, takesFiles }: {
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            box.current?.querySelector("textarea")?.focus();
+            fieldOf(box.current)?.focus();
           }}>
           <DropdownMenu.Item className="menu-item" aria-keyshortcuts={shortcut} onSelect={() => void pickFor(box.current)}>
             <Paperclip size={14} />

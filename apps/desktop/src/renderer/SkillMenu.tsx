@@ -1,12 +1,13 @@
+import { EditorView } from "@codemirror/view";
 import { useQuery } from "@tanstack/react-query";
 import { Popover } from "radix-ui";
-import { useId, useState, type KeyboardEvent, type RefObject, type SyntheticEvent } from "react";
+import { useId, useMemo, useState, type KeyboardEvent, type RefObject } from "react";
 import { skillCall } from "../shared/skillCall";
 import type { AppState, MemoryScope, ProjectSkill } from "../shared/types";
 import { usePopupBounds } from "./popups";
 import { queryClient, stateKey } from "./queries";
 import { knowledgeScope, localScope, skillsQuery } from "./settings/ProjectSettings";
-import { writeEdit } from "./textUndo";
+import { skillChip, skillNames } from "./skillChip";
 
 /** Whose skills a project's are, as the app has it now: none for No project, or one out of reach. */
 function scopeOf(projectId: string | null | undefined): MemoryScope | null {
@@ -15,8 +16,22 @@ function scopeOf(projectId: string | null | undefined): MemoryScope | null {
   return state && project ? knowledgeScope(project, state.cloud) : null;
 }
 
+/** The box's words, and whose skills they can call. */
+interface Words {
+  text: string;
+  projectId?: string | null | undefined;
+}
+
+/** The project's skills while the words start with a /: as last read, at once, and read again meanwhile (`reading`: for the first time). */
+function useSkills({ text, projectId }: Words) {
+  const asked = text.startsWith("/");
+  const scope = useMemo(() => (asked ? scopeOf(projectId) : null), [asked, projectId]);
+  const { data, isLoading } = useQuery({ ...skillsQuery(scope ?? localScope("")), enabled: scope !== null, refetchOnWindowFocus: false });
+  return { skills: scope ? data : undefined, reading: isLoading };
+}
+
 /** What's typed of a skill's name, from the / the message starts with to the caret; null where the caret's in none. */
-const typedIn = ({ value, selectionStart }: HTMLTextAreaElement) => /^\/([a-z0-9-]*)$/i.exec(value.slice(0, selectionStart))?.[1]?.toLowerCase() ?? null;
+const typedIn = ({ state }: EditorView) => /^\/([a-z0-9-]*)$/i.exec(state.sliceDoc(0, state.selection.main.from))?.[1]?.toLowerCase() ?? null;
 
 /** Those with what's typed in their names, the ones that start with it first. */
 function matching(skills: ProjectSkill[], typed: string): ProjectSkill[] {
@@ -65,14 +80,14 @@ function SkillList({ id, box, skills, at, onLight, onPick, onShut }: ListProps) 
 /**
  * The skills an input box's / offers, its project's (docs/design.md, Skills): a menu over the box while a name's typed at the
  * message's start. ↑ and ↓ move in it, ↩ or Tab puts the one lit in the box, what it's for to be typed after it; ↩ on one typed
- * in full sends it; Escape shuts it. `on` is the box's to hear its field by, `keyDown` the field's keys (true, taken).
+ * in full sends it; Escape shuts it. Its name put in, it's one thing in the words (`extension`, skillChip.ts). `on` is the box's
+ * to hear of its focus by; `typed` and `moved` hear of its words' edits and its caret's moves, `keyDown` its keys (true, taken).
  */
-export function useSkillMenu(input: RefObject<HTMLTextAreaElement | null>, box: RefObject<HTMLElement | null>, projectId: string | null | undefined) {
+export function useSkillMenu(input: RefObject<EditorView | null>, box: RefObject<HTMLElement | null>, words: Words) {
   const id = useId();
-  const [open, setOpen] = useState<{ scope: MemoryScope; typed: string; at: number } | null>(null);
-  // Shown at once as last read, and read again meanwhile: a teammate's change shows a moment after.
-  const { data } = useQuery({ ...skillsQuery(open?.scope ?? localScope("")), enabled: open !== null, refetchOnWindowFocus: false });
-  const found = open && data ? matching(data, open.typed) : [];
+  const [open, setOpen] = useState<{ typed: string; at: number } | null>(null);
+  const { skills, reading } = useSkills(words);
+  const found = open && skills ? matching(skills, open.typed) : [];
   const at = Math.min(open?.at ?? 0, found.length - 1);
   const shut = () => setOpen(null);
   const light = (next: number) => open && next !== at && setOpen({ ...open, at: next });
@@ -82,16 +97,18 @@ export function useSkillMenu(input: RefObject<HTMLTextAreaElement | null>, box: 
     document.getElementById(`${id}-${next}`)?.scrollIntoView({ block: "nearest" });
   };
   const pick = (name: string) => {
-    const field = input.current;
-    if (!field) return;
+    const view = input.current;
+    if (!view) return;
     const called = `/${name} `;
-    writeEdit(field, { value: called + field.value.slice(field.selectionStart).replace(/^ /, ""), start: called.length, end: called.length });
+    const { from } = view.state.selection.main;
+    const spaced = view.state.sliceDoc(from, from + 1) === " ";
+    view.dispatch({ changes: { from: 0, to: spaced ? from + 1 : from, insert: called }, selection: { anchor: called.length }, userEvent: "input.complete" });
     shut();
   };
-  const keyDown = (e: KeyboardEvent<HTMLTextAreaElement>): boolean => {
+  const keyDown = (e: KeyboardEvent): boolean => {
     const lit = found[at];
     if (!lit || !alone(e)) return false;
-    if (e.key === "Enter" && skillCall(e.currentTarget.value)?.name === lit.name) {
+    if (e.key === "Enter" && skillCall(words.text)?.name === lit.name) {
       shut();
       return false;
     }
@@ -105,20 +122,23 @@ export function useSkillMenu(input: RefObject<HTMLTextAreaElement | null>, box: 
   const on = {
     // Read once as the box is come to, so its first / has them at once.
     onFocus: () => {
-      const scope = scopeOf(projectId);
+      const scope = scopeOf(words.projectId);
       if (scope) void queryClient.prefetchQuery({ ...skillsQuery(scope), staleTime: Infinity });
     },
     onBlur: shut,
-    onChange: ({ target }: SyntheticEvent) => {
-      if (target !== input.current) return;
-      const typed = typedIn(input.current);
-      const scope = typed === null ? null : (open?.scope ?? scopeOf(projectId));
-      setOpen(typed !== null && scope ? { scope, typed, at: 0 } : null);
-    },
-    // Its caret moved out of the name.
-    onSelect: ({ target }: SyntheticEvent) => open && target === input.current && typedIn(input.current) === null && shut(),
   };
-  /** What tells a screen reader of it, on the field. */
-  const aria = found.length > 0 ? ({ "aria-autocomplete": "list", "aria-controls": id, "aria-activedescendant": `${id}-${at}` } as const) : {};
-  return { menu: <SkillList id={id} box={box} skills={found} at={at} onLight={light} onPick={pick} onShut={shut} />, keyDown, on, aria };
+  const typed = (view: EditorView) => {
+    const name = typedIn(view);
+    setOpen(name === null ? null : { typed: name, at: 0 });
+  };
+  /** Its caret moved, out of the name perhaps. */
+  const moved = (view: EditorView) => open && typedIn(view) === null && shut();
+  const names = useMemo(() => (reading ? null : new Set(skills?.map((s) => s.name))), [skills, reading]);
+  /** The option lit, for a screen reader, told of it on the field. */
+  const lit = found.length > 0 ? `${id}-${at}` : null;
+  const extension = useMemo(
+    () => [skillChip, skillNames.of(names), EditorView.contentAttributes.of(lit ? { "aria-autocomplete": "list", "aria-controls": id, "aria-activedescendant": lit } : {})],
+    [names, id, lit],
+  );
+  return { menu: <SkillList id={id} box={box} skills={found} at={at} onLight={light} onPick={pick} onShut={shut} />, extension, keyDown, on, typed, moved };
 }

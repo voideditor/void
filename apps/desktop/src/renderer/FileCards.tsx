@@ -10,6 +10,7 @@ import { attachmentText, OpenAttachment, previewImage } from "./attachmentFiles"
 import { attachmentsOf, droppedFiles, FOLDER_TYPE, TURNED_AWAY } from "./attachments";
 import { imageMenu } from "./imageMenu";
 import { useImageZoom, ZoomControls } from "./ImageZoom";
+import { WORDS } from "./MessageField";
 import { MenuOn, RightClickMenu } from "./RightClickMenu";
 import { Tip } from "./Tip";
 import { DialogClose } from "./ui/DialogClose";
@@ -321,11 +322,16 @@ async function addTo(target: Target, files: (File | PickedAttachment)[]) {
   target.turnedAway(turnedAway ? TURNED_AWAY : null);
 }
 
+/** A field files can be given to: an input box's (MessageField), or a message's edit box's. */
+const FIELD = `${WORDS}, .message.editing textarea`;
+export const fieldOf = (box: HTMLElement | null) => box?.querySelector<HTMLElement>(FIELD);
+const locked = (field: Element) => field.matches("[readonly], [aria-readonly=true]");
+
 export async function pickFor(box: HTMLElement | null, kind?: "file" | "folder") {
   const target = [...targets].find((item) => item.element === box);
-  const field = box?.querySelector("textarea");
+  const field = fieldOf(box);
   // Not while its button is off either: during dictation the picker would take the focus and end it.
-  if (!target || !field || field.readOnly || box?.querySelector(".composer-add:disabled")) return;
+  if (!target || !field || locked(field) || box?.querySelector(".composer-add:disabled")) return;
   try {
     await addTo(target, await api.pickAttachments(kind));
   } catch (err) {
@@ -343,18 +349,18 @@ export function isAttachShortcut(event: KeyboardEvent) {
 function shortcut(event: KeyboardEvent) {
   if (!isAttachShortcut(event)) return;
   const el = document.activeElement;
-  if (!el?.matches("textarea, button, body") || el.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], .xterm')) return;
+  if (!el?.matches(`${WORDS}, textarea, button, body`) || el.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], .xterm')) return;
   const target = targetNow();
   if (!target || (el.closest("textarea, .composer, .message.editing") && !target.element.contains(el))) return;
   event.preventDefault();
   if (!event.repeat) void pickFor(target.element);
 }
 
-/** Clipboard files are only available during paste. Leave text pastes (including undo and selection) to Chromium. */
+/** Clipboard files are only available during paste. Leave text pastes (including undo and selection) to the field. */
 function paste(event: ClipboardEvent) {
   const data = event.clipboardData;
-  const field = event.target;
-  if (!data || event.defaultPrevented || !(field instanceof HTMLTextAreaElement) || field.readOnly) return;
+  const field = event.target instanceof Element && event.target.closest(FIELD);
+  if (!data || event.defaultPrevented || !field || locked(field)) return;
   const target = [...targets].find((item) => item.element.contains(field));
   if (!target) return;
   const files = droppedFiles(data);
@@ -418,7 +424,8 @@ export function useWindowDrops() {
       void addTo(target, droppedFiles(e.dataTransfer));
     };
     window.addEventListener("keydown", shortcut);
-    window.addEventListener("paste", paste);
+    // Before the field's own: an input box's editor takes every paste as text.
+    window.addEventListener("paste", paste, true);
     window.addEventListener("dragenter", entered);
     window.addEventListener("dragover", over);
     window.addEventListener("dragleave", left);
@@ -426,7 +433,7 @@ export function useWindowDrops() {
     window.addEventListener("drop", dropped);
     return () => {
       window.removeEventListener("keydown", shortcut);
-      window.removeEventListener("paste", paste);
+      window.removeEventListener("paste", paste, true);
       window.removeEventListener("dragenter", entered);
       window.removeEventListener("dragover", over);
       window.removeEventListener("dragleave", left);

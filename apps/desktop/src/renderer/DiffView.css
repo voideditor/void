@@ -54,7 +54,7 @@
 }
 
 .changes .diff::selection {
-  background-color: rgb(47 111 237 / 0.25);
+  background-color: var(--selection);
 }
 
 .changes .diff td {

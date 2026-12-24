@@ -9,6 +9,7 @@ import { latestTurn } from "./changesScope";
 import { chatIn } from "./chatMessages";
 import { KeptChats, ReadingChat, type useKeptChats } from "./KeptChats";
 import { sideChatBeingMade, startMaking } from "./making";
+import { WORDS } from "./MessageField";
 import { answer, changeSettings, chatOriginQuery, goingOn, putState, queryClient, updateState } from "./queries";
 import type { Shell } from "./shell";
 import type { ShellActions, SideActions } from "./shellActions";
@@ -85,7 +86,7 @@ export function shownSideChats({ sideShown, panes }: Shell): string[] {
 }
 
 /** The side chat in front: its input box ready to type in, once it's drawn. */
-export const focusSideChat = () => requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('[data-pane="side"] .thread-composer textarea')?.focus());
+export const focusSideChat = () => requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-pane="side"] ${WORDS}`)?.focus());
 
 /**
  * New side chat, in place of the new tab `key`: beside the chat shown, in its worktree, there at once as it'll be saved

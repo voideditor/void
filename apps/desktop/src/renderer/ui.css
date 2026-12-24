@@ -1442,8 +1442,8 @@
 }
 
 /* Links: words in --link, underlined in their color 3px under them, the same pointed at or not (the user's call, Dec 22: "links
-   show up link colored and with underline"). A link that acts in place is a button, without a button's box. What opens beside
-   the chat (a file, a site) keeps the arrow cursor; a chat, the hand (Markdown.css). */
+   show up link colored and with underline"). A link that acts in place is a button, without a button's box. The hand over every
+   one, whatever it opens (the user's call, Dec 23: "links should appear cursor-pointer instead of default"). */
 .link {
   color: var(--link);
   text-decoration: underline;

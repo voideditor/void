@@ -1,7 +1,7 @@
 import type { FileUIPart } from "ai";
 import { randomUUID } from "node:crypto";
 import { appOutput } from "../shared/messages";
-import { queueSteer, userMessage } from "../shared/newChat";
+import { queueSteer, sendingAtOnce, userMessage } from "../shared/newChat";
 import type { Message, Steer, Thread } from "../shared/types";
 import { store } from "./data";
 import { emit } from "./ipc";
@@ -124,12 +124,11 @@ export function waitToSendNow(threadId: string, go: (threadId: string) => void):
 /** The user's own, typed in this chat's box: not a teammate's, an agent's or the app's. */
 const own = (s: Steer) => !s.app && !s.inboxId && !s.viaChat && !s.fromAgent;
 
-/** The user's own queued messages (`ids`) out of the queues, as they were typed, for the input box (the page's edit and ×). */
+/** The user's own queued messages (`ids`, in that order) out of the queues, as they were typed, for the input box (the page's Edit). */
 export async function takeBack(threadId: string, ids: string[]): Promise<Steer[]> {
-  const wanted = new Set(ids);
   const back = await store.update(threadId, (thread) => {
     const all = thread.steers ?? [];
-    const mine = all.filter((s) => wanted.has(s.id) && own(s));
+    const mine = ids.flatMap((id) => all.find((s) => s.id === id && own(s)) ?? []);
     const rest = all.filter((s) => !mine.includes(s));
     if (rest.length > 0) thread.steers = rest;
     else delete thread.steers;
@@ -143,7 +142,7 @@ export async function takeBack(threadId: string, ids: string[]): Promise<Steer[]
 export async function sendNext(threadId: string, ids: string[]): Promise<void> {
   const wanted = new Set(ids);
   await store.update(threadId, (thread) => {
-    if (thread.steers) thread.steers = thread.steers.map((s) => (wanted.has(s.id) && own(s) ? { ...s, queue: "now", sending: true } : s));
+    if (thread.steers) thread.steers = sendingAtOnce(thread.steers, wanted);
   }).catch(() => {});
 }
 

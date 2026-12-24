@@ -496,19 +496,6 @@ export const ownsSession = (thread: Pick<Thread, "creator">, userId: string | un
 /** A side chat (docs/design.md, A side chat): a tab of its chat's column, not of its task's. */
 export const isSideChat = (thread: Pick<Thread, "role">): boolean => thread.role === "side";
 
-/** A PR reviewer's color: its robot's, its badges', and its comments' tag ("[red-bot]: …"), one bot to a color in a project. */
-export const BOT_COLORS = ["red", "orange", "yellow", "green", "teal", "blue", "purple", "pink"] as const;
-export type BotColor = (typeof BOT_COLORS)[number];
-
-/** A project's PR reviewer (the team's, in the cloud): it reviews every pull request its members open in the project's repository. */
-export interface PrBot {
-  id: string;
-  name: string;
-  color: BotColor;
-  systemPrompt: string;
-  enabled: boolean;
-}
-
 /** How a new project's made: its folder and a private repository on the user's GitHub; or its folder only (local). */
 export type NewProjectKind = "github" | "local";
 

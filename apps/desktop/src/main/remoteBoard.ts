@@ -5,7 +5,7 @@ import type { Session } from "./cloudSync";
 
 export type Shared = TaskRow & { projects: { repo: string } | null };
 type Board = { others: Map<string, Shared>; names: Map<string, string> };
-type Events = { changed: () => void; botsChanged: () => void; revoked: () => void; ownRank: (row: TaskRow) => void };
+type Events = { changed: () => void; revoked: () => void; ownRank: (row: TaskRow) => void };
 const PAGE = 1000;
 const BATCH = 100;
 
@@ -52,16 +52,13 @@ function applyRows(board: Board, rows: Shared[], scope: { ids: Set<string> | nul
   return changed;
 }
 
-function subscribe(client: Cloud, team: string, invalidate: (payload: RealtimePostgresChangesPayload<TaskRow>) => void, handlers: Pick<Events, "botsChanged"> & { refresh: () => void }) {
+function subscribe(client: Cloud, team: string, invalidate: (payload: RealtimePostgresChangesPayload<TaskRow>) => void, refresh: () => void) {
   return client.channel(`tasks:${team}`)
     .on<TaskRow>("postgres_changes", { event: "*", schema: "public", table: "tasks", filter: `org_id=eq.${team}` }, invalidate)
     .on<TaskRow>("postgres_changes", { event: "DELETE", schema: "public", table: "tasks" }, invalidate)
-    .on("postgres_changes", { event: "INSERT", schema: "public", table: "pr_bot_runs" }, handlers.botsChanged)
-    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "pr_bot_runs" }, handlers.botsChanged)
-    .on("postgres_changes", { event: "*", schema: "public", table: "pr_bots", filter: `org_id=eq.${team}` }, handlers.botsChanged)
     .subscribe((status) => {
       // Includes the first subscription: the first read could predate the websocket joining.
-      if (status === REALTIME_SUBSCRIBE_STATES.SUBSCRIBED) handlers.refresh();
+      if (status === REALTIME_SUBSCRIBE_STATES.SUBSCRIBED) refresh();
     });
 }
 
@@ -133,7 +130,7 @@ export function followBoard(s: Session, team: string, initial: Awaited<ReturnTyp
       if (all || pending.size) schedule(delay);
     }
   }
-  const channel = subscribe(s.client, team, invalidate, { refresh, botsChanged: events.botsChanged });
+  const channel = subscribe(s.client, team, invalidate, refresh);
   const fallback = setInterval(refresh, 5 * 60_000);
   const stop = () => {
     closed = true;

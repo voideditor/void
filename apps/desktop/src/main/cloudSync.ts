@@ -202,13 +202,6 @@ export function projectRow({ client }: Session, team: string, repo: string, name
   return made;
 }
 
-/** The team's project for the repository, if it has one: not made by looking. */
-export async function existingProjectRow({ client }: Session, team: string, repo: string): Promise<string | undefined> {
-  const known = projectRows.get(`${team}\n${repo}`);
-  if (known) return known.cutoff === Infinity ? undefined : known.id;
-  return ok(await client.from("projects").select("id").eq("org_id", team).eq("repo", repo).maybeSingle())?.id;
-}
-
 function statusOf(deps: Deps, projectId: string): Promise<Record<string, WorktreeStatus>> {
   let cached = statuses.get(projectId);
   if (!cached || Date.now() - cached.at > 10_000) {

@@ -1773,7 +1773,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **PR reviewers** (`shared/bots.ts`, a `Bot` that's a `reviewer`): bots that review a project's pull requests, on the pull requests, in the cloud (the user's spec, Dec 24:
   "just having PR bots that run on actual PRs in the cloud. forget this local reviewer idea which is nonstandard"). Each has a name and what it checks, on its page (A bot). **Nothing runs
   them yet**: where they run is still to be picked, so one made in the app is kept on this computer, its page says "Not connected yet", and it has no reviews; `bot-reviews.json`, which
-  only the demo writes (`scripts/demo.js`), is where the app reads them from meanwhile. The team's server has tables for them from before (`main/cloudBots.ts`, `pr_bots`), unused.
+  only the demo writes (`scripts/demo.js`), is where the app reads them from meanwhile. The team's server has tables for them from before (`pr_bots`), unused.
   Reviews on this computer are gone: no bot reviews a session's commits, an agent has no tool to ask for one, and nothing of theirs is in its prompt. What earlier
   versions saved of them stays on disk, unread (`repo-reviewers.json`, `review-runs.json`, and their chats, hidden: `isHiddenChat`); an older chat still shows its lines about them.
 - **Shell commands** (`main/agent/shell.ts`, `main/agent/panels.ts`). Agents use the conversation, worktree

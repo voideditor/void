@@ -10,7 +10,6 @@ import { installId } from "./analytics";
 import { forgetSent, gitHubProjects, isSent, sendShared, sentRanks, why, type Deps, type Session } from "./cloudSync";
 import { followBoard, readBoard, type Shared } from "./remoteBoard";
 import { keptFile, readKept, type Kept } from "./cloudKept";
-import { botsChanged, botsOf, deleteBot } from "./cloudBots";
 import { watchTranscript } from "./remoteWatch";
 import { refreshSyncPlans } from "./teamSync";
 import { rateDelay } from "./cloudLimits";
@@ -309,7 +308,7 @@ async function follow(s: Session, team: string | null, version = accountVersion)
     forgetSent(false);
   }
   projectByRepo = listedRepos(team, projects);
-  const active = followBoard(s, team, initial, { ownRank, changed, botsChanged, revoked: accountChanged });
+  const active = followBoard(s, team, initial, { ownRank, changed, revoked: accountChanged });
   followed = active;
   board = active.board;
   // Keep project reads in the same queue as team switches, including on reconnect.
@@ -483,7 +482,5 @@ export function registerCloud(deps: Deps) {
       wanted = taskId ? { taskId, chatIds } : null;
       await updateWatch();
     }),
-    bots: botsOf,
-    deleteBot,
   } satisfies Partial<Handlers>;
 }

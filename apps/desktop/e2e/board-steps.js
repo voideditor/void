@@ -382,7 +382,8 @@ const reviewers = () => {
   // Its Changes opened: its column's button, then Changes in its new tab.
   await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.locator(".side-new-option", { hasText: "Changes" }).click();
-  const totals = await page.locator(".side .review-totals").innerText({ timeout: 10000 }).catch(() => null);
+  // Its totals are drawn empty till the changes are read (ChangesBar): waited for.
+  const totals = await until(() => page.locator(".side .review-totals").innerText({ timeout: 5000 }).catch(() => null), 10000);
   const opened = { front: (await column()).front, totals: totals?.replace(/\s+/g, " ") };
   check(same(opened, { front: "Changes", totals: "+3 −0" }), "Changes has only the Main agent's uncommitted lines, not its commit or Agent 1's lines", opened);
   const agentTab = page.locator(".main-tab-item", { hasText: "Agent 1" });

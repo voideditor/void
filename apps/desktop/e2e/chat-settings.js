@@ -96,7 +96,8 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const createTask = (title) => api("createThread", { projectId: "p-blog", worktreePath: null, title, text: title });
   const { threadId: task } = await createTask("Check the settings");
   check(same(own(task), { model: "claude-opus-5-5", effort: "high", fast: true, autoApprove: false }), "a new task: the latest a task's chats start with", own(task));
-  const { threadId: agent } = await api("createAgent", world.CHECKOUT);
+  // A session's + asks by its own chat (its tab's link: shared/sessions.ts).
+  const { threadId: agent } = await api("createAgent", checkout);
   check(same(own(agent), { model: "claude-opus-5-5", effort: "high", fast: true, autoApprove: false }), "a task's new agent: the same", own(agent));
 
   // ---- side chats: their own latest, at first a task's but Low; one's picked, the next side chat's, not a task's

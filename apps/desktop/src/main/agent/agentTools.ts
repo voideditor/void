@@ -14,13 +14,18 @@ import { appMessage, branchName } from "../messages";
 import { origin } from "../origin";
 import { listed, runReviewers, writeInstructions } from "../reviewAsks";
 import type { Store } from "../store";
-import { childrenOf, describe, familyOf, findChild, killTree, namedAgent, stoppedBy, stoppedEarly, tabNamesOf, waitFor } from "./agents";
+import { childrenOf, describe, familyOf, findChild, killTree, namedAgent, stoppedBy, stoppedEarly, waitFor } from "./agents";
 import { tool, type TaskLead, type ToolContext } from "./context";
 import { deliver } from "./reports";
 
-const AGENT = z.string().trim().min(1).describe("Main, a tab name (Agent 1), a unique title or an id from list_agents");
-const FORK = z.boolean().optional().describe("It starts as a copy of this chat, then the prompt, so it knows all you do (else only its prompt)");
-const TITLE = z.string().describe('What it does, in a few words, e.g. "Add the settings page": its name');
+/**
+ * What each tool says of itself, to the AI, is written as you'd explain it to a person (the user's call, Dec 23: "can you
+ * write like you would to me instead of writing weird formal curt copy"): what it does, when to use it (and what to use
+ * instead), and what comes back, in whole sentences. A chat with its own tab is a session, never a task.
+ */
+const ANYONE = z.string().trim().min(1).describe('Who to send it to: "Main", an agent\'s name (the title on its tab or card), or its id from list_agents. Use the id if two of them share a name.');
+const YOURS = z.string().trim().min(1).describe("The agent's name (the title on its tab or card), or its id from list_agents. Use the id if two of them share a name.");
+const FORK = z.boolean().optional().describe("Set this to give it a copy of this whole conversation before your prompt, so it knows everything you know. Without it, your prompt is all it has to go on.");
 
 /** Message ids are unique across shared chats. A fork copies the conversation, never its parent's undo history or checkpoints. */
 function forkMessages(messages: Message[]): Message[] {
@@ -68,9 +73,10 @@ function modelFrom(ctx: ToolContext, model: string | undefined, otherwise: strin
 }
 
 /**
- * A branch of the task's (docs/design.md, A task): a worktree of its as it is, its uncommitted changes too (a copy: what's
- * done in the task's after isn't in it), named after `title`, made as new worktrees are (the copy-on-write tool, unless
- * Settings says Git default), and marked as the task's (`layout.branches`), which shows it among the task's.
+ * A branch off a worktree (docs/design.md, A task): a worktree of its as it is, its uncommitted changes too (a copy: what's
+ * done in it after isn't in this one), named after `title`, made as new worktrees are (the copy-on-write tool, unless
+ * Settings says Git default), and marked as made off it (`layout.branches`), what its work's compared with. Whose tab works
+ * in it is the tab's own link, never this.
  */
 export async function branchOf(store: Store, repo: string, task: string, title: string): Promise<Worktree> {
   const worktree = await createWorktree(repo, branchName(title), await store.worktreesFolder(), { from: task, changes: true, mode: await store.worktreeMode() });
@@ -88,12 +94,14 @@ export function leadTools(ctx: ToolContext, store: Store, lead: TaskLead) {
   return {
     start_agent: tool({
       description:
-        "Start an agent in a visible tab on its own branch: a separate worktree with a copy of your current changes. Link its preview or chat when mentioning it. Final responses arrive together after all your agents finish; direct messages arrive immediately.",
+        "Start a new session to work on something alongside you. It's a persistent session that the user can see: it gets its own tab next to yours and its own row under yours in their sidebar, and they can open it, watch it work and talk to it. It's still there after it finishes, so you or the user can pick it up again later.\n\n" +
+        "Use it when a piece of work deserves its own session, like a feature, a fix or an investigation the user will want to follow or come back to. For quick help that the user doesn't need to see as a session, use start_background_agent. For something you weren't asked to do, use propose_session, which asks the user first.\n\n" +
+        "It starts right away in its own worktree, on a new branch, with a copy of your files as they are now, uncommitted changes included. After that, neither of you sees what the other changes. Carry on or end your turn while it works: its final answer comes to you by itself, and if you started several, their answers come together once they've all finished. If it messages you before then, you get that right away. When you mention it to the user, use the link you get back so they can open it.",
       inputSchema: z.object({
-        title: TITLE.describe('What it\'s for, in a few words, e.g. "Add the settings page": its name, and its branch\'s'),
-        prompt: z.string().describe("Everything it needs to do it, a preview to start if there's something to see (start_preview); it can't see this chat unless you fork it"),
+        title: z.string().describe('A short name for it: one to three words in sentence case, like "Settings page". The user sees it on its tab and in the sidebar, and its branch is named after it.'),
+        prompt: z.string().describe("Its first message. Tell it everything it needs to do the work well, because it can't see this chat unless you set fork. If there'll be something to look at, ask it to start a preview (start_preview)."),
         fork: FORK,
-        model: z.string().optional().describe(`Its model, if not this chat's (${lead.model}): one of ${ctx.chatModels.map((m) => m.id).join(", ")}`),
+        model: z.string().optional().describe(`The model it should use, if you want a different one from yours (${lead.model}). One of: ${ctx.chatModels.map((m) => m.id).join(", ")}`),
       }),
       execute: async ({ title, prompt, fork, model }) => {
         const me = await store.need(ctx.threadId);
@@ -101,18 +109,19 @@ export function leadTools(ctx: ToolContext, store: Store, lead: TaskLead) {
         const on = modelFrom(ctx, model, lead.model);
         const worktree = await branchOf(store, repo, task, name);
         const source = await origin(lead);
-        const { thread, tab } = await serialized(async () => {
-          const tab = `Agent ${tabNamesOf(await childrenOf(store, me)).size + 1}`;
+        const thread = await serialized(async () => {
           const now = Date.now();
-          const messages = firstMessages(me, prompt, fork, { now, name: tab, parent: "Main" });
-          const thread: Thread = { id: randomUUID(), projectId: lead.projectId, worktreePath: worktree.path, worktreeLabel: worktree.label, title: name, createdAt: now, updatedAt: now, ...inheritedSettings(me, on), role: "agent", parentId: me.id, owed: true, ...source, messages };
-          await store.saveThread(thread);
-          return { thread, tab };
+          // Named as its tab is: its title (unique among its parent's: titleFor), never its place.
+          const messages = firstMessages(me, prompt, fork, { now, name, parent: "Main" });
+          // A tab of its session's (the lead's: its own chat), linked to it, wherever it works.
+          const made: Thread = { id: randomUUID(), projectId: lead.projectId, worktreePath: worktree.path, worktreeLabel: worktree.label, title: name, createdAt: now, updatedAt: now, ...inheritedSettings(me, on), role: "agent", parentId: me.id, taskId: me.id, owed: true, ...source, messages };
+          await store.saveThread(made);
+          return made;
         });
         track("branch_started");
         emit("state:changed");
         replyTo(thread.id);
-        return { agent: name, tab, id: thread.id, branch: worktree.label, worktree: worktree.path, link: chatLink(thread.title, thread.id) };
+        return { agent: name, id: thread.id, branch: worktree.label, worktree: worktree.path, link: chatLink(thread.title, thread.id) };
       },
     }),
     ...reviewerTools(ctx, lead),
@@ -124,15 +133,17 @@ export function backgroundTools(ctx: ToolContext, store: Store) {
   return {
     start_background_agent: tool({
       description:
-        "Start a helper in this chat's Background tab. It shares your worktree by default; with worktree new it works separately, without your uncommitted changes. It can message agents but can't start them or ask the user. Its final response arrives with the others when all finish, or as the tool result with wait. Direct messages arrive immediately.",
+        "Start a helper that works in the background while you carry on. It isn't a session: the user sees it as a card in this chat's Background tab, and it has no tab or sidebar row of its own.\n\n" +
+        `Use it for quick, contained help, like finding something in the code, looking something up or checking your work.${ctx.lead ? " If the work deserves a session that the user can open and come back to, use start_agent instead." : ""}\n\n` +
+        "It works in your worktree, so you see each other's changes as you make them. Set worktree to new if it should work separately, in which case it starts without your uncommitted changes. It can message other agents, but it can't start any or ask the user anything. When it finishes, its final answer comes to you by itself, and if you started several, their answers come together once they've all finished. If it messages you before then, you get that right away.",
       inputSchema: z.object({
-        title: TITLE.describe('What it does, in a few words, e.g. "Find the callers": its name, shown to the user'),
-        prompt: z.string().describe("Everything it needs to know: it can't see this chat unless you fork it"),
+        title: z.string().describe('A short name for what it\'s doing, like "Find the callers". The user sees it on its card.'),
+        prompt: z.string().describe("Its first message. Tell it everything it needs to know, because it can't see this chat unless you set fork."),
         fork: FORK,
-        model: z.string().optional().describe(`Its model, if not this chat's: one of ${ctx.chatModels.map((m) => m.id).join(", ")}`),
-        worktree: z.enum(["here", "new"]).optional().describe("Use here (the default) to share your worktree or new for a separate worktree."),
-        read_only: z.boolean().optional().describe("It only reads and searches (files, the web, the user's chats), changing nothing: for research and reviews"),
-        wait: z.boolean().optional().describe("Your turn waits for its report, this call's result: only for a quick answer you can't go on without"),
+        model: z.string().optional().describe(`The model it should use, if you want a different one from yours. One of: ${ctx.chatModels.map((m) => m.id).join(", ")}`),
+        worktree: z.enum(["here", "new"]).optional().describe('Where it works: "here" (the default) is your own worktree, and "new" is a separate one of its own.'),
+        read_only: z.boolean().optional().describe("Set this for research and reviews. It can read and search files, the web and the user's chats, but it can't change anything."),
+        wait: z.boolean().optional().describe("Set this to wait for it and get its answer as this call's result. Only worth it for a quick answer you can't carry on without."),
       }),
       execute: async (input, { toolCallId, abortSignal }) => {
         const me = await store.need(ctx.threadId);
@@ -163,8 +174,9 @@ export function backgroundTools(ctx: ToolContext, store: Store) {
 export function parentTools(ctx: ToolContext, store: Store) {
   return {
     interrupt_agent: tool({
-      description: "Stop a direct child's turn without a report. Its own agents and commands continue. Resume with message_agent.",
-      inputSchema: z.object({ agent: AGENT }),
+      description:
+        "Stop what one of your agents is doing right now, without closing it. Use this when it's gone off track, or when you don't need what it's working on any more. It keeps its chat and everything it's done, and you can get it going again with message_agent. Any background agents and commands it started keep running. You won't get an answer for the work you stopped. This only works on agents directly under you, not on the ones under them.",
+      inputSchema: z.object({ agent: YOURS }),
       execute: async ({ agent }) => {
         const child = await findChild(store, await store.need(ctx.threadId), agent);
         if (isBusy(child.id) || child.failed?.offline) {
@@ -184,8 +196,8 @@ export function parentTools(ctx: ToolContext, store: Store) {
     }),
     kill_agent: tool({
       description:
-        "Stop and archive a direct child, its agents and commands without a report. Its chat, worktree and branch are kept.",
-      inputSchema: z.object({ agent: AGENT }),
+        "Stop one of your agents for good and archive it, along with any agents and commands it started. Its tab or card goes away, but nothing is lost: its chat, worktree and branch are kept, and the user can restore it from Settings. Use this when nobody needs it open any more. If you only want it to stop for now, use interrupt_agent. You won't get an answer from it. This only works on agents directly under you, not on the ones under them.",
+      inputSchema: z.object({ agent: YOURS }),
       execute: async ({ agent }) => {
         const child = await findChild(store, await store.need(ctx.threadId), agent);
         const gone = await killTree(store, child);
@@ -200,7 +212,8 @@ export function parentTools(ctx: ToolContext, store: Store) {
 export function familyTools(ctx: ToolContext, store: Store) {
   return {
     list_agents: tool({
-      description: "List the other agents in this task, their names, relationships, status, results, previews and branches.",
+      description:
+        "See everyone you're working with: Main (this session's first chat), the sessions under it (its other tabs), and the background agents each of them started. For each one you get its name and id, how it's related to you and who started it, whether it's still working, its latest answer, its previews, and its branch if it has its own.",
       inputSchema: z.object({}),
       execute: async () => {
         const family = await familyOf(store, await store.need(ctx.threadId));
@@ -210,8 +223,9 @@ export function familyTools(ctx: ToolContext, store: Store) {
       },
     }),
     message_agent: tool({
-      description: "Message anyone else in this task, including Main. It steers a working agent or starts a turn unless the user stopped it. Final responses go automatically to the agent that started the recipient, not the sender. Don't resend a final response here.",
-      inputSchema: z.object({ agent: AGENT, message: z.string().trim().min(1) }),
+      description:
+        "Send a message to someone you're working with: Main, one of the sessions under it, or a background agent. If they're working, they read it as they go. If they've finished, it gets them working again. The exception is an agent the user stopped: your message is saved in its chat, but it won't start again until the user wants it to. When it's done, its answer goes to whoever started it, which might not be you. You don't need this tool to hand in your own work, because your final answer is delivered for you.",
+      inputSchema: z.object({ agent: ANYONE, message: z.string().trim().min(1).describe("What you want to tell them. They can see it's from you.") }),
       execute: async ({ agent, message }) => {
         const family = await familyOf(store, await store.need(ctx.threadId));
         const me = namedAgent(family, ctx.threadId);
@@ -228,29 +242,30 @@ export function familyTools(ctx: ToolContext, store: Store) {
 function reviewerTools(ctx: ToolContext, lead: TaskLead) {
   return {
     list_reviewers: tool({
-      description: "List this project's PR reviewers by name, with their instructions, the merge the user would have each run before (runs) and its latest verdict on this task. Use run_reviewers to ask them for a review.",
+      description:
+        "See this project's review bots. For each one you get its name, what it checks, which merge the user wants it run before (runs), and what it last said about this session's work. To have them review something, use run_reviewers.",
       inputSchema: z.object({}),
       execute: async () => ({ reviewers: await listed(lead) }),
     }),
     run_reviewers: tool({
       description:
-        "Ask this project's review bots to review the task now. They review a snapshot of uncommitted work if present, otherwise the task's commits, including its agents' branches. A reviewer runs relevant tests and reports problems for you to fix. It checks a given commit just once. You'll get their verdicts together in an [agent report] Reviewers finished message. With wait, get their verdicts in this call instead. " +
+        "Ask this project's review bots to look over this session's work. If you have uncommitted changes, they review those. If you don't, they review the session's commits, including the branches of the sessions under it. Each bot runs the tests that matter and tells you what needs fixing, and it only checks the same commit once. Their verdicts come to you together, in a message that starts with \"[agent report] Reviewers finished\", or as this call's result if you set wait.\n\n" +
         // When: the branch each bot's page picks, as the system prompt (botLines) and list_reviewers (runs) give it.
-        "Run each bot before work is merged into its branch (list_reviewers' runs). This is a preference; the user's instructions in the chat take precedence. Fix failures and rerun those reviewers. Tell the user what you can't fix.",
+        "The user would like each bot run before work is merged into the branch they picked for it (runs, in list_reviewers). If they tell you something different in the chat, go with that. Fix what the bots find and run those ones again, and tell the user about anything you can't fix.",
       inputSchema: z.object({
-        reviewers: z.array(z.string()).optional().describe("Only these PR reviewers, by name from list_reviewers. Defaults to all of them."),
-        wait: z.boolean().optional().describe("Wait for the verdicts instead of getting a report later"),
-        timeout_seconds: z.number().int().min(30).max(1800).optional().describe("With wait, how long at most (default 900)"),
+        reviewers: z.array(z.string()).optional().describe("The bots to run, by their names from list_reviewers. Leave this out to run them all."),
+        wait: z.boolean().optional().describe("Set this to wait for the verdicts here, instead of getting them in a message later."),
+        timeout_seconds: z.number().int().min(30).max(1800).optional().describe("If you set wait, the longest to wait, in seconds (900 by default)."),
       }),
       execute: async ({ reviewers, wait = false, timeout_seconds = 900 }, { abortSignal }) =>
         runReviewers(lead, ctx.threadId, { names: reviewers, wait, timeoutMs: timeout_seconds * 1000, signal: abortSignal ?? ctx.signal }),
     }),
     set_reviewer_instructions: tool({
       description:
-        "Save new instructions for one of this project's review bots (what it checks in each commit it reviews), by its name from list_reviewers. Only when the user asked you to write or change them, with the instructions they agreed to.",
+        "Save new instructions for one of this project's review bots. They're what it checks in every commit it reviews. Only do this when the user has asked you to write or change them, and save the version they agreed to.",
       inputSchema: z.object({
-        reviewer: z.string().describe("The bot's name, from list_reviewers"),
-        instructions: z.string().describe("Its instructions in full: they replace what it has"),
+        reviewer: z.string().describe("The bot's name, from list_reviewers."),
+        instructions: z.string().describe("Its full instructions. They replace the ones it has now."),
       }),
       execute: async ({ reviewer, instructions }) => writeInstructions(lead.projectId, reviewer, instructions),
     }),

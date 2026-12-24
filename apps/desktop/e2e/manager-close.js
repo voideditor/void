@@ -1,7 +1,8 @@
-// A task's Main agent closed by its tab's × (docs/design.md, Dialog), asked first: with agents, its red Replace a menu of
-// them as it's pointed at, the one picked taking over (its conversation the Main agent's, its own chat and tab gone, the
-// task's own chat's ID and title as they were); with none, Start new: a new Main agent, its chat empty. The app runs
-// hidden with --mock-ai and scratch data.
+// A tab's × archives its session, asked first, and never deletes it (docs/design.md, Dialog; the user's calls, Dec 23: "This will
+// archive the session.", "Which subsession should become the new leader?"). The session's own tab's, with other tabs: its button
+// a menu of them as it's pointed at, the one picked the session's own then, over the others, its chat as it was; a tab's, or the
+// last one's: it alone. Its folder's put away with it, and restored, it's back where it was. The app runs hidden with
+// --mock-ai and scratch data.
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
@@ -63,14 +64,14 @@ const thread = (n, title, worktreePath, said, extra) => ({
 const [MANAGER, AGENT1, AGENT2] = [thread(1, "Fix totals", TASK, "The manager's word"), thread(2, "Round the totals", A1, "Agent one's word", { role: "agent" }), thread(3, "Check the tax", A2, "Agent two's word", { role: "agent" })];
 const OTHER = thread(4, "Review catalog", REPO, "Keep this conversation", { creator: { id: "another-account", name: "Sam" } });
 for (const t of [MANAGER, AGENT1, AGENT2, OTHER]) fs.writeFileSync(path.join(DATA, "threads", `${t.id}.json`), JSON.stringify(t));
-// Each chat's checkpoints (docs/design.md, Editing a message): a commit each, on a ref under its chat.
-const CHECKPOINT = Object.fromEntries([MANAGER, AGENT1, AGENT2].map((t, i) => [t.id, git(REPO, "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", `Void checkpoint ${i}`)]));
-for (const [chat, commit] of Object.entries(CHECKPOINT)) git(REPO, "update-ref", `refs/void/checkpoints/${chat}/${commit}`, commit);
-/** The commits a chat's checkpoints' refs keep. */
-const checkpoints = (id) => git(REPO, "for-each-ref", "--format=%(refname)", `refs/void/checkpoints/${id}/`).split("\n").filter(Boolean).map((ref) => ref.split("/").at(-1));
 fs.writeFileSync(path.join(DATA, "sidebar.json"), JSON.stringify({ projects: ["p-shop"], worktrees: {}, agentTabs: {}, archivedWorktrees: [], branches: { [A1]: TASK, [A2]: TASK }, pastBranches: {} }));
 const saved = (id) => (fs.existsSync(path.join(DATA, "threads", `${id}.json`)) ? JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${id}.json`), "utf8")) : null);
 const words = (id) => (saved(id)?.messages ?? []).map((m) => m.text);
+/** Where a chat is: linked to which session, under which chat, whether it's archived, and its folder out or put away. */
+const placeOf = (id) => {
+  const { role = null, taskId = null, parentId = null, archivedAt, worktreePath } = saved(id) ?? {};
+  return { role, taskId, parentId, archived: !!archivedAt, out: fs.existsSync(worktreePath) };
+};
 
 (async () => {
   const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA } });
@@ -82,13 +83,13 @@ const words = (id) => (saved(id)?.messages ?? []).map((m) => m.text);
   await page.waitForSelector(".sidebar");
   await page.locator(".tree .row-main", { hasText: "shop" }).click();
   await page.locator('.kanban .task-row[data-title="Fix totals"]').click();
-  const tabs = () => page.locator(".main-header .main-tab-item .label").allInnerTexts();
+  const tabs = () => page.locator(`.main-header .main-tab-item`).evaluateAll((els) => els.map((el) => el.dataset.place));
   await until(async () => same(await tabs(), ["Main agent", "Agent 1", "Agent 2"]));
-  const manager = page.locator(".main-header .main-tab-item", { hasText: "Main agent" });
+  const manager = page.locator(`.main-header .main-tab-item[data-place="Main agent"]`);
   await checkTabOverlay(page, manager, check);
-  await checkTabOverlay(page, page.locator(".main-header .main-tab-item", { hasText: "Agent 1" }), check);
+  await checkTabOverlay(page, page.locator(`.main-header .main-tab-item[data-place="Agent 1"]`), check);
   await manager.getByRole("tab").press("Tab");
-  await page.getByRole("tooltip", { name: "Close Main agent" }).waitFor();
+  await page.getByRole("tooltip", { name: "Close Fix totals" }).waitFor();
   check(await manager.locator(".main-tab-close").evaluate((el) => el.matches(":focus-visible") && getComputedStyle(el).opacity === "1" && getComputedStyle(el).outlineStyle === "solid"),
     "keyboard focus reveals the × and gives it a ring and a tooltip");
   const close = async () => {
@@ -99,69 +100,78 @@ const words = (id) => (saved(id)?.messages ?? []).map((m) => m.text);
     return ask;
   };
 
-  // ---- with agents: Replace, a menu of them as it's pointed at; Agent 1 picked takes over
+  // ---- with subsessions: which leads next, its button a menu of them; one picked is the session's own, over the other
   let ask = await close();
   const asked = { title: await ask.locator(".alert-title").textContent(), detail: await ask.locator(".alert-description").textContent() };
-  await ask.getByRole("button", { name: "Replace" }).hover();
+  await ask.getByRole("button", { name: "Choose" }).hover();
   const menu = page.locator(".menu.alert-menu");
   await menu.waitFor({ timeout: 3000 });
   const offered = await menu.locator(".menu-item").allInnerTexts();
   check(
-    same(asked, { title: "Close Main agent?", detail: "Deletes its chat. The agent you pick takes over." }) && same(offered, ["Agent 1", "Agent 2"]),
-    "the Main agent's ×: Close Main agent?, its red Replace a menu of its agents, pointed at",
+    same(asked, { title: "Archive “Fix totals”?", detail: "This will archive this session. Which subsession should become the new leader?" }) && same(offered, ["Round the totals", "Check the tax"]),
+    "the session's own tab's ×: Archive “Fix totals”?, which subsession leads next, Choose a menu of its other tabs, by name, pointed at",
     { asked, offered },
   );
-  await menu.locator(".menu-item", { hasText: "Agent 1" }).click();
-  const taken = await until(async () => same(await tabs(), ["Main agent", "Agent 1"]) && words(MANAGER.id).includes("Agent one's word"));
-  const after = { tabs: await tabs(), manager: words(MANAGER.id), agentGone: saved(AGENT1.id) === null, title: saved(MANAGER.id)?.title, role: saved(MANAGER.id)?.role ?? null };
+  await menu.locator(".menu-item", { hasText: "Round the totals" }).click();
+  const taken = await until(async () => same(await tabs(), ["Main agent", "Agent 1"]) && placeOf(MANAGER.id).archived);
+  const after = { tabs: await tabs(), leader: placeOf(AGENT1.id), other: placeOf(AGENT2.id), old: placeOf(MANAGER.id) };
   check(
-    !!taken && after.agentGone && after.title === "Fix totals" && after.role === null && !after.manager.includes("The manager's word"),
-    "Agent 1 picked: its conversation the Main agent's (the task's own chat, its title as it was), its own chat and tab gone",
+    !!taken && same(after.leader, { role: null, taskId: null, parentId: null, archived: false, out: true }) && same(after.other, { role: "agent", taskId: AGENT1.id, parentId: null, archived: false, out: true }) &&
+      same(after.old, { role: "agent", taskId: AGENT1.id, parentId: AGENT1.id, archived: true, out: false }),
+    "Round the totals picked: the session's own, Check the tax its tab; Fix totals archived, its folder put away",
     after,
   );
-  const handed = { manager: checkpoints(MANAGER.id), agent: checkpoints(AGENT1.id) };
-  check(same(handed, { manager: [CHECKPOINT[AGENT1.id]], agent: [] }), "its checkpoints the Main agent's, its own gone with its conversation", handed);
+  check(words(MANAGER.id).includes("The manager's word") && words(AGENT1.id).includes("Agent one's word"), "nothing's deleted: each keeps its own conversation", { old: words(MANAGER.id), leader: words(AGENT1.id) });
   const shown = await until(() => page.locator(".thread:not([hidden]) .messages").innerText().then((t) => t.includes("Agent one's word")), 5000);
-  check(!!shown, "and the Main agent's chat shows it at once");
+  const titled = await page.locator(".page-title .bar-title").innerText();
+  check(!!shown && titled === "Round the totals", "and its page shows, by its name", titled);
+  check(words(AGENT1.id).some((w) => w.startsWith("[agent report] This chat leads the session now\n") && w.includes("“Check the tax”")), "the new leader's told, by a line", words(AGENT1.id));
 
-  // ---- the last agent: picked the same way, no agents left
-  ask = await close();
-  await ask.getByRole("button", { name: "Replace" }).hover();
-  await page.locator(".menu.alert-menu .menu-item", { hasText: "Agent 1" }).click();
-  // Its own chat deleted once it's handed over (the page may show the handover a moment before).
-  const alone = await until(async () => same(await tabs(), ["Main agent"]) && words(MANAGER.id).includes("Agent two's word") && saved(AGENT2.id) === null);
-  check(!!alone, "the last agent picked: the Main agent alone, its conversation that agent's", { tabs: await tabs(), manager: words(MANAGER.id) });
-  check(same(checkpoints(MANAGER.id), [CHECKPOINT[AGENT2.id]]) && checkpoints(AGENT2.id).length === 0, "and its checkpoints too", { manager: checkpoints(MANAGER.id), agent: checkpoints(AGENT2.id) });
+  // ---- restored: a tab of the session it was in, its folder back
+  await page.evaluate((id) => window.api.archiveThread(id, false), MANAGER.id);
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
+  const restored = await until(async () => same(await tabs(), ["Main agent", "Agent 1", "Agent 2"]) && placeOf(MANAGER.id).out);
+  check(!!restored && !placeOf(MANAGER.id).archived && placeOf(MANAGER.id).taskId === AGENT1.id, "restored, it's a tab of that session, its folder back", placeOf(MANAGER.id));
 
-  // ---- with none: Start new, no menu; a new Main agent, its chat empty
-  ask = await close();
-  const none = { detail: await ask.locator(".alert-description").textContent(), replace: await ask.getByRole("button", { name: "Replace" }).count() };
-  await ask.getByRole("button", { name: "Start new" }).click();
-  const fresh = await until(() => words(MANAGER.id).length === 0);
-  check(
-    none.detail === "Deletes the chat and starts a new one. Can't be undone." && none.replace === 0 && !!fresh && saved(MANAGER.id)?.title === "Fix totals",
-    "no agents: Start new (no menu) empties the Main agent's chat, the task as it was",
-    { ...none, manager: words(MANAGER.id) },
-  );
-  check(checkpoints(MANAGER.id).length === 0, "its checkpoints gone with its conversation", checkpoints(MANAGER.id));
+  // ---- a tab's: it alone, nothing to pick
+  const closeTab = async (place) => {
+    const tab = page.locator(`.main-header .main-tab-item[data-place="${place}"]`);
+    await tab.hover();
+    await tab.locator(".main-tab-close").click();
+    ask = page.getByRole("alertdialog");
+    await ask.waitFor({ timeout: 3000 });
+    const said = { title: await ask.locator(".alert-title").textContent(), detail: await ask.locator(".alert-description").textContent() };
+    await ask.getByRole("button", { name: "Archive", exact: true }).click();
+    return said;
+  };
+  for (const [place, t, left] of [["Agent 2", MANAGER, ["Main agent", "Agent 1"]], ["Agent 1", AGENT2, ["Main agent"]]]) {
+    const said = await closeTab(place);
+    const gone = await until(async () => same(await tabs(), left) && placeOf(t.id).archived && !placeOf(t.id).out);
+    check(same(said, { title: `Archive “${t.title}”?`, detail: "This will archive the session." }) && !!gone && words(t.id).length > 1, `${t.title}'s ×: archived, not deleted, its folder put away`, { said, tabs: await tabs(), at: placeOf(t.id) });
+  }
+
+  // ---- the last one's: archived, no new one started; its board shows, its row gone
+  const last = await closeTab("Main agent");
+  const board = await until(async () => (await page.locator(".kanban").count()) === 1 && (await page.locator('.kanban .task-row[data-title="Round the totals"]').count()) === 0 && placeOf(AGENT1.id).archived);
+  check(last.detail === "This will archive the session." && !!board && words(AGENT1.id).includes("Agent one's word"), "the session's only tab's ×: archived, its board shown, its row gone, nothing started in its place", { last, at: placeOf(AGENT1.id) });
 
   // A chat may be on this Mac but belong to another signed-in account.
   await page.locator(".tree .row-main", { hasText: "shop" }).click();
   const expand = page.locator('.tree .row-expand[aria-description="shop"]');
   if (await expand.getAttribute("aria-expanded") === "true") await expand.click();
   await page.locator('.kanban .task-row[data-title="Review catalog"]').click();
-  const otherClose = page.getByRole("button", { name: "Close Main agent" });
+  const otherClose = page.getByRole("button", { name: "Close Review catalog" });
   await otherClose.waitFor({ timeout: 5000 });
-  check(await otherClose.isDisabled(), "a different account's local Main agent has a disabled ×");
+  check(await otherClose.isDisabled(), "a different account's local session has a disabled ×");
   const highlighted = page.locator('.sidebar .row.selected, .sidebar-head-label[aria-pressed="true"]');
   check((await expand.getAttribute("aria-expanded")) === "false" && (await highlighted.count()) === 0, "another account's local session leaves the project closed and unselected");
   await expand.click();
   const sessions = await page.locator(".project-tasks .row .label").allTextContents();
-  check(same(sessions, [MANAGER.title]), "another account's local session opens from the board but stays out of the sidebar", sessions);
+  check(same(sessions, []), "another account's local session opens from the board but stays out of the sidebar", sessions);
   check((await highlighted.count()) === 0, "expanding the project still leaves nothing selected");
   await checkTabOverlay(page, manager, check);
-  const refused = await page.evaluate((id) => window.api.replaceManager(id, null).then(() => false, (err) => String(err).includes("Only the owner")), OTHER.id);
-  check(refused && words(OTHER.id).includes("Keep this conversation"), "the app also refuses a direct close before changing the other account's chat");
+  const refused = await page.evaluate(([id, next]) => window.api.archiveLeader(id, next).then(() => false, (err) => String(err).includes("Only the owner")), [OTHER.id, AGENT1.id]);
+  check(refused && !placeOf(OTHER.id).archived, "the app also refuses to hand over another account's session");
   check(logs.length === 0, "no errors in the console", logs);
   await app.close();
   console.log(failures ? `\n${failures} failed` : "\nall passed");

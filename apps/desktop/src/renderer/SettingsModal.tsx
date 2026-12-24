@@ -1,4 +1,4 @@
-import { ArrowLeft, Blocks, BookOpen, Brain, FolderArchive, FolderPlus, Info, KeyRound, MessageSquareX, ScrollText, Settings2, SlidersHorizontal, Trash2, Undo2, UserRound, UsersRound, Variable, type LucideIcon } from "lucide-react";
+import { Archive, ArrowLeft, Blocks, BookOpen, Brain, FolderPlus, Info, KeyRound, PanelRight, ScrollText, Settings2, SlidersHorizontal, Trash2, UserRound, UsersRound, Variable, type LucideIcon } from "lucide-react";
 import { Dialog, VisuallyHidden } from "radix-ui";
 import { Suspense, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
@@ -9,6 +9,7 @@ import { api } from "./api";
 import { Find } from "./find/FindBar";
 import { queryClient } from "./queries";
 import { AccountSettings } from "./settings/AccountSettings";
+import { archiveLists, type ArchiveActions } from "./settings/Archives";
 import { ChatSettings, ProviderSettings } from "./settings/AiSettings";
 import { AppearanceSettings, BrowserSettings, CaffeinateSettings, CommitCreditSetting, PrivacySettings, ReviewSettings, TeammateSettings, UpdateSettings, WorktreeModeSetting } from "./settings/ConfigurationSettings";
 import { DeleteProject, knowledgeScope, MemorySetting, ProjectGeneralSettings, SettingScope, type ProjectListActions, type ProjectSettingsProps } from "./settings/ProjectSettings";
@@ -19,8 +20,6 @@ import { TeamsSettings } from "./settings/ShareSettings";
 import { InternalPromptsSettings } from "./settings/InternalPromptsSettings";
 import type { SettingsLink } from "./settingsLinks";
 import { Tip } from "./Tip";
-import { CrumbSeparator } from "./ui/CrumbSeparator";
-import { NameIn } from "./ui/NameIn";
 
 declare module "react" {
   interface CSSProperties {
@@ -63,7 +62,7 @@ export function whenSettingsRead(open: () => void, also?: Promise<unknown>): voi
 }
 
 /** Settings' sections (sectionsOf). */
-export type SettingsSection = "account" | "share" | "projects" | "providers" | "plugins" | "configurations" | "internal-prompts" | "archived" | "worktrees" | "about";
+export type SettingsSection = "account" | "share" | "projects" | "providers" | "plugins" | "configurations" | "internal-prompts" | "archived" | "sessions" | "about";
 type ProjectSection = "general" | "env-vars" | "memories" | "skills" | "delete";
 
 /**
@@ -100,21 +99,14 @@ interface Section<Id extends string = SettingsSection> {
   apart?: boolean;
   /** Its own cards (Team's teams, Plugins' groups): its settings not put in one. */
   bare?: boolean;
-  /** At the right of its title (Closed chats' and Archived worktrees' Delete all). */
+  /** At the right of its title (the two archives’ Delete all). */
   action?: ReactNode;
   /** Not in the nav and no title of its own: Project settings' last, Delete project. */
   unlisted?: boolean;
   content: ReactNode;
 }
 
-interface SettingsActions extends ProjectListActions {
-  unarchive: (threadId: string) => void;
-  remove: (threadId: string) => void;
-  removeAll: (threadIds: string[]) => void;
-  restoreWorktree: (projectId: string, worktreePath: string) => void;
-  deleteWorktree: (projectId: string, worktreePath: string) => void;
-  deleteWorktrees: (trees: { projectId: string; path: string }[]) => void;
-}
+type SettingsActions = ProjectListActions & ArchiveActions;
 
 interface SettingsModalProps {
   open: boolean;
@@ -141,7 +133,8 @@ export function SettingsModal({ open, onOpenChange, section, onSectionChange, st
   const at = typeof section === "string" ? { section, part: null, link: null } : { ...placeOf(section), link: section };
   // A link to a coding agent's Sign in opens its form there.
   const signIn = at.link?.to === "sign-in" ? at.link : null;
-  const sections = sectionsOf(state, actions, <ProviderSettings active={at.section === "providers"} onUnsavedChange={setUnsaved} onEscapeChange={onEscapeChange} signIn={signIn} />);
+  // Don't build the session tree on every app update while Settings is closed.
+  const sections = open ? sectionsOf(state, actions, <ProviderSettings active={at.section === "providers"} onUnsavedChange={setUnsaved} onEscapeChange={onEscapeChange} signIn={signIn} />) : [];
   return (
     // Back, the header × and Escape all respect an unsaved sign-in.
     <Dialog.Root open={open} onOpenChange={(next) => (next || !unsaved ? onOpenChange(next) : onSectionChange("providers"))}>
@@ -240,30 +233,7 @@ function SettingsExit({ unsaved }: { unsaved: boolean }) {
 
 /** Every section, in order. */
 function sectionsOf(state: AppState, actions: SettingsActions, providers: ReactNode): Section[] {
-  // The chats closed, and the background agents closed on their own (their parent's kill_agent), never among the chats.
-  const archived = [...state.threads.filter((t) => t.archivedAt), ...state.closedBackgroundAgents].sort((a, b) => (b.archivedAt ?? 0) - (a.archivedAt ?? 0));
-  const worktrees = state.projects.flatMap((project) => project.archived.map((worktree) => ({ project, worktree })));
-  // Where they're from, when they're from more than one project.
-  const chatsApart = new Set(archived.map((t) => t.projectId)).size > 1;
-  const worktreesApart = new Set(worktrees.map(({ project }) => project.id)).size > 1;
-  const location = (projectId: string | null, worktree: string) => {
-    const project = chatsApart ? state.projects.find((p) => p.id === projectId)?.name : null;
-    return project && worktree ? <>{project}<CrumbSeparator />{worktree}</> : project || worktree;
-  };
-  const chats = archived.map((t) => ({
-    key: t.id,
-    label: t.title,
-    where: location(t.projectId, t.worktreeLabel),
-    onBack: () => actions.unarchive(t.id),
-    onDelete: () => actions.remove(t.id),
-  }));
-  const trees = worktrees.map(({ project, worktree }) => ({
-    key: `${project.id}:${worktree.path}`,
-    label: worktree.label,
-    where: worktreesApart ? project.name : null,
-    onBack: () => actions.restoreWorktree(project.id, worktree.path),
-    onDelete: () => actions.deleteWorktree(project.id, worktree.path),
-  }));
+  const { chats, sessions } = archiveLists(state, actions);
   return [
     { id: "account", label: "Account", icon: UserRound, content: <AccountSettings me={state.cloud.me?.name ?? null} /> },
     { id: "share", label: "Team", icon: UsersRound, bare: true, content: (
@@ -276,41 +246,11 @@ function sectionsOf(state: AppState, actions: SettingsActions, providers: ReactN
     { id: "providers", label: "Providers", icon: KeyRound, content: providers },
     { id: "configurations", label: "Toggles", icon: SlidersHorizontal, content: <><AppearanceSettings /><ChatSettings /><WorktreeModeSetting /><ReviewSettings /><CommitCreditSetting /><CaffeinateSettings /><BrowserSettings /><PrivacySettings /></> },
     { id: "internal-prompts", label: "Internal prompts", icon: ScrollText, content: <InternalPromptsSettings /> },
-    { id: "archived", label: "Closed chats", icon: MessageSquareX, apart: true, content: <ArchivedList empty="No closed chats" back={{ label: "Restore", icon: Undo2 }} items={chats} />, action: chats.length > 0 && <button type="button" className="button" onClick={() => actions.removeAll(archived.map((t) => t.id))}>Delete all</button> },
-    { id: "worktrees", label: "Archived worktrees", icon: FolderArchive, content: <ArchivedList empty="No archived worktrees" back={{ label: "Restore", icon: Undo2 }} items={trees} />, action: trees.length > 0 && <button type="button" className="button" onClick={() => actions.deleteWorktrees(worktrees.map(({ project, worktree }) => ({ projectId: project.id, path: worktree.path })))}>Delete all</button> },
+    { id: "sessions", label: "Archived sessions", icon: Archive, apart: true, ...sessions },
+    { id: "archived", label: "Archived sidebar items", icon: PanelRight, ...chats },
     { id: "plugins", label: "Plugins", icon: Blocks, apart: true, bare: true, content: <Suspense fallback={null}><PluginsPage /></Suspense> },
     { id: "about", label: "About", icon: Info, apart: true, content: <UpdateSettings /> },
   ];
-}
-
-interface Archived {
-  key: string;
-  label: string;
-  where: ReactNode;
-  onBack: () => void;
-  onDelete: () => void;
-}
-
-function ArchivedList({ items, empty, back }: { items: Archived[]; empty: string; back: { label: string; icon: LucideIcon } }) {
-  return (
-    <ul className="archived">
-      {items.length === 0 && <li className="empty"><span className="label">{empty}</span></li>}
-      {items.map(({ key, label, where, onBack, onDelete }) => (
-        <li key={key}>
-          <NameIn id={key} className="label" text={label} />
-          {where !== null && <span className="where">{where}</span>}
-          {/* Restore, an arrow back (the user's call, Dec 20: "restore icon ought to be an arrow"), and its trash beside it,
-              asked first (never a menu of one). */}
-          <Tip label={back.label}>
-            <button type="button" className="icon-button small setting-action" aria-label={`${back.label} ${label}`} onClick={onBack}><back.icon size={14} /></button>
-          </Tip>
-          <Tip label="Delete">
-            <button type="button" className="icon-button small setting-action" aria-label={`Delete ${label}`} onClick={onDelete}><Trash2 size={14} /></button>
-          </Tip>
-        </li>
-      ))}
-    </ul>
-  );
 }
 
 /** A section: its title (and what's at its right: Delete all), then its settings in a card, as Grok Build's are (the user's

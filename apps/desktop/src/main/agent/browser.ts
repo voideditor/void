@@ -2,7 +2,7 @@ import { stat } from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
-import { agentTab, closeTab, listTabs, navigate, normalizeUrl, openPage, ownTab, page, settle, type Tab } from "../browser";
+import { agentTab, capture, closeTab, listTabs, navigate, normalizeUrl, openPage, ownTab, page, settle, type Tab } from "../browser";
 import { answered, type Request } from "../browserCdp";
 import { fileOf, unkeyed, unkeyedIn, type Given } from "../browserFiles";
 import { modifierBits } from "../browserKeys";
@@ -169,8 +169,7 @@ function pageTools(ctx: ToolContext) {
       // A JPEG in the page's pixels, at most 1280 wide: the agent's x and y are its own.
       execute: async ({ tab: id }) => {
         const tab = agentTab(threadId, id);
-        const image = await answered(() => tab.view.webContents.capturePage());
-        if (image.isEmpty()) throw new Error("The page hasn't drawn anything yet.");
+        const image = await answered(() => capture(tab));
         const size = await sizeOf(tab);
         const width = Math.min(size.width, SHOT_WIDTH);
         tab.scale = size.width / width;

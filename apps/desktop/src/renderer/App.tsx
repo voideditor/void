@@ -12,7 +12,7 @@ import { NewBotOnboard } from "./BotOnboard";
 import { KeptBots } from "./BotPage";
 import { PanelToggles, useRowWidths } from "./rowLayout";
 import { agentKey, agentTabValue, MainTabs } from "./ChatTabs";
-import { agentTabs, linesOf, tabAttention } from "./taskTabs";
+import { agentTabs, closeOf, linesOf, ownTabDrag, ownTabLabel, tabBarOf, tabState } from "./taskTabs";
 import { useIncognito, useIncognitoLeft } from "./incognito";
 import { boardState, Kanban, TaskFacts, type Scope } from "./Kanban";
 import { chatIn, readAhead, useHeldKept } from "./chatMessages";
@@ -45,6 +45,7 @@ import { NameInput } from "./NameInput";
 import { NameIn } from "./ui/NameIn";
 import "./panels.css";
 import { pastMerge, useSeen } from "./seen";
+import { DragLook } from "./sessionDrag";
 import { restoreOf } from "./boardStatus";
 
 // Loaded once the window's first idle, so they draw at once from then on (`lazy` alone waits on the import even once it's
@@ -131,6 +132,7 @@ function Shell({ state }: { state: AppState }) {
       </Group>
       <Dialogs {...page} />
       <ImageViewer />
+      <DragLook />
     </OpeningRemote.Provider>
   );
 }
@@ -250,7 +252,7 @@ function SessionTitle({ task }: { task: ThreadInfo }) {
 function ChatPage(props: PageProps & ChatProps) {
   const { shell, actions } = props;
   const { state, thread, agentThread, taskRoot } = shell;
-  useSeen(state, thread ?? null);
+  useSeen(thread ?? null);
   return (
     <OpenAttachment.Provider value={actions.openAttachment}>
       <header className="bar page-title">
@@ -347,24 +349,24 @@ function useTaskStatusFocus({ task, taskRoot, agentChats }: PageProps["shell"]) 
 
 /** Selecting the main tab returns to the task's own chat. */
 function TaskTabs({ shell, actions }: PageProps) {
-  const { thread, taskRoot: chat, agentChats, agentThread } = shell;
+  const { thread, taskRoot: chat, agentChats } = shell;
   const shownAgent = agentChats?.find((a) => a.chat.id === thread?.id);
   const pickMain = () => { if (chat && shownAgent) shell.openThread(chat.id); };
   const statuses = useProjectStatus(shell.task?.projectId ?? null);
   useTaskStatusFocus(shell);
   return (
     <MainTabs
-      manager={!!chat || !agentThread}
-      attention={tabAttention(shell.state, chat)}
+      label={ownTabLabel(shell)}
+      state={tabState(shell, chat)}
       view={shownAgent ? agentTabValue(shownAgent.key) : "chat"}
       // A task's page (its agents' + there): its slot from the first frame, its worktree made or not yet.
       lines={shell.agentChats ? linesOf(shell.task ? statuses?.[shell.task.worktreePath] : undefined) : undefined}
       {...(chat && {
         read: () => readAhead(chat.id),
-        onClose: ownsSession(chat, shell.state.accountId) ? actions.closeManager : null,
+        onClose: closeOf(shell, chat, actions),
       })}
       onChange={pickMain}
-      {...(shell.agentChats && { agents: agentTabs(shell, actions, statuses), onAddAgent: shell.addAgent })}
+      {...(shell.agentChats && { agents: agentTabs(shell, actions, statuses), onAddAgent: shell.addAgent, into: tabBarOf(shell), drag: ownTabDrag(shell) })}
     />
   );
 }
@@ -376,8 +378,6 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
     const mine = state.requests.filter((r) => r.threadId === thread?.id);
     return mine.length > 0 ? mine : noRequests;
   }, [state.requests, thread?.id]);
-  // Don't count background agents or finished replies whose reports are held for the rest.
-  const runningAgents = shell.agentChats?.filter(({ chat }) => chat.role === "agent" && state.replying.includes(chat.id) && !state.stopping.includes(chat.id)).length ?? 0;
   // Its task's bots reviewing, as its column's Background tab lists them (under Running, with the others).
   const runningBots = shell.reviewRuns.filter((r) => r.review.state === "running").length;
   const incoming = state.teammateRequests.filter((r) => r.chatId === thread?.id);
@@ -395,7 +395,6 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
                 thread={chat}
                 requests={shown ? requests : noRequests}
                 pendingMessages={shown && (shared || incoming.length > 0) && <ChatRequests chat={chat} requests={incoming} shell={shell} />}
-                runningAgents={chat.id === shell.taskRoot?.id ? runningAgents : 0}
                 runningBots={chat.id === shell.taskRoot?.id ? runningBots : 0}
                 work={state.work[chat.id] ?? noWork}
                 onOpenWork={(id) => actions.openBesideChat(chat.id, (p) => openRunning(p, { kind: "work", chat: chat.id, id }))}

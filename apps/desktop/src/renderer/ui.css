@@ -1469,6 +1469,11 @@
   animation-name: linked-in;
 }
 
+/* A tab beside the chat lit (a link's, there already): inside it too, as its bar would clip one outside, and in its corners. */
+.side-tab[data-linked] {
+  animation-name: linked-in;
+}
+
 @keyframes linked {
   from,
   83.33% {
@@ -1831,6 +1836,11 @@
   overflow-x: hidden;
   overflow-y: auto;
   padding-block: 4px;
+}
+
+/* One of a great many entries (RightClickMenu's LONG), only those near its view drawn: as wide as a menu gets, whichever they are. */
+.menu.long-menu {
+  width: 360px;
 }
 
 /* A pill's list, as wide as it is rounded up to a whole pixel, so one lined up with its pill's right edge has its entries
@@ -2713,6 +2723,11 @@ body[style*="pointer-events: none"]::before {
   place-items: center;
   color: var(--faint);
   animation: loading-in 0.3s ease-out 0.4s both;
+}
+
+/* In place of what was shown while it took that moment. */
+.page-loading[data-late] {
+  animation-delay: 0s;
 }
 
 /*

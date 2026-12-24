@@ -139,7 +139,7 @@ const litIn = (page, selector) =>
   await page.waitForSelector(".page.settings .connect-list");
   const tabs = await page.locator(".settings-nav-item").allTextContents();
   check(
-    JSON.stringify(tabs) === JSON.stringify(["Account", "Team", "New projects", "Providers", "Toggles", "Internal prompts", "Closed chats", "Archived worktrees", "Plugins", "About"]),
+    JSON.stringify(tabs) === JSON.stringify(["Account", "Team", "New projects", "Providers", "Toggles", "Internal prompts", "Archived sessions", "Archived sidebar items", "Plugins", "About"]),
     "The Settings sidebar lists only app sections. Project settings open separately.",
     tabs,
   );
@@ -732,7 +732,7 @@ const litIn = (page, selector) =>
   await page.waitForSelector('.thread-composer button[aria-label="Send"]');
   check(!(await page.isVisible('button[aria-label="Stop"]')), "other chat isn't replying");
   // Back by its tab over the task's chat: it's the task's agent.
-  await page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click();
+  await page.locator(`.main-header .main-tab-item[data-place="Agent 1"] .main-tab`).click();
   check(await page.isVisible('button[aria-label="Stop"]'), "back: still streaming");
   await settled(page);
   check((await page.$$eval(".messages-inner > .reply", (els) => els.at(-1)?.textContent ?? "")).includes("Keep going while I look away"), "back: reply finished");
@@ -770,14 +770,16 @@ const litIn = (page, selector) =>
     };
   });
   check(
-    working && JSON.stringify(marks) === JSON.stringify({ group: "sessions", first: "task-state", dot: "running", beacon: true, before: 0, spinners: 0 }),
-    `status: while the reply streams, its session's first column shows its at-work dot, breathing, nothing before its title, no spinner (${JSON.stringify(marks)})`,
+    // Its dot its own chat's alone (the user's call, Dec 22: "just give each one its own state"): the reply streams in its
+    // agent's tab, so not on its row; its status's still Working.
+    working && JSON.stringify(marks) === JSON.stringify({ group: "sessions", first: "task-state", dot: null, beacon: false, before: 0, spinners: 0 }),
+    `status: while its agent's reply streams, its session's Working, its row's dot its own chat's (none), nothing before its title, no spinner (${JSON.stringify(marks)})`,
   );
   check((await projectRow.locator(".row-main > :not(.label)").count()) === 0, "status: the project's row in the sidebar has none: its name alone");
   const finished = await statusIs("ready", 20000);
   await shot(app, "8-finished.png");
   const newDot = await taskRow.locator(".task-state .activity-dot").getAttribute("data-activity").catch(() => null);
-  check(finished && newDot === "new" && (await projectRow.locator(".row-main > :not(.mark, .label)").count()) === 0, "status: once it's done, its task's Ready (still in Sessions), its dot blue (done while it wasn't shown), the project's row still with nothing", newDot);
+  check(finished && newDot === null && (await projectRow.locator(".row-main > :not(.mark, .label)").count()) === 0, "status: once it's done, its task's Ready (still in Sessions), its row's dot still its own chat's (the agent's reply new on its own tab), the project's row still with nothing", newDot);
 
   await app.close();
 

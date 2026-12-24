@@ -11,10 +11,10 @@ import { tool, type ToolContext } from "./context";
 export const ASK_TEXT_TOOL = "ask_user_text";
 
 /** What it says, the user having written since without seeing it: what they wrote comes next, in this turn or the next. */
-const NOT_ASKED = "Not shown: the user sent you a message while you were working, before seeing this. It comes next. Answer it, then ask again only if you still need to.";
+export const NOT_ASKED = "Not shown: the user sent you a message while you were working, before seeing this. It comes next. Answer it, then ask again only if you still need to.";
 
 /** What it says, skipped by the user writing in the chat instead of answering it: what they wrote is no answer to it. */
-const WROTE_INSTEAD = "The user skipped this and wrote to you in the chat instead. Their message comes next.";
+export const WROTE_INSTEAD = "The user skipped this and wrote to you in the chat instead. Their message comes next.";
 
 const ACTIONS = "Use actions for one decision with two short, distinct, single-line labels, primary first. Put context in the question. Omit descriptions and multi-select.";
 

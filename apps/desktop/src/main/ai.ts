@@ -242,7 +242,7 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
     stopReply: interrupt,
     compactChat,
     ownSystemPrompt: async () =>
-      systemPrompt({ cwd: "<worktree>", worktreeLabel: "<branch>", instructions: null, review: null, team: teamPrompt("<project>") }),
+      systemPrompt({ cwd: "<worktree>", worktreeLabel: "<branch>", project: "<project>", instructions: null, review: null, team: teamPrompt("<project>") }),
   } satisfies Partial<Handlers>;
 }
 
@@ -463,7 +463,7 @@ async function run({ thread, option, ctx, entry, produce, start }: Turn & { star
     // One slow to connect is left out of this reply.
     plugins = await pluginTools(approval(ctx, entry, true), ctx.signal);
     checkPrompt(entry);
-    ctx.plugins = plugins.tools;
+    [ctx.plugins, ctx.lookups] = [plugins.tools, plugins.lookups];
     const { chunks, resumed, usage, carry, idle, tokens: count } = await produce();
     tokens = count;
     // Stopped, the calls it had going end with it, saying so (each tool's own work stopped by `ctx.signal`: agent/index.ts).

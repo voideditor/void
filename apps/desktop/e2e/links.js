@@ -279,26 +279,35 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   const webLink = reply.locator('a[href="https://example.com"]');
   await webLink.click();
   await until(async () => (await browsers()) === 1, 5000);
-  const inBrowser = { browsers: await browsers(), shown: await page.locator('.side-tabs[data-place="top"] .side-tab.selected').getAttribute("data-side-tab"), outside: await app.evaluate(() => globalThis.__opened) };
+  const lit = await page.locator("[data-linked]").count();
+  const inBrowser = { browsers: await browsers(), shown: await page.locator('.side-tabs[data-place="top"] .side-tab.selected').getAttribute("data-side-tab"), outside: await app.evaluate(() => globalThis.__opened), lit };
   await webLink.click({ modifiers: ["Meta"] });
   await until(async () => (await app.evaluate(() => globalThis.__opened)).length === 1, 5000);
   const outside = { browsers: await browsers(), opened: await app.evaluate(() => globalThis.__opened) };
   check(
-    inBrowser.browsers === 1 && inBrowser.shown === "browser" && inBrowser.outside.length === 0 && outside.browsers === 1 && JSON.stringify(outside.opened) === '["https://example.com"]',
-    "a web link, clicked, opens in a browser tab beside the chat, in front; ⌘-clicked, in the system's browser, and no tab",
+    inBrowser.browsers === 1 && inBrowser.shown === "browser" && inBrowser.outside.length === 0 && lit === 0 && outside.browsers === 1 && JSON.stringify(outside.opened) === '["https://example.com"]',
+    "a web link, clicked, opens in a browser tab beside the chat, in front, not lit; ⌘-clicked, in the system's browser, and no tab",
     { inBrowser, outside },
   );
-  // Clicked again (another tab in front meanwhile), and double-clicked: it opens once, as in a browser; its tab comes to the front.
+  // Clicked again (another tab in front meanwhile), and double-clicked: it opens once, as in a browser; its tab comes to the
+  // front, lit as what a link into Settings goes to is (docs/design.md, Lit), the ring inside it: watched for from before the click.
   const shownTab = () => page.locator('.side-tabs[data-place="top"] .side-tab.selected').getAttribute("data-side-tab");
   await page.locator('.side-tabs[data-place="top"] .side-tab:not([data-side-tab="browser"]) .side-tab-main').first().click();
   await until(async () => (await shownTab()) !== "browser", 3000);
   const before = await shownTab();
+  const ringed = page
+    .waitForFunction(() => {
+      const el = document.querySelector("[data-linked]");
+      return el && `${el.dataset.sideTab}: ${getComputedStyle(el).animationName}`;
+    }, null, { timeout: 5000 })
+    .then((handle) => handle.jsonValue(), () => null);
   await webLink.click();
   await until(async () => (await shownTab()) === "browser", 3000);
+  const ring = await ringed;
   await webLink.dblclick();
   await sleep(1000);
-  const again = { before, browsers: await browsers(), shown: await shownTab() };
-  check(again.before !== "browser" && again.browsers === 1 && again.shown === "browser", "clicked again, or double-clicked, a web link opens once: its tab comes to the front, and no other opens", again);
+  const again = { before, browsers: await browsers(), shown: await shownTab(), ring };
+  check(again.before !== "browser" && again.browsers === 1 && again.shown === "browser" && ring === "browser: linked-in", "clicked again, or double-clicked, a web link opens once: its tab comes to the front, lit, and no other opens", again);
   await page.locator('.side-tabs .side-tab[data-side-tab="browser"]').hover();
   await page.locator('.side-tabs .side-tab[data-side-tab="browser"] .side-tab-close').click();
   // A file link ⌘-clicked: in the app the system opens it with (macOS's open, noted here), not beside the chat.
@@ -410,7 +419,7 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   await page.keyboard.type("x");
   await command("close-tab");
   const question = await page.locator(".alert-title").textContent({ timeout: 5000 }).catch(() => null);
-  check(question === "Close Main agent?" && JSON.stringify(await sideTabs()) === '["Files"]', "opened by ⌥⌘B, then typed on in the chat's box: ⌘W asks about the chat", { question, side: await sideTabs() });
+  check(question === "Archive “Where is the port”?" && JSON.stringify(await sideTabs()) === '["Files"]', "opened by ⌥⌘B, then typed on in the chat's box: ⌘W asks about the chat", { question, side: await sideTabs() });
   await page.keyboard.press("Escape");
   await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 });
 

@@ -77,19 +77,22 @@ export function watchMove(key: string): void {
   requestAnimationFrame(look);
 }
 
-/**
- * A row (`selector`) as it's drawn and in sight, a list's other than a board's (a run's in a column's Background, Jump to
- * session clicked atop its Transcript: the user's call, Dec 18): scrolled to and flashing, as a moved row does.
- */
-export function revealRow(selector: string): void {
+/** `show` what `selector` names, as soon as it's drawn and in sight: what it's in may only be opening. */
+export function whenDrawn(selector: string, show: (el: HTMLElement) => void): void {
   const until = performance.now() + WATCH;
   const look = () => {
-    const el = [...document.querySelectorAll<HTMLElement>(selector)].find((row) => row.getClientRects().length > 0);
-    if (el) return void flash(el);
+    const el = [...document.querySelectorAll<HTMLElement>(selector)].find((e) => e.getClientRects().length > 0);
+    if (el) return show(el);
     if (performance.now() < until) requestAnimationFrame(look);
   };
   requestAnimationFrame(look);
 }
+
+/**
+ * A row (`selector`) as it's drawn and in sight, a list's other than a board's (a run's in a column's Background, Jump to
+ * session clicked atop its Transcript: the user's call, Dec 18): scrolled to and flashing, as a moved row does.
+ */
+export const revealRow = (selector: string): void => whenDrawn(selector, flash);
 
 /** How far under its chat's top a message gone to that's too tall for the middle is put, as far as a fade's clear of (styles.css). */
 const CLEAR = 24;

@@ -3,8 +3,8 @@ import clsx from "clsx";
 import { DropdownMenu } from "radix-ui";
 import { useMemo, useState, type ReactNode } from "react";
 import { boardGroupOf, taskStatus } from "../shared/kanban";
+import { lookup, sessionIdOf, tabsIn } from "../shared/sessions";
 import { House, Plus } from "lucide-react";
-import { wasCutOff } from "../shared/cutOff";
 import { isSideChat, ownsSession, type AppState, type Project, type PullRequestSummary, type ThreadInfo, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
 import { BoardBots, botPlaces, newBotEntry } from "./BoardBots";
@@ -22,10 +22,10 @@ import { askBox, newEntries } from "./NewChat";
 import { usePopupBounds } from "./popups";
 import { useBoardScroll } from "./moved";
 import { renameProject, renameThread, STATUS_EVERY, statusQuery } from "./queries";
+import { chatState, goingOf, isNew, type Going } from "./sessionState";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { reachLink } from "./settingsLinks";
 import type { ShellActions } from "./shellActions";
-import { chatsIn } from "./target";
 import { historyOf, remoteHistory, TaskRow, useTeammatePrs, type Row } from "./TaskRow";
 import { Tip } from "./Tip";
 import { Avatar, EveryoneAvatar } from "./ui/Avatar";
@@ -34,58 +34,41 @@ export type Scope = { kind: "project"; project: Project } | { kind: "all" };
 
 export type Statuses = Record<string, WorktreeStatus>;
 
-const isChats = (chats: ThreadInfo[]): chats is [ThreadInfo, ...ThreadInfo[]] => chats.length > 0;
-
-/** A quit or a failure may have cut off a different agent from the one the task normally opens. */
-function interruptedChat(chat: ThreadInfo, chats: ThreadInfo[], replying: ReadonlySet<string>) {
-  if (chat.doneAt !== undefined || chat.canceledAt) return;
-  return chats.find((t) => wasCutOff(t) && !replying.has(t.id));
-}
-
 /**
- * A project's tasks. In a repository, a task is a worktree the app made (not a task's branch): its chats and its branches'
- * agents'. Elsewhere, and for a chat without a folder, each chat, with the agents linked to it.
+ * A project's sessions: each open chat that's a session's own (shared/sessions.ts: linked to no other's), with its open tabs
+ * (those linked to it), wherever each works; its folder, where its own chat works.
  */
-function tasksOf(state: AppState, project: Project, statuses: Statuses, reviewing: ReadonlySet<string>) {
-  // A chat stopped is idle from the frame it's stopped, not once its agent's ended its turn (ThreadView).
-  const replying = new Set(state.replying.filter((id) => !state.stopping.includes(id)));
-  const open = state.threads.filter((t) => t.projectId === project.id && !t.archivedAt);
+function tasksOf(state: AppState, project: Project, statuses: Statuses, going: Going) {
+  const { replying, reviewing } = going;
+  const open = state.threads.filter((t) => t.projectId === project.id && !t.archivedAt && !isSideChat(t));
   const background = new Set<string>();
   for (const t of open) {
     if ((t.worktreePath && reviewing.has(t.worktreePath)) || state.work[t.id]?.some((w) => w.background && w.endedAt === null)) background.add(t.id);
   }
-  const worktrees = project.path && project.git ? project.worktrees : null;
-  // Those not in a worktree of the project's: each a task, its agents with it (linked to its own chat).
-  const loose = open.filter((t) => !worktrees || t.worktreePath === null);
-  const ownTask = (t: ThreadInfo) => !t.taskId || !loose.some((r) => r.id === t.taskId);
-  const groups: { chats: [ThreadInfo, ...ThreadInfo[]]; worktreePath: string | null }[] = [
-    ...loose.filter(ownTask).map((t) => ({ chats: [t, ...loose.filter((a) => a.taskId === t.id)] satisfies [ThreadInfo, ...ThreadInfo[]], worktreePath: t.worktreePath })),
-    ...(worktrees ?? []).flatMap((w) => {
-      const own = chatsIn(open, w.path);
-      const branches = worktrees?.filter((b) => b.task === w.path).flatMap((b) => chatsIn(open, b.path)) ?? [];
-      return w.task || !isChats(own) ? [] : [{ chats: [...own, ...branches] satisfies [ThreadInfo, ...ThreadInfo[]], worktreePath: w.path }];
-    }),
-  ];
+  const byId = lookup(state.threads);
+  // Each session's open tabs, the chats gone through once for all of them.
+  const tabs = new Map<string, ThreadInfo[]>();
+  for (const t of open) if (t.taskId) (tabs.get(t.taskId) ?? tabs.set(t.taskId, []).get(t.taskId))?.push(t);
+  const groups = open.filter((t) => sessionIdOf(t, byId) === t.id).map((root) => ({ chats: [root, ...tabsIn(tabs.get(root.id) ?? [], root.id)] satisfies [ThreadInfo, ...ThreadInfo[]], worktreePath: root.worktreePath }));
   return groups.map(({ chats, worktreePath }) => {
-    // Its main agent: its first chat with no role.
-    const chat = chats.find((t) => !t.role) ?? chats[0];
+    // Its main agent: its own chat.
+    const [chat] = chats;
     const activity = { replying, background, requests: state.requests, subagents: state.subagents, merge: worktreePath === null ? undefined : statuses[worktreePath]?.merge };
-    const status = taskStatus(chats, activity);
-    // Open a question first, then a teammate's request, then an interrupted chat.
-    const request = state.teammateRequests.find((r) => chats.some((t) => t.id === r.chatId));
-    const interrupted = interruptedChat(chat, chats, replying);
-    const waiting = (request || interrupted) && status === "needs_you" ? chats.find((t) => taskStatus([t], activity) === "needs_you") : undefined;
+    const request = state.teammateRequests.some((r) => chats.some((t) => t.id === r.chatId));
     return {
       chat,
       worktreePath,
-      attentionId: waiting?.id ?? request?.chatId,
-      interruptedId: interrupted?.id,
-      status: request ? "needs_you" as const : status,
+      // Where its chats work, its own chat's first, each once: its lines and history add up over them.
+      folders: [...new Set(chats.flatMap((t) => (t.worktreePath === null ? [] : [t.worktreePath])))],
+      status: request ? "needs_you" as const : taskStatus(chats, activity),
+      // Its dot: its own chat's state alone (sessionState.ts), as each of its tabs has its own, on its tab and on its row
+      // under this one in the sidebar (the user's call, Dec 22: "just give each one its own state").
+      state: chatState(chat, going, chat.doneAt !== undefined || !!chat.canceledAt),
       // When you last wrote to it (its own chats, not its agents'), what its row says and the board's ordered by.
       at: Math.max(...chats.filter((t) => !t.role || t === chat).map((t) => t.sentAt || t.startedAt || t.createdAt)),
       since: chat.startedAt ?? chat.createdAt,
-      // Its agents finished since any of its chats was last shown: new to you (its row's blue dot).
-      unread: Math.max(...chats.map((t) => t.finishedAt ?? 0)) > Math.max(...chats.map((t) => t.seenAt ?? 0)),
+      // Its own chat new to you (its blue dot); each of its tabs is, or isn't, on its own.
+      unread: isNew(chat),
     };
   });
 }
@@ -96,14 +79,14 @@ export function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[
   // When each recurring task's asked again: its row has it, as long as it repeats.
   const schedules = new Map(state.recurring.map((r) => [r.id, r]));
   // A project's board, its tasks; every project's, all of them.
-  const reviewing = new Set(state.reviewRuns.filter((r) => r.review.state === "running").map((r) => r.task));
-  const tasks = projects.flatMap((p) => tasksOf(state, p, statuses, reviewing));
-  const local = tasks.map(({ chat, worktreePath, attentionId, interruptedId, status, at, since, unread }): Row => {
+  const going = goingOf(state);
+  const tasks = projects.flatMap((p) => tasksOf(state, p, statuses, going));
+  const local = tasks.map(({ chat, worktreePath, folders, status, state: doing, at, since, unread }): Row => {
     const repeats = (chat.recurringId && schedules.get(chat.recurringId)) || null;
     // Only a project on GitHub has its tasks sent to its team (cloud.ts); any other's, just its maker's.
     const shared = projects.some((p) => p.id === chat.projectId && p.repo !== null) ? chat.visibility === "shared" : null;
-    const history = worktreePath ? historyOf(projects, statuses, worktreePath) : [];
-    return { kind: "local", chat, worktreePath, attentionId, interruptedId, repeats, at, since, status, group: boardGroupOf(status, chat, repeats !== null), key: chat.id, title: chat.title, shared, label: labelOf(state, chat), place: placeOf(chat.projectId), unread, history };
+    const history = worktreePath ? historyOf(statuses, folders) : [];
+    return { kind: "local", chat, worktreePath, folders, state: doing, repeats, at, since, status, group: boardGroupOf(status, chat, repeats !== null), key: chat.id, title: chat.title, shared, label: labelOf(state, chat), place: placeOf(chat.projectId), unread, history };
   });
   const remote = state.remoteTasks
     .filter((t) => projects.some((p) => p.id === t.projectId))
@@ -130,7 +113,7 @@ export function TaskFacts({ state, task }: { state: AppState; task: ThreadInfo }
 /** Side chats aren't rows and their work never lights up the owner's row on the board or in the sidebar. */
 export const boardState = (state: AppState): AppState => (state.threads.some(isSideChat) ? { ...state, threads: state.threads.filter((t) => !isSideChat(t)) } : state);
 
-export type BoardActions = Pick<ShellActions, "openChat" | "openBesideChat" | "openRemote" | "openBot" | "newBot" | "removeBot" | "renameBot" | "openSettings" | "showProjectInSettings" | "openKanban" | "archiveWorktree" | "deleteWorktree" | "remove">;
+export type BoardActions = Pick<ShellActions, "openChat" | "openBesideChat" | "openRemote" | "openBot" | "newBot" | "removeBot" | "renameBot" | "openSettings" | "showProjectInSettings" | "openKanban" | "archiveSession" | "deleteSession" | "remove">;
 
 export type LocalRow = Extract<Row, { kind: "local" }>;
 

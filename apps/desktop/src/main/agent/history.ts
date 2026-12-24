@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { taskStatus, type TaskStatus } from "../../shared/kanban";
 import type { Label } from "../../shared/labels";
-import { isHiddenChat, type Message, type Thread, type ThreadHead, type ThreadInfo } from "../../shared/types";
+import { lookup, sessionIdOf } from "../../shared/sessions";
+import { isAside, isHiddenChat, type Message, type Thread, type ThreadHead, type ThreadInfo } from "../../shared/types";
 import { liveReply, replyingThreads } from "../ai";
 import { runningSubagents } from "../backgroundChats";
 import { messageOf } from "../cli-agents/types";
@@ -41,20 +42,20 @@ const STATUSES = ["needs_you", "working", "ready", "in_pr", "unassigned", "done"
 const KINDS = ["task", "agent", "side", "background"] as const satisfies readonly ChatKind[];
 
 const filters = {
-  who: z.string().optional().describe('Whose: "me" (the user\'s, here and on their other computers), "others" (their teammates\'), or a teammate by name, first name or GitHub login; everyone\'s if not given'),
-  teams: z.enum(["current", "all"]).optional().describe('The team\'s of "current" (the default: the one this task is shared with) or of "all" the user\'s teams'),
-  project: z.string().optional().describe("Only those in this project: its name, or its repository (owner/name)"),
-  branch: z.string().optional().describe("Only those whose branch (worktree) has this in its name"),
-  group: z.string().optional().describe("Only those whose task is in this group of the user's: its name, or its color (red, blue…). Only this computer's chats are in groups"),
+  who: z.string().optional().describe('Whose chats to include: "me" for the user\'s own, here and on their other computers, "others" for their teammates\', or one teammate, by name, first name or GitHub login. Leave it out for everyone\'s.'),
+  teams: z.enum(["current", "all"]).optional().describe('Which teams to look in: "current" (the default) is the team this session is shared with, and "all" is every team the user is in.'),
+  project: z.string().optional().describe("Only chats in the project you name here, by its name or its repository (owner/name). Leave it out to look in every project."),
+  branch: z.string().optional().describe("Only chats whose branch has this in its name."),
+  group: z.string().optional().describe("Only sessions the user has put in this group, by the group's name or its color (red, blue…). Only chats on this computer can be in a group."),
   status: z
     .array(z.enum(STATUSES))
     .optional()
-    .describe("Only those whose task is: needs_you (waiting on whoever made it), working, ready (to review), in_pr (its pull request open), unassigned (saved, never started), done"),
-  kind: z.array(z.enum(KINDS)).optional().describe("Only these: task (a task's own chat, its Main agent's), agent (one of its agents'), side (a side chat), background (a background agent's)"),
-  title: z.string().optional().describe("Only those whose title, or their task's, has this in it"),
-  since: z.string().optional().describe("Only those active since then: a date (2026-12-01), a time, or days back (7d)"),
-  until: z.string().optional().describe("Only those last active before then: a date, a time, or days back"),
-  include_archived: z.boolean().optional().describe("This computer's archived chats too, and those of projects removed from the app (on no board): not by default"),
+    .describe("Only sessions with one of these statuses: needs_you (waiting for the person who made it), working, ready (done and ready to review), in_pr (its pull request is open), unassigned (saved but never started) or done."),
+  kind: z.array(z.enum(KINDS)).optional().describe("Only these kinds of chat: task (a session's main chat), agent (a session under another one, shown as one of its tabs), side (a side chat) or background (a background agent)."),
+  title: z.string().optional().describe("Only chats that have this in their title, or in their session's title."),
+  since: z.string().optional().describe("Only chats that have been active since this time. Give a date (2026-12-01), a time, or a number of days back (7d)."),
+  until: z.string().optional().describe("Only chats that were last active before this time. Give a date, a time, or a number of days back."),
+  include_archived: z.boolean().optional().describe("Set this to include chats that are archived on this computer, or whose project was removed from the app. They're left out by default."),
 };
 
 /** One of this computer's chats, with what the tools say of it. */
@@ -68,19 +69,11 @@ function messagesOf(thread: Thread): { messages: Message[]; going: string | null
   return { messages: [...thread.messages, reply], going: live.id };
 }
 
-/** Each chat's task (its worktree's, a branch's task's; one without a folder, its own), and each task's first chat. */
-function tasksOf(threads: ThreadInfo[], branches: Record<string, string>) {
-  const keyOf = (t: ThreadHead) => {
-    const worktree = t.worktreePath;
-    if (!worktree) return t.id;
-    return Object.hasOwn(branches, worktree) ? (branches[worktree] ?? worktree) : worktree;
-  };
-  const roots = new Map<string, ThreadInfo>();
-  for (const t of [...threads].sort((a, b) => a.createdAt - b.createdAt)) {
-    const key = keyOf(t);
-    const own = t.worktreePath === null ? t.id === key : t.worktreePath === key;
-    if (own && !t.role && !t.archivedAt && !roots.has(key)) roots.set(key, t);
-  }
+/** Each chat's session (its own chat's id, by its link: shared/sessions.ts), and each session's own chat, open. */
+function tasksOf(threads: ThreadInfo[]) {
+  const byId = lookup<ThreadHead>(threads);
+  const keyOf = (t: ThreadHead) => sessionIdOf(t, byId);
+  const roots = new Map(threads.flatMap((t) => (keyOf(t) === t.id && !isAside(t) && !t.archivedAt ? [[t.id, t] as const] : [])));
   return { keyOf, roots };
 }
 
@@ -104,7 +97,8 @@ function statuses(threads: ThreadInfo[], keyOf: (t: ThreadHead) => string) {
       // Only whether each has a pull request open or merged: as last read will do (no worktree in focus), not all read afresh.
       if (project && !merge) merges.set(project, (merge = timeLimited(WAIT_MS, "Git is late.", () => projectWorktreeStatus(project, [])).catch(lastStatuses)));
       const worktrees: Partial<Record<string, { merge?: string }>> = (await merge) ?? {};
-      const state = worktrees[key]?.merge;
+      // Its pull request: its own chat's worktree's.
+      const state = root?.worktreePath ? worktrees[root.worktreePath]?.merge : undefined;
       return taskStatus(chats, { replying, requests: pendingRequests(), subagents: runningSubagents(), merge: state === "pr-open" || state === "merged" ? state : "none" });
     })();
     known.set(key, status);
@@ -196,10 +190,10 @@ async function localOf(thread: ThreadInfo, me: string, f: ChatFilters, seen: See
 /** This computer's chats the filters leave (none for others' only), each with what the tools say of it; never this chat. */
 async function localChats(ctx: ToolContext, store: Store, f: ChatFilters): Promise<Local[]> {
   if (!(await whoTakesMe(ctx.threadId, f.who))) return [];
-  const [threads, projects, { branches }, labels] = await Promise.all([store.threads(), store.projects(), store.layout(), store.labels()]);
-  const { keyOf, roots } = tasksOf(threads, branches);
+  const [threads, projects, labels] = await Promise.all([store.threads(), store.projects(), store.labels()]);
+  const { keyOf, roots } = tasksOf(threads);
   const window = { since: f.since === undefined ? -Infinity : timeOf(f.since), until: f.until === undefined ? Infinity : timeOf(f.until) };
-  const groupOf = labels.length === 0 ? () => null : taskLabels(threads, branches, labels);
+  const groupOf = labels.length === 0 ? () => null : taskLabels(threads, labels);
   const seen: Seen = { named: new Map(projects.map((p) => [p.id, p])), keyOf, roots, statusOf: statuses(threads, keyOf), groupOf, window };
   // A PR review's chat, or a reviewer agent's from before, is no chat of the user's to read. All at once: projects that are
   // late are waited for together.
@@ -222,8 +216,9 @@ const shownOf = ({ at: _, ...entry }: ChatEntry) => entry;
 function listTool(ctx: ToolContext, store: Store) {
   return tool({
     description:
-      "The user's chats in this app and their team's, most recently active first: on this computer (every one), and the tasks their teams share, teammates' and theirs from other computers. Each its id (read_chat and, where available, message_chat take it), title, its task's (if it isn't the task's own), kind, who made it, where it is, project, branch, status, group (the one the user put its task in, by name and color, as \"Bugs (red)\": their board shows only the color, as a sticky note; only this computer's chats have one), pull request, when it was last active, and (a task's own) what it was asked. The filters narrow it; search_chats searches what was said and done in them.",
-    inputSchema: z.object({ ...filters, limit: z.number().int().min(1).max(MOST_LISTED).optional().describe(`How many, at most (${LISTED} if not given)`) }),
+      "See the user's chats, with the most recently active first. You get every chat on this computer, plus the sessions their team shares: their teammates', and their own from other computers. Use the filters to narrow it down, read_chat to read one, and search_chats to find something that was said or done in one.\n\n" +
+      "For each chat you get its id, its title, the title of the session it belongs to (task) if it isn't that session's main chat, what kind of chat it is, who made it, which computer it's on, its project, branch, status, group and pull request, when it was last active, and, for a session's main chat, what it was first asked to do. A group comes with its name and color, like \"Bugs (red)\", but the user only sees the color on their board, as a sticky note, so that may be what they call it.",
+    inputSchema: z.object({ ...filters, limit: z.number().int().min(1).max(MOST_LISTED).optional().describe(`The most chats to return (${LISTED} by default).`) }),
     execute: async ({ limit = LISTED, ...f }) => {
       const local = await localChats(ctx, store, f);
       const here = await ids(store);
@@ -256,8 +251,9 @@ function hitIn(thread: Thread, words: string[]) {
 function searchTool(ctx: ToolContext, store: Store) {
   return tool({
     description:
-      "Search the user's local chats and shared team conversations, including live replies. Only local chats include tool calls and their results. Finds the messages with every word, in any order, ignoring case; one hit a chat (its newest such message), with the words around them: chats with the exact phrase first, then the most recent. The same filters as list_chats. read_chat reads one; with the hit's through, up to the message found.",
-    inputSchema: z.object({ query: z.string().min(2).describe("The words to look for"), ...filters, limit: z.number().int().min(1).max(MOST_HITS).optional().describe(`How many hits, at most (${HITS} if not given)`) }),
+      "Search what was said and done in the user's chats and in the sessions their team shares, including replies that are still being written. It finds messages that have all of your words, in any order, in upper or lower case. Tool calls and their results are only searched for chats on this computer.\n\n" +
+      "You get one result for each chat: the latest message that matched, with the text around it. Chats that have your exact phrase come first, then the most recently active. You can use the same filters as list_chats. To read more around a result, call read_chat with its id, and pass the result's through value to stop at the message that matched.",
+    inputSchema: z.object({ query: z.string().min(2).describe("The words to look for."), ...filters, limit: z.number().int().min(1).max(MOST_HITS).optional().describe(`The most results to return (${HITS} by default).`) }),
     execute: async ({ query, limit = HITS, ...f }) => {
       const phrase = query.toLowerCase().trim();
       const words = phrase.split(/\s+/).filter(Boolean);
@@ -292,12 +288,12 @@ function page(messages: Message[], limit: number, { before, through }: { before?
 
 function readTool(ctx: ToolContext, store: Store) {
   return tool({
-    description: `One of the user's chats or their team's, by its id (from list_chats or search_chats): its newest messages (${READ_MESSAGES} unless limit says), oldest of them first, with teammate names and a mark on live replies. Only local chats include tool calls and their results. With earlier in what it gives, there's more before: pass it as before for the messages before these.`,
+    description: `Read one of the user's chats, or one their team shares. You get its latest ${READ_MESSAGES} messages, oldest first, with teammates' names and a mark on any reply that's still being written. Tool calls and their results are only included for chats on this computer. If what you get back has an earlier value, there are older messages: pass it as before to read them.`,
     inputSchema: z.object({
-      id: z.string(),
-      limit: z.number().int().min(1).max(MOST_MESSAGES).optional().describe(`How many messages, at most (${READ_MESSAGES} if not given)`),
-      before: z.string().optional().describe("Only the messages before this one: an earlier read_chat's earlier"),
-      through: z.string().optional().describe("Only the messages up to this one, and it: a search_chats hit's through"),
+      id: z.string().describe("The chat's id, from list_chats or search_chats."),
+      limit: z.number().int().min(1).max(MOST_MESSAGES).optional().describe(`The most messages to return (${READ_MESSAGES} by default).`),
+      before: z.string().optional().describe("Read the messages before this one. Use the earlier value from your last read_chat."),
+      through: z.string().optional().describe("Read up to this message and include it. Use the through value from a search_chats result."),
     }),
     execute: async ({ id, limit = READ_MESSAGES, before, through }) => {
       const thread = await store.thread(id);

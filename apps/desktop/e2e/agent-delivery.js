@@ -112,8 +112,9 @@ for (const worktreePath of ["task", "branch"]) {
     replies.set(id, { state: "going" });
     await report(id, "first", 1, "[agent report] Finished during the reply");
     replies.delete(id);
-    // The archive is ahead of the held report in the app's write queue.
-    const archive = serialized(() => store.saveLayout({ ...layout, archivedWorktrees: ["task"] }));
+    // The archive is ahead of the held report in the app's write queue: a session archived, each folder its chats work in
+    // (main/sessionLife.ts).
+    const archive = serialized(() => store.saveLayout({ ...layout, archivedWorktrees: ["task", "branch"] }));
     await Promise.all([archive, reportsHeld(id, "done")]);
     await report(id, "second", 2, "[agent report] Finished after archive");
     assert.equal(woken.includes(id), false);
@@ -187,13 +188,16 @@ test("siblings can address each other, not control each other or reach another t
   const store = data.store;
   const page = randomUUID(), api = randomUUID(), tests = randomUUID(), other = randomUUID();
   let createdAt = 0;
-  for (const [key, title, parentId, role] of [[page, "Page", id, "agent"], [api, "API", id, "agent"], [randomUUID(), "Tests", page, "background"], [tests, "Tests", api, "background"], [other, "Another", randomUUID(), "agent"]]) {
-    await store.saveThread({ id: key, title, parentId, role, createdAt: ++createdAt, messages: [] });
+  // Tabs linked to their session's own chat (taskId: shared/sessions.ts), another session's to its own.
+  const elsewhere = randomUUID();
+  for (const [key, title, parentId, role, taskId] of [[page, "Page", id, "agent", id], [api, "API", id, "agent", id], [randomUUID(), "Tests", page, "background"], [tests, "Tests", api, "background"], [other, "Another", elsewhere, "agent", elsewhere]]) {
+    await store.saveThread({ id: key, title, parentId, role, ...(taskId && { taskId }), createdAt: ++createdAt, messages: [] });
   }
   const a = await store.need(page);
   const family = await familyOf(store, a);
   assert.equal(namedAgent(family, "Main").chat.id, id);
-  assert.equal(namedAgent(family, "Agent 2").chat.id, api);
+  // By name, never by place: tabs are named after their sessions, and dragged into any order.
+  assert.throws(() => namedAgent(family, "Agent 2"), /No available agent/);
   assert.equal(namedAgent(family, "API").relation, "your sibling");
   assert.throws(() => namedAgent(family, "Tests"), /More than one/);
   assert.throws(() => namedAgent(family, other), /No available agent/);

@@ -9,6 +9,7 @@ import { listed } from "../shared/threadInfo";
 import { NO_PROJECT, type ChatMessages, type FolderSetting, type Holding, type Thread, type ThreadInfo } from "../shared/types";
 import { labelsFrom, type Label } from "../shared/labels";
 import { defaultWorktreeMode, type WorktreeMode } from "../shared/worktreeMode";
+import { doing } from "./doing";
 import { migrateMessages } from "./migrateMessages";
 import { oneAtATime, serialized } from "./layout";
 
@@ -39,10 +40,18 @@ export interface Layout {
   agentTabs: Record<string, boolean>;
   /** By the path they go back to: their folders moved into .archived beside it (or not, if archived before that moved them). */
   archivedWorktrees: string[];
-  /** Branches tasks started: each one's worktree path -> its task's. */
+  /**
+   * Worktrees the app made off another (a tab's branch, an agent's: agent/agentTools.ts branchOf): each one's path -> the path
+   * of the one it was made off, what its work's compared with (Worktree.from). Never which session a chat's in: that's its
+   * link (shared/sessions.ts).
+   */
   branches: Record<string, string>;
   /** Worktree path -> the branches it was on before its own, oldest first (Worktree.past). */
   pastBranches: Record<string, string[]>;
+  /** Each tab seen on its own since (taskLife.ts seenByTab): its agents' chats seen as far as their sessions were then. */
+  seenByTab?: true;
+  /** Each chat linked to its session since (linkTabs.ts), its session's chats no longer found by where they work. */
+  linkedTabs?: true;
 }
 
 /** A thread file as older versions wrote it. */
@@ -419,21 +428,19 @@ export class Store {
   }
 
   async layout(): Promise<Layout> {
-    const saved = await readJson<Partial<Layout>>(this.file("sidebar.json"));
+    const saved = (await readJson<Partial<Layout>>(this.file("sidebar.json"))) ?? {};
+    const { projects = [], worktrees = {}, agentTabs = {}, archivedWorktrees = [], branches = {}, pastBranches = {}, seenByTab, linkedTabs } = saved;
     // Only what's known: anything older versions saved is dropped.
-    return { projects: saved?.projects ?? [], worktrees: saved?.worktrees ?? {}, agentTabs: saved?.agentTabs ?? {}, archivedWorktrees: saved?.archivedWorktrees ?? [], branches: saved?.branches ?? {}, pastBranches: saved?.pastBranches ?? {} };
+    return { projects, worktrees, agentTabs, archivedWorktrees, branches, pastBranches, ...(seenByTab && { seenByTab }), ...(linkedTabs && { linkedTabs }) };
   }
 
   saveLayout(layout: Layout): Promise<void> {
     return writeJson(this.file("sidebar.json"), layout);
   }
 
-  /** Archiving a worktree leaves its chats open at their original paths. A task's branches go with it. */
+  /** Whether a chat's folder is archived (moved into .archived, or marked so): its chats wait for it to come back. */
   async worktreeArchived(folder: string | null): Promise<boolean> {
-    if (!folder) return false;
-    const { archivedWorktrees, branches } = await this.layout();
-    const task = branches[folder];
-    return archivedWorktrees.includes(folder) || (task !== undefined && archivedWorktrees.includes(task));
+    return !!folder && (await this.layout()).archivedWorktrees.includes(folder);
   }
 
   /** Where new worktrees go: the folder chosen in Settings, else ~/.void/worktrees. */
@@ -483,11 +490,17 @@ export class Store {
 
 const defaultWorktreesFolder = () => path.join(homedir(), ".void", "worktrees");
 
+/** A big file read or written, noted by its kind (a chat, or its own name) and size: a freeze then is likely its (doing.ts). */
+function noted(did: "read" | "wrote", file: string, text: string): string {
+  if (text.length > 1e6) doing(`${did} ${path.basename(path.dirname(file)) === "threads" ? "a chat" : path.basename(file)}, ${(text.length / 1e6).toFixed(1)} MB`);
+  return text;
+}
+
 /** A JSON file the app wrote, as `T` (unchecked); null if there's none. */
 export async function readJson<T>(file: string): Promise<T | null> {
   try {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the app's own files, as it wrote them
-    return JSON.parse(await readFile(file, "utf8")) as T;
+    return JSON.parse(noted("read", file, await readFile(file, "utf8"))) as T;
   } catch (err) {
     return orNone(null)(err);
   }
@@ -497,7 +510,7 @@ export async function readJson<T>(file: string): Promise<T | null> {
 export async function writeJson(file: string, data: unknown): Promise<void> {
   await mkdir(path.dirname(file), { recursive: true });
   const tmp = `${file}.${randomUUID()}.tmp`;
-  await writeFile(tmp, JSON.stringify(data, null, 2));
+  await writeFile(tmp, noted("wrote", file, JSON.stringify(data, null, 2)));
   await rename(tmp, file);
 }
 

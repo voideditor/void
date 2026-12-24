@@ -16,7 +16,8 @@ import { agentEnv, Calls, messageOf, notHere, notSignedIn, promptParts, saidBy, 
 /**
  * Agents that speak the Agent Client Protocol (agentclientprotocol.com has it all), as the ACP registry, Conductor and
  * Paradev run them: the program the user installed and signed in to, started as its ACP server, one per turn, in the
- * chat's worktree. Its own tools stay: ACP has no way to turn them off.
+ * chat's worktree. Its own tools stay: ACP has no way to turn them off. Nor can a turn take a message in as it goes (it isn't
+ * `steerable`): ACP v1 has only session/cancel, and Cursor speaks v1 even offered v2, whose preview allows it (Dec 22).
  */
 
 interface AcpSpec {

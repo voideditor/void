@@ -34,13 +34,8 @@ async function isBack(): Promise<boolean> {
   return online();
 }
 
-/** Back online: it goes on; or, where it can't (its model gone, it's waiting on the user), it's left Interrupted, for the user's Resume. */
-async function goOn(store: Store, id: string): Promise<void> {
-  const chat = await store.thread(id);
-  if (!chat?.failed?.offline || isBusy(id)) return;
-  // Its agent looked for while offline can have lost its models.
-  if (chat.model && !hasItsModel(chat, await aiSettings())) await lookAgainFor(chat.model).catch(() => null);
-  if (await mayGoOn(store, chat, await aiSettings())) return replyTo(id, chat.model);
+/** One that can't go on by itself: left Interrupted, saying why, for the user's Resume; an agent's parent told it failed. */
+async function leave(store: Store, id: string): Promise<void> {
   await store.update(id, (t) => {
     delete t.failed?.offline;
   });
@@ -48,13 +43,25 @@ async function goOn(store: Store, id: string): Promise<void> {
   await agentTurnEnded(id, "error");
 }
 
+/** Back online: it goes on, or, where it can't (its model gone, it's waiting on the user), it's left. */
+async function goOn(store: Store, id: string): Promise<void> {
+  const chat = await store.thread(id);
+  if (!chat?.failed?.offline || isBusy(id)) return;
+  // Its agent looked for while offline can have lost its models.
+  if (chat.model && !hasItsModel(chat, await aiSettings())) await lookAgainFor(chat.model).catch(() => null);
+  if (await mayGoOn(store, chat, await aiSettings())) replyTo(id, chat.model);
+  else await leave(store, id);
+}
+
 async function look(store: Store): Promise<void> {
-  const waiting = (await store.threads()).filter((t) => t.failed?.offline && !t.archivedAt);
+  const waiting = (await store.threads()).filter((t) => t.failed?.offline);
   if (waiting.length === 0) {
     clearInterval(timer);
     timer = undefined;
     return;
   }
+  // Archived as it waited: it never goes on by itself, nor once it's restored.
+  for (const { id, archivedAt } of waiting) if (archivedAt) await leave(store, id);
   if (!(await isBack())) return;
   for (const { id } of waiting) await goOn(store, id).catch((err: unknown) => console.error("Couldn't go on with a chat the connection cut off:", err));
 }

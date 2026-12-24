@@ -103,7 +103,7 @@ async function check(app) {
       return text === null ? { held, mic, caret: [anchorNode?.textContent, anchorOffset], focused: document.activeElement === el } : false;
     };
     await page.waitForFunction(shown, text).catch(async (err) => {
-      console.log("TRACE " + JSON.stringify(await page.evaluate(() => [document.visibilityState, document.hasFocus(), window.__trace])));
+      console.log("TRACE " + JSON.stringify(await page.evaluate(() => [document.visibilityState, document.hasFocus(), window.__trace.slice(-45)])));
       throw new Error(`The box never held ${JSON.stringify(text)}: ${JSON.stringify(await page.evaluate(shown, null))}`, { cause: err });
     });
   };
@@ -282,6 +282,15 @@ async function check(app) {
   console.log("ok  Dictation inserts at the chat cursor, stops on click and reports errors without losing the draft.");
 
   // Typing keeps its words, even ones the recognizer finishes later ("bu", "bug"). Speech goes on at the caret.
+  await input.evaluate((el) => {
+    const view = el.cmTile.root.view, t0 = performance.now(), log = (window.__trace = []);
+    const note = (what) => log.push([Math.round((performance.now() - t0) * 10) / 10, what, view.state.selection.main.head, getSelection().anchorNode?.textContent?.slice(-12), getSelection().anchorOffset]);
+    document.addEventListener("selectionchange", () => note("selectionchange"));
+    const { dispatchTransactions } = view; view.dispatchTransactions = (trs, v) => { note("tr " + trs.map((tr) => `${tr.isUserEvent("input.type.compose") ? "speech" : tr.isUserEvent("select") ? "select" : tr.docChanged ? "edit" : "-"}${tr.selection ? " to " + tr.newSelection.main.head : ""}`).join(";")); dispatchTransactions(trs, v); };
+    for (const name of ["collapse", "extend", "setBaseAndExtent"]) { const own = Selection.prototype[name]; Selection.prototype[name] = function (...a) { note(`${name} ${name === "setBaseAndExtent" ? a[1] : a[1] ?? ""}`); return own.apply(this, a); }; }
+    const own = view.setState.bind(view); view.setState = (state) => { note("setState"); own(state); };
+    const focus = el.focus; el.focus = (o) => { note("focus()"); focus(o); };
+  });
   await input.fill("Fix");
   const editing = await listen();
   await say(editing, "the bu", "Fix the bu");
@@ -289,17 +298,7 @@ async function check(app) {
   await input.pressSequentially("in Composer");
   await say(editing, "the bug and its test", "Fix the bu\nin Composer and its test");
   assert.equal(await tentative(), "test");
-  await input.evaluate((el) => {
-    const view = el.cmTile.root.view, t0 = performance.now(), log = (window.__trace = []);
-    const note = (what) => log.push([Math.round((performance.now() - t0) * 10) / 10, what, view.state.selection.main.head, getSelection().anchorNode?.textContent?.slice(-12), getSelection().anchorOffset]);
-    document.addEventListener("selectionchange", () => note("selectionchange"));
-    const { dispatchTransactions } = view; view.dispatchTransactions = (trs, v) => { note("tr " + trs.map((tr) => `${tr.annotation(tr.constructor.userEvent) ?? "-"}${tr.docChanged ? " doc" : ""}${tr.selection ? " sel " + tr.newSelection.main.head : ""}`).join(";")); dispatchTransactions(trs, v); };
-    const write = Selection.prototype.collapse; Selection.prototype.collapse = function (...a) { note("DOM collapse to " + a[1] + " " + new Error().stack.split("\n").slice(2, 6).map((l) => l.trim().split(" ")[1]).join("<")); return write.apply(this, a); };
-    for (const ms of [0, 1, 2, 5, 10, 20, 40]) setTimeout(() => note("at " + ms), ms);
-    note("before");
-  });
   await select(3);
-  await page.evaluate(() => window.__trace.push(["select returned"]));
   await say(editing, "the bug and its test now", "Fix now the bu\nin Composer and its test");
   await escapeAndUndo(editing, "Fix now the bu\nin Composer and its test", "Fix the bu\nin Composer and its test");
   // The words said after typing are a step apart from it.

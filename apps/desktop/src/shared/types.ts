@@ -384,7 +384,7 @@ export interface ThreadHead {
   priority?: Priority;
   /** Its label (Label's id): its color's dot on its rows; unset, or a label since deleted, none. */
   labelId?: string;
-  /** The bot whose session it is (docs/design.md, Bots): on the board under the bot, not under who made it. */
+  /** The bot whose session it is (docs/design.md, A bot): on the board under the bot, not under who made it. */
   botId?: string;
   /**
    * Where it is on its board, as it was dragged there: a fractional index (fractional-indexing's), compared as text; unset,

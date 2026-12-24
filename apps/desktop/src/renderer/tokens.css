@@ -17,8 +17,8 @@
   --sidebar: #f6f5f3;
   --hover: rgb(0 0 0 / 0.045);
   --selected: rgb(0 0 0 / 0.08);
-  /* What the eye's sent to, fading away: a row that's just moved, what a link points at (docs/design.md, Moved rows; Lit): a soft
-     blue (--unread's), not a hover's gray. */
+  /* What the eye's sent to, fading away: a row or a card gone to on a board (docs/design.md, Rows gone to): a soft blue
+     (--unread's), not a hover's gray. */
   --flash: rgb(9 105 218 / 0.14);
   /* Words found (docs/design.md, Find): every match a pale yellow (a marked line's, CodeEditor's), the one picked deeper. */
   --find: rgb(234 179 8 / 0.24);

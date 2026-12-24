@@ -17,7 +17,7 @@ export const triggerWorks = (kind: TriggerKind): boolean => kind === "schedule";
 export const SCHEDULED = "Do what your instructions say.";
 
 /**
- * A bot (docs/design.md, Bots): an agent a project keeps, as it has people: a name, what it does (`instructions`), and what
+ * A bot (docs/design.md, A bot): an agent a project keeps, as it has people: a name, what it does (`instructions`), and what
  * triggers it. Its sessions are its own (Thread.botId), as a person's are theirs. One that's a `reviewer` is a PR reviewer: it
  * reviews the project's pull requests, in the cloud, so it has no triggers or sessions here; nothing runs it yet.
  */

@@ -14,7 +14,7 @@ function freeName(name: string, taken: ReadonlySet<string>): string {
   return free;
 }
 
-/** What the board's cards do, and its bots' and PR reviewers' pages (docs/design.md, Bots). */
+/** What the board's cards do, and its bots' and PR reviewers' pages (docs/design.md, A bot). */
 export function botActions(s: Shell) {
   return {
     /** A person's card's head, or its See all: their sessions, in the board's project or every one's (docs/design.md, A person). */

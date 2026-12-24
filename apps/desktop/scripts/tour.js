@@ -1,5 +1,6 @@
 // A tour of the app, to look a design change over (docs/design.md): seeds a repository with worktrees, chats, tests and
 // changes, then opens each screen of the built app (hidden, --mock-ai, scratch data) and captures it, light and dark; then
+// a team's board and its people's, bots' and PR reviewers' pages, on the demo's sample data (boardScreens); then
 // Settings › Team, signed in to the checks' stand-in for Void's cloud (teamScreens); then the first run's Welcome screen,
 // with nothing set up, once (it's always dark), and the Log in and Sign up forms it opens.
 // Usage: node scripts/tour.js <out-dir> [screen ...]   (all of them without names)
@@ -121,75 +122,6 @@ thread(randomUUID(), WT2, "fix-totals", "Fix totals", {
 thread(randomUUID(), WT2, "fix-totals", "Round to cents", { createdAt: at + 5 });
 // A chat in no project, from before every chat was a project's: No project's row, and its Kanban.
 thread(randomUUID(), null, null, "Plan the launch", { projectId: null });
-// Shop's PR reviewers (its board's Bots, each opening a bot's page), three made for it; and their
-// reviews of the checkout's commit (its Background tab; a bot's Runs): two passed it, Code quality failed it; each its chat (told
-// the commit and its files, it read the changes), kept out of the app's chats, its worktree gone once it was done. Before
-// them, UI quality's of the checkout's first try, canceled as the commit came; and Code quality passed the totals' earlier
-// (commits since rebased away, so nothing's reviewed again while the tour runs).
-const BOTS = {
-  "Code quality": "Check that tests cover each change, and that the code is simple: no duplicated logic, dead code or needless complexity.",
-  "UI quality": "Check that every screen it changes looks right in light and dark: aligned, consistent with the style guide, nothing cut off or overlapping.",
-  Flash: "Check that nothing flashes, flickers or jumps as it loads: each screen it changes appears whole, at once, with nothing arriving late.",
-};
-const BOT_IDS = Object.fromEntries(Object.keys(BOTS).map((name) => [name, randomUUID()]));
-fs.writeFileSync(path.join(DATA, "repo-reviewers.json"), JSON.stringify(Object.entries(BOTS).map(([name, instructions]) => ({ id: BOT_IDS[name], projectId: "p-shop", name, instructions, runs: { kind: "local" } }))));
-const RECEIPT = git(WT, "rev-parse", "HEAD").trim();
-const RECEIPT_DIFF = git(WT, "diff", `${RECEIPT}^1`, RECEIPT);
-const RECEIPT_FILES = git(WT, "show", "--format=", "--stat=1000", "--stat-graph-width=20", RECEIPT).trimEnd();
-/** A review chat's first message, as prReviews.ts writes it: the commit, and the files it changed (`files`, as git show --stat lists them). */
-const reviewAsked = (sha, subject, files) =>
-  `Review commit ${sha.slice(0, 7)} (“${subject}”) against your instructions: your worktree is checked out at it. The files it changed:\n\n${files}\n\ncommit_diff shows its changes. End with finish_review.`;
-/** Its first step: the commit's changes, read. */
-const readChanges = (id, diff) => ({ type: "tool-commit_diff", toolCallId: `call-${id}-diff`, state: "output-available", input: {}, output: diff });
-const REVIEWS = [
-  ["Flash", { state: "passed", summary: "The checkout's screens show whole, at once" }],
-  ["UI quality", { state: "passed", summary: "Its one screen is checked light and dark" }],
-  ["Code quality", { state: "failed", summary: "Nothing tests an empty cart", critique: "`checkout` throws on an empty cart, but no test covers it: add one to `test/checkout.test.js`, and run it." }],
-];
-// UI quality's of the checkout's first try, canceled: the receipt's commit came while it was at it.
-const FIRST_TRY = { sha: "8c2d41e9b7a05f3c6d1e2f4a5b6c7d8e9f0a1b2c", subject: "Start the checkout" };
-const FIRST_TRY_DIFF = "diff --git a/src/checkout.ts b/src/checkout.ts\n--- a/src/checkout.ts\n+++ b/src/checkout.ts\n@@ -1,3 +1,3 @@\n-export function checkout() {\n-  return 'todo';\n+export function checkout(cart: string[]) {\n+  return cart.length;\n }\n";
-const CANCELED_RUN = { id: randomUUID(), reviewerId: BOT_IDS["UI quality"], reviewer: "UI quality", projectId: "p-shop", task: WT, commit: FIRST_TRY, review: { state: "canceled" }, at: at + 30_000, chat: randomUUID() };
-thread(CANCELED_RUN.chat, path.join(DATA, "review-worktrees", "shop", "review-8c2d41e"), "review-8c2d41e", "UI quality · 8c2d41e", {
-  reviewRun: CANCELED_RUN.id,
-  messages: [
-    { id: randomUUID(), role: "user", text: reviewAsked(FIRST_TRY.sha, FIRST_TRY.subject, " src/checkout.ts | 4 ++--\n 1 file changed, 2 insertions(+), 2 deletions(-)"), createdAt: at },
-    { id: randomUUID(), role: "assistant", text: "", parts: [{ type: "step-start" }, readChanges("canceled", FIRST_TRY_DIFF)], createdAt: at + 1 },
-  ],
-});
-// Code quality's of the totals', the oldest.
-const TOTALS_RUN = {
-  id: randomUUID(),
-  reviewerId: BOT_IDS["Code quality"],
-  reviewer: "Code quality",
-  projectId: "p-shop",
-  task: WT2,
-  commit: { sha: "3f9a2c17d0b4e5a6c7d8e9f0a1b2c3d4e5f6a7b8", subject: "Round totals to cents" },
-  review: { state: "passed", summary: "Its rounding is tested" },
-  at,
-  chat: randomUUID(),
-};
-fs.writeFileSync(
-  path.join(DATA, "review-runs.json"),
-  JSON.stringify([
-    TOTALS_RUN,
-    CANCELED_RUN,
-    ...REVIEWS.map(([reviewer, review], i) => {
-      const id = randomUUID();
-      const chat = randomUUID();
-      const asked = reviewAsked(RECEIPT, "Checkout returns a receipt", RECEIPT_FILES);
-      const verdict = { verdict: review.state === "passed" ? "pass" : "fail", summary: review.summary, ...(review.critique && { critique: review.critique }) };
-      const said = review.state === "passed" ? "It passes." : "It fails: an empty cart isn't tested.";
-      const parts = [{ type: "step-start" }, readChanges(i, RECEIPT_DIFF), { type: "step-start" }, { type: "tool-finish_review", toolCallId: `call-${i}`, state: "output-available", input: verdict, output: `Recorded: ${said}` }, { type: "text", text: said }];
-      thread(chat, path.join(DATA, "review-worktrees", "shop", `review-${RECEIPT.slice(0, 7)}-${i}`), `review-${RECEIPT.slice(0, 7)}-${i}`, `${reviewer} · ${RECEIPT.slice(0, 7)}`, {
-        reviewRun: id,
-        messages: [{ id: randomUUID(), role: "user", text: asked, createdAt: at + i }, { id: randomUUID(), role: "assistant", text: said, parts, createdAt: at + i + 1 }],
-      });
-      return { id, reviewerId: BOT_IDS[reviewer], reviewer, projectId: "p-shop", task: WT, commit: { sha: RECEIPT, subject: "Checkout returns a receipt" }, review, at: at + 60_000 * (i + 1), chat };
-    }),
-  ]),
-);
-
 // Plugins: a registry, and MCP servers, on this computer: Notes, added and connected (its tools); Calendar, added, its
 // server asking to sign in; Tracker, added, unreachable; and a server set up in another app (a Claude Code file).
 const lib = (name) => require(require.resolve(name, { paths: [APP] }));
@@ -265,75 +197,74 @@ const shooter = (app, page) => async (name) => {
 };
 
 /**
- * A board with teammates on it, signed in (the checks' stand-in for Void's cloud), on a data folder of its own: Sessions with
- * more than ten of yours and of three teammates' (done and backlog ones among them, in the one list), so each part has its See
- * more, the line between them. Its top (board-people); its end (board-people-end); then your See more clicked, your eleventh
- * shown over the line (board-people-more).
+ * A team's board and what's opened from it, on the demo's sample data (demo.js): its top (board-people), then its bots and
+ * what's pinned (board-people-end); every project's (board-all); a person's page (person); a bot's sessions (bot), its setup
+ * (bot-setup) and its schedule's menu (bot-schedule, then weekly and every three months); a PR reviewer's reviews (reviewer)
+ * and its setup (reviewer-setup); a new one, nothing written (new-reviewer), and a new bot, its triggers to add (new-bot).
  */
-async function peopleScreens() {
-  const { fakeCloud } = require("../e2e/fakes/cloud");
-  const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-  const [ME, ACME, PROJECT] = [id(1), id(100), id(150)];
-  const repo = "github.com/acme/shop";
-  const mine = ["Add the checkout flow", "Fix totals", "Round refunds to cents", "Cache product images", "Speed up search", "Translate the footer", "Add gift cards", "Email receipts", "Show stock levels", "Tidy the cart page", "Retry failed payments"];
-  const theirs = [
-    ["Ana Lopez", ["Dark mode for the store", "Fix the sitemap", "Compress hero images", "Wishlist sharing"], ["Store pickup"]],
-    ["Priya Shah", ["Coupon codes", "Order history page", "Shipping estimates", "Address autocomplete", "Return labels"], []],
-    ["Sam Rivera", ["Load test checkout", "Audit dependencies", "Rate limit the API", "Rotate API keys"], ["Split payments"]],
-  ].map(([name, working, later], i) => ({ id: id(10 + i), name, working, later }));
-  const ago = (minutes) => Date.now() - minutes * 60_000;
-  const task = (person, title, status, minutes) => ({
-    id: randomUUID(), org_id: ACME, project_id: PROJECT, creator_id: person.id, title, status, device_id: randomUUID(), deleted_at: null,
-    rank: null, pr_url: null, pr_number: null, created_at: new Date(ago(minutes)).toISOString(), updated_at: new Date(ago(minutes)).toISOString(),
-  });
-  const cloud = await fakeCloud({
-    profiles: [{ id: ME, display_name: "Andrew", email: "me@example.com" }, ...theirs.map((p) => ({ id: p.id, display_name: p.name }))],
-    orgs: [{ id: ACME, name: "Acme" }],
-    org_members: [{ org_id: ACME, user_id: ME, role: "owner" }, ...theirs.map((p) => ({ org_id: ACME, user_id: p.id, role: "member" }))],
-    projects: [{ id: PROJECT, org_id: ACME, repo, name: "shop", removed_at: null }],
-    tasks: theirs.flatMap((p) => [...p.working.map((title, i) => task(p, title, i % 3 ? "ready" : "working", 7 * i + 3)), ...p.later.map((title) => task(p, title, "unassigned", 900))]),
-  });
-  const data = path.join(WORK, "people");
-  fs.mkdirSync(path.join(data, "threads"), { recursive: true });
-  fs.writeFileSync(path.join(data, "projects.json"), JSON.stringify([{ id: "shop", name: "shop", detachedRepo: repo, teams: [ACME] }]));
-  fs.writeFileSync(path.join(data, "team.json"), JSON.stringify({ current: ACME }));
-  const chat = (title, minutes, extra = {}) => {
-    const chatId = randomUUID();
-    const when = ago(minutes);
-    fs.writeFileSync(path.join(data, "threads", `${chatId}.json`), JSON.stringify({ id: chatId, projectId: "shop", teamId: ACME, title, worktreePath: null, worktreeLabel: "", createdAt: when, updatedAt: when, readAt: when, messages: [], ...extra }));
-  };
-  mine.forEach((title, i) => chat(title, 5 * i + 1));
-  chat("Delivered", 1000, { doneAt: ago(100) });
-  chat("Skipped", 1200, { canceledAt: ago(90) });
-  for (const title of ["Loyalty points", "Bulk import products"]) chat(title, 1200, { shelved: true });
-  cloud.signIn(data, ME);
-  const app = await electron.launch({
-    executablePath: ELECTRON,
-    args: [APP, "--hidden", "--mock-ai"],
-    env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: data, VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key" },
-    timeout: 30000,
-  });
-  const page = await app.firstWindow();
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1280, 800));
+async function boardScreens() {
+  const demo = require("./demo");
+  const world = await demo.seed(path.join(WORK, "board"));
+  const { app, page } = await demo.launch(world, { hidden: true });
   const shot = shooter(app, page);
-  // Its board as the app opens on it, the teammates' tenth (Priya's last) the last of theirs shown.
-  await page.locator('.kanban .task-row[data-title="Return labels"]').waitFor({ timeout: 20000 });
-  await page.mouse.move(0, 0);
+  const rest = () => page.mouse.move(0, 400);
+  const board = (name) => page.locator(".tree .row-main", { has: page.locator(`.label:text-is("${name}")`) }).click();
+  const tab = (name) => page.locator(".bot-page:visible .main-tab", { hasText: name }).click();
+  await rest();
   await sleep(500);
   await shot("board-people");
-  const scroll = page.locator(".kanban-scroll");
-  await scroll.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  await page.locator(".kanban-scroll").evaluate((el) => el.scrollTo(0, el.scrollHeight));
   await sleep(300);
   await shot("board-people-end");
-  await scroll.evaluate((el) => el.scrollTo(0, 0));
-  await page.locator('.kanban-group[data-group="sessions"] .kanban-more').first().click();
-  await page.locator('.kanban .task-row[data-title="Retry failed payments"]').waitFor();
-  await page.locator('.kanban .task-row[data-title="Retry failed payments"]').scrollIntoViewIfNeeded();
-  await page.mouse.move(0, 0);
+  await page.locator('.kanban .card-head[data-key]', { hasText: "Ana Lopez" }).click();
+  await page.locator(".person-page .task-row").first().waitFor();
+  await rest();
+  await shot("person");
+  await board("shop");
+  await page.locator(".kanban .card-head", { hasText: "Morning summary" }).click();
+  await page.locator(".bot-page .task-row").first().waitFor();
+  await rest();
+  await shot("bot");
+  await tab("Setup");
+  await page.locator(".bot-page .triggers").waitFor();
+  await rest();
+  await shot("bot-setup");
+  await page.locator('.bot-page .trigger [aria-label="How often"]').click();
+  const panel = page.locator(".menu .schedule").last();
+  await panel.waitFor();
   await sleep(300);
-  await shot("board-people-more");
+  await shot("bot-schedule");
+  await panel.locator(".schedule-option", { hasText: "Monthly" }).click();
+  await panel.locator('.schedule-number[aria-label="How many months"]').fill("3");
+  await sleep(200);
+  await shot("bot-schedule-monthly");
+  await page.keyboard.press("Escape");
+  await board("shop");
+  await page.locator('.kanban .bot-row[data-bot="Code quality"]').click();
+  await page.locator(".bot-page:visible .review-row").first().waitFor();
+  await rest();
+  await shot("reviewer");
+  await tab("Setup");
+  await page.locator(".bot-page:visible .bot-setup").waitFor();
+  await rest();
+  await shot("reviewer-setup");
+  for (const [section, name] of [["reviewers", "new-reviewer"], ["bots", "new-bot"]]) {
+    await board("shop");
+    await page.locator(`.kanban-group[data-group="${section}"] > .kanban-heading`).hover();
+    await page.locator(`.kanban-group[data-group="${section}"] > .heading-add`).click();
+    await page.locator(".bot-page:visible .bot-instructions:focus").waitFor();
+    if (section === "bots") await page.locator(".bot-page:visible .add-trigger").click();
+    await rest();
+    await sleep(300);
+    await shot(name);
+    await page.keyboard.press("Escape");
+  }
+  await page.locator(".sidebar-head-label").click();
+  await rest();
+  await sleep(500);
+  await shot("board-all");
   await app.close();
-  cloud.close();
+  world.cloud.close();
 }
 
 /**
@@ -514,8 +445,8 @@ async function teamScreens() {
     await page.keyboard.press("Escape");
     await page.mouse.move(0, 400);
   }
-  // Right-click the empty board and pick New › Repeats to focus the description.
-  if (!ONLY.length || ["kanban-new", "kanban-new-box"].some((name) => ONLY.includes(name))) {
+  // The empty board right-clicked: its menu, New's choices beside it.
+  if (!ONLY.length || ONLY.includes("kanban-new")) {
     const at = await page.evaluate(() => {
       const scroll = document.querySelector(".kanban .kanban-scroll").getBoundingClientRect();
       const tasks = document.querySelector(".kanban .kanban-tasks").getBoundingClientRect();
@@ -523,57 +454,24 @@ async function teamScreens() {
     });
     await page.mouse.click(at.x, at.y, { button: "right" });
     await page.getByRole("menuitem", { name: "New", exact: true }).hover();
-    const recurring = page.getByRole("menuitem", { name: "Repeats", exact: true });
-    await recurring.waitFor();
+    const bot = page.getByRole("menuitem", { name: "Bot", exact: true });
+    await bot.waitFor();
     // Into its submenu as a hand goes (a jump straight there shuts a submenu, as Radix reads it).
-    const to = await recurring.boundingBox();
+    const to = await bot.boundingBox();
     await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
     await sleep(300);
     await shot("kanban-new");
-    await recurring.click();
-    await page.locator('.kanban .composer button[aria-label="Makes"]', { hasText: "Repeats" }).waitFor();
-    await page.mouse.move(0, 400);
-    await sleep(300);
-    await shot("kanban-new-box");
-    await page.click('.kanban .composer button[aria-label="Makes"]');
-    await page.locator("[role=option]", { hasText: "Session" }).click();
-    await page.locator('.kanban .composer button[aria-label="Makes"]', { hasText: "Session" }).waitFor();
-  }
-  // A new recurring task's schedule, first daily, then weekly and every three months.
-  if (!ONLY.length || ONLY.some((name) => name.startsWith("repeats"))) {
-    await page.click('.kanban .composer button[aria-label="Makes"]');
-    await page.locator("[role=option]", { hasText: "Repeats" }).click();
-    await page.click('.kanban .composer button[aria-label="How often"]');
-    const panel = page.locator(".menu .schedule").last();
-    await panel.waitFor();
-    await sleep(300);
-    await shot("repeats");
-    await panel.locator(".schedule-option", { hasText: "Weekly" }).click();
-    await sleep(200);
-    await shot("repeats-weekly");
-    await panel.locator(".schedule-option", { hasText: "Monthly" }).click();
-    await panel.locator('.schedule-number[aria-label="How many months"]').fill("3");
-    await sleep(200);
-    await shot("repeats-monthly");
-    await page.keyboard.press("Escape");
-    await page.click('.kanban .composer button[aria-label="Makes"]');
-    await page.locator("[role=option]", { hasText: "Session" }).click();
-    await page.mouse.move(0, 400);
+    for (let i = 0; i < 3 && (await page.locator(".menu").count()); i++) await page.keyboard.press("Escape");
+    await page.locator(".menu").first().waitFor({ state: "detached" });
   }
   // The box with a draft of two lines: no group picker in it (the user's call, Dec 22), its worktree first under its words.
-  if (!ONLY.length || ["kanban-box", "kanban-makes"].some((name) => ONLY.includes(name))) {
+  if (!ONLY.length || ONLY.includes("kanban-box")) {
     await page.fill(".kanban .composer textarea", "Add a receipt page");
     await page.press(".kanban .composer textarea", "Shift+Enter");
     await page.keyboard.type("Show what was bought and the total.");
     await page.mouse.move(0, 400);
     await sleep(300);
     await shot("kanban-box");
-    // Task kinds sit to the left of the model picker.
-    await page.click('.kanban .composer button[aria-label="Makes"]');
-    await page.locator("[role=option]").first().waitFor();
-    await sleep(300);
-    await shot("kanban-makes");
-    await page.locator("[role=option]", { hasText: "Session" }).click();
     await page.fill(".kanban .composer textarea", "");
   }
   // A worktree picked in the Kanban's box: the Kanban still, its box for a chat in that worktree.
@@ -589,72 +487,6 @@ async function teamScreens() {
   await page.locator('.kanban .new-chat button[aria-label="Worktree"]', { hasText: "checkout-flow" }).waitFor();
   await sleep(300);
   await shot("kanban-worktree");
-  // A new review bot, from its board's Bots' +: its onboarding over the board, on its first page, then on its last (where it
-  // opens once it's been read); Write my own there, its page on its Instructions. Deleted then, for the screens after.
-  if (!ONLY.length || ONLY.some((name) => name.startsWith("new-bot"))) {
-    await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
-    const add = page.locator('.kanban-group[data-group="bots"] > .new-bot');
-    await add.hover();
-    await page.locator(".tooltip").waitFor();
-    await shot("new-bot-add");
-    // Its words risen in; and opened again, the + no longer lit from it closing.
-    const risen = () => page.waitForFunction(() => document.querySelector(".onboard").getAnimations({ subtree: true }).every((a) => a.animationName !== "onboard-rise" || a.playState === "finished"));
-    await add.click();
-    await page.locator(".onboard .onboard-next").waitFor();
-    await page.mouse.move(0, 400);
-    await risen();
-    await shot("new-bot-read");
-    await page.keyboard.press("Escape");
-    await page.locator(".onboard").waitFor({ state: "detached" });
-    // Its + flashed as the walkthrough shut (Onboard me's flash): over before it's opened again.
-    await page.waitForFunction(() => !document.getAnimations().some((a) => a.effect?.target === document.querySelector(".new-bot") && a.playState === "running"));
-    await page.evaluate(() => localStorage.setItem("bot-onboarding-seen", "1"));
-    await add.click();
-    await page.locator(".onboard .onboard-own").waitFor();
-    await page.mouse.move(0, 400);
-    await risen();
-    await shot("new-bot");
-    await page.locator(".onboard .onboard-own").click();
-    await page.locator(".bot-page .bot-instructions-box").waitFor();
-    await page.mouse.move(0, 400);
-    await shot("new-bot-own");
-    await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
-    await page.locator('.kanban .bot-row[data-bot="New bot"]').click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Delete…" }).click();
-    await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
-    await page.locator('.kanban .bot-row[data-bot="New bot"]').waitFor({ state: "detached" });
-  }
-  // A bot's page, its row on the board clicked: the tasks it reviewed (Runs), as the Background tab lists them; then what it
-  // checks, as typed (Instructions).
-  if (!ONLY.length || ONLY.some((name) => name.startsWith("bot"))) {
-    await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
-    await page.locator('.kanban .bot-row[data-bot="Code quality"]').click();
-    await page.locator(".bot-page .running-row").first().waitFor();
-    await page.mouse.move(0, 400);
-    await shot("bot-runs");
-    await page.locator(".bot-page .main-header .main-tab", { hasText: "Instructions" }).click();
-    await page.locator(".bot-page .bot-instructions-box").waitFor();
-    await page.mouse.move(0, 400);
-    await shot("bot");
-    // A run opened in its Transcript beside them: what it found, then its review chat.
-    await page.locator(".bot-page .main-header .main-tab", { hasText: "Runs" }).click();
-    await page.locator(".bot-page .running-row").first().click();
-    await page.locator(".bot-page .bot-transcript .run-view .message").first().waitFor();
-    await page.mouse.move(0, 400);
-    await shot("bot-run");
-    // The Transcript stays as the tabs change, as a task's column does: Instructions beside it.
-    await page.locator(".bot-page .main-header .main-tab", { hasText: "Instructions" }).click();
-    await page.locator(".bot-page .bot-main .bot-instructions-box").waitFor();
-    await page.mouse.move(0, 400);
-    await shot("bot-run-instructions");
-    // Its Jump to session: its task's page, its column's Background tab on its list (not on the run). Then that column as
-    // the task first opens it (hidden, with no tabs), for the screens after.
-    await page.locator(".bot-page .bot-transcript .go-to").click();
-    await page.locator(".side-body .running-row").first().waitFor();
-    await page.mouse.move(0, 400);
-    await shot("bot-run-task");
-    await closeColumn();
-  }
 
   await openTask("Add the checkout flow");
   await page.locator(".thread-composer textarea").waitFor();
@@ -730,8 +562,7 @@ async function teamScreens() {
     await closeColumn();
   }
   // What's running at the end of the chat (Running): a background command and a background agent, one line; clicked, the side
-  // column's Background tab (Running: the agent and command; Past: the task's reviews); the agent's card, its page, its steps as they
-  // come; the command's, its terminal; both stopped.
+  // column's Background tab; the agent's card, its page, its steps as they come; the command's, its terminal; both stopped.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("running"))) {
     await send(CHAT, '/tool bash {"command":"for i in 1 2 3; do echo built $i; sleep 1; done; sleep 90","run_in_background":true}');
     if (!ONLY.length || ONLY.includes("running-board")) {
@@ -754,30 +585,24 @@ async function teamScreens() {
     await page.locator('.side-body .running-part[data-part="Running"] .running-row').nth(1).waitFor();
     await sleep(400);
     await shot("running-tab");
-    // Past starts folded. Open it for the reviews in the filter shots and the stopped items below.
+    // Past starts folded. Open it for the stopped items below.
     const past = page.locator('.side-body .running-part[data-part="Past"] > .kanban-heading');
     if ((await past.getAttribute("aria-expanded")) === "false") await past.click();
-    // Its filter by type: Background agents alone (its tooltip showing), then Bots alone, then All again.
-    for (const [type, name] of [["Background agents", "agents"], ["Bots", "bots"]]) {
+    // Its filter by type: Background agents alone (its tooltip showing), then Commands alone, then All again.
+    for (const [type, name] of [["Background agents", "agents"], ["Commands", "commands"]]) {
       await page.locator(`.side-body .running-filter [role="radio"][aria-label="${type}"]`).click();
       await page.locator(`.side-body .running-filter [role="radio"][aria-label="${type}"][aria-checked="true"]`).waitFor();
       await page.locator(`.side-body .running-filter [role="radio"][aria-label="${type}"]`).hover();
       await sleep(900);
       await shot(`running-filter-${name}`);
     }
-    // A review's page: ← Background › its bot's robot and name, words alone, not a link (the user's call, Dec 22).
-    await page.locator('.side-body .running-row[data-running^="run:"]').first().click();
-    await page.locator(".side-body .running-item .run-view .message").first().waitFor();
-    await page.mouse.move(0, 0);
-    await shot("running-review");
-    await page.locator(".side-body .sub-bar > .crumb").click();
     await page.locator('.side-body .running-filter [role="radio"][aria-label="All"]').click();
     await page.locator('.side-body .running-row[data-running^="work:"]').first().click();
     // Its calls: a line, or a run of them, closed (as a chat's: the user's call, Dec 22).
     await page.locator(".side-body .running-item .run-view :is(.tool-call, .tool-group)").first().waitFor();
     await sleep(800);
     await shot("running-agent");
-    await page.locator(".side-body .sub-bar > .crumb:not(.bot-crumb)").click();
+    await page.locator(".side-body .sub-bar > .crumb").click();
     await page.locator('.side-body .running-row[data-running^="work:"]').nth(1).click();
     await page.locator(".side-body .running-item .run-terminal .xterm-rows", { hasText: "built 3" }).waitFor();
     await shot("running-command");
@@ -787,7 +612,7 @@ async function teamScreens() {
     await shot("running-command-open");
     await page.keyboard.press("Escape");
     await full.waitFor({ state: "hidden" });
-    await page.locator(".side-body .sub-bar > .crumb:not(.bot-crumb)").click();
+    await page.locator(".side-body .sub-bar > .crumb").click();
     // Each stopped: its Stop goes with it as it's stopped, so always the first one left.
     const stops = page.locator('.side-body .running-row button[aria-label="Stop"]');
     for (let left = await stops.count(); left > 0; left = await stops.count()) {
@@ -795,7 +620,7 @@ async function teamScreens() {
       await page.waitForFunction((n) => document.querySelectorAll('.side-body .running-row button[aria-label="Stop"]').length < n, left, { timeout: 10000 });
     }
     await page.locator(".messages:not([hidden]) .messages-inner > .running").waitFor({ state: "detached", timeout: 10000 });
-    // All ended: Past, every kind together, the latest to end first; the row come back to done flashing (Moved rows).
+    // All ended: Past, every kind together, the latest to end first; the row come back to done flashing (Rows gone to).
     await page.locator('.side-body .running-part[data-part="Past"] .running-row[data-running^="work:"]').nth(1).waitFor();
     await page.waitForFunction(() => !document.getAnimations().some((a) => a.effect?.pseudoElement === "::before" && a.effect.target?.closest?.(".side-body")));
     await shot("running-past");
@@ -1288,7 +1113,7 @@ async function teamScreens() {
   pluginServer.close();
 
   if (!ONLY.length || ONLY.some((name) => name.startsWith("settings-team") || name === "invite-people")) await teamScreens();
-  if (!ONLY.length || ONLY.some((name) => name.startsWith("board-people"))) await peopleScreens();
+  if (!ONLY.length || ONLY.some((name) => /^(board-(people|all)|person|bot|reviewer|new-(bot|reviewer))/.test(name))) await boardScreens();
 
   // The first run, with nothing set up: the Welcome screen. It's dark whatever the theme (the app asks for the dark one while
   // it shows), so it's captured once, as the app's theme draws it (Playwright pins a page to light otherwise).

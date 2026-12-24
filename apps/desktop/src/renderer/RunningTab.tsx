@@ -250,7 +250,7 @@ function RunningItem({ pick, entry, cwd, onBack, onOpenFile }: { pick: Pick; ent
 /**
  * The column's Background tab (docs/design.md, Running): its chat's background agents and commands, together, what goes
  * (Running, with Stop), then what's ended (Past), a row each; one clicked (`pick`), its page in the tab's place, Background
- * to the list as it was left (Kept: folded, scrolled), the row come back from flashing there as a moved row does (Moved rows;
+ * to the list as it was left (Kept: folded, scrolled), the row come back from flashing there as a board's does (Rows gone to;
  * the user's call, Dec 22: "highlights the thing in a blue pang").
  */
 export function RunningTab({ owner, pick, cwd, onPick, onOpenFile }: { owner: string | null; pick: RunningPick; cwd: string | null; onPick: (pick: RunningPick) => void; onOpenFile: OpenFile }) {

@@ -23,7 +23,7 @@ export function VerdictIcon({ state }: { state: PrReview["state"] }) {
 export const reviewsOf = (reviews: readonly PrReview[], bot: Bot): PrReview[] => reviews.filter((r) => r.botId === bot.id).sort((a, b) => b.at - a.at);
 
 /**
- * A PR reviewer on the board (docs/design.md, PR Reviewers), a row in a session's columns: its robot where a session's dot is,
+ * A PR reviewer on the board (docs/design.md, PR reviewers), a row in a session's columns: its robot where a session's dot is,
  * its name, then its latest review (its verdict, and which pull request) and when. Clicked, its page.
  */
 export function ReviewerRow({ bot, place, latest, menu, renaming, onRenamed, onOpen }: { bot: Bot; place: string | null; latest: PrReview | undefined; menu: MenuEntry[]; renaming: boolean; onRenamed: (name: string | null) => void; onOpen: () => void }) {

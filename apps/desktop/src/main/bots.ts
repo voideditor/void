@@ -5,7 +5,7 @@ import { nextRun } from "../shared/schedule";
 import { dataFile } from "./data";
 
 /**
- * The projects' bots (bots.json; docs/design.md, Bots), PR reviewers among them. A bot's schedules send it their messages while
+ * The projects' bots (bots.json; docs/design.md, A bot), PR reviewers among them. A bot's schedules send it their messages while
  * the app's open (one due while it was closed, once, within a minute of it opening), each starting a session of its own
  * (threads.ts runBot). A reviewer's reviews are read from bot-reviews.json, which nothing writes yet: they're the cloud's to make.
  */

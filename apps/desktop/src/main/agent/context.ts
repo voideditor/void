@@ -23,7 +23,7 @@ export interface PromptContext {
   skills?: SkillsPrompt | null;
   /** The group the user put its task in (agent/groups.ts), its agents' theirs: the system prompt says which. None, null. */
   group?: Label | null;
-  /** The bot whose session it is (docs/design.md, Bots). None, null. */
+  /** The bot whose session it is (docs/design.md, A bot). None, null. */
   bot?: Pick<Bot, "name" | "instructions"> | null;
 }
 

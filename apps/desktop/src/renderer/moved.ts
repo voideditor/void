@@ -123,7 +123,7 @@ const told = () => {
 
 /**
  * Its board opened (`open`) to show the task `key`'s row: the board opens its group if it's folded and lets it through its
- * filter (useRevealing). The visible row flashes as a moved row does (Moved rows), not ringed as a link into Settings is
+ * filter (useRevealing). The visible row flashes blue (Rows gone to), not ringed as a link into Settings is
  * (the user's call, Dec 22: "for board we should do blue pang"), scrolled to only if it's out of sight (flash).
  */
 export function revealOnBoard(key: string, open: () => void): void {

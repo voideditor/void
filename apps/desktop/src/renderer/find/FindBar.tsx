@@ -169,7 +169,7 @@ function underBars(anchor: HTMLElement): number {
 
 /**
  * Where a place's find bar goes (`region`: the main area's, or the column's), under its bar, at its top right; under a tab's
- * own bars too, kept there as they come and go. `bar`: false where it's drawn elsewhere (a browser tab's, in its toolbar).
+ * own bars too, kept there as they come and go. `bar`: false where it's drawn elsewhere (a browser tab's, under its toolbar).
  */
 export function FindPlace({ find, region, bar = true }: { find: FindScope; region: "main" | "side"; bar?: boolean }) {
   const { state, anchor } = find;

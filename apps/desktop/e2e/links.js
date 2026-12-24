@@ -212,9 +212,9 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
     probe.remove();
     const words = getComputedStyle(el.querySelector("code") ?? el);
     const reply = getComputedStyle(el.closest(".markdown"));
-    return { line: getComputedStyle(el).textDecorationLine, color: words.color === link, box: words.backgroundColor, font: words.fontFamily === reply.fontFamily && words.fontSize === reply.fontSize };
+    return { line: getComputedStyle(el).textDecorationLine, color: words.color === link, box: words.backgroundColor, font: words.fontFamily === reply.fontFamily && words.fontSize === reply.fontSize, cursor: words.cursor };
   });
-  check(looks.line === "underline" && looks.color && looks.box === "rgba(0, 0, 0, 0)" && looks.font, "underlined, in the link color and the reply's font, without code's box", looks);
+  check(looks.line === "underline" && looks.color && looks.box === "rgba(0, 0, 0, 0)" && looks.font && looks.cursor === "pointer", "underlined, in the link color and the reply's font, without code's box, the hand over it", looks);
   check((await tooltip(links.first())) === `${FEATURE}/src/app.ts`, "hovering shows its whole path", await tooltip(links.first()));
   await shot("links");
 

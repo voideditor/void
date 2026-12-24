@@ -1021,16 +1021,17 @@ tall `--bubble` pill till then).
 ### Link — `.link`
 
 Words in `--link` (a calm blue), underlined in their color 3px under them, the same pointed at or not (the user's call, Dec 22:
-"links show up link colored and with underline"): a reply's links,
+"links show up link colored and with underline"), the hand over every one, whatever it opens (Dec 23: "links should appear
+cursor-pointer instead of default"; a file's and a preview's had the arrow): a reply's links,
 the files it names (in `code` or not: in the reply's font, without code's box; the user's call, Dec 23: "file links shoud look
 like blue links no?"), a search's results. A path a reply names on another computer (Windows' `\\server\share`, which would be
 sent the user's login; `/net/<host>`), or through a link to one, is never looked at, so it's no link. A reply's image
 shows if it's in the reply itself (`data:`); any other is never loaded (the app's page is a file, so `//host/x.png` would be
 read from another computer; its policy shows no web image), but a link to it, by its words. On a button, one that acts in
 place, without a button's box: the Welcome screen's Forgot password?, Sign up and Log in. A chat a reply links (`.chat-link`: `[its title](void-desktop://chat/<id>)`, as
-a Main agent links its agents), the hand over it and `ArrowUpRight` (12, its words' color, 2 after them) ending it, as every
+a Main agent links its agents), `ArrowUpRight` (12, its words' color, 2 after them) ending it, as every
 link to a session or an agent has (the user's call, Dec 22: "links to other sessions/agents should be cursor and have link
-indicator icon simple arrow thing"); a file's or a site's (what opens beside the chat), the arrow cursor: one of a task's agents named as its tab is, whatever its words (Agent 1,
+indicator icon simple arrow thing"): one of a task's agents named as its tab is, whatever its words (Agent 1,
 Agent 2…: `tabNameOf`, the names the tabs have, so the two always match, an agent closed too), any other chat by its
 words; clicking opens the chat, as its row does. A link to a chat in another task than the one it's in (another session's,
 a teammate's; a message's between sessions too) is away: its tooltip says where it goes, whole, crumb › crumb (`crumbsOf`): "void › Remember each project's board branch across

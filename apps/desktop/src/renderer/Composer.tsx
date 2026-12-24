@@ -8,6 +8,7 @@ import { useDictation } from "./Dictation";
 import { platform } from "./api";
 import { FileCards, useFileTarget } from "./FileCards";
 import { typingName } from "./NameInput";
+import { useSkillMenu } from "./SkillMenu";
 import { Tip } from "./Tip";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { Keys } from "./ui/Keys";
@@ -32,6 +33,8 @@ function Hint({ text, empty }: { text: string; empty: boolean }) {
 
 export interface ComposerProps {
   draftId: string;
+  /** Whose skills its / offers (SkillMenu): none given (a teammate's task's), none. */
+  projectId?: string | null;
   placeholder: string;
   text: string;
   onTextChange: (text: string) => void;
@@ -170,6 +173,7 @@ export function Composer(composer: ComposerProps) {
   const filled = text.trim().length > 0 || files.length > 0;
   const ready = filled && canSend(composer);
   const empty = !filled && !voice.active;
+  const skills = useSkillMenu(input, box, composer.projectId);
   const { submit, onEnter } = useSending(composer, input, { text, ready, stopVoice: voice.stopForSend });
   return (
     <form
@@ -184,6 +188,7 @@ export function Composer(composer: ComposerProps) {
         ref={box}
         className={clsx("composer-box", dropping && "dropping", props && "opened")}
         onMouseDown={focusNearest}
+        {...skills.on}
       >
         {head && <label className="composer-head" onKeyDown={onEnter}>{head}</label>}
         <FileCards className="composer-files" files={files} onRemove={onRemoveFile} />
@@ -199,6 +204,7 @@ export function Composer(composer: ComposerProps) {
           // Not away from a name being typed in place (typingName): React focuses it only as it's made.
           autoFocus={autoFocus && !typingName()}
           readOnly={busy}
+          {...skills.aria}
           onFocus={voice.focus}
           onBlur={voice.blur}
           onCompositionStart={voice.compose}
@@ -209,7 +215,7 @@ export function Composer(composer: ComposerProps) {
             onClearError();
           }}
           onKeyDown={(e) => {
-            if (voice.keyDown(e)) return;
+            if (voice.keyDown(e) || skills.keyDown(e)) return;
             if (e.key === "Escape" && onStop) {
               e.preventDefault();
               onStop();
@@ -217,6 +223,7 @@ export function Composer(composer: ComposerProps) {
           }}
         />
         <Hint text={placeholder} empty={text === ""} />
+        {skills.menu}
         {props && <div className="composer-props">{props}</div>}
         <div className="composer-actions">
           {beside}

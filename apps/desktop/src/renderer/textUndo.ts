@@ -105,6 +105,13 @@ function apply(field: Field, to: Snap) {
   field.setSelectionRange(to.start, to.end);
 }
 
+/** The app's edit of a field for the user (a skill picked from its /): heard as typing is, and a step of its own to undo. */
+export function writeEdit(field: Field, to: Snap): void {
+  const was = snap(field);
+  apply(field, to);
+  record(field, was, "own");
+}
+
 /** The last step taken back (or put back): none left, nothing happens (not the browser's own, a character at a time). */
 function step(field: Field, back: boolean) {
   const now = snap(field);

@@ -5,7 +5,7 @@ import path from "node:path";
 import type { FileUIPart, ToolSet, UIMessage, UIMessageChunk } from "ai";
 import { inlineImage } from "../../shared/attachmentTypes";
 import { savedLog } from "../../shared/messages";
-import type { Message, ModelOption, Thread } from "../../shared/types";
+import type { Message, ModelOption, ProjectSkill, Thread } from "../../shared/types";
 import { createTools, systemPrompt, type ToolContext } from "../agent";
 import { modelParts, type Produced, type Steered } from "../agent/loop";
 import { NO_IMAGE } from "../agent/stream";
@@ -33,8 +33,8 @@ type OutputPart = Extract<ModelOutput, { type: "content" }>["value"][number];
  * its usual speed), what its turns learn of its levels (`learned`), and the user's environment.
  */
 type ChatAgent = AgentModelOf & Pick<AgentTurn, "effort" | "fast" | "learned" | "env">;
-/** `steers`: a chat's turn's steering, which takes in what the user sent as it went (steering.ts); none for a subagent's. */
-type AgentReply = Omit<AgentTurn, "mcp" | "emit" | "model" | "steerable"> & ChatAgent & { tools: ToolSet; write: (chunk: UIMessageChunk) => void; keepPartial: (session: string) => Promise<void>; steers?: Steered };
+/** `steers`: a chat's turn's steering, which takes in what the user sent as it went (steering.ts); none for a subagent's. `skills`: its project's, for a message that calls one. */
+type AgentReply = Omit<AgentTurn, "mcp" | "emit" | "model" | "steerable"> & ChatAgent & { tools: ToolSet; write: (chunk: UIMessageChunk) => void; keepPartial: (session: string) => Promise<void>; steers?: Steered | undefined; skills?: ProjectSkill[] | undefined };
 
 /** A tool's description: its own, or (one made from the chat's context) what it gives with none. */
 function describe(tool: AppTool): string {
@@ -118,14 +118,14 @@ async function mcpTools(tools: ToolSet, at: { write: (chunk: UIMessageChunk) => 
 }
 
 /** Queue saves and concurrent tools may both request delivery. Keep batches in order, including the handoff at turn end. */
-function delivery(steers: Steered | undefined, signal: AbortSignal, accepted: (message: Message) => void) {
+function delivery({ steers, signal, skills }: Pick<AgentReply, "steers" | "signal" | "skills">, accepted: (message: Message) => void) {
   const serialize = oneAtATime();
   let take: TakeInput | null = null;
   const steer = () => serialize(async () => {
     const send = take;
     if (!send || !steers || signal.aborted || steers.undelivered) return;
     for (const message of await steers.take()) {
-      const prompt = promptOf(modelParts(message, inlineImage));
+      const prompt = promptOf(modelParts(message, inlineImage, skills));
       const result = await send(prompt, { id: message.id, place: () => accepted(message) }).catch(() => false);
       if (!result) {
         // Leave the entire unacknowledged suffix together after the reply (weave), for one follow-up.
@@ -150,14 +150,14 @@ function delivery(steers: Steered | undefined, signal: AbortSignal, accepted: (m
 }
 
 /** One of the agent's turns, written as chunks: its conversation's session, to go on with. */
-async function agentReply({ agent, found, tools, write, keepPartial, steers, ...turn }: AgentReply): Promise<{ session: string | null }> {
+async function agentReply({ agent, found, tools, write, keepPartial, steers, skills, ...turn }: AgentReply): Promise<{ session: string | null }> {
   let session = turn.session;
   let text: string | null = null;
   const closeText = (discard = false) => {
     if (text) write({ type: "text-end", id: text, ...(discard && { providerMetadata: { void: { discarded: true } } }) });
     text = null;
   };
-  const { steer, steerable, finish } = delivery(steers, turn.signal, (message) => {
+  const { steer, steerable, finish } = delivery({ steers, signal: turn.signal, skills }, (message) => {
     closeText();
     write({ type: "steering-message", id: message.id, parts: (message.parts ?? [{ type: "text", text: message.text }]).filter((part) => part.type === "text" || part.type === "file") });
   });
@@ -257,7 +257,9 @@ export async function agentAnswer({ agent, found, model }: AgentModelOf, ask: { 
       said = "";
     }
   };
-  await agent.run(found, { cwd: noFolder(), model, effort: null, fast: null, session: null, ...ask, mcp: null, ephemeral: true, env: await shellEnv(), approve: async () => false, emit });
+  // Words that start with a / (a session's, to be named) on a line of their own: never a command of the agent's (Claude Code's).
+  const prompt = ask.prompt.replace(/^\//, "\n/");
+  await agent.run(found, { cwd: noFolder(), model, effort: null, fast: null, session: null, ...ask, prompt, mcp: null, ephemeral: true, env: await shellEnv(), approve: async () => false, emit });
   return [...complete, said].filter(Boolean).join("\n\n");
 }
 
@@ -281,11 +283,12 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
         const done = await agentReply({
           ...chat,
           session,
-          prompt: agentPrompt(thread, session !== null),
+          prompt: agentPrompt(thread, session !== null, ctx.skills?.list),
           system: systemPrompt(ctx),
           cwd: ctx.cwd ?? noFolder(),
           tools,
           steers,
+          skills: ctx.skills?.list,
           ephemeral: false,
           signal: ctx.signal,
           // Native tools receive an approval decision. Void's own tools handle their commands separately.
@@ -383,12 +386,12 @@ function cutOff(reply: Message | undefined): UIMessage["parts"] {
   return [{ type: "text", text: `<your-reply-cut-off>\nYour last reply was cut off partway. What the user saw of it:\n${words.slice(-CUT_OFF_SHOWN)}\n</your-reply-cut-off>` }];
 }
 
-function agentPrompt(thread: Thread, goingOn: boolean): AgentPrompt {
+function agentPrompt(thread: Thread, goingOn: boolean, skills?: ProjectSkill[]): AgentPrompt {
   const lastReply = thread.messages.map((m) => m.role).lastIndexOf("assistant");
   // A resumed turn can also start a new CLI session.
   const now = thread.messages.at(-1)?.role === "assistant"
     ? [{ type: "text" as const, text: "Go on from where you stopped." }]
-    : thread.messages.slice(lastReply + 1).flatMap((m) => (m.role === "user" ? modelParts(m, inlineImage) : []));
+    : thread.messages.slice(lastReply + 1).flatMap((m) => (m.role === "user" ? modelParts(m, inlineImage, skills) : []));
   const before = thread.messages.slice(0, lastReply + 1);
   if (goingOn) return promptOf([...cutOff(thread.messages[lastReply]), ...now]);
   if (before.length === 0) return promptOf(now);

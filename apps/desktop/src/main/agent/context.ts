@@ -5,7 +5,7 @@ import { lstat, readlink, realpath } from "node:fs/promises";
 import path from "node:path";
 import type { Label } from "../../shared/labels";
 import { SAID_NO } from "../../shared/saidNo";
-import type { EnvRequest, KeyScope, MemoryScope, MergeProposal, MessagePermission, OutsideUse, PluginRequest, QuestionRequest, RequestAnswer, Review, SessionProposal } from "../../shared/types";
+import type { EnvRequest, KeyScope, MemoryScope, MergeProposal, MessagePermission, OutsideUse, PluginRequest, ProjectSkill, QuestionRequest, RequestAnswer, Review, SessionProposal } from "../../shared/types";
 import type { ProviderModel } from "../providers";
 
 /** What the system prompt says that's the chat's. */
@@ -34,10 +34,11 @@ export interface PromptContext {
   lookups?: string[];
 }
 
-/** A project's skills for a reply: the project (read_skill reads them from its team's server, or this Mac) and their list. */
+/** A project's skills for a reply: the project (read_skill reads them from its team's server, or this Mac), their index for its prompt, and each whole, for a message that calls one (withSkill). */
 export interface SkillsPrompt {
   scope: MemoryScope;
   index: string;
+  list: ProjectSkill[];
 }
 
 /** Its memories' index; whose they are, the team's (`teamId`, signed in to `accountId`) or this Mac's (both null). */

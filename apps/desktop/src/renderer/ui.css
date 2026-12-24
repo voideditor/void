@@ -1851,6 +1851,30 @@
   padding-bottom: 0;
 }
 
+/* The skills an input box's / offers (SkillMenu): as wide however few a name typed leaves, no scrollbar nor room kept for one,
+   as a picker's searched list. Each its name, as wide as it is first, then when to use it in what's left, cut short. */
+.skill-menu {
+  width: min(360px, var(--radix-popover-content-available-width));
+}
+
+.skill-menu > .menu-scroll {
+  max-height: calc(min(420px, var(--radix-popover-content-available-height)) - 2px);
+  scrollbar-width: none;
+}
+
+.skill-menu .menu-item {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.skill-menu .menu-value {
+  max-width: none;
+  margin-left: 0;
+  padding-left: 0;
+  text-align: right;
+}
+
 /* cmdk's accessible label is a clipped one-pixel box, not part of the scrollable list. */
 .select-menu [cmdk-label] {
   clip-path: inset(50%);

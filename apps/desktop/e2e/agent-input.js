@@ -304,6 +304,15 @@ test("the model sees chat input as typed, including literal bracketed text", () 
   assert.deepEqual(userCall(`[terminal] ${ran}`), { name: "terminal", text: ran });
 });
 
+test("a message that calls a skill brings what it says, what it's called with in it, never its / first; any other goes as typed", () => {
+  const skills = [{ name: "ui-review", content: "Look at $ARGUMENTS.\nFirst $0, then $ARGUMENTS[1]; not \\$1, $7 or $1a." }];
+  const sent = (text) => historyOf({ messages: [user(text)] }, skills)[0].parts[0].text;
+  const typed = '/ui-review "the login page" settings';
+  const says = 'Look at "the login page" settings.\nFirst the login page, then settings; not $1, $7 or $1a.';
+  assert.equal(sent(typed), `The user called the project's ui-review skill. Follow it:\n<skill name="ui-review">\n${says}\n</skill>\n\n${typed}`);
+  for (const other of ["/ui-reviews the page", "see /ui-review", "/ui-review/notes.md", "/usr/bin/env"]) assert.equal(sent(other), other);
+});
+
 test("a live reply shows steers where taken and is not duplicated when saved or resumed", () => {
   const request = user("Start");
   const steer = user("Also this");

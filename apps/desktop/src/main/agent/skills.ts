@@ -1,6 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
-import { NO_PROJECT, type MemoryScope, type Thread } from "../../shared/types";
+import { skillCall, withArguments } from "../../shared/skillCall";
+import { NO_PROJECT, type MemoryScope, type ProjectSkill, type Thread } from "../../shared/types";
 import { cloudSession } from "../cloud";
 import { sharesWith } from "../sharesWith";
 import type { Store } from "../store";
@@ -12,6 +13,8 @@ import { tool, type PromptContext, type SkillsPrompt, type ToolContext } from ".
 const INDEX_CHARS = 4000;
 /** How long a reply waits on a slow server for them: read by then, they're in its prompt (and cached for the next). */
 const INDEX_MS = 1500;
+/** And in a chat with a message that calls one (/name): that's nothing without what the skill says. */
+const CALL_MS = 10_000;
 
 /** One line each, its name and when to use it, markup and line breaks kept out; as many as fit. */
 function indexOf(skills: { name: string; description: string }[]): string {
@@ -46,8 +49,21 @@ async function scopeOf(thread: Thread, store: Store): Promise<MemoryScope | null
 export async function skillsPrompt(thread: Thread, store: Store): Promise<SkillsPrompt | null> {
   const scope = await scopeOf(thread, store);
   if (!scope) return null;
-  const skills = await Promise.race([skillsFor(scope), delay(INDEX_MS, null, { ref: false })]).catch(() => null);
-  return skills?.length ? { scope, index: indexOf(skills) } : null;
+  const wait = thread.messages.some((m) => m.role === "user" && skillCall(m.text)) ? CALL_MS : INDEX_MS;
+  const skills = await Promise.race([skillsFor(scope), delay(wait, null, { ref: false })]).catch(() => null);
+  return skills?.length ? { scope, index: indexOf(skills), list: skills } : null;
+}
+
+/**
+ * The user's words as the agent gets them: calling a skill (/name), what it says before them, with what it's called with put
+ * in; else as typed. So every agent's told alike, and never with the /name first: Claude Code takes that as a command of its
+ * own, and tells the model there's none so named (or runs its own: /review).
+ */
+export function withSkill(text: string, skills: ProjectSkill[]): string {
+  const call = skillCall(text);
+  const skill = call && skills.find((s) => s.name === call.name);
+  if (!skill) return text;
+  return `The user called the project's ${skill.name} skill. Follow it:\n<skill name="${skill.name}">\n${withArguments(skill.content, call.args)}\n</skill>\n\n${text}`;
 }
 
 export function skillLines(ctx: PromptContext): string[] {

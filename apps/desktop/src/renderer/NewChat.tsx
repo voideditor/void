@@ -175,6 +175,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
       <div className="new-chat-box" ref={box.area}>
         <Composer
           draftId={draftKey(target)}
+          projectId={target.projectId}
           placeholder={HINT[making]}
           busy={busy}
           error={error}

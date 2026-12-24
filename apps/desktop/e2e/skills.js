@@ -1,7 +1,8 @@
 // A team project's skills in the app (docs/design.md, Skills): signed in to the project's team (the stand-in cloud), Project
 // settings › Skills lists the team's (a teammate's too, by name), makes, names, describes and writes them, each saved to the
 // team's server as it's left, and deletes them, asked first. A teammate's change meanwhile isn't overwritten: said so, and
-// shown as it is now. Every agent of the project gets their list in its system prompt and reads one with read_skill.
+// shown as it is now. Every agent of the project gets their list in its system prompt and reads one with read_skill; / in an
+// input box offers them, and a message that starts with one's name (/ui-review) brings its agent what it says.
 // Signed out, the project's no team's: a line saying skills are the team's.
 // Driven through the built app, hidden, --mock-ai, against the stand-in cloud (e2e/fakes/cloud.js).
 // Usage: node e2e/skills.js
@@ -181,6 +182,17 @@ const own = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${OWN}.
     const called = await reply(`/tool read_skill ${JSON.stringify({ name: "ui-review" })}`);
     const output = called?.parts?.find((p) => p.type === "tool-read_skill")?.output;
     check(output?.name === "ui-review" && output.content === "Sam's way: every screen, both themes." && output.changedBy === "Sam Rivera", "read_skill: what the skill says, who changed it last", output);
+
+    // ---- called by name: / offers them by what's typed of their names, ↩ puts one in the box; sent, its agent gets what it says
+    await page.locator(box).pressSequentially("/re");
+    const menu = page.getByRole("listbox", { name: "Skills" });
+    await menu.waitFor();
+    const offered = await menu.getByRole("option").allTextContents();
+    await page.press(box, "Enter");
+    const filled = await page.inputValue(box);
+    check(same(offered, ["/ui-reviewReviewing a change to the app's UI"]) && filled === "/ui-review " && (await menu.count()) === 0, "/ in a chat's box offers the team's skills; ↩ puts the one lit in the box", { offered, filled });
+    const answered = JSON.stringify(await reply("/ui-review the login page"));
+    check(own().messages.at(-2).text === "/ui-review the login page" && answered.includes("Sam's way: every screen, both themes."), "sent: kept as typed, its agent told what the skill says", answered.slice(0, 600));
 
     // ---- signed out: the project's no team's, its skills this computer's (main/sharing.ts): none yet, New skill there
     await app.close();

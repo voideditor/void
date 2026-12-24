@@ -203,9 +203,11 @@ const saved = (id) => threads().find((t) => t.id === id);
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", "close-tab", false));
   await until(async () => !(await shownAddress()).includes(`/${cards}/`), "⌘W to close its tab", 8000);
   check((await page.locator(".alert").count()) === 0, "⌘W then closes its tab, not the chat");
+  // Its tab, open already, is lit a moment (docs/design.md, Link): watched for from before the click.
+  const lit = page.waitForFunction(() => document.querySelector("[data-linked]")?.dataset.sideTab ?? null, null, { timeout: 8000 }).then((handle) => handle.jsonValue(), () => null);
   await previewLinks().filter({ hasText: "Demo app" }).last().click();
   await until(async () => (await shownAddress()) === url, "the server's page in front", 8000);
-  check((await shownAddress()) === url, "clicked, each opens its page beside the chat, the one shown", await shownAddress());
+  check((await shownAddress()) === url && (await lit) === "browser", "clicked, each opens its page beside the chat, the one shown; its tab open already, that's lit", { shown: await shownAddress(), lit: await lit });
 
   // ---- its server stopped (by its agent): its link starts it again, on a port that's free then
   await call("stop_background", { id: r.out.id });

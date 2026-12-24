@@ -9,6 +9,7 @@ import { listed } from "../shared/threadInfo";
 import { NO_PROJECT, type ChatMessages, type FolderSetting, type Holding, type Thread, type ThreadInfo } from "../shared/types";
 import { labelsFrom, type Label } from "../shared/labels";
 import { defaultWorktreeMode, type WorktreeMode } from "../shared/worktreeMode";
+import { doing } from "./doing";
 import { migrateMessages } from "./migrateMessages";
 import { oneAtATime, serialized } from "./layout";
 
@@ -489,11 +490,17 @@ export class Store {
 
 const defaultWorktreesFolder = () => path.join(homedir(), ".void", "worktrees");
 
+/** A big file read or written, noted by its kind (a chat, or its own name) and size: a freeze then is likely its (doing.ts). */
+function noted(did: "read" | "wrote", file: string, text: string): string {
+  if (text.length > 1e6) doing(`${did} ${path.basename(path.dirname(file)) === "threads" ? "a chat" : path.basename(file)}, ${(text.length / 1e6).toFixed(1)} MB`);
+  return text;
+}
+
 /** A JSON file the app wrote, as `T` (unchecked); null if there's none. */
 export async function readJson<T>(file: string): Promise<T | null> {
   try {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the app's own files, as it wrote them
-    return JSON.parse(await readFile(file, "utf8")) as T;
+    return JSON.parse(noted("read", file, await readFile(file, "utf8"))) as T;
   } catch (err) {
     return orNone(null)(err);
   }
@@ -503,7 +510,7 @@ export async function readJson<T>(file: string): Promise<T | null> {
 export async function writeJson(file: string, data: unknown): Promise<void> {
   await mkdir(path.dirname(file), { recursive: true });
   const tmp = `${file}.${randomUUID()}.tmp`;
-  await writeFile(tmp, JSON.stringify(data, null, 2));
+  await writeFile(tmp, noted("wrote", file, JSON.stringify(data, null, 2)));
   await rename(tmp, file);
 }
 

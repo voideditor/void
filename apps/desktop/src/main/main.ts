@@ -25,6 +25,7 @@ import { openStore, store } from "./data";
 import { blockPageMicrophone, dictationHandlers, dictationWindow } from "./dictation";
 import { editorHandlers } from "./editors";
 import { createWorktree } from "./git";
+import { freezeHandlers, watchFreezes } from "./freezes";
 import { forgetPullRequests, gitHubHandlers } from "./github";
 import { appWindow, emit, serve, type Handlers } from "./ipc";
 import { linkTabs } from "./linkTabs";
@@ -99,6 +100,7 @@ if (hidden) quitWithParent();
 protocol.registerSchemesAsPrivileged([widgetScheme, filesScheme]);
 if (process.platform === "darwin") app.on("session-created", blockPageMicrophone);
 openStore();
+watchFreezes();
 
 /**
  * Hidden (the checks), the app goes once what started it has, however it went: a check killed outright (a timeout's SIGKILL)
@@ -130,9 +132,9 @@ const NAME = "Void";
 /** Every call the page makes, by name (shared/types.ts Api). */
 async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>): Promise<Handlers> {
   await recoverReplies(store);
-  // Each chat linked to its session first: what's read of sessions from here on goes by those links.
-  await linkTabs(store).catch((err: unknown) => console.error("Couldn't link each chat to its session:", err));
-  await seenByTab().catch((err: unknown) => console.error("Couldn't see each tab on its own:", err));
+  // Once each: every chat linked to its session first, as what's read of sessions from here on goes by those links; then each
+  // tab seen as its session was, which goes by them too. One that fails is tried again at the next start.
+  await linkTabs(store).then(seenByTab).catch((err: unknown) => console.error("Couldn't link each chat to its session:", err));
   // The chats the last quit cut off: they go on by themselves once the window's drawn (resumeAfterQuit.ts).
   const cutOff = await takeCutOff(store).catch((err: unknown) => {
     console.error("Couldn't read the chats the last quit cut off:", err);
@@ -180,6 +182,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...(await browserHandlers(store.dir)),
     ...previewHandlers,
     ...editorHandlers,
+    ...freezeHandlers,
     ...updateHandlers,
     ...analytics,
     ...(await appearance(store.dir)),

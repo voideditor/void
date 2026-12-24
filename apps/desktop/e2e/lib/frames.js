@@ -171,6 +171,16 @@ function recorder() {
           if (el.type !== "checkbox" && el.type !== "radio") add(`V|${at}|${hash(el.value || el.placeholder || "")}|${turn}|${how(style.color)}`);
         }
       }
+      // A diff's line: its words and where they are, one run however it's colored. Its colors come in after it, where they take
+      // long to work out (docs/design.md, Nothing freezes): plain, then colored, isn't a flash; moved, or gone, it is.
+      if (visible && el.matches(".diff-code")) {
+        range.selectNodeContents(el);
+        const t = range.getBoundingClientRect();
+        const shown = Math.min(t.right, box[2]) > Math.max(t.left, box[0]) && Math.min(t.bottom, box[3]) > Math.max(t.top, box[1]);
+        const text = el.textContent;
+        if (shown && text.trim()) add(`T|${round(t.left)},${round(t.top)},${round(t.width)},${round(t.height)}|${style.fontSize} ${style.fontWeight};${text.replace(/\s+/g, " ").trim().slice(0, 60).replaceAll("|", "¦")};${hash(text)}|${turn}|`);
+        continue;
+      }
       // Its own words, where they are (not its box's edges: words don't move as a box around them grows).
       if (visible) {
         let text = "";

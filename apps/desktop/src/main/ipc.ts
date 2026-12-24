@@ -1,4 +1,5 @@
 import { BrowserWindow, ipcMain } from "electron";
+import { doing } from "./doing";
 import type { Api, AppState, ChatMessages, Events, Holding, PageCall, StateDelta, ThreadInfo } from "../shared/types";
 
 /** How the main process answers each of the page's calls (shared/types.ts Api): the same, its promise optional. */
@@ -76,6 +77,7 @@ export function serve(handlers: Handlers, chats: Chats): void {
   // A chat's messages the page needs in the frame it's in (shown now, not read ahead: renderer/chatMessages.ts readChatNow).
   // Always answered: the page waits for it.
   ipcMain.on("readChatNow", (event, id: unknown) => {
+    doing("readChatNow");
     try {
       event.returnValue = typeof id === "string" ? chats.messagesAtOnce(id) : null;
     } catch (err) {
@@ -88,6 +90,7 @@ export function serve(handlers: Handlers, chats: Chats): void {
     const answer = handler as (...args: unknown[]) => unknown;
     ipcMain.handle(method, async (_event, args: unknown[], from: PageCall | undefined) => {
       const page = from ?? NO_PAGE;
+      doing(method);
       if (from) chats.held(from.holding);
       const result = await answer(...args);
       // What it holds read whole before its delta's made: none awaited between the delta and its answer, which go out in turn.

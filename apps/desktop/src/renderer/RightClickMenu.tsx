@@ -1,7 +1,8 @@
 import clsx from "clsx";
 import { ChevronDown, ChevronRight, Ellipsis } from "lucide-react";
 import { ContextMenu, DropdownMenu } from "radix-ui";
-import { cloneElement, createContext, useCallback, useContext, useRef, useState, type ComponentProps, type KeyboardEvent, type PointerEvent, type ReactElement, type ReactNode, type Ref } from "react";
+import { cloneElement, createContext, useCallback, useContext, useImperativeHandle, useMemo, useRef, useState, type ComponentProps, type KeyboardEvent, type PointerEvent, type ReactElement, type ReactNode, type Ref } from "react";
+import { NearRows, NearView, runsOf, type Run } from "./near";
 import { MENU_INSET, usePopupBounds, type Align } from "./popups";
 import { useStableCallbacks } from "./queries";
 import { Keys } from "./ui/Keys";
@@ -183,8 +184,84 @@ function SubEntry({ entry, kit, level, render }: { entry: Extract<MenuEntry, { s
   );
 }
 
+/**
+ * Past this many entries (a turn's files), a menu draws those near its view, some at a time (near.tsx): hundreds at once would
+ * hold the page as it opens. It's as wide as a menu gets (`.long-menu`), so it never changes as they come.
+ */
+const LONG = 60;
+/** An entry's height (--control-sm). */
+const ENTRY = 24;
+
+/** A long menu's `i`th entry brought in view, drawn; and which of them the focus is on (-1: none). */
+interface Reach {
+  to: (i: number) => void;
+  from: () => number;
+}
+
+function LongItems({ entries, item, reach }: { entries: MenuEntry[]; item: (entry: MenuEntry, i: number) => ReactNode; reach: Ref<Reach> }) {
+  const [near] = useState(() => new NearView());
+  const runs = useMemo(() => runsOf(entries), [entries]);
+  useImperativeHandle(reach, () => ({
+    to: (i) => {
+      const run = runs.find((run) => i < run.first + run.items.length);
+      // Drawn already, the menu's own keys bring it in sight: the one it's on could go out of it.
+      if (run && !near.has(run)) near.goTo(run);
+    },
+    from: () => {
+      const { activeElement: on } = document;
+      const id = near.holding(on);
+      const run = runs.find((r: Run<MenuEntry>) => r === id);
+      return run && on?.parentElement ? run.first + [...on.parentElement.children].indexOf(on) : -1;
+    },
+  }), [near, runs]);
+  return <NearRows view={near} runs={runs} height={ENTRY}>{item}</NearRows>;
+}
+
+/**
+ * A key pressed in a long menu that goes to an entry not drawn: its end's or its start's (End, Home…), or the next one that
+ * starts with what's typed. Drawn, Radix's own keys find it, as in any menu.
+ */
+function useReach(entries: MenuEntry[]) {
+  const reach = useRef<Reach>(null);
+  const typed = useRef({ text: "", at: 0 });
+  const onKey = ({ key, timeStamp }: KeyboardEvent<HTMLElement>) => {
+    const { current } = reach;
+    if (!current) return;
+    const from = current.from();
+    if (key === "Home" || key === "PageUp" || (key === "ArrowDown" && from < 0)) return current.to(0);
+    if (key === "End" || key === "PageDown" || (key === "ArrowUp" && from < 0)) return current.to(entries.length - 1);
+    if (key.length !== 1) return;
+    const text = (timeStamp - typed.current.at < 1000 ? typed.current.text : "") + key.toLowerCase();
+    typed.current = { text, at: timeStamp };
+    const starts = (entry: MenuEntry | undefined) => typeof entry === "object" && "label" in entry && entry.label.toLowerCase().startsWith(text);
+    // From the entry after the one it's on (typed on, that one too), round the end.
+    const first = Math.max(from, 0) + (text.length === 1 && from >= 0 ? 1 : 0);
+    const next = entries.findIndex((_, i) => starts(entries[(first + i) % entries.length]));
+    if (next >= 0) current.to((first + next) % entries.length);
+  };
+  return { reach, onKey };
+}
+
 /** The submenu open from `entry`, a submenu's entry, while it's open. */
 const openFrom = (entry: Element | null) => (entry?.getAttribute("aria-expanded") === "true" ? document.getElementById(entry.getAttribute("aria-controls") ?? "") : null);
+
+/**
+ * An entry's key chooses it, as a click would, in the menu it's pressed in: this one, or a submenu (shown elsewhere, its
+ * keys come here). A submenu open from the entry the focus is on (opened by the pointer: the focus stays on its entry)
+ * takes them first, as it's the one shown.
+ */
+function chooseByKey(event: KeyboardEvent<HTMLElement>): void {
+  const at = event.target instanceof Element ? event.target : null;
+  const keyed = `[data-key="${CSS.escape(event.key.toLowerCase())}"]`;
+  const found = openFrom(at)?.querySelector<HTMLElement>(keyed) ?? at?.closest('[role="menu"]')?.querySelector<HTMLElement>(keyed);
+  if (!found) return;
+  event.preventDefault();
+  // A submenu's entry: clicked, its submenu opens, the focus in it (Radix's, as the keys are used); open already (the
+  // pointer opened it), the focus put in it, as → does.
+  const sub = openFrom(found);
+  if (sub) sub.focus();
+  else found.click();
+}
 
 /**
  * A menu's entries and its content's props, for a right-click menu and a ⋯ one alike (Radix's parts are the same). Once an
@@ -194,6 +271,8 @@ const openFrom = (entry: Element | null) => (entry?.getAttribute("aria-expanded"
 function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
   const chosen = useRef(false);
   const [top] = useState<Way>(() => ({ current: null, trail: [] }));
+  const long = entries.length > LONG;
+  const { reach, onKey } = useReach(entries);
   // Each menu's entries, with its own way to a submenu (`level`): a submenu's entries, its own.
   const render = (level: Way) => {
     const item = (entry: MenuEntry, i: number): ReactNode => {
@@ -252,22 +331,13 @@ function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
   };
   // Where it stays is read by its content as it opens (ContextContent, DropdownContent).
   const content = {
-    className: "menu",
-    // An entry's key chooses it, as a click would, in the menu it's pressed in: this one, or a submenu (shown elsewhere, its
-    // keys come here). A submenu open from the entry the focus is on (opened by the pointer: the focus stays on its entry)
-    // takes them first, as it's the one shown.
+    className: clsx("menu", long && "long-menu"),
     onKeyDown(event: KeyboardEvent<HTMLElement>) {
-      if (event.metaKey || event.ctrlKey || event.altKey || event.key.length !== 1) return;
-      const at = event.target instanceof Element ? event.target : null;
-      const keyed = `[data-key="${CSS.escape(event.key.toLowerCase())}"]`;
-      const found = openFrom(at)?.querySelector<HTMLElement>(keyed) ?? at?.closest('[role="menu"]')?.querySelector<HTMLElement>(keyed);
-      if (!found) return;
-      event.preventDefault();
-      // A submenu's entry: clicked, its submenu opens, the focus in it (Radix's, as the keys are used); open already (the
-      // pointer opened it), the focus put in it, as → does.
-      const sub = openFrom(found);
-      if (sub) sub.focus();
-      else found.click();
+      if (!event.metaKey && !event.ctrlKey && !event.altKey && event.key.length === 1) chooseByKey(event);
+    },
+    // Before the entry the focus is on takes it (Radix's, going by the entries there are then).
+    onKeyDownCapture(event: KeyboardEvent<HTMLElement>) {
+      if (long && !event.metaKey && !event.ctrlKey && !event.altKey) onKey(event);
     },
     onCloseAutoFocus(event: Event) {
       if (!chosen.current) return;
@@ -275,7 +345,7 @@ function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
       if (!back) event.preventDefault();
     },
   };
-  return { items: entries.map(render(top)), content };
+  return { items: long ? <LongItems entries={entries} item={render(top)} reach={reach} /> : entries.map(render(top)), content };
 }
 
 /**
@@ -353,14 +423,25 @@ export function MenuOn({ entries, children }: { entries: () => MenuEntry[]; chil
   return cloneElement(children, { ref });
 }
 
+/** A menu's entries; or, for a great many, what makes them, once it's open. */
+export type Entries = MenuEntry[] | (() => MenuEntry[]);
+const NONE: MenuEntry[] = [];
+
 /**
  * A menu from `trigger`, or opened from elsewhere (`open`), lined up with its `align` edge. `picker`: a pill's list, as
  * Picker's is (6 under it, at least as wide, the focus back on it once one's picked).
  */
-export function Dropdown({ entries, open, onOpenChange, trigger, align, picker = false, disabled = false }: { entries: MenuEntry[]; disabled?: boolean; open?: boolean; onOpenChange?: (open: boolean) => void; trigger: ReactElement; align: Align; picker?: boolean }) {
-  const menu = useMenu(entries, DropdownMenu, picker);
+export function Dropdown({ entries, open, onOpenChange, trigger, align, picker = false, disabled = false }: { entries: Entries; disabled?: boolean; open?: boolean; onOpenChange?: (open: boolean) => void; trigger: ReactElement; align: Align; picker?: boolean }) {
+  const [own, setOwn] = useState(false);
+  const shown = open ?? own;
+  const made = shown && typeof entries === "function" ? entries() : NONE;
+  const menu = useMenu(typeof entries === "function" ? made : entries, DropdownMenu, picker);
+  const change = (next: boolean) => {
+    setOwn(next);
+    onOpenChange?.(next);
+  };
   return (
-    <DropdownMenu.Root open={open} onOpenChange={onOpenChange}>
+    <DropdownMenu.Root open={shown} onOpenChange={change}>
       <DropdownMenu.Trigger asChild disabled={disabled}>{trigger}</DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownContent align={align} sideOffset={picker ? 6 : 4} {...menu.content} className={clsx(menu.content.className, picker && "pill-menu")}>
@@ -375,7 +456,7 @@ export function Dropdown({ entries, open, onOpenChange, trigger, align, picker =
  * A pill whose list is a menu, for a picker one of whose entries leads to more (the task box's project picker: New project's
  * menu, beside it): looks as Picker's does, `text` the one picked (its entry `checked`), its menu lined up as Picker's is.
  */
-export function PillMenu({ label, icon, text, entries, open, onOpenChange, align = "start", disabled = false }: { label: string; icon: ReactNode; text: string; entries: MenuEntry[]; disabled?: boolean; open?: boolean; onOpenChange?: (open: boolean) => void; align?: Align }) {
+export function PillMenu({ label, icon, text, entries, open, onOpenChange, align = "start", disabled = false }: { label: string; icon: ReactNode; text: string; entries: Entries; disabled?: boolean; open?: boolean; onOpenChange?: (open: boolean) => void; align?: Align }) {
   return (
     <Dropdown
       picker

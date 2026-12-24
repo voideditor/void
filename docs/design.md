@@ -48,7 +48,8 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
   on the Kanban at once. Nothing on a page comes in after it, a frame late or once something's read, but what would hold the
   frame (Nothing freezes): checks compare every frame. What a click shows is read as what's clicked is reached (pointed at, or by the keyboard), and shown once it's
   read, 150ms at most. If a remote session needs a longer read, keep the current chat usable and show
-  “Opening session” in the requested row’s status slot until the new chat is ready. A chat's messages too: the app holds
+  “Opening session” in the requested row’s status slot until the new chat is ready, pointed at or not: its ⋯, which has
+  that place on hover, waits till then. A chat's messages too: the app holds
   only those of the chats in use, never all of the user's history (`renderer/chatMessages.ts`, `main/store.ts`), each read
   as what opens it is reached, else at once as it's shown, in the frame whatever else the click changed does.
 - **Nothing freezes.** A click's answered in the next frame, always (the user's call, Dec 23: "absolutely nothing should freeze

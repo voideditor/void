@@ -47,11 +47,8 @@ const lookTitle = (labels: Label[], look: Look) => {
 /** Which of its choices a button is: a look, by its place in LOOKS, or none. */
 const choiceOf = (el: EventTarget | null) => (el instanceof HTMLElement ? el.dataset.look : undefined);
 
-/**
- * Where an arrow key takes the focus from a look (`at`, its place): to the one beside it, or above or below it (the second row
- * a look in, under the tags: ui.css; down from the blank tag, its first).
- */
-const moves = (at: number): Partial<Record<string, number>> => ({ ArrowLeft: at - 1, ArrowRight: at + 1, ArrowUp: at - ROW + 1, ArrowDown: Math.max(ROW, at + ROW - 1) });
+/** Where an arrow key takes the focus from a look (`at`, its place): to the one beside it, or above or below it. */
+const moves = (at: number): Partial<Record<string, number>> => ({ ArrowLeft: at - 1, ArrowRight: at + 1, ArrowUp: at - ROW, ArrowDown: at + ROW });
 
 function GroupPicker({ labels, picked, none, onPick, close, focus = false }: Picking) {
   const root = useRef<HTMLDivElement>(null);

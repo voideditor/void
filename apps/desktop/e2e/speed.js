@@ -1094,6 +1094,9 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
       await toKanban(name);
       all.push(await pointing(() => clickOn(page.locator(".sidebar-head-label")), ROWS, rows, kanbanShown, "All projects"));
     }
+    // This one can fail by chance, both tries, with nothing slower in the branch: the first rounds are the slowest, every
+    // worktree's git starting at once on the runner's 3 cores (15 rounds in CI on Dec 23 began 270, 143, 59 ms on andrew-dev,
+    // and 193, 184, 38 on a branch, with the same medians). Rerun it, and compare many rounds against the base, first.
     within("Projects (every project's board), the pointer moved over it at once: the longest wait", all, POINT);
     // A task's tabs, its own (Main agent) and its agent's, both chats of 500 messages; the pointer over its other agents' tabs.
     const TABS = ".main-header .main-tab-item";

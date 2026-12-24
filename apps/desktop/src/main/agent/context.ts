@@ -30,6 +30,8 @@ export interface PromptContext {
   bots?: { name: string; branch: string | null }[] | null;
   /** The group the user put its task in (agent/groups.ts), its agents' theirs: the system prompt says which. None, null. */
   group?: Label | null;
+  /** The user's plugins whose tools it looks up as it needs them (plugins/hub.ts forReply), by the name use_plugin takes. */
+  lookups?: string[];
 }
 
 /** A project's skills for a reply: the project (read_skill reads them from its team's server, or this Mac) and their list. */

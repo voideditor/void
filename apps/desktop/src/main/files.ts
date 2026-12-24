@@ -51,7 +51,9 @@ const coming = new Map<string, { written: Set<string>; found: Promise<Record<str
  * Which paths a reply mentions are files, relative to the worktree, absolute or in ~/: by each as written, its absolute path
  * and its path in the worktree. A reply's words ask nothing of the user, so a path on another computer, or a link to one, is
  * never looked at (onDisk, elsewhere; one on the worktree's own share is): Windows would send it the user's login
- * (\\host\share), a Mac would mount it (/net/host). Calls that come together are looked for together, sharing their looks.
+ * (\\host\share), a Mac would mount it (/net/host). Calls that come together are looked for together, sharing their looks:
+ * each look holds the main process a little, and every reply asks as its chat's shown and as the window's back, which
+ * e2e/speed.js feels in the pointer (walking each path from the top took it from 51 ms to 186 and more, Dec 23).
  */
 export function findFiles(worktree: string, written: string[]): Promise<Record<string, FoundFile>> {
   let together = coming.get(worktree);

@@ -10,6 +10,7 @@
 // the agent uses the plugins' tools: a read-only one without asking, others after Allow or Always allow (then without
 // asking); tokens refresh when they run out; signed-in plugins stay so after a restart; Remove forgets the sign-in and keys.
 // In chat the agent can propose a plugin, then list and call its tools in the very same reply, with the usual permissions.
+// A plugin with many tools is only named to it: it looks them up, then what one takes, then runs that.
 // Usage: node e2e/plugins.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const { createHash, randomUUID } = require("node:crypto");
@@ -137,7 +138,11 @@ const TOOLS = {
   weather: [{ name: "forecast", title: "Forecast", annotations: { readOnlyHint: true }, input: { city: z.string() }, run: async ({ city }) => `Sunny in ${city}` }],
   gated: [{ name: "ping", title: "Ping", annotations: { readOnlyHint: true }, run: async () => "pong" }],
   open: [{ name: "open_ping", title: "Open ping", annotations: { readOnlyHint: true }, run: async () => "open pong" }],
+  // More than a lookup shows in full (main/plugins/listing.ts).
+  ledger: Array.from({ length: 40 }, (_, i) => ({ name: `ledger_${i + 1}`, title: `Read ledger ${i + 1}. ${"Its accounts, by month. ".repeat(40)}`, annotations: { readOnlyHint: true }, input: { month: z.number() }, run: async ({ month }) => `Ledger ${i + 1}, month ${month}` })),
 };
+/** On no page of the registry, only by its name: the counts of what's listed and searched stay as they are. */
+const UNLISTED = () => [{ name: "io.test/ledger", title: "Ledger", description: "Many tools", remotes: [{ type: "streamable-http", url: `${base}/ledger/mcp` }] }];
 
 /** Which authorization server guards each server, and how it registers clients. */
 const GUARDS = { notes: "cimd", tickets: "dcr", gated: "none" };
@@ -185,7 +190,7 @@ const server = http.createServer(async (req, res) => {
     }
     const latest = /^\/v0\.1\/servers\/(.+)\/versions\/latest$/.exec(url.pathname);
     if (latest) {
-      const entry = entries().find((e) => e.name === decodeURIComponent(latest[1]));
+      const entry = [...entries(), ...UNLISTED()].find((e) => e.name === decodeURIComponent(latest[1]));
       return entry ? json(res, 200, { server: entry }) : json(res, 404, { error: "not found" });
     }
     if (url.pathname === "/logo.svg") return res.writeHead(200, { "content-type": "image/svg+xml" }).end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="16" height="16" rx="3" fill="#e5a50a"/></svg>');
@@ -745,6 +750,22 @@ async function browse(url) {
     },
   });
   check(result.call?.output?.status === "connected" && await proposal.count() === 0, "connected elsewhere, no Continue prompt remains", result.call);
+
+  // ---- a plugin with many tools: its name goes to the model, not its tools, which it looks up as it needs them
+  await page.evaluate(() => window.api.addPlugin("io.test/ledger", {}));
+  const told = (await ask("/system")).reply.text;
+  const given = (await ask("/tools")).reply.text.split(" ");
+  check(told.includes('The user has these plugins: "Ledger".') && !given.some((name) => name.includes("ledger")) && given.includes("mcp__notes__list_notes") && given.includes("use_plugin"), "a plugin with many tools is named in the prompt, its tools not sent; a small one's still are, and it isn't named", { told: told.split("\n").filter((l) => l.includes("plugin")), given });
+  result = await ask([use("Ledger"), use("Ledger", "ledger_7"), use("Ledger", "ledger_7", { month: 3 })].join("\n"));
+  const [found, one, ran] = result.reply.parts.filter((p) => p.type === "tool-use_plugin" || p.toolName === "use_plugin").map((p) => p.output);
+  check(found?.tools?.length === 40 && found.tools.every((t) => t.name && t.description && !t.inputSchema) && found.note && JSON.stringify(found).length < 30_000, "looked up, there's a line about each, short enough for any model's limit", { length: JSON.stringify(found ?? null).length, first: found?.tools?.[0] });
+  check(one?.tool?.name === "ledger_7" && one.tool.inputSchema?.properties?.month?.type === "number" && one.note && !one.content, "one named with no input isn't run: what it takes", one);
+  check(ran?.content?.[0]?.text === "Ledger 7, month 3", "then it's run with its input", ran);
+  check(result.reply.text.includes('"type":"content"'), "its result reaches the model as a direct call's does", result.reply.text.slice(0, 200));
+  await ask(use("Ledger"));
+  await page.locator(".messages .tool-call-title", { hasText: "Ledger" }).last().waitFor();
+  const looked = await page.locator(".messages .tool-call-title").last().innerText();
+  check(looked === "Read Ledger's tools", "a lookup's line doesn't say the plugin was used", looked);
 
   const shown = errors.filter((e) => !/Failed to load resource/.test(e));
   check(shown.length === 0, "no errors in the page", shown);

@@ -652,7 +652,8 @@ Background tab, its project's Review bots. Only a bot has its own robot, this on
 Bots heading). Use `Sparkles` in `--muted` for a background agent everywhere: its calls, messages and reports,
 its row and the filter in Background. A plugin's tool (or any the app doesn't know) has `Blocks`, as a plugin
 with no logo has. Its chat line uses the provider's name, not an MCP tool id: “Using PostHog” while it runs,
-“Used PostHog” when done. Approval still names the specific tool and shows its input.
+“Used PostHog” when done; its tools only looked up (`use_plugin`), “Read PostHog's tools”. Approval still names the specific
+tool and shows its input.
 
 ### Task row — `.task-row`
 
@@ -1176,8 +1177,9 @@ other, on one line's middle as Send's; the words 6 after it, its +'s room to the
 Clicked, a menu of what it adds (the user's call, Dec 20: "+ should open a menu with optionns, not just have file system
 picker immediatel open"): Add file or folder (⌘U; the system's picker, files and folders at once, `main/pickAttachments.ts`:
 Andrew's, Dec 20; off a Mac, Add file and Add folder apart, as their pickers are). No Take a screenshot (the user's call,
-Dec 23: "it seems nonstandard, i think the person can take a screnshot"): one's pasted or dropped in. A folder contributes
-only its path.
+Dec 23: "it seems nonstandard, i think the person can take a screnshot"): one's pasted or dropped in. (macOS judges whatever
+Void starts by Void's own permissions, a chat's commands too: a `screencapture` it refuses fails, and nothing asks the user.)
+A folder contributes only its path.
 The picker accepts the same files as a drop, including binary files. Local files over 20 MiB are linked.
 Every input box that takes files has it (the
 user's call, Dec 19: "plus button should be on all chat bars ... not just the agent but also projectboard"): a chat's, and
@@ -1204,6 +1206,8 @@ The draft stays in place. Its newest tentative word appears in `--muted` until t
 It stays editable while listening, Shift-Enter for a new line: typing or moving the caret keeps the words so far, and the
 next go at the caret, as typed ones would. The add button and ⌘U wait till dictation ends: the file picker would take the
 focus.
+It types only into that box: following the caret into any field of the window was tried and undone (the user's call, Dec 22:
+"too confusing").
 An empty box says what is happening. The pickers below stay unchanged. ⌘Z takes the words dictated since the last edit or
 caret move (or the start) back out at once, the recognizer's corrections and pauses in them, and restores the selection
 (Undo in text; "can we make it so that the dictation step is undoable").
@@ -1505,7 +1509,8 @@ question neither answered nor skipped, going round to the first, and with none l
 skipped; Skip passes over the one shown. A secret offers Skip and Save (or Share). Tool permissions offer Deny, Always allow
 (when available for a plugin) and Allow; a plugin, Skip and Connect (or Add); a session an agent proposes, Skip and Start, or
 Skip and Move; a message to send, Reject and Approve.
-A file outside the chat's worktree (read, written, edited, searched, shown, or opened
+An agent's tool never just refuses what the user could allow: it asks, and fails only if they say no or it can't be done (the
+user's call, Dec 22). A file outside the chat's worktree (read, written, edited, searched, shown, or opened
 in a browser tab), or a folder listed there (glob: its pattern's start, `../notes` of `../notes/*.md`, which is all it lists; it
 follows no link, and a pattern whose start it can't be sure of, `..*` or `u\p/\..`, is an error, never a look), is never
 refused: it asks, its line what's done, the file's path and ", outside this worktree" (`.asks-outside`), on one line, the
@@ -1579,6 +1584,11 @@ package offers **+ Add** and **Skip**, with confirmation of its command before i
 Keys stay in the setup dialog, never in the chat. The card waits through sign-in. Cancel or failure leaves it open to
 retry or skip. Once connected, even from elsewhere, the card closes without a second prompt. The agent can use the plugin
 in that reply (`use_plugin`); a tool that needs permission still shows its actual action and input before it can run.
+
+A plugin's tools go to the AI with every request only while they're short (4,000 characters in all). With more, its prompt
+only names the plugin, and it looks its tools up as it needs them (`use_plugin`): all of them, or a line about each where
+that's over 30,000 characters, then what one takes (`main/plugins/listing.ts`; the user's call, Dec 24: every plugin's tools
+were two thirds of what a chat started with, and few chats used one).
 
 A session proposal (`ProposalStep`) is laid out as a plugin's: its icon (16, `--muted`: `SessionIcon` for a new session,
 `Merge` for a move) and question (“Start “Fix the flaky login test” under this session?”, “Move “Fix login” under this
@@ -1871,9 +1881,13 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Each key on a team project indicates Local or Shared. Eligible keys have a scope picker and confirmation naming
   the team. Everyone on that team can use and copy a shared key. Any current member can change or revoke it. Shared variables stay with the team when someone leaves.
   Local keys take priority when names match. Removing a key cannot recall earlier copies or stop running commands.
-  **Memories** has one button, **View memories**, at the right. Agents write memories as they work (`create_memory`,
-  `update_memory`, `delete_memory`), not when the task is marked Done. The chat shows `Write a project memory: <name>`,
-  `Update a project memory` or `Delete a project memory`.
+  **Memories** has one button, **View memories**, at the right. Agents write few (the user's call, Dec 24: "the create memory
+  tool is too aggressive"): what the user asks them to remember, how they want work done, and what about working in the
+  project cost them real time. What a feature does, how code works and which tests are flaky go here or beside the code.
+  They write one as they work (`create_memory`, `update_memory`, `delete_memory`), not when the task is marked Done, and
+  read them with `list_memories`, whole and by words in them; their prompt lists the latest by name. The chat shows
+  `Write a project memory: <name>`, `Update a project memory`, `Delete a project memory`, `Read project memories` or
+  `Look for project memories about <words>`.
   For a local project (Sharing), **Only you** follows the row's name. The button opens this computer's folder of
   memories, one file each and a README. For No project or a team project out of reach (another team shown, signed out),
   the button stays visible and disabled.

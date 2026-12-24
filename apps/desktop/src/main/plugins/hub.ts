@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
-import type { ListToolsResult, MCPClient, MCPTransport } from "@ai-sdk/mcp";
+import type { MCPClient, MCPTransport } from "@ai-sdk/mcp";
 import type { Tool, ToolExecutionOptions, ToolSet } from "ai";
 import { SAID_NO } from "../../shared/saidNo";
 import type { PluginInfo, PluginStatus, ToolPermission } from "../../shared/types";
@@ -9,6 +9,7 @@ import { emit } from "../ipc";
 import { shellEnv } from "../shellEnv";
 import { timeLimited } from "../timeLimit";
 import { cancelled, listenForCallback, pluginOAuth, type SignIn } from "./auth";
+import { isLarge, listing, titleOf, toldOf, type Definition } from "./listing";
 import { curatedLook, type Built } from "./registry";
 import type { PluginStore, SavedPlugin } from "./store";
 
@@ -24,7 +25,6 @@ const LIST_TIMEOUT = 30_000;
 const CALL_TIMEOUT = 600_000;
 const RETRY_FAILED_AFTER = 60_000;
 
-type Definition = ListToolsResult["tools"][number];
 /** The MCP SDK's transports are the client's too, but for how each SDK types what the other leaves out. */
 type Transport = Pick<MCPTransport, "start" | "send" | "close">;
 
@@ -64,7 +64,6 @@ const codesOf = (error: unknown) =>
   [error, error instanceof Error ? error.cause : null].map((e) => (typeof e === "object" && e !== null && "code" in e ? String(e.code) : "")).join(" ");
 /** Unless the user's chosen, a tool runs without asking only if it says it only reads. */
 const defaultPermission = (tool: Definition): ToolPermission => (tool.annotations?.readOnlyHint === true ? "allow" : "ask");
-const titleOf = (tool: Definition) => tool.title || tool.annotations?.title || tool.name;
 /** A package runs with the user's shell's environment; checks (--mock-ai) give theirs. */
 const env = async () => (mock ? Object.fromEntries(Object.entries(process.env).filter((e): e is [string, string] => e[1] !== undefined)) : shellEnv());
 
@@ -112,6 +111,8 @@ function retry(error: unknown, { transport }: Built, how: How): How | null {
  */
 export class PluginHub {
   private readonly conns = new Map<string, Conn>();
+  /** The plugins with more tools than go with every request (listing.ts), as last connected to: not connected to again till they're used. */
+  private readonly large = new Set<string>();
   /** Packages' processes, connected or not yet: stopped at once as the app quits. */
   private readonly running = new Set<{ close: () => Promise<void> }>();
 
@@ -243,6 +244,8 @@ export class PluginHub {
         cursor = page.nextCursor;
       } while (cursor && definitions.length < 1000);
       const live: Live = { client, definitions, tools: client.toolsFromDefinitions({ tools: definitions }), users: 0, calls: 0 };
+      if (isLarge(definitions)) this.large.add(plugin.id);
+      else this.large.delete(plugin.id);
       await this.close(plugin.id);
       this.set(plugin.id, { state: "connected", live });
       this.release(plugin.id, live, 0);
@@ -283,6 +286,7 @@ export class PluginHub {
     this.cancelSignIn(id);
     await this.close(id);
     this.conns.delete(id);
+    this.large.delete(id);
   }
 
   cancelSignIn(id: string): void {
@@ -357,23 +361,33 @@ export class PluginHub {
     } as Tool<Record<string, unknown>, unknown>;
   }
 
-  /** Providers can keep a fixed list of tools throughout a turn. Look up just this plugin at call time instead. */
-  async use(request: { name: string; tool?: string | undefined; input?: Record<string, unknown> | undefined }, options: ToolExecutionOptions<unknown>, approve: Approver, signal: AbortSignal) {
-    const { name, tool, input } = request;
+  /** The plugin a call names: by its id, its registry name or its title. */
+  private async called(name: string): Promise<SavedPlugin> {
     const all = await this.store.list();
     const byTitle = all.filter((p) => p.title.toLowerCase() === name.toLowerCase());
     const exact = all.find((p) => p.id === name || p.name === name);
     if (!exact && byTitle.length > 1) throw new Error(`Specify a plugin id: ${byTitle.map((p) => p.id).join(", ")}.`);
     const plugin = exact ?? byTitle[0];
     if (!plugin) throw new Error(`No installed plugin named ${name}.`);
+    return plugin;
+  }
+
+  /**
+   * Looks up just this plugin at call time, whatever tools the turn began with: its tools (no `tool`), what one takes (no
+   * `input`, and it isn't run), or that one run.
+   */
+  async use(request: { name: string; tool?: string | undefined; input?: Record<string, unknown> | undefined }, options: ToolExecutionOptions<unknown>, approve: Approver, signal: AbortSignal) {
+    const { tool, input } = request;
+    const plugin = await this.called(request.name);
     signal.throwIfAborted();
     const state = this.conns.get(plugin.id)?.state;
     if (state === "keys" || state === "sign-in" || state === "signing-in") return { id: plugin.id, state };
     const live = await Promise.race([this.connect(plugin), sleep(REPLY_WAITS, null)]);
     signal.throwIfAborted();
     if (!live) return { id: plugin.id, state: this.info(plugin).status.state };
-    if (!tool) return { id: plugin.id, tools: live.definitions.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) };
+    if (!tool) return { id: plugin.id, ...listing(live.definitions) };
     const definition = live.definitions.find((d) => d.name === tool);
+    if (definition && !input) return { id: plugin.id, tool: toldOf(definition), note: "Not run yet. To run it, call use_plugin again with its input ({} if it takes none)." };
     const bound = definition && this.bind(plugin, live, definition, { approve, signal });
     if (!bound?.execute) throw new Error(`No such tool on ${plugin.title}. Call use_plugin with just its name for current tools.`);
     live.users++;
@@ -385,10 +399,14 @@ export class PluginHub {
     }
   }
 
-  /** Each named for its plugin, asking first (`approve`) unless allowed; `release` them once the reply's done. */
-  async forReply(approve: Approver, signal: AbortSignal): Promise<{ tools: ToolSet; release: () => void }> {
+  /**
+   * Each named for its plugin, asking first (`approve`) unless allowed; `release` them once the reply's done. And `lookups`, the
+   * plugins to look up instead (use), as it takes them: those with more tools than go with every request, and one still connecting.
+   */
+  async forReply(approve: Approver, signal: AbortSignal): Promise<{ tools: ToolSet; lookups: string[]; release: () => void }> {
+    const all = await this.store.list();
     // Not one waiting on the user (to sign in, or for keys), nor, a while, one that failed: they'd hold every reply up.
-    const plugins = (await this.store.list()).filter((plugin) => {
+    const plugins = all.filter((plugin) => {
       const conn = this.conns.get(plugin.id);
       return !conn || conn.state === "connected" || conn.state === "connecting" || (conn.state === "failed" && Date.now() - conn.at > RETRY_FAILED_AFTER);
     });
@@ -398,8 +416,9 @@ export class PluginHub {
     const each = new Map<number, ToolSet>();
     await Promise.all(
       plugins.map(async (plugin, i) => {
+        if (this.large.has(plugin.id)) return;
         const live = await Promise.race([this.connect(plugin), sleep(REPLY_WAITS, null)]).catch(() => null);
-        if (!live || signal.aborted) return;
+        if (!live || signal.aborted || this.large.has(plugin.id)) return;
         live.users++;
         clearTimeout(live.idle);
         used.push([plugin.id, live]);
@@ -413,7 +432,9 @@ export class PluginHub {
     );
     const tools: ToolSet = {};
     for (let i = 0; i < plugins.length; i++) Object.assign(tools, each.get(i));
-    return { tools, release: () => used.forEach(([id, live]) => this.release(id, live)) };
+    const named = ({ id, title }: SavedPlugin) => (all.some((p) => p.id !== id && p.title.toLowerCase() === title.toLowerCase()) ? id : title);
+    const lookups = plugins.filter(({ id }) => this.large.has(id) || this.conns.get(id)?.state === "connecting").map(named);
+    return { tools, lookups, release: () => used.forEach(([id, live]) => this.release(id, live)) };
   }
 
   async setPermission(id: string, tool: string, permission: ToolPermission): Promise<void> {

@@ -65,6 +65,7 @@
 .sidebar-head:has(.sidebar-head-label[aria-pressed="true"])::before,
 .row.selected::before,
 .row-button:is(:hover, [aria-expanded="true"]),
+.sidebar-head [aria-expanded="true"] > .row-button,
 .pill-remove:hover,
 .side-tab-close:hover,
 .main-tab-close:hover:enabled,

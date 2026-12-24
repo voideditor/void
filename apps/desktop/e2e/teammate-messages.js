@@ -175,7 +175,7 @@ async function checkRemoteMenus(page) {
   await check(withPr, true, ["Open pull request"]);
   await closeMenu();
   await page.locator(".sidebar-head-label").click();
-  await page.getByText("All projects", { exact: true }).first().waitFor();
+  await page.locator(".kanban .board-title", { hasText: "All projects" }).waitFor();
   await check(withPr, false, ["View on board", "Open pull request"]);
   await closeMenu();
   await check(board, true, ["View on board"]);

@@ -11,6 +11,7 @@ import { flushAnalytics, newInstall, registerAnalytics, track } from "./analytic
 import { appearance, windowBackground } from "./appearance";
 import { forgetBackgroundWorktrees } from "./backgroundWorktrees";
 import { billingHandlers } from "./billing";
+import { runBot } from "./botRuns";
 import { startBots } from "./bots";
 import { browserHandlers, unpinch } from "./browser";
 import { filesScheme } from "./browserFiles";
@@ -46,7 +47,7 @@ import { closeTerminals, onCommandRan, smokeShell, terminalHandlers } from "./te
 import { finished, turnEnded } from "./taskLife";
 import { labelHandlers } from "./labels";
 import { projectAgentHandlers } from "./projectAgentHandlers";
-import { runBot, threadHandlers } from "./threads";
+import { threadHandlers } from "./threads";
 import { queueHandlers } from "./queues";
 import { editHandlers } from "./edits";
 import { searchHandlers } from "./chatSearch";

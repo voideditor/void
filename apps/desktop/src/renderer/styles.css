@@ -11,6 +11,7 @@
 /* Keep the content width steady when a vertical scrollbar appears or disappears. */
 .tree,
 .kanban-scroll,
+.bot-setup,
 .messages,
 .page-nav,
 .todo .todo-list,

@@ -1,10 +1,10 @@
-import type { Bot, BotChange, NewBot, ScheduleTrigger, Trigger } from "../shared/bots";
+import type { Bot, BotChange, NewBot, Trigger } from "../shared/bots";
 import { nextRun } from "../shared/schedule";
 import { agentsIn } from "./projectAgents";
 
 /**
- * The projects' bots (bots.json; docs/design.md, A bot). A bot's schedules send it their messages while the app's open (one due
- * while it was closed, once, within a minute of it opening), each starting a session of its own (threads.ts runBot).
+ * The projects' bots (bots.json; docs/design.md, A bot). A bot's schedules send its session their messages (botRuns.ts) while the
+ * app's open (one due while it was closed, once, within a minute of it opening).
  */
 export const bots = agentsIn<Bot>("bots.json");
 
@@ -12,8 +12,7 @@ export const addBot = (bot: NewBot) => bots.add({ ...bot, triggers: [] });
 
 /** A trigger as it's saved: a schedule new or changed from `was`, next as it has it, counted from now. */
 function kept(trigger: Trigger, was: Trigger | undefined, now: number): Trigger {
-  if (trigger.kind !== "schedule") return trigger;
-  if (was?.kind === "schedule" && JSON.stringify(was.schedule) === JSON.stringify(trigger.schedule)) return { ...trigger, nextAt: was.nextAt };
+  if (was && JSON.stringify(was.schedule) === JSON.stringify(trigger.schedule)) return { ...trigger, nextAt: was.nextAt };
   const schedule = { ...trigger.schedule, from: now };
   return { ...trigger, schedule, nextAt: nextRun(schedule, now) };
 }
@@ -27,13 +26,13 @@ export function changeBot(id: string, { triggers, autoApprove, ...change }: BotC
   }));
 }
 
-type Run = (bot: Bot, trigger: ScheduleTrigger) => Promise<unknown>;
+type Run = (bot: Bot, trigger: Trigger) => Promise<unknown>;
 
-/** Schedules due now, each next as it has it; then each run, one at a time, not under the file's lock (a session takes the store's). */
+/** Schedules due now, each next as it has it; then each run, one at a time, not under the file's lock (its session takes the store's). */
 async function runDue(run: Run): Promise<void> {
-  const due: [Bot, ScheduleTrigger][] = [];
+  const due: [Bot, Trigger][] = [];
   const now = Date.now();
-  const isDue = (t: Trigger): t is ScheduleTrigger => t.kind === "schedule" && t.nextAt <= now;
+  const isDue = (t: Trigger) => t.nextAt <= now;
   if (!(await bots.file.read()).some((b) => b.triggers.some(isDue))) return;
   await bots.file.change((all) =>
     all.map((b) => {

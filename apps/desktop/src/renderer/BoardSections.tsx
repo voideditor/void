@@ -45,40 +45,24 @@ export function byPerson(state: AppState, rows: Row[]): PersonSessions[] {
   return people;
 }
 
-/**
- * A card's rows: its latest `count`, in their order. Any waiting on someone, or that must show (`must`: one gone to), are among
- * them though they're older, so a card never hides what needs someone.
- */
-export function latestOf(rows: Row[], count: number, must: ReadonlySet<string>): Row[] {
-  if (rows.length <= count) return rows;
-  // The one last gone to before any other, so it's always there to flash.
-  const gone = [...must].reverse().flatMap((key) => rows.find((r) => r.key === key) ?? []);
-  const first = [...new Set([...gone, ...rows.filter((r) => r.status === "needs_you")])].slice(0, count);
-  const kept = new Set([...first, ...rows.filter((r) => !first.includes(r)).slice(0, count - first.length)]);
-  return rows.filter((r) => kept.has(r));
-}
-
 /** The board's sections, top to bottom (the user's spec, Dec 24): each folds. */
 export type SectionId = "reviewers" | "people" | "bots" | "pinned";
 
-/**
- * The rows gone to (View on board, Back) since the board was shown: each stays on its card, so it doesn't leave as its flash
- * ends. Its section's opened if it's folded (`unfold`, with the row's key).
- */
-export function useGoneTo(unfold: (key: string) => void): ReadonlySet<string> {
+/** What's gone to on the board (View on board, Back), till it's shown; its section opened if it's folded (`unfold`, with its key). */
+export function useGoneTo(unfold: (key: string) => void): string | null {
   const revealing = useRevealing();
-  const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
-  if (revealing && !gone.has(revealing)) {
-    setGone(new Set([...gone, revealing]));
-    unfold(revealing);
+  const [last, setLast] = useState<string | null>(null);
+  if (revealing !== last) {
+    setLast(revealing);
+    if (revealing) unfold(revealing);
   }
-  return gone;
+  return revealing;
 }
 
 /**
  * A folded section something's added to, opened so it shows there (the user's call, Dec 17: "if something gets added to a
- * category ... it should always do this"): a session or a bot new on the board, a session pinned. Not as a board's first
- * drawn, or another's shown in its place (`scope`), nor for a teammate's session first seen (synced in as the app opens).
+ * category ... it should always do this"): a bot, a PR reviewer or a person new on the board, a session pinned. Not as a board's
+ * first drawn, or another's shown in its place (`scope`), nor for a teammate first seen (synced in as the app opens).
  */
 export function useOpenAdded(scope: string, items: readonly { key: string; section: SectionId; synced: boolean }[], open: (section: SectionId) => void): void {
   const keys = new Set(items.map((i) => i.key));

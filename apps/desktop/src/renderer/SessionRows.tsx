@@ -21,13 +21,13 @@ interface Listed {
   projects: Project[];
   statuses: Statuses;
   actions: BoardActions;
-  /** Where they're listed: a project's board, every project's, or a person's or a bot's page. */
+  /** Where they're listed: a project's board, every project's, or a person's page. */
   from: "project" | "all" | "page";
 }
 
 /**
- * Sessions as rows, wherever they're listed to open (docs/design.md, Task row): in the board's Pinned, on a person's or a
- * bot's page. Clicked, one opens; ⌘ and ⇧ clicks pick several (no boxes: the user's call, Dec 21), and right-clicking one of
+ * Sessions as rows, picked and right-clicked as a list's are (docs/design.md, Task row): in the board's Pinned, on a person's
+ * page. Clicked, one opens; ⌘ and ⇧ clicks pick several (no boxes: the user's call, Dec 21), and right-clicking one of
  * those picked acts on them all (manyMenuOf). `drawer`, told every row drawn, top to bottom (what ⇧ picks along), draws them.
  */
 export function useSessionRows({ state, projects, statuses, actions, from }: Listed) {
@@ -85,8 +85,8 @@ const PAGE = 50;
 const leftWith = new Map<string, number>();
 
 /**
- * All of a person's or a bot's sessions, on its page (`page`, its key): fifty, then fifty more with each See more. Back to it
- * from one of them, it's as it was left: as many, scrolled where it was.
+ * All of a person's sessions, on their page (`page`, its key): fifty, then fifty more with each See more. Back to it from one
+ * of them, it's as it was left: as many, scrolled where it was.
  */
 export function SessionList({ page, rows, empty, ...listed }: Listed & { page: string; rows: Row[]; empty: ReactNode }) {
   const [pages, setPages] = useState(() => (goingBack() && leftWith.get(page)) || 1);

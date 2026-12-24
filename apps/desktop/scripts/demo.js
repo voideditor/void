@@ -1,5 +1,5 @@
-// The built app on sample data, to click through: a team of four on two projects, their sessions, three bots with their runs, two
-// PR reviewers with their reviews, and what's pinned. Its data is scratch, its team the checks' stand-in for Void's cloud
+// The built app on sample data, to click through: a team of four on two projects, their sessions, three bots with their session
+// (one has started others), two PR reviewers with their reviews, and what's pinned. Its data is scratch, its team the checks' stand-in for Void's cloud
 // (e2e/fakes/cloud.js), and its replies are the mock AI's: nothing real is read, sent or changed. It runs beside an installed Void.
 // Usage: pnpm --filter @void/desktop build, then node scripts/demo.js   (quit the app to end it)
 const path = require("node:path");
@@ -81,8 +81,8 @@ const BOTS = [
   },
   {
     id: TRIAGE, projectId: "shop", name: "Bug triage", autoApprove: false, model: "claude-opus-5-5",
-    instructions: "When someone reports a bug, find the code it’s in and reproduce it.\n\nIf the fix is small, make it and open a draft pull request. If it isn’t, write up the cause and where to look, and ask who should take it.",
-    triggers: [{ id: randomUUID(), kind: "slack", channel: "bugs" }, { id: randomUUID(), kind: "webhook" }],
+    instructions: "Look for new bugs in our GitHub issues. Start a session for each: find the code it’s in, reproduce it, and if the fix is small, open a pull request.\n\nIf it isn’t, write up the cause and where to look, and ask who should take it.",
+    triggers: [{ id: randomUUID(), kind: "schedule", schedule: { ...weekdays, every: "hour" }, message: "", nextAt: Date.now() + DAY }],
   },
   {
     id: DEPS, projectId: "shop", name: "Dependency updates", autoApprove: true, model: "claude-opus-5-5",
@@ -94,13 +94,29 @@ const REVIEWERS = [
   { id: QUALITY, projectId: "shop", name: "Code quality", instructions: "Check that the code is as simple as it can be: no duplicated logic, dead code, needless abstraction or complexity." },
   { id: SECURITY, projectId: "shop", name: "Security", instructions: "Check for secrets or keys committed, user input reaching a query, command or path unchecked, and new endpoints without an auth check." },
 ];
-/** The bots' sessions: [bot, title, when, how it ended]. */
-const RUNS = [
-  ...[0, 1, 2, 3, 4, 5, 6].map((n) => [SUMMARY, RUN_AT.format(morning(n)), morning(n), n === 0 ? "new" : null]),
-  [TRIAGE, "Checkout spins on Safari", ago(6), "working"],
-  [TRIAGE, "Wrong tax for Oregon", ago(52), "asking"],
-  [TRIAGE, "Order emails sent twice", ago(1500), null],
-  ...[monday, monday - 7 * DAY].map((at) => [DEPS, RUN_AT.format(at), at, null]),
+const FOLLOW = "Do what your instructions say.";
+/** The bots' sessions, one each: its branch, whether you've seen its last run, and its runs: [when, what it was sent, what it said]. */
+const SESSIONS = [
+  [SUMMARY, "morning-summary", "new", [
+    [morning(2), "Summarize what happened since yesterday.", "**Shipped:** store pickup (#36) and rotated API keys (#35).\n\n**Waiting on review:** nothing.\n\n**Stuck:** nothing."],
+    [morning(1), "Summarize what happened since yesterday.", "**Shipped:** cached product images (#37). The product page loads about a second faster.\n\n**Waiting on review:** the rate limit (#38), on Priya.\n\n**Stuck:** nothing."],
+    [morning(0), "Summarize what happened since yesterday.", "**Shipped:** nothing merged since yesterday.\n\n**Waiting on review:**\n- Order history page (#40), on Sam. Code quality found a repeated date helper.\n- Fix the sitemap (#41), on you. Both reviewers passed it.\n- Round totals to cents (#42), just opened.\n\n**Stuck:** the rate limit (#38) has waited two days. Security found that its new endpoint has no auth check."],
+  ]],
+  [TRIAGE, "bug-triage", null, [
+    [ago(1510), FOLLOW, "One new issue: order emails are sent twice when a payment is retried. I started a session to fix it."],
+    [ago(66), FOLLOW, "Two new issues, and I started a session for each: the wrong tax for Oregon, and checkout spinning on Safari."],
+    [ago(6), FOLLOW, "No new issues. Checkout spins on Safari is reproduced and being fixed. Wrong tax for Oregon needs an answer from you."],
+  ]],
+  [DEPS, "dependency-updates", null, [
+    [monday - 7 * DAY, FOLLOW, "Updated 6 packages, and the tests pass. I left out React 20: its types break our forms."],
+    [monday, FOLLOW, "Updated 4 packages, and the tests pass. React 20 still breaks our forms, so I left it out again."],
+  ]],
+];
+/** The other sessions Bug triage has started: [title, when, its branch, how it ended]. */
+const STARTED = [
+  ["Checkout spins on Safari", 60, "checkout-safari", "working"],
+  ["Wrong tax for Oregon", 62, "oregon-tax", "asking"],
+  ["Order emails sent twice", 1500, "order-emails", null],
 ];
 
 const PRS = [
@@ -111,6 +127,7 @@ const PRS = [
   [37, "Cache product images", "MERGED", "cache-images", 170],
   [36, "Store pickup", "MERGED", "store-pickup", 1300],
   [35, "Rotate API keys", "MERGED", "rotate-keys", 1500],
+  [34, "Send each order email once", "MERGED", "order-emails", 1380],
 ];
 const prUrl = (n) => `https://github.com/acme/shop/pull/${n}`;
 /** The PR reviewers' reviews, samples all: [reviewer, pull request, verdict, what it found, minutes ago]. */
@@ -157,28 +174,42 @@ async function seed(work) {
   const thread = (title, at, how, extra = {}) => {
     const chat = randomUUID();
     threads[title] = chat;
-    const asked = { id: randomUUID(), role: "user", text: extra.botId ? "Do what your instructions say." : title, createdAt: at, ...(extra.botId && { app: true }) };
+    const asked = { id: randomUUID(), role: "user", text: title, createdAt: at };
     const said = how === "asking" ? reply("I found the cause, and there are two ways to fix it.", "Which one do you want?") : reply("Done. The tests pass.");
     const seen = how === "new" ? at : Date.now();
     const saved = { id: chat, projectId: "shop", teamId: TEAM, title, worktreePath: null, worktreeLabel: "", createdAt: at, updatedAt: at, finishedAt: at + MINUTE, seenAt: seen, model: "claude-opus-5-5", autoApprove: true, visibility: "shared", creator: { id: ME, name: "Andrew" }, messages: [asked, { ...said, createdAt: at + 1000 }], ...extra };
     fs.writeFileSync(path.join(data, "threads", `${chat}.json`), JSON.stringify(saved));
+    return chat;
+  };
+  const treeAt = (branch) => {
+    const tree = path.join(work, "worktrees", branch);
+    git(main, "worktree", "add", "-q", "-b", branch, tree);
+    return { worktreePath: tree, worktreeLabel: branch };
   };
   MINE.forEach(([title, minutes, branch, how, group], i) => {
     if (!branch) return thread(title, ago(minutes), how);
-    const tree = path.join(work, "worktrees", branch);
-    git(main, "worktree", "add", "-q", "-b", branch, tree);
-    if (i < 3) write(tree, "src/cart.ts", `export function total(items: { price: number }[]) {\n  const sum = items.reduce((all, item) => all + item.price, 0);\n${"  // …\n".repeat(4 + i * 9)}  return Math.round(sum * 100) / 100;\n}\n`);
-    return thread(title, ago(minutes), how, { worktreePath: tree, worktreeLabel: branch, ...(GROUPS[group] && { labelId: GROUPS[group].id }) });
+    const place = treeAt(branch);
+    if (i < 3) write(place.worktreePath, "src/cart.ts", `export function total(items: { price: number }[]) {\n  const sum = items.reduce((all, item) => all + item.price, 0);\n${"  // …\n".repeat(4 + i * 9)}  return Math.round(sum * 100) / 100;\n}\n`);
+    return thread(title, ago(minutes), how, { ...place, ...(GROUPS[group] && { labelId: GROUPS[group].id }) });
   });
-  for (const [botId, title, at, how] of RUNS) {
-    const tree = how === "working" ? path.join(work, "worktrees", "bug-triage") : null;
-    if (tree) git(main, "worktree", "add", "-q", "-b", "bug-triage", tree);
-    thread(title, at, how, { botId, visibility: "private", ...(tree && { worktreePath: tree, worktreeLabel: "bug-triage" }) });
+  const branches = {};
+  for (const [botId, branch, how, runs] of SESSIONS) {
+    const place = treeAt(branch);
+    const at = runs.at(-1)[0];
+    const messages = runs.flatMap(([ran, text, said]) => [{ id: randomUUID(), role: "user", title: RUN_AT.format(ran), text, app: true, createdAt: ran }, { ...reply(said), createdAt: ran + MINUTE }]);
+    const chat = thread(BOTS.find((b) => b.id === botId).name, runs[0][0], how, { botId, visibility: "private", ...place, updatedAt: at, finishedAt: at + MINUTE, seenAt: how === "new" ? at : Date.now(), messages });
+    if (botId !== TRIAGE) continue;
+    for (const [title, minutes, on, ended] of STARTED) {
+      const own = treeAt(on);
+      branches[own.worktreePath] = place.worktreePath;
+      thread(title, ago(minutes), ended, { role: "agent", parentId: chat, visibility: "private", ...own });
+    }
   }
 
   const json = (name, value) => fs.writeFileSync(path.join(data, `${name}.json`), JSON.stringify(value));
   json("projects", [{ id: "shop", name: "shop", path: main, teams: [TEAM] }, { id: "mobile", name: "mobile", detachedRepo: "github.com/acme/mobile", teams: [TEAM] }]);
   json("team", { current: TEAM });
+  json("sidebar", { projects: ["shop", "mobile"], worktrees: {}, agentTabs: {}, archivedWorktrees: [], branches });
   json("labels", GROUPS);
   json("bots", BOTS);
   json("pr-reviewers", REVIEWERS);

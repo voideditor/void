@@ -170,7 +170,7 @@ export interface Message {
   inboxId?: string;
   /** Its text, without a reply's tool calls or the files sent with it. */
   text: string;
-  /** A task's first message: the name typed for the task with it, shown atop it and sent to the agent with it. */
+  /** A task's first message: the name typed for the task with it, shown atop it and sent to the agent with it; a bot's run's, when it ran (shared/bots.ts runName). */
   title?: string;
   /** In order, as the AI SDK has them: a reply's text and tool calls, or the files sent and the text. Just `text` when missing. */
   parts?: UIMessage["parts"];
@@ -210,6 +210,8 @@ export interface Steer {
   files?: FileUIPart[];
   /** The app's words (Message.app), steered in as the user's are: its message is the app's too. */
   app?: true;
+  /** What its message has atop it (Message.title). */
+  title?: string;
   /**
    * Which of the user's queues it waits in (the user's call, Dec 23): "now", sent 10 s after the newest of them came (never shown),
    * the reply going interrupted for them; "later" (⌘↩), once the reply's turn has ended. None: another's (a teammate's, an
@@ -386,7 +388,7 @@ export interface ThreadHead {
   priority?: Priority;
   /** Its label (Label's id): its color's dot on its rows; unset, or a label since deleted, none. */
   labelId?: string;
-  /** The bot whose session it is (docs/design.md, A bot): on the board under the bot, not under who made it. */
+  /** The bot whose session it is (docs/design.md, A bot; shared/bots.ts sessionOf): on the board under the bot, not under who made it. */
   botId?: string;
   /**
    * Where it is on its board, as it was dragged there: a fractional index (fractional-indexing's), compared as text; unset,

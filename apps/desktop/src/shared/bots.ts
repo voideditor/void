@@ -1,25 +1,19 @@
 import type { OwnSettings } from "./chatSettings";
 import type { ProjectAgent, ProjectAgentChange } from "./projectAgents";
-import type { Schedule } from "./types";
+import type { Schedule, ThreadHead } from "./types";
 
 /**
- * What sends a bot a message (docs/design.md, Triggers): each message starts a session of the bot's. A schedule sends its own
- * (`message`; blank, `SCHEDULED`) at its times, next at `nextAt` (ms since the epoch). Slack's and a webhook's would be what
- * someone or something sent: nothing receives those yet (triggerWorks), so one added only shows where it goes.
+ * What sends a bot a message (docs/design.md, Triggers), in its session. A schedule, the only kind there is yet: it sends its
+ * own words (`message`; blank, `SCHEDULED`) at its times, next at `nextAt` (ms since the epoch).
  */
-export type Trigger = { id: string } & ({ kind: "schedule"; schedule: Schedule; message: string; nextAt: number } | { kind: "slack"; channel: string } | { kind: "webhook" });
-export type TriggerKind = Trigger["kind"];
-export type ScheduleTrigger = Extract<Trigger, { kind: "schedule" }>;
-
-/** Whether a trigger of this kind sends anything yet. */
-export const triggerWorks = (kind: TriggerKind): boolean => kind === "schedule";
+export type Trigger = { id: string; kind: "schedule"; schedule: Schedule; message: string; nextAt: number };
 
 /** What a schedule with no message of its own sends. */
 export const SCHEDULED = "Do what your instructions say.";
 
 /**
  * A bot (docs/design.md, A bot): an agent a project keeps, as it has people: a name, what it does (`instructions`), and what
- * triggers it. Its sessions are its own (Thread.botId), as a person's are theirs.
+ * triggers it. It has one session (sessionOf), which everything sent to it goes to; those it starts are that one's agents.
  */
 export interface Bot extends ProjectAgent {
   triggers: Trigger[];
@@ -27,7 +21,11 @@ export interface Bot extends ProjectAgent {
   autoApprove?: boolean;
 }
 
-/** A bot's own settings, as its sessions start with them. */
+/** A bot's session (`Thread.botId`): the last made, if there's more than one; none till something's sent to it, or once it's archived or deleted. */
+export const sessionOf = <T extends Pick<ThreadHead, "botId" | "archivedAt" | "createdAt">>(threads: readonly T[], botId: string): T | undefined =>
+  threads.filter((t) => t.botId === botId && !t.archivedAt).sort((a, b) => b.createdAt - a.createdAt)[0];
+
+/** A bot's own settings, as its session starts with them. */
 export const settingsOf = ({ model, effort, fast, autoApprove }: Bot): OwnSettings => ({
   ...(model && { model, ...(effort && { effort }), ...(fast && { fast }) }),
   ...(autoApprove !== undefined && { autoApprove }),
@@ -41,5 +39,5 @@ export type BotChange = ProjectAgentChange & Partial<Pick<Bot, "triggers" | "aut
 
 const RUN_AT = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
-/** A run's name, when it ran ("Thu, Dec 24, 9:00 AM"): a schedule sends the same words each time, so only that tells its sessions apart. */
+/** A run's name, when it ran ("Thu, Dec 24, 9:00 AM"), over the message that started it: a schedule sends the same words each time, so only that tells its runs apart. */
 export const runName = (at: number): string => RUN_AT.format(at);

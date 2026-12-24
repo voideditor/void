@@ -3,9 +3,10 @@ import { LoaderCircle } from "lucide-react";
 import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { Group, Panel, Separator, useDefaultLayout, useGroupRef, type Layout } from "react-resizable-panels";
-import { NO_PROJECT, ownsSession, type AppState, type UserRequest, type WorkItem } from "../shared/types";
+import { NO_PROJECT, ownsSession, type AppState, type Bot, type UserRequest, type WorkItem } from "../shared/types";
 import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
+import { BotBar, BotSetup } from "./BotPage";
 import { ImageViewer, useWindowDrops } from "./FileCards";
 import { Find } from "./find/FindBar";
 import { Crumb, SessionTitle } from "./PageTitle";
@@ -209,25 +210,36 @@ function PendingPage({ shell, view }: PageProps & { view: Extract<View, { kind: 
   );
 }
 
+const sideToggle = ({ sideShown, toggleSide }: ShellModel) => <PanelToggles side={{ shown: sideShown, onToggle: toggleSide }} />;
+
 /**
- * A chat's page: its title bar; under it, the chat, then the column beside it (ChatRow).
+ * A chat's page: its title bar; under it, the chat, then the column beside it (ChatRow). A bot's session's is the bot's page
+ * (docs/design.md, A bot): its title bar has the column's button too, there being no tabs under it.
  */
 function ChatPage(props: PageProps & ChatProps) {
   const { shell, actions } = props;
   const { state, thread, agentThread, taskRoot } = shell;
+  const bot = state.bots.find((b) => b.id === taskRoot?.botId);
   useSeen(state, thread ?? null);
+  useTaskStatusFocus(shell);
   return (
     <OpenAttachment.Provider value={actions.openAttachment}>
-      <header className="bar page-title">
-        <Crumb shell={shell} />
-        {taskRoot && ownsSession(taskRoot, state.accountId) ? (
-          <SessionTitle key={taskRoot.id} task={taskRoot} />
-        ) : (
-          <NameIn id={taskRoot?.id ?? agentThread?.id ?? ""} className="bar-title" text={taskRoot?.title ?? agentThread?.title ?? "New session"} />
-        )}
-        {taskRoot && <TaskFacts state={state} task={taskRoot} onBot={actions.openBot} />}
-      </header>
-      <ChatRow {...props} />
+      {bot ? (
+        <BotBar shell={shell} actions={actions} bot={bot}>
+          {!shell.sideShown && sideToggle(shell)}
+        </BotBar>
+      ) : (
+        <header className="bar page-title">
+          <Crumb shell={shell} />
+          {taskRoot && ownsSession(taskRoot, state.accountId) ? (
+            <SessionTitle key={taskRoot.id} task={taskRoot} />
+          ) : (
+            <NameIn id={taskRoot?.id ?? agentThread?.id ?? ""} className="bar-title" text={taskRoot?.title ?? agentThread?.title ?? "New session"} />
+          )}
+          {taskRoot && <TaskFacts state={state} task={taskRoot} />}
+        </header>
+      )}
+      <ChatRow {...props} bot={bot} />
     </OpenAttachment.Provider>
   );
 }
@@ -235,11 +247,11 @@ function ChatPage(props: PageProps & ChatProps) {
 /**
  * The chat and the column beside it, one row (its widths: useRowWidths); the side panel's button in its top right corner: in
  * the column's bar while it's shown, else in the chat's header. No board beside a chat: tasks are the sidebar's and the
- * board page's (the user's call).
+ * board page's (the user's call). A bot's (`bot`) has no tabs: over its own session, what it does and what triggers it.
  */
-function ChatRow({ shell, actions, sideActions, kept, sideKept, tabsKept, chatPane, onChatPane }: PageProps & ChatProps) {
+function ChatRow({ shell, actions, sideActions, kept, sideKept, tabsKept, chatPane, onChatPane, bot }: PageProps & ChatProps & { bot: Bot | undefined }) {
   const { thread, agentThread, sideShown } = shell;
-  const toggles = <PanelToggles side={{ shown: sideShown, onToggle: shell.toggleSide }} />;
+  const toggles = sideToggle(shell);
   const split = useGroupRef();
   // The panels the row's laid out for: as they change, it's laid out anew for them (the library's), then as they're kept.
   const [panels, setPanels] = useState("");
@@ -259,10 +271,13 @@ function ChatRow({ shell, actions, sideActions, kept, sideKept, tabsKept, chatPa
         <PopupBoundary.Provider value={popupBoundaryOf(shell, chatPane)}>
           <Group orientation="vertical" className="chat-split">
             <Panel id="conversation" minSize="160px" className="conversation">
-              <header className="bar main-header">
-                <TaskTabs shell={shell} actions={actions} />
-                {!sideShown && toggles}
-              </header>
+              {!bot && (
+                <header className="bar main-header">
+                  <TaskTabs shell={shell} actions={actions} />
+                  {!sideShown && toggles}
+                </header>
+              )}
+              {bot && thread?.botId && <BotSetup key={bot.id} shell={shell} actions={actions} bot={bot} />}
               {/* ⌘F here: the chat's own find, each tab's (docs/design.md, Find). */}
               <Find id={`chat:${thread?.id ?? (agentThread ? agentKey(agentThread) : "")}`} region="main" />
               <ChatPlace chats={kept} id={thread?.id} />
@@ -316,7 +331,6 @@ function TaskTabs({ shell, actions }: PageProps) {
   const shownAgent = agentChats?.find((a) => a.chat.id === thread?.id);
   const pickMain = () => { if (chat && shownAgent) shell.openThread(chat.id); };
   const statuses = useProjectStatus(shell.task?.projectId ?? null);
-  useTaskStatusFocus(shell);
   return (
     <MainTabs
       manager={!!chat || !agentThread}

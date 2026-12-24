@@ -684,6 +684,11 @@
   background-clip: padding-box;
 }
 
+/* A bot's face, in its crumb: as far before its name as in its page's title. */
+.bar.page-title > .crumb > .avatar {
+  margin-right: 8px;
+}
+
 /* Pointed at, its --hover inside that clear border too (the shared rule's `background` would spread it under the border). */
 .bar.page-title > .crumb:hover {
   background-clip: padding-box;
@@ -903,15 +908,18 @@
 
 /*
  * Someone on the board (BoardCards.tsx; docs/design.md, Card): a block in the page, every one as tall. Their face (32), beside it
- * their name over how many sessions they have (a bot's, what triggers it); then their last three sessions, 26 tall each. All of
- * it one button: --hover over all of it, on its ::before.
+ * their name over how many sessions they have (a bot's, what triggers it), at its right end what those are up to, in one mark.
+ * All of it one button: --hover over all of it, on its ::before.
  */
 .card {
   position: relative;
   isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   min-width: 0;
-  height: 142px;
-  padding: 12px 14px 0;
+  height: 56px;
+  padding: 0 14px;
   border-radius: var(--radius-lg);
   background: var(--bubble);
 }
@@ -924,25 +932,15 @@
   border-radius: inherit;
 }
 
-.card-head {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 32px;
-  margin-bottom: 8px;
-}
-
-/* A bot's ⋯, on hover: at its name's line's end, where there's room kept for it, so nothing moves as it shows. */
-.card-head > .card-more {
+/* A bot's ⋯, over its mark while the card's pointed at: its dots' middle on the mark's. */
+.card > .card-more {
   position: absolute;
-  top: -3px;
-  right: -5px;
+  right: 6px;
   margin: 0;
 }
 
-.card-head:has(> .card-more) .label {
-  margin-right: 20px;
+.card:is(:hover, :has(.row-button[aria-expanded="true"])) > .card-state:has(+ .card-more) {
+  visibility: hidden;
 }
 
 .card-who {
@@ -967,60 +965,13 @@
   white-space: nowrap;
 }
 
-/* One of their sessions, to read: a live one bright, the rest quiet; its state's dot or its time ending at the card's inset, its pull request before that, in a column. */
-.card-session {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 26px;
-  color: var(--muted);
-}
-
-.card-session[data-live] {
-  color: var(--text);
-}
-
-/* Gone to (Back, View on board): its flash, as wide as a row's background is past its words. */
-.card-session::before {
-  content: "";
-  position: absolute;
-  inset: 0 calc(-1 * var(--inset-row));
-  z-index: -1;
-  border-radius: var(--radius-sm);
-}
-
-.card-session > .label {
-  flex: 1;
-}
-
-.card-place {
-  flex: none;
-  max-width: 72px;
-  overflow: hidden;
-  color: var(--faint);
-  font-size: var(--text-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* A column of their pull requests, on a card with one: each project's name ends where the next one's does. */
-.card-pr {
-  display: grid;
-  flex: none;
-  width: 14px;
-}
-
-.card:not(:has(.pr-icon)) .card-pr {
-  display: none;
-}
-
+/* What their sessions are up to: a dot, as a row's, or its triangle; its room kept with none. */
 .card-state {
   display: grid;
   flex: none;
   place-items: center end;
-  width: 26px;
-  height: 100%;
+  width: 14px;
+  height: 14px;
 }
 
 .card-state > * {

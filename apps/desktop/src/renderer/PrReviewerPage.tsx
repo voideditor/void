@@ -64,7 +64,7 @@ function Reviews({ reviews }: { reviews: PrReview[] }) {
 /** What triggers it, as a bot's triggers are listed: every pull request, nothing to add or change. Nothing runs one yet. */
 const EveryPullRequest = () => (
   <section className="triggers" aria-label="Triggers">
-    <h2 className="triggers-head">Triggers</h2>
+    <h2 className="setup-head">Triggers</h2>
     <div className="trigger" data-trigger="pull-request">
       <PrReviewerIcon size={14} />
       <span className="label">Every pull request, as it’s opened or pushed to</span>

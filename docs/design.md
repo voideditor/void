@@ -486,8 +486,8 @@ as at its left (the lesser of the two: the user's call, Dec 17). Its breadcrumbs
 pane's page's crumbs too) are the body's words, `--text-md` at the regular weight, no bolder nor bigger (the user's call,
 Dec 17); then a chevron (`ChevronRight`, 14, `--faint`), then its title, cut short with an ellipsis before
 the project's name is. At the title bar's right, a task's facts, as its row on the board has them (`TaskFacts`): who made
-it (a pill only to read: their Avatar and name), pointed at as any pill is; a bot's session's, its bot (its face and name),
-which opens the bot's page. No priority or status (the user's call, Dec 21).
+it (a pill only to read: their Avatar and name), pointed at as any pill is. No priority or status (the user's call, Dec 21). A
+bot's session's page is the bot's (A bot), with a title bar of its own.
 Command approvals appear in the conversation (Asks). Submit review is in the PR tab.
 A stopped reply can take a while to end (a coding agent ends its own turn), which the user never waits on: from the frame
 Stop's pressed the chat shows as the stop leaves it, never a spinner (the user's call, Dec 23: "when I stop there's a loading
@@ -529,11 +529,11 @@ A reply that reached the step limit ends with a quiet line (`CirclePause`,
 "Ran out of steps"). The 500-step guard catches loops. Claude Code and Codex have no such limit.
 ⌘← (wherever the keys aren't a field's: nothing focused, a button, a row, a chat's box with nothing in it; ⌘W too, on a
 tab with no ×) goes back to where the page was
-opened from: one another page opened (a session opened from its bot's page, or its maker's), that page, on the tab it had,
-its sessions as they were left (as many shown, scrolled where they were, `returnToList`), that one flashing as on a board,
+opened from: one another page opened (a session opened from its maker's page, or its bot's), that page, on the tab it had, a
+person's sessions as they were left (as many shown, scrolled where they were, `returnToList`), that one flashing as on a board,
 and from it on back as that page goes (tabs picked meanwhile change nothing; one gone since is passed over); one a board
 opened, the board: All projects if it was opened there, else its own. Back to a board (by key or breadcrumb) puts the board
-where it was left scrolled, from its first frame, and briefly highlights the session's row or the bot's card as View on board
+where it was left scrolled, from its first frame, and briefly highlights the card the session's in (its row, if it's pinned) as View on board
 does, without selecting it; it's scrolled to only if it's out of sight there (the user's call, Dec 22: "we shouldnt scroll
 them to the place on the board where the thing is"). A board shown starts the way back again.
 The project row in the sidebar opens its board. ⌘← and ⌘→ in a field with words in it are the field's (to the line's start or end), and a menu's, a
@@ -556,7 +556,7 @@ Dec 18: "if i navigate away to other page it should turn just me off"; held only
 nothing plain white or black) and the task box says it (its Just me pill); nothing at the board's top does.
 On a GitHub board, only Just me tasks show an icon (`User`, 14 wide, `--muted`), in a row's who column, where a face
 would be (the user's call, Dec 19, the board's columns: "the justme move to the who or justme"; `RowPerson`): in Pinned and on
-a person's page, a card's rows having no room for it. A bot's sessions, all kept on this computer for now, show none.
+a person's page. A bot's sessions, all kept on this computer for now, show none.
 Shared rows have the accessible description "Shared with team". Both use the normal row background.
 
 ### Tabs — `.tab`, `.tab-bar`
@@ -647,7 +647,7 @@ with no logo has. Its chat line uses the provider's name, not an MCP tool id: �
 
 ### Task row — `.task-row`
 
-A session, wherever it's listed to open: in Pinned, on a person's or a bot's page (a card's are only to read: Card). As Linear
+A session, wherever it's listed to open: in Pinned, on a person's or a bot's page. As Linear
 has one and Claude's list: a row 36 tall at least (`--text-md`), as wide as what it's in, every row's columns the same, 8 apart, each cell in its own column on the one line. First its dot, under
 its heading's name (a box as wide as a row button, its center where an icon there would be), only while there's something
 to see (`ActivityDot`, `--dot`, 8 across, Claude's): its agents at work, a calm gray (`--running`), breathing slowly from
@@ -754,30 +754,27 @@ put on from the keys alone: right-click, G (its submenu open, the focus in it, n
 shut (the user's call, Dec 22: "right click and press G 1 and just have that label apply"); the sidebar's and the board's
 alike, its ⋯ too, and several picked at once.
 
-### Card — `.card`, `.card-head`, `.card-session`, `.card-grid`
+### Card — `.card`, `.card-who`, `.card-state`, `.card-grid`
 
-Someone on the board and what they're on: a person, or a bot, alike (the user's spec, Dec 24: "people cards with their most
-recent sessions", "agent cards! (called bots) for recurring, slack, etc agents that persist and are just like people").
-All of it is one button, to their page (A person, A bot), where their sessions open (the user's call, Dec 24: "clicking
-anywhere on the card brings us to just that user's page"): the arrow over it, as over a row, `--hover` over all of it, its
-own menu right-clicked anywhere on it. Every card is as tall, 142 ("not variable"), whatever's on it.
-A block in the page: `--bubble`, `--radius-lg`, no outline (outlined, with ten rows' room, they "look really bad"), 14 in from
-its sides and 12 from its top and foot. Its head (32): their face (Avatar, large), 10 on their name (500) over how many sessions
-they have, or, a bot's, what triggers it (`triggersText`: "Weekdays at 9:00 AM", "#bugs, Webhook", "No triggers"; on All projects
-its project's name and a · before it), `--text-sm` in `--faint`, each cut short; a bot's ⋯ at its name's line's end while the
-card's pointed at. 8 under it, their three latest sessions, 26 tall, only to read: its title, in `--text` while there's something
-to see (a dot), else `--muted`, so what's live stands out; on All projects its project's name (`--faint`); its newest pull request's
-icon, in a column of their own on a card with one; then, ending at the card's inset, its dot (Task row) or, with none, when it last
-changed. One asking you something is among the three however old it is, so a card never hides what needs someone. A bot with none
-yet has its head alone; a person with none has no card.
-Three to a row, 8 apart, fewer where each would be under 190 wide; one alone is as wide as a third of the board.
+Someone on the board: a person, or a bot, alike (the user's spec, Dec 24: "agent cards! (called bots) for recurring, slack, etc
+agents that persist and are just like people"). All of it is one button, to their page (A person, A bot; his call, Dec 24:
+"clicking anywhere on the card brings us to just that user's page"): the arrow over it, as over a row, `--hover` over all of it,
+its own menu right-clicked anywhere on it. None of their sessions are on it (his call, Dec 24, of the three it had: "showing that
+is unnecessary"). A block in the page: `--bubble`, `--radius-lg`, no outline, 56 tall, every one alike ("not variable"), 14 in from
+its sides: their face (32; Avatar, large), 10 on their name (500) over how many sessions they have, or, a bot's, what triggers it
+(`triggersText`: "Weekdays at 9:00 AM", "No triggers"; on All projects its project's name and a · before it), `--text-sm` in
+`--faint`, each cut short. At its right end one mark (`.card-state`), a session's (Task row), for all of theirs, the most pressing
+first: one asking you, one a quit cut off, one done since you last looked, one at work; nothing with none. It's how you see that a
+bot waits on your answer, its session being on no list. A bot's ⋯ takes its place while the card's pointed at. A person with no
+sessions has no card. Three to a row, 8 apart, fewer where each would be under 190 wide; one alone is as wide as a third of the
+board.
 
 ### State icon — `RowState`, `.task-state`
 
 Section headings show a caret without a state icon. Rows show no status's icon: a session's, its dot alone (Task row).
 A question, approval or plan that needs a response shows `--busy`. A completed
 task the user has yet to see shows `--unread`. The slot stays empty once the user has seen it. Teammates' sessions show
-only working and waiting states. PR reviewers have their robot icon there.
+only working and waiting states.
 
 A state's icon never pops in or out where it's seen (the user's call, Dec 22: "the state icons (like the blue dot indicating
 unread etc) dont abruptly appear/disappear, but transition cleanly"): a row's dot or triangle,
@@ -1119,7 +1116,7 @@ every other's (a task's Main agent's and its agents': the task box's pickers and
 show and change it). Only what's picked changes the latest: a chat's Permissions picked leaves the latest model as it was.
 A new task (as its box shows), a task's new agent (+) and a side chat take their kind's latest as they're made; a model picked
 for a chat brings that model's latest Effort and Fast. An agent the Main agent starts takes the
-settings of the chat that started it. A bot is made with a new session's, and its sessions take its own (A bot), which change nothing else's latest. A side chat starts
+settings of the chat that started it. A bot is made with a new session's, and its session takes its own (A bot): changed in that session they're the bot's, and change nothing else's latest. A side chat starts
 at Low where its model has it, till another's picked in a side chat. A chat from before each had its own (no `autoApprove`
 saved) goes by the app's settings as they were the first time the app started with them (`AiSettings.before`) till one of
 its own is picked, then all of them are its own.
@@ -1610,8 +1607,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   click, with no background of its own; pointed at, its arrow a little brighter, a third of the way to `--text`: the user's
   calls, Dec 17; the chevron about 6 from the name's words, "too much space between projectname and downarrow") points down
   while the list is open. The sidebar lists all your sessions, including those on your other computers, in
-  board order: newest written to first (the user's call, Dec 21). A bot's are on its card and its page alone, or a run every
-  few minutes would bury yours. Teammates’ sessions stay on the board. Archived sessions
+  board order: newest written to first (the user's call, Dec 21). A bot's are on its page alone. Teammates’ sessions stay on the board. Archived sessions
   are in Settings. With none, nothing shows under it and nothing says so (the user's call, Dec 20: "just dont say these
   things"). Its dot (`RowState`) or opening spinner sits to the left of the title.
   Keep its space when there’s no indicator and when renaming. A clipped title stays faded on hover, without a tooltip.
@@ -1622,7 +1618,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   title, counts and history stay
   in place. Every dot at work flows in step across all projects, including dots that appear later. Respect reduced motion.
   Both local and remote sidebar menus start with View on board (`ArrowUpRight`, V). It opens the project board,
-  opens its folded section, shows the session on its card however old it is, scrolls to its row and flashes it
+  opens its folded section, scrolls to the card it's in, or its row in Pinned, and flashes it
   blue (Rows gone to). Then a local session's menu is its board row's (Task row): Mark as read or
   unread, Open in, Copy worktree name, Rename, Group ›, Archive where available and Delete…. A remote session also offers
   Open pull request (P) when available.
@@ -1660,7 +1656,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   - **People**: a card each (Card), yours first, then teammates A–Z. A teammate on several computers has one card. Their sessions and their page (A person) are the
     board's project's, on All projects every project's. Teammates with no sessions there have no card.
   - **Bots**: a card each (Card), in the order they were made. Its ⋯ and right-click: Run now (N), Rename (R; typed in place), Delete… (D; asked first: "This deletes its instructions and
-    triggers. Its sessions stay, as yours. It can’t be undone.").
+    triggers. Its session stays, as yours. It can’t be undone.").
   - **Pinned**: the sessions pinned to the board (Pinned), as whole rows, each with whose it is.
 
   PR Reviewers and Bots are there with none in them where one can be made (a project with its folder here; for a PR reviewer, on GitHub), so the first has a place to be
@@ -1668,8 +1664,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   end as from its top and bottom; shown only while its heading's row is pointed at, its menu's open or it has the focus, the heading's `--hover` kept while it's
   pointed at: the user's call, Dec 22, "bots and sessions should only have + button visible on hover over that row on projectboard"), which makes one and opens its page
   (on All projects, with several projects, from a menu of them). People and Pinned are there only with something in them. A folded section opens as something's added to it, so it
-  shows there: a session new on the board, a bot made, a session pinned; not as a board's first shown, nor for
-  a teammate's session first synced in (the user's call, Dec 17: "if something gets added to a category ... it should always
+  shows there: a bot or a PR reviewer made, a session pinned; not as a board's first shown, nor for
+  a teammate first synced in (the user's call, Dec 17: "if something gets added to a category ... it should always
   do this"). An archived task (its menu's Archive: its worktree
   archived, the app's, or its own chat closed) isn't on the board, nor in the sidebar: Settings has them, to restore or
   delete (Archived worktrees, Closed chats: each Restore with the one restore icon, `ArchiveRestore`, in both lists; the
@@ -1799,9 +1795,15 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   "can we thoroughly rename Bot to PR Reviewer"). Each has a name and what it checks. **Nothing runs them yet**: where they run is still to be picked, so one made in the app is kept on this
   computer, its page says "Not connected yet", and it has no reviews; `pull-request-reviews.json`, which only the demo writes (`scripts/demo.js`), is where the app reads them from meanwhile. The
   team's server has tables for them, which earlier versions of the app and the runner (`apps/pr-reviewers`) use: they keep the names they were made with (`pr_bots`, `pr_bot_runs`).
-  Its page, what its row opens, is laid out as a bot's (A bot; `ProjectAgentPage`): before its name its icon, no Run now. Its first tab is **Reviews**: a row each, newest first, its verdict, the
-  pull request's title and number, what it found (`--muted`, cut short) and when; clicked, the pull request on GitHub; "No reviews yet" with none. Its **Setup** is a bot's too, its instructions'
-  placeholder "What should it check in every pull request?"; with nothing written, Start from under them: eight to start from, a small button each (`prReviewerStarters.ts`: UI quality, Tests,
+  Its page, what its row opens (`ProjectAgentPage`), in the board's place, the sidebar as it was (its project picked out): its title bar a task's (`.page-title`), its crumbs › its icon and name; under it two
+  tabs, no +, each as it was left, and the page too, opened again (As it was left: the last 4 kept drawn: `KeptProjectAgents`), on Reviews at first (after, the tab it was last on; a new one's on Setup). **Reviews**: a row each, newest first, its verdict, the
+  pull request's title and number, what it found (`--muted`, cut short) and when; clicked, the pull request on GitHub; "No reviews yet" with none. Its **Setup** is what it checks, as
+  Linear's issue page is (`ProjectAgentSetup`; the user's call, Dec 19: "redo the instructions page in a minimalistic descriptions and ui way"): in a column 720 wide at most in the tab's middle, 24 in from its sides at least, 40 under
+  the tab bar, its name, a page's title (`--text-2xl`, 600), typed in place as Linear's issue title is (his call, Dec 19: "you can't edit the title of the bot? fix"): always a field, no mode, no box; Enter or leaving it saves, Escape puts
+  its name back, emptied its name stays; its name changed elsewhere (the model naming it, a rename on its row) shows while it isn't typed in. Then, 12 down, its instructions on the page itself (no box, `--text-lg` on `--leading-lg`), as tall as
+  they are, three lines at least, typed in at once, the page's empty room pressed typing in them at their end, and saved as a bot's are (A bot), what's typed kept as typed while it's typed in (what's saved is trimmed: a line just begun never
+  cut as it saves; the user's call, Dec 17). Then its trigger (as a bot's: Triggers). With none, their
+  placeholder is "What should it check in every pull request?"; with nothing written, Start from under them: eight to start from, a small button each (`prReviewerStarters.ts`: UI quality, Tests,
   Code quality, Security, Accessibility, Performance, Docs, No flashes); picked, its name and instructions, yours to change. Its trigger is one line, nothing to change: "Every pull request, as
   it’s opened or pushed to", not connected yet either. At the very bottom its model alone. New PR reviewer till its instructions name it, as a bot is.
   Reviews on this computer are gone: nothing reviews a session's commits, an agent has no tool to ask for it, and nothing of theirs is in its prompt. What earlier
@@ -1872,39 +1874,34 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   parent a line instead ("[agent report] Add the page was stopped by the user"), which wakes nothing; one its parent stopped or
   killed, nothing. When stopped by you (`Thread.stopped`), reports and messages wait in its chat till you resume it. A background agent's commands left running stop as its turn
   ends. Deleting or archiving a chat takes its children and theirs with it, a background agent's own worktree and branch too.
-- **A bot** (`BotPage`; `main/bots.ts`, `bots.json`): an agent a project keeps, as it has people (the user's spec, Dec 24): a name, what it does (its instructions) and what triggers it, with its
-  own sessions. Its page is what its card opens, in the board's place, the sidebar as it was (its project picked out). Its title bar a task's (`.page-title`): its
-  crumbs › its face and name, and at its right Run now (a small button; disabled with no instructions yet). Under it two tabs, no +, each
-  as it was left, and the page too, opened again (As it was left: the last 4 kept drawn, PR reviewers' among them: `KeptProjectAgents`): Sessions, picked as it first opens (after, the tab it was last on; a new one's opens on Setup),
-  then Setup.
-  **Sessions**: all of its, a row each as on a person's page, newest first ("No sessions yet"), over a box as a board's (its placeholder "Message" and its name; under it its model and
-  Permissions): what's sent starts a session of the bot's, opened.
-  **Every message starts a session of its own** (`Thread.botId`), whether a schedule sent it, Run now, or the user: in a new worktree off the default branch, its branch named for the bot, with
-  the bot's model, effort, fast mode and Permissions (`settingsOf`). A schedule's and Run now's is named when it ran ("Thu, Dec 24, 9:00 AM": it sends the same words each time, so only that
-  tells them apart), one the user wrote as any session is. It goes on as any session does, written to in its own chat. Its system prompt says which bot it is and gives its instructions, as they are now
-  (`botLines`). Kept on this computer for now, not shared with the team; not in the sidebar. Nothing tidies old ones: an hourly bot makes 24 sessions, and worktrees, a day.
-  **Setup** is what it does, as Linear's issue page is (`ProjectAgentSetup`; the user's call, Dec 19, of the PR reviewers' page then: "redo the instructions page in a minimalistic descriptions and ui way"): in a column
-  720 wide at most in the tab's middle, 24 in from its sides at least, 40 under the tab bar, its name, a page's title (`--text-2xl`, 600), typed in place as Linear's issue title is (the user's
-  call, Dec 19: "you can't edit the title of the bot? fix"): always a field, no mode, no box; Enter or leaving it saves, Escape puts its name back, emptied its name stays; its name changed
-  elsewhere (the model naming it, a rename on its card) shows while it isn't typed in. Then, 12 down, its instructions on the page itself (no box, `--text-lg` on `--leading-lg`), as tall as
-  they are, three lines at least (empty, its placeholder "What should it do each time it’s triggered?", `--faint`), typed in at
-  once, the page's empty room pressed typing in them at their end, and saved as they're typed (a rest of half a second, the box left, or the page: nothing asked, no Save), what's typed kept as
-  typed while it's typed in (what's saved is trimmed: a line just begun never cut as it saves; the user's call, Dec 17). Then Triggers. At the tab's very bottom its model (with its effort and fast mode) and Permissions, as every box has them, a new session's as
-  it's made.
-  One made with nothing written is called New bot (New bot 2 with that taken), till it is: 5 words or more, and its tab or its page left. Then the default
+- **A bot** (`BotPage`; `main/bots.ts`, `bots.json`): an agent a project keeps, as it has people (the user's spec, Dec 24): a name, what it does (its instructions) and what triggers it.
+  **It has one session** (his call, Dec 24: "bots are just 1 session (by default), but should have the potential to start other sessions"; `Thread.botId`, `sessionOf`): a chat like any, named as the bot is
+  (either renamed renames both), which every message to it goes to, a schedule's, Run now's or yours (`main/botRuns.ts`). It's made with the first, in a worktree of its own off the default
+  branch, with the bot's model, effort, fast mode and Permissions (`settingsOf`); those changed in it are the bot's. Archived or deleted, the next message makes another. A run's message has when it ran
+  over it ("Thu, Dec 24, 9:00 AM"). It waits for the turn that's going, and one still waiting isn't sent again: a bot waiting on you all night isn't asked the same nine times over. Before a run, with
+  nothing of its own in its worktree, that's brought up to the default branch (fetched), so it works on the code as it is now, however old its session.
+  **Its other sessions** are the agents its own starts (`start_agent`; its system prompt says to, for work that needs a session of its own), each on a branch of its own.
+  Its system prompt says which bot it is and gives its instructions, as they are now (`botLines`). Kept on this computer for now, not shared with the team; not in the sidebar.
+  **Its page**, what its card opens, is its session's (`atItsSession`), its title bar (`BotBar`) its crumbs › its face and name (double-clicked, typed over, as a session's), and at its right Run now (a small button;
+  disabled with no instructions yet) and the side column's button, there being no tab bar. Under it (`BotSetup`), over the chat, in its words' column, down to a line: what it does, then Triggers ("their page should talk about
+  their triggers and then show their one session"), then, only once it has any, **Sessions**: its others, a row each (Task row; its menu Rename and Delete…), newest first. Two fifths of the page at most, scrolled past that.
+  Its instructions (`--text-md`) are their first two lines, cut with an ellipsis; clicked, all of them, typed in there and saved as they're typed (a rest of half a second, the box left, or the page: nothing asked, no Save), till they're left. With none, their
+  placeholder, "What should it do each time it’s triggered?" (`--faint`). One of its other sessions opened, the title bar is its crumbs › the bot (its face and name, back to its page) › that session's name, the chat alone under it.
+  With no session yet (a new one, or its session gone) its page is the same, "No messages yet" where the chat goes, over a box as a board's (its placeholder "Message" and its name; under it its model and Permissions): what's sent starts its session, there. A new one's
+  instructions have the cursor.
+  One made with nothing written is called New bot (New bot 2 with that taken), till it is: 5 words or more, and its page left, or its session made. Then the default
   model names it by what it does (the user's call, Dec 18, "bots are autonamed ... following similar rules to how it works for
   sessions"): a word or two, in sentence case (the user's call, Dec 19: "bot names should be 1
   or 2 words like UI check; no All Cap Titles, it should be Sentence caps"; a Title Case answer is set right, its later
   words lowercased where they're only capitalized, UI, PR or GitHub kept as they are; a name typed is kept as typed);
   renamed meanwhile, its name's kept; the new name swapped in place on its card and its page's title (NameIn).
-  Deleted, its page closes and the board shows; its sessions stay, as their maker's.
+  Deleted, its page closes and the board shows; its session stays, as its maker's.
 - **Triggers** (`Triggers`, `.trigger`): what sends a bot a message (the user's call, Dec 24: "a 'triggers' section that lets anything trigger / send a message to the bot, eg slack"): under a
-  heading (`--text-md` 500), a line each, 36 tall, no fill nor hover, its icon (14, `--muted`) where the bot's name starts, changed in place, its ⋯ (Remove) over its right end while it's pointed
-  at; then + Add trigger, a menu of the kinds:
-  Schedule (`Clock`): when (a pill, its menu a schedule's: Schedule), then the message it sends, a field with no box ("Message to send (optional)"; with none, "Do what your instructions say."), and at its right
-  when it's next due ("Next: Tomorrow at 9:00 AM"). It runs on this computer while the app's open: one due while it was closed, once, within a minute of it opening.
-  Slack (`Hash`): "When it’s mentioned in" and a channel. Webhook (`Webhook`): "When something’s sent to its address". **Neither is connected yet**: the menu and their lines say "Not connected yet", and
-  they send nothing.
+  heading (`.setup-head`, `--text-md` 500), a line each, 36 tall, no fill nor hover, its icon (14, `--muted`) where the bot's instructions start, changed in place, its ⋯ (Remove) over its right end while it's pointed
+  at; then + Add trigger, a menu of the kinds.
+  Schedule (`Clock`), the only kind there is: when (a pill, its menu a schedule's: Schedule), then the message it sends, a field with no box ("Message to send (optional)"; with none, "Do what your instructions say."), and at its right
+  when it's next due ("Next: Tomorrow at 9:00 AM"; not where the line's under 480 wide). It runs on this computer while the app's open: one due while it was closed, once, within a minute of it opening.
+  Slack (`Hash`) and Webhook (`Webhook`) are placeholders (his call, Dec 24: "just leave placeholders for webhooks and slack"): greyed in the menu, "Coming soon", nothing to pick.
 - **The side column** (`SidePanel`, `SideTabBar`, `sideTabs.ts`): beside a chat, its tabs in the bar under the title bar
   (side chats, Browser, Background, Changes, Files, Terminal, PR, CI, a new tab), + for a new tab (the task tabs' own +: a small icon button,
   `Plus` 14, looking and pointed at the same), and at its right the button that shows or hides it (Side panel,

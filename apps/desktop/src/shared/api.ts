@@ -89,6 +89,8 @@ export interface Api {
   addBot: (bot: NewBot) => Promise<AppState>;
   /** What's changed on its page: its name, instructions, triggers or settings. */
   changeBot: (id: string, change: BotChange) => Promise<AppState>;
+  /** Run now: its session sent what its first schedule sends, as if it were due. */
+  runBot: (id: string) => Promise<AppState>;
   /** One still called New bot, its instructions left: named by the model from them, once there's enough. */
   nameBot: (id: string) => Promise<void>;
   /** Its sessions stay, as its maker's. */

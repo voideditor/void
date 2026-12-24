@@ -1,7 +1,6 @@
 import type { FileUIPart } from "ai";
 import { randomUUID } from "node:crypto";
 import { changedSettings, inheritedSettings, kindOf, newSettings, putSettings, type SettingsChange } from "../shared/chatSettings";
-import { runName, SCHEDULED, settingsOf, type Bot, type ScheduleTrigger } from "../shared/bots";
 import { boardGroupOf, moveTo } from "../shared/kanban";
 import { chatFamily, chatTitle, givenOf, namesOf, userMessage } from "../shared/newChat";
 import { ownsSession, isAside, type CreateThreadInput, type Message, type Thread, type ThreadHead, type Worktree } from "../shared/types";
@@ -12,6 +11,7 @@ import { aiSettings, nameTask, replyTo } from "./ai";
 import { track, trackStatusChange } from "./analytics";
 import { keepLatest } from "./chatSettings";
 import { forgetBackgroundChat, noteBackgroundChat } from "./backgroundChats";
+import { bots, changeBot } from "./bots";
 import { handOver } from "./checkpoints";
 import { setRanks } from "./cloud";
 import { noteTeamSend } from "./teamSync";
@@ -27,7 +27,6 @@ import { sendNowAtOnce, sendNowSoon } from "./queues";
 import { allowWaiting, questionsAtSend } from "./requests";
 import { liveProject, loadState, oneLine, stateChanged, stated, statedIfThere, steered, stopChat } from "./state";
 import { acceptTeammate, appendSteers, type TeammateMessage } from "./steering";
-import { branchFor } from "./status";
 import { isThreadId, type StoredProject } from "./store";
 import { goOnPastMerge, nameBranch, newWorktree } from "./taskLife";
 
@@ -62,13 +61,15 @@ async function saveChat(id: string, input: CreateThreadInput, automatic: boolean
   const fresh = input.worktreePath === null;
   const source = automatic ? { app: true as const } : who.creator && { sender: who.creator };
   const worktree = await worktreeFor(project, input, names.branch, id);
+  // A bot's session has its bot's name, which may have come as its worktree was made (projectAgentHandlers.ts nameByModel).
+  const bot = input.botId ? await bots.find(input.botId) : undefined;
   const now = Date.now();
   const first = userMessage({ id: messageId, typed: text, files, createdAt: now, ...source });
   const thread: Thread = {
     id,
     projectId,
     ...placeOf(worktree),
-    title: names.title,
+    title: bot?.name ?? names.title,
     createdAt: now,
     updatedAt: now,
     // Its settings: the task box's, as sent; else the latest a task's chats start with (shared/chatSettings.ts).
@@ -92,8 +93,8 @@ export async function createThread(input: CreateThreadInput, automatic = false):
   // A new task with no name given: its first line's till the model names it, unless it's renamed meanwhile; its new
   // worktree's branch too, unless it was given a name of its own.
   const branch = worktree?.isMain === false && !input.worktreeName?.trim() ? worktree : null;
-  if (fresh && given === "" && text) void nameByModel(thread.id, thread.title, text, branch);
-  // A bot's run's name, when it ran, is the app's, not typed.
+  if (fresh && given === "" && text && !input.botId) void nameByModel(thread.id, thread.title, text, branch);
+  // A bot's session has the bot's name, over its first message when it ran: the app's, not typed.
   track("chat_created", { new_worktree: fresh && worktree?.isMain === false, with_files: files.length > 0, has_custom_title: given !== "" && !input.botId });
   return thread.id;
 }
@@ -115,21 +116,6 @@ async function nameByModel(threadId: string, was: string, text: string, worktree
     .catch(() => false);
   if (!renamed) return;
   if (worktree) await nameBranch(worktree, name).catch((err: unknown) => console.error("couldn't name a task's branch after it:", err));
-  stateChanged();
-}
-
-/**
- * A bot's schedule, due: a new session of the bot's, sent the schedule's message, with the bot's own settings; in a new worktree
- * off the project's default branch, whatever its checkout is on. Kept on this computer: the team's cloud has no bots yet, so a
- * teammate would see it as its maker's.
- */
-export async function runBot(bot: Bot, trigger: ScheduleTrigger): Promise<void> {
-  const project = await liveProject(bot.projectId);
-  const baseBranch = project?.path ? await branchFor(project.path, project.mergeInto) : null;
-  const place = { projectId: bot.projectId, worktreePath: null, worktreeName: bot.name, ...(baseBranch && { baseBranch }) };
-  const said = { title: runName(Date.now()), text: trigger.message.trim() || SCHEDULED };
-  const threadId = await createThread({ ...place, ...said, ...settingsOf(bot), botId: bot.id, visibility: "private" }, true);
-  replyTo(threadId);
   stateChanged();
 }
 
@@ -385,6 +371,8 @@ export const threadHandlers = {
   renameThread: async (threadId, value) => {
     const title = oneLine(value);
     const sender = await currentSender();
+    const { botId } = await store.need(threadId);
+    if (botId) await changeBot(botId, { name: title });
     return change(threadId, (thread) => {
       if (!ownsSession(thread, sender?.id)) throw new Error("Only the owner can rename this session.");
       thread.title = title;
@@ -396,7 +384,9 @@ export const threadHandlers = {
     const thread = await store.need(threadId);
     const next = changedSettings(thread, await aiSettings(), asked);
     const state = await change(threadId, (t) => putSettings(t, next));
-    await keepLatest(kindOf(thread), next.model ?? "", asked);
+    // A bot's session's are its bot's: the next it's made with, and no other session's.
+    if (thread.botId) await changeBot(thread.botId, next);
+    else await keepLatest(kindOf(thread), next.model ?? "", asked);
     if (asked.autoApprove) allowWaiting(threadId);
     return state;
   },

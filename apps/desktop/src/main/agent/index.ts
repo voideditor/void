@@ -8,7 +8,7 @@ import { marksCommands } from "../shellMarks";
 import type { Store } from "../store";
 import { backgroundTools, familyTools, leadTools, parentTools } from "./agentTools";
 import { attachmentTools } from "./attachments";
-import { realIn, type PromptContext, type ToolContext } from "./context";
+import { realIn, type Capabilities, type PromptContext, type ToolContext } from "./context";
 import { editTools, fileTools, searchTools } from "./files";
 import { groupLines } from "./groups";
 import { historyTools } from "./history";
@@ -121,7 +121,7 @@ export function systemPrompt(ctx: PromptContext): string {
     ...(ctx.team ? teamLines(ctx.team) : []),
     // Its group, late with what else changes between replies: a change is a new system prompt (its conversation's cache too).
     ...groupLines(ctx.group),
-    ...botLines(ctx.bot),
+    ...botLines(ctx),
     CHAT_MESSAGES,
     ...memoryLines(ctx),
     ...skillLines(ctx),
@@ -169,12 +169,13 @@ function workLines(ctx: PromptContext): string[] {
 }
 
 /** A bot's session's: who it is, and what it's there to do. */
-function botLines(bot: PromptContext["bot"]): string[] {
+function botLines({ bot, lead }: PromptContext & Partial<Capabilities>): string[] {
   if (!bot) return [];
   return [
-    `You are ${JSON.stringify(bot.name)}, a bot the user keeps on this project. Something triggers you, each time in a new session like this one, so no one may be watching as you work. When you need an answer or permission, ask as you always would: the user sees it on your card. End by saying in a few lines what you did and what's left for a person.`,
+    `You are ${JSON.stringify(bot.name)}, a bot the user keeps on this project. This is your one session: each time something triggers you, its message comes here, so no one may be watching as you work, and what you did before is above. When you need an answer or permission, ask as you always would: the user sees it on your card. End each run by saying in a few lines what you did and what's left for a person.`,
+    ...(lead ? ["When something needs a session of its own (each bug you take on, say, with its own branch and pull request), start an agent for it: your page lists them under Sessions."] : []),
     "Your instructions, from the user:",
-    `<bot_instructions>\n${bot.instructions || "None yet: do what this session's first message asks."}\n</bot_instructions>`,
+    `<bot_instructions>\n${bot.instructions || "None yet: do what each message asks."}\n</bot_instructions>`,
   ];
 }
 

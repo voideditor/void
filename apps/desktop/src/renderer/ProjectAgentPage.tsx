@@ -16,19 +16,16 @@ interface PageProps {
   crumb: ReactNode;
   /** Before its name. */
   face: ReactNode;
-  /** At its title bar's right. */
-  facts?: ReactNode;
   /** Its first tab's name, and what's in it. */
   work: { label: string; view: ReactNode };
   setup: ReactNode;
 }
 
 /**
- * A bot's page (BotPage), or a PR reviewer's (PrReviewerPage), as docs/design.md has them (A bot, PR reviewers): its crumbs ›
- * its face and name; under it two tabs, what it's done and Setup, each kept as it was left while the other's shown: where it's
- * scrolled, what's half typed.
+ * A PR reviewer's page (PrReviewerPage; docs/design.md, PR reviewers): its crumbs › its icon and name; under it two tabs, what
+ * it's done and Setup, each kept as it was left while the other's shown: where it's scrolled, what's half typed.
  */
-export function ProjectAgentPage({ shell, view, agent, crumb, face, facts, work, setup }: PageProps) {
+export function ProjectAgentPage({ shell, view, agent, crumb, face, work, setup }: PageProps) {
   const drawn = useDrawn(view.tab);
   return (
     <div className={`${view.kind}-page`} data-agent={agent.id}>
@@ -36,7 +33,6 @@ export function ProjectAgentPage({ shell, view, agent, crumb, face, facts, work,
         {crumb}
         {face}
         <NameIn id={agent.id} className="bar-title" text={agent.name} />
-        {facts && <span className="task-facts">{facts}</span>}
       </header>
       <header className="bar main-header">
         <PageTabs first={work.label} tab={view.tab} onPick={(tab) => shell.setView(pageOf(view.kind, agent, tab))} />

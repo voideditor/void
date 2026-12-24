@@ -102,12 +102,13 @@ export async function makeTask(s: Shell, { target }: Box, { text, files, task, s
 export const botDraftKey = (bot: Bot): string => draftKey({ projectId: bot.projectId, worktreePath: `bot:${bot.id}` });
 
 /**
- * A new session of a bot's, sent `text` from its page (its box, or Run now) and opened: with the bot's settings, off its
- * project's default branch, as those its schedules start are (main/threads.ts runBot). `title`: a run's name; none, the model's.
+ * A bot's session, made with the first message sent it from its page (its box, or Run now): with the bot's settings, off its
+ * project's default branch, as its first schedule due makes it (main/botRuns.ts). Its page is the session's from then on, so
+ * nothing's opened. `title`: when a run ran, over its message.
  */
 export function startBotSession(s: Shell, bot: Bot, { text, files = [], title = "" }: { text: string; files?: FileUIPart[]; title?: string }): void {
   const project = s.state.projects.find((p) => p.id === bot.projectId);
   const target: Target = { projectId: bot.projectId, worktreePath: null, ...(project?.git && project.defaultBranch && { baseBranch: project.defaultBranch }) };
   const input = { ...target, text, files, title, worktreeName: bot.name, visibility: "private" as const, botId: bot.id };
-  startChat(s, target, { ...input, ...(s.aiSettings && newSettings(s.aiSettings, "main")), ...settingsOf(bot) }, { draft: botDraftKey(bot) });
+  startChat(s, target, { ...input, ...(s.aiSettings && newSettings(s.aiSettings, "main")), ...settingsOf(bot) }, { stay: true, draft: botDraftKey(bot) });
 }

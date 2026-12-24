@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 import type { ProjectAgent, ProjectAgentKind } from "../shared/projectAgents";
 import { api } from "./api";
 import { useShown } from "./kept";
@@ -26,14 +26,19 @@ interface SetupProps {
   pickers: ReactNode;
 }
 
+/** What it does, typed on the page itself (no box), as tall as it is; `type` and `leave`, useInstructions'. */
+export function InstructionsField({ type, leave, ...field }: Pick<ComponentProps<"textarea">, "ref" | "placeholder" | "autoFocus" | "onFocus"> & ReturnType<typeof useInstructions>) {
+  return <textarea {...field} className="agent-instructions" aria-label="Instructions" spellCheck={false} onChange={(e) => type(e.target.value)} onBlur={leave} />;
+}
+
 /**
- * What a bot or a PR reviewer does (docs/design.md, A bot, Setup), as Linear's issue page is (the user's call, Dec 19: "redo
+ * What a PR reviewer does (docs/design.md, PR reviewers, Setup), as Linear's issue page is (the user's call, Dec 19: "redo
  * the instructions page in a minimalistic descriptions and ui way"): its name as the page's title, its instructions right
  * under it, typed in at once and saved as they're typed; then what triggers it; at the very bottom its model.
  */
 export function ProjectAgentSetup({ kind, agent, placeholder, children, pickers }: SetupProps) {
   const box = useRef<HTMLTextAreaElement>(null);
-  const { value, type, leave } = useInstructions(kind, agent, box);
+  const field = useInstructions(kind, agent, box);
   // Pressed on the page's empty room: typing in its instructions, at their end, as a page's editor does (Linear's, Notes).
   const typeAtEnd = (e: MouseEvent<HTMLDivElement>) => {
     const field = box.current;
@@ -45,8 +50,8 @@ export function ProjectAgentSetup({ kind, agent, placeholder, children, pickers 
   return (
     <div className="agent-setup" onMouseDown={typeAtEnd}>
       <Name kind={kind} agent={agent} />
-      <textarea ref={box} className="agent-instructions" aria-label="Instructions" placeholder={placeholder} value={value} spellCheck={false} autoFocus={!agent.instructions} onChange={(e) => type(e.target.value)} onBlur={leave} />
-      {children(value)}
+      <InstructionsField ref={box} {...field} placeholder={placeholder} autoFocus={!agent.instructions} />
+      {children(field.value)}
       <div className="agent-setup-foot">{pickers}</div>
     </div>
   );
@@ -67,7 +72,7 @@ export function ProjectAgentModel({ kind, agent, onOpenSettings }: { kind: Proje
  * saves), saved once typing rests, the box is left, or the page is; left, its own again, so a change made elsewhere shows. Its
  * tab or page left, one still called New bot (or New PR reviewer) is named by them (main/projectAgentHandlers.ts).
  */
-function useInstructions(kind: ProjectAgentKind, { id, instructions: saved }: ProjectAgent, box: { current: HTMLTextAreaElement | null }) {
+export function useInstructions(kind: ProjectAgentKind, { id, instructions: saved }: ProjectAgent, box: { current: HTMLTextAreaElement | null }) {
   const [typed, setTyped] = useState<string | null>(null);
   const pending = useRef<string | null>(null);
   const timer = useRef<number | undefined>(undefined);

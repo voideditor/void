@@ -9,8 +9,8 @@ import type { View } from "./shell";
 import { Avatar } from "./ui/Avatar";
 import { EmptyState } from "./ui/EmptyState";
 
-/** The rows of `projects`' sessions, and what's read for them, as their board has them: a person's and a bot's page's. */
-export function usePageRows(state: AppState, projects: Project[]) {
+/** The rows of `projects`' sessions, and what's read for them, as their board has them. */
+function usePageRows(state: AppState, projects: Project[]) {
   const board = useMemo(() => boardState(state), [state]);
   const { statuses, prs } = useBoardStatuses(board, projects, projects.length === 1 ? STATUS_EVERY : false);
   const rows = useMemo(() => rowsOf(board, projects.length === 1 ? "project" : "all", projects, { statuses, prs }), [board, projects, statuses, prs]);

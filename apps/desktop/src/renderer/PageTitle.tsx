@@ -37,13 +37,16 @@ export function Crumb({ shell: { back, allBoard, goBack } }: { shell: Shell }) {
 }
 
 /** A local session's title also names its agents' tabs as a group. */
-export function SessionTitle({ task }: { task: ThreadInfo }) {
+export const SessionTitle = ({ task }: { task: ThreadInfo }) => <EditableTitle id={task.id} text={task.title} label="Session name" onRename={(title) => renameThread(task.id, title)} />;
+
+/** A page's title, typed over where it shows, double-clicked: a session's, or a bot's. */
+export function EditableTitle({ id, text, label, onRename }: { id: string; text: string; label: string; onRename: (name: string) => void }) {
   const [editing, setEditing] = useState(false);
-  if (!editing) return <NameIn id={task.id} className="bar-title session-title" text={task.title} onDoubleClick={() => setEditing(true)} />;
+  if (!editing) return <NameIn id={id} className="bar-title session-title" text={text} onDoubleClick={() => setEditing(true)} />;
   return (
-    <NameInput className="bar-title session-rename" label="Session name" value={task.title} onDone={(title) => {
+    <NameInput className="bar-title session-rename" label={label} value={text} onDone={(name) => {
       setEditing(false);
-      renameThread(task.id, title);
+      if (name) onRename(name);
     }} />
   );
 }

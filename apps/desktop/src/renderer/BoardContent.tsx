@@ -77,17 +77,18 @@ function contentOf(state: AppState, projects: Project[], rows: Row[], pins: read
 
 type Content = ReturnType<typeof contentOf>;
 
-/** The section with the row, bot or PR reviewer `key`: its card's or its row's, before Pinned's. */
-function sectionWith({ reviewers, bots }: Content, key: string): SectionId {
+/** The section with `key`: a PR reviewer's row, a session's pinned, or the card of the bot, or the person, whose it is. */
+function sectionWith({ reviewers, bots, pinned }: Content, key: string): SectionId {
   if (reviewers.some((r) => r.id === key)) return "reviewers";
+  if (pinned.some((r) => r.key === key)) return "pinned";
   return bots.some(({ bot, rows }) => bot.id === key || rows.some((r) => r.key === key)) ? "bots" : "people";
 }
 
 /** Everything on a board, by its section (useOpenAdded). */
 const itemsOf = ({ reviewers, people, bots, pinned }: Content): { key: string; section: SectionId; synced: boolean }[] => [
   ...reviewers.map((r) => ({ key: r.id, section: "reviewers" as const, synced: false })),
-  ...people.flatMap((p) => p.rows.map((r) => ({ key: r.key, section: "people" as const, synced: r.kind === "remote" }))),
-  ...bots.flatMap(({ bot, rows }) => [bot.id, ...rows.map((r) => r.key)].map((key) => ({ key, section: "bots" as const, synced: false }))),
+  ...people.map((p) => ({ key: personKey(p), section: "people" as const, synced: !p.own })),
+  ...bots.map(({ bot }) => ({ key: bot.id, section: "bots" as const, synced: false })),
   ...pinned.map((r) => ({ key: `pinned ${r.key}`, section: "pinned" as const, synced: false })),
 ];
 
@@ -103,9 +104,9 @@ interface BoardContentProps {
 }
 
 /**
- * What's on a board, top to bottom (the user's spec, Dec 24): its PR reviewers, a row each; a card for each person, with their
- * latest sessions; a card for each bot, with its own; then the sessions pinned to it. Each section folds; PR Reviewers and Bots
- * are there with none in them, where one can be made, so the first has a place to be made from.
+ * What's on a board, top to bottom (the user's spec, Dec 24): its PR reviewers, a row each; a card for each person, then for
+ * each bot; then the sessions pinned to it. Each section folds; PR Reviewers and Bots are there with none in them, where one
+ * can be made, so the first has a place to be made from.
  */
 export function BoardContent({ state, scope, scopeKey, projects, rows, actions, drawer }: BoardContentProps) {
   const pins = usePins();
@@ -114,9 +115,9 @@ export function BoardContent({ state, scope, scopeKey, projects, rows, actions, 
   const [folded, setFolded] = useState<ReadonlySet<SectionId>>(() => new Set());
   const open = (id: SectionId) => setFolded((was) => new Set([...was].filter((g) => g !== id)));
   const toggle = (id: SectionId) => (folded.has(id) ? open(id) : setFolded(new Set([...folded, id])));
-  const must = useGoneTo((key) => open(sectionWith(content, key)));
+  const revealing = useGoneTo((key) => open(sectionWith(content, key)));
   useOpenAdded(scopeKey, itemsOf(content), open);
-  // Its cards' sessions are only to read: Pinned's alone are rows that open, get a menu and are picked.
+  // The only sessions on a board itself.
   const draw = drawer(folded.has("pinned") ? [] : pinned);
   const places = placesFor(projects, actions);
   const agentProps = useAgentProps(scope === "all" ? projects : []);
@@ -141,7 +142,7 @@ export function BoardContent({ state, scope, scopeKey, projects, rows, actions, 
         <BoardSection {...section("people")} name="People" count={people.length}>
           <div className="card-grid">
             {people.map((p) => (
-              <PersonCard key={personKey(p)} person={p} must={must} onOpen={() => actions.openPerson(personKey(p), scope === "all" ? null : (projects[0]?.id ?? null))} />
+              <PersonCard key={personKey(p)} person={p} revealing={revealing} onOpen={() => actions.openPerson(personKey(p), scope === "all" ? null : (projects[0]?.id ?? null))} />
             ))}
           </div>
         </BoardSection>
@@ -151,7 +152,7 @@ export function BoardContent({ state, scope, scopeKey, projects, rows, actions, 
           {bots.length > 0 && (
             <div className="card-grid">
               {bots.map(({ bot, rows: own }) => (
-                <BotCard key={bot.id} {...botProps(bot)} rows={own} must={must} />
+                <BotCard key={bot.id} {...botProps(bot)} rows={own} revealing={revealing} />
               ))}
             </div>
           )}

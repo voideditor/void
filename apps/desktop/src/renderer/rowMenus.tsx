@@ -1,6 +1,7 @@
 import { ArrowUpRight, UsersRound } from "lucide-react";
 import { ownsSession, type ThreadInfo, type Worktree } from "../shared/types";
 import { api } from "./api";
+import { botOf } from "./BoardSections";
 import type { BoardActions, LocalRow, MenuContext, Scope } from "./Kanban";
 import { labelMenu, labelsOf } from "./labels";
 import { revealOnBoard } from "./moved";
@@ -35,10 +36,10 @@ export function viewOnBoard(row: Row, actions: BoardActions): MenuEntry {
   return { label: "View on board", key: "v", icon: <ArrowUpRight size={14} />, run: () => revealOnBoard(row.key, () => actions.openKanban(projectOf(row))) };
 }
 
-/** Clicking a row opens the session itself; its project opened out in the sidebar as its page shows, in one frame. */
+/** Clicking a row opens the session itself; its project opened out in the sidebar as its page shows, in one frame, if it's listed there (yours, not a bot's). */
 export function openRow(row: Row, { state, actions }: MenuContext) {
   const opened = () => {
-    if (ownsRow(row, state)) openProject(projectOf(row));
+    if (ownsRow(row, state) && !botOf(state, row)) openProject(projectOf(row));
   };
   if (row.kind === "local") return actions.openChat(row.attentionId ?? row.interruptedId ?? row.chat.id, opened);
   opened();

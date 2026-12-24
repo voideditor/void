@@ -1,5 +1,5 @@
 // The built app on sample data, to click through: a team of four on two projects, their sessions, and five bots with their session
-// (one has started others, two review pull requests). Its data is scratch, its team the checks' stand-in for Void's cloud
+// (one has started agents, two review pull requests). Its data is scratch, its team the checks' stand-in for Void's cloud
 // (e2e/fakes/cloud.js), and its replies are the mock AI's: nothing real is read, sent or changed. It runs beside an installed Void.
 // Usage: pnpm --filter @void/desktop build, then node scripts/demo.js   (quit the app to end it)
 const path = require("node:path");
@@ -86,7 +86,7 @@ const BOTS = [
   },
   {
     id: TRIAGE, projectId: "shop", name: "Bug triage", autoApprove: false, model: "claude-opus-5-5",
-    instructions: "Look for new bugs in our GitHub issues. Start a session for each: find the code it’s in, reproduce it, and if the fix is small, open a pull request.\n\nIf it isn’t, write up the cause and where to look, and ask who should take it.",
+    instructions: "Look for new bugs in our GitHub issues. Start an agent for each: find the code it’s in, reproduce it, and if the fix is small, open a pull request.\n\nIf it isn’t, write up the cause and where to look, and ask who should take it.",
     triggers: [{ id: randomUUID(), kind: "schedule", schedule: hourly, message: "", nextAt: Date.now() + DAY }],
   },
   {
@@ -114,8 +114,8 @@ const SESSIONS = [
     [morning(0), "Summarize what happened since yesterday.", "**Shipped:** nothing merged since yesterday.\n\n**Waiting on review:**\n- Order history page (#40), on Sam. Code quality found a repeated date helper.\n- Fix the sitemap (#41), on you.\n\n**Stuck:** the rate limit (#38) has waited two days. Security found that its new endpoint has no auth check."],
   ]],
   [TRIAGE, "bug-triage", null, [
-    [hour(25), FOLLOW, "One new issue: order emails are sent twice when a payment is retried. I started a session to fix it."],
-    [hour(1), FOLLOW, "Two new issues, and I started a session for each: the wrong tax for Oregon, and checkout spinning on Safari."],
+    [hour(25), FOLLOW, "One new issue: order emails are sent twice when a payment is retried. I started an agent to fix it."],
+    [hour(1), FOLLOW, "Two new issues, and I started an agent for each: the wrong tax for Oregon, and checkout spinning on Safari."],
     [hour(0), FOLLOW, "No new issues. Checkout spins on Safari is reproduced and being fixed. Wrong tax for Oregon needs an answer from you."],
   ]],
   [DEPS, "dependency-updates", null, [
@@ -133,7 +133,7 @@ const SESSIONS = [
     [hour(0), FOLLOW, "Reviewed #41, Fix the sitemap. It passes."],
   ]],
 ];
-/** The other sessions Bug triage has started: [title, when, its branch, how it ended]. */
+/** The agents Bug triage has started, its session's tabs: [title, when, its branch, how it ended]. */
 const STARTED = [
   ["Checkout spins on Safari", hour(1) + 2 * MINUTE, "checkout-safari", "working"],
   ["Wrong tax for Oregon", hour(1) + MINUTE, "oregon-tax", "asking"],
@@ -214,7 +214,8 @@ async function seed(work) {
     for (const [title, started, on, ended] of STARTED) {
       const own = treeAt(on);
       branches[own.worktreePath] = place.worktreePath;
-      thread(title, started, ended, { role: "agent", parentId: chat, visibility: "private", ...own });
+      // On its bot's Permissions, as it starts with; the one at work given Full access since, so its command runs (launch).
+      thread(title, started, ended, { role: "agent", parentId: chat, visibility: "private", autoApprove: ended === "working", ...own });
     }
   }
 

@@ -75,13 +75,14 @@ export function Crumb({ shell }: { shell: Shell }) {
 }
 
 /**
- * A session's page's title: its name, whichever of its tabs shows; one of yours, typed over. A bot's are each a row on its
- * page, those its own has started too: the one shown's name.
+ * A session's page's title: its name, whichever of its tabs shows; one of yours, typed over. A bot's, opened from its page, says
+ * Session: it's the only one, and its name is its bot's, said just before it.
  */
-export function ChatTitle({ shell: { state, thread, agentThread, taskRoot } }: { shell: Shell }) {
-  const session = taskRoot?.botId ? thread : taskRoot;
-  if (session && ownsSession(session, state.accountId)) return <EditableTitle key={session.id} id={session.id} text={session.title} label="Session name" onRename={(title) => renameThread(session.id, title)} />;
-  const { id = "", title = "New session" } = session ?? agentThread ?? {};
+export function ChatTitle({ shell }: { shell: Shell }) {
+  const { state, agentThread, taskRoot } = shell;
+  if (openedFrom(shell)?.page.kind === "bot") return <span className="bar-title">Session</span>;
+  if (taskRoot && ownsSession(taskRoot, state.accountId)) return <EditableTitle key={taskRoot.id} id={taskRoot.id} text={taskRoot.title} label="Session name" onRename={(title) => renameThread(taskRoot.id, title)} />;
+  const { id = "", title = "New session" } = taskRoot ?? agentThread ?? {};
   return <NameIn id={id} className="bar-title" text={title} />;
 }
 

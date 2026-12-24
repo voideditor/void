@@ -97,13 +97,6 @@ function localRow(state: AppState, projects: Project[], statuses: Statuses, { ch
   return { kind: "local", ...task, chat, worktreePath, status, group: boardGroupOf(status, chat), key: chat.id, title: chat.title, shared, label: labelOf(state, chat), place: null, history };
 }
 
-/** A bot's sessions (docs/design.md, A bot), its own and the agents that one has started: each a row of its own, saying only what its own chat does. */
-export function chatRows(state: AppState, statuses: Statuses, chats: ThreadInfo[]): LocalRow[] {
-  const busy = busyOf(state, chats);
-  // In no project's worktrees, a chat's pull requests are its own branch's alone.
-  return chats.map((chat) => localRow(state, [], statuses, taskOf(state, statuses, busy, { chats: [chat], worktreePath: chat.worktreePath })));
-}
-
 /** `statuses`, each worktree's; `prs`, GitHub's pull requests by their URL, a teammate's task's own among them (useTeammatePrs). */
 export function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[], { statuses, prs }: { statuses: Statuses; prs: ReadonlyMap<string, PullRequestSummary> }): Row[] {
   const placeOf = (projectId: string | null) => (scope === "all" ? (projects.find((p) => p.id === projectId)?.name ?? null) : null);

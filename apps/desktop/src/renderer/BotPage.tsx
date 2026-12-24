@@ -1,22 +1,21 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { sessionOf } from "../shared/bots";
-import type { Bot } from "../shared/types";
+import type { AppState, Bot, ThreadInfo } from "../shared/types";
 import { BotOnboard } from "./BotOnboard";
 import { BotInstructions, BotModel } from "./BotSetup";
 import { useOpenIn } from "./fileMenu";
 import { Find } from "./find/FindBar";
 import { KeptPlace, KeptViews, useKept } from "./kept";
-import { chatRows, useBoardStatuses, type LocalRow, type MenuContext } from "./Kanban";
+import { boardState, rowsOf, useBoardStatuses, type MenuContext } from "./Kanban";
 import { labelsOf, setLabel } from "./labels";
 import { EditableTitle } from "./PageTitle";
 import { PermissionPicker } from "./PermissionPicker";
 import { changeBot, renameThread, STATUS_EVERY } from "./queries";
-import type { MenuEntry } from "./RightClickMenu";
-import { menuOf, renameMenu, rowDetails } from "./rowMenus";
+import { menuOf, openRow, rowDetails } from "./rowMenus";
+import { taskChats } from "./seen";
 import type { Shell } from "./shell";
 import type { ShellActions } from "./shellActions";
 import { TaskRow } from "./TaskRow";
-import { sessionTabsOf } from "./taskTabs";
 import { Triggers } from "./Triggers";
 import { BotAvatar } from "./ui/Avatar";
 
@@ -60,7 +59,7 @@ function BotPage({ shell, actions, bot, crumb }: Page & { crumb: ReactNode }) {
         <div className="kanban-tasks session-list">
           <BotInstructions bot={bot} />
           <Triggers bot={bot} />
-          <Sessions shell={shell} actions={actions} bot={bot} />
+          <Session shell={shell} actions={actions} bot={bot} />
         </div>
         <div className="bot-instructions-foot">
           <BotModel bot={bot} onOpenSettings={actions.openApiKeys} />
@@ -86,42 +85,40 @@ function RunNow({ bot, onRun }: { bot: Bot; onRun: ShellActions["runBot"] }) {
   );
 }
 
-/** Its session, then those that one has started, newest first; nothing till it has one. */
-function Sessions({ shell: { state }, actions, bot }: Page) {
-  const [renaming, setRenaming] = useState<string | null>(null);
+/** Which of its session's tabs waits on your answer, when its own chat doesn't: where its orange dot leads. */
+function waitingTab(state: AppState, own: ThreadInfo): string | undefined {
+  const waits = (chat: ThreadInfo) => state.requests.some((r) => r.threadId === chat.id) || (!chat.archivedAt && chat.awaiting);
+  return waits(own) ? undefined : taskChats(state, own).find(waits)?.id;
+}
+
+/** Its one session, the row a person's page would have it on, what it has started its tabs (the user's call, Dec 24: "you should maek it 1 session like this"); nothing till it has run. */
+function Session({ shell: { state }, actions, bot }: Page) {
+  const [renaming, setRenaming] = useState(false);
   const openIn = useOpenIn();
+  const board = useMemo(() => boardState(state), [state]);
   const projects = useMemo(() => state.projects.filter((p) => p.id === bot.projectId), [state.projects, bot.projectId]);
-  const { statuses } = useBoardStatuses(state, projects, STATUS_EVERY);
-  const own = sessionOf(state.threads, bot.id);
-  if (!own) return null;
-  const others = sessionTabsOf(state, own).reverse();
-  const contextOf = ({ chat }: LocalRow): MenuContext => ({ state, projects, statuses, actions, openIn, rename: () => setRenaming(chat.id) });
-  /** One it started goes with its branch, as its tab's × takes it. */
-  const otherMenu = (row: LocalRow): MenuEntry[] => {
-    const { id, title, projectId } = row.chat;
-    const branch = others.find((o) => o.chat.id === id)?.branch;
-    const remove = () => (branch && projectId ? actions.removeAgent(id, projectId, branch.path, `“${title}”`) : actions.remove(id));
-    return [...renameMenu(row.chat, contextOf(row)), "separator", { label: "Delete…", key: "d", danger: true, run: remove }];
-  };
+  const { statuses, prs } = useBoardStatuses(board, projects, STATUS_EVERY);
+  const own = sessionOf(state.threads, bot.id)?.id;
+  const row = useMemo(() => rowsOf(board, "project", projects, { statuses, prs }).find((r) => r.key === own), [board, projects, statuses, prs, own]);
+  if (row?.kind !== "local") return null;
+  const context: MenuContext = { state: board, projects, statuses, actions, openIn, rename: () => setRenaming(true) };
   return (
-    <section aria-label="Sessions">
-      <h2 className="setup-head">{others.length > 0 ? "Sessions" : "Session"}</h2>
-      {chatRows(state, statuses, [own, ...others.map((o) => o.chat)]).map((row) => (
-        <TaskRow
-          key={row.key}
-          row={row}
-          menu={row.chat === own ? menuOf(row, contextOf(row), "page") : otherMenu(row)}
-          renaming={renaming === row.key}
-          selected={false}
-          onRenamed={(title) => {
-            setRenaming(null);
-            renameThread(row.key, title);
-          }}
-          onOpen={() => actions.openChat(row.chat.id)}
-          {...rowDetails(row, { ...contextOf(row), projects: [] })}
-          relabel={row.chat === own ? { labels: labelsOf(state), onChange: (id) => setLabel([row.key], id) } : undefined}
-        />
-      ))}
+    <section aria-label="Session">
+      <h2 className="setup-head">Session</h2>
+      <TaskRow
+        key={row.key}
+        row={row}
+        menu={menuOf(row, context, "page")}
+        renaming={renaming}
+        selected={false}
+        onRenamed={(title) => {
+          setRenaming(false);
+          renameThread(row.key, title);
+        }}
+        onOpen={() => openRow({ ...row, attentionId: row.attentionId ?? waitingTab(board, row.chat) }, context)}
+        {...rowDetails(row, context)}
+        relabel={{ labels: labelsOf(state), onChange: (id) => setLabel([row.key], id) }}
+      />
     </section>
   );
 }

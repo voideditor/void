@@ -172,7 +172,7 @@ function botLines({ bot, lead }: PromptContext & Partial<Capabilities>): string[
   if (!bot) return [];
   return [
     `You are ${JSON.stringify(bot.name)}, a bot the user keeps on this project. This is your one session: each time something triggers you, its message comes here, so no one may be watching as you work, and what you did before is above. When you need an answer or permission, ask as you always would: the user sees it on your card. End each run by saying in a few lines what you did and what's left for a person.`,
-    ...(lead ? ["When something needs a session of its own (each bug you take on, say, with its own branch and pull request), start an agent for it: your page lists them under Sessions."] : []),
+    ...(lead ? ["When something needs a session of its own (each bug you take on, say, with its own branch and pull request), start an agent for it: each is a tab in this session."] : []),
     "Your instructions, from the user:",
     `<bot_instructions>\n${bot.instructions || "None yet: do what each message asks."}\n</bot_instructions>`,
   ];

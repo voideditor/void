@@ -199,7 +199,7 @@ const shooter = (app, page) => async (name) => {
 /**
  * A team's board and what's opened from it, on the demo's sample data (demo.js): the board (board-people); every project's
  * (board-all); a person's page (person); a bot's page (bot), its schedule's menu (bot-schedule, then monthly), one that's
- * started other sessions (bot-sessions), and its own (bot-session); a new bot's onboarding, a page each (new-bot-1, new-bot-2,
+ * started agents (bot-agents), and its session, on the tab of the one waiting on you (bot-session); a new bot's onboarding, a page each (new-bot-1, new-bot-2,
  * new-bot-3), the page of one started with Write my own, its triggers to add (new-bot).
  */
 async function boardScreens() {
@@ -234,10 +234,10 @@ async function boardScreens() {
   await page.keyboard.press("Escape");
   await board("shop");
   await page.locator(".kanban .card", { hasText: "Bug triage" }).click();
-  await page.locator('.bot-page:visible .task-row[data-title="Wrong tax for Oregon"]').waitFor();
+  await page.locator('.bot-page:visible .task-row[data-title="Bug triage"] [data-activity="asking"]').waitFor();
   await rest();
   await sleep(500);
-  await shot("bot-sessions");
+  await shot("bot-agents");
   await page.locator('.bot-page:visible .task-row[data-title="Bug triage"]').click();
   await page.locator(".thread").waitFor();
   await rest();

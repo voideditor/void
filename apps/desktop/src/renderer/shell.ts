@@ -58,7 +58,7 @@ interface Task {
 }
 
 /** The task a place is in: for a task's branch, its task. */
-export function taskAt(project: Project | undefined, place: Target | null): Task | null {
+function taskAt(project: Project | undefined, place: Target | null): Task | null {
   const worktreePath = place && (project?.worktrees.find((w) => w.path === place.worktreePath)?.task ?? place.worktreePath);
   return project && worktreePath ? { projectId: project.id, worktreePath, branches: project.worktrees.filter((w) => w.task === worktreePath) } : null;
 }
@@ -117,7 +117,7 @@ export interface AgentChat {
  * chats but its own, and on each of its branches, the first; those linked to its own chat (a task with no worktree's, `task`
  * none).
  */
-export function agentsOf(threads: ThreadInfo[], task: Task | null, root: ThreadInfo): AgentChat[] {
+function agentsOf(threads: ThreadInfo[], task: Task | null, root: ThreadInfo): AgentChat[] {
   const linked = threads.filter((t) => t.taskId === root.id && !t.archivedAt).map((chat) => ({ key: chat.id, branch: null, chat }));
   const inWorktree = task
     ? [
@@ -448,7 +448,7 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
    */
   const goBack = (crumb?: Scope["kind"]) => {
     const { behind } = s;
-    if (!crumb && behind) return returnToList(s.view.kind === "remote" ? s.view.taskId : (s.taskRoot?.botId ? s.thread : s.taskRoot)?.id, () => s.backTo(behind.at));
+    if (!crumb && behind) return returnToList(s.view.kind === "remote" ? s.view.taskId : s.taskRoot?.id, () => s.backTo(behind.at));
     // A person's page of every project's sessions has only All projects over it.
     const target = s.back && boardTarget(s.state.projects, s.back.id);
     if (!target && !s.allBoard) return;

@@ -5,6 +5,7 @@ import { withSkill } from "../../shared/skillCall";
 import type { Message, ModelOption, ProjectSkill, Thread } from "../../shared/types";
 import { estimate, fromLatest, type Compaction } from "../compaction";
 import { carry, compactIdle, Compactor, measuredSize } from "../compactor";
+import { takingInput } from "../replies";
 import { worktreeChanged } from "../status";
 import type { Store } from "../store";
 import { attachmentBytes, attachmentInfo } from "./attachments";
@@ -109,6 +110,8 @@ export type Steered = {
   /** An agent able to accept input at any time listens for new entries after their save. */
   onQueued?: () => void;
   undelivered: boolean;
+  /** It takes the user's messages as it goes (`takingInput`): the send-now queue goes into it, never stopping it. */
+  takesInput?: boolean;
 };
 
 /** A reply being made: its chat as it began, its model and its window, its tools' context, and its steering. */
@@ -131,6 +134,8 @@ async function steerIn(steering: Steering, reply: Steered, skills?: ProjectSkill
 
 /** The AI SDK's loop: the chat from its latest compaction, steered as its steps end, compacted as it nears the window. */
 export async function apiChunks({ thread, option, window, ctx, store, reply }: ApiTurn): Promise<Produced> {
+  // The user's messages taken in before each next step (steerIn).
+  takingInput(reply, true);
   const { experimental_createSteering, stepCountIs } = await import("ai");
   const tools = createTools(ctx, store);
   const skills = ctx.skills?.list;

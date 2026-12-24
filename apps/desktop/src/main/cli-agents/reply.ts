@@ -12,6 +12,7 @@ import { NO_IMAGE } from "../agent/stream";
 import { oneAtATime } from "../layout";
 import type { AgentModelOf, ProviderModel } from "../providers";
 import { shellEnv } from "../shellEnv";
+import { takingInput } from "../replies";
 import { worktreeChanged } from "../status";
 import type { Store } from "../store";
 import { serve, type McpContent, type Tool } from "./bridge";
@@ -137,12 +138,18 @@ function delivery({ steers, signal, skills }: Pick<AgentReply, "steers" | "signa
   });
   const steerable: NonNullable<AgentTurn["steerable"]> = (given, when) => {
     take = given;
-    if (!steers || when !== "immediate") return;
+    if (!steers) return;
+    // Its way in said: the user's messages go into it (queues.ts flushNow), never stopping it.
+    takingInput(steers, true);
+    if (when !== "immediate") return;
     steers.onQueued = () => void steer().catch((err: unknown) => console.error("Couldn't deliver queued messages", err));
     steers.onQueued(); // Include messages saved while the agent was starting.
   };
   const finish = () => {
-    if (steers) delete steers.onQueued;
+    if (steers) {
+      delete steers.onQueued;
+      takingInput(steers, false);
+    }
     take = null;
     return serialize(async () => {});
   };
@@ -185,7 +192,7 @@ async function agentReply({ agent, found, tools, write, keepPartial, steers, ski
   /** One of its own calls ended; or, its turn stopped, left to end as every call going then does, saying who stopped it (replies.ts endedAsStopped). */
   const ended = ({ id, output, error }: Extract<AgentEvent, { type: "tool-end" }>) => {
     if (!own.delete(id) || turn.signal.aborted) return;
-    write(error ? { type: "tool-output-error", toolCallId: id, errorText: output || "Failed.", dynamic: true } : { type: "tool-output-available", toolCallId: id, output, dynamic: true });
+    write(error ? { type: "tool-output-error", toolCallId: id, errorText: (typeof output === "string" && output) || "Failed.", dynamic: true } : { type: "tool-output-available", toolCallId: id, output, dynamic: true });
   };
   const emit = (event: AgentEvent) => {
     // A stopped turn says no more, whatever its agent: a line it streams as it winds down (on a call the stop ended, say) isn't

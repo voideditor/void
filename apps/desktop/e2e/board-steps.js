@@ -1,6 +1,6 @@
 // A project's board (docs/design.md, The board; Task row; State dot): its groups in order, Sessions newest written to
 // first; a task's state at its row's left (no Run; its dot alone: blue till it's seen), its history (See history: a
-// menu, newest first; opened beside its chat), its uncommitted lines; written to once its pull request merged, a task goes
+// menu, newest first; opened beside its chat), its lines since it was made; written to once its pull request merged, a task goes
 // on on a new branch off the default branch, its earlier one's pull request still its; one its agent merges, Merged in the
 // sidebar in seconds; a task opened, nothing beside it
 // till its Changes is opened, and nothing over its input box (what ships its work is its Main agent's); and Bots, its PR
@@ -21,7 +21,7 @@ const REPO = path.join(WORK, "demo");
 const HOME = path.join(WORK, "home");
 const READY = path.join(HOME, ".void", "worktrees", "demo", "ready");
 const IN_PR = path.join(HOME, ".void", "worktrees", "demo", "in-pr");
-// An agent's branch of the task in a pull request: its lines not committed count in its task's row.
+// An agent's branch of the task in a pull request: its lines since it was made count in its task's row.
 const IN_PR_AGENT = path.join(HOME, ".void", "worktrees", "demo", "in-pr-agent");
 // A task whose pull request merged: written to, it goes on on a new branch.
 const MERGED = path.join(HOME, ".void", "worktrees", "demo", "merged");
@@ -186,31 +186,34 @@ const reviewers = () => {
   );
 
   // ---- a started task's state: its dot alone (no group icon: the sidebar's rows' way), blue while its agents finished
-  // since it was last shown (--dot-new's hue shift: the user's call, Dec 21), 8 across (Claude's), under its heading's name:
-  // its middle 7 in from where the name starts, its 14 the usual 8 before its title (the user's call, Dec 22: "too much space
-  // between leftmost icon and name of session can u reduce?"; 13 before it from Dec 19); no state icon by the title
+  // since it was last shown (--dot-new, flat: the user's call, Dec 23, "colors shouldnt be gradient just simple color"), 8
+  // across (Claude's), at its row's right end (the user's call, Dec 23): in its status's middle, 12 from the row's end; its title
+  // under its heading's name (the user's call, Dec 23: "text should naturally align from dropdown container to subitems"); no
+  // state icon by the title
   const states = { receipt: await statusOf("Add the receipt"), totals: await statusOf("Fix the totals") };
   const under = await row("Add the receipt").evaluate((r) => {
     const mine = r.querySelector(".task-state .activity-dot");
     const dot = mine.getBoundingClientRect();
+    const slot = r.querySelector(".task-state").getBoundingClientRect();
     const [title, name] = [r.querySelector(".task-title .label").getBoundingClientRect(), r.closest(".kanban-group").querySelector(".kanban-heading .label").getBoundingClientRect()];
     const probe = document.createElement("span");
-    probe.style.backgroundImage = "var(--dot-new)";
+    probe.style.backgroundColor = "var(--dot-new)";
     document.body.append(probe);
-    const blue = getComputedStyle(probe).backgroundImage;
+    const blue = getComputedStyle(probe).backgroundColor;
     probe.remove();
     return {
       // True, or how far its middle is from there.
-      centered: Math.abs(name.left + 7 - (dot.left + dot.width / 2)) <= 0.5 || +(dot.left + dot.width / 2 - (name.left + 7)).toFixed(2),
+      centered: Math.abs(slot.left + slot.width / 2 - (dot.left + dot.width / 2)) <= 0.5 || +(dot.left + dot.width / 2 - (slot.left + slot.width / 2)).toFixed(2),
+      end: Math.round(r.getBoundingClientRect().right - slot.right),
       alone: r.querySelectorAll(".task-state > :not(.row-buttons)").length === 1 && !r.querySelector(".task-state > :not(.row-buttons) svg"),
       size: Math.round(dot.width),
       titleIn: Math.round(title.left - name.left),
-      blue: blue !== "none" && getComputedStyle(mine).backgroundImage === blue,
+      blue: blue !== "rgba(0, 0, 0, 0)" && getComputedStyle(mine).backgroundColor === blue && getComputedStyle(mine).backgroundImage === "none",
     };
   });
   check(
-    states.receipt.dot === "new" && states.totals.dot === null && states.receipt.icons === 0 && states.totals.icons === 0 && same(under, { centered: true, alone: true, size: 8, titleIn: 22, blue: true }),
-    "an unseen task has a blue dot 8 across under the heading's name (its middle 7 in, its 14 the usual 8 before the title). A seen task has no activity dot. Neither has a state icon by its title",
+    states.receipt.dot === "new" && states.totals.dot === null && states.receipt.icons === 0 && states.totals.icons === 0 && same(under, { centered: true, end: 12, alone: true, size: 8, titleIn: 0, blue: true }),
+    "an unseen task has a flat blue dot 8 across at its row's right end (in its status's middle, 12 from the end), its title under the heading's name. A seen task has no activity dot. Neither has a state icon by its title",
     { states, under },
   );
 
@@ -225,9 +228,9 @@ const reviewers = () => {
   // ---- A push after opening a PR wins until a newer event, such as a merge, takes its place.
   const prs = { totals: await prsOf("Fix the totals"), login: await prsOf("Ship the login"), receipt: await prsOf("Add the receipt"), hand: await row("Fix the totals").locator(".row-pr").evaluate((b) => getComputedStyle(b).cursor) };
   check(
-    prs.totals.label === "See history" && prs.totals.words === "" && prs.totals.icon?.includes("lucide-git-commit-horizontal") &&
+    prs.totals.label === "See history" && prs.totals.words === "" && prs.totals.icon?.includes("lucide-push") &&
       prs.login.label === "See history" && prs.login.words === "" && /\bmerged\b/.test(prs.login.icon ?? "") && prs.receipt.label === null && prs.hand === "pointer",
-    "history shows the horizontal commit icon for a push after a PR opens, and a merge icon for a subsequent merge",
+    "history shows a push's icon (no arrow) for a push after a PR opens, and a merge icon for a subsequent merge",
     prs,
   );
   const slots = await page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => {
@@ -243,7 +246,9 @@ const reviewers = () => {
   check(slots.every((s) => s.x === slots[0].x && s.width === 24 && s.centered && s.gap === 8), "history stays in one column after the title and counts, including on rows with no history", slots);
   // Just me in the who column, where a face would be (the user's call, Dec 19: "the justme move to the who or justme").
   const justMe = (title) => row(title).locator(":scope > .task-person > .task-share-icon").count();
-  check((await row("Add the receipt").locator(".task-title > .label:only-child").count()) === 1 && (await justMe("Add the receipt")) === 1, "without history or changes a private task's title contains only its name; Just me in its who column");
+  // Its work since it was made is its commit's one line (docs/design.md, Line counts).
+  const receiptTitle = await row("Add the receipt").locator(".task-title").evaluate((t) => [...t.children].map((c) => (c.matches(".line-counts") ? c.textContent : c.className)));
+  check(same(receiptTitle, ["label", "+1−0"]) && (await justMe("Add the receipt")) === 1, "without history a private task's title is its name, then its lines since it was made (its commit's +1); Just me in its who column", receiptTitle);
   check((await row("Fix the totals").locator(".task-title > .line-counts:last-child").count()) === 1 && (await justMe("Fix the totals")) === 1, "on a private task with changes, the counts end its title; Just me in its who column");
   // Pointed at, no tooltip (its name, See history, for screen readers alone), and never a background, pointed at or its menu
   // open (the user's calls, Dec 21: "the bg on hover for PR/merge history column is bad remove"; Dec 22: "no bg on hover or
@@ -267,15 +272,15 @@ const reviewers = () => {
   const counts = row("Fix the totals").locator(".task-title > .line-counts");
   const inPrWork = await counts.evaluate((el) => ({ text: el.textContent, label: el.getAttribute("aria-label") }));
   check(
-    inPrWork.text === "+3−0" && inPrWork.label === "Changes: 3 lines added, 0 removed",
-    "line counts show the larger of the Main agent's uncommitted changes (+3) and its agents' total (+2)",
+    inPrWork.text === "+4−0" && inPrWork.label === "Changes: 4 lines added, 0 removed",
+    "line counts show the larger of the Main agent's work since it was made (+4: its commit's line, 3 not committed) and its agents' added up (+2)",
     inPrWork,
   );
   await counts.hover();
   await sleep(900);
   const countsTip = await page.getByRole("tooltip").count();
   await page.mouse.move(0, 0);
-  check(countsTip === 0, "pointed at, +3 −0 has no tooltip (it says what it is)", countsTip);
+  check(countsTip === 0, "pointed at, +4 −0 has no tooltip (it says what it is)", countsTip);
   check((await page.locator('.kanban button[aria-label="Start"], .kanban .task-step, .kanban .pr-step').count()) === 0, "no next step's Start, no next step's column anywhere");
 
   // The same counts and history in the sidebar. Even an owned session keeps the last slot free for ⋯.
@@ -344,6 +349,9 @@ const reviewers = () => {
   // Its layout's written once the branch is made: waited for.
   const kept = await until(() => layout().pastBranches?.[MERGED] ?? null, 5000);
   const base = git(REPO, "rev-parse", "main") === git(MERGED, "merge-base", "HEAD", "main");
+  // Its work starts over on it: off main, at main's commit (what went along, Remember me, still its).
+  const fork = await until(() => layout().forks?.[MERGED] ?? null, 5000);
+  check(same(fork, { branch: "main", at: git(REPO, "rev-parse", "main") }), "going on, its work starts over, off main at its commit", fork);
   await page.locator(".page-title .crumb").click();
   await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
   const still = await until(async () => (await prsOf("Ship the login")).label === "See history", 8000);
@@ -376,8 +384,8 @@ const reviewers = () => {
   await page.locator(".page-title .crumb").click();
   await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
 
-  // ---- each of a task's tabs says what its worktree hasn't committed yet at its end (the Main agent's: its 3 lines, its
-  // commit not counted; Agent 1's: its 2). The × fades over the right end without moving the tab.
+  // ---- each of a task's tabs says its worktree's lines since it was made at its end (the Main agent's: its commit's line
+  // and its 3 not committed; Agent 1's: its 2, not its task's). The × fades over the right end without moving the tab.
   await row("Fix the totals").click();
   // Its Changes opened: its column's button, then Changes in its new tab.
   await page.click('.panel-toggles button[aria-label="Side panel"]');
@@ -385,7 +393,7 @@ const reviewers = () => {
   // Its totals are drawn empty till the changes are read (ChangesBar): waited for.
   const totals = await until(() => page.locator(".side .review-totals").innerText({ timeout: 5000 }).catch(() => null), 10000);
   const opened = { front: (await column()).front, totals: totals?.replace(/\s+/g, " ") };
-  check(same(opened, { front: "Changes", totals: "+3 −0" }), "Changes has only the Main agent's uncommitted lines, not its commit or Agent 1's lines", opened);
+  check(same(opened, { front: "Changes", totals: "+4 −0" }), "Changes opens on all the Main agent's lines since it was made (its commit's too), not Agent 1's", opened);
   const agentTab = page.locator(`.main-tab-item[data-place="Agent 1"]`);
   await agentTab.waitFor({ timeout: 5000 });
   await until(async () => (await page.locator(".main-tab-item .main-tab-lines").count()) === 2, 8000);
@@ -417,8 +425,8 @@ const reviewers = () => {
   const hoverWidth = (await agentTab.boundingBox()).width;
   await page.mouse.move(0, 0);
   check(
-    same(tabLines, [["Main agent", "+3", "−0"], ["Agent 1", "+2", "−0"]]) && sideBySide && hovered && Math.abs(hoverWidth - restWidth) < 0.5,
-    "each tab shows its uncommitted counts at 11px and fades their end under the × without changing width",
+    same(tabLines, [["Main agent", "+4", "−0"], ["Agent 1", "+2", "−0"]]) && sideBySide && hovered && Math.abs(hoverWidth - restWidth) < 0.5,
+    "each tab shows its lines since it was made at 11px and fades their end under the × without changing width",
     { tabLines, sideBySide, hovered, restWidth, hoverWidth },
   );
   // The part of the counts clear of the × picks the tab, as its words do.
@@ -511,7 +519,7 @@ const reviewers = () => {
       return group && {
         // Its heading's none; a bot's row its robot.
         headingIcon: !!group.querySelector(".kanban-heading .state-icon"),
-        icon: group.querySelector(".bot-row .task-state svg")?.getAttribute("class") ?? null,
+        icon: group.querySelector(".bot-row .task-lead svg")?.getAttribute("class") ?? null,
         count: group.querySelector(".kanban-count")?.textContent ?? null,
         // Its own, not its rows' (a bot's ⋯): its +.
         buttons: [...group.querySelectorAll("button:not(.kanban-heading)")].filter((b) => !b.closest(".list-item")).map((b) => b.getAttribute("aria-label")),
@@ -561,7 +569,7 @@ const reviewers = () => {
     };
   });
   check(
-    made?.runs?.kind === "local" && made.instructions.length > 0 && itsPage === "Bot: Tests" && same(bot, { name: "Tests", shared: "Shared with team", columns: ["task-state", "task-title", "task-time", "row-buttons task-more"], where: null, person: false, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
+    made?.runs?.kind === "local" && made.instructions.length > 0 && itsPage === "Bot: Tests" && same(bot, { name: "Tests", shared: "Shared with team", columns: ["task-lead", "task-title", "task-time", "row-buttons task-more"], where: null, person: false, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
     "an example started: a local review bot of the project's, with its name and words, its page opened; back on its board, in Bots, its name alone (no Bot: on a board row), in a task's columns (no where tag: it runs here; shared, no personal owner; its ⋯ at its right end), GitHub not asked for",
     { made, itsPage, bot },
   );

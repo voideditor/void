@@ -249,6 +249,15 @@ export async function capture(tab: Tab): Promise<NativeImage> {
   return image;
 }
 
+/**
+ * A tab's page ready for an agent's mouse and keys: drawn, if it's out of sight. Till a page's first frame Chromium drops presses,
+ * keys and the wheel, though it says they were given (an agent was told it clicked, and nothing had happened), and a move of the
+ * mouse takes it 5 s.
+ */
+export async function drawn(tab: Tab): Promise<void> {
+  if (!tab.view.getVisible()) await capture(tab);
+}
+
 let sweeping: NodeJS.Timeout | null = null;
 /** Every so often while tabs are open: the pages out of sight and unused IDLE_MS let go. */
 function letGoLater(): void {

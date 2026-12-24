@@ -167,7 +167,9 @@ const answer = (stdin) => {
       fs.writeFileSync(process.env.FAKE_GH_POSTED, JSON.stringify({ route, body: JSON.parse(stdin) }));
       return process.stdout.write("{}");
     }
-    const number = /pulls\\/(\\d+)\\/comments/.exec(route)[1];
+    // GitHub's answer once agents have spent the hour's REST requests (Dec 24): a pull request's page needs none of them.
+    if (!args.includes("graphql")) fail("gh: API rate limit exceeded for user ID 1. If you reach out to GitHub Support for help, please include the request ID 1. (HTTP 403)");
+    const number = args.find((a) => a.startsWith("number=")).slice("number=".length);
     return process.stdout.write(data.prs[number].lines.map((l) => JSON.stringify(l)).join("\\n"));
   }
   fail("unknown command: " + args.join(" "));
@@ -605,13 +607,11 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await page.locator(".side-tabs .side-tab", { hasText: "Changes" }).locator(".side-tab-main").click();
   await until(async () => (await shownSideTab()) === "Changes");
   check(
-    JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR 7", "CI"]) && (await shownSideTab()) === "Changes" && (await page.locator('.side-body .review-bar button[aria-label="Changes shown"] .pill-label').innerText()) === "Uncommitted",
-    "clicking a tab shows it: Changes again, what's changed since the latest commit shown",
+    JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR 7", "CI"]) && (await shownSideTab()) === "Changes" && (await page.locator('.side-body .review-bar button[aria-label="Changes shown"] .pill-label').innerText()) === "All changes",
+    "clicking a tab shows it: Changes again, all of the branch's since it was made shown",
     await sideTabs(),
   );
-  // Changes' lines take no comment: pointed at, no + (Add a comment). All changes, the branch's (none's uncommitted).
-  await page.locator('.side .review-bar button[aria-label="Changes shown"]').click();
-  await page.locator(".menu .menu-item", { hasText: "All changes" }).click();
+  // Changes' lines take no comment: pointed at, no + (Add a comment). All changes, the branch's (none's uncommitted), shown.
   const changedLine = page.locator(".side .review .changes tr.diff-line").first();
   await changedLine.locator("td.diff-code").hover();
   check(

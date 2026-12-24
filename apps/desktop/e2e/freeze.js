@@ -377,7 +377,8 @@ const far = (turnEdits, share) => {
   const logged = async (where) => {
     const file = path.join(DATA, "freezes.jsonl");
     for (let i = 0; i < 40; i++) {
-      const lines = fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim().split("\n").map((line) => JSON.parse(line)) : [];
+      // Its whole lines: read just as the app makes it, it's there with none yet.
+      const lines = fs.existsSync(file) ? fs.readFileSync(file, "utf8").split("\n").slice(0, -1).map((line) => JSON.parse(line)) : [];
       const line = lines.findLast((l) => l.where === where && l.ms >= 500);
       if (line) return line;
       await sleep(100);

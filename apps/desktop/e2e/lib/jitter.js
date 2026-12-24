@@ -186,10 +186,15 @@ async function sweep(part, names, only = []) {
     });
   });
 
-  // The checkout has changes. Keep watching the new tab until Git has counted them on its branch, before hovering its end.
-  // Its two stops (its tab and chat; its branch made, the box's its own) however short: a fast Mac counts within 50ms.
+  // The checkout has changes, copied into a new agent's branch but not its work, so its tab says no lines (docs/design.md,
+  // Line counts). Keep watching the new tab till its branch is made (the box's its own: its Branch no longer the checkout's,
+  // checkout-flow), before hovering its end. Its two stops (its tab and chat; its branch made) however short.
   const newAgent = {
-    wait: () => page.locator('.main-tab-item.selected:has([data-view^="agent:"]) .main-tab-lines').waitFor({ timeout: 30000 }),
+    wait: () => page.waitForFunction(() => {
+      const shown = document.querySelector('.main-tab-item.selected:has([data-view^="agent:"])');
+      const branch = [...document.querySelectorAll('.thread-composer button[aria-label="Branch"]')].find((b) => b.checkVisibility());
+      return !!shown && !!branch && branch.textContent.trim() !== "checkout-flow";
+    }, null, { timeout: 30000 }),
     stops: 2,
     minStop: 0,
   };
@@ -358,9 +363,9 @@ async function sweep(part, names, only = []) {
     await watched("⌘G: on to the next match", () => shortcut("G", "meta"));
     await watched("⇧⌘G: back to the one before", () => shortcut("G", "meta", "shift"));
     await watched("Escape: the find bar closes", () => page.keyboard.press("Escape"));
-    // Watched till its branch is made (half a second or so): its tab and chat whole at once, its tab's lines none till its
-    // branch is made and its status read (taskTabs.ts), then there (a stop for each), its column as it was.
-    await watched("⌘T: a new agent, its tab and chat, then its tab's lines once its branch is read", () => shortcut("T", "meta").then(newAgent.wait), { stops: newAgent.stops, minStop: newAgent.minStop });
+    // Watched till its branch is made (half a second or so): its tab and chat whole at once, then its branch made, the box's
+    // its own (a stop for each), no lines on its tab (what it was copied with isn't its: taskTabs.ts), its column as it was.
+    await watched("⌘T: a new agent, its tab and chat, then its branch made", () => shortcut("T", "meta").then(newAgent.wait), { stops: newAgent.stops, minStop: newAgent.minStop });
     // As the tab in front's × does: the new agent's, asking first; Escape keeps it.
     await watched("⌘W: the tab in front's ×, its asking first", () => shortcut("W", "meta"));
     await watched("Escape: the tab's kept", () => page.keyboard.press("Escape"));

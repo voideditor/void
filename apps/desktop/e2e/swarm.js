@@ -95,6 +95,11 @@ const branches = () => {
   const file = path.join(DATA, "sidebar.json");
   return (fs.existsSync(file) && JSON.parse(fs.readFileSync(file, "utf8")).branches) || {};
 };
+/** Where each worktree's work starts (`layout.forks`, docs/design.md, Line counts). */
+const forks = () => {
+  const file = path.join(DATA, "sidebar.json");
+  return (fs.existsSync(file) && JSON.parse(fs.readFileSync(file, "utf8")).forks) || {};
+};
 const head = (dir) => execFileSync("git", ["rev-parse", "HEAD"], { cwd: dir, env, encoding: "utf8" }).trim();
 const status = (dir) => execFileSync("git", ["status", "--porcelain"], { cwd: dir, env, encoding: "utf8" });
 
@@ -193,9 +198,19 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
     agent && { agent: status(agent.worktreePath), task: status(TASK) },
   );
   check(same(await tabs(), ["Main agent", "Agent 1"]) && (await shownTab()) === "Agent 1", "once it's made, its tab as it was, still shown", await tabs());
-  const linesRead = await until(async () => (await page.locator(`.main-header .main-tab-item[data-place="Agent 1"]`).locator(".main-tab-lines").count()) === 1, 15000);
+  // Its work starts where it was made (docs/design.md, Line counts): off the task's branch at its commit, its files as they
+  // were copied (the task's not committed, not its work), so it has no lines yet and its tab says none. Kept with its mark.
+  const fork = await until(() => (agent && forks()[agent.worktreePath]) || null, 15000);
+  const agentStatus = await until(() => page.evaluate(async (dir) => (await window.api.getStatus("p-demo"))[dir] ?? null, agent?.worktreePath ?? ""), 15000);
   const floatSeen = await page.evaluate(() => (window.__floatWatch.disconnect(), window.__floatSeen));
-  check(linesRead && floatSeen.commits > 0 && floatSeen.floating === 0, "nothing over its input box throughout, till its branch's status is read (its tab's lines)", { linesRead, ...floatSeen });
+  check(!!agentStatus && floatSeen.commits > 0 && floatSeen.floating === 0, "nothing over its input box throughout, till its branch's status is read", { read: !!agentStatus, ...floatSeen });
+  await sleep(500);
+  const tabCounts = await page.locator('.main-header .main-tab-item[data-place="Agent 1"]').locator(".main-tab-lines").count();
+  check(
+    fork?.branch === "checkout" && fork.at === head(TASK) && !!fork.files && same(agentStatus?.total, { added: 0, removed: 0 }) && tabCounts === 0,
+    "a new agent's work starts where it was made: off the task's branch, at its commit, with its files as copied; no lines on its tab",
+    { fork, total: agentStatus?.total, tabCounts },
+  );
   await page.locator(".messages:not([hidden])").waitFor();
   check(agent?.messages.length === 0, "an agent added with + starts with an empty conversation");
 

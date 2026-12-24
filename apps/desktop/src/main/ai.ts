@@ -54,7 +54,7 @@ function app() {
 export function onReplyEnded(listener: (threadId: string, outcome: ReplyOutcome) => void): void {
   ended = listener;
 }
-export { isBusy, isGoing, liveReply, replyingThreads, replyStarts, stoppingThreads, type ReplyOutcome } from "./replies";
+export { isBusy, isGoing, liveReply, replyingThreads, replyStarts, steeringThreads, stoppingThreads, type ReplyOutcome } from "./replies";
 
 /** A model ID a chat can keep; whether it's offered is up to its provider, so a reply checks, and falls back to the default. */
 export const isModel = (id: unknown): id is string => typeof id === "string" && id.length > 0 && id.length < 300;

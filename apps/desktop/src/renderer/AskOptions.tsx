@@ -1,5 +1,5 @@
 import { Checkbox, RadioGroup } from "radix-ui";
-import { useEffect, useRef, type MouseEvent as Press, type RefObject } from "react";
+import { useEffect, useRef, type MouseEvent as Press, type ReactNode, type RefObject } from "react";
 import type { Question } from "../shared/types";
 
 /** Something else, picked: no option's label (those are words), so it's never taken for one. */
@@ -14,6 +14,8 @@ interface OwnProps {
   onPick: (on: boolean) => void;
   value: string;
   onType: (text: string) => void;
+  /** What answers it, at its row's right: an answer in words alone, nothing else asked with it (its box no last row then). */
+  end?: ReactNode;
 }
 
 /**
@@ -21,12 +23,14 @@ interface OwnProps {
  * aside, where that moves the caret), it's unpicked, its words kept (the user's call, Dec 22: "something else doesnt let me
  * unselect"), as it is left with nothing in it. Enter submits the form; Shift+Enter adds a line.
  */
-function OwnAnswer({ question, picked, onPick, value, onType }: OwnProps) {
+function OwnAnswer({ question, picked, onPick, value, onType, end }: OwnProps) {
   const field = useRef<HTMLTextAreaElement>(null);
   // A question with no options to pick (ask_user_text's) is answered here alone: the answer, not something else, its number
   // none, never unpicked by a press (there's nothing else to pick).
   const alone = question.options.length === 0;
   const press = (e: Press) => {
+    // Its button's, its own.
+    if (e.target instanceof Element && e.target.closest(".asks-buttons")) return;
     const inWords = e.target === field.current;
     if (e.button !== 0 || (picked ? inWords && value : inWords)) return;
     e.preventDefault();
@@ -56,6 +60,7 @@ function OwnAnswer({ question, picked, onPick, value, onType }: OwnProps) {
           onPick(true);
         }}
       />
+      {end && <span className="asks-buttons">{end}</span>}
     </div>
   );
 }
@@ -78,6 +83,8 @@ interface OptionsProps {
   pick: (change: (was: string[]) => string[]) => void;
   typed: string;
   type: (text: string) => void;
+  /** What answers it, at its own answer's row's right (OwnProps' `end`). */
+  end?: ReactNode;
 }
 
 /**
@@ -86,7 +93,7 @@ interface OptionsProps {
  * one's picked, its row darker and nothing else ("when i click it the bg darkens no checks no fill in numbers"), nothing sent
  * till Select; clicked again, it's not. Of one answer, each picked takes the place of the one that was, Something else too.
  */
-export function Options({ question: q, chosen, pick, typed, type }: OptionsProps) {
+export function Options({ question: q, chosen, pick, typed, type, end }: OptionsProps) {
   const toggle = (label: string, on: boolean) => pick((was) => [...was.filter((l) => l !== label), ...(on ? [label] : [])]);
   /** Something else, picked or not; of one answer, picked, it's in place of the option that was. */
   const own = (on: boolean) =>
@@ -107,7 +114,7 @@ export function Options({ question: q, chosen, pick, typed, type }: OptionsProps
       </RadioGroup.Item>
     ),
   );
-  const last = <OwnAnswer question={q} picked={chosen.includes(OTHER)} onPick={own} value={typed} onType={type} />;
+  const last = <OwnAnswer question={q} picked={chosen.includes(OTHER)} onPick={own} value={typed} onType={type} end={end} />;
   return q.multiSelect ? (
     <div className="question-options" role="group" aria-label={q.question}>{rows}{last}</div>
   ) : (

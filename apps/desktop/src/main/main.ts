@@ -5,6 +5,7 @@ import path from "node:path";
 import { WIDGET_SCHEME } from "../shared/widget";
 import { firstRun, registerAccount, registerSetup } from "./account";
 import { afterRestart, agentTurnEnded, backgroundLog, stopBackground } from "./agent/agents";
+import { goOnWaiting } from "./agent/checks";
 import { terminalRan } from "./agent/reports";
 import { liveReply, onReplyEnded, registerAiIpc, replyingThreads, type ReplyOutcome } from "./ai";
 import { flushAnalytics, newInstall, registerAnalytics, track } from "./analytics";
@@ -233,6 +234,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
       if (pendingBilling) openBillingSettings();
       void resumeCutOff(store);
       goOnOnceOnline(store);
+      void goOnWaiting().catch((err: unknown) => console.error("Couldn't go on waiting for CI:", err));
     },
   };
 }

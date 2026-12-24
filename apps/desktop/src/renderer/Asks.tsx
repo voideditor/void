@@ -2,7 +2,7 @@ import type { UIMessage } from "ai";
 import clsx from "clsx";
 import { UserRound, UsersRound } from "lucide-react";
 import { RadioGroup } from "radix-ui";
-import { Suspense, useRef, useState } from "react";
+import { Suspense, useContext, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { waitingFor } from "../shared/messages";
@@ -141,6 +141,7 @@ interface QuestionsProps {
  * going round to the first, and with none left sends all that's answered. Skip passes the one shown over.
  */
 function Questions({ ask, at, onShow, onDone }: QuestionsProps) {
+  const place = useContext(AskPlace);
   const [given, setGiven] = useState<Given[]>(() => ask.questions.map(() => NOTHING));
   const [skipped, setSkipped] = useState<ReadonlySet<number>>(() => new Set());
   const question = ask.questions[at];
@@ -159,10 +160,14 @@ function Questions({ ask, at, onShow, onDone }: QuestionsProps) {
   // Answered in their own words alone (no options), it's sent.
   const done = question.options.length ? "Select" : "Send";
   const button = <button type="button" className={clsx("button asks-done", answered && "primary")} onClick={() => settle(!answered)}>{answered ? done : "Skip"}</button>;
+  // A row's all it is (words alone, nothing else asked with it: no ‹ 1 of 3 ›): its button at that row's right, not a row of its
+  // own (the user's call, Dec 23: "if its a 1 row thing skip/submit button should go at the riht of the row in that case, not a
+  // new row").
+  const inline = question.options.length === 0 && !place;
   // Enter in Something else: Select. With nothing given, nothing: only Skip skips.
   return (
-    <Shell what="Needs an answer" about={ask.about} title={question.question} onSubmit={() => answered && settle(false)} buttons={button}>
-      <Options key={at} question={question} chosen={mine.picked} pick={(to) => change((was) => ({ ...was, picked: to(was.picked) }))} typed={mine.typed} type={(typed) => change((was) => ({ ...was, typed }))} />
+    <Shell what="Needs an answer" about={ask.about} title={question.question} onSubmit={() => answered && settle(false)} buttons={inline ? undefined : button}>
+      <Options key={at} question={question} chosen={mine.picked} pick={(to) => change((was) => ({ ...was, picked: to(was.picked) }))} typed={mine.typed} type={(typed) => change((was) => ({ ...was, typed }))} end={inline ? button : undefined} />
     </Shell>
   );
 }

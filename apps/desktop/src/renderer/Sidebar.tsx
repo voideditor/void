@@ -128,20 +128,22 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; history: 
   );
 });
 
+/** Over the projects, every project's board: a line as theirs are, with no arrow (nothing's under it), New project's + at its end. */
 function ProjectsHead({ all, onAll, menu }: { all: boolean; onAll: () => void; menu: ReturnType<typeof useNewProjectMenu> }) {
   return (
     <div className="sidebar-head">
-      {/* Clicked, All projects: no tooltip, it says so itself. */}
+      {/* No tooltip: it says what it opens. */}
       <button type="button" className="sidebar-head-label" aria-pressed={all} onClick={onAll}>
-        Projects
+        All projects
       </button>
       <Dropdown
         align="end"
         entries={menu.entries}
         onOpenChange={menu.onOpenChange}
         trigger={
+          // Its box, not the button: a closed menu gives its trigger the focus, and the + would stay shown for it.
           <div>
-            <button type="button" className="icon-button small" aria-label="New project">
+            <button type="button" className="row-button" aria-label="New project">
               <Plus size={14} />
             </button>
           </div>
@@ -233,10 +235,10 @@ function ProjectEntry(props: { board: AppState; project: Project; here: boolean;
 
 /**
  * A newer version, ready to put in at once: offered only once it's downloaded and (a Mac) prepared, so a click restarts
- * straight away, never waiting on a download (the user's call, Dec 22). The first of the rows at the sidebar's bottom, a row
- * of its own, "Download latest updates" and its round button at its right, all of it putting the update in (the user's call,
- * Dec 22: "the download button outght to be above everything else that appears on bottom left ... it should be a box/row not
- * a button Download latest updates and download button on right").
+ * straight away, never waiting on a download (the user's call, Dec 22). A notification over everything else at the sidebar's
+ * bottom (the user's call, Dec 23: "make the download button more of a nofitication tab that goes above all the other things on
+ * the bottom left"), as an error popup is a card: "Download latest updates" (Dec 22: "Download latest updates and download button
+ * on right") over the version it puts in, its round button at its right, all of it putting the update in.
  */
 function UpdateRow() {
   const update = useAppUpdate();
@@ -249,14 +251,15 @@ function UpdateRow() {
     void api.installUpdate().catch((err: unknown) => showError("Couldn’t update", err)).finally(() => setUpdating(false));
   };
   return (
-    <Tip label={label}>
-      <button type="button" className="update-row" onClick={install}>
+    <button type="button" className="update-card" onClick={install}>
+      <span className="update-words">
         <span className="label">Download latest updates</span>
-        <span className="update-button" aria-hidden>
-          {updating ? <LoaderCircle size={12} className="spin" /> : <Download size={12} strokeWidth={2.5} />}
-        </span>
-      </button>
-    </Tip>
+        <span className="update-version">{label}</span>
+      </span>
+      <span className="update-button" aria-hidden>
+        {updating ? <LoaderCircle size={12} className="spin" /> : <Download size={12} strokeWidth={2.5} />}
+      </span>
+    </button>
   );
 }
 

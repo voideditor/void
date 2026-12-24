@@ -329,16 +329,20 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   shownVersion = await version();
   check(shownVersion.value === `${VERSION} · Up to date` && same(shownVersion.buttons, ["Check for updates"]), "Check for updates: none newer (run from source, there's none to find), so Up to date", shownVersion);
   // On its way: how much has downloaded, then (a Mac) preparing it. Update's offered, here and in the sidebar, only once it's
-  // ready, a click then restarting at once (the user's call, Dec 22): till then Check for updates, waiting.
-  const updateRow = page.locator(".sidebar-bottom .update-row");
+  // ready, a click then restarting at once (the user's call, Dec 22): till then Check for updates, waiting, never dimmed, a
+  // click doing nothing more (no Checking…).
+  const updateRow = page.locator(".sidebar-bottom .update-card");
   const checkButton = versionRow.getByRole("button", { name: "Check for updates" });
   for (const [update, words] of [[{ progress: 42 }, "Downloading 9.9.9… 42%"], [{ preparing: true }, "Preparing 9.9.9…"]]) {
     await app.evaluate(({ BrowserWindow }, update) => BrowserWindow.getAllWindows()[0].webContents.send("update:changed", { version: "9.9.9", downloaded: false, ...update }), update);
     await versionRow.locator(".setting-value", { hasText: words }).waitFor({ timeout: 5000 }).catch(() => {});
+    const live = !(await checkButton.isDisabled());
+    await checkButton.click();
+    const checking = await versionRow.locator(".setting-value", { hasText: "Checking" }).waitFor({ timeout: 500 }).then(() => true, () => false);
     shownVersion = await version();
     check(
-      shownVersion.value === `${VERSION} · ${words}` && same(shownVersion.buttons, ["Check for updates"]) && (await checkButton.isDisabled()) && (await updateRow.count()) === 0,
-      `a newer version on its way: ${words}, no Update here or in the sidebar yet, Check for updates waiting`,
+      shownVersion.value === `${VERSION} · ${words}` && same(shownVersion.buttons, ["Check for updates"]) && live && !checking && (await updateRow.count()) === 0,
+      `a newer version on its way: ${words}, no Update here or in the sidebar yet, Check for updates waiting (never dimmed, a click doing nothing more)`,
       shownVersion,
     );
   }
@@ -346,12 +350,12 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await versionRow.getByRole("button", { name: "Update", exact: true }).waitFor({ timeout: 5000 }).catch(() => {});
   shownVersion = await version();
   check(shownVersion.value === `${VERSION} · 9.9.9 is ready` && same(shownVersion.buttons, ["Update"]), "a newer version known, downloaded: it's ready, Update in Check for updates' place", shownVersion);
-  // In the sidebar, a row of its own, the first of its bottom rows: Download latest updates, its round button at its right, its
-  // version in its tooltip (the user's call, Dec 22: "it sohuld be a box/row not a button Download latest updates and download
-  // button on right"). Under Settings here, so read where it is; pointed at once Settings closes, below.
+  // In the sidebar, a notification card, the first at its bottom: Download latest updates over its version, its round button at its
+  // right (the user's calls, Dec 22: "Download latest updates and download button on right"; Dec 23: "more of a nofitication
+  // tab"). Under Settings here, so read where it is; pointed at once Settings closes, below.
   await updateRow.waitFor({ timeout: 5000 }).catch(() => {});
   const offered = await updateRow.evaluate((row) => {
-    const label = row.querySelector(":scope > .label");
+    const label = row.querySelector(".label");
     const [box, name, button] = [row, label, row.querySelector(":scope > .update-button")].map((el) => el?.getBoundingClientRect());
     return { first: row.parentElement.firstElementChild === row, words: label?.textContent, atRight: !!name && !!button && name.right <= button.left && box.right - button.right < 8 };
   }, null, { timeout: 5000 }).catch(() => null);
@@ -383,10 +387,11 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   // ---- shown again as it opens again
   await page.keyboard.press("Escape");
   await modal.waitFor({ state: "detached" });
-  // (On the way, Settings closed, the update row pointed at: its version in its tooltip.)
+  // (On the way, Settings closed, the update card pointed at: its version on it, under its words, no tooltip saying it again.)
   await updateRow.hover({ timeout: 5000 }).catch(() => {});
-  const updateTip = await page.getByRole("tooltip", { name: "Update to 9.9.9" }).waitFor({ timeout: 5000 }).then(() => true, () => false);
-  check(updateTip, "and pointed at, its version in its tooltip: Update to 9.9.9", await page.locator(".tooltip").allInnerTexts());
+  const shownOn = await updateRow.locator(".update-version").innerText({ timeout: 5000 }).catch(() => null);
+  const tips = await page.locator(".tooltip").count();
+  check(shownOn === "Update to 9.9.9" && tips === 0, "and pointed at, its version on the card itself (Update to 9.9.9), no tooltip", { shownOn, tips });
   await page.locator(".sidebar .row-main", { hasText: /^Settings$/ }).click();
   await modal.waitFor();
   check(!!(await atTop("configurations", "Toggles")), "opened again, it's at the section last in view", await layout());
@@ -430,14 +435,14 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await field.waitFor({ timeout: 5000 });
   const prompt = await field.inputValue();
   check(
-    prompt.includes("You are a coding agent in Void") && prompt.includes("You work in the git worktree at <worktree> (<branch>).") && prompt.trimEnd().endsWith("Be concise."),
+    prompt.includes("You're a coding agent in Void") && prompt.includes("Yours is at <worktree> (<branch>).") && prompt.trimEnd().endsWith("If you find nothing, don't mention it."),
     "Internal prompts has the System prompt: the app's own part, its worktree as placeholders",
     prompt.slice(0, 300),
   );
   // Check for overlap in it, in a team or not (the user's call, Dec 19: "check for overlap should just go in the system
   // prompt always, dont multiplex if user is in a team or not"), its project a placeholder; no team's part out of one.
   check(
-    prompt.includes("check that no teammate is already on it: list_chats with who others, kind task and project <project>") && !prompt.includes("read them with the user's own"),
+    prompt.includes('check that no teammate is already on it. Use list_chats with who "others", kind "task" and project "<project>"') && !prompt.includes("The user is in a team on Void"),
     "and Check for overlap, out of a team all the same (no team's part)",
     prompt.slice(-900),
   );

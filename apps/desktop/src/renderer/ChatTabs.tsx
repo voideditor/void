@@ -30,7 +30,7 @@ export interface AgentTab {
   onPick: () => void;
   /** Only the owner can close an agent on a shared task. */
   onClose?: CloseAction;
-  /** Its branch's lines since it left its base, committed or not (its Changes tab's All): at its end, while there are any. */
+  /** Its worktree's lines since it was made, committed or not (its Changes tab's All changes): at its end, while there are any. */
   lines?: Lines | undefined;
   /** As it's reached (pointed at, or by the keyboard): what picking it shows read (its chat's messages: readAhead). */
   read?: (() => void) | undefined;
@@ -49,7 +49,7 @@ export const agentTabValue = (key: string) => `agent:${key}`;
  * A PR review's verdict (Running, a bot's Runs): a magnifier, checked once it passed the commit, crossed once it failed it,
  * slashed once it's canceled (a newer commit came); while it reviews, the at-work dot a session's row has, in an icon's room
  * (the user's call, Dec 22: "can we use the same pulsing loader for in-progress items that we use in the left sidebar").
- * Its place (IconIn) says which, and its words: where its row stays as it ends (a bot's Runs), the dot fades out over it.
+ * Its place (IconIn) says which, and its words: where its row stays as it ends (a bot's Runs), its verdict in the dot's place at once.
  */
 const VERDICTS: Record<Exclude<Review["state"], "running">, [LucideIcon, string?]> = { none: [Search], passed: [SearchCheck, "Passed"], failed: [SearchX, "Failed"], canceled: [SearchSlash, "Canceled"] };
 export function reviewerIcon(review: Review | undefined) {
@@ -100,7 +100,7 @@ export function MainTabs({ view, label, state, lines, read, onChange, onClose, a
       <Tabs.List ref={list} className="main-tab-list" aria-label="Task chats" {...scrollbar.events}>
         {tabs.map(({ key, value, label, state: doing, onPick, onClose, lines: counts, read: reach, drag: dragged }, i) => {
           // Its status, as its row in the sidebar has it (the user's call, Dec 22: "the state should be reflected in the tab too").
-          const icon = <IconIn className="tab-mark" {...markOf(doing ?? null)} />;
+          const icon = <IconIn className="tab-mark" {...markOf(doing ?? null, true)} />;
           // Its place's name (the session's own, then 1 on), for the checks that pick a tab by its place: never shown.
           const place = i === 0 ? "Main agent" : `Agent ${i}`;
           return <TabItem key={key} value={value} label={label} icon={icon} selected={value === view} onPick={onPick} onClose={onClose} lines={counts} onPointerEnter={reach} onFocus={reach} data-place={place} data-insert={insertAt(spot, i, tabs.length)} {...dragFrom(dragged ? { ...dragged, icon } : null)} />;

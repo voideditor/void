@@ -5,10 +5,10 @@ import "./app-window.css";
 import "./worktree-race.css";
 import SideStars from "./side-stars";
 import Sky from "./sky";
+import BoardDemo from "./board-demo";
 import Downloads, { DownloadButton, GitHubButton } from "./downloads";
 import TeamFeatures from "./team-features";
 import PreviewsDemo from "./previews-demo";
-import TasksDemo from "./tasks-demo";
 import WorktreeRace from "./worktree-race";
 
 export const metadata = {
@@ -45,7 +45,7 @@ export default async function Home() {
             Fire off dozens of tasks in an instant. The task board is self-organizing and syncs across your team.
           </p>
           <div className="showcase-frame">
-            <TasksDemo />
+            <BoardDemo />
           </div>
         </section>
         <section className="feature">

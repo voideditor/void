@@ -200,13 +200,14 @@ export async function deletable(projectId: string, worktreePath: string) {
 
 export const NOT_FOUND = "Worktree not found.";
 
-/** A deleted folder's marks gone: its reviews, its archived mark, and what says it was made off another, or others off it. */
+/** A deleted folder's marks gone: its reviews, its archived mark, what says it was made off another, or others off it, and where its work started. */
 async function forgetFolder(where: string, worktree: Worktree | undefined): Promise<void> {
   await forgetTask(where);
   const home = worktree ? archivedFrom(worktree.path) : null;
   const gone = (p: string) => p === where || p === home;
   await editLayout((layout) => {
     for (const [branch, from] of Object.entries(layout.branches)) if (gone(branch) || gone(from)) delete layout.branches[branch];
+    for (const folder of Object.keys(layout.forks)) if (gone(folder)) delete layout.forks[folder];
     layout.archivedWorktrees = layout.archivedWorktrees.filter((p) => !gone(p));
   });
 }

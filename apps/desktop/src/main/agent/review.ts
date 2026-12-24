@@ -11,11 +11,11 @@ export function reviewerTools(review: ReviewAccess): ToolSet {
   return {
     commit_diff: commitDiffTool(review.cwd, review.commit.sha),
     finish_review: tool({
-      description: "End your review with your verdict, once: pass if the commit does what your instructions ask (though you'd have done it differently); fail for what's wrong or missing, saying what and why.",
+      description: "Give your verdict and end the review. Pass the commit if it does what your instructions ask, even if you'd have done it differently. Fail it if something is wrong or missing, and say what and why. Call this once, at the end.",
       inputSchema: z.object({
-        verdict: z.enum(["pass", "fail"]),
-        summary: z.string().min(1).describe("What you found, in a line"),
-        critique: z.string().optional().describe("For a fail: what's wrong, where, and what to do, in full"),
+        verdict: z.enum(["pass", "fail"]).describe("pass or fail."),
+        summary: z.string().min(1).describe("What you found, in one line."),
+        critique: z.string().optional().describe("If it fails: what's wrong, where, and what to do about it, in full."),
       }),
       execute: async ({ verdict, summary, critique }) => {
         if (verdict === "pass") {
@@ -32,8 +32,8 @@ export function reviewerTools(review: ReviewAccess): ToolSet {
 /** A PR reviewer's look at its commit's changes, as git diffs it against its parent: all of them, or some files'. */
 function commitDiffTool(worktree: string, sha: string) {
   return tool({
-    description: `The commit's changes: its diff against its parent, of the files given (paths in the worktree; a folder, its files), else of every file it changed. Past ${DIFF_SHOWN.toLocaleString("en-US")} characters it's cut short: ask for fewer files at a time.`,
-    inputSchema: z.object({ paths: z.array(z.string()).optional().describe("The files (or folders) whose changes to show; none, all of them") }),
+    description: `See what the commit you're reviewing changed. Give paths to see only some files or folders. Anything past ${DIFF_SHOWN.toLocaleString("en-US")} characters is cut off, so if the commit is big, ask for a few files at a time.`,
+    inputSchema: z.object({ paths: z.array(z.string()).optional().describe("The files or folders to show. Leave it out to see everything the commit changed.") }),
     execute: async ({ paths }) => {
       const diff = await commitDiff(worktree, sha, paths ?? []);
       if (!diff.trim()) return paths?.length ? "The commit didn't change those." : "The commit changed no file.";

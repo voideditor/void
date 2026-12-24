@@ -135,6 +135,9 @@ export function tool<INPUT, OUTPUT>(definition: Tool<INPUT, OUTPUT>): Tool<INPUT
 
 export type WorktreeContext = ToolContext & { cwd: string };
 
+/** What a tool that asks the user says of it: not that they're asked, as with Full access nobody is. */
+export const ASKS = "Void asks the user for permission when it needs to.";
+
 /** Throws (so the model sees why) unless the user allows it. */
 export async function approve(ctx: ToolContext, toolCallId: string, tool: string, summary: string): Promise<void> {
   if (!(await ctx.approve(toolCallId, tool, summary))) throw new Error(SAID_NO.declined);

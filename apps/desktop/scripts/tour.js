@@ -1166,7 +1166,7 @@ async function teamScreens() {
   await page.mouse.move(0, 0);
   await shot("settings-internal-prompts");
 
-  // A newer version, downloaded: its row, first at the sidebar's bottom, Download latest updates and its round button.
+  // A newer version, downloaded: its card, first at the sidebar's bottom, Download latest updates and its round button.
   await page.keyboard.press("Escape");
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("update:changed", { version: "9.9.9", downloaded: true }));
   await page.locator(".update-button").waitFor();

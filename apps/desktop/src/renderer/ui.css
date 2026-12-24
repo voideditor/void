@@ -214,7 +214,7 @@
    over it, as Create PR's halves do: lighter on a dark fill, darker on a light one, so it shows on any. */
 .button:is(.primary, .danger):hover:not(:disabled, [aria-disabled="true"]),
 .split-button > .button[data-state="open"],
-.update-row:hover > .update-button {
+.update-card:hover > .update-button {
   background-image: linear-gradient(color-mix(in srgb, currentColor 12%, transparent) 0 0);
 }
 

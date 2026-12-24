@@ -175,9 +175,12 @@
   margin-left: auto;
 }
 
-/* What answers an ask, or a teammate's request (.chat-request-actions): the main one filled, the rest words alone. */
+/* What answers an ask, or a teammate's request (.chat-request-actions): the main one filled, the rest words alone in --muted, every
+   one alike, so the main one's the one that stands out (the user's call, Dec 23: "this skip button should be less prominent bro
+   consisntent"): Skip, Deny, Decline, Reject. */
 :is(.asks, .chat-request-actions) .button:not(.primary) {
   border-color: transparent;
+  color: var(--muted);
 }
 
 /*
@@ -256,6 +259,13 @@
 /* The whole row is Something else's words', its number and the room around it too: what's typed where an option's words are. */
 .question-option-other {
   cursor: text;
+}
+
+/* Its button at its right, a row's all it is (Asks' `inline`): at its last line, as tall as the row has room for. */
+.question-option-other > .asks-buttons {
+  align-self: flex-end;
+  margin-block: -2px;
+  cursor: default;
 }
 
 .question-option-other > :focus {

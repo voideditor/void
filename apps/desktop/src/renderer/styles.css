@@ -715,36 +715,54 @@ svg {
 }
 
 /*
- * A newer version of the app, ready (UpdateRow): the first of the rows at the sidebar's bottom, a row's height, in a hairline box
- * with a row's corners; "Download latest updates" in the words' color where the rows' icons start, and a small round button in
- * the words' color at its right, centered on the rows' ⋯ (24 wide, 4 in from their end). All of it puts the update in, --hover
- * behind it as it's pointed at.
+ * A newer version of the app, ready (UpdateRow): a notification over the rest of the sidebar's bottom, 8 over its rows (the
+ * user's call, Dec 23: "make the download button more of a nofitication tab that goes above all the other things on the bottom
+ * left"), an error popup's card (its border, --input, --shadow-md, --radius-md); "Download latest updates" (--text-md, 500) over
+ * the version it puts in (--muted, --text-sm), where the rows' icons start, and a small round button in the words' color at its
+ * right, centered on the rows' ⋯ (24 wide, 4 in from their end). All of it puts the update in, a film of --hover over it as it's
+ * pointed at.
  */
-.update-row {
+.update-card {
   display: flex;
   flex: none;
   align-items: center;
   gap: 8px;
-  height: calc(var(--row-height, 34px) - 2px);
-  margin: 1px 0;
-  padding: 0 calc((32px - var(--control-sm)) / 2 + 0.5px) 0 calc(11px - var(--hairline));
-  border: var(--hairline) solid var(--edge);
-  border-radius: 7px;
+  margin-bottom: 8px;
+  padding: 8px calc((32px - var(--control-sm)) / 2 + 0.5px - 1px + var(--hairline)) 8px calc(11px - 1px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--input);
+  box-shadow: var(--shadow-md);
   color: var(--text);
   text-align: left;
 }
 
-.update-row:hover {
-  background: var(--hover);
+.update-card:hover {
+  background-image: linear-gradient(var(--hover) 0 0);
 }
 
-.update-row:focus-visible > .label {
+.update-card:focus-visible .label {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
-.update-row > .label {
+.update-words {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.update-words > .label {
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-md);
+}
+
+.update-version {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
 }
 
 .update-button {

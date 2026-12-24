@@ -269,9 +269,9 @@ function sidebarRows() {
       buttons: [...row.querySelectorAll(":scope > .row-buttons > button")].map((b) => ({ label: b.getAttribute("aria-label"), box: box(b), svg: box(b.querySelector("svg")) })),
     };
   });
-  // The update row, the first of the rows at the sidebar's bottom: its box, its round button, and where its line starts.
+  // The update card, the first at the sidebar's bottom: its box, its round button, and where its line starts.
   const bottom = document.querySelector(".sidebar-bottom");
-  const updateRow = bottom.querySelector(":scope > .update-row");
+  const updateRow = bottom.querySelector(":scope > .update-card");
   const update = updateRow?.querySelector(":scope > .update-button");
   const top = bottom.getBoundingClientRect().top + parseFloat(getComputedStyle(bottom).paddingTop);
   // The projects' heading, a row of its own, and New project's + at its end.
@@ -580,12 +580,13 @@ function checkSidebar(theme, { rows, head, heading, update }) {
     at("New's and Settings' names start at one edge, their icons' middles at another; the projects' names, alone, where their heading's words do"),
     columns,
   );
-  // The update row, first at the sidebar's bottom, a row's height; its round button in the same column as the projects' +.
+  // The update card, first at the sidebar's bottom (a notification over its rows: the user's call, Dec 23), 8 over the row under
+  // it; its round button in the same column as the projects' +.
   const first = rows.find((r) => r.where === "bottom");
   const plus = projects.flatMap((r) => r.buttons.filter((b) => b.label === "New session"));
   const off = update && plus.length > 0
     ? [
-        ...(update.first ? [] : ["the update row isn't the first at the sidebar's bottom"]),
+        ...(update.first ? [] : ["the update card isn't the first at the sidebar's bottom"]),
         ...offPixels([["the update button", update.box], ["its icon", update.svg]]),
         ...offBy(
           [
@@ -593,13 +594,13 @@ function checkSidebar(theme, { rows, head, heading, update }) {
             ["its icon's middle − its button's, across", update.svg.cx, update.box.cx],
             ["its icon's middle − its button's", update.svg.cy, update.box.cy],
             ["its button's middle − its row's", update.box.cy, update.row.cy],
-            ["the row under it's top − its line's top (a row's height)", first.row.y - update.top, first.row.h],
+            ["the row under it's top − its card's bottom (8)", first.row.y - update.row.b, 8],
           ],
           0.51,
         ),
       ]
-    : [update ? "no project's +" : "no update row"];
-  check(off.length === 0, at("the update row, first at the sidebar's bottom, a row's height; its round button lines up with the projects' +"), off);
+    : [update ? "no project's +" : "no update card"];
+  check(off.length === 0, at("the update card, first at the sidebar's bottom, 8 over the rows; its round button lines up with the projects' +"), off);
 }
 
 /**
@@ -990,8 +991,9 @@ function checkSettings(theme, page, s) {
       await settled(".page-title, .main-header, .side-tabs");
     }
 
-    // ---- tooltips: a button's (the update button's), a toggle's keys (the side panel's)
-    checkTips(theme, "the update button", await tip(page.locator(".sidebar-bottom .update-button")));
+    // ---- tooltips: a button's (a project's New session +), a toggle's keys (the side panel's)
+    const withPlus = page.locator('.tree .row:has(button[aria-label="New session"])').first();
+    checkTips(theme, "a project's New session +", await tip(withPlus.locator('button[aria-label="New session"]'), withPlus));
     checkTips(theme, "the side panel toggle", await tip(page.locator('button[aria-label="Side panel"]')));
     await away();
 

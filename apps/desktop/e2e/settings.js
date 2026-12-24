@@ -318,7 +318,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   // On its way: how much has downloaded, then (a Mac) preparing it. Update's offered, here and in the sidebar, only once it's
   // ready, a click then restarting at once (the user's call, Dec 22): till then Check for updates, waiting, never dimmed, a
   // click doing nothing more (no Checking…).
-  const updateRow = page.locator(".sidebar-bottom .update-row");
+  const updateRow = page.locator(".sidebar-bottom .update-card");
   const checkButton = versionRow.getByRole("button", { name: "Check for updates" });
   for (const [update, words] of [[{ progress: 42 }, "Downloading 9.9.9… 42%"], [{ preparing: true }, "Preparing 9.9.9…"]]) {
     await app.evaluate(({ BrowserWindow }, update) => BrowserWindow.getAllWindows()[0].webContents.send("update:changed", { version: "9.9.9", downloaded: false, ...update }), update);
@@ -337,12 +337,12 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await versionRow.getByRole("button", { name: "Update", exact: true }).waitFor({ timeout: 5000 }).catch(() => {});
   shownVersion = await version();
   check(shownVersion.value === `${VERSION} · 9.9.9 is ready` && same(shownVersion.buttons, ["Update"]), "a newer version known, downloaded: it's ready, Update in Check for updates' place", shownVersion);
-  // In the sidebar, a row of its own, the first of its bottom rows: Download latest updates, its round button at its right, its
-  // version in its tooltip (the user's call, Dec 22: "it sohuld be a box/row not a button Download latest updates and download
-  // button on right"). Under Settings here, so read where it is; pointed at once Settings closes, below.
+  // In the sidebar, a notification card, the first at its bottom: Download latest updates over its version, its round button at its
+  // right (the user's calls, Dec 22: "Download latest updates and download button on right"; Dec 23: "more of a nofitication
+  // tab"). Under Settings here, so read where it is; pointed at once Settings closes, below.
   await updateRow.waitFor({ timeout: 5000 }).catch(() => {});
   const offered = await updateRow.evaluate((row) => {
-    const label = row.querySelector(":scope > .label");
+    const label = row.querySelector(".label");
     const [box, name, button] = [row, label, row.querySelector(":scope > .update-button")].map((el) => el?.getBoundingClientRect());
     return { first: row.parentElement.firstElementChild === row, words: label?.textContent, atRight: !!name && !!button && name.right <= button.left && box.right - button.right < 8 };
   }, null, { timeout: 5000 }).catch(() => null);

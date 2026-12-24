@@ -1503,9 +1503,12 @@ selectable so the user can copy instructions, URLs or commands. A plugin tool sh
 shows its line (Messages between sessions) and its words opened under it. Its last row, on the box's own background, 14 in:
 with more than one thing waiting, "‹ 1 of 3 ›" at its left (`ChevronLeft` and `ChevronRight`, 14, small icon buttons, the first
 one's mark where the box's words and numbers start), going to the one before or after it, past the last the first; what answers
-the one shown at its right, the main one last, filled; the rest words alone, no outline, filled only pointed at (the user's
-calls, Dec 22: "the <n of N> should go in last row, skip/select on right in that row", "forget your square gray bulky"
-buttons). No control in it is ever off or dimmed: one with nothing to do yet does nothing (Save with no key takes you to its
+the one shown at its right, the main one last, filled; the rest words alone in `--muted`, every one alike, no outline, filled
+only pointed at (the user's calls, Dec 22: "the <n of N> should go in last row, skip/select on right in that row", "forget your
+square gray bulky" buttons; Dec 23: "this skip button should be less prominent bro consisntent"). A row's all it is (a question
+answered in words alone, nothing else asked with it: no "‹ 1 of 3 ›"), its button's at that row's right, at its last line, and
+the box has no last row (Dec 23: "if its a 1 row thing skip/submit button should go at the riht of the row in that case, not a
+new row"). No control in it is ever off or dimmed: one with nothing to do yet does nothing (Save with no key takes you to its
 field). A question's one button says Skip till something's picked, then Select (never Done or Next): Select shows the next
 question neither answered nor skipped, going round to the first, and with none left sends all that's answered, naming those
 skipped; Skip passes over the one shown. A secret offers Skip and Save (or Share). Tool permissions offer Deny, Always allow
@@ -2781,12 +2784,14 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   is there at once, as a project's, and its Kanban, quiet until it's made; a folder picked, the same, its folder's name its
   name till it's added (never waiting on it to show its page). Asked for from a task box's project picker, what the box had
   (its words, its files) goes to the new project's box.
-- **An update, ready**: the first of the sidebar's bottom rows, above Chat requests and Settings, a row of its own in a
-  hairline box with a row's corners: "Download latest updates" in `--text`, where the rows' icons start, and a small round
+- **An update, ready**: a notification over everything else at the sidebar's bottom, above Chat requests and Settings, 8 over
+  them (the user's call, Dec 23: "make the download button more of a nofitication tab that goes above all the other things on
+  the bottom left"), an error popup's card (1px `--border`, `--input`, `--shadow-md`, `--radius-md`): "Download latest
+  updates" (`--text-md`, 500) over "Update to 0.2.75" (`--muted`, `--text-sm`), where the rows' icons start, and a small round
   button at its right (centered on the project rows' +), in `--text` with the page's color for its icon; all of it puts the
-  update in, `--hover` behind it pointed at, its version in its tooltip (the user's call, Dec 22: "the download button outght
-  to be above everything else that appears on bottom left like chat requests etc also it sohuld be a box/row not a button
-  Download latest updates and download button on right").
+  update in, a film of `--hover` over it pointed at (Dec 22: "the download button outght to be above everything else that
+  appears on bottom left like chat requests etc also it sohuld be a box/row not a button Download latest updates and download
+  button on right").
 - **Loading**: as the window opens, if what it first shows takes more than 300ms to read, the window, empty, and in its
   middle the Braille cube (in `--muted`), fading in over 0.3s. Shown 600ms at least, it fades out (0.2s) to what's drawn under it.
 - **If Void can’t load or draw the app**, use the Welcome screen’s layout in the current theme. Show “Something went wrong”

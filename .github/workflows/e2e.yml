@@ -57,7 +57,9 @@ jobs:
           pnpm --filter @void/desktop typecheck
 
   e2e:
-    name: e2e ${{ matrix.shard }}/${{ strategy.job-total }}
+    # No slash in its name: gh run view --log prints nothing for a job with one (GitHub's archive has a _ there, and gh looks
+    # for it with nothing there).
+    name: e2e ${{ matrix.shard }} of ${{ strategy.job-total }}
     runs-on: macos-15
     timeout-minutes: 40
     strategy:

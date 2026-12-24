@@ -25,8 +25,7 @@ const NEW_WORKTREE = "__new_worktree__";
 
 /**
  * What the box makes: a Session or Repeats (a session on a schedule), those two alone (the user's calls, Dec 17: no Backlog;
- * every row a session; "rename recurring to repeats everywhere"). A review bot's made by its board's Bots' + (BoardBots; the
- * user's call, Dec 22: "remove the Review bot from the main chat thing").
+ * every row a session; "rename recurring to repeats everywhere").
  */
 export type Kind = "run" | "recurring";
 // No tooltip on any in Makes' menu (the user's call, Dec 20: "get rid of tooltips for the session/reviewbot/recurring picker menu").

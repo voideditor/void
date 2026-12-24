@@ -10,7 +10,6 @@ import { store } from "./data";
 import { readStart } from "./files";
 import { failing, git, isMaking, listWorktrees, symbolicRef } from "./git";
 import { repoPullRequests } from "./github";
-import { isReviewWorktree } from "./reviewRuns";
 import { emit } from "./ipc";
 import type { StoredProject } from "./store";
 
@@ -87,9 +86,8 @@ export async function projectStatus(project: StoredProject, shown: Worktree[], f
     const left = w.branch && w.branch !== defaultBranch ? [w.branch] : [];
     return { ...w, branch: latest.branch, past: [...(w.past ?? []), ...left] };
   });
-  // A review's worktree's branch, at the commit it reviews, or a background agent's own, off a chat's: not another branch that
-  // has a task's commits.
-  const reviewing = listed.flatMap((w) => (w.branch && (isReviewWorktree(w.path) || isBackgroundWorktree(w.path)) ? [w.branch] : []));
+  // A background agent's own worktree's branch, off a chat's: not another branch that has a task's commits.
+  const background = listed.flatMap((w) => (w.branch && isBackgroundWorktree(w.path) ? [w.branch] : []));
   const statuses = await Promise.all(
     worktrees.map(async (w): Promise<[string, WorktreeStatus][]> => {
       // One being made (an agent's, just asked for) has no status till it's whole: its files half there would say wrong lines.
@@ -118,7 +116,7 @@ export async function projectStatus(project: StoredProject, shown: Worktree[], f
       const [lines, total, merge, committedAt, pushes] = await Promise.all([
         uncommitted,
         baseOf(w.path, baseBranch, { refs, head }).then((base) => (base && base !== head ? linesSince(w.path, base, loose) : uncommitted)),
-        mergeState(repo, branch, { pr: own[0], others: [...taskBranches, ...reviewing], head, defaultBranch, refs }),
+        mergeState(repo, branch, { pr: own[0], others: [...taskBranches, ...background], head, defaultBranch, refs }),
         committed(w.path, head),
         pushesOf(w.path, [...mine].filter((b): b is string => !!b && refs.has(`refs/remotes/origin/${b}`)), since),
       ]);
@@ -229,7 +227,7 @@ async function eachUntracked(dir: string, files: string[]): Promise<string> {
 }
 
 /** The repository's branches and origin's, each's commit, by its full ref: one call tells which branches origin has as they are here. */
-export async function branchRefs(repo: string): Promise<Map<string, string>> {
+async function branchRefs(repo: string): Promise<Map<string, string>> {
   const out = await git(repo, "for-each-ref", "--format=%(objectname) %(refname)", "refs/heads/", "refs/remotes/origin/").catch(() => "");
   return new Map(
     out.split("\n").flatMap((line): [string, string][] => {
@@ -402,12 +400,6 @@ export async function reviewDiff(worktree: string, scope: ChangesScope, baseBran
   return commitDiff(worktree, scope);
 }
 
-/** A commit's changes against its first parent (the first commit's, all it has); of `paths` alone, given any (git's pathspecs). */
-export function commitDiff(worktree: string, sha: string, paths: string[] = []): Promise<string> {
-  const only = paths.length > 0 ? ["--", ...paths] : [];
-  return patch(worktree, "diff", `${sha}^1`, sha, ...only).catch(() => patch(worktree, "show", "--format=", sha, ...only));
-}
-
-/** The files a commit changed, as `git show --stat` lists them (each path whole, its lines added and removed), the first 300. */
-export const commitFiles = (worktree: string, sha: string): Promise<string> =>
-  git(worktree, "-c", "core.quotePath=false", "show", "--first-parent", "--no-color", "--format=", "--stat=1000", "--stat-graph-width=20", "--stat-count=300", sha).then((out) => out.trimEnd());
+/** A commit's changes against its first parent (the first commit's, all it has). */
+const commitDiff = (worktree: string, sha: string): Promise<string> =>
+  patch(worktree, "diff", `${sha}^1`, sha).catch(() => patch(worktree, "show", "--format=", sha));

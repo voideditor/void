@@ -1,6 +1,6 @@
 import type { FileUIPart } from "ai";
 import { useEffect, useState } from "react";
-import { isSideChat, type AgentThread, type AppCommand, type BrowserState, type Project, type ProjectSetup, type RepoReviewer, type TeamProjectLink, type ThreadInfo } from "../shared/types";
+import { isSideChat, type AgentThread, type AppCommand, type BrowserState, type Project, type ProjectSetup, type TeamProjectLink, type ThreadInfo } from "../shared/types";
 import { api, on, platform } from "./api";
 import { attachmentKey } from "./attachmentFiles";
 import { useBackKeys } from "./backKeys";
@@ -19,7 +19,7 @@ import type { NewTask } from "./NewChat";
 import { addFolder, created, makeProject } from "./projectMaking";
 import type { NewProjectAsk } from "./newProject";
 import { aiSettingsKey, chatOriginQuery, editThread, openWhenRead, putState, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, setUpProject, settingsProject, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
-import { botPage, boxAt, boxOf, showing, tabNames, type Box, type Shell, type View } from "./shell";
+import { boxAt, boxOf, showing, tabNames, type Box, type Shell, type View } from "./shell";
 import { focusSideChat, newSideChat } from "./SideChats";
 import { chooseBrowser, closedSide, closeFile, closeSide, openBrowser, openFile, openSide, showKey, tabsOf, withPanes, type Panes, type SideTab } from "./sideTabs";
 import { boardTarget, type Target } from "./target";
@@ -167,18 +167,6 @@ function projectActions(s: Shell) {
     openPendingProject: (key: string) => s.setView({ kind: "making-project", key }),
     openAll: () => s.setView({ kind: "all" }),
     openRemote: s.openRemote,
-    /** A bot's row, clicked: its page (docs/design.md, A bot). */
-    openBot: (bot: RepoReviewer) => s.setView(botPage(bot)),
-    /** A bot deleted from its row's ⋯ on the board, asked first, as a task is. */
-    removeBot: (bot: RepoReviewer) =>
-      void (async () => {
-        if (!(await s.confirm({ title: `Delete “${bot.name}”?`, description: "This will delete the bot and its instructions. It can't be undone.", action: "Delete", danger: true }))) return;
-        await updateState(() => api.deleteRepoReviewer(bot.id), (st) => ({ ...st, repoReviewers: st.repoReviewers.filter((r) => r.id !== bot.id) }));
-      })().catch(report),
-    /** A bot renamed in its row on the board (renameBot, as its title on its page is). */
-    renameBot,
-    /** A new bot in a project (its board's Bots' +): its onboarding, over the board (docs/design.md, A bot). */
-    newBot: (projectId: string) => s.setNewBotFor(projectId),
     openProjectSettings: (teamId: string | null, link: TeamProjectLink) =>
       void settingsProject(s.state.cloud, teamId, link).then((project) => s.setProjectSettingsFor(project.id), report),
     showProjectInSettings: (projectId: string) => s.settingsAt({ to: "team-project", projectId }),
@@ -380,16 +368,14 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
       const front = tabToClose(s, inBrowser);
       if (front && !covered()) s.closeSideTab(front.key);
     },
-    // The tab in front where the user is: beside the chat, its tab (in Files, the file in front), or beside a bot's page, its
-    // Transcript; over a task, the tab shown, as its × does (asking first: an agent and its branch, or the Main agent, go);
+    // The tab in front where the user is: beside the chat, its tab (in Files, the file in front); over a task, the tab shown, as its × does (asking first: an agent and its branch, or the Main agent, go);
     // elsewhere (or on a tab with no ×) a page goes back, as its Back does.
     "close-tab": (inBrowser) => {
       if (covered()) return;
       const front = tabToClose(s, inBrowser);
       if (front?.kind === "files" && front.active) return void closeFileTab(front.active, s.confirm, (file) => s.updatePanes((p) => closeFile(p, file)));
       if (front) return s.closeSideTab(front.key);
-      const beside = userAt() && document.querySelector<HTMLButtonElement>(".bot-transcript .side-tab-close");
-      const shownTab = beside || document.querySelector<HTMLButtonElement>(".main-header .main-tab-item.selected .main-tab-close");
+      const shownTab = document.querySelector<HTMLButtonElement>(".main-header .main-tab-item.selected .main-tab-close");
       if (shownTab) shownTab.click();
       else s.goBack();
     },
@@ -423,10 +409,6 @@ const withoutBrowser = (s: Shell, id: string) =>
     if (!Object.values(sides).some(has)) return sides;
     return Object.fromEntries(Object.entries(sides).map(([k, side]) => [k, has(side) ? withPanes(side, closeSide(side.panes, key)) : side]));
   });
-
-/** A bot renamed, in its row on the board or its title on its page: at once, then saved. */
-export const renameBot = (id: string, name: string) =>
-  void updateState(() => api.renameRepoReviewer(id, name), (st) => ({ ...st, repoReviewers: st.repoReviewers.map((r) => (r.id === id ? { ...r, name } : r)) })).catch(report);
 
 export function useShellActions(s: Shell) {
   // The tab each link opened beside each chat (by the chat's key and the link's address; its page's id, null while it's

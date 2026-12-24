@@ -287,9 +287,9 @@ export function requestAsk(request: UserRequest, part: Part | undefined, onAnswe
     case "message":
     case "plugin":
     case "questions":
-      return { ...request, key, about: request.reviewer, answer };
+      return { ...request, key, answer };
     case "env":
-      return { ...request, kind: "secret", key, about: request.reviewer, answer };
+      return { ...request, kind: "secret", key, answer };
     case "approval": {
       const always = request.always === true;
       const { outside } = request;

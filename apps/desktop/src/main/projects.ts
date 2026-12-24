@@ -17,7 +17,6 @@ import { archivedFrom, archiveFolder, deleteWorktree, failing, git, listWorktree
 import { createProjectRepo, pullRequest, repoName, repoPullRequests } from "./github";
 import { appWindow, type Handlers } from "./ipc";
 import { arrange, inPlaces, serialized, sharePending } from "./layout";
-import { forgetTask } from "./prReviews";
 import { stopRepeating } from "./recurring";
 import { editLayout, loadState, oneLine, ownWorktrees, projectOf, shownWorktrees, stated, statusWorktrees, stopChat } from "./state";
 import { branchCommits, defaultBranchOf, intoBranches, isCommit, originBranches, projectStatus, reviewDiff } from "./status";
@@ -120,12 +119,11 @@ const deleteOne = sharePending(async (projectId: string, where: string): Promise
   return deleted;
 });
 
-/** A deleted worktree's chats gone with it (its PR reviews too), and its marks in the layout (a branch of its left, deleteTask's deleted first, a task of its own). */
+/** A deleted worktree's chats gone with it, and its marks in the layout (a branch of its left, deleteTask's deleted first, a task of its own). */
 async function forget(where: string, worktree: Worktree | undefined, chats: ThreadHead[]): Promise<void> {
   for (const t of chats) stopChat(t.id);
   await Promise.all(chats.map((t) => store.deleteThread(t.id)));
   await stopRepeating(chats);
-  await forgetTask(where);
   await editLayout((layout) => {
     // One whose folder was in .archived was marked archived at the path it went back to.
     const home = worktree ? archivedFrom(worktree.path) : null;
@@ -203,7 +201,7 @@ async function baseBranchOf(worktreePath: string): Promise<string | null> {
 
 /**
  * No project: a project as any other, its own local repository in the app's folder (its tasks' worktrees, agents, files and
- * terminal as any project's, and any PR reviewers made for it), made the first time the app runs without it on file; chats
+ * terminal as any project's), made the first time the app runs without it on file; chats
  * saved in none are its (store.ts).
  */
 export async function ensureNoProject(): Promise<void> {

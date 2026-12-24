@@ -6,7 +6,6 @@ import { boardGroupOf, taskStatus } from "../shared/kanban";
 import { House, Plus } from "lucide-react";
 import { isSideChat, ownsSession, type AppState, type Project, type PullRequestSummary, type ThreadInfo, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
-import { BoardBots, botPlaces, newBotEntry } from "./BoardBots";
 import { useConfirm } from "./ConfirmDialog";
 import { manyMenuOf, menuOf, openRow, rowDetails } from "./rowMenus";
 import { BoardSection, byCreator, drawnOf, sectionOf, sectionsOf, SessionParts, usePages, useRevealed, type Person, type SectionId, type ShownList } from "./BoardSections";
@@ -45,13 +44,13 @@ function interruptedChat(chat: ThreadInfo, chats: ThreadInfo[], replying: Readon
  * A project's tasks. In a repository, a task is a worktree the app made (not a task's branch): its chats and its branches'
  * agents'. Elsewhere, and for a chat without a folder, each chat, with the agents linked to it.
  */
-function tasksOf(state: AppState, project: Project, statuses: Statuses, reviewing: ReadonlySet<string>) {
+function tasksOf(state: AppState, project: Project, statuses: Statuses) {
   // A chat stopped is idle from the frame it's stopped, not once its agent's ended its turn (ThreadView).
   const replying = new Set(state.replying.filter((id) => !state.stopping.includes(id)));
   const open = state.threads.filter((t) => t.projectId === project.id && !t.archivedAt);
   const background = new Set<string>();
   for (const t of open) {
-    if ((t.worktreePath && reviewing.has(t.worktreePath)) || state.work[t.id]?.some((w) => w.background && w.endedAt === null)) background.add(t.id);
+    if (state.work[t.id]?.some((w) => w.background && w.endedAt === null)) background.add(t.id);
   }
   const worktrees = project.path && project.git ? project.worktrees : null;
   // Those not in a worktree of the project's: each a task, its agents with it (linked to its own chat).
@@ -95,8 +94,7 @@ export function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[
   // When each recurring task's asked again: its row has it, as long as it repeats.
   const schedules = new Map(state.recurring.map((r) => [r.id, r]));
   // A project's board, its tasks; every project's, all of them.
-  const reviewing = new Set(state.reviewRuns.filter((r) => r.review.state === "running").map((r) => r.task));
-  const tasks = projects.flatMap((p) => tasksOf(state, p, statuses, reviewing));
+  const tasks = projects.flatMap((p) => tasksOf(state, p, statuses));
   const local = tasks.map(({ chat, worktreePath, attentionId, interruptedId, status, at, since, unread }): Row => {
     const repeats = (chat.recurringId && schedules.get(chat.recurringId)) || null;
     // Only a project on GitHub has its tasks sent to its team (cloud.ts); any other's, just its maker's.
@@ -129,7 +127,7 @@ export function TaskFacts({ state, task }: { state: AppState; task: ThreadInfo }
 /** Side chats aren't rows and their work never lights up the owner's row on the board or in the sidebar. */
 export const boardState = (state: AppState): AppState => (state.threads.some(isSideChat) ? { ...state, threads: state.threads.filter((t) => !isSideChat(t)) } : state);
 
-export type BoardActions = Pick<ShellActions, "openChat" | "openBesideChat" | "openRemote" | "openBot" | "newBot" | "removeBot" | "renameBot" | "openSettings" | "showProjectInSettings" | "openKanban" | "archiveWorktree" | "deleteWorktree" | "remove">;
+export type BoardActions = Pick<ShellActions, "openChat" | "openBesideChat" | "openRemote" | "openSettings" | "showProjectInSettings" | "openKanban" | "archiveWorktree" | "deleteWorktree" | "remove">;
 
 export type LocalRow = Extract<Row, { kind: "local" }>;
 
@@ -156,11 +154,10 @@ function useBoardMenu(project: Project | null, justMeFor: string | null, actions
 
 /**
  * The board's own right-click menu (docs/design.md, The board), on its tasks' scroll (`children`): New ›, what its box makes,
- * one picked, its box asked for it (askBox); and a Review bot (`bot`), as its Bots' + makes one. Remote boards offer settings
- * without the New submenu.
+ * one picked, its box asked for it (askBox). Remote boards offer settings without the New submenu.
  */
-function BoardMenu({ project, menu, bot, children }: { menu: MenuEntry[]; project: Project | null; bot: MenuEntry[]; children: ReactNode }) {
-  const kinds = [...newEntries((kind) => askBox(kind)), ...bot];
+function BoardMenu({ project, menu, children }: { menu: MenuEntry[]; project: Project | null; children: ReactNode }) {
+  const kinds = newEntries((kind) => askBox(kind));
   return (
     <RightClickMenu entries={project?.needsSetup ? menu : [{ label: "New", submenu: kinds }, "separator", ...menu]}>
       {children}
@@ -168,11 +165,9 @@ function BoardMenu({ project, menu, bot, children }: { menu: MenuEntry[]; projec
   );
 }
 
-type Fold = SectionId | "bots";
-
 /**
  * Sessions' + (docs/design.md, The board): the board's box making a Session, its description focused, as New › Session does
- * (askBox); shown, as Bots' is, only while its heading's row is pointed at (styles.css, .heading-add).
+ * (askBox); shown only while its heading's row is pointed at (styles.css, .heading-add).
  */
 function NewSession() {
   return (
@@ -186,7 +181,7 @@ function NewSession() {
 
 /**
  * A board, as Linear's: its name and ⋯ (its settings, and Just me, which keeps the next task sent from it off
- * the team: `justMeFor`, whose it is); its Bots, its Repeats, then its Sessions, newest written to first, those shared from
+ * the team: `justMeFor`, whose it is); its Repeats, then its Sessions, newest written to first, those shared from
  * elsewhere too (to read); then the box that makes another. ⌘ and ⇧ clicks pick rows (no boxes: the user's call, Dec 21); right-clicking
  * one of those picked acts on them all (manyMenuOf). Right-clicked anywhere but a row or the box, its own menu
  * (BoardMenu). Its ⋯ at its title bar's right; its filter over its tasks, scrolled with them. Never beside a task's chat:
@@ -196,7 +191,7 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
   const project = scope.kind === "project" ? scope.project : null;
   const projects = useMemo(() => (scope.kind === "all" ? state.projects : [project].filter((p) => p !== null)), [scope.kind, project, state.projects]);
   const [renaming, setRenaming] = useState<string | null>(null);
-  const [folded, setFolded] = useState<ReadonlySet<Fold>>(() => new Set());
+  const [folded, setFolded] = useState<ReadonlySet<SectionId>>(() => new Set());
   // A team that connects after an offline start brings a different board, not new additions to the local one.
   const scopeKey = `${state.cloud.currentTeam}:${project?.id ?? scope.kind}`;
   const { person, onFilter, scroll } = useBoardKept(scopeKey);
@@ -207,7 +202,7 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
   const rows = useMemo(() => rowsOf(state, scope.kind, projects, { statuses, prs }), [state, scope.kind, projects, statuses, prs]);
   const selection = useSelection();
   const confirm = useConfirm();
-  const unfold = (id: Fold) => setFolded((was) => new Set([...was].filter((g) => g !== id)));
+  const unfold = (id: SectionId) => setFolded((was) => new Set([...was].filter((g) => g !== id)));
   const creators = useMemo(() => byCreator(state, rows), [state, rows]);
   const groups = sectionsOf(creators, person);
   const { pages, more, show } = usePages(scopeKey, groups);
@@ -216,14 +211,9 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
   const shown = groups.flatMap((g) => (folded.has(g.id) ? [] : drawnOf(g, pages)));
   const keys = shown.map((r) => r.key);
   const picked = shown.filter((r) => selection.selected.has(r.key));
-  const fold = (id: Fold) => () => setFolded((was) => new Set(was.has(id) ? [...was].filter((g) => g !== id) : [...was, id]));
-  const placeOf = (projectId: string) => (scope.kind === "all" ? (projects.find((p) => p.id === projectId)?.name ?? null) : null);
-  // Its projects' review bots, first, as a group of tasks is: with none yet too, its + making the first, where one can be.
-  const reviewers = state.repoReviewers.filter((r) => projects.some((p) => p.id === r.projectId));
-  const places = botPlaces(projects, actions.newBot);
+  const fold = (id: SectionId) => () => setFolded((was) => new Set(was.has(id) ? [...was].filter((g) => g !== id) : [...was, id]));
   const sectioned = useMemo(() => rows.map((r) => ({ key: r.key, kind: r.kind, group: sectionOf(r) })), [rows]);
-  useOpenAdded(scopeKey, sectioned, reviewers, { folded, unfold: (added) => setFolded((was) => new Set([...was].filter((g) => !added.has(g)))), show });
-  const bots = (reviewers.length > 0 || places.length > 0) && <BoardBots key="bots" bots={reviewers} places={places} placeOf={placeOf} folded={folded.has("bots")} onFold={fold("bots")} renaming={renaming} setRenaming={setRenaming} actions={actions} />;
+  useOpenAdded(scopeKey, sectioned, { folded, unfold: (added) => setFolded((was) => new Set([...was].filter((g) => !added.has(g)))), show });
   const many = picked.length > 1 ? manyMenuOf(picked, context, confirm) : null;
   // A row's label changed: one of several picked, all of them (yours); else its own.
   const relabelled = (id: string) => (many && selection.selected.has(id) ? picked.flatMap((r) => (r.kind === "local" && ownsSession(r.chat, state.accountId) ? [r.chat.id] : [])) : [id]);
@@ -262,14 +252,13 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
     <div className={clsx("kanban", incognito && "incognito")}>
       <BoardHead project={project} menu={menu} />
       <Find id={`board:${scopeKey}`} region="main" />
-      <BoardMenu menu={menu} project={project} bot={newBotEntry(places)}>
+      <BoardMenu menu={menu} project={project}>
         <div ref={scroll.ref} className="kanban-scroll" onScroll={scroll.onScroll} onClick={(e) => e.target === e.currentTarget && selection.letGo()}>
           <Filters person={person} people={creators.flatMap((c) => (c.person ? [c.person] : []))} onChange={onFilter} />
 
           <div className="kanban-tasks">
-            {bots}
             {groups.filter((g) => g.id === "recurring").map(groupView)}
-            {/* Where the sessions start, under Bots and Repeats: what says there are none. */}
+            {/* Where the sessions start, under Repeats: what says there are none. */}
             {groups.length === 0 && rows.length > 0 && <p className="empty kanban-empty">No sessions match</p>}
             {groups.filter((g) => g.id !== "recurring").map(groupView)}
             {suggestions}

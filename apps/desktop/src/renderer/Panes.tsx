@@ -114,7 +114,7 @@ function SideBody({ tab, find, at: { column, cwd, projectId, actions, owner }, c
  * What a tab kept as it was left shows (isKept), for its column (`at`): its changes, files, pull request, CI or Running.
  * What it opens or picks goes to its own column, wherever the user is by then.
  */
-function keptView(tab: KeptTab, { column, cwd, projectId, actions, owner, turn, runs }: Column): ReactNode {
+function keptView(tab: KeptTab, { column, cwd, projectId, actions, owner, turn }: Column): ReactNode {
   const update = (change: (panes: Panes) => Panes) => actions.update(change, column);
   const open = (file: string, change: (panes: Panes) => Panes) => openWhenRead(queryClient, file, () => update(change), cwd);
   switch (tab.kind) {
@@ -140,7 +140,7 @@ function keptView(tab: KeptTab, { column, cwd, projectId, actions, owner, turn, 
     case "pr":
       return <PullRequestView key={tab.key} url={tab.url} part={tab.part} projectId={projectId} onChoose={(url) => update((p) => choosePullRequest(p, tab.key, url))} onPart={(part) => update((p) => pickPrPart(p, tab.key, part))} />;
     case "running":
-      return <RunningTab owner={owner} runs={runs} pick={tab.pick} cwd={cwd} onPick={(pick) => update((p) => openRunning(p, pick))} onOpenFile={(file, line) => open(file, (p) => openFile(p, file, line))} />;
+      return <RunningTab owner={owner} pick={tab.pick} cwd={cwd} onPick={(pick) => update((p) => openRunning(p, pick))} onOpenFile={(file, line) => open(file, (p) => openFile(p, file, line))} />;
   }
 }
 

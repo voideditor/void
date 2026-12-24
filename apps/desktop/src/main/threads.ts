@@ -9,7 +9,6 @@ import { cutOff } from "./agent/agents";
 import { incomingSaved } from "./agent/incoming";
 import { aiSettings, nameTask, replyTo } from "./ai";
 import { track, trackStatusChange } from "./analytics";
-import { nameBotByModel, nameNewBot } from "./botNames";
 import { keepLatest } from "./chatSettings";
 import { forgetBackgroundChat, noteBackgroundChat } from "./backgroundChats";
 import { handOver } from "./checkpoints";
@@ -25,7 +24,6 @@ import { deleteTask, noProject } from "./projects";
 import * as recurring from "./recurring";
 import { going } from "./replies";
 import { sendNowAtOnce, sendNowSoon } from "./queues";
-import * as repoReviewers from "./repoReviewers";
 import { allowWaiting, questionsAtSend } from "./requests";
 import { liveProject, loadState, oneLine, say, stateChanged, stated, statedIfThere, steered, stopChat } from "./state";
 import { acceptTeammate, appendSteers, type TeammateMessage } from "./steering";
@@ -485,22 +483,4 @@ export const threadHandlers = {
       t.recurringId = id;
     });
   },
-  // One that runs here, whatever it's asked to run as: the cloud's off for now.
-  addRepoReviewer: async ({ projectId, name, instructions, model, effort, fast, priority }) => {
-    // Nothing written yet, it has a name (New bot): its instructions are written on its page, or by the session that builds it.
-    if (!name.trim() && !instructions.trim()) throw new Error("A review bot needs a name, or what it checks.");
-    // The model a new session starts with, and that model's effort and fast mode, its reviews' (none: its session's).
-    const [bot] = await repoReviewers.add({ projectId, name, instructions: instructions.trim(), ...(model && { model, ...(effort && { effort }), ...(fast && { fast: true as const }) }), ...(priority && { priority }) });
-    // No name given: its first line's till the model names it, as a session's is (the user's call, Dec 18), unless it's
-    // renamed meanwhile.
-    if (bot && !name.trim()) void nameBotByModel(bot.id, bot.name, bot.instructions);
-    return loadState();
-  },
-  setRepoReviewerInstructions: (id, instructions) => stated(repoReviewers.setInstructions(id, instructions.trim())),
-  nameRepoReviewer: (id) => void nameNewBot(id),
-  deleteRepoReviewer: (id) => stated(repoReviewers.remove(id)),
-  renameRepoReviewer: (id, name) => stated(repoReviewers.rename(id, name)),
-  setRepoReviewerPriority: (id, priority) => stated(repoReviewers.setPriority(id, priority)),
-  setRepoReviewerSettings: (id, settings) => stated(repoReviewers.setSettings(id, settings)),
-  setRepoReviewerMergeInto: (id, branch) => stated(repoReviewers.setMergeInto(id, branch)),
 } satisfies Partial<Handlers>;

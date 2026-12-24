@@ -15,17 +15,16 @@ export const STATUS: Record<TaskStatus, Status> = { needs_you: "needs_you", work
 /**
  * A folded group something's added to, opened (`unfold`) so it shows there (the user's call, Dec 17: "if something gets added
  * to a category ... it should always do this"): a row new on the board or come from another group (its Status picked, Run, a
- * teammate's moved), a bot made; and, for one come from another group, its part's See more opened as far as it (`show`).
+ * teammate's moved); and, for one come from another group, its part's See more opened as far as it (`show`).
  * Not as a board's first drawn, or another board's shown in its place (`scope`), nor for a teammate's task first seen
  * (synced in as the app opens).
  */
 export function useOpenAdded<Fold extends string>(
   scope: string,
   rows: readonly { key: string; group: Fold; kind: "local" | "remote" }[],
-  bots: readonly { id: string }[],
-  board: { folded: ReadonlySet<Fold | "bots">; unfold: (groups: ReadonlySet<Fold | "bots">) => void; show: (keys: ReadonlySet<string>) => void },
+  board: { folded: ReadonlySet<Fold>; unfold: (groups: ReadonlySet<Fold>) => void; show: (keys: ReadonlySet<string>) => void },
 ): void {
-  const now = new Map<string, Fold | "bots">([...rows.map((r) => [r.key, r.group] as const), ...bots.map((b) => [`bot:${b.id}`, "bots"] as const)]);
+  const now = new Map<string, Fold>(rows.map((r) => [r.key, r.group]));
   const sig = [scope, ...[...now].map(([key, group]) => `${key}:${group}`)].join("\n");
   const [seen, setSeen] = useState({ scope, sig, groups: now });
   if (seen.sig === sig) return;

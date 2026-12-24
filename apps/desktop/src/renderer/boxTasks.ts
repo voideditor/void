@@ -2,7 +2,7 @@ import type { FileUIPart } from "ai";
 import { flushSync } from "react-dom";
 import { newSettings } from "../shared/chatSettings";
 import { listed } from "../shared/threadInfo";
-import { ownsSession, type AppState, type CreateThreadInput, type RepoReviewer } from "../shared/types";
+import { ownsSession, type AppState, type CreateThreadInput } from "../shared/types";
 import { api } from "./api";
 import { NEW_TAB } from "./ChatTabs";
 import { draftKey, draftOf, isBlank, setDraft } from "./composerDrafts";
@@ -10,18 +10,11 @@ import { setIncognito } from "./incognito";
 import { accountOf, startMaking, startReply, taskBeingMade } from "./making";
 import type { NewTask } from "./NewChat";
 import { openProject } from "./openProjects";
-import { chatOriginQuery, putState, queryClient, stateKey, updateState } from "./queries";
+import { chatOriginQuery, putState, queryClient, stateKey } from "./queries";
 import { taskRootOf, type Box, type Shell } from "./shell";
 import { closedSide, tabsOf } from "./sideTabs";
 import type { Target } from "./target";
 import { report } from "./ui/ErrorPopups";
-
-/** An optional prop, left out while it has no value. */
-function some<K extends string, V>(key: K, value: V | null | undefined): Partial<Record<K, V>> {
-  const prop: Partial<Record<K, V>> = {};
-  if (value !== null && value !== undefined) prop[key] = value;
-  return prop;
-}
 
 /**
  * A new task, as it'll be saved (making.ts): IDs for it and its message, the ones it's made with (`made`), so the message
@@ -118,38 +111,4 @@ export async function makeTask(s: Shell, { target }: Box, sent: { text: string; 
       }
     }
   }
-}
-
-/** `name`, or with the next number free, one none of `taken` is: a project's bots are asked for by name (main/reviewAsks.ts). */
-function freeName(name: string, taken: string[]): string {
-  const has = new Set(taken.map((t) => t.toLowerCase()));
-  let free = name;
-  for (let n = 2; has.has(free.toLowerCase()); n++) free = `${name} ${n}`;
-  return free;
-}
-
-/**
- * A review bot in a project, as its onboarding makes it (BotOnboard: the board's Bots' +), in its board's Bots: it reviews
- * its project's tasks on this computer (none's made in the cloud: that's out of the app for now), with the model a new
- * session starts with, and that model's effort and fast mode. Given back as it's saved.
- */
-export async function makeBot(s: Shell, projectId: string, bot: { name: string; instructions: string }): Promise<RepoReviewer> {
-  const botsNow = () => (queryClient.getQueryData<AppState>(stateKey) ?? s.state).repoReviewers.filter((r) => r.projectId === projectId);
-  const before = botsNow();
-  const had = new Set(before.map((r) => r.id));
-  const settings = s.aiSettings && newSettings(s.aiSettings, "main");
-  await updateState(() =>
-    api.addRepoReviewer({
-      projectId,
-      name: freeName(bot.name, before.map((r) => r.name)),
-      instructions: bot.instructions,
-      runs: "local",
-      ...some("model", settings?.model),
-      ...some("effort", settings?.effort),
-      ...(settings?.fast && { fast: true }),
-    }),
-  );
-  const made = botsNow().find((r) => !had.has(r.id));
-  if (!made) throw new Error("Couldn’t make the bot.");
-  return made;
 }

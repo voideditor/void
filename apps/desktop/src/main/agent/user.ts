@@ -33,7 +33,7 @@ export function userTools(ctx: ToolContext) {
   return {
     ...askTools(ctx),
     ...envTool(ctx),
-    ...(!ctx.review && !ctx.requestTarget.reviewer && { propose_plugin: proposePlugin(ctx) }),
+    propose_plugin: proposePlugin(ctx),
     show_widget: tool({
       description:
         "Show the user a visual in the chat, when a picture says it better than words: a diagram, a chart, a mockup, options side by side. It's HTML or SVG, drawn in a sandboxed frame as tall as it is, where the call is.",

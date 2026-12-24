@@ -479,7 +479,6 @@ function WorkLine({ part, work, onOpen }: { part: Part; work: WorkItem; onOpen: 
 /** A background agent's tool call to allow, which is in no reply shown: its tool's icon, and what it wants, in words (Asks). */
 export function backgroundCall(request: Approval): { icon: LucideIcon; about: string } {
   const { icon, verb } = tools.get(request.tool)?.({}) ?? named(Blocks, "");
-  if (request.reviewer) return { icon, about: `Review bot · ${request.reviewer}` };
   return { icon, about: request.always ? "A background agent wants to use this:" : `A background agent wants to ${verb?.toLowerCase() ?? request.tool}:` };
 }
 

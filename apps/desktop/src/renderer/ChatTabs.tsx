@@ -1,8 +1,8 @@
 import clsx from "clsx";
-import { Plus, Search, SearchCheck, SearchSlash, SearchX, type LucideIcon } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { useRef, type HTMLAttributes, type MouseEvent, type ReactNode } from "react";
-import type { AgentThread, Review } from "../shared/types";
+import type { AgentThread } from "../shared/types";
 import { LineCounts } from "./LineCounts";
 import { ActivityDot, IconIn, InterruptedIcon } from "./stateIcons";
 import { useShownTabInView, useTabScrollbar } from "./tabScrollbar";
@@ -36,20 +36,6 @@ export interface AgentTab {
 type Lines = { added: number; removed: number };
 
 export const agentTabValue = (key: string) => `agent:${key}`;
-
-/**
- * A PR review's verdict (Running, a bot's Runs): a magnifier, checked once it passed the commit, crossed once it failed it,
- * slashed once it's canceled (a newer commit came); while it reviews, the at-work dot a session's row has, in an icon's room
- * (the user's call, Dec 22: "can we use the same pulsing loader for in-progress items that we use in the left sidebar").
- * Its place (IconIn) says which, and its words: where its row stays as it ends (a bot's Runs), the dot fades out over it.
- */
-const VERDICTS: Record<Exclude<Review["state"], "running">, [LucideIcon, string?]> = { none: [Search], passed: [SearchCheck, "Passed"], failed: [SearchX, "Failed"], canceled: [SearchSlash, "Canceled"] };
-export function reviewerIcon(review: Review | undefined) {
-  const verdict = review?.state ?? "none";
-  if (verdict === "running") return <IconIn className="reviewer-icon state-icon" data-verdict={verdict} shows={verdict} icon={<ActivityDot activity="running" />} />;
-  const [Icon, label] = VERDICTS[verdict];
-  return <IconIn className="reviewer-icon state-icon" data-verdict={verdict} role={label ? "img" : undefined} aria-label={label} shows={verdict} icon={<Icon size={14} aria-hidden />} />;
-}
 
 /**
  * Across the chat's header: the chat's tab (Main agent for a task), its agents' tabs, then + for another (⌘T).

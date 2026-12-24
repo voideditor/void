@@ -1,7 +1,5 @@
 import type { Thread } from "../../shared/types";
 import { leadOf } from "../lead";
-import { botsOf } from "../reviewAsks";
-import * as reviewRuns from "../reviewRuns";
 import type { Store } from "../store";
 import { instructionsIn } from ".";
 import type { Capabilities, PromptContext } from "./context";
@@ -12,23 +10,16 @@ import { taskProject, teamPrompt } from "./team";
 
 /** Project context for the shared prompt, plus capabilities for this reply's tools. */
 export async function promptContext(store: Store, thread: Thread, { model }: { model: string }): Promise<PromptContext & Capabilities> {
-  const review = thread.reviewRun ? await reviewRuns.access(thread) : null;
-  if (review) {
-    const [instructions, skills] = await Promise.all([instructionsIn(review.cwd), skillsPrompt(thread, store)]);
-    return { cwd: review.cwd, worktreeLabel: thread.worktreeLabel, instructions, lead: null, branch: false, background: null, review, team: null, skills };
-  }
   const cwd = thread.worktreePath;
-  const leading = leadOf(store, thread, model);
-  const [team, memories, instructions, lead, skills, bots, group] = await Promise.all([
+  const [team, memories, instructions, lead, skills, group] = await Promise.all([
     taskProject(thread, store).then(teamPrompt),
     memoryPrompt(thread, store),
     cwd ? instructionsIn(cwd) : null,
-    leading,
+    leadOf(store, thread, model),
     skillsPrompt(thread, store),
-    leading.then((l) => (l ? botsOf(l) : null)).catch(() => null),
     // Not read, none said: a reply never fails for it.
     groupOf(store, thread).catch(() => null),
   ]);
   const background = thread.role === "background" ? { readOnly: !!thread.readOnly } : null;
-  return { cwd, worktreeLabel: thread.worktreeLabel, instructions, review: null, team, memories, skills, bots, group, lead, branch: thread.role === "agent", background };
+  return { cwd, worktreeLabel: thread.worktreeLabel, instructions, team, memories, skills, group, lead, branch: thread.role === "agent", background };
 }

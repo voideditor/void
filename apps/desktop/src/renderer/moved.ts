@@ -9,7 +9,6 @@ import { scrollQuietly, stopFollowing } from "./scroll";
 export function returnToBoard(view: View, task: string | undefined, open: () => void) {
   returnedAt = performance.now();
   if (view.kind === "remote") return revealOnBoard(view.taskId, open);
-  if (view.kind === "bot") return revealOnBoard(view.botId, open);
   return task ? revealOnBoard(task, open) : open();
 }
 
@@ -25,7 +24,7 @@ const FLASH = 3200;
  * another page shows).
  */
 function rowOf(key: string): { el: HTMLElement; group: string | null } | null {
-  const matches = document.querySelectorAll<HTMLElement>(`.kanban-scroll :is(.task-row, .bot-row)[data-key="${CSS.escape(key)}"]`);
+  const matches = document.querySelectorAll<HTMLElement>(`.kanban-scroll .task-row[data-key="${CSS.escape(key)}"]`);
   const el = [...matches].find((row) => row.getClientRects().length > 0);
   if (!el) return null;
   return { el, group: el.closest<HTMLElement>("[data-group]")?.dataset.group ?? null };
@@ -36,10 +35,9 @@ const flashedAt = new WeakMap<HTMLElement, number>();
 
 /**
  * It there now: the view scrolled to it at once if it's out of it, and a film of --flash over it that fades away: a row's or
- * a message's on its ::before, behind its words, where its --hover is; a button with no fill of its own (a bot's Onboard me)
- * on `itself`. Null if it flashed just now.
+ * a message's on its ::before, behind its words, where its --hover is. Null if it flashed just now.
  */
-export function flash(el: HTMLElement, on: "::before" | "itself" = "::before"): Animation | null {
+export function flash(el: HTMLElement): Animation | null {
   const now = performance.now();
   if (now - (flashedAt.get(el) ?? -Infinity) < 300) return null;
   flashedAt.set(el, now);
@@ -51,7 +49,7 @@ export function flash(el: HTMLElement, on: "::before" | "itself" = "::before"): 
       { backgroundColor: color, offset: 0.2 },
       { backgroundColor: "transparent", offset: 1 },
     ],
-    { duration: FLASH, easing: "ease-out", pseudoElement: on === "itself" ? null : on },
+    { duration: FLASH, easing: "ease-out", pseudoElement: "::before" },
   );
 }
 

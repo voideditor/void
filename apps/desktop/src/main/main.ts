@@ -29,15 +29,11 @@ import { forgetPullRequests, gitHubHandlers } from "./github";
 import { appWindow, emit, serve, type Handlers } from "./ipc";
 import { pickAttachments, registerAttachmentLinks } from "./pickAttachments";
 import { previewHandlers } from "./previews";
-import { onVerdict, prReviewEnded, prReviewHandlers, startPrReviews } from "./prReviews";
-import { look as lookAtReviewAsks, watchAsks } from "./reviewAsks";
 import { flushReplies, recoverReplies } from "./replyDrafts";
 import { resumableOnQuit, stopRepliesOnQuit } from "./replies";
 import { rememberCutOff, resumeCutOff, takeCutOff } from "./resumeAfterQuit";
 import { ensureNoProject, projectHandlers, projectWorktreeStatus } from "./projects";
 import * as recurring from "./recurring";
-import { dropOldDefaults } from "./repoReviewers";
-import { reviewRunHandlers } from "./reviewRuns";
 import { reviewHandlers } from "./reviews";
 import { stopLeftovers } from "./runaway";
 import { saveImage } from "./saveImage";
@@ -145,16 +141,11 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
   await afterRestart(store, cutOff).catch((err: unknown) => console.error("Agents cut off by the last quit couldn't be told of:", err));
   onReplyEnded((threadId, outcome) => {
     void finished(threadId).then(stateChanged);
-    void prReviewEnded(threadId).catch((err: unknown) => console.error("A PR review failed:", err));
     // A task's chat may have opened or merged a pull request; its task's chats all done, one merged, it goes on past it (taskLife.ts).
     void turnEnded(threadId, replyingThreads()).then(stateChanged, () => {});
     // The agents' reports held for it as it replied, and its own to its parent, if it has one (agent/reports.ts, agent/agents.ts).
     void agentTurnEnded(threadId, outcome).catch((err: unknown) => console.error("An agent's report failed:", err));
   });
-  startPrReviews();
-  // A project reviewer's verdict: the reviews a Main agent asked may all be in.
-  onVerdict(() => void lookAtReviewAsks());
-  watchAsks();
   void sendLeftOver().catch((err: unknown) => console.error("Couldn't send what waited to be steered in:", err));
   onTasksChange(changed);
   // A chat deleted: its checkpoints' refs too (checkpoints.ts), from its worktree's repository, or its project's once that's gone.
@@ -189,8 +180,6 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...gitHubHandlers,
     ...commitCreditHandlers,
     ...reviewHandlers,
-    ...reviewRunHandlers,
-    ...prReviewHandlers,
     ...(await caffeinateHandlers()),
     pickAttachments,
     saveImage,
@@ -401,8 +390,6 @@ void app.whenReady().then(async () => {
   serveWidgets();
   // No project, a project as any other, there before the window asks for any.
   await ensureNoProject().catch((err: unknown) => console.error("couldn't make No project:", err));
-  // Earlier versions' default PR reviewers, still as they made them: gone (a new project starts with none).
-  await dropOldDefaults().catch((err: unknown) => console.error("couldn't drop the old default reviewers:", err));
   serve(await handlers(analytics), store);
   setMenu();
   createWindow();

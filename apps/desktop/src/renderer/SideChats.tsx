@@ -31,13 +31,13 @@ export const keptTabId = (column: string, tab: string) => `${column}\n${tab}`;
 
 
 /**
- * What the column shown has for its tabs: its folder (its chat's), its project, its chat, whose Background tab it has, that
- * chat's latest turn that changed files (Changes' This turn), and its task's reviews if it's the task's own chat's.
+ * What the column shown has for its tabs: its folder (its chat's), its project, its chat, whose Background tab it has, and that
+ * chat's latest turn that changed files (Changes' This turn).
  */
 export function columnOf(shell: Shell, actions: SideActions) {
   const owner = shell.thread?.id ?? null;
   const turn = owner === null ? undefined : latestTurn(chatIn(shell.state, owner)?.messages);
-  return { column: shell.sideKey, cwd: shell.cwd, projectId: shell.at?.projectId ?? null, actions, owner, turn, runs: shell.taskRoot?.id === owner ? shell.reviewRuns : null };
+  return { column: shell.sideKey, cwd: shell.cwd, projectId: shell.at?.projectId ?? null, actions, owner, turn };
 }
 export type Column = ReturnType<typeof columnOf>;
 
@@ -142,7 +142,7 @@ function SideChat({ chat, state, actions }: { chat: Thread; state: AppState; act
       thread={chat}
       requests={requests}
       work={state.work[chat.id] ?? noWork}
-      onOpenWork={(id) => actions.openBesideChat(chat.id, (p) => openRunning(p, { kind: "work", chat: chat.id, id }))}
+      onOpenWork={(id) => actions.openBesideChat(chat.id, (p) => openRunning(p, { chat: chat.id, id }))}
       onOpenRunning={() => actions.openBesideChat(chat.id, (p) => openRunning(p, null))}
       going={state.replying.includes(chat.id)} stopping={state.stopping.includes(chat.id)}
       onAnswer={answer}

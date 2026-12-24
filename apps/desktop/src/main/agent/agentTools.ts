@@ -12,7 +12,6 @@ import { createWorktree } from "../git";
 import { serialized } from "../layout";
 import { appMessage, branchName } from "../messages";
 import { origin } from "../origin";
-import { listed, runReviewers, writeInstructions } from "../reviewAsks";
 import type { Store } from "../store";
 import { childrenOf, describe, familyOf, findChild, killTree, namedAgent, stoppedBy, stoppedEarly, tabNamesOf, waitFor } from "./agents";
 import { tool, type TaskLead, type ToolContext } from "./context";
@@ -82,7 +81,7 @@ export async function branchOf(store: Store, repo: string, task: string, title: 
   return worktree;
 }
 
-/** A task's Main agent's: its agents (each on a branch of its own: a worktree of the task's as it was then, uncommitted changes too), and its reviewers. */
+/** A task's Main agent's: its agents (each on a branch of its own: a worktree of the task's as it was then, uncommitted changes too). */
 export function leadTools(ctx: ToolContext, store: Store, lead: TaskLead) {
   const { repo, task } = lead;
   return {
@@ -115,7 +114,6 @@ export function leadTools(ctx: ToolContext, store: Store, lead: TaskLead) {
         return { agent: name, tab, id: thread.id, branch: worktree.label, worktree: worktree.path, link: chatLink(thread.title, thread.id) };
       },
     }),
-    ...reviewerTools(ctx, lead),
   };
 }
 
@@ -216,39 +214,6 @@ export function familyTools(ctx: ToolContext, store: Store) {
         const status = await deliver(target.chat.id, message, { fromAgent: address(me.chat, me.tab), parentId: target.parentId });
         return { sent: true, ...address(target.chat, target.tab), status, ...(status === "saved" && { note: "Saved without restarting the stopped chat." }) };
       },
-    }),
-  };
-}
-
-/** The project's PR reviewer bots, run by this task's Main agent. */
-function reviewerTools(ctx: ToolContext, lead: TaskLead) {
-  return {
-    list_reviewers: tool({
-      description: "List this project's PR reviewers by name, with their instructions, the merge the user would have each run before (runs) and its latest verdict on this task. Use run_reviewers to ask them for a review.",
-      inputSchema: z.object({}),
-      execute: async () => ({ reviewers: await listed(lead) }),
-    }),
-    run_reviewers: tool({
-      description:
-        "Ask this project's review bots to review the task now. They review a snapshot of uncommitted work if present, otherwise the task's commits, including its agents' branches. A reviewer runs relevant tests and reports problems for you to fix. It checks a given commit just once. You'll get their verdicts together in an [agent report] Reviewers finished message. With wait, get their verdicts in this call instead. " +
-        // When: the branch each bot's page picks, as the system prompt (botLines) and list_reviewers (runs) give it.
-        "Run each bot before work is merged into its branch (list_reviewers' runs). This is a preference; the user's instructions in the chat take precedence. Fix failures and rerun those reviewers. Tell the user what you can't fix.",
-      inputSchema: z.object({
-        reviewers: z.array(z.string()).optional().describe("Only these PR reviewers, by name from list_reviewers. Defaults to all of them."),
-        wait: z.boolean().optional().describe("Wait for the verdicts instead of getting a report later"),
-        timeout_seconds: z.number().int().min(30).max(1800).optional().describe("With wait, how long at most (default 900)"),
-      }),
-      execute: async ({ reviewers, wait = false, timeout_seconds = 900 }, { abortSignal }) =>
-        runReviewers(lead, ctx.threadId, { names: reviewers, wait, timeoutMs: timeout_seconds * 1000, signal: abortSignal ?? ctx.signal }),
-    }),
-    set_reviewer_instructions: tool({
-      description:
-        "Save new instructions for one of this project's review bots (what it checks in each commit it reviews), by its name from list_reviewers. Only when the user asked you to write or change them, with the instructions they agreed to.",
-      inputSchema: z.object({
-        reviewer: z.string().describe("The bot's name, from list_reviewers"),
-        instructions: z.string().describe("Its instructions in full: they replace what it has"),
-      }),
-      execute: async ({ reviewer, instructions }) => writeInstructions(lead.projectId, reviewer, instructions),
     }),
   };
 }

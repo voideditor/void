@@ -5,7 +5,7 @@ import { lstat, readlink, realpath } from "node:fs/promises";
 import path from "node:path";
 import type { Label } from "../../shared/labels";
 import { SAID_NO } from "../../shared/saidNo";
-import type { EnvRequest, KeyScope, MemoryScope, MessagePermission, OutsideUse, PluginRequest, QuestionRequest, RequestAnswer, Review } from "../../shared/types";
+import type { EnvRequest, KeyScope, MemoryScope, MessagePermission, OutsideUse, PluginRequest, QuestionRequest, RequestAnswer } from "../../shared/types";
 import type { ProviderModel } from "../providers";
 
 /** What the system prompt says that's the chat's. */
@@ -14,18 +14,12 @@ export interface PromptContext {
   cwd: string | null;
   worktreeLabel: string;
   instructions: string | null;
-  review: ReviewAccess | null;
   /** Its team, signed in to one (its shared tasks the agent's to read), and a task's own chat's Check for overlap. */
   team: TeamPrompt | null;
   /** The project memory index for this reply. Keep the account and team fixed if the user switches while a tool waits. */
   memories?: MemoryPrompt | null;
   /** Its project's skills (agent/skills.ts): its folder, and the list of them the system prompt has. */
   skills?: SkillsPrompt | null;
-  /**
-   * A task's Main agent's: its project's review bots, each with the branch the user would have it run before work's merged
-   * into (reviewAsks.ts botsOf). Only told: nothing runs them but the Main agent (run_reviewers).
-   */
-  bots?: { name: string; branch: string | null }[] | null;
   /** The group the user put its task in (agent/groups.ts), its agents' theirs: the system prompt says which. None, null. */
   group?: Label | null;
 }
@@ -63,7 +57,7 @@ export interface ToolContext extends PromptContext, Capabilities {
   /** Private copies requested by this reply for use in commands. Removed when the reply ends. */
   attachmentDir?: Promise<string>;
   /** A hidden chat waits for permission in the visible chat that started it. */
-  requestTarget: { threadId: string; reviewer?: string };
+  requestTarget: { threadId: string };
   model: ProviderModel;
   signal: AbortSignal;
   /** Asks the user before something that changes their machine, or reaches outside the worktree (`outside`); false if they decline. */
@@ -92,14 +86,6 @@ export interface TaskLead {
   model: string;
   /** The team the task was made in, which its branches' chats are in too. */
   teamId?: string;
-}
-
-/** A PR reviewer's review of a `commit` (prReviews.ts): it tests in a worktree of its own, checked out at it (`cwd`), and records its verdict. */
-export interface ReviewAccess {
-  cwd: string;
-  instructions: string;
-  commit: { sha: string; subject: string };
-  record: (verdict: Review) => Promise<void>;
 }
 
 /** Tools a provider defines, which its models are trained on. */

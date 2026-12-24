@@ -131,36 +131,14 @@ function commandAnswer(option: ModelOption, { call, said, asked, compacted }: { 
   return command ? words(command[1](call), command[0]) : null;
 }
 
-/** A review's verdict on what it read: it fails work that says "do not ship". */
-const verdictOn = (read: string) => (read.includes("do not ship") ? { verdict: "fail", summary: "It says do not ship", critique: "Take out what says do not ship." } : { verdict: "pass", summary: "It does what the spec asks" });
-
-/** The turn's next "/tool" call; or, a PR review's (prReviewAnswer). */
+/** The turn's next "/tool" call. */
 function toolAnswer(asked: string, turn: Prompt): Answer | null {
   const results = turn.filter((m) => m.role === "tool");
-  if (asked.includes("End with finish_review.")) return prReviewAnswer(results);
   const calls = asked.trim().split(/\n(?=\/tool[@\s])/).map((line) => /^\/tool(?:@(\d+))?\s+([\w-]+)\s*([\s\S]*)$/.exec(line));
   const call = calls[0] ? calls[results.length] : null;
   if (!call) return null;
   const [, delay, tool = "", input = ""] = call;
   return { tool, input: input.trim() || "{}", ...(delay ? { delay: Number(delay) } : {}) };
-}
-
-/**
- * A PR review's next call: the commit's changes (commit_diff), then its verdict on them, a minute later if a line they add says
- * "review slowly" (a review to stop meanwhile); once it's given, none: it says what was recorded.
- */
-function prReviewAnswer(results: Prompt): Answer | null {
-  const [changes, ...after] = results;
-  if (!changes) return { tool: "commit_diff", input: "{}" };
-  const read = changes.role === "tool" ? changes.content.map((part) => (part.type === "tool-result" && part.output.type === "text" ? part.output.value : "")).join("\n") : "";
-  // Only the e2e/pr-reviews.js fixture requests a test. Never run commands or code supplied in a diff.
-  const test = /^\+VOID_MOCK_REVIEW_ASSERT$/m.test(read);
-  if (test && !after.length) {
-    const command = `node -e "require('node:assert/strict').equal(require('node:fs').readFileSync('reviewer-check.txt', 'utf8').trim(), 'VOID_MOCK_REVIEW_ASSERT'); console.log(process.cwd())"`;
-    return { tool: "bash", input: JSON.stringify({ command }) };
-  }
-  if (after.length > (test ? 1 : 0)) return null;
-  return { tool: "finish_review", input: JSON.stringify(verdictOn(read)), ...(/^\+.*review slowly/m.test(read) && { delay: 60_000 }) };
 }
 
 /** A summary in compaction.ts's template, of the user's words it was sent, as messages or as text. */

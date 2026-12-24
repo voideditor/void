@@ -30,7 +30,7 @@ export function byCreator(state: AppState, rows: Row[]): SessionGroup[] {
 }
 
 /**
- * The board's sections under its Bots: Repeats (those asked again on a schedule), then Sessions, all the rest, whatever
+ * The board's sections: Repeats (those asked again on a schedule), then Sessions, all the rest, whatever
  * they're doing: no statuses to sort them into (the user's call, Dec 21: "all sessions should just go in Sessions").
  */
 export const SECTIONS = [["recurring", "Repeats"], ["sessions", "Sessions"]] as const;
@@ -145,7 +145,7 @@ export function SessionParts({ group, lists, pages, onMore, list }: { group: Sec
   );
 }
 
-type Revealed = { folded: ReadonlySet<SectionId | "bots">; person: Person | null; unfold: (id: SectionId) => void; unfilter: () => void; show: (keys: ReadonlySet<string>) => void };
+type Revealed = { folded: ReadonlySet<SectionId>; person: Person | null; unfold: (id: SectionId) => void; unfilter: () => void; show: (keys: ReadonlySet<string>) => void };
 
 /** View on board opens the task's section and reveals its row even when filtered out or past its part's See more. */
 export function useRevealed(creators: SessionGroup[], board: Revealed) {
@@ -161,7 +161,7 @@ export function useRevealed(creators: SessionGroup[], board: Revealed) {
   }
 }
 
-/** A group: its heading, folding its rows (`children`), and what's at the heading's right end (`add`, a + that adds to it: Bots'). */
+/** A group: its heading, folding its rows (`children`), and what's at the heading's right end (`add`, a + that adds to it: Sessions'). */
 export function BoardSection({ group, name, count, folded, onFold, add, children }: {
   group: string;
   name: string;

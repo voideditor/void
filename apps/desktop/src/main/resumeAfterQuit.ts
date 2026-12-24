@@ -2,7 +2,7 @@ import { rm } from "node:fs/promises";
 import path from "node:path";
 import { settingsOf } from "../shared/chatSettings";
 import { RESUME_WORDS, savedLog, waitingFor } from "../shared/messages";
-import type { AiSettings, Thread } from "../shared/types";
+import { isHiddenChat, type AiSettings, type Thread } from "../shared/types";
 import { notResumed } from "./agent/agents";
 import { aiSettings, isBusy, replyTo } from "./ai";
 import { steered } from "./state";
@@ -34,13 +34,13 @@ export async function takeCutOff(store: Store): Promise<ReadonlySet<string>> {
 }
 
 /**
- * Whether it goes on by itself. Not an archived chat, a PR review's (prReviews.ts settles those), one that was asking the user
+ * Whether it goes on by itself. Not an archived chat, one from an earlier version that's never shown (isHiddenChat), one that was asking the user
  * something (theirs to answer), nor one whose own model isn't there now (a local one not up yet): its reply would fall back to
  * another model, maybe a cloud one, and only the user may send it there.
  */
 async function goesOn(store: Store, chat: Thread, ai: AiSettings | null): Promise<boolean> {
   if (!ai || !chat.model || settingsOf(chat, ai).option?.id !== chat.model) return false;
-  if (chat.archivedAt || chat.reviewRun || chat.role === "reviewer" || chat.stopped?.by !== "quit") return false;
+  if (chat.archivedAt || isHiddenChat(chat) || chat.stopped?.by !== "quit") return false;
   return !waitingFor(savedLog(chat.messages)) && !(await store.worktreeArchived(chat.worktreePath));
 }
 

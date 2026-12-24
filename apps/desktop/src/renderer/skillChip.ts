@@ -51,7 +51,11 @@ function callIn(state: EditorState): Call {
 const called = StateField.define<Call>({
   create: callIn,
   update: (call, tr) => (tr.docChanged || tr.selection || tr.state.facet(skillNames) !== tr.startState.facet(skillNames) ? callIn(tr.state) : call),
-  provide: (field) => [EditorView.decorations.from(field, ({ drawn }) => drawn), EditorView.atomicRanges.of((view) => view.state.field(field).drawn)],
+  provide: (field) => [
+    EditorView.decorations.from(field, ({ drawn }) => drawn),
+    EditorView.atomicRanges.of((view) => view.state.field(field).drawn),
+    EditorView.contentAttributes.from(field, ({ end }): Record<string, string> => (end > 0 ? { class: "with-skill" } : {})),
+  ],
 });
 
 /** Selected in part, it's selected whole: a double-click's word isn't, by CodeMirror's own (6.44.5). */

@@ -1819,17 +1819,20 @@ svg.group-icon {
   white-space: nowrap;
 }
 
-/* Selected, all of it, in one color with the words beside it: --selection, as the system's own isn't one a page can match. */
-.composer-words .cm-content:has(.skill-call) ::selection {
+/*
+ * Selected, all of it, in one color with the words beside it (.with-skill, the words with one among them): --selection, as the
+ * system's own isn't one a page can match. A class, and nothing under it named: ":has(.skill-call) ::selection" had the browser
+ * look at every element of the page each time its styles changed (Settings opened in twice the time beside a long chat).
+ */
+.with-skill::selection {
   background: var(--selection);
 }
 
-.cm-content:focus .skill-call.selected > .skill-chip {
+.with-skill:focus .skill-call.selected > .skill-chip {
   background: linear-gradient(var(--selection), var(--selection)), var(--selected);
 }
 
-.composer-words .cm-content .skill-call::selection,
-.composer-words .cm-content .skill-call ::selection {
+.skill-call::selection {
   background: transparent;
 }
 

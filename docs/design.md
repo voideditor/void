@@ -93,7 +93,7 @@ new, and GitHub's for pull requests.
 | `--bubble` | Fills in the page: the user's messages, counts |
 | `--raised` | What sits on a fill: a file's card in a message. A step lighter than `--bubble`, never darker, so it's no hole in it |
 | `--hover` | A control or row pointed at |
-| `--selected` | The row or tab shown; a menu's highlighted item; a pressed toggle; a button pointed at in a row that is |
+| `--selected` | The row or tab shown; a menu's highlighted item; a pressed toggle; a button pointed at in a row that is. A sidebar row shown, pointed at: `--hover` over its `--selected`, darker, never the lighter `--hover` alone (the user's call, Dec 24: "hovering over active element should dakren it not dim it") |
 | `--find`, `--find-current` | Words found (Find): every match a pale yellow, the one picked a deeper one over it, the words on them as they were |
 | `--border` | Every line and outline |
 | `--text` | Text |
@@ -650,7 +650,10 @@ nothing to open); `--selected` when it's the one shown. Rows in a list are 2 apa
 ### Hover buttons — `.row-buttons`, `.row-button`
 
 A row's ⋯ (and the other small buttons at its end: a changed file's Edit file, a plugin's Retry, Projects' +): 24 square, shown on
-hover (and while its menu is open), their space kept while hidden. The last one is as far in from the row's end as from
+hover (and while its menu is open), their space kept while hidden; each its own, 2 apart, `--radius-sm` corners, nothing
+behind them till one's pointed at, which has its own fill (the user's call, Dec 24: a project row's ⋯ and + "appear wih a bg
+before i even hovered over them ... in a group when they should be their own buttons ... not have such sharp rounding"); a
+long project name keeps clear of them (`.row-fill`). The last one is as far in from the row's end as from
 the top and bottom of the row's background: (its height − 24) / 2, so 4 in a sidebar row's (32: Projects' + too),
 2 in a changed file's header (28) and 4 in a plugin's (32). On the board, as in the sidebar, ⋯ takes its status's place,
 at its right end (the user's call, Dec 23: "the ... should go in rightmost column"). An icon alone at a row's end (the team
@@ -879,6 +882,14 @@ G, 1, the first (the user's call, Dec 22: "right click and press G 1 and just ha
 board's alike, its ⋯ too, and several picked at once.
 
 ### State icon — `StateIcon`, `.state-icon`
+
+Every status dot (and a state's icon in its place: a run's check, a review's verdict, Interrupted's triangle) is at the
+rightmost part of what it's in, never before its words (the user's call, Dec 24: "status indicator dot everywhere should
+ALWAYS be on rhs rightmost part whereever its used"): a session's row's (board and sidebar) and a tab's at its end, where
+its ⋯ or × shows as it's pointed at; a tab listed under its session in the sidebar, at its row's end; a run's row in Running
+and a bot's Runs, after its time and Stop, `--inset-row` in; a run's page's head, after how long; a review's verdict, after
+its word; an ask's head ("Needs an answer", "Chat request"), at its right end, over its box's right edge (a chat request's,
+the column's).
 
 Section headings show a caret without a state icon. Rows show no status's icon: a session's, its dot alone, at its row's
 right end (Task row; its group's status symbol, if it has one, is its group's look, before its title: Group tag);
@@ -1537,8 +1548,9 @@ Under each, its rows (`.running-row`), as a board's are: 36 tall, touching, no o
 short with an ellipsis, its commit and when kept in line with the rows' under it (the user's call, Dec 19: "overflow issues
 if bot title too long? check on this"), `--hover` behind one pointed at (its
 ::before, 1 in), `--selected` behind the one picked, the arrow over it and the hand over its Stop; each a level in
-from its heading, as a board's rows are (the user's call, Dec 17: "these runs should be tabbed out"). The state icon
-starts under the heading's name. Anything at work, an agent, a command or a review, shows the at-work dot a session's
+from its heading, as a board's rows are (the user's call, Dec 17: "these runs should be tabbed out"). Its kind's icon
+starts under the heading's name; its state icon is at its right end, after its time and Stop (State icon: every status
+rightmost, the user's call, Dec 24). Anything at work, an agent, a command or a review, shows the at-work dot a session's
 row has (`ActivityDot`, Task row: flowing and breathing in step with every other), in an icon's room (the user's call,
 Dec 22: "can we use the same pulsing loader for in-progress items that we use in the left sidebar"). Then an agent's or
 command's is `CircleCheck` in `--added` or `CircleX` in `--removed`. An interruption uses `TriangleAlert` in `--warning`.
@@ -1763,9 +1775,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   The sidebar lists the current team's projects. GitHub repositories are shared live across the team
   (`main/teamProjects.ts`). Local folders appear only on this computer in the teams they were added to.
   Project names line up with the heading and use regular `--text-sm` in `--muted`. Click a name to open the
-  board. Only the arrow toggles the session list; pointed at, it brightens and its row has no fill, as a fill shows only
-  where a click does its row's thing (the user's call, Dec 23: "pair the bg hover effect to the action that hapens with
-  it"; a turn's Modified N files row's arrow alike). Double-click to rename in place and drag to reorder. A name typed in
+  board. Only the arrow toggles the session list; pointed at, it brightens, its row's fill as when its row's pointed at,
+  nothing else changing (the user's call, Dec 24: "hovering down arrow shouldnt change the default behavior should treat it
+  a if you're hoveing over the row it lives on"; a turn's Modified N files row's arrow alike; from Dec 23 its row had no fill
+  meanwhile). Double-click to rename in place and drag to reorder. A name typed in
   place, anywhere, opens where it showed, from its start, never scrolled on to its end (the user's call, Dec 20); a chat
   opening meanwhile (its row double-clicked) leaves it the focus.
   A shared repository's name applies to this team alone.
@@ -1824,6 +1837,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   rows scrolling under a bar with no line looked cut off by it). Its name
   (All projects': "All projects", `--text-md` 500) where a task's title bar has its project's, as big; clicked (the text cursor over
   it), typed in place, as a session's title is (the user's call, Dec 23: "click on projectname ... should let me rename it");
+  pointed at, a crumb's box and `--hover`, as its name has as a session page's crumb, its words where they were (the user's
+  call, Dec 24: "the projectname in the breadcrumbs should have the standard bg hover same as the projectname does");
   a project's row in the sidebar, double-clicked, too. The ⋯ sits at the right of the title bar, 6px from the edge. The filter sits under the title bar, over the tasks,
   8px below the line and at the column's right, where the rows end; it scrolls with them, the first thing in their scroll
   (the user's call, Dec 22: rows scrolling under it were cut off). Tasks start 4px below it.
@@ -2091,14 +2106,16 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   archives it after asking (Dialog). Every tab but the first is dragged along the bar into
   another place, a line in `--accent` where it'd go (never before the first), or out of it (Moving sessions); the first, the
   session's own, dragged, takes the whole session, as its row does. Each tab is as a session is (the user's call, Dec 22: "a
-  tab is basically a session"): before its words, what its agent's doing (`tabState`, `chatState`, `.tab-mark`), its status as
+  tab is basically a session"): at its end, after its words and lines, what its agent's doing (`tabState`, `chatState`,
+  `.tab-mark`; before its words till Dec 24, the user's call: "the status indicator dot should go on right side of tabs"),
+  pointed at, its × in its place, as a sidebar row's ⋯ takes its status's; its status as
   its row in the sidebar has it, on every tab, however many (the user's call, Dec 22: "I'm just asking you to add the status
   indicator into the tab"): asking you, the orange dot (`ActivityDot`); cut off by a quit, Interrupted; at work (a reply,
   its background agents, commands or subagents, its bots reviewing), the breathing dot; new to you (a reply for you ended
   since the tab was last shown; never the tab shown), `--dot-new`; else the at-work dot's quiet twin (`.status-none`), never
   a blank on a tab, so no tab changes width as a reply begins and ends (Andrew's call, Dec 22: "on tabs, left sidebar, and
   board - no blank status"; a row's place stays blank, its slot fixed: the user's call, Dec 17, "no longer put a dot if it
-  should be blank"); each 6 before its words, there at once as it changes (State icon). A turn an agent owed the agent that asked it
+  should be blank"); 6 after its words and lines, there at once as it changes (State icon). A turn an agent owed the agent that asked it
   (start_agent's, or one a message_agent began) is that agent's to read, its report going to it, so it's never new to you
   (`Thread.finishedAt`). The Main agent's chat never counts its tabs' agents at work, nor shows them as background work
   (the user's call, Dec 22: "don't say N agents running. Because it's not a background tab"): their tabs say so (Running);
@@ -2564,8 +2581,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   a switch, a field (a name, typed in where it is: no Edit), a folder's picker, a button; one edited only by others (a
   team's name for its members) shows its value in that same
   place, in `--muted`. Its box (dropdown, field, picker, button) is rightmost, every card's boxes ending on one edge; an
-  icon button beside it (trash, Reset, Disconnect folder, Disconnect GitHub, Remove member) at its left, 4 from it (its
-  icon 9), seen, in `--muted`, no background pointed at (the hand alone), never a ⋯ of one; what deletes asks first. Reset
+  icon button beside it (trash, Reset, Disconnect GitHub, Remove member) at its left, 4 from it (its
+  icon 9), seen, in `--muted`, no background pointed at (the hand alone), never a ⋯ of one; what deletes asks first.
+  Disconnect folder is a box of its own there, as its folder's picker is, on the page's color (black in the dark), 24 square,
+  the reset icon (`DiscardIcon`), and it asks first, as Delete does: "Disconnect “proj”?", the project stops using the folder,
+  its files staying where they are (the user's call, Dec 24: "disconnect folder should have black bg and be different icon
+  like reseticon that is used elsewhere and shold have modal that asks are you sure like with delete"). Reset
   (an invite link's, a folder's) is VS Code's Discard All Changes, `DiscardIcon` (the user's call, Dec 20). The boxes are on the page's own color, a step back from the
   card's, outlined (`--control-line`, `--text` at 14%), 24 tall, words 12; pointed at, `--hover` over them and the hand.
   A list (members, keys, join requests, a team's projects) is under its name in its row, its rows under it; what adds to
@@ -2742,7 +2763,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   report, which waits for the reply to end, another chat's or a teammate's message. Its agent's conversation had what's taken
   out, so the next turn starts a new one, the chat so far quoted (every provider alike). At the chat's end, at the right, "Undo
   reset" (a link, `.reset-undo`) brings it all back, and the agent's conversation, taking its words out of the box if it still
-  starts with them; it's there till anything's added to the chat. A message edited before this keeps its Undo edit. A bot's
+  starts with them, the chat at its very bottom with it in the frame it's drawn, wherever it was scrolled (the user's call,
+  Dec 24: "when u clcik undo reset it should scroll u down to very boottom"); it's there till anything's added to the chat. A message edited before this keeps its Undo edit. A bot's
   instructions are still edited, as below.
   Stop, while a turn's one message is the user's, nothing sent into it or queued since, and it was sent 5 s ago at most (the
   user's call, Dec 23: "the stop button shouldn't reset it if it's been running for more than 5 seconds"), resets to that
@@ -2977,10 +2999,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   the request is pending. Copy appears on hover once the request is resolved.
 - **Chat requests** wait near the end of their chat on the session’s computer, above any messages the owner queued.
   With Ask, each request has its text in `--text`, as a message's (the user's call, Dec 23: "chat request row text looks faded
-  it should looj like nromal text for this type of thing"), the sender’s initials and its own Accept and Decline controls. Over it at the
-  column's left, its orange dot and "Chat request", as everything waiting on the user shows (an ask's head, 6 over it); its
-  message at the column's right, Copy, Decline and Accept under it, 8 down and lined up with its right edge, the ask boxes'
-  buttons (Decline words alone, Accept filled). Answered, it's gone at once, back with why if that couldn't be (the user's
+  it should looj like nromal text for this type of thing"), the sender’s initials and its own Accept and Decline controls. Over it,
+  "Chat request" at the column's left and its orange dot at its right end, as everything waiting on the user shows (an ask's
+  head, 6 over it); its
+  message at the column's right, Decline and Accept under it, 8 down and lined up with its right edge, the ask boxes'
+  buttons (Decline words alone, Accept filled), no Copy (the user's call, Dec 24: "chat request shouldnt have copy button"). Answered, it's gone at once, back with why if that couldn't be (the user's
   calls, Dec 23: "the dot chat request thing should go above the prospective message", "should go left aligned ... sgould
   look lie all other orange dot indicators look", "chat request doesnt imediatelt disapper", "the accept/reject butotns are
   not the same style as all other buttons in the app").

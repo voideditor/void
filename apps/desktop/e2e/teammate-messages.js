@@ -770,7 +770,9 @@ async function exercise(cloud) {
   for (const request of [held, another, withdrawn]) {
     assert.equal(await observer.locator(".messages:visible").getByText(request.text, { exact: true }).count(), 0);
   }
-  await checkCopy(host, queued(withdrawn), withdrawn.text);
+  // A chat request has Decline and Accept alone, no Copy (the user's call, Dec 24: "chat request shouldnt have copy button").
+  await queued(withdrawn).getByRole("button", { name: "Accept", exact: true }).waitFor();
+  assert.equal(await queued(withdrawn).getByRole("button", { name: "Copy", exact: true }).count(), 0, "a chat request has no Copy");
   await outgoing.locator(".message-text").hover();
   assert.equal(await pending.getByRole("button", { name: "Copy", exact: true }).count(), 0);
   for (const item of await pending.all()) {

@@ -629,7 +629,7 @@ svg {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 1px;
+  gap: 2px;
   margin-right: calc((var(--row-bg, var(--control-md)) - var(--control-sm)) / 2);
   visibility: hidden;
 }
@@ -652,7 +652,7 @@ svg {
   padding-right: 0;
 }
 
-/* Room for the ⋯ even after a long name, so both buttons stay clickable. */
+/* Room for the ⋯ and + even after a long name (2 apart, 4 in), so both stay clickable and nothing of the name's under them. */
 .row-fill {
   flex: 1;
   align-self: stretch;
@@ -663,8 +663,9 @@ svg {
  * A project's arrow: very small (10, the user's call, Dec 17: "arrow should be very small even smaller"), 24 to click,
  * --muted; pointed at, no background of its own, the arrow a little brighter, a third of the way to --text (the user's
  * calls, Dec 17: "just make it so u can click the downarrow and it changes textcolor on hover", then "the hover effect
- * should also be subtler and not as strong color on hover"), and its row's fill off meanwhile, as the arrow only folds
- * (Dec 23: "pair the bg hover effect to the action that hapens with it, it shouldnt be present if clicking wouldnt do it").
+ * should also be subtler and not as strong color on hover"), its row's fill as when its row is pointed at, nothing else
+ * changing (Dec 24: "hovering down arrow shouldnt change the default behavior should treat it a if you're hoveing over the
+ * row it lives on"; from Dec 23, the fill went off over it).
  * Never pressed: open is its arrow pointing down.
  */
 .row-expand {
@@ -721,19 +722,6 @@ svg {
   visibility: hidden;
 }
 
-/* The hover buttons sit on the row's own background. Only project rows let them cover the name. */
-.sidebar .row {
-  --row-tint: transparent;
-}
-
-.sidebar .row:where(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])) {
-  --row-tint: var(--hover);
-}
-
-.sidebar .row.selected {
-  --row-tint: var(--selected);
-}
-
 /* Changes and history take only the space they need, ahead of the fixed menu slot. */
 .project-tasks .row > .line-counts {
   margin-right: 4px;
@@ -751,10 +739,6 @@ svg {
   translate: 0 -50%;
 }
 
-.sidebar .row > .row-buttons {
-  background: linear-gradient(var(--row-tint), var(--row-tint)), var(--sidebar);
-}
-
 .see-more .label {
   color: var(--muted);
 }
@@ -767,12 +751,18 @@ svg {
   cursor: pointer;
 }
 
+/*
+ * A row's own buttons (a project's ⋯ and +, a session's ⋯, history): each its own, nothing behind them till one's pointed at,
+ * which has its own fill, its corners an icon button's (the user's call, Dec 24: "the ... and + appear wih a bg before i even
+ * hovered over them ... the buttons are in a group when they should be their own buttons ... not have such sharp rounding";
+ * a project row's pair sat on a box of its row's color till then). A long name keeps clear of them (.row-fill).
+ */
 .row-button {
   display: grid;
   place-items: center;
   width: var(--control-sm);
   height: var(--control-sm);
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius-sm);
   color: var(--muted);
 }
 

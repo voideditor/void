@@ -15,6 +15,7 @@
 .option:hover,
 .pill:is(:hover, [data-state="open"]):not(:disabled),
 .bar:is(.page-title, .sub-bar) > .crumb:hover,
+.bar.page-title.board-bar > .board-title[data-renames]:hover,
 .facepile:is(:hover, [data-state="open"]),
 .tab:hover,
 .list-item:not(.task-row, .bot-row, .running-row, .kanban-more):is(:hover, :has([aria-haspopup][aria-expanded="true"])):not(:disabled),
@@ -24,7 +25,7 @@
 .command [cmdk-item][data-selected="true"],
 .page-back:hover:not([aria-disabled="true"]),
 .sidebar-head:is(:hover, :has([aria-haspopup][aria-expanded="true"]))::before,
-.row:is(:hover, [data-hover-held]):not(:has(.row-expand:hover))::before,
+.row:is(:hover, [data-hover-held])::before,
 .team-switcher[data-state="open"] .row::before,
 /* :where() keeps this weaker than .selected. */
 .row:where([data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
@@ -78,6 +79,15 @@
 .schedule-option[data-state="active"],
 .schedule-day[data-state="on"] {
   background: var(--selected);
+}
+
+/*
+ * A sidebar row chosen, pointed at too (or its menu open, as pointed at): darker still, --hover over its --selected, never
+ * the lighter --hover alone, which reads as letting it go (the user's call, Dec 24: "hovering over active element should
+ * dakren it not dim it").
+ */
+.row.selected:is(:hover, [data-hover-held], [data-state="open"], :has(.row-button[aria-expanded="true"]))::before {
+  background: linear-gradient(var(--hover), var(--hover)), var(--selected);
 }
 
 /* A row's history (its pushes and pull requests, the newest one's icon) in the board's history column: never a background,
@@ -669,8 +679,25 @@
 }
 
 /* Pointed at, its --hover inside that clear border too (the shared rule's `background` would spread it under the border). */
-.bar.page-title > .crumb:hover {
+.bar.page-title > .crumb:hover,
+.bar.page-title.board-bar > .board-title[data-renames]:hover {
   background-clip: padding-box;
+}
+
+/*
+ * A project's name on its own board, renamed with a click (Kanban.tsx BoardTitle): a crumb's box, its --hover behind it as
+ * it's pointed at, as its name has as a session page's crumb (the user's call, Dec 24: "the projectname in the breadcrumbs
+ * should have the standard bg hover same as the projectname does"); its words where a crumb's are, where they were.
+ */
+.bar.page-title.board-bar > .board-title[data-renames] {
+  height: var(--title-bar);
+  margin-left: -4px;
+  padding: 0 6px 0 8px;
+  border: solid transparent;
+  border-width: 4px 2px;
+  border-radius: calc(var(--radius-sm) + 2px) / calc(var(--radius-sm) + 4px);
+  background-clip: padding-box;
+  line-height: calc(var(--title-bar) - 8px);
 }
 
 /*

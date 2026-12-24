@@ -479,13 +479,14 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     "a run clicked: its Transcript at the list's right (its review chat from its first message, Void's: outlined, in plain words, Sent by Void; then at its end its Verdict: Failed, what it found), the list staying, its row picked out, the bot's page still",
     shown,
   );
-  // Its Verdict's head: "Verdict:", then how it came out, its icon and word together (a status's, as on its row).
+  // Its Verdict's head: "Verdict:", then how it came out, its word and icon together, the icon after it (a status's, as on its
+  // row: rightmost).
   const verdictHead = await page.evaluate(() => {
     const head = document.querySelector(".bot-page .bot-transcript .review-verdict-head");
     const outcome = head?.querySelector(".review-verdict-outcome");
-    return { words: head?.textContent ?? null, labelFirst: !!head?.firstElementChild?.matches(".review-verdict-label"), iconWithWord: !!outcome?.firstElementChild?.matches(".reviewer-icon") };
+    return { words: head?.textContent ?? null, labelFirst: !!head?.firstElementChild?.matches(".review-verdict-label"), iconWithWord: !!outcome?.lastElementChild?.matches(".reviewer-icon") };
   });
-  check(same(verdictHead, { words: "Verdict:Failed", labelFirst: true, iconWithWord: true }), "its Verdict's head: Verdict:, then its icon and its word together (Failed)", verdictHead);
+  check(same(verdictHead, { words: "Verdict:Failed", labelFirst: true, iconWithWord: true }), "its Verdict's head: Verdict:, then its word and its icon together (Failed), the icon after it", verdictHead);
   check(same(await pickedOut(), ["demo"]), "viewing a verdict keeps the project highlighted in the sidebar", await pickedOut());
   // Opened at its top, its first message in sight, not scrolled down to its Verdict (the user's call, Dec 18: "dont make it
   // scroll you down to the verdict, start at the top"), though it's long enough to scroll.

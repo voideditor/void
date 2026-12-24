@@ -138,10 +138,13 @@ function SubItem({ chat, session, selected, going, context }: { chat: ThreadInfo
   const dragged: Dragged | null = own ? { kind: "tab", id: chat.id, session: session.id, projectId: chat.projectId, label: chat.title, icon: mark } : null;
   return (
     <Row
-      icon={mark}
+      icon={<span className="row-mark" />}
       label={chat.title}
       selected={selected}
       className="sub"
+      // Its state at its end, as its session's row has it (the user's call, Dec 24: "status indicator dot everywhere should
+      // ALWAYS be on rhs rightmost part").
+      end={<span className="row-end">{mark}</span>}
       onClick={() => context.actions.openChat(chat.id)}
       onPointerEnter={() => readAhead(chat.id)}
       {...dragFrom(dragged)}

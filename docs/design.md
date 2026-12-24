@@ -539,7 +539,7 @@ in the conversation shows a yellow `TriangleAlert` (13px, `--warning`). Use the 
 background agents and the affected tab in a task with several agents. An intentional Stop gets no warning.
 A quit or an update (⌘Q, Quit, the last window closed, logging out: any quit Void sees) resumes the chats it cut off by
 itself, once Void has started again and its window is drawn (the user's call, Dec 22): as Resume would, “Continue from
-where you stopped.” (the app's words) for a reply cut off partway, the prompt asked again for one cut off before its first
+where you were interrupted.” (the app's words) for a reply cut off partway, the prompt asked again for one cut off before its first
 words. Agents too, each still owing its parent its report. Not a PR review's chat (its run settles it), one just stopped
 (its Stop not yet saved), one waiting on the user (an approval, an answer, a key), nor one whose own model isn't there as
 Void starts (a local one not up yet: its reply would fall back to another, maybe a cloud one, which only the user may
@@ -596,7 +596,8 @@ shouldnt scroll them to the place on the board where the thing is").
 
 ⌘← and ⌘→ do the same wherever the keys aren't a field's: nothing focused, a button, a row, a chat's box with nothing in it.
 In a field with words in it they go to the line's start or end. A menu, a dialog or a list keeps its own (`backKeys.ts`).
-⌘W goes back too, on a page with no tab to close, but not from a board.
+⌘W goes back too, on a page with no tab to close, but not from a board. A session with no other tabs it leaves for its
+project's board, whatever page opened it (Layouts, The board).
 
 ### Just me — `.task-share-icon`
 
@@ -739,9 +740,9 @@ if needed). Below 180px of title space, the project name disappears to keep the 
 History is a row button (24) showing the newest event's icon alone, no words or tooltip ("See history" for screen
 readers; on the board, never a background, pointed at, pressed or its menu open, the users' calls, Dec 21: "the bg on
 hover for PR/merge history column is bad remove", and Dec 22: "no bg on hover or active or any time"; in the sidebar,
-`--selected` on hover and while its menu is open, as its ⋯ has, Andrew's call, Dec 22). A push shows our own push icon, a
-circle with a line coming out below it (the stem every PR icon starts from, so the five read as one; `--muted`; no
-arrows, the user's call, Dec 22), even after a PR was opened. A PR shows `PullRequestIcon`: open `--pr-open`, merged
+`--selected` on hover and while its menu is open, as its ⋯ has, Andrew's call, Dec 22). A push shows the branch picker's
+icon (`GitBranch`, 14, `--muted`; the user's call, Dec 24: "show it as a branch icon, the same one we use elsewhere in the
+branch selector"), even after a PR was opened. A PR shows `PullRequestIcon`: open `--pr-open`, merged
 `--pr-merged`, closed `--pr-closed`, draft `--muted`. Clicking always opens history, never pushes.
 The menu aligns to the button’s right edge. List pushes from this computer and PRs for the session’s current, earlier
 and agent branches together, newest first, with the age on the right. Show each PR once, dated by when it was merged or
@@ -1969,9 +1970,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   it made a review bot, whatever was picked, till then). One that can't be made puts what was typed, its files and Just
   me back in the box, unless something's been typed or attached there since. A repeating
   session runs immediately, then on its schedule while the app is open (one missed while it was
-  closed, once, within a minute of it opening). ⌘W on a task's page closes the tab in front as its × does, asking first,
-  its dialog as the ×'s (an agent's; the Main agent's, Close Main agent?); on a page with no tab, it
-  goes back, as ⌘← does (Back and forward).
+  closed, once, within a minute of it opening). ⌘W on a session with other tabs closes the one in front
+  as its × does, asking first, its dialog as the ×'s. One with none it leaves for its project's board, as its crumb does,
+  nothing asked or archived (the user's call, Dec 24: "if a session doesnt have any children, can we jut make cmd+w close
+  out of it and go back to project board instead of proposing to archive it"); a teammate's too, no tab of it yours to
+  close. On a page with no tab, it goes back, as ⌘← does (Back and forward).
 - **Project settings** (`ProjectSettingsPage`) uses the same full-window layout and section navigation as Settings.
   Every project shows General, Environment variables, Memories and Skills in that order.
   Keep unavailable settings in place and disable their controls.

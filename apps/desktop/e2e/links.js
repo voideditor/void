@@ -423,10 +423,10 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   await page.locator(".side").waitFor();
   await page.keyboard.type("x");
   await command("close-tab");
-  const question = await page.locator(".alert-title").textContent({ timeout: 5000 }).catch(() => null);
-  check(question === "Archive “Where is the port”?" && JSON.stringify(await sideTabs()) === '["Files"]', "opened by ⌥⌘B, then typed on in the chat's box: ⌘W asks about the chat", { question, side: await sideTabs() });
-  await page.keyboard.press("Escape");
-  await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 });
+  const left = !!(await until(async () => (await page.locator(".kanban .board-title").count()) === 1, 5000)) && (await asked()) === 0;
+  await page.click('.kanban .task-row[data-title="Where is the port"]');
+  await page.locator(".side").waitFor();
+  check(left && JSON.stringify(await sideTabs()) === '["Files"]', "opened by ⌥⌘B, then typed on in the chat's box: ⌘W leaves the chat for its board, the column's tab kept", { left, side: await sideTabs() });
 
   // ---- the agent is told to write files so
   await page.fill(".thread-composer textarea", "/system");

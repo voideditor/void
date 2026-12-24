@@ -1821,7 +1821,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   nothing and asks the user nothing (its approvals are asked in its parent's chat, as a background agent's call).
   Main, agents and background agents share the same system prompt. Void supplies identity, who started the agent and
   where its final response goes on the first assignment (`fromAgent`), not as role instructions. A fork doesn't inherit
-  that identity. The tools enforce permissions. `list_agents` gives everyone the whole task with names, relationships,
+  that identity. The tools enforce permissions. What a tool says of itself to the AI is written as you'd explain it to a
+  person (the user's call, Dec 23: "can you write like you would to me instead of writing weird formal curt copy"): whole
+  sentences that say what it does, when to use it and what to use instead, and what comes back. `start_agent`'s says it
+  starts a persistent session the user can see. A chat with a tab of its own is a session there, never a task.
+  `list_agents` gives everyone the whole task with names, relationships,
   status, results, links, previews and branches. `message_agent` reaches anyone else there by name (Main, the session's own
   chat; any other by its title, as its tab has it, if it's unique) or id, never by its tab's place, which the user reorders.
   One delivery rule in every direction: steer a running agent, otherwise start a turn, but never undo
@@ -2561,7 +2565,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   `group` field, the group the user put it in, as its name then its color (`Bugs (red)`), for an agent chat, a background
   agent or a side chat its session's (`agent/groups.ts`); the `group` filter takes a name or a color. Groups stay on the
   computer, so the team's chats are in none. A session's own system prompt names its group too (none, nothing said), its
-  agents' theirs: no tool changes one. A removed project's chats are
+  agents' theirs: no tool changes one. Every chat's names its project, as the sidebar has it (none, nothing said): what a
+  tool's "this project" means. A removed project's chats are
   included only when archived chats are requested, with "removed" after the project name. These tools run without
   prompting. Their activity lines use `MessagesSquare` (Read the team's chats, Searched your chats, Read a chat).
   Before changing files for a task, the agent checks for overlapping work by teammates: Check for overlap, a paragraph

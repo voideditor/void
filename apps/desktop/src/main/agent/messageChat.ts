@@ -17,8 +17,8 @@ import { incomingSaved } from "./incoming";
 
 /** A one-way message between ordinary chats. No parent, report, permission change or automatic answer. */
 const inputSchema = z.strictObject({
-  id: z.guid().describe("The other chat’s id from list_chats or search_chats"),
-  message: z.string().trim().min(1).max(16_000).describe("The exact message to send, as plain text"),
+  id: z.guid().describe("The chat's id, from list_chats or search_chats."),
+  message: z.string().trim().min(1).max(16_000).describe("The message, exactly as it should be sent, in plain text."),
 });
 
 /** The app supplies the destination. Full access and typed replies cannot approve a message. */
@@ -90,7 +90,9 @@ async function sendHere(ctx: ToolContext, store: Store, target: Thread, text: st
 
 export function messageChatTool(ctx: ToolContext, store: Store) {
   return tool({
-    description: 'Send one message to another chat by id. Default to the user’s own Main chats in this project (list_chats with who: "me", kind: ["task"] and project). A busy chat takes it in without interruption. Void follows the user’s outgoing message setting for teammates. The user’s own chats need no approval. Returns sent, queued, requested (a teammate request) or declined, never proof of action. No report follows; use read_chat to check. For your own agents use message_agent.',
+    description:
+      'Send a message to a chat outside your session, for example to hand something over or to let it know about a change. Unless the user tells you who to message, stick to the main chats of their own sessions in this project (list_chats with who: "me", kind: ["task"] and this project). For anyone in your own session, use message_agent.\n\n' +
+      "If that chat is busy, it reads your message as it works, without being interrupted. Messages to the user's own chats go straight through. For a teammate's chat, Void follows the user's setting, so it may ask them first. The result tells you whether it was sent, queued, requested (a teammate has to accept it) or declined. That only means it was delivered, not that anyone has read it or acted on it, and no answer comes back to you. If you want to check, use read_chat later.",
     inputSchema,
     execute: async ({ id, message }, { toolCallId }) => {
       const key = id.toLowerCase();

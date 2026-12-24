@@ -236,7 +236,7 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
     stopReply: interrupt,
     compactChat,
     ownSystemPrompt: async () =>
-      systemPrompt({ cwd: "<worktree>", worktreeLabel: "<branch>", instructions: null, review: null, team: teamPrompt("<project>") }),
+      systemPrompt({ cwd: "<worktree>", worktreeLabel: "<branch>", project: "<project>", instructions: null, review: null, team: teamPrompt("<project>") }),
   } satisfies Partial<Handlers>;
 }
 

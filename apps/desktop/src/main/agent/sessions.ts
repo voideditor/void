@@ -9,7 +9,7 @@ import { familyOf } from "./agents";
 import { tool, type ToolContext } from "./context";
 import { NOT_ASKED, WROTE_INSTEAD } from "./user";
 
-const REASON = z.string().trim().min(1).max(500).describe("Why, in a sentence the user sees");
+const REASON = z.string().trim().min(1).max(500).describe("Why you're suggesting it, in one short sentence. The user reads this on the card.");
 
 /** Skipped (Skip, null), or passed over by a message the user wrote in the chat instead (false). */
 const skipped = (answer: RequestAnswer) => ({ skipped: true as const, note: answer === false ? WROTE_INSTEAD : "The user skipped this. Don't propose it again unless they ask." });
@@ -23,10 +23,12 @@ const skipped = (answer: RequestAnswer) => ({ skipped: true as const, note: answ
 export function sessionTools(ctx: ToolContext, store: Store) {
   const propose_session = tool({
     description:
-      "Propose a new session when work deserves one of its own, apart from yours: a new tab of this session, the user's own agent (in a repository, on a branch of its own, as the tab bar's + makes one). It waits for the user to start or skip it. Started, its first message is your prompt, sent as the user's, and it doesn't report to you: reach it with message_agent by its name (its title). For help with your own work, use start_agent (it reports to you) or start_background_agent instead.",
+      "Suggest a new session to the user, for work that's separate from what you're doing, like a bug you noticed along the way. They see a card with your reason and the first message you've written, and nothing starts unless they click Start.\n\n" +
+      `If they do, it opens as a new tab under this session${ctx.lead ? ", in its own worktree on a new branch with a copy of your files as they are then" : ""}, and your prompt is sent as if they'd typed it. From then on it's theirs: it answers to the user and doesn't report back to you, though you can still message it by name with message_agent.\n\n` +
+      `If you just want help with your own work, you don't need to ask. Use ${ctx.lead ? "start_agent or start_background_agent" : "start_background_agent"} instead.`,
     inputSchema: z.strictObject({
-      title: z.string().trim().min(1).max(80).describe('Its name, one to three words in sentence case, e.g. "Flaky login test"'),
-      prompt: z.string().trim().min(1).max(20_000).describe("Everything its agent needs to do the work: it can't see this chat"),
+      title: z.string().trim().min(1).max(80).describe('A short name for it: one to three words in sentence case, like "Flaky login test". The user sees it on its tab and in the sidebar.'),
+      prompt: z.string().trim().min(1).max(20_000).describe("The session's first message, sent as the user's once they click Start. Include everything its agent needs, because it can't see this chat."),
       reason: REASON,
     }),
     execute: async ({ title, prompt, reason }, { toolCallId }) => {
@@ -42,9 +44,10 @@ export function sessionTools(ctx: ToolContext, store: Store) {
     ...(ctx.main && { propose_session }),
     propose_session_move: tool({
       description:
-        "Propose moving another of the user's sessions in this project under this one, when both work on the same thing: its chats become agent tabs of this session, each still working where it does, and its row leaves the board. It waits for the user to move it or skip it. Find the session with list_chats (kind task).",
+        "Suggest moving another of the user's sessions under the one you're in, when they're both about the same thing. The user sees a card with your reason, and nothing moves unless they click Move.\n\n" +
+        "If they do, that session and any sessions under it become tabs here. Only the grouping changes: each one keeps its chat and carries on working exactly where it was. It has to be one of the user's own sessions, in the same project as this one. To find it, use list_chats with kind task.",
       inputSchema: z.strictObject({
-        session: z.string().trim().min(1).describe("The other session's chat id, from list_chats or search_chats"),
+        session: z.string().trim().min(1).describe("The id of the session to move, from list_chats or search_chats."),
         reason: REASON,
       }),
       execute: async ({ session, reason }, { toolCallId }) => {

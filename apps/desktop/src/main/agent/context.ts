@@ -11,6 +11,8 @@ export interface PromptContext {
   /** The chat's worktree; null: the chat has no folder. */
   cwd: string | null;
   worktreeLabel: string;
+  /** Its project's name, as the sidebar has it: what "this project" means in its tools. None, null. */
+  project?: string | null;
   instructions: string | null;
   review: ReviewAccess | null;
   /** Its team, signed in to one (its shared tasks the agent's to read), and a task's own chat's Check for overlap. */

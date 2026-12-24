@@ -224,6 +224,8 @@ test("one prompt, the same messaging tools, and role limits enforced by tool ava
     assert.equal(schema.safeParse({ message: "Which color?" }).success, false);
     assert.equal(schema.safeParse({ agent: "Main", message: " " }).success, false);
     assert.equal(!!tools.start_agent, !!context.lead);
+    // It's told of start_agent, for work that deserves a session, only where it has it.
+    if (tools.start_background_agent) assert.equal(tools.start_background_agent.description.includes("start_agent"), !!context.lead);
     // A new session is its session's own chat's (Main) alone to propose (the user's call, Dec 23).
     assert.equal(!!tools.propose_session, context.main);
     for (const name of ["propose_session_move", "start_background_agent", "interrupt_agent", "kill_agent", "ask_user_options"]) assert.equal(!!tools[name], !context.background);

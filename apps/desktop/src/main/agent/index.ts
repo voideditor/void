@@ -121,6 +121,7 @@ export function systemPrompt(ctx: PromptContext): string {
     "Use read_attachment with an attachment ID to read any file attached to this chat, even a linked file outside the worktree. This needs no command or approval and gives no access to neighboring files.",
     ...workLines(ctx),
     ...(ctx.team ? teamLines(ctx.team) : []),
+    ...projectLines(ctx.project),
     // Its group, late with what else changes between replies: a change is a new system prompt (its conversation's cache too).
     ...groupLines(ctx.group),
     ...botLines(ctx.bots),
@@ -131,6 +132,10 @@ export function systemPrompt(ctx: PromptContext): string {
     ...(ctx.instructions ? ["", ctx.instructions] : []),
   ].join("\n");
 }
+
+/** Which project the chat's in, so its tools' "this project" says something. None, nothing said. */
+const projectLines = (project: string | null | undefined): string[] =>
+  project ? [`This chat is in the user's project ${JSON.stringify(project)}. When a tool talks about this project, that's the one it means.`] : [];
 
 /** Where the agent works, and with what. */
 function placeLines(cwd: string | null, label: string): string[] {

@@ -86,6 +86,12 @@ async function sweep(part, names, only = []) {
     cloud?.close();
     cloud = null;
     const world = seed(`jitter-${part}`);
+    // Two skills of shop's, so a / typed in its boxes (crawl.js type) opens their menu. Not over Settings, which would sweep their rows.
+    if (part !== "settings") {
+      const skill = (name, description) => ({ id: `local-${name}`, name, description, content: "For the checks.", version: 1, updatedAt: 1 });
+      fs.mkdirSync(path.join(world.DATA, "local"), { recursive: true });
+      fs.writeFileSync(path.join(world.DATA, "local", "skills.json"), JSON.stringify({ "p-shop": [skill("release-notes", "Writing the release notes"), skill("ui-review", "Reviewing a change to the app's UI")] }));
+    }
     let extra = {};
     if (teams) {
       cloud = await fakeCloud(teams === "shared" ? sharedBoard() : TEAMS);

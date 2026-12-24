@@ -154,6 +154,8 @@ const answer = (stdin) => {
   if (cmd === "auth" && sub === "token") return process.stdout.write("gho_standin\\n");
   if (cmd === "pr" && sub === "list") return process.stdout.write(JSON.stringify(data.list));
   if (cmd === "pr" && (sub === "view" || sub === "diff")) {
+    // GitHub slow to answer, while this file's there.
+    if (fs.existsSync(process.env.FAKE_GH_DATA + ".slow")) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 900);
     const found = data.prs[args[2]];
     if (!found) fail("GraphQL: Could not resolve to a PullRequest with the number of " + args[2] + ".");
     if (sub === "diff") return process.stdout.write(found.diff);
@@ -654,8 +656,11 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await notOne.waitFor({ timeout: 5000 }).catch(() => {});
   const why = await notOne.locator(".error-popup-message").innerText({ timeout: 1000 }).catch(() => null);
   check(why === "That isn’t a pull request: give its number or its URL.", "something that isn't one says so, in a popup", why);
+  fs.writeFileSync(`${GH_DATA}.slow`, "");
   await page.fill(".pr-choose-input", "#5");
   await page.press(".pr-choose-input", "Enter");
+  check(await until(() => page.locator(".pr-choose-field > .spin").isVisible()), "GitHub slow to answer: a spinner in the field");
+  fs.rmSync(`${GH_DATA}.slow`);
   await page.locator(".pr-title", { hasText: "Other work" }).waitFor();
   check((await shownSideTab()) === "PR 5", "a number opens that pull request, its tab named for it", await shownSideTab());
   check(ghCalls().some((c) => c.args.join(" ") === "pr view 5 --json url" && fs.realpathSync(c.cwd) === fs.realpathSync(REPO)), "found by number in the project's repository");

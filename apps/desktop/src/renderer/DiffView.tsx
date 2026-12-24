@@ -19,6 +19,7 @@ import { Tip } from "./Tip";
 import "./tokens.css";
 import { EmptyState } from "./ui/EmptyState";
 import { useErrorPopup } from "./ui/ErrorPopups";
+import { useLate } from "./ui/useLate";
 
 /** How long a diff no view shows is kept, in ms: a big turn's is megabytes, and each one pointed at in a chat is read. */
 const KEPT_MS = 10 * 60_000;
@@ -52,20 +53,6 @@ export const commitsQuery = (cwd: string) => queryOptions({ queryKey: ["commits"
 
 /** A worktree's changes (those not committed, as it shows them first) and its commits, as its Changes tab shows them: read before it's drawn, so it's drawn whole. */
 export const readChanges = (cwd: string) => Promise.all([queryClient.ensureQueryData(diffQuery(cwd, "uncommitted")), queryClient.ensureQueryData(commitsQuery(cwd))]);
-
-/** Whether something's been waited on long enough to say so (docs/design.md, Page loading): most waits are over sooner. */
-function useLate(waiting: boolean): boolean {
-  const [late, setLate] = useState(false);
-  useEffect(() => {
-    if (!waiting) return;
-    const timer = window.setTimeout(() => setLate(true), 400);
-    return () => {
-      window.clearTimeout(timer);
-      setLate(false);
-    };
-  }, [waiting]);
-  return waiting && late;
-}
 
 /**
  * A scope's changes, read again every few seconds while they're shown: its files, none till they're read (`reading`), or for a

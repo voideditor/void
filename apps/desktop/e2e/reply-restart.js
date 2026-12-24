@@ -1,10 +1,12 @@
 // Quit a hidden desktop during a reply, then open the same profile and continue from the partial reply: by itself after a
-// quit or an update (main/resumeAfterQuit.ts), with Resume after a crash. What's typed and pasted in the input boxes, not
+// quit or an update (main/resumeAfterQuit.ts), with Resume after a crash. Lose the connection during one: by itself once
+// it's back (main/backOnline.ts). What's typed and pasted in the input boxes, not
 // sent, is there again too (main/composerDrafts.ts).
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
 const { once } = require("node:events");
 const fs = require("node:fs");
+const http = require("node:http");
 const path = require("node:path");
 const { test } = require("node:test");
 const { setTimeout: delay, setImmediate: turn } = require("node:timers/promises");
@@ -36,7 +38,10 @@ function agent(app, hold) {
       if (!hold || control.prompts.length > 1) return say(continuation);
       control.say = say;
       if (hold !== "silent") say(partial);
-      await new Promise((resolve) => turn.signal.addEventListener("abort", resolve, { once: true }));
+      await new Promise((resolve, reject) => {
+        control.fail = (why) => reject(new Error(why));
+        turn.signal.addEventListener("abort", resolve, { once: true });
+      });
       // Slow to end its turn once stopped, as a real agent can be: till the test lets it.
       await control.ending?.promise;
     };
@@ -95,6 +100,81 @@ async function cancelUpdate(app) {
     return { options, closing: load("./replies").isClosing() };
   });
 }
+
+/** The internet, for the apps launched from here on: a site that answers, to take down and bring back (main/connection.ts). */
+async function internet(t) {
+  let server;
+  let port = 0;
+  const up = async () => {
+    server = http.createServer((_, res) => res.end()).listen(port, "127.0.0.1");
+    await once(server, "listening");
+    ({ port } = server.address());
+  };
+  const down = async () => {
+    const closed = once(server, "close");
+    server.close();
+    server.closeAllConnections();
+    await closed;
+  };
+  await up();
+  Object.assign(process.env, { VOID_ONLINE_SITES: `http://127.0.0.1:${port}`, VOID_ONLINE_EVERY_MS: "50" });
+  t.after(() => {
+    delete process.env.VOID_ONLINE_SITES;
+    delete process.env.VOID_ONLINE_EVERY_MS;
+    server.close();
+  });
+  return { up, down };
+}
+
+for (const restart of [false, true]) test(`a reply the connection cuts off goes on by itself, in the same reply, once it's back${restart ? ", Void restarted meanwhile" : ""}`, async (t) => {
+  const net = await internet(t);
+  const first = await folderless(t);
+  const live = await agent(first.app, true);
+  const input = first.page.locator(".new-chat textarea");
+  await input.fill(question);
+  await input.press("Enter");
+  await first.page.getByText(partial, { exact: true }).waitFor();
+  const id = await first.page.locator(".thread[data-chat]").getAttribute("data-chat");
+  const saved = () => JSON.parse(fs.readFileSync(path.join(first.data, "threads", id + ".json"), "utf8"));
+  await net.down();
+  // In its agent's words, which don't say the connection's lost (Cursor's).
+  await live.evaluate((c) => c.fail("Internal error"));
+  let { app, page, errors } = first;
+  let now = live;
+  const said = () => page.locator(".messages:not([hidden]) .interrupted-why");
+  await said().waitFor();
+  assert.equal(await said().textContent(), "Interrupted: connection lost");
+  await page.locator(resumeButton).waitFor();
+  // On its sidebar row too, though under its ⋯ while it's the session shown.
+  await page.locator(".project-tasks .interrupted-icon").waitFor({ state: "attached" });
+  assert.equal(await page.locator(".error-popup").count(), 0);
+  const cut = saved();
+  assert.deepEqual([cut.failed.why, cut.failed.offline, cut.stopped], ["Internal error", true, undefined]);
+  assert.deepEqual(cut.messages.map((m) => [m.role, m.text, !!m.finished]), [["user", question, false], ["assistant", partial, false]]);
+  if (restart) {
+    await app.close();
+    ({ app, page, errors, prepared: now } = await first.relaunch((app) => agent(app, false)));
+    await page.locator(".kanban .task-row").getByRole("img", { name: "Interrupted" }).waitFor();
+    await page.locator(".kanban .task-row").click();
+    await said().waitFor();
+  }
+  const before = await now.evaluate((c) => c.prompts.length);
+  await delay(600);
+  assert.equal(await now.evaluate((c) => c.prompts.length), before, "nothing's asked of its agent till it's back");
+  await net.up();
+  const done = await finishedOnDisk(saved);
+  assert.deepEqual(done.messages.map((m) => [m.role, m.id, m.text]), [["user", cut.messages[0].id, question], ["assistant", cut.messages[1].id, `${partial}\n\n${continuation}`]]);
+  assert.equal(done.failed, undefined);
+  const prompts = await now.evaluate((c) => c.prompts);
+  assert.equal(prompts.length, before + 1);
+  assert.ok(prompts.at(-1).includes(partial) && prompts.at(-1).endsWith("Go on from where you stopped."));
+  // The one reply all along, its beginning never shown twice.
+  await page.getByText(continuation, { exact: true }).waitFor();
+  assert.equal(await page.locator(".messages:not([hidden])").getByText(partial, { exact: true }).count(), 1);
+  await page.locator(".interrupted-icon").first().waitFor({ state: "detached" });
+  assert.equal(await said().count(), 0);
+  assert.deepEqual(errors, []);
+});
 
 for (const scenario of ["a normal quit", "an update", "a process kill"]) test(`resume an interrupted reply after ${scenario}`, async (t) => {
   const crash = scenario === "a process kill";
@@ -567,6 +647,31 @@ test("a background agent cut off as Void quits goes on by itself, its report rea
   const done = chats().find((c) => c.id === agent.id);
   assert.deepEqual(done.messages.map((m) => m.role), ["user", "assistant", "user", "assistant"]);
   assert.deepEqual([done.messages[2].text, done.messages[2].app], [resumeWords, true]);
+});
+
+test("a background agent the connection cuts off still owes its parent its report, which comes once it's back and done", async (t) => {
+  const net = await internet(t);
+  const { app, page, data, errors } = await folderless(t);
+  await mockModel(app);
+  const chats = () => savedChats(data);
+  await page.locator(".new-chat textarea").fill("Hello");
+  await page.locator(".new-chat textarea").press("Enter");
+  const parent = await polled(() => chats().find((c) => c.messages.at(-1)?.finished), "The chat never answered");
+  await net.down();
+  const input = page.locator(".thread-composer textarea");
+  await input.fill(`/tool start_background_agent ${JSON.stringify({ title: "Cut one", prompt: "Look at the totals\n/fail once" })}`);
+  await input.press("Enter");
+  const child = () => chats().find((c) => c.role === "background");
+  const main = () => chats().find((c) => c.id === parent.id);
+  await polled(() => child()?.failed && main().messages.length === 4 && main().messages.at(-1).finished, "The agent never failed");
+  await delay(600);
+  assert.deepEqual([child().failed.offline, child().owed], [true, true]);
+  assert.equal(main().messages.length, 4, "its parent's told nothing yet");
+  await net.up();
+  const report = await polled(() => main().messages.find((m) => m.text.startsWith("[agent report] ")), "No report", 30000);
+  assert.match(report.text, /^\[agent report\] Background agent Cut one finished/);
+  assert.deepEqual([child().messages.map((m) => m.role), child().failed, child().owed], [["user", "assistant"], undefined, undefined]);
+  assert.deepEqual(errors, []);
 });
 
 test("a chat whose model isn't there as Void starts again waits for Resume: never sent to another model by itself", async (t) => {

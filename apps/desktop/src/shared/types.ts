@@ -1,5 +1,6 @@
 import type { FileUIPart, UIMessage } from "ai";
 import type { OwnSettings } from "./chatSettings";
+import type { CutOff } from "./cutOff";
 import type { WorkState } from "./kanban";
 import type { LabelsState } from "./labels";
 import type { Review, ReviewRun } from "./reviewRuns";
@@ -330,7 +331,7 @@ export type Editor = { id: string; name: string };
 export type AppCommand = "next-chat" | "previous-chat" | "toggle-terminal" | "toggle-side" | "close-pane" | "close-tab" | "new-task" | "new-agent" | "find" | "find-next" | "find-previous" | "search-chats";
 
 /** A chat's own fields, without its messages and steers: what a chat listed (ThreadInfo) and a chat read whole (Thread) share. */
-export interface ThreadHead {
+export interface ThreadHead extends CutOff {
   id: string;
   /** A replacement Main agent keeps the chat's id. A queued prompt belongs to just one conversation. */
   conversationId?: string;
@@ -412,8 +413,6 @@ export interface ThreadHead {
   parentId?: string;
   /** A delegated turn still owes its result to the parent (kept so a restart can say it was cut off). */
   owed?: true;
-  /** Its last turn was stopped, and none has started since: when, and by whom (you, its parent, or the app quitting). */
-  stopped?: { at: number; by: StopBy };
   /** A background agent's: it only reads and searches (start_background_agent's read_only). */
   readOnly?: true;
   /** A background agent's: the call that started it, whose line in its parent's reply opens its page. */
@@ -426,7 +425,7 @@ export interface ThreadHead {
    * Its last reset (main/edits.ts resetChat): the messages it took out, from the one reset to on (`previous`), how many were left
    * (`at`), and what went with them; Undo reset brings them back while nothing's been added since.
    */
-  reset?: { previous: Message[]; at: number; agentSession?: Thread["agentSession"]; stopped?: Thread["stopped"] };
+  reset?: { previous: Message[]; at: number; agentSession?: Thread["agentSession"] } & CutOff;
   /** What it is in its task (unset: the task's own chat, its main agent, or a chat of its own). */
   role?: Role;
   /** A side chat's (role "side"): the chat it was made beside, whose column it's a tab of and whose worktree it works in. */
@@ -499,9 +498,6 @@ export type Role = "agent" | "reviewer" | "side" | "background";
  * archived) isn't listed: it comes back with its parent.
  */
 export type ClosedBackgroundAgent = Pick<Thread, "id" | "title" | "projectId" | "worktreeLabel"> & { archivedAt: number };
-
-/** Who stopped an agent's turn: you (its Stop, its card's), its parent (interrupt_agent, kill_agent), or the app quitting. */
-export type StopBy = "you" | "parent" | "quit";
 
 /** Kept out of the state's chats: a PR review's (its task's Past Reviews shows it), or a reviewer agent's from before (Role). */
 export const isHiddenChat = (thread: Pick<Thread, "reviewRun" | "role">): boolean => !!thread.reviewRun || thread.role === "reviewer";

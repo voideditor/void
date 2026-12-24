@@ -1,3 +1,4 @@
+import { wasCutOff } from "../shared/cutOff";
 import type { AppState, ThreadInfo, WorktreeStatus } from "../shared/types";
 import { readAhead } from "./chatMessages";
 import type { AgentTab } from "./ChatTabs";
@@ -27,7 +28,7 @@ function ownWorktree(branch: string | undefined, chat: string | null, task: stri
 export function tabAttention(state: AppState, chat: ThreadInfo | undefined): AgentTab["attention"] {
   if (!chat) return;
   if (state.teammateRequests.some((request) => request.chatId === chat.id)) return "asking";
-  return chat.stopped?.by === "quit" && !state.replying.includes(chat.id) ? "interrupted" : undefined;
+  return wasCutOff(chat) && !state.replying.includes(chat.id) ? "interrupted" : undefined;
 }
 
 export function agentTabs(shell: Shell, actions: ShellActions, statuses: Record<string, WorktreeStatus> | undefined): AgentTab[] {

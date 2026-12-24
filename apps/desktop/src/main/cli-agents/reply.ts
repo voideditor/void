@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import type { FileUIPart, ToolSet, UIMessage, UIMessageChunk } from "ai";
 import { inlineImage } from "../../shared/attachmentTypes";
+import { savedLog } from "../../shared/messages";
 import type { Message, ModelOption, Thread } from "../../shared/types";
 import { createTools, systemPrompt, type ToolContext } from "../agent";
 import { modelParts, type Produced, type Steered } from "../agent/loop";
@@ -262,18 +263,20 @@ export async function agentAnswer({ agent, found, model }: AgentModelOf, ask: { 
 
 /**
  * A chat's reply from a coding agent: one of its turns, with the chat's system prompt and tools (its background agents chats of
- * their own, agent/agents.ts); its conversation's kept with the chat (`keep`), and the next goes on with it.
+ * their own, agent/agents.ts); its conversation's kept with the chat (`keep`), and the next goes on with it. After a reply that
+ * failed partway, it goes on in that one (`resumed`), as an API key's model does (agent/loop.ts).
  */
 export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; store: Store; via: AgentModelOf & Pick<AgentTurn, "effort" | "fast">; steers: Steered; learned: (levels: Levels) => void; keep: (session: string) => Promise<unknown> }): Promise<Produced> {
   const { thread, ctx, store, via, steers, learned, keep } = turn;
   const chat: ChatAgent = { ...via, learned, env: await shellEnv() };
   const tools = createTools(ctx, store);
   const session = thread.agentSession?.agent === via.agent.id ? thread.agentSession.id : null;
+  const resumed = savedLog(thread.messages.slice(-1)).find((m) => m.role === "assistant");
   const chunks = new ReadableStream<UIMessageChunk>({
     start: async (controller) => {
       let partial = false;
       const write = (chunk: UIMessageChunk) => controller.enqueue(chunk);
-      write({ type: "start", messageId: randomUUID(), messageMetadata: { from: thread.messages.length } });
+      write({ type: "start", messageId: resumed?.id ?? randomUUID(), messageMetadata: { from: thread.messages.length, ...(resumed && { resumes: true }) } });
       try {
         const done = await agentReply({
           ...chat,
@@ -305,7 +308,7 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
       controller.close();
     },
   });
-  return { chunks };
+  return { chunks, resumed };
 }
 
 /** Only the local copies made by attachments.ts. Never ask an agent to fetch a URL or reopen a local file. */

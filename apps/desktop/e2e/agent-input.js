@@ -44,6 +44,15 @@ const ctx = {
   signal: new AbortController().signal,
 };
 
+test("a request of Claude Code's that failed, which it says as if it were the reply: why it failed, none of its words", () => {
+  const { ClaudeTurn } = require("../dist/main/cli-agents/claude-code");
+  const said = [];
+  const turn = new ClaudeTurn({ emit: (event) => said.push(event) });
+  const text = "API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)";
+  turn.handle({ type: "assistant", error: "server_error", parent_tool_use_id: null, message: { id: "msg", model: "<synthetic>", content: [{ type: "text", text }] } });
+  assert.deepEqual([said, turn.failure], [[], text]);
+});
+
 test("a chat message skips only questions already waiting in that chat when it was sent", async (t) => {
   const controller = new AbortController();
   t.after(() => controller.abort());

@@ -1,5 +1,5 @@
 // Cursor sometimes ends an ACP turn successfully but sends a stream failure as its last words. Exercise both
-// automatic and user retries in the built app, with a stand-in agent only. Usage: node e2e/cursor-turn.js
+// automatic retries and Resume in the built app, with a stand-in agent only. Usage: node e2e/cursor-turn.js
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
@@ -7,6 +7,7 @@ const path = require("node:path");
 const { _electron: electron } = require("playwright-core");
 const { TMP } = require("./lib/scratch");
 const { savedChats } = require("./lib/saved");
+const { interruptedLine, resumeButton, whyFailed } = require("./lib/replyFailures");
 
 const work = fs.mkdtempSync(path.join(TMP, "cursor-turn-"));
 const data = path.join(work, "data");
@@ -51,40 +52,37 @@ async function check(page) {
   page.setDefaultTimeout(15000);
   await page.locator('.kanban .task-row[data-title="Images"]').click();
   const box = page.locator(".thread-composer textarea");
-  const popup = page.locator('.error-popup[data-state="open"]');
-  const retry = popup.locator(".error-popup-retry");
+  const resume = page.locator(resumeButton);
   await page.evaluate(() => {
     window.chunks = [];
     window.bridge.on("ai:chunk", (_, chunk) => window.chunks.push(chunk));
   });
 
-  // One Send (null: a click on Retry). Check both the live stream and the entire saved answer so a diagnostic
+  // One Send (null: a click on Resume). Check both the live stream and the entire saved answer so a diagnostic
   // can't flash and disappear, or a later failure discard an earlier partial answer.
   let session;
   let transcript = "";
   async function turn(typed, attempts, { text = "", failed = false }) {
     fs.writeFileSync(plan, JSON.stringify({ attempts, prompts: [] }));
-    if (typed === null) await retry.click();
+    if (typed === null) await resume.click();
     else {
       await box.fill(typed);
       await box.press("Enter");
     }
     await page.waitForFunction(() => window.chunks.at(-1) === null);
-    await page.locator('.thread-composer .send[aria-label="Send"]').waitFor();
+    await (failed ? resume : page.locator('.thread-composer .send[aria-label="Send"]')).waitFor();
     const chunks = await page.evaluate(() => window.chunks.splice(0));
     const { prompts } = JSON.parse(fs.readFileSync(plan, "utf8"));
-    assert.equal(prompts.length, attempts.length, `prompt count for ${typed ?? "Retry"}`);
+    assert.equal(prompts.length, attempts.length, `prompt count for ${typed ?? "Resume"}`);
     if (attempts.length === 2) assert.deepEqual(prompts[1], prompts[0]);
     session ??= prompts[0].sessionId;
     assert.equal(prompts[0].sessionId, session);
     assert.equal(chunks.filter((c) => c?.type === "text-delta").map((c) => c.delta).join(""), text);
-    const errors = chunks.filter((c) => c?.type === "error");
-    assert.equal(errors.length, Number(failed));
-    if (failed) {
-      await retry.waitFor();
-      assert.doesNotMatch(errors[0].errorText, /WritableIterable|RetriableError/);
-      assert.doesNotMatch(await popup.innerText(), /WritableIterable|RetriableError/);
-    } else assert.equal(await popup.count(), 0);
+    // Its chat says so, never the page's own error.
+    assert.deepEqual(chunks.filter((c) => c?.type === "error"), []);
+    assert.equal(await page.locator(".error-popup").count(), 0);
+    if (failed) assert.equal(await whyFailed(page), "Cursor’s connection was interrupted. Please try again.");
+    else assert.equal(await interruptedLine(page).count(), 0);
     const saved = savedChats(data)[0];
     assert.equal(saved.agentSession.id, session);
     transcript += text;
@@ -104,7 +102,7 @@ async function check(page) {
   const told = "<your-reply-cut-off>\nYour last reply was cut off partway. What the user saw of it:\nHalfway.\n</your-reply-cut-off>\n\n";
   assert.deepEqual(continuation, [{ type: "text", text: `${told}Go on from where you stopped.` }]);
   assert.deepEqual(await turn(null, [["Finished."]], { text: "Finished." }), continuation);
-  console.log("ok  Partial work is not replayed and survives another failed Retry; a second click still works");
+  console.log("ok  Partial work is not replayed and survives another failed Resume; a second click still works");
 
   await box.focus();
   const png = await box.evaluate((el) => {
@@ -124,7 +122,7 @@ async function check(page) {
   const prompt = await turn("Try again", [split, [closed]], { failed: true });
   assert.equal(savedChats(data)[0].messages.at(-1).role, "user");
   assert.deepEqual(await turn(null, [["Recovered."]], { text: "Recovered." }), prompt);
-  console.log("ok  A split failure and a second failure stop at Retry, which recovers the unanswered message");
+  console.log("ok  A split failure and a second failure stop at Resume, which recovers the unanswered message");
 
   const tool = { sessionUpdate: "tool_call", toolCallId: "read1", name: "read_file", status: "completed", rawOutput: "File contents" };
   await turn("Inspect file", [[tool, closed]], { failed: true });

@@ -1,6 +1,6 @@
 import type { Experimental_Steering as Steering, UIMessage, UIMessageChunk } from "ai";
 import { inlineFile, MAX_SNAPSHOT_BYTES } from "../../shared/attachmentTypes";
-import { answerable, savedLog } from "../../shared/messages";
+import { answerable, reportOnly, savedLog } from "../../shared/messages";
 import type { Message, ModelOption, Thread } from "../../shared/types";
 import { estimate, fromLatest, type Compaction } from "../compaction";
 import { carry, compactIdle, Compactor, measuredSize } from "../compactor";
@@ -188,6 +188,14 @@ export async function apiChunks({ thread, option, window, ctx, store, reply }: A
 function replyOptions(option: ModelOption, chat: string): ReplyCall["providerOptions"] {
   if (option.provider === "anthropic" && option.id !== "claude-haiku-5-5") return { anthropic: { fallbacks: "default" } };
   return option.provider === "openai" ? { openai: { promptCacheKey: chat } } : undefined;
+}
+
+/** Why a reply that ended with nothing in it failed; none, stopped or cut off by the connection, nor to a report alone (a command's, an agent's), which may need no words. */
+export function noReply(thread: Thread, { stopped, offline }: { stopped: boolean; offline?: boolean }, finishReason: string | undefined): string | undefined {
+  if (stopped || offline) return;
+  if (finishReason === "content-filter") return "The model declined to answer.";
+  const last = thread.messages.at(-1);
+  return last && reportOnly(last) ? undefined : "The reply came back empty.";
 }
 
 /** How a reply ended: as its agent ended it (not stopped, failed or out of steps); or out of steps (MAX_STEPS), to go on from. */

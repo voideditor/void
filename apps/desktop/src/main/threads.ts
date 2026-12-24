@@ -444,6 +444,8 @@ export const threadHandlers = {
       delete t.steers;
       if (agent?.stopped) t.stopped = agent.stopped;
       else delete t.stopped;
+      if (agent?.failed) t.failed = agent.failed;
+      else delete t.failed;
       t.messages = agent?.messages ?? [];
       t.updatedAt = Date.now();
       if (agent) putSettings(t, agent.autoApprove === undefined ? inheritedSettings(t, agent.model) : inheritedSettings(agent));

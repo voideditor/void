@@ -4,6 +4,7 @@ import { DropdownMenu } from "radix-ui";
 import { useMemo, useState, type ReactNode } from "react";
 import { boardGroupOf, taskStatus } from "../shared/kanban";
 import { House, Plus } from "lucide-react";
+import { wasCutOff } from "../shared/cutOff";
 import { isSideChat, ownsSession, type AppState, type Project, type PullRequestSummary, type ThreadInfo, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
 import { BoardBots, botPlaces, newBotEntry } from "./BoardBots";
@@ -35,10 +36,10 @@ export type Statuses = Record<string, WorktreeStatus>;
 
 const isChats = (chats: ThreadInfo[]): chats is [ThreadInfo, ...ThreadInfo[]] => chats.length > 0;
 
-/** A quit may have cut off a different agent from the one the task normally opens. */
+/** A quit or a failure may have cut off a different agent from the one the task normally opens. */
 function interruptedChat(chat: ThreadInfo, chats: ThreadInfo[], replying: ReadonlySet<string>) {
   if (chat.doneAt !== undefined || chat.canceledAt) return;
-  return chats.find((t) => t.stopped?.by === "quit" && !replying.has(t.id));
+  return chats.find((t) => wasCutOff(t) && !replying.has(t.id));
 }
 
 /**
@@ -70,7 +71,7 @@ function tasksOf(state: AppState, project: Project, statuses: Statuses, reviewin
     const chat = chats.find((t) => !t.role) ?? chats[0];
     const activity = { replying, background, requests: state.requests, subagents: state.subagents, merge: worktreePath === null ? undefined : statuses[worktreePath]?.merge };
     const status = taskStatus(chats, activity);
-    // Open a question first, then a teammate's request, then a chat interrupted by a quit.
+    // Open a question first, then a teammate's request, then an interrupted chat.
     const request = state.teammateRequests.find((r) => chats.some((t) => t.id === r.chatId));
     const interrupted = interruptedChat(chat, chats, replying);
     const waiting = (request || interrupted) && status === "needs_you" ? chats.find((t) => taskStatus([t], activity) === "needs_you") : undefined;

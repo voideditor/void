@@ -33,6 +33,7 @@ import { onVerdict, prReviewEnded, prReviewHandlers, startPrReviews } from "./pr
 import { look as lookAtReviewAsks, watchAsks } from "./reviewAsks";
 import { flushReplies, recoverReplies } from "./replyDrafts";
 import { resumableOnQuit, stopRepliesOnQuit } from "./replies";
+import { goOnOnceOnline } from "./backOnline";
 import { rememberCutOff, resumeCutOff, takeCutOff } from "./resumeAfterQuit";
 import { ensureNoProject, projectHandlers, projectWorktreeStatus } from "./projects";
 import * as recurring from "./recurring";
@@ -150,6 +151,8 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     void turnEnded(threadId, replyingThreads()).then(stateChanged, () => {});
     // The agents' reports held for it as it replied, and its own to its parent, if it has one (agent/reports.ts, agent/agents.ts).
     void agentTurnEnded(threadId, outcome).catch((err: unknown) => console.error("An agent's report failed:", err));
+    // Cut off by a lost connection: it goes on once that's back.
+    if (outcome === "offline") goOnOnceOnline(store);
   });
   startPrReviews();
   // A project reviewer's verdict: the reviews a Main agent asked may all be in.
@@ -208,13 +211,15 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
       settingsReady = ready;
       if (ready && pendingBilling) openBillingSettings();
     },
-    // The page has drawn what it first shows (main.tsx): the window shows, and the chats the last quit cut off go on in it.
+    // The page has drawn what it first shows (main.tsx): the window shows, and the chats the last quit cut off go on in it, those
+    // waiting for the connection once it's back.
     windowDrawn: () => {
       const win = appWindow();
       if (win && !hidden && !win.isVisible()) win.show();
       drawn = true;
       if (pendingBilling) openBillingSettings();
       void resumeCutOff(store);
+      goOnOnceOnline(store);
     },
   };
 }

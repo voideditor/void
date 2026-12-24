@@ -20,6 +20,9 @@ const OPENAI_LIKE = [
   { id: "vllm", name: "vLLM", baseURL: "http://127.0.0.1:8000/v1" },
 ];
 
+/** Whether a provider's a model runtime on this computer, by its ID: its replies need no internet. */
+export const isLocal = (provider: string): boolean => provider === "ollama" || OPENAI_LIKE.some((runtime) => runtime.id === provider);
+
 async function json<T>(url: string, schema: z.ZodType<T>, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { ...init, signal: AbortSignal.timeout(1500) });
   if (!response.ok) throw new Error(`${url} answered ${response.status}`);

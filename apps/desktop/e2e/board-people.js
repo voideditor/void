@@ -111,9 +111,9 @@ async function exercise(page, release) {
   await pinned.waitFor({ state: "detached" });
   console.log("ok   a session pinned to the board stays, with whose it is, till it's unpinned");
 
-  // The sidebar has yours alone, no bot's; View on board opens a folded section and shows one older than its card's three.
+  // The sidebar has yours alone, no bot's (its project opened out there as one was opened by its row, above); View on board opens
+  // a folded section and shows one older than its card's three.
   await page.locator('.kanban-group[data-group="people"] > .kanban-heading').click();
-  await page.locator(".sidebar .row-expand").first().click();
   const sidebar = page.locator(".project-tasks .row[data-title]");
   await sidebar.first().waitFor();
   assert.deepEqual(await sidebar.evaluateAll((all) => all.map((el) => el.dataset.title)), mine.slice(0, 10));

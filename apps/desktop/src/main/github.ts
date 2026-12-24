@@ -216,24 +216,40 @@ const LineComment = z.object({
 const Verdict = z.enum(["APPROVED", "CHANGES_REQUESTED", "COMMENTED", "DISMISSED"]) satisfies z.ZodType<PullRequestComment["review"]>;
 
 const listed = new Map<string, { at: number; prs: Promise<PullRequestSummary[]> }>();
+/** Each repository's as GitHub last gave them, for when it can't be reached: its rows would lose their pull requests till it was. */
+const lastListed = new Map<string, PullRequestSummary[]>();
 
-/** Newest first, not forks' (their branch names aren't this repository's); cached for a minute; [] for none on GitHub, or signed out. */
+/** Newest first, not forks' (their branch names aren't this repository's); cached for a minute; [] for none on GitHub, or never signed in. */
 export function repoPullRequests(repo: string): Promise<PullRequestSummary[]> {
   const cached = listed.get(repo);
   if (cached && Date.now() - cached.at < 60_000) return cached.prs;
   const fields = "number,title,url,state,isDraft,author,headRefName,createdAt,mergedAt,closedAt,isCrossRepository";
   const prs = json(Listed, ["pr", "list", "--state", "all", "--limit", "200", "--json", fields], { cwd: repo, timeout: 15_000 }).then(
-    (all) => all.flatMap(({ isCrossRepository, ...pr }) => (isCrossRepository ? [] : [pr])).sort((a, b) => b.createdAt - a.createdAt),
-    () => [],
+    (all) => {
+      const ours = all.flatMap(({ isCrossRepository, ...pr }) => (isCrossRepository ? [] : [pr])).sort((a, b) => b.createdAt - a.createdAt);
+      lastListed.set(repo, ours);
+      return ours;
+    },
+    () => lastListed.get(repo) ?? [],
   );
   listed.set(repo, { at: Date.now(), prs });
   return prs;
 }
 
-/** One may have been opened or merged, say by an agent. */
+/**
+ * One may have been opened or merged, say by an agent. Whatever may change one calls this, then worktreeChanged (status.ts):
+ * the sidebar's rows aren't read again by themselves but in the project shown, so they'd go on saying Pushed. Reading every
+ * project's instead costs too much (3 s of git for 94 worktrees).
+ */
 export function forgetPullRequests(): void {
   listed.clear();
 }
+
+/**
+ * A command that may open, merge or close one: a push (GitHub merges one whose commits are all pushed to its base), or the
+ * GitHub CLI's, not one that only reads (gh pr checks: agents run those most, and each list read counts toward GitHub's limit).
+ */
+export const changesPullRequests = (command: string): boolean => /\bpush\b|\bgh\b[^]*\b(new|create|merge|close|reopen|ready|edit|mutation|PUT|PATCH|POST)\b/.test(command);
 
 interface PullRequestRef {
   host: string;

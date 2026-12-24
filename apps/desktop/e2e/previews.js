@@ -199,9 +199,15 @@ const saved = (id) => threads().find((t) => t.id === id);
   check(JSON.stringify(links.slice(-2)) === JSON.stringify(["Demo app", "Pricing cards"]) && crumbs === 0, "a reply's links to its own chat's previews: links, the preview's icon before their words, no chat before them", { links, crumbs });
   await previewLinks().filter({ hasText: "Pricing cards" }).last().click();
   await until(async () => (await shownAddress()).includes(`/${cards}/`), "the page of its own in front", 8000);
+  // Opened by its link, it's where the user is (docs/design.md, The side column).
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", "close-tab", false));
+  await until(async () => !(await shownAddress()).includes(`/${cards}/`), "⌘W to close its tab", 8000);
+  check((await page.locator(".alert").count()) === 0, "⌘W then closes its tab, not the chat");
+  // Its tab, open already, is lit a moment (docs/design.md, Link): watched for from before the click.
+  const lit = page.waitForFunction(() => document.querySelector("[data-linked]")?.dataset.sideTab ?? null, null, { timeout: 8000 }).then((handle) => handle.jsonValue(), () => null);
   await previewLinks().filter({ hasText: "Demo app" }).last().click();
   await until(async () => (await shownAddress()) === url, "the server's page in front", 8000);
-  check((await shownAddress()) === url, "clicked, each opens its page beside the chat, the one shown", await shownAddress());
+  check((await shownAddress()) === url && (await lit) === "browser", "clicked, each opens its page beside the chat, the one shown; its tab open already, that's lit", { shown: await shownAddress(), lit: await lit });
 
   // ---- its server stopped (by its agent): its link starts it again, on a port that's free then
   await call("stop_background", { id: r.out.id });
@@ -255,13 +261,13 @@ const saved = (id) => threads().find((t) => t.id === id);
   await ask(`Pricing's up: ${listed?.previews?.[0]?.link}`);
   const crumb = previewLinks().last();
   const parts = await crumb.evaluate((el) => ({ text: el.textContent, icons: [...el.querySelectorAll("svg")].map((svg) => [...svg.classList].find((c) => c.startsWith("lucide-") && c !== "lucide")) }));
-  check(parts.text === "Agent 1Pricing" && JSON.stringify(parts.icons) === JSON.stringify(["lucide-chevron-right", "lucide-app-window"]), "a branch's preview, linked from the Main agent's chat: one link, its agent named as its tab is › the preview, no bot icon", parts);
+  check(parts.text === "Add pricingPricing" && JSON.stringify(parts.icons) === JSON.stringify(["lucide-chevron-right", "lucide-app-window"]), "a branch's preview, linked from the Main agent's chat: one link, its agent named as its tab is (its session's name) › the preview, no bot icon", parts);
   const sep = await crumb.evaluate((el) => ({ sep: getComputedStyle(el.querySelector(".crumb-sep")).color, words: getComputedStyle(el).color }));
   check(sep.sep === sep.words, "its › in its words' color, not dimmed", sep);
   await checkCrumbSpacing(crumb.locator(".crumb-sep"), "The preview link", check, 8);
-  const line = await crumb.evaluate((el) => ({ decoration: getComputedStyle(el).textDecorationLine, line: getComputedStyle(el).backgroundImage, size: getComputedStyle(el).backgroundSize }));
-  check(line.decoration === "none" && line.line.startsWith("linear-gradient") && line.size === "100% 1px", "it reads as one link: one line under all of it, icons and chevron too, not the words' own underline", line);
-  const shownTab = () => page.locator(".main-header .main-tab-item.selected .label").textContent().catch(() => "");
+  const line = await crumb.evaluate((el) => ({ decoration: getComputedStyle(el).textDecorationLine, line: getComputedStyle(el).backgroundImage, size: getComputedStyle(el).backgroundSize, cursor: getComputedStyle(el).cursor }));
+  check(line.decoration === "none" && line.line.startsWith("linear-gradient") && line.size === "100% 1px" && line.cursor === "pointer", "it reads as one link: one line under all of it, icons and chevron too, not the words' own underline, the hand over it", line);
+  const shownTab = () => page.locator(`.main-header .main-tab-item.selected`).getAttribute("data-place").catch(() => "");
   await crumb.click();
   await until(async () => /^http:\/\/localhost:\d+\/[0-9a-f-]{36}\/$/.test(await shownAddress()), "the preview beside the Main agent's chat", 10000);
   const revealed = { tab: await shownTab(), address: await shownAddress() };
@@ -319,7 +325,7 @@ const saved = (id) => threads().find((t) => t.id === id);
   url = await until(() => page.evaluate((id) => window.api.previewOpen(id).then((r) => r.url, () => null), demo), "the server after the restart", 20000);
   await until(async () => (await shownAddress()) === url, "its page beside the chat after the restart", 10000);
   check((await served(url)).includes("Demo app on /"), "after a restart, its link starts its server again and shows its page", { url, shown: await shownAddress() });
-  const tabNow = () => page.locator(".main-header .main-tab-item.selected .label").textContent().catch(() => "");
+  const tabNow = () => page.locator(`.main-header .main-tab-item.selected`).getAttribute("data-place").catch(() => "");
   const spinning = () => page.locator(".side:visible .browser-bar .spin").count();
   await previewLinks().filter({ hasText: "Slow page" }).last().click();
   const clicked = Date.now();

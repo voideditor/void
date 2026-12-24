@@ -1,11 +1,6 @@
 import type { MouseEvent, RefObject } from "react";
 import { flushSync } from "react-dom";
-
-/** The nearest box round `el` that scrolls: what its row sticks to the top of. */
-function scrollerOf(el: HTMLElement): HTMLElement | null {
-  for (let at = el.parentElement; at; at = at.parentElement) if (/(auto|scroll)/.test(getComputedStyle(at).overflowY)) return at;
-  return null;
-}
+import { scrollerOf } from "./scroll";
 
 /**
  * A file opened or folded (`change`), in any view of changes (a worktree's, a commit's, a pull request's). Folded with its row

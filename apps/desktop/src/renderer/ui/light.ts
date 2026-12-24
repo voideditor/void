@@ -7,7 +7,7 @@ export function takeDeleteLight(projectId: string): boolean {
   return lit;
 }
 
-/** What's lit in Settings: one thing at a time (a board's rows and a bot's Onboard me flash blue instead: moved.ts). */
+/** What's lit, in Settings or a tab beside the chat: one thing at a time (a board's rows and a bot's Onboard me flash blue instead: moved.ts). */
 let putOut: (() => void) | null = null;
 
 /** Restart the flash on each visit and clear the previous link immediately. */
@@ -21,9 +21,15 @@ export function light(el: HTMLElement): null {
     el.removeEventListener("animationend", ended);
     if (putOut === out) putOut = null;
   };
-  // Its flash's end (a card's row's, inside it: linked-in).
+  // Its flash's end (a card's row's or a tab's, inside it: linked-in).
   const ended = (e: AnimationEvent) => e.target === el && (e.animationName === "linked" || e.animationName === "linked-in") && out();
   el.addEventListener("animationend", ended);
   putOut = out;
   return null;
+}
+
+/** A tab beside the chat a link goes back to (shell.ts, openLinked): scrolled to in its bar if it's out of it, and lit. */
+export function lightTab(tab: HTMLElement): void {
+  tab.scrollIntoView({ block: "nearest", behavior: "instant" });
+  light(tab);
 }

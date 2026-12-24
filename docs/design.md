@@ -430,7 +430,8 @@ in the sidebar does: read as the link's reached, pointed at or come to by the ke
 in the middle of the page, as near as the page scrolls (not at the page's top, as a section chosen is), and lights it:
 a ring round it (2 of `--accent`, 2 out from its edge; an outline, so nothing moves) flashes once, 0.9 s in all
 (on from the start, 0.75 s, then out over 0.15 s; the user's call, Dec 22: "instead of flickering twice ... just have it
-flicker once", "have it take slightly longer", "dont have an inital pause at all just have it start highlighted"), and it's out; its background, words and own outline as they were. What's lit is the button the link asks them to press, else its row: every link names one. A card's row lit (a team's project, its plan, its owner), the card's whole width, has the ring inside it (the card's edges would clip one outside) with rounded corners (`--radius-md`; the user's call, Dec 20: "rounded not sharp square"). Linked to again, its
+flicker once", "have it take slightly longer", "dont have an inital pause at all just have it start highlighted"), and it's out; its background, words and own outline as they were. What's lit is the button the link asks them to press, else its row: every link names one. A card's row lit (a team's project, its plan, its owner), the card's whole width, has the ring inside it (the card's edges would clip one outside) with rounded corners (`--radius-md`; the user's call, Dec 20: "rounded not sharp square"). So does a tab
+beside the chat a link goes back to (Link), in its own corners: its bar would clip one outside. Linked to again, its
 light starts over; another lit, the one before is out at once. The links: the model menu's + › Add provider and the
 input box's Add provider, Providers' Add a provider (with none connected, its list's search); Invite people…'s New team,
 Team's New team; an error popup's words that say where in Settings (Error popup): a coding agent signed out, its
@@ -1042,6 +1043,12 @@ icon and the chevron too), "Agent 1 › Settings page"; in that agent's chat its
 at once in the column of the chat the link's in, where the user stays (no switching to the agent), its tab in front, which loads
 its page there (while its server starts again: its address, Reload turning, nothing in it yet); one this computer doesn't have
 says so (Error popup, "Couldn’t open the preview").
+
+A site, a pull request or a preview open beside the chat already isn't opened again: its tab comes to the front (scrolled to
+in its bar, the column shown if it was hidden) and is lit, as what a link into Settings goes to is (Lit), so a click shows
+where it went even with that tab in front (the user's calls, Dec 23: "highlights the tab in a standard way"; Dec 24: "use the
+blink ring or whatever instead of the blue thing"). A tab the link has just made isn't lit, nor one picked in the bar, nor one
+an agent brings to the front.
 
 ### Menu — `.menu`
 

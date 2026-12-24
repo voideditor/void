@@ -35,7 +35,9 @@ export interface Box {
  */
 export type View =
   | ({ kind: "new" } & Box)
-  | { kind: "thread"; threadId: string }
+  // A chat, on the tab bar it was picked on (`page`, that bar's own chat: picking a tab never changes its bar, the user's call,
+  // Dec 24: "it should just switch to that tab without changing the main selected thing"); opened anywhere else, on its own (pageOf).
+  | { kind: "thread"; threadId: string; page?: string }
   | { kind: "agent"; projectId: string; thread: AgentThread }
   | { kind: "remote"; taskId: string; chatId: string | null }
   // A bot's page (docs/design.md, A bot), on one of its tabs.
@@ -137,6 +139,12 @@ export function chainOf(state: AppState, chat: ThreadInfo): ThreadInfo[] {
   return chain;
 }
 
+/** The bar a chat was picked on (View's `page`), while it's still one of that bar's tabs: its own chat, or an agent directly under it. */
+function barOf(state: AppState, view: View, chat: ThreadInfo): ThreadInfo | undefined {
+  const bar = view.kind === "thread" && view.page !== undefined ? state.threads.find((t) => t.id === view.page && !t.archivedAt) : undefined;
+  return bar && (bar.id === chat.id || (chat.parentId === bar.id && isAgent(chat))) ? bar : undefined;
+}
+
 /**
  * A tab bar's tabs after its own chat's (`page`), in their order (byTabOrder): the agents directly under it (shared/sessions.ts),
  * wherever each works, open ones, each named by its chat's title (the user's call, Dec 22: "they all get the name of their
@@ -210,7 +218,7 @@ function locate(state: AppState, view: View) {
   const project = state.projects.find((p) => p.id === at?.projectId);
   const thread = view.kind === "thread" ? state.threads.find((t) => t.id === view.threadId) : undefined;
   const taskRoot = thread && taskRootOf(state, thread);
-  const page = thread && pageOf(state, thread);
+  const page = thread && (barOf(state, view, thread) ?? pageOf(state, thread));
   const task = taskOf(project, taskRoot, at);
   const board = boardOf(view, project);
   // Where the page is, for the sidebar: its board, or the project of the task (or chat) it shows.
@@ -385,6 +393,11 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
     if (beside) openBeside((p) => openChat(p, threadId), beside);
     s.setView({ kind: "thread", threadId: beside ?? threadId });
   };
+  /** One of the tab bar shown's tabs shown (picked, ⌃Tab'd to, made, or in a closed one's place), on that bar (View's `page`). */
+  const openTab = (threadId: string) => {
+    userInChat();
+    s.setView({ kind: "thread", threadId, ...(s.page && { page: s.page.id }) });
+  };
   const showBoard = (target: Target, show: (view: View) => void = s.setView) => (s.boxPlaces.has(draftKey(target)) ? show(boxAt(target)) : startNew(target, show));
   /** A project's board (none: All projects), its box making a Session, focused, folded or out as it was (the user's call, Dec 17). */
   const newTaskIn = (projectId: string | undefined) => {
@@ -426,7 +439,7 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
     return [...chats.map((chat) => ({ key: chat.id, chat, at: chat.createdAt })), ...agent].sort((a, b) => a.at - b.at);
   };
   return {
-    markBox, startNew, openThread, openCrumb, newTask, newTaskIn, goBack: () => step("past"), goForward: () => step("next"),
+    markBox, startNew, openThread, openTab, openCrumb, newTask, newTaskIn, goBack: () => step("past"), goForward: () => step("next"),
     /** The chat shown, deleted: the place's tab shown before it, else its neighbor, else its project's board. */
     leaveChat: (threadId: string) => {
       if (threadId !== s.shownKey || !s.at || !s.atPlace) return;
@@ -446,9 +459,9 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
       if (!s.page || !s.agentChats) return;
       const chats = [s.page, ...s.agentChats.map((a) => a.chat)];
       const next = chats.at((Math.max(0, chats.findIndex((c) => c.id === s.shownKey)) + step) % chats.length);
-      if (next && next.id !== s.shownKey) openThread(next.id);
+      if (next && next.id !== s.shownKey) openTab(next.id);
     },
-    addAgent: () => addAgent(s, openThread),
+    addAgent: () => addAgent(s, openTab),
   };
 }
 

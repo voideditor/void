@@ -61,10 +61,10 @@ const withoutTab = (state: AppState, chat: ThreadInfo, next: ThreadInfo | undefi
   }),
 });
 
-/** The page left by a tab that's going, if it's shown: for what takes its place, else the chat it reports to, or its board. */
+/** The page left by a tab that's going, if it's shown: on its bar, for what takes its place, else the chat it reports to, or its board. */
 function leaveTab(s: Shell, chat: ThreadInfo, next: ThreadInfo | undefined): void {
   if (chat.parentId === undefined && !next) leave(s, chat);
-  else if (s.thread?.id === chat.id) s.openThread(next?.id ?? chat.parentId ?? chat.id);
+  else if (s.thread?.id === chat.id) s.openTab(next?.id ?? chat.parentId ?? chat.id);
 }
 
 /** A tab's chat archived, `next` in its place, if agents are under it. */

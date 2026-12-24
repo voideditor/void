@@ -2100,10 +2100,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   "sessnin name should be editable"; a double-click alone wasn't found). The field starts
   with the whole title selected. Enter or clicking away saves;
   Escape or an empty title keeps the original. A teammate’s title is read-only.
-  The tab bar starts with its own chat's tab, always first: the chat shown's, while agents report to it (it leads them, as a
-  session's own chat does), else the one it reports to's (a session's own chat's is always its own); then the agents directly
-  under that chat, never theirs, which are on their own bars (the user's call, Dec 24: "tabs should show direct children
-  results"; `shell.ts pageOf`). Each is named as a session is, by its chat's title, never by its place (the user's call, Dec 22: "tabs no longer get called 'Main agent' or 'Agent 1' or
+  The tab bar starts with its own chat's tab, always first; then the agents directly under that chat, never theirs, which are
+  on their own bars (the user's call, Dec 24: "tabs should show direct children results"). Which bar a chat's shown on: the
+  one it was picked on, as long as it's one of that bar's (a tab picked, its own tab, ⌃Tab, +, a closed tab's place: the
+  user's call, Dec 24, "it should just switch to that tab without changing the main selected thing"; `View.page`); opened
+  anywhere else (its row, the board, a link, a crumb), its own while agents report to it (it leads them, as a session's own
+  chat does), else the one it reports to's (`shell.ts pageOf`). Each is named as a session is, by its chat's title, never by its place (the user's call, Dec 22: "tabs no longer get called 'Main agent' or 'Agent 1' or
   whatever, they all get the name of their session"): the first its session's title, as its row has it; a new one (+), New
   session till its first message names it, as a session's is, its first line, then the model's (its branch renamed with
   it); each as wide as its name, at most as a side tab is (220), its name cut short past that, at least 64 (a short name's

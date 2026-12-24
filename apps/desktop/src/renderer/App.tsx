@@ -308,7 +308,7 @@ function useTaskStatusFocus({ task, page, agentChats }: PageProps["shell"]) {
 function TaskTabs({ shell, actions }: PageProps) {
   const { thread, page: chat, agentChats } = shell;
   const shownAgent = agentChats?.find((a) => a.chat.id === thread?.id);
-  const pickMain = () => { if (chat && shownAgent) shell.openThread(chat.id); };
+  const pickMain = () => { if (chat && shownAgent) shell.openTab(chat.id); };
   const statuses = useProjectStatus(shell.task?.projectId ?? null);
   useTaskStatusFocus(shell);
   return (

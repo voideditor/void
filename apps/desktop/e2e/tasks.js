@@ -584,17 +584,24 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const places = () => page.locator(`.main-header .main-tab-item`).evaluateAll((els) => els.map((el) => el.dataset.place));
   await until(async () => (await places()).includes("Agent 2"), 5000);
   check(JSON.stringify(await places()) === JSON.stringify(["Main agent", "Agent 1", "Agent 2"]), "its own tab here, after those there: the agents directly under this one's own chat, never theirs", await places());
-  // Its tab picked: its own page (an agent's under it: it leads one), its tab first, the one under it after (the user's call,
-  // Dec 24: "tabs should show direct children results"); its crumbs, this session's › its own.
+  // Its row in the sidebar clicked: its own bar (an agent's under it: it leads one), its tab first, the one under it after (the
+  // user's call, Dec 24: "tabs should show direct children results"); its crumbs, this session's › its own. Its tab picked on
+  // this session's bar, that bar kept, as every tab picked keeps its bar (the user's call, Dec 24: "it should just switch to
+  // that tab without changing the main selected thing").
+  const crumbs = () => page.locator(".page-title").evaluate((bar) => [...bar.querySelectorAll(".crumb, .bar-title")].map((c) => c.textContent));
+  await subRow("Fix the login page").locator(".row-main > .label").click();
+  const ownPage = await until(async () => JSON.stringify(await places()) === JSON.stringify(["Main agent", "Agent 1"]) && JSON.stringify(await crumbs()) === JSON.stringify(["demo", "Other work", "Fix the login page"]), 5000);
+  check(ownPage, "its row clicked: its own bar, its tab, then the one under it; its crumbs the session's › its own", { places: await places(), crumbs: await crumbs() });
+  await page.locator(".page-title .crumb", { hasText: "Other work" }).click();
+  await until(async () => (await shownTab()) === "Main agent", 5000);
   await page.locator(`.main-header .main-tab-item[data-place="Agent 2"] .main-tab`).click();
   await page.locator(`.thread[data-chat="${M.id}"] .thread-composer textarea`).waitFor();
-  const crumbs = () => page.locator(".page-title").evaluate((bar) => [...bar.querySelectorAll(".crumb, .bar-title")].map((c) => c.textContent));
-  const ownPage = await until(async () => JSON.stringify(await places()) === JSON.stringify(["Main agent", "Agent 1"]) && JSON.stringify(await crumbs()) === JSON.stringify(["demo", "Other work", "Fix the login page"]), 5000);
-  check(ownPage, "picked, its own page: its tab, then the one under it; its crumbs the session's › its own", { places: await places(), crumbs: await crumbs() });
+  const kept = await until(async () => JSON.stringify(await places()) === JSON.stringify(["Main agent", "Agent 1", "Agent 2"]) && (await shownTab()) === "Agent 2" && JSON.stringify(await crumbs()) === JSON.stringify(["demo", "Other work"]), 5000);
+  check(kept, "its tab picked on the session's bar: shown there, the bar as it was", { places: await places(), shown: await shownTab(), crumbs: await crumbs() });
   // Its agent at work: its tab's dot, and its row under the session's in the sidebar; on the board, the session's row alone.
   await page.fill(`.thread[data-chat="${M.id}"] .thread-composer textarea`, '/tool@3000 list_agents {}');
   await page.press(`.thread[data-chat="${M.id}"] .thread-composer textarea`, "Enter");
-  check(await until(async () => (await dots()).includes("Main agent:running"), 5000), "its agent at work: its tab's dot", await dots());
+  check(await until(async () => (await dots()).includes("Agent 2:running"), 5000), "its agent at work: its tab's dot", await dots());
   const subLit = await until(async () => (await subRow("Fix the login page").locator('.activity-dot[data-activity="running"]').count()) === 1, 3000);
   check(subLit, "and its row under the session's in the sidebar", await page.locator(".project-tasks").innerHTML());
   await showKanban();

@@ -64,7 +64,7 @@ export const closeOf = ({ taskRoot, state }: Pick<Shell, "taskRoot" | "state">, 
   taskRoot && ownsSession(taskRoot, state.accountId) ? () => actions.closeTab(chat.id) : null;
 
 export function agentTabs(shell: Shell, actions: ShellActions, statuses: Record<string, WorktreeStatus> | undefined): AgentTab[] {
-  const { agentChats, page, openThread } = shell;
+  const { agentChats, page, openTab } = shell;
   const going = goingOf(shell.state);
   const toTab = (agent: AgentChat, label: string): AgentTab => ({
     ...tabOf(agent, label),
@@ -76,7 +76,7 @@ export function agentTabs(shell: Shell, actions: ShellActions, statuses: Record<
     state: tabState(shell, chat, going),
     lines: linesOf(statuses?.[ownWorktree(branch?.path, chat.worktreePath, page?.worktreePath ?? undefined) ?? ""]),
     read: () => readAhead(chat.id),
-    onPick: () => openThread(chat.id),
+    onPick: () => openTab(chat.id),
     onClose: closeOf(shell, chat, actions),
   });
   // Each by its own name, as a session is (the user's call, Dec 22: "they all get the name of their session").

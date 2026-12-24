@@ -95,6 +95,12 @@ export function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[
     if (row) row.agents = agents.flatMap((id) => rows.get(id) ?? []);
   }
   const local = tasks.flatMap(({ chat }) => (isSessionRoot(chat) ? (rows.get(chat.id) ?? []) : []));
+  // Who sees an agent is its session's to say (main/cloudSync.ts sends a session's chats with it): each row under one, its.
+  const share = (row: Row, shared: boolean | null): void => {
+    row.shared = shared;
+    if (row.kind === "local") for (const agent of row.agents) share(agent, shared);
+  };
+  for (const row of local) share(row, row.shared);
   const remote = state.remoteTasks
     .filter((t) => projects.some((p) => p.id === t.projectId))
     .map((task): Row => ({ kind: "remote", task, key: task.id, title: task.title, group: boardGroupOf(task.status), status: task.status, repeats: null, at: task.updatedAt, since: task.createdAt, shared: true, label: undefined, place: placeOf(task.projectId), unread: false, history: remoteHistory(task, prs) }));

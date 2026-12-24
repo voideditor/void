@@ -202,5 +202,9 @@ export function InterruptedIcon() {
   return <TriangleAlert size={14} className="interrupted-icon" role="img" aria-label="Interrupted" />;
 }
 
-/** A chat's state's icon (sessionState.ts), on its row and its tab alike, and what it shows (IconIn's `shows`): none of them, "none", its dot's quiet twin. */
-export const markOf = (state: Activity | "interrupted" | null) => ({ shows: state ?? "none", icon: state === "interrupted" ? <InterruptedIcon /> : <ActivityDot activity={state} /> });
+/**
+ * A chat's state's icon (sessionState.ts), on its row and its tab alike, and what it shows (IconIn's `shows`): with none, its
+ * dot's quiet twin, which shows nothing (""): too faint to fade out, it only makes way for the next, which fades in, so one
+ * coming and going within a fade still fades out from full.
+ */
+export const markOf = (state: Activity | "interrupted" | null) => ({ shows: state ?? "", icon: state === "interrupted" ? <InterruptedIcon /> : <ActivityDot activity={state} /> });

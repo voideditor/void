@@ -11,7 +11,7 @@ import { flushAnalytics, newInstall, registerAnalytics, track } from "./analytic
 import { appearance, windowBackground } from "./appearance";
 import { forgetBackgroundWorktrees } from "./backgroundWorktrees";
 import { billingHandlers } from "./billing";
-import * as bots from "./bots";
+import { startBots } from "./bots";
 import { browserHandlers, unpinch } from "./browser";
 import { filesScheme } from "./browserFiles";
 import { caffeinateHandlers, keepAwake } from "./caffeinate";
@@ -45,6 +45,7 @@ import { onTasksChange, run, stopAllTasks, stopWork, workLog } from "./tasks";
 import { closeTerminals, onCommandRan, smokeShell, terminalHandlers } from "./terminal";
 import { finished, turnEnded } from "./taskLife";
 import { labelHandlers } from "./labels";
+import { projectAgentHandlers } from "./projectAgentHandlers";
 import { runBot, threadHandlers } from "./threads";
 import { queueHandlers } from "./queues";
 import { editHandlers } from "./edits";
@@ -131,7 +132,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     console.error("Couldn't read the chats the last quit cut off:", err);
     return new Set<string>();
   });
-  bots.start(runBot);
+  startBots(runBot);
   // As a reply starts or ends, the user's asked something or answers, or a background agent starts or ends: the page told,
   // and the computer kept awake for it or let sleep (caffeinate.ts).
   const changed = () => {
@@ -176,6 +177,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...(await registerSetup(store.dir)),
     ...projectHandlers,
     ...threadHandlers,
+    ...projectAgentHandlers,
     ...queueHandlers,
     ...labelHandlers,
     ...editHandlers,

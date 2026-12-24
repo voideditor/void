@@ -1,8 +1,8 @@
 /**
- * What a PR reviewer can start from (BotSetup's Start from), with nothing written yet: each its name and its instructions, yours
+ * What a PR reviewer can start from (PrReviewerPage's Start from), with nothing written yet: each its name and its instructions, yours
  * to change. UI quality first (the user's call, Dec 18).
  */
-export const REVIEWER_STARTERS: readonly { name: string; instructions: string }[] = [
+export const STARTERS: readonly { name: string; instructions: string }[] = [
   {
     name: "UI quality",
     instructions:

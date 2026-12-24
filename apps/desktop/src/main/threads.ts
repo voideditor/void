@@ -1,7 +1,7 @@
 import type { FileUIPart } from "ai";
 import { randomUUID } from "node:crypto";
 import { changedSettings, inheritedSettings, kindOf, newSettings, putSettings, type SettingsChange } from "../shared/chatSettings";
-import { barelyWritten, isUnnamed, runName, SCHEDULED, settingsOf, type Bot, type ScheduleTrigger } from "../shared/bots";
+import { runName, SCHEDULED, settingsOf, type Bot, type ScheduleTrigger } from "../shared/bots";
 import { boardGroupOf, moveTo } from "../shared/kanban";
 import { chatFamily, chatTitle, givenOf, namesOf, userMessage } from "../shared/newChat";
 import { ownsSession, isAside, type CreateThreadInput, type Message, type Thread, type ThreadHead, type Worktree } from "../shared/types";
@@ -10,7 +10,6 @@ import { cutOff } from "./agent/agents";
 import { incomingSaved } from "./agent/incoming";
 import { aiSettings, nameTask, replyTo } from "./ai";
 import { track, trackStatusChange } from "./analytics";
-import * as bots from "./bots";
 import { keepLatest } from "./chatSettings";
 import { forgetBackgroundChat, noteBackgroundChat } from "./backgroundChats";
 import { handOver } from "./checkpoints";
@@ -132,14 +131,6 @@ export async function runBot(bot: Bot, trigger: ScheduleTrigger): Promise<void> 
   const threadId = await createThread({ ...place, ...said, ...settingsOf(bot), botId: bot.id, visibility: "private" }, true);
   replyTo(threadId);
   stateChanged();
-}
-
-/** A bot made with no name (New bot), once what it does is written: named by the model from that, as a session is from what it's asked. */
-async function nameBot(id: string): Promise<void> {
-  const bot = await bots.botOf(id);
-  if (!bot || !isUnnamed(bot.name) || barelyWritten(bot.instructions)) return;
-  const name = await nameTask(bot.instructions, true);
-  if (name && (await bots.renameIf(id, bot.name, name).catch(() => false))) stateChanged();
 }
 
 /** Prepare the local chat without waiting for a team sync or a network connection. */
@@ -471,8 +462,4 @@ export const threadHandlers = {
     }
     return loadState();
   },
-  addBot: (bot) => stated(bots.add(bot)),
-  changeBot: (id, change) => stated(bots.change(id, change)),
-  nameBot,
-  removeBot: (id) => stated(bots.remove(id)),
 } satisfies Partial<Handlers>;

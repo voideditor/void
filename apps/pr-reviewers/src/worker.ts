@@ -2,17 +2,17 @@ import { ChangeMessageVisibilityCommand, SQSClient } from "@aws-sdk/client-sqs";
 import type { SQSBatchItemFailure, SQSBatchResponse, SQSEvent } from "aws-lambda";
 import { askForReview, bedrockConverse, credits, type Converse } from "./bedrock";
 import { DIFF_BUDGET, trimDiff } from "./diff";
-import { readableBots } from "./eligibility";
+import { readableReviewers } from "./eligibility";
 import { installationGitHub, type GitHub } from "./github";
 import { env, errorText, log } from "./log";
-import { checkName, commentBody, pullRequestMessage, systemPrompt } from "./prompt";
+import { commentBody, pullRequestMessage, systemPrompt } from "./prompt";
 import { gitHubAppSecret } from "./secrets";
 import { supabaseStore, type Store } from "./supabase";
 
 /**
- * The worker (an SQS-fed Lambda, a message at a time): reviews one run's pull request with its bot. It reads the pull request
- * and its diff as the app's installation, asks Claude on Bedrock for the bot's verdict, saves it with its tokens and credits,
- * then finishes the bot's check and, on a fail, comments on the pull request.
+ * The worker (an SQS-fed Lambda, a message at a time): reviews one run's pull request with its PR reviewer. It reads the pull request
+ * and its diff as the app's installation, asks Claude on Bedrock for the reviewer's verdict, saves it with its tokens and credits,
+ * then finishes the reviewer's check and, on a fail, comments on the pull request.
  */
 
 /** Deliveries of a run's message before the run is given up on, as errored: the queue's dead-letter queue takes it after these (infra/stack.ts). */
@@ -45,8 +45,8 @@ const now = () => new Date().toISOString();
  */
 export async function runReview(runId: string, receives: number, deps: WorkerDeps): Promise<void> {
   const run = await deps.store.claimRun(runId, deps.modelId, new Date(Date.now() - RUNNING_MS).toISOString());
-  if (!run?.bot) return log("run unavailable", { runId });
-  const bot = run.bot;
+  if (!run?.reviewer) return log("run unavailable", { runId });
+  const { reviewer } = run;
   let github: GitHub | undefined;
   let checkId = run.check_run_id;
   try {
@@ -56,16 +56,16 @@ export async function runReview(runId: string, receives: number, deps: WorkerDep
     const moot =
       pr.state !== "open" ? "The pull request was closed before it was reviewed."
       : pr.head.sha !== run.head_sha ? "A newer commit is reviewed instead."
-      : !bot.enabled ? "The bot was turned off."
+      : !reviewer.enabled ? "The PR reviewer was turned off."
       : null;
     if (moot) throw new ReviewSkipped(moot);
-    const matches = await deps.store.botsFor(run.repo, pr.user.id);
+    const matches = await deps.store.reviewersFor(run.repo, pr.user.id);
     const current = matches.filter((match) => match.bot_id === run.bot_id && match.project_id === run.project_id && match.charged_to === run.charged_to);
-    if (!(await readableBots(current, async () => app, { repo: run.repo, pr: run.pr_number })).length) {
-      throw new ReviewSkipped("The bot no longer has verified access to this repository.");
+    if (!(await readableReviewers(current, async () => app, { repo: run.repo, pr: run.pr_number })).length) {
+      throw new ReviewSkipped("The PR reviewer no longer has verified access to this repository.");
     }
     if (!checkId) {
-      checkId = await github.startCheck(run.repo, checkName(bot), run.head_sha, run.id);
+      checkId = await github.startCheck(run.repo, reviewer.name, run.head_sha, run.id);
       await deps.store.updateRun(run.id, { check_run_id: checkId });
     }
     let review = run.review_verdict && run.summary && run.comment !== null
@@ -78,7 +78,7 @@ export async function runReview(runId: string, receives: number, deps: WorkerDep
         if (!(await deps.store.reserveCall(run.id))) throw new ReviewSkipped("The review limit was reached or this run is no longer eligible.");
         return deps.converse(input);
       };
-      const result = await askForReview(limited, { modelId: deps.modelId, system: systemPrompt(bot, run.repo), user: pullRequestMessage(pr, diff) });
+      const result = await askForReview(limited, { modelId: deps.modelId, system: systemPrompt(reviewer, run.repo), user: pullRequestMessage(pr, diff) });
       review = result.review;
       await deps.store.updateRun(run.id, {
         review_verdict: review.verdict, summary: review.summary, comment: review.comment,
@@ -87,7 +87,7 @@ export async function runReview(runId: string, receives: number, deps: WorkerDep
     }
     const passed = review.verdict === "pass";
     await github.finishCheck(run.repo, checkId, passed ? "success" : "failure", review.summary, review.comment);
-    const commentUrl = passed ? null : await github.comment(run.repo, run.pr_number, commentBody(bot.color, review));
+    const commentUrl = passed ? null : await github.comment(run.repo, run.pr_number, commentBody(reviewer.name, review));
     await deps.store.updateRun(run.id, {
       status: passed ? "passed" : "failed",
       comment_url: commentUrl,

@@ -3,8 +3,9 @@ import { useCallback, useInsertionEffect, useLayoutEffect, useMemo, useReducer, 
 import { flushSync } from "react-dom";
 import { changedSettings, withSettings, type SettingsChange } from "../shared/chatSettings";
 import { sendingAtOnce } from "../shared/newChat";
+import { withChange, type ProjectAgentChange } from "../shared/projectAgents";
 import { shareNext } from "../shared/shareNext";
-import type { AgentThread, AiSettings, AppState, AppUpdate, Bot, BotChange, BrowserState, Effort, PendingComment, ProjectDestination, ProjectSetup, RequestAnswer, Suggestion, TeamProjectLink, ThreadInfo, WorktreeStatus } from "../shared/types";
+import type { AgentThread, AiSettings, AppState, AppUpdate, BotChange, BrowserState, Effort, PendingComment, ProjectDestination, ProjectSetup, RequestAnswer, Suggestion, TeamProjectLink, ThreadInfo, WorktreeStatus } from "../shared/types";
 import { api, errorMessage } from "./api";
 import type * as CodeEditor from "./CodeEditor";
 import { readKnown } from "./diff/read";
@@ -458,17 +459,10 @@ export const reorderProjects = (ids: string[]) =>
   save(() => api.reorder("project", null, ids), (s) => ({ ...s, projects: [...s.projects].sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)) }));
 
 /** A bot changed on its page or its card: shown at once, then saved. A schedule's next time is the main process's to say. */
-export const changeBot = (id: string, change: BotChange) =>
-  save(
-    () => api.changeBot(id, change),
-    (s) => ({ ...s, bots: s.bots.map((b) => (b.id === id ? changedBot(b, change) : b)) }),
-  );
+export const changeBot = (id: string, change: BotChange) => save(() => api.changeBot(id, change), (s) => ({ ...s, bots: s.bots.map((b) => (b.id === id ? withChange(b, change) : b)) }));
 
-function changedBot(bot: Bot, { model, effort, fast, ...change }: BotChange): Bot {
-  if (model === undefined) return { ...bot, ...change };
-  const { effort: _effort, fast: _fast, ...rest } = bot;
-  return { ...rest, ...change, model, ...(effort && { effort }), ...(fast && { fast: true as const }) };
-}
+/** A PR reviewer changed on its page or its row, alike. */
+export const changeReviewer = (id: string, change: ProjectAgentChange) => save(() => api.changePrReviewer(id, change), (s) => ({ ...s, prReviewers: s.prReviewers.map((r) => (r.id === id ? withChange(r, change) : r)) }));
 
 export const unarchive = (threadId: string) => save(() => api.archiveThread(threadId, false));
 export const restoreWorktree = (projectId: string, worktreePath: string) => save(() => api.archiveWorktree(projectId, worktreePath, false));

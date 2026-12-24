@@ -14,7 +14,7 @@ import { PanelToggles, useRowWidths } from "./rowLayout";
 import { agentKey, agentTabValue, MainTabs } from "./ChatTabs";
 import { agentTabs, linesOf, tabAttention } from "./taskTabs";
 import { useIncognito, useIncognitoLeft } from "./incognito";
-import { KeptBots } from "./BotPage";
+import { KeptProjectAgents } from "./KeptProjectAgents";
 import { boardState, Kanban, TaskFacts, type Scope } from "./Kanban";
 import { chatIn, readAhead, useHeldKept } from "./chatMessages";
 import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
@@ -116,7 +116,7 @@ function Shell({ state }: { state: AppState }) {
         <Panel id="main" minSize="400px">
           <main className="main">
             <Page {...page} sideActions={sideActions} kept={kept} sideKept={sideKept} tabsKept={tabsKept} chatPane={chatPane} onChatPane={onChatPane} />
-            <KeptBots shell={shell} actions={actions} crumb={<Crumb shell={shell} />} />
+            <KeptProjectAgents shell={shell} actions={actions} crumb={<Crumb shell={shell} />} />
             {/* The chats kept drawn, out of the page but the shown one's, which ChatPlace puts in it; after it, so its box is in it first. */}
             <OpenAttachment.Provider value={actions.openAttachment}>
               <PopupBoundary.Provider value={popupBoundaryOf(shell, chatPane)}>
@@ -145,8 +145,9 @@ function Page(props: PageProps & ChatProps) {
       return <RemotePage view={view} {...props} />;
     case "person":
       return <PersonPage key={`${view.projectId} ${view.personId}`} view={view} state={shell.state} actions={actions} crumb={<Crumb shell={shell} />} />;
-    // Kept as it was left, as the last few are (KeptBots).
+    // Kept as it was left, as the last few are (KeptProjectAgents).
     case "bot":
+    case "reviewer":
       return null;
     case "making-project":
       return <PendingPage view={view} {...props} />;

@@ -183,8 +183,8 @@ export function RowState({ row, className }: { row: Row; className: string }) {
   return <IconIn className={className} {...stateOf(row, useContext(OpeningRemote) === row.key && row.kind === "remote")} />;
 }
 
-/** A row's state's icon, and what it shows (IconIn's `shows`). */
-function stateOf(row: Row, opening: boolean): { shows: string; icon: ReactNode } {
+/** A row's state's icon, and what it shows (IconIn's `shows`), nothing with no state. */
+export function stateOf(row: Row, opening: boolean): { shows: string; icon: ReactNode } {
   if (opening) return { shows: "opening", icon: <LoaderCircle className="spin" size={14} aria-label="Opening session" /> };
   if (row.kind === "local" && row.interruptedId && !row.attentionId) return { shows: "interrupted", icon: <InterruptedIcon /> };
   // No statuses (the user's call, Dec 21): every session's its dot alone, what its agents are doing.
@@ -200,7 +200,7 @@ function activityOf(row: Row): Activity | null {
 }
 
 /** When it last changed ("now", "5m"), drawn again as the clock ticks: it never stays "now" while nothing else changes. */
-function RowTime({ at }: { at: number }) {
+export function RowTime({ at }: { at: number }) {
   const now = useNow();
   return <span className="task-time">{since(at, now)}</span>;
 }

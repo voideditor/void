@@ -69,7 +69,8 @@ function morning(n, hour = 9) {
 
 const monday = [0, 1, 2, 3, 4].map((n) => morning(n, 8)).find((at) => new Date(at).getDay() === 1);
 
-const [SUMMARY, TRIAGE, DEPS] = [randomUUID(), randomUUID(), randomUUID()];
+// The same each time, as their faces' colors go by them.
+const [SUMMARY, TRIAGE, DEPS] = ["a4f7736c-4f7e-4c27-b8a3-a20b172cff0c", "7ab7a231-f24f-456c-ad3e-825b6c086a40", "a3004b99-6efa-4638-b3cf-0d7121429a25"];
 const [QUALITY, SECURITY] = [randomUUID(), randomUUID()];
 const weekdays = { every: "week", interval: 1, minute: 0, hour: 9, days: [1, 2, 3, 4, 5], date: 1 };
 const BOTS = [
@@ -88,8 +89,10 @@ const BOTS = [
     instructions: "Update dependencies one at a time, oldest first. Run the tests after each. Open one pull request with everything that passed, and list what you left out and why.",
     triggers: [{ id: randomUUID(), kind: "schedule", schedule: { ...weekdays, days: [1], hour: 8 }, message: "", nextAt: Date.now() + DAY }],
   },
-  { id: QUALITY, projectId: "shop", reviewer: true, name: "Code quality", triggers: [], instructions: "Check that the code is as simple as it can be: no duplicated logic, dead code, needless abstraction or complexity." },
-  { id: SECURITY, projectId: "shop", reviewer: true, name: "Security", triggers: [], instructions: "Check for secrets or keys committed, user input reaching a query, command or path unchecked, and new endpoints without an auth check." },
+];
+const REVIEWERS = [
+  { id: QUALITY, projectId: "shop", name: "Code quality", instructions: "Check that the code is as simple as it can be: no duplicated logic, dead code, needless abstraction or complexity." },
+  { id: SECURITY, projectId: "shop", name: "Security", instructions: "Check for secrets or keys committed, user input reaching a query, command or path unchecked, and new endpoints without an auth check." },
 ];
 /** The bots' sessions: [bot, title, when, how it ended]. */
 const RUNS = [
@@ -110,7 +113,7 @@ const PRS = [
   [35, "Rotate API keys", "MERGED", "rotate-keys", 1500],
 ];
 const prUrl = (n) => `https://github.com/acme/shop/pull/${n}`;
-/** The reviewers' reviews, samples all: [reviewer, pull request, verdict, what it found, minutes ago]. */
+/** The PR reviewers' reviews, samples all: [reviewer, pull request, verdict, what it found, minutes ago]. */
 const REVIEWS = [
   [QUALITY, 42, "running", null, 1],
   [QUALITY, 41, "passed", null, 24],
@@ -178,7 +181,8 @@ async function seed(work) {
   json("team", { current: TEAM });
   json("labels", GROUPS);
   json("bots", BOTS);
-  json("bot-reviews", REVIEWS.map(([botId, number, state, summary, minutes]) => ({ id: randomUUID(), botId, projectId: "shop", number, title: PRS.find(([n]) => n === number)[1], url: prUrl(number), state, ...(summary && { summary }), at: ago(minutes) })));
+  json("pr-reviewers", REVIEWERS);
+  json("pull-request-reviews", REVIEWS.map(([reviewerId, number, state, summary, minutes]) => ({ id: randomUUID(), reviewerId, projectId: "shop", number, title: PRS.find(([n]) => n === number)[1], url: prUrl(number), state, ...(summary && { summary }), at: ago(minutes) })));
   json("api-keys", { anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } });
   json("chat-settings", { autoApprove: true });
   const models = path.join(work, "models.json");
@@ -216,7 +220,7 @@ async function launch(world, { hidden = false } = {}) {
   await page.waitForSelector(".sidebar .row", { timeout: 20_000 });
   await page.evaluate(([team, pins]) => localStorage.setItem("pinned-sessions", JSON.stringify({ [team]: pins })), [TEAM, world.pins]);
   await page.reload();
-  await page.locator('.kanban .card-head[data-key="me"]').waitFor({ timeout: 20_000 });
+  await page.locator('.kanban .card[data-key="me"]').waitFor({ timeout: 20_000 });
   const working = ["Add gift cards", "Checkout spins on Safari"].map((title) => world.threads[title]);
   await page.evaluate((chats) => Promise.all(chats.map((chat) => window.api.sendSteer(chat, '/tool bash {"command":"sleep 900"}', [], {}))), working);
   return { app, page };

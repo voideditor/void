@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
 import type { LambdaFunctionURLEvent } from "aws-lambda";
-import type { BotMatch } from "../src/types";
+import type { ReviewerMatch } from "../src/types";
 import { handle, type WebhookDeps } from "../src/webhook";
-import { bot, fakeGitHub, fakeStore } from "./fakes";
+import { reviewer, fakeGitHub, fakeStore } from "./fakes";
 
 const SECRET = "webhook secret";
 
@@ -25,20 +25,20 @@ const pullRequest = (action = "opened", pr: Record<string, unknown> = {}) => ({
   pull_request: { number: 12, title: "Add a parser", draft: false, user: { id: 4242, login: "ada" }, head: { sha: "sha-1" }, ...pr },
 });
 
-const BOTS = [bot("bot-red", "red", "Tests"), bot("bot-teal", "teal", "Docs")];
+const REVIEWERS = [reviewer("tests", "Tests"), reviewer("docs", "Docs")];
 // Each made in a project ada made, and last changed by grace.
-const MATCHES: BotMatch[] = BOTS.map((b) => ({ bot_id: b.id, project_id: b.project_id, name: b.name, color: b.color, charged_to: "ada-account", readers: ["ada", "grace"], reader_ids: [4242, 4848] }));
+const MATCHES: ReviewerMatch[] = REVIEWERS.map((r) => ({ bot_id: r.id, project_id: r.project_id, name: r.name, charged_to: "ada-account", readers: ["ada", "grace"], reader_ids: [4242, 4848] }));
 /** Who can read acme/app, as GitHub has it. */
 const ACCESS = { ada: "admin", grace: "read" };
 
 function setUp(matches = MATCHES, { failChecks = false, access = ACCESS as Record<string, string | Error> } = {}) {
-  const { store, runs, updates } = fakeStore(matches, BOTS);
+  const { store, runs, updates } = fakeStore(matches, REVIEWERS);
   const { github, done } = fakeGitHub({}, access);
-  const asked: { botsFor: [string, number][]; github: [number | null, string][]; enqueued: string[][] } = { botsFor: [], github: [], enqueued: [] };
-  const botsFor = store.botsFor;
+  const asked: { reviewersFor: [string, number][]; github: [number | null, string][]; enqueued: string[][] } = { reviewersFor: [], github: [], enqueued: [] };
+  const reviewersFor = store.reviewersFor;
   const deps: WebhookDeps = {
     webhookSecret: async () => SECRET,
-    store: { ...store, botsFor: async (repo, author) => (asked.botsFor.push([repo, author]), botsFor(repo, author)) },
+    store: { ...store, reviewersFor: async (repo, author) => (asked.reviewersFor.push([repo, author]), reviewersFor(repo, author)) },
     github: async (installationId, repo) => {
       asked.github.push([installationId, repo]);
       return failChecks ? { ...github, startCheck: async () => Promise.reject(new Error("no checks permission")) } : github;
@@ -56,14 +56,14 @@ test("a delivery without GitHub's signature is refused", async () => {
   assert.equal(response.statusCode, 401);
   const unsigned = { ...delivery("pull_request", pullRequest()), headers: { "x-github-event": "pull_request" } } as unknown as LambdaFunctionURLEvent;
   assert.equal((await handle(unsigned, deps)).statusCode, 401);
-  assert.deepEqual(asked.botsFor, []);
+  assert.deepEqual(asked.reviewersFor, []);
 });
 
 test("a ping is answered, and other events are let be", async () => {
   const { deps, asked } = setUp();
   assert.deepEqual(JSON.parse((await handle(delivery("ping", { zen: "Keep it logically awesome." }), deps)).body!), { pong: true });
   assert.deepEqual(JSON.parse((await handle(delivery("issues", { action: "opened" }), deps)).body!), { ignored: "issues" });
-  assert.deepEqual(asked.botsFor, []);
+  assert.deepEqual(asked.reviewersFor, []);
 });
 
 test("only opened, reopened, pushed-to and ready pull requests are reviewed, and not drafts", async () => {
@@ -72,30 +72,30 @@ test("only opened, reopened, pushed-to and ready pull requests are reviewed, and
     assert.deepEqual(JSON.parse((await handle(delivery("pull_request", pullRequest(action)), deps)).body!), { ignored: action });
   }
   assert.deepEqual(JSON.parse((await handle(delivery("pull_request", pullRequest("opened", { draft: true })), deps)).body!), { ignored: "draft" });
-  assert.deepEqual(asked.botsFor, []);
+  assert.deepEqual(asked.reviewersFor, []);
   for (const action of ["opened", "reopened", "synchronize", "ready_for_review"]) {
     assert.equal((await handle(delivery("pull_request", pullRequest(action, { head: { sha: `sha-${action}` } })), deps)).statusCode, 200);
   }
-  assert.equal(asked.botsFor.length, 4);
+  assert.equal(asked.reviewersFor.length, 4);
 });
 
-test("an opened pull request gets a run of each bot, charged to its author, a check each, and a message each", async () => {
+test("an opened pull request gets a run of each reviewer, charged to its author, a check each, and a message each", async () => {
   const { deps, runs, done, asked } = setUp();
   const response = await handle(delivery("pull_request", pullRequest()), deps);
   assert.equal(response.statusCode, 200);
   assert.deepEqual(JSON.parse(response.body!), { queued: 2 });
-  assert.deepEqual(asked.botsFor, [["github.com/acme/app", 4242]]);
+  assert.deepEqual(asked.reviewersFor, [["github.com/acme/app", 4242]]);
   assert.deepEqual(
     runs.map((run) => [run.bot_id, run.charged_to, run.repo, run.pr_number, run.pr_title, run.head_sha, run.installation_id, run.status]),
     [
-      ["bot-red", "ada-account", "github.com/acme/app", 12, "Add a parser", "sha-1", 77, "queued"],
-      ["bot-teal", "ada-account", "github.com/acme/app", 12, "Add a parser", "sha-1", 77, "queued"],
+      ["tests", "ada-account", "github.com/acme/app", 12, "Add a parser", "sha-1", 77, "queued"],
+      ["docs", "ada-account", "github.com/acme/app", 12, "Add a parser", "sha-1", 77, "queued"],
     ],
   );
   assert.deepEqual(asked.github, [[77, "github.com/acme/app"]]);
   assert.deepEqual(
     done.checks.map((check) => check.name),
-    ["red-bot · Tests", "teal-bot · Docs"],
+    ["Tests", "Docs"],
   );
   assert.deepEqual(
     runs.map((run) => run.check_run_id),
@@ -114,7 +114,7 @@ test("the same delivery again adds no runs and starts no checks, but queues the 
   assert.deepEqual(asked.enqueued, [["run-1", "run-2"], ["run-2"]]);
 });
 
-test("an author with no Void account, or no bots for the repository, gets none", async () => {
+test("an author with no Void account, or no reviewers for the repository, gets none", async () => {
   const { deps, asked } = setUp([]);
   assert.deepEqual(JSON.parse((await handle(delivery("pull_request", pullRequest()), deps)).body!), { queued: 0 });
   assert.deepEqual(asked.enqueued, []);
@@ -136,7 +136,7 @@ test("a body Lambda gives in base64 is read as GitHub signed it", async () => {
   assert.deepEqual(JSON.parse((await handle(delivery("pull_request", pullRequest(), { base64: true }), deps)).body!), { queued: 2 });
 });
 
-test("a bot whose people can't all read the repository gets no run, no check and no message; the others do", async () => {
+test("a reviewer whose people can't all read the repository gets no run, no check and no message; the others do", async () => {
   // red's last changed by eve, who can't read acme/app; teal's by someone with no verified GitHub account
   const matches = [{ ...MATCHES[0], readers: ["ada", "eve"] }, { ...MATCHES[1], readers: ["ada", null] }];
   const { deps, runs, done, asked } = setUp(matches, { access: { ...ACCESS, eve: "none" } });
@@ -147,11 +147,11 @@ test("a bot whose people can't all read the repository gets no run, no check and
   assert.deepEqual(await queued(again.deps), { queued: 1 });
   assert.deepEqual(
     again.runs.map((run) => run.bot_id),
-    ["bot-red"],
+    ["tests"],
   );
   assert.deepEqual(
     again.done.checks.map((check) => check.name),
-    ["red-bot · Tests"],
+    ["Tests"],
   );
   assert.deepEqual(again.asked.enqueued, [["run-1"]]);
 });
@@ -175,9 +175,9 @@ test("read, triage, write, maintain or admin reads the repository; none, a login
   }
 });
 
-test("a bot with no readers, or one with no verified GitHub account, gets no run, and GitHub isn't asked", async () => {
+test("a reviewer with no readers, or one with no verified GitHub account, gets no run, and GitHub isn't asked", async () => {
   for (const readers of [[], [null, "ada"], ["ada", ""], undefined]) {
-    const { deps, runs, done, asked } = setUp([{ ...MATCHES[0], readers: readers as BotMatch["readers"] }]);
+    const { deps, runs, done, asked } = setUp([{ ...MATCHES[0], readers: readers as ReviewerMatch["readers"] }]);
     assert.deepEqual(await queued(deps), { queued: 0 }, JSON.stringify(readers));
     assert.deepEqual([runs, done.permissions, asked.github], [[], [], []], JSON.stringify(readers));
   }
@@ -197,7 +197,7 @@ test("only runs admitted by the database get checks and messages", async () => {
   const add = deps.store.addRuns;
   deps.store.addRuns = async (batch) => add(batch.slice(0, 1));
   assert.deepEqual(await queued(deps), { queued: 1 });
-  assert.deepEqual(done.checks.map((check) => check.name), ["red-bot · Tests"]);
+  assert.deepEqual(done.checks.map((check) => check.name), ["Tests"]);
   assert.deepEqual(asked.enqueued, [[runs[0].id]]);
 
   // The database admits nothing more. A new head gets no check or message.

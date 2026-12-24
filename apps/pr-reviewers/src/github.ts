@@ -17,7 +17,7 @@ export interface PullRequest extends PullRequestShown {
   head: { ref: string; sha: string };
 }
 
-/** How a bot's check ends: its verdict (success, failure), skipped, or neutral when it couldn't review. */
+/** How a PR reviewer's check ends: its verdict (success, failure), skipped, or neutral when it couldn't review. */
 export type Conclusion = "success" | "failure" | "neutral" | "skipped";
 
 /**
@@ -33,7 +33,7 @@ export interface GitHub {
    * to a private repository). An account GitHub doesn't know is an error (404).
    */
   permission(repo: string, login: string, githubId: number): Promise<string>;
-  /** Starts a bot's check on the commit, in progress till its run's done; its id. */
+  /** Starts a PR reviewer's check on the commit, by its name, in progress till its run's done; its id. */
   startCheck(repo: string, name: string, headSha: string, runId: string): Promise<number>;
   finishCheck(repo: string, checkId: number, conclusion: Conclusion, title: string, summary: string): Promise<void>;
   /** Comments on the pull request; the comment's link. */

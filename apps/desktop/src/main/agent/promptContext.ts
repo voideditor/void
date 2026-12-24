@@ -1,5 +1,5 @@
 import type { Thread } from "../../shared/types";
-import { botOf } from "../bots";
+import { bots } from "../bots";
 import { leadOf } from "../lead";
 import type { Store } from "../store";
 import { instructionsIn } from ".";
@@ -20,7 +20,7 @@ export async function promptContext(store: Store, thread: Thread, { model }: { m
     skillsPrompt(thread, store),
     // Not read, none said: a reply never fails for it.
     groupOf(store, thread).catch(() => null),
-    thread.botId ? botOf(thread.botId).catch(() => null) : null,
+    thread.botId ? bots.find(thread.botId).catch(() => null) : null,
   ]);
   const background = thread.role === "background" ? { readOnly: !!thread.readOnly } : null;
   return { cwd, worktreeLabel: thread.worktreeLabel, instructions, team, memories, skills, group, bot: bot ?? null, lead, branch: thread.role === "agent", background };

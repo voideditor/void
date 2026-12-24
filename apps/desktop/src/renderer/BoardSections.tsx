@@ -15,6 +15,12 @@ export const personKey = ({ person, own }: PersonSessions): string => (own ? ME 
 /** A person as their card and page name them. */
 export const personName = ({ person }: PersonSessions): string => person?.name ?? "You";
 
+/** Whose page `personId`'s is, by name: yours, or a teammate's while they've something shared; null once they haven't. */
+export function nameOf(state: AppState, personId: string): string | null {
+  if (personId === ME) return state.cloud.me?.name ?? "You";
+  return state.remoteTasks.find((t) => t.creatorId === personId)?.creatorName ?? state.threads.find((t) => t.creator?.id === personId)?.creator?.name ?? null;
+}
+
 /** The bot whose session a row is; none for a person's, or once its bot's deleted (it's its maker's then). */
 export const botOf = (state: AppState, row: Row): Bot | undefined => (row.kind === "local" && row.chat.botId ? state.bots.find((b) => b.id === row.chat.botId) : undefined);
 

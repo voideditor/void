@@ -33,7 +33,7 @@ The email cooldown can end while the project is still out of email capacity. Wai
 | Inserts and updates | Per account | 12,000 rows or 512 MiB per hour | Next UTC hour |
 | Positive growth in serialized row bytes | Per account / total across accounts | 128 MiB / 512 MiB per day | 00:00 UTC |
 | New teams / new memberships | Per account | 10 / 50 per day | 00:00 UTC |
-| New projects / devices / reviewer bots | Per account | 100 / 20 / 100 per day | 00:00 UTC |
+| New projects / devices / PR reviewers | Per account | 100 / 20 / 100 per day | 00:00 UTC |
 | Contact form | Whole project | 60 accepted inquiries per rolling 10 minutes and 250 per UTC day | When a slot opens or the day resets |
 
 The first quota reached applies. These are conservative launch settings. A chat can update many rows. One SQL statement affecting 100 rows counts as 100 writes. The meter includes authenticated writes through privileged functions, board reorders and upserts. Creating a team also makes a membership. An identical transcript replay still consumes write capacity. Daily growth counts positive change per statement, with no refund for later deletions. It measures logical data, excluding physical costs such as indexes, dead tuples and replication. Auth provisioning without an account JWT, the contact form, and service jobs have separate controls.
@@ -81,15 +81,15 @@ Realtime tells the desktop when to check `chat_inbox`. On reconnect it also read
 
 ## Paid pull request reviews
 
-Each bot on a commit counts separately. Reservations persist across bot or team deletion. All reviewer windows roll.
+Each PR reviewer on a commit counts separately. Reservations persist across reviewer or team deletion. All reviewer windows roll.
 
 | Stage | Limits | At capacity |
 |---|---|---|
-| Database queue admission, live | 40 runs per author per 24 hours, 16 per project and PR per hour, 40 total per 24 hours and 200 total per 31 days | No new run, check, or queued message for that bot. A later qualifying event can try again |
+| Database queue admission, live | 40 runs per author per 24 hours, 16 per project and PR per hour, 40 total per 24 hours and 200 total per 31 days | No new run, check, or queued message for that reviewer. A later qualifying event can try again |
 | Updated AWS worker | 2 Bedrock requests per run, 40 total per 24 hours and 200 total per 31 days including retries and correction turns | The worker skips the review with an explanation. A failed reservation cannot start a model call |
 | Updated AWS request size | 224 KiB serialized request, 16,000 output tokens per response | Oversized requests are skipped |
 
-One author can use all 40 daily slots. The webhook considers at most 64 candidate bots per event. The new worker checks current team and repository access before fetching the diff, reuses saved results on retries and disables SDK retries. Both Lambdas must be updated for all worker protections. Until then only the database queue budget is assured. The AWS session had expired at audit time. [Reviewer deployment and tests](../apps/bots/README.md)
+One author can use all 40 daily slots. The webhook considers at most 64 candidate reviewers per event. The new worker checks current team and repository access before fetching the diff, reuses saved results on retries and disables SDK retries. Both Lambdas must be updated for all worker protections. Until then only the database queue budget is assured. The AWS session had expired at audit time. [Reviewer deployment and tests](../apps/pr-reviewers/README.md)
 
 ## Team plan integration
 

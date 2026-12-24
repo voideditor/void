@@ -3,7 +3,7 @@
  * it (its id, private key and webhook secret) in the stack's GitHub App secret, so none of it's copied by hand. Once the stack's
  * deployed, with AWS credentials for it:
  *
- *   pnpm --filter @void/bots create-app --webhook <the stack's WebhookUrl> [--org <GitHub organization>] [--secret <secret>]
+ *   pnpm --filter @void/pr-reviewers create-app --webhook <the stack's WebhookUrl> [--org <GitHub organization>] [--secret <secret>]
  *
  * It opens GitHub in the browser, to create the app (under the organization, if one's given); GitHub then comes back to this
  * script, on this computer, which takes it from there.

@@ -9,7 +9,7 @@ import { scrollQuietly, stopFollowing } from "./scroll";
 export function returnToBoard(view: View, task: string | undefined, open: () => void) {
   returnedAt = performance.now();
   if (view.kind === "remote") return revealOnBoard(view.taskId, open);
-  if (view.kind === "bot") return revealOnBoard(view.botId, open);
+  if (view.kind === "bot" || view.kind === "reviewer") return revealOnBoard(view.agentId, open);
   if (view.kind === "person") return revealOnBoard(view.personId, open);
   return task ? revealOnBoard(task, open) : open();
 }
@@ -18,9 +18,9 @@ export function returnToBoard(view: View, task: string | undefined, open: () => 
 const WATCH = 2000;
 const FLASH = 3200;
 
-/** A session's row, a bot's or a person's card's head, as it's drawn on a board in sight; null while it isn't. */
+/** A session's row, or its line on a card, a PR reviewer's row, or a person's or a bot's card, as it's drawn on a board in sight; null while it isn't. */
 function rowOf(key: string): HTMLElement | null {
-  const matches = document.querySelectorAll<HTMLElement>(`.kanban-scroll :is(.task-row, .bot-row, .card-head)[data-key="${CSS.escape(key)}"]`);
+  const matches = document.querySelectorAll<HTMLElement>(`.kanban-scroll :is(.task-row, .reviewer-row, .card, .card-session)[data-key="${CSS.escape(key)}"]`);
   return [...matches].find((row) => row.getClientRects().length > 0) ?? null;
 }
 

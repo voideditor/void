@@ -156,8 +156,8 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; selected:
   // New session first: its board, its box making a Session, its description focused (the user's calls, Dec 17).
   const menu: MenuEntry[] = [
     { label: "New session", key: "n", run: () => actions.newTaskIn(project.id) },
-    ...(takesBots(project) ? [{ label: "New bot", key: "b", run: () => actions.newBot(project.id, false) }] : []),
-    ...(takesReviewers(project) ? [{ label: "New PR reviewer", key: "v", run: () => actions.newBot(project.id, true) }] : []),
+    ...(takesBots(project) ? [{ label: "New bot", key: "b", run: () => actions.newBot(project.id) }] : []),
+    ...(takesReviewers(project) ? [{ label: "New PR reviewer", key: "v", run: () => actions.newReviewer(project.id) }] : []),
     "separator",
     { label: "Rename", key: "r", run: () => setRenaming(project.id) },
     { label: "Project settings", key: "s", read: () => void readSettings(), run: () => actions.showProjectInSettings(project.id) },

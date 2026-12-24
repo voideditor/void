@@ -27,7 +27,7 @@ export async function readSecret<K extends string>(id: string, keys: readonly K[
   const missing = keys.filter((key) => typeof value[key] !== "string" || !value[key]);
   if (missing.length) {
     forget();
-    throw new Error(`The secret ${id} has no ${missing.join(", ")} yet: set it as apps/bots/README.md says.`);
+    throw new Error(`The secret ${id} has no ${missing.join(", ")} yet: set it as apps/pr-reviewers/README.md says.`);
   }
   return value as Record<K, string>;
 }

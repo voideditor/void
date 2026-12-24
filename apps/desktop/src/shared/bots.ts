@@ -1,5 +1,6 @@
-import type { OwnSettings, SettingsChange } from "./chatSettings";
-import type { Effort, Schedule } from "./types";
+import type { OwnSettings } from "./chatSettings";
+import type { ProjectAgent, ProjectAgentChange } from "./projectAgents";
+import type { Schedule } from "./types";
 
 /**
  * What sends a bot a message (docs/design.md, Triggers): each message starts a session of the bot's. A schedule sends its own
@@ -18,20 +19,10 @@ export const SCHEDULED = "Do what your instructions say.";
 
 /**
  * A bot (docs/design.md, A bot): an agent a project keeps, as it has people: a name, what it does (`instructions`), and what
- * triggers it. Its sessions are its own (Thread.botId), as a person's are theirs. One that's a `reviewer` is a PR reviewer: it
- * reviews the project's pull requests, in the cloud, so it has no triggers or sessions here; nothing runs it yet.
+ * triggers it. Its sessions are its own (Thread.botId), as a person's are theirs.
  */
-export interface Bot {
-  id: string;
-  projectId: string;
-  reviewer?: true;
-  name: string;
-  instructions: string;
+export interface Bot extends ProjectAgent {
   triggers: Trigger[];
-  /** Its sessions' settings, as a new session's box has them: its model, and that model's effort and fast mode. */
-  model?: string;
-  effort?: Effort;
-  fast?: true;
   /** Whether its sessions' commands and file changes run without asking. */
   autoApprove?: boolean;
 }
@@ -46,30 +37,7 @@ export const settingsOf = ({ model, effort, fast, autoApprove }: Bot): OwnSettin
 export type NewBot = Omit<Bot, "triggers">;
 
 /** What's changed on a bot's page. `triggers`, all of them, as they now are. */
-export type BotChange = Partial<Pick<Bot, "name" | "instructions" | "triggers">> & SettingsChange;
-
-/** A PR reviewer's review of a pull request. Nothing makes one yet: those there are, are the demo's (scripts/demo.js). */
-export interface PrReview {
-  id: string;
-  botId: string;
-  projectId: string;
-  number: number;
-  title: string;
-  url: string;
-  state: "running" | "passed" | "failed";
-  /** What it found, in a line. */
-  summary?: string;
-  at: number;
-}
-
-/** What a bot's called till its instructions name it. */
-export const newBotName = (reviewer: boolean): string => (reviewer ? "New reviewer" : "New bot");
-
-/** Whether a bot's still called that (or New bot 2, another in its project). */
-export const isUnnamed = (name: string): boolean => /^New (?:bot|reviewer)(?: \d+)?$/.test(name);
-
-/** Next to nothing written (under 5 words: the user's number, Dec 18): too little to name a bot by. */
-export const barelyWritten = (instructions: string): boolean => instructions.split(/\s+/).filter(Boolean).length < 5;
+export type BotChange = ProjectAgentChange & Partial<Pick<Bot, "triggers" | "autoApprove">>;
 
 const RUN_AT = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 

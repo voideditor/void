@@ -34,7 +34,7 @@
   --on-accent: #ffffff;
   --danger: #b42318;
   --on-danger: #ffffff;
-  --warning: var(--bot-yellow);
+  --warning: #9a6700;
   --busy: #ea7a0c;
   --running: #746f68;
   /* Lines added and removed: a calm green and red, as light as GitHub's but less saturated (the user's call, Dec 23: "the red
@@ -57,15 +57,6 @@
   --banner-review: #9a6700;
   --banner-merge: #8250df;
   --on-banner: #ffffff;
-  /* PR Reviewers' own colors, as their makers pick them (ProjectSettings reads var(--bot-<color>)): a bot's robot, its badges. */
-  --bot-red: #d1242f;
-  --bot-orange: #c4570d;
-  --bot-yellow: #9a6700;
-  --bot-green: #1a7f37;
-  --bot-teal: #0e7c78;
-  --bot-blue: #2f6fed;
-  --bot-purple: #8250df;
-  --bot-pink: #bf3989;
   /*
    * Group notes and a row's asking and new-to-you dots: each a hue shift, DeriveIt's, at 134° from its hue to its
    * neighbour's (the user's call, Dec 21: "i like hue shift a lot"). The same in light and dark.
@@ -190,6 +181,7 @@
     --on-accent: #191817;
     --danger: #f97066;
     --on-danger: #2b0b08;
+    --warning: #d29922;
     --busy: #f59a3c;
     --running: #96918a;
     --added: #61b876;
@@ -202,14 +194,6 @@
     --pr-closed: #f85149;
     --unread: #4493f8;
     --new: #e08a6d;
-    --bot-red: #f85149;
-    --bot-orange: #f0883e;
-    --bot-yellow: #d29922;
-    --bot-green: #3fb950;
-    --bot-teal: #39c5bb;
-    --bot-blue: #5b93ff;
-    --bot-purple: #a371f7;
-    --bot-pink: #f778ba;
     --banner-create: #238636;
     --banner-review: #9e6a03;
     --banner-merge: #8957e5;

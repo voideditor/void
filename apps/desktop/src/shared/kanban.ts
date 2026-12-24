@@ -29,7 +29,7 @@ export function taskStatus(
 }
 
 /**
- * A board's groups, top to bottom under its Bots (renderer/boardStatus.tsx GROUPS, which says more), by their headings' names.
+ * A board's groups, top to bottom (renderer/boardStatus.tsx GROUPS, which says more), by their headings' names.
  * The agents' tools no longer say them (list_chats gives a task's group the user put it in instead, agent/groups.ts). In progress, Todo, Backlog, then Done and
  * Canceled at the very bottom (the user's call, Dec 19: "done and canceled should go at the very bottom done shouldnt go
  * above inprogress").

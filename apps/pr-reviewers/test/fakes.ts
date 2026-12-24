@@ -1,26 +1,26 @@
 import { GitHubError, type GitHub, type PullRequest } from "../src/github";
 import type { Store } from "../src/supabase";
-import type { Bot, BotMatch, NewRun, Run, RunWithBot } from "../src/types";
+import type { NewRun, Reviewer, ReviewerMatch, Run, RunWithReviewer } from "../src/types";
 
 /** A store in memory, as the database would keep the runner's rows (pr_bots_for() answering with `matches`). */
-export function fakeStore(matches: BotMatch[] = [], bots: Bot[] = []) {
+export function fakeStore(matches: ReviewerMatch[] = [], reviewers: Reviewer[] = []) {
   const runs: Run[] = [];
   const updates: { id: string; change: Partial<Run> }[] = [];
-  const withBot = (run: Run): RunWithBot => ({ ...run, bot: bots.find((bot) => bot.id === run.bot_id) ?? null });
+  const withReviewer = (run: Run): RunWithReviewer => ({ ...run, reviewer: reviewers.find((r) => r.id === run.bot_id) ?? null });
   const store: Store = {
-    botsFor: async () => matches,
+    reviewersFor: async () => matches,
     async addRuns(added: NewRun[]) {
       for (const run of added) {
         if (runs.some((r) => r.bot_id === run.bot_id && r.head_sha === run.head_sha)) continue;
         runs.push(newRun({ ...run, id: `run-${runs.length + 1}` }));
       }
     },
-    waitingRuns: async (botIds, headSha) => runs.filter((run) => botIds.includes(run.bot_id) && run.head_sha === headSha && run.status === "queued").map(withBot),
+    waitingRuns: async (reviewerIds, headSha) => runs.filter((run) => reviewerIds.includes(run.bot_id) && run.head_sha === headSha && run.status === "queued").map(withReviewer),
     async claimRun(id, model, staleBefore) {
       const run = runs.find((r) => r.id === id);
       if (!run || !(run.status === "queued" || (run.status === "running" && run.started_at && run.started_at < staleBefore))) return null;
       Object.assign(run, { status: "running", model, started_at: new Date().toISOString() });
-      return withBot(run);
+      return withReviewer(run);
     },
     reserveCall: async () => true,
     async updateRun(id, change) {
@@ -59,8 +59,8 @@ export function newRun(run: Partial<Run> & Pick<Run, "id" | "bot_id">): Run {
   };
 }
 
-export function bot(id: string, color: string, name: string, enabled = true): Bot {
-  return { id, project_id: "project-1", name, color, system_prompt: `Check ${name.toLowerCase()}.`, enabled };
+export function reviewer(id: string, name: string, enabled = true): Reviewer {
+  return { id, project_id: "project-1", name, system_prompt: `Check ${name.toLowerCase()}.`, enabled };
 }
 
 /**

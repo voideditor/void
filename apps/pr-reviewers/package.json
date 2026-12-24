@@ -1,8 +1,8 @@
 {
-  "name": "@void/bots",
+  "name": "@void/pr-reviewers",
   "private": true,
   "version": "0.0.0",
-  "description": "Review bots: the void-swarm GitHub App's webhook, and the worker that reviews each pull request with Claude on Amazon Bedrock; on AWS, deployed with CDK (infra/).",
+  "description": "PR reviewers: the void-swarm GitHub App's webhook, and the worker that reviews each pull request with Claude on Amazon Bedrock; on AWS, deployed with CDK (infra/).",
   "type": "commonjs",
   "scripts": {
     "test": "node --import tsx --test test/*.test.ts",

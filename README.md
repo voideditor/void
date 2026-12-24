@@ -10,7 +10,7 @@
 	/>
 </div>
 
-Void is the open source AI IDE. Work with swarms, review bots, and manager agents. 
+Void is the open source AI IDE. Work with swarms, PR reviewers, and manager agents. 
 
 Void lets you sync your team's chats and memories in realtime, and bring any model or host locally.
 

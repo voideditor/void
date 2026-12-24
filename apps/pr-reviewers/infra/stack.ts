@@ -20,7 +20,7 @@ import type { Construct } from "constructs";
  */
 export const DEFAULT_MODEL_ID = "global.anthropic.claude-sonnet-5-5";
 
-/** The secrets' names, which the README and scripts/create-github-app.ts use too. */
+/** The secrets' names, as they're deployed, which the README and scripts/create-github-app.ts use too. */
 const GITHUB_APP_SECRET = "void-bots/github-app";
 const SUPABASE_SECRET = "void-bots/supabase";
 
@@ -30,12 +30,12 @@ const WORKER_TIMEOUT = Duration.minutes(10);
 const PACKAGE = path.join(__dirname, "..");
 
 /**
- * The review bots' runner: the void-swarm GitHub App's webhook (a function URL), the queue of runs, and the worker that reviews each
+ * The PR reviewers' runner: the void-swarm GitHub App's webhook (a function URL), the queue of runs, and the worker that reviews each
  * with Claude on Bedrock; the secrets they read; and an alarm when a run's message ends in the dead-letter queue. Context:
  * modelId (DEFAULT_MODEL_ID), workerConcurrency (10: how many reviews at once; 0 for no reserved concurrency), alarmEmail (to
  * be emailed the alarm).
  */
-export class BotsStack extends Stack {
+export class PrReviewersStack extends Stack {
   constructor(scope: Construct, id: string, props?: StackProps) {
     super(scope, id, props);
     const modelId: string = this.node.tryGetContext("modelId") ?? DEFAULT_MODEL_ID;
@@ -80,7 +80,7 @@ export class BotsStack extends Stack {
 
     const webhook = new NodejsFunction(this, "Webhook", {
       ...bundled("webhook"),
-      description: "The void-swarm GitHub App's webhook: queues a run of each of a project's review bots on its pull requests.",
+      description: "The void-swarm GitHub App's webhook: queues a run of each of a project's PR reviewers on its pull requests.",
       memorySize: 512,
       timeout: Duration.seconds(15),
       environment: secrets,
@@ -93,7 +93,7 @@ export class BotsStack extends Stack {
 
     const worker = new NodejsFunction(this, "Worker", {
       ...bundled("worker"),
-      description: "Reviews a pull request with a review bot, with Claude on Bedrock, and answers on GitHub.",
+      description: "Reviews a pull request with a PR reviewer, with Claude on Bedrock, and answers on GitHub.",
       memorySize: 1024,
       timeout: WORKER_TIMEOUT,
       reservedConcurrentExecutions: concurrency > 0 ? concurrency : undefined,
@@ -116,7 +116,7 @@ export class BotsStack extends Stack {
     );
 
     const alarm = new Alarm(this, "DeadRunsAlarm", {
-      alarmDescription: "A review bot run’s message failed every try and is in the dead-letter queue: see the worker’s log.",
+      alarmDescription: "A PR reviewer’s run’s message failed every try and is in the dead-letter queue: see the worker’s log.",
       metric: deadRuns.metricApproximateNumberOfMessagesVisible({ period: Duration.minutes(5), statistic: "Maximum" }),
       threshold: 1,
       evaluationPeriods: 1,

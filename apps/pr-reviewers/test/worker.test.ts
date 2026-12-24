@@ -5,7 +5,7 @@ import type { Converse } from "../src/bedrock";
 import { gitHub, type PullRequest } from "../src/github";
 import type { Run } from "../src/types";
 import { COULDNT_REVIEW, MAX_RECEIVES, runReview, type WorkerDeps } from "../src/worker";
-import { bot, fakeGitHub, fakeStore, newRun } from "./fakes";
+import { reviewer, fakeGitHub, fakeStore, newRun } from "./fakes";
 
 /** Converse whose every reply calls finish_review with this review. */
 const reviewing =
@@ -25,16 +25,16 @@ const failing: Converse = async () => {
 
 function setUp(run: Partial<Run> = {}, { converse = reviewing({ verdict: "pass", summary: "Tested.", comment: "Good." }), pr = {} as Partial<PullRequest>, enabled = true } = {}) {
   const { store, runs, updates } = fakeStore([{
-    bot_id: "bot-red", project_id: "project-1", name: "Tests", color: "red", charged_to: "ada",
+    bot_id: "tests", project_id: "project-1", name: "Tests", charged_to: "ada",
     readers: ["ada", "ada"], reader_ids: [4242, 4242],
-  }], [bot("bot-red", "red", "Tests", enabled)]);
-  runs.push(newRun({ id: "run-1", bot_id: "bot-red", check_run_id: 1001, ...run }));
+  }], [reviewer("tests", "Tests", enabled)]);
+  runs.push(newRun({ id: "run-1", bot_id: "tests", check_run_id: 1001, ...run }));
   const { github, done } = fakeGitHub(pr, { ada: "admin" });
   const deps: WorkerDeps = { store, github: async () => github, converse, modelId: "global.anthropic.claude-sonnet-5-5" };
   return { deps, run: runs[0], updates, done };
 }
 
-test("a pass finishes the bot's check as a success, with no comment", async () => {
+test("a pass finishes the reviewer's check as a success, with no comment", async () => {
   const { deps, run, done } = setUp();
   await runReview("run-1", 1, deps);
   assert.deepEqual(done.finished, [{ checkId: 1001, conclusion: "success", title: "Tested.", summary: "Good." }]);
@@ -45,11 +45,11 @@ test("a pass finishes the bot's check as a success, with no comment", async () =
   assert.ok(run.started_at && run.finished_at);
 });
 
-test("a fail finishes the check as a failure, and comments as the bot", async () => {
+test("a fail finishes the check as a failure, and comments as the reviewer", async () => {
   const { deps, run, done } = setUp({}, { converse: reviewing({ verdict: "fail", summary: "No test for parse().", comment: "Add `p.test.ts`." }) });
   await runReview("run-1", 1, deps);
   assert.equal(done.finished[0].conclusion, "failure");
-  assert.deepEqual(done.comments, ["[red-bot]: No test for parse().\n\nAdd `p.test.ts`."]);
+  assert.deepEqual(done.comments, ["[Tests]: No test for parse().\n\nAdd `p.test.ts`."]);
   assert.equal(run.status, "failed");
   assert.equal(run.comment_url, "https://github.com/acme/app/pull/12#issuecomment-1");
 });
@@ -57,7 +57,7 @@ test("a fail finishes the check as a failure, and comments as the bot", async ()
 test("a run with no check yet starts one", async () => {
   const { deps, run, done } = setUp({ check_run_id: null });
   await runReview("run-1", 1, deps);
-  assert.deepEqual(done.checks, [{ name: "red-bot · Tests", headSha: "sha-1", runId: "run-1" }]);
+  assert.deepEqual(done.checks, [{ name: "Tests", headSha: "sha-1", runId: "run-1" }]);
   assert.equal(run.check_run_id, 1001);
   assert.equal(done.finished[0].checkId, 1001);
 });
@@ -77,7 +77,7 @@ test("a run that's done, or that another worker's on, is left as it is", async (
   assert.equal(stale.run.status, "passed");
 });
 
-test("a run whose pull request moved on, was closed, or whose bot was turned off is skipped", async () => {
+test("a run whose pull request moved on, was closed, or whose reviewer was turned off is skipped", async () => {
   for (const [why, options] of [
     ["A newer commit", { pr: { head: { ref: "parser", sha: "sha-2" } } }],
     ["closed", { pr: { state: "closed" as const } }],
@@ -128,11 +128,11 @@ test("what's posted on GitHub mentions no one and gives no command, and the run 
     summary: "Ask @\u200Bacme/security, then:\n\u200B/approve\n  \u200B/merge\nSee a/b and mail@\u200Bexample.com.",
   });
   assert.equal(comment.route, "POST /repos/acme/app/issues/12/comments");
-  assert.equal(comment.body.body, "[red-bot]: @\u200Bada broke parse()\n\nAsk @\u200Bacme/security, then:\n\u200B/approve\n  \u200B/merge\nSee a/b and mail@\u200Bexample.com.");
+  assert.equal(comment.body.body, "[Tests]: @\u200Bada broke parse()\n\nAsk @\u200Bacme/security, then:\n\u200B/approve\n  \u200B/merge\nSee a/b and mail@\u200Bexample.com.");
   assert.deepEqual([run.status, run.summary, run.comment], ["failed", review.summary, review.comment]);
 });
 
-test("a run that's gone (its bot deleted) is let be", async () => {
+test("a run that's gone (its reviewer deleted) is let be", async () => {
   const { deps, updates } = setUp();
   await runReview("run-404", 1, deps);
   assert.deepEqual(updates, []);
@@ -175,7 +175,7 @@ test("an unknown budget or revoked access does not reach Bedrock", async () => {
   const { deps, run } = setUp({}, { converse: failing });
   deps.store.reserveCall = async () => { throw new Error("unknown budget"); };
   await assert.rejects(runReview("run-1", 1, deps), /unknown budget/);
-  deps.store.botsFor = async () => [];
+  deps.store.reviewersFor = async () => [];
   await runReview("run-1", 2, deps);
   assert.equal(run.status, "skipped");
   assert.match(run.summary!, /verified access/);

@@ -65,14 +65,14 @@ test("checks start in progress and finish with their conclusion; a comment gives
     "POST /repos/acme/app/issues/12/comments": () => json({ html_url: "https://github.com/acme/app/pull/12#issuecomment-1" }, 201),
   });
   const github = gitHub("tok", request);
-  assert.equal(await github.startCheck("github.com/acme/app", "red-bot · Tests", "sha-1", "run-1"), 555);
+  assert.equal(await github.startCheck("github.com/acme/app", "Tests", "sha-1", "run-1"), 555);
   await github.finishCheck("github.com/acme/app", 555, "failure", "No tests.", "x".repeat(70_000));
-  assert.equal(await github.comment("github.com/acme/app", 12, "[red-bot]: No tests."), "https://github.com/acme/app/pull/12#issuecomment-1");
+  assert.equal(await github.comment("github.com/acme/app", 12, "[Tests]: No tests."), "https://github.com/acme/app/pull/12#issuecomment-1");
   const [start, finish, comment] = asked;
-  assert.deepEqual({ ...(start.body as object), started_at: "…" }, { name: "red-bot · Tests", head_sha: "sha-1", status: "in_progress", started_at: "…", external_id: "run-1" });
+  assert.deepEqual({ ...(start.body as object), started_at: "…" }, { name: "Tests", head_sha: "sha-1", status: "in_progress", started_at: "…", external_id: "run-1" });
   const finished = finish.body as { status: string; conclusion: string; output: { title: string; summary: string } };
   assert.deepEqual([finished.status, finished.conclusion, finished.output.title, finished.output.summary.length], ["completed", "failure", "No tests.", 65_000]);
-  assert.deepEqual(comment.body, { body: "[red-bot]: No tests." });
+  assert.deepEqual(comment.body, { body: "[Tests]: No tests." });
 });
 
 test("neutralized, text mentions no one and no line of it is a command, as GitHub shows it the same", () => {
@@ -92,11 +92,11 @@ test("a check's title and summary, and a comment, are posted neutralized, and st
   });
   const github = gitHub("tok", request);
   await github.finishCheck("github.com/acme/app", 555, "failure", "/retest @ada", "@ada: no tests.\n/approve");
-  await github.comment("github.com/acme/app", 12, "[red-bot]: @ada: no tests.\n/approve");
+  await github.comment("github.com/acme/app", 12, "[Tests]: @ada: no tests.\n/approve");
   await github.comment("github.com/acme/app", 12, "@".repeat(65_000));
   const [finish, comment, mentions] = asked.map((a) => a.body as { body?: string; output?: { title: string; summary: string } });
   assert.deepEqual(finish.output, { title: "\u200B/retest @\u200Bada", summary: "@\u200Bada: no tests.\n\u200B/approve" });
-  assert.equal(comment.body, "[red-bot]: @\u200Bada: no tests.\n\u200B/approve");
+  assert.equal(comment.body, "[Tests]: @\u200Bada: no tests.\n\u200B/approve");
   assert.equal(mentions.body!.length, 65_000);
   assert.ok(mentions.body!.startsWith("@\u200B@\u200B"));
 });

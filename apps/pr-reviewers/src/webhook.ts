@@ -1,9 +1,8 @@
 import { SendMessageBatchCommand, SQSClient } from "@aws-sdk/client-sqs";
 import type { APIGatewayProxyStructuredResultV2 as Response, LambdaFunctionURLEvent } from "aws-lambda";
-import { readableBots } from "./eligibility";
+import { readableReviewers } from "./eligibility";
 import { installationGitHub, type GitHub } from "./github";
 import { env, errorText, log } from "./log";
-import { checkName } from "./prompt";
 import { normalizeRepo } from "./repo";
 import { gitHubAppSecret } from "./secrets";
 import { verifySignature } from "./signature";
@@ -60,7 +59,7 @@ export async function handle(event: LambdaFunctionURLEvent, deps: WebhookDeps): 
   const repo = normalizeRepo(payload.repository.html_url);
   if (!repo) return reply(200, { ignored: "repository" });
   const installationId = payload.installation?.id ?? null;
-  const matches = await deps.store.botsFor(repo, pr.user.id);
+  const matches = await deps.store.reviewersFor(repo, pr.user.id);
   if (!matches.length) return reply(200, { queued: 0 });
   // GitHub as the app's installation on the repository, got once it's needed.
   let installation: ReturnType<WebhookDeps["github"]> | undefined;
@@ -68,21 +67,21 @@ export async function handle(event: LambdaFunctionURLEvent, deps: WebhookDeps): 
   // The database admits each run under its queue limits in the insert transaction.
   // Only runs actually admitted can get checks and messages.
   const where = { repo, pr: pr.number };
-  const readable = await readableBots(matches, github, where);
+  const readable = await readableReviewers(matches, github, where);
   if (!readable.length) return reply(200, { queued: 0 });
   await deps.store.addRuns(
-    readable.map((bot) => ({ bot_id: bot.bot_id, project_id: bot.project_id, charged_to: bot.charged_to, repo, pr_number: pr.number, pr_title: pr.title, head_sha: pr.head.sha, installation_id: installationId })),
+    readable.map((reviewer) => ({ bot_id: reviewer.bot_id, project_id: reviewer.project_id, charged_to: reviewer.charged_to, repo, pr_number: pr.number, pr_title: pr.title, head_sha: pr.head.sha, installation_id: installationId })),
   );
-  // Its new runs, and any of its bots' from an earlier delivery of this event that never reached the queue (GitHub sends a failed
+  // Its new runs, and any of its reviewers' from an earlier delivery of this event that never reached the queue (GitHub sends a failed
   // one again only when asked to): counted against the limits when they were added.
-  const runs = await deps.store.waitingRuns(readable.map((bot) => bot.bot_id), pr.head.sha);
-  // Each bot's check on the commit; the worker starts any that couldn't be started here.
-  const unchecked = runs.filter((run) => !run.check_run_id && run.bot);
+  const runs = await deps.store.waitingRuns(readable.map((reviewer) => reviewer.bot_id), pr.head.sha);
+  // Each reviewer's check on the commit, by its name; the worker starts any that couldn't be started here.
+  const unchecked = runs.filter((run) => !run.check_run_id && run.reviewer);
   if (unchecked.length) {
     try {
       const app = await github();
       const started = await Promise.allSettled(
-        unchecked.map(async (run) => deps.store.updateRun(run.id, { check_run_id: await app.startCheck(repo, checkName(run.bot!), run.head_sha, run.id) })),
+        unchecked.map(async (run) => deps.store.updateRun(run.id, { check_run_id: await app.startCheck(repo, run.reviewer!.name, run.head_sha, run.id) })),
       );
       for (const result of started) if (result.status === "rejected") log("couldn’t start a check", { repo, error: errorText(result.reason) });
     } catch (error) {

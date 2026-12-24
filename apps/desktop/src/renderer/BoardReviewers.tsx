@@ -1,8 +1,8 @@
 import { CircleCheck, CircleX } from "lucide-react";
-import type { Bot, PrReview } from "../shared/types";
+import type { PrReview, PrReviewer } from "../shared/types";
 import { NameInput } from "./NameInput";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
-import { ActivityDot, BotIcon } from "./stateIcons";
+import { ActivityDot, PrReviewerIcon } from "./stateIcons";
 import { since } from "./TaskRow";
 import { useNow } from "./clock";
 import { NameIn } from "./ui/NameIn";
@@ -20,22 +20,22 @@ export function VerdictIcon({ state }: { state: PrReview["state"] }) {
 }
 
 /** A reviewer's reviews, newest first. */
-export const reviewsOf = (reviews: readonly PrReview[], bot: Bot): PrReview[] => reviews.filter((r) => r.botId === bot.id).sort((a, b) => b.at - a.at);
+export const reviewsOf = (reviews: readonly PrReview[], reviewer: PrReviewer): PrReview[] => reviews.filter((r) => r.reviewerId === reviewer.id).sort((a, b) => b.at - a.at);
 
 /**
- * A PR reviewer on the board (docs/design.md, PR reviewers), a row in a session's columns: its robot where a session's dot is,
+ * A PR reviewer on the board (docs/design.md, PR reviewers), a row in a session's columns: its icon where a session's dot is,
  * its name, then its latest review (its verdict, and which pull request) and when. Clicked, its page.
  */
-export function ReviewerRow({ bot, place, latest, menu, renaming, onRenamed, onOpen }: { bot: Bot; place: string | null; latest: PrReview | undefined; menu: MenuEntry[]; renaming: boolean; onRenamed: (name: string | null) => void; onOpen: () => void }) {
+export function ReviewerRow({ reviewer, place, latest, menu, renaming, onRenamed, onOpen }: { reviewer: PrReviewer; place: string | null; latest: PrReview | undefined; menu: MenuEntry[]; renaming: boolean; onRenamed: (name: string | null) => void; onOpen: () => void }) {
   const now = useNow();
   return (
     <RightClickMenu entries={menu}>
       <div
-        className="list-item bot-row"
+        className="list-item reviewer-row"
         role="button"
         tabIndex={0}
-        data-key={bot.id}
-        data-bot={bot.name}
+        data-key={reviewer.id}
+        data-reviewer={reviewer.name}
         // React passes its menus' clicks up to it, though they're not in it: only a click on it, not on a button, opens it.
         onClick={(e) => !renaming && e.target instanceof Element && e.currentTarget.contains(e.target) && !e.target.closest("button") && onOpen()}
         onKeyDown={(e) => {
@@ -45,12 +45,12 @@ export function ReviewerRow({ bot, place, latest, menu, renaming, onRenamed, onO
         }}
       >
         <span className="task-state">
-          <BotIcon size={14} className="bot-icon" aria-hidden />
+          <PrReviewerIcon size={14} className="reviewer-icon" aria-hidden />
         </span>
         <span className="task-title">
-          {renaming ? <NameInput className="row-input" label="Name" value={bot.name} onDone={onRenamed} /> : <NameIn id={bot.id} className="label" text={bot.name} />}
+          {renaming ? <NameInput className="row-input" label="Name" value={reviewer.name} onDone={onRenamed} /> : <NameIn id={reviewer.id} className="label" text={reviewer.name} />}
           {latest && (
-            <span className="bot-latest">
+            <span className="reviewer-latest">
               <VerdictIcon state={latest.state} />
               <span className="label">{latest.title}</span>
               <span>#{latest.number}</span>

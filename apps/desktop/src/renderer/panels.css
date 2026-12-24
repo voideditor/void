@@ -559,8 +559,8 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   }
 }
 
-/* A bot's robot, by its name wherever it's named (docs/design.md, Bot icon): --muted, as every icon beside words is. */
-.bot-icon {
+/* A PR reviewer's icon, by its name: --muted, as every icon beside words is. */
+.reviewer-icon {
   flex: none;
   color: var(--muted);
 }
@@ -741,12 +741,12 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
 }
 
 /*
- * What a bot does (BotSetup), as Linear's issue page is (the user's call, Dec 19: "redo the instructions page in a minimalistic
+ * What a bot or a PR reviewer does (ProjectAgentSetup), as Linear's issue page is (the user's call, Dec 19: "redo the instructions page in a minimalistic
  * descriptions and ui way"): a column 720 wide at most in its tab's middle, 40 under the tab bar. Its name, a page's title
  * (--text-2xl, bold); 12 down, its instructions on the page itself, no box, as tall as they are (three lines at least),
  * --text-lg on --leading-lg; what triggers it, 32 down; at the tab's very bottom its model and Permissions.
  */
-.bot-setup {
+.agent-setup {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -756,7 +756,7 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   scrollbar-gutter: stable;
 }
 
-.bot-setup > * {
+.agent-setup > * {
   flex: none;
   width: 100%;
   max-width: 720px;
@@ -764,8 +764,8 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
 }
 
 /* Typed in place: fields that look as the words do, no border, background or outline. */
-.bot-title,
-.bot-instructions,
+.agent-name,
+.agent-instructions,
 .trigger-field {
   padding: 0;
   border: 0;
@@ -776,14 +776,14 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   user-select: text;
 }
 
-.bot-title {
+.agent-name {
   height: var(--leading-2xl);
   font-size: var(--text-2xl);
   line-height: var(--leading-2xl);
   font-weight: var(--weight-bold);
 }
 
-.bot-instructions {
+.agent-instructions {
   min-height: calc(3 * var(--leading-lg));
   margin-top: 12px;
   font-size: var(--text-lg);
@@ -876,7 +876,7 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   margin-left: calc(-1 * var(--inset-row));
 }
 
-.bot-setup-foot {
+.agent-setup-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

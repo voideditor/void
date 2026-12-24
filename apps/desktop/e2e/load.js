@@ -317,15 +317,14 @@ const heaviest = (profile, n) => {
     await page.waitForFunction(kanbanShown, name);
     await idle();
   };
-  const row = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
-  /** A row on its board, drawn first (each part ten at first, then fifty more each See more): its See more pressed till it is, not timed. */
+  /** A row on your card, or past its first ten on your page (See all, then fifty more each See more): pressed till it's drawn, not timed. */
   const boardRow = async (title) => {
-    const found = row(title);
-    const more = page.locator(".kanban .kanban-more");
+    const found = page.locator(`:is(.kanban, .person-page) .task-row[data-title="${title}"]`);
+    const more = page.locator(":is(.kanban, .person-page) .kanban-more");
     while ((await found.count()) === 0 && (await more.count()) > 0) {
-      const rows = await page.locator(".kanban .task-row").count();
+      const rows = await page.locator(".task-row").count();
       await more.first().click();
-      await page.waitForFunction((n) => document.querySelectorAll(".kanban .task-row").length > n, rows);
+      await page.waitForFunction((n) => document.querySelectorAll(".task-row").length > n, rows);
     }
     await idle();
     return found;

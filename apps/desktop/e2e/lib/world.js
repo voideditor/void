@@ -1,7 +1,7 @@
 // A world with something on every screen, for the checks that go over all of them (e2e/jitter*.js), as scripts/tour.js's:
 // a repository on GitHub (shop) with two tasks' worktrees, one with commits, changes, tests and CI, the other with
 // pull requests (a stand-in gh); a project without a folder (blog), a chat in no project; active, done and archived tasks,
-// including saved unstarted tasks and priorities; a task's agents; its Claude Code chat; PR reviewers and their runs; a
+// including saved unstarted tasks and priorities; a task's agents; its Claude Code chat; a bot and a PR reviewer; a
 // model with effort levels; plugins' registry and curated list, here. And the app launched on it, hidden, with what reaches
 // outside it stubbed: links and editors open nowhere, sign-ins and updates go nowhere, nothing's put on the clipboard, no
 // folder's asked for.
@@ -159,26 +159,17 @@ function seed(name) {
   }
   fs.writeFileSync(path.join(claudeDir, "11111111-2222-4333-8444-555555555555.jsonl"), `${lines.map((e) => JSON.stringify(e)).join("\n")}\n`);
 
-  // Shop's PR reviewers, and their reviews of the checkout's commit (its Background tab; a bot's Runs).
-  const BOTS = { "Code quality": "Ensure tests exist to cover each change, and that the code is simple.", "UI quality": "Ensure every screen it changes looks right in light and dark.", Flash: "Ensure nothing flashes, flickers or jumps." };
-  const bots = Object.entries(BOTS).map(([botName, instructions]) => ({ id: randomUUID(), projectId: "p-shop", name: botName, instructions, runs: { kind: "local" } }));
-  fs.writeFileSync(path.join(DATA, "repo-reviewers.json"), JSON.stringify(bots));
-  const sha = git(CHECKOUT, "rev-parse", "HEAD");
-  const runs = bots.map((bot, i) => {
-    const chat = randomUUID();
-    const review = i === 0 ? { state: "failed", summary: "Nothing tests an empty cart", critique: "Add a test for an empty cart." } : { state: "passed", summary: "It's fine" };
-    const said = review.state === "passed" ? "It passes." : "It fails.";
-    const tree = path.join(DATA, "review-worktrees", "shop", `review-${sha.slice(0, 7)}-${i}`);
-    fs.writeFileSync(
-      path.join(DATA, "threads", `${chat}.json`),
-      JSON.stringify({
-        id: chat, projectId: "p-shop", worktreePath: tree, worktreeLabel: path.basename(tree), title: `${bot.name} · ${sha.slice(0, 7)}`, createdAt: at, updatedAt: at, reviewRun: `run-${i}`,
-        messages: [{ id: randomUUID(), role: "user", text: `Review commit ${sha.slice(0, 7)}.`, createdAt: at }, { id: randomUUID(), role: "assistant", text: said, parts: [{ type: "step-start" }, { type: "text", text: said }], createdAt: at + 1 }],
-      }),
-    );
-    return { id: `run-${i}`, reviewerId: bot.id, reviewer: bot.name, projectId: "p-shop", task: CHECKOUT, commit: { sha, subject: "Checkout returns a receipt" }, review, at: at + 60_000 * (i + 1), chat };
-  });
-  fs.writeFileSync(path.join(DATA, "review-runs.json"), JSON.stringify(runs));
+  // Shop's bots: one on a schedule (not due while a check runs), a session of its own; and a PR reviewer, with two reviews.
+  const summary = randomUUID();
+  const quality = randomUUID();
+  const schedule = { every: "day", interval: 1, minute: 0, hour: 9, days: [1], date: 1 };
+  fs.writeFileSync(path.join(DATA, "bots.json"), JSON.stringify([
+    { id: summary, projectId: "p-shop", name: "Morning summary", instructions: "Say what merged since yesterday, and what's waiting on a review.", triggers: [{ id: randomUUID(), kind: "schedule", schedule, message: "", nextAt: now + 86_400_000 }] },
+    { id: quality, projectId: "p-shop", reviewer: true, name: "Code quality", instructions: "Ensure tests exist to cover each change, and that the code is simple.", triggers: [] },
+  ]));
+  thread("botRun", { botId: summary, title: "Thu, Dec 24, 9:00 AM", createdAt: at - 2000, messages: conversation("The summary", 1) });
+  const pr = (number, title, state, found) => ({ id: randomUUID(), botId: quality, projectId: "p-shop", number, title, url: `https://github.com/acme/shop/pull/${number}`, state, ...(found && { summary: found }), at: at + number });
+  fs.writeFileSync(path.join(DATA, "bot-reviews.json"), JSON.stringify([pr(12, "Round totals to cents", "failed", "Nothing tests an empty cart"), pr(9, "Fix totals", "passed")]));
   return { WORK, DATA, BIN, HOME, MAIN, CHECKOUT, TOTALS, MODELS, env, ids, git };
 }
 

@@ -1,6 +1,6 @@
 // Every request made of the app, each checked once in the built app (hidden, --mock-ai, scratch data): numbered as asked,
 // a line each. The team's own (an account in the cloud) are checked against a local database apart; the swarm's in
-// swarm.js, the task box's in task-box.js, reviewers' rounds in ship.js and reviewers.js.
+// swarm.js, the task box's in task-box.js, bots' in bot-page.js.
 // Usage: node e2e/audit.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -121,7 +121,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   check(projectRow.marks === 0 && projectRow.label === "demo", "1. Projects in the sidebar: their names alone, no letter on a square", projectRow);
   const sizes = { row: (await style(".kanban .task-row", "fontSize")).fontSize, title: (await style(".kanban .board-title", "fontSize", "fontWeight")) };
   check(sizes.row === "13px" && sizes.title.fontSize === "13px", "2. Smaller text: the board's rows and its title 13px", sizes);
-  // Done, a session as any other, in Sessions (no statuses: the user's call, Dec 21).
+  // Done, a session as any other, on your card (no statuses: the user's call, Dec 21).
   await row(FINISHED.title).waitFor();
   await page.locator(".kanban-heading").first().hover();
   const looks = await page.evaluate(() => {
@@ -129,13 +129,12 @@ const byId = (id) => saved().find((t) => t.id === id);
     return {
       // A row with no group (these checks' tasks have none): nothing where its group goes, its row not pointed at.
       noGroup: r?.querySelector(".task-label > .task-label-button")?.checkVisibility({ visibilityProperty: true }) === false,
-      // A task's state is its row's, in its first column: its dot alone (none with nothing new), a Repeats one its icon. No
-      // icon by its title but Just me's, right after its change counts.
+      // A task's state is its row's, in its first column: its dot alone (none with nothing new). No icon by its title.
       onRows: [...document.querySelectorAll(".kanban .task-row .task-title svg")].filter((icon) => !icon.closest(".task-share-icon")).length,
       states: document.querySelectorAll(".kanban .task-row > .task-state").length,
       rows: document.querySelectorAll(".kanban .task-row").length,
       onHeadings: [...document.querySelectorAll(".kanban-heading")].every((h) => !h.querySelector(".state-icon")),
-      rowIcons: [...document.querySelectorAll(".kanban .task-row")].every((r) => (r.dataset.status === "recurring") === !!r.querySelector(".task-state > .state-icon")),
+      rowIcons: document.querySelectorAll(".kanban .task-row .state-icon").length,
       // A heading's background is its ::before's, 1 in from its top and bottom, as its rows' are.
       headings: [...document.querySelectorAll(".kanban-heading")].map((h) => getComputedStyle(h, "::before").backgroundColor),
     };
@@ -144,7 +143,7 @@ const byId = (id) => saved().find((t) => t.id === id);
     looks.noGroup &&
       looks.rows > 0 && looks.onRows === 0 && looks.states === looks.rows &&
       looks.onHeadings &&
-      looks.rowIcons &&
+      looks.rowIcons === 0 &&
       looks.headings.length > 1 &&
       looks.headings[0] !== "rgba(0, 0, 0, 0)" &&
       looks.headings.slice(1).every((bg) => bg === "rgba(0, 0, 0, 0)"),
@@ -156,8 +155,8 @@ const byId = (id) => saved().find((t) => t.id === id);
   const statuses = await page.evaluate(() =>
     [...document.querySelectorAll(".kanban-heading")].map((h) => [h.querySelector(".label")?.textContent, h.closest(".kanban-group")?.dataset.group, h.querySelectorAll(".state-icon").length]),
   );
-  // Every session in Sessions, whatever it's doing (the user's call, Dec 21: "all sessions should just go in Sessions").
-  const GROUPS = { Bots: "bots", Repeats: "recurring", Sessions: "sessions" };
+  // Who's working, not what state the work is in (the user's spec, Dec 24).
+  const GROUPS = { "PR Reviewers": "reviewers", People: "people", Bots: "bots", Pinned: "pinned" };
   const names = Object.keys(GROUPS);
   // Each dot, and whether it's over an icon.
   const dots = await page.evaluate(() =>
@@ -167,10 +166,8 @@ const byId = (id) => saved().find((t) => t.id === id);
     statuses.length > 1 &&
       statuses.every(([name, group, icons]) => GROUPS[name] === group && icons === 0) &&
       statuses.every(([name], i) => i === 0 || names.indexOf(statuses[i - 1][0]) < names.indexOf(name)) &&
-      // A dot alone in Sessions; in Repeats over its icon, only while it's for you (asking or new: the user's call, Dec 20,
-      // "repeats should be able to have a status (read/unread, orange)").
-      dots.every(([state, group, overIcon]) => (group === "sessions" ? !overIcon : group === "recurring" && state !== "running" && overIcon)),
-    "45. The board's sections and Bots top to bottom, no icon on a heading (its arrow there): Bots, Repeats, Sessions; a session's dot alone where its state goes, a Repeats one's over its icon only while it's for you",
+      dots.every(([, , overIcon]) => !overIcon),
+    "45. The board's sections top to bottom, no icon on a heading (its arrow there): PR Reviewers, People, Bots; a session's dot alone where its state goes",
     { statuses, dots },
   );
   // A row's menu (right-click, as its ⋯'s): no Status or Priority (the user's call, Dec 21), its Group › right under Rename
@@ -252,7 +249,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   // A button's tooltip shows while it's pointed at, or focused from the keyboard: not when focus comes back to it after a
   // click (as it does when a menu it opened closes).
   await page.mouse.click(700, 300);
-  await page.locator(".board-filters .facepile").focus();
+  await page.locator('.sidebar-head button[aria-label="New project"]').focus();
   // Focused, a tooltip opens then or not at all (Radix's, on focus, with no delay; Tip's onFocus stops it unless it's
   // :focus-visible): drawn by the next frames, if it does.
   await frames(2);
@@ -266,24 +263,6 @@ const byId = (id) => saved().find((t) => t.id === id);
   check(afterClick === 0, "50. Focus coming back to a button after a click (a menu it opened closing) doesn't bring its tooltip back", { afterClick, fromKeys });
 
   // ---- The task box (it never opens out, the user's call, Dec 21)
-  const makePicker = page.locator('.kanban .composer-box .composer-actions > [aria-label="Makes"]');
-  const makes = (await makePicker.locator(".pill-label").innerText()).trim();
-  await makePicker.click();
-  const kinds = await page.locator(".select-menu .menu-item").evaluateAll((items) => items.map((i) => [i.querySelector(".label")?.textContent, i.querySelector(".menu-key")?.textContent ?? null]));
-  // The one picked shown by its background, darker than the one pointed at's; no check.
-  await page.locator(".select-menu .menu-item", { hasText: "Repeats" }).hover();
-  const shades = await page.evaluate(() => {
-    const bg = (q) => (document.querySelector(q) ? getComputedStyle(document.querySelector(q)).backgroundColor : null);
-    return { checks: document.querySelectorAll(".select-menu .menu-check").length, picked: bg('.select-menu .menu-item[data-state="checked"]'), pointed: bg(".select-menu .menu-item[data-highlighted]") };
-  });
-  await page.keyboard.press("Escape");
-  await page.locator(".select-menu").waitFor({ state: "detached" });
-  const byAction = await makePicker.evaluate((picker) => {
-    const makes = picker.getBoundingClientRect();
-    const next = picker.parentElement.querySelector(".dictation, .send").getBoundingClientRect();
-    return { gap: next.left - makes.right, level: makes.top + makes.height / 2 - (next.top + next.height / 2) };
-  });
-  check(byAction.gap === 2 && Math.abs(byAction.level) <= 0.5, "46. Session sits 2px left of dictation or Send, centered with it inside the box", byAction);
   // Opening a picker keeps its words' color (the Worktree's, under the box).
   const pill = page.locator('.kanban .composer button[aria-label="Worktree"]');
   const pillWords = () => pill.evaluate((el) => getComputedStyle(el).color);
@@ -291,21 +270,21 @@ const byId = (id) => saved().find((t) => t.id === id);
   await pill.click();
   await page.locator(".select-menu").waitFor();
   const openWords = await pillWords();
+  // The one picked shown by its background, darker than the one pointed at's; no check.
+  await page.locator('.select-menu .menu-item:not([data-state="checked"], [data-checked])').first().hover();
+  const shades = await page.evaluate(() => {
+    const bg = (q) => (document.querySelector(q) ? getComputedStyle(document.querySelector(q)).backgroundColor : null);
+    return { checks: document.querySelectorAll(".select-menu .menu-check").length, picked: bg('.select-menu .menu-item:is([data-state="checked"], [data-checked])'), pointed: bg(".select-menu .menu-item:is([data-highlighted], [data-selected=true]):not([data-checked])") };
+  });
   await page.keyboard.press("Escape");
   await page.locator(".select-menu").waitFor({ state: "detached" });
   check(closedWords === openWords, "53. Opening a picker keeps its words' color", { closedWords, openWords });
   check(
-    makes === "Session" && same(kinds, [["Session", "↩"], ["Repeats", null]]),
-    "13. The task menu defaults to Session and shows its choices and keyboard shortcuts",
-    { makes, kinds },
-  );
-  check(
     shades.checks === 0 && !!shades.picked && shades.picked !== "rgba(0, 0, 0, 0)" && !!shades.pointed && shades.pointed !== shades.picked,
-    "42. Its menu shows the one picked by a darker background, not a check",
+    "42. A picker's menu shows the one picked by a darker background, not a check",
     shades,
   );
-  // Just me in the box only while it's on: the board's ⋯ turns it on (a little hidden); the box shows it right before Makes
-  // (the user's call, Dec 18: "should be just consistent look like how session option picker looks"), and only turns it off.
+  // Just me in the box only while it's on: the board's ⋯ turns it on (a little hidden); the box shows it, and only turns it off.
   const chip = () => page.locator(".kanban .composer .just-me");
   const offFirst = { chip: await chip().count(), choice: await page.locator('.kanban .pill[aria-label="Who sees it"]').count() };
   await page.locator(".board-more").click();
@@ -314,7 +293,6 @@ const byId = (id) => saved().find((t) => t.id === id);
   const on = {
     chip: await chip().count(),
     tinted: await page.locator(".app.incognito").count(),
-    byMakes: await page.locator('.kanban .composer-actions > .just-me + [aria-label="Makes"]').isVisible(),
   };
   await chip().locator(".pill-label").hover();
   const tip = await page.getByRole("tooltip").textContent({ timeout: 3000 }).catch(() => null);
@@ -323,8 +301,8 @@ const byId = (id) => saved().find((t) => t.id === id);
   await until(async () => (await chip().count()) === 0, 3000);
   const removed = { chip: await chip().count(), tinted: await page.locator(".app.incognito").count() };
   check(
-    offFirst.chip === 0 && offFirst.choice === 0 && on.chip === 1 && on.tinted === 1 && on.byMakes && tip === null && removed.chip === 0 && removed.tinted === 0,
-    "41. Just me appears only when enabled from the board menu, right before Makes, no tooltip on it. Its × turns it off.",
+    offFirst.chip === 0 && offFirst.choice === 0 && on.chip === 1 && on.tinted === 1 && tip === null && removed.chip === 0 && removed.tinted === 0,
+    "41. Just me appears only when enabled from the board menu, no tooltip on it. Its × turns it off.",
     { offFirst, on, tip, removed },
   );
   // Both layers must start on the same frame in the task's title bar.

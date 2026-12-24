@@ -32,7 +32,7 @@ const EMAIL = "someone@example.com";
 const PROMPT = "Rename the hidden-orchid module";
 const FOLLOWUP = "Then bring back the velvet-falcon tests";
 const SECOND = "Check the copper-violet module";
-const REPEATED = "Check the indigo-sparrow tests";
+const RUN = "Check the indigo-sparrow tests";
 
 let failures = 0;
 function check(ok, what, got) {
@@ -197,8 +197,14 @@ const openToggles = async (page) => {
       await window.api.trackComposerStatus(dir, "done");
       await window.api.trackComposerStatus("todo", dir);
     }, { first: threadId, boxed, dir: REPO });
-    const repeating = await page.evaluate(({ projectId, text }) => window.api.addRecurring({ projectId, text, title: "   ", visibility: "private", every: "day", interval: 7, hour: 9, minute: 0, days: [] }), { projectId, text: REPEATED });
-    check(repeating.threadId && (await until(async () => (await page.evaluate(answers, repeating.threadId)) > 0, 30000)), "the repeating chat was made and answered");
+    const run = await page.evaluate(async ({ projectId, text }) => {
+      const botId = crypto.randomUUID();
+      await window.api.addBot({ id: botId, projectId, name: "Amber lynx", instructions: text });
+      const { threadId } = await window.api.createThread({ projectId, worktreePath: null, text, title: "Thu, Dec 24, 9:00 AM", botId });
+      void window.api.reply(threadId);
+      return threadId;
+    }, { projectId, text: RUN });
+    check(run && (await until(async () => (await page.evaluate(answers, run)) > 0, 30000)), "a bot's run was made and answered");
     check(logs.length === 0, "no errors", logs);
     await app.close();
     id = saved().id;
@@ -223,7 +229,7 @@ const openToggles = async (page) => {
     const made = events.filter((e) => e.event === "chat_created").map(props);
     check(
       JSON.stringify(made) === JSON.stringify([false, false, false].map((has_custom_title) => ({ new_worktree: true, with_files: false, has_custom_title }))),
-      "chat_created: no name typed, so none counts: not an automatic name or a repeating session's first line",
+      "chat_created: no name typed, so none counts: not an automatic name, or a bot's run's",
       made,
     );
     const changes = events.filter((e) => e.event === "board_status_changed").map(props);
@@ -254,7 +260,7 @@ const openToggles = async (page) => {
     );
     check(bodies.length > 0 && bodies.every((b) => b.token.startsWith("phc_")), "sent with the project's public token", bodies.map((b) => b.token.slice(0, 4)));
     const all = bodies.map((b) => b.text).join("\n");
-    const leaks = [PROMPT, FOLLOWUP, SECOND, REPEATED, threadId, boxed, repeating.threadId, "hidden-orchid", "velvet-falcon", "secret-repo", WORK, os.homedir(), os.userInfo().username].filter((s) => all.includes(s));
+    const leaks = [PROMPT, FOLLOWUP, SECOND, RUN, "Amber lynx", threadId, boxed, run, "hidden-orchid", "velvet-falcon", "secret-repo", WORK, os.homedir(), os.userInfo().username].filter((s) => all.includes(s));
     const emailed = tracked.filter((e) => JSON.stringify(e).includes(EMAIL)).map((e) => e.event);
     check(leaks.length === 0 && emailed.length === 0, "nothing typed, no name or path in anything sent, and the email only on the account's person", { leaks, emailed });
   }

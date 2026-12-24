@@ -1,4 +1,5 @@
-// One Sessions list: your sessions first, a line, then teammates A–Z; each part ten at first, then fifty more with each See more.
+// The board's sections (docs/design.md, The board): PR Reviewers, then a card for each person, yours first, then teammates A–Z,
+// each with their five latest sessions and See all, which opens the rest; then Bots, then what's pinned.
 const { _electron: electron } = require("playwright-core");
 const assert = require("node:assert/strict");
 const { randomUUID: uuid } = require("node:crypto");
@@ -8,7 +9,7 @@ const { fakeCloud } = require("./fakes/cloud");
 const { TMP } = require("./lib/scratch");
 const { flashOf } = require("./lib/flash");
 
-const [me, lee, ada, team, project] = Array.from({ length: 5 }, () => uuid());
+const [me, lee, ada, team, project, bot] = Array.from({ length: 6 }, () => uuid());
 const repo = "github.com/acme/shop";
 const data = fs.mkdtempSync(path.join(TMP, "people-"));
 const write = (name, obj) => fs.writeFileSync(path.join(data, name + ".json"), JSON.stringify(obj));
@@ -22,10 +23,9 @@ const seed = {
   orgs: [{ id: team, name: "Studio" }],
   org_members: [me, lee, ada].map((user_id) => ({ org_id: team, user_id, role: user_id === me ? "owner" : "member" })),
   projects: [{ id: project, org_id: team, repo, name: "Shop", removed_at: null }],
-  // Neither creation time nor the order on the wire matches the expected groups.
+  // Neither creation time nor the order on the wire matches the expected cards. Lee's oldest is asking something.
   tasks: [remote(me, "Other computer", "ready", 0), remote(lee, "Review cart", "working", 4), remote(ada, "Returns", "ready", -1),
-    remote(lee, "Add taxes", "ready", 2), remote(ada, "Receipts", "working", 3),
-    // Eleven more of the teammates', past their ten: Ada's six, then Lee's five.
+    remote(lee, "Add taxes", "ready", 2), remote(ada, "Receipts", "working", 3), remote(lee, "Which currency?", "needs_you", -5000),
     ...Array.from({ length: 11 }, (_, i) => remote(i % 2 ? lee : ada, `Later ${i + 1}`, "unassigned", -100 - i))],
 };
 
@@ -36,66 +36,75 @@ async function exercise(page, release) {
   assert.equal(await page.locator(".kanban").count(), 0, "no board before the team is known");
   release();
   const first = await page.waitForFunction(() => document.querySelector(".kanban") && [...document.querySelectorAll(".kanban-group")].map((g) => [
-    g.dataset.group, g.querySelector(".kanban-heading").ariaExpanded, g.querySelectorAll(".task-row, .bot-row").length,
+    g.dataset.group, g.querySelector(".kanban-heading").ariaExpanded, g.querySelectorAll(".bot-row, .card").length,
   ]));
-  assert.deepEqual(await first.jsonValue(), [["bots", "true", 1], ["sessions", "true", 20]]);
-  console.log("ok   first board frame has both parts: Bots, and one Sessions list with ten of each part");
-  const sessions = page.locator('.kanban-group[data-group="sessions"]');
-  const bots = page.locator('.kanban-group[data-group="bots"]');
-  const heading = sessions.locator(".kanban-heading");
-  const row = (title) => sessions.locator(`.task-row[data-title="${title}"]`);
-  const titles = () => sessions.locator(".task-title .label").allTextContents();
-  // Newest written to first: yours (across devices, done and canceled too), then Ada's, then Lee's.
-  const mine = ["Local", "Other computer", "Delivered", "Dropped", ...Array.from({ length: 21 }, (_, i) => `Mine later ${i + 1}`)];
-  const ada = ["Receipts", "Returns", ...[1, 3, 5, 7, 9, 11].map((n) => `Later ${n}`)];
-  const lee = ["Review cart", "Add taxes", ...[2, 4, 6, 8, 10].map((n) => `Later ${n}`)];
-  assert.deepEqual(await page.locator(".kanban .kanban-heading .label").allTextContents(), ["Bots", "Sessions"]);
-  assert.equal(await heading.locator(".kanban-count").textContent(), "40");
-  assert.deepEqual(await titles(), [...mine.slice(0, 10), ...ada, ...lee.slice(0, 2)]);
-  assert.deepEqual(await sessions.locator(".task-person").allTextContents(), [...Array(10).fill(""), ...Array(8).fill("AW"), "LP", "LP"]);
-  assert.equal(await page.locator(".kanban-heading .avatar, .bot-row .avatar").count(), 0);
-  console.log("ok   your sessions across devices, then teammates A–Z, with avatars on teammates only");
+  assert.deepEqual(await first.jsonValue(), [["reviewers", "true", 1], ["people", "true", 3], ["bots", "true", 1]]);
+  assert.deepEqual(await page.locator(".kanban .kanban-heading .label").allTextContents(), ["PR Reviewers", "People", "Bots"]);
+  console.log("ok   first board frame has its sections: PR Reviewers, People, Bots");
 
-  // Its parts as drawn under its heading: each person's rows (how many), See more, the line.
-  const parts = (group) => group.evaluate((section) => [...section.querySelectorAll(":scope > :is(.kanban-rows, hr.kanban-divider, .kanban-more)")].map((el) => (el.matches("hr") ? "line" : el.matches(".kanban-more") ? "more" : el.querySelectorAll(".task-row").length)));
-  assert.deepEqual(await parts(sessions), [10, "more", "line", 8, 2, "more"]);
-  // See more: fifty more at once (the user's call, Dec 22), so all fifteen more of yours from one press. Clicked, it keeps its
-  // hover and the rows around it take no pointer till the pointer moves (holdHover; the user's call, Dec 23: "when u clcik see
-  // more in places, it shoud carry the hover over to the see less so its clear"): moved off it, as a person's is, before
-  // what's next is clicked.
-  await sessions.locator(".kanban-more").first().click();
-  await row("Mine later 21").waitFor();
-  assert.deepEqual(await parts(sessions), [25, "line", 8, 2, "more"]);
-  await page.mouse.move(2, 400);
-  await sessions.locator(".kanban-more").click();
-  await row("Later 10").waitFor();
-  assert.deepEqual(await parts(sessions), [25, "line", 8, 7]);
-  await page.mouse.move(2, 400);
-  console.log("ok   a line between yours and your teammates', each part ten at first, then fifty more with its own See more");
+  /** Each card as drawn: whose it is, how many sessions, those it shows, and what's under them. */
+  const cards = (group) => page.locator(`.kanban-group[data-group="${group}"] .card`).evaluateAll((all) => all.map((card) => [
+    card.querySelector(".card-head .label").textContent, card.querySelector(".kanban-count")?.textContent ?? "", [...card.querySelectorAll(".task-title .label")].map((l) => l.textContent), card.querySelector(".kanban-more, .empty")?.textContent ?? "",
+  ]));
+  const later = (nth) => nth.map((n) => `Later ${n}`);
+  const mine = ["Local", "Other computer", "Delivered", "Dropped", ...Array.from({ length: 55 }, (_, i) => `Mine later ${i + 1}`)];
+  assert.deepEqual(await cards("people"), [
+    ["Sam Rivera", "59", mine.slice(0, 5), "See all"],
+    ["Ada Wong", "8", ["Receipts", "Returns", ...later([1, 3, 5])], "See all"],
+    // What's asking something is on its card, however old.
+    ["Lee Park", "8", ["Review cart", "Add taxes", ...later([2, 4]), "Which currency?"], "See all"],
+  ]);
+  assert.deepEqual(await cards("bots"), [["Morning summary", "1", ["Thu, Dec 24, 9:00 AM"], ""]]);
+  console.log("ok   a card for each person, yours first, then A–Z, their five latest; a bot's session on its own card, not yours");
 
-  // ⌘ picks a row, ⇧ the rows drawn from it (the user's call, Dec 21).
-  await row("Local").click({ modifiers: ["Meta"] });
-  await row("Delivered").click({ modifiers: ["Shift"] });
-  assert.deepEqual(await sessions.locator("[data-selected] .task-title .label").allTextContents(), ["Local", "Other computer", "Delivered"]);
+  // ⌘ picks a row, ⇧ the rows drawn from it (the user's call, Dec 21), from one card on into the next.
+  const row = (title) => page.locator(`.kanban .card .task-row[data-title="${title}"]`);
+  await row("Dropped").click({ modifiers: ["Meta"] });
+  await row("Receipts").click({ modifiers: ["Shift"] });
+  assert.deepEqual(await page.locator(".kanban [data-selected] .task-title .label").allTextContents(), ["Dropped", "Mine later 1", "Receipts"]);
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Filter by creator" }).click();
-  await page.getByRole("menuitem", { name: "Lee Park" }).click();
-  assert.deepEqual(await titles(), lee);
-  assert.equal(await heading.locator(".kanban-count").textContent(), "7");
-  assert.equal(await bots.locator(".bot-row").count(), 1);
-  assert.deepEqual(await parts(sessions), [7]);
-  console.log("ok   ⌘ and ⇧ pick along the rows drawn; filtering leaves bots alone, no line with one person's");
+  console.log("ok   ⌘ and ⇧ pick along the rows drawn, across cards");
 
-  await heading.click();
+  // See all: every one of theirs, fifty, then fifty more (the user's call, Dec 22); Back to the board, on their card.
+  await page.locator('.card[data-card="me"] .kanban-more').click();
+  const listed = () => page.locator(".person-page .task-title .label").allTextContents();
+  await page.locator(".person-page .task-row").first().waitFor();
+  assert.equal(await page.locator(".person-page .bar-title").textContent(), "Sam Rivera");
+  assert.deepEqual(await listed(), mine.slice(0, 50));
+  await page.locator(".person-page .kanban-more").click();
+  await page.locator('.person-page .task-row[data-title="Mine later 55"]').waitFor();
+  assert.deepEqual(await listed(), mine);
+  await page.mouse.move(2, 400);
+  await page.evaluate(() => document.activeElement?.blur?.());
+  await page.keyboard.press("Meta+ArrowLeft");
+  await flashOf(page, '.kanban .card-head[data-key="me"]');
+  console.log("ok   See all opens a person's sessions, fifty at a time; Back flashes their card");
+
+  // Pinned: a teammate's session, on the board with whose it is, still there once the page's read again; then unpinned.
+  const pinned = page.locator('.kanban-group[data-group="pinned"] .task-row');
+  const pick = async (from, name) => {
+    await from.click({ button: "right" });
+    await page.getByRole("menuitem", { name }).click();
+  };
+  await pick(row("Returns"), "Pin to board");
+  await pinned.waitFor();
+  await page.reload();
+  await pinned.waitFor();
+  assert.deepEqual([await pinned.locator(".task-title .label").allTextContents(), await pinned.locator(".avatar").allTextContents()], [["Returns"], ["AW"]]);
+  await pick(pinned, "Unpin");
+  await pinned.waitFor({ state: "detached" });
+  console.log("ok   a session pinned to the board stays, with whose it is, till it's unpinned");
+
+  // The sidebar has yours alone, no bot's; View on board opens a folded section and shows one older than its card's five.
+  await page.locator('.kanban-group[data-group="people"] > .kanban-heading').click();
   await page.locator(".sidebar .row-expand").first().click();
   const sidebar = page.locator(".project-tasks .row[data-title]");
   await sidebar.first().waitFor();
   assert.deepEqual(await sidebar.evaluateAll((all) => all.map((el) => el.dataset.title)), mine.slice(0, 10));
-  await page.locator('.project-tasks .row[data-title="Local"]').click({ button: "right" });
-  await page.getByRole("menuitem", { name: "View on board" }).click();
-  await flashOf(page, '.kanban-group[data-group="sessions"] .task-row[data-title="Local"]');
-  assert.deepEqual(await titles(), [...mine, ...ada, ...lee]);
-  console.log("ok   the sidebar stays personal, ten of yours; View on board clears the filter and opens Sessions");
+  await pick(page.locator('.project-tasks .row[data-title="Mine later 6"]'), "View on board");
+  await flashOf(page, '.kanban .card .task-row[data-title="Mine later 6"]');
+  assert.deepEqual((await cards("people"))[0], ["Sam Rivera", "59", [...mine.slice(0, 4), "Mine later 6"], "See all"]);
+  console.log("ok   the sidebar stays personal; View on board shows an older session on your card");
 }
 
 (async () => {
@@ -106,7 +115,10 @@ async function exercise(page, release) {
     fs.mkdirSync(path.join(data, "threads"));
     write("projects", [{ id: "shop", name: "Shop", detachedRepo: repo, teams: [team] }]);
     write("team", { current: team });
-    write("repo-reviewers", [{ id: uuid(), name: "UI quality", instructions: "Check spacing", projectId: "shop", runs: { kind: "local" } }]);
+    write("bots", [
+      { id: uuid(), projectId: "shop", reviewer: true, name: "UI quality", instructions: "Check spacing", triggers: [] },
+      { id: bot, projectId: "shop", name: "Morning summary", instructions: "Say what merged", triggers: [] },
+    ]);
     const local = (title, when, extra) => {
       const id = uuid();
       write(`threads/${id}`, { id, projectId: "shop", teamId: team, title, worktreePath: null, worktreeLabel: "", createdAt: when, updatedAt: when, messages: [], ...extra });
@@ -114,8 +126,9 @@ async function exercise(page, release) {
     local("Local", at + 1);
     local("Delivered", at - 2, { doneAt: at });
     local("Dropped", at - 3, { canceledAt: at });
-    // Twenty-one more of yours: past your ten, and more than ten past those.
-    for (let i = 0; i < 21; i++) local(`Mine later ${i + 1}`, at - 200 - i, { shelved: true });
+    // Fifty-five more of yours: past a page's fifty.
+    for (let i = 0; i < 55; i++) local(`Mine later ${i + 1}`, at - 200 - i, { shelved: true });
+    local("Thu, Dec 24, 9:00 AM", at + 5, { botId: bot, visibility: "private" });
     cloud.signIn(data, me);
     app = await electron.launch({
       executablePath: require("electron"), args: [path.join(__dirname, ".."), "--hidden", "--mock-ai"],

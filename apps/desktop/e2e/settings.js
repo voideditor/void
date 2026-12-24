@@ -282,19 +282,19 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     .map((row) => [row.querySelector(".setting-name").textContent, row.querySelector(".switch").getAttribute("data-state"), row.querySelector(".switch").getBoundingClientRect().right === row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).paddingRight)]));
   const setTo = Object.fromEntries(pickers.map(([label, value]) => [label, value]));
   check(
-    same(switches, [["Interrupt review bots", "checked", true], ["Credit Void on commits", "checked", true], ["Analytics", "checked", true]]) &&
+    same(switches, [["Credit Void on commits", "checked", true], ["Analytics", "checked", true]]) &&
       // Theme first, at the top of the block (the user's call, Dec 21: "toggle for light mode should go at top of that block").
       same(pickers.map(([label]) => label), ["Theme", "Default model", "Permissions", "New worktree mode", "While agents are running", "Search engine"]) &&
       same([setTo.Permissions, setTo["While agents are running"]], ["Full access", "Caffeinate"]),
-    "Review interruption, commit credit and analytics default on with switches at the right of their rows",
+    "Commit credit and analytics default on with switches at the right of their rows",
     { switches, pickers },
   );
   check(pickers.every(([, , atRight, centered, up]) => atRight && centered && up === "-1px"), "each at its row's right; each's arrow in its middle, its words a pixel up", pickers);
 
   // What a setting's for, under its label, the same way on every one (the user's call, Dec 20: "nonuniform way of doing text
   // and descriptions"; an (i) to point at till then).
-  const reviewAbout = await page.locator('.page.settings [data-section="configurations"] .setting:has(.setting-name:text-is("Interrupt review bots")) .setting-label > .setting-about').textContent().catch(() => null);
-  check(!!reviewAbout && reviewAbout.length > 10, "Interrupt review bots says what it's for under its label", reviewAbout);
+  const about = await page.locator('.page.settings [data-section="configurations"] .setting:has(.setting-name:text-is("Credit Void on commits")) .setting-label > .setting-about').textContent().catch(() => null);
+  check(!!about && about.length > 10, "Credit Void on commits says what it's for under its label", about);
 
   // ---- About shows the Void version and Check for updates (run from source, it finds none: Up to date); once
   // one's known, that it's ready, with Update (which puts it in: never clicked here) in Check for updates' place
@@ -478,7 +478,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   };
   const PICKERS = ["Default model", "Permissions", "My AI can message teammates", "Teammates can message my AI", "While agents are running", "Theme", "Search engine", "New worktree mode"];
   // Each switch, clicked: off at once and saved so; clicked again, on.
-  for (const [label, read, on] of [["Interrupt review bots", "getCancelStaleReviews", true], ["Credit Void on commits", "getCommitCredit", true], ["Analytics", "getPrivacyMode", false]]) {
+  for (const [label, read, on] of [["Credit Void on commits", "getCommitCredit", true], ["Analytics", "getPrivacyMode", false]]) {
     const toggle = page.locator(`.page.settings button.switch[aria-label="${label}"]`);
     const state = async () => ({ on: (await toggle.getAttribute("data-state")) === "checked", saved: await page.evaluate((name) => window.api[name](), read) });
     const first = await state();

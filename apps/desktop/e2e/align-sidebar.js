@@ -1,10 +1,11 @@
 // Alignment to the pixel, in light and dark. In the sidebar's rows (Plugins, the projects, the No project row, New
 // project, Settings) icons sit on the middle of their name's lowercase letters, every name at one edge and every icon (a
 // project's dot's place, kept empty) at another, and the buttons at a row's end are one size; the update row, first at the
-// sidebar's bottom, a row's height, has its round button on the projects' + column, at their right. On the Kanban's task rows, a table's,
-// where each is (a cloud or a laptop), next steps, who made it and its buttons sit on their name's lowercase letters too,
-// its smaller words (why it waits, PR numbers, when) and line counts on its baseline, every row's columns at the same
-// edges; each group's heading's caret and icon on its name's, as tall and wide as its rows, their state's icons under its name.
+// sidebar's bottom, a row's height, has its round button on the projects' + column, at their right. On the board's task rows, all
+// pinned to it so each has every column, a table's: who made it, its pull requests and its buttons sit on their name's lowercase
+// letters too, its smaller words (when) and line counts on its baseline, every row's columns at the same edges; their heading's
+// caret on its name's, as tall and wide as its rows, their dots under its name. On a person's card, the dots under their face,
+// the titles under their name.
 // The title bar, the header's buttons under it, menus, tooltips, the Kanban box's suggestions, dialogs and Settings sit on
 // whole pixels, their icons on their words' lowercase letters too; renaming in place keeps the name where it was.
 // Text's lowercase middle: its baseline (a marker on it) less half the font's x-height (canvas).
@@ -301,10 +302,19 @@ function endInsets(what, row, button) {
   );
 }
 
+/** Each card on the board: its face and name, and its rows' dots, titles and times. */
+function cards() {
+  const { box, text } = window.__align;
+  return [...document.querySelectorAll(".kanban .card")].map((card) => ({
+    face: box(card.querySelector(".card-head > .avatar")),
+    label: text(card.querySelector(".card-head > .label")),
+    rows: [...card.querySelectorAll(".task-row")].map((row) => ({ name: row.dataset.title, row: box(row), dot: box(row.querySelector(".task-state .activity-dot")), label: text(row.querySelector(".task-title > .label")), time: box(row.querySelector(".task-time")) })),
+  }));
+}
+
 /**
- * The Kanban's task rows, a table's: in its title's column where it is (shared, or only on this Mac), its name and, while it
- * waits on you, why; then its line counts, its pull request (its next step, its number), who made it, when, and its buttons.
- * And its groups' headings, each its caret, its icon and its name.
+ * The board's pinned rows, a table's: its state's dot, its name, its line counts, its pull requests, its group, who made it,
+ * when, and its buttons. And their heading, its caret and its name.
  */
 function kanbanRows() {
   const { box, text } = window.__align;
@@ -322,7 +332,7 @@ function kanbanRows() {
     span.replaceWith(node);
     return got;
   };
-  const rows = [...document.querySelectorAll(".kanban .task-row")].map((row) => {
+  const rows = [...document.querySelectorAll('.kanban-group[data-group="pinned"] .task-row')].map((row) => {
     const title = row.querySelector(":scope > .task-title");
     const fill = getComputedStyle(row, "::before");
     return {
@@ -337,8 +347,6 @@ function kanbanRows() {
       label: text(title?.querySelector(":scope > .label")),
       // Its state's dot, in its first column (RowState's).
       dot: box(row.querySelector(":scope > .task-state .activity-dot")),
-      // A Repeats row's icon there instead (the user's call, Dec 17: icons on rows, none on headings).
-      icon: box(row.querySelector(":scope > .task-state > .state-icon")),
       title: box(title),
       lines: box(title?.querySelector(":scope > .line-counts")),
       history: box(row.querySelector(":scope > .task-history")),
@@ -601,6 +609,17 @@ function checkSidebar(theme, { rows, head, heading, update }) {
   check(off.length === 0, at("the update row, first at the sidebar's bottom, a row's height; its round button lines up with the projects' +"), off);
 }
 
+/** A card: each row's dot under its face's middle, its title under its name, its time ending where the others' do, all on whole pixels. */
+function checkCards(theme, all) {
+  const off = all.flatMap(({ face, label, rows }) => [
+    ...offBy(rows.filter((r) => r.dot).map((r) => [`"${r.name}"'s dot under the face`, r.dot.cx, face.cx])),
+    ...offBy(rows.map((r) => [`"${r.name}"'s title under the name`, r.label.left, label.left])),
+    ...offBy(rows.map((r) => [`"${r.name}"'s time's end`, r.time.r, rows[0].time.r]), 0.01),
+    ...offPixels([["the face", face], ...rows.map((r) => [`"${r.name}"'s row`, r.row])]),
+  ]);
+  check(all.length === 2 && all.some((c) => c.rows.some((r) => r.dot)) && off.length === 0, `${theme}: on each person's card, the dots are under their face, the titles under their name, the times end at one edge`, off);
+}
+
 /**
  * The Kanban's task rows: their dots, pull requests' buttons, avatars and buttons on their names' lowercase letters'
  * middle, in their rows' middle; their smaller words (who made it, when) on their names' baseline; all on whole pixels;
@@ -700,9 +719,7 @@ function checkKanban(theme, { rows, headings }) {
       ),
       // Its rows a level in (the user's call, Dec 17), their titles past its name (22); their status where its name starts, its
       // 14 the usual 8 before their titles (22 − 14; the user's call, Dec 22: "too much space between leftmost icon and name of
-      // session can u reduce?"; 5 further out, 13 before them, from Dec 19): their icons at its name, a dot (8 across) by its
-      // middle 7 in.
-      ...offBy(under.filter((r) => r.icon).map((r) => [`${h.group}'s name over ${named(r)}'s icon`, h.label.left, r.icon.x])),
+      // session can u reduce?"; 5 further out, 13 before them, from Dec 19): a dot (8 across) by its middle 7 in.
       ...offBy(under.filter((r) => r.dot).map((r) => [`${h.group}'s name + 7 over ${named(r)}'s dot`, h.label.left + 7, r.dot.cx])),
       ...offBy(under.map((r) => [`${named(r)}'s title a level past ${h.group}'s name`, h.label.left + 22, r.label?.left ?? 0])),
       ...offPixels([[`${h.group}'s caret`, h.caret]]),
@@ -857,6 +874,8 @@ function checkSettings(theme, page, s) {
   // The app's own light or dark, not Playwright's.
   await page.emulateMedia({ colorScheme: null });
   await page.evaluate(() => window.api.saveApiKey("anthropic", "sk-ant-e2e-fake-key-ABCD"));
+  // Everything pinned to its board (in no team: its key's blank), so each is a whole row there, with every column.
+  await page.evaluate((ids) => localStorage.setItem("pinned-sessions", JSON.stringify({ "": ids })), Object.values(T).map((t) => t.id));
   // The page read its settings before the key was saved: again, with it.
   await page.reload();
   await page.waitForSelector(".sidebar");
@@ -897,7 +916,7 @@ function checkSettings(theme, page, s) {
   /** A project's row in the sidebar (the No project row too), by its name. */
   const projectRow = (name) => page.locator(".tree .row", { has: page.locator(`.row-main > .label:text-is("${name}")`) });
   /** A task's row on the Kanban shown, by its name: its first chat's. */
-  const taskRow = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
+  const taskRow = (title) => page.locator(`.kanban .card .task-row[data-title="${title}"]`);
   const demoRow = projectRow("demo");
   const featureRow = taskRow(T.feature.title);
   /** The pointer off every row: in the main area, left of the Kanban's column (800 wide, in the middle), over no row of it. */
@@ -970,11 +989,12 @@ function checkSettings(theme, page, s) {
 
     // ---- the Kanban's task rows, its project's row clicked; then the task's chat again
     await openKanban("demo");
-    // Its agents' replies going: the task's row Working (its dot Beacon), in Sessions.
+    // Its agents' replies going: the task's row Working (its dot Beacon).
     await until(async () => (await page.evaluate((title) => document.querySelector(`.kanban .task-row[data-title="${title}"]`)?.dataset.status, T.plan.title)) === "working");
     await away();
     await settled(".kanban .task-row, .kanban .kanban-heading");
     checkKanban(theme, await page.evaluate(kanbanRows));
+    checkCards(theme, await page.evaluate(cards));
     await show(T.plan);
 
     // ---- the header, with the column beside the chat open and closed
@@ -995,8 +1015,6 @@ function checkSettings(theme, page, s) {
     await openKanban("demo");
     checkMenu(theme, "the board's ⋯ menu", await menu(() => page.locator(".board-more").click()));
     checkMenu(theme, "a task's right-click menu", await menu(() => featureRow.click({ button: "right" })));
-    // In the footer, ↩ marks the selected kind.
-    checkMenu(theme, "the box's Makes", await menu(() => page.click('.kanban .composer-actions > button[aria-label="Makes"]')));
     checkMenu(
       theme,
       "a project's ⋯ menu",

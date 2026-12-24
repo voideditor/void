@@ -142,7 +142,6 @@ async function checkRemoteMainClose(page, selected) {
 async function checkRemoteMenus(page) {
   const board = page.locator('.kanban .task-row[data-remote][data-title="Review checkout"]');
   const menu = page.locator('.menu[role="menu"]:visible');
-  const note = "This is someone else's session";
   const reveal = menu.getByRole("menuitem", { name: "View on board" });
   const check = async (row, rightClick, expected) => {
     assert.equal(await row.locator('[data-activity="new"]').count(), 0);
@@ -161,27 +160,23 @@ async function checkRemoteMenus(page) {
     await page.keyboard.press("Escape");
     await menu.waitFor({ state: "hidden" });
   };
-  assert.equal(await board.locator(".task-person .avatar").innerText(), "SR");
-  await check(board, true, [note]);
-  const info = menu.getByRole("menuitem", { name: note });
-  assert.ok(await info.isDisabled());
-  assert.equal(await info.locator("svg.lucide-users-round").count(), 1);
-  assert.equal(await info.getAttribute("aria-keyshortcuts"), null);
+  assert.equal(await page.locator(".kanban .card", { has: board }).locator(".card-head .avatar").innerText(), "SR");
+  await check(board, true, ["Pin to board"]);
   await closeMenu();
-  await check(board, false, [note]);
+  await check(board, false, ["Pin to board"]);
   await closeMenu();
   const withPr = page.locator('.task-row[data-remote][data-title="Review receipts"]:visible');
-  await check(withPr, true, ["Open pull request"]);
+  await check(withPr, true, ["Open pull request", "Pin to board"]);
   await closeMenu();
   await page.locator(".sidebar-head-label").click();
   await page.getByText("All projects", { exact: true }).first().waitFor();
-  await check(withPr, false, ["View on board", "Open pull request"]);
+  await check(withPr, false, ["View on board", "Open pull request", "Pin to board"]);
   await closeMenu();
-  await check(board, true, ["View on board"]);
+  await check(board, true, ["View on board", "Pin to board"]);
   await capture(page, "remote-menu");
   await reveal.click();
   await page.locator(".board-title", { hasText: "Demo" }).waitFor();
-  // Its row flashing blue, as a moved row does, no ring (the user's call, Dec 22: "for board we should do blue pang").
+  // Its row flashing blue, no ring (the user's call, Dec 22: "for board we should do blue pang").
   assert.deepEqual(await flashOf(page, '.kanban .task-row[data-remote][data-title="Review checkout"]'), { duration: 3200, on: "::before", ringed: false });
   await board.click();
   await page.locator('.remote-task[data-title="Review checkout"]').waitFor();

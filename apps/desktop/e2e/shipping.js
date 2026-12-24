@@ -90,7 +90,7 @@ fs.writeFileSync(
 
   // A task with its own commit is in Sessions. Its project's saved local target still applies without a picker.
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
-  await page.locator('.kanban-group[data-group="sessions"] .task-row[data-title="Write the notes"]').waitFor({ timeout: 15000 });
+  await page.locator('.kanban .card .task-row[data-title="Write the notes"]').waitFor({ timeout: 15000 });
   const status = await page.evaluate(async (folder) => (await window.api.getStatus("p-demo"))[folder], TASK);
   assert.equal(status.merge, "unmerged");
   assert.deepEqual(status.total, { added: 1, removed: 0 });
@@ -118,11 +118,11 @@ fs.writeFileSync(
   assert.ok(prompt.includes(TASK), prompt.slice(0, 600));
   const retired = /user_git_(permissions|preferences)|propose_(commit|push|create_pr|merge_pr)/;
   assert.doesNotMatch(prompt, retired);
-  assert.doesNotMatch(prompt.replaceAll(TASK, ""), /\b(commits?|push|merge|PRs?|pull requests?|gh pr|release)\b|preferred base|list_reviewers|run_reviewers/i);
+  assert.doesNotMatch(prompt.replaceAll(TASK, ""), /\b(commits?|push|merge|PRs?|pull requests?|gh pr|release)\b|preferred base/i);
   const tools = await turn("/tools");
   assert.doesNotMatch(tools, retired);
   const offered = tools.split(" ");
-  for (const name of ["bash", "ask_user_options", "start_agent", "list_reviewers", "run_reviewers"]) assert.ok(offered.includes(name), name);
+  for (const name of ["bash", "ask_user_options", "start_agent"]) assert.ok(offered.includes(name), name);
   assert.ok(!offered.includes("set_task_status"));
 
   // Continuing a merged task refreshes the saved base even though this clone fetches only main.

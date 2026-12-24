@@ -34,7 +34,6 @@ const ctx = {
   branch: false,
   background: null,
   parent: null,
-  review: null,
   team: null,
   env: {},
   native: { textEditor: null, webSearch: null },
@@ -487,7 +486,7 @@ test("chats and helpers get worktree context without a built-in Git workflow", a
       assert.equal(tools[name], undefined);
       assert.ok(!prompt.includes(name));
     }
-    if (context.lead) assert.ok(tools.bash && tools.list_reviewers && tools.run_reviewers && tools.start_agent && tools.start_background_agent);
+    if (context.lead) assert.ok(tools.bash && tools.start_agent && tools.start_background_agent);
     assert.doesNotMatch(tools.bash?.description ?? "", workflow);
     for (const tool of [tools.start_agent, tools.start_background_agent].filter(Boolean)) {
       const schema = await asSchema(tool.inputSchema).jsonSchema;
@@ -560,11 +559,9 @@ test("API and CLI models get plain chat prompts and tool schemas", async () => {
   for (const name of ["bash", "read_file", "todo_write", "show_widget", "ask_user_text", "ask_user_options", "ask_user_env_var", "message_chat"]) {
     assert.ok(chatTools[name], name);
   }
-  for (const restricted of [{ background: { readOnly: true } }, { review: { commit: { sha: "0123456789" } } }, { requestTarget: { reviewer: "Code quality" } }]) {
-    const tools = createTools({ ...ctx, ...restricted }, {});
-    assert.ok(tools.read_chat);
-    assert.equal(tools.message_chat, undefined, "read access does not allow sending");
-  }
+  const readOnly = createTools({ ...ctx, background: { readOnly: true } }, {});
+  assert.ok(readOnly.read_chat);
+  assert.equal(readOnly.message_chat, undefined, "read access does not allow sending");
   for (const [name, field] of Object.entries({
     start_agent: "items", start_background_agent: "items", message_agent: "items",
     ask_user_text: "id", ask_user_options: "id", ask_user_env_var: "id", show_widget: "id",
@@ -589,11 +586,9 @@ test("plugin proposals take only a name and reason; use_plugin is available befo
   const use = await asSchema(chat.use_plugin.inputSchema).jsonSchema;
   assert.deepEqual(Object.keys(use.properties).sort(), ["input", "name", "tool"]);
   assert.deepEqual(use.required, ["name"]);
-  for (const role of [{ background: { readOnly: false } }, { review: { commit: { sha: "0123456789" } } }, { requestTarget: { reviewer: "Quality" } }]) {
-    const helper = tools(role);
-    assert.equal(helper.propose_plugin, undefined);
-    assert.ok(helper.use_plugin);
-  }
+  const helper = tools({ background: { readOnly: false } });
+  assert.equal(helper.propose_plugin, undefined);
+  assert.ok(helper.use_plugin);
   const reader = tools({ background: { readOnly: true } });
   assert.equal(reader.propose_plugin, undefined);
   assert.equal(reader.use_plugin, undefined);

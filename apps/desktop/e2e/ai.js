@@ -760,14 +760,14 @@ const litIn = (page, selector) =>
     };
   });
   check(
-    working && JSON.stringify(marks) === JSON.stringify({ group: "sessions", first: "task-state", dot: "running", beacon: true, before: 0, spinners: 0 }),
+    working && JSON.stringify(marks) === JSON.stringify({ group: "people", first: "task-state", dot: "running", beacon: true, before: 0, spinners: 0 }),
     `status: while the reply streams, its session's first column shows its at-work dot, breathing, nothing before its title, no spinner (${JSON.stringify(marks)})`,
   );
   check((await projectRow.locator(".row-main > :not(.label)").count()) === 0, "status: the project's row in the sidebar has none: its name alone");
   const finished = await statusIs("ready", 20000);
   await shot(app, "8-finished.png");
   const newDot = await taskRow.locator(".task-state .activity-dot").getAttribute("data-activity").catch(() => null);
-  check(finished && newDot === "new" && (await projectRow.locator(".row-main > :not(.mark, .label)").count()) === 0, "status: once it's done, its task's Ready (still in Sessions), its dot blue (done while it wasn't shown), the project's row still with nothing", newDot);
+  check(finished && newDot === "new" && (await projectRow.locator(".row-main > :not(.mark, .label)").count()) === 0, "status: once it's done, its task's Ready (still on your card), its dot blue (done while it wasn't shown), the project's row still with nothing", newDot);
 
   await app.close();
 

@@ -98,8 +98,8 @@ async function run(app, page) {
 
   // ---- a bot's instructions: the same
   await page.locator('.kanban .bot-row[data-bot="Code quality"]').click();
-  await page.locator(".bot-page .main-header .main-tab", { hasText: "Instructions" }).click();
-  const instructions = page.locator(".bot-page .bot-instructions-box");
+  await page.locator(".bot-page .main-header .main-tab", { hasText: "Setup" }).click();
+  const instructions = page.locator(".bot-page .bot-instructions");
   await instructions.waitFor({ timeout: 5000 });
   await instructions.click();
   await page.keyboard.press("Meta+ArrowDown");

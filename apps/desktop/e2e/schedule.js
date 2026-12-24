@@ -1,4 +1,4 @@
-// When a recurring task is asked again (shared/schedule.ts, docs/design.md, Schedule), as a calendar's repeat is: every so
+// When a bot's schedule runs (shared/schedule.ts, docs/design.md, Schedule), as a calendar's repeat is: every so
 // many minutes from the minute it was set; else the first of its times after it was set (a minute past the hour, a time of
 // day, a week's days, a month's day: a shorter month, its last), then every so many hours, days, weeks or months from that
 // one. A schedule saved before it had a count, or when it's counted from, is asked as it always was. No app: the built

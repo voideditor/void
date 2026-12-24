@@ -435,7 +435,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   await page.locator(".side").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
   check((await page.locator(".side").count()) === 0, "the last New tab's × closes the column");
 
-  // After a reply, the read action is its menu's first (no Priority or Status on a board now: the user's call, Dec 21).
+  // After a reply, the read action is right under Pin to board (no Priority or Status on a board now: the user's call, Dec 21).
   await showChat("Plan the work");
   await showKanban();
   const planRow = taskRow("Plan the work");
@@ -445,11 +445,11 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   await page.keyboard.press("Escape");
   await page.getByRole("menu").waitFor({ state: "detached" });
   check(
-    planMenu[1] === "Open in" && !planMenu.some((entry) => /^(Merge|Status|Priority)\b/.test(entry)),
+    planMenu[2] === "Open in" && !planMenu.some((entry) => /^(Merge|Status|Priority)\b/.test(entry)),
     "with an unmerged agent commit, the task menu goes straight from the read action to Open in: no Merge, Status or Priority",
     planMenu,
   );
-  check(/^Mark as (un)?read U$/.test(planMenu[0] ?? "") && planMenu.filter((entry) => /^Mark as (un)?read/.test(entry)).length === 1, "a task with a reply finished has one read action, its menu's first", planMenu);
+  check(/^Pin to board/.test(planMenu[0] ?? "") && /^Mark as (un)?read U$/.test(planMenu[1] ?? "") && planMenu.filter((entry) => /^Mark as (un)?read/.test(entry)).length === 1, "a task with a reply finished has one read action, right under Pin to board", planMenu);
 
   // ---- archiving a task archives its branches; restoring it brings them back
   await showKanban();

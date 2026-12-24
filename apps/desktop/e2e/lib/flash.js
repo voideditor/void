@@ -1,6 +1,5 @@
-// A board's row gone to (View on board, Back to a board) and a bot's Onboard me flash blue as a moved row does
-// (docs/design.md, Moved rows; moved.ts flash): a film of --flash over it, fading, on its ::before (a row's) or on it (a
-// button's), not the ring a link into Settings lights (Lit, [data-linked]).
+// A board's row or card gone to (View on board, Back to a board) flashes blue (docs/design.md, Rows gone to; moved.ts flash):
+// a film of --flash over it, fading, on its ::before, not the ring a link into Settings lights (Lit, [data-linked]).
 
 /**
  * Waits till the drawn element `selector` names (the first: a board kept hidden has its rows too) is flashing, and returns

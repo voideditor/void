@@ -333,24 +333,24 @@ const savedThreads = () => savedChats(DATA);
   const dbRow = taskRow("Refactor the DB");
   const loginRow = taskRow("Add login");
 
-  // ---- The first project's tasks are in Sessions. A merged task stays Ready, never Done by the merge.
-  // Each heading has a caret, name and count. Only sessions can have change counts or history in the sidebar.
+  // ---- The first project's tasks are on your card, in People. A merged task stays Ready, never Done by the merge.
+  // Each heading has a caret, name and count (of cards). Only sessions can have change counts or history in the sidebar.
   await loginRow.waitFor({ timeout: 15000 });
   await longRow.waitFor({ timeout: 15000 });
   const docsTask = await longRow.evaluate((el) => ({ group: el.closest(".kanban-group").dataset.group, status: el.dataset.status ?? null }));
-  check(same(docsTask, { group: "sessions", status: "ready" }), "merged into main, the docs' task stays in Sessions, Ready (never Done by a merge)", docsTask);
+  check(same(docsTask, { group: "people", status: "ready" }), "merged into main, the docs' task stays on your card, Ready (never Done by a merge)", docsTask);
   const headings = await page.evaluate(() =>
     [...document.querySelectorAll(".kanban .kanban-group > .kanban-heading")].map((h) => ({
       name: h.querySelector(".label")?.textContent,
       count: h.querySelector(".kanban-count")?.textContent ?? null,
       caret: !!h.querySelector(":scope > .caret:first-child"),
       icon: !!h.querySelector(".state-icon"),
-      rows: String(h.closest(".kanban-group").querySelectorAll(".task-row, .bot-row").length),
+      cards: String(h.closest(".kanban-group").querySelectorAll(".card").length),
     })),
   );
   check(
-    same(headings.map((h) => h.name), ["Bots", "Sessions"]) && headings.every((h) => h.caret && !h.icon && h.count === h.rows) && (await page.locator(".kanban-bots").count()) === 0,
-    "the board's groups' headings (Bots first, none in it yet): each its caret at its left (where an icon would be), then its name and count; no PR Reviewers",
+    same(headings.map((h) => h.name), ["People", "Bots"]) && headings.every((h) => h.caret && !h.icon && h.count === h.cards),
+    "the board's groups' headings (Bots after People, none in it yet): each its caret at its left (where an icon would be), then its name and count; no PR Reviewers without GitHub",
     headings,
   );
   check((await page.locator(".sidebar .tree .group > .row :is(.line-counts, .row-pr, .pr-step)").count()) === 0, "the sidebar's project headings have no line counts, history or next steps");
@@ -463,10 +463,10 @@ const savedThreads = () => savedChats(DATA);
   const blogState = await stateOf("Blog chat");
   await openKanban("notes");
   const notesStates = { draft: await stateOf("Draft a post"), jot: await stateOf("Jot down ideas") };
-  const ready = { group: "sessions", status: "ready", why: null, first: "task-state", dot: null };
+  const ready = { group: "people", status: "ready", why: null, first: "task-state", dot: null };
   check(
-    same(blogState, { group: "sessions", status: "needs_you", why: null, first: "task-state", dot: "asking" }) && same(notesStates, { draft: ready, jot: ready }),
-    "their tasks say it on their Kanbans by the dot at their left, all in Sessions: blog's chat waits on you (orange; no words after its title); notes' are Ready (none: nothing new)",
+    same(blogState, { group: "people", status: "needs_you", why: null, first: "task-state", dot: "asking" }) && same(notesStates, { draft: ready, jot: ready }),
+    "their tasks say it on their Kanbans by the dot at their left, all on your card: blog's chat waits on you (orange; no words after its title); notes' are Ready (none: nothing new)",
     { blogState, notesStates },
   );
   await openTask("Refactor the DB");
@@ -574,22 +574,12 @@ const savedThreads = () => savedChats(DATA);
     selected: [...document.querySelectorAll(".sidebar .row.selected .label")].map((l) => l.textContent),
   }));
   check(
-    same(noProject, { title: "No project", tasks: ["Call the bank: none", "Sketch an idea: none"], menu: 1, filters: 1, selected: ["No project"] }),
-    "No project's row opens its Kanban: each chat saved in none a task, newest first, nothing marked (nothing's shared from it); its header as every board's, its filters and ⋯; its row the selected one",
+    same(noProject, { title: "No project", tasks: ["Call the bank: none", "Sketch an idea: none"], menu: 1, filters: 0, selected: ["No project"] }),
+    "No project's row opens its Kanban: each chat saved in none a task, newest first, nothing marked (nothing's shared from it); its header as every board's, its ⋯, no filter; its row the selected one",
     noProject,
   );
-  // The same task kinds on No project's box as on a project board's, and no group picker in it, as in none (no status or
-  // priority: the user's call, Dec 21; no group picker: Dec 22).
-  const noProjectBox = { group: await page.locator('.kanban .new-chat button[aria-label^="Group"]').count() };
-  await page.locator('.kanban .pill[aria-label="Makes"]').click();
-  noProjectBox.makes = await page.locator(".select-menu .menu-item .label").allInnerTexts();
-  await page.keyboard.press("Escape");
-  await page.locator(".select-menu").waitFor({ state: "detached" });
-  check(
-    same(noProjectBox, { group: 0, makes: ["Session", "Repeats"] }),
-    "No project's box has the same task kinds as a project board's, and no group picker",
-    noProjectBox,
-  );
+  // No group picker in its box, as in none (the user's call, Dec 22).
+  check((await page.locator('.kanban .new-chat button[aria-label^="Group"]').count()) === 0, "No project's box has no group picker");
   await shot("no-project.png", { x: 0, y: 0, width: 1200, height: 780 });
   await taskRow("Sketch an idea").click();
   const looseShown = await titleIs("Sketch an idea");

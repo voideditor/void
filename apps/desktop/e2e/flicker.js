@@ -1065,17 +1065,14 @@ function installRecorder() {
   await show("+, on a task: its agent's tab and chat at once", await click(page.locator('.main-header button[aria-label="New agent"]')), agentShown(1));
   await show("⌘T, on a task: another agent's tab and chat at once", () => shortcut("T", "meta"), agentShown(2));
 
-  // A review bot made (its board's Bots' +, Write my own; its onboarding's first pages read before): once the onboarding has
-  // closed, its page at once, no frame in between.
+  // A bot made (its board's Bots' +): its page at once, no frame in between.
   await (await click(projectRow("demo")))();
   await page.waitForFunction(...newPage("main", null));
-  await page.evaluate(() => localStorage.setItem("bot-onboarding-seen", "1"));
-  await page.locator(".kanban .new-bot").click();
-  await page.locator(".onboard-own").waitFor();
+  await page.locator('.kanban-group[data-group="bots"] > .kanban-heading').hover();
   await show(
-    "Bots' +, Write my own: a review bot made, its page",
-    await click(page.locator(".onboard-own")),
-    [() => document.querySelector(".bot-page .page-title .bar-title")?.textContent === "Bot: New bot", null],
+    "Bots' +: a bot made, its page",
+    await click(page.locator('.kanban-group[data-group="bots"] > .heading-add')),
+    [() => document.querySelector(".bot-page .page-title .bar-title")?.textContent === "New bot", null],
     { bottom: false },
   );
   // A worktree picked in the Kanban's box (its project's Kanban, from its row; the Kanban stays): one with another agent's chats

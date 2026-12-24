@@ -267,7 +267,7 @@ const threads = () =>
     await menu.waitFor();
     const entries = await menu.locator(".menu-item > .label").allTextContents();
     const shortcut = await menu.getByRole("menuitem", { name: "View on board" }).getAttribute("aria-keyshortcuts");
-    check(same(entries, ["View on board"]) && shortcut === "V", "a remote session's sidebar menu offers only View on board (V)", { entries, shortcut });
+    check(same(entries, ["View on board", "Pin to board"]) && shortcut === "V", "a remote session's sidebar menu offers only View on board (V) and Pin to board", { entries, shortcut });
   };
   await login.click({ button: "right" });
   await checkMenu();

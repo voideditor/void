@@ -1,5 +1,5 @@
-// The board (docs/design.md, The Kanban): a project's home, its name with ⋯ (Project settings, Just me), its tasks in
-// Sessions from the top, newest written to first, and the new task's input box kept at the bottom, no tabs and no column
+// The board (docs/design.md, The board): a project's home, its name with ⋯ (Project settings, Just me), its tasks on
+// your card, newest written to first, and the new task's input box kept at the bottom, no tabs and no column
 // beside it. Enter starts a task and opens it. An older task saved before it was started can still be started (as main
 // starts one moved to In progress). Tasks are shared with the team unless
 // made in Just me, which tints the window and shows a person by its name till the next task's sent; each row says who sees it
@@ -141,23 +141,23 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
       toggles: document.querySelectorAll(".panel-toggles").length,
       boxAtBottom: !!composer && window.innerHeight - composer.bottom < 80,
       under: [...(kanban?.querySelectorAll(".composer-footer .composer-options > :is(button, .pill)") ?? [])].map((el) => el.getAttribute("aria-label") ?? el.textContent),
-      makes: kanban?.querySelector('.composer-box .composer-actions > .pill[aria-label="Makes"]')?.textContent,
+      makes: kanban?.querySelectorAll('.composer [aria-label="Makes"]').length,
       eye: kanban?.querySelectorAll(".composer-eye").length,
     };
   });
   check(
-    home.title === "demo" && home.more === 1 && home.tabs === 0 && home.toggles === 0 && home.boxAtBottom && JSON.stringify(home.under) === JSON.stringify(["Worktree"]) && home.makes === "Session" && home.eye === 0,
-    "the board shows the project name and ⋯ without tabs or a side column, with Session inside the box and Worktree below it, no group picker (the user's call, Dec 22)",
+    home.title === "demo" && home.more === 1 && home.tabs === 0 && home.toggles === 0 && home.boxAtBottom && JSON.stringify(home.under) === JSON.stringify(["Worktree"]) && home.makes === 0 && home.eye === 0,
+    "the board shows the project name and ⋯ without tabs or a side column, with Worktree below the box: no kind to pick in it, nor a group (the user's call, Dec 22)",
     home,
   );
   const stateOf = (title) => row(title).evaluate((el) => el.dataset.status ?? null).catch(() => null);
   const already = { group: await groupOf("Plan the work"), state: await stateOf("Plan the work") };
-  check(already.group === "sessions" && already.state === "ready", "the task already there is in Sessions, Ready", already);
+  check(already.group === "people" && already.state === "ready", "the task already there is on a person's card, Ready", already);
   const ends = { top: await page.locator(".sidebar-top .row-main .label").allInnerTexts(), bottom: await page.locator(".sidebar-bottom .row-main .label").allInnerTexts() };
   check(JSON.stringify(ends) === JSON.stringify({ top: ["New"], bottom: ["Settings"] }), "New is at the sidebar's top, Settings at its bottom (New project is the + by Projects)", ends);
   await shot("kanban");
 
-  // Previously saved, unstarted tasks sit in Sessions with the rest (no statuses: the user's call, Dec 21), nothing working
+  // Previously saved, unstarted tasks are on your card with the rest (no statuses: the user's call, Dec 21), nothing working
   // on them; no Run on any row (the user's call, Dec 18: "just dont have that").
   const placed = {
     headings: await page.locator(".kanban .kanban-heading .label").allInnerTexts(),
@@ -166,8 +166,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     runs: await page.locator(".kanban .task-run").count(),
   };
   check(
-    JSON.stringify(placed.headings) === JSON.stringify(["Bots", "Sessions"]) && placed.group === "sessions" && JSON.stringify(placed.states) === JSON.stringify(["backlog", "ready"]) && placed.runs === 0,
-    "an unstarted task sits in Sessions with the active one",
+    JSON.stringify(placed.headings) === JSON.stringify(["PR Reviewers", "People", "Bots"]) && placed.group === "people" && JSON.stringify(placed.states) === JSON.stringify(["backlog", "ready"]) && placed.runs === 0,
+    "an unstarted task is on your card with the active one",
     placed,
   );
   const runsBefore = await row("Write the docs").locator('[aria-label="Run"], svg.lucide-play').count();
@@ -209,9 +209,9 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     }, 20000);
     await page.locator(".page-title .crumb").click();
     await row(title).waitFor({ timeout: 5000 });
-    // In Sessions, as every session is.
+    // On your card, as every session of yours is.
     check(
-      task && !task.unassigned && (await groupOf(title)) === "sessions" && (await row(title).locator(".task-run").count()) === 0 && (await page.inputValue(box)) === "",
+      task && !task.unassigned && (await groupOf(title)) === "people" && (await row(title).locator(".task-run").count()) === 0 && (await page.inputValue(box)) === "",
       `Enter starts “${title}” in its own worktree and clears the board input`,
       { group: await groupOf(title) },
     );
@@ -220,7 +220,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   const chore = await runAndReturn("Private chore");
   check(chore?.visibility === "private", "the task made in it isn't shared", chore?.visibility);
   const rowFill = (title) => row(title).evaluate(async (r) => {
-    // Its flash as the board's come back to from it over first (docs/design.md, Moved rows): it's where --hover and
+    // Its flash as the board's come back to from it over first (docs/design.md, Rows gone to): it's where --hover and
     // --selected are drawn.
     const mine = document.getAnimations().filter((a) => a.effect?.target === r && a.effect.getComputedTiming().endTime !== Infinity);
     await Promise.all(mine.map((a) => a.finished.catch(() => {})));
@@ -273,15 +273,16 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await row("Write the docs").waitFor();
 
   // ---- a row's state, title with line counts and Just me, history, group, creator and time.
-  // An older unstarted task, in Sessions: no icon where its state goes (no statuses: its dot alone, and nothing's new on
+  // An older unstarted task, on your card: no icon where its state goes (no statuses: its dot alone, and nothing's new on
   // it); ⋯ only on hover, no Run.
   await page.mouse.move(2, 400);
   const rowLook = await page.evaluate(() => {
     const r = [...document.querySelectorAll(".kanban .task-row")].find((el) => el.dataset.title === "Write the docs");
     const group = r.closest(".kanban-group");
+    const card = r.closest(".card");
     return {
       columns: [...r.children].map((c) => c.getAttribute("class")),
-      under: Math.round(r.querySelector(".task-title > .label").getBoundingClientRect().left - group.querySelector(".kanban-heading .label").getBoundingClientRect().left),
+      under: Math.round(r.querySelector(".task-title > .label").getBoundingClientRect().left - card.querySelector(".card-head .label").getBoundingClientRect().left),
       inset: r.querySelector(".task-title").getBoundingClientRect().left - r.getBoundingClientRect().left,
       icon: r.querySelector(".task-state > .state-icon")?.dataset.state ?? null,
       headingIcons: group.querySelectorAll(".kanban-heading .state-icon").length,
@@ -290,22 +291,22 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
       buttons: getComputedStyle(r.querySelector(".row-buttons")).visibility,
       runs: r.querySelectorAll(".task-run").length,
       heading: group.querySelector(".kanban-heading .label").textContent,
-      count: group.querySelector(".kanban-count").textContent,
+      count: card.querySelector(".kanban-count").textContent,
     };
   });
   check(
     JSON.stringify(rowLook.columns) === JSON.stringify(["task-state", "task-title", "task-history", "task-label", "task-person", "task-time", "row-buttons task-more"]) &&
-      // Its rows a level in (the user's call, Dec 17): the title 22 past the heading's name, 52 into the row.
-      rowLook.under === 22 && rowLook.inset === 52 &&
+      // Its title under the card's name, past the face.
+      rowLook.under === 0 && rowLook.inset === 36 &&
       rowLook.icon === null &&
       rowLook.headingIcons === 0 &&
       rowLook.avatar === null &&
-      rowLook.height === 36 &&
+      rowLook.height === 32 &&
       rowLook.buttons === "hidden" &&
       rowLook.runs === 0 &&
-      rowLook.heading === "Sessions" &&
+      rowLook.heading === "People" &&
       rowLook.count === "3",
-    "an unstarted row in Sessions: no icon where its state goes, ⋯ hidden until hover, no Run",
+    "an unstarted row on your card: no icon where its state goes, ⋯ hidden until hover, no Run",
     rowLook,
   );
   // A row of yours with no group: its group's ring only while the row's pointed at, as something to point at (the user's
@@ -345,7 +346,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     "after Just me the next task is shared and records its creator and device",
     readme && { visibility: readme.visibility, creator: readme.creator, deviceId: readme.deviceId },
   );
-  const sessions = () => page.locator('.kanban-group[data-group="sessions"] .task-row').evaluateAll((rows) => rows.map((r) => r.dataset.title));
+  const sessions = () => page.locator('.kanban-group[data-group="people"] .task-row').evaluateAll((rows) => rows.map((r) => r.dataset.title));
   // The unstarted one written to a moment after the first.
   const order = ["Tidy the README", "Private chore", docs.title, T.title];
   check(JSON.stringify(await sessions()) === JSON.stringify(order), "newest written to first", await sessions());
@@ -382,7 +383,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   check((await selection()).length === 0, "Escape clears the range");
 
   // ---- started, as main starts one moved to In progress (no status button on a row now: the user's call, Dec 21), the
-  // window told: the older task's worktree's made and its agent starts; it's backlog no more, in Sessions still
+  // window told: the older task's worktree's made and its agent starts; it's backlog no more, on your card still
   await page.evaluate((id) => window.api.setStatus(id, "in_progress"), docs.id);
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
   const started = await until(() => {
@@ -395,9 +396,9 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   const startedRow = async () => ({ group: await groupOf(docs.title), state: await stateOf(docs.title), runs: await row(docs.title).locator(".task-run").count() });
   const running = await until(async () => {
     const now = await startedRow();
-    return now.group === "sessions" && now.state !== "backlog" && now.runs === 0;
+    return now.group === "people" && now.state !== "backlog" && now.runs === 0;
   });
-  check(!!running, "started, it's backlog no more, its row in Sessions still", await startedRow());
+  check(!!running, "started, it's backlog no more, its row on your card still", await startedRow());
   await until(async () => savedTitled("Write the docs")?.messages.some((m) => m.role === "assistant"), 20000);
   check(!!savedTitled("Write the docs")?.messages.some((m) => m.role === "assistant"), "its agent replies to the original message");
 
@@ -624,12 +625,12 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.locator(".kanban").waitFor({ timeout: 5000 });
   check((await page.locator(".kanban .board-title").innerText()) === "demo", "the project's row, clicked from a task, opens its Kanban");
 
-  // ---- few tasks: from the top all the same, just under its filter, which is under its title bar; no PR Reviewers
+  // ---- few tasks: from the top all the same, just under its title bar
   const apart = await page.evaluate(() => {
     const box = (q) => document.querySelector(q).getBoundingClientRect();
-    return { over: Math.round(box(".kanban-tasks").top - box(".board-filter-bar").bottom), bar: document.querySelectorAll(".kanban .board-tabs").length, inTitle: !!document.querySelector(".kanban > .board-bar .board-tools"), bots: document.querySelectorAll(".kanban-bots").length };
+    return { over: Math.round(box(".kanban-tasks").top - box(".kanban > .board-bar").bottom), bar: document.querySelectorAll(".kanban .board-tabs").length, inTitle: !!document.querySelector(".kanban > .board-bar .board-tools") };
   });
-  check(apart.over >= 0 && apart.over < 16 && apart.bar === 0 && apart.inTitle && apart.bots === 0, "few, the tasks are from the top all the same, just under its filter (its ⋯ in its title bar); no PR Reviewers", apart);
+  check(apart.over >= 0 && apart.over < 16 && apart.bar === 0 && apart.inTitle, "few, the tasks are from the top all the same, just under its title bar (its ⋯ in it)", apart);
 
   // ---- New project: how it's made first; New folder, named, there at once (its row, its page), then made, with no GitHub remote
   await page.locator('.sidebar-head button[aria-label="New project"]').click();

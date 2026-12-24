@@ -66,6 +66,12 @@ function scopeName({ scope, turn, commits }: BarProps): string {
   return commits.find((c) => c.hash === scope)?.subject ?? "A commit";
 }
 
+/** How many files changed: not said till they're read. */
+function countOf(files: ListedFile[] | undefined): string {
+  if (!files) return "Files";
+  return files.length === 1 ? "1 file" : `${files.length} files`;
+}
+
 /**
  * Over Changes, in one bar, all a list beside them had (docs/design.md, The side column): which changes show (its branch's
  * all told, those not committed, a turn's, or one commit's; its pull requests, each one picked opening as a PR tab), its files
@@ -85,7 +91,7 @@ export function ChangesBar(props: BarProps) {
   return (
     <div className="review-bar">
       <PillMenu label="Changes shown" icon={loading ? <LoaderCircle size={14} className="spin" aria-label="Loading" /> : <GitCommitHorizontal size={14} />} text={scopeName(props)} entries={scopeMenu(props, entry)} {...menu} />
-      <PillMenu label="Files" icon={<FileDiff size={14} />} text={listed.length === 1 ? "1 file" : `${listed.length} files`} entries={fileMenu} />
+      <PillMenu label="Files" icon={<FileDiff size={14} />} text={countOf(files)} disabled={!files} entries={fileMenu} />
       <span className="review-totals" role="img" aria-label={files ? `${added} lines added, ${removed} removed` : "Reading the changes"}>
         {files && counts(added, removed)}
       </span>

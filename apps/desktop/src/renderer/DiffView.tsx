@@ -1,5 +1,5 @@
 import { keepPreviousData, queryOptions, useQuery } from "@tanstack/react-query";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, LoaderCircle } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import type { ChangesScope } from "../shared/types";
@@ -53,6 +53,42 @@ export const commitsQuery = (cwd: string) => queryOptions({ queryKey: ["commits"
 /** A worktree's changes (those not committed, as it shows them first) and its commits, as its Changes tab shows them: read before it's drawn, so it's drawn whole. */
 export const readChanges = (cwd: string) => Promise.all([queryClient.ensureQueryData(diffQuery(cwd, "uncommitted")), queryClient.ensureQueryData(commitsQuery(cwd))]);
 
+/** Whether something's been waited on long enough to say so (docs/design.md, Page loading): most waits are over sooner. */
+function useLate(waiting: boolean): boolean {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = window.setTimeout(() => setLate(true), 400);
+    return () => {
+      window.clearTimeout(timer);
+      setLate(false);
+    };
+  }, [waiting]);
+  return waiting && late;
+}
+
+/**
+ * A scope's changes, read again every few seconds while they're shown: its files, none till they're read (`reading`), or for a
+ * moment those shown before (`others`), nothing blanking in between.
+ */
+function useChanges(cwd: string, scope: ChangesScope, asked: Asked | undefined) {
+  const commit = isCommit(scope);
+  const { data, error, refetch, isPlaceholderData: others } = useQuery({
+    ...diffQuery(cwd, scope),
+    placeholderData: keepPreviousData,
+    // A commit's changes stay as they are. Not while it fails: its popup would come back each time.
+    refetchInterval: (query) => (commit || query.state.status === "error" ? false : 5000),
+    refetchOnWindowFocus: !commit,
+    staleTime: commit ? Infinity : 0,
+    enabled: useShown(),
+  });
+  useErrorPopup(error, "Couldn’t load the changes", () => void refetch());
+  // Asked for, and slow to read (a huge repository's): what was shown before goes, or it'd pass for what was asked for.
+  const late = useLate(others && isAsked(asked, scope));
+  const files = late ? undefined : data;
+  return { files, others, reading: !files && !error };
+}
+
 /**
  * A worktree's changes, file by file, looked at again every few seconds, taking all of the column's width: over them, one
  * bar (ChangesBar) with which changes show (all its branch's since it left its base, those not committed yet, a turn's, or a
@@ -61,22 +97,10 @@ export const readChanges = (cwd: string) => Promise.all([queryClient.ensureQuery
  */
 export function DiffView({ cwd, projectId, asked, latest, onEdit, onOpenPr }: { cwd: string; projectId: string | null; asked?: Asked | undefined; latest?: Turn | undefined; onEdit: (file: string, line: number | null) => void; onOpenPr: (url: string) => void }) {
   // Read again while it's shown: kept out of sight, once it's shown again.
-  const shown = useShown();
-  const { data: commits = [] } = useQuery({ ...commitsQuery(cwd), refetchInterval: 5000, refetchOnWindowFocus: true, enabled: shown });
+  const { data: commits = [] } = useQuery({ ...commitsQuery(cwd), refetchInterval: 5000, refetchOnWindowFocus: true, enabled: useShown() });
   const prs = useProjectStatus(projectId)?.[cwd]?.prs ?? [];
   const [scope, setScope, turn] = useScope(commits, asked, latest);
-  const commit = isCommit(scope);
-  const { data: files, error, refetch, isPlaceholderData } = useQuery({
-    ...diffQuery(cwd, scope),
-    // Another scope picked: what was shown stays till its changes are read, nothing blanking in between.
-    placeholderData: keepPreviousData,
-    // A commit's changes stay as they are. Not while it fails: its popup would come back each time.
-    refetchInterval: (query) => (commit || query.state.status === "error" ? false : 5000),
-    refetchOnWindowFocus: !commit,
-    staleTime: commit ? Infinity : 0,
-    enabled: shown,
-  });
-  useErrorPopup(error, "Couldn’t load the changes", () => void refetch());
+  const { files, others, reading } = useChanges(cwd, scope, asked);
   const listed = useMemo(() => files?.map(listedOf), [files]);
   // Files opened or closed by hand, by key; the others open unless they're long.
   const [opened, setOpened] = useState<Record<string, boolean>>({});
@@ -88,7 +112,7 @@ export function DiffView({ cwd, projectId, asked, latest, onEdit, onOpenPr }: { 
     if (file) flushSync(() => setOpen(file.key, true));
     near.goTo(file);
   };
-  useAskedFile(asked, isPlaceholderData || !isAsked(asked, scope) ? undefined : files, near, goTo);
+  useAskedFile(asked, others || !isAsked(asked, scope) ? undefined : files, near, goTo);
   // The same from one drawing to the next: a file picked, or one opened, draws that file alone again (FilePart).
   const stable = useStableCallbacks({ onEdit });
   return (
@@ -100,6 +124,7 @@ export function DiffView({ cwd, projectId, asked, latest, onEdit, onOpenPr }: { 
         onGoTo={(key) => goTo(files?.find((file) => file.key === key))}
         onOpenPr={onOpenPr} onReadPr={(url) => readPr(url, projectId)}
       />
+      {reading && <div className="page-loading" role="status" aria-label="Reading the changes" data-late={others || undefined}><LoaderCircle size={14} className="spin" /></div>}
       {files?.length === 0 && <EmptyState>{scope === "uncommitted" ? "No uncommitted changes" : "No changes"}</EmptyState>}
       {!!files?.length && (
         <div className="changes">

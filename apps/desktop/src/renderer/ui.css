@@ -2704,6 +2704,11 @@ body[style*="pointer-events: none"]::before {
   animation: loading-in 0.3s ease-out 0.4s both;
 }
 
+/* In place of what was shown while it took that moment. */
+.page-loading[data-late] {
+  animation-delay: 0s;
+}
+
 /*
  * Skeleton (docs/design.md, Skeleton): a line of a row on its way, a bar in --bubble half its line's height (its font's
  * --leading-*, set by where it's used, as `--skeleton-line`), centered in it; its width where it's used. Pulsing, all at once.

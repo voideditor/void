@@ -48,6 +48,10 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 fs.rmSync(WORK, { recursive: true, force: true });
 for (const dir of [path.join(DATA, "threads"), BIN, path.join(MAIN, "src"), HOME]) fs.mkdirSync(dir, { recursive: true });
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
+// Git, but its diffs take 2 s while this file's there, as a huge repository's do.
+const SLOW = path.join(WORK, "slow");
+const GIT = execFileSync("/bin/sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+fs.writeFileSync(path.join(BIN, "git"), `#!/bin/sh\n[ -f "${SLOW}" ] && case " $* " in *" diff "*) sleep 2 ;; esac\nexec "${GIT}" "$@"\n`, { mode: 0o755 });
 const env = { ...process.env, HOME, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
 const LINES = "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\n";
 fs.writeFileSync(path.join(MAIN, "README.md"), "# Demo\n");
@@ -255,7 +259,17 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
 
   // ---- a file with a space in its name (git ends such a path with a tab): picked, it's gone to as any is
   await ask(bash("printf 'export const notes = 1;\\n' > 'src/my notes.ts'"));
+  fs.writeFileSync(SLOW, "");
   await blocks().last().locator('.turn-edits-file[data-path="src/my notes.ts"]').click();
+  // Git slow to answer: that it's reading, never "0 files", nor what was shown before for it.
+  const waiting = await until(() =>
+    page.evaluate(() => {
+      const side = document.querySelector(".side-body .review");
+      return !!side?.querySelector(".page-loading") && side.querySelector('button[aria-label="Files"] .pill-label')?.textContent === "Files" && !side.querySelector(".changed-file");
+    }),
+  1500);
+  check(waiting, "its diff slow to read: Changes says it's reading, no files counted, none of another turn's shown", await page.locator(".side-body .review").innerText());
+  fs.rmSync(SLOW);
   const spaced = await until(() =>
     page.evaluate(() => {
       const changes = document.querySelector(".side-body .changes");

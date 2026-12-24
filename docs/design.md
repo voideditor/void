@@ -802,7 +802,9 @@ taken for your own face; while one's picked, their face first, the others faded 
 ### Page loading — `.page-loading`
 
 A page whose content is on its way, quietly: in its middle, `LoaderCircle` (14, spinning) in `--faint`, shown only once it's
-taken 0.4s (most don't), fading in over 0.3s; no words, and nothing else on the page or its tab says it's loading.
+taken 0.4s (most don't), fading in over 0.3s; no words, and nothing else on the page or its tab says it's loading. Changes
+slow to read (a huge repository) has it under its bar, which is there at once, its files not counted till they're read, never
+“0 files”; a turn's asked for while others show, those stay for the 0.4s, then it takes their place.
 
 ### Skeleton — `.skeleton`
 

@@ -562,7 +562,8 @@ const short = (sha) => sha.slice(0, 7);
     const slot = document.querySelector(selector);
     return !!slot && slot.dataset.verdict !== "running" && !slot.dataset.iconWas;
   }, verdictIcon), 20000);
-  const verdictFrames = await page.evaluate(() => ((window.__verdictDone = true), window.__verdictFrames));
+  // Read in the next frame, after the recorder's own: settled between two frames, it's in none it has yet.
+  const verdictFrames = await page.evaluate(() => new Promise((read) => requestAnimationFrame(() => read(((window.__verdictDone = true), window.__verdictFrames)))));
   const ended = verdictFrames.slice(Math.max(0, verdictFrames.findIndex((f) => f.verdict !== null && f.verdict !== "running")));
   const fadedOut = ended[0]?.was === "running" && ended[0].ghost > 0.5 && ended[0].icon < 0.5 && ended.some((f) => f.was === "running" && f.ghost > 0.05 && f.ghost < 0.95);
   check(

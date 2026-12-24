@@ -9,6 +9,7 @@ import { listed } from "../shared/threadInfo";
 import { NO_PROJECT, type ChatMessages, type FolderSetting, type Holding, type Thread, type ThreadInfo } from "../shared/types";
 import { labelsFrom, type Label } from "../shared/labels";
 import { defaultWorktreeMode, type WorktreeMode } from "../shared/worktreeMode";
+import { light } from "./chatImages";
 import { doing } from "./doing";
 import { migrateMessages } from "./migrateMessages";
 import { oneAtATime, serialized } from "./layout";
@@ -113,6 +114,10 @@ function atMost(n: number) {
 /** How many chats read whole are kept, those last used, besides those a page holds (`holding`); and how much of them, at most. */
 const WHOLE_KEPT = 8;
 const WHOLE_BYTES = 64e6;
+/** A chat's file past this, in bytes, is long to read: the page never waits on it (ThreadInfo.long). */
+const LONG = 2e6;
+/** A chat as it's listed, its file `size` long. */
+const listedAt = (thread: Thread, size: number): ThreadInfo => ({ ...listed(thread), ...(size > LONG && { long: true as const }) });
 /** Thread files read (parsed whole, for their info) at once: a folder of them never all in memory together. */
 const READ_AT_ONCE = 4;
 
@@ -262,7 +267,7 @@ export class Store {
   async messagesOf(id: string): Promise<ChatMessages | null> {
     const thread = await this.whole(id);
     if (!thread) return null;
-    return this.messagesNow(id) ?? { version: 0, messages: thread.messages, ...(thread.steers && { steers: thread.steers }) };
+    return this.messagesNow(id) ?? { version: 0, messages: light(id, thread.messages), ...(thread.steers && { steers: thread.steers }) };
   }
 
   /**
@@ -287,13 +292,13 @@ export class Store {
     return this.messagesNow(id);
   }
 
-  /** A chat's messages as kept whole now, at its version now; null if it isn't (`hold` reads it). */
+  /** A chat's messages as kept whole now, at its version now, their pictures by address (chatImages.ts); null if it isn't (`hold` reads it). */
   messagesNow(id: string): ChatMessages | null {
     const name = `${id}.json`;
     const whole = this.wholes.get(name);
     const kept = this.kept.get(name);
     if (!whole || !kept || whole.version !== kept.version) return null;
-    return { version: whole.version, messages: whole.thread.messages, ...(whole.thread.steers && { steers: whole.thread.steers }) };
+    return { version: whole.version, messages: light(id, whole.thread.messages), ...(whole.thread.steers && { steers: whole.thread.steers }) };
   }
 
   /** Saves the thread, which is then kept as it is: not to be changed after. */
@@ -302,7 +307,8 @@ export class Store {
     return this.writing(name, async () => {
       const file = this.file("threads", name);
       await writeJson(file, { ...thread, format: 1 });
-      const version = this.keep(name, listed(thread), await stat(file));
+      const stats = await stat(file);
+      const version = this.keep(name, listedAt(thread, stats.size), stats);
       this.keepWhole(name, thread, version);
     });
   }
@@ -394,7 +400,7 @@ export class Store {
       const whole = this.wholes.get(name);
       return { info: now.info, thread: whole?.version === now.version ? whole.thread : thread };
     }
-    const info = listed(thread);
+    const info = listedAt(thread, stats.size);
     const version = this.keep(name, info, stats);
     if (keep || this.wholes.has(name)) this.keepWhole(name, thread, version);
     else this.wholes.delete(name);

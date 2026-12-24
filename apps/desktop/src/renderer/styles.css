@@ -1709,10 +1709,10 @@ svg.interrupted-icon {
  * diff's chunks are: shown, switched to, or laid out again at a new width, a chat of 500 costs what's in view. Till one's
  * drawn, it's as tall as it was last drawn, or less than any is (a line, a message's bubble), so those drawn first, near its
  * bottom, are all it needs once they're as tall as they are: it's whole from that frame, nothing more drawn the next. Not its
- * last 50 (all of a shorter chat), where what's new comes in: those are always laid out as they are. Nothing of one is drawn
- * past its box, so a reply's box goes 1 out above and below its words and 6 out at their sides, as far as a line's --hover
- * does (ToolCall.css), its words where they were. A reply not drawn yet (MessageList's, far up a chat just shown) is its empty
- * box, as tall as one not laid out, till it is.
+ * last 50 (all of a shorter chat), where what's new comes in: those are always laid out as they are, but for replies too far
+ * to be near as it's first shown (data-far: farReplies.ts). Nothing of one is drawn past its box, so a reply's box goes 1 out
+ * above and below its words and 6 out at their sides, as far as a line's --hover does (ToolCall.css), its words where they
+ * were. A reply not drawn yet (one of those, in a chat just shown) is its empty box, as tall as one not laid out, till it is.
  */
 .messages-inner > :is(.message-row, .user-message) {
   contain-intrinsic-block-size: auto 60px;
@@ -1724,7 +1724,8 @@ svg.interrupted-icon {
   padding: 1px 6px;
 }
 
-.messages-inner > :is(.reply, .message-row, .user-message, .chat-message):nth-last-child(n + 51) {
+.messages-inner > :is(.reply, .message-row, .user-message, .chat-message):nth-last-child(n + 51),
+.messages-inner > .reply[data-far] {
   content-visibility: auto;
 }
 

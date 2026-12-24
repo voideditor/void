@@ -57,6 +57,7 @@ import { editHandlers } from "./edits";
 import { searchHandlers } from "./chatSearch";
 import { sendLeftOver } from "./steering";
 import { confirmUpdateOnQuit, disarmUpdatesOnQuit, keepUpdated, prepareUpdateOnQuit, updateHandlers, updateReady } from "./updates";
+import { chatImageScheme, serveChatImages } from "./chatImages";
 import { serveWidgets, widgetScheme } from "./widget";
 
 // Before anything's started: what stops whatever the app starts if it's killed outright.
@@ -96,8 +97,8 @@ app.on("open-url", (event, url) => {
   openBillingSettings();
 });
 if (hidden) quitWithParent();
-// The app's own schemes, both at once (Electron takes them once, before it's ready): agents' visuals, and browser tabs' files.
-protocol.registerSchemesAsPrivileged([widgetScheme, filesScheme]);
+// The app's own schemes, all at once (Electron takes them once, before it's ready): agents' visuals, browser tabs' files, and chats' pictures.
+protocol.registerSchemesAsPrivileged([widgetScheme, filesScheme, chatImageScheme]);
 if (process.platform === "darwin") app.on("session-created", blockPageMicrophone);
 openStore();
 watchFreezes();
@@ -408,6 +409,7 @@ void app.whenReady().then(async () => {
   await registerAccount(store.dir);
   track("app_opened", { first_open: newInstall() && (await firstRun(store.dir)) });
   serveWidgets();
+  serveChatImages((id) => store.whole(id));
   // No project, a project as any other, there before the window asks for any.
   await ensureNoProject().catch((err: unknown) => console.error("couldn't make No project:", err));
   // Earlier versions' default PR reviewers, still as they made them: gone (a new project starts with none).

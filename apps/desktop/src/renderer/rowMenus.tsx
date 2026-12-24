@@ -5,8 +5,8 @@ import type { BoardActions, LocalRow, MenuContext, Scope } from "./Kanban";
 import { labelMenu, labelsOf } from "./labels";
 import { revealOnBoard } from "./moved";
 import { openProject, ownsRow } from "./openProjects";
+import { isPinned, togglePin } from "./pins";
 import { editThread, markRead, markUnread } from "./queries";
-import { repeatMenu } from "./repeatMenu";
 import type { MenuEntry } from "./RightClickMenu";
 import { taskChats } from "./seen";
 import type { Confirm } from "./ConfirmDialog";
@@ -18,7 +18,7 @@ import { report } from "./ui/ErrorPopups";
 
 export function renameMenu(chat: ThreadInfo, context: MenuContext): MenuEntry[] {
   if (!ownsSession(chat, context.state.accountId)) return [];
-  return [{ label: "Rename", key: "r", run: () => context.rename(chat.id) }];
+  return [{ label: "Rename", key: "r", run: context.rename }];
 }
 
 function worktreeMenu(worktree: Worktree, { openIn }: MenuContext): MenuEntry[] {
@@ -77,8 +77,6 @@ function archiveOf({ chat, worktreePath }: LocalRow, { projects, actions }: Menu
  * its chats as if never shown); while it's unread, Mark as read. None on one with nothing finished yet.
  */
 export function readOf(row: LocalRow, { state }: MenuContext): MenuEntry[] {
-  // A Repeats one's too, now its row shows it (RowState: the dot over its icon; the user's call, Dec 20: "repeats should be
-  // able to have a status (read/unread, orange)").
   const chats = taskChats(state, row.chat);
   if (!chats.some((t) => t.finishedAt)) return [];
   if (row.unread) return [{ label: "Mark as read", key: "u", run: () => markRead(row.chat.id) }];
@@ -114,23 +112,25 @@ function removalOf({ chat, worktreePath }: LocalRow, { projects }: MenuContext):
   return { kind: "worktree", projectId: where.id, path: worktree.path };
 }
 
-export function menuOf(row: Row, context: MenuContext, from: Scope["kind"] | "sidebar"): MenuEntry[] {
+/** Pin to board, any session, yours or not: the board's Pinned has it till it's unpinned (docs/design.md, Pinned). */
+function pinMenu(row: Row): MenuEntry {
+  return { label: isPinned(row.key) ? "Unpin" : "Pin to board", key: "b", run: () => togglePin(row.key) };
+}
+
+export function menuOf(row: Row, context: MenuContext, from: Scope["kind"] | "sidebar" | "page"): MenuEntry[] {
   if (row.kind === "remote") {
-    const { prUrl, own } = row.task;
-    const entries: MenuEntry[] = from === "project" ? [] : [viewOnBoard(row, context.actions)];
-    if (prUrl) entries.push({ label: "Open pull request", key: "p", run: () => openPr(row, prUrl, context.actions) });
-    if (entries.length) return entries;
-    // An empty menu still belongs to the row. A session on another device may be your own.
-    return own ? [viewOnBoard(row, context.actions)] : [{ note: "This is someone else's session", icon: <UsersRound size={14} aria-hidden /> }];
+    const { prUrl } = row.task;
+    const board = from === "all" || from === "sidebar" ? [viewOnBoard(row, context.actions)] : [];
+    const pr: MenuEntry[] = prUrl ? [{ label: "Open pull request", key: "p", run: () => openPr(row, prUrl, context.actions) }] : [];
+    return [...board, ...pr, pinMenu(row)];
   }
   const { chat } = row;
   const where = context.projects.find((p) => p.id === chat.projectId);
   const worktree = where?.worktrees.find((w) => w.path === row.worktreePath);
-  const repeats: MenuEntry[] = row.repeats ? [{ label: "Repeats", submenu: repeatMenu(chat.id, row.repeats) }] : [];
   const group = ownsSession(chat, context.state.accountId) ? [labelMenu(labelsOf(context.state), [chat])] : [];
   // Group › under Rename (the user's call, Dec 22: "put group below rename"). Archive where it can be, and Delete… on every
   // one of yours, in Delete's part (the user's call, Dec 19).
-  return parts([...repeats, ...readOf(row, context)], worktree ? worktreeMenu(worktree, context) : [], [...renameMenu(chat, context), ...group], awayOf(row, context));
+  return parts([pinMenu(row), ...readOf(row, context)], worktree ? worktreeMenu(worktree, context) : [], [...renameMenu(chat, context), ...group], awayOf(row, context));
 }
 
 /**

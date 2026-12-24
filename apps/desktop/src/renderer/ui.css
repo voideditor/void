@@ -15,10 +15,9 @@
 .option:hover,
 .pill:is(:hover, [data-state="open"]):not(:disabled),
 .bar:is(.page-title, .sub-bar) > .crumb:hover,
-.facepile:is(:hover, [data-state="open"]),
 .tab:hover,
-.list-item:not(.task-row, .bot-row, .running-row, .kanban-more):is(:hover, :has([aria-haspopup][aria-expanded="true"])):not(:disabled),
-.list-item:is(.task-row, .bot-row, .running-row, .kanban-more):is(:hover, :focus-visible, [data-hover-held], [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
+.list-item:not(.task-row, .bot-row, .card-head, .running-row, .kanban-more):is(:hover, :has([aria-haspopup][aria-expanded="true"])):not(:disabled),
+.list-item:is(.task-row, .bot-row, .card-head, .running-row, .kanban-more):is(:hover, :focus-visible, [data-hover-held], [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
 .menu-item[data-state="open"]:not([data-highlighted]),
 .menu-item[data-highlighted],
 .command [cmdk-item][data-selected="true"],
@@ -57,7 +56,6 @@
 .icon-button:is(.on, [aria-expanded="true"]),
 .tab:is([data-state="active"], [aria-selected="true"], .selected),
 .list-item.task-row[data-selected]::before,
-.list-item.running-row.selected::before,
 .list-item:is(.selected, [aria-selected="true"], [data-state="active"]),
 .menu-item:is([data-checked], [data-state="checked"]),
 /* Pointed at, the one picked stays as dark: in cmdk's lists too, whose entry come to (--hover) outweighed it, lighter. */
@@ -93,7 +91,7 @@
 .label,
 .task-place,
 .pill-label,
-.bar:is(.page-title, .sub-bar) > :is(.crumb-sep, .bot-icon) + .bar-title,
+.bar:is(.page-title, .sub-bar) > :is(.crumb-sep, .avatar, .bot-icon) + .bar-title,
 .list-detail,
 .archived .where,
 .bar.board-bar > .board-title,
@@ -325,7 +323,8 @@
 .setting input::placeholder,
 .secret-input::placeholder,
 .pr-comment-editor textarea::placeholder,
-.bot-instructions-box::placeholder,
+.bot-instructions::placeholder,
+.trigger-field::placeholder,
 .pr-choose-input::placeholder {
   color: var(--faint);
 }
@@ -723,52 +722,24 @@
 }
 
 /*
- * A crumb that goes to another page (atop a bot's run's Transcript: Jump to session): its words, cut short, a pixel up as a
- * crumb's are, then `ArrowUpRight` (14, --muted) 4 after them, a link's (the user's call, Dec 18).
+ * The title after it: cut short with an ellipsis, the project's name kept whole. A bot's or a person's, their face before it,
+ * 8 apart.
  */
-.bar.sub-bar > .crumb.go-to {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  top: 0;
-  min-width: 0;
-  flex: 0 1 auto;
-}
-
-.crumb.go-to > .label {
-  position: relative;
-  top: -1px;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.crumb.go-to > svg {
-  flex: none;
-  color: var(--muted);
-}
-
-/*
- * The title after it: cut short with an ellipsis, the project's name kept whole. A bot's, its robot before it, 6 apart (Bot
- * icon): a review's atop its page in a task's Background tab, words alone, not a link to the bot's page (the user's call, Dec
- * 22: "too confusing").
- */
-.bar:is(.page-title, .sub-bar) > :is(.crumb-sep, .bot-icon) + .bar-title {
+.bar:is(.page-title, .sub-bar) > :is(.crumb-sep, .avatar, .bot-icon) + .bar-title {
   min-width: 0;
   flex: 0 1 auto;
   padding-left: 0;
 }
 
-/* 6 before its name, with the bar's gap (4). */
-.bar:is(.page-title, .sub-bar) > .crumb-sep + .bot-icon {
-  margin-right: 2px;
+/* 8 before its name, with the bar's gap (4). */
+.bar.page-title > :is(.avatar, .bot-icon) {
+  margin-right: 4px;
 }
 
 /*
- * The board's task and bot rows share a grid: its box (to pick it) and status, its title, then its history, its group's note
- * (where a priority was), who (a face, or Just me: "the justme move to the who or justme") and time, each a button's width
- * even when empty. The time ends 12px from the right.
+ * The board's session and PR reviewer rows share a grid: its status, its title, then its history, its group's note (where a
+ * priority was), who (a face, or Just me: "the justme move to the who or justme") and time, each a button's width even when
+ * empty. The time ends 12px from the right.
  */
 .list-item:is(.task-row, .bot-row) {
   --row-bg: 34px;
@@ -884,6 +855,149 @@
 .task-person {
   display: grid;
   place-items: center;
+}
+
+/*
+ * A PR reviewer's row (BoardReviewers.tsx): its title's column runs on to its time, its latest review at its right end: its
+ * verdict's icon, then the pull request's title, cut short first, and its number, --text-sm in --muted.
+ */
+.bot-row > .task-title {
+  grid-column: title / time;
+}
+
+.bot-row > .task-title > .label {
+  flex: none;
+}
+
+.bot-latest {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.bot-row > .task-title > .bot-latest + .task-place {
+  margin-left: 0;
+}
+
+/* A review's verdict: its color on its icon alone (colored words in a list shout). */
+.verdict-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+}
+
+.verdict-icon[data-verdict="passed"] {
+  color: var(--added);
+}
+
+.verdict-icon[data-verdict="failed"] {
+  color: var(--removed);
+}
+
+/*
+ * Someone on the board (BoardCards.tsx; docs/design.md, Card): outlined, 4 in; its head, their face and name (500), how many
+ * sessions, and for a bot what triggers it at the right, under its ⋯ while it's pointed at; then their latest sessions, rows as
+ * the board's are, 32 tall, each's dot under the face's middle and its title under the name.
+ */
+.card {
+  --title-in: calc(var(--inset-row) + 20px + 8px);
+  container: card / inline-size;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.list-item.card-head {
+  --row-bg: 30px;
+  height: 32px;
+  padding-right: calc(var(--inset-row) + 4px);
+  border-radius: var(--radius-md);
+}
+
+/* Whole, what triggers a bot giving way to it: but for one so long there'd be no room for its count (its face and gaps, 56), or for that. */
+.card-head > :is(.label, .row-input) {
+  flex: none;
+  max-width: calc(100% - 56px);
+  font-weight: var(--weight-medium);
+}
+
+.card-head:has(> .card-detail) > :is(.label, .row-input) {
+  max-width: 60%;
+}
+
+/* Typed in place, as wide as what's typed, so its count stays beside it. */
+.card-head > .row-input {
+  min-width: 2ch;
+  field-sizing: content;
+}
+
+/* On its name's line, which sits a pixel up beside the face. */
+.card-head > .kanban-count {
+  position: relative;
+  top: -1px;
+  flex: none;
+}
+
+.card-detail {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Over the detail's end while the head's pointed at, its dots where the rows' are. */
+.card-head > .card-more {
+  position: absolute;
+  right: 5px;
+  margin: 0;
+}
+
+.card-head:where(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])):has(> .card-more) > .card-detail {
+  visibility: hidden;
+}
+
+.card > .list-item:is(.task-row, .kanban-more) {
+  height: 32px;
+  min-height: 32px;
+}
+
+.card > .task-row > .task-state {
+  justify-self: center;
+}
+
+.card-empty {
+  height: 32px;
+  padding-left: var(--title-in);
+  line-height: 32px;
+}
+
+/* With no room for them all, a card's rows keep their title, their pull request and their time. */
+@container card (width < 520px) {
+  .list-item.task-row {
+    grid-template-columns:
+      [state] calc(var(--title-in) - var(--inset-row) - 8px) [title] minmax(0, 1fr)
+      [history] var(--control-sm) [time] var(--control-sm);
+  }
+
+  .task-row > :is(.task-label, .task-person),
+  .task-row > .task-title > .line-counts {
+    display: none;
+  }
+
+  .task-row > .task-title > .task-place {
+    margin-left: auto;
+  }
 }
 
 /* No group: an outline. Otherwise a sticky note with its bottom right corner turned up. */
@@ -1099,36 +1213,6 @@
   white-space: nowrap;
 }
 
-/* People, as a few faces overlapping (then how many more), a button: one picked, the others faded. */
-.facepile {
-  display: flex;
-  align-items: center;
-  height: var(--control-sm);
-  padding: 0 4px;
-  border-radius: var(--radius-sm);
-  color: var(--muted);
-}
-
-.facepile-face {
-  position: relative;
-  display: inline-flex;
-  border-radius: var(--radius-full);
-  box-shadow: 0 0 0 2px var(--bg);
-}
-
-.facepile-face + .facepile-face {
-  margin-left: -5px;
-}
-
-.facepile-face.faded {
-  opacity: 0.35;
-}
-
-.facepile-more {
-  padding-left: 5px;
-  font-size: var(--text-sm);
-}
-
 /* A pill that's only to read (Just me, its × aside): pointed at as any pill is, not text to select. */
 .pill.static {
   cursor: default;
@@ -1182,9 +1266,9 @@
   font-weight: var(--weight-bold);
 }
 
-/* Everyone, none picked (the board's who-made-them filter): its E on green, so it's never taken for someone's face. */
-.avatar.everyone {
-  background: var(--added);
+/* A bot's face: its robot, in white, on a rounded square where a person's is a circle, so the two are told apart at a glance. */
+.avatar.bot {
+  border-radius: var(--radius-sm);
 }
 
 /* Tabs: words in --text, pointed at or shown alike; --hover behind one pointed at, --selected behind the one shown, as rows
@@ -1296,10 +1380,6 @@
 
 [data-dragging] .task-row:hover .row-buttons {
   visibility: hidden;
-}
-
-[data-dragging] .new-bot {
-  pointer-events: none;
 }
 
 [data-dragging] .task-row:hover > :is(.task-time, .task-person) {
@@ -1671,13 +1751,12 @@
 }
 
 /*
- * A recurring task's schedule (Schedule.tsx: Repeats' menu, the task box's), with tabs as Settings has them: down its left,
- * its kinds (Never, Minutes, Hourly, Daily, Weekly, Monthly), each a row 96 wide, --control-md tall, its words at its left
+ * A bot's schedule (Schedule.tsx), its trigger's pill's menu, with tabs as Settings has them: down its left, its kinds
+ * (Minutes, Hourly, Daily, Weekly, Monthly), each a row 96 wide, --control-md tall, its words at its left
  * in --text (pointed at --hover, picked --selected); 4 past them (as far as the menu's edge is before them), a line, then the
  * picked one's fields, a line each: its
  * word in a column of its own (Every, At, On, On day), then its field and its words (a number's field 40 wide: typed, or ↑ ↓;
- * a time's the system's; a week's days round, each its letter); then, on a task's, when it's next asked, in --muted; Save at
- * its bottom right. As tall as its tabs whatever's picked, so nothing moves.
+ * a time's the system's; a week's days round, each its letter). As tall as its tabs whatever's picked, so nothing moves.
  */
 .schedule {
   display: flex;
@@ -1764,20 +1843,6 @@
   text-align: center;
 }
 
-.schedule-next {
-  display: flex;
-  align-items: center;
-  height: var(--control-md);
-  color: var(--muted);
-}
-
-/* Repeats' Save, at the fields' bottom right (Schedule.tsx, ScheduleDraft). */
-.schedule-save {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: auto;
-}
-
 /*
  * A pane's bar under its tabs (docs/design.md, The side column): Changes' (ChangesBar: what shows, its files, its lines at
  * its right). 36 tall over its line, its pills in --text; never wrapping, a long pill cut short first.
@@ -1816,21 +1881,6 @@
   max-height: min(420px, var(--radix-dropdown-menu-content-available-height, var(--radix-context-menu-content-available-height, 100vh)));
   overflow-x: hidden;
   overflow-y: auto;
-}
-
-/*
- * A long menu's entries, scrolling inside it (up to 420px, or the room there is), under its border and shadow, which stay
- * put. Its menu's room over and under them is theirs (padding, inside it), so its fades run to the menu's edge.
- */
-.menu:has(> .menu-scroll) {
-  padding-block: 0;
-}
-
-.menu-scroll {
-  max-height: calc(min(420px, var(--radix-dropdown-menu-content-available-height)) - 2px);
-  overflow-x: hidden;
-  overflow-y: auto;
-  padding-block: 4px;
 }
 
 /* A pill's list, as wide as it is rounded up to a whole pixel, so one lined up with its pill's right edge has its entries
@@ -2738,20 +2788,6 @@ body[style*="pointer-events: none"]::before {
     transition: none;
     animation: none;
   }
-}
-
-/* A menu's button (MenuButton): one of its entries, so pointed at or keyed to, the film any button in its color has. */
-.menu-button {
-  outline: none;
-  cursor: default;
-}
-
-.menu-button[data-highlighted]:not([data-disabled]) {
-  background-image: linear-gradient(color-mix(in srgb, currentColor 12%, transparent) 0 0);
-}
-
-.menu-button[data-disabled] {
-  opacity: 0.4;
 }
 
 /*

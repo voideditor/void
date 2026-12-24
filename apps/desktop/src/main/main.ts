@@ -11,6 +11,7 @@ import { flushAnalytics, newInstall, registerAnalytics, track } from "./analytic
 import { appearance, windowBackground } from "./appearance";
 import { forgetBackgroundWorktrees } from "./backgroundWorktrees";
 import { billingHandlers } from "./billing";
+import * as bots from "./bots";
 import { browserHandlers, unpinch } from "./browser";
 import { filesScheme } from "./browserFiles";
 import { caffeinateHandlers, keepAwake } from "./caffeinate";
@@ -33,7 +34,6 @@ import { flushReplies, recoverReplies } from "./replyDrafts";
 import { resumableOnQuit, stopRepliesOnQuit } from "./replies";
 import { rememberCutOff, resumeCutOff, takeCutOff } from "./resumeAfterQuit";
 import { ensureNoProject, projectHandlers, projectWorktreeStatus } from "./projects";
-import * as recurring from "./recurring";
 import { reviewHandlers } from "./reviews";
 import { stopLeftovers } from "./runaway";
 import { saveImage } from "./saveImage";
@@ -44,7 +44,7 @@ import { onTasksChange, run, stopAllTasks, stopWork, workLog } from "./tasks";
 import { closeTerminals, onCommandRan, smokeShell, terminalHandlers } from "./terminal";
 import { finished, turnEnded } from "./taskLife";
 import { labelHandlers } from "./labels";
-import { makeRecurring, threadHandlers } from "./threads";
+import { runBot, threadHandlers } from "./threads";
 import { queueHandlers } from "./queues";
 import { editHandlers } from "./edits";
 import { searchHandlers } from "./chatSearch";
@@ -129,7 +129,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     console.error("Couldn't read the chats the last quit cut off:", err);
     return new Set<string>();
   });
-  recurring.start(makeRecurring);
+  bots.start(runBot);
   // As a reply starts or ends, the user's asked something or answers, or a background agent starts or ends: the page told,
   // and the computer kept awake for it or let sleep (caffeinate.ts).
   const changed = () => {

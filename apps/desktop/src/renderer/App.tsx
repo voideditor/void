@@ -1,23 +1,26 @@
 import clsx from "clsx";
-import { ArrowLeft, LoaderCircle } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { Group, Panel, Separator, useDefaultLayout, useGroupRef, type Layout } from "react-resizable-panels";
-import { NO_PROJECT, ownsSession, type AppState, type ThreadInfo, type UserRequest, type WorkItem } from "../shared/types";
+import { NO_PROJECT, ownsSession, type AppState, type UserRequest, type WorkItem } from "../shared/types";
 import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
 import { ImageViewer, useWindowDrops } from "./FileCards";
 import { Find } from "./find/FindBar";
+import { Crumb, SessionTitle } from "./PageTitle";
+import { PersonPage } from "./PersonPage";
 import { PanelToggles, useRowWidths } from "./rowLayout";
 import { agentKey, agentTabValue, MainTabs } from "./ChatTabs";
 import { agentTabs, linesOf, tabAttention } from "./taskTabs";
 import { useIncognito, useIncognitoLeft } from "./incognito";
+import { KeptBots } from "./BotPage";
 import { boardState, Kanban, TaskFacts, type Scope } from "./Kanban";
 import { chatIn, readAhead, useHeldKept } from "./chatMessages";
 import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
 import { AgentChats, NewChat } from "./NewChat";
 import { PopupBoundary } from "./popups";
-import { answer, changeSettings, goingOn, renameProject, renameThread, setProjectFolder, setUpFolder, updateState, useAppState, useProjectStatus, useStatusFocus } from "./queries";
+import { answer, changeSettings, goingOn, renameProject, setProjectFolder, setUpFolder, updateState, useAppState, useProjectStatus, useStatusFocus } from "./queries";
 import { RemoteTaskPage } from "./RemoteTask";
 import { OpeningRemote } from "./remoteReads";
 import { ChatRequests } from "./ChatRequests";
@@ -37,9 +40,7 @@ import { KeptPlace } from "./kept";
 import { openRunning, openTurn, shownTabs } from "./sideTabs";
 import { Sidebar } from "./Sidebar";
 import { chatRepo } from "./target";
-import { CrumbSeparator } from "./ui/CrumbSeparator";
 import { EmptyState } from "./ui/EmptyState";
-import { NameInput } from "./NameInput";
 import { NameIn } from "./ui/NameIn";
 import "./panels.css";
 import { pastMerge, useSeen } from "./seen";
@@ -115,6 +116,7 @@ function Shell({ state }: { state: AppState }) {
         <Panel id="main" minSize="400px">
           <main className="main">
             <Page {...page} sideActions={sideActions} kept={kept} sideKept={sideKept} tabsKept={tabsKept} chatPane={chatPane} onChatPane={onChatPane} />
+            <KeptBots shell={shell} actions={actions} crumb={<Crumb shell={shell} />} />
             {/* The chats kept drawn, out of the page but the shown one's, which ChatPlace puts in it; after it, so its box is in it first. */}
             <OpenAttachment.Provider value={actions.openAttachment}>
               <PopupBoundary.Provider value={popupBoundaryOf(shell, chatPane)}>
@@ -141,6 +143,11 @@ function Page(props: PageProps & ChatProps) {
       return board && box && <BoardPage shell={shell} actions={actions} scope={board} box={box} />;
     case "remote":
       return <RemotePage view={view} {...props} />;
+    case "person":
+      return <PersonPage key={`${view.projectId} ${view.personId}`} view={view} state={shell.state} actions={actions} crumb={<Crumb shell={shell} />} />;
+    // Kept as it was left, as the last few are (KeptBots).
+    case "bot":
+      return null;
     case "making-project":
       return <PendingPage view={view} {...props} />;
     case "thread":
@@ -162,31 +169,6 @@ function BoardPage({ scope, box, shell, actions }: PageProps & { scope: Scope; b
       suggestions={!setup && <AgentChats target={box.target} onContinue={actions.attachAgentChat} />}
       composer={setup ? <SetUp key={setup.id} project={setup} onSetUp={actions.setUpProject} /> : <NewChat shell={shell} box={box} actions={actions} />}
     />
-  );
-}
-
-/** The arrow and first board name share a button. Each name opens its own board. */
-function Crumb({ shell: { back, allBoard, goBack } }: { shell: ShellModel }) {
-  const arrow = <ArrowLeft size={16} className="crumb-arrow" aria-hidden />;
-  return (
-    back && (
-      <>
-        {allBoard && (
-          <>
-            <button type="button" className="crumb" onClick={() => goBack("all")}>
-              {arrow}
-              All projects
-            </button>
-            <CrumbSeparator />
-          </>
-        )}
-        <button type="button" className="crumb" onClick={() => goBack("project")}>
-          {!allBoard && arrow}
-          {back.name}
-        </button>
-        <CrumbSeparator />
-      </>
-    )
   );
 }
 
@@ -226,18 +208,6 @@ function PendingPage({ shell, view }: PageProps & { view: Extract<View, { kind: 
   );
 }
 
-/** A local session's title also names its agents' tabs as a group. */
-function SessionTitle({ task }: { task: ThreadInfo }) {
-  const [editing, setEditing] = useState(false);
-  if (!editing) return <NameIn id={task.id} className="bar-title session-title" text={task.title} onDoubleClick={() => setEditing(true)} />;
-  return (
-    <NameInput className="bar-title session-rename" label="Session name" value={task.title} onDone={(title) => {
-      setEditing(false);
-      renameThread(task.id, title);
-    }} />
-  );
-}
-
 /**
  * A chat's page: its title bar; under it, the chat, then the column beside it (ChatRow).
  */
@@ -254,7 +224,7 @@ function ChatPage(props: PageProps & ChatProps) {
         ) : (
           <NameIn id={taskRoot?.id ?? agentThread?.id ?? ""} className="bar-title" text={taskRoot?.title ?? agentThread?.title ?? "New session"} />
         )}
-        {taskRoot && <TaskFacts state={state} task={taskRoot} />}
+        {taskRoot && <TaskFacts state={state} task={taskRoot} onBot={actions.openBot} />}
       </header>
       <ChatRow {...props} />
     </OpenAttachment.Provider>

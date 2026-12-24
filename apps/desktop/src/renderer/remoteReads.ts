@@ -79,7 +79,8 @@ export function useRemoteNavigation(state: AppState, board: Scope | null, view: 
       });
       return pick(taskId, read, () => nav.openFrom({ kind: "remote", taskId, chatId }));
     }
-    const open = () => nav.setView({ kind: "remote", taskId, chatId });
+    // Opened from a person's page, Back goes to it.
+    const open = () => (view.kind === "person" ? nav.openFrom : nav.setView)({ kind: "remote", taskId, chatId });
     if (queryClient.getQueryData(query.queryKey)) return open();
     pick(taskId, queryClient.ensureQueryData(query), open);
   };

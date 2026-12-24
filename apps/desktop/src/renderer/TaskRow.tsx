@@ -3,7 +3,7 @@ import { GitCommitHorizontal, LoaderCircle } from "lucide-react";
 import { useContext, type MouseEvent, type ReactNode } from "react";
 import type { BoardGroup, TaskStatus } from "../shared/kanban";
 import type { Label } from "../shared/labels";
-import type { AppState, Project, PullRequestSummary, Recurring, RemoteTask, ThreadInfo } from "../shared/types";
+import type { AppState, Project, PullRequestSummary, RemoteTask, ThreadInfo } from "../shared/types";
 import { readAhead } from "./chatMessages";
 import type { Statuses } from "./Kanban";
 import { LineCounts } from "./LineCounts";
@@ -15,8 +15,8 @@ import { prsQuery, readPr, useReadMenu } from "./queries";
 import { OpeningRemote, readRemote } from "./remoteReads";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { Tip } from "./Tip";
-import { RowPerson } from "./RowPeople";
-import { ActivityDot, IconIn, InterruptedIcon, StateIcon, type Activity } from "./stateIcons";
+import { RowPerson, type Who } from "./RowPeople";
+import { ActivityDot, IconIn, InterruptedIcon, type Activity } from "./stateIcons";
 import { useNow } from "./clock";
 import { NameIn } from "./ui/NameIn";
 
@@ -35,7 +35,7 @@ const prAt = (pr: Pick<PullRequestSummary, "state" | "createdAt" | "mergedAt" | 
  * `unread`: its agents finished since it was last shown. `history`: its pushes and pull requests, newest first. `at`: when
  * you last sent it a message (a teammate's, when it last changed), what the board's ordered by, newest first.
  */
-export type Row = { key: string; title: string; group: BoardGroup; status: TaskStatus; repeats: Recurring | null; at: number; since: number; shared: boolean | null; label: Label | undefined; place: string | null; unread: boolean; history: RowEvent[] } & (
+export type Row = { key: string; title: string; group: BoardGroup; status: TaskStatus; at: number; since: number; shared: boolean | null; label: Label | undefined; place: string | null; unread: boolean; history: RowEvent[] } & (
   | { kind: "local"; chat: ThreadInfo; worktreePath: string | null; attentionId: string | undefined; interruptedId: string | undefined }
   | { kind: "remote"; task: RemoteTask }
 );
@@ -103,7 +103,8 @@ export function since(at: number, now = Date.now()): string {
 
 interface TaskRowProps {
   row: Row;
-  person: string | null;
+  /** Whose it is, where nothing around it says: a teammate, or a bot. */
+  who: Who | null;
   menu: MenuEntry[];
   renaming: boolean;
   /** Picked (⌘ or ⇧ clicked), to act on with the others picked. */
@@ -127,10 +128,10 @@ export function reachRow(row: Row): void {
 
 /**
  * A task's dot under its heading's icon, its title under its heading's name, then its uncommitted lines. Line counts end at
- * the same edge with or without history. Then its pull requests, its group's note, who made it (or Just me) and when you
+ * the same edge with or without history. Then its pull requests, its group's note, whose it is (or Just me) and when you
  * last wrote to it. The ⋯ covers the time on hover. No Run (the user's call, Dec 18).
  */
-export function TaskRow({ row, person, menu, renaming, selected, onRenamed, onOpen, history, lines, relabel }: TaskRowProps) {
+export function TaskRow({ row, who, menu, renaming, selected, onRenamed, onOpen, history, lines, relabel }: TaskRowProps) {
   const read = () => reachRow(row);
   const line = (
     <div
@@ -140,9 +141,8 @@ export function TaskRow({ row, person, menu, renaming, selected, onRenamed, onOp
       tabIndex={0}
       data-title={row.title}
       data-key={row.key}
-      // Its state, as a check reads it (its group's, or in progress its own) and how often it repeats: neither said on it.
+      // Its state, as a check reads it (its group's, or in progress its own): not said on it.
       data-status={row.group === "in_progress" ? row.status : row.group}
-      data-every={row.repeats?.every}
       data-remote={row.kind === "remote" ? "" : undefined}
       data-selected={selected || undefined}
       // Anywhere on it but its buttons opens it (React passes its menus' clicks up to it, though they're not in it).
@@ -165,7 +165,7 @@ export function TaskRow({ row, person, menu, renaming, selected, onRenamed, onOp
       </span>
       <span className="task-history">{history}</span>
       <RowLabel label={row.label} relabel={relabel} />
-      <RowPerson person={person} shared={row.shared} />
+      <RowPerson who={who} shared={row.shared} />
       <RowTime at={row.at} />
       <span className="row-buttons task-more">
         <MoreMenu entries={menu} align="end" />
@@ -177,8 +177,7 @@ export function TaskRow({ row, person, menu, renaming, selected, onRenamed, onOp
 
 /**
  * What a session's doing, on its board row and its sidebar row alike, in its place there (`className`), changing in place
- * (IconIn): its dot alone (its agents at work, one asking you, or done since you last looked); Repeats, its icon with the dot
- * over it only while it's for you (overOf).
+ * (IconIn): its dot alone (its agents at work, one asking you, or done since you last looked).
  */
 export function RowState({ row, className }: { row: Row; className: string }) {
   return <IconIn className={className} {...stateOf(row, useContext(OpeningRemote) === row.key && row.kind === "remote")} />;
@@ -188,25 +187,12 @@ export function RowState({ row, className }: { row: Row; className: string }) {
 function stateOf(row: Row, opening: boolean): { shows: string; icon: ReactNode } {
   if (opening) return { shows: "opening", icon: <LoaderCircle className="spin" size={14} aria-label="Opening session" /> };
   if (row.kind === "local" && row.interruptedId && !row.attentionId) return { shows: "interrupted", icon: <InterruptedIcon /> };
-  // No statuses (the user's call, Dec 21): every session's its dot alone, what its agents are doing; Repeats', its icon.
-  if (row.group !== "recurring") {
-    const activity = activityOf(row);
-    return { shows: activity ?? "", icon: <ActivityDot activity={activity} /> };
-  }
-  return { shows: "recurring", icon: <StateIcon state={row.group} activity={overOf(row)} /> };
+  // No statuses (the user's call, Dec 21): every session's its dot alone, what its agents are doing.
+  const activity = activityOf(row);
+  return { shows: activity ?? "", icon: <ActivityDot activity={activity} /> };
 }
 
-/**
- * The dot over a Repeats row's icon: only one for you, asking you (orange) or new to you (blue), not its agents at work (the
- * user's call, Dec 20: "repeats should be able to have a status (read/unread, orange) which showsup in middle as a dot if
- * present overlayed over status symbol").
- */
-function overOf(row: Row): Activity | null {
-  if (row.status === "needs_you") return "asking";
-  return row.unread ? "new" : null;
-}
-
-/** A task's activity, by its dot (In progress's, or over Todo's and Backlog's icon): its agents at work, one asking you, or done since you last looked. */
+/** A task's activity, by its dot: its agents at work, one asking you, or done since you last looked. */
 function activityOf(row: Row): Activity | null {
   if (row.status === "working") return "running";
   if (row.status === "needs_you") return "asking";

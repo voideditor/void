@@ -9,6 +9,8 @@ import { DropdownMenu } from "radix-ui";
 import { memo, useLayoutEffect, useMemo, useRef, useState, type AnimationEvent, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 import { NO_PROJECT, type AppState, type CloudState, type Project, type ThreadInfo } from "../shared/types";
 import { api } from "./api";
+import { takesBots, takesReviewers } from "./BoardContent";
+import { botOf } from "./BoardSections";
 import { useOpenIn } from "./fileMenu";
 import { boardState, rowsOf, type BoardActions, type MenuContext, type Scope, type Statuses } from "./Kanban";
 import { menuOf, openRow, rowDetails, viewOnBoard } from "./rowMenus";
@@ -154,6 +156,8 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; selected:
   // New session first: its board, its box making a Session, its description focused (the user's calls, Dec 17).
   const menu: MenuEntry[] = [
     { label: "New session", key: "n", run: () => actions.newTaskIn(project.id) },
+    ...(takesBots(project) ? [{ label: "New bot", key: "b", run: () => actions.newBot(project.id, false) }] : []),
+    ...(takesReviewers(project) ? [{ label: "New PR reviewer", key: "v", run: () => actions.newBot(project.id, true) }] : []),
     "separator",
     { label: "Rename", key: "r", run: () => setRenaming(project.id) },
     { label: "Project settings", key: "s", read: () => void readSettings(), run: () => actions.showProjectInSettings(project.id) },
@@ -265,14 +269,14 @@ const PAGE = 10;
 const NO_STATUSES: Statuses = {};
 const NO_ROWS: TaskRowData[] = [];
 
-/** My sessions, in board order (newest written to first). Filter after grouping, so a task's agents stay with their session. */
+/** My sessions, in board order (newest written to first): not my bots', which are on their cards. Filter after grouping, so a task's agents stay with their session. */
 function useSessions(board: AppState, project: Project, thread: ThreadInfo | null, open: boolean) {
   const statuses = useQuery({ ...statusQuery(project.id), enabled: open }).data ?? NO_STATUSES;
   // Pull requests as GitHub has them, for the user's tasks on another computer (the only shared ones listed here).
   const prs = useTeammatePrs(board, open ? [project] : [], false);
   // The task shown seen, its dot never blue for the frames till that's saved (as on its board).
   const seen = useMemo(() => (open ? seenBeside(board, thread) : null), [open, board, thread]);
-  const rows = useMemo(() => (seen ? rowsOf(seen, "project", [project], { statuses, prs }).filter((row) => ownsRow(row, seen)) : NO_ROWS), [seen, project, statuses, prs]);
+  const rows = useMemo(() => (seen ? rowsOf(seen, "project", [project], { statuses, prs }).filter((row) => ownsRow(row, seen) && !botOf(seen, row)) : NO_ROWS), [seen, project, statuses, prs]);
   return { rows, statuses };
 }
 
@@ -301,7 +305,7 @@ function ProjectTasks({ board, project, rows, statuses, current, actions }: { bo
   const at = rows.findIndex((row) => row.key === current);
   if (at >= pages * PAGE) setPages(Math.floor(at / PAGE) + 1);
   const [renaming, setRenaming] = useState<string | null>(null);
-  const context: MenuContext = { state: board, projects: [project], statuses, actions, openIn: useOpenIn(), rename: setRenaming };
+  const context = { state: board, projects: [project], statuses, actions, openIn: useOpenIn() };
   const list = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (current) list.current?.querySelector(".row.selected")?.scrollIntoView({ block: "nearest" });
@@ -313,7 +317,7 @@ function ProjectTasks({ board, project, rows, statuses, current, actions }: { bo
           key={row.key}
           row={row}
           selected={row.key === current}
-          context={context}
+          context={{ ...context, rename: () => setRenaming(row.key) }}
           renaming={renaming === row.key}
           onRenamed={(title) => {
             setRenaming(null);

@@ -30,7 +30,7 @@ interface Events {
 
 const PANES: readonly string[] = ["changes", "files", "terminal", "browser", "pull_request", "ci", "tests", "side_chat", "running"] satisfies Pane[];
 const isPane = (value: string): value is Pane => PANES.includes(value);
-const isStatus = (value: string): value is WorkState => BOARD_GROUPS.some(([id]) => id !== "recurring" && id === value);
+const isStatus = (value: string): value is WorkState => BOARD_GROUPS.some(([id]) => id === value);
 
 /** A draft's pick or a saved row's move. Only the Status menu's own values, never arbitrary strings from the page. */
 export function trackStatusChange(source: "composer" | "board", from: BoardGroup, to: WorkState): void {

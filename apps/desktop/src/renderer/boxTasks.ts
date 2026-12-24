@@ -1,8 +1,9 @@
 import type { FileUIPart } from "ai";
 import { flushSync } from "react-dom";
+import { settingsOf } from "../shared/bots";
 import { newSettings } from "../shared/chatSettings";
 import { listed } from "../shared/threadInfo";
-import { ownsSession, type AppState, type CreateThreadInput } from "../shared/types";
+import { ownsSession, type AppState, type Bot, type CreateThreadInput } from "../shared/types";
 import { api } from "./api";
 import { NEW_TAB } from "./ChatTabs";
 import { draftKey, draftOf, isBlank, setDraft } from "./composerDrafts";
@@ -30,20 +31,21 @@ function newTask(s: Shell, input: CreateThreadInput) {
  * made (its worktree's made meanwhile); the box emptied for the next. `stay` (⌘↩): the board stays, the chat's row on it, and
  * its column stays the board's. If it can't be made, back to its board as the app has it then, what was sent back in its
  * box's draft, if nothing's been put there since: what was typed and attached, and Just me if it was sent with it (a project
- * whose folder's gone: Folder disconnected in its box's place, what was typed kept for it).
+ * whose folder's gone: Folder disconnected in its box's place, what was typed kept for it). `draft`: its box's, if it isn't a
+ * board's.
  */
-function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = false) {
+function startChat(s: Shell, target: Target, input: CreateThreadInput, { stay = false, draft }: { stay?: boolean; draft?: string } = {}) {
   const from = s.view;
   // Just me's board, if it was sent private: on again with what was sent, if that comes back.
   const privateTo = input.visibility === "private" ? s.justMeFor : null;
   // Its box's draft as it's sent, the team's then: put back there, whichever team's shown by the time it fails.
-  const key = draftKey(target);
+  const key = draft ?? draftKey(target);
   const { chat, made } = newTask(s, input);
   const done = startMaking(chat);
   if (from.kind === "new") s.markBox(from.target, false);
   const shown = listed(chat);
   const root = taskRootOf({ ...s.state, threads: [...s.state.threads, shown] }, shown);
-  if (ownsSession(root, accountOf(s.state, [chat]))) openProject(chat.projectId);
+  if (!chat.botId && ownsSession(root, accountOf(s.state, [chat]))) openProject(chat.projectId);
   if (!stay) {
     // Its task keeps the column its board had, if it had tabs (shown if it was), and the boards' is closed and empty again;
     // with none, the task's is its own first one (hidden, with no tabs).
@@ -90,25 +92,22 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = fa
   );
 }
 
-/** What a box makes, of what's typed and attached in it: on every project's board, in the project picked in it (or none). */
-export async function makeTask(s: Shell, { target }: Box, sent: { text: string; files: FileUIPart[]; task: NewTask; stay?: boolean }): Promise<void> {
-  const { text, files, task, stay = false } = sent;
-  const made = { title: task.title, visibility: task.visibility };
+/** A session, of what's typed and attached in a board's box: on every project's board, in the project picked in it (or none). */
+export async function makeTask(s: Shell, { target }: Box, { text, files, task, stay = false }: { text: string; files: FileUIPart[]; task: NewTask; stay?: boolean }): Promise<void> {
   // Its settings as the box shows them: the latest a task's chats start with (shared/chatSettings.ts).
-  const input = { ...target, text, files, ...made, ...(s.aiSettings && newSettings(s.aiSettings, "main")) };
-  switch (task.kind) {
-    case "run":
-      startChat(s, target, input, stay);
-      return;
-    // A recurring task: a task as any other, made now (opened, as one run is), and again on its schedule.
-    case "recurring": {
-      if (!target.projectId) throw new Error("Repeating sessions are a project's: make one on its board.");
-      const { state: next, threadId } = await api.addRecurring({ projectId: target.projectId, text, ...task.schedule, ...made });
-      putState(next);
-      if (threadId) {
-        openProject(target.projectId);
-        if (!stay) s.openThread(threadId);
-      }
-    }
-  }
+  startChat(s, target, { ...target, text, files, ...task, ...(s.aiSettings && newSettings(s.aiSettings, "main")) }, { stay });
+}
+
+/** A bot's box's draft: its own place, in its project. */
+export const botDraftKey = (bot: Bot): string => draftKey({ projectId: bot.projectId, worktreePath: `bot:${bot.id}` });
+
+/**
+ * A new session of a bot's, sent `text` from its page (its box, or Run now) and opened: with the bot's settings, off its
+ * project's default branch, as those its schedules start are (main/threads.ts runBot). `title`: a run's name; none, the model's.
+ */
+export function startBotSession(s: Shell, bot: Bot, { text, files = [], title = "" }: { text: string; files?: FileUIPart[]; title?: string }): void {
+  const project = s.state.projects.find((p) => p.id === bot.projectId);
+  const target: Target = { projectId: bot.projectId, worktreePath: null, ...(project?.git && project.defaultBranch && { baseBranch: project.defaultBranch }) };
+  const input = { ...target, text, files, title, worktreeName: bot.name, visibility: "private" as const, botId: bot.id };
+  startChat(s, target, { ...input, ...(s.aiSettings && newSettings(s.aiSettings, "main")), ...settingsOf(bot) }, { draft: botDraftKey(bot) });
 }

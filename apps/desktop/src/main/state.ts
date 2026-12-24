@@ -5,6 +5,7 @@ import type { FileUIPart } from "ai";
 import { shareNext } from "../shared/shareNext";
 import { isHiddenChat, NO_PROJECT, type AppState, type ClosedBackgroundAgent, type Message, type Project, type Steer, type ThreadInfo, type WorkItem, type Worktree } from "../shared/types";
 import { backgroundWork } from "./agent/agents";
+import * as bots from "./bots";
 import { currentAccount } from "./account";
 import { interrupt, replyingThreads, replyStarts, replyTo, stoppingThreads } from "./ai";
 import { runningSubagents } from "./backgroundChats";
@@ -18,11 +19,9 @@ import { forgetPullRequests } from "./github";
 import { emit, stateAnswer } from "./ipc";
 import { lastKnown } from "./lastKnown";
 import { arrange, inPlaces, serialized } from "./layout";
-import { appMessage } from "./messages";
-import * as recurring from "./recurring";
 import { pendingRequests } from "./requests";
 import { branchFor } from "./status";
-import { addSteer, appendSteers, steerOf } from "./steering";
+import { addSteer, steerOf } from "./steering";
 import type { Layout, StoredProject } from "./store";
 import { stopTasksOf, workOf } from "./tasks";
 import { listedIn, teamProjects, type Listed } from "./teamProjects";
@@ -200,8 +199,8 @@ const readState = shareNext((): Promise<AppState> =>
     const threads = allThreads.filter((t) => !isHiddenChat(t) && t.role !== "background" && inView(t)).sort((a, b) => a.createdAt - b.createdAt);
     const projects = await Promise.all(ordered.items.map((l) => shownProject(l, threads, layout, own)));
     if (JSON.stringify([layout.projects, layout.worktrees]) !== before) await store.saveLayout(layout);
-    const [recurrings, background, localAccount, labels] = await Promise.all([
-      recurring.list(), backgroundWork(store),
+    const [allBots, reviews, background, localAccount, labels] = await Promise.all([
+      bots.list(), bots.reviews(), backgroundWork(store),
       !cloudState().me && threads.some((t) => t.creator) ? currentAccount() : null,
       store.labels(),
     ]);
@@ -223,7 +222,8 @@ const readState = shareNext((): Promise<AppState> =>
       ...(accountId && { accountId }),
       remoteTasks: remoteTasks(),
       teammateRequests: teammateRequests(),
-      recurring: inShown(recurrings),
+      bots: inShown(allBots),
+      prReviews: inShown(reviews),
       labels,
     });
   }),
@@ -291,25 +291,6 @@ export async function steered(threadId: string, value: string, files: FileUIPart
   if (!(await addSteer(threadId, { ...steer, ...options }))) replyTo(threadId, model);
   stateChanged();
   return true;
-}
-
-/** Says `text` in the chat as the user (a recurring task's words again), and has it replied to. */
-export async function say(threadId: string, text: string): Promise<void> {
-  if (await steered(threadId, text, [], { app: true }).catch(() => false)) return;
-  const sent = await store
-    .update(threadId, (thread) => {
-      appendSteers(thread);
-      const now = Date.now();
-      // The app's words, not the user's (Message.app).
-      const message = appMessage(text, [], now);
-      thread.messages.push(message);
-      thread.updatedAt = now;
-      return message;
-    })
-    .catch(() => null);
-  if (!sent) return;
-  stateChanged();
-  replyTo(threadId);
 }
 
 /** A name: one line, not empty. */

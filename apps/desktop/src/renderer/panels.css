@@ -588,7 +588,7 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   gap: 0;
 }
 
-/* Its filter by type (a segmented control: All, Agents, Commands, Bots), atop its groups, its left where their carets' are, 8 over the first. */
+/* Its filter by type (a segmented control: All, Agents, Commands), atop its groups, its left where their carets' are, 8 over the first. */
 .running-filter {
   margin: 0 0 8px var(--inset-row);
 }
@@ -702,134 +702,188 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   color: var(--removed);
 }
 
-/*
- * A bot's page (docs/design.md, A bot), in the board's place as a task's is: its title bar, its tab bar, then its tab, in a
- * column as a chat's: what it checks, a Document (ui.css), to read and change in place; or its runs.
- */
-.bot-page {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-width: 0;
-  background: var(--bg);
+/* A person's or a bot's sessions, all of them, on their page: no heading over them, so their dots start where its rows do. */
+.kanban-tasks.session-list {
+  --title-in: calc(var(--inset-row) + 14px + 8px);
 }
 
-/*
- * What it checks (Instructions), as Linear's issue page is (the user's calls, Dec 17: "just editor with plaintext editing no
- * bg ... with margin"; Dec 19, version C: "redo the instructions page in a minimalistic descriptions and ui way"): a column
- * 720 wide at most in its tab's middle, 24 in from its sides at least, 40 under the tab bar; in it its name, a page's title
- * (--text-2xl, bold); then, 12 down, its words on the page itself, no box, no background, no outline, typed in at once,
- * filling the tab, --text-lg on --leading-lg as a page's words are; at the tab's very bottom one line of what it is
- * (.bot-instructions-foot).
- */
-.bot-instructions {
+/* A bot's Sessions tab: its sessions, scrolled, over the box that sends it a message, where a board's is. */
+.bot-sessions {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  padding: 40px 24px 16px;
-  /* Pressed anywhere in it, its words typed in, at their end (BotPage): the text cursor over all of it, its buttons aside. */
-  cursor: text;
 }
 
-.bot-instructions button {
-  cursor: default;
+/* A PR reviewer's review: its verdict, its pull request (its number after it), what it found, and when. */
+.review-row {
+  height: 36px;
 }
 
-.bot-instructions-title,
-.bot-instructions-box,
-.bot-instructions-foot {
+.review-row > .label {
+  flex: 0 1 auto;
+}
+
+.review-number {
+  flex: none;
+  color: var(--faint);
+}
+
+.review-row > .list-detail {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.review-row > .list-time {
+  margin-left: auto;
+}
+
+/*
+ * What a bot does (BotSetup), as Linear's issue page is (the user's call, Dec 19: "redo the instructions page in a minimalistic
+ * descriptions and ui way"): a column 720 wide at most in its tab's middle, 40 under the tab bar. Its name, a page's title
+ * (--text-2xl, bold); 12 down, its instructions on the page itself, no box, as tall as they are (three lines at least),
+ * --text-lg on --leading-lg; what triggers it, 32 down; at the tab's very bottom its model and Permissions.
+ */
+.bot-setup {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 40px 24px 12px;
+  scrollbar-gutter: stable;
+}
+
+.bot-setup > * {
+  flex: none;
   width: 100%;
   max-width: 720px;
-  margin: 0 auto;
+  margin-inline: auto;
 }
 
-/* Its name, typed in place (BotTitle): a field that looks as the title does, no border, background or outline. */
-.bot-instructions-title {
-  display: block;
-  width: 100%;
-  height: var(--leading-2xl);
+/* Typed in place: fields that look as the words do, no border, background or outline. */
+.bot-title,
+.bot-instructions,
+.trigger-field {
   padding: 0;
   border: 0;
   outline: none;
   background: none;
   color: var(--text);
   font: inherit;
+  user-select: text;
+}
+
+.bot-title {
+  height: var(--leading-2xl);
   font-size: var(--text-2xl);
   line-height: var(--leading-2xl);
   font-weight: var(--weight-bold);
 }
 
-.bot-instructions-title::placeholder {
-  color: var(--faint);
+.bot-instructions {
+  min-height: calc(3 * var(--leading-lg));
+  margin-top: 12px;
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+  field-sizing: content;
+  resize: none;
 }
 
-/*
- * At the tab's very bottom, 12 under its words, as a box's model sits under what's typed in it (the user's call, Dec 19:
- * "this row shouldnt go between title and instructions ... either on top or very bottom"): what it is, one line, --muted:
- * when it runs (its robot and words), its model's picker (BotModel), its Onboard me; each in a control's room, 4 apart, the
- * first's robot where its name and words start (the line hung its padding past them: what lines up is what's seen). Too
- * narrow for one line, the rest goes to the next.
- */
-.bot-instructions-foot {
+.starters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.starters > p {
+  flex: 0 0 100%;
+  margin: 0;
+}
+
+.triggers {
+  margin-top: 32px;
+}
+
+.triggers-head {
+  margin: 0 0 4px;
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+}
+
+/* A line, not a list's item: nothing to click but what's in it, so nothing lights as it's pointed at. */
+.trigger {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+}
+
+.trigger > svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.trigger > .label {
+  position: relative;
+  top: -1px;
+}
+
+/* When it's next due, or that it isn't connected: at its right end, under its ⋯ while it's pointed at. */
+.trigger > .list-detail {
+  position: relative;
+  top: -1px;
+  flex: none;
+  margin-left: auto;
+}
+
+/* Its dots where those words end. */
+.trigger > .row-buttons {
+  position: absolute;
+  right: -5px;
+  margin: 0;
+}
+
+.trigger:is(:hover, :has(.row-button[aria-expanded="true"])) > .list-detail:has(+ .row-buttons) {
+  visibility: hidden;
+}
+
+/* A schedule's words where any trigger's are, 8 after its icon, though they're a pill's: they're what it is, so in --text. */
+.trigger > .pill {
+  margin-left: calc(-1 * var(--inset-row));
+}
+
+.trigger > .pill > .pill-label {
+  color: var(--text);
+}
+
+/* Typed on the row, level with its other words (a pixel up, as words beside icons are). */
+.trigger-field {
+  position: relative;
+  top: -1px;
+  flex: 1;
+  min-width: 80px;
+}
+
+.trigger[data-trigger="schedule"] > .trigger-field {
+  color: var(--muted);
+}
+
+.add-trigger {
+  margin-left: calc(-1 * var(--inset-row));
+}
+
+.bot-setup-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0 4px;
-  margin-top: 12px;
+  margin-top: auto;
+  padding-top: 24px;
+  /* Its first pill's words where the words over it start: the line hung its padding past them. */
   translate: -8px 0;
-  color: var(--muted);
-  white-space: nowrap;
-}
-
-.bot-instructions-box {
-  flex: 1;
-  min-height: 0;
-  margin-top: 12px;
-  padding: 0;
-  border: 0;
-  outline: none;
-  background: none;
-  color: var(--text);
-  font-size: var(--text-lg);
-  line-height: var(--leading-lg);
-  resize: none;
-  user-select: text;
-}
-
-/*
- * Its Onboard me (BotOnboard): a text button, the last of the line at the tab's foot, .button.ghost.small, its mark and words
- * --muted. Always there, still: no fading in or out (the user's call, Dec 19: "the onboard me shouldnt fade in and out it
- * should just permanently be there"). Pointed at, its words and mark brighten a little (35% of the way from --muted to
- * --text, fading 250ms) with the pointing hand, no background ("just dont give them hover bg when hover", "the fade between
- * brightness needs to exist"). At once with less motion asked for.
- */
-.bot-onboard {
-  display: flex;
-}
-
-.bot-onboard > .button {
-  transition: color 250ms ease;
-}
-
-.bot-onboard > .button.ghost {
-  cursor: pointer;
-}
-
-.bot-onboard > .button.ghost:hover {
-  background: none;
-  color: color-mix(in srgb, var(--text) 35%, var(--muted));
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .bot-onboard > .button {
-    transition: none;
-  }
-}
-
-/* Under its title bar, beside a run's Transcript as a chat is beside its column: its tab bar, then its tab. */
-.bot-main {
-  display: flex;
-  flex-direction: column;
 }
 

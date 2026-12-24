@@ -1,14 +1,16 @@
 import type { FileUIPart } from "ai";
 import { randomUUID } from "node:crypto";
 import { changedSettings, inheritedSettings, kindOf, newSettings, putSettings, type SettingsChange } from "../shared/chatSettings";
+import { barelyWritten, isUnnamed, runName, SCHEDULED, settingsOf, type Bot, type ScheduleTrigger } from "../shared/bots";
 import { boardGroupOf, moveTo } from "../shared/kanban";
 import { chatFamily, chatTitle, givenOf, namesOf, userMessage } from "../shared/newChat";
-import { ownsSession, isAside, NO_PROJECT, type CreateThreadInput, type Message, type Recurring, type Thread, type ThreadHead, type Worktree } from "../shared/types";
+import { ownsSession, isAside, type CreateThreadInput, type Message, type Thread, type ThreadHead, type Worktree } from "../shared/types";
 import { branchOf } from "./agent/agentTools";
 import { cutOff } from "./agent/agents";
 import { incomingSaved } from "./agent/incoming";
 import { aiSettings, nameTask, replyTo } from "./ai";
 import { track, trackStatusChange } from "./analytics";
+import * as bots from "./bots";
 import { keepLatest } from "./chatSettings";
 import { forgetBackgroundChat, noteBackgroundChat } from "./backgroundChats";
 import { handOver } from "./checkpoints";
@@ -21,12 +23,12 @@ import { oneAtATime, sharePending } from "./layout";
 import { messageInput } from "./messages";
 import { currentSender, origin } from "./origin";
 import { deleteTask, noProject } from "./projects";
-import * as recurring from "./recurring";
 import { going } from "./replies";
 import { sendNowAtOnce, sendNowSoon } from "./queues";
 import { allowWaiting, questionsAtSend } from "./requests";
-import { liveProject, loadState, oneLine, say, stateChanged, stated, statedIfThere, steered, stopChat } from "./state";
+import { liveProject, loadState, oneLine, stateChanged, stated, statedIfThere, steered, stopChat } from "./state";
 import { acceptTeammate, appendSteers, type TeammateMessage } from "./steering";
+import { branchFor } from "./status";
 import { isThreadId, type StoredProject } from "./store";
 import { goOnPastMerge, nameBranch, newWorktree } from "./taskLife";
 
@@ -116,16 +118,27 @@ async function nameByModel(threadId: string, was: string, text: string, worktree
   stateChanged();
 }
 
-/** A recurring task, due: its task asked its words again, as the user would; with none (the first time, or it's gone), made. */
-export async function makeRecurring(r: Recurring, hasCustomTitle = false): Promise<void> {
-  const [task] = (await store.threads()).filter((t) => t.recurringId === r.id && !t.archivedAt).sort((a, b) => b.createdAt - a.createdAt);
-  // Asked again, where its Status put it (Repeats, or Done, Backlog or Todo meanwhile): nothing moves it (the user's call, Dec 18).
-  if (task) return say(task.id, r.text);
-  // Only the first ask (nextAt 0) is a person's message; later ones are the app's.
-  const input = { projectId: r.projectId, worktreePath: null, text: r.text, title: r.title, visibility: r.visibility, recurringId: r.id, ...(r.priority && { priority: r.priority }), ...(r.status && { status: r.status }) };
-  const threadId = await createThread(input, { automatic: r.nextAt !== 0, hasCustomTitle });
+/**
+ * A bot's schedule, due: a new session of the bot's, sent the schedule's message, with the bot's own settings; in a new worktree
+ * off the project's default branch, whatever its checkout is on. Kept on this computer: the team's cloud has no bots yet, so a
+ * teammate would see it as its maker's.
+ */
+export async function runBot(bot: Bot, trigger: ScheduleTrigger): Promise<void> {
+  const project = await liveProject(bot.projectId);
+  const baseBranch = project?.path ? await branchFor(project.path, project.mergeInto) : null;
+  const place = { projectId: bot.projectId, worktreePath: null, worktreeName: bot.name, ...(baseBranch && { baseBranch }) };
+  const said = { title: runName(Date.now()), text: trigger.message.trim() || SCHEDULED };
+  const threadId = await createThread({ ...place, ...said, ...settingsOf(bot), botId: bot.id, visibility: "private" }, { automatic: true, hasCustomTitle: false });
   replyTo(threadId);
   stateChanged();
+}
+
+/** A bot made with no name (New bot), once what it does is written: named by the model from that, as a session is from what it's asked. */
+async function nameBot(id: string): Promise<void> {
+  const bot = await bots.botOf(id);
+  if (!bot || !isUnnamed(bot.name) || barelyWritten(bot.instructions)) return;
+  const name = await nameTask(bot.instructions, true);
+  if (name && (await bots.renameIf(id, bot.name, name).catch(() => false))) stateChanged();
 }
 
 /** Prepare the local chat without waiting for a team sync or a network connection. */
@@ -353,7 +366,7 @@ export const threadHandlers = {
   // Its Status, any to any: one not started moved to In progress is started besides, as a message sent to it starts it.
   setStatus: async (threadId, status) => {
     const thread = await store.need(threadId);
-    // As in the picker, Repeats is In progress. Read it before starting an unassigned task clears its Backlog flag.
+    // Read before starting an unassigned task clears its Backlog flag.
     const from = boardGroupOf(thread.unassigned ? "unassigned" : "ready", thread);
     const state = status === "in_progress" && thread.unassigned
       ? await start(threadId, status)
@@ -425,7 +438,7 @@ export const threadHandlers = {
       await store.deleteThread(id);
     }
     await dropUnusedBranch(thread);
-    return stated(recurring.stopRepeating([thread]));
+    return loadState();
   }),
   // A task's Main agent closed (its tab's ×): the agent picked takes its place, its conversation the task's own chat's
   // now (its settings too: an agent from before each had its own, its model alone; a coding agent's session only if it worked in the same folder), its own chat deleted, its
@@ -457,30 +470,11 @@ export const threadHandlers = {
     }
     return loadState();
   },
-  // Made, its task made too: which it is, so it opens as any task does.
-  addRecurring: async (input) => {
-    const id = await recurring.add(input);
-    return { state: await loadState(), threadId: (await store.threads()).find((t) => t.recurringId === id)?.id ?? null };
+  addBot: async (input) => {
+    const { id } = await bots.add(input);
+    return { state: await loadState(), botId: id };
   },
-  deleteRecurring: (id) => stated(recurring.remove(id)),
-  setRecurringSchedule: (id, schedule) => stated(recurring.setSchedule(id, schedule)),
-  // Any task made to repeat: what it was asked (its first message, its number off), again at its schedule's next time; one
-  // repeating already (its recurring task still there), its schedule changed.
-  repeatTask: async (threadId, schedule) => {
-    const thread = await store.need(threadId);
-    const known = thread.recurringId && (await recurring.list()).find((r) => r.id === thread.recurringId);
-    if (known) return stated(recurring.setSchedule(known.id, schedule));
-    const first = thread.messages.find((m) => m.role === "user")?.text.replace(/^\[(?:text )?\d+\] ?/, "").trim();
-    const id = await recurring.repeat({
-      projectId: thread.projectId ?? NO_PROJECT,
-      title: thread.title,
-      text: first || thread.title,
-      ...schedule,
-      visibility: thread.visibility ?? "shared",
-      ...(thread.priority && { priority: thread.priority }),
-    });
-    return change(threadId, (t) => {
-      t.recurringId = id;
-    });
-  },
+  changeBot: (id, change) => stated(bots.change(id, change)),
+  nameBot,
+  removeBot: (id) => stated(bots.remove(id)),
 } satisfies Partial<Handlers>;

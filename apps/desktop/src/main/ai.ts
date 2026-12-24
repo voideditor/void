@@ -154,7 +154,7 @@ export async function quickAsk(system: string, prompt: string, ms: number, task?
   return (await streamText({ model: await languageModel(option, efforts[option.id] ?? null, false), system, prompt, abortSignal: signal, ...bounds }).text).trim() || null;
 }
 
-/** A short name for a task by what it asks (a review bot's, `bot`, by what it checks): the default model's; null with none, or no answer in time. */
+/** A short name for a task by what it asks (a bot's, `bot`, by what it does): the default model's; null with none, or no answer in time. */
 export async function nameTask(text: string, bot = false): Promise<string | null> {
   const asked = await quickAsk(bot ? BOT_NAMING : NAMING, text.slice(0, 4000), 60_000).catch(() => null);
   const line = asked?.split("\n").map((l) => l.trim()).find(Boolean) ?? "";

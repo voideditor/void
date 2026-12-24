@@ -28,11 +28,11 @@ export { modelChoices } from "./models";
 const OS_NAMES: Partial<Record<NodeJS.Platform, string>> = { darwin: "macOS", win32: "Windows", linux: "Linux" };
 const WINDOWS = process.platform === "win32";
 /**
- * What names a review bot, by what it checks (the user's call, Dec 18): a word or two, in sentence case (the user's call,
+ * What names a bot, by what it does (the user's call, Dec 18): a word or two, in sentence case (the user's call,
  * Dec 19: "bot names should be 1 or 2 words like UI check; no All Cap Titles, it should be Sentence caps").
  */
 export const BOT_NAMING =
-  "You name a review bot on a software project by what it checks. Reply with only its name: one or two plain words, in sentence case (only its first word capitalized, unless a word is always written so, as UI or GitHub are), as UI check or Code quality are. No quotes, no period at its end.";
+  "You name a bot on a software project by what it does. Reply with only its name: one or two plain words, in sentence case (only its first word capitalized, unless a word is always written so, as UI or GitHub are), as Bug triage or UI check are. No quotes, no period at its end.";
 
 /**
  * Everything a reply can use (docs/design.md, Agents): a background agent's all but starting agents and talking to the user
@@ -119,6 +119,7 @@ export function systemPrompt(ctx: PromptContext): string {
     ...(ctx.team ? teamLines(ctx.team) : []),
     // Its group, late with what else changes between replies: a change is a new system prompt (its conversation's cache too).
     ...groupLines(ctx.group),
+    ...botLines(ctx.bot),
     CHAT_MESSAGES,
     ...memoryLines(ctx),
     ...skillLines(ctx),
@@ -162,6 +163,16 @@ function workLines(ctx: PromptContext): string[] {
     ]),
     "When your work has something the user can look at (a page or screen you changed, a design, a report), start a preview of it with start_preview, check it in its tab, and put its link in what you tell them.",
     "For work with several steps, keep a checklist with todo_write if available.",
+  ];
+}
+
+/** A bot's session's: who it is, and what it's there to do. */
+function botLines(bot: PromptContext["bot"]): string[] {
+  if (!bot) return [];
+  return [
+    `You are ${JSON.stringify(bot.name)}, a bot the user keeps on this project. Something triggers you, each time in a new session like this one, so no one may be watching as you work. When you need an answer or permission, ask as you always would: the user sees it on your card. End by saying in a few lines what you did and what's left for a person.`,
+    "Your instructions, from the user:",
+    `<bot_instructions>\n${bot.instructions || "None yet: do what this session's first message asks."}\n</bot_instructions>`,
   ];
 }
 

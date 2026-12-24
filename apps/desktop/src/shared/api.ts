@@ -1,7 +1,8 @@
 import type { FileUIPart, UIMessageChunk } from "ai";
+import type { BotChange, NewBot } from "./bots";
 import type { SettingsChange } from "./chatSettings";
 import type { DictationUpdate } from "./dictation";
-import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMessages, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, SignInWay, ProjectSkill, SkillDraft, SortableKind, Suggestion, TeamMember, Theme, Thread, ThreadInfo, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
+import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMessages, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, RegistryPage, RemoteChat, RequestAnswer, SearchEngine, SetupState, SignInWay, ProjectSkill, SkillDraft, SortableKind, Suggestion, TeamMember, Theme, Thread, ThreadInfo, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
 import type { ChatHit } from "./chatSearch";
 import type { ComposerDraft } from "./composerDrafts";
 import type { Found } from "./find";
@@ -81,16 +82,14 @@ export interface Api {
   setUnseen: (threadIds: string[]) => Promise<AppState>;
   /** Where tasks are on their boards, as they were dragged (by a chat's id, or a shared task's): theirs here, and the team's in the cloud. */
   setTaskRanks: (ranks: { id: string; rank: string }[]) => Promise<AppState>;
-  /** Made now and again on its schedule: its task, made now, too. */
-  addRecurring: (recurring: Omit<Recurring, "id" | "nextAt">) => Promise<{ state: AppState; threadId: string | null }>;
-  deleteRecurring: (id: string) => Promise<AppState>;
-  /** When a recurring task's asked again, changed from Repeats: next as its new schedule has it, from now. */
-  setRecurringSchedule: (id: string, schedule: Schedule) => Promise<AppState>;
-  /**
-   * Any task made to repeat (its row's Repeats): its words asked again on `schedule`, from its next time on (not now: it's
-   * run), in Recurring; one that repeats already, its schedule changed.
-   */
-  repeatTask: (threadId: string, schedule: Schedule) => Promise<AppState>;
+  /** A bot (docs/design.md, Bots), or a PR reviewer: its id. */
+  addBot: (bot: NewBot) => Promise<{ state: AppState; botId: string }>;
+  /** What's changed on its page: its name, instructions, triggers or settings. */
+  changeBot: (id: string, change: BotChange) => Promise<AppState>;
+  /** One still called New bot, its instructions left: named by the model from them, once there's enough. */
+  nameBot: (id: string) => Promise<void>;
+  /** Its sessions stay, as its maker's. */
+  removeBot: (id: string) => Promise<AppState>;
   /** A new agent for the task at `task` (its worktree): a plain chat there; `id`, the page's for it, which shows it at once. */
   createAgent: (task: string, id?: string) => Promise<{ state: AppState; threadId: string }>;
   /** A side chat beside the chat `beside` (docs/design.md, A side chat): a plain chat in its worktree; `id`, the page's, which shows it at once. */

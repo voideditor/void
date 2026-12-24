@@ -17,7 +17,6 @@ import { archivedFrom, archiveFolder, deleteWorktree, failing, git, listWorktree
 import { createProjectRepo, pullRequest, repoName, repoPullRequests } from "./github";
 import { appWindow, type Handlers } from "./ipc";
 import { arrange, inPlaces, serialized, sharePending } from "./layout";
-import { stopRepeating } from "./recurring";
 import { editLayout, loadState, oneLine, ownWorktrees, projectOf, shownWorktrees, stated, statusWorktrees, stopChat } from "./state";
 import { branchCommits, defaultBranchOf, intoBranches, isCommit, originBranches, projectStatus, reviewDiff } from "./status";
 import type { Layout, StoredProject } from "./store";
@@ -123,7 +122,6 @@ const deleteOne = sharePending(async (projectId: string, where: string): Promise
 async function forget(where: string, worktree: Worktree | undefined, chats: ThreadHead[]): Promise<void> {
   for (const t of chats) stopChat(t.id);
   await Promise.all(chats.map((t) => store.deleteThread(t.id)));
-  await stopRepeating(chats);
   await editLayout((layout) => {
     // One whose folder was in .archived was marked archived at the path it went back to.
     const home = worktree ? archivedFrom(worktree.path) : null;

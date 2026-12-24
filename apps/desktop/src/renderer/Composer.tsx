@@ -64,7 +64,6 @@ export interface ComposerProps {
   head?: ReactNode;
   props?: ReactNode;
   beside?: ReactNode;
-  kindPicker?: ReactNode;
   /** Under the box, at its left (pickers) and at its right (the model's). */
   children?: ReactNode;
   trailing: ReactNode;
@@ -220,7 +219,6 @@ export function Composer(composer: ComposerProps) {
         {props && <div className="composer-props">{props}</div>}
         <div className="composer-actions">
           {beside}
-          {composer.kindPicker}
           {voice.button}
           <SendButton ready={ready} busy={busy} onStop={empty ? onStop : undefined} onResume={empty ? composer.onResume : undefined} />
         </div>

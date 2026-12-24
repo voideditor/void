@@ -3,6 +3,7 @@ import type { Tool, ToolSet } from "ai";
 import type { Stats } from "node:fs";
 import { lstat, readlink, realpath } from "node:fs/promises";
 import path from "node:path";
+import type { Bot } from "../../shared/bots";
 import type { Label } from "../../shared/labels";
 import { SAID_NO } from "../../shared/saidNo";
 import type { EnvRequest, KeyScope, MemoryScope, MessagePermission, OutsideUse, PluginRequest, QuestionRequest, RequestAnswer } from "../../shared/types";
@@ -22,6 +23,8 @@ export interface PromptContext {
   skills?: SkillsPrompt | null;
   /** The group the user put its task in (agent/groups.ts), its agents' theirs: the system prompt says which. None, null. */
   group?: Label | null;
+  /** The bot whose session it is (docs/design.md, Bots). None, null. */
+  bot?: Pick<Bot, "name" | "instructions"> | null;
 }
 
 /** A project's skills for a reply: the project (read_skill reads them from its team's server, or this Mac) and their list. */

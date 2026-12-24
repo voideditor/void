@@ -9,28 +9,22 @@ import { scrollQuietly, stopFollowing } from "./scroll";
 export function returnToBoard(view: View, task: string | undefined, open: () => void) {
   returnedAt = performance.now();
   if (view.kind === "remote") return revealOnBoard(view.taskId, open);
+  if (view.kind === "bot") return revealOnBoard(view.botId, open);
+  if (view.kind === "person") return revealOnBoard(view.personId, open);
   return task ? revealOnBoard(task, open) : open();
 }
 
-/**
- * How long a moved row's watched for its new place (the change made at once, then as it's saved), and how long it flashes:
- * slowly, its blue held a moment, then fading over the rest.
- */
+/** How long a row gone to is looked for, and how long it flashes: slowly, its blue held a moment, then fading over the rest. */
 const WATCH = 2000;
 const FLASH = 3200;
 
-/**
- * A task's row as it's drawn on a board in sight, and the group it's in; null while it isn't (its board kept, hidden, while
- * another page shows).
- */
-function rowOf(key: string): { el: HTMLElement; group: string | null } | null {
-  const matches = document.querySelectorAll<HTMLElement>(`.kanban-scroll .task-row[data-key="${CSS.escape(key)}"]`);
-  const el = [...matches].find((row) => row.getClientRects().length > 0);
-  if (!el) return null;
-  return { el, group: el.closest<HTMLElement>("[data-group]")?.dataset.group ?? null };
+/** A session's row, a bot's or a person's card's head, as it's drawn on a board in sight; null while it isn't. */
+function rowOf(key: string): HTMLElement | null {
+  const matches = document.querySelectorAll<HTMLElement>(`.kanban-scroll :is(.task-row, .bot-row, .card-head)[data-key="${CSS.escape(key)}"]`);
+  return [...matches].find((row) => row.getClientRects().length > 0) ?? null;
 }
 
-/** When each row last flashed: one seen to move twice at once (two changes' watches) flashes once. */
+/** When each row last flashed: one gone to twice at once flashes once. */
 const flashedAt = new WeakMap<HTMLElement, number>();
 
 /**
@@ -51,28 +45,6 @@ export function flash(el: HTMLElement): Animation | null {
     ],
     { duration: FLASH, easing: "ease-out", pseudoElement: "::before" },
   );
-}
-
-/**
- * A task moved into another group by what was picked for it (its Status; Repeats' Never, its schedule ended: docs/design.md,
- * Moved rows): call before the change. Once its row's drawn in a group other than the one it was in (the change made at
- * once, then as it's saved), it flashes there, once, and the view goes to it; however far it went (Done's only row to the
- * top of In progress: the user's call, Dec 19, "when moving something from done to inprogress why doesnt it show blue
- * fade"). Nothing else flashes (the user's call, Dec 19: "if i change the priority and drag it it flashes blue ...
- * simplify/fix this logic dramatically"): not a row dragged (only ever along its own group), nor a priority picked (it never
- * moves a row: nothing's watched), nor a board come back to, its row only drawn now (Dec 17: "the row acts like it was
- * moved"), nor one not drawn on a board in sight as it changed.
- */
-export function watchMove(key: string): void {
-  const from = rowOf(key);
-  if (!from) return;
-  const until = performance.now() + WATCH;
-  const look = () => {
-    const now = rowOf(key);
-    if (now && now.group !== from.group) return void flash(now.el);
-    if (performance.now() < until) requestAnimationFrame(look);
-  };
-  requestAnimationFrame(look);
 }
 
 /**
@@ -163,7 +135,7 @@ export function revealOnBoard(key: string, open: () => void): void {
     if (revealing !== key) return;
     const row = rowOf(key);
     if (!row && performance.now() < until) return void requestAnimationFrame(look);
-    const lit = row && flash(row.el);
+    const lit = row && flash(row);
     if (lit) {
       revealed?.cancel();
       revealed = lit;

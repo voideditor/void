@@ -185,7 +185,7 @@ async function agentReply({ agent, found, tools, write, keepPartial, steers, ...
   /** One of its own calls ended; or, its turn stopped, left to end as every call going then does, saying who stopped it (replies.ts endedAsStopped). */
   const ended = ({ id, output, error }: Extract<AgentEvent, { type: "tool-end" }>) => {
     if (!own.delete(id) || turn.signal.aborted) return;
-    write(error ? { type: "tool-output-error", toolCallId: id, errorText: output || "Failed.", dynamic: true } : { type: "tool-output-available", toolCallId: id, output, dynamic: true });
+    write(error ? { type: "tool-output-error", toolCallId: id, errorText: (typeof output === "string" && output) || "Failed.", dynamic: true } : { type: "tool-output-available", toolCallId: id, output, dynamic: true });
   };
   const emit = (event: AgentEvent) => {
     // A stopped turn says no more, whatever its agent: a line it streams as it winds down (on a call the stop ended, say) isn't

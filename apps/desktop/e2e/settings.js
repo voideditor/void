@@ -430,14 +430,14 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await field.waitFor({ timeout: 5000 });
   const prompt = await field.inputValue();
   check(
-    prompt.includes("You are a coding agent in Void") && prompt.includes("You work in the git worktree at <worktree> (<branch>).") && prompt.trimEnd().endsWith("Be concise."),
+    prompt.includes("You're a coding agent in Void") && prompt.includes("Yours is at <worktree> (<branch>).") && prompt.trimEnd().endsWith("If you find nothing, don't mention it."),
     "Internal prompts has the System prompt: the app's own part, its worktree as placeholders",
     prompt.slice(0, 300),
   );
   // Check for overlap in it, in a team or not (the user's call, Dec 19: "check for overlap should just go in the system
   // prompt always, dont multiplex if user is in a team or not"), its project a placeholder; no team's part out of one.
   check(
-    prompt.includes("check that no teammate is already on it: list_chats with who others, kind task and project <project>") && !prompt.includes("read them with the user's own"),
+    prompt.includes('check that no teammate is already on it. Use list_chats with who "others", kind "task" and project "<project>"') && !prompt.includes("The user is in a team on Void"),
     "and Check for overlap, out of a team all the same (no team's part)",
     prompt.slice(-900),
   );

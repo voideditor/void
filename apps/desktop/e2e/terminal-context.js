@@ -240,7 +240,7 @@ async function launch(shell) {
   const sent = await reply.innerText();
   check(sent.includes(`user: [terminal] Ran ${FAILS}`.slice(0, 66)) && sent.includes("user: [terminal] Ran echo mock-run-button"), "the next reply's prompt has them", sent.slice(0, 1500));
   reply = await ask("/system");
-  check((await reply.innerText()).includes("the app automatically resumes your turn when the command finishes"), "the system prompt says when the agent resumes");
+  check((await reply.innerText()).includes("with its exit code and output, and you can carry on from there"), "the system prompt says what it gets when the command ends");
 
   check(errors.length === 0, "no errors or warnings", errors);
   await app.close();

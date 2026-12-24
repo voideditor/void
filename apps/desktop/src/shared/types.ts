@@ -9,7 +9,7 @@ import type { WorkItem } from "./work";
 import type { EnvRequest, KeyScope } from "./keys";
 export { canShareKey, type EnvRequest, type KeyScope, type TeamKeyInfo } from "./keys";
 import type { MergeProposal, QuestionRequest, SessionProposal } from "./questions";
-export { answersTaken, isActionQuestion, type MergeProposal, type Question, type QuestionRequest, type SessionProposal } from "./questions";
+export { answersTaken, type MergeProposal, type Question, type QuestionRequest, type SessionProposal } from "./questions";
 import type { TurnEdits } from "./turnEdits";
 import type { ChatMessages, ThreadInfo } from "./threadInfo";
 

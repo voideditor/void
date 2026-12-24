@@ -127,7 +127,7 @@ const saved = (id) => threads().find((t) => t.id === id);
   // ---- preview guidance doesn't require delegating the work
   let { reply } = await ask("/system");
   check(!reply.text.includes("start them wherever you can") && reply.text.includes("start_preview"), "the Main agent can share a preview without delegating first");
-  check(reply.text.includes("When your work has something the user can look at") && !reply.text.includes("You're one of a task's agents"), "any agent starts a preview of what there is to see; the Main agent isn't told it's a branch's agent");
+  check(reply.text.includes("When there's something to look at") && !reply.text.includes("You're one of a task's agents"), "any agent starts a preview of what there is to see; the Main agent isn't told it's a branch's agent");
 
   // ---- a page of its own: kept in the app's folder, served over http (a file:// page could read any file), opened beside the chat
   const titleOf = (tab) => page.evaluate((tab) => window.api.browserState(tab).then((s) => s.title), tab);

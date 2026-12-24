@@ -89,9 +89,10 @@ function newPage(id: string): Pick<Tab, "view" | "cdp"> {
       shown = null;
     });
   }
-  // Sandboxed, with its own cookies, shared by every tab: nothing of the app is exposed to it. It keeps drawing while hidden, so
-  // the agent can still use it.
-  const view = new WebContentsView({ webPreferences: { sandbox: true, contextIsolation: true, partition: PARTITION, backgroundThrottling: false } });
+  // Sandboxed, with its own cookies, shared by every tab: nothing of the app is exposed to it (its preload only keeps it from
+  // moving the window). It keeps drawing while hidden, so the agent can still use it.
+  const preload = path.join(__dirname, "..", "preload", "browser.js");
+  const view = new WebContentsView({ webPreferences: { preload, sandbox: true, contextIsolation: true, partition: PARTITION, backgroundThrottling: false } });
   view.setBounds({ x: 0, y: 0, ...size });
   view.setVisible(false);
   win.contentView.addChildView(view);

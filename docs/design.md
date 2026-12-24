@@ -645,7 +645,7 @@ whole pixel, so whatever follows the tabs (a task's +) sits on whole pixels, wha
 Every list's rows are these, as the sidebar's (`.row`) and a menu's are: 28 tall (`.large` 32),
 `--radius-sm`, its words 8 in, an icon (14, `--muted`) 8 before them, a detail after them (`.list-detail`, `--text-sm`
 in `--muted`), when at its right end (`.list-time`, `--text-sm` in `--faint`), buttons at its right (`.icon-button.small`). `--hover` when pointed at, unless it's disabled (it has
-nothing to open); `--selected` when it's the one shown. Rows in a list are 2 apart. The sidebar's rows touch instead: each
+nothing to open); `--selected` when it's the one shown, pointed at or not. Rows in a list are 2 apart. The sidebar's rows touch instead: each
 6 taller (34), its background 3 in from its top and bottom, so they seem 6 apart with no space between them that's no row's.
 
 ### Hover buttons — `.row-buttons`, `.row-button`

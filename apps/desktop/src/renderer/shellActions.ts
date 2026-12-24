@@ -24,6 +24,7 @@ import { focusSideChat, newSideChat } from "./SideChats";
 import { chooseBrowser, closedSide, closeFile, closeSide, openBrowser, openFile, openSide, showKey, tabsOf, withPanes, type Panes, type SideTab } from "./sideTabs";
 import { boardTarget, type Target } from "./target";
 import { report, showError } from "./ui/ErrorPopups";
+import { userAt } from "./userAt";
 
 declare global {
   interface WindowEventMap {
@@ -321,8 +322,12 @@ function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
       );
     },
     openAttachment: (file: FileUIPart) => s.openBeside((p) => openFile(p, attachmentKey(file), null)),
-    /** What a chat's agent opens beside it, in its own column (a side chat's, its chat's), wherever the user is when it does. */
-    openBesideChat: (threadId: string, change: (panes: Panes) => Panes) => s.openBeside(change, s.state.threads.find((t) => t.id === threadId)?.sideOf ?? threadId),
+    /** A tab opened beside a chat, in its own column (a side chat's, its chat's): by the user; or by its agent, wherever the user is, who stays there. */
+    openBesideChat: (threadId: string, change: (panes: Panes) => Panes, by: "user" | "agent" = "user") => {
+      const key = s.state.threads.find((t) => t.id === threadId)?.sideOf ?? threadId;
+      if (by === "user") s.openBeside(change, key);
+      else s.updatePanes(change, key, true);
+    },
     /** Another agent's chat, continued: its board's box shown, the chat attached to its draft. */
     continueChat: (file: FileUIPart) => {
       if (s.view.kind !== "agent" || !s.at) return;
@@ -334,23 +339,22 @@ function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
   };
 }
 
-/** Where the user last clicked or moved the focus: the column beside the chat, or anywhere else. ⌘W closes a tab there. */
-let lastArea: "side" | "main" = "main";
-const noteArea = (event: Event) => {
-  lastArea = event.target instanceof Element && event.target.closest('[data-pane="side"]') ? "side" : "main";
-};
-
 /**
- * The column's tab in front where the user is (docs/design.md, The side column): split, the one shown in the half with the
- * focus (a browser tab's page having it, the half showing a page); else, or with the focus elsewhere, the top half's.
+ * The column's tab in front where the user is (userAt.ts; docs/design.md, The side column): split, the one shown in their half
+ * (a browser tab's page having the focus, the half showing a page); else, or with them elsewhere, the top half's.
  */
 function frontTab(s: Shell, inBrowser: boolean): SideTab | undefined {
   const { low } = s.panes;
   const shownIn = (half: { side: SideTab[]; shown: string | null }) => half.side.find((t) => t.key === half.shown);
-  const focused = document.activeElement?.closest<HTMLElement>('[data-pane="side"] [data-place]')?.dataset.place;
-  const below = low && (inBrowser ? shownIn(low)?.kind === "browser" && shownIn(s.panes)?.kind !== "browser" : focused === "low");
+  const below = low && (inBrowser ? shownIn(low)?.kind === "browser" && shownIn(s.panes)?.kind !== "browser" : userAt() === "low");
   return shownIn(below ? low : s.panes);
 }
+
+/** The tab beside the chat ⌘W and ⌘\ close: the one in front where the user is, if that's in the column (or a browser tab's page). */
+const tabToClose = (s: Shell, inBrowser: boolean) => ((inBrowser || userAt()) && s.sideShown ? frontTab(s, inBrowser) : undefined);
+
+/** Settings or a dialog is over the page (each put straight in <body>): nothing under it closes. */
+const covered = () => !!document.querySelector('body > :is([role="dialog"], [role="alertdialog"])');
 
 function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> {
   return {
@@ -371,23 +375,21 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
     "find-previous": (inBrowser) => findCommand("find-previous", inBrowser),
     // ⌘K: the chats' search, or shut again.
     "search-chats": () => s.setSearching((open) => !open),
-    // The column beside the chat, when it has the focus (a browser tab's page has it outside this page).
+    // The column beside the chat's tab in front, when the user's there.
     "close-pane": (inBrowser) => {
-      const pane = inBrowser ? "side" : document.activeElement?.closest<HTMLElement>("[data-pane]")?.dataset.pane;
-      const front = frontTab(s, inBrowser);
-      if (pane === "side" && s.sideShown && front) s.closeSideTab(front.key);
+      const front = tabToClose(s, inBrowser);
+      if (front && !covered()) s.closeSideTab(front.key);
     },
-    // The tab in front where the user is: beside the chat, its tab (in Files, the file in front); over a task, the tab
-    // shown, as its × does (asking first: an agent and its branch, or the Main agent, go); elsewhere (or on a tab with
-    // no ×) a page goes back, as its Back does.
+    // The tab in front where the user is: beside the chat, its tab (in Files, the file in front), or beside a bot's page, its
+    // Transcript; over a task, the tab shown, as its × does (asking first: an agent and its branch, or the Main agent, go);
+    // elsewhere (or on a tab with no ×) a page goes back, as its Back does.
     "close-tab": (inBrowser) => {
-      const front = frontTab(s, inBrowser);
-      if ((inBrowser || lastArea === "side") && s.sideShown && front) {
-        if (front.kind === "files" && front.active) void closeFileTab(front.active, s.confirm, (file) => s.updatePanes((p) => closeFile(p, file)));
-        else s.closeSideTab(front.key);
-        return;
-      }
-      const shownTab = document.querySelector<HTMLButtonElement>(".main-header .main-tab-item.selected .main-tab-close");
+      if (covered()) return;
+      const front = tabToClose(s, inBrowser);
+      if (front?.kind === "files" && front.active) return void closeFileTab(front.active, s.confirm, (file) => s.updatePanes((p) => closeFile(p, file)));
+      if (front) return s.closeSideTab(front.key);
+      const beside = userAt() && document.querySelector<HTMLButtonElement>(".bot-transcript .side-tab-close");
+      const shownTab = beside || document.querySelector<HTMLButtonElement>(".main-header .main-tab-item.selected .main-tab-close");
       if (shownTab) shownTab.click();
       else s.goBack();
     },
@@ -440,7 +442,7 @@ export function useShellActions(s: Shell) {
       if (tabsOf(s.panes).some((t) => t.key === key && t.kind === "chat")) focusSideChat();
     },
     /** The column shown changed; or the one `key` (a tab kept drawn's, which may be shown elsewhere by the time it's changed). */
-    update: (change: (panes: Panes) => Panes, key?: string) => s.updatePanes(change, key),
+    update: (change: (panes: Panes) => Panes, key?: string) => s.updatePanes(s.byUser(change, key), key),
     close: s.closeSideTab,
     /** The new tab `key` a browser tab, its page made first, for the tab shown now, wherever the user is by then. */
     openBrowser: (key: string) => {
@@ -461,8 +463,8 @@ export function useShellActions(s: Shell) {
       on("ai:changed", () => void queryClient.invalidateQueries({ queryKey: aiSettingsKey })),
       on("worktree:changed", (worktree) => refreshWorktree(queryClient, worktree)),
       on("browser:state", (id, browser) => queryClient.setQueryData(["browser", id], browser)),
-      on("panel:show", (_panel, threadId) => actions.openBesideChat(threadId, (p) => openSide(p, "terminal"))),
-      on("browser:opened", (threadId, id) => actions.openBesideChat(threadId, (p) => openBrowser(p, id))),
+      on("panel:show", (_panel, threadId) => actions.openBesideChat(threadId, (p) => openSide(p, "terminal"), "agent")),
+      on("browser:opened", (threadId, id, by) => actions.openBesideChat(threadId, (p) => openBrowser(p, id), by)),
       on("browser:closed", (id) => actions.closeBrowser(id)),
       on("chat:open", (threadId) => actions.openChat(threadId)),
       on("chat:review", (id) => actions.reviewRequest(id)),
@@ -471,8 +473,6 @@ export function useShellActions(s: Shell) {
       on("settings:open", () => actions.openSettings()),
       on("settings:billing", () => actions.openBilling()),
       on("app:command", (command, inBrowser) => actions.command(command, inBrowser)),
-      listen("pointerdown", noteArea, true),
-      listen("focusin", noteArea, true),
       listen("keydown", typeIntoChat, true),
       // A web link clicked anywhere opens beside the chat; ⌘-clicked (Ctrl, off a Mac), in the system's browser.
       listen("click", (event) => {

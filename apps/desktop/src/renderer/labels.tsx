@@ -1,7 +1,7 @@
 import { Command } from "cmdk";
-import { Check, ChevronLeft, Pencil, Plus, Trash2 } from "lucide-react";
+import { Check, ChevronLeft, Pencil, Plus, StickyNote, Trash2 } from "lucide-react";
 import { Popover } from "radix-ui";
-import { useRef, useState, type KeyboardEvent, type ReactElement, type ReactNode } from "react";
+import { useRef, useState, type KeyboardEvent, type ReactElement } from "react";
 import { LABEL_COLORS, type Label, type LabelColor } from "../shared/labels";
 import type { AppState, ThreadInfo } from "../shared/types";
 import { api } from "./api";
@@ -19,9 +19,13 @@ export const labelsOf = (state: AppState): Label[] => state.labels ?? NO_LABELS;
 /** A session's label, if it has one that's still there. */
 export const labelOf = (state: AppState, chat: Pick<ThreadInfo, "labelId">): Label | undefined => (chat.labelId ? labelsOf(state).find((l) => l.id === chat.labelId) : undefined);
 
-/** A label's color, as a dot (`.label-dot`, tokens.css --label-*): gray, none. */
-export function LabelDot({ color = "gray", hollow = false }: { color?: LabelColor | undefined; hollow?: boolean }) {
-  return <span className="label-dot" data-color={color} data-hollow={hollow || undefined} aria-hidden />;
+/** A sticky note in the group's color, or just its outline for No group. */
+export function LabelNote({ color }: { color?: LabelColor | undefined }) {
+  return (
+    <span className="label-note" data-color={color} aria-hidden>
+      {!color && <StickyNote size={14} />}
+    </span>
+  );
 }
 
 /** The labels as they now are: shown at once, then saved. */
@@ -99,7 +103,7 @@ function NewLabelField({ labels, onMade }: { labels: Label[]; onMade: (label: La
 }
 
 /**
- * A menu's Group › for sessions (`chats`, one or many picked): No group; each group by its dot, the one they all have
+ * A menu's Group › for sessions (`chats`, one or many picked): No group; each group by its note, the one they all have
  * picked; then a field to make one, which they're put under. G opens it, and a group's number (1 to 9, in order) picks
  * it: right-click, G, 1, the first (the user's call, Dec 22).
  */
@@ -112,8 +116,8 @@ export function labelMenu(labels: Label[], chats: ThreadInfo[]): MenuEntry {
     label: "Group",
     key: "g",
     submenu: [
-      { label: "No group", icon: <LabelDot hollow />, checked: none, run: () => setLabel(ids, null) },
-      ...labels.map((l, i): MenuEntry => ({ id: l.id, label: l.name, ...numbered(i), icon: <LabelDot color={l.color} />, checked: all(l.id), run: () => setLabel(ids, l.id) })),
+      { label: "No group", icon: <LabelNote />, checked: none, run: () => setLabel(ids, null) },
+      ...labels.map((l, i): MenuEntry => ({ id: l.id, label: l.name, ...numbered(i), icon: <LabelNote color={l.color} />, checked: all(l.id), run: () => setLabel(ids, l.id) })),
       "separator",
       { id: "new-label", panel: <NewLabelField labels={labels} onMade={(l) => setLabel(ids, l.id)} /> },
     ],
@@ -125,7 +129,8 @@ function Swatches({ color, onPick }: { color: LabelColor; onPick: (color: LabelC
   return (
     <div className="label-swatches" role="radiogroup" aria-label="Color">
       {LABEL_COLORS.map((c) => (
-        <button key={c} type="button" className="label-swatch" role="radio" aria-checked={c === color} aria-label={c} data-color={c} onClick={() => onPick(c)}>
+        <button key={c} type="button" className="label-swatch" role="radio" aria-checked={c === color} aria-label={c} onClick={() => onPick(c)}>
+          <LabelNote color={c} />
           {c === color && <Check size={10} strokeWidth={3} />}
         </button>
       ))}
@@ -195,11 +200,11 @@ function LabelEditor({ label, labels, onBack, onMade, onDelete }: { label: Label
 
 const NEW = "__new__";
 
-/** One of the picker's entries: its dot and name, the one picked by its background, its pencil (`edit`) at its right. */
-function LabelItem({ id, name, dot, picked, onPick, edit }: { id: string; name: string; dot: ReactNode; picked: boolean; onPick: () => void; edit?: (() => void) | undefined }) {
+/** One of the picker's entries: its note and name, the one picked by its background, its pencil (`edit`) at its right. */
+function LabelItem({ id, name, color, picked, onPick, edit }: { id: string; name: string; color?: LabelColor; picked: boolean; onPick: () => void; edit?: (() => void) | undefined }) {
   return (
     <Command.Item value={id} keywords={[name]} className="menu-item label-item" data-checked={picked || undefined} onSelect={onPick}>
-      {dot}
+      <LabelNote color={color} />
       <span className="label">{name}</span>
       {edit && (
         <button
@@ -238,9 +243,9 @@ function LabelList({ labels, value, query, onQuery, onPick, onEdit, onNew }: {
     <Command className="command" label="Groups" defaultValue={value ?? "none"} filter={(_, search, keywords) => (keywords?.[0]?.toLowerCase().includes(search.trim().toLowerCase()) ? 1 : 0)}>
       <Command.Input className="command-input" placeholder="Search groups…" value={query} onValueChange={onQuery} />
       <Command.List className="command-list label-list">
-        <LabelItem id="none" name="No group" dot={<LabelDot hollow />} picked={value === null} onPick={() => onPick(null)} />
+        <LabelItem id="none" name="No group" picked={value === null} onPick={() => onPick(null)} />
         {labels.map((l) => (
-          <LabelItem key={l.id} id={l.id} name={l.name} dot={<LabelDot color={l.color} />} picked={value === l.id} onPick={() => onPick(l.id)} edit={() => onEdit(l.id)} />
+          <LabelItem key={l.id} id={l.id} name={l.name} color={l.color} picked={value === l.id} onPick={() => onPick(l.id)} edit={() => onEdit(l.id)} />
         ))}
         <Command.Separator className="menu-separator" alwaysRender />
         {typed && !exists ? (
@@ -261,8 +266,7 @@ function LabelList({ labels, value, query, onQuery, onPick, onEdit, onNew }: {
 
 /**
  * A group picker, opened from `trigger`: its groups to search, pick, make (New group…, or what's searched if none's called
- * that) or edit (each one's pencil: its name, its color, and its ⋯'s Delete group). The board's box's (its dot, where the
- * expander was) and a board row's (its group's dot).
+ * that) or edit (each one's pencil: its name, its color, and its ⋯'s Delete group). Opens from a board row's sticky note.
  */
 export function LabelPicker({ labels, value, onChange, trigger, side = "top", align = "start" }: {
   labels: Label[];

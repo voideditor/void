@@ -1,7 +1,8 @@
 // A project's board (docs/design.md, The board; Task row; State dot): its groups in order, Sessions newest written to
 // first; a task's state at its row's left (no Run; its dot alone: blue till it's seen), its history (See history: a
 // menu, newest first; opened beside its chat), its uncommitted lines; written to once its pull request merged, a task goes
-// on on a new branch off the default branch, its earlier one's pull request still its; a task opened, nothing beside it
+// on on a new branch off the default branch, its earlier one's pull request still its; one its agent merges, Merged in the
+// sidebar in seconds; a task opened, nothing beside it
 // till its Changes is opened, and nothing over its input box (what ships its work is its Main agent's); and Bots, its PR
 // reviewers, there with none too, its + making one from an example, its page opened (bot-page.js has the rest of it),
 // then a bot there, in a task's columns: shared, who made it; clicked, its page. And the app's dark until a theme's picked.
@@ -87,6 +88,8 @@ if (args[0] === "pr" && args[1] === "list") process.stdout.write(prs);
 // A pull request's page: it as listed, nothing said on it, no diff, no comments on its lines.
 else if (args[0] === "pr" && args[1] === "view") process.stdout.write(JSON.stringify({ ...JSON.parse(prs).find((pr) => String(pr.number) === args[2]), body: "", baseRefName: "main", additions: 1, deletions: 0, comments: [], reviews: [] }));
 else if ((args[0] === "pr" && args[1] === "diff") || args[0] === "api") process.stdout.write("");
+// Merged, after its pushes: listed so from then on.
+else if (args[0] === "pr" && args[1] === "merge") require("fs").writeFileSync(${JSON.stringify(path.join(WORK, "gh.json"))}, JSON.stringify(JSON.parse(prs).map((pr) => (String(pr.number) === args[2] ? { ...pr, state: "MERGED", mergedAt: ${JSON.stringify(new Date((pushedAt + 60) * 1000).toISOString())} } : pr))));
 else if (args[0] === "auth" && args[1] === "token") process.stdout.write("gho_standin\\n");
 else { process.stderr.write("not faked\\n"); process.exit(1); }
 `,
@@ -222,9 +225,9 @@ const reviewers = () => {
   // ---- A push after opening a PR wins until a newer event, such as a merge, takes its place.
   const prs = { totals: await prsOf("Fix the totals"), login: await prsOf("Ship the login"), receipt: await prsOf("Add the receipt"), hand: await row("Fix the totals").locator(".row-pr").evaluate((b) => getComputedStyle(b).cursor) };
   check(
-    prs.totals.label === "See history" && prs.totals.words === "" && prs.totals.icon?.includes("lucide-push") &&
+    prs.totals.label === "See history" && prs.totals.words === "" && prs.totals.icon?.includes("lucide-git-commit-horizontal") &&
       prs.login.label === "See history" && prs.login.words === "" && /\bmerged\b/.test(prs.login.icon ?? "") && prs.receipt.label === null && prs.hand === "pointer",
-    "history shows a push's icon (no arrow) for a push after a PR opens, and a merge icon for a subsequent merge",
+    "history shows the horizontal commit icon for a push after a PR opens, and a merge icon for a subsequent merge",
     prs,
   );
   const slots = await page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => {
@@ -379,7 +382,8 @@ const reviewers = () => {
   // Its Changes opened: its column's button, then Changes in its new tab.
   await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.locator(".side-new-option", { hasText: "Changes" }).click();
-  const totals = await page.locator(".side .review-totals").innerText({ timeout: 10000 }).catch(() => null);
+  // Its totals are drawn empty till the changes are read (ChangesBar): waited for.
+  const totals = await until(() => page.locator(".side .review-totals").innerText({ timeout: 5000 }).catch(() => null), 10000);
   const opened = { front: (await column()).front, totals: totals?.replace(/\s+/g, " ") };
   check(same(opened, { front: "Changes", totals: "+3 −0" }), "Changes has only the Main agent's uncommitted lines, not its commit or Agent 1's lines", opened);
   const agentTab = page.locator(".main-tab-item", { hasText: "Agent 1" });
@@ -567,6 +571,27 @@ const reviewers = () => {
   await page.locator(".bot-row").click();
   const botOpened = await until(async () => (await page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null)) === "Bot: Tests", 5000);
   check(!!botOpened && (await page.locator(".page.project-settings").count()) === 0, "a bot clicked: its page, not its project's settings");
+
+  // ---- a task's agent merges its pull request, its reply going on: its row in the sidebar, Pushed till then, says so in
+  // seconds, not once GitHub's list, read just before, is a minute old
+  const totalsChat = TASKS[1].id;
+  const flag = (name) => path.join(WORK, `${name}.flag`);
+  const held = (name) => `until [ -e '${flag(name)}' ]; do sleep 0.1; done`;
+  const totalsReplying = () => page.evaluate(async (id) => (await window.api.getState()).replying.includes(id), totalsChat);
+  await page.evaluate((id) => window.api.setChatSettings(id, { autoApprove: true }), totalsChat);
+  await session.locator(".row-main").click();
+  const totalsInput = page.locator(`[data-chat="${totalsChat}"] .thread-composer textarea`);
+  await totalsInput.fill([`touch '${flag("going")}'; ${held("listed")}; '${path.join(BIN, "gh")}' pr merge 7`, held("seen")].map((command) => `/tool bash ${JSON.stringify({ command })}`).join("\n"));
+  await totalsInput.press("Enter");
+  const merging = await until(() => fs.existsSync(flag("going")), 10000);
+  await page.evaluate(() => window.api.getStatus("p-demo"));
+  const beforeMerge = await historyButton.locator(".push-icon").count();
+  fs.writeFileSync(flag("listed"), "");
+  const mergedIcon = await until(() => historyButton.locator(".pr-icon.merged").count(), 10000);
+  const goingOn = await totalsReplying();
+  fs.writeFileSync(flag("seen"), "");
+  await until(async () => !(await totalsReplying()), 10000);
+  check(!!merging && beforeMerge === 1 && !!mergedIcon && goingOn, "a pull request its agent merges: Merged in the sidebar in seconds, its reply still going", { merging, beforeMerge, mergedIcon, goingOn });
 
   check(logs.length === 0, "no errors", logs);
   await app.close();

@@ -8,7 +8,6 @@ import Sky from "./sky";
 import Downloads, { DownloadButton, GitHubButton } from "./downloads";
 import TeamFeatures from "./team-features";
 import PreviewsDemo from "./previews-demo";
-import SpecDemo from "./spec-demo";
 import TasksDemo from "./tasks-demo";
 import WorktreeRace from "./worktree-race";
 
@@ -38,15 +37,6 @@ export default async function Home() {
           </p>
           <div className="showcase-frame">
             <PreviewsDemo />
-          </div>
-        </section>
-        <section className="feature" id="swarm-driven-development">
-          <h2>Swarm-driven development</h2>
-          <p className="feature-line">
-            Swarm managers create subagents and background tasks on your behalf, and they only elevate the things that matter.
-          </p>
-          <div className="showcase-frame">
-            <SpecDemo />
           </div>
         </section>
         <section className="feature">

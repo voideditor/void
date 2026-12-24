@@ -199,6 +199,10 @@ const saved = (id) => threads().find((t) => t.id === id);
   check(JSON.stringify(links.slice(-2)) === JSON.stringify(["Demo app", "Pricing cards"]) && crumbs === 0, "a reply's links to its own chat's previews: links, the preview's icon before their words, no chat before them", { links, crumbs });
   await previewLinks().filter({ hasText: "Pricing cards" }).last().click();
   await until(async () => (await shownAddress()).includes(`/${cards}/`), "the page of its own in front", 8000);
+  // Opened by its link, it's where the user is (docs/design.md, The side column).
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", "close-tab", false));
+  await until(async () => !(await shownAddress()).includes(`/${cards}/`), "⌘W to close its tab", 8000);
+  check((await page.locator(".alert").count()) === 0, "⌘W then closes its tab, not the chat");
   await previewLinks().filter({ hasText: "Demo app" }).last().click();
   await until(async () => (await shownAddress()) === url, "the server's page in front", 8000);
   check((await shownAddress()) === url, "clicked, each opens its page beside the chat, the one shown", await shownAddress());

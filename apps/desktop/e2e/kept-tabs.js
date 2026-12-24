@@ -230,6 +230,23 @@ async function run(page, app) {
   check(switchAway.ok && switchAway.changed && switchAway.settled && same(shown, ["files", "pr"]), "a late CI answer never takes over either half", { shown, frames: describe(switchAway) });
   await back("CI when chosen again", sideTab("CI"), halves, ["files", "ci"]);
 
+  // ⌘W closes the tab where the user is (The side column), in whichever half: one below opened by its link in the chat; one
+  // dragged there.
+  const lowTabs = () => page.locator('.side-tabs[data-place="low"] .side-tab .label').allInnerTexts();
+  const closeTab = async (label) => {
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", "close-tab", false));
+    await sideTab(label).waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+    return { low: await lowTabs(), halves: await halves() };
+  };
+  await page.locator(".conversation .thread-composer textarea").click();
+  await page.evaluate((url) => window.dispatchEvent(new CustomEvent("void:open-link", { detail: { url, outside: false } })), "https://github.com/acme/shop/pull/12");
+  await page.locator('.side-tabs[data-place="low"] .side-tab.selected', { hasText: "PR 12" }).waitFor();
+  const linked = await closeTab("PR 12");
+  check(same(linked, { low: ["Background", "CI"], halves: ["files", "ci"] }), "a tab in the bottom half opened from the chat: ⌘W closes it, not the top half's", linked);
+  await below("Changes");
+  const moved = await closeTab("Changes");
+  check(same(moved, { low: ["Background", "CI"], halves: ["files", "ci"] }), "a tab dragged to the bottom half: ⌘W closes it, not the top half's", moved);
+
   // ---- a bot's page: Runs, a run's Transcript open; Instructions and back; the board and back
   await showBoard();
   await page.locator('.kanban .bot-row[data-bot="Code quality"]').click();

@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import type { Found } from "../../shared/find";
+import { useOwnEscape } from "../NameInput";
 import { useStableCallbacks } from "../queries";
 import { Tip } from "../Tip";
 import { Keys } from "../ui/Keys";
@@ -93,6 +94,7 @@ const answered = new Map<string, number>();
 export function FindBar({ find }: { find: FindScope }) {
   const { key, state, type, step, close } = find;
   const field = useRef<HTMLInputElement>(null);
+  useOwnEscape(field); // In Settings, close Find without dismissing the page.
   useLayoutEffect(() => {
     const el = field.current;
     if (!el?.isConnected || answered.get(key) === state.asked) return;

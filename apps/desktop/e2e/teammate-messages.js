@@ -354,7 +354,8 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   assert.deepEqual(await preferences(host), ["ask", "immediate"], "both settings persist after restart");
   await host.evaluate(() => window.api.setTeammateMessages("ask"));
   const call = await caller(cloud, viewer, sender);
-  assert.deepEqual(await preferences(viewer), ["ask", "ask"]);
+  assert.deepEqual(await preferences(viewer), ["immediate", "ask"]);
+  await viewer.evaluate(() => window.api.setTeammateMessages("ask", "outgoing"));
   const destination = { id: agent, title: "Review totals" };
   const before = db.chat_inbox.length;
   const canceled = await call("Do not send this.", "Reject", async (link, ask) => {
@@ -864,12 +865,10 @@ async function exercise(cloud) {
     if (shot) await capture(host, shot);
     await host.getByRole("option", { name: next, exact: true }).click();
   };
-  await checkSettings("Ask", "Ask");
-  await choose(outgoingLabel, "Allow", "choices");
   await checkSettings("Allow", "Ask");
+  await choose(outgoingLabel, "Ask", "choices");
+  await checkSettings("Ask", "Ask");
   await choose(incomingLabel, "Allow");
-  await checkSettings("Allow", "Allow");
-  await choose(outgoingLabel, "Ask");
   await checkSettings("Ask", "Allow");
   await host.mouse.move(0, 0);
   await capture(host, "setting");
@@ -934,7 +933,7 @@ async function exercise(cloud) {
   try {
     const profile = cloud.db.profiles.find((p) => p.id === sender);
     assert.equal(profile.teammate_messages, "ask", "New teammates start on Ask for incoming messages");
-    assert.equal(profile.outgoing_agent_messages, "ask", "New teammates start on Ask for outgoing AI messages");
+    assert.equal(profile.outgoing_agent_messages, "immediate", "New teammates start on Allow for outgoing AI messages");
     await exercise(cloud);
   } catch (error) {
     for (const app of apps.values()) console.error((await app.windows()[0]?.locator("body").innerText().catch(() => ""))?.slice(0, 1000));

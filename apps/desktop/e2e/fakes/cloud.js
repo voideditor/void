@@ -175,7 +175,7 @@ async function fakeCloud(seed, options = {}) {
   for (const org of db.orgs) org.sharing ??= true;
   for (const row of db.profiles) {
     row.teammate_messages ??= "ask";
-    row.outgoing_agent_messages ??= "ask";
+    row.outgoing_agent_messages ??= "immediate";
   }
   const people = new Map(db.profiles.map((p) => [p.id, p]));
   const member = (who, org) => db.org_members.some((m) => m.org_id === org && m.user_id === who);
@@ -250,7 +250,7 @@ async function fakeCloud(seed, options = {}) {
   }
 
   const DEFAULTS = {
-    profiles: () => ({ teammate_messages: "ask", outgoing_agent_messages: "ask" }),
+    profiles: () => ({ teammate_messages: "ask", outgoing_agent_messages: "immediate" }),
     tasks: (who) => ({ creator_id: who, created_at: now(), updated_at: now(), deleted_at: null, rank: null, device_id: null, branch: null, pr_number: null, pr_url: null, status: "unassigned" }),
     projects: (who) => ({ id: randomUUID(), created_by: who, created_at: now(), removed_at: null }),
     memories: (who) => ({ id: randomUUID(), created_by: who, created_at: now(), updated_at: now(), version: 1, origin: "manual", source_task_id: null }),

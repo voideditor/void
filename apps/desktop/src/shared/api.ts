@@ -336,8 +336,6 @@ export interface Api {
   composerDrafts: () => Promise<Record<string, ComposerDraft>>;
   /** A box's draft changed: what's given of it (the rest as it was); emptied, it's gone. Written soon after, and as the app quits. */
   saveComposerDraft: (key: string, change: Partial<ComposerDraft>) => Promise<void>;
-  /** A part of the screen picked as the Mac's screenshot picks it, as a PNG to attach (main/screenshot.ts); null if called off. */
-  takeScreenshot: () => Promise<{ filename: string; mediaType: string; url: string } | null>;
   /** Opens a web page in the system's browser. */
   openExternal: (url: string) => Promise<void>;
   /** A newer release found (updates.ts); null with none, or run from source. */
@@ -450,8 +448,8 @@ export interface Events {
   "browser:state": [id: string, state: BrowserState];
   /** What a browser tab's find found (browserFind). */
   "browser:found": [id: string, found: Found];
-  /** A chat's agent opened a page in a new browser tab. */
-  "browser:opened": [threadId: string, id: string];
+  /** A page to show in a browser tab beside a chat: its agent's, or one the user clicked for (a preview's link). */
+  "browser:opened": [threadId: string, id: string, by: "user" | "agent"];
   /** A chat's agent closed a browser tab. */
   "browser:closed": [id: string];
   /** A chat's agent is using the terminal. */

@@ -246,7 +246,9 @@ const reviewers = () => {
   check(slots.every((s) => s.x === slots[0].x && s.width === 24 && s.centered && s.gap === 8), "history stays in one column after the title and counts, including on rows with no history", slots);
   // Just me in the who column, where a face would be (the user's call, Dec 19: "the justme move to the who or justme").
   const justMe = (title) => row(title).locator(":scope > .task-person > .task-share-icon").count();
-  check((await row("Add the receipt").locator(".task-title > .label:only-child").count()) === 1 && (await justMe("Add the receipt")) === 1, "without history or changes a private task's title contains only its name; Just me in its who column");
+  // Its work since it was made is its commit's one line (docs/design.md, Line counts).
+  const receiptTitle = await row("Add the receipt").locator(".task-title").evaluate((t) => [...t.children].map((c) => (c.matches(".line-counts") ? c.textContent : c.className)));
+  check(same(receiptTitle, ["label", "+1−0"]) && (await justMe("Add the receipt")) === 1, "without history a private task's title is its name, then its lines since it was made (its commit's +1); Just me in its who column", receiptTitle);
   check((await row("Fix the totals").locator(".task-title > .line-counts:last-child").count()) === 1 && (await justMe("Fix the totals")) === 1, "on a private task with changes, the counts end its title; Just me in its who column");
   // Pointed at, no tooltip (its name, See history, for screen readers alone), and never a background, pointed at or its menu
   // open (the user's calls, Dec 21: "the bg on hover for PR/merge history column is bad remove"; Dec 22: "no bg on hover or

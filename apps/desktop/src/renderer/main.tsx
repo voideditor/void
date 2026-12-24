@@ -178,7 +178,7 @@ function Boot() {
             <span className="loading-mark">
               <VoidBraille />
               {/* Only once it's taken a while (ui.css): what's waited for by then is the team, from Void's servers. */}
-              <span className="loading-words">Still loading. Check your internet connection.</span>
+              <span className="loading-words">Hold on, this is taking longer than usual…</span>
             </span>
           </div>
         </div>

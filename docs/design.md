@@ -2730,8 +2730,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   It stays as long as it takes to know whose board to show, never the app without its team, which is every project here and
   no sessions (the user's call, Dec 23: "it should show as loading until it gets everything it needs"). A team kept from last
   time is enough: the app opens on it at once, offline too, its sign-in renewed behind it. After 8s, 16 under the cube, which
-  doesn't move, "Still loading. Check your internet connection." (`--text-md`, `--muted`) fades in. All of it moves the
-  window. Signing in goes through it too, from the frame getting started's done. A sign-in the server ends goes to getting started.
+  doesn't move, "Hold on, this is taking longer than usual…" (`--text-md`, `--muted`; the user's words, Dec 24) fades in. All
+  of it moves the window. Signing in goes through it too, from the frame getting started's done. A sign-in the server ends
+  goes to getting started.
 - **If Void can’t load or draw the app**, use the Welcome screen’s layout in the current theme. Show “Something went wrong”
   with Update Void (primary) and Reload side by side. Say when Void is up to date and offer a download link if the update fails.
 - **The Welcome screen**: getting started, until a Void account's signed in and it's been gone through on this

@@ -2653,7 +2653,8 @@ body[style*="pointer-events: none"]::before {
 
 /*
  * Loading (main.tsx's Boot): while the app reads what it first shows, if that takes a moment, the window, empty, and the
- * Braille cube in its middle, in --muted, fading in; then, the app drawn under it, all of it fading out to that.
+ * Braille cube in its middle, in --muted, fading in; then, the app drawn under it, all of it fading out to that. All of it
+ * moves the window, as nothing else there does: it stays as long as reading takes.
  */
 .loading {
   position: fixed;
@@ -2663,6 +2664,7 @@ body[style*="pointer-events: none"]::before {
   background: var(--bg);
   color: var(--muted);
   transition: opacity 0.2s ease-in;
+  -webkit-app-region: drag;
 }
 
 .loading-main {
@@ -2674,11 +2676,23 @@ body[style*="pointer-events: none"]::before {
 .loading.going {
   opacity: 0;
   pointer-events: none;
+  -webkit-app-region: no-drag;
 }
 
 .loading-mark {
+  position: relative;
   display: flex;
   animation: loading-in 0.3s ease-out both;
+}
+
+/* Under the cube, which stays in the middle, once it's taken 8s: only the network takes that long (main/boardKnown.ts). */
+.loading-words {
+  position: absolute;
+  top: calc(100% + 16px);
+  left: 50%;
+  translate: -50%;
+  white-space: nowrap;
+  animation: loading-in 0.3s ease-out 8s both;
 }
 
 @keyframes loading-in {
@@ -2735,6 +2749,11 @@ body[style*="pointer-events: none"]::before {
   .page-loading {
     transition: none;
     animation: none;
+  }
+
+  /* No fade, but still only once it's taken a while. */
+  .loading-words {
+    animation-duration: 0s;
   }
 }
 

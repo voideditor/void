@@ -1,14 +1,21 @@
 import type { SetupState } from "../shared/types";
 
 let listener: ((setup: SetupState) => void) | null = null;
+/** Asked for before Boot was there to show it (signed out just as the window opens). */
+let early: SetupState | null = null;
 
 /** main.tsx's Boot: getting started shown again, in place of the app. */
 export function onGettingStarted(show: (setup: SetupState) => void): () => void {
   listener = show;
+  if (early) show(early);
+  early = null;
   return () => {
     if (listener === show) listener = null;
   };
 }
 
-/** Signed out of Void, in Settings. */
-export const showGettingStarted = (setup: SetupState) => listener?.(setup);
+/** Signed out of Void, in Settings or by the server. */
+export function showGettingStarted(setup: SetupState): void {
+  if (listener) listener(setup);
+  else early = setup;
+}

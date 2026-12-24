@@ -430,6 +430,8 @@ export interface Events {
   "dictation:update": [id: string, update: DictationUpdate];
   /** The state changed (a reply started or ended, say): fetch it again. */
   "state:changed": [];
+  /** Signed out of Void, by the user or the server: getting started shows in place of the app. */
+  "account:signed-out": [];
   /** null once the reply's ended and been saved. */
   "ai:chunk": [threadId: string, chunk: UIMessageChunk | null];
   /** A chat's agent changed files in a worktree. */

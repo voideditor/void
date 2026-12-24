@@ -9,7 +9,7 @@ import type { Database, Device } from "./cloudRows";
 import { NO_PROJECT, type CodeKind, type SetupState, type TeammateMessages } from "../shared/types";
 import { identify, installId, onPrivacyChange, privacyMode, track, usageAsked } from "./analytics";
 import { gitHubHandlers, signOutOurCli } from "./github";
-import { appWindow, type Handlers } from "./ipc";
+import { appWindow, emit, type Handlers } from "./ipc";
 import { fakeEncryptor, safeStorageEncryptor, type Encryptor } from "./secrets";
 import { jsonFile, readJson, writeJson } from "./store";
 
@@ -164,9 +164,14 @@ function supabase(dir: string, encryptor: Encryptor) {
     return keptUser(await storage.getItem(storageKey));
   };
   const exchange = async (code: string) => ok(await auth.exchangeCodeForSession(code));
+  // Once Supabase is done with it: it says so partway, and what follows asks it who's signed in.
+  auth.onAuthStateChange((event) => {
+    if (event === "SIGNED_OUT") setImmediate(signedOut);
+  });
   return {
+    // As it's kept here, never waiting for its token (an hour's) to be renewed: the window opens at once, slow network or none.
     current: async (): Promise<Account | null> => {
-      const u = await user();
+      const u = keptUser(await storage.getItem(storageKey));
       return u ? { id: u.id, email: u.email ?? null } : null;
     },
     // Its email not confirmed yet: the code to confirm it, sent again.
@@ -329,6 +334,16 @@ async function signedIn(): Promise<void> {
   );
 }
 
+/**
+ * By Sign out, or by the server, its token refused as it's renewed (signed out everywhere from another computer, say): the
+ * page is told, to show getting started.
+ */
+function signedOut(): void {
+  identify(null);
+  accountChanged(null);
+  emit("account:signed-out");
+}
+
 const isEmail = (value: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 const email = (value: string): string => {
   if (!isEmail(value.trim())) throw new Error("That isn’t an email address.");
@@ -360,7 +375,7 @@ export async function registerAccount(dir: string): Promise<void> {
   seeded = standingIn && !(await firstRun(dir));
   backend = standingIn ? standIn(dir, seeded) : supabase(dir, checks ? fakeEncryptor : safeStorageEncryptor);
   onPrivacyChange((on) => void backend.analytics(!on).catch(() => {}));
-  // Not waited for long (a session to refresh, offline).
+  // Not waited for long (the Keychain asking first, say).
   await Promise.race([signedIn(), new Promise((wait) => setTimeout(wait, 1500))]);
 }
 

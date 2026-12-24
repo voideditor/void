@@ -2451,10 +2451,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Pressed, nothing asked, the chat goes back to before it: it and everything after it taken out, a reply going stopped first;
   its words and files go back in the input box, above what's typed there, never over it, with the user's own messages still
   queued after them (a blank line between). Only messages: the worktree's files stay as they are ("should not affect files
-  just messages"). Its agent's conversation had what's taken out, so the next turn starts a new one, the chat so far quoted
-  (every provider alike). At the chat's end, at the right, "Undo reset" (a link, `.reset-undo`) brings it all back, and the
-  agent's conversation, taking its words out of the box if it still starts with them; it's there till anything's added to
-  the chat. A message edited before this keeps its Undo edit. A bot's instructions are still edited, as below.
+  just messages"). What someone else sends as the reply's stopped stays, for the next turn: a background command's or agent's
+  report, which waits for the reply to end, another chat's or a teammate's message. Its agent's conversation had what's taken
+  out, so the next turn starts a new one, the chat so far quoted (every provider alike). At the chat's end, at the right, "Undo
+  reset" (a link, `.reset-undo`) brings it all back, and the agent's conversation, taking its words out of the box if it still
+  starts with them; it's there till anything's added to the chat. A message edited before this keeps its Undo edit. A bot's
+  instructions are still edited, as below.
   Stop, while a turn's one message is the user's, nothing sent into it or queued since, and it was sent 5 s ago at most (the
   user's call, Dec 23: "the stop button shouldn't reset it if it's been running for more than 5 seconds"), resets to that
   message, as its Reset

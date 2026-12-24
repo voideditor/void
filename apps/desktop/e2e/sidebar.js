@@ -511,6 +511,8 @@ const savedThreads = () => savedChats(DATA);
   const wasOpen = await expanded();
   await blogRow.locator(".row-expand").click();
   check((await expanded()) !== wasOpen && (await titleIs("shop")), "the arrow toggles the project's sessions without changing boards");
+  const onArrow = await blogRow.evaluate((row) => ({ row: getComputedStyle(row, "::before").backgroundColor, buttons: getComputedStyle(row).getPropertyValue("--row-tint").trim() }));
+  check(same(onArrow, { row: "rgba(0, 0, 0, 0)", buttons: "transparent" }), "its arrow pointed at, nothing behind its row, nor behind its ⋯ and +", onArrow);
   await blogRow.locator(".row-expand").click();
   check((await expanded()) === wasOpen && (await titleIs("shop")), "clicking the arrow again restores its expansion");
   await blogRow.locator(".row-fill").click();

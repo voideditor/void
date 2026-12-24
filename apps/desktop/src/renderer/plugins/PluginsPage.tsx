@@ -326,7 +326,8 @@ export function PluginsPage() {
   const added = (plugins ?? []).filter((plugin) => matches(plugin.title, plugin.name));
   const offered = (found ?? []).filter((server) => !addedAs(plugins, server.key, server.where) && matches(server.name, server.app, ...server.alsoIn));
   return (
-    <div className="plugins-page">
+    // Searched, till the whole list's back: Settings' page has room for the list to get short, or long (Settings.css).
+    <div className="plugins-page" data-searching={!!(typed || answered) || undefined}>
       <div className="plugins-scroll">
         <SearchField close={typed ? { label: "Clear", onClick: clear } : null}>
           <input ref={searchField} className="command-input" placeholder="Search plugins" aria-label="Search plugins" spellCheck={false} value={typed} onChange={(event) => setTyped(event.target.value)} />

@@ -381,12 +381,11 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   await rows.nth(1).waitFor();
   assert.deepEqual(await rows.allTextContents(), ["Read fees.ts", "Read rates.ts"]);
   await plan(5);
-  // Done, it stays shown, checked off, till the next message the user sends (its turn's: the user's call, Dec 23); its earlier
-  // version leads the group, Updated the plan.
-  await log.locator(".chat-plan .todo-step.completed").nth(4).waitFor();
+  // Done, it's gone from the chat's end, its reply still going (the user's call, Dec 23), into the group its earlier version leads.
+  await log.locator(".chat-plan").waitFor({ state: "detached" });
   assert.equal(await fees.locator(".tool-group-head").getAttribute("aria-expanded"), "true");
-  await rows.nth(2).waitFor();
-  assert.deepEqual(await rows.allTextContents(), ["Updated the plan", "Read fees.ts", "Read rates.ts"]);
+  await rows.nth(3).waitFor();
+  assert.deepEqual(await rows.allTextContents(), ["Updated the plan", "Read fees.ts", "Read rates.ts", "Updated the plan"]);
   await emit({ type: "compaction", state: "started" });
   await log.locator(".reply-pending").getByText("Compacting", { exact: true }).waitFor();
   assert.equal(await log.locator(".compacted:not(.tool-call)").count(), 0, "Compacting is the activity line's, not a line of its own");

@@ -12,7 +12,7 @@ const PEOPLE = [
 ] as const;
 const BOTS = [
   { id: "summary", name: "Morning summary", about: "Weekdays at 9:00 AM", hue: 262, extra: true },
-  { id: "triage", name: "Bug triage", about: "#bugs", hue: 340, extra: false },
+  { id: "triage", name: "Bug triage", about: "Every hour", hue: 340, extra: false },
   { id: "deps", name: "Dependency updates", about: "Every Monday at 8:00 AM", hue: 172, extra: true },
 ] as const;
 type Who = (typeof PEOPLE)[number]["id"] | (typeof BOTS)[number]["id"];
@@ -63,8 +63,8 @@ const copy = (frame: Frame): Frame => ({
 
 /**
  * A few minutes of a team's: you start two sessions from the box; one opens a pull request, which both PR reviewers pass, and
- * it's merged. Meanwhile a teammate starts one, another's is asked something and answers, and a bot takes a bug from Slack to a
- * pull request, reviewed the same way.
+ * it's merged. Meanwhile a teammate starts one, another's is asked something and answers, and a bot finds a bug and takes it to
+ * a pull request, reviewed the same way.
  */
 function script() {
   const s = new Script<Frame>();
@@ -199,7 +199,7 @@ export default function BoardDemo() {
         ref={windowRef}
         className={`aw board${live ? " live" : ""}`}
         role="img"
-        aria-label="Void’s board for a team: its PR reviewers and the pull request each is on, a card for each person with their latest sessions, and a card for each bot. You start two sessions. One opens a pull request, both reviewers pass it, and it’s merged. A bot takes a bug from Slack to a pull request the same way."
+        aria-label="Void’s board for a team: its PR reviewers and the pull request each is on, a card for each person with their latest sessions, and a card for each bot. You start two sessions. One opens a pull request, both reviewers pass it, and it’s merged. A bot finds a bug and takes it to a pull request the same way."
       >
         <Sidebar projects={["web", "mobile"]} board="web" />
         <TitleBar project="web" />

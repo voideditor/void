@@ -68,7 +68,7 @@
 
 /*
  * The sidebar, as the app's (apps/desktop/src/renderer/Sidebar.tsx, styles.css): the window's buttons, in a strip 48 tall; the
- * team picked and New task; Projects over its projects; Settings at its foot. Its rows 8 in from its sides, each 34 tall, its
+ * team picked and New; Projects over its projects; Settings at its foot. Its rows 8 in from its sides, each 34 tall, its
  * background (pointed at, picked) 32, a pixel in from its top and bottom.
  */
 .aw-sidebar {
@@ -124,6 +124,18 @@
 .aw-row-icon {
   margin: 0 3px;
   color: var(--a-muted);
+}
+
+/* A project's: quieter than the rows over it, a chevron after its name, as the app has them. */
+.aw-project {
+  gap: 4px;
+  color: var(--a-muted);
+  font-size: 12px;
+}
+
+.aw .aw-project > svg {
+  width: 12px;
+  height: 12px;
 }
 
 .aw-row-label {
@@ -211,6 +223,10 @@
   text-overflow: ellipsis;
 }
 
+.aw .aw-title-more {
+  margin-left: auto;
+  color: var(--a-muted);
+}
 
 .aw .aw-crumb-sep {
   color: var(--a-faint);
@@ -696,7 +712,7 @@
 /*
  * The column's Background tab (the app's, RunningTab.tsx): Running now, then Past, 16 apart, each its name, count and caret
  * over its cards (4 under it), 6 apart. A card a run, 36 tall: its verdict (turning, gray, while it reviews; a magnifier,
- * checked, once it's passed), its bot's robot, its name, then the commit; or, nothing running, a line saying so.
+ * checked, once it's passed), its robot, its name, then the commit; or, nothing running, a line saying so.
  */
 .aw-runs {
   display: flex;
@@ -765,38 +781,26 @@
   color: var(--a-muted);
 }
 
-/* A bot's robot (BotRobot) in its color, as the app draws it dark (tokens.css --bot-*): in the window, and on the stars' ships. */
-.aw-bot[data-color="blue"] {
+/* A PR reviewer's robot (ReviewerRobot) in its color, as an earlier app drew it dark: in a blog post's window, and on the stars' ships. */
+.aw-reviewer[data-color="blue"] {
   color: #5b93ff;
 }
 
-.aw-bot[data-color="purple"] {
+.aw-reviewer[data-color="purple"] {
   color: #a371f7;
 }
 
-.aw-bot[data-color="teal"] {
+.aw-reviewer[data-color="teal"] {
   color: #39c5bb;
 }
 
-/* The board's session rows above the task box. */
+/* A board's sections, over its box: its PR reviewers, its people, its bots; the same column as the box's. */
 .aw-groups {
   position: relative;
   flex: 1;
   min-height: 0;
-  padding: 14px 28px 16px;
+  padding: 8px 28px 0;
   overflow: hidden;
-}
-
-/* Its rows start where its heading's name does (a task's status's icon under it): past its caret, its icon and their gaps. */
-.aw-group {
-  --title-in: 50px;
-  position: relative;
-}
-
-/* Its rows, each in its place by its order. */
-.aw-rows {
-  display: flex;
-  flex-direction: column;
 }
 
 .aw-heading {
@@ -808,9 +812,9 @@
   font-weight: 500;
 }
 
-/* A heading's caret, in the gray of the icon beside it, as the app's (no icon on a heading dimmer than another). */
+/* A heading's caret, in the room of an icon (14), as the app's. */
 .aw .aw-caret {
-  width: 12px;
+  width: 14px;
   height: 12px;
   color: var(--a-muted);
 }
@@ -821,87 +825,222 @@
   font-weight: normal;
 }
 
-/* Working stays gray. Needs you is orange, and Ready is green. */
-.aw-status {
-  color: var(--a-muted);
-}
-
-.aw-status.needs_you {
-  color: var(--a-busy);
-}
-
-.aw-status.ready {
-  color: var(--a-added);
-}
-
-/* Status and title, changes or next action, priority, author and time. */
-.aw-task {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 72px 24px 20px 32px;
-  gap: 10px;
-  align-items: center;
-  height: 36px;
-  padding: 0 6px 0 var(--title-in);
-  border-radius: 8px;
-}
-
-/* Center the empty board message above the task box. */
-.aw-empty {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0;
-  color: var(--a-muted);
-  pointer-events: none;
-}
-
-.aw-task-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.aw-task-label {
+/* Words cut short where there's no room for them. */
+.aw-cut {
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-/* Right-align line counts and the PR or merge icon that replaces them. */
-.aw-task-step {
-  display: grid;
-  place-items: center end;
+/* A PR reviewer's row, 36 tall: its icon under its heading's name, its name, then at the right its latest review and when. */
+.aw-reviewer-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px 0 30px;
+  white-space: nowrap;
 }
 
-.aw-task-step > .aw-counts {
-  gap: 3px;
-  font-size: 11px;
+.aw .aw-reviewer-row > .aw-dim {
+  color: var(--a-muted);
 }
 
-.aw-ready {
-  display: grid;
-  place-items: center;
-  color: var(--a-added);
+.aw-review {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-left: auto;
+  color: var(--a-muted);
+  font-size: 12px;
 }
 
-.aw-ready.merge {
-  color: var(--a-merged);
-}
-
-.aw-ready.merge svg {
-  transform: rotate(90deg);
+.aw-reviewer-row > .aw-time {
+  width: 26px;
 }
 
 .aw-time {
   color: var(--a-faint);
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   text-align: right;
   white-space: nowrap;
+}
+
+/* What a session's doing, by its dot: at work, gray, breathing slowly; asking, orange; new, blue. */
+.aw-doing {
+  display: block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #96918a;
+}
+
+.aw-doing.running {
+  animation: aw-breathe 3s ease-in-out infinite;
+}
+
+.aw-doing.asking {
+  background: linear-gradient(134deg, #ffa94d, #f76707);
+}
+
+.aw-doing.new {
+  background: linear-gradient(134deg, #339af0, #15aabf);
+}
+
+.aw-review > .aw-doing {
+  margin: 0 3px;
+}
+
+@keyframes aw-breathe {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* The cards, three to a row, every one as tall; on each a face (32), a name over how many sessions they have, then the latest three, 26 tall. */
+.aw-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 4px 0 12px;
+}
+
+.aw-card {
+  position: relative;
+  min-width: 0;
+  height: 142px;
+  padding: 12px 14px 0;
+  border-radius: 12px;
+  background: var(--a-bubble);
+}
+
+.aw-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  margin-bottom: 8px;
+}
+
+.aw-face {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: linear-gradient(134deg, oklch(0.74 0.12 var(--hue)), oklch(0.6 0.15 calc(var(--hue) + 22)));
+  color: #fff;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.aw-face.bot {
+  border-radius: 9px;
+}
+
+.aw .aw-face > svg {
+  width: 20px;
+  height: 20px;
+}
+
+.aw-card-who {
+  display: grid;
+  min-width: 0;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.aw-card-who > :last-child {
+  color: var(--a-faint);
+  font-size: 12px;
+  font-weight: normal;
+  line-height: 16px;
+}
+
+.aw-session {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 26px;
+  color: var(--a-muted);
+}
+
+.aw-session[data-live] {
+  color: var(--a-text);
+}
+
+/* Pushed off the end of its card by one that's come in. */
+.aw-session[data-out] {
+  opacity: 0;
+}
+
+.aw-session-title {
+  flex: 1;
+}
+
+.aw-pr {
+  display: grid;
+  flex: none;
+  color: var(--a-added);
+}
+
+.aw-pr.merged {
+  color: var(--a-merged);
+}
+
+.aw-session-end {
+  display: grid;
+  flex: none;
+  justify-items: end;
+  width: 26px;
+}
+
+/* Behind a session that's just come in, as wide as a row's background is past its words: lit a moment. */
+.aw-session::before {
+  content: "";
+  position: absolute;
+  inset: 0 -8px;
+  z-index: -1;
+  border-radius: 6px;
+}
+
+/* One of yours, on its way up from the box to its card, over the bots' cards. */
+.aw-groups:has(.rising) {
+  z-index: 2;
+}
+
+.aw-card:has(> .rising),
+.aw-group:has(.rising) {
+  position: relative;
+  z-index: 1;
+}
+
+.aw-session.rising {
+  z-index: 2;
+}
+
+.aw-session.rising::before {
+  background: var(--a-bubble);
+  animation: aw-lift 650ms ease-out;
+}
+
+@keyframes aw-lift {
+  from {
+    background: transparent;
+  }
+
+  15%,
+  60% {
+    background: #353331;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+  }
 }
 
 /* A person: their initial on a circle, gray (a teammate) or black (you), no line round it. The letter in a box of its own,
@@ -922,7 +1061,8 @@
   line-height: 1;
 }
 
-.aw-avatar > span {
+.aw-avatar > span,
+.aw-face > span {
   display: block;
   text-box: trim-both cap alphabetic;
   translate: 0 0.044em;
@@ -933,37 +1073,26 @@
   color: var(--a-text, #efede9);
 }
 
-/* Keep the highlight for incoming tasks behind the row's contents. */
-.aw-task {
-  isolation: isolate;
-}
-
-/* A newly sent task rises from the box above the existing rows. */
-.aw-task.rising {
-  z-index: 2;
-}
-
-/* What lit a task that just came in, behind it, 1 in from its top and bottom. */
-.aw-task::before {
-  content: "";
-  position: absolute;
-  inset: 1px 0;
-  z-index: -1;
-  border-radius: 8px;
-  transition: background 150ms;
-}
-
-/* The box that makes a task, at the board's foot, as wide as its column. */
-.aw-taskbox {
+/* The board's box, at its foot, over what's cut off under it. */
+.aw-boardbox {
+  position: relative;
+  z-index: 1;
   flex: none;
-  padding: 0 16px 12px;
+  padding: 8px 28px 12px;
+  background: var(--a-bg);
 }
 
-.aw-taskbox .aw-pills {
-  padding-left: 12px;
+.aw .aw-boardbox .aw-attach {
+  width: 16px;
+  height: 16px;
+  color: var(--a-muted);
 }
 
-/* The walkthroughs, playing: what comes in, coming in; what opens, opening. A task's spec and a board's tasks aren't cut at
+.aw-boardbox .aw-input {
+  gap: 10px;
+}
+
+/* The walkthroughs, playing: what comes in, coming in; what opens, opening. A task's spec and a board's cards aren't cut at
    their foot, so what's sent can move up into them from the input box. */
 .aw.live :is(.aw-spec, .aw-groups) {
   overflow: visible;
@@ -1002,28 +1131,25 @@
   animation: aw-fade 400ms ease-out both;
 }
 
-/* A teammate's task coming in: fading in once the rows under it have made room, lit a moment. */
-.aw.live .aw-task.fresh {
+/* A teammate's or a bot's session coming in: fading in once those under it have made room, lit a moment. */
+.aw.live .aw-session.lit {
   animation: aw-fade 400ms 300ms ease-out backwards;
 }
 
-.aw.live .aw-task.fresh::before {
+.aw.live .aw-session.lit::before {
   animation: aw-lit 2.4s ease-out both;
 }
 
-/* A group that came in as it plays (the board starts empty): its heading fading in, its rows coming in or moving in. */
-.aw.live .aw-group > .aw-heading,
-.aw.live .aw-empty {
-  animation: aw-fade 350ms ease-out both;
+.aw.live .aw-session {
+  transition: color 300ms, opacity 300ms;
 }
 
-/* On a task's row, what changes as it plays: its status's icon (not the one it came in with), what it's ready for, popping
-   in; its uncommitted lines, fading in. */
-.aw.live :is(.aw-status.pop, .aw-ready) {
+/* What changes as it plays, coming in in its place: a dot, a pull request, a PR reviewer's next review and its check. */
+.aw.live :is(.aw-pr, .aw-doing:is(.asking, .new), .aw-review > .aw-passed) {
   animation: aw-pop 380ms cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
 }
 
-.aw.live .aw-task-step > .aw-counts {
+.aw.live .aw-review {
   animation: aw-fade 400ms ease-out backwards;
 }
 
@@ -1084,12 +1210,16 @@
     height: 620px;
   }
 
-  /* A task's window keeps its Changes, losing its sidebar instead; a board keeps its sidebar and its height. */
+  /* A task's window keeps its Changes, losing its sidebar instead; a board loses it too, for its cards, three to a row, and keeps its height. */
   .aw:not(.board) {
     grid-template: "title title" 45px "main side" minmax(0, 1fr) / minmax(0, 1fr) 236px;
   }
 
-  .aw:not(.board) .aw-sidebar {
+  .aw.board {
+    grid-template: "title" 45px "main" minmax(0, 1fr) / minmax(0, 1fr);
+  }
+
+  .aw-sidebar {
     display: none;
   }
 
@@ -1116,8 +1246,23 @@
     height: auto;
   }
 
+  /* A board is as tall as what's on it: a card to a row, yours, a teammate's and a bot's. */
   .aw.board {
-    height: 700px;
+    grid-template-rows: 45px auto;
+    height: auto;
+  }
+
+  .aw-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .aw-card.extra,
+  .aw-count {
+    display: none;
+  }
+
+  .aw-reviewer-row > .aw-time {
+    display: none;
   }
 
   /* The tabs cut off at the window's edge, the column's toggle gone; under the input box, the model and not Full. */
@@ -1148,27 +1293,15 @@
   }
 
   .aw-groups,
-  .aw-board-tools {
+  .aw-boardbox {
     padding-right: 12px;
     padding-left: 12px;
-  }
-
-  .aw-group {
-    --title-in: 36px;
-  }
-
-  /* On a phone, hide the empty priority column and size the next action to its contents. */
-  .aw-task {
-    grid-template-columns: minmax(0, 1fr) auto 20px 32px;
-  }
-
-  .aw-task > .aw-task-priority {
-    display: none;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .aw-spin {
+  .aw-spin,
+  .aw-doing.running {
     animation: none;
   }
 }

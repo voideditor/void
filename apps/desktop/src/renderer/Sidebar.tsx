@@ -9,7 +9,7 @@ import { DropdownMenu } from "radix-ui";
 import { memo, useLayoutEffect, useMemo, useRef, useState, type AnimationEvent, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 import { NO_PROJECT, type AppState, type CloudState, type Project, type ThreadInfo } from "../shared/types";
 import { api } from "./api";
-import { takesBots, takesReviewers } from "./BoardContent";
+import { takesBots } from "./BoardContent";
 import { botOf } from "./BoardSections";
 import { useOpenIn } from "./fileMenu";
 import { boardState, rowsOf, type BoardActions, type MenuContext, type Scope, type Statuses } from "./Kanban";
@@ -157,7 +157,6 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; selected:
   const menu: MenuEntry[] = [
     { label: "New session", key: "n", run: () => actions.newTaskIn(project.id) },
     ...(takesBots(project) ? [{ label: "New bot", key: "b", run: () => actions.newBot(project.id) }] : []),
-    ...(takesReviewers(project) ? [{ label: "New PR reviewer", key: "v", run: () => actions.newReviewer(project.id) }] : []),
     "separator",
     { label: "Rename", key: "r", run: () => setRenaming(project.id) },
     { label: "Project settings", key: "s", read: () => void readSettings(), run: () => actions.showProjectInSettings(project.id) },

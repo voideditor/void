@@ -1,5 +1,5 @@
-// The built app on sample data, to click through: a team of four on two projects, their sessions, three bots with their session
-// (one has started others), and two PR reviewers with their reviews. Its data is scratch, its team the checks' stand-in for Void's cloud
+// The built app on sample data, to click through: a team of four on two projects, their sessions, and five bots with their session
+// (one has started others, two review pull requests). Its data is scratch, its team the checks' stand-in for Void's cloud
 // (e2e/fakes/cloud.js), and its replies are the mock AI's: nothing real is read, sent or changed. It runs beside an installed Void.
 // Usage: pnpm --filter @void/desktop build, then node scripts/demo.js   (quit the app to end it)
 const path = require("node:path");
@@ -68,11 +68,16 @@ function morning(n, hour = 9) {
 }
 
 const monday = [0, 1, 2, 3, 4].map((n) => morning(n, 8)).find((at) => new Date(at).getDay() === 1);
+/** On the hour, `n` hours back from this one. */
+const hour = (n) => new Date().setMinutes(0, 0, 0) - n * 60 * MINUTE;
 
 // The same each time, as their faces' colors go by them.
 const [SUMMARY, TRIAGE, DEPS] = ["a4f7736c-4f7e-4c27-b8a3-a20b172cff0c", "7ab7a231-f24f-456c-ad3e-825b6c086a40", "a3004b99-6efa-4638-b3cf-0d7121429a25"];
-const [QUALITY, SECURITY] = [randomUUID(), randomUUID()];
+const [QUALITY, SECURITY] = ["d1aaf55a-e731-4de3-b898-74525b46ba4d", "a007a31a-db4e-43c9-8249-60b856beec4d"];
 const weekdays = { every: "week", interval: 1, minute: 0, hour: 9, days: [1, 2, 3, 4, 5], date: 1 };
+const hourly = { ...weekdays, every: "hour" };
+/** What a bot that reviews pull requests is started with (renderer/botExamples.ts). */
+const REVIEWS = "Review each open pull request that has changed since you last looked. Comment on it saying whether it passes, and what to fix if it doesn't.\n\n";
 const BOTS = [
   {
     id: SUMMARY, projectId: "shop", name: "Morning summary", autoApprove: true, model: "claude-opus-5-5",
@@ -82,17 +87,23 @@ const BOTS = [
   {
     id: TRIAGE, projectId: "shop", name: "Bug triage", autoApprove: false, model: "claude-opus-5-5",
     instructions: "Look for new bugs in our GitHub issues. Start a session for each: find the code it’s in, reproduce it, and if the fix is small, open a pull request.\n\nIf it isn’t, write up the cause and where to look, and ask who should take it.",
-    triggers: [{ id: randomUUID(), kind: "schedule", schedule: { ...weekdays, every: "hour" }, message: "", nextAt: Date.now() + DAY }],
+    triggers: [{ id: randomUUID(), kind: "schedule", schedule: hourly, message: "", nextAt: Date.now() + DAY }],
   },
   {
     id: DEPS, projectId: "shop", name: "Dependency updates", autoApprove: true, model: "claude-opus-5-5",
     instructions: "Update dependencies one at a time, oldest first. Run the tests after each. Open one pull request with everything that passed, and list what you left out and why.",
     triggers: [{ id: randomUUID(), kind: "schedule", schedule: { ...weekdays, days: [1], hour: 8 }, message: "", nextAt: Date.now() + DAY }],
   },
-];
-const REVIEWERS = [
-  { id: QUALITY, projectId: "shop", name: "Code quality", instructions: "Check that the code is as simple as it can be: no duplicated logic, dead code, needless abstraction or complexity." },
-  { id: SECURITY, projectId: "shop", name: "Security", instructions: "Check for secrets or keys committed, user input reaching a query, command or path unchecked, and new endpoints without an auth check." },
+  {
+    id: QUALITY, projectId: "shop", name: "Code quality", autoApprove: true, model: "claude-opus-5-5",
+    instructions: `${REVIEWS}Check that the code is as simple as it can be: no duplicated logic, dead code, needless abstraction or complexity. Fail on anything a reader would have to work to follow.`,
+    triggers: [{ id: randomUUID(), kind: "schedule", schedule: hourly, message: "", nextAt: Date.now() + DAY }],
+  },
+  {
+    id: SECURITY, projectId: "shop", name: "Security", autoApprove: true, model: "claude-opus-5-5",
+    instructions: `${REVIEWS}Check for secrets or keys committed, user input reaching a query, command or path unchecked, new endpoints without an auth check, and dependencies added with known vulnerabilities. Fail on anything that could expose data or credentials.`,
+    triggers: [{ id: randomUUID(), kind: "schedule", schedule: hourly, message: "", nextAt: Date.now() + DAY }],
+  },
 ];
 const FOLLOW = "Do what your instructions say.";
 /** The bots' sessions, one each: its branch, whether you've seen its last run, and its runs: [when, what it was sent, what it said]. */
@@ -100,23 +111,33 @@ const SESSIONS = [
   [SUMMARY, "morning-summary", "new", [
     [morning(2), "Summarize what happened since yesterday.", "**Shipped:** store pickup (#36) and rotated API keys (#35).\n\n**Waiting on review:** nothing.\n\n**Stuck:** nothing."],
     [morning(1), "Summarize what happened since yesterday.", "**Shipped:** cached product images (#37). The product page loads about a second faster.\n\n**Waiting on review:** the rate limit (#38), on Priya.\n\n**Stuck:** nothing."],
-    [morning(0), "Summarize what happened since yesterday.", "**Shipped:** nothing merged since yesterday.\n\n**Waiting on review:**\n- Order history page (#40), on Sam. Code quality found a repeated date helper.\n- Fix the sitemap (#41), on you. Both reviewers passed it.\n- Round totals to cents (#42), just opened.\n\n**Stuck:** the rate limit (#38) has waited two days. Security found that its new endpoint has no auth check."],
+    [morning(0), "Summarize what happened since yesterday.", "**Shipped:** nothing merged since yesterday.\n\n**Waiting on review:**\n- Order history page (#40), on Sam. Code quality found a repeated date helper.\n- Fix the sitemap (#41), on you.\n\n**Stuck:** the rate limit (#38) has waited two days. Security found that its new endpoint has no auth check."],
   ]],
   [TRIAGE, "bug-triage", null, [
-    [ago(1510), FOLLOW, "One new issue: order emails are sent twice when a payment is retried. I started a session to fix it."],
-    [ago(66), FOLLOW, "Two new issues, and I started a session for each: the wrong tax for Oregon, and checkout spinning on Safari."],
-    [ago(6), FOLLOW, "No new issues. Checkout spins on Safari is reproduced and being fixed. Wrong tax for Oregon needs an answer from you."],
+    [hour(25), FOLLOW, "One new issue: order emails are sent twice when a payment is retried. I started a session to fix it."],
+    [hour(1), FOLLOW, "Two new issues, and I started a session for each: the wrong tax for Oregon, and checkout spinning on Safari."],
+    [hour(0), FOLLOW, "No new issues. Checkout spins on Safari is reproduced and being fixed. Wrong tax for Oregon needs an answer from you."],
   ]],
   [DEPS, "dependency-updates", null, [
     [monday - 7 * DAY, FOLLOW, "Updated 6 packages, and the tests pass. I left out React 20: its types break our forms."],
     [monday, FOLLOW, "Updated 4 packages, and the tests pass. React 20 still breaks our forms, so I left it out again."],
   ]],
+  [QUALITY, "code-quality", null, [
+    [hour(27), FOLLOW, "Reviewed #38, Rate limit the API. It passes: the limit is set in one place, and nothing’s repeated."],
+    [hour(20), FOLLOW, "Reviewed #40, Order history page. It doesn’t pass: its date formatting repeats what `src/dates.ts` already does. I left a comment saying which helper to use."],
+    [hour(0), FOLLOW, "Reviewed #41, Fix the sitemap. It passes."],
+  ]],
+  [SECURITY, "security", null, [
+    [hour(27), FOLLOW, "Reviewed #38, Rate limit the API. It doesn’t pass: the new `/limits` endpoint has no auth check, so anyone could read a customer’s limits. I left a comment with the fix."],
+    [hour(20), FOLLOW, "Reviewed #40, Order history page. It passes."],
+    [hour(0), FOLLOW, "Reviewed #41, Fix the sitemap. It passes."],
+  ]],
 ];
 /** The other sessions Bug triage has started: [title, when, its branch, how it ended]. */
 const STARTED = [
-  ["Checkout spins on Safari", 60, "checkout-safari", "working"],
-  ["Wrong tax for Oregon", 62, "oregon-tax", "asking"],
-  ["Order emails sent twice", 1500, "order-emails", null],
+  ["Checkout spins on Safari", hour(1) + 2 * MINUTE, "checkout-safari", "working"],
+  ["Wrong tax for Oregon", hour(1) + MINUTE, "oregon-tax", "asking"],
+  ["Order emails sent twice", hour(25) + MINUTE, "order-emails", null],
 ];
 
 const PRS = [
@@ -130,16 +151,6 @@ const PRS = [
   [34, "Send each order email once", "MERGED", "order-emails", 1380],
 ];
 const prUrl = (n) => `https://github.com/acme/shop/pull/${n}`;
-/** The PR reviewers' reviews, samples all: [reviewer, pull request, verdict, what it found, minutes ago]. */
-const REVIEWS = [
-  [QUALITY, 42, "running", null, 1],
-  [QUALITY, 41, "passed", null, 24],
-  [QUALITY, 40, "failed", "The date formatting repeats what src/dates.ts already does", 47],
-  [QUALITY, 38, "passed", null, 74],
-  [SECURITY, 41, "passed", null, 24],
-  [SECURITY, 38, "failed", "The new /limits endpoint has no auth check", 73],
-  [SECURITY, 36, "passed", null, 1290],
-];
 
 const reply = (said, asking) => {
   const parts = [{ type: "step-start" }, { type: "text", text: said }];
@@ -200,10 +211,10 @@ async function seed(work) {
     const { name, autoApprove } = BOTS.find((b) => b.id === botId);
     const chat = thread(name, runs[0][0], how, { botId, autoApprove, visibility: "private", ...place, updatedAt: at, finishedAt: at + MINUTE, seenAt: how === "new" ? at : Date.now(), messages });
     if (botId !== TRIAGE) continue;
-    for (const [title, minutes, on, ended] of STARTED) {
+    for (const [title, started, on, ended] of STARTED) {
       const own = treeAt(on);
       branches[own.worktreePath] = place.worktreePath;
-      thread(title, ago(minutes), ended, { role: "agent", parentId: chat, visibility: "private", ...own });
+      thread(title, started, ended, { role: "agent", parentId: chat, visibility: "private", ...own });
     }
   }
 
@@ -213,8 +224,6 @@ async function seed(work) {
   json("sidebar", { projects: ["shop", "mobile"], worktrees: {}, agentTabs: {}, archivedWorktrees: [], branches });
   json("labels", GROUPS);
   json("bots", BOTS);
-  json("pr-reviewers", REVIEWERS);
-  json("pull-request-reviews", REVIEWS.map(([reviewerId, number, state, summary, minutes]) => ({ id: randomUUID(), reviewerId, projectId: "shop", number, title: PRS.find(([n]) => n === number)[1], url: prUrl(number), state, ...(summary && { summary }), at: ago(minutes) })));
   json("api-keys", { anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } });
   json("chat-settings", { autoApprove: true });
   const models = path.join(work, "models.json");

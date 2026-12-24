@@ -2,7 +2,7 @@ import { runName, SCHEDULED, sessionOf, settingsOf, type Bot, type BotChange } f
 import { putSettings } from "../shared/chatSettings";
 import type { Message, Thread } from "../shared/types";
 import { replyTo } from "./ai";
-import { bots } from "./bots";
+import { findBot } from "./bots";
 import { store } from "./data";
 import { slowGit } from "./git";
 import { going } from "./replies";
@@ -62,7 +62,7 @@ async function catchUp({ projectId, worktreePath }: Thread): Promise<void> {
 
 /** A bot changed on its card or its page: its session named as it is now, and on the model and Permissions picked for it. */
 export async function matchSession(botId: string, { model, autoApprove }: BotChange = {}): Promise<void> {
-  const bot = await bots.find(botId);
+  const bot = await findBot(botId);
   const own = bot && sessionOf(await store.threads(), bot.id);
   if (!own) return;
   const picked = model !== undefined || autoApprove !== undefined;

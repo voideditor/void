@@ -1,14 +1,15 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { sessionOf } from "../shared/bots";
 import type { Bot } from "../shared/types";
+import { BotOnboard } from "./BotOnboard";
+import { BotInstructions, BotModel } from "./BotSetup";
 import { useOpenIn } from "./fileMenu";
 import { Find } from "./find/FindBar";
+import { KeptPlace, KeptViews, useKept } from "./kept";
 import { chatRows, useBoardStatuses, type LocalRow, type MenuContext } from "./Kanban";
 import { labelsOf, setLabel } from "./labels";
 import { EditableTitle } from "./PageTitle";
 import { PermissionPicker } from "./PermissionPicker";
-import type { ProjectAgentView } from "./projectAgentActions";
-import { InstructionsField, ProjectAgentModel, useInstructions } from "./ProjectAgentSetup";
 import { changeBot, renameThread, STATUS_EVERY } from "./queries";
 import type { MenuEntry } from "./RightClickMenu";
 import { menuOf, renameMenu, rowDetails } from "./rowMenus";
@@ -21,17 +22,31 @@ import { BotAvatar } from "./ui/Avatar";
 
 type Page = { shell: Shell; actions: ShellActions; bot: Bot };
 
+/** How many bots' pages stay drawn once shown: shown again, one is put back as it was left. */
+const KEPT = 4;
+
+/** Bots' pages shown last, each kept as it was left (docs/design.md, As it was left). The one shown goes in the page, in its board's place. */
+export function KeptBots({ shell, actions, crumb }: Omit<Page, "bot"> & { crumb: ReactNode }) {
+  const { view, state } = shell;
+  const shown = view.kind === "bot" ? state.bots.find((b) => b.id === view.botId) : undefined;
+  const { kept, boxes } = useKept(shown?.id, (id) => state.bots.some((b) => b.id === id), KEPT);
+  return (
+    <>
+      {shown && <KeptPlace box={boxes.get(shown.id) ?? null} />}
+      <KeptViews kept={kept} boxes={boxes} shown={shown?.id} view={(id) => (shown?.id === id ? <BotPage shell={shell} actions={actions} bot={shown} crumb={crumb} /> : undefined)} />
+    </>
+  );
+}
+
 /**
  * A bot's page (docs/design.md, A bot): its face and name (double-clicked, typed over), and Run now; what it does and what
  * triggers it, then its session, a row as on a person's page (the user's call, Dec 24: "bots shouldnt show their chat they
- * should show the triggers and then the session like sessions appear in the peoples' pages"); at its foot its model and
- * Permissions.
+ * should show the triggers and then the session like sessions appear in the peoples' pages"); at its foot its model,
+ * Permissions and Onboard me.
  */
-export function BotPage({ shell, actions, view, crumb }: { shell: Shell; actions: ShellActions; view: ProjectAgentView; crumb: ReactNode }) {
-  const bot = shell.state.bots.find((b) => b.id === view.agentId);
-  if (!bot) return null;
+function BotPage({ shell, actions, bot, crumb }: Page & { crumb: ReactNode }) {
   return (
-    <div className="bot-page" data-agent={bot.id}>
+    <div className="bot-page" data-bot={bot.id}>
       <header className="bar page-title">
         {crumb}
         <BotAvatar id={bot.id} />
@@ -43,13 +58,14 @@ export function BotPage({ shell, actions, view, crumb }: { shell: Shell; actions
       <Find id={`bot:${bot.id}`} region="main" />
       <div className="kanban-scroll">
         <div className="kanban-tasks session-list">
-          <Instructions key={bot.id} bot={bot} />
+          <BotInstructions bot={bot} />
           <Triggers bot={bot} />
           <Sessions shell={shell} actions={actions} bot={bot} />
         </div>
-        <div className="agent-setup-foot">
-          <ProjectAgentModel kind="bot" agent={bot} onOpenSettings={actions.openApiKeys} />
+        <div className="bot-instructions-foot">
+          <BotModel bot={bot} onOpenSettings={actions.openApiKeys} />
           <PermissionPicker value={bot.autoApprove} onChange={(autoApprove) => changeBot(bot.id, { autoApprove })} />
+          <BotOnboard bot={bot} shell={shell} />
         </div>
       </div>
     </div>
@@ -68,12 +84,6 @@ function RunNow({ bot, onRun }: { bot: Bot; onRun: ShellActions["runBot"] }) {
       Run now
     </button>
   );
-}
-
-function Instructions({ bot }: { bot: Bot }) {
-  const box = useRef<HTMLTextAreaElement>(null);
-  const field = useInstructions("bot", bot, box);
-  return <InstructionsField ref={box} {...field} placeholder="What should it do each time it’s triggered?" autoFocus={!bot.instructions} />;
 }
 
 /** Its session, then those that one has started, newest first; nothing till it has one. */

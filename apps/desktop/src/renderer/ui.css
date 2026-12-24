@@ -16,8 +16,8 @@
 .pill:is(:hover, [data-state="open"]):not(:disabled),
 .bar:is(.page-title, .sub-bar) > .crumb:hover,
 .tab:hover,
-.list-item:not(.task-row, .reviewer-row, .running-row, .kanban-more):is(:hover, :has([aria-haspopup][aria-expanded="true"])):not(:disabled),
-.list-item:is(.task-row, .reviewer-row, .running-row, .kanban-more):is(:hover, :focus-visible, [data-hover-held], [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
+.list-item:not(.task-row, .running-row, .kanban-more):is(:hover, :has([aria-haspopup][aria-expanded="true"])):not(:disabled),
+.list-item:is(.task-row, .running-row, .kanban-more):is(:hover, :focus-visible, [data-hover-held], [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
 .card:is(:hover, :focus-visible, [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
 .menu-item[data-state="open"]:not([data-highlighted]),
 .menu-item[data-highlighted],
@@ -92,7 +92,7 @@
 .label,
 .task-place,
 .pill-label,
-.bar:is(.page-title, .sub-bar) > :is(.crumb-sep, .avatar, .reviewer-icon) + .bar-title,
+.bar:is(.page-title, .sub-bar) > :is(.crumb-sep, .avatar) + .bar-title,
 .list-detail,
 .archived .where,
 .bar.board-bar > .board-title,
@@ -324,7 +324,7 @@
 .setting input::placeholder,
 .secret-input::placeholder,
 .pr-comment-editor textarea::placeholder,
-.agent-instructions::placeholder,
+.bot-instructions-box::placeholder,
 .trigger-field::placeholder,
 .pr-choose-input::placeholder {
   color: var(--faint);
@@ -736,23 +736,23 @@
  * The title after it: cut short with an ellipsis, the project's name kept whole. A bot's or a person's, their face before it,
  * 8 apart.
  */
-.bar:is(.page-title, .sub-bar) > :is(.crumb-sep, .avatar, .reviewer-icon) + .bar-title {
+.bar:is(.page-title, .sub-bar) > :is(.crumb-sep, .avatar) + .bar-title {
   min-width: 0;
   flex: 0 1 auto;
   padding-left: 0;
 }
 
 /* 8 before its name, with the bar's gap (4). */
-.bar.page-title > :is(.avatar, .reviewer-icon) {
+.bar.page-title > .avatar {
   margin-right: 4px;
 }
 
 /*
- * The board's session and PR reviewer rows share a grid: its status, its title, then its history, its group's note (where a
- * priority was), who (a face, or Just me: "the justme move to the who or justme") and time, each a button's width even when
- * empty. The time ends 12px from the right.
+ * A session's row's grid: its status, its title, then its history, its group's note (where a priority was), who (a face, or
+ * Just me: "the justme move to the who or justme") and time, each a button's width even when empty. The time ends 12px from
+ * the right.
  */
-.list-item:is(.task-row, .reviewer-row) {
+.list-item.task-row {
   --row-bg: 34px;
   display: grid;
   grid-template-columns:
@@ -765,12 +765,12 @@
   border-radius: var(--radius-md);
 }
 
-.list-item:is(.task-row, .reviewer-row) > * {
+.list-item.task-row > * {
   grid-row: 1;
 }
 
 /*
- * Its status (a PR reviewer's icon), 14, the usual 8 from the title (the user's call, Dec 22: "too much space between leftmost icon and
+ * Its status, 14, the usual 8 from the title (the user's call, Dec 22: "too much space between leftmost icon and
  * name of session can u reduce?"; it was 13 from Dec 19, "the status hoverable thing is too close to the text").
  */
 .task-state {
@@ -816,7 +816,7 @@
 }
 
 /* Its dots end where the time's words end. */
-.list-item:is(.task-row, .reviewer-row) > .task-more {
+.list-item.task-row > .task-more {
   justify-self: end;
   margin-right: calc((14px - var(--control-sm)) / 2);
 }
@@ -866,49 +866,6 @@
 .task-person {
   display: grid;
   place-items: center;
-}
-
-/*
- * A PR reviewer's row (BoardReviewers.tsx): its title's column runs on to its time, its latest review at its right end: its
- * verdict's icon, then the pull request's title, cut short first, and its number, --text-sm in --muted.
- */
-.reviewer-row > .task-title {
-  grid-column: title / time;
-}
-
-.reviewer-row > .task-title > .label {
-  flex: none;
-}
-
-.reviewer-latest {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  margin-left: auto;
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-
-.reviewer-row > .task-title > .reviewer-latest + .task-place {
-  margin-left: 0;
-}
-
-/* A review's verdict: its color on its icon alone (colored words in a list shout). */
-.verdict-icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 14px;
-  height: 14px;
-}
-
-.verdict-icon[data-verdict="passed"] {
-  color: var(--added);
-}
-
-.verdict-icon[data-verdict="failed"] {
-  color: var(--removed);
 }
 
 /*

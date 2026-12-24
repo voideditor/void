@@ -5,7 +5,7 @@ import type { FileUIPart } from "ai";
 import { shareNext } from "../shared/shareNext";
 import { isHiddenChat, NO_PROJECT, type AppState, type ClosedBackgroundAgent, type Message, type Project, type Steer, type ThreadInfo, type WorkItem, type Worktree } from "../shared/types";
 import { backgroundWork } from "./agent/agents";
-import { bots } from "./bots";
+import { botsFile } from "./bots";
 import { currentAccount } from "./account";
 import { interrupt, replyingThreads, replyStarts, replyTo, stoppingThreads } from "./ai";
 import { runningSubagents } from "./backgroundChats";
@@ -20,7 +20,6 @@ import { forgetPullRequests } from "./github";
 import { emit, stateAnswer } from "./ipc";
 import { lastKnown } from "./lastKnown";
 import { arrange, inPlaces, serialized } from "./layout";
-import { prReviewers, prReviews } from "./prReviewers";
 import { pendingRequests } from "./requests";
 import { branchFor } from "./status";
 import { addSteer, steerOf } from "./steering";
@@ -201,8 +200,8 @@ const readState = shareNext((): Promise<AppState> =>
     const threads = allThreads.filter((t) => !isHiddenChat(t) && t.role !== "background" && inView(t)).sort((a, b) => a.createdAt - b.createdAt);
     const projects = await Promise.all(ordered.items.map((l) => shownProject(l, threads, layout, own)));
     if (JSON.stringify([layout.projects, layout.worktrees]) !== before) await store.saveLayout(layout);
-    const [allBots, allReviewers, allReviews, background, localAccount, labels] = await Promise.all([
-      bots.file.read(), prReviewers.file.read(), prReviews.read(), backgroundWork(store),
+    const [allBots, background, localAccount, labels] = await Promise.all([
+      botsFile.read(), backgroundWork(store),
       !cloudState().me && threads.some((t) => t.creator) ? currentAccount() : null,
       store.labels(),
     ]);
@@ -225,8 +224,6 @@ const readState = shareNext((): Promise<AppState> =>
       remoteTasks: remoteTasks(),
       teammateRequests: teammateRequests(),
       bots: inShown(allBots),
-      prReviewers: inShown(allReviewers),
-      prReviews: inShown(allReviews),
       labels,
     });
   }),

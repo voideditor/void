@@ -17,8 +17,9 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
 - **Every session's a session.** What the board and the sidebar list, and the box makes, is a session in every word the app
   shows: New session, Session (New ›) (the user's call, Dec 17: "everywhere
   we call rows a swarm or a task or anything else we should now refer to rows as a session"). The code and this doc still
-  say task (`.task-row`, `TaskRow`, a task's agents). What reviews pull requests is a PR reviewer, never a bot (the
-  user's call, Dec 24: "can we thoroughly rename Bot to PR Reviewer"). Background lists a chat’s background commands and agents.
+  say task (`.task-row`, `TaskRow`, a task's agents). An agent a project keeps is a bot, one that reviews pull requests too:
+  there are no PR reviewers (the user's call, Dec 24: "we should just rmeove pr reviewers and just make it built into bots").
+  Background lists a chat’s background commands and agents.
 - **One way to do each thing.** A pane's actions are in its bar, at the right. Nothing to show is said the same way in
   every pane. A choice from a list looks like a menu's choices, wherever the list is.
 - **On the grid.** Sizes and spaces are multiples of 4 (2 for a nudge). Icons sit on the middle of their words' lowercase
@@ -88,7 +89,7 @@ new, and GitHub's for pull requests.
 | `--raised` | What sits on a fill: a file's card in a message. A step lighter than `--bubble`, never darker, so it's no hole in it |
 | `--hover` | A control or row pointed at |
 | `--selected` | The row or tab shown; a menu's highlighted item; a pressed toggle; a button pointed at in a row that is |
-| `--flash` | What the eye's sent to, a little darker than `--selected`, fading: a row or a card gone to on a board, or come back to in the Background tab (Rows gone to) |
+| `--flash` | What the eye's sent to, a little darker than `--selected`, fading: a row or a card gone to on a board, or come back to in the Background tab; a bot's Onboard me as its onboarding closes (Rows gone to) |
 | `--find`, `--find-current` | Words found (Find): every match a pale yellow, the one picked a deeper one over it, the words on them as they were |
 | `--border` | Every line and outline |
 | `--text` | Text |
@@ -339,10 +340,11 @@ A row or a card the user's taken to on a board (View on board; Back, the one com
 goes to it at once if it's out of view (no smooth scroll), and a film of `--flash` over it, a soft blue (`--unread`'s, faint:
 not `--hover`'s gray, which is everywhere else), holds a moment and fades away over 3.2 s, ease-out, slowly enough to follow;
 not ringed as a link into Settings is (Lit; the user's call, Dec 22: "for board we should do blue pang"). It waits for the
-row to be visible. A session past the three its card shows is shown on it, and stays there while the board's open; its section
-opens if it was folded. A newer reveal cancels the previous one, and puts out its flash. The Background tab's row come back to
-from its page flashes the same (Running; "highlights the thing in a blue pang"). Nothing else
-flashes (the user's call, Dec 19: "simplify/fix this logic dramatically"): not a row that rises to the top as a message is
+row to be visible. A session's is the card of whose it is; its section opens if it was folded. A newer reveal cancels the
+previous one, and puts out its flash. A bot's Onboard me, and Bots' + for a new bot's, flash the same as its onboarding's
+closed into them (A bot; "same for review bot onboarding close"), on the button itself: it has no row's film behind its
+words. The Background tab's row come back to from its page flashes the same (Running; "highlights the thing in a blue pang").
+Nothing else flashes (the user's call, Dec 19: "simplify/fix this logic dramatically"): not a row that rises to the top as a message is
 sent to it (rows are ordered by the last message sent, never dragged), nor a group picked for it (a group never moves a
 row), nor a board come back to, its rows only drawn now (the user's call, Dec 17: "the row acts like it was moved").
 
@@ -407,7 +409,7 @@ named for its project too). Void keeps them in files of every team's (threads/, 
 Dec 21), its projects on its list, their skills, and each memory with its session. Agents can create, revise and delete
 memories on this computer before sharing. Void uploads an agent-written memory as `manual` only when the task it came
 from is shared. If the task stays local (for example, it's archived), the memory stays here and the project's agents
-can still read it. Private (Just me) chats, reviewers and read-only helpers can't publish memories.
+can still read it. Private (Just me) chats and read-only helpers can't publish memories.
 A team joined elsewhere is asked nothing (from a server without the switch it was asked about the first time the app saw
 it: Not now or Share). Someone who isn't an owner inviting to a team that doesn't share is told only its owners can turn it
 on. New team asks nothing: a new team is its maker's alone.
@@ -415,7 +417,7 @@ on. New team asks nothing: a new team is its maker's alone.
 Turned off (local only; the user's call, Dec 21, "if local only, then u shouldnt see teammate sessions"): nothing of the
 team's work goes up (the server refuses it, so an older copy of the app can't either), each computer takes its own sessions
 down (`cloudSync.ts` takeDown), its members' sessions aren't shown, memories and skills stay as they are in the cloud (its
-projects' agents use this computer's own), the cloud's PR reviewers stop reviewing its pull requests (they read the diff on
+projects' agents use this computer's own), the cloud review bots stop reviewing its pull requests (they read the diff on
 Void's servers), and teammates' messages stop. Analytics turns off for everyone in it, once (`teamSharing.ts`: "turning 1
 setting makes it fully private for a company"): each person's Analytics stays their own switch to turn on again, and
 turning a team's sharing on turns nobody's on. No third switch over the two: VS Code's telemetry is one setting too, and
@@ -435,7 +437,7 @@ input box's Add provider, Providers' Add a provider (with none connected, its li
 Team's New team; an error popup's words that say where in Settings (Error popup): a coding agent signed out, its
 "Settings › Providers", its Sign in, its form opened; a provider asked for ("Add a provider in Settings to get
 replies."), its "Settings", Add a provider. Checks follow each (`e2e/settings-links.js`). A board's row gone to (View on
-board, Back) flashes blue instead (Rows gone to). In
+board, Back), a bot's Onboard me and Bots' + (its onboarding closed into them) flash blue instead (Rows gone to). In
 Settings itself, Team's Add a
 member lights its team's invite link (the field) the same way: out of sight (under a fade too), brought to the page's
 middle first, at once; in sight, lit where it is (`e2e/teams.js`).
@@ -634,17 +636,15 @@ what it's in, by its ID (models.dev's providers', the coding agents', Hermes's N
 `<title>` taken off, its brand's own for dark where it has one (Hermes's, Hugging Face's: Logo); one with none known (Pi's is
 another Pi's), its name's first letter (`--text-xs` 500) on a square of `--bubble`, `--radius-xs`.
 
-### Bot and PR reviewer icons — `BotIcon`, `PrReviewerIcon`, `.reviewer-icon`
+### Bot icon — `BotIcon`
 
 A bot, where an icon stands for one (New ›'s Bot): our robot (`BotIcon`: a squircle head, between a square and an oval, its antenna (its
 dot a bit bigger than lucide's, 1.85: the user's call, Dec 20) and upright eyes, the user's pick, Dec 20, robot 20 of the icon gallery; its head in its box's middle, so it sits level with the words
 beside it, the antenna light above: the user's call, Dec 20, "review bot picker and icon dont seem v aligned properly";
 1.5 lower till then) (14), in `--muted`,
 as every icon beside words is (never its own color: nothing tells it from the icons around it), as far before its words as
-an icon in that place is. Its card, page and sessions have its face instead (Avatar). Only a bot has the robot: a PR reviewer
-has a pull request (`PrReviewerIcon`, lucide's `GitPullRequest`), in `--muted` too, so it isn't taken for a pull request's
-state: on its row (where a session's status is), before its page's title, and in New ›. Use `Sparkles` in `--muted`
-for a background agent everywhere: its calls, messages and reports,
+an icon in that place is. Its card, page and sessions have its face instead (Avatar). Only a bot has the robot. Use `Sparkles`
+in `--muted` for a background agent everywhere: its calls, messages and reports,
 its row and the filter in Background. A plugin's tool (or any the app doesn't know) has `Blocks`, as a plugin
 with no logo has. Its chat line uses the provider's name, not an MCP tool id: “Using PostHog” while it runs,
 “Used PostHog” when done. Approval still names the specific tool and shows its input.
@@ -810,7 +810,7 @@ current activity label.
 ### Tool activity
 
 Fold adjacent tool calls together, including completed compactions, replaced and completed plans, background
-command results and, in older chats, PR reviewers' verdicts. Messages to and from a background agent, its stop notices and final reports stay in the same group,
+command results and, in older chats, review bots' verdicts. Messages to and from a background agent, its stop notices and final reports stay in the same group,
 each marked with `Sparkles`. Open a plan for its steps or a report for its full text. A background agent's launch
 call opens its chat in the Background tab. User messages, prose, answers and messages between regular agents or
 sessions break the group.
@@ -941,7 +941,7 @@ report.
   over it, as over a tool's line. It starts with what happened, “Sent a message to”, “Received a message from”, no icon
   before it (Tool activity); a report, “Received the result from Agent 1” or “Received a message from Agent 1”, how its
   turn ended other than by finishing after it (“failed”, “stopped”); a command's, “Ran npm test in the background”; the
-  PR reviewers', in older chats, “Received reviews from the PR reviewers” (the user's call, Dec 22). An underlined chat name opens that
+  review bots', in older chats, “Received reviews from the review bots” (the user's call, Dec 22). An underlined chat name opens that
   exact chat, including the right agent tab on a shared task. Truncate long names before the Caret and show
   the full name on hover. Show a teammate’s initials and name, as in “Priya Shah’s agent Coordinate receipts”.
   When the source is private or no longer available, stop at “Priya Shah’s agent”.
@@ -1293,7 +1293,7 @@ GitHub (primary, GitHub's mark before it); then each step not done, in its place
 it"), Cancel and Copy code and open GitHub, which copies it and opens GitHub's page; then "Authorize Void on GitHub so
 we can listen to PRs.", GitHub's account picker opened in the browser, the CLI's account suggested on it (Waiting, "Waiting
 for GitHub"), Cancel and Open GitHub, which opens it again. The account picked isn't the CLI's: "Your pull requests open
-as @work, but Void has @personal, so PR reviewers won’t see them.", Keep @personal and Use @work (primary: GitHub's page
+as @work, but Void has @personal, so review bots won’t see them.", Keep @personal and Use @work (primary: GitHub's page
 again). Not installed, the GitHub CLI: "brew install gh" (Code) and Try again. Done, it closes and what asked goes on;
 Cancel or Escape, nothing does.
 
@@ -1595,10 +1595,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   A shared repository's name applies to this team alone.
   On hover, ⋯ then + at the row’s right. The + (New session) opens this project’s board and focuses the
   Session description, keeping its draft. On the open board it keeps the chosen worktree and attachments too.
-  The right-click and ⋯ menus offer New session (N), New bot (B; a project with its folder here), New PR reviewer (V; one on
-  GitHub), Rename (R), Project settings (S)
+  The right-click and ⋯ menus offer New session (N), New bot (B; a project with its folder here), Rename (R), Project settings (S)
   and Delete project… (except for No project). New session focuses the composer, and keeps
-  its draft and expansion state. New bot and New PR reviewer make one and open its page (A bot, PR reviewers). Project settings opens Settings → Team with the current team’s entire project
+  its draft and expansion state. New bot opens a new bot's onboarding over the page shown (A bot). Project settings opens Settings → Team with the current team’s entire project
   row highlighted. Delete project… opens that project's own settings with Delete project highlighted at the
   bottom. Deletion requires confirmation.
   A team repository that hasn't been set up here shows the team's sessions and the Folder disconnected notice.
@@ -1652,20 +1651,17 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   user's call, Dec 17: "tab all the rows on projectboard out"), their icons where its name starts, 8 before the title (the
   user's call, Dec 22: "too much space between leftmost icon and name of session can u reduce?"; from Dec 19, 13), their titles a level past its name (22).
   Its sections are who's working, not what state the work is in (the user's spec, Dec 24; Sessions, with everyone's in one list, and a filter of whose, till then):
-  - **PR Reviewers** (PR reviewers): a row each, in a session's columns (Task row): its icon, its name, then at the right its latest review: its
-    verdict (`VerdictIcon`, 14: `CircleCheck` in `--added`, `CircleX` in `--removed`, or a session's at-work dot while it reviews; its color on the icon alone), the pull request's title, cut
-    short first, its number, and when. Clicked, its page. Its ⋯ and right-click: Rename, Delete….
   - **People**: a card each (Card), yours first, then teammates A–Z. A teammate on several computers has one card. Their sessions and their page (A person) are the
     board's project's, on All projects every project's. Teammates with no sessions there have no card.
   - **Bots**: a card each (Card), in the order they were made. Its ⋯ and right-click: Run now (N), Rename (R; typed in place), Delete… (D; asked first: "This deletes its instructions and
     triggers. Its session stays, as yours. It can’t be undone.").
 
-  PR Reviewers and Bots are there with none in them where one can be made (a project with its folder here; for a PR reviewer, on GitHub), so the first has a place to be
-  made from: at their heading's right end a + (`.heading-add`: a small icon button, `Plus` 14, its tooltip "New bot" or "New PR reviewer", as far in from its heading's
-  end as from its top and bottom; shown only while its heading's row is pointed at, its menu's open or it has the focus, the heading's `--hover` kept while it's
-  pointed at: the user's call, Dec 22, "bots and sessions should only have + button visible on hover over that row on projectboard"), which makes one and opens its page
-  (on All projects, with several projects, from a menu of them). People is there only with someone in it. A folded section opens as something's added to it, so it
-  shows there: a bot or a PR reviewer made; not as a board's first shown, nor for
+  Bots is there with none in it where one can be made (a project with its folder here), so the first has a place to be made from: at its heading's right end a +
+  (`.heading-add`, `.new-bot`: a small icon button, `Plus` 14, its tooltip "New bot", as far in from its heading's end as from its top and bottom; shown only while its
+  heading's row is pointed at, its menu's open, it has the focus or an onboarding's drawn back into it, the heading's `--hover` kept while it's pointed at: the user's
+  call, Dec 22, "bots and sessions should only have + button visible on hover over that row on projectboard"), which starts a new bot's onboarding (A bot; on All
+  projects, with several projects, from a menu of them; "the bot thing has a + icon which starts the onboarding"). People is there only with someone in it. A folded
+  section opens as something's added to it, so it shows there: a bot made; not as a board's first shown, nor for
   a teammate first synced in (the user's call, Dec 17: "if something gets added to a category ... it should always
   do this"). An archived task (its menu's Archive: its worktree
   archived, the app's, or its own chat closed) isn't on the board, nor in the sidebar: Settings has them, to restore or
@@ -1676,8 +1672,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   done) stays as it was, only no longer a place on the board.
   Right-clicked anywhere with no menu of its own (its empty room, a
   section's heading, outside all rows, cards and
-  its box), its own menu, at the pointer as every right-click menu (2 right of it): New, a submenu of what can be made here, each with its icon: Session (`SessionIcon`, two speech bubbles: the user's pick, Dec 20), which focuses the box's description and keeps the draft, Bot (the
-  robot) and PR reviewer (`PrReviewerIcon`), as their sections' + (on All projects, with several projects, from a submenu of them). The pills in the box (Just me while it's on) are `--muted`, as quiet as those under
+  its box), its own menu, at the pointer as every right-click menu (2 right of it): New, a submenu of what can be made here, each with its icon: Session (`SessionIcon`, two speech bubbles: the user's pick, Dec 20), which focuses the box's description and keeps the draft, and Bot (the
+  robot), as Bots' + (on All projects, with several projects, from a submenu of them). The pills in the box (Just me while it's on) are `--muted`, as quiet as those under
   it (Dec 20: "too pronounced").
   Project settings and Just me follow New
   on project boards. There is no side column on the board.
@@ -1788,24 +1784,6 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   section's shown and as the app's come back to, so a teammate's change shows. A project not on a shared team's list has
   its own skills on this computer (**Only you** after the section's title). No project or a team project out of reach
   shows None, greyed, as Environment variables' with none (the user's call, Dec 20: the longer line was "a bit wordy").
-- **PR reviewers** (`shared/prReviewers.ts`, `main/prReviewers.ts`, `pr-reviewers.json`; `PrReviewerPage`): what reviews a project's pull requests, on the pull requests, in the cloud (the user's
-  spec, Dec 24: "just having PR bots that run on actual PRs in the cloud. forget this local reviewer idea which is nonstandard"). Never called a bot, in the app or its code (his call, Dec 24:
-  "can we thoroughly rename Bot to PR Reviewer"). Each has a name and what it checks. **Nothing runs them yet**: where they run is still to be picked, so one made in the app is kept on this
-  computer, its page says "Not connected yet", and it has no reviews; `pull-request-reviews.json`, which only the demo writes (`scripts/demo.js`), is where the app reads them from meanwhile. The
-  team's server has tables for them, which earlier versions of the app and the runner (`apps/pr-reviewers`) use: they keep the names they were made with (`pr_bots`, `pr_bot_runs`).
-  Its page, what its row opens (`ProjectAgentPage`), in the board's place, the sidebar as it was (its project picked out): its title bar a task's (`.page-title`), its crumbs › its icon and name; under it two
-  tabs, no +, each as it was left, and the page too, opened again (As it was left: the last 4 kept drawn: `KeptProjectAgents`), on Reviews at first (after, the tab it was last on; a new one's on Setup). **Reviews**: a row each, newest first, its verdict, the
-  pull request's title and number, what it found (`--muted`, cut short) and when; clicked, the pull request on GitHub; "No reviews yet" with none. Its **Setup** is what it checks, as
-  Linear's issue page is (`ProjectAgentSetup`; the user's call, Dec 19: "redo the instructions page in a minimalistic descriptions and ui way"): in a column 720 wide at most in the tab's middle, 24 in from its sides at least, 40 under
-  the tab bar, its name, a page's title (`--text-2xl`, 600), typed in place as Linear's issue title is (his call, Dec 19: "you can't edit the title of the bot? fix"): always a field, no mode, no box; Enter or leaving it saves, Escape puts
-  its name back, emptied its name stays; its name changed elsewhere (the model naming it, a rename on its row) shows while it isn't typed in. Then, 12 down, its instructions on the page itself (no box, `--text-lg` on `--leading-lg`), as tall as
-  they are, three lines at least, typed in at once, the page's empty room pressed typing in them at their end, and saved as a bot's are (A bot), what's typed kept as typed while it's typed in (what's saved is trimmed: a line just begun never
-  cut as it saves; the user's call, Dec 17). Then its trigger (as a bot's: Triggers). With none, their
-  placeholder is "What should it check in every pull request?"; with nothing written, Start from under them: eight to start from, a small button each (`prReviewerStarters.ts`: UI quality, Tests,
-  Code quality, Security, Accessibility, Performance, Docs, No flashes); picked, its name and instructions, yours to change. Its trigger is one line, nothing to change: "Every pull request, as
-  it’s opened or pushed to", not connected yet either. At the very bottom its model alone. New PR reviewer till its instructions name it, as a bot is.
-  Reviews on this computer are gone: nothing reviews a session's commits, an agent has no tool to ask for it, and nothing of theirs is in its prompt. What earlier
-  versions saved of them stays on disk, unread (`repo-reviewers.json`, `review-runs.json`, and their chats, hidden: `isHiddenChat`); an older chat still shows its lines about them.
 - **Shell commands** (`main/agent/shell.ts`, `main/agent/panels.ts`). Agents use the conversation, worktree
   context and repository instructions to decide which commands to run. Git and GitHub CLI commands follow
   the same path as any other command. **Ask** shows the command with Allow and Deny. **Full access**
@@ -1879,26 +1857,85 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   waiting isn't sent again: a bot waiting on you all night isn't asked the same nine times over. Before a run, with nothing of its own in its worktree, that's brought up to the default branch (fetched), so it
   works on the code as it is now, however old its session. **Its other sessions** are the agents that one starts (`start_agent`; its system prompt says to, for work that needs a session of its own), each on a branch of its own.
   Its system prompt says which bot it is and gives its instructions, as they are now (`botLines`). Kept on this computer for now, not shared with the team; not in the sidebar.
-  **Its page** is what its card opens, in the board's place, the sidebar as it was (its project picked out), kept as it was left (As it was left: the last 4 kept drawn, PR reviewers' among them: `KeptProjectAgents`). Its title bar a
+  **Its page** is what its card opens, in the board's place, the sidebar as it was (its project picked out), kept as it was left (As it was left: the last 4 kept drawn: `KeptBots`). Its title bar a
   task's (`.page-title`): its crumbs › its face and name (double-clicked, typed over, as a session's), and at its right Run now (a small button; disabled with no instructions yet, and while it's asked). Under it, in the column a person's
   sessions have, what it does, then Triggers, then its session, a row as on a person's page (Task row; his call, Dec 24, of its chat there: "bots shouldnt show their chat they should show the triggers and then the session like sessions
   appear in the peoples' pages"), opened to its chat. Those that one has started come under it, newest first, each row saying only what its own chat does; their menu is Rename and Delete…. The heading over them says Session, or
   Sessions with more than one; none till it has run. Its instructions are on the page itself (no box, `--text-lg` on `--leading-lg`), 24 under the title bar, as tall as they are, their words where the rows' dots start; typed in at once and
-  saved as they're typed (a rest of half a second, the box left, or the page: nothing asked, no Save). Empty, their placeholder is "What should it do each time it’s triggered?" (`--faint`); a new bot's have the cursor. At the page's
-  very bottom its model (with its effort and fast mode) and Permissions, as every box has them, a new session's as it's made.
-  One made with nothing written is called New bot (New bot 2 with that taken), till it is: 5 words or more, and its page left. Then the default
+  saved as they're typed (a rest of half a second, the box left, or the page: nothing asked, no Save). Empty, their placeholder is "What should it do each time it’s triggered?" (`--faint`). At the page's
+  very bottom (`.bot-instructions-foot`) its model (with its effort and fast mode) and Permissions, as every box has them, a new session's as it's made; then its Onboard me (below).
+  One made with nothing written is called New bot (New bot 2 with that taken), till it is: 5 words or more, and its page left, or its session having written them. Then the default
   model names it by what it does (the user's call, Dec 18, "bots are autonamed ... following similar rules to how it works for
   sessions"): a word or two, in sentence case (the user's call, Dec 19: "bot names should be 1
   or 2 words like UI check; no All Cap Titles, it should be Sentence caps"; a Title Case answer is set right, its later
   words lowercased where they're only capitalized, UI, PR or GitHub kept as they are; a name typed is kept as typed);
   renamed meanwhile, its name's kept; the new name swapped in place on its card and its page's title (NameIn).
   Deleted, its page closes and the board shows; its session stays, as its maker's.
+  **Its onboarding** (`BotOnboard`, Mathew's; taken out with the local review bots and put back Dec 24: "what happened to mathew's nice bot onboarding?") opens from its page's Onboard me, the last of the line
+  at its foot: one text button (`.button.ghost.small`: no border or fill), its hat mark and "Onboard me" `--muted`, no "(recommended)" (version C). Always there, still: no fading
+  in or out (the user's call, Dec 19: "the onboard me shouldnt fade in and out it should just permanently be there");
+  pointed at, a little brighter (35% of the way from `--muted` to `--text`, fading 250ms) with the pointing hand, no
+  background; at once with less motion asked for.
+  It opens itself, too, as the page of a bot with under 5 words is come to (but for one it has just made); read once, it opens on its
+  last page from then on. Closed (its ×, Escape, a click off it), it's drawn smaller into its Onboard me over 420 ms,
+  its dimming fading with it, and Onboard me flashes blue then (Rows gone to), so where it opens again
+  is seen (the user's call, Dec 19: "if u close out of it it should show the Onboard me thing move back to its location
+  so the user knows they can click it again"; Dec 22: "same for review bot onboarding
+  close"; at once with less motion asked for), and has the keyboard's focus back, come to with Tab (no ring, as no
+  modal closed leaves one: Keyboard focus);
+  finished (a bot to start from picked), the same, then that's done ("if u pick an option the same fadeout should appear
+  with the onboarding modal"). It's a dialog of three pages, the one the user picked of four tried (C: "obviously make it light mode
+  in light mode dark mode in dark mode"), centered on whole pixels as every dialog is, 640 wide, one height on all three pages (its last's, the tallest, 462),
+  its Next in the same place on each (the user's call, Dec 19: "the Next button in this flow ought to be in the same
+  vertical place on page 1 and 2 and 3"), the room left on the first two their picture's, drawn bigger to fill it (at
+  least 160 tall), not left empty under it ("instead of having a ton of whitespace ... make ur animation thing bigger
+  instead"), on the app's own colors,
+  lit a little from its top (5% of `--text` into `--bg`), its words centered over its picture, "1 of 3" over them
+  (`--faint`), × at its top right. Its own marks, drawn for it (`botOnboardArt.tsx`: a 24 grid, 1.6 wide, each on a tile
+  lit from above, as Cursor's and Devin's are: "not generic icons"). Page 1, the bot's mark, "Bots review changes before
+  the code is merged" (nothing under it for now: the user's call, Dec 18, "try leaving out the 'Runs when sessions
+  finish...' desc"), and its picture:
+  a session's branch off main, its commits in turn, each taken to its bot and checked (`--added`), then
+  merged (6.5s, again and again; the user's call, Dec 18: "i liked the line animation as we originally had it more"; its timing is never
+  changed: "just keep what you orihinall had"). Page 2, a graduation hat, "Bots continuously improve using context from" (the user's call, Dec 19: "using your context" was tried and taken back), then Sessions, Git history,
+  Teammate sessions and Memories, two by two, each its mark, rising in turn; its picture, each flowing into the bot in
+  turn, a ring round it filling. Each of the two is read before its Next can be pressed ("forces you to read each page
+  before clicking next ... cannot goto next page until the button loads, the next button bg slowly fills left to right"):
+  Next (220 wide) fills from its left in `--accent` over 5s, its words turning `--on-accent` as the fill passes, and a
+  press meanwhile does nothing (never dimmed: it's waiting, not off); full, it goes on (→ too, ← back); a page once read
+  is ready at once when gone back to; its words rise in as it's shown, never with a scrollbar ("a scrollbar appears and
+  then disappers ... just dont show scrollbar in that modal ever": it still scrolls, unseen, on a short window). Once its
+  first two pages have been read (Pick a starter bot reached), ever, on this computer, it opens on Pick a starter bot,
+  every page ready ("remember if the user has seen the onboarding before, ever"). Page 3, "Pick a starter bot" (the user's words, Dec 20), no picture: Build
+  for me first (its sparkle, "Recommended", "Builds it with you in a session, from what you've written", ↗; picked at
+  first: its button says Start session), then "Or start from", centered between two
+  `--border` hairlines ("Or start from should be h centered no?"), and the eight bots to start from, two by two, each its
+  mark (UI quality, Tests, Code quality, Security, Accessibility, Performance, Docs, No flashes; picked: Start with its
+  name). Four to a row as tiles, each its mark over its name, was tried and taken out (the user's call, Dec 19: "the new
+  version is so bad just keep it"). All eight review pull requests: each starts by saying to look at the open ones that have changed and comment on them (`startedFrom`), as nothing tells a bot of one yet (Triggers), so
+  they work with a schedule or Run now.
+  Build for me starts a session in the bot's project, opened, its first message "Build the bot “name” with
+  me.", then "Ask me what it should do, then write its instructions." and what's written for it so far: an ordinary session, as the board's box makes one (not shared, from a board in Just me), with no skill of its own (the
+  user's call, Dec 18: "dont add this skill ... we will add skills and uversally give it to all sessiions in the
+  future"). It saves what you agree on with `set_bot_instructions` (`main/agent/bots.ts`), a task's Main agent's: a bot of its project, by name, its instructions in full. In Ask it's allowed first, its card showing the words
+  to read (`wordsToAllow`), as a bot may have Full access where the chat writing them hasn't. A bot to start from adds its instructions to the bot's, after what's there (nothing
+  written over), the dialog closing on the bot's instructions typed in at their end, yours to change.
+  A new bot's (`NewBotOnboard`: its board's Bots' +, New › Bot, its project's New bot; the user's call, Dec 22,
+  tried) is the same dialog, over whatever page is shown, and the bot is made only once a way to start it is picked: closed,
+  nothing is, and it's drawn into that +, lit then, where one's in sight. Its last page has one more way, Write my own, right of its Start (`.onboard-own`,
+  quiet as Back is), and its Build for me says "Builds it with you in a session" (nothing's written yet). Build for me makes a New bot
+  and opens its session; a bot to start from makes one of its name and words, and Write my own a New bot with none, each opening
+  its page, its instructions typed in at their end ("which links them to the instructions page ... if they do manual").
+  **Review bots** there were on this computer till Dec 24 are gone: nothing reviews a session's commits, and an agent has no tool to ask for it (`list_reviewers`, `run_reviewers` and `set_reviewer_instructions` till then). What earlier
+  versions saved of them stays on disk, unread (`repo-reviewers.json`, `review-runs.json`, and their chats, hidden: `isHiddenChat`); an older chat still shows its lines about them. The team's server has tables for its own (`pr_bots`,
+  `pr_bot_runs`), which earlier versions of the app and the runner (`apps/bots`) use.
 - **Triggers** (`Triggers`, `.trigger`): what sends a bot a message (the user's call, Dec 24: "a 'triggers' section that lets anything trigger / send a message to the bot, eg slack"): under a
   heading (`.setup-head`, `--text-md` 500), a line each, 36 tall, no fill nor hover, its icon (14, `--muted`) where a session's row's dot is, changed in place, its ⋯ (Remove) over its right end while it's pointed
   at; then + Add trigger, a menu of the kinds.
   Schedule (`Clock`), the only kind there is: when (a pill, its menu a schedule's: Schedule), then the message it sends, a field with no box ("Message to send (optional)"; with none, "Do what your instructions say."), and at its right
   when it's next due ("Next: Tomorrow at 9:00 AM"; not where the line's under 480 wide). It runs on this computer while the app's open: one due while it was closed, once, within a minute of it opening.
-  Slack (`Hash`) and Webhook (`Webhook`) are placeholders (his call, Dec 24: "just leave placeholders for webhooks and slack"): greyed in the menu, "Coming soon", nothing to pick.
+  PR changes (`GitPullRequest`), Slack (`Hash`) and Webhook (`Webhook`) are placeholders (his calls, Dec 24: "just leave placeholders for webhooks and slack"; "as a trigger add PR Changes and Coming soon"): greyed in the
+  menu, "Coming soon", nothing to pick.
 - **The side column** (`SidePanel`, `SideTabBar`, `sideTabs.ts`): beside a chat, its tabs in the bar under the title bar
   (side chats, Browser, Background, Changes, Files, Terminal, PR, CI, a new tab), + for a new tab (the task tabs' own +: a small icon button,
   `Plus` 14, looking and pointed at the same), and at its right the button that shows or hides it (Side panel,
@@ -2116,12 +2153,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   shows what it points at in the middle of the page, lit (Lit). Internal prompts shows, read-only, Chat title (what titles a new chat), then the System prompt.
   A chevron (12, `--faint`) before its name turns down as it opens to show the description and prompt.
   "Skills" is kept for skills proper (files an agent picks up by what they're for). Account: Email (Sign out at its right), then GitHub, one row for all of it (the GitHub CLI on this Mac and the
-  GitHub account linked to the Void account, which PR reviewers go by). When connected, the row shows `@login` with
+  GitHub account linked to the Void account, which review bots go by). When connected, the row shows `@login` with
   a Disconnect GitHub icon button at the right. The confirmation reads "We'll unlink Void from your GitHub account.
   You can always reconnect your account later." Disconnect appears in red. Void signs out the GitHub CLI only if Void
   signed it in and the same account is still active. When disconnected, the row shows Not connected with Connect
   (Connect GitHub, straight to its steps). No GitHub
-  Access (void-swarm's repositories): that was for PR reviewers in the cloud, not running for now. New projects has no
+  Access (void-swarm's repositories): that was for review bots in the cloud, out of the app for now. New projects has no
   GitHub of its own. Default project location and Default worktree location are folders as a project's is: its picker at
   its row's right, its path under its name; a custom one, Reset at its picker's left. **Toggles** starts with Theme (System, Light
   or Dark; the user's call, Dec 21: "toggle for light mode should go at top of that block"), and lists New worktree mode after Permissions, a dropdown for

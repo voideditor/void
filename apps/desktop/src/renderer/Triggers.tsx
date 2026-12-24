@@ -1,12 +1,16 @@
-import { Clock, Hash, Plus, Webhook } from "lucide-react";
+import { Clock, GitPullRequest, Hash, Plus, Webhook } from "lucide-react";
 import { useState } from "react";
 import type { Bot, Trigger } from "../shared/types";
 import { changeBot } from "./queries";
 import { Dropdown, MoreMenu, type MenuEntry } from "./RightClickMenu";
 import { newSchedule, nextText, SchedulePill } from "./Schedule";
 
-/** What else will send a bot messages: named where it'll be added, nothing to pick yet (the user's call, Dec 24: "leave placeholders for webhooks and slack"). */
+/**
+ * What else will send a bot messages: named where it'll be added, nothing to pick yet (the user's calls, Dec 24: "leave
+ * placeholders for webhooks and slack"; "as a trigger add PR Changes and Coming soon").
+ */
 const COMING: MenuEntry[] = [
+  { label: "PR changes", icon: <GitPullRequest size={14} />, detail: "Coming soon", disabled: true, run: () => {} },
   { label: "Slack", icon: <Hash size={14} />, detail: "Coming soon", disabled: true, run: () => {} },
   { label: "Webhook", icon: <Webhook size={14} />, detail: "Coming soon", disabled: true, run: () => {} },
 ];

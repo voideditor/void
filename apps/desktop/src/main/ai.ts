@@ -5,8 +5,7 @@ import { PROVIDER_WANTED } from "../shared/settingsWords";
 import type { AiSettings, ConnectMethod, Effort, Message, ModelOption, OutsideUse, Thread } from "../shared/types";
 import { settingsOf } from "../shared/chatSettings";
 import { NAMING } from "../shared/internalPrompts";
-import type { ProjectAgentKind } from "../shared/projectAgents";
-import { AGENT_NAMING, modelChoices, systemPrompt, type ToolContext } from "./agent";
+import { BOT_NAMING, modelChoices, systemPrompt, type ToolContext } from "./agent";
 import { releaseAttachments } from "./agent/attachments";
 import { apiChunks, historyOf, howItEnded, nativeTools, NO_NATIVE, type Produced } from "./agent/loop";
 import { promptContext } from "./agent/promptContext";
@@ -155,16 +154,16 @@ export async function quickAsk(system: string, prompt: string, ms: number, task?
   return (await streamText({ model: await languageModel(option, efforts[option.id] ?? null, false), system, prompt, abortSignal: signal, ...bounds }).text).trim() || null;
 }
 
-/** A short name for a task by what it asks (a bot's or a PR reviewer's, `kind`, by what it does): the default model's; null with none, or no answer in time. */
-export async function nameTask(text: string, kind?: ProjectAgentKind): Promise<string | null> {
-  const asked = await quickAsk(kind ? AGENT_NAMING[kind] : NAMING, text.slice(0, 4000), 60_000).catch(() => null);
+/** A short name for a task by what it asks (a bot's, by what it does): the default model's; null with none, or no answer in time. */
+export async function nameTask(text: string, bot = false): Promise<string | null> {
+  const asked = await quickAsk(bot ? BOT_NAMING : NAMING, text.slice(0, 4000), 60_000).catch(() => null);
   const line = asked?.split("\n").map((l) => l.trim()).find(Boolean) ?? "";
   const name = line.replace(/^["'`*#\s]+|["'`*.\s]+$/g, "").slice(0, 80);
-  return (kind ? sentenceCase(name) : name) || null;
+  return (bot ? sentenceCase(name) : name) || null;
 }
 
 /**
- * A bot's or a PR reviewer's name in sentence case, as asked of the model, should it answer in Title Case (the user's call, Dec 19: "no All
+ * A bot's name in sentence case, as asked of the model, should it answer in Title Case (the user's call, Dec 19: "no All
  * Cap Titles, it should be Sentence caps"): its first word capitalized, a later word lowercased where it's only capitalized
  * (Coverage), not where it's more (UI, PR, GitHub).
  */

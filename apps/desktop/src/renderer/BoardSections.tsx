@@ -46,7 +46,7 @@ export function byPerson(state: AppState, rows: Row[]): PersonSessions[] {
 }
 
 /** The board's sections, top to bottom (the user's spec, Dec 24): each folds. */
-export type SectionId = "reviewers" | "people" | "bots";
+export type SectionId = "people" | "bots";
 
 /** What's gone to on the board (View on board, Back), till it's shown; its section opened if it's folded (`unfold`, with its key). */
 export function useGoneTo(unfold: (key: string) => void): string | null {
@@ -61,7 +61,7 @@ export function useGoneTo(unfold: (key: string) => void): string | null {
 
 /**
  * A folded section something's added to, opened so it shows there (the user's call, Dec 17: "if something gets added to a
- * category ... it should always do this"): a bot, a PR reviewer or a person new on the board. Not as a board's
+ * category ... it should always do this"): a bot or a person new on the board. Not as a board's
  * first drawn, or another's shown in its place (`scope`), nor for a teammate first seen (synced in as the app opens).
  */
 export function useOpenAdded(scope: string, items: readonly { key: string; section: SectionId; synced: boolean }[], open: (section: SectionId) => void): void {

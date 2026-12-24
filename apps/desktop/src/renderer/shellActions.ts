@@ -7,7 +7,7 @@ import { useBackKeys } from "./backKeys";
 import { showSaved } from "./chat";
 import { openChatRequest } from "./ChatRequests";
 import { archivedActions, inviteActions, projectDeleteActions } from "./archivedActions";
-import { projectAgentActions } from "./projectAgentActions";
+import { botActions } from "./botActions";
 import { makeTask } from "./boxTasks";
 import { draftKey, draftOf, setDraft } from "./composerDrafts";
 import { WHY } from "./ConnectGitHub";
@@ -168,7 +168,7 @@ function projectActions(s: Shell) {
     openPendingProject: (key: string) => s.setView({ kind: "making-project", key }),
     openAll: () => s.setView({ kind: "all" }),
     openRemote: s.openRemote,
-    ...projectAgentActions(s),
+    ...botActions(s),
     openProjectSettings: (teamId: string | null, link: TeamProjectLink) =>
       void settingsProject(s.state.cloud, teamId, link).then((project) => s.setProjectSettingsFor(project.id), report),
     showProjectInSettings: (projectId: string) => s.settingsAt({ to: "team-project", projectId }),

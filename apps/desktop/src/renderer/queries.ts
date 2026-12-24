@@ -3,7 +3,7 @@ import { useCallback, useInsertionEffect, useLayoutEffect, useMemo, useReducer, 
 import { flushSync } from "react-dom";
 import { changedSettings, withSettings, type SettingsChange } from "../shared/chatSettings";
 import { sendingAtOnce } from "../shared/newChat";
-import { withChange, type ProjectAgentChange } from "../shared/projectAgents";
+import { withChange } from "../shared/bots";
 import { shareNext } from "../shared/shareNext";
 import type { AgentThread, AiSettings, AppState, AppUpdate, BotChange, BrowserState, Effort, PendingComment, ProjectDestination, ProjectSetup, RequestAnswer, Suggestion, TeamProjectLink, ThreadInfo, WorktreeStatus } from "../shared/types";
 import { api, errorMessage } from "./api";
@@ -460,9 +460,6 @@ export const reorderProjects = (ids: string[]) =>
 
 /** A bot changed on its page or its card: shown at once, then saved. A schedule's next time is the main process's to say. */
 export const changeBot = (id: string, change: BotChange) => save(() => api.changeBot(id, change), (s) => ({ ...s, bots: s.bots.map((b) => (b.id === id ? withChange(b, change) : b)) }));
-
-/** A PR reviewer changed on its page or its row, alike. */
-export const changeReviewer = (id: string, change: ProjectAgentChange) => save(() => api.changePrReviewer(id, change), (s) => ({ ...s, prReviewers: s.prReviewers.map((r) => (r.id === id ? withChange(r, change) : r)) }));
 
 export const unarchive = (threadId: string) => save(() => api.archiveThread(threadId, false));
 export const restoreWorktree = (projectId: string, worktreePath: string) => save(() => api.archiveWorktree(projectId, worktreePath, false));

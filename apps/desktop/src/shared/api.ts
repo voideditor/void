@@ -2,8 +2,6 @@ import type { FileUIPart, UIMessageChunk } from "ai";
 import type { BotChange, NewBot } from "./bots";
 import type { SettingsChange } from "./chatSettings";
 import type { DictationUpdate } from "./dictation";
-import type { PrReviewer } from "./prReviewers";
-import type { ProjectAgentChange } from "./projectAgents";
 import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMessages, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, RegistryPage, RemoteChat, RequestAnswer, SearchEngine, SetupState, SignInWay, ProjectSkill, SkillDraft, SortableKind, Suggestion, TeamMember, Theme, Thread, ThreadInfo, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
 import type { ChatHit } from "./chatSearch";
 import type { ComposerDraft } from "./composerDrafts";
@@ -95,11 +93,6 @@ export interface Api {
   nameBot: (id: string) => Promise<void>;
   /** Its session stays, as its maker's. */
   removeBot: (id: string) => Promise<AppState>;
-  /** A PR reviewer (docs/design.md, PR reviewers): made, changed, named and removed as a bot is. */
-  addPrReviewer: (reviewer: PrReviewer) => Promise<AppState>;
-  changePrReviewer: (id: string, change: ProjectAgentChange) => Promise<AppState>;
-  namePrReviewer: (id: string) => Promise<void>;
-  removePrReviewer: (id: string) => Promise<AppState>;
   /** A new agent for the task at `task` (its worktree): a plain chat there; `id`, the page's for it, which shows it at once. */
   createAgent: (task: string, id?: string) => Promise<{ state: AppState; threadId: string }>;
   /** A side chat beside the chat `beside` (docs/design.md, A side chat): a plain chat in its worktree; `id`, the page's, which shows it at once. */

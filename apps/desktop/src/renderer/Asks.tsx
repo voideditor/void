@@ -12,7 +12,7 @@ import { OTHER, Options, useAskKeys } from "./AskOptions";
 import { AskFoot, AskHead, AskPlace, usePage, type Page } from "./AskPager";
 import { SendMessage } from "./ChatMessage";
 import { Tip } from "./Tip";
-import { backgroundCall, describeCall, inputText, type OnAnswer, type Part } from "./ToolCall";
+import { backgroundCall, describeCall, inputText, wordsToAllow, type OnAnswer, type Part } from "./ToolCall";
 import "./Asks.css";
 
 // Keep Plugins and its logos off the chat's loading path, as in SettingsModal.
@@ -295,7 +295,7 @@ export function requestAsk(request: UserRequest, part: Part | undefined, onAnswe
       const { outside } = request;
       if (!part) return { kind: "approval", key, about: backgroundCall(request).about, title: request.action ?? request.summary, input: request.input, always, outside, answer };
       const [, title] = describeCall(part, "whole", request);
-      const input = request.input ?? (always ? inputText(part) : undefined);
+      const input = request.input ?? (always ? inputText(part) : wordsToAllow(part));
       return { kind: "approval", key, title: request.action ?? title, input, always, outside, answer };
     }
   }

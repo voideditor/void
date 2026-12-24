@@ -1,13 +1,13 @@
 import type { ToolExecutionOptions, ToolSet } from "ai";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import type { ProjectAgentKind } from "../../shared/projectAgents";
 import { stoppedWords } from "../replies";
 import { commandShellName, userShell } from "../shellEnv";
 import { marksCommands } from "../shellMarks";
 import type { Store } from "../store";
 import { backgroundTools, familyTools, leadTools, parentTools } from "./agentTools";
 import { attachmentTools } from "./attachments";
+import { botTools } from "./bots";
 import { realIn, type Capabilities, type PromptContext, type ToolContext } from "./context";
 import { editTools, fileTools, searchTools } from "./files";
 import { groupLines } from "./groups";
@@ -29,12 +29,11 @@ export { modelChoices } from "./models";
 const OS_NAMES: Partial<Record<NodeJS.Platform, string>> = { darwin: "macOS", win32: "Windows", linux: "Linux" };
 const WINDOWS = process.platform === "win32";
 /**
- * What names a bot or a PR reviewer, by what it does (the user's call, Dec 18): a word or two, in sentence case (the user's
- * call, Dec 19: "bot names should be 1 or 2 words like UI check; no All Cap Titles, it should be Sentence caps").
+ * What names a bot, by what it does (the user's call, Dec 18): a word or two, in sentence case (the user's call, Dec 19:
+ * "bot names should be 1 or 2 words like UI check; no All Cap Titles, it should be Sentence caps").
  */
-const agentNaming = (what: string, such: string) =>
-  `You name ${what} on a software project by what it does. Reply with only its name: one or two plain words, in sentence case (only its first word capitalized, unless a word is always written so, as UI or GitHub are), as ${such} are. No quotes, no period at its end.`;
-export const AGENT_NAMING: Record<ProjectAgentKind, string> = { bot: agentNaming("a bot", "Bug triage or Morning summary"), reviewer: agentNaming("a pull request reviewer", "Code quality or UI check") };
+export const BOT_NAMING =
+  "You name a bot on a software project by what it does. Reply with only its name: one or two plain words, in sentence case (only its first word capitalized, unless a word is always written so, as UI or GitHub are), as UI check or Morning summary are. No quotes, no period at its end.";
 
 /**
  * Everything a reply can use (docs/design.md, Agents): a background agent's all but starting agents and talking to the user
@@ -92,7 +91,7 @@ function allTools(ctx: ToolContext, store: Store): ToolSet {
     ...ctx.plugins,
   };
   if (ctx.background) return { ...tools, ...family };
-  return { ...tools, ...userTools(ctx), ...(ctx.lead && leadTools(ctx, store, ctx.lead)), ...backgroundTools(ctx, store), ...parentTools(ctx, store), ...family };
+  return { ...tools, ...userTools(ctx), ...(ctx.lead && { ...leadTools(ctx, store, ctx.lead), ...botTools(ctx, ctx.lead) }), ...backgroundTools(ctx, store), ...parentTools(ctx, store), ...family };
 }
 
 /**

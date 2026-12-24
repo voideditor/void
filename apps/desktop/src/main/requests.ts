@@ -16,6 +16,7 @@ const ALLOW: Record<string, string> = {
   write_file: "Allow a file change",
   edit_file: "Allow a file change",
   str_replace_based_edit_tool: "Allow a file change",
+  set_bot_instructions: "Allow a bot change",
   browser_upload: "Allow an upload",
   browser_open: "Allow opening a file",
   browser_navigate: "Allow opening a file",

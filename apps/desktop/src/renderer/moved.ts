@@ -9,7 +9,7 @@ import { scrollQuietly, stopFollowing } from "./scroll";
 export function returnToBoard(view: View, task: string | undefined, open: () => void) {
   returnedAt = performance.now();
   if (view.kind === "remote") return revealOnBoard(view.taskId, open);
-  if (view.kind === "bot" || view.kind === "reviewer") return revealOnBoard(view.agentId, open);
+  if (view.kind === "bot") return revealOnBoard(view.botId, open);
   if (view.kind === "person") return revealOnBoard(view.personId, open);
   return task ? revealOnBoard(task, open) : open();
 }
@@ -25,11 +25,11 @@ export function returnToList(session: string | undefined, open: () => void) {
 const WATCH = 2000;
 const FLASH = 3200;
 
-/** A PR reviewer's row, a person's or a bot's card, or, for a session, the card of whose it is: as it's drawn on a board in sight, null while it isn't. */
+/** A person's or a bot's card, or, for a session, the card of whose it is: as it's drawn on a board in sight, null while it isn't. */
 function rowOf(key: string): HTMLElement | null {
   const at = CSS.escape(key);
   const inSight = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].find((el) => el.getClientRects().length > 0);
-  return inSight(`.kanban-scroll :is(.reviewer-row, .card)[data-key="${at}"]`) ?? inSight(`.kanban-scroll .card[data-holds="${at}"]`) ?? null;
+  return inSight(`.kanban-scroll .card[data-key="${at}"]`) ?? inSight(`.kanban-scroll .card[data-holds="${at}"]`) ?? null;
 }
 
 /** When each row last flashed: one gone to twice at once flashes once. */
@@ -37,9 +37,10 @@ const flashedAt = new WeakMap<HTMLElement, number>();
 
 /**
  * It there now: the view scrolled to it at once if it's out of it, and a film of --flash over it that fades away: a row's or
- * a message's on its ::before, behind its words, where its --hover is. Null if it flashed just now.
+ * a message's on its ::before, behind its words, where its --hover is; a button with no fill of its own (a bot's Onboard me)
+ * on `itself`. Null if it flashed just now.
  */
-export function flash(el: HTMLElement): Animation | null {
+export function flash(el: HTMLElement, on: "::before" | "itself" = "::before"): Animation | null {
   const now = performance.now();
   if (now - (flashedAt.get(el) ?? -Infinity) < 300) return null;
   flashedAt.set(el, now);
@@ -51,7 +52,7 @@ export function flash(el: HTMLElement): Animation | null {
       { backgroundColor: color, offset: 0.2 },
       { backgroundColor: "transparent", offset: 1 },
     ],
-    { duration: FLASH, easing: "ease-out", pseudoElement: "::before" },
+    { duration: FLASH, easing: "ease-out", pseudoElement: on === "itself" ? null : on },
   );
 }
 

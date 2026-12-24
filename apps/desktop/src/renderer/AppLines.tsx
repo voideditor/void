@@ -31,7 +31,7 @@ export function Fold({ className, title, end, open = false, body, children }: { 
 }
 
 /**
- * An agent's, a command's or the PR reviewers' report, the app's, not the user's. Only its header carries routing data: a
+ * An agent's, a command's or an earlier version's review bots' report, the app's, not the user's. Only its header carries routing data: a
  * link in the answer is never the sender.
  */
 export function AgentReport({ line, body }: { line: string; body: string }) {
@@ -79,7 +79,7 @@ function AgentName({ id, name }: Pick<AgentLineProps, "id" | "name">) {
   return <bdi className="label">{agentLabel(name)}</bdi>;
 }
 
-/** The PR reviewers' report's name, as earlier versions saved it. */
+/** The review bots' report's name, as earlier versions saved it. */
 const REVIEWS = /^Review(?:ers| bots)$/;
 
 /**
@@ -94,7 +94,7 @@ const ENDS: Partial<Record<string, string>> = {
 /**
  * A report with no chat to link, what happened first (the user's call, Dec 22: "dont start with a link or number or icon;
  * instead start with an action word"): a command's, "Ran npm test in the background", how it ended after it ("stopped", "exit
- * code 1"); the PR reviewers', "Received reviews from the PR reviewers"; an agent's, "Received the result from Fix the tests" and
+ * code 1"); the review bots', "Received reviews from the review bots"; an agent's, "Received the result from Fix the tests" and
  * how its turn ended.
  */
 function reportWords(line: string, name: string, ended: string): { title: string; end?: string | undefined } {
@@ -103,7 +103,7 @@ function reportWords(line: string, name: string, ended: string): { title: string
     const end = how.replace(/^finished(?: \(exit code 0\))?$/, "").replace(/^was /, "").replace(/^finished \((exit code \d+)\)$/, "$1").replace(/^failed \((exit code \d+)\)$/, "failed, $1");
     return { title: `Ran ${commandPreview(command)} in the background`, end: end || undefined };
   }
-  if (REVIEWS.test(name)) return { title: "Received reviews from the PR reviewers" };
+  if (REVIEWS.test(name)) return { title: "Received reviews from the review bots" };
   const did = ended === SAYS ? "Received a message from" : "Received the result from";
   return { title: `${did} ${name.replace(/^Background agent /, "")}`, end: ENDS[ended] };
 }

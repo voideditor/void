@@ -11,7 +11,7 @@ import { aiSettings, nameTask, replyTo } from "./ai";
 import { track, trackStatusChange } from "./analytics";
 import { keepLatest } from "./chatSettings";
 import { forgetBackgroundChat, noteBackgroundChat } from "./backgroundChats";
-import { bots, changeBot } from "./bots";
+import { changeBot, findBot } from "./bots";
 import { handOver } from "./checkpoints";
 import { setRanks } from "./cloud";
 import { noteTeamSend } from "./teamSync";
@@ -61,8 +61,8 @@ async function saveChat(id: string, input: CreateThreadInput, automatic: boolean
   const fresh = input.worktreePath === null;
   const source = automatic ? { app: true as const } : who.creator && { sender: who.creator };
   const worktree = await worktreeFor(project, input, names.branch, id);
-  // A bot's session has its bot's name, which may have come as its worktree was made (projectAgentHandlers.ts nameByModel).
-  const bot = input.botId ? await bots.find(input.botId) : undefined;
+  // A bot's session has its bot's name, which may have come as its worktree was made (botHandlers.ts nameBot).
+  const bot = input.botId ? await findBot(input.botId) : undefined;
   const now = Date.now();
   const first = userMessage({ id: messageId, typed: text, files, createdAt: now, ...source });
   const thread: Thread = {

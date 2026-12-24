@@ -3,7 +3,6 @@ import type { Bot } from "./bots";
 import type { OwnSettings } from "./chatSettings";
 import type { WorkState } from "./kanban";
 import type { LabelsState } from "./labels";
-import type { PrReview, PrReviewer } from "./prReviewers";
 import type { CloudState, MessagePermission, RemoteTask, TeammateRequest, TeammateSource } from "./teams";
 import type { WorkItem } from "./work";
 import type { EnvRequest, KeyScope } from "./keys";
@@ -17,9 +16,8 @@ import type { ChatMessages, ThreadInfo } from "./threadInfo";
 export type { Api, Bridge, Events, Holding, PageCall, StateDelta } from "./api";
 /** A chat as the app lists it, and a chat's messages as a page holds them (shared/threadInfo.ts). */
 export type { ChatMessages, ThreadInfo } from "./threadInfo";
-/** A project's bots and what triggers them (shared/bots.ts), and its PR reviewers and their reviews (shared/prReviewers.ts). */
+/** A project's bots and what triggers them (shared/bots.ts). */
 export type { Bot, BotChange, NewBot, Trigger } from "./bots";
-export type { PrReview, PrReviewer } from "./prReviewers";
 /** A chat's background agents and commands, and what one did (shared/work.ts). */
 export type { WorkItem, WorkLog } from "./work";
 /** The account's teams, their members, and the one picked (shared/teams.ts). */
@@ -435,7 +433,7 @@ export interface ThreadHead {
   role?: Role;
   /** A side chat's (role "side"): the chat it was made beside, whose column it's a tab of and whose worktree it works in. */
   sideOf?: string;
-  /** An earlier version's review of a commit, by a PR reviewer on this computer: kept on disk, never shown (isHiddenChat). */
+  /** An earlier version's review of a commit, by a review bot on this computer: kept on disk, never shown (isHiddenChat). */
   reviewRun?: string;
 }
 
@@ -488,7 +486,7 @@ export type ClosedBackgroundAgent = Pick<Thread, "id" | "title" | "projectId" | 
 /** Who stopped an agent's turn: you (its Stop, its card's), its parent (interrupt_agent, kill_agent), or the app quitting. */
 export type StopBy = "you" | "parent" | "quit";
 
-/** Kept out of the state's chats, both from earlier versions: a PR reviewer's review of a commit, or a reviewer agent's (Role). */
+/** Kept out of the state's chats, both from earlier versions: a review bot's review of a commit, or a reviewer agent's (Role). */
 export const isHiddenChat = (thread: Pick<Thread, "reviewRun" | "role">): boolean => !!thread.reviewRun || thread.role === "reviewer";
 
 /** Kept aside from its task's chats: a side chat (a tab of another's column), or a background agent's (its parent's helper). */
@@ -547,10 +545,6 @@ export interface AppState extends LabelsState {
   remoteTasks: RemoteTask[];
   /** The projects' bots, oldest first. */
   bots: Bot[];
-  /** Their PR reviewers, oldest first. */
-  prReviewers: PrReviewer[];
-  /** Their PR reviewers' reviews, newest last. */
-  prReviews: PrReview[];
 }
 
 /** A coding agent whose chats the app finds on disk: Claude Code, Codex, OpenCode, Cursor, or Copilot in VS Code. */

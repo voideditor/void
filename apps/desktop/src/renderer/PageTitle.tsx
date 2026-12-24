@@ -27,7 +27,7 @@ export function openedFrom(shell: Shell) {
   if (behind?.page.kind !== "person" && behind?.page.kind !== "bot") return null;
   const { page, name } = behind;
   const here = page.projectId === null || page.projectId === at?.projectId;
-  return here && whoseIs(shell) === (page.kind === "person" ? page.personId : page.agentId) ? { page, name } : null;
+  return here && whoseIs(shell) === (page.kind === "person" ? page.personId : page.botId) ? { page, name } : null;
 }
 
 /**
@@ -64,7 +64,7 @@ export function Crumb({ shell }: { shell: Shell }) {
       {from && (
         <>
           <button type="button" className="crumb" onClick={() => goBack()}>
-            {from.page.kind === "person" ? <Avatar name={from.name} /> : <BotAvatar id={from.page.agentId} />}
+            {from.page.kind === "person" ? <Avatar name={from.name} /> : <BotAvatar id={from.page.botId} />}
             {from.name}
           </button>
           <CrumbSeparator />

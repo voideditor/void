@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { isSideChat, type AgentThread, type AiSettings, type AppState, type NewProjectKind, type Project, type ThreadInfo, type Worktree } from "../shared/types";
 import { api } from "./api";
 import { nameOf } from "./BoardSections";
-import { agentOf, type ProjectAgentView } from "./projectAgentActions";
+import type { BotView } from "./botActions";
 import { agentKey, NEW_TAB } from "./ChatTabs";
 import { useChoose, useConfirm } from "./ConfirmDialog";
 import { useConnectGitHub } from "./ConnectGitHub";
@@ -40,8 +40,7 @@ export type View =
   | { kind: "remote"; taskId: string; chatId: string | null }
   // A person's sessions (docs/design.md, A person), in a project or (null) in every one's: by their account, or yours (ME).
   | { kind: "person"; projectId: string | null; personId: string }
-  // A bot's page, or a PR reviewer's.
-  | ProjectAgentView
+  | BotView
   | { kind: "making-project"; key: string }
   // All projects defaults to the last project written to. Picking a worktree or attaching a file fixes its target.
   | { kind: "all"; pick?: Target };
@@ -91,7 +90,6 @@ function placeOf(state: AppState, view: View): Target | null {
       return projectId ? projectTarget(projectId) : null;
     }
     case "bot":
-    case "reviewer":
       return projectTarget(view.projectId);
     case "person":
       return view.projectId === null ? null : projectTarget(view.projectId);
@@ -101,9 +99,9 @@ function placeOf(state: AppState, view: View): Target | null {
   }
 }
 
-/** Whether `view` is in the project, and at `worktreePath` (or in its task) if it's given (a bot's, a PR reviewer's or a person's page, at none). */
+/** Whether `view` is in the project, and at `worktreePath` (or in its task) if it's given (a bot's or a person's page, at none). */
 export function showing(state: AppState, view: View | null, projectId: string, worktreePath?: string) {
-  const where = view && ["new", "thread", "agent", "bot", "reviewer", "person"].includes(view.kind) ? placeOf(state, view) : null;
+  const where = view && ["new", "thread", "agent", "bot", "person"].includes(view.kind) ? placeOf(state, view) : null;
   if (where?.projectId !== projectId) return false;
   return worktreePath === undefined || where.worktreePath === worktreePath || taskAt(state.projects.find((p) => p.id === projectId), where)?.worktreePath === worktreePath;
 }
@@ -188,7 +186,7 @@ function locate(state: AppState, view: View) {
   return {
     thread, at, task, taskRoot, board, here, box, justMeFor: board?.kind === "project" ? board.project.id : board?.kind ?? null, back: view.kind === "new" ? null : project,
     agentChats: taskRoot ? agentsOf(state.threads, task, taskRoot) : null,
-    // A bot's, a PR reviewer's or a person's page is at no place with chats: ⌃Tab goes from it to its board's box, not into a chat there.
+    // A bot's or a person's page is at no place with chats: ⌃Tab goes from it to its board's box, not into a chat there.
     atPlace: view.kind === "new" ? isPlace(view.target, state.projects) : !listsSessions(view),
     cwd: folderOf(at, thread, project),
   };
@@ -256,7 +254,7 @@ function useNav(nav: Nav, setNav: (change: (was: Nav) => Nav) => void) {
   return { chosenView: nav.view, allBoard: nav.allBoard, trail: nav.trail, ahead: nav.ahead, setView, openFrom, backTo, setAhead };
 }
 
-/** A page's title, as its title bar has it (a task's, a bot's or a PR reviewer's name, a person's, a shared task's); null once it's gone. */
+/** A page's title, as its title bar has it (a task's, a bot's name, a person's, a shared task's); null once it's gone. */
 function pageTitle(state: AppState, view: View): string | null {
   switch (view.kind) {
     case "thread": {
@@ -268,8 +266,7 @@ function pageTitle(state: AppState, view: View): string | null {
     case "remote":
       return state.remoteTasks.find((t) => t.id === view.taskId)?.title ?? null;
     case "bot":
-    case "reviewer":
-      return agentOf(state, view)?.name ?? null;
+      return state.bots.find((b) => b.id === view.botId)?.name ?? null;
     case "person":
       return nameOf(state, view.personId);
     case "new":
@@ -290,14 +287,14 @@ function behindOf(state: AppState, view: View, trail: View[]): { at: number; pag
 }
 
 /**
- * What's shown of the view picked: none picked, the first project's board (with no projects, every project's); a bot's or
- * a PR reviewer's page once it's gone, its project's board.
+ * What's shown of the view picked: none picked, the first project's board (with no projects, every project's); a bot's page
+ * once it's gone, its project's board.
  */
 function useShownView(chosen: View | null, state: AppState, listed: Project[]): View {
   const projectGone = chosen?.kind === "new" && chosen.target.projectId !== null && !state.projects.some((p) => p.id === chosen.target.projectId);
-  const agentGone = (chosen?.kind === "bot" || chosen?.kind === "reviewer") && !agentOf(state, chosen);
-  const shown = agentGone || projectGone ? null : chosen;
-  const fallback = agentGone ? chosen.projectId : listed.at(0)?.id;
+  const botGone = chosen?.kind === "bot" && !state.bots.some((b) => b.id === chosen.botId);
+  const shown = botGone || projectGone ? null : chosen;
+  const fallback = botGone ? chosen.projectId : listed.at(0)?.id;
   // Keep the same view through state refreshes.
   const { projectId, worktreePath, baseBranch } = !shown && fallback ? boardTarget(state.projects, fallback) : projectTarget(null);
   return useMemo((): View => shown ?? (projectId ? boxAt({ projectId, worktreePath, ...(baseBranch && { baseBranch }) }) : { kind: "all" }), [shown, projectId, worktreePath, baseBranch]);
@@ -315,6 +312,8 @@ function useShellState(state: AppState) {
   const [searching, setSearching] = useState(false);
   const [requestToShow, setRequestToShow] = useState<{ id: string }>();
   const [projectSettingsFor, setProjectSettingsFor] = useState<string | null>(null);
+  // The project a new bot's onboarding is open for (BotOnboard's NewBotOnboard).
+  const [newBotFor, setNewBotFor] = useState<string | null>(null);
   // Don't reopen a removed project's settings if that project becomes available later.
   if (projectSettingsFor && !state.projects.some((p) => p.id === projectSettingsFor)) setProjectSettingsFor(null);
   const [makingProjects, setMakingProjects] = useState<{ key: string; name: string }[]>([]);
@@ -354,7 +353,7 @@ function useShellState(state: AppState) {
   useEffect(() => {
     if (shownTab) shownBefore.current = [...shownBefore.current.filter((key) => key !== shownTab), shownTab];
   }, [shownTab]);
-  const dialogs = { settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, inviting, setInviting, searching, setSearching, projectSettingsFor, setProjectSettingsFor };
+  const dialogs = { settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, inviting, setInviting, searching, setSearching, projectSettingsFor, setProjectSettingsFor, newBotFor, setNewBotFor };
   const shown = { view, setView, openFrom, behind, backTo, allBoard, ahead, setAhead, viewNow, ...located, agentThread, shownKey, shownBefore, makingProjects, setMakingProjects, naming, setNaming, boxPlaces, setBoxPlaces };
   return { state, listedProjects, ...dialogs, ...shown, ...remote, requestToShow, setRequestToShow, sides, setSides, sideKey, sideChats, sideSize: side.size, threadsNow, panes, sideShown: side.open && panes.side.length > 0 };
 }

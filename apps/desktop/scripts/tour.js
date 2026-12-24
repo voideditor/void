@@ -1,6 +1,6 @@
 // A tour of the app, to look a design change over (docs/design.md): seeds a repository with worktrees, chats, tests and
 // changes, then opens each screen of the built app (hidden, --mock-ai, scratch data) and captures it, light and dark; then
-// a team's board and its people's, bots' and PR reviewers' pages, on the demo's sample data (boardScreens); then
+// a team's board, its people's and bots' pages and a new bot's onboarding, on the demo's sample data (boardScreens); then
 // Settings › Team, signed in to the checks' stand-in for Void's cloud (teamScreens); then the first run's Welcome screen,
 // with nothing set up, once (it's always dark), and the Log in and Sign up forms it opens.
 // Usage: node scripts/tour.js <out-dir> [screen ...]   (all of them without names)
@@ -199,8 +199,8 @@ const shooter = (app, page) => async (name) => {
 /**
  * A team's board and what's opened from it, on the demo's sample data (demo.js): the board (board-people); every project's
  * (board-all); a person's page (person); a bot's page (bot), its schedule's menu (bot-schedule, then monthly), one that's
- * started other sessions (bot-sessions), and its own (bot-session); a PR reviewer's reviews (reviewer) and its setup
- * (reviewer-setup); a new one, nothing written (new-reviewer), and a new bot, its triggers to add (new-bot).
+ * started other sessions (bot-sessions), and its own (bot-session); a new bot's onboarding, a page each (new-bot-1, new-bot-2,
+ * new-bot-3), the page of one started with Write my own, its triggers to add (new-bot).
  */
 async function boardScreens() {
   const demo = require("./demo");
@@ -244,25 +244,22 @@ async function boardScreens() {
   await sleep(500);
   await shot("bot-session");
   await board("shop");
-  await page.locator('.kanban .reviewer-row[data-reviewer="Code quality"]').click();
-  await page.locator(".reviewer-page:visible .review-row").first().waitFor();
-  await rest();
-  await shot("reviewer");
-  await page.locator(".reviewer-page:visible .main-tab", { hasText: "Setup" }).click();
-  await page.locator(".reviewer-page:visible .agent-setup").waitFor();
-  await rest();
-  await shot("reviewer-setup");
-  for (const [section, name] of [["reviewers", "new-reviewer"], ["bots", "new-bot"]]) {
-    await board("shop");
-    await page.locator(`.kanban-group[data-group="${section}"] > .kanban-heading`).hover();
-    await page.locator(`.kanban-group[data-group="${section}"] > .heading-add`).click();
-    await page.locator(".agent-instructions:focus").waitFor();
-    if (section === "bots") await page.locator(".bot-page:visible .add-trigger").click();
+  await page.locator('.kanban-group[data-group="bots"] > .kanban-heading').hover();
+  await page.locator(".new-bot").click();
+  await page.locator(".onboard").waitFor();
+  for (const n of [1, 2, 3]) {
+    // Its Next full, the page read: as its picture plays, then.
+    await page.locator(".onboard-next[data-ready]").waitFor({ timeout: 10_000 });
     await rest();
-    await sleep(300);
-    await shot(name);
-    await page.keyboard.press("Escape");
+    await shot(`new-bot-${n}`);
+    await page.locator(n < 3 ? ".onboard-next" : ".onboard-own").click();
   }
+  await page.locator(".bot-page:visible .bot-instructions-box:focus").waitFor();
+  await page.locator(".bot-page:visible .add-trigger").click();
+  await rest();
+  await sleep(300);
+  await shot("new-bot");
+  await page.keyboard.press("Escape");
   await page.locator(".sidebar-head-label").click();
   await rest();
   await sleep(500);
@@ -580,12 +577,13 @@ async function teamScreens() {
   if (!ONLY.length || ONLY.some((name) => name.startsWith("running"))) {
     await send(CHAT, '/tool bash {"command":"for i in 1 2 3; do echo built $i; sleep 1; done; sleep 90","run_in_background":true}');
     if (!ONLY.length || ONLY.includes("running-board")) {
-      // No reply or agent: the command alone keeps the task's row, and your card, active.
+      // No reply or agent: the command alone keeps the task's row active, in the sidebar and on your page.
       const arrow = page.locator('.tree .row-expand[aria-label="Sessions"]').first();
       if ((await arrow.getAttribute("aria-expanded")) !== "true") await arrow.click();
       await page.locator('.project-tasks .row.selected [data-activity="running"]').waitFor();
       await openShop();
-      await page.locator('.kanban .card[data-card="me"] [data-activity="running"]').waitFor();
+      await page.locator('.kanban .card[data-card="me"]').click();
+      await page.locator('.person-page .task-row [data-activity="running"]').first().waitFor();
       await page.mouse.move(0, 0);
       await shot("running-board");
       await openTask("Add the checkout flow");
@@ -663,7 +661,7 @@ async function teamScreens() {
   await projectArrow.click();
   // Its project's board: its filter and ⋯ at its title bar's right, no bar under it.
   if (!ONLY.length || ONLY.includes("board-page")) {
-    await page.locator(".page-title .crumb").click();
+    await page.locator(".page-title .crumb").first().click();
     await page.locator(".kanban .card").first().waitFor();
     await page.mouse.move(700, 400);
     await sleep(600);
@@ -1126,7 +1124,7 @@ async function teamScreens() {
   pluginServer.close();
 
   if (!ONLY.length || ONLY.some((name) => name.startsWith("settings-team") || name === "invite-people")) await teamScreens();
-  if (!ONLY.length || ONLY.some((name) => /^(board-(people|all)|person|bot|reviewer|new-(bot|reviewer))/.test(name))) await boardScreens();
+  if (!ONLY.length || ONLY.some((name) => /^(board-(people|all)|person|bot|new-bot)/.test(name))) await boardScreens();
 
   // The first run, with nothing set up: the Welcome screen. It's dark whatever the theme (the app asks for the dark one while
   // it shows), so it's captured once, as the app's theme draws it (Playwright pins a page to light otherwise).

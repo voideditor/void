@@ -15,7 +15,7 @@ import { useOpenChange } from "./TurnEdits";
 import { pluginCall, pluginProvider, proposalLabel } from "./plugins/toolName";
 import { MenuOn, type MenuEntry } from "./RightClickMenu";
 import { arrived, runWords, type Said } from "./runWords";
-import { PrReviewerIcon, StepDoneIcon, StepDotIcon } from "./stateIcons";
+import { BotIcon, StepDoneIcon, StepDotIcon } from "./stateIcons";
 import { imagesOf, ToolImages, ToolLines, type Pictures } from "./ToolImages";
 import { addedUp, callLines, type Lines } from "./toolLines";
 import { isRecord, isString, outputText, shownOutput, str } from "./ToolOutput";
@@ -132,7 +132,7 @@ const preview: Describe = (i) => {
   const line = `Preview: ${str(i.title)}`;
   return { icon: AppWindow, verb: null, what: clip(line, 60), full: isString(i.command) ? `${line}, running ${i.command}` : line };
 };
-/** A PR reviewer's look at its commit's changes (the Changes tab's icon): some files', or all of them. */
+/** A review bot's look at its commit's changes (the Changes tab's icon): some files', or all of them. */
 const commitChanges: Describe = (i) => {
   const paths = Array.isArray(i.paths) ? i.paths.map(str).filter(Boolean) : [];
   return paths.length === 0 ? step(FileDiff, "Read", "the commit's changes") : step(FileDiff, "Read", `the changes to ${clip(paths.map(baseName).join(", "))}`, `the changes to ${paths.join(", ")}`);
@@ -215,12 +215,13 @@ const TOOLS: [string, Describe][] = [
   ["list_team_tasks", () => step(Users, "List", "the team's sessions")], ["read_team_chat", () => step(Users, "Read", "a team chat")], ["search_team_chats", (i) => step(Users, "Look for", `team chats about ${clip(str(i.query))}`, `team chats about ${str(i.query)}`)],
   // A task's agents (an earlier version's names too: start_branch, list_branches, wait_for_branches, message_branch).
   ["start_agent start_branch", (i) => named(GitBranch, `Agent: ${str(i.title)}`)],
-  // An earlier version's PR reviewers, on this computer: looked up with the magnifier, run with their icon on the board.
-  ["list_reviewers", () => step(Search, "Check", "on the PR reviewers")],
+  // An earlier version's review bots, on this computer: looked up with the magnifier, run with a bot's icon.
+  ["list_reviewers", () => step(Search, "Check", "on the review bots")],
   ["set_reviewer_instructions", (i) => named(FilePen, `Saved instructions for ${str(i.reviewer)}`)],
-  ["run_reviewers", (i) => step(PrReviewerIcon, "Run", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? clip(listed(i.reviewers)) : "the PR reviewers", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? listed(i.reviewers) : "the PR reviewers")],
-  // A reviewer's verdict, with its magnifier (as its runs have it).
+  ["run_reviewers", (i) => step(BotIcon, "Run", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? clip(listed(i.reviewers)) : "the review bots", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? listed(i.reviewers) : "the review bots")],
+  // A review's verdict, with its magnifier (as its runs had it).
   ["finish_review", (i) => (str(i.verdict) === "pass" ? named(SearchCheck, `Passed: ${str(i.summary)}`) : named(SearchX, `Failed: ${str(i.summary)}`))],
+  ["set_bot_instructions", (i) => step(FilePen, "Write", `${str(i.bot)}’s instructions`)],
   ["start_preview", preview],
   ["list_agents list_branches", () => step(GitBranch, "Check", "on the agents")],
   ["wait_for_agents wait_for_branches", () => step(Hourglass, "Wait for", "the agents")],
@@ -359,6 +360,9 @@ export function ToolGroup({ id, calls }: { id: string; calls: GroupItem[] }) {
 
 /** A call's input, as it's to be given: a plugin's tool shows it to be allowed (Asks). */
 export const inputText = (part: Part) => JSON.stringify(part.input ?? {}, null, 2);
+
+/** What a call to allow would save, to read first, where it's words: a bot's instructions, which it follows on its own from then on. */
+export const wordsToAllow = (part: Part): string | undefined => (getToolName(part) === "set_bot_instructions" ? str(inputOf(part).instructions) || undefined : undefined);
 
 /** Its right-click menu: its input to copy, and what came back, or its error. */
 export function menuOf(part: Part): MenuEntry[] {

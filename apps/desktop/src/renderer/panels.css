@@ -559,12 +559,6 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   }
 }
 
-/* A PR reviewer's icon, by its name: --muted, as every icon beside words is. */
-.reviewer-icon {
-  flex: none;
-  color: var(--muted);
-}
-
 /* A background agent or command's page (docs/design.md, A run): a status icon and elapsed time, as in the list. */
 .run-head {
   display: flex;
@@ -709,87 +703,12 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
 
 /*
  * A bot's page (BotPage.tsx; docs/design.md, A bot), in the column a person's sessions have: what it does and what triggers it,
- * their words and icons where its sessions' rows have theirs, ending where the rows' times do; then the rows.
+ * their words and icons where its sessions' rows have theirs, ending where the rows' times do; then the rows; at the page's very
+ * bottom its model, its Permissions and its Onboard me.
  */
-.bot-page .agent-instructions {
-  display: block;
-  width: 100%;
-  min-height: var(--leading-lg);
-  margin-top: 16px;
-  padding: 0 12px 0 var(--inset-row);
-}
-
-.bot-page .triggers {
-  margin: 24px 12px 0 var(--inset-row);
-}
-
-.bot-page section > .setup-head {
-  margin-bottom: 4px;
-}
-
-.bot-page .triggers + section {
-  margin-top: 24px;
-}
-
-.bot-page .triggers + section > .setup-head {
-  margin-left: var(--inset-row);
-}
-
-.bot-page .agent-setup-foot {
-  padding-left: var(--inset-row);
-}
-
-/* A PR reviewer's review: its verdict, its pull request (its number after it), what it found, and when. */
-.review-row {
-  height: 36px;
-}
-
-.review-row > .label {
-  flex: 0 1 auto;
-}
-
-.review-number {
-  flex: none;
-  color: var(--faint);
-}
-
-.review-row > .list-detail {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.review-row > .list-time {
-  margin-left: auto;
-}
-
-/*
- * What a bot or a PR reviewer does (ProjectAgentSetup), as Linear's issue page is (the user's call, Dec 19: "redo the instructions page in a minimalistic
- * descriptions and ui way"): a column 720 wide at most in its tab's middle, 40 under the tab bar. Its name, a page's title
- * (--text-2xl, bold); 12 down, its instructions on the page itself, no box, as tall as they are (three lines at least),
- * --text-lg on --leading-lg; what triggers it, 32 down; at the tab's very bottom its model and Permissions.
- */
-.agent-setup {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 40px 24px 12px;
-  scrollbar-gutter: stable;
-}
-
-.agent-setup > * {
-  flex: none;
-  width: 100%;
-  max-width: 720px;
-  margin-inline: auto;
-}
 
 /* Typed in place: fields that look as the words do, no border, background or outline. */
-.agent-name,
-.agent-instructions,
+.bot-instructions-box,
 .trigger-field {
   padding: 0;
   border: 0;
@@ -800,42 +719,36 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   user-select: text;
 }
 
-.agent-name {
-  height: var(--leading-2xl);
-  font-size: var(--text-2xl);
-  line-height: var(--leading-2xl);
-  font-weight: var(--weight-bold);
-}
-
-.agent-instructions {
-  min-height: calc(3 * var(--leading-lg));
-  margin-top: 12px;
+/* What it does, on the page itself (the user's call, Dec 19: "redo the instructions page in a minimalistic descriptions and ui way"), as tall as it is. */
+.bot-instructions-box {
+  display: block;
+  width: 100%;
+  min-height: var(--leading-lg);
+  margin-top: 16px;
+  padding: 0 12px 0 var(--inset-row);
   font-size: var(--text-lg);
   line-height: var(--leading-lg);
   field-sizing: content;
   resize: none;
 }
 
-.starters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.starters > p {
-  flex: 0 0 100%;
-  margin: 0;
-}
-
 .triggers {
   container: triggers / inline-size;
-  margin-top: 32px;
+  margin: 24px 12px 0 var(--inset-row);
 }
 
 .setup-head {
   margin: 0 0 4px;
   font-size: var(--text-md);
   font-weight: var(--weight-medium);
+}
+
+.triggers + section {
+  margin-top: 24px;
+}
+
+.triggers + section > .setup-head {
+  margin-left: var(--inset-row);
 }
 
 /* A line, not a list's item: nothing to click but what's in it, so nothing lights as it's pointed at. */
@@ -852,12 +765,7 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   color: var(--muted);
 }
 
-.trigger > .label {
-  position: relative;
-  top: -1px;
-}
-
-/* When it's next due, or that it isn't connected: at its right end, under its ⋯ while it's pointed at. */
+/* When it's next due: at its right end, under its ⋯ while it's pointed at. */
 .trigger > .list-detail {
   position: relative;
   top: -1px;
@@ -867,7 +775,7 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
 
 /* A schedule's message comes before when it's next due, where there's no room for both. */
 @container triggers (width < 480px) {
-  .trigger[data-trigger="schedule"] > .list-detail {
+  .trigger > .list-detail {
     display: none;
   }
 }
@@ -898,9 +806,6 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   top: -1px;
   flex: 1;
   min-width: 80px;
-}
-
-.trigger[data-trigger="schedule"] > .trigger-field {
   color: var(--muted);
 }
 
@@ -908,14 +813,45 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   margin-left: calc(-1 * var(--inset-row));
 }
 
-.agent-setup-foot {
+/* Its model, its Permissions and its Onboard me, as a box's model sits under what's typed in it (the user's call, Dec 19: "either on top or very bottom"). */
+.bot-instructions-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0 4px;
   margin-top: auto;
-  padding-top: 24px;
+  padding: 24px 0 0 var(--inset-row);
   /* Its first pill's words where the words over it start: the line hung its padding past them. */
   translate: -8px 0;
+}
+
+/*
+ * Its Onboard me (BotOnboard): a text button, the last of the line at its foot, .button.ghost.small, its mark and words
+ * --muted. Always there, still: no fading in or out (the user's call, Dec 19: "the onboard me shouldnt fade in and out it
+ * should just permanently be there"). Pointed at, its words and mark brighten a little (35% of the way from --muted to
+ * --text, fading 250ms) with the pointing hand, no background ("just dont give them hover bg when hover", "the fade between
+ * brightness needs to exist"). At once with less motion asked for.
+ */
+.bot-onboard {
+  display: flex;
+}
+
+.bot-onboard > .button {
+  transition: color 250ms ease;
+}
+
+.bot-onboard > .button.ghost {
+  cursor: pointer;
+}
+
+.bot-onboard > .button.ghost:hover {
+  background: none;
+  color: color-mix(in srgb, var(--text) 35%, var(--muted));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bot-onboard > .button {
+    transition: none;
+  }
 }
 

@@ -272,7 +272,7 @@ svg {
  */
 .sidebar-head,
 .row,
-.list-item:is(.task-row, .reviewer-row, .running-row, .kanban-more),
+.list-item:is(.task-row, .running-row, .kanban-more),
 .kanban-heading {
   position: relative;
   isolation: isolate;
@@ -280,7 +280,7 @@ svg {
 
 .sidebar-head::before,
 .row::before,
-.list-item:is(.task-row, .reviewer-row, .running-row, .kanban-more)::before,
+.list-item:is(.task-row, .running-row, .kanban-more)::before,
 .kanban-heading::before {
   content: "";
   position: absolute;
@@ -289,7 +289,7 @@ svg {
   border-radius: 7px;
 }
 
-.list-item:is(.task-row, .reviewer-row, .running-row, .kanban-more)::before,
+.list-item:is(.task-row, .running-row, .kanban-more)::before,
 .kanban-heading::before {
   border-radius: var(--radius-md);
 }
@@ -447,7 +447,7 @@ svg {
 .internal-prompt-trigger > .internal-prompt-name,
 .skill-trigger > .skill-name,
 .block-head > .label,
-.task-title > :is(.task-place, .line-counts, .reviewer-latest),
+.task-title > :is(.task-place, .line-counts),
 .project-tasks .row > .line-counts,
 .task-time,
 .modal-title,
@@ -517,9 +517,9 @@ svg {
 .row:hover .row-buttons,
 .row[data-state="open"] .row-buttons,
 .row:has(.row-button[aria-expanded="true"]) .row-buttons,
-:is(.task-row, .reviewer-row, .card, .trigger):hover .row-buttons,
-:is(.task-row, .reviewer-row, .card)[data-state="open"] .row-buttons,
-:is(.task-row, .reviewer-row, .card, .trigger):has(.row-button[aria-expanded="true"]) .row-buttons {
+:is(.task-row, .card, .trigger):hover .row-buttons,
+:is(.task-row, .card)[data-state="open"] .row-buttons,
+:is(.task-row, .card, .trigger):has(.row-button[aria-expanded="true"]) .row-buttons {
   visibility: visible;
 }
 
@@ -791,7 +791,6 @@ svg {
 .kanban,
 .person-page,
 .bot-page,
-.reviewer-page,
 .page-pending,
 .remote-task {
   display: flex;
@@ -803,7 +802,6 @@ svg {
 .kanban,
 .person-page,
 .bot-page,
-.reviewer-page,
 .page-pending,
 .remote-task {
   background: var(--bg);
@@ -836,8 +834,7 @@ svg {
  */
 .kanban,
 .person-page,
-.bot-page,
-.reviewer-page {
+.bot-page {
   --kanban-width: var(--bar-width);
   --kanban-inset: 32px;
   --kanban-edge: max(var(--kanban-inset), round(down, (100% - var(--kanban-width)) / 2, 1px));
@@ -992,11 +989,12 @@ svg {
 }
 
 /*
- * A heading's +, that adds to its section (a bot, a PR reviewer): a small icon button over its right end, as
- * far in from its background's end as from its top and bottom (34 tall: 5), so it's over its rows' ⋯. Shown only while its
- * heading's row is pointed at, as a row's ⋯ is (the user's call, Dec 22: "bots and sessions should only have + button visible
- * on hover over that row on projectboard"), its menu's open or it has the focus; hidden by its opacity, so it's there to be tabbed to and clicked where it is. Beside the heading's own
- * button, not in it: the heading's background stays while it's pointed at, as a row's does (ui.css).
+ * A heading's +, that adds to its section (Bots' a bot): a small icon button over its right end, as far in from its
+ * background's end as from its top and bottom (34 tall: 5). Shown only while its heading's row is pointed at, as a row's ⋯ is
+ * (the user's call, Dec 22: "bots and sessions should only have + button visible on hover over that row on projectboard"), its
+ * menu's open, it has the focus (an onboarding closed from the keyboard hands it back, with no ring), or an onboarding's drawn
+ * back into it (data-landing); hidden by its opacity, so it's there to be tabbed to and clicked where it is. Beside the
+ * heading's own button, not in it: the heading's background stays while it's pointed at, as a row's does (ui.css).
  */
 .kanban-group:has(> .heading-add) {
   position: relative;
@@ -1010,7 +1008,7 @@ svg {
 }
 
 .kanban-group:has(> .kanban-heading:hover) > .heading-add,
-.kanban-group > .heading-add:is(:hover, :focus, [aria-expanded="true"]) {
+.kanban-group > .heading-add:is(:hover, :focus, [aria-expanded="true"], [data-landing]) {
   opacity: 1;
 }
 
@@ -1130,13 +1128,13 @@ svg {
  * under it: exactly while the ⋯ shows (.row-buttons), so a button of its focused once its menu's shut (its history's) never
  * leaves the time hidden with nothing over it. :where() lets the board's [data-dragging] rule keep the time visible.
  */
-:is(.task-row, .reviewer-row):where(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])):has(> .task-more) > .task-time {
+.task-row:where(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])):has(> .task-more) > .task-time {
   visibility: hidden;
 }
 
 /* A task row's buttons (Send, its pull requests, its priority, its ⋯) show the pointing hand, the row itself the arrow: a
-   click on one of them reads apart from a click on the row, which opens the task. A PR reviewer's row's (its ⋯) alike. */
-:is(.task-row, .reviewer-row) .row-button {
+   click on one of them reads apart from a click on the row, which opens the task. */
+.task-row .row-button {
   cursor: pointer;
 }
 

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NAMING } from "../../shared/internalPrompts";
 import { signInAgain } from "../../shared/settingsWords";
 import type { ModelOption } from "../../shared/types";
-import { AGENT_NAMING } from "../agent";
+import { BOT_NAMING } from "../agent";
 import { isImage, NO_IMAGE, type ToolResult } from "../agent/stream";
 import type { Prompt } from "../compaction";
 import type { ProviderModel } from "./connections";
@@ -121,9 +121,9 @@ function commandAnswer(option: ModelOption, { call, said, asked, compacted }: { 
   }
   if (asked.trim().startsWith("/overflow") && !compacted) throw new Error("prompt is too long: 213000 tokens > 200000 maximum");
   if (asked.startsWith("<conversation-checkpoint>")) return words(`**${option.label}** (mock) went on from the summary.`);
-  // Naming a task (or a bot, or a PR reviewer): what its line "AI title: …" says, a second on (as a model takes a moment: its first line
+  // Naming a task (or a bot): what its line "AI title: …" says, a second on (as a model takes a moment: its first line
   // shows a while, its page drawn, before the name's swapped in), else its first line.
-  if (call.prompt.some((m) => m.role === "system" && (m.content === NAMING || Object.values(AGENT_NAMING).includes(m.content)))) {
+  if (call.prompt.some((m) => m.role === "system" && (m.content === NAMING || m.content === BOT_NAMING))) {
     const titled = /^AI title: (.+)$/m.exec(said)?.[1];
     return titled ? words(titled, 1000) : words(said.replace(/\n[\s\S]*/, ""));
   }

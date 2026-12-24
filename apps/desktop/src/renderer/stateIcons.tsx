@@ -1,4 +1,4 @@
-import { createLucideIcon, GitPullRequest, TriangleAlert } from "lucide-react";
+import { createLucideIcon, TriangleAlert } from "lucide-react";
 import { Fragment, useCallback, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { useShown } from "./kept";
 
@@ -10,7 +10,7 @@ export type Activity = "running" | "asking" | "new";
  * the way round: the user's pick, Dec 20, robot 20 of the icon gallery), a short antenna with a dot on it, two upright eyes;
  * round caps and joins, lucide's weight. Its head in its box's middle (12.5, as words' lowercase letters are beside it; the
  * antenna light above: the user's call, Dec 20, "review bot picker and icon dont seem v aligned properly"). Made a lucide
- * icon, so it's drawn as theirs are wherever a robot is (an agent's chat linked, a subagent's step). Never a PR reviewer's.
+ * icon, so it's drawn as theirs are wherever a robot is (an agent's chat linked, a subagent's step).
  */
 export const BotIcon = createLucideIcon("Bot", [
   ["path", { d: "M20.5 12.5C20.5 17.5 18.8 18.75 12 18.75C5.2 18.75 3.5 17.5 3.5 12.5C3.5 7.5 5.2 6.25 12 6.25C18.8 6.25 20.5 7.5 20.5 12.5Z", key: "head" }],
@@ -19,9 +19,6 @@ export const BotIcon = createLucideIcon("Bot", [
   ["circle", { cx: "12", cy: "2.1", r: "1.85", fill: "currentColor", stroke: "none", key: "tip" }],
   ["path", { d: "M9.25 11.75v1.5M14.75 11.75v1.5", key: "eyes" }],
 ]);
-
-/** A PR reviewer's: a pull request, what it reads. A robot is only ever a bot. */
-export const PrReviewerIcon = GitPullRequest;
 
 /**
  * Reset (an invite link's, a folder's): VS Code's Discard All Changes (its codicon's `discard`), drawn as lucide's are: an L-shaped

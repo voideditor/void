@@ -12,6 +12,49 @@ importers:
 
   .: {}
 
+  apps/bots:
+    dependencies:
+      '@aws-sdk/client-bedrock-runtime':
+        specifier: ^3.1187.0
+        version: 3.1187.0
+      '@aws-sdk/client-secrets-manager':
+        specifier: ^3.1187.0
+        version: 3.1187.0
+      '@aws-sdk/client-sqs':
+        specifier: ^3.1187.0
+        version: 3.1187.0
+      '@octokit/auth-app':
+        specifier: ^8.3.1
+        version: 8.3.1
+      '@supabase/supabase-js':
+        specifier: ^2.120.0
+        version: 2.120.0(@opentelemetry/api@1.10.0)
+    devDependencies:
+      '@types/aws-lambda':
+        specifier: ^8.10.164
+        version: 8.10.164
+      '@types/node':
+        specifier: ^22.20.7
+        version: 22.20.7
+      aws-cdk:
+        specifier: ^2.1149.0
+        version: 2.1149.0
+      aws-cdk-lib:
+        specifier: ^2.278.0
+        version: 2.278.0(constructs@10.8.1)
+      constructs:
+        specifier: ^10.8.1
+        version: 10.8.1
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
   apps/desktop:
     dependencies:
       '@ai-sdk/amazon-bedrock':
@@ -270,49 +313,6 @@ importers:
       vite:
         specifier: ^8.3.6
         version: 8.3.6(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
-
-  apps/pr-reviewers:
-    dependencies:
-      '@aws-sdk/client-bedrock-runtime':
-        specifier: ^3.1187.0
-        version: 3.1187.0
-      '@aws-sdk/client-secrets-manager':
-        specifier: ^3.1187.0
-        version: 3.1187.0
-      '@aws-sdk/client-sqs':
-        specifier: ^3.1187.0
-        version: 3.1187.0
-      '@octokit/auth-app':
-        specifier: ^8.3.1
-        version: 8.3.1
-      '@supabase/supabase-js':
-        specifier: ^2.120.0
-        version: 2.120.0(@opentelemetry/api@1.10.0)
-    devDependencies:
-      '@types/aws-lambda':
-        specifier: ^8.10.164
-        version: 8.10.164
-      '@types/node':
-        specifier: ^22.20.7
-        version: 22.20.7
-      aws-cdk:
-        specifier: ^2.1149.0
-        version: 2.1149.0
-      aws-cdk-lib:
-        specifier: ^2.278.0
-        version: 2.278.0(constructs@10.8.1)
-      constructs:
-        specifier: ^10.8.1
-        version: 10.8.1
-      esbuild:
-        specifier: ^0.28.2
-        version: 0.28.2
-      tsx:
-        specifier: ^4.23.15
-        version: 4.23.15
-      typescript:
-        specifier: ^7.0.2
-        version: 7.0.2
 
   apps/site:
     dependencies:

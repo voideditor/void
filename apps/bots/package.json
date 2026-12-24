@@ -1,0 +1,31 @@
+{
+  "name": "@void/bots",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Review bots: the void-swarm GitHub App's webhook, and the worker that reviews each pull request with Claude on Amazon Bedrock; on AWS, deployed with CDK (infra/).",
+  "type": "commonjs",
+  "scripts": {
+    "test": "node --import tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "synth": "cd infra && cdk synth",
+    "deploy": "cd infra && cdk deploy",
+    "create-app": "tsx scripts/create-github-app.ts"
+  },
+  "dependencies": {
+    "@aws-sdk/client-bedrock-runtime": "^3.1187.0",
+    "@aws-sdk/client-secrets-manager": "^3.1187.0",
+    "@aws-sdk/client-sqs": "^3.1187.0",
+    "@octokit/auth-app": "^8.3.1",
+    "@supabase/supabase-js": "^2.120.0"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.164",
+    "@types/node": "^22.20.7",
+    "aws-cdk": "^2.1149.0",
+    "aws-cdk-lib": "^2.278.0",
+    "constructs": "^10.8.1",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

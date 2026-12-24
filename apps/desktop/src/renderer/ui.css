@@ -722,6 +722,16 @@
   padding-left: 10px;
 }
 
+/* A person's or a bot's, their face before their name: both where their page's title has them, so opening a session from there moves neither. */
+.bar.page-title > .crumb-sep + .crumb:has(> .avatar) {
+  margin-left: -8px;
+  padding-left: 6px;
+}
+
+.bar.page-title > .crumb > .avatar {
+  margin-right: 8px;
+}
+
 /*
  * The title after it: cut short with an ellipsis, the project's name kept whole. A bot's or a person's, their face before it,
  * 8 apart.
@@ -903,8 +913,8 @@
 
 /*
  * Someone on the board (BoardCards.tsx; docs/design.md, Card): a block in the page, every one as tall. Their face (32), beside it
- * their name over how many sessions they have (a bot's, what triggers it), at its right end what those are up to, in one mark.
- * All of it one button: --hover over all of it, on its ::before.
+ * their name over how many sessions they have; a bot's, what triggers it, and at its right end what its sessions are up to, in
+ * one mark. All of it one button: --hover over all of it, on its ::before.
  */
 .card {
   position: relative;

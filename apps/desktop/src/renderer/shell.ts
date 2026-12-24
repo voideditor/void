@@ -279,12 +279,12 @@ function pageTitle(state: AppState, view: View): string | null {
   }
 }
 
-/** Where a page's Back goes before its board: the last page on the way back that's still there (`at`), and its title. */
-function behindOf(state: AppState, view: View, trail: View[]): { at: number; name: string } | null {
+/** Where a page's Back goes before its board: the last page on the way back that's still there (`at`), it and its title. */
+function behindOf(state: AppState, view: View, trail: View[]): { at: number; page: View; name: string } | null {
   if (isBoard(view)) return null;
   for (const [at, page] of [...trail.entries()].reverse()) {
     const name = pageTitle(state, page);
-    if (name !== null) return { at, name };
+    if (name !== null) return { at, page, name };
   }
   return null;
 }

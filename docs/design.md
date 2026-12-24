@@ -485,9 +485,13 @@ edge as from its own line, every box on a whole pixel, the window's buttons a pi
 as at its left (the lesser of the two: the user's call, Dec 17). Its breadcrumbs (its crumbs, its title, a board's name, a
 pane's page's crumbs too) are the body's words, `--text-md` at the regular weight, no bolder nor bigger (the user's call,
 Dec 17); then a chevron (`ChevronRight`, 14, `--faint`), then its title, cut short with an ellipsis before
-the project's name is. At the title bar's right, a task's facts, as its row on the board has them (`TaskFacts`): who made
-it (a pill only to read: their Avatar and name), pointed at as any pill is; a bot's session's, its bot (its face and name),
-which opens the bot's page. No priority or status (the user's call, Dec 21).
+the project's name is. A session opened from a person's page, or a bot's, keeps that page's breadcrumbs and adds itself
+(his call, Dec 24: "when i click on a person and then a session i expect the breadcrumbs to grow"; `openedFrom`): shop › Ana
+Lopez › its title, their face and name where they were, a crumb now, which goes back to their page, that session's row
+flashing; from their page of every project's, All projects › Ana Lopez › its title. Opened from the sidebar or a link, or
+gone on to from there and someone else's, it has its project's alone. At the title bar's right, a task's facts, as its row
+on the board has them (`TaskFacts`): who made it (a pill only to read: their Avatar and name), pointed at as any pill is; a bot's session's, its bot (its face and name),
+which opens the bot's page; neither where its breadcrumbs say it. No priority or status (the user's call, Dec 21).
 Command approvals appear in the conversation (Asks). Submit review is in the PR tab.
 A stopped reply can take a while to end (a coding agent ends its own turn), which the user never waits on: from the frame
 Stop's pressed the chat shows as the stop leaves it, never a spinner (the user's call, Dec 23: "when I stop there's a loading
@@ -761,10 +765,10 @@ its own menu right-clicked anywhere on it. None of their sessions are on it (his
 is unnecessary"). A block in the page: `--bubble`, `--radius-lg`, no outline, 56 tall, every one alike ("not variable"), 14 in from
 its sides: their face (32; Avatar, large), 10 on their name (500) over how many sessions they have, or, a bot's, what triggers it
 (`triggersText`: "Weekdays at 9:00 AM", "No triggers"; on All projects its project's name and a · before it), `--text-sm` in
-`--faint`, each cut short. At its right end one mark (`.card-state`), a session's (Task row), for all of theirs, the most pressing
-first: one asking you, one a quit cut off, one done since you last looked, one at work; nothing with none. It's how you see from the board that a
-bot waits on your answer. A bot's ⋯ takes its place while the card's pointed at. A person with no
-sessions has no card. Three to a row, 8 apart, fewer where each would be under 190 wide; one alone is as wide as a third of the
+`--faint`, each cut short. A bot's has one mark at its right end (`.card-state`), a session's (Task row), for all of its, the
+most pressing first: one asking you, one a quit cut off, one done since you last looked, one at work; nothing with none. It's
+how you see from the board that a bot waits on your answer; its ⋯ takes the mark's place while the card's pointed at. A
+person's has none (his call, Dec 24: "remoev the status indicators from people cards"). A person with no sessions has no card. Three to a row, 8 apart, fewer where each would be under 190 wide; one alone is as wide as a third of the
 board.
 
 ### State icon — `RowState`, `.task-state`

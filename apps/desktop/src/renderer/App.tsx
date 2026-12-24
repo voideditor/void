@@ -8,7 +8,7 @@ import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
 import { ImageViewer, useWindowDrops } from "./FileCards";
 import { Find } from "./find/FindBar";
-import { Crumb, SessionTitle } from "./PageTitle";
+import { ChatTitle, Crumb, openedFrom } from "./PageTitle";
 import { PersonPage } from "./PersonPage";
 import { PanelToggles, useRowWidths } from "./rowLayout";
 import { agentKey, agentTabValue, MainTabs } from "./ChatTabs";
@@ -41,7 +41,6 @@ import { openRunning, openTurn, shownTabs } from "./sideTabs";
 import { Sidebar } from "./Sidebar";
 import { chatRepo } from "./target";
 import { EmptyState } from "./ui/EmptyState";
-import { NameIn } from "./ui/NameIn";
 import "./panels.css";
 import { pastMerge, useSeen } from "./seen";
 import { restoreOf } from "./boardStatus";
@@ -214,18 +213,15 @@ function PendingPage({ shell, view }: PageProps & { view: Extract<View, { kind: 
  */
 function ChatPage(props: PageProps & ChatProps) {
   const { shell, actions } = props;
-  const { state, thread, agentThread, taskRoot } = shell;
+  const { state, thread, taskRoot } = shell;
   useSeen(state, thread ?? null);
   return (
     <OpenAttachment.Provider value={actions.openAttachment}>
       <header className="bar page-title">
         <Crumb shell={shell} />
-        {taskRoot && ownsSession(taskRoot, state.accountId) ? (
-          <SessionTitle key={taskRoot.id} task={taskRoot} />
-        ) : (
-          <NameIn id={taskRoot?.id ?? agentThread?.id ?? ""} className="bar-title" text={taskRoot?.title ?? agentThread?.title ?? "New session"} />
-        )}
-        {taskRoot && <TaskFacts state={state} task={taskRoot} onBot={actions.openBot} />}
+        <ChatTitle shell={shell} />
+        {/* Whose it is, unless its crumbs say. */}
+        {taskRoot && !openedFrom(shell) && <TaskFacts state={state} task={taskRoot} onBot={actions.openBot} />}
       </header>
       <ChatRow {...props} />
     </OpenAttachment.Provider>

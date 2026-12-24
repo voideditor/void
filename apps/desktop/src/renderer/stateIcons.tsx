@@ -123,8 +123,9 @@ const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
  * Activity or "interrupted" (the looks its ::before draws, styles.css), or another. Changed while it's seen, the new fades
  * in over the old in --name-fade, as a name does (NameIn), the old drawn alone, as its ::before (`data-icon-was`,
  * as a line's old words are: WordsIn), so a check or a screen reader reads only what it shows now; both faded, it's let go,
- * and it's just its place again. `children`: what's there whatever it shows (Repeats' arrows, under its dot). Out of sight,
- * or with reduced motion, at once.
+ * and it's just its place again: a row moved in the list is put in anew, and its @starting-style would fade it over again.
+ * `children`: what's there whatever it shows (Repeats' arrows, under its dot). Out of sight, or with reduced motion, at once.
+ * It's an attribute, never a class: checks compare a row's first cell's class whole (e2e/sidebar.js, ai.js).
  */
 export function IconIn({ ref, shows, icon, children, ...props }: ComponentProps<"span"> & { shows: string; icon: ReactNode }) {
   const fades = useShown() && !reducedMotion.matches;
@@ -169,7 +170,7 @@ export function syncIconAnimation(icon: Element, name: string) {
   }
 }
 
-/** The at-work dot's animation (styles.css): its breathing, a 3s cycle. */
+/** The at-work dot's animation (styles.css): its breathing, a 3s cycle. One renamed or added there goes here too, or the dots drift apart. */
 const RUNNING = ["running-pulse"];
 
 // The ref aligns the first paint. animationstart covers CSS restarting on the same dot (e.g. reduced motion turned off).

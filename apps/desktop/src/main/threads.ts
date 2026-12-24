@@ -102,6 +102,11 @@ export async function createThread(input: CreateThreadInput, repeat?: { automati
  * A task named by the model (ai.ts nameTask) in place of `was`, its first line: unless it's been renamed since. The new
  * worktree made for it, on a branch named after its first line, its branch named after the model's name then (nameBranch):
  * first, so the page's told of both at once, and draws them in one go.
+ *
+ * Asked for as the chat's made, not once its reply's under way. That was 0.2 s faster to the first word, and was undone for
+ * privacy (the user's call, Dec 22): it could send the first message to a model it never went to (the default or a provider
+ * changed meanwhile, the reply stopped as it started, the message withdrawn or replaced). To wait again, it'd have to ask only
+ * the very model the message was sent to, and check it's still the message right up to the renaming.
  */
 async function nameByModel(threadId: string, was: string, text: string, worktree: Worktree | null): Promise<void> {
   const name = await nameTask(text);

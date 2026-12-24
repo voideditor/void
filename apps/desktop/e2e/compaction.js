@@ -295,7 +295,8 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
   await group.locator(".compacted .tool-call-head").click();
   check((await group.locator(".compacted-summary").innerText()).includes("Objective"), "Compacted opens to its summary inside the group");
 
-  // ---- stopped while it's awaited: nothing's compacted, nothing fails
+  // ---- stopped while it's awaited: nothing's compacted, nothing fails. (Its first check failed by chance on Dec 23, on main
+  // too, both tries of a run at times: where a change is nowhere near compaction or Stop, rerun the share.)
   await open("Ahead stopped (slow compaction)");
   const stopBefore = saved(AHEAD_STOP).messages.length;
   await page.fill(".thread-composer textarea", views);

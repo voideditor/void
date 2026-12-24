@@ -24,6 +24,9 @@ function keepEarlierChunks(): Plugin {
 }
 
 // Builds the renderer only; tsc compiles the main and preload processes.
+//
+// A static import added or taken out can split the startup chunk in new places, and so put a screen's styles ahead of tokens.css
+// and ui.css, which then win over it. After one, compare dist/renderer/index.html's stylesheet links, in order, with before.
 export default defineConfig({
   root: "src/renderer",
   base: "./",

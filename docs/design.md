@@ -1157,8 +1157,9 @@ other, on one line's middle as Send's; the words 6 after it, its +'s room to the
 Clicked, a menu of what it adds (the user's call, Dec 20: "+ should open a menu with optionns, not just have file system
 picker immediatel open"): Add file or folder (⌘U; the system's picker, files and folders at once, `main/pickAttachments.ts`:
 Andrew's, Dec 20; off a Mac, Add file and Add folder apart, as their pickers are). No Take a screenshot (the user's call,
-Dec 23: "it seems nonstandard, i think the person can take a screnshot"): one's pasted or dropped in. A folder contributes
-only its path.
+Dec 23: "it seems nonstandard, i think the person can take a screnshot"): one's pasted or dropped in. (macOS judges whatever
+Void starts by Void's own permissions, a chat's commands too: a `screencapture` it refuses fails, and nothing asks the user.)
+A folder contributes only its path.
 The picker accepts the same files as a drop, including binary files. Local files over 20 MiB are linked.
 Every input box that takes files has it (the
 user's call, Dec 19: "plus button should be on all chat bars ... not just the agent but also projectboard"): a chat's, and
@@ -1185,6 +1186,8 @@ The draft stays in place. Its newest tentative word appears in `--muted` until t
 It stays editable while listening, Shift-Enter for a new line: typing or moving the caret keeps the words so far, and the
 next go at the caret, as typed ones would. The add button and ⌘U wait till dictation ends: the file picker would take the
 focus.
+It types only into that box: following the caret into any field of the window was tried and undone (the user's call, Dec 22:
+"too confusing").
 An empty box says what is happening. The pickers below stay unchanged. ⌘Z takes the words dictated since the last edit or
 caret move (or the start) back out at once, the recognizer's corrections and pauses in them, and restores the selection
 (Undo in text; "can we make it so that the dictation step is undoable").
@@ -1485,7 +1488,8 @@ field). A question's one button says Skip till something's picked, then Select (
 question neither answered nor skipped, going round to the first, and with none left sends all that's answered, naming those
 skipped; Skip passes over the one shown. A secret offers Skip and Save (or Share). Tool permissions offer Deny, Always allow
 (when available for a plugin) and Allow; a plugin, Skip and Connect (or Add); a message to send, Reject and Approve.
-A file outside the chat's worktree (read, written, edited, searched, shown, or opened
+An agent's tool never just refuses what the user could allow: it asks, and fails only if they say no or it can't be done (the
+user's call, Dec 22). A file outside the chat's worktree (read, written, edited, searched, shown, or opened
 in a browser tab), or a folder listed there (glob: its pattern's start, `../notes` of `../notes/*.md`, which is all it lists; it
 follows no link, and a pattern whose start it can't be sure of, `..*` or `u\p/\..`, is an error, never a look), is never
 refused: it asks, its line what's done, the file's path and ", outside this worktree" (`.asks-outside`), on one line, the

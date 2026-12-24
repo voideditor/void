@@ -29,6 +29,7 @@ function fixture(t, cached = false) {
     channel: () => ({ on() { return this; }, subscribe() { return this; }, unsubscribe: noop }),
   };
   replace("cloud");
+  replace("boardKnown");
   replace("electron", { app: { on: noop } });
   replace("account", {
     cloudClient: () => client, currentAccount: async () => state.account && { id: state.account },
@@ -78,34 +79,54 @@ function fixture(t, cached = false) {
     },
   });
   const cloud = require("../dist/main/cloud");
+  const { firstBoard } = require("../dist/main/boardKnown");
   t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
   const api = cloud.registerCloud({});
   const login = (account) => { state.account = account; state.notify(); };
   const ids = () => cloud.remoteTasks().map((row) => row.id);
-  return { api, cloud, state, cache, login, ids };
+  return { api, cloud, firstBoard, state, cache, login, ids };
 }
 
 test("a cached board is ready without waiting for the server", async (t) => {
-  const { state, cloud } = fixture(t, true);
+  const { state, cloud, firstBoard } = fixture(t, true);
   await state.reading.entered.promise;
-  await cloud.firstBoard();
+  await firstBoard();
   assert.equal(cloud.cloudState().currentTeam, "red");
   assert.equal(cloud.cloudState().cached, true);
 });
 
-test("without a cache a stalled team read can't block startup or a later connection", async (t) => {
-  const { state, cloud, ids } = fixture(t);
-  await state.reading.entered.promise;
+test("without a cache the board waits for the team however long it takes, asking again soon when it can't be reached", async (t) => {
+  const { state, cloud, firstBoard, ids } = fixture(t);
+  const first = state.reading;
+  await first.entered.promise;
   let ready = false;
-  const opening = cloud.firstBoard().then(() => { ready = true; });
+  const opening = firstBoard().then(() => { ready = true; });
+  t.mock.timers.tick(60_000);
+  await turn();
+  assert.equal(ready, false, "a board without its team would show every project here and no chats");
+  state.reading = gate();
+  first.release.reject(new Error("offline"));
   await turn();
   assert.equal(ready, false);
-  t.mock.timers.tick(4000);
-  await opening;
-  assert.equal(cloud.cloudState().currentTeam, null);
+  t.mock.timers.tick(3000);
+  await state.reading.entered.promise;
   state.reading.release.resolve();
-  await turn();
+  await opening;
+  assert.equal(cloud.cloudState().currentTeam, "red");
   assert.deepEqual(ids(), ["first-red"]);
+});
+
+test("signed out, no board's ready till the next account's team is read", async (t) => {
+  const { state, cloud, firstBoard, login } = fixture(t, true);
+  state.reading = null;
+  login(null);
+  let ready = false;
+  const opening = firstBoard().then(() => { ready = true; });
+  await turn();
+  assert.equal(ready, false);
+  login("second");
+  await opening;
+  assert.deepEqual([cloud.cloudState().me.id, cloud.cloudState().currentTeam], ["second", "red"]);
 });
 
 test("sign-out discards an initial board response even without a reachable account", async (t) => {

@@ -2631,7 +2631,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   name, and `ChevronsUpDown` (14, `--muted`: as the Projects heading's +, on the same line, 9 in from the row's end, as from its background's top and bottom) at its right; it opens a menu under it, its right edge at the row's, as wide as what's in it (200 at least, not the row's width) of the account's teams (Owner, `--faint`, beside
   those they own; the one picked by its background) and, after a separator, Invite people…, which opens its dialog
   (Invite people). The team picked is whose shared tasks the Kanban shows, where tasks shared from then on go, and the one its
-  invite link joins.
+  invite link joins. Without the server (offline, or it down), however long, the account stays signed in and its teams are
+  shown as they were last kept, till it's reached again: only signing out, or the server refusing the sign-in, takes them
+  away (the user's call, Dec 23: "why doesnt it say the team in topleft anymore", after an hour without it).
 - **Team billing** is visible to owners in Settings › Team and to paid owners in the invite dialog. Plan shows Free, Free trial or Team and
   a Manage billing button for the owner who can manage it. On Free or Free trial this opens that team’s billing
   page. On Team it opens Stripe. Each team gets its first seat free. Each additional member costs $20 per month.
@@ -2726,6 +2728,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Download latest updates and download button on right").
 - **Loading**: as the window opens, if what it first shows takes more than 300ms to read, the window, empty, and in its
   middle the Braille cube (in `--muted`), fading in over 0.3s. Shown 600ms at least, it fades out (0.2s) to what's drawn under it.
+  It stays as long as it takes to know whose board to show, never the app without its team, which is every project here and
+  no sessions (the user's call, Dec 23: "it should show as loading until it gets everything it needs"). A team kept from last
+  time is enough: the app opens on it at once, offline too, its sign-in renewed behind it. After 8s, 16 under the cube, which
+  doesn't move, "Hold on, this is taking longer than usual…" (`--text-md`, `--muted`; the user's words, Dec 24) fades in. All
+  of it moves the window. Signing in goes through it too, from the frame getting started's done. A sign-in the server ends
+  goes to getting started.
 - **If Void can’t load or draw the app**, use the Welcome screen’s layout in the current theme. Show “Something went wrong”
   with Update Void (primary) and Reload side by side. Say when Void is up to date and offer a download link if the update fails.
 - **The Welcome screen**: getting started, until a Void account's signed in and it's been gone through on this

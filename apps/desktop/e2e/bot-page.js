@@ -479,6 +479,13 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     "a run clicked: its Transcript at the list's right (its review chat from its first message, Void's: outlined, in plain words, Sent by Void; then at its end its Verdict: Failed, what it found), the list staying, its row picked out, the bot's page still",
     shown,
   );
+  const pickedRow = page.locator(".bot-page .running-row.selected");
+  const pickedFill = () => pickedRow.evaluate((row) => getComputedStyle(row, "::before").backgroundColor);
+  await pickedRow.hover();
+  const pointedAt = await pickedFill();
+  await page.mouse.move(2, 400);
+  const notPointedAt = await pickedFill();
+  check(notPointedAt !== "rgba(0, 0, 0, 0)" && pointedAt === notPointedAt, "the run picked out is as dark pointed at as not", { pointedAt, notPointedAt });
   // Its Verdict's head: "Verdict:", then how it came out, its icon and word together (a status's, as on its row).
   const verdictHead = await page.evaluate(() => {
     const head = document.querySelector(".bot-page .bot-transcript .review-verdict-head");

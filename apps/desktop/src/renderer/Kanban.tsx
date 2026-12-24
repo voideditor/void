@@ -314,7 +314,8 @@ function BoardTitle({ project, children }: { project: Project | null; children: 
         />
       ) : (
         <span className="bar-title board-title" data-renames={project ? "" : undefined} onClick={() => project && setRenaming(true)}>
-          {project ? project.name : "All projects"}
+          {/* Its words in a box of their own, cut short at its end, so the name's box centers them as a crumb does (ui.css). */}
+          <span className="label">{project ? project.name : "All projects"}</span>
         </span>
       )}
       {children}

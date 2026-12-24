@@ -563,6 +563,8 @@ test("the task warning leads to the interrupted agent and clears when it resumes
   await page.locator('.project-tasks .row.sub[data-title="Check refunds"] .interrupted-icon').waitFor({ state: "attached" });
   await tab.locator(".main-tab").click();
   await page.locator(`.thread[data-chat="${child.id}"]`).waitFor();
+  // Pointed at, a tab's × takes its state's place (docs/design.md, Tabs): looked at with the pointer away.
+  await page.mouse.move(0, 400);
   await page.locator('.main-tab[aria-selected="true"] .interrupted-icon').waitFor();
   const resume = page.locator(resumeButton);
   await resume.hover();

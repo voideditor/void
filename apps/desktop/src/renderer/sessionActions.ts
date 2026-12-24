@@ -100,7 +100,8 @@ export async function deleteSession(s: Shell, id: string, asked: boolean): Promi
   if (!chat) return;
   const { detail, paths } = await api.sessionDeletion(id);
   if (!asked && !(await s.confirm({ title: `Delete “${chat.title}”?`, description: detail, action: "Delete", danger: true }))) return;
-  leave(s, chat);
+  // A different session can still be open in the same worktree under Settings.
+  if (!chat.archivedAt || s.taskRoot?.id === id || s.thread?.id === id) leave(s, chat);
   const done = [startDeleting({ chat: id }), startDeleting({ paths })];
   try {
     putState(await api.deleteSession(id));

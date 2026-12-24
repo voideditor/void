@@ -193,7 +193,7 @@ const readState = shareNext((): Promise<AppState> =>
     layout.projects = inPlaces(placed.filter((id) => known.has(id)), ordered.order);
     const own = await ownWorktrees();
     // A PR review's chat shows only on its run's page (Background, a bot's Runs); a background agent's, on its card's page (its
-    // parent's Background tab), and closed on its own, in Settings' Closed chats (closedAlone); a reviewer agent's from before,
+    // parent's Background tab), and closed on its own, in Settings' Archived sidebar items (closedAlone); a reviewer agent's from before,
     // nowhere.
     const cutoffs = new Map(listed.map((l) => [l.project.id, l.deletedBefore]));
     const inView = (t: ThreadInfo) => {

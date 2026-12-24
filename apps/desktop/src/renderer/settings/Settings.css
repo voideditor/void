@@ -638,7 +638,7 @@
   background-size: calc(100% - 2 * var(--card-in)) 1px;
 }
 
-/* What holds rows of its own (New projects' two folders, closed chats, archived worktrees, an added plugin and its tools). */
+/* What holds rows of its own (New projects' two folders, archived sessions and sidebar items, an added plugin and its tools). */
 :is(.settings-card, .team-settings, .settings-page .plugins-list) > :is(.projects-settings, .archived, .plugin-group) {
   padding-inline: 0;
 }
@@ -652,7 +652,7 @@
   margin-right: 0;
 }
 
-/* Lists' rows, 40 tall as every row is: closed chats, archived worktrees, plugins. */
+/* Lists' rows, 40 tall as every row is: archived sessions and sidebar items, plugins. */
 .settings-card .archived {
   margin: 0;
 }
@@ -660,6 +660,27 @@
 .settings-card .archived li {
   height: 40px;
   border-radius: 0;
+}
+
+/* A nested tab's arrow before its name, a sidebar item's kind just after it. */
+.settings-card .archived li > svg {
+  flex: none;
+  color: var(--muted);
+}
+
+/* Keep the icon 6 from the title and the worktree and actions at the right. */
+.archived .label:has(+ svg) {
+  flex-grow: 0;
+}
+
+.archived .label + svg {
+  margin-left: -2px;
+  margin-right: auto;
+}
+
+/* A tab archived with its session: the same columns, but only the session has actions. */
+.settings-card .archived li[data-nested] {
+  padding-right: calc(var(--card-in) + 2 * (var(--control-sm) + 8px));
 }
 
 .settings-page .plugins-list .list-item {
@@ -812,7 +833,7 @@
   line-height: var(--leading-md);
 }
 
-/* A section's title's right: Closed chats' and Archived worktrees' Delete all. */
+/* A section's title's right: Delete all in both archives. */
 .settings-section {
   position: relative;
 }

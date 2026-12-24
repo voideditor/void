@@ -295,8 +295,7 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
   await group.locator(".compacted .tool-call-head").click();
   check((await group.locator(".compacted-summary").innerText()).includes("Objective"), "Compacted opens to its summary inside the group");
 
-  // ---- stopped while it's awaited: nothing's compacted, nothing fails. (Its first check failed by chance on Dec 23, on main
-  // too, both tries of a run at times: where a change is nowhere near compaction or Stop, rerun the share.)
+  // ---- stopped while it's awaited: nothing's compacted, nothing fails
   await open("Ahead stopped (slow compaction)");
   const stopBefore = saved(AHEAD_STOP).messages.length;
   await page.fill(".thread-composer textarea", views);
@@ -307,10 +306,12 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
   // (the user's calls, Dec 23). Either way, nothing's compacted.
   await until(async () => !(await replying(AHEAD_STOP)), 15000);
   await until(async () => !(await titles()).includes("Compacting") && !(await activity.count()), 5000);
-  const resetTo = saved(AHEAD_STOP).messages.length === stopBefore && (await page.locator(".thread-composer textarea").inputValue()) === views;
+  const resetTo = async () => saved(AHEAD_STOP).messages.length === stopBefore && (await page.locator(".thread-composer textarea").inputValue()) === views;
   // Stopped, its message kept (with what reply there was: none, before its summary came), stopped by the user.
-  const stoppedAt = saved(AHEAD_STOP).messages[stopBefore]?.text === views && saved(AHEAD_STOP).messages.length <= stopBefore + 2 && saved(AHEAD_STOP).stopped?.by === "you";
-  check(!!stopWaiting && compactions(AHEAD_STOP).length === 0 && (resetTo || stoppedAt) && !(await titles()).includes("Compacting") && !(await activity.count()), "stopped while its summary's awaited: none's kept, and Compacting's gone", { titles: await titles(), made: compactions(AHEAD_STOP).length, resetTo, stoppedAt });
+  const stoppedAt = () => saved(AHEAD_STOP).messages[stopBefore]?.text === views && saved(AHEAD_STOP).messages.length <= stopBefore + 2 && saved(AHEAD_STOP).stopped?.by === "you";
+  // The reply's over, and the page shows it, before the chat's saved so.
+  const ended = await until(async () => (await resetTo()) || stoppedAt(), 5000);
+  check(!!stopWaiting && compactions(AHEAD_STOP).length === 0 && ended && !(await titles()).includes("Compacting") && !(await activity.count()), "stopped while its summary's awaited: none's kept, and Compacting's gone", { titles: await titles(), made: compactions(AHEAD_STOP).length, resetTo: await resetTo(), stoppedAt: stoppedAt() });
   check((await page.locator('.error-popup[data-state="open"]').count()) === 0, "and no error shows");
 
   // ---- a reply answered without tools, ending within reach: the chat's summary's written for the next (compactor.ts's

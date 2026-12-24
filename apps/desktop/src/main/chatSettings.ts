@@ -1,4 +1,5 @@
 import type { SettingsChange, SettingsKind } from "../shared/chatSettings";
+import { DEFAULT_HARNESS, harnessOf, type HarnessId } from "../shared/harnesses";
 import type { ChatDefaults, Effort, ModelOption } from "../shared/types";
 import { serialized } from "./layout";
 import { readJson, writeJson } from "./store";
@@ -8,7 +9,7 @@ import { readJson, writeJson } from "./store";
 // chat had its own (`before`).
 
 /** A kind's latest, as saved: `fast`, the models whose fast mode is on. */
-type Saved = { model?: string; autoApprove?: boolean; efforts?: Record<string, Effort>; fast?: Record<string, boolean> };
+type Saved = { model?: string; autoApprove?: boolean; harness?: HarnessId; efforts?: Record<string, Effort>; fast?: Record<string, boolean> };
 export type SavedSettings = Saved & {
   side?: Saved;
   before?: Saved;
@@ -42,7 +43,8 @@ export function defaultsOf(kept: Saved, models: ModelOption[], fallback: Pick<Ch
   const efforts = Object.entries(kept.efforts ?? {}).filter(([id, effort]) => has(id)?.efforts.includes(effort));
   const fast = Object.entries(kept.fast ?? {}).filter(([id, on]) => on && has(id)?.fast);
   const model = (kept.model !== undefined && has(kept.model)?.id) || fallback.model;
-  return { model, autoApprove: kept.autoApprove ?? fallback.autoApprove, efforts: Object.fromEntries(efforts), fast: Object.fromEntries(fast) };
+  const harness = kept.harness !== undefined ? harnessOf(kept.harness) : DEFAULT_HARNESS;
+  return { model, autoApprove: kept.autoApprove ?? fallback.autoApprove, efforts: Object.fromEntries(efforts), fast: Object.fromEntries(fast), ...(harness !== DEFAULT_HARNESS && { harness }) };
 }
 
 /** A chat's change, its kind's latest from now on for what it changed (an effort and fast mode by its model, `model`). */
@@ -54,6 +56,7 @@ export const keepLatest = (kind: SettingsKind, model: string, change: SettingsCh
       ...(change.effort !== undefined && { efforts: { ...was.efforts, [model]: change.effort } }),
       ...(change.fast !== undefined && { fast: { ...was.fast, [model]: change.fast } }),
       ...(change.autoApprove !== undefined && { autoApprove: change.autoApprove }),
+      ...(change.harness !== undefined && { harness: change.harness }),
     };
     return kind === "side" ? { side: { ...was, ...latest } } : latest;
   });

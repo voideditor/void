@@ -100,6 +100,13 @@ export async function nativeTools(option: ModelOption, mock: boolean): Promise<N
   return NO_NATIVE;
 }
 
+/** Keeps only the latest user turn (used by zero-context harnesses like EGM Goldfish). */
+function latestUserTurn(history: UIMessage[]): UIMessage[] {
+  const lastAssistant = history.map((m) => m.role).lastIndexOf("assistant");
+  const tail = history.slice(lastAssistant + 1).filter((m) => m.role === "user");
+  return tail.length > 0 ? tail : history.slice(-1);
+}
+
 /** Each provider reads new inputs in order. A batch it couldn't deliver gets a follow-up at turn end. */
 export type Steered = {
   take: () => Promise<Message[]>;
@@ -130,10 +137,11 @@ async function steerIn(steering: Steering, reply: Steered): Promise<void> {
 export async function apiChunks({ thread, option, window, ctx, store, reply }: ApiTurn): Promise<Produced> {
   const { experimental_createSteering, stepCountIs } = await import("ai");
   const tools = createTools(ctx, store);
-  const history = historyOf(thread);
+  const allHistory = historyOf(thread);
+  const history = ctx.harness?.historyPolicy === "latest-only" ? latestUserTurn(allHistory) : allHistory;
   // A retry goes on from the reply cut off: from its last whole step, for the model.
   const last = history.at(-1);
-  const resumed = last?.role === "assistant" ? last : undefined;
+  const resumed = ctx.harness?.historyPolicy !== "latest-only" && last?.role === "assistant" ? last : undefined;
   const { compaction, after, messages } = await fromLatest(resumed ? [...history.slice(0, -1), ...wholeSteps(resumed)] : history, tools);
   const system = systemPrompt(ctx);
   const usageIn = (chat: Thread) => (m: UIMessage) => (m.role === "assistant" ? chat.messages.find((t) => t.id === m.id)?.usage : undefined);

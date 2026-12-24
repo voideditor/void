@@ -6,6 +6,7 @@ import path from "node:path";
 import type { Label } from "../../shared/labels";
 import { SAID_NO } from "../../shared/saidNo";
 import type { EnvRequest, KeyScope, MemoryScope, MergeProposal, MessagePermission, OutsideUse, PluginRequest, QuestionRequest, RequestAnswer, Review, SessionProposal } from "../../shared/types";
+import type { HarnessTurnPlan } from "../harnesses";
 import type { ProviderModel } from "../providers";
 
 /** What the system prompt says that's the chat's. */
@@ -32,6 +33,8 @@ export interface PromptContext {
   group?: Label | null;
   /** The user's plugins whose tools it looks up as it needs them (plugins/hub.ts forReply), by the name use_plugin takes. */
   lookups?: string[];
+  /** Active coding harness plan (main/harnesses). Undefined behaves as "default". */
+  harness?: HarnessTurnPlan | undefined;
 }
 
 /** A project's skills for a reply: the project (read_skill reads them from its team's server, or this Mac) and their list. */

@@ -1,3 +1,4 @@
+import type { HarnessId, HarnessStatus } from "./harnesses";
 import type { FileUIPart, UIMessageChunk } from "ai";
 import type { SettingsChange } from "./chatSettings";
 import type { DictationUpdate } from "./dictation";
@@ -287,6 +288,14 @@ export interface Api {
   setEffort: (model: string, effort: Effort) => Promise<AiSettings>;
   /** Turns a model's fast mode on or off (`ModelOption.fast`). */
   setFast: (model: string, on: boolean) => Promise<AiSettings>;
+  /** Sets the default coding harness for new chats (shared/harnesses.ts). */
+  setHarness: (harness: HarnessId) => Promise<AiSettings>;
+  /** Lists install status of every coding harness (built-in, bundled, installed, missing). */
+  harnessStatuses: () => Promise<HarnessStatus[]>;
+  /** Installs an upstream coding harness directly from the app. */
+  installHarness: (harness: HarnessId) => Promise<HarnessStatus[]>;
+  /** Removes a user-installed coding harness from Void's data directory. */
+  uninstallHarness: (harness: HarnessId) => Promise<HarnessStatus[]>;
   /** Queue a steer for a running reply or start a reply if it ended in the meantime. */
   sendSteer: (threadId: string, text: string, files: FileUIPart[], options?: SendOptions) => Promise<AppState>;
   /** Takes the user's own queued messages (`ids`, in that order) out of a chat's queues, as they were typed, for its input box (Edit). */

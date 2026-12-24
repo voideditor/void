@@ -1,15 +1,16 @@
+import { DEFAULT_HARNESS, harnessOf, isHarnessId, type HarnessId } from "./harnesses";
 import type { AiSettings, ChatDefaults, Effort, ModelOption, Thread } from "./types";
 
 /**
- * A chat's settings are its own (docs/design.md, A chat's settings): its model, how hard it thinks, its fast mode, and whether
- * commands and file changes run without asking (Full access). Picked for a chat, they change for it alone, and become its
- * kind's latest, which a new chat of its kind starts with: a side chat's (`side`), or every other's (`main`: a task's Swarm
- * Manager's and its agents', the task box's and Settings' too).
+ * A chat's settings are its own (docs/design.md, A chat's settings): its model, how hard it thinks, its fast mode, its
+ * coding harness, and whether commands and file changes run without asking (Full access). Picked for a chat, they change
+ * for it alone, and become its kind's latest, which a new chat of its kind starts with: a side chat's (`side`), or every
+ * other's (`main`: a task's Swarm Manager's and its agents', the task box's and Settings' too).
  */
 export type SettingsKind = "main" | "side";
 
 /** A chat's own settings, as saved on it. */
-export type OwnSettings = Pick<Thread, "model" | "effort" | "fast" | "autoApprove">;
+export type OwnSettings = Pick<Thread, "model" | "effort" | "fast" | "autoApprove" | "harness">;
 
 /** What a chat's pickers changed. */
 export interface SettingsChange {
@@ -17,6 +18,7 @@ export interface SettingsChange {
   effort?: Effort;
   fast?: boolean;
   autoApprove?: boolean;
+  harness?: HarnessId;
 }
 
 /** A chat's settings as its replies go by them. */
@@ -27,6 +29,7 @@ export interface ChatSettings {
   effort: Effort | undefined;
   fast: boolean;
   autoApprove: boolean;
+  harness: HarnessId;
 }
 
 type Chat = OwnSettings & Pick<Thread, "role">;
@@ -52,7 +55,8 @@ function latestFor(ai: AiSettings, kind: SettingsKind, option: ModelOption): Own
 export function newSettings(ai: AiSettings, kind: SettingsKind): OwnSettings {
   const latest = latestOf(ai, kind);
   const option = optionOf(ai, latest.model) ?? optionOf(ai, ai.model) ?? ai.models.at(0);
-  return { ...(option && latestFor(ai, kind, option)), autoApprove: latest.autoApprove };
+  const harness = harnessOf(latest.harness);
+  return { ...(option && latestFor(ai, kind, option)), autoApprove: latest.autoApprove, ...(harness !== DEFAULT_HARNESS && { harness }) };
 }
 
 /**
@@ -64,10 +68,11 @@ export function settingsOf(thread: Chat, ai: AiSettings): ChatSettings {
   const defaults = own ? latestOf(ai, kindOf(thread)) : ai.before;
   const option = optionOf(ai, thread.model) ?? optionOf(ai, defaults.model) ?? optionOf(ai, ai.model) ?? ai.models.at(0);
   const autoApprove = thread.autoApprove ?? defaults.autoApprove;
-  if (!option) return { option, effort: undefined, fast: false, autoApprove };
+  const harness = harnessOf(thread.harness ?? (own ? undefined : defaults.harness));
+  if (!option) return { option, effort: undefined, fast: false, autoApprove, harness };
   const effort = levelOf(option, thread.effort) ?? (own ? undefined : levelOf(option, defaults.efforts[option.id]));
   const fast = !!option.fast && (thread.fast ?? (!own && defaults.fast[option.id] === true));
-  return { option, effort, fast, autoApprove };
+  return { option, effort, fast, autoApprove, harness };
 }
 
 /** `settings` with the effort or fast mode picked: thrown for one its model hasn't. */
@@ -85,11 +90,13 @@ function withLevels(settings: OwnSettings, option: ModelOption, { effort, fast }
  */
 export function changedSettings(thread: Chat, ai: AiSettings, change: SettingsChange): OwnSettings {
   const now = settingsOf(thread, ai);
+  if (change.harness !== undefined && !isHarnessId(change.harness)) throw new Error("Unknown harness.");
   const option = change.model === undefined ? now.option : optionOf(ai, change.model);
   if (!option) throw new Error("Unknown model.");
   const kept = { model: option.id, ...(now.effort && { effort: now.effort }), ...(now.fast && { fast: true as const }) };
   const base = option.id === now.option?.id ? kept : latestFor(ai, kindOf(thread), option);
-  return { ...withLevels(base, option, change), autoApprove: change.autoApprove ?? now.autoApprove };
+  const harness = change.harness ?? now.harness;
+  return { ...withLevels(base, option, change), autoApprove: change.autoApprove ?? now.autoApprove, ...(harness !== DEFAULT_HARNESS && { harness }) };
 }
 
 /**
@@ -104,15 +111,17 @@ export function inheritedSettings(parent: OwnSettings, model?: string): OwnSetti
     ...(same && parent.effort && { effort: parent.effort }),
     ...(same && parent.fast && { fast: true as const }),
     ...(parent.autoApprove !== undefined && { autoApprove: parent.autoApprove }),
+    ...(parent.harness && parent.harness !== DEFAULT_HARNESS && { harness: parent.harness }),
   };
 }
 
 /** The chat with `settings` its own, in place of what it had. */
-export const withSettings = <T extends OwnSettings>({ effort: _effort, fast: _fast, ...thread }: T, settings: OwnSettings) => ({ ...thread, ...settings });
+export const withSettings = <T extends OwnSettings>({ effort: _effort, fast: _fast, harness: _harness, ...thread }: T, settings: OwnSettings) => ({ ...thread, ...settings });
 
 /** Puts `settings` on the chat as saved, its own in place of what it had. */
 export function putSettings(thread: OwnSettings, settings: OwnSettings): void {
   delete thread.effort;
   delete thread.fast;
+  delete thread.harness;
   Object.assign(thread, settings);
 }

@@ -963,11 +963,10 @@ svg.group-icon {
  * title. The rows' looks start where the title's words do (the field's 8 in, past its 1 of border).
  */
 .group-picker {
-  --gutter: 8px;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  width: calc(10 * var(--control-sm) + var(--gutter) + 8px);
+  width: calc(10 * var(--control-sm) + 8px);
 }
 
 /* 4 in (its picker's LOOK_IN counts it, with its menu's border and padding). */
@@ -976,17 +975,11 @@ svg.group-icon {
   padding: 0 4px;
 }
 
-/*
- * The blank tag (none) a column of its own, a gutter (8) past it, so the room under it reads as a break, not a hole; the tags
- * and the status symbols one block after it, the symbols under the tags (the user's calls, Dec 23: "can we try making 2nd row of
- * tags being shifted right 1 tag", then the gutter: "ok do it").
- */
-.group-look[data-look="none"] {
-  margin-right: var(--gutter);
-}
-
+/* The status symbols' row a look further in, under the tags, the blank tag alone in its column (the user's call, Dec 23: "can
+   we try making 2nd row of tags being shifted right 1 tag"); no gutter past it (tried, Dec 23: "that 8px gap u added looks
+   weird honestly i liked it better before"). */
 .group-looks-row + .group-looks-row {
-  padding-left: calc(4px + var(--control-sm) + var(--gutter));
+  padding-left: calc(4px + var(--control-sm));
 }
 
 .group-look {

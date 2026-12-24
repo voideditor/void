@@ -781,9 +781,9 @@ on the thing u clicked on"). A row's menu's Group › is the same picker.
 
 The group picker is no list (Dec 23: "not be a dropdown row-like menu"; no search, no New, nothing to delete): every look at
 once, in two rows, the blank tag (none: the user's call, Dec 23, "blank tag sohuld be the 0th option yeah? no none butotn") and
-the tags, then the status symbols under the tags, the blank tag a column of its own with a gutter (8) past it, so the room
-under it reads as a break, not a hole (Dec 23: "can we try making 2nd row of tags being shifted right 1 tag", then the gutter),
-each an icon button (24, its look 14), the one picked by its background, no tooltip (the
+the tags, then the status symbols a look in, under the tags, the blank tag alone in its column (Dec 23: "can we try making 2nd
+row of tags being shifted right 1 tag"; a gutter past the blank tag tried and dropped: "that 8px gap u added looks weird honestly
+i liked it better before"), each an icon button (24, its look 14), the one picked by its background, no tooltip (the
 user's call, Dec 23: "the tooltips o the tag picker are super buggy ... no tooltip k?"); under them, the picked one's title, a
 field simply there (no mode to start typing in; with none, its title None, there as a title is but never to pick out or type
 in, no tag to name, in `--muted` so it reads as no name, not one to click into, Dec 23: "for notag it shouldnt ket me

@@ -24,7 +24,6 @@ const { Store } = require("../dist/main/store");
 const { LINKED_FILE, MAX_SNAPSHOT_BYTES } = require("../dist/shared/attachmentTypes");
 const { logOf, questionResult, savedLog, unasked, userCall, waitingFor } = require("../dist/shared/messages");
 const { userMessage } = require("../dist/shared/newChat");
-const { isActionQuestion } = require("../dist/shared/types");
 
 const ctx = {
   cwd: "/tmp/project",
@@ -107,7 +106,7 @@ test("switching to Full access releases only the current chat's tool approvals",
   const command = wait("command", { kind: "approval", tool: "bash", summary: "git push" });
   const tool = wait("tool", { kind: "approval", tool: "edit_file", summary: "Modify README" });
   const question = { question: "Use this plan?", header: "Plan", options: [{ label: "Use plan" }, { label: "Revise" }] };
-  wait("question", { kind: "questions", layout: "actions", questions: [question] });
+  wait("question", { kind: "questions", questions: [question] });
   wait("secret", { kind: "env", name: "API_KEY" });
   wait("other", { threadId: "other", kind: "approval", tool: "bash", summary: "git push" });
   allowWaiting("chat");
@@ -116,58 +115,31 @@ test("switching to Full access releases only the current chat's tool approvals",
   assert.equal(await tool, true);
 });
 
-test("questions accept text answers and ignore tool approval values in either layout", async () => {
+test("questions accept text answers and ignore tool approval values", async () => {
   const question = { question: "Use this plan?", header: "Plan", options: [{ label: "Use plan" }, { label: "Revise" }] };
-  for (const layout of [undefined, "actions"]) {
-    const reply = (answer) => {
-      const id = randomUUID();
-      const result = ask({ id, threadId: "chat", kind: "questions", questions: [question], layout }, new AbortController().signal, () => {});
-      answerRequest(id, answer);
-      return result;
-    };
-    for (const answer of [true, false, "always", null, { [question.question]: true }]) assert.equal(await reply(answer), null);
-    for (const text of ["Use plan", "Revise", "Wait.\nI have more details."]) {
-      const answers = { [question.question]: text };
-      assert.deepEqual(await reply(answers), answers);
-    }
+  const reply = (answer) => {
+    const id = randomUUID();
+    const result = ask({ id, threadId: "chat", kind: "questions", questions: [question] }, new AbortController().signal, () => {});
+    answerRequest(id, answer);
+    return result;
+  };
+  for (const answer of [true, false, "always", null, { [question.question]: true }]) assert.equal(await reply(answer), null);
+  for (const text of ["Use plan", "Revise", "Wait.\nI have more details."]) {
+    const answers = { [question.question]: text };
+    assert.deepEqual(await reply(answers), answers);
   }
 });
 
-test("actions are an optional layout for one simple decision", async () => {
+test("an option picked or a typed reply is an answer, never a command approval", async () => {
   const { asSchema } = await import("ai");
   const question = { question: "Use this plan?", header: "Plan", options: [{ label: "Use plan" }, { label: "Revise" }] };
-  const pair = (label) => ({ ...question, options: [question.options[0], { label }] });
-  const invalid = [
-    [question, { ...question, question: "Start now?" }],
-    [{ ...question, question: " " }],
-    [{ ...question, multiSelect: true }],
-    [{ ...question, options: [...question.options, { label: "Wait" }] }],
-    [{ ...question, options: [question.options[0], { label: "Wait", description: "More context" }] }],
-    [pair(" use PLAN ")], [pair(" ")], [pair("Two\nlines")],
-  ];
-  const tool = createTools(ctx, {}).ask_user_options;
-  const schema = asSchema(tool.inputSchema);
-  const json = await schema.jsonSchema;
-  assert.equal(json.type, "object");
-  assert.deepEqual(json.properties.layout.enum, ["actions"]);
-  assert.ok(!json.required.includes("layout"));
-  assert.match(systemPrompt(ctx), /ask_user_options with layout "actions"/);
-  const input = { layout: "actions", questions: [question] };
-  assert.deepEqual((await schema.validate(input)).value, input);
-  assert.equal((await schema.validate({ ...input, questions: [pair("Revise the proposed timeline first")] })).success, true);
-  for (const questions of invalid) assert.equal((await schema.validate({ ...input, questions })).success, false);
-  assert.ok(!isActionQuestion({ questions: [question] }));
-  assert.ok(tool.inputSchema.safeParse({ ...input, layout: undefined, questions: [{ ...question, multiSelect: true }] }).success);
-});
-
-test("an ordinary action button or typed reply is an answer, never a command approval", async () => {
-  const question = { question: "Use this plan?", header: "Plan", options: [{ label: "Use plan" }, { label: "Revise" }] };
-  const input = { layout: "actions", questions: [question] };
+  const input = { questions: [question] };
+  // An earlier version's layout, which an agent in a chat begun with it may still give: left out, and asked all the same.
+  assert.deepEqual((await asSchema(createTools(ctx, {}).ask_user_options.inputSchema).validate({ layout: "actions", ...input })).value, input);
   for (const answer of ["Use plan", "Revise", "Wait.\nI have more details."]) {
     const answers = { [question.question]: answer };
     const respond = (id, request) => {
       assert.deepEqual(request, { kind: "questions", ...input });
-      assert.ok(isActionQuestion(request));
       return answers;
     };
     const tool = createTools({ ...ctx, ask: respond }, {}).ask_user_options;

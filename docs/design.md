@@ -1670,12 +1670,14 @@ Other calls keep their lines. A failed call has a yellow `TriangleAlert` after i
 never an icon before them. Its title and expanded error use the usual `--muted` text. Skipped secrets, denied calls and calls a
 Stop ended open to “Skipped”, “Denied” or “Stopped” (`shared/saidNo.ts`). The agent gets the full explanation.
 
-For a single decision, `ask_user_options` can set `layout` to `"actions"`. The question gives all the context. Its two
-distinct, short labels, the main one first, no descriptions, one to pick, are its options as any question's are: a numbered row
-each, not buttons side by side, Something else… the last row (the user's call, Dec 22: "forget your square gray bulky shit for
-every buttons especially in checklist/questions"). A click picks one, and Select gives it, Skip till one's picked. Enter in
-Something else gives what's typed, and nothing while it's blank. Keyboard focus on a row uses the accent outline, inside the
-row's edge.
+A question with two options is drawn as any other: a numbered row each, not buttons side by side, Something else… the last row
+(the user's call, Dec 22: "forget your square gray bulky shit for every buttons especially in checklist/questions"). A click
+picks one, and Select gives it, Skip till one's picked. Enter in Something else gives what's typed, and nothing while it's blank.
+Keyboard focus on a row uses the accent outline, inside the row's edge.
+
+A question stops the work till the user sees it, and they have other chats. So agents are told to decide small things
+themselves, to do first what doesn't depend on the answer, and (in each tool that waits: `ask_user_options`, `ask_user_text`,
+`ask_user_env_var`) to explain the situation before calling it (the user's words, Dec 24).
 
 The key prompt uses a password field. For eligible credentials, a segmented control below the field offers
 **Local** (`UserRound`) and **Shared** (`UsersRound`). Hover or focus the shared option for the team name.
@@ -1992,8 +1994,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   the team. Everyone on that team can use and copy a shared key. Any current member can change or revoke it. Shared variables stay with the team when someone leaves.
   Local keys take priority when names match. Removing a key cannot recall earlier copies or stop running commands.
   **Memories** has one button, **View memories**, at the right. Agents write few (the user's call, Dec 24: "the create memory
-  tool is too aggressive"): what the user asks them to remember, how they want work done, and what about working in the
-  project cost them real time. What a feature does, how code works and which tests are flaky go here or beside the code.
+  tool is too aggressive"): in the rare case that the user gave them a fact about the project to remember, or there's a
+  principle other agents would use. "Remember" said of the one session isn't one. `create_memory` says so in the user's own
+  words, and nothing else does. What a feature does, how code works and which tests are flaky go here or beside the code.
   They write one as they work (`create_memory`, `update_memory`, `delete_memory`), not when the task is marked Done, and
   read them with `list_memories`, whole and by words in them; their prompt lists the latest by name. The chat shows
   `Write a project memory: <name>`, `Update a project memory`, `Delete a project memory`, `Read project memories` or
@@ -2140,7 +2143,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   where its final response goes on the first assignment (`fromAgent`), not as role instructions. A fork doesn't inherit
   that identity. The tools enforce permissions. What a tool says of itself to the AI is written as you'd explain it to a
   person (the user's call, Dec 23: "can you write like you would to me instead of writing weird formal curt copy"): whole
-  sentences that say what it does, when to use it and what to use instead, and what comes back. `start_agent`'s says it
+  sentences that say what it does, when to use it and what to use instead, and what comes back. One that asks the user says Void
+  asks when it needs to, never that they're asked: with Full access nobody is. The system prompt is written the same way, under a
+  heading a subject, and leaves out what a tool's own words say (Dec 24). It's for anyone who uses Void, never one person's way of
+  working: that's what a project's AGENTS.md and its memories are for. `start_agent`'s says it
   starts a persistent session the user can see. A chat with a tab of its own is a session there, never a task.
   `list_agents` gives everyone the whole task with names, relationships,
   status, results, links, previews and branches. `message_agent` reaches anyone else there by name (Main, the session's own
@@ -2628,6 +2634,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   popup says to sign in again there, "Settings › Providers" a link to the agent's Sign in (Lit). Claude Code and Codex
   come with the app (its chip's of each, in its resources), nothing to install: the Agent SDK's Claude Code and OpenAI's
   Codex CLI (npm's `@openai/codex`), each always the one run (`bundledClaude`, `bundledCodex`), whatever else is installed.
+  Both work with the app's tools in place of their own, but for one: their web search (the user's call, Dec 24, as Conductor has
+  it), which runs on the user's plan, asks nothing, and shows as an API key's model's does ("Searched the web for …", opening to
+  links to what it found; a page Codex opens with it, "Read <site>"). The notes Claude Code keeps for itself about a project stay
+  out: no other model has them, and nothing in the app would show they're there.
   New Codex chats keep their resumable history in `$CODEX_HOME/void` (usually `~/.codex/void`), outside the Codex app's
   chat list. Each turn uses the current Codex login in memory. Sign-in and token refresh stay with the original Codex
   profile. Older chats resume in their original profile so they keep their full history.

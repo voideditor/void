@@ -11,11 +11,12 @@ import { agentIdentity } from "../identity";
 import { asText, parseAs } from "../json";
 import { isProgram, pathDirs } from "../which";
 import { within } from "./rpc";
-import { agentEnv, messageOf, notHere, runSignIn, signInAgain, standIns, type Agent, type AgentModel, type AgentPrompt, type AgentTurn, type Found } from "./types";
+import { agentEnv, messageOf, notHere, runSignIn, signInAgain, standIns, type Agent, type AgentModel, type AgentPrompt, type AgentTurn, type Found, type SearchLink } from "./types";
 
 /**
- * Claude Code on the user's Claude plan: their own login, run through Anthropic's Agent SDK. Its own tools are turned off
- * and its system prompt is the app's: it works with the app's tools, over MCP, as a reply from an API key's model does.
+ * Claude Code on the user's Claude plan: their own login, run through Anthropic's Agent SDK. Its own tools are turned off, but
+ * its web search, and its system prompt is the app's: it works with the app's tools, over MCP, as a reply from an API key's
+ * model does.
  */
 
 /** What keeps Claude Code from signing in as itself: API keys, and a host Claude Code session's variables. */
@@ -36,6 +37,10 @@ const Listed = z.array(
     supportsFastMode: opt(z.boolean()),
   }),
 );
+/** Its web search (the user's call, Dec 24), run on Anthropic's servers and on the user's plan: the one tool of its own it's offered. */
+const SEARCH = "WebSearch";
+/** What a search gives back, besides its words to the model: a list of links for each search it made, with its remarks between. */
+const Searched = z.object({ results: z.array(z.union([z.string(), z.object({ content: z.array(z.object({ title: z.string(), url: z.string() })) })])) });
 const Initialized = z.object({ fast_mode_disabled_reason: z.string().optional() });
 /** Why fast mode can't be had on this sign-in at all (its plan, its provider, its organization), as Claude Code says it: then no model has it. */
 const NO_FAST = new Set(["free", "preference", "extra_usage_disabled", "not_first_party", "disabled_by_env", "model_not_allowed"]);
@@ -102,10 +107,17 @@ function resultText(content: unknown): string {
   return blocks.success ? blocks.data.map((b) => (b.type === "image" ? "[image]" : (b.text ?? ""))).join("\n") : asText(content);
 }
 
-/** The app's tools ask the user themselves, as they do for any model; anything else of Claude Code's is refused (none should be there). */
+/** A web search's links, each once; none, if it says them another way. */
+function linksOf(result: unknown): SearchLink[] {
+  const searched = Searched.safeParse(result);
+  const all = searched.success ? searched.data.results.flatMap((found) => (typeof found === "string" ? [] : found.content)) : [];
+  return [...new Map(all.map((link) => [link.url, link])).values()];
+}
+
+/** The app's tools ask the user themselves, as they do for any model, and a web search asks nothing, as an API key's model's doesn't; anything else of Claude Code's is refused (none should be there). */
 function permissions(turn: AgentTurn): CanUseTool {
   return async (tool, input) =>
-    turn.mcp !== null && splitName(tool).server === turn.mcp.name ? { behavior: "allow", updatedInput: input } : { behavior: "deny", message: "Use this app's tools (the void MCP server's)." };
+    turn.mcp !== null && (tool === SEARCH || splitName(tool).server === turn.mcp.name) ? { behavior: "allow", updatedInput: input } : { behavior: "deny", message: "Use this app's tools (the void MCP server's)." };
 }
 
 /** What Claude Code's run with for a turn: e2e/claude-code-compaction.js runs the real one with these, against a stand-in API. */
@@ -117,14 +129,15 @@ export function options(found: Found, turn: AgentTurn & { stderr: string[]; abor
     env: sdkEnv(turn.env),
     ...(turn.model === "default" || !turn.model ? {} : { model: turn.model }),
     ...(isEffort(turn.effort) && { effort: turn.effort }),
-    // Its flag settings (none of the user's own are read): fast mode, opted in to as the Agent SDK has it be; and the whole
-    // window before compacting, not the 400K Claude Code otherwise picks for a 1M model (compacting near 367K).
-    settings: { autoCompactWindow: WHOLE_WINDOW, ...(turn.fast === FAST && { fastMode: true }) },
+    // Its flag settings (none of the user's own are read): fast mode, opted in to as the Agent SDK has it be; the whole window
+    // before compacting, not the 400K Claude Code otherwise picks for a 1M model (compacting near 367K); and none of the notes it
+    // keeps for itself about the project, which no other model has and nothing in the app shows (settingSources leaves those in).
+    settings: { autoCompactWindow: WHOLE_WINDOW, autoMemoryEnabled: false, ...(turn.fast === FAST && { fastMode: true }) },
     ...(turn.session ? { resume: turn.session } : {}),
-    // The app's system prompt and tools in place of Claude Code's; none of the user's Claude Code settings (their hooks,
-    // permissions or CLAUDE.md: the app's prompt has the worktree's instructions already).
+    // The app's system prompt and tools in place of Claude Code's, but its web search, in a chat (none for a quick answer); none of
+    // the user's Claude Code settings (their hooks, permissions or CLAUDE.md: the app's prompt has the worktree's instructions already).
     systemPrompt: turn.system,
-    tools: [],
+    tools: mcp ? [SEARCH] : [],
     settingSources: [],
     ...(mcp ? { mcpServers: { [mcp.name]: { type: "http", url: mcp.url, headers: { Authorization: `Bearer ${mcp.token}` }, timeout: DAY_MS } }, strictMcpConfig: true } : {}),
     ...(turn.ephemeral ? { persistSession: false } : {}),
@@ -155,6 +168,8 @@ export class ClaudeTurn {
   private readonly streamed = new Map<string, string>();
   /** Tool calls of a subagent (Task), which show only as the Task call. */
   private readonly inner = new Set<string>();
+  /** Its web searches' calls. */
+  private readonly searches = new Set<string>();
   /** Its compaction: going (its status says so), ending (its status moved on, its boundary not come yet), made (its summary next). */
   private compacting: "no" | "going" | "ending" | "made" = "no";
   failure: string | null = null;
@@ -225,6 +240,7 @@ export class ClaudeTurn {
       return;
     }
     message.message.content.forEach((block) => {
+      if (block.type === "tool_use" && block.name === SEARCH) this.searches.add(block.id);
       if (block.type === "tool_use" && message.parent_tool_use_id) this.inner.add(block.id);
       else if (block.type === "tool_use") this.turn.emit({ type: "tool-start", id: block.id, ...splitName(block.name), input: block.input });
       // Text that didn't come streamed.
@@ -236,7 +252,9 @@ export class ClaudeTurn {
     const content = message.message.content;
     if (message.parent_tool_use_id || typeof content === "string") return;
     for (const block of content) {
-      if (block.type === "tool_result" && !this.inner.has(block.tool_use_id)) this.turn.emit({ type: "tool-end", id: block.tool_use_id, output: resultText(block.content), error: block.is_error === true });
+      if (block.type !== "tool_result" || this.inner.has(block.tool_use_id)) continue;
+      const links = this.searches.has(block.tool_use_id) ? linksOf(message.tool_use_result) : [];
+      this.turn.emit({ type: "tool-end", id: block.tool_use_id, output: links.length ? links : resultText(block.content), error: block.is_error === true });
     }
   }
 }

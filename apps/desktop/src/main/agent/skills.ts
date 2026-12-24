@@ -54,7 +54,7 @@ export function skillLines(ctx: PromptContext): string[] {
   const skills = ctx.skills;
   if (!skills?.index) return [];
   return [
-    "The project's skills (Project settings › Skills), each how to do something in it: when what you're doing matches one, read it with read_skill and follow it.",
+    "This project has skills, which explain how to do particular things in it. When one matches what you're doing, read it with read_skill and follow it.",
     `<project_skills>\n${skills.index}\n</project_skills>`,
   ];
 }
@@ -64,8 +64,8 @@ export function skillTools(ctx: ToolContext) {
   if (!skills) return {};
   return {
     read_skill: tool({
-      description: "Read one of the project's skills (listed in your instructions) by its name: what it says to do.",
-      inputSchema: z.strictObject({ name: z.string().min(1).describe("The skill's name, as listed") }),
+      description: "Read one of this project's skills, which explain how to do particular things in it. Your instructions list them by name.",
+      inputSchema: z.strictObject({ name: z.string().min(1).describe("The skill's name, as it's listed.") }),
       execute: async ({ name }) => {
         const skill = (await skillsFor(skills.scope)).find((s) => s.name === name);
         ctx.signal.throwIfAborted();

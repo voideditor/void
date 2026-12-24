@@ -134,7 +134,7 @@ const textOf = (message) => (message?.parts ?? []).filter((p) => p.type === "tex
 
   // ---- the system prompt: a task's group, by name and look; none, nothing said
   let system = textOf(await send(chat, "/system"));
-  check(system.includes('The user put this task in their group "Payments" (a green tag on its row).'), "the system prompt names the task's group", system.slice(0, 1500));
+  check(system.includes('The user keeps this session in their group "Payments" (green tag on its row).'), "the system prompt names the task's group", system.slice(0, 1500));
   check(system.includes(`This chat is in the user's project "shop".`), "and its project, as the sidebar names it", system.slice(0, 1500));
   await open("Set up the repo");
   system = textOf(await send(world.ids.done, "/system"));

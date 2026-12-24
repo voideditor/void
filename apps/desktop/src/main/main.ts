@@ -25,7 +25,7 @@ import { openStore, store } from "./data";
 import { blockPageMicrophone, dictationHandlers, dictationWindow } from "./dictation";
 import { editorHandlers } from "./editors";
 import { createWorktree } from "./git";
-import { gitHubHandlers } from "./github";
+import { forgetPullRequests, gitHubHandlers } from "./github";
 import { appWindow, emit, serve, type Handlers } from "./ipc";
 import { pickAttachments, registerAttachmentLinks } from "./pickAttachments";
 import { previewHandlers } from "./previews";
@@ -41,7 +41,6 @@ import { reviewRunHandlers } from "./reviewRuns";
 import { reviewHandlers } from "./reviews";
 import { stopLeftovers } from "./runaway";
 import { saveImage } from "./saveImage";
-import { takeScreenshot } from "./screenshot";
 import { handleShortcuts } from "./shortcuts";
 import { liveProject, stateChanged } from "./state";
 import { clearStatusCache } from "./status";
@@ -195,7 +194,6 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...(await caffeinateHandlers()),
     pickAttachments,
     saveImage,
-    takeScreenshot,
     // What's in each input box and not sent, kept across restarts (composerDrafts.ts).
     ...composerDraftHandlers(store),
     // A chat's background agents and commands, for their tabs (docs/design.md, A run): what they've done, and the user's Stop.
@@ -383,7 +381,11 @@ if (process.platform === "win32") app.setAppUserModelId("com.void.desktop");
 // still: previews are all localhost's, and each had a renderer of its own, 80 MB or more (e2e/load.js: 28 previews took
 // 2.4 GB, 325 MB in one). The app's own page is a site of its own.
 app.commandLine.appendSwitch("process-per-site");
-app.on("browser-window-focus", clearStatusCache);
+// Back from elsewhere: a worktree may have been edited there, a pull request merged.
+app.on("browser-window-focus", () => {
+  clearStatusCache();
+  forgetPullRequests();
+});
 
 void app.whenReady().then(async () => {
   // Let the download run alongside account setup and the first window's load.

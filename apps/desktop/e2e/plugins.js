@@ -445,6 +445,10 @@ async function browse(url) {
     "searched, the curated that match first, then the registry's first page: none twice, nor the server that only has a bundle",
     searched,
   );
+  // About chosen, all there is under the list: at the page's top, the list's end out of view over it, so no more of it's read.
+  await page.locator(".settings-nav").getByRole("button", { name: "About", exact: true }).click();
+  const over = await page.locator(".plugins-page .plugins-more").last().evaluate((el) => el.getBoundingClientRect().bottom);
+  check(over < 0 && (await registryNames()).length === 29, "About chosen, under the list: its end is out of view, so its next page isn't read", { over, rows: (await registryNames()).length });
   // Settings scrolls its sections as one page: the plugins' list's end scrolled to, as a person scrolling the list would.
   await page.locator(".plugins-page .plugins-more").last().evaluate((el) => el.scrollIntoView({ block: "end" }));
   await until(async () => (await registryNames()).length === 45, "the registry's second page", 10000).catch(() => {});
@@ -452,12 +456,15 @@ async function browse(url) {
   await page.locator(".plugins-page").evaluate((el) => el.scrollIntoView({ block: "start" }));
 
   // ---- searched
+  const fieldTop = () => page.locator('.plugins-page input[aria-label="Search plugins"]').evaluate((el) => Math.round(el.getBoundingClientRect().top));
+  const typedAt = await fieldTop();
   await page.fill('.plugins-page input[aria-label="Search plugins"]', "weath");
   await until(async () => same(await registryNames(), ["io.test/weather"]), "the search's results", 5000).catch(() => {});
   check(same(await registryNames(), ["io.test/weather"]), "searched, only what matches", await registryNames());
   await page.fill('.plugins-page input[aria-label="Search plugins"]', "nothing like it");
   await until(() => part("All plugins").locator(".empty").count(), "no results", 5000).catch(() => {});
   check((await part("All plugins").locator(".empty").textContent()) === "No plugins found", "with nothing that matches, it says so");
+  check((await fieldTop()) === typedAt, "and the field typed in is where it was, short as its list is now, with only About under it", { was: typedAt, now: await fieldTop() });
   // The search is a list's search, as a provider's is (SearchField): no browser search ×, its outline as it was while it's
   // typed in, and while something's typed, Clear (×) inside it at its right, which empties it and keeps it to type in.
   const searchLook = await page.evaluate(() => {

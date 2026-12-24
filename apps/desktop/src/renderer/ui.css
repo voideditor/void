@@ -1004,9 +1004,10 @@ svg.group-icon {
 
 /* Between its looks and its title, a menu's line (the user's call, Dec 23: "maybe divider line and c name?"), in the middle of
    that gap, 2 over and under it, the rows all as far apart (the user's calls, Dec 23: "the divider has too much space to its
-   top/bottom", "it should belike 3 rows of the same height , same amount of space top+botom of diviver"). */
+   top/bottom", "it should belike 3 rows of the same height , same amount of space top+botom of diviver"); the whole way across,
+   its menu's edge to edge, past its padding (4) (Dec 23: "divicer should go whole way acrss"). */
 .group-picker > .menu-separator {
-  margin-block: -3px;
+  margin: -3px -4px;
 }
 
 .group-picker > .input:hover:not(:focus, [readonly]) {

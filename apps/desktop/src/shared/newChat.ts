@@ -85,15 +85,11 @@ export function branchName(text: string, id?: string): string {
   return `${slug || "worktree"}-${hex}`;
 }
 
-/**
- * What a new chat's called (the name given, else its message's first line; with a file alone, the file's; a bot's session, its
- * bot's), and its branch.
- */
+/** What a new chat's called (the name given, else its message's first line; with a file alone, the file's), and its branch. */
 export function namesOf(input: CreateThreadInput, text: string, files: FileUIPart[]) {
   const given = input.title?.trim() ?? "";
   const name = namedAfter(text, files);
-  const branch = input.worktreeName?.trim() || given || name;
-  return { given, title: input.botId ? branch : chatTitle(given, name), branch };
+  return { given, title: chatTitle(given, name), branch: input.worktreeName?.trim() || given || name };
 }
 
 /** A message's files as saved: data URLs only (an error otherwise), with their type, address, name and where they came from alone. */

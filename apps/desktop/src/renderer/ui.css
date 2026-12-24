@@ -684,11 +684,6 @@
   background-clip: padding-box;
 }
 
-/* A bot's face, in its crumb: as far before its name as in its page's title. */
-.bar.page-title > .crumb > .avatar {
-  margin-right: 8px;
-}
-
 /* Pointed at, its --hover inside that clear border too (the shared rule's `background` would spread it under the border). */
 .bar.page-title > .crumb:hover {
   background-clip: padding-box;
@@ -1175,8 +1170,7 @@
   color: var(--faint);
 }
 
-.task-share-icon,
-.task-avatar {
+.task-share-icon {
   display: inline-flex;
   color: var(--muted);
 }

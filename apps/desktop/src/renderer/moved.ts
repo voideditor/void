@@ -14,22 +14,22 @@ export function returnToBoard(view: View, task: string | undefined, open: () => 
   return task ? revealOnBoard(task, open) : open();
 }
 
-/** Back to the page a session was opened from, a person's or a bot's: its list as it was left (a person's, useBackScroll), the session's row flashing there. */
+/** Back to the page a session was opened from, a person's or a bot's: its list as it was left (useBackScroll), the session's row flashing there. */
 export function returnToList(session: string | undefined, open: () => void) {
   returnedAt = performance.now();
   open();
-  if (session) revealRow(`:is(.person-page, .bot-setup) .task-row[data-key="${CSS.escape(session)}"]`);
+  if (session) revealRow(`:is(.person-page, .bot-page) .task-row[data-key="${CSS.escape(session)}"]`);
 }
 
 /** How long a row gone to is looked for, and how long it flashes: slowly, its blue held a moment, then fading over the rest. */
 const WATCH = 2000;
 const FLASH = 3200;
 
-/** A pinned session's row, a PR reviewer's, or a person's or a bot's card; for a session that isn't pinned, the card it's in: as it's drawn on a board in sight, null while it isn't. */
+/** A PR reviewer's row, a person's or a bot's card, or, for a session, the card of whose it is: as it's drawn on a board in sight, null while it isn't. */
 function rowOf(key: string): HTMLElement | null {
   const at = CSS.escape(key);
   const inSight = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].find((el) => el.getClientRects().length > 0);
-  return inSight(`.kanban-scroll :is(.task-row, .reviewer-row, .card)[data-key="${at}"]`) ?? inSight(`.kanban-scroll .card[data-holds="${at}"]`) ?? null;
+  return inSight(`.kanban-scroll :is(.reviewer-row, .card)[data-key="${at}"]`) ?? inSight(`.kanban-scroll .card[data-holds="${at}"]`) ?? null;
 }
 
 /** When each row last flashed: one gone to twice at once flashes once. */

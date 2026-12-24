@@ -1,54 +1,48 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ownsSession, type AppState, type Project } from "../shared/types";
 import { useSelection } from "./boardSelection";
-import { botOf } from "./BoardSections";
 import { useConfirm } from "./ConfirmDialog";
 import { useOpenIn } from "./fileMenu";
 import type { BoardActions, MenuContext, Statuses } from "./Kanban";
 import { labelsOf, setLabel } from "./labels";
 import { goingBack, useBackScroll } from "./moved";
 import { renameThread } from "./queries";
-import type { Who } from "./RowPeople";
 import { manyMenuOf, menuOf, openRow, rowDetails } from "./rowMenus";
 import { TaskRow, type Row } from "./TaskRow";
 import { holdHover } from "./ui/holdHover";
-
-/** Draws a row; `who`, whose it is, where nothing around it says. */
-export type DrawRow = (row: Row, who?: Who | null) => ReactNode;
 
 interface Listed {
   state: AppState;
   projects: Project[];
   statuses: Statuses;
   actions: BoardActions;
-  /** Where they're listed: a project's board, every project's, or a person's page. */
-  from: "project" | "all" | "page";
+  /** On a person's page in a project, or of every project's (`all`). */
+  from: "all" | "page";
 }
 
 /**
- * Sessions as rows, picked and right-clicked as a list's are (docs/design.md, Task row): in the board's Pinned, on a person's
- * page. Clicked, one opens; ⌘ and ⇧ clicks pick several (no boxes: the user's call, Dec 21), and right-clicking one of
- * those picked acts on them all (manyMenuOf). `drawer`, told every row drawn, top to bottom (what ⇧ picks along), draws them.
+ * A person's sessions as rows (docs/design.md, Task row). Clicked, one opens; ⌘ and ⇧ clicks pick several (no boxes: the
+ * user's call, Dec 21), and right-clicking one of those picked acts on them all (manyMenuOf). `drawer`, told every row drawn,
+ * top to bottom (what ⇧ picks along), draws them.
  */
-export function useSessionRows({ state, projects, statuses, actions, from }: Listed) {
+function useSessionRows({ state, projects, statuses, actions, from }: Listed) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const selection = useSelection();
   const confirm = useConfirm();
   const context: Omit<MenuContext, "rename"> = { state, projects, statuses, actions, openIn: useOpenIn() };
-  const drawer = (drawn: Row[]): DrawRow => {
+  const drawer = (drawn: Row[]) => {
     const keys = [...new Set(drawn.map((r) => r.key))];
     const picked = drawn.filter((r, i) => selection.selected.has(r.key) && drawn.findIndex((d) => d.key === r.key) === i);
     const many = picked.length > 1 ? manyMenuOf(picked, { ...context, rename: () => {} }, confirm) : null;
     const mine = (row: Row) => row.kind === "local" && ownsSession(row.chat, state.accountId);
     // A row's group changed: one of several picked, all of them (yours); else its own.
     const relabelled = (row: Row) => (many && selection.selected.has(row.key) ? picked : [row]).flatMap((r) => (r.kind === "local" && mine(r) ? [r.chat.id] : []));
-    return (row, who = null) => {
+    return (row: Row) => {
       const own: MenuContext = { ...context, rename: () => setRenaming(row.key) };
       return (
         <TaskRow
           key={row.key}
           row={row}
-          who={who}
           // One of several picked: what's done to them all; else its own.
           menu={many && selection.selected.has(row.key) ? many : menuOf(row, own, from)}
           renaming={renaming === row.key}
@@ -68,14 +62,6 @@ export function useSessionRows({ state, projects, statuses, actions, from }: Lis
     };
   };
   return { drawer, letGo: selection.letGo };
-}
-
-/** Whose a session is, on a list of everyone's: a bot, or who made it. */
-export function whoseOf(state: AppState, row: Row): Who | null {
-  const bot = botOf(state, row);
-  if (bot) return { name: bot.name, bot: bot.id };
-  const name = row.kind === "remote" ? row.task.creatorName : (row.chat.creator?.name ?? state.cloud.me?.name);
-  return name ? { name } : null;
 }
 
 /** How many of a page's sessions show at first, and how many more each See more shows (the user's call, Dec 22: "50 more chats at a time"). */

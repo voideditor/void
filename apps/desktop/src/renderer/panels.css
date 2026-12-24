@@ -708,57 +708,35 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
 }
 
 /*
- * Over a bot's session, on its page (BotPage.tsx; docs/design.md, A bot): what it does, what triggers it, and its other
- * sessions once it has any, in its chat's words' column. Two fifths of the page at most, scrolled past that: its chat has the rest.
+ * A bot's page (BotPage.tsx; docs/design.md, A bot), in the column a person's sessions have: what it does and what triggers it,
+ * their words and icons where its sessions' rows have theirs, ending where the rows' times do; then the rows.
  */
-.bot-setup {
-  flex: none;
-  max-height: 40%;
-  overflow-y: auto;
-  padding: 16px calc(32px - var(--scrollbar-size)) 12px 32px;
-  border-bottom: 1px solid var(--border);
-}
-
-.bot-setup > * {
+.bot-page .agent-instructions {
   display: block;
   width: 100%;
-  max-width: calc(min(var(--bar-width), 100%) - 2 * var(--bar-past));
-  margin-inline: auto;
-}
-
-/* Its first two lines, a break in it a space, cut with an ellipsis; typed in, all of it. */
-.instructions-line {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  line-height: var(--leading-md);
-  text-align: left;
-  cursor: text;
-}
-
-.instructions-line > span {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.bot-setup > .agent-instructions {
-  min-height: var(--leading-md);
-  margin-top: 0;
-  font-size: var(--text-md);
-  line-height: var(--leading-md);
-}
-
-.bot-setup > section {
+  min-height: var(--leading-lg);
   margin-top: 16px;
+  padding: 0 12px 0 var(--inset-row);
 }
 
-/* Its rows' dots under its triggers' icons, their words under those words, their times ending where those' do. */
-.bot-setup .session-list {
-  margin: 0 -12px 0 calc(-1 * var(--inset-row));
+.bot-page .triggers {
+  margin: 24px 12px 0 var(--inset-row);
+}
+
+.bot-page section > .setup-head {
+  margin-bottom: 4px;
+}
+
+.bot-page .triggers + section {
+  margin-top: 24px;
+}
+
+.bot-page .triggers + section > .setup-head {
+  margin-left: var(--inset-row);
+}
+
+.bot-page .agent-setup-foot {
+  padding-left: var(--inset-row);
 }
 
 /* A PR reviewer's review: its verdict, its pull request (its number after it), what it found, and when. */

@@ -1,11 +1,10 @@
-import { runName, SCHEDULED, sessionOf } from "../shared/bots";
+import { sessionOf } from "../shared/bots";
 import { newSettings } from "../shared/chatSettings";
 import { NEW_NAMES, type ProjectAgent, type ProjectAgentKind } from "../shared/projectAgents";
 import type { AppState, Bot, PrReviewer } from "../shared/types";
 import { api } from "./api";
-import { startBotSession } from "./boxTasks";
 import { updateState } from "./queries";
-import type { Shell, View } from "./shell";
+import type { Shell } from "./shell";
 import { report, showError } from "./ui/ErrorPopups";
 
 /** A PR reviewer's page's tabs: its reviews, and what it does. A bot's page has none. */
@@ -25,24 +24,6 @@ export function pageOf(kind: ProjectAgentKind, { id, projectId }: ProjectAgent, 
 
 /** The bot or PR reviewer whose page `view` is; none once it's deleted. */
 export const agentOf = (state: AppState, { kind, agentId }: ProjectAgentView): Bot | PrReviewer | undefined => (kind === "bot" ? state.bots : state.prReviewers).find((a) => a.id === agentId);
-
-/** Each bot's session's page, by the session: the same one each time, so nothing draws anew as the app's state changes. */
-const sessionViews = new Map<string, View>();
-
-/** What shows for `view`: a bot's page is its session's, from the frame it has one (docs/design.md, A bot). */
-export function atItsSession(state: AppState, view: View | null): View | null {
-  const own = view?.kind === "bot" ? sessionOf(state.threads, view.agentId) : undefined;
-  if (!own) return view;
-  const page = sessionViews.get(own.id) ?? { kind: "thread", threadId: own.id };
-  sessionViews.set(own.id, page);
-  return page;
-}
-
-/** Whether `page`, gone back to, would be the page shown, `view`: the same chat's. */
-export function isShown(state: AppState, page: View, view: View): boolean {
-  const at = atItsSession(state, page);
-  return at?.kind === "thread" && view.kind === "thread" && at.threadId === view.threadId;
-}
 
 /** `name`, or with the next number free, one none of `taken` is. */
 function freeName(name: string, taken: ReadonlySet<string>): string {
@@ -81,12 +62,8 @@ export function projectAgentActions(s: Shell) {
       void updateState(() => api.addPrReviewer(made), (st) => ({ ...st, prReviewers: [...st.prReviewers.filter((r) => r.id !== made.id), made] })).catch((err: unknown) => showError("Couldn’t make the PR reviewer", err));
       s.setView(pageOf("reviewer", made, "setup"));
     },
-    /** Run now: its session sent what its first schedule sends, as if it were due, on its page; made for it, if it has none. */
-    runBot: (bot: Bot) => {
-      s.setView(pageOf("bot", bot));
-      if (!sessionOf(s.state.threads, bot.id)) return startBotSession(s, bot, { text: bot.triggers[0]?.message.trim() || SCHEDULED, title: runName(Date.now()) });
-      void updateState(() => api.runBot(bot.id)).catch((err: unknown) => showError("Couldn’t run the bot", err));
-    },
+    /** Run now: its session sent what its first schedule sends, as if it were due (made for it, if it has none). Its card and its page show it at work. */
+    runBot: ({ id }: Bot) => updateState(() => api.runBot(id)).catch((err: unknown) => showError("Couldn’t run the bot", err)),
     /** A bot deleted, asked first: its session stays, as yours. */
     removeBot: ({ id, name }: Bot) =>
       void (async () => {

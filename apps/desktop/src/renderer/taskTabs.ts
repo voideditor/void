@@ -1,7 +1,7 @@
 import type { AppState, ThreadInfo, WorktreeStatus } from "../shared/types";
 import { readAhead } from "./chatMessages";
 import type { AgentTab } from "./ChatTabs";
-import { tabNames, type AgentChat, type Shell } from "./shell";
+import { agentsOf, tabNames, taskAt, type AgentChat, type Shell } from "./shell";
 import type { ShellActions } from "./shellActions";
 
 const NO_LINES = { added: 0, removed: 0 };
@@ -28,6 +28,12 @@ export function tabAttention(state: AppState, chat: ThreadInfo | undefined): Age
   if (!chat) return;
   if (state.teammateRequests.some((request) => request.chatId === chat.id)) return "asking";
   return chat.stopped?.by === "quit" && !state.replying.includes(chat.id) ? "interrupted" : undefined;
+}
+
+/** The agents of the session whose own chat is `root`, as its page's tabs have them, wherever it's shown. */
+export function sessionTabsOf(state: AppState, root: ThreadInfo): AgentChat[] {
+  const project = state.projects.find((p) => p.id === root.projectId);
+  return agentsOf(state.threads, project?.git ? taskAt(project, root) : null, root);
 }
 
 export function agentTabs(shell: Shell, actions: ShellActions, statuses: Record<string, WorktreeStatus> | undefined): AgentTab[] {

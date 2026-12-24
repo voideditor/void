@@ -1,5 +1,5 @@
 // The built app on sample data, to click through: a team of four on two projects, their sessions, three bots with their session
-// (one has started others), two PR reviewers with their reviews, and what's pinned. Its data is scratch, its team the checks' stand-in for Void's cloud
+// (one has started others), and two PR reviewers with their reviews. Its data is scratch, its team the checks' stand-in for Void's cloud
 // (e2e/fakes/cloud.js), and its replies are the mock AI's: nothing real is read, sent or changed. It runs beside an installed Void.
 // Usage: pnpm --filter @void/desktop build, then node scripts/demo.js   (quit the app to end it)
 const path = require("node:path");
@@ -197,7 +197,8 @@ async function seed(work) {
     const place = treeAt(branch);
     const at = runs.at(-1)[0];
     const messages = runs.flatMap(([ran, text, said]) => [{ id: randomUUID(), role: "user", title: RUN_AT.format(ran), text, app: true, createdAt: ran }, { ...reply(said), createdAt: ran + MINUTE }]);
-    const chat = thread(BOTS.find((b) => b.id === botId).name, runs[0][0], how, { botId, visibility: "private", ...place, updatedAt: at, finishedAt: at + MINUTE, seenAt: how === "new" ? at : Date.now(), messages });
+    const { name, autoApprove } = BOTS.find((b) => b.id === botId);
+    const chat = thread(name, runs[0][0], how, { botId, autoApprove, visibility: "private", ...place, updatedAt: at, finishedAt: at + MINUTE, seenAt: how === "new" ? at : Date.now(), messages });
     if (botId !== TRIAGE) continue;
     for (const [title, minutes, on, ended] of STARTED) {
       const own = treeAt(on);
@@ -235,10 +236,10 @@ async function seed(work) {
   });
   cloud.signIn(data, ME);
   const appEnv = { ...env, PATH: `${bin}:${process.env.PATH}`, VOID_DATA_DIR: data, VOID_MODELS_PATH: models, VOID_PLUGIN_HOME: path.join(work, "home"), VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key" };
-  return { cloud, threads, env: appEnv, pins: ["Rate limit the API", "Add gift cards"].map((title) => threads[title]) };
+  return { cloud, threads, env: appEnv };
 }
 
-/** The app on it: its sessions pinned, and those at work given something to be at. */
+/** The app on it, its sessions at work given something to be at. */
 async function launch(world, { hidden = false } = {}) {
   const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--mock-ai", ...(hidden ? ["--hidden"] : [])], env: world.env, timeout: 30_000 });
   const page = await app.firstWindow();
@@ -248,9 +249,6 @@ async function launch(world, { hidden = false } = {}) {
     // Its pull requests aren't on GitHub.
     shell.openExternal = async () => {};
   });
-  await page.waitForSelector(".sidebar .row", { timeout: 20_000 });
-  await page.evaluate(([team, pins]) => localStorage.setItem("pinned-sessions", JSON.stringify({ [team]: pins })), [TEAM, world.pins]);
-  await page.reload();
   await page.locator('.kanban .card[data-key="me"]').waitFor({ timeout: 20_000 });
   const working = ["Add gift cards", "Checkout spins on Safari"].map((title) => world.threads[title]);
   await page.evaluate((chats) => Promise.all(chats.map((chat) => window.api.sendSteer(chat, '/tool bash {"command":"sleep 900"}', [], {}))), working);

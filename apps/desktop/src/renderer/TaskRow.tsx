@@ -1,5 +1,5 @@
 import { useQueries } from "@tanstack/react-query";
-import { GitCommitHorizontal, LoaderCircle } from "lucide-react";
+import { GitCommitHorizontal, LoaderCircle, User } from "lucide-react";
 import { useContext, type MouseEvent, type ReactNode } from "react";
 import type { BoardGroup, TaskStatus } from "../shared/kanban";
 import type { Label } from "../shared/labels";
@@ -15,7 +15,6 @@ import { prsQuery, readPr, useReadMenu } from "./queries";
 import { OpeningRemote, readRemote } from "./remoteReads";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { Tip } from "./Tip";
-import { RowPerson, type Who } from "./RowPeople";
 import { ActivityDot, IconIn, InterruptedIcon, type Activity } from "./stateIcons";
 import { useNow } from "./clock";
 import { NameIn } from "./ui/NameIn";
@@ -103,8 +102,6 @@ export function since(at: number, now = Date.now()): string {
 
 interface TaskRowProps {
   row: Row;
-  /** Whose it is, where nothing around it says: a teammate, or a bot. */
-  who: Who | null;
   menu: MenuEntry[];
   renaming: boolean;
   /** Picked (⌘ or ⇧ clicked), to act on with the others picked. */
@@ -128,10 +125,10 @@ export function reachRow(row: Row): void {
 
 /**
  * A task's dot under its heading's icon, its title under its heading's name, then its uncommitted lines. Line counts end at
- * the same edge with or without history. Then its pull requests, its group's note, whose it is (or Just me) and when you
+ * the same edge with or without history. Then its pull requests, its group's note, Just me on a private one, and when you
  * last wrote to it. The ⋯ covers the time on hover. No Run (the user's call, Dec 18).
  */
-export function TaskRow({ row, who, menu, renaming, selected, onRenamed, onOpen, history, lines, relabel }: TaskRowProps) {
+export function TaskRow({ row, menu, renaming, selected, onRenamed, onOpen, history, lines, relabel }: TaskRowProps) {
   const read = () => reachRow(row);
   const line = (
     <div
@@ -165,7 +162,7 @@ export function TaskRow({ row, who, menu, renaming, selected, onRenamed, onOpen,
       </span>
       <span className="task-history">{history}</span>
       <RowLabel label={row.label} relabel={relabel} />
-      <RowPerson who={who} shared={row.shared} />
+      <span className="task-person">{row.shared === false && <JustMe />}</span>
       <RowTime at={row.at} />
       <span className="row-buttons task-more">
         <MoreMenu entries={menu} align="end" />
@@ -175,8 +172,19 @@ export function TaskRow({ row, who, menu, renaming, selected, onRenamed, onOpen,
   return <RightClickMenu entries={menu}>{line}</RightClickMenu>;
 }
 
+/** A private session's mark, in its row's who column: its icon, named Just me. */
+function JustMe() {
+  return (
+    <Tip label="Just me">
+      <span className="task-share-icon" role="img" aria-label="Just me">
+        <User size={14} />
+      </span>
+    </Tip>
+  );
+}
+
 /**
- * What a session's doing, on its board row and its sidebar row alike, in its place there (`className`), changing in place
+ * What a session's doing, on its page's row and its sidebar row alike, in its place there (`className`), changing in place
  * (IconIn): its dot alone (its agents at work, one asking you, or done since you last looked).
  */
 export function RowState({ row, className }: { row: Row; className: string }) {

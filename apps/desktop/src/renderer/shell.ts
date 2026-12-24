@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { isSideChat, type AgentThread, type AiSettings, type AppState, type NewProjectKind, type Project, type ThreadInfo, type Worktree } from "../shared/types";
 import { api } from "./api";
 import { nameOf } from "./BoardSections";
-import { agentOf, atItsSession, isShown, type ProjectAgentView } from "./projectAgentActions";
+import { agentOf, type ProjectAgentView } from "./projectAgentActions";
 import { agentKey, NEW_TAB } from "./ChatTabs";
 import { useChoose, useConfirm } from "./ConfirmDialog";
 import { useConnectGitHub } from "./ConnectGitHub";
@@ -48,8 +48,8 @@ export type View =
 
 export const boxAt = (target: Target): View => ({ kind: "new", target });
 
-/** A page that lists sessions, a person's or a bot's (its own session's): one opened from it goes back to it. */
-const listsSessions = (view: View, chat: ThreadInfo | undefined): boolean => view.kind === "person" || view.kind === "bot" || chat?.botId !== undefined;
+/** A page that lists sessions, a person's or a bot's: one opened from it goes back to it. */
+const listsSessions = (view: View): boolean => view.kind === "person" || view.kind === "bot";
 
 /** A task (docs/design.md, A task): its worktree, and the branches its agents work on. */
 interface Task {
@@ -59,7 +59,7 @@ interface Task {
 }
 
 /** The task a place is in: for a task's branch, its task. */
-function taskAt(project: Project | undefined, place: Target | null): Task | null {
+export function taskAt(project: Project | undefined, place: Target | null): Task | null {
   const worktreePath = place && (project?.worktrees.find((w) => w.path === place.worktreePath)?.task ?? place.worktreePath);
   return project && worktreePath ? { projectId: project.id, worktreePath, branches: project.worktrees.filter((w) => w.task === worktreePath) } : null;
 }
@@ -119,7 +119,7 @@ export interface AgentChat {
  * chats but its own, and on each of its branches, the first; those linked to its own chat (a task with no worktree's, `task`
  * none).
  */
-function agentsOf(threads: ThreadInfo[], task: Task | null, root: ThreadInfo): AgentChat[] {
+export function agentsOf(threads: ThreadInfo[], task: Task | null, root: ThreadInfo): AgentChat[] {
   const linked = threads.filter((t) => t.taskId === root.id && !t.archivedAt).map((chat) => ({ key: chat.id, branch: null, chat }));
   const inWorktree = task
     ? [
@@ -133,11 +133,11 @@ function agentsOf(threads: ThreadInfo[], task: Task | null, root: ThreadInfo): A
 /** A task's agents' tabs' names (docs/design.md, A task), by their chats: Agent 1, 2… by age. */
 export const tabNames = (agents: AgentChat[]): Map<string, string> => new Map(agents.map((a, i) => [a.chat.id, `Agent ${i + 1}`]));
 
-/** A chat's tab's name on its task's page, as its tab has it (Agent 1, 2…): none for a task's own chat, one in no task, or a bot's other session, which has a row, not a tab. */
+/** A chat's tab's name on its task's page, as its tab has it (Agent 1, 2…): none for a task's own chat, or one in no task. */
 export function tabNameOf(state: AppState, chatId: string): string | null {
   const chat = state.threads.find((t) => t.id === chatId);
   const root = chat && taskRootOf(state, chat);
-  if (!chat || !root || root.id === chat.id || root.botId) return null;
+  if (!chat || !root || root.id === chat.id) return null;
   const project = state.projects.find((p) => p.id === chat.projectId);
   return tabNames(agentsOf(state.threads, project?.git ? taskAt(project, chat) : null, root)).get(chat.id) ?? null;
 }
@@ -189,7 +189,7 @@ function locate(state: AppState, view: View) {
     thread, at, task, taskRoot, board, here, box, justMeFor: board?.kind === "project" ? board.project.id : board?.kind ?? null, back: view.kind === "new" ? null : project,
     agentChats: taskRoot ? agentsOf(state.threads, task, taskRoot) : null,
     // A bot's, a PR reviewer's or a person's page is at no place with chats: ⌃Tab goes from it to its board's box, not into a chat there.
-    atPlace: view.kind === "new" ? isPlace(view.target, state.projects) : !["bot", "reviewer", "person"].includes(view.kind),
+    atPlace: view.kind === "new" ? isPlace(view.target, state.projects) : !listsSessions(view),
     cwd: folderOf(at, thread, project),
   };
 }
@@ -284,7 +284,7 @@ function behindOf(state: AppState, view: View, trail: View[]): { at: number; nam
   if (isBoard(view)) return null;
   for (const [at, page] of [...trail.entries()].reverse()) {
     const name = pageTitle(state, page);
-    if (name !== null && !isShown(state, page, view)) return { at, name };
+    if (name !== null) return { at, name };
   }
   return null;
 }
@@ -296,7 +296,7 @@ function behindOf(state: AppState, view: View, trail: View[]): { at: number; nam
 function useShownView(chosen: View | null, state: AppState, listed: Project[]): View {
   const projectGone = chosen?.kind === "new" && chosen.target.projectId !== null && !state.projects.some((p) => p.id === chosen.target.projectId);
   const agentGone = (chosen?.kind === "bot" || chosen?.kind === "reviewer") && !agentOf(state, chosen);
-  const shown = agentGone || projectGone ? null : atItsSession(state, chosen);
+  const shown = agentGone || projectGone ? null : chosen;
   const fallback = agentGone ? chosen.projectId : listed.at(0)?.id;
   // Keep the same view through state refreshes.
   const { projectId, worktreePath, baseBranch } = !shown && fallback ? boardTarget(state.projects, fallback) : projectTarget(null);
@@ -427,7 +427,7 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
     if (beside) openBeside((p) => openChat(p, threadId), beside);
     const view: View = { kind: "thread", threadId: beside ?? threadId };
     // Back goes to the person's or the bot's page it was opened from, not past it to the board.
-    if (listsSessions(s.view, s.thread)) s.openFrom(view);
+    if (listsSessions(s.view)) s.openFrom(view);
     else s.setView(view);
   };
   const showBoard = (target: Target) => (s.boxPlaces.has(draftKey(target)) ? s.setView(boxAt(target)) : startNew(target));

@@ -27,7 +27,7 @@ interface SetupProps {
 }
 
 /** What it does, typed on the page itself (no box), as tall as it is; `type` and `leave`, useInstructions'. */
-export function InstructionsField({ type, leave, ...field }: Pick<ComponentProps<"textarea">, "ref" | "placeholder" | "autoFocus" | "onFocus"> & ReturnType<typeof useInstructions>) {
+export function InstructionsField({ type, leave, ...field }: Pick<ComponentProps<"textarea">, "ref" | "placeholder" | "autoFocus"> & ReturnType<typeof useInstructions>) {
   return <textarea {...field} className="agent-instructions" aria-label="Instructions" spellCheck={false} onChange={(e) => type(e.target.value)} onBlur={leave} />;
 }
 

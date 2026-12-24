@@ -1,10 +1,12 @@
-import { runName, SCHEDULED, sessionOf, settingsOf, type Bot } from "../shared/bots";
+import { runName, SCHEDULED, sessionOf, settingsOf, type Bot, type BotChange } from "../shared/bots";
+import { putSettings } from "../shared/chatSettings";
 import type { Message, Thread } from "../shared/types";
 import { replyTo } from "./ai";
 import { bots } from "./bots";
 import { store } from "./data";
 import { slowGit } from "./git";
 import { going } from "./replies";
+import { allowWaiting } from "./requests";
 import { liveProject, stateChanged, steered } from "./state";
 import { branchFor, fetchMergeBranch, worktreeChanged } from "./status";
 import { createThread } from "./threads";
@@ -58,9 +60,17 @@ async function catchUp({ projectId, worktreePath }: Thread): Promise<void> {
   worktreeChanged(worktreePath);
 }
 
-/** A bot's session has its bot's name, whichever's renamed. */
-export async function nameSession(botId: string): Promise<void> {
+/** A bot changed on its card or its page: its session named as it is now, and on the model and Permissions picked for it. */
+export async function matchSession(botId: string, { model, autoApprove }: BotChange = {}): Promise<void> {
   const bot = await bots.find(botId);
   const own = bot && sessionOf(await store.threads(), bot.id);
-  if (own && own.title !== bot.name) await store.update(own.id, (t) => void (t.title = bot.name));
+  if (!own) return;
+  const picked = model !== undefined || autoApprove !== undefined;
+  if (!picked && own.title === bot.name) return;
+  await store.update(own.id, (t) => {
+    t.title = bot.name;
+    if (picked) putSettings(t, settingsOf(bot));
+  });
+  // Full access picked: what it was waiting to be allowed is, as in its chat (threads.ts setChatSettings).
+  if (autoApprove) allowWaiting(own.id);
 }

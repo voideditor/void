@@ -11,7 +11,6 @@
 /* Keep the content width steady when a vertical scrollbar appears or disappears. */
 .tree,
 .kanban-scroll,
-.bot-setup,
 .messages,
 .page-nav,
 .todo .todo-list,
@@ -449,7 +448,6 @@ svg {
 .skill-trigger > .skill-name,
 .block-head > .label,
 .task-title > :is(.task-place, .line-counts, .reviewer-latest),
-.card-session > :is(.label, .card-place),
 .project-tasks .row > .line-counts,
 .task-time,
 .modal-title,

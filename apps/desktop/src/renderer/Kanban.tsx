@@ -3,7 +3,7 @@ import clsx from "clsx";
 import { House } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { boardGroupOf, taskStatus } from "../shared/kanban";
-import { isSideChat, type AppState, type Project, type PullRequestSummary, type ThreadInfo, type WorktreeStatus } from "../shared/types";
+import { isSideChat, type AppState, type Bot, type Project, type PullRequestSummary, type ThreadInfo, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
 import { BoardContent, newEntries } from "./BoardContent";
 import { Find } from "./find/FindBar";
@@ -13,12 +13,11 @@ import { useBackScroll } from "./moved";
 import { NameInput } from "./NameInput";
 import { renameProject, STATUS_EVERY, statusQuery } from "./queries";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
-import { Face } from "./RowPeople";
-import { useSessionRows } from "./SessionRows";
 import { reachLink } from "./settingsLinks";
 import type { ShellActions } from "./shellActions";
 import { chatsIn } from "./target";
 import { historyOf, remoteHistory, useTeammatePrs, type Row } from "./TaskRow";
+import { Avatar, BotAvatar } from "./ui/Avatar";
 
 export type Scope = { kind: "project"; project: Project } | { kind: "all" };
 
@@ -98,12 +97,11 @@ function localRow(state: AppState, projects: Project[], statuses: Statuses, { ch
   return { kind: "local", ...task, chat, worktreePath, status, group: boardGroupOf(status, chat), key: chat.id, title: chat.title, shared, label: labelOf(state, chat), place: null, history };
 }
 
-/** A bot's other sessions (docs/design.md, A bot), the agents its own has started, newest first: each a row as a session's is. */
-export function agentRows(state: AppState, project: Project, statuses: Statuses, agents: ThreadInfo[]): LocalRow[] {
-  const busy = busyOf(state, agents);
-  const rows = agents.map((chat) => localRow(state, [project], statuses, taskOf(state, statuses, busy, { chats: [chat], worktreePath: chat.worktreePath })));
-  // Whose they are is the page's to say.
-  return rows.map((row) => ({ ...row, shared: null })).sort((a, b) => b.at - a.at);
+/** A bot's sessions (docs/design.md, A bot), its own and the agents that one has started: each a row of its own, saying only what its own chat does. */
+export function chatRows(state: AppState, statuses: Statuses, chats: ThreadInfo[]): LocalRow[] {
+  const busy = busyOf(state, chats);
+  // In no project's worktrees, a chat's pull requests are its own branch's alone.
+  return chats.map((chat) => localRow(state, [], statuses, taskOf(state, statuses, busy, { chats: [chat], worktreePath: chat.worktreePath })));
 }
 
 /** `statuses`, each worktree's; `prs`, GitHub's pull requests by their URL, a teammate's task's own among them (useTeammatePrs). */
@@ -119,14 +117,21 @@ export function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[
   return [...local, ...remote].sort((a, b) => b.at - a.at);
 }
 
-/** A task's facts at its title bar's right: who made it. */
-export function TaskFacts({ state, task }: { state: AppState; task: ThreadInfo }) {
+/** A task's facts at its title bar's right: who made it; a bot's session's, its bot, which opens its page. */
+export function TaskFacts({ state, task, onBot }: { state: AppState; task: ThreadInfo; onBot: (bot: Bot) => void }) {
+  const bot = state.bots.find((b) => b.id === task.botId);
   const person = state.cloud.me?.name ?? task.creator?.name ?? null;
   return (
     <span className="task-facts">
-      {person && (
+      {bot && (
+        <button type="button" className="pill" aria-label="Bot" onClick={() => onBot(bot)}>
+          <BotAvatar id={bot.id} />
+          <span className="pill-label">{bot.name}</span>
+        </button>
+      )}
+      {!bot && person && (
         <span className="pill static" aria-label="Made by">
-          <Face who={{ name: person }} />
+          <Avatar name={person} />
           <span className="pill-label">{person}</span>
         </span>
       )}
@@ -177,16 +182,15 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
   const { statuses, prs } = useBoardStatuses(state, projects, project ? STATUS_EVERY : false);
   const { menu, incognito } = useBoardMenu(project, justMeFor, actions);
   const rows = useMemo(() => rowsOf(state, scope.kind, projects, { statuses, prs }), [state, scope.kind, projects, statuses, prs]);
-  const { drawer, letGo } = useSessionRows({ state, projects, statuses, actions, from: scope.kind });
   const board = { state, scope: scope.kind, scopeKey, projects, rows, actions };
   return (
     <div className={clsx("kanban", incognito && "incognito")}>
       <BoardHead project={project} menu={menu} />
       <Find id={`board:${scopeKey}`} region="main" />
       <RightClickMenu entries={project?.needsSetup ? menu : [{ label: "New", submenu: newEntries(projects, actions) }, "separator", ...menu]}>
-        <div ref={scroll.ref} className="kanban-scroll" onScroll={scroll.onScroll} onClick={(e) => e.target === e.currentTarget && letGo()}>
+        <div ref={scroll.ref} className="kanban-scroll" onScroll={scroll.onScroll}>
           <div className="kanban-tasks">
-            <BoardContent {...board} drawer={drawer} />
+            <BoardContent {...board} />
             {suggestions}
           </div>
         </div>

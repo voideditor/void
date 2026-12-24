@@ -93,7 +93,7 @@ export interface Api {
   runBot: (id: string) => Promise<AppState>;
   /** One still called New bot, its instructions left: named by the model from them, once there's enough. */
   nameBot: (id: string) => Promise<void>;
-  /** Its sessions stay, as its maker's. */
+  /** Its session stays, as its maker's. */
   removeBot: (id: string) => Promise<AppState>;
   /** A PR reviewer (docs/design.md, PR reviewers): made, changed, named and removed as a bot is. */
   addPrReviewer: (reviewer: PrReviewer) => Promise<AppState>;

@@ -8,7 +8,7 @@ import type { ShellActions } from "./shellActions";
 /** How many bots' and PR reviewers' pages stay drawn once shown: shown again, one is put back as it was left. */
 const KEPT = 4;
 
-/** Bots' (those with no session yet: BotPage) and PR reviewers' pages shown last, each kept as it was left (docs/design.md, As it was left). The one shown goes in the page, in its board's place. */
+/** Bots' and PR reviewers' pages shown last, each kept as it was left (docs/design.md, As it was left). The one shown goes in the page, in its board's place. */
 export function KeptProjectAgents({ shell, actions, crumb }: { shell: Shell; actions: ShellActions; crumb: ReactNode }) {
   const { view, state } = shell;
   const at = view.kind === "bot" || view.kind === "reviewer" ? view : null;

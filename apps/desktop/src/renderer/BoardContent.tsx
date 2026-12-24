@@ -7,10 +7,8 @@ import { ReviewerRow, reviewsOf } from "./BoardReviewers";
 import { BoardSection, botOf, byPerson, personKey, useGoneTo, useOpenAdded, type SectionId } from "./BoardSections";
 import type { BoardActions, Scope } from "./Kanban";
 import { askBox } from "./NewChat";
-import { usePins } from "./pins";
 import { changeBot, changeReviewer } from "./queries";
 import { MoreMenu, type MenuEntry } from "./RightClickMenu";
-import { whoseOf, type DrawRow } from "./SessionRows";
 import { BotIcon, PrReviewerIcon, SessionIcon } from "./stateIcons";
 import type { Row } from "./TaskRow";
 import { Tip } from "./Tip";
@@ -63,33 +61,30 @@ function AddButton({ label, places }: { label: string; places: Place[] }) {
   );
 }
 
-/** What's on a board: its PR reviewers, its people, its bots, and what's pinned, each with its sessions. */
-function contentOf(state: AppState, projects: Project[], rows: Row[], pins: readonly string[]) {
+/** What's on a board: its PR reviewers, its people and its bots, these with their sessions. */
+function contentOf(state: AppState, projects: Project[], rows: Row[]) {
   const here = <T extends ProjectAgent>(all: T[]) => all.filter((a) => projects.some((p) => p.id === a.projectId));
   return {
     reviewers: here(state.prReviewers),
     people: byPerson(state, rows),
     // All in the bot's project, which its card names on every project's board: its sessions don't.
     bots: here(state.bots).map((bot) => ({ bot, rows: rows.flatMap((r) => (botOf(state, r) === bot ? [{ ...r, place: null }] : [])) })),
-    pinned: pins.flatMap((key) => rows.find((r) => r.key === key) ?? []),
   };
 }
 
 type Content = ReturnType<typeof contentOf>;
 
-/** The section with `key`: a PR reviewer's row, a session's pinned, or the card of the bot, or the person, whose it is. */
-function sectionWith({ reviewers, bots, pinned }: Content, key: string): SectionId {
+/** The section with `key`: a PR reviewer's row, or the card of the bot, or the person, whose session it is. */
+function sectionWith({ reviewers, bots }: Content, key: string): SectionId {
   if (reviewers.some((r) => r.id === key)) return "reviewers";
-  if (pinned.some((r) => r.key === key)) return "pinned";
   return bots.some(({ bot, rows }) => bot.id === key || rows.some((r) => r.key === key)) ? "bots" : "people";
 }
 
 /** Everything on a board, by its section (useOpenAdded). */
-const itemsOf = ({ reviewers, people, bots, pinned }: Content): { key: string; section: SectionId; synced: boolean }[] => [
+const itemsOf = ({ reviewers, people, bots }: Content): { key: string; section: SectionId; synced: boolean }[] => [
   ...reviewers.map((r) => ({ key: r.id, section: "reviewers" as const, synced: false })),
   ...people.map((p) => ({ key: personKey(p), section: "people" as const, synced: !p.own })),
   ...bots.map(({ bot }) => ({ key: bot.id, section: "bots" as const, synced: false })),
-  ...pinned.map((r) => ({ key: `pinned ${r.key}`, section: "pinned" as const, synced: false })),
 ];
 
 interface BoardContentProps {
@@ -99,26 +94,21 @@ interface BoardContentProps {
   projects: Project[];
   rows: Row[];
   actions: BoardActions;
-  /** Draws a session's row, told every one drawn (SessionRows.tsx). */
-  drawer: (drawn: Row[]) => DrawRow;
 }
 
 /**
  * What's on a board, top to bottom (the user's spec, Dec 24): its PR reviewers, a row each; a card for each person, then for
- * each bot; then the sessions pinned to it. Each section folds; PR Reviewers and Bots are there with none in them, where one
- * can be made, so the first has a place to be made from.
+ * each bot. Each section folds; PR Reviewers and Bots are there with none in them, where one can be made, so the first has a
+ * place to be made from.
  */
-export function BoardContent({ state, scope, scopeKey, projects, rows, actions, drawer }: BoardContentProps) {
-  const pins = usePins();
-  const content = useMemo(() => contentOf(state, projects, rows, pins), [state, projects, rows, pins]);
-  const { reviewers, people, bots, pinned } = content;
+export function BoardContent({ state, scope, scopeKey, projects, rows, actions }: BoardContentProps) {
+  const content = useMemo(() => contentOf(state, projects, rows), [state, projects, rows]);
+  const { reviewers, people, bots } = content;
   const [folded, setFolded] = useState<ReadonlySet<SectionId>>(() => new Set());
   const open = (id: SectionId) => setFolded((was) => new Set([...was].filter((g) => g !== id)));
   const toggle = (id: SectionId) => (folded.has(id) ? open(id) : setFolded(new Set([...folded, id])));
   const revealing = useGoneTo((key) => open(sectionWith(content, key)));
   useOpenAdded(scopeKey, itemsOf(content), open);
-  // The only sessions on a board itself.
-  const draw = drawer(folded.has("pinned") ? [] : pinned);
   const places = placesFor(projects, actions);
   const agentProps = useAgentProps(scope === "all" ? projects : []);
   const botProps = (bot: Bot) => {
@@ -156,11 +146,6 @@ export function BoardContent({ state, scope, scopeKey, projects, rows, actions, 
               ))}
             </div>
           )}
-        </BoardSection>
-      )}
-      {pinned.length > 0 && (
-        <BoardSection {...section("pinned")} name="Pinned" count={pinned.length}>
-          <div className="kanban-rows">{pinned.map((row) => draw(row, whoseOf(state, row)))}</div>
         </BoardSection>
       )}
     </>

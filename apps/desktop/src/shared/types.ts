@@ -11,6 +11,7 @@ import type { QuestionRequest } from "./questions";
 export { answersTaken, isActionQuestion, type Question, type QuestionRequest } from "./questions";
 import type { TurnEdits } from "./turnEdits";
 import type { ChatMessages, ThreadInfo } from "./threadInfo";
+import type { Worktree } from "./worktrees";
 
 /** The calls the page makes, the events it hears, the bridge between, and what a page holds and is sent (shared/api.ts). */
 export type { Api, Bridge, Events, Holding, PageCall, StateDelta } from "./api";
@@ -20,27 +21,10 @@ export type { ChatMessages, ThreadInfo } from "./threadInfo";
 export type { Review, ReviewRun } from "./reviewRuns";
 /** A chat's background agents and commands, and what one did (shared/work.ts). */
 export type { WorkItem, WorkLog } from "./work";
+/** A project's worktrees, and where each one's work starts (shared/worktrees.ts). */
+export type { Fork, Worktree } from "./worktrees";
 /** The account's teams, their members, and the one picked (shared/teams.ts). */
 export type { CloudState, MemoryScope, MessagePermission, OutgoingMessage, ProjectMemory, RemoteChat, RemoteTask, Team, TeamMember, TeammateMessages, TeammateRequest } from "./teams";
-
-export interface Worktree {
-  path: string;
-  /** Branch name, or the folder name for a detached HEAD. */
-  label: string;
-  /** null for a detached HEAD (or a worktree git no longer knows). */
-  branch: string | null;
-  /** The repository's own checkout, which the app doesn't show: it shows only the worktrees. */
-  isMain: boolean;
-  /** A branch a task started: the task's worktree path. A task (any other worktree) has none. */
-  task?: string;
-  /** Made by Void: in a folder it makes worktrees in. Only these can be archived; other apps' are theirs to put away. */
-  own?: boolean;
-  /**
-   * The branches it was on before this one, oldest first: a task written to again after its pull request merged goes on
-   * on a branch of its own off the default branch (main/taskLife.ts), its earlier pull requests those branches'.
-   */
-  past?: string[];
-}
 
 /** A worktree's merge state and pull requests (shared/pullRequests.ts). */
 export type { DiffSide, MergeState, PendingComment, PullRequestComment, PullRequestDetails, PullRequestState, PullRequestSummary, ReviewComment, WorktreeStatus } from "./pullRequests";

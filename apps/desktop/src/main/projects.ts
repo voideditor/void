@@ -20,7 +20,7 @@ import { arrange, inPlaces, serialized, sharePending } from "./layout";
 import { forgetTask } from "./prReviews";
 import { stopRepeating } from "./recurring";
 import { editLayout, loadState, oneLine, ownWorktrees, projectOf, shownWorktrees, stated, statusWorktrees, stopChat } from "./state";
-import { branchCommits, defaultBranchOf, intoBranches, isCommit, originBranches, projectStatus, reviewDiff } from "./status";
+import { branchCommits, defaultBranchOf, intoBranches, isCommit, madeOff, originBranches, projectStatus, reviewDiff, startOf, type Start } from "./status";
 import type { Layout, StoredProject } from "./store";
 import { suggestProjects } from "./suggestions";
 import { attachFolder, checkoutFor, deleteFromTeam, joinTeam, listedIn, renameInTeam, setUpHere, type ProjectLocation } from "./teamProjects";
@@ -120,7 +120,7 @@ const deleteOne = sharePending(async (projectId: string, where: string): Promise
   return deleted;
 });
 
-/** A deleted worktree's chats gone with it (its PR reviews too), and its marks in the layout (a branch of its left, deleteTask's deleted first, a task of its own). */
+/** A deleted worktree's chats gone with it (its PR reviews too), and its marks in the layout (a branch of its left, deleteTask's deleted first, a task of its own; where its work started). */
 async function forget(where: string, worktree: Worktree | undefined, chats: ThreadHead[]): Promise<void> {
   for (const t of chats) stopChat(t.id);
   await Promise.all(chats.map((t) => store.deleteThread(t.id)));
@@ -134,6 +134,7 @@ async function forget(where: string, worktree: Worktree | undefined, chats: Thre
       if (task === where && archived && !layout.archivedWorktrees.includes(branch)) layout.archivedWorktrees.push(branch);
       if (branch === where || task === where) delete layout.branches[branch];
     }
+    delete layout.forks[where];
     layout.archivedWorktrees = layout.archivedWorktrees.filter((p) => p !== where && p !== home);
   });
 }
@@ -188,15 +189,14 @@ async function archive(projectId: string, worktreePath: string, archived: boolea
   await store.saveLayout(layout);
 }
 
-/** The branch a worktree's work started from: its task's, for a task's branch; else its repository's default one. */
-async function baseBranchOf(worktreePath: string): Promise<string | null> {
+/** Where a worktree's work starts (status.ts startOf), as its project has it. */
+async function startAt(worktreePath: string): Promise<Start | null> {
   for (const project of await store.projects()) {
     if (!project.path || project.removedAt) continue;
     const worktrees = await shownWorktrees(project);
     const worktree = worktrees.find((w) => w.path === worktreePath);
     if (!worktree) continue;
-    const task = worktrees.find((w) => w.path === worktree.task);
-    return task ? task.branch : defaultBranchOf(project.path);
+    return startOf(worktreePath, { fork: worktree.fork, off: madeOff(worktree, worktrees, await defaultBranchOf(project.path)), branch: worktree.branch });
   }
   return null;
 }
@@ -456,9 +456,9 @@ export const projectHandlers = {
   readAgentThread,
   getDiff: async (worktreePath, scope = "uncommitted") => {
     if (!(scope === "all" || scope === "uncommitted" || isCommit(scope))) throw new Error("No such changes.");
-    return reviewDiff(worktreePath, scope, scope === "all" ? await baseBranchOf(worktreePath) : null);
+    return reviewDiff(worktreePath, scope, scope === "all" ? await startAt(worktreePath) : null);
   },
-  branchCommits: async (worktreePath) => branchCommits(worktreePath, await baseBranchOf(worktreePath)),
+  branchCommits: async (worktreePath) => branchCommits(worktreePath, await startAt(worktreePath)),
   ciConfigs,
   findFiles: (worktreePath, paths) => findFiles(worktreePath, paths.filter((p) => p.length > 0 && p.length < 1024)),
   fileContents,

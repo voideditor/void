@@ -1,8 +1,9 @@
-// Where a task's work starts (main/status.ts baseOf): where its branch left main, here or on GitHub (origin), whichever's
-// newer. Here origin's main is two commits ahead of the main here (not pulled), and the task's branch was made off origin's:
-// its work (its Changes' lines and commits) is its own commit and what it hasn't committed, never origin's two; its lines
-// on its tab and its row, what it hasn't committed alone (since its last commit). Origin's main is a ref made here: no
-// network. Driven through the built app, hidden, with --mock-ai.
+// Where a task's work starts (main/status.ts startOf; docs/design.md, Line counts): where it was made, or where its branch
+// left main, here or on GitHub (origin), whichever's newer. Here origin's main is two commits ahead of the main here (not
+// pulled), and the task's branch was made off origin's: its work (its lines on its tab, its row and its Changes, and its
+// commits) is its own commit and what it hasn't committed, never origin's two. And a task made here off another branch: its
+// work starts where it was made (kept), not that branch's commit. Origin's main is a ref made here: no network. Driven
+// through the built app, hidden, with --mock-ai.
 // Usage: node e2e/base.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -70,6 +71,10 @@ fs.writeFileSync(path.join(TASK, "notes.md"), "not committed\n");
 git(REPO, "worktree", "add", "-q", "-b", "peer", PEER, "main");
 fs.appendFileSync(path.join(PEER, "README.md"), "tracked\n");
 fs.writeFileSync(path.join(PEER, "scratch.md"), "loose\n");
+// A branch a commit (4 lines) ahead of main, for a task made here off it (picked for it, as a new task's Worktree picker does).
+git(REPO, "checkout", "-qb", "side");
+commit(REPO, "side.md", lines(4, "side"), "Side");
+git(REPO, "checkout", "-q", "main");
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
 
 (async () => {
@@ -96,7 +101,7 @@ fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo
     "a pushed branch still shows its own commit (+2) and uncommitted line (+1), excluding earlier changes on origin/main (+9)",
     status?.total,
   );
-  check(!!status && status.added === 1 && status.removed === 0, "its lines on its tab and row: what it hasn't committed alone (+1)", status && { added: status.added, removed: status.removed });
+  check(!!status && status.added === 1 && status.removed === 0, "what it hasn't committed, apart (Uncommitted's): +1", status && { added: status.added, removed: status.removed });
   const commits = await page.evaluate((path) => window.api.branchCommits(path), task);
   check(same(commits.map((c) => c.subject), ["Mine"]), "its commits: its own alone (Mine), not origin's", commits.map((c) => c.subject));
   git(REPO, "update-ref", "refs/remotes/origin/main", "feature");
@@ -118,6 +123,42 @@ fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo
   git(REPO, "merge", "--ff-only", "-q", "peer");
   const merged = await refresh();
   check(merged?.merge === "merged" && merged.added === 2 && merged.total.added === 2, "a merged branch at main keeps its loose files and is distinct from a new branch", merged);
+
+  // ---- a task made here off another branch (side), picked for it: its work starts where it was made, kept (layout.forks), so
+  // side's commit (+4) isn't its, nor is it counted against main; none at first, then only its own
+  const { threadId } = await page.evaluate(() => window.api.createThread({ projectId: "p-demo", worktreePath: null, text: "Off the side branch", baseBranch: "side" }));
+  const read = (file) => {
+    try {
+      return JSON.parse(fs.readFileSync(file, "utf8"));
+    } catch {
+      return null;
+    }
+  };
+  const made = await until(() => read(path.join(DATA, "threads", `${threadId}.json`))?.worktreePath ?? null, 20000);
+  const fork = await until(() => (made && read(path.join(DATA, "sidebar.json"))?.forks?.[made]) || null, 10000);
+  const real = (dir) => {
+    try {
+      return fs.realpathSync(dir);
+    } catch {
+      return dir;
+    }
+  };
+  const own = async () => {
+    const all = (await page.evaluate(() => window.api.getStatus("p-demo"))) ?? {};
+    const key = made && Object.keys(all).find((dir) => real(dir) === real(made));
+    return key ? all[key] : null;
+  };
+  const start = await until(own, 15000);
+  if (made) fs.writeFileSync(path.join(made, "two.md"), lines(2, "two"));
+  const after = await until(async () => {
+    const got = await own();
+    return got?.total.added === 2 ? got : null;
+  }, 10000);
+  check(
+    fork?.from === "side" && fork.at === git(REPO, "rev-parse", "side") && same(start?.total, { added: 0, removed: 0 }) && same(after?.total, { added: 2, removed: 0 }),
+    "a task made off another branch: its work starts where it was made (kept), none at first, then its own alone (+2), not that branch's commit (+4)",
+    { made, fork, start: start?.total, after: after?.total },
+  );
 
   check(logs.length === 0, "no errors or warnings in the console", logs);
   await app.close();

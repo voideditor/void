@@ -1,6 +1,6 @@
 // A project's board (docs/design.md, The board; Task row; State dot): its groups in order, Sessions newest written to
 // first; a task's state at its row's left (no Run; its dot alone: blue till it's seen), its history (See history: a
-// menu, newest first; opened beside its chat), its uncommitted lines; written to once its pull request merged, a task goes
+// menu, newest first; opened beside its chat), its lines since it was made; written to once its pull request merged, a task goes
 // on on a new branch off the default branch, its earlier one's pull request still its; a task opened, nothing beside it
 // till its Changes is opened, and nothing over its input box (what ships its work is its Main agent's); and Bots, its PR
 // reviewers, there with none too, its + making one from an example, its page opened (bot-page.js has the rest of it),
@@ -20,7 +20,7 @@ const REPO = path.join(WORK, "demo");
 const HOME = path.join(WORK, "home");
 const READY = path.join(HOME, ".void", "worktrees", "demo", "ready");
 const IN_PR = path.join(HOME, ".void", "worktrees", "demo", "in-pr");
-// An agent's branch of the task in a pull request: its lines not committed count in its task's row.
+// An agent's branch of the task in a pull request: its lines since it was made count in its task's row.
 const IN_PR_AGENT = path.join(HOME, ".void", "worktrees", "demo", "in-pr-agent");
 // A task whose pull request merged: written to, it goes on on a new branch.
 const MERGED = path.join(HOME, ".void", "worktrees", "demo", "merged");
@@ -267,15 +267,15 @@ const reviewers = () => {
   const counts = row("Fix the totals").locator(".task-title > .line-counts");
   const inPrWork = await counts.evaluate((el) => ({ text: el.textContent, label: el.getAttribute("aria-label") }));
   check(
-    inPrWork.text === "+3−0" && inPrWork.label === "Changes: 3 lines added, 0 removed",
-    "line counts show the larger of the Main agent's uncommitted changes (+3) and its agents' total (+2)",
+    inPrWork.text === "+4−0" && inPrWork.label === "Changes: 4 lines added, 0 removed",
+    "line counts show the larger of the Main agent's work since it was made (+4: its commit's line, 3 not committed) and its agents' added up (+2)",
     inPrWork,
   );
   await counts.hover();
   await sleep(900);
   const countsTip = await page.getByRole("tooltip").count();
   await page.mouse.move(0, 0);
-  check(countsTip === 0, "pointed at, +3 −0 has no tooltip (it says what it is)", countsTip);
+  check(countsTip === 0, "pointed at, +4 −0 has no tooltip (it says what it is)", countsTip);
   check((await page.locator('.kanban button[aria-label="Start"], .kanban .task-step, .kanban .pr-step').count()) === 0, "no next step's Start, no next step's column anywhere");
 
   // The same counts and history in the sidebar. Even an owned session keeps the last slot free for ⋯.
@@ -344,6 +344,9 @@ const reviewers = () => {
   // Its layout's written once the branch is made: waited for.
   const kept = await until(() => layout().pastBranches?.[MERGED] ?? null, 5000);
   const base = git(REPO, "rev-parse", "main") === git(MERGED, "merge-base", "HEAD", "main");
+  // Its work starts over on it: off main, at main's commit (what went along, Remember me, still its).
+  const fork = await until(() => layout().forks?.[MERGED] ?? null, 5000);
+  check(same(fork, { from: "main", at: git(REPO, "rev-parse", "main") }), "going on, its work starts over, off main at its commit", fork);
   await page.locator(".page-title .crumb").click();
   await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
   const still = await until(async () => (await prsOf("Ship the login")).label === "See history", 8000);
@@ -376,15 +379,15 @@ const reviewers = () => {
   await page.locator(".page-title .crumb").click();
   await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
 
-  // ---- each of a task's tabs says what its worktree hasn't committed yet at its end (the Main agent's: its 3 lines, its
-  // commit not counted; Agent 1's: its 2). The × fades over the right end without moving the tab.
+  // ---- each of a task's tabs says its worktree's lines since it was made at its end (the Main agent's: its commit's line
+  // and its 3 not committed; Agent 1's: its 2, not its task's). The × fades over the right end without moving the tab.
   await row("Fix the totals").click();
   // Its Changes opened: its column's button, then Changes in its new tab.
   await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.locator(".side-new-option", { hasText: "Changes" }).click();
   const totals = await page.locator(".side .review-totals").innerText({ timeout: 10000 }).catch(() => null);
   const opened = { front: (await column()).front, totals: totals?.replace(/\s+/g, " ") };
-  check(same(opened, { front: "Changes", totals: "+3 −0" }), "Changes has only the Main agent's uncommitted lines, not its commit or Agent 1's lines", opened);
+  check(same(opened, { front: "Changes", totals: "+4 −0" }), "Changes opens on all the Main agent's lines since it was made (its commit's too), not Agent 1's", opened);
   const agentTab = page.locator(".main-tab-item", { hasText: "Agent 1" });
   await agentTab.waitFor({ timeout: 5000 });
   await until(async () => (await page.locator(".main-tab-item .main-tab-lines").count()) === 2, 8000);
@@ -416,8 +419,8 @@ const reviewers = () => {
   const hoverWidth = (await agentTab.boundingBox()).width;
   await page.mouse.move(0, 0);
   check(
-    same(tabLines, [["Main agent", "+3", "−0"], ["Agent 1", "+2", "−0"]]) && sideBySide && hovered && Math.abs(hoverWidth - restWidth) < 0.5,
-    "each tab shows its uncommitted counts at 11px and fades their end under the × without changing width",
+    same(tabLines, [["Main agent", "+4", "−0"], ["Agent 1", "+2", "−0"]]) && sideBySide && hovered && Math.abs(hoverWidth - restWidth) < 0.5,
+    "each tab shows its lines since it was made at 11px and fades their end under the × without changing width",
     { tabLines, sideBySide, hovered, restWidth, hoverWidth },
   );
   // The part of the counts clear of the × picks the tab, as its words do.

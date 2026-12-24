@@ -84,6 +84,8 @@ function projectWorktrees(project: StoredProject, threads: ThreadInfo[], layout:
     if (task && listed.some((t) => t.path === task)) w.task = task;
     const past = layout.pastBranches[w.path];
     if (past?.length) w.past = past;
+    const fork = layout.forks[w.path];
+    if (fork) w.fork = fork;
   }
   return { git, ...checkoutOf(found), worktrees: listed, archived: (w: Worktree) => away.has(w.path) || (marked.has(w.path) && !taken.has(w.path)) };
 }

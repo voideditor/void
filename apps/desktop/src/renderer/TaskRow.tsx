@@ -76,7 +76,7 @@ export function useTeammatePrs(state: AppState, projects: Project[], every: numb
 }
 
 /**
- * A started task's lines (+N −M), each worktree's as its tab counts them (what it hasn't committed yet): the Main agent's,
+ * A started task's lines (+N −M), each worktree's as its tab counts them (its work since it was made): the Main agent's,
  * or its agents' added up, whichever's more.
  */
 export function linesOfRow(row: Row, projects: Project[], statuses: Statuses): ReactNode {

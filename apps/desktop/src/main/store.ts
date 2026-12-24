@@ -6,7 +6,7 @@ import path from "node:path";
 import type { FileUIPart } from "ai";
 import { userMessage } from "../shared/newChat";
 import { listed } from "../shared/threadInfo";
-import { NO_PROJECT, type ChatMessages, type FolderSetting, type Holding, type Thread, type ThreadInfo } from "../shared/types";
+import { NO_PROJECT, type ChatMessages, type FolderSetting, type Fork, type Holding, type Thread, type ThreadInfo } from "../shared/types";
 import { labelsFrom, type Label } from "../shared/labels";
 import { defaultWorktreeMode, type WorktreeMode } from "../shared/worktreeMode";
 import { migrateMessages } from "./migrateMessages";
@@ -43,6 +43,8 @@ export interface Layout {
   branches: Record<string, string>;
   /** Worktree path -> the branches it was on before its own, oldest first (Worktree.past). */
   pastBranches: Record<string, string[]>;
+  /** Worktree path -> where its work starts (Worktree.fork). */
+  forks: Record<string, Fork>;
 }
 
 /** A thread file as older versions wrote it. */
@@ -421,7 +423,7 @@ export class Store {
   async layout(): Promise<Layout> {
     const saved = await readJson<Partial<Layout>>(this.file("sidebar.json"));
     // Only what's known: anything older versions saved is dropped.
-    return { projects: saved?.projects ?? [], worktrees: saved?.worktrees ?? {}, agentTabs: saved?.agentTabs ?? {}, archivedWorktrees: saved?.archivedWorktrees ?? [], branches: saved?.branches ?? {}, pastBranches: saved?.pastBranches ?? {} };
+    return { projects: saved?.projects ?? [], worktrees: saved?.worktrees ?? {}, agentTabs: saved?.agentTabs ?? {}, archivedWorktrees: saved?.archivedWorktrees ?? [], branches: saved?.branches ?? {}, pastBranches: saved?.pastBranches ?? {}, forks: saved?.forks ?? {} };
   }
 
   saveLayout(layout: Layout): Promise<void> {

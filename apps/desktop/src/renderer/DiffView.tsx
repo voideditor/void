@@ -9,7 +9,7 @@ import "react-diff-view/style/index.css";
 import type { ChangesScope } from "../shared/types";
 import { api } from "./api";
 import { hoverAfterFold, useFileToggle } from "./changedFileToggle";
-import { isCommit, useAskedFile, useScope, type Asked, type Turn } from "./changesScope";
+import { FIRST, isCommit, useAskedFile, useScope, type Asked, type Turn } from "./changesScope";
 import { highlighters, loadHighlighter, loadHighlighters, nameOf } from "./diffColors";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { FileIcon } from "./FileIcon";
@@ -96,8 +96,8 @@ export const diffQuery = (cwd: string, scope: ChangesScope) =>
 
 export const commitsQuery = (cwd: string) => queryOptions({ queryKey: ["commits", cwd], queryFn: () => api.branchCommits(cwd) });
 
-/** A worktree's changes (those not committed, as it shows them first) and its commits, as its Changes tab shows them: read before it's drawn, so it's drawn whole. */
-export const readChanges = (cwd: string) => Promise.all([queryClient.ensureQueryData(diffQuery(cwd, "uncommitted")), queryClient.ensureQueryData(commitsQuery(cwd))]);
+/** A worktree's changes (all since it was made, as it shows them first) and its commits, as its Changes tab shows them: read before it's drawn, so it's drawn whole. */
+export const readChanges = (cwd: string) => Promise.all([queryClient.ensureQueryData(diffQuery(cwd, FIRST)), queryClient.ensureQueryData(commitsQuery(cwd))]);
 
 /** The files in the first two window heights of the changes, as far as that's told before they're drawn: those it opens on. */
 function firstOf(files: FileData[]): FileData[] {

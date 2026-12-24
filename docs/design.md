@@ -700,7 +700,7 @@ note): Changes shows what isn't committed, a branch or a commit, never what one 
 (`#N` and its title) opens in a tab beside the chat named “PR 12” (no #). A teammate’s PR opens on GitHub; its state and
 date are GitHub's, from its repository's PR list (their app shares it while it's open or merged; their task's Done is set
 by hand, so it says nothing of a merge), and only one not listed there is Open, or Merged once their task's Done. The line counts use each
-worktree's totals as shown in its tab (what it hasn't committed yet, since its last commit): the Main agent's, or its
+worktree's lines as its tab counts them (its work since it was made: Line counts): the Main agent's, or its
 agents' added up, whichever's more (+N −M, `--text-sm`, `--added`
 and `--removed`, its digits tabular; no tooltip, they say what they are). Then a
 teammate's Avatar (20, their name its tooltip). Your own sessions leave this column blank except for the Just me mark on
@@ -1063,6 +1063,20 @@ as the chat's left and come back to (moving on, if more came meanwhile); sending
 A number, or a word, after words (a tab's; a menu choice's tag, as Providers' Recommended), right after them: plain words,
 `--text-sm` in `--faint`, its figures all one width, never a bubble, which reads as a button (the redesign's, Dec 20; an 18
 tall `--bubble` pill till then).
+
+### Line counts — `LineCounts`, `.line-counts` (`startOf`, main/status.ts)
+
+Every count of a worktree's lines (+N −M: its tab's; its task's row's, in the sidebar and on the board; Changes' among a new
+tab's choices; and Changes' bar on All changes, what it shows first) is its work since it was made, committed or not,
+counted from where it was forked: a task's, from the branch it was made off (the one picked for it, else the checkout's,
+as it was then); an agent's, from its task's branch as it was copied, its task's uncommitted changes too (they aren't its
+work, so a new agent starts at none). Void keeps where each worktree it makes starts (`Worktree.fork`, main/forks.ts: the
+branch, the commit, and an agent's files as a commit on that one, kept by a ref of its own, `refs/void/forks/<commit>`);
+one made before that was kept counts from the commit git's log of its branch says it was created at, while it says.
+As a pull request's lines count: what it's taken in of the branch it was made off since isn't its work, nor what that
+branch has taken in of it. So each tab says only its own work, never its parent's again (the user's call, Dec 24: "not
+just the tabs though but the counts in the right sidebar and any other places"; from Dec 15, what wasn't committed yet).
+Uncommitted, in Changes' picker, still shows only what isn't committed.
 
 ### Link — `.link`
 
@@ -1668,7 +1682,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   things"). Its group's tag or status symbol (Group tag) sits to the left of the title, a button (with none, the blank tag
   while it's pointed at), its menu the group picker, lined up with its left edge.
   Keep its space when there’s no group and when renaming. A clipped title stays faded on hover, without a tooltip.
-  After the title, right-align the board’s uncommitted line counts and See history button. Omit either when
+  After the title, right-align the board’s line counts (Line counts) and See history button. Omit either when
   absent. The rightmost slot shows ⋯ on hover or while the menu is open, never just for being the session shown (the
   user's call, Dec 22: "only do it on hover like everyting else"; Mathew's, Dec 20, had it there); while the ⋯ is hidden,
   its dot (`RowState`; Repeats' icon) or opening spinner is where it goes (the user's call, Dec 23: the dot "at the row's
@@ -2156,15 +2170,15 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   A browser page stays visible behind a dialog, including the image viewer, or a menu or tooltip that overlaps it.
   Its last frame fills its box until the overlay closes, then the same live tab takes over.
   Changes has nothing beside its changes, at any width, so they're never squeezed: over them one bar, 36 tall, its line
-  under it (`ChangesBar`): at its left two pickers, pills as the task box's are: which changes show (Uncommitted,
-  what's changed since the latest commit, at first; All changes, the branch's since it left its base; This turn,
+  under it (`ChangesBar`): at its left two pickers, pills as the task box's are: which changes show (All changes,
+  the worktree's since it was made (Line counts), at first; Uncommitted, what's changed since the latest commit; This turn,
   the chat's latest turn to change files (or the one opened from its card, A turn's edits, till a newer one ends), always
   listed, disabled (40%) till there's one; then under Pull requests the branch's, each its icon, title, number and when, one picked opening as a PR
   tab, "No pull requests" (Empty) with none; then under Commits each commit, its subject and its short hash and when), and its
   files ("4 files": each its icon, name, folder and lines; one picked, it's gone to, opened; none, "No changed files",
   Empty); at its right, 8 in, the lines
   what it shows adds and removes, all told (+N −M, `--text-sm`, `--added` and `--removed`, digits tabular, as few
-  characters as say each, lowercase: 128, 1.2k). Each of a task's tabs (its Main agent's, each agent's) says what its worktree hasn't committed yet (its lines since its last commit: none once all's committed) at its end, where its × is, once it has
+  characters as say each, lowercase: 128, 1.2k). Each of a task's tabs (its Main agent's, each agent's) says its worktree's lines since it was made (Line counts: a new agent's, none) at its end, where its × is, once it has
   some: each tab its own worktree's alone (an agent's, its branch's; never its task's, which is the Main agent's), and
   none till that worktree's status is read (one still being made has none, so a new agent never shows another's counts
   first). Both counts share one line at `--text-xs` (11), using tabular digits and the same compact numbers as the board
@@ -2172,7 +2186,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   The × appears over their rightmost 18px. Clicking the counts clear of the × selects the tab.
   The bar is always there (its totals empty while they're read, its changes read as the column opens), and another scope
   picked keeps what was shown till its changes are read: nothing blanks or moves. Among a new tab's choices, Changes says
-  its worktree's lines since its latest commit (+N −M) right after its word, as a row's indicators follow its words. A changed file's row, pointed at, has `--hover` over its fill, its ↗ and ⋯
+  its worktree's lines since it was made (+N −M, Line counts) right after its word, as a row's indicators follow its words. A changed file's row, pointed at, has `--hover` over its fill, its ↗ and ⋯
   shown only then (or its menu open), their room kept; a file's name cut short keeps its end ("che…kout.ts"). Its row sticks
   at the top while its lines are scrolled past under it; folded from there, the view goes to it, its row at the view's top
   (under what's stuck over it), never left as far down as it was, in some file after it: the same in every view of changes
@@ -2270,7 +2284,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   file under its reply picked: A turn's edits): that commit's changes, picked in its bar as "This turn".
 - **The New tab**: its choices as large list items, 240 wide, 2 apart, all of them at once (nothing folded), together in
   the pane's middle, its groups 12 apart: Side Chat (`MessageSquare`, beside a chat with a worktree) and Background
-  (`Layers`, beside a chat; one open already shows, and the new tab goes); then in pairs Changes (with its worktree's lines since its latest commit at its right, +N −M, as its task's tabs count them) and
+  (`Layers`, beside a chat; one open already shows, and the new tab goes); then in pairs Changes (with its worktree's lines since it was made at its right, +N −M, as its task's tabs count them) and
   Files, Terminal and Browser, PR and CI (without a folder, Browser and PR alone). In the middle when there's room, else
   from the top, scrolled (a short half).
 - **A side chat** (Side Chat, from the New tab; `Thread.role` "side", `Thread.sideOf` the chat it's beside): a chat in the column, its

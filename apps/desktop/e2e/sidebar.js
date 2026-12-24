@@ -986,8 +986,8 @@ const savedThreads = () => savedChats(DATA);
   await page.locator(".side-new-option", { hasText: "Changes" }).click();
   await page.locator(".side .empty-state").waitFor({ timeout: 10000 }).catch(() => {});
   check(
-    (await page.locator(".side .empty-state p").textContent().catch(() => null)) === "No uncommitted changes" && (await page.locator(".side .changed-file").count()) === 0,
-    "with nothing changed since its latest commit, the Changes tab says so, with no empty file in it",
+    (await page.locator(".side .empty-state p").textContent().catch(() => null)) === "No changes" && (await page.locator(".side .changed-file").count()) === 0,
+    "with nothing changed since it was made that main hasn't (its commit's there), the Changes tab says so, with no empty file in it",
   );
   await shortcut("B", "meta", "alt");
   await page.locator(".side").waitFor({ state: "detached" });

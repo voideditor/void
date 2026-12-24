@@ -750,7 +750,8 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
       document.querySelector('.side .review-bar button[aria-label="Changes shown"] .pill-label')?.textContent === scope &&
       document.querySelectorAll(".side-body .changed-file").length === (scope === "Uncommitted" ? 30 : 31) && !!document.querySelector(".side-body .changed-file .diff");
     await click(sideTab("changes"));
-    await page.waitForFunction(diffShown, "Uncommitted");
+    // All changes at first (docs/design.md, Line counts).
+    await page.waitForFunction(diffShown, "All changes");
     await idle();
     /** The file named so is at the top of the changes, its lines drawn. */
     const atTop = (name) => {
@@ -768,7 +769,7 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     const [b, c] = await rounds(3, [file("file25.ts"), file("file7.ts")]);
     within("a file picked in the Changes tab's files", [...b, ...c], PICKED);
     const scope = (label) => [() => inPicker("Changes shown", label), diffShown, label];
-    const [d, e] = await rounds(3, [scope("All changes"), scope("Uncommitted")]);
+    const [d, e] = await rounds(3, [scope("Uncommitted"), scope("All changes")]);
     // Its 6000 lines' diff, drawn again (as far as it's in view) each time.
     within("the Changes tab's scope, picked", [...d, ...e], LONG);
   }

@@ -4,6 +4,7 @@ import { createWorktree, git, hasCommit, renameBranch, slowGit, worktreesOf } fr
 import { forgetPullRequests, repoPullRequests } from "./github";
 import { branchName } from "../shared/newChat";
 import { liveProject, shownWorktrees } from "./state";
+import { branchAt, forkOf, keepFork } from "./forks";
 import { defaultBranchOf, fetchMergeBranch, worktreeChanged } from "./status";
 
 /**
@@ -22,7 +23,10 @@ export async function newWorktree(repo: string, name: string, baseBranch?: strin
     const start = baseBranch === undefined ? {} : { base: await fetchMergeBranch(repo, baseBranch, "new-task") };
     // The copy-on-write tool needs a source HEAD even when starting from another branch.
     // A new task's on the branch its chat's named from its first frame (`chatId`'s: shared/newChat.ts branchName).
-    return createWorktree(repo, branchName(name, chatId), await store.worktreesFolder(), { ...start, mode: head ? await store.worktreeMode() : "git" });
+    const made = await createWorktree(repo, branchName(name, chatId), await store.worktreesFolder(), { ...start, mode: head ? await store.worktreeMode() : "git" });
+    // Its work starts here: off the branch picked, else the checkout's (forks.ts).
+    await keepFork(made.path, await forkOf(made.path, baseBranch ?? (await branchAt(repo))));
+    return made;
   }
   const worktree = (await worktreesOf(repo)).worktrees.find((w) => w.isMain);
   if (!worktree) throw new Error("Worktree not found.");
@@ -105,21 +109,25 @@ async function pastMerged(thread: Thread): Promise<void> {
   await fetchMergeBranch(repo, base, "refresh").catch(() => null);
   const remote = await git(repo, "rev-parse", "--verify", "--quiet", `refs/remotes/origin/${base}`).then(() => true, () => false);
   const layout = await store.layout();
-  const moveOn = async (w: Worktree & { branch: string }, from: string) => {
+  const moveOn = async (w: Worktree & { branch: string }, from: string, off: string) => {
     const name = await freeName(repo, w.branch);
     // What's not committed goes along, as switching branches takes it.
     await slowGit(w.path, "switch", "--quiet", "-c", name, from);
     layout.pastBranches[w.path] = [...(layout.pastBranches[w.path] ?? []), w.branch];
+    // Its work starts over there, off `off` (forks.ts): what went along, its own still.
+    const fork = await forkOf(w.path, off);
+    if (fork) layout.forks[w.path] = fork;
+    else delete layout.forks[w.path];
     worktreeChanged(w.path);
     return name;
   };
-  const onto = await moveOn(task, remote ? `origin/${base}` : base);
+  const onto = await moveOn(task, remote ? `origin/${base}` : base, base);
   // Its agents' branches with nothing of their own left out of it (all in its old branch, nothing not committed): off its new one.
   for (const agent of worktrees) {
     if (agent.task !== task.path || !agent.branch) continue;
     const taken = await git(repo, "merge-base", "--is-ancestor", agent.branch, task.branch).then(() => true, () => false);
     const clean = (await git(agent.path, "status", "--porcelain").catch(() => "?")).trim() === "";
-    if (taken && clean) await moveOn({ ...agent, branch: agent.branch }, onto).catch(() => "");
+    if (taken && clean) await moveOn({ ...agent, branch: agent.branch }, onto, onto).catch(() => "");
   }
   await store.saveLayout(layout);
   forgetPullRequests();

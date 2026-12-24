@@ -8,8 +8,10 @@ import { track } from "../analytics";
 import { noteBackgroundChat } from "../backgroundChats";
 import { backgroundWorktree } from "../backgroundWorktrees";
 import { emit } from "../ipc";
+import { branchAt, forkOf } from "../forks";
 import { createWorktree } from "../git";
 import { serialized } from "../layout";
+import { worktreeChanged } from "../status";
 import { appMessage, branchName } from "../messages";
 import { origin } from "../origin";
 import { listed, runReviewers, writeInstructions } from "../reviewAsks";
@@ -70,15 +72,20 @@ function modelFrom(ctx: ToolContext, model: string | undefined, otherwise: strin
 /**
  * A branch of the task's (docs/design.md, A task): a worktree of its as it is, its uncommitted changes too (a copy: what's
  * done in the task's after isn't in it), named after `title`, made as new worktrees are (the copy-on-write tool, unless
- * Settings says Git default), and marked as the task's (`layout.branches`), which shows it among the task's.
+ * Settings says Git default), and marked as the task's (`layout.branches`), which shows it among the task's. Its work starts
+ * off the task's branch, its files as they were copied (forks.ts): the task's uncommitted changes aren't its work.
  */
 export async function branchOf(store: Store, repo: string, task: string, title: string): Promise<Worktree> {
   const worktree = await createWorktree(repo, branchName(title), await store.worktreesFolder(), { from: task, changes: true, mode: await store.worktreeMode() });
+  const fork = await forkOf(worktree.path, await branchAt(task), true);
   await serialized(async () => {
     const layout = await store.layout();
     layout.branches[worktree.path] = task;
+    if (fork) layout.forks[worktree.path] = fork;
     await store.saveLayout(layout);
   });
+  // A status read before it was marked counted it as a task of its own, the copied changes its: read it again.
+  worktreeChanged(worktree.path);
   return worktree;
 }
 

@@ -39,8 +39,8 @@ const counts = (added: number, removed: number) => (
 );
 
 /**
- * What shows: those not committed yet (at first), all its branch's changes, a turn's (always listed, so it's there to come
- * back to; off till there's one), or a commit's; its pull requests (over its commits), each opened beside.
+ * What shows: all its worktree's changes since it was made (at first), those not committed yet, a turn's (always listed, so
+ * it's there to come back to; off till there's one), or a commit's; its pull requests (over its commits), each opened beside.
  */
 function scopeMenu({ scope, turn, commits, prs, onShow, onRead, onOpenPr, onReadPr }: BarProps, entry: ReturnType<typeof useReadMenu>["entry"]): MenuEntry[] {
   const pulls: MenuEntry[] = prs.length
@@ -48,8 +48,8 @@ function scopeMenu({ scope, turn, commits, prs, onShow, onRead, onOpenPr, onRead
     : [{ empty: "No pull requests" }];
   const scoped = (to: ChangesScope) => ({ checked: scope === to, ...entry(to, () => onRead(to), () => onShow(to)) });
   return [
-    { label: "Uncommitted", ...scoped("uncommitted") },
     { label: "All changes", ...scoped("all") },
+    { label: "Uncommitted", ...scoped("uncommitted") },
     { label: "This turn", ...(turn ? scoped(turn) : { disabled: true, run: () => {} }) },
     "separator",
     { heading: "Pull requests" },

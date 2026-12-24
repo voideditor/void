@@ -603,13 +603,11 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await page.locator(".side-tabs .side-tab", { hasText: "Changes" }).locator(".side-tab-main").click();
   await until(async () => (await shownSideTab()) === "Changes");
   check(
-    JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR 7", "CI"]) && (await shownSideTab()) === "Changes" && (await page.locator('.side-body .review-bar button[aria-label="Changes shown"] .pill-label').innerText()) === "Uncommitted",
-    "clicking a tab shows it: Changes again, what's changed since the latest commit shown",
+    JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR 7", "CI"]) && (await shownSideTab()) === "Changes" && (await page.locator('.side-body .review-bar button[aria-label="Changes shown"] .pill-label').innerText()) === "All changes",
+    "clicking a tab shows it: Changes again, all of the branch's since it was made shown",
     await sideTabs(),
   );
-  // Changes' lines take no comment: pointed at, no + (Add a comment). All changes, the branch's (none's uncommitted).
-  await page.locator('.side .review-bar button[aria-label="Changes shown"]').click();
-  await page.locator(".menu .menu-item", { hasText: "All changes" }).click();
+  // Changes' lines take no comment: pointed at, no + (Add a comment). All changes, the branch's (none's uncommitted), shown.
   const changedLine = page.locator(".side .review .changes tr.diff-line").first();
   await changedLine.locator("td.diff-code").hover();
   check(

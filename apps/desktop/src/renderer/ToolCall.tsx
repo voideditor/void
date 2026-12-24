@@ -205,7 +205,8 @@ const TOOLS: [string, Describe][] = [
   ["browser_console", () => step(ScrollText, "Read", "the browser console")],
   ["read_lints", () => step(ScrollText, "Check", "for errors")],
   ["list_chats", chatsListed],
-  ["list_memories", () => step(BookOpen, "List", "project memories")],
+  ["list_memories", (i) => (str(i.query) ? step(BookOpen, "Look for", `project memories about ${clip(str(i.query))}`, `project memories about ${str(i.query)}`) : step(BookOpen, "Read", "project memories"))],
+  // An earlier version's, one at a time.
   ["read_memory", () => step(BookOpen, "Read", "a project memory")],
   ["create_memory", (i) => step(BookOpen, "Write", `a project memory: ${clip(str(i.name))}`, `a project memory: ${str(i.name)}`)],
   ["update_memory", () => step(BookOpen, "Update", "a project memory")],

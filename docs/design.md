@@ -1834,9 +1834,13 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Each key on a team project indicates Local or Shared. Eligible keys have a scope picker and confirmation naming
   the team. Everyone on that team can use and copy a shared key. Any current member can change or revoke it. Shared variables stay with the team when someone leaves.
   Local keys take priority when names match. Removing a key cannot recall earlier copies or stop running commands.
-  **Memories** has one button, **View memories**, at the right. Agents write memories as they work (`create_memory`,
-  `update_memory`, `delete_memory`), not when the task is marked Done. The chat shows `Write a project memory: <name>`,
-  `Update a project memory` or `Delete a project memory`.
+  **Memories** has one button, **View memories**, at the right. Agents write few (the user's call, Dec 24: "the create memory
+  tool is too aggressive"): what the user asks them to remember, how they want work done, and what about working in the
+  project cost them real time. What a feature does, how code works and which tests are flaky go here or beside the code.
+  They write one as they work (`create_memory`, `update_memory`, `delete_memory`), not when the task is marked Done, and
+  read them with `list_memories`, whole and by words in them; their prompt lists the latest by name. The chat shows
+  `Write a project memory: <name>`, `Update a project memory`, `Delete a project memory`, `Read project memories` or
+  `Look for project memories about <words>`.
   For a local project (Sharing), **Only you** follows the row's name. The button opens this computer's folder of
   memories, one file each and a README. For No project or a team project out of reach (another team shown, signed out),
   the button stays visible and disabled.

@@ -4,7 +4,7 @@ import { isToolUIPart, type UIMessage } from "ai";
 import type { ReactNode } from "react";
 import type { WorkItem } from "../shared/types";
 import { api } from "./api";
-import { useChatScroll } from "./chatScroll";
+import { InitialChatTop, useChatScroll } from "./chatScroll";
 import { CommandTerminal } from "./CommandTerminal";
 import { useShown } from "./kept";
 import { ActivityDot, IconIn, InterruptedIcon } from "./stateIcons";
@@ -13,6 +13,7 @@ import { ChatPane, MessageList } from "./ThreadView";
 import { Tip } from "./Tip";
 
 type OpenFile = (file: string, line: number | null) => void;
+const AT_TOP = { top: 0 };
 
 /**
  * A run's page in the side column's Background tab (docs/design.md, A run): a background agent's or a review's, only to read, as a
@@ -26,7 +27,7 @@ export function RunView({ head, cwd, onOpenFile, loading, fromTop = false, child
     <div className="thread run-view">
       <ChatPane scroll={scroll} worktree={cwd} onOpenFile={onOpenFile}>
         {head !== undefined && <div className="run-head">{head}</div>}
-        {children}
+        <InitialChatTop.Provider value={fromTop ? AT_TOP : undefined}>{children}</InitialChatTop.Provider>
       </ChatPane>
       {loading && (
         <div className="page-loading" role="status" aria-label="Reading it">

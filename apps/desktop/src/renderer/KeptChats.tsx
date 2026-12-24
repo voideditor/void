@@ -1,7 +1,7 @@
 import { LoaderCircle } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { KeptViews, useKept } from "./kept";
-import { InitialChatTop, readingTop, type ChatPosition } from "./chatScroll";
+import { InitialChatTop, messageAt, readingTop, type ChatPosition } from "./chatScroll";
 import { typingName } from "./NameInput";
 import { keepHeights, scrollQuietly } from "./scroll";
 
@@ -75,7 +75,7 @@ export function ChatPlace({ chats: { boxes, tops }, id, focus = true }: { chats:
         const { scrollTop: top, scrollHeight: height, clientHeight } = scroll;
         const end = height - clientHeight - top <= 1;
         const idleEnd = end && !scroll.closest("[data-replying]");
-        tops.set(id, { top, end, ...(idleEnd && { rows: scroll.querySelector(".messages-inner")?.childElementCount }) });
+        tops.set(id, { top, end, at: messageAt(scroll), ...(idleEnd && { rows: scroll.querySelector(".messages-inner")?.childElementCount }) });
       }
       keepHeights(box);
     };

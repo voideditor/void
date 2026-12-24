@@ -41,7 +41,7 @@ export const agentTabValue = (key: string) => `agent:${key}`;
  * A PR review's verdict (Running, a bot's Runs): a magnifier, checked once it passed the commit, crossed once it failed it,
  * slashed once it's canceled (a newer commit came); while it reviews, the at-work dot a session's row has, in an icon's room
  * (the user's call, Dec 22: "can we use the same pulsing loader for in-progress items that we use in the left sidebar").
- * Its place (IconIn) says which, and its words: where its row stays as it ends (a bot's Runs), the dot fades out over it.
+ * Its place (IconIn) says which, and its words: where its row stays as it ends (a bot's Runs), its verdict in the dot's place at once.
  */
 const VERDICTS: Record<Exclude<Review["state"], "running">, [LucideIcon, string?]> = { none: [Search], passed: [SearchCheck, "Passed"], failed: [SearchX, "Failed"], canceled: [SearchSlash, "Canceled"] };
 export function reviewerIcon(review: Review | undefined) {

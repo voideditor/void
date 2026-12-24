@@ -664,7 +664,7 @@ and it becomes too invisible"; from Dec 22, to a quarter every 3s: "the pulse an
 be less prominent color, and pulse should be slow ... and more visible"; till then silver flowing through a hue shift, a faint
 glow breathing). Every dot at work breathes in step across boards and the sidebar, a dot's first
 frame too. For reduced motion it stays still and full. Asking you, `--dot-asking` (it wins over at work); done since you
-last looked, `--dot-new`; none once you've seen it. One changing crossfades in its place (State icon).
+last looked, `--dot-new`; none once you've seen it. One changing changes at once, nothing fading (State icon).
 Every session shows its dot alone, never a status's icon (the user's call, Dec 21: "completely remove priority and in
 progress/etc selector"); Repeats' shows its icon, the dot over it only while it's for you, asking you or new to you, not at
 work (the user's call, Dec 20: "repeats should be able to have a status (read/unread, orange) which showsup in middle as a
@@ -780,7 +780,8 @@ fully haligned with the tag buton"), as a menu from a row's start is lined up wi
 
 The group picker is no list (Dec 23: "not be a dropdown row-like menu"; no search, no New, nothing to delete): every look at
 once, in two rows, the blank tag (none: the user's call, Dec 23, "blank tag sohuld be the 0th option yeah? no none butotn") and
-the tags, then the status symbols, each an icon button (24, its look 14), the one picked by its background, no tooltip (the
+the tags, then the status symbols a look in, under the tags, the blank tag alone in its column (Dec 23: "can we try making 2nd
+row of tags being shifted right 1 tag"), each an icon button (24, its look 14), the one picked by its background, no tooltip (the
 user's call, Dec 23: "the tooltips o the tag picker are super buggy ... no tooltip k?"); under them, the picked one's title,
 one field simply there all the while (no mode to start typing in), `--hover` behind it while it's pointed at and not typed in
 (Dec 23: "on hover the name of the tag shoud have bg effect"). A look clicked is picked at once (its group made, its first
@@ -809,15 +810,11 @@ shouldnt have a dot in it"), in `--muted`, there too. A question, approval or pl
 completed task the user has yet to see shows `--unread`. The slot stays empty once the user has seen it. Teammates' sessions
 show only working and waiting states. Bots use their robot icon, where a session's group's tag is.
 
-A state's icon never pops in or out where it's seen (the user's call, Dec 22: "the state icons (like the blue dot indicating
-unread etc) dont abruptly appear/disappear, but transition cleanly"): a row's dot or triangle, the dot over Repeats'
-arrows, a chat tab's, a background run's, a review's (its verdict coming in on its bot's Runs, where its row stays),
-changing, crossfades in its place over 250ms (`--name-fade`), as a name does
-(`IconIn`): the new fades in over the old, the two adding up to one where they overlap, never dimmer midway. The old is
-drawn alone (its place's `::before`, as a line's old words are), so nothing reads it, a check or a screen reader, as what's
-there now; only a dot (a run's at work too) and the triangle fade out (a spinner or Repeats' arrows leaving go at once). A tab's
-room for its icon (the dot or triangle and the 6 after it) glides open and shut with it, so its words slide, never jump.
-Drawn fresh (a row first shown), in a view kept out of sight, or with reduced motion: at once.
+A state's icon changes at once where it's seen, nothing fading (the user's call, Dec 23: "the fadein and out effect of the
+status dot things is stupid it should immediately appear eg if i click mark as read, blue dot should immeidately appear"; a
+250ms crossfade from Dec 22): a row's dot or triangle, the dot over Repeats' arrows, a chat tab's, a background run's, a
+review's (its verdict coming in on its bot's Runs, where its row stays) (`IconIn`): the new one's there the frame it's so, the
+old gone. A tab's room for its icon (the dot or triangle and the 6 after it) opens and shuts with it, at once too.
 
 ### Facepile — `.facepile`
 

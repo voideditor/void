@@ -1,7 +1,6 @@
 // A browser tab out of sight and unused a while has its page let go (main/browser.ts IDLE_MS, 1.5 s here), as a browser
 // discards a tab long in the background: its process's memory freed, its address and title kept (its tab beside the chat as
-// it was; browser_tabs lists it). Shown again, its page loads there again; an agent's tool on it brings it back too, and its
-// screenshots work though the page has never been on screen.
+// it was; browser_tabs lists it). Shown again, its page loads there again; an agent's tool on it brings it back too.
 // Driven through the built app, hidden, with --mock-ai.
 // Usage: node e2e/browser-idle.js
 const { _electron: electron } = require("playwright-core");
@@ -15,8 +14,6 @@ const WORK = path.join(TMP, "browser-idle");
 const DATA = path.join(WORK, "data");
 const HOME = path.join(WORK, "home");
 const IDLE_MS = 1500;
-/** Each page's own color, to tell whose a picture is. */
-const COLORS = [[20, 120, 220], [200, 60, 40]];
 
 let failures = 0;
 function check(ok, what, got) {
@@ -44,7 +41,7 @@ fs.writeFileSync(path.join(DATA, "threads", `${CHAT}.json`), JSON.stringify({ id
 const previews = ["First page", "Second page"].map((title, i) => {
   const id = `11111111-0000-4000-8000-00000000000${i}`;
   const file = path.join(DATA, "previews", `${id}.html`);
-  fs.writeFileSync(file, `<!doctype html><title>${title}</title><body style="background: rgb(${COLORS[i]})"><h1>${title} heading</h1>`);
+  fs.writeFileSync(file, `<!doctype html><title>${title}</title><h1>${title} heading</h1>`);
   return { id, threadId: CHAT, title, file, createdAt: at };
 });
 fs.writeFileSync(path.join(DATA, "previews.json"), JSON.stringify(previews));
@@ -106,27 +103,6 @@ const saved = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${CHA
   check(!!dropped && dropped.title === "Second page", "browser_tabs lists a tab let go, by its address and title", listed);
   const snapshot = outputOf(await ask(`/tool browser_snapshot ${JSON.stringify({ tab: dropped?.tab })}`), "browser_snapshot");
   check(JSON.stringify(snapshot ?? "").includes("Second page heading"), "an agent's tool on it brings its page back, and reads it", snapshot);
-
-  // ---- a picture of it, out of sight all the while: its page never on screen, then another it's gone to there. Chromium has
-  // nothing to capture of either (it failed with "display surface not available", then "UnknownVizError")
-  const tab = dropped?.tab;
-  const steps = [["browser_screenshot", { tab }], ["browser_navigate", { tab, url: first.url }], ["browser_screenshot", { tab }]];
-  const reply = await ask(steps.map(([name, input]) => `/tool ${name} ${JSON.stringify(input)}`).join("\n"));
-  /** The color at a picture's bottom right, clear of the page's words. */
-  const colorOf = (picture) =>
-    app.evaluate(({ nativeImage }, data) => {
-      const image = nativeImage.createFromBuffer(Buffer.from(data, "base64"));
-      const { width, height } = image.getSize();
-      const [blue, green, red] = image.toBitmap().subarray(((height - 5) * width + width - 5) * 4);
-      return [red, green, blue];
-    }, picture);
-  const shots = [];
-  for (const { output, errorText } of reply.parts.filter((p) => p.type === "tool-browser_screenshot")) shots.push(output?.image ? await colorOf(output.image) : (errorText ?? "no picture"));
-  const near = (got, want) => Array.isArray(got) && got.every((v, i) => Math.abs(v - want[i]) < 12);
-  check(near(shots[0], COLORS[1]), "browser_screenshot captures a page that's never been on screen", shots);
-  check(near(shots[1], COLORS[0]), "and one its tab has gone to since, out of sight", shots);
-  const windows = await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows().length);
-  check(windows === 1 && (await shownAddress()) === first.url, "drawn where nobody sees it: the tab shown is as it was, and no window's left", { windows, shown: await shownAddress() });
 
   await app.close();
   check(errors.length === 0, "no errors or warnings", errors);

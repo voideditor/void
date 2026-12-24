@@ -70,7 +70,8 @@ const welcomeFor = async (setup: SetupState): Promise<Welcome> => ({ screen: (aw
  * What the window shows, read before it's drawn: getting started, while it's needed; else the app's state, once it's known
  * whose (main/boardKnown.ts), however long that takes; the GitHub account, its projects' git status and other agents' chats,
  * and the models (the task box's pickers), each until it's read or fails, for 4s at most; and what's in the input boxes, not
- * sent (composerDrafts.ts), till it's read, never left out. So the window shows with them, nothing popping in after.
+ * sent (composerDrafts.ts), till it's read, never left out. So the window shows with them, nothing popping in after. A null
+ * answer is nothing: the checks that load the page alone (e2e/tool-lines.js) give one to any call they don't know.
  */
 async function readFirst(): Promise<Welcome | null> {
   const setup = await api.setup();

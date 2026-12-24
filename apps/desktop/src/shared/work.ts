@@ -23,7 +23,7 @@ export interface WorkItem {
   exitCode: number | null;
   /** Stopped (stop_background, interrupt_agent, or the user's Stop), not ended by itself. */
   stopped: boolean;
-  /** Void closed during the agent's turn. */
+  /** Void closed during the agent's turn, or the connection was lost and it goes on once that's back. */
   interrupted?: boolean;
 }
 

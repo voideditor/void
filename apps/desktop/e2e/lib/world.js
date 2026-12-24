@@ -144,8 +144,13 @@ function seed(name) {
   thread("done", { worktreePath: SETUP, worktreeLabel: "setup", title: "Set up the repo", doneAt: at + 1000, createdAt: at - 1000, messages: conversation("Setup", 1) });
   thread("blog", { projectId: "p-blog", title: "Draft the launch post", messages: conversation("The post", 1) });
   thread("loose", { projectId: null, title: "Plan the launch", messages: conversation("The launch", 1) });
-  // A chat closed: Settings' Closed chats, the board's Archived.
+  // An archived session, and for the Settings sweep both kinds of sidebar item closed on their own.
   thread("closed", { title: "An old idea", archivedAt: at + 2000, messages: conversation("The old idea", 1) });
+  if (name === "jitter-settings") {
+    const place = { worktreePath: CHECKOUT, worktreeLabel: "checkout-flow" };
+    thread("closedSide", { ...place, role: "side", sideOf: ids.checkout, title: "Receipt copy", archivedAt: at + 4000 });
+    thread("closedHelper", { ...place, role: "background", parentId: ids.checkout, title: "Check receipt totals", archivedAt: at + 3000 });
+  }
 
   // The checkout's Claude Code chat, in its Past chats.
   const key = CHECKOUT.replace(/[^a-zA-Z0-9]/g, "-");
@@ -261,7 +266,8 @@ async function launch(world, { width = 1280, height = 800, registryUrl = null, e
   await app.evaluate(({ ipcMain, shell, dialog, clipboard }, stubs) => {
     for (const method of stubs) {
       ipcMain.removeHandler(method);
-      ipcMain.handle(method, async () => null);
+      // A check for updates stays out, as a real one does a while: answered at once, its Checking… shows for a frame or none.
+      ipcMain.handle(method, () => (method === "checkForUpdate" ? new Promise(() => {}) : null));
     }
     shell.openExternal = async () => {};
     shell.openPath = async () => "";

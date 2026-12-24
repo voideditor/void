@@ -4,10 +4,11 @@ import path from "node:path";
 import { PROVIDER_WANTED } from "../shared/settingsWords";
 import type { AiSettings, ConnectMethod, Effort, Message, ModelOption, OutsideUse, Thread } from "../shared/types";
 import { settingsOf } from "../shared/chatSettings";
+import { awaitsReply } from "../shared/messages";
 import { NAMING } from "../shared/internalPrompts";
 import { BOT_NAMING, modelChoices, systemPrompt, type ToolContext } from "./agent";
 import { releaseAttachments } from "./agent/attachments";
-import { apiChunks, historyOf, howItEnded, nativeTools, NO_NATIVE, type Produced } from "./agent/loop";
+import { apiChunks, historyOf, howItEnded, nativeTools, noReply, NO_NATIVE, type Produced } from "./agent/loop";
 import { promptContext } from "./agent/promptContext";
 import { teamPrompt } from "./agent/team";
 import { providerOf, track, trackReply } from "./analytics";
@@ -17,6 +18,7 @@ import { CliAgents } from "./cli-agents";
 import { agentAnswer, agentChunks, agentOnly } from "./cli-agents/reply";
 import { messageOf, type Levels } from "./cli-agents/types";
 import { compactNow } from "./compaction";
+import { cutByConnection, noteOnline } from "./connection";
 import { EnvVars } from "./envVars";
 import { compactWhenIdle, notIdle, type IdleChats } from "./idle";
 import { appWindow, emit, type Handlers } from "./ipc";
@@ -26,7 +28,7 @@ import { pluginHandlers, pluginTools } from "./plugins";
 import { PluginStore } from "./plugins/store";
 import { clearProjectKeys, keyHandlers, projectKeys } from "./projectKeys";
 import { Providers, type ProviderModel } from "./providers";
-import { askedOn, askPage, asking, checkPrompt, endedAsStopped, endedByStop, failed, going, isClosing, modelAsked, NotItsModel, onItsModel, outcomeOf, readReply, replies, saveStop, stopGoing, type Going, type ReplyOutcome } from "./replies";
+import { askedOn, askPage, asking, checkPrompt, endedAsStopped, endedByStop, forward, going, isClosing, modelAsked, NotItsModel, onItsModel, outcomeOf, readReply, replies, saveEnd, saveStop, stopGoing, wasCut, type Going, type ReplyOutcome } from "./replies";
 import { ReplyDraft } from "./replyDrafts";
 import { mockModel } from "./providers/mock";
 import { answerRequest, ask, requestApproval, requestLabel } from "./requests";
@@ -52,7 +54,7 @@ function app() {
 export function onReplyEnded(listener: (threadId: string, outcome: ReplyOutcome) => void): void {
   ended = listener;
 }
-export { isBusy, isGoing, liveReply, replyFailed, replyingThreads, replyStarts, stoppingThreads, type ReplyOutcome } from "./replies";
+export { isBusy, isGoing, liveReply, replyingThreads, replyStarts, stoppingThreads, type ReplyOutcome } from "./replies";
 
 /** A model ID a chat can keep; whether it's offered is up to its provider, so a reply checks, and falls back to the default. */
 export const isModel = (id: unknown): id is string => typeof id === "string" && id.length > 0 && id.length < 300;
@@ -102,7 +104,7 @@ const afterPendingWrites = () => serialized(() => Promise.resolve());
  * answer get one follow-up unless the user stopped the reply. None in an archived chat.
  */
 async function settle(threadId: string, reply: Going, from: number): Promise<void> {
-  if (reply.stopped && !reply.keepSteers) await saveStop(app().store, threadId).catch((err: unknown) => console.error("Couldn't save Stop:", err));
+  await saveEnd(app().store, threadId, reply);
   await afterPendingWrites();
   // Interrupted for the send-now queue: it goes, the later one waits for the next turn's end.
   const steered = !reply.keepSteers && ((await takeSteers(threadId, undefined, reply.interrupted ? "interrupted" : "all")).length > 0 || reply.undelivered);
@@ -129,6 +131,9 @@ export async function aiSettings(): Promise<AiSettings> {
   return { providers, models, ...latest, ...own };
 }
 const settings = aiSettings;
+
+/** Its agent looked for again, now, for a chat whose model isn't there (backOnline.ts). */
+export const lookAgainFor = (model: string): Promise<unknown> => app().providers.lookAgain(model.split("/", 1)[0] ?? "");
 
 /** The chat's own settings (shared/chatSettings.ts): its model, how hard it thinks, and whether it's fast. */
 async function modelFor(thread: Thread) {
@@ -237,20 +242,20 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
     stopReply: interrupt,
     compactChat,
     ownSystemPrompt: async () =>
-      systemPrompt({ cwd: "<worktree>", worktreeLabel: "<branch>", instructions: null, review: null, team: teamPrompt("<project>") }),
+      systemPrompt({ cwd: "<worktree>", worktreeLabel: "<branch>", project: "<project>", instructions: null, review: null, team: teamPrompt("<project>") }),
   } satisfies Partial<Handlers>;
 }
 
 /** The page can still answer a request sent just before the worktree was archived. */
-async function threadForReply(id: string, cut: string | undefined): Promise<Thread | null> {
+async function threadForReply(id: string): Promise<Thread | null> {
   await afterPendingWrites();
   const thread = await app().store.need(id);
   if (thread.archivedAt || (await app().store.worktreeArchived(thread.worktreePath))) return null;
-  // A user's message, a retry going on from a partial reply, or Resume after reaching the step limit.
-  const last = thread.messages.at(-1);
-  if (last?.role !== "user" && last?.id !== cut && !last?.ranOut) throw new Error("There's no message to reply to.");
-  if (thread.stopped) await update(id, (t) => {
+  // A message to it, a reply that failed partway, or Resume after reaching the step limit.
+  if (!awaitsReply(thread) && !thread.messages.at(-1)?.ranOut) throw new Error("There's no message to reply to.");
+  if (thread.stopped || thread.failed) await update(id, (t) => {
     delete t.stopped;
+    delete t.failed;
   });
   return thread;
 }
@@ -268,11 +273,9 @@ export async function reply(id: string, requested = false, model?: string): Prom
   const own = model ?? modelAsked(id);
   const entry: Going = { state: "going", controller: new AbortController(), since: null, take: () => takeSteers(id), undelivered: false, message: null, stopped: false, keepSteers: false, ...(own && { model: own }) };
   replies.set(id, entry);
-  const cut = failed.get(id) ?? undefined;
-  failed.delete(id);
-  let retry: string | null = null;
+  noteOnline();
   try {
-    const thread = await threadForReply(id, cut);
+    const thread = await threadForReply(id);
     checkPrompt(entry);
     if (!thread) {
       replies.delete(id);
@@ -280,9 +283,6 @@ export async function reply(id: string, requested = false, model?: string): Prom
       app().onChange();
       return;
     }
-    // An empty failed continuation must not lose the partial answer that Retry resumes.
-    const last = thread.messages.at(-1);
-    if (last?.role === "assistant" && last.id === cut) retry = last.id;
     const draft = (entry.draft = new ReplyDraft(app().store, thread));
     entry.take = inputsAfter(thread);
     // Its files as they are kept as it's prepared, before its agent can change them (its edits count from them).
@@ -291,21 +291,24 @@ export async function reply(id: string, requested = false, model?: string): Prom
     entry.since = Date.now();
     app().onChange();
     // It stays replying till settle knows whether another reply follows (asked for there), and only then is it told.
-    void run({ ...prepared, start: beginTurn(thread, from) }, draft, retry).finally(() => {
+    void run({ ...prepared, start: beginTurn(thread, from) }, draft).finally(() => {
       if (isClosing()) return;
       entry.over = true;
       void settle(id, entry, thread.messages.length).finally(() => {
         app().onChange();
-        ended(id, outcomeOf(id, entry));
+        ended(id, outcomeOf(entry));
       });
     });
   } catch (err) {
-    await startFailed(id, entry, retry, err);
+    await startFailed(id, entry, err);
   }
 }
 
-/** A reply that couldn't start. One that was to go on by itself on a model that's gone (NotItsModel): none, no failure shown, the chat Interrupted again. */
-async function startFailed(id: string, entry: Going, retry: string | null, err: unknown): Promise<void> {
+/**
+ * A reply that couldn't start: its chat says why, as one that failed later does; thrown, where there was nothing to reply to. One
+ * that was to go on by itself on a model that's gone (NotItsModel): none, no failure said, the chat Interrupted again.
+ */
+async function startFailed(id: string, entry: Going, err: unknown): Promise<void> {
   if (isClosing()) return;
   if (err instanceof NotItsModel) {
     await entry.draft?.discard();
@@ -314,19 +317,23 @@ async function startFailed(id: string, entry: Going, retry: string | null, err: 
     emit("ai:chunk", id, null);
     return app().onChange();
   }
-  await abandon(id, entry, retry);
+  await abandon(entry, err);
+  const said = !!entry.draft && wasCut(entry);
+  if (said) await saveEnd(app().store, id, entry);
   replies.delete(id);
   if (entry.withdrawn) return emit("ai:chunk", id, null);
   // A new request received during failed startup still gets its own attempt.
   void afterPendingWrites().then(() => sendSteers(id));
   app().onChange();
-  throw err;
+  if (!said) throw err;
+  emit("ai:chunk", id, null);
+  ended(id, "error");
 }
 
-/** Keep real failures retryable. A prompt returned to the composer leaves no failed reply or recovery draft; a Stop, no failure. */
-async function abandon(id: string, entry: Going, retry: string | null) {
+/** A prompt returned to the composer leaves no failed reply or recovery draft; a Stop, no failure. */
+async function abandon(entry: Going, err: unknown) {
   if (!entry.message || entry.withdrawn) await entry.draft?.discard();
-  if (!entry.withdrawn && !endedByStop(entry)) failed.set(id, retry);
+  if (!entry.withdrawn && !endedByStop(entry)) entry.failure = messageOf(err);
 }
 
 /** A project's environment variables, which its agents' commands get: a preview's server's too, started again from its link. */
@@ -429,38 +436,23 @@ async function compactChat(id: string): Promise<Message> {
   const system = systemPrompt(await promptContext(app().store, thread, { model: option.id }));
   const data = await compactNow({ model: await languageModel(option, effort, fast), system, history: historyOf(thread), window: await app().providers.windowOf(option) });
   const message: Message = { id: randomUUID(), role: "assistant", text: "", parts: [{ type: "data-compaction", id: randomUUID(), data }], createdAt: Date.now() };
-  if (!(await update(id, (t) => void t.messages.push(message)))) throw new Error("Chat not found.");
+  const added = await update(id, (t) => {
+    t.messages.push(message);
+    // Nothing to go on from any more.
+    delete t.failed;
+  });
+  if (!added) throw new Error("Chat not found.");
   app().onChange();
   return message;
-}
-
-/** Forward chunks and record how the turn ended. A thrown stream still has a partial reply to save. */
-async function forward(chunks: Produced["chunks"], send: (chunk: UIMessageChunk) => void) {
-  const seen = new Set<string>();
-  let steps = 0;
-  let finishReason: string | undefined;
-  try {
-    for await (const chunk of chunks) {
-      seen.add(chunk.type);
-      if (chunk.type === "start-step") steps++;
-      if (chunk.type === "finish") finishReason = chunk.finishReason;
-      send(chunk);
-    }
-  } catch (err) {
-    seen.add("error");
-    send({ type: "error", errorText: messageOf(err) });
-  }
-  return { seen, steps, finishReason };
 }
 
 /**
  * Stream to the page and a recoverable draft. Only the final save changes the conversation, with what its turn changed in its
  * worktree (turnEdits.ts).
  */
-async function run({ thread, option, ctx, entry, produce, start }: Turn & { start: TurnStart | null }, draft: ReplyDraft, retry: string | null): Promise<void> {
+async function run({ thread, option, ctx, entry, produce, start }: Turn & { start: TurnStart | null }, draft: ReplyDraft): Promise<void> {
   const send = (chunk: UIMessageChunk | null) => {
-    // A Stop's abort is no failure, however early it lands (its agent still starting): never shown as one.
-    if ((!entry.withdrawn || !chunk) && !(chunk?.type === "error" && endedByStop(entry))) emit("ai:chunk", thread.id, chunk);
+    if (!entry.withdrawn || !chunk) emit("ai:chunk", thread.id, chunk);
   };
   const began = Date.now();
   let steps = 0;
@@ -471,7 +463,7 @@ async function run({ thread, option, ctx, entry, produce, start }: Turn & { star
     // One slow to connect is left out of this reply.
     plugins = await pluginTools(approval(ctx, entry, true), ctx.signal);
     checkPrompt(entry);
-    ctx.plugins = plugins.tools;
+    [ctx.plugins, ctx.lookups] = [plugins.tools, plugins.lookups];
     const { chunks, resumed, usage, carry, idle, tokens: count } = await produce();
     tokens = count;
     // Stopped, the calls it had going end with it, saying so (each tool's own work stopped by `ctx.signal`: agent/index.ts).
@@ -482,30 +474,30 @@ async function run({ thread, option, ctx, entry, produce, start }: Turn & { star
         draft.update(message, resumed !== undefined);
       }
     })().catch(() => {});
-    const { seen, finishReason, steps: taken } = await forward(toPage, send);
+    const { seen, finishReason, steps: taken, failure } = await forward(toPage, send);
     steps = taken;
     await reading;
     if (isClosing()) return;
     checkPrompt(entry);
-    const erred = seen.has("error") && !endedByStop(entry);
+    // A Stop's abort is no failure, however early it lands (its agent still starting).
+    if (!endedByStop(entry)) entry.failure = failure;
     const { finished, ranOut } = howItEnded(seen, finishReason, steps);
     const kept = await draft.finish({ finished, ranOut, usage: usage?.(), ...(await endTurn(start, seen)) });
-    if (!kept || erred) failed.set(thread.id, kept ?? retry);
+    if (!kept) entry.failure ??= noReply(thread, entry.stopped, finishReason);
+    entry.offline = await cutByConnection(option.id, entry);
     // Its chat's summary begun for the next reply, near its window, before the page hears it's ended (and may send another);
     // and, if it's left idle, its compaction.
-    if (!erred) {
+    if (!wasCut(entry)) {
       await carry?.().catch(() => {});
       compactWhenIdle(idleChats, thread.id, kept, idle);
     }
-    if (!kept && finishReason === "content-filter") send({ type: "error", errorText: "The model declined to answer." });
   } catch (err) {
     if (isClosing()) return;
-    await abandon(thread.id, entry, retry);
-    send({ type: "error", errorText: messageOf(err) });
+    await abandon(entry, err);
   } finally {
     plugins?.release();
     await releaseAttachments(ctx).catch((err: unknown) => console.error("Couldn’t remove temporary attachments", err));
     send(null);
-    trackReply(option, { outcome: outcomeOf(thread.id, entry), steps, began, used: tokens?.() });
+    trackReply(option, { outcome: outcomeOf(entry), steps, began, used: tokens?.() });
   }
 }

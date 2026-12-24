@@ -1,4 +1,4 @@
-import { session, WebContentsView, type BrowserWindow, type Rectangle, type WebContents } from "electron";
+import { BaseWindow, session, WebContentsView, type BrowserWindow, type NativeImage, type Rectangle, type WebContents } from "electron";
 import { once } from "node:events";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -171,14 +171,82 @@ function used(tab: Tab): void {
   if (tab.idleSince !== null) tab.idleSince = Date.now();
 }
 
-/** Shown where its tab's box is, its page back if it was let go; or hidden, idle from now, if it wasn't already. */
+/**
+ * Shown where its tab's box is, its page back if it was let go; or hidden, idle from now, if it wasn't already. One being drawn
+ * out of sight (drawUnseen) is placed as it's put back.
+ */
 function place(tab: Tab): void {
+  if (drawing.has(tab.id)) return;
   const visible = shown?.id === tab.id;
   if (visible) restore(tab);
   if (tab.dropped) return;
   if (visible && shown) tab.view.setBounds(shown.bounds);
   if (tab.view.getVisible() !== visible) tab.view.setVisible(visible);
   tab.idleSince = visible ? null : (tab.idleSince ?? Date.now());
+}
+
+/** How long a page has to be drawn for a picture of it, out of sight; where it's shown; and between looks at whether it is. */
+const DRAWN_MS = 2000;
+const SHOWN_MS = 1000;
+const LOOK_MS = 20;
+/** How long one capture can take: never answered, its page still goes back where it was. */
+const CAPTURE_MS = 5000;
+/** The tabs being drawn out of sight: two pictures asked of one at once are the one. */
+const drawing = new Map<string, Promise<NativeImage | null>>();
+
+/** The tab's page as it's drawn, within `ms` (0: as it is now); null if it isn't, or if it's closed meanwhile. */
+async function drawnWithin(tab: Tab, ms: number): Promise<NativeImage | null> {
+  const end = Date.now() + ms;
+  while (tabs.get(tab.id) === tab && !tab.dropped) {
+    const image = await Promise.race([tab.view.webContents.capturePage().catch(() => null), sleep(CAPTURE_MS, null, { ref: false })]);
+    if (image && !image.isEmpty()) return image;
+    if (Date.now() >= end) break;
+    await sleep(LOOK_MS);
+  }
+  return null;
+}
+
+/** Its page drawn in a window of its own that's never shown, on the same screen as the app's (its pixels the same), then put back. */
+async function drawUnseen(tab: Tab): Promise<NativeImage | null> {
+  const { view } = tab;
+  const home = theWindow();
+  const { width, height } = view.getBounds();
+  const { x, y } = home.getBounds();
+  // Not a BrowserWindow: the app's own is the first of those (ipc.ts appWindow).
+  const unseen = new BaseWindow({ show: false, frame: false, x, y, width, height });
+  try {
+    home.contentView.removeChildView(view);
+    unseen.contentView.addChildView(view);
+    view.setBounds({ x: 0, y: 0, width, height });
+    view.setVisible(true);
+    return await drawnWithin(tab, DRAWN_MS);
+  } finally {
+    drawing.delete(tab.id);
+    unseen.contentView.removeChildView(view);
+    // Closed or let go meanwhile, it stays gone; shown meanwhile, it shows now.
+    if (tabs.get(tab.id) === tab && tab.view === view && !tab.dropped) {
+      home.contentView.addChildView(view);
+      place(tab);
+    }
+    unseen.destroy();
+  }
+}
+
+/**
+ * A picture of a tab's page, for its agent. Chromium has one only of a page that's been on screen: one opened out of sight
+ * (beside a chat that isn't the one shown), or gone to since in a tab that is, has nothing to capture ("Current display surface
+ * not available for capture", "UnknownVizError"), and half the agents' screenshots failed so (Dec 24: 153 of 310). It's drawn
+ * once where nobody sees it, then.
+ */
+export async function capture(tab: Tab): Promise<NativeImage> {
+  let image = await drawnWithin(tab, tab.view.getVisible() ? SHOWN_MS : 0);
+  if (!image && tabs.get(tab.id) === tab) {
+    const drawn = drawing.get(tab.id) ?? drawUnseen(tab);
+    drawing.set(tab.id, drawn);
+    image = await drawn;
+  }
+  if (!image) throw new Error("The page hasn't drawn anything yet. Try again in a moment, or read it with browser_snapshot.");
+  return image;
 }
 
 let sweeping: NodeJS.Timeout | null = null;

@@ -6,9 +6,11 @@
 // folder open, a file scrolled, another opened, then the first's tab again; an edit undone after another file's tab and back
 // (its editor kept). The Background tab: Past unfolded, a run's page opened and Back, another tab and back. Both halves of a
 // split column, with a slow CI read finishing behind another tab. A bot's page: Runs with a run's Transcript open,
-// Instructions and back, the board and back (its row again): on Runs, the Transcript open.
+// Instructions and back, the board and back (its row again): on Runs, the Transcript open. A long chat left partway up, more
+// chats shown since than are kept: at the same message.
 // Driven through the built app, hidden, --mock-ai, on lib/world.js's world (a stand-in gh).
 // Usage: node e2e/kept-tabs.js
+const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { seed, launch } = require("./lib/world");
@@ -26,6 +28,11 @@ const world = seed("kept-tabs");
 // Its pull request's files long enough to scroll: three, forty lines of each changed.
 const changed = (name) => `diff --git a/${name} b/${name}\n--- a/${name}\n+++ b/${name}\n@@ -1,40 +1,40 @@\n${Array.from({ length: 40 }, (_, i) => `-export const was${i} = ${i};\n+export const now${i} = ${i};`).join("\n")}\n`;
 fs.writeFileSync(path.join(world.WORK, "pr.diff"), ["src/cart.ts", "src/checkout.ts", "src/tax.ts"].map(changed).join(""));
+// A long chat, its replies a line to a screen tall.
+const said = (i) => Array.from({ length: [1, 9, 24][i % 3] }, (_, k) => `Line ${k} of reply ${i}, with some words in it to read.`).join("\n\n");
+const talk = randomUUID();
+const messages = Array.from({ length: 60 }, (_, i) => ({ id: randomUUID(), role: i % 2 ? "assistant" : "user", text: i % 2 ? said((i - 1) / 2) : `Question ${i / 2}?`, createdAt: 1000 + i }));
+fs.writeFileSync(path.join(world.DATA, "threads", `${talk}.json`), JSON.stringify({ id: talk, projectId: "p-shop", worktreePath: null, worktreeLabel: "", title: "Long talk", createdAt: 1000, updatedAt: 2000, readAt: Date.now(), messages }));
 
 async function run(page, app) {
   const shop = page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') });
@@ -277,6 +284,28 @@ async function run(page, app) {
   await back("its Instructions, then Runs again", botTab("Runs"), botPlace, botWas);
   await showBoard();
   await back("the board, then its row again", page.locator('.kanban .bot-row[data-bot="Code quality"]'), botPlace, botWas);
+
+  // ---- a chat left partway up, then more chats shown than are kept (KeptChats.tsx): drawn anew, at the message it was left at
+  await openTask("Long talk");
+  const chat = page.locator(".chat-place .messages:not([hidden])");
+  const chatPlace = () =>
+    chat.evaluate((el) => {
+      const { top } = el.getBoundingClientRect();
+      const first = [...el.querySelectorAll(".messages-inner > [data-message]")].find((m) => m.getBoundingClientRect().bottom > top);
+      return { kept: el.matches("[data-was]"), message: first.dataset.message, down: Math.round(first.getBoundingClientRect().top - top) };
+    });
+  const under = await chat.evaluate(async (el) => {
+    el.scrollTop = 1200;
+    // What's near there is laid out as it comes near.
+    for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+    return el.scrollHeight - el.clientHeight - el.scrollTop;
+  });
+  const chatWas = await chatPlace();
+  check(under > 1000, "a long chat partway up", { under, ...chatWas });
+  await chat.evaluate((el) => (el.dataset.was = ""));
+  for (const title of ["Fix totals", "Add a receipt page", "Write the docs", "Set up the repo", "Add the checkout flow"]) await openTask(title);
+  await showBoard();
+  await back("more chats shown since than are kept, then it again", page.locator('.kanban .task-row[data-title="Long talk"]'), chatPlace, chatWas);
 }
 
 (async () => {

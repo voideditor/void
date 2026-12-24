@@ -303,11 +303,31 @@
   gap: 6px;
 }
 
+.pr-choose-field {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
 .pr-choose-input {
   flex: 1;
   min-width: 0;
   height: var(--control-md);
   padding: 0 10px;
+}
+
+/* The one typed taking a moment to read: a spinner inside the field at its right, as a search's is, the words short of it. */
+.pr-choose-field > .spin {
+  position: absolute;
+  top: calc((var(--control-md) - 14px) / 2);
+  right: calc((var(--control-md) - 14px) / 2);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.pr-choose-field:has(> .spin) > .pr-choose-input {
+  padding-right: var(--control-md);
 }
 
 .pr-list {

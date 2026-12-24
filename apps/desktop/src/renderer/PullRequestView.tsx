@@ -8,6 +8,7 @@ import { api } from "./api";
 import { useConnectGitHub, useGitHub } from "./ConnectGitHub";
 import { EmptyState } from "./ui/EmptyState";
 import { useErrorPopup } from "./ui/ErrorPopups";
+import { useLate } from "./ui/useLate";
 import { FileDiff } from "./diff/FileDiff";
 import { spotsOf, type Notes } from "./diff/Lines";
 import { colorAhead, useKnown } from "./diff/read";
@@ -56,6 +57,7 @@ function ChoosePullRequest({ projectId, onChoose }: { projectId: string | null; 
   const choice = useReadChoice();
   const prefetch = (url: string) => void readPr(url, projectId).catch(() => {});
   const open = useMutation({ mutationFn: () => readWithFiles(ref, projectId) });
+  const reading = useLate(open.isPending);
   // A new choice supersedes both a typed lookup and a list pick, even if the first one finishes last.
   const cancel = () => {
     open.reset();
@@ -76,7 +78,10 @@ function ChoosePullRequest({ projectId, onChoose }: { projectId: string | null; 
           if (ref.trim() && !open.isPending) open.mutate(undefined, { onSuccess: choose });
         }}
       >
-        <input className="pr-choose-input" aria-label="Pull request" placeholder="PR number or URL" value={ref} spellCheck={false} autoFocus onChange={(e) => { cancel(); setRef(e.target.value); }} />
+        <div className="pr-choose-field">
+          <input className="pr-choose-input" aria-label="Pull request" placeholder="PR number or URL" value={ref} spellCheck={false} autoFocus onChange={(e) => { cancel(); setRef(e.target.value); }} />
+          {reading && <LoaderCircle size={14} className="spin" aria-label="Loading" />}
+        </div>
         <button type="submit" className="button" disabled={!ref.trim() || open.isPending}>Open</button>
       </form>
       {!!prs?.length && (

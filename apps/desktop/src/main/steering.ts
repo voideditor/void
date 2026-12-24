@@ -48,8 +48,8 @@ export function acceptTeammate(thread: Thread, { text, inboxId, sender, viaChat,
 export function acceptIncoming(thread: Thread, { text, ...by }: Pick<Steer, "text" | "id" | "inboxId" | "sender" | "viaChat">, reply?: Going): Incoming {
   const source = { ...by, createdAt: Date.now() };
   thread.updatedAt = source.createdAt;
-  // Another chat cannot undo Stop. Its message waits in the transcript for the next turn.
-  const paused = source.viaChat && (thread.stopped || reply?.stopped);
+  // Another chat cannot undo Stop. Its message waits in the transcript for the next turn, as it does for a lost connection's.
+  const paused = source.viaChat && (thread.stopped || thread.failed?.offline || reply?.stopped);
   // Let settlement drain any older user input. Saving a paused message mustn't suppress that follow-up.
   if (reply && (paused ? !!thread.steers?.length : !reply.over)) {
     thread.steers = [...(thread.steers ?? []), { ...source, text }];
@@ -177,8 +177,12 @@ export function unanswered(thread: Thread, from: number): boolean {
   return after.some((m) => m.role === "user" && (m.fromAgent || !m.app || appOutput(m)));
 }
 
-/** Stop leaves incoming chat messages for the next turn. A user steer or explicit follow-up still goes. */
+/**
+ * Stop leaves incoming chat messages for the next turn. A user steer or explicit follow-up still goes. With the connection lost,
+ * nothing does: the reply answers it all as it goes on (backOnline.ts).
+ */
 export function needsFollowUp(thread: Thread, reply: Going, from: number, steered: boolean): boolean {
+  if (reply.offline) return false;
   if (reply.more) return true;
   if (!reply.stopped) return steered || unanswered(thread, from);
   if (!steered) return false;

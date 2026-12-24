@@ -1,4 +1,5 @@
 import type { Label } from "../../shared/labels";
+import { lookup, sessionIdOf } from "../../shared/sessions";
 import type { ThreadHead } from "../../shared/types";
 import type { Store } from "../store";
 
@@ -15,43 +16,21 @@ export const groupWords = (label: Label): string => `${label.name} (${label.colo
 const named = (labels: readonly Label[], id: string | undefined): Label | null => (id === undefined ? null : (labels.find((l) => l.id === id) ?? null));
 
 /**
- * Each chat's task's group, or null (none, or one since deleted): its own; a chat in a task that isn't its own chat (an
- * agent, a background agent, a side chat), the one's it came from (its task's own, with no folder: `taskId`; the chat it's
- * beside; the chat that started it), up to its task's own. An agent from before agents knew their parents: its worktree's
- * task's first chat's (a branch's, the worktree it was made from's). The chats looked up by id once, for every chat asked of.
+ * Each chat's session's group, or null (none, or one since deleted): its session's own chat's (its row's), by its link
+ * (shared/sessions.ts: a tab's session's, a side chat's chat's, a background agent's parent's). The chats looked up by id
+ * once, for every chat asked of.
  */
-export function taskLabels(threads: readonly ThreadHead[], branches: Record<string, string>, labels: readonly Label[]): (thread: ThreadHead) => Label | null {
-  const byId = new Map(threads.map((t) => [t.id, t]));
-  return (thread) => {
-    const seen = new Set([thread.id]);
-    let chat = thread;
-    while (!chat.labelId && chat.role) {
-      const up = chat.taskId ?? chat.sideOf ?? chat.parentId;
-      const next = up === undefined ? undefined : byId.get(up);
-      if (!next || seen.has(next.id)) return firstIn(chat, threads, branches, labels);
-      seen.add(next.id);
-      chat = next;
-    }
-    return named(labels, chat.labelId);
-  };
+export function taskLabels(threads: readonly ThreadHead[], labels: readonly Label[]): (thread: ThreadHead) => Label | null {
+  const byId = lookup(threads);
+  return (thread) => named(labels, byId(sessionIdOf(thread, byId))?.labelId ?? thread.labelId);
 }
 
-/** Its worktree's task's first chat's group (a branch's, its task's worktree's); a chat with no folder, none. */
-function firstIn(chat: ThreadHead, threads: readonly ThreadHead[], branches: Record<string, string>, labels: readonly Label[]): Label | null {
-  const worktree = chat.worktreePath;
-  if (worktree === null) return null;
-  const task = Object.hasOwn(branches, worktree) ? (branches[worktree] ?? worktree) : worktree;
-  const first = threads.filter((t) => t.worktreePath === task && !t.role && t.archivedAt === undefined).sort((a, b) => a.createdAt - b.createdAt)[0];
-  return named(labels, first?.labelId);
-}
-
-/** A chat's task's group, for its system prompt: read only as far as it takes (a task's own chat's is its own). */
+/** A chat's session's group, for its system prompt: read only as far as it takes (a session's own chat's is its own). */
 export async function groupOf(store: Store, thread: ThreadHead): Promise<Label | null> {
   const labels = await store.labels();
   if (labels.length === 0) return null;
-  if (thread.labelId || !thread.role) return named(labels, thread.labelId);
-  const [threads, { branches }] = await Promise.all([store.threads(), store.layout()]);
-  return taskLabels(threads, branches, labels)(thread);
+  if (!thread.role && !thread.taskId) return named(labels, thread.labelId);
+  return taskLabels(await store.threads(), labels)(thread);
 }
 
 /** What the system prompt says of it: the group, and that list_chats finds the group's other tasks. None, nothing. */

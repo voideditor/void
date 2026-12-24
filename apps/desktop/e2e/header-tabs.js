@@ -77,7 +77,8 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOTE.id}.json`), JSON.stringify(N
   const header = () =>
     page.evaluate(() =>
       [...document.querySelectorAll(".main-header .main-tab-item")].map(
-        (t) => t.querySelector(".main-tab").textContent + (t.querySelector('.main-tab[data-state="active"]') ? "*" : "") + (t.querySelector(".main-tab-close") ? "×" : ""),
+        // By its place (Main agent, Agent 1…: ChatTabs data-place), as each's named after its session now.
+        (t) => (t instanceof HTMLElement ? (t.dataset.place ?? "") : "") + (t.querySelector('.main-tab[data-state="active"]') ? "*" : "") + (t.querySelector(".main-tab-close") ? "×" : ""),
       ),
     );
   const headerIs = (tabs) => until(async () => same(await header(), tabs));
@@ -143,7 +144,7 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOTE.id}.json`), JSON.stringify(N
   const elsewhere = await page.locator(".menu .menu-item").count();
   await page.keyboard.press("Escape");
   check(elsewhere === 0, "right-clicking the header's space: no menu", { elsewhere });
-  const main = page.getByRole("tab", { name: "Main agent", exact: true });
+  const main = page.locator(`.main-tab-item[data-place="Main agent"] .main-tab`);
   // Not its branch's pill (ChatBranch), under the box at its left: it switches no view.
   const switchView = page.locator(".thread-composer .composer-options > .pill:visible:not([aria-label='Branch'])");
   const transcript = page.locator(".messages:not([hidden]) .messages-inner > .user-message");

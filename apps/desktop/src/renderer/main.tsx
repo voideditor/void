@@ -15,7 +15,7 @@ import { readDrafts } from "./composerDrafts";
 import { ConfirmProvider } from "./ConfirmDialog";
 import { TeamLimitDialog } from "./TeamLimitDialog";
 import { ConnectGitHubProvider } from "./ConnectGitHub";
-import { onGettingStarted, showGettingStarted } from "./gettingStarted";
+import { onGettingStarted } from "./gettingStarted";
 import { installTextUndo } from "./textUndo";
 import { installScrollbars } from "./scroll";
 import { accountQuery, agentThreadsQuery, aiSettingsQuery, linkedQuery, queryClient, stateKey, statusQuery } from "./queries";
@@ -110,8 +110,6 @@ async function readFirst(): Promise<Welcome | null> {
 }
 // Bring rejected startup reads into render so the same boundary handles them.
 const startupError = (err: unknown) => err instanceof Error ? err : new Error("Void couldn’t start.", { cause: err });
-// The server can end a sign-in (main/account.ts signedOut), with nothing here to say so: getting started again.
-on("account:signed-out", () => void api.setup().then(showGettingStarted));
 const reading = readFirst().catch(startupError);
 
 // Once (main.ts waits for it), the frame after next: by then this one's painted.

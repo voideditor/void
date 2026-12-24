@@ -1,4 +1,5 @@
 import type { SetupState } from "../shared/types";
+import { api, on } from "./api";
 
 let listener: ((setup: SetupState) => void) | null = null;
 /** Asked for before Boot was there to show it (signed out just as the window opens). */
@@ -19,3 +20,5 @@ export function showGettingStarted(setup: SetupState): void {
   if (listener) listener(setup);
   else early = setup;
 }
+// The server can end a sign-in at any time (main/account.ts signedOut).
+on("account:signed-out", () => void api.setup().then(showGettingStarted));

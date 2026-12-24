@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import type { ChangesScope } from "../shared/types";
 import { api } from "./api";
 import { ChangesBar, type ListedFile } from "./ChangesBar";
-import { isAsked, isCommit, useAskedFile, useScope, type Asked, type Turn } from "./changesScope";
+import { FIRST, isAsked, isCommit, useAskedFile, useScope, type Asked, type Turn } from "./changesScope";
 import { FileDiff } from "./diff/FileDiff";
 import { colorAhead, colorNow, readDiff } from "./diff/read";
 import { firstOf, folderOf, nameOf, roomFor, startsOpen, wordsOf, type ChangedFile } from "./diff/text";
@@ -51,8 +51,8 @@ export async function readChange(cwd: string, scope: ChangesScope, path?: string
 
 export const commitsQuery = (cwd: string) => queryOptions({ queryKey: ["commits", cwd], queryFn: () => api.branchCommits(cwd) });
 
-/** A worktree's changes (those not committed, as it shows them first) and its commits, as its Changes tab shows them: read before it's drawn, so it's drawn whole. */
-export const readChanges = (cwd: string) => Promise.all([queryClient.ensureQueryData(diffQuery(cwd, "uncommitted")), queryClient.ensureQueryData(commitsQuery(cwd))]);
+/** A worktree's changes (all since it was made, as it shows them first) and its commits, as its Changes tab shows them: read before it's drawn, so it's drawn whole. */
+export const readChanges = (cwd: string) => Promise.all([queryClient.ensureQueryData(diffQuery(cwd, FIRST)), queryClient.ensureQueryData(commitsQuery(cwd))]);
 
 /**
  * A scope's changes, read again every few seconds while they're shown: its files, none till they're read (`reading`), or for a

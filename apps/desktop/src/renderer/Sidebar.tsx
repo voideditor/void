@@ -233,10 +233,10 @@ function ProjectEntry(props: { board: AppState; project: Project; here: boolean;
 
 /**
  * A newer version, ready to put in at once: offered only once it's downloaded and (a Mac) prepared, so a click restarts
- * straight away, never waiting on a download (the user's call, Dec 22). The first of the rows at the sidebar's bottom, a row
- * of its own, "Download latest updates" and its round button at its right, all of it putting the update in (the user's call,
- * Dec 22: "the download button outght to be above everything else that appears on bottom left ... it should be a box/row not
- * a button Download latest updates and download button on right").
+ * straight away, never waiting on a download (the user's call, Dec 22). A notification over everything else at the sidebar's
+ * bottom (the user's call, Dec 23: "make the download button more of a nofitication tab that goes above all the other things on
+ * the bottom left"), as an error popup is a card: "Download latest updates" (Dec 22: "Download latest updates and download button
+ * on right") over the version it puts in, its round button at its right, all of it putting the update in.
  */
 function UpdateRow() {
   const update = useAppUpdate();
@@ -249,14 +249,15 @@ function UpdateRow() {
     void api.installUpdate().catch((err: unknown) => showError("Couldn’t update", err)).finally(() => setUpdating(false));
   };
   return (
-    <Tip label={label}>
-      <button type="button" className="update-row" onClick={install}>
+    <button type="button" className="update-card" onClick={install}>
+      <span className="update-words">
         <span className="label">Download latest updates</span>
-        <span className="update-button" aria-hidden>
-          {updating ? <LoaderCircle size={12} className="spin" /> : <Download size={12} strokeWidth={2.5} />}
-        </span>
-      </button>
-    </Tip>
+        <span className="update-version">{label}</span>
+      </span>
+      <span className="update-button" aria-hidden>
+        {updating ? <LoaderCircle size={12} className="spin" /> : <Download size={12} strokeWidth={2.5} />}
+      </span>
+    </button>
   );
 }
 

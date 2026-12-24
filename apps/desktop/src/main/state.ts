@@ -6,7 +6,7 @@ import { shareNext } from "../shared/shareNext";
 import { isHiddenChat, NO_PROJECT, type AppState, type ClosedBackgroundAgent, type Message, type Project, type Steer, type ThreadInfo, type WorkItem, type Worktree } from "../shared/types";
 import { backgroundWork } from "./agent/agents";
 import { currentAccount } from "./account";
-import { interrupt, replyingThreads, replyStarts, replyTo, stoppingThreads } from "./ai";
+import { interrupt, replyingThreads, replyStarts, replyTo, steeringThreads, stoppingThreads } from "./ai";
 import { runningSubagents } from "./backgroundChats";
 import { isBackgroundWorktree } from "./backgroundWorktrees";
 import { firstBoard } from "./boardKnown";
@@ -84,6 +84,8 @@ function projectWorktrees(project: StoredProject, threads: ThreadInfo[], layout:
     if (from && listed.some((t) => t.path === from)) w.from = from;
     const past = layout.pastBranches[w.path];
     if (past?.length) w.past = past;
+    const fork = layout.forks[w.path];
+    if (fork) w.fork = fork;
   }
   return { git, ...checkoutOf(found), worktrees: listed, archived: (w: Worktree) => away.has(w.path) || (marked.has(w.path) && !taken.has(w.path)) };
 }
@@ -219,6 +221,7 @@ const readState = shareNext((): Promise<AppState> =>
       agentTabs: layout.agentTabs,
       replying: replyingThreads(),
       stopping: stoppingThreads(),
+      steering: steeringThreads(),
       replyingSince: replyStarts(),
       subagents: runningSubagents(),
       work: withBackground(workOf(), background),

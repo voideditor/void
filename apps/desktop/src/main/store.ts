@@ -6,7 +6,7 @@ import path from "node:path";
 import type { FileUIPart } from "ai";
 import { userMessage } from "../shared/newChat";
 import { listed } from "../shared/threadInfo";
-import { NO_PROJECT, type ChatMessages, type FolderSetting, type Holding, type Thread, type ThreadInfo } from "../shared/types";
+import { NO_PROJECT, type ChatMessages, type FolderSetting, type Fork, type Holding, type Thread, type ThreadInfo } from "../shared/types";
 import { labelsFrom, type Label } from "../shared/labels";
 import { defaultWorktreeMode, type WorktreeMode } from "../shared/worktreeMode";
 import { light } from "./chatImages";
@@ -49,6 +49,8 @@ export interface Layout {
   branches: Record<string, string>;
   /** Worktree path -> the branches it was on before its own, oldest first (Worktree.past). */
   pastBranches: Record<string, string[]>;
+  /** Worktree path -> where its work starts (Worktree.fork). */
+  forks: Record<string, Fork>;
   /** Each tab seen on its own since (taskLife.ts seenByTab): its agents' chats seen as far as their sessions were then. */
   seenByTab?: true;
   /** Each chat linked to its session since (linkTabs.ts), its session's chats no longer found by where they work. */
@@ -161,7 +163,7 @@ export class Store {
     return writeJson(this.file("projects.json"), projects);
   }
 
-  /** The labels sessions can be put under (Label), in the order made: one in a color no longer offered, in another (labelsFrom). */
+  /** The labels sessions can be put under (Label), in the order made; none saved yet, the defaults (labelsFrom). */
   async labels(): Promise<Label[]> {
     return labelsFrom(await readJson<unknown>(this.file("labels.json")));
   }
@@ -435,9 +437,9 @@ export class Store {
 
   async layout(): Promise<Layout> {
     const saved = (await readJson<Partial<Layout>>(this.file("sidebar.json"))) ?? {};
-    const { projects = [], worktrees = {}, agentTabs = {}, archivedWorktrees = [], branches = {}, pastBranches = {}, seenByTab, linkedTabs } = saved;
+    const { projects = [], worktrees = {}, agentTabs = {}, archivedWorktrees = [], branches = {}, pastBranches = {}, forks = {}, seenByTab, linkedTabs } = saved;
     // Only what's known: anything older versions saved is dropped.
-    return { projects, worktrees, agentTabs, archivedWorktrees, branches, pastBranches, ...(seenByTab && { seenByTab }), ...(linkedTabs && { linkedTabs }) };
+    return { projects, worktrees, agentTabs, archivedWorktrees, branches, pastBranches, forks, ...(seenByTab && { seenByTab }), ...(linkedTabs && { linkedTabs }) };
   }
 
   saveLayout(layout: Layout): Promise<void> {

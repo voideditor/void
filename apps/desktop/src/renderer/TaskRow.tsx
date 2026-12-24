@@ -1,5 +1,5 @@
 import { useQueries } from "@tanstack/react-query";
-import { GitCommitHorizontal, LoaderCircle } from "lucide-react";
+import { createLucideIcon, LoaderCircle } from "lucide-react";
 import { useContext, type MouseEvent, type ReactNode } from "react";
 import type { BoardGroup, TaskStatus } from "../shared/kanban";
 import type { Label } from "../shared/labels";
@@ -9,12 +9,11 @@ import type { Statuses } from "./Kanban";
 import { LineCounts } from "./LineCounts";
 import { linesOf } from "./taskTabs";
 import { NameInput } from "./NameInput";
-import { LabelNote, LabelPicker } from "./labels";
+import { RowGroup, type Relabel } from "./GroupMenu";
 import { PullRequestIcon } from "./PullRequestIcon";
 import { prsQuery, readPr, useReadMenu } from "./queries";
 import { OpeningRemote, readRemote } from "./remoteReads";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
-import { Tip } from "./Tip";
 import { RowPerson } from "./RowPeople";
 import type { ChatState } from "./sessionState";
 import { IconIn, markOf, StateIcon, type Activity } from "./stateIcons";
@@ -79,7 +78,7 @@ export function useTeammatePrs(state: AppState, projects: Project[], every: numb
 }
 
 /**
- * A started session's lines (+N −M), each folder's as its tab counts them (what it hasn't committed yet): its own chat's, or
+ * A started session's lines (+N −M), each folder's as its tab counts them (its work since it was made): its own chat's, or
  * those its tabs work in added up, whichever's more.
  */
 export function linesOfRow(row: Row, statuses: Statuses): ReactNode {
@@ -115,8 +114,8 @@ interface TaskRowProps {
   history: ReactNode;
   /** Its lines not committed (+N −M), its agents' branches' too. */
   lines: ReactNode;
-  /** Yours: its group's note a button, its picker changing it (`labels`, all of them). */
-  relabel?: { labels: Label[]; onChange: (id: string | null) => void } | undefined;
+  /** Yours: its group's tag a button, its menu changing it (`labels`, all of them). */
+  relabel?: Relabel | undefined;
 }
 
 /** What a task's row opens, read as it's reached (pointed at, or come to by the keyboard): its chat; a teammate's, theirs. */
@@ -126,9 +125,9 @@ export function reachRow(row: Row): void {
 }
 
 /**
- * A task's dot under its heading's icon, its title under its heading's name, then its uncommitted lines. Line counts end at
- * the same edge with or without history. Then its pull requests, its group's note, who made it (or Just me) and when you
- * last wrote to it. The ⋯ covers the time on hover. No Run (the user's call, Dec 18).
+ * A task's group's tag where its heading's name starts, its title past it, then its uncommitted lines. Line counts
+ * end at the same edge with or without history. Then its pull requests, who made it (or Just me), when you last wrote to it,
+ * and at its right end its dot (the user's call, Dec 23). The ⋯ covers the time on hover. No Run (the user's call, Dec 18).
  */
 export function TaskRow({ row, person, menu, renaming, selected, onRenamed, onOpen, history, lines, relabel }: TaskRowProps) {
   const read = () => reachRow(row);
@@ -155,8 +154,8 @@ export function TaskRow({ row, person, menu, renaming, selected, onRenamed, onOp
         onOpen();
       }}
     >
-      {/* Where its status goes, as a sidebar row's (RowState). */}
-      <RowState row={row} className="task-state" />
+      {/* Its group, where a sidebar row's is (RowGroup). */}
+      <RowGroup label={row.label} relabel={relabel} className="task-lead" />
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
         {lines}
@@ -164,12 +163,13 @@ export function TaskRow({ row, person, menu, renaming, selected, onRenamed, onOp
         {row.place && <span className="task-place">{row.place}</span>}
       </span>
       <span className="task-history">{history}</span>
-      <RowLabel label={row.label} relabel={relabel} />
       <RowPerson person={person} shared={row.shared} />
       <RowTime at={row.at} />
       <span className="row-buttons task-more">
         <MoreMenu entries={menu} align="end" />
       </span>
+      {/* Where its status goes, as a sidebar row's (RowState). */}
+      <RowState row={row} className="task-state" />
     </div>
   );
   return <RightClickMenu entries={menu}>{line}</RightClickMenu>;
@@ -178,7 +178,7 @@ export function TaskRow({ row, person, menu, renaming, selected, onRenamed, onOp
 /**
  * What a session's doing, on its board row and its sidebar row alike, in its place there (`className`), changing in place
  * (IconIn): its dot alone, its own chat's (asking you, cut off by a quit, at work, or new to you: sessionState.ts; none of
- * those, its quiet twin: markOf); Repeats, its icon with the dot over it only while it's for you (overOf).
+ * those, its place blank: markOf); Repeats, its icon with the dot over it only while it's for you (overOf).
  */
 export function RowState({ row, className }: { row: Row; className: string }) {
   return <IconIn className={className} {...stateOf(row, useContext(OpeningRemote) === row.key && row.kind === "remote")} />;
@@ -215,8 +215,18 @@ function RowTime({ at }: { at: number }) {
   return <span className="task-time">{since(at, now)}</span>;
 }
 
+/**
+ * A push's: a circle with a line coming out below it, the stem every pull request's icon starts from, so the five read as
+ * one (the user's call, Dec 22: "i dont want any arrows ... it should be like a circle with a line coming out of it below";
+ * ArrowUp till then). Drawn as lucide's are.
+ */
+const PushIcon = createLucideIcon("Push", [
+  ["circle", { cx: "12", cy: "6", r: "3", key: "tip" }],
+  ["path", { d: "M12 9v12", key: "stem" }],
+]);
+
 /** A push's icon (--muted, as its button's or its menu line's words are), or a pull request's in its state's color. */
-const EventIcon = ({ event }: { event: RowEvent }) => (event.kind === "push" ? <GitCommitHorizontal size={14} className="push-icon" /> : <PullRequestIcon pr={event.pr} />);
+const EventIcon = ({ event }: { event: RowEvent }) => (event.kind === "push" ? <PushIcon size={14} className="push-icon" /> : <PullRequestIcon pr={event.pr} />);
 
 /** A history's events, pushes one after another as one: the newest of them, and how many. */
 function runsOf(history: RowEvent[]): { event: RowEvent; pushes: number }[] {
@@ -253,35 +263,4 @@ export function RowHistory({ row, onOpen }: { row: Row; onOpen: (url: string) =>
     </button>
   );
   return <Dropdown entries={entries} {...menu} trigger={button} align="end" />;
-}
-
-/**
- * Yours: a button whose picker changes the group (with none, an outline while the row's pointed at, to give it one).
- * A teammate's: the sticky note alone, its name its tooltip.
- */
-function RowLabel({ label, relabel }: { label: Label | undefined; relabel: TaskRowProps["relabel"] }) {
-  const name = label ? `Group: ${label.name}` : "Group";
-  if (relabel) {
-    const button = (
-      <button type="button" className="row-button task-label-button" aria-label={name} data-empty={label ? undefined : ""}>
-        <LabelNote color={label?.color} />
-      </button>
-    );
-    return (
-      <span className="task-label">
-        <LabelPicker labels={relabel.labels} value={label?.id ?? null} onChange={relabel.onChange} side="bottom" align="end" trigger={button} />
-      </span>
-    );
-  }
-  return (
-    <span className="task-label">
-      {label && (
-        <Tip label={label.name}>
-          <span className="task-label-note" role="img" aria-label={name}>
-            <LabelNote color={label.color} />
-          </span>
-        </Tip>
-      )}
-    </span>
-  );
 }

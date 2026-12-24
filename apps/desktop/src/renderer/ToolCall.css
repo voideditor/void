@@ -145,10 +145,10 @@ button:is(.tool-call-head, .tool-group-head),
 }
 
 .tool-thumbnail {
-  height: var(--control-sm);
-  border-radius: var(--radius-sm);
+  height: var(--thumbnail);
+  border-radius: var(--radius-md);
   cursor: zoom-in;
-  width: var(--control-sm);
+  width: var(--thumbnail);
   overflow: hidden;
   border: 1px solid var(--border);
   background: var(--bubble);

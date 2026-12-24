@@ -296,10 +296,15 @@ export const failedCall = (part: Part) => part.state === "output-error" && !said
 
 /** A checklist an agent keeps; one it got wrong shows as a failed call instead. */
 export const isTodo = (part: Part) => tools.get(getToolName(part)) === plan && part.state !== "output-error";
-/** Every step done. Its turn over (`ended`), the last counts as done if it's still going: its agent ended without checking it off. */
-export function planDone(part: Part, ended: boolean): boolean {
-  const todos = todosOf(inputOf(part));
-  return todos.every((t, i) => t.status === "completed" || (ended && t.status === "in_progress" && i === todos.length - 1));
+export const planDone = (part: Part) => todosOf(inputOf(part)).every((t) => t.status === "completed");
+
+/** Its steps with the last done too, if every one before it is and it's still going (ChatPlan checkedOff); else as it is. */
+export function lastStepDone(part: Part): Part {
+  const input = inputOf(part);
+  const todos = todosOf(input);
+  const last = todos.at(-1);
+  if (last?.status !== "in_progress" || !todos.slice(0, -1).every((t) => t.status === "completed")) return part;
+  return { ...part, input: { ...input, todos: [...todos.slice(0, -1), { ...last, status: "completed" }] } };
 }
 
 export function showsToolCall(part: Part): boolean {

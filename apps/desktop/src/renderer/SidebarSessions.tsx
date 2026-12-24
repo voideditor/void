@@ -7,7 +7,8 @@ import { readAhead } from "./chatMessages";
 import { useOpenIn } from "./fileMenu";
 import { toggleSession, useFoldedSessions } from "./foldedSessions";
 import { rowsOf, type BoardActions, type MenuContext, type Statuses } from "./Kanban";
-import { LabelNote } from "./labels";
+import { RowGroup } from "./GroupMenu";
+import { labelsOf, setLabel } from "./labels";
 import { NameInput } from "./NameInput";
 import { ownsRow } from "./openProjects";
 import { renameThread, statusQuery } from "./queries";
@@ -156,8 +157,9 @@ function menuIn(row: TaskRowData, context: MenuContext): MenuEntry[] {
 }
 
 /**
- * Status, title (with its tabs, its arrow right after it, as a project's: `tabs`, they're shown under it or folded), changes
- * and history, then a fixed slot for ⋯. Double-click a local session to rename it in place.
+ * Its group's tag, title (with its tabs, its arrow right after it, as a project's: `tabs`, they're shown under it or folded),
+ * changes and history, then its status in the fixed slot for ⋯, while that's hidden (the user's call, Dec 23: the tag "on the
+ * left of its title", the dot "at the row's rightmost side"). Double-click a local session to rename it in place.
  */
 function TaskItem(props: { row: TaskRowData; selected: boolean; tabs: { open: boolean; toggle: () => void } | null; context: MenuContext; renaming: boolean; onRenamed: (title: string | null) => void; onRename: (() => void) | undefined }) {
   const { row, selected, tabs, context, renaming, onRenamed, onRename } = props;
@@ -166,10 +168,14 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; tabs: { open: bo
   const own = row.kind === "local" && !row.chat.unassigned ? row.chat : null;
   // Where its status goes, as its board row's (RowState).
   const mark = <RowState row={row} className="row-mark" />;
+  // Its group's, over the room its row keeps for an icon, as its board row's (RowGroup).
+  const relabel = row.kind === "local" && ownsSession(row.chat, context.state.accountId) ? { labels: labelsOf(context.state), onChange: (id: string | null) => setLabel([row.chat.id], id) } : undefined;
+  const lead = <RowGroup label={row.label} relabel={relabel} className="row-lead" />;
   if (renaming && onRename) {
     return (
-      <RenameRow end={<span className="row-end" />}>
-        {mark}
+      <RenameRow end={<span className="row-end">{mark}</span>}>
+        <span className="row-mark" />
+        {lead}
         <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} />
       </RenameRow>
     );
@@ -178,14 +184,9 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; tabs: { open: bo
   const { lines, history } = rowDetails(row, context);
   // One that repeats stays a session of its own.
   const dragged: Dragged | null = own && !row.repeats ? { kind: "session", id: own.id, session: own.id, projectId: own.projectId, label: row.title, icon: mark } : null;
-  // Its group's sticky note where its ⋯ is, while the ⋯ isn't shown.
   const end = (
     <span className="row-end">
-      {row.label && (
-        <span className="row-mark">
-          <LabelNote color={row.label.color} />
-        </span>
-      )}
+      {mark}
       <span className="row-buttons">
         <MoreMenu entries={menu} />
       </span>
@@ -194,7 +195,8 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; tabs: { open: bo
   return (
     <RightClickMenu entries={menu}>
       <Row
-        icon={mark}
+        icon={<span className="row-mark" />}
+        lead={lead}
         label={row.title}
         selected={selected}
         onClick={() => openRow(row, context)}

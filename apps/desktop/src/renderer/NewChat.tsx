@@ -191,8 +191,8 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
           trailing={
             <div className="composer-settings">
               {making === "recurring" && <SchedulePill schedule={schedule} onChange={setSchedule} />}
-              <ModelPicker onChange={setDefaultModel} onOpenSettings={actions.openApiKeys} />
               <HarnessPicker />
+              <ModelPicker onChange={setDefaultModel} onOpenSettings={actions.openApiKeys} />
               <PermissionPicker />
             </div>
           }

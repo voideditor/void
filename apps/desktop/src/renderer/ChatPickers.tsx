@@ -19,8 +19,8 @@ export function ChatPickers({ thread, onChange, onOpenSettings }: { thread: Thre
   const chat = { effort: own?.effort, fast: own?.fast ?? false, onEffort: (effort: Effort) => onChange({ effort }), onFast: (fast: boolean) => onChange({ fast }) };
   return (
     <>
-      <ModelPicker value={own?.option?.id} chat={chat} onChange={(model) => onChange({ model })} onOpenSettings={onOpenSettings} />
       <HarnessPicker value={own?.harness} onChange={(harness) => onChange({ harness })} />
+      <ModelPicker value={own?.option?.id} chat={chat} onChange={(model) => onChange({ model })} onOpenSettings={onOpenSettings} />
       <PermissionPicker value={own?.autoApprove} onChange={(autoApprove) => onChange({ autoApprove })} />
     </>
   );

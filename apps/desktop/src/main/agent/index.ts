@@ -85,6 +85,16 @@ function readOnlyTools(ctx: ToolContext, worktree: (ToolContext & { cwd: string 
   return { ...(worktree && { read_file: editTools(worktree).read_file, ...searchTools(worktree) }), ...webTools(ctx), ...history, ...family };
 }
 
+function worktreeTools(worktree: (ToolContext & { cwd: string }) | null, ctx: ToolContext): ToolSet {
+  if (!worktree) return {};
+  return {
+    ...fileTools(worktree),
+    ...shellTools(worktree),
+    ...terminalTools(worktree),
+    ...(ctx.harness?.id === "harness2" && harness2Tools(worktree.cwd)),
+  };
+}
+
 function allTools(ctx: ToolContext, store: Store): ToolSet {
   const worktree = ctx.cwd === null ? null : { ...ctx, cwd: ctx.cwd };
   const family = familyTools(ctx, store);
@@ -92,14 +102,13 @@ function allTools(ctx: ToolContext, store: Store): ToolSet {
   if (ctx.background?.readOnly) return readOnlyTools(ctx, worktree, history, family);
   if (ctx.harness?.toolPolicy === "spec-only") return { ...readOnlyTools(ctx, worktree, history, family), ...userTools(ctx) };
   const tools = {
-    ...(worktree && { ...fileTools(worktree), ...shellTools(worktree), ...terminalTools(worktree) }),
+    ...worktreeTools(worktree, ctx),
     ...taskTools(ctx),
     ...webTools(ctx),
     ...browserTools(ctx),
     ...previewTools(ctx),
     ...history,
     ...(canMessage(ctx) && { message_chat: messageChatTool(ctx, store) }),
-    ...(worktree && ctx.harness?.id === "harness2" && harness2Tools(worktree.cwd)),
     ...ctx.plugins,
     ...(ctx.review && reviewerTools(ctx.review)),
   };

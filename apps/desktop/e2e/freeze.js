@@ -115,6 +115,7 @@ const far = (turnEdits, share) => {
   const cdp = await page.context().newCDPSession(page);
   const { loop, clickOn, timed } = await watch(app, page, cdp);
   await page.evaluate(installTimer);
+  await page.evaluate(() => void (timer.atFrames = true));
   const probe = await profiler(app, page, cdp, loop, path.join(WORK, "profiles"));
   await probe.quiet();
   const calibrated = await page.evaluate(calibration, 33);
@@ -303,17 +304,21 @@ const far = (turnEdits, share) => {
     });
   }, NEVER);
   const found = () => /^[1-9]\d*\/\d+\+?$/.test(document.querySelector('[data-pane="side"] .find-count')?.textContent ?? "");
-  await measure("⌘F in the changes: a word typed at once, found in all of them", async () => {
+  const WORD = "useLayoutEffect";
+  await measure("⌘F in the changes: a word typed, found in all of them as each letter is (shown: its first's)", async () => {
     await page.locator(".side .review .changes").dispatchEvent("pointerdown");
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.send("app:command", "find", false)));
-    await page.locator('[data-pane="side"] .find-input').waitFor();
-    return timed(() => page.keyboard.insertText("useLayoutEffect"), found);
+    await page.locator('[data-pane="side"] .find-input:focus').waitFor();
+    return timed(() => page.keyboard.type(WORD, { delay: 60 }), found);
   }, NEVER);
   await measure("and on through 20 of what it found, 100 ms apart", async () => {
+    let others = 0;
     for (let i = 0; i < 20; i++) {
       await page.keyboard.press("Enter");
       await sleep(100);
+      others += await page.evaluate((word) => [...CSS.highlights.get("find")].filter((r) => !r.collapsed && r.toString() !== word).length, WORD);
     }
+    if (others) throw new Error(`${others} times, what was lit wasn't "${WORD}"`);
     return page.locator('[data-pane="side"] .find-count').textContent();
   }, NEVER);
   await page.keyboard.press("Escape");

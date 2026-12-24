@@ -1,7 +1,7 @@
 import { LanguageDescription } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
 import { classHighlighter, highlightCode, type Highlighter } from "@lezer/highlight";
-import { LONGEST } from "./text";
+import { LONGEST, MARKS } from "./text";
 
 // These classes have no style in tokens.css. Let Lezer join them to adjacent plain text instead of
 // mounting a span for every operator, bracket and variable. Keep styled combinations such as tok-definition.
@@ -49,7 +49,7 @@ export async function colorsOf(name: string, part: string): Promise<Colors | nul
   const description = LanguageDescription.matchFilename(languages, name);
   if (!description) return null;
   const { parser } = (await description.load()).language;
-  const lines = part.replace(/\n$/, "").split("\n").filter((line) => !line.startsWith("\\"));
+  const lines = part.replace(/\n$/, "").split("\n").filter((line) => line.startsWith("@") || MARKS.includes(line.charAt(0)));
   // Each line drawn's place among them (rowsOf): a hunk's own isn't one.
   let count = 0;
   const places = lines.map((line) => (line.startsWith("@") ? -1 : count++));

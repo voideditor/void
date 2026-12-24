@@ -45,11 +45,18 @@ function inUse(el: Element): boolean {
 /** Each part's view, by its element. */
 const views = new WeakMap<Element, NearView>();
 
-/** What a part that isn't drawn would say, and what draws it, in view: for what finds in the page's words (find/dom.ts). Null for any other element. */
-export function undrawnAt(el: Element): { words: string; show: () => void } | null {
+/** What a part that isn't drawn would say, and what draws it, where it is: for what finds in the page's words (find/dom.ts). Null for any other element. */
+export function undrawnAt(el: Element): { words: () => string; draw: () => void } | null {
   const view = views.get(el);
   const part = view?.partOf(el);
-  return view && part?.words && !part.drawn ? { words: part.words(), show: () => view.goTo(part.id) } : null;
+  return view && part?.words && !part.drawn ? { words: part.words, draw: () => view.change([part], true) } : null;
+}
+
+/** The part `node` is in (or is), the innermost, if it's in the page, drawn. */
+export function partRound(node: Node): Element | null {
+  let at = node instanceof Element ? node : node.parentElement;
+  while (at && !views.has(at)) at = at.parentElement;
+  return at?.isConnected && !at.hasAttribute("data-room") ? at : null;
 }
 
 /** The parts of what's scrolled in one box. */
@@ -210,17 +217,17 @@ export class NearView {
   }
 
   /** Parts drawn, or put away, in this frame, what's at the view's top kept where it is. */
-  private change(parts: Part[], drawn: boolean): void {
+  change(parts: Part[], drawn: boolean): void {
     const back = this.steady();
     if (!drawn) for (const part of this.parts.values()) if (part.drawn && parts.some(({ el }) => el !== part.el && el.contains(part.el))) this.rooms.set(part.id, part.el.offsetHeight);
     flushSync(() => parts.forEach((part) => this.set(part, drawn)));
     back();
   }
 
-  /** Puts what's at the view's top (the innermost part there) back where it is now, once what's over it has changed. */
+  /** Puts what's at the view's top (the innermost part there) back where it is now, once what's over it has changed. The list's very top stays shown: what's new there is seen. */
   steady(): () => void {
     const { view } = this;
-    if (!view) return () => {};
+    if (!view?.scrollTop) return () => {};
     const { top, bottom } = spanOf(view);
     let at: { el: Element; top: number } | undefined;
     for (const { el } of this.between({ top, bottom })) {
@@ -228,7 +235,8 @@ export class NearView {
       if (!at || (own <= top ? own >= at.top : at.top > top && own < at.top)) at = { el, top: own };
     }
     return () => {
-      const moved = at?.el.isConnected ? spanOf(at.el).top - at.top : 0;
+      // The view itself moved (its tab dragged to the column's other half): it's scrolled as it was already (kept.tsx).
+      const moved = at?.el.isConnected && spanOf(view).top === top ? spanOf(at.el).top - at.top : 0;
       if (Math.abs(moved) >= 0.5) scrollQuietly(view, view.scrollTop + moved);
     };
   }

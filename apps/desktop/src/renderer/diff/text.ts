@@ -52,6 +52,8 @@ export type Row = Line | { head: string };
 const FILE = "diff --git ";
 const HUNK = /^@@ -(\d+)(?:,(\d+))? \+(\d+)/;
 const KINDS: Partial<Record<string, Line["kind"]>> = { "+": "insert", "-": "delete" };
+/** What a hunk's lines start with; a blank one can start with nothing (git may leave its space out). Any other isn't its: git's "\\ No newline at end of file". */
+export const MARKS = " +-\n";
 const ESCAPES: Partial<Record<string, string>> = { a: "\x07", b: "\b", t: "\t", n: "\n", v: "\v", f: "\f", r: "\r" };
 
 /** Where the line at `at` ends: its newline, or the text's end. */
@@ -115,7 +117,7 @@ function* linesIn(text: string, from: Pick<Piece, "start" | "end" | "old" | "now
     if (hunk) {
       [old, now, left] = [Number(hunk[1]), Number(hunk[3]), Number(hunk[2] ?? 1)];
       yield { at, end, mark, old, now, head: true };
-    } else if (mark !== "\\" && (mark !== "\n" || left > 0)) {
+    } else if (MARKS.includes(mark) && (mark !== "\n" || left > 0)) {
       yield { at, end, mark, old, now, head: false };
       if (mark !== "+") [old, left] = [old + 1, left - 1];
       if (mark !== "-") now++;
@@ -204,7 +206,7 @@ export function wordsIn({ text }: ChangedFile, { start, end }: Pick<Piece, "star
     const hunk = mark === "@" ? HUNK.exec(text.slice(at, Math.min(stop, at + 100))) : null;
     if (hunk) {
       if (headShown({ old: Number(hunk[1]), now: Number(hunk[3]) })) words.push(text.slice(at, stop));
-    } else if (mark !== "\\") words.push(text.slice(at + 1, stop));
+    } else if (MARKS.includes(mark)) words.push(text.slice(at + 1, stop));
     at = stop + 1;
   }
   return words.join("\n");

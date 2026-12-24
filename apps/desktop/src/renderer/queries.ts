@@ -155,7 +155,7 @@ export const filesQuery = (cwd: string) => queryOptions({ queryKey: ["files", cw
  */
 export const prsQuery = (projectId: string | null) => queryOptions({ queryKey: ["prs", projectId], queryFn: () => (projectId === null ? [] : api.listPullRequests(projectId)) });
 
-/** A pull request and its diff's files (knownDiff), read in the worker. */
+/** A pull request and its diff's files, read in the worker. */
 export async function readWithFiles(ref: string, projectId: string | null) {
   const pr = await api.getPullRequest(ref, projectId);
   await readKnown(pr.diff);

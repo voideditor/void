@@ -2,11 +2,11 @@
 // tab on Files changed (a file folded, a comment half written, scrolled down): its Conversation and back, another tab and
 // back, the board and back, another task and back, the column hidden and shown: each time as it was, drawn whole from the
 // frame it shows (lib/frames.js); left on Conversation, it's on Conversation again. Changes scrolled and a file folded, the
-// same. Files: a folder open, a file scrolled, another opened, then the first's tab again; an edit undone after another
-// file's tab and back (its editor kept). The Background tab: Past unfolded, a run's page opened and Back, another tab and
-// back. Both halves of a split column, with a slow CI read finishing behind another tab. A bot's page:
-// Runs with a run's Transcript open, Instructions and back, the board and back (its row again): on
-// Runs, the Transcript open.
+// same, dragged to the column's bottom half too; at its top, at its top still as a file over its first changes. Files: a
+// folder open, a file scrolled, another opened, then the first's tab again; an edit undone after another file's tab and back
+// (its editor kept). The Background tab: Past unfolded, a run's page opened and Back, another tab and back. Both halves of a
+// split column, with a slow CI read finishing behind another tab. A bot's page: Runs with a run's Transcript open,
+// Instructions and back, the board and back (its row again): on Runs, the Transcript open.
 // Driven through the built app, hidden, --mock-ai, on lib/world.js's world (a stand-in gh).
 // Usage: node e2e/kept-tabs.js
 const fs = require("node:fs");
@@ -60,6 +60,10 @@ async function run(page, app) {
   await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.locator(".side-body .side-new-option", { hasText: "Changes" }).click();
   await page.locator(".side-body .review .changes .changed-file").first().waitFor();
+  // At its top as a file over the first changes: at its top still, that file in view.
+  fs.writeFileSync(path.join(world.CHECKOUT, "README.md"), "# Shop, open\n");
+  await page.locator('.side-body .changes [data-path="README.md"]').waitFor({ timeout: 15000 });
+  check((await page.locator(".side-body .changes").evaluate((el) => el.scrollTop)) === 0, "Changes at its top, a file over the first changed: at its top still");
   // Far down, it's drawn as it's scrolled to (near.tsx).
   await page.locator('.side-body .changes [data-path="src/receipt.ts"]').evaluate((el) => el.scrollIntoView());
   await page.locator(".side-body .changed-file-toggle", { hasText: "receipt.ts" }).click();
@@ -233,6 +237,8 @@ async function run(page, app) {
   const shown = await halves();
   check(switchAway.ok && switchAway.changed && switchAway.settled && same(shown, ["files", "pr"]), "a late CI answer never takes over either half", { shown, frames: describe(switchAway) });
   await back("CI when chosen again", sideTab("CI"), halves, ["files", "ci"]);
+  await below("Changes");
+  check((await changesPlace())?.top === changesWas.top, "Changes dragged to the bottom half: scrolled as it was", await changesPlace());
 
   // ---- a bot's page: Runs, a run's Transcript open; Instructions and back; the board and back
   await showBoard();

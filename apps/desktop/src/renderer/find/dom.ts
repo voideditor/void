@@ -1,5 +1,5 @@
 import type { Found } from "../../shared/find";
-import { undrawnAt } from "../near";
+import { partRound, undrawnAt } from "../near";
 import type { Finder, From } from "./finder";
 
 /**
@@ -83,7 +83,7 @@ function wordsIn(root: Element): Words {
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     if (node instanceof Element) {
       const undrawn = undrawnAt(node);
-      if (undrawn) add(node, undrawn.words, node, true);
+      if (undrawn) add(node, undrawn.words(), node, true);
       continue;
     }
     const parent = node.parentElement;
@@ -115,7 +115,10 @@ function pointAt({ nodes, starts }: Words, offset: number, end: boolean): [Text,
   return next instanceof Element ? next : [next, 0];
 }
 
-/** The matches in what isn't drawn are each its element, whole, the same range for all in it: how many are is how many times it's there. */
+/**
+ * The matches in a part that isn't drawn: one range round it, in what's found as many times as they're there. Never lit: with
+ * no words in it, the browser looks for some through the whole page, for each such range, each frame.
+ */
 const undrawnIn = new WeakMap<Range, Element>();
 function rangeOf(el: Element, before: Range | undefined): Range {
   if (before && undrawnIn.get(before) === el) return before;
@@ -201,18 +204,31 @@ function reveal(range: Range, root: Element, clear: number) {
 }
 
 /**
- * With the match at `index` in what isn't drawn, that drawn, in view, and what's found in it in place of it: the same one of
- * them, as many as were before it there. Null once the match itself is drawn.
+ * What's found, in `el` (a part of the page drawn, or drawn anew, since) found again, in place of what was there; and where the
+ * one at `index` is among them then: the same one of those in it, as many as were before it there. As it was, with none in it.
  */
-function drawnAt(ranges: readonly Range[], index: number, query: string): [ranges: Range[], index: number] | null {
-  const range = ranges[index];
-  const el = range && undrawnIn.get(range);
-  if (!el) return null;
-  undrawnAt(el)?.show();
+function foundIn(el: Element, ranges: Range[], index: number, query: string): [ranges: Range[], index: number] {
+  const was = (range: Range | undefined) => !!range && (undrawnIn.get(range) === el || el.contains(range.startContainer));
+  const first = ranges.findIndex(was);
+  if (first < 0) return [ranges, index];
+  let end = first + 1;
+  while (was(ranges[end])) end++;
   const inside = matchesIn(wordsIn(el), query);
-  const first = ranges.indexOf(range);
-  const end = ranges.findIndex((r, i) => i > first && r !== range);
-  return [[...ranges.slice(0, first), ...inside, ...(end < 0 ? [] : ranges.slice(end))], Math.min(index, first + Math.max(0, inside.length - 1))];
+  const at = index < end ? Math.min(index, Math.max(first, first + inside.length - 1)) : index + inside.length - (end - first);
+  return [[...ranges.slice(0, first), ...inside, ...ranges.slice(end)], at];
+}
+
+/** With the match at `index` in what isn't drawn (a long diff's section, a file, its lines, one in the other): that drawn, and found in. */
+function drawnAt(ranges: Range[], index: number, query: string): [ranges: Range[], index: number] {
+  let next: [Range[], number] = [ranges, index];
+  for (;;) {
+    const range = next[0][next[1]];
+    const el = range && undrawnIn.get(range);
+    if (!el) return next;
+    undrawnAt(el)?.draw();
+    if (el.hasAttribute("data-room")) return next;
+    next = foundIn(el, ...next, query);
+  }
 }
 
 /** Every page's matches, lit (CSS's highlights: nothing's added to the page), and each place's picked one over them. */
@@ -238,16 +254,18 @@ export function domFinder(root: Element, found: (found: Found) => void, clear: (
     if (was) picked.delete(was);
     ranges = next;
     index = Math.max(0, Math.min(at, ranges.length - 1));
-    for (const r of ranges) if (r !== current()) lit.add(r);
+    for (const r of ranges) if (r !== current() && !undrawnIn.has(r)) lit.add(r);
     const now = current();
-    if (now) picked.add(now);
+    if (now && !undrawnIn.has(now)) picked.add(now);
     if (tell) found({ index, count: ranges.length, more: ranges.length === MOST });
   };
   const show = () => {
-    // In what isn't drawn (a long diff's section, a file, its lines): drawn, one in the other.
-    for (let next = drawnAt(ranges, index, query); next; next = drawnAt(ranges, index, query)) paint(...next);
+    const [next, at] = drawnAt(ranges, index, query);
+    // What was drawn for it is found in already.
+    if (changed.takeRecords().length > 0) words = null;
+    if (next !== ranges) paint(next, at);
     const range = current();
-    if (!range) return;
+    if (!range || undrawnIn.has(range)) return;
     reveal(range, root, clear());
     // A long chat's messages far from where it was are laid out once they're in sight, which can move this one: again then.
     requestAnimationFrame(() => {
@@ -273,8 +291,12 @@ export function domFinder(root: Element, found: (found: Found) => void, clear: (
   const changed = new MutationObserver((records) => {
     if (!records.some((r) => !(r.target instanceof Element ? r.target : r.target.parentElement)?.closest(".find-place"))) return;
     words = null;
-    // A diff's lines colored: their words the same, in new nodes. Lit again before the frame, not once it's rested (finder.ts).
-    if (ranges.length > 0 && records.some((r) => r.target instanceof Element && r.target.matches(".diff-code"))) again();
+    if (ranges.length === 0) return;
+    // A part of a long list drawn as it's come near, or its lines colored (their words the same, in new nodes): lit in the
+    // frame that shows it, not once it's rested (finder.ts).
+    let next: [Range[], number] = [ranges, index];
+    for (const part of new Set(records.map((r) => partRound(r.target)))) if (part) next = foundIn(part, ...next, query);
+    if (next[0] !== ranges) paint(...next);
   });
   changed.observe(root, { childList: true, subtree: true, characterData: true });
   const ahead = requestIdleCallback(() => {

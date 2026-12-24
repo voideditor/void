@@ -180,9 +180,11 @@ async function untrackedLines(dir: string): Promise<number> {
   return added;
 }
 
-/** A unified diff, plain whatever the user's git config says (colors, external diff tools, prefixes), its paths as they are. */
-const patch = (cwd: string, command: "diff" | "show", ...args: string[]) =>
-  git(cwd, "-c", "core.quotePath=false", command, "--no-color", "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/", ...args);
+/** How a diff's written, whatever the user's git config says: no colors, external diff tools, prefixes or submodules' logs of their own. */
+const PLAIN = ["--no-color", "--no-ext-diff", "--no-textconv", "--submodule=short", "--src-prefix=a/", "--dst-prefix=b/"];
+
+/** A unified diff, plain, its paths as they are. */
+const patch = (cwd: string, command: "diff" | "show", ...args: string[]) => git(cwd, "-c", "core.quotePath=false", command, ...PLAIN, ...args);
 
 /** The changes since a commit, committed or not: tracked files against it, then untracked files, as new. An error if git's stuck, rather than none. */
 export async function diffSince(dir: string, since: string): Promise<string> {
@@ -207,8 +209,7 @@ async function untrackedDiff(dir: string, files: string[]): Promise<string> {
   try {
     // Literal: a file named like pathspec magic (":(glob)…") is that file.
     for (let i = 0; i < files.length; i += PATHS_AT_ONCE) await exec("git", ["--literal-pathspecs", "add", "--intent-to-add", "--", ...files.slice(i, i + PATHS_AT_ONCE)], options);
-    const args = ["-c", "core.quotePath=false", "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/"];
-    return (await exec("git", args, { ...options, maxBuffer: 256 * 1024 * 1024 })).stdout;
+    return (await exec("git", ["-c", "core.quotePath=false", "diff", ...PLAIN], { ...options, maxBuffer: 256 * 1024 * 1024 })).stdout;
   } finally {
     await rm(index, { force: true });
   }

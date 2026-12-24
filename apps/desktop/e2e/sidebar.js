@@ -498,12 +498,15 @@ const savedThreads = () => savedChats(DATA);
     "on its Kanban, the project's row is the selected one",
     await selected(),
   );
-  await page.mouse.move(0, 0);
-  const picked = await shopRow.evaluate((row) => ({
+  const fills = () => shopRow.evaluate((row) => ({
     name: getComputedStyle(row.querySelector(".row-main")).backgroundColor,
     row: getComputedStyle(row, "::before").backgroundColor,
   }));
-  check(picked.row !== "rgba(0, 0, 0, 0)" && picked.name === "rgba(0, 0, 0, 0)", "the whole project row is highlighted", picked);
+  await page.mouse.move(0, 0);
+  const picked = await fills();
+  await shopRow.hover();
+  const pointedAt = await fills();
+  check(picked.row !== "rgba(0, 0, 0, 0)" && picked.name === "rgba(0, 0, 0, 0)" && same(pointedAt, picked), "the whole project row is highlighted, as dark pointed at as not", { picked, pointedAt });
   const expanded = () => blogRow.locator(".row-expand").getAttribute("aria-expanded");
   const wasOpen = await expanded();
   await blogRow.locator(".row-expand").click();

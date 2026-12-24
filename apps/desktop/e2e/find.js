@@ -3,7 +3,7 @@
 // scrolled to; ↩ and ⇧↩ on and back, round the ends; ⌘G too. Each tab's kept as it was left: another tab and back, the agent's
 // chat and back, the board and back: open, what's typed, the match picked. Escape closes it and its lights go. In the column:
 // Changes' words (its bar under Changes' own), Files' open file (CodeMirror's, all its text, not what's drawn), the terminal
-// (xterm's search) and a browser tab's page (Chromium's own, its bar in the toolbar).
+// (xterm's search) and a browser tab's page (Chromium's own, its bar between the toolbar and the page).
 // Driven through the built app, hidden, --mock-ai, on lib/world.js's world.
 // Usage: node e2e/find.js
 const { seed, launch } = require("./lib/world");
@@ -230,7 +230,7 @@ async function run(app, page) {
   await page.keyboard.type("found-42");
   check(await countIs(SIDE, "1/1"), "the terminal: what it printed (not what was typed)", await count(SIDE));
 
-  // ---- a browser tab: its page, by Chromium's own find; its bar in its toolbar
+  // ---- a browser tab: its page, by Chromium's own find; its bar between its toolbar and its page
   await page.click('.side-tabs button[aria-label="New tab"]');
   await page.locator(`${SIDE} .side-new-option`, { hasText: "Browser" }).click();
   await page.locator(`${SIDE} .browser-address`).waitFor();
@@ -238,10 +238,17 @@ async function run(app, page) {
   await app.evaluate(({ BrowserWindow }, url) => BrowserWindow.getAllWindows()[0].contentView.children.at(-1).webContents.loadURL(url), PAGE);
   await page.locator(`${SIDE} .browser-viewport[data-page]`).waitFor({ timeout: 10000 });
   await command("find", true);
-  await page.locator(`${SIDE} .browser-bar .find-bar`).waitFor({ timeout: 5000 });
-  check(await focusedIn(SIDE), "⌘F in a browser tab's page: its find bar in its toolbar, ready to type in");
+  await page.locator(`${SIDE} .find-bar`).waitFor({ timeout: 5000 });
+  check(await focusedIn(SIDE), "⌘F in a browser tab's page: its find bar, ready to type in");
   await page.keyboard.type("find me");
   check(await countIs(SIDE, "1/2"), "its page's matches, Chromium's count", await count(SIDE));
+  // The page is drawn over the window, so it'd cover the bar if it hadn't moved down (told to before it was asked to find).
+  const rows = await page.evaluate((w) => {
+    const at = (el) => document.querySelector(`${w} ${el}`).getBoundingClientRect();
+    return { toolbar: at(".browser-bar").bottom, top: at(".find-bar").top, bottom: at(".find-bar").bottom };
+  }, SIDE);
+  rows.page = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].contentView.children.at(-1).getBounds().y);
+  check(rows.toolbar <= rows.top && rows.bottom <= rows.page, "its bar between its toolbar and its page", rows);
   await page.keyboard.press("Enter");
   check(await countIs(SIDE, "2/2"), "↩: on to the next in the page", await count(SIDE));
 }

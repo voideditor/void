@@ -288,7 +288,7 @@ export interface Api {
   setFast: (model: string, on: boolean) => Promise<AiSettings>;
   /** Queue a steer for a running reply or start a reply if it ended in the meantime. */
   sendSteer: (threadId: string, text: string, files: FileUIPart[], options?: SendOptions) => Promise<AppState>;
-  /** Takes the user's own queued messages (`ids`) out of a chat's queues, as they were typed, for its input box (edit, ×). */
+  /** Takes the user's own queued messages (`ids`, in that order) out of a chat's queues, as they were typed, for its input box (Edit). */
   unqueue: (threadId: string, ids: string[]) => Promise<Steer[]>;
   /** Sends the user's own queued messages (`ids`) at once: the reply going interrupted for them, if one is (send). */
   sendQueued: (threadId: string, ids: string[]) => Promise<void>;
@@ -449,6 +449,8 @@ export interface Events {
   "dictation:update": [id: string, update: DictationUpdate];
   /** The state changed (a reply started or ended, say): fetch it again. */
   "state:changed": [];
+  /** Signed out of Void, by the user or the server: getting started shows in place of the app. */
+  "account:signed-out": [];
   /** null once the reply's ended and been saved. */
   "ai:chunk": [threadId: string, chunk: UIMessageChunk | null];
   /** A chat's agent changed files in a worktree. */

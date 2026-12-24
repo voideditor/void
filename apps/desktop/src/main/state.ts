@@ -9,6 +9,7 @@ import { currentAccount } from "./account";
 import { interrupt, replyingThreads, replyStarts, replyTo, stoppingThreads } from "./ai";
 import { runningSubagents } from "./backgroundChats";
 import { isBackgroundWorktree } from "./backgroundWorktrees";
+import { firstBoard } from "./boardKnown";
 import { cloudState, projectByRepo, remoteTasks } from "./cloud";
 import { teammateRequests } from "./chatInbox";
 import { projectRepo, repoOf } from "./cloudSync";
@@ -238,10 +239,12 @@ const readState = shareNext((): Promise<AppState> =>
 
 /**
  * The app's state, asked for at every change in it. Asked for while it's being read, it's read once more after, for everyone who
- * asked: chats are saved in the same queue, so each save waited for every read before it. (A function, as the modules this one
- * loads with take it before `readState` is made.)
+ * asked: chats are saved in the same queue, so each save waited for every read before it. Never one without its team: it waits
+ * till that's known (boardKnown.ts), outside that queue, as opening the team can itself save projects in it. (A function, as
+ * the modules this one loads with take it before `readState` is made.)
  */
-export function loadState(): Promise<AppState> {
+export async function loadState(): Promise<AppState> {
+  await firstBoard();
   return readState();
 }
 

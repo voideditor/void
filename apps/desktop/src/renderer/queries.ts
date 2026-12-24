@@ -2,6 +2,7 @@ import { hashKey, notifyManager, QueryClient, queryOptions, replaceEqualDeep, sk
 import { useCallback, useInsertionEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { changedSettings, withSettings, type SettingsChange } from "../shared/chatSettings";
+import { sendingAtOnce } from "../shared/newChat";
 import { shareNext } from "../shared/shareNext";
 import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, Effort, PendingComment, ProjectDestination, ProjectSetup, RequestAnswer, Suggestion, TeamProjectLink, ThreadInfo, WorktreeStatus } from "../shared/types";
 import { api, errorMessage } from "./api";
@@ -410,8 +411,7 @@ export const sendQueued = (id: string, ids: readonly string[]) => {
   const shown = (s: AppState): AppState => {
     const held = heldMessages(s, id);
     if (!held?.steers?.some((x) => sent.has(x.id) && !x.sending)) return s;
-    const steers = held.steers.map((x) => (sent.has(x.id) ? { ...x, queue: "now" as const, sending: true as const } : x));
-    return { ...s, messages: { ...s.messages, [id]: { ...held, steers } } };
+    return { ...s, messages: { ...s.messages, [id]: { ...held, steers: sendingAtOnce(held.steers, sent) } } };
   };
   return updateState(() => api.sendQueued(id, [...ids]).then(() => api.getState()), shown);
 };

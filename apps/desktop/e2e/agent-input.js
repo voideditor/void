@@ -538,7 +538,7 @@ test("a legacy project keeps its local merge target and repository instructions 
   await writeFile(path.join(dir, "CLAUDE.md"), "Use the existing PR.");
   t.mock.method(require("../dist/main/git"), "isRepository", async () => true);
   t.mock.method(require("../dist/main/agent/team"), "taskProject", async () => "Demo");
-  const thread = { projectId: "project", worktreePath: dir, worktreeLabel: "feature" };
+  const thread = { projectId: "project", worktreePath: dir, worktreeLabel: "feature", messages: [] };
   const prompt = systemPrompt(await promptContext(store, thread, { model: "model" }));
   assert.equal((await store.projects())[0].mergeInto, "release");
   assert.doesNotMatch(prompt, /preferred base|release/);

@@ -1,6 +1,7 @@
 import type { Experimental_Steering as Steering, UIMessage, UIMessageChunk } from "ai";
 import { inlineFile, MAX_SNAPSHOT_BYTES } from "../../shared/attachmentTypes";
 import { answerable, reportOnly, savedLog } from "../../shared/messages";
+import { withSkill } from "../../shared/skillCall";
 import type { Message, ModelOption, ProjectSkill, Thread } from "../../shared/types";
 import { estimate, fromLatest, type Compaction } from "../compaction";
 import { carry, compactIdle, Compactor, measuredSize } from "../compactor";
@@ -9,7 +10,6 @@ import type { Store } from "../store";
 import { attachmentBytes, attachmentInfo } from "./attachments";
 import type { NativeTools, ToolContext } from "./context";
 import { createTools, systemPrompt } from "./index";
-import { withSkill } from "./skills";
 import { replyChunks, type ReplyCall } from "./stream";
 
 /** A reply from a provider's model: the AI SDK's loop, with the chat's tools. */

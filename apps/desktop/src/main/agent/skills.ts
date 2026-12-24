@@ -1,7 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
-import { skillCall, withArguments } from "../../shared/skillCall";
-import { NO_PROJECT, type MemoryScope, type ProjectSkill, type Thread } from "../../shared/types";
+import { skillCall } from "../../shared/skillCall";
+import { NO_PROJECT, type MemoryScope, type Thread } from "../../shared/types";
 import { cloudSession } from "../cloud";
 import { sharesWith } from "../sharesWith";
 import type { Store } from "../store";
@@ -52,18 +52,6 @@ export async function skillsPrompt(thread: Thread, store: Store): Promise<Skills
   const wait = thread.messages.some((m) => m.role === "user" && skillCall(m.text)) ? CALL_MS : INDEX_MS;
   const skills = await Promise.race([skillsFor(scope), delay(wait, null, { ref: false })]).catch(() => null);
   return skills?.length ? { scope, index: indexOf(skills), list: skills } : null;
-}
-
-/**
- * The user's words as the agent gets them: calling a skill (/name), what it says before them, with what it's called with put
- * in; else as typed. So every agent's told alike, and never with the /name first: Claude Code takes that as a command of its
- * own, and tells the model there's none so named (or runs its own: /review).
- */
-export function withSkill(text: string, skills: ProjectSkill[]): string {
-  const call = skillCall(text);
-  const skill = call && skills.find((s) => s.name === call.name);
-  if (!skill) return text;
-  return `The user called the project's ${skill.name} skill. Follow it:\n<skill name="${skill.name}">\n${withArguments(skill.content, call.args)}\n</skill>\n\n${text}`;
 }
 
 export function skillLines(ctx: PromptContext): string[] {

@@ -163,23 +163,22 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
     { list, manager, afterTabs },
   );
 
-  // ---- ⌘W is its tab's ×, asking first; ⌘← in its input box with nothing in it: back as ⌘← goes with nothing focused
+  // ---- ⌘W on it, with no other tabs: its project's board, nothing asked, not the bot's page that opened it; ⌘← in its input
+  // box with nothing in it: back as ⌘← goes with nothing focused
   await openRun();
   await command("close-tab");
-  const asked = await page.locator(".alert-title").textContent({ timeout: 5000 }).catch(() => null);
-  await page.keyboard.press("Escape");
-  await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
-  const stayed = await shows(RUN);
-  await page.locator(`.main-header .main-tab-item[data-place="Main agent"] .main-tab`).locator("visible=true").click();
-  await shows("task Fix the totals / Main agent");
+  const closed = await shows("board demo");
+  const asked = await page.locator(".alert").count();
+  await openRuns();
+  await openRun();
   const box = page.locator(".conversation .composer textarea").locator("visible=true");
   await box.click();
   await box.press("Meta+ArrowLeft");
   const viaKeys = await shows(BOT_RUNS);
   check(
-    asked === "Archive “Fix the totals”?" && stayed.ok && viaKeys.ok,
-    "⌘W is its tab's ×, asking first (Escape: nothing closed, the page as it was); ⌘← with its input box empty goes back: the bot's page, on Runs",
-    { asked, stayed, viaKeys },
+    closed.ok && asked === 0 && viaKeys.ok,
+    "⌘W on a session with no other tabs goes to its project's board, nothing asked; ⌘← with its input box empty goes back: the bot's page, on Runs",
+    { closed, asked, viaKeys },
   );
 
   // ---- a board is a page as any: the run's page, its project's name (its board), the task from there: back goes to the board

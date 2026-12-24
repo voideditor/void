@@ -419,7 +419,7 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   await page.keyboard.type("x");
   await command("close-tab");
   const question = await page.locator(".alert-title").textContent({ timeout: 5000 }).catch(() => null);
-  check(question === "Close Main agent?" && JSON.stringify(await sideTabs()) === '["Files"]', "opened by ⌥⌘B, then typed on in the chat's box: ⌘W asks about the chat", { question, side: await sideTabs() });
+  check(question === "Archive “Where is the port”?" && JSON.stringify(await sideTabs()) === '["Files"]', "opened by ⌥⌘B, then typed on in the chat's box: ⌘W asks about the chat", { question, side: await sideTabs() });
   await page.keyboard.press("Escape");
   await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 });
 

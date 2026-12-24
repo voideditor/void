@@ -124,8 +124,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   const box = ".kanban .composer textarea";
   const row = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
   const groupOf = (title) => row(title).evaluate((el) => el.closest(".kanban-group")?.getAttribute("data-group")).catch(() => null);
-  const tabs = () => page.locator(".main-header .main-tab .label").allInnerTexts();
-  const shownTab = () => page.locator(".main-header .main-tab-item.selected .label").innerText().catch(() => null);
+  const tabs = () => page.locator(`.main-header .main-tab-item`).evaluateAll((els) => els.map((el) => el.dataset.place));
+  const shownTab = () => page.locator(`.main-header .main-tab-item.selected`).getAttribute("data-place").catch(() => null);
   const mod = process.platform === "darwin" ? "Meta" : "Control";
 
   // ---- the board, the project's home: its name and ⋯, no tabs, no column, the box at the bottom with its keys under it, no
@@ -527,7 +527,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   // ⌘W's command, as its shortcut sends it (the main process takes the keys before the page; a check's keys don't reach it):
   // its tab's ×, asking first (Escape: nothing closed, still on the task).
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.send("app:command", "close-tab", false)));
-  const viaClose = (await page.locator(".alert-title").textContent({ timeout: 5000 }).catch(() => null)) === "Close Main agent?";
+  const viaClose = (await page.locator(".alert-title").textContent({ timeout: 5000 }).catch(() => null)) === "Archive “Plan the work”?";
   await page.keyboard.press("Escape");
   await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
   const stayed = (await page.locator(".page-title .bar-title").textContent().catch(() => null)) === "Plan the work";
@@ -565,26 +565,27 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await until(async () => (await shownTab()) === "Agent 1", 1000);
   const took = Date.now() - clicked;
   check((await tabs()).includes("Agent 1") && (await shownTab()) === "Agent 1" && took < 400, "its tab, Agent 1, shows at once", { tabs: await tabs(), shown: await shownTab(), took });
-  const agent = await until(() => savedThreads().find((t) => t.title === "Agent 1"), 10000);
+  // Named New session till its first message names it (main/chatNames.ts NEW_TAB).
+  const agent = await until(() => savedThreads().find((t) => t.role === "agent" && t.title === "New session"), 10000);
   check(
-    !!agent && agent.worktreePath !== TASK && layout().branches[agent.worktreePath] === TASK && fs.existsSync(agent.worktreePath) && agent.role === "agent",
-    "+ makes an agent with a branch and worktree of its own under the task",
-    agent && { worktreePath: agent.worktreePath, task: layout().branches[agent.worktreePath], role: agent.role },
+    !!agent && agent.worktreePath !== TASK && layout().branches[agent.worktreePath] === TASK && fs.existsSync(agent.worktreePath) && agent.role === "agent" && agent.taskId === T.id,
+    "+ makes an agent with a branch and worktree of its own off the task's, linked to the task's own chat",
+    agent && { worktreePath: agent.worktreePath, task: layout().branches[agent.worktreePath], role: agent.role, taskId: agent.taskId },
   );
   await until(async () => (await shownTab()) === "Agent 1");
   check(JSON.stringify(await tabs()) === JSON.stringify(["Main agent", "Agent 1"]) && (await shownTab()) === "Agent 1", "its tab, Agent 1, shows, after Main agent", { tabs: await tabs(), shown: await shownTab() });
-  await page.locator(".main-tab", { hasText: "Main agent" }).click();
+  await page.locator(`.main-tab-item[data-place="Main agent"] .main-tab`).click();
   await until(async () => (await shownTab()) === "Main agent");
   check((await shownTab()) === "Main agent", "Main agent shows the task's chat again");
   // Each tab's column its own (docs/design.md, The side column): opened over the Main agent, the agent's is its own,
   // hidden (as it starts); back on the Main agent, its own open as it was left.
   await page.locator('button[aria-label="Side panel"]').click();
   await until(async () => (await side()).shown);
-  await page.locator(".main-tab", { hasText: "Agent 1" }).click();
+  await page.locator(`.main-tab-item[data-place="Agent 1"] .main-tab`).click();
   await until(async () => (await shownTab()) === "Agent 1");
   await page.waitForTimeout(200);
   const agentColumn = await side();
-  await page.locator(".main-tab", { hasText: "Main agent" }).click();
+  await page.locator(`.main-tab-item[data-place="Main agent"] .main-tab`).click();
   await until(async () => (await shownTab()) === "Main agent");
   await page.waitForTimeout(200);
   const managerColumn = await side();
@@ -595,15 +596,13 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     "each tab's column its own: opened over the Main agent, the agent's hidden (as it starts); back on the Main agent, its own open as it was left",
     { agentColumn, managerColumn },
   );
-  await page.locator(".main-tab", { hasText: "Agent 1" }).click();
+  await page.locator(`.main-tab-item[data-place="Agent 1"] .main-tab`).click();
   await until(async () => (await shownTab()) === "Agent 1");
-  await page.locator('.main-header button[aria-label="Close Agent 1"]').click();
+  await page.locator('.main-header .main-tab-item[data-place="Agent 1"] .main-tab-close').click();
   await page.locator(".alert").waitFor();
-  await page.locator(".alert").getByRole("button", { name: "Delete" }).click();
-  const gone = await until(() => !savedThreads().some((t) => t.id === agent.id), 10000);
-  // Its mark in the layout goes after its chat (main/projects.ts, forget).
-  await until(() => !(agent.worktreePath in layout().branches), 5000);
-  check(gone && fs.existsSync(TASK) && !fs.existsSync(agent.worktreePath) && !(agent.worktreePath in layout().branches), "× deletes its chat and its branch, once asked; the task's worktree stays", { task: fs.existsSync(TASK), branch: fs.existsSync(agent.worktreePath) });
+  await page.locator(".alert").getByRole("button", { name: "Archive" }).click();
+  const gone = await until(() => !!savedThreads().find((t) => t.id === agent.id)?.archivedAt && !fs.existsSync(agent.worktreePath), 10000);
+  check(gone && fs.existsSync(TASK) && agent.worktreePath in layout().branches, "× archives it, once asked, its worktree put away; the task's worktree stays", { task: fs.existsSync(TASK), branch: fs.existsSync(agent.worktreePath) });
   await until(async () => (await shownTab()) === "Main agent");
   check(JSON.stringify(await tabs()) === JSON.stringify(["Main agent"]) && (await shownTab()) === "Main agent", "and the task's Main agent shows", { tabs: await tabs(), shown: await shownTab() });
 

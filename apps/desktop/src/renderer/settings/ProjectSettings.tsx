@@ -280,7 +280,8 @@ export function MemorySetting({ scope }: { scope: MemoryScope | null }) {
   // person icon is on LHS in first 2 rows why would u make it on RHS on last row").
   return (
     <Setting label="Memories" scope={scope?.teamId === null ? "local" : "shared"} className="setting-choice">
-      <button type="button" className="button" disabled={!scope || view.isPending} onClick={() => scope && view.mutate(scope)}>View memories</button>
+      {/* Never dimmed as it opens the folder (a frame of it was a flash): a click meanwhile does nothing. */}
+      <button type="button" className="button" disabled={!scope} onClick={() => scope && !view.isPending && view.mutate(scope)}>View memories</button>
     </Setting>
   );
 }

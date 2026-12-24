@@ -1,8 +1,7 @@
 import { getToolName, type DynamicToolUIPart, type FileUIPart, type ToolUIPart } from "ai";
 import clsx from "clsx";
 import { Blocks, BookOpen, Camera, Circle, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
-import { Sparkles, MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, SquareTerminal, Timer, TriangleAlert, Type, type LucideIcon } from "lucide-react";
-import { AppWindow, ArrowDownUp, ArrowUpRight, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
+import { Sparkles, MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, SquareTerminal, Timer, TriangleAlert, Type, AppWindow, ArrowDownUp, ArrowUpRight, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X, type LucideIcon } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { createContext, use, useContext, type ReactNode } from "react";
 import { askedOf } from "../shared/messages";
@@ -13,6 +12,7 @@ import { AgentLine, AgentReport, chevron, Compacted, Fold, SentToAgent } from ".
 import { useOpenFile } from "./fileLinks";
 import { useOpenChange } from "./TurnEdits";
 import { pluginCall, pluginProvider, proposalLabel } from "./plugins/toolName";
+import { isProposal, proposalLine } from "./proposalLines";
 import { MenuOn, type MenuEntry } from "./RightClickMenu";
 import { arrived, runWords, type Said } from "./runWords";
 import { BotIcon, StepDoneIcon, StepDotIcon } from "./stateIcons";
@@ -238,12 +238,10 @@ const tools = new Map(TOOLS.flatMap(([names, describe]) => names.split(" ").map(
 type View = "short" | "whole" | "waiting" | "doing";
 
 function otherCall(name: string, part: Part, view: View): Step {
-  if (name === "propose_plugin") {
-    const requested = str(inputOf(part).name);
-    if (running(part) && view !== "waiting") return step(Blocks, "Check", `for ${clip(pluginProvider(requested))}`);
-    const result = part.state === "output-available" && isRecord(part.output) ? part.output : {};
-    return named(Blocks, proposalLabel(requested, result));
-  }
+  const result = part.state === "output-available" && isRecord(part.output) ? part.output : {};
+  if (isProposal(name)) return named(...proposalLine(name, inputOf(part), result));
+  const requested = str(inputOf(part).name);
+  if (name === "propose_plugin") return running(part) && view !== "waiting" ? step(Blocks, "Check", `for ${clip(pluginProvider(requested))}`) : named(Blocks, proposalLabel(requested, result));
   const plugin = pluginCall(name, part.title);
   if (!plugin) return named(Blocks, part.title || name);
   return view === "whole" ? named(Blocks, plugin.action) : step(Blocks, "Use", clip(plugin.provider));

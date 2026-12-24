@@ -28,6 +28,7 @@ import { createWorktree } from "./git";
 import { freezeHandlers, watchFreezes } from "./freezes";
 import { forgetPullRequests, gitHubHandlers } from "./github";
 import { appWindow, emit, serve, type Handlers } from "./ipc";
+import { linkTabs } from "./linkTabs";
 import { pickAttachments, registerAttachmentLinks } from "./pickAttachments";
 import { previewHandlers } from "./previews";
 import { onVerdict, prReviewEnded, prReviewHandlers, startPrReviews } from "./prReviews";
@@ -47,8 +48,9 @@ import { liveProject, stateChanged } from "./state";
 import { clearStatusCache } from "./status";
 import { onTasksChange, run, stopAllTasks, stopWork, workLog } from "./tasks";
 import { closeTerminals, onCommandRan, smokeShell, terminalHandlers } from "./terminal";
-import { finished, turnEnded } from "./taskLife";
+import { finished, seenByTab, turnEnded } from "./taskLife";
 import { labelHandlers } from "./labels";
+import { sessionHandlers } from "./sessionMoves";
 import { makeRecurring, threadHandlers } from "./threads";
 import { queueHandlers } from "./queues";
 import { editHandlers } from "./edits";
@@ -131,6 +133,9 @@ const NAME = "Void";
 /** Every call the page makes, by name (shared/types.ts Api). */
 async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>): Promise<Handlers> {
   await recoverReplies(store);
+  // Once each: every chat linked to its session first, as what's read of sessions from here on goes by those links; then each
+  // tab seen as its session was, which goes by them too. One that fails is tried again at the next start.
+  await linkTabs(store).then(seenByTab).catch((err: unknown) => console.error("Couldn't link each chat to its session:", err));
   // The chats the last quit cut off: they go on by themselves once the window's drawn (resumeAfterQuit.ts).
   const cutOff = await takeCutOff(store).catch((err: unknown) => {
     console.error("Couldn't read the chats the last quit cut off:", err);
@@ -186,6 +191,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...(await registerSetup(store.dir)),
     ...projectHandlers,
     ...threadHandlers,
+    ...sessionHandlers,
     ...queueHandlers,
     ...labelHandlers,
     ...editHandlers,

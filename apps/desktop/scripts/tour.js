@@ -11,6 +11,7 @@ const { randomUUID } = require("node:crypto");
 const APP = path.join(__dirname, "..");
 const { _electron: electron } = require("playwright-core");
 const ELECTRON = require("electron");
+const { dragTo } = require("../e2e/lib/drag");
 const OUT = path.resolve(process.argv[2] ?? "tour-out");
 const ONLY = process.argv.slice(3);
 // Its scratch repos and data where the checks' go (e2e/lib/scratch.js): this checkout's own, so two checkouts' tours don't share one.
@@ -96,7 +97,8 @@ const todos = [
   { content: "Round refunds the same way", status: "in_progress" },
   { content: "Test half-cent amounts", status: "pending" },
 ];
-thread(randomUUID(), WT2, "fix-totals", "Fix totals", {
+const TOTALS = randomUUID();
+thread(TOTALS, WT2, "fix-totals", "Fix totals", {
   labelId: bugs,
   messages: [
     { id: randomUUID(), role: "user", text: "Totals should round to cents, half up.", createdAt: at },
@@ -983,6 +985,26 @@ async function teamScreens() {
     await until(async () => !(await replying(CHAT)), 30000);
   }
 
+  // A session an agent proposes (propose_session): its icon and question, what it'd be, why, its first message; Skip or
+  // Start. Then another of the user's moved under this one (propose_session_move), Fix totals: its chats nested here. Skipped.
+  if (!ONLY.length || ONLY.some((name) => name.startsWith("chat-proposal"))) {
+    await openTask("Add the checkout flow");
+    await page.locator(".thread-composer textarea").waitFor();
+    const card = page.locator(".messages:not([hidden]) .messages-inner > .asks:last-child:visible");
+    const proposals = [
+      ["chat-proposal", "propose_session", { title: "Fix the flaky login test", prompt: "The login test fails one run in five. Find why and fix it, then run it ten times.", reason: "It's apart from the checkout work." }],
+      ["chat-proposal-move", "propose_session_move", { session: TOTALS, reason: "Both change how totals round, so they should land together." }],
+    ];
+    for (const [name, tool, input] of proposals) {
+      await page.fill(".thread-composer textarea", `/tool ${tool} ${JSON.stringify(input)}`);
+      await page.press(".thread-composer textarea", "Enter");
+      await card.getByRole("button", { name: "Skip", exact: true }).waitFor();
+      await shot(name);
+      await card.getByRole("button", { name: "Skip", exact: true }).click();
+      await until(async () => !(await replying(CHAT)), 30000);
+    }
+  }
+
   // A file outside the worktree, asking first (Asks): its path on one line, cut short in its middle, its folder down to the
   // least of it, then its long name; whole in its tooltip. Denied.
   if (!ONLY.length || ONLY.includes("chat-outside-ask")) {
@@ -1024,6 +1046,26 @@ async function teamScreens() {
     await group.locator(".compacted .tool-call-head").click();
     await group.locator(".compacted-summary").waitFor();
     await shot("chat-compacted");
+  }
+  // A tab's agent at work, among more than one: Beacon before its name, as its task's row has it for them all (tabState); its
+  // reply over while another tab's shown, new to you, the blue dot, till it's shown.
+  if (!ONLY.length || ONLY.includes("task-tab-running")) {
+    const tab = (name) => page.locator(`.main-header .main-tab-item[data-place="${name}"] .main-tab`);
+    await tab("Agent 1").click();
+    const composer = page.getByTestId("conversation").locator(".thread-composer textarea");
+    await composer.fill('/tool bash {"command":"sleep 5"}');
+    await composer.press("Enter");
+    await tab("Main agent").click();
+    const beacon = page.locator('.main-header .main-tab-item[data-place="Agent 1"] .activity-dot[data-activity="running"]');
+    await beacon.waitFor();
+    await page.mouse.move(0, 0);
+    await shot("task-tab-running");
+    await beacon.waitFor({ state: "detached", timeout: 30000 });
+    await page.locator('.main-header .main-tab-item[data-place="Agent 1"] .activity-dot[data-activity="new"]').waitFor();
+    await shot("task-tab-new");
+    // Its reply seen, so nothing's new on the board after.
+    await tab("Agent 1").click();
+    await tab("Main agent").click();
   }
 
   await openTask("Add the checkout flow", { button: "right" });
@@ -1270,7 +1312,47 @@ async function teamScreens() {
   onGitHub({ approve: true });
   await gitHubRow.locator(".setting-value", { hasText: "@octo" }).waitFor();
   await shot("settings-github-connected");
-  await page.keyboard.press("Escape");
+  // Settings closed: an Escape as Connect's dialog still goes closes that instead, so again till it's gone.
+  await until(async () => (await page.locator(".page.settings").count()) === 0 || void (await page.keyboard.press("Escape")), 5000);
+  // Moving sessions (sessionDrag.tsx), each drag held where it'd go for the picture, then let go after Escape, so nothing
+  // moves: a session's row over another's in the sidebar, that one's rows lit as one, its tabs' with its own; over one of its
+  // tabs' rows, the same; over the tab bar shown, the bar lit; a tab over the sidebar, its project lit; a tab along its bar,
+  // where it'd go marked. Then two let go, each's dialog (MovePreview), canceled.
+  // First two new tabs (+), each a row under its session's in the sidebar, a level in.
+  if (!ONLY.length || ONLY.some((name) => name.startsWith("session-"))) {
+    await openTask("Add the checkout flow");
+    const sideRow = (title) => page.locator(`.project-tasks .row[data-title="${title}"]`);
+    await sideRow("Fix totals").waitFor();
+    const held = (name) => async () => {
+      await shot(name);
+      await page.keyboard.press("Escape");
+    };
+    const tabs = page.locator(".main-header .main-tab-item");
+    for (const count of [2, 3]) {
+      await page.locator('.main-header button[aria-label="New agent"]').click();
+      await until(async () => (await tabs.count()) === count && (await page.locator(".project-tasks .row.sub").count()) === count - 1, 30000);
+    }
+    await sleep(500);
+    await page.mouse.move(0, 0);
+    await shot("session-subsessions");
+    await dragTo(page, sideRow("Fix totals"), sideRow("Add the checkout flow"), held("session-drag-row"));
+    const checkoutRows = page.locator(".project-tasks .session-rows", { has: page.locator('.row:not(.sub)[data-title="Add the checkout flow"]') });
+    await dragTo(page, sideRow("Fix totals"), checkoutRows.locator(".row.sub").last(), held("session-drag-nested"));
+    await dragTo(page, sideRow("Fix totals"), page.locator(".main-header .main-tabs"), held("session-drag-bar"));
+    await dragTo(page, tabs.last(), page.locator(".tree .row", { has: page.locator('.label:text-is("shop")') }), held("session-drag-tab"));
+    await dragTo(page, tabs.last(), tabs.nth(1), held("session-reorder"));
+    const dialog = page.getByRole("alertdialog");
+    const asked = async (name) => {
+      await dialog.waitFor();
+      await shot(name);
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+      await dialog.waitFor({ state: "detached" });
+    };
+    await dragTo(page, sideRow("Fix totals"), sideRow("Add the checkout flow"));
+    await asked("session-merge-asked");
+    await dragTo(page, tabs.last(), page.locator(".tree .row", { has: page.locator('.label:text-is("shop")') }));
+    await asked("session-separate-asked");
+  }
   // What went wrong, an error popup at the window's top right (last, as it stays till it's closed): a reply that failed, why
   // under it (a long error, a host in it), and Retry.
   if (!ONLY.length || ONLY.includes("error")) {

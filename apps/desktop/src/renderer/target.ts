@@ -54,7 +54,7 @@ export function boardTarget(projects: Project[], projectId: string | null, remov
   if (!pick) return target;
   if (pick.path === null) return pick.branch && pick.branch !== project.checkoutBranch ? { ...target, baseBranch: pick.branch } : target;
   const worktree = project.worktrees.find((w) => w.path === pick.path && w.branch === pick.branch);
-  if (!worktree || (removing && (worktree.path === removing || worktree.task === removing))) return target;
+  if (!worktree || (removing && worktree.path === removing)) return target;
   return { projectId, worktreePath: worktree.path };
 }
 

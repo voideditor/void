@@ -98,7 +98,7 @@ const launch = async () => {
   /** The project's tasks as listed: each its mark (its group's icon, a dot, or none) and title, * on the one marked. */
   const listed = () =>
     page.evaluate(() =>
-      [...document.querySelectorAll(".project-tasks > .row:not(.see-more)")].map((r) => {
+      [...document.querySelectorAll(".project-tasks .row:not(.see-more)")].map((r) => {
         const icon = r.querySelector(".row-mark .state-icon")?.dataset.state;
         const dot = r.querySelector(".row-mark .activity-dot")?.dataset.activity;
         return `${r.classList.contains("selected") ? "*" : ""}${icon ?? (dot ? `dot:${dot}` : "-")} ${r.querySelector(".label").textContent}`;
@@ -165,7 +165,7 @@ const launch = async () => {
   await toggle.click();
 
   // A session keeps its title and status in place as the menu appears in a dedicated slot.
-  const listRow = page.locator('.project-tasks > .row[data-title="Started two"]');
+  const listRow = page.locator('.project-tasks .row[data-title="Started two"]');
   const rowLook = () =>
     listRow.evaluate((row) => {
       const r = (el) => el.getBoundingClientRect();
@@ -196,7 +196,7 @@ const launch = async () => {
   // The session shown, the pointer away: no ⋯ (the user's call, Dec 22: "for the left sidebar row that's currently selected, i
   // dont want ... to be foreced to be there. only do it on hover like everyting else"; Mathew's, Dec 20, had it there), its
   // status still at its start (Andrew's, Dec 21: "I want status on the left side").
-  const shownRow = page.locator('.project-tasks > .row[data-title="Started three"]');
+  const shownRow = page.locator('.project-tasks .row[data-title="Started three"]');
   await shownRow.locator(".row-main").click();
   await page.mouse.move(700, 400);
   const endLook = () => shownRow.evaluate((row) => ({
@@ -373,7 +373,7 @@ const launch = async () => {
     await box.press("Enter");
     await page.locator(".messages:not([hidden]) .message-text", { hasText: text }).waitFor();
     const open = (await toggle.getAttribute("aria-expanded")) === "true";
-    check(open && (await arrow().getAttribute("aria-expanded")) === "false" && (await empty.locator(".project-tasks > .row.selected:only-child").count()) === 1,
+    check(open && (await arrow().getAttribute("aria-expanded")) === "false" && (await empty.locator(".project-tasks > .session-rows:only-child > .row.selected:only-child").count()) === 1,
       `${text}: sending opens only the session's project and selects its row`, await listed());
     if (open) await toggle.click();
   }
@@ -404,7 +404,7 @@ const launch = async () => {
       const row = document.querySelector(".project-tasks .row.selected");
       const tree = document.querySelector(".tree").getBoundingClientRect();
       const box = row?.getBoundingClientRect();
-      return { rows: document.querySelectorAll(".project-tasks > .row:not(.see-more)").length, marked: row?.querySelector(".label").textContent ?? null, inView: !!box && box.top >= tree.top && box.bottom <= tree.bottom };
+      return { rows: document.querySelectorAll(".project-tasks .row:not(.see-more)").length, marked: row?.querySelector(".label").textContent ?? null, inView: !!box && box.top >= tree.top && box.bottom <= tree.bottom };
     });
     return got.marked && got.inView ? got : null;
   }, 3000);
@@ -473,7 +473,7 @@ const launch = async () => {
       const row = document.querySelector(".project-tasks .row.selected");
       const tree = document.querySelector(".tree").getBoundingClientRect();
       const box = row?.getBoundingClientRect();
-      return { rows: document.querySelectorAll(".project-tasks > .row:not(.see-more)").length, marked: row?.querySelector(".label").textContent ?? null, inView: !!box && box.top >= tree.top && box.bottom <= tree.bottom };
+      return { rows: document.querySelectorAll(".project-tasks .row:not(.see-more)").length, marked: row?.querySelector(".label").textContent ?? null, inView: !!box && box.top >= tree.top && box.bottom <= tree.bottom };
     });
     return got.marked === "Task 20" && got.inView ? got : null;
   }, 3000);

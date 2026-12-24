@@ -506,13 +506,13 @@ export interface Recurring extends Schedule {
  * own as a rule); a side chat (a plain chat in
  * the column beside another, `sideOf`, in its worktree: no agent, no tab or row of its own); a background agent (a chat with
  * no tab, its parent's helper: its card in its parent's Background tab, never among the state's chats; closed on its own, in
- * Settings' Closed chats, ClosedBackgroundAgent); a reviewer, a task's reviewer agent from while tasks had those (its
+ * Settings' Archived sidebar items, ClosedBackgroundAgent); a reviewer, a task's reviewer agent from while tasks had those (its
  * project's PR reviewers are its reviewers now), kept as it was but never shown (isHiddenChat).
  */
 export type Role = "agent" | "reviewer" | "side" | "background";
 
 /**
- * A background agent closed on its own (its parent's kill_agent), its parent open: Settings' Closed chats lists it with the
+ * A background agent closed on its own (its parent's kill_agent), its parent open: Settings' Archived sidebar items lists it with the
  * chats closed, to restore (its card back in its parent's Background tab) or delete. One closed with its parent (its task
  * archived) isn't listed: it comes back with its parent.
  */
@@ -590,7 +590,7 @@ export interface AppState extends LabelsState {
   projects: Project[];
   /** Oldest first, without their messages (ThreadInfo). */
   threads: ThreadInfo[];
-  /** The team shown's background agents closed on their own, never among `threads` (Settings' Closed chats lists them). */
+  /** The team shown's background agents closed on their own, never among `threads` (Settings' Archived sidebar items lists them). */
   closedBackgroundAgents: ClosedBackgroundAgent[];
   /**
    * The messages of the chats the page has open (shown, kept drawn, read ahead as they're reached), by chat: sent as it asks

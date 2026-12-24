@@ -300,11 +300,13 @@ const savedThreads = () => savedChats(DATA);
     await page.waitForFunction((label) => document.querySelector('.kanban .new-chat button[aria-label="Worktree"]')?.textContent === label, label, { timeout: 5000 });
   };
   /** A chat closed (archived), as nothing in the window does any more: through the app's API, the window then told. */
-  /** Reopens a closed chat from Settings › Closed chats, and closes Settings. */
+  /** Reopens a closed chat from Settings › Archived sessions, and closes Settings. */
   const reopenFromSettings = async (title) => {
     await page.locator(".sidebar .row-main", { hasText: "Settings" }).click();
-    await page.locator(".settings-nav").getByRole("button", { name: "Closed chats", exact: true }).click();
-    await page.click(`button[aria-label="Restore ${title}"]`);
+    await page.locator(".settings-nav").getByRole("button", { name: "Archived sessions", exact: true }).click();
+    const restore = page.locator(`[data-section="sessions"] button[aria-label="Restore ${title}"]`);
+    await restore.click();
+    await restore.waitFor({ state: "detached" });
     await page.keyboard.press("Escape");
     await page.locator(".page.settings").waitFor({ state: "detached" });
   };
@@ -933,9 +935,9 @@ const savedThreads = () => savedChats(DATA);
   await closeChat("Outline a talk");
   await taskRow("Outline a talk").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
   check(same(await kanbanTasks(), ["Draft a post", "Jot down ideas"]), "closed, its row's gone from its project's Kanban", await kanbanTasks());
-  // Closed chats are in Settings › Closed chats (a task's header has no Past chats); Reopen brings one back.
+  // Closed chats are in Settings › Archived sessions (a task's header has no Past chats); Reopen brings one back.
   await reopenFromSettings("Outline a talk");
-  check(JSON.parse(fs.readFileSync(threadFile("Outline a talk"), "utf8")).archivedAt === undefined, "reopened from Settings › Closed chats, it's no longer closed");
+  check(JSON.parse(fs.readFileSync(threadFile("Outline a talk"), "utf8")).archivedAt === undefined, "reopened from Settings › Archived sessions, it's no longer closed");
   await openKanban("notes");
   check((await kanbanTasks()).includes("Outline a talk") && (await kanbanTasks()).length === 3, "and gives it its row on the Kanban again", await kanbanTasks());
 
@@ -966,7 +968,7 @@ const savedThreads = () => savedChats(DATA);
     return items.find((item) => item.role === "close")?.accelerator;
   });
   check(closeWindow === "CmdOrCtrl+Shift+W", "the window closes with ⇧⌘W instead", closeWindow);
-  // The agent's chat, closed, reopened from Settings › Closed chats: its tab again, in its place (the older, first after the session's own).
+  // The agent's chat, closed, reopened from Settings › Archived sessions: its tab again, in its place (the older, first after the session's own).
   await showTab("Plan the shop");
   await closeChat("Pick a theme");
   check(await tabsAre(["Plan the shop *", "Set up payments"]), "closed, an agent's chat is no tab of its task's", await chatTabs());
@@ -1209,12 +1211,15 @@ const savedThreads = () => savedChats(DATA);
     { listed: listedAt(), there: fs.existsSync(login) },
   );
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
-  await page.locator(".settings-nav").getByRole("button", { name: "Archived worktrees", exact: true }).click();
-  const archivedRow = page.locator('.settings-section[data-section="worktrees"] .archived li', { hasText: "login-feature" });
+  await page.locator(".settings-nav").getByRole("button", { name: "Archived sessions", exact: true }).click();
+  const sessions = page.locator('.settings-section[data-section="sessions"]');
+  const archivedRow = sessions.locator('li:has(button[aria-label="Restore Add login"])');
   await archivedRow.waitFor({ timeout: 5000 });
-  check((await archivedRow.textContent()) === "login-feature", "Settings lists it under Archived worktrees (its project unnamed, as it's the only one's there)", await archivedRow.textContent());
-  await page.getByRole("button", { name: "Restore login-feature" }).click();
-  await page.getByText("No archived worktrees").waitFor({ timeout: 5000 });
+  const earlier = sessions.locator("li", { hasText: "Old idea" });
+  check((await archivedRow.textContent()) === "Add loginlogin-feature" && (await earlier.textContent()).includes("Archived earlier") && !(await earlier.locator("button").count()), "Settings lists the session by title and branch, its earlier closed tab nested below", await sessions.textContent());
+  await archivedRow.getByRole("button", { name: "Restore Add login" }).click();
+  await sessions.getByRole("button", { name: "Restore Old idea" }).waitFor({ timeout: 5000 });
+  check((await earlier.textContent()).includes("Under Add login"), "the earlier tab stays archived, naming its now open parent", await earlier.textContent());
   await page.keyboard.press("Escape");
   await loginRow.waitFor({ timeout: 5000 });
   check(same(await kanbanTasks(), orderBefore), "Restore puts its task back on the Kanban, in its place", await kanbanTasks());
@@ -1248,29 +1253,30 @@ const savedThreads = () => savedChats(DATA);
   await loginRow.waitFor({ state: "detached", timeout: 5000 });
   check(await savedSoon(() => fs.existsSync(path.join(loginAway, "wip.txt"))), "Archive archives it, its changes moved with its folder");
 
-  // ---- an archived worktree deleted from Settings, once the user's sure
+  // ---- an archived session deleted from Settings, once the user's sure
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
-  await page.locator(".settings-nav").getByRole("button", { name: "Archived worktrees", exact: true }).click();
+  await page.locator(".settings-nav").getByRole("button", { name: "Archived sessions", exact: true }).click();
   await archivedRow.waitFor({ timeout: 5000 });
   await archivedRow.hover();
-  await shot("archived-worktrees.png", { x: 0, y: 0, width: 1200, height: 780 });
+  await shot("archived-sessions.png", { x: 0, y: 0, width: 1200, height: 780 });
   await settingsAction(page, archivedRow, "Delete");
   await alert.waitFor({ timeout: 5000 });
   const deleteAsk = await alertText();
   check(
-    deleteAsk.title === `Delete “${savedThreads().filter((t) => t.worktreeLabel === "login-feature" && t.role !== "side").sort((a, b) => a.createdAt - b.createdAt)[0]?.title}”?` &&
-      deleteAsk.detail === "You're about to delete branch login-feature and its 3 chats. This can't be undone." &&
+    deleteAsk.title === "Delete “Add login”?" &&
+      deleteAsk.detail === "Deletes its 3 chats, the worktree and local branch login-feature, including uncommitted changes. Can’t be undone." &&
       JSON.stringify(deleteAsk.buttons) === JSON.stringify(["Cancel", "Delete"]),
-    "an archived worktree's More → Delete asks first",
+    "an archived session's More → Delete asks first",
     deleteAsk,
   );
-  await shot("delete-archived-worktree.png", { x: 0, y: 0, width: 1200, height: 780 });
+  await shot("delete-archived-session.png", { x: 0, y: 0, width: 1200, height: 780 });
   await alert.getByRole("button", { name: "Cancel" }).click();
   await alert.waitFor({ state: "detached" });
   check((await archivedRow.count()) === 1 && fs.existsSync(loginAway) && fs.existsSync(threadFile("Add login")), "Cancel keeps it");
   await settingsAction(page, archivedRow, "Delete");
   await alert.getByRole("button", { name: "Delete" }).click();
-  await page.getByText("No archived worktrees").waitFor({ timeout: 15000 });
+  await page.getByText("No archived sessions").waitFor({ timeout: 15000 });
+  await savedSoon(() => !fs.existsSync(threadFile("Old idea")));
   check(
     !fs.existsSync(path.join(WORK, ".archived")) &&
       !listedAt().includes(loginAway) &&

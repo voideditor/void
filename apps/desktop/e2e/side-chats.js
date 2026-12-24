@@ -331,7 +331,7 @@ function installRecorder() {
   await until(async () => (await sideChat()).id === chat2.id);
   check((await sideChat()).id === chat2.id, "back on the task, the Main agent's column as it was left", await sideChat());
 
-  // ---- its ×: closed (Settings' Closed chats has it); a link to it shows its chat, its column open on it
+  // ---- its ×: closed (Settings' Archived sidebar items has it); a link to it shows its chat, its column open on it
   await page.locator('.side-tab[data-side-tab="chat"]', { hasText: "Side Chat 2" }).hover();
   await page.locator('button[aria-label="Close Side Chat 2"]').click();
   await until(() => !!byId(chat2.id)?.archivedAt);

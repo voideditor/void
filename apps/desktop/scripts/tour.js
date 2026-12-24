@@ -121,6 +121,17 @@ thread(TOTALS, WT2, "fix-totals", "Fix totals", {
   ],
 });
 thread(randomUUID(), WT2, "fix-totals", "Round to cents", { createdAt: at + 5 });
+// Settings: an archived session with a tab, a tab archived on its own, and a session with no folder.
+const CART = randomUUID();
+const cart = path.join(WORK, "worktrees", "cart");
+git(MAIN, "worktree", "add", "-q", "-b", "cart", path.join(WORK, "worktrees", ".archived", "cart"));
+fs.writeFileSync(path.join(DATA, "sidebar.json"), JSON.stringify({ archivedWorktrees: [cart] }));
+thread(CART, cart, "cart", "Review cart behavior", { archivedAt: at + 3 });
+thread(randomUUID(), cart, "cart", "Check discount codes", { role: "agent", taskId: CART, parentId: CART, archivedAt: at + 3 });
+thread(randomUUID(), WT2, "fix-totals", "Test rounding", { role: "agent", taskId: TOTALS, parentId: TOTALS, archivedAt: at + 2 });
+thread(randomUUID(), null, "", "Draft release notes", { projectId: "p-blog", archivedAt: at + 1 });
+thread(randomUUID(), WT, "checkout-flow", "Receipt copy", { role: "side", sideOf: CHAT, archivedAt: at });
+thread(randomUUID(), WT, "checkout-flow", "Check receipt totals", { role: "background", parentId: CHAT, archivedAt: at - 1 });
 // A chat in no project, from before every chat was a project's: No project's row, and its Kanban.
 thread(randomUUID(), null, null, "Plan the launch", { projectId: null });
 // Shop's PR reviewers (its board's Bots, each opening a bot's page), three made for it; and their
@@ -1218,6 +1229,25 @@ async function teamScreens() {
   await titlePrompt.locator(".internal-prompt-text").waitFor();
   await page.mouse.move(0, 0);
   await shot("settings-internal-prompts");
+  await titlePrompt.locator(".internal-prompt-trigger").click();
+  await page.locator(".settings-nav").getByRole("button", { name: "Archived sessions", exact: true }).click();
+  await page.locator('.page.settings [data-section="sessions"][data-state="active"] button[aria-label="Restore Review cart behavior"]').waitFor();
+  await page.mouse.move(0, 0);
+  await shot("settings-archives");
+  if (!ONLY.length || ONLY.some((name) => name.startsWith("settings-sidebar-"))) {
+    await page.locator(".settings-nav").getByRole("button", { name: "Archived sidebar items" }).click();
+    const items = page.locator('.page.settings [data-section="archived"][data-state="active"]');
+    await items.waitFor();
+    await page.mouse.move(0, 0);
+    await shot("settings-sidebar-items");
+    for (const [label, screen] of [["Side chat", "chat"], ["Background agent", "agent"]]) {
+      await items.getByRole("img", { name: label }).hover();
+      await page.getByRole("tooltip").filter({ hasText: label }).waitFor();
+      await shot(`settings-sidebar-${screen}`);
+    }
+    await page.mouse.move(0, 0);
+    await page.getByRole("tooltip").waitFor({ state: "hidden" });
+  }
 
   // A newer version, downloaded: its row, first at the sidebar's bottom, Download latest updates and its round button.
   await page.keyboard.press("Escape");

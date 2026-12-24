@@ -3,6 +3,7 @@ import { lookup, sessionIdOf } from "../shared/sessions";
 import { isAside, isHiddenChat, type ThreadHead, type ThreadInfo, type Worktree } from "../shared/types";
 import { cutOff } from "./agent/agents";
 import { forgetBackgroundChat, noteBackgroundChat } from "./backgroundChats";
+import { isBackgroundWorktree } from "./backgroundWorktrees";
 import { store } from "./data";
 import { archivedFrom, archiveFolder, deleteWorktree, filesTree, git, listWorktrees, moveWorktree, worktreesOf } from "./git";
 import { serialized, sharePending } from "./layout";
@@ -54,29 +55,26 @@ function byProject(folders: readonly Folder[]): [StoredProject, string[]][] {
 
 /**
  * Each folder (where git has it, or in .archived beside it) moved into .archived, or back, and marked so by the path it goes
- * back to: the first must move, or none does; the others as best they can. One given as it is in .archived goes back from
- * there. In turn with every other write of the app's files, as one change to the layout.
+ * back to. On restore always start in .archived, even if a new worktree's taken the old one's place. Don't reopen the
+ * session or clear its marks if any move back fails: the user can retry from Settings.
  */
 export function moveFolders(project: StoredProject, paths: readonly string[], archived: boolean): Promise<void> {
   return serialized(async () => {
     const repo = project.path;
     if (paths.length === 0 || !repo) return;
-    const folders = (await worktreesOf(repo)).worktrees.map((w) => w.path);
-    const folderOf = (w: string) => [w, archiveFolder(w)].find((folder) => folders.includes(folder));
-    // Into .archived, one that isn't there yet; back, one that is.
-    const destOf = (folder: string) => (archived === !archivedFrom(folder) ? (archivedFrom(folder) ?? archiveFolder(folder)) : null);
-    if (archived) paths.forEach(closeTerminal);
-    for (const w of paths) {
-      const folder = folderOf(w);
-      const dest = folder && destOf(folder);
-      if (!folder || !dest) continue;
+    const folders = new Set((await worktreesOf(repo)).worktrees.map((w) => w.path));
+    const home = paths.map((p) => archivedFrom(p) ?? p);
+    if (archived) home.forEach(closeTerminal);
+    for (const path of home) {
+      const away = archiveFolder(path);
+      const from = archived ? path : away;
+      if (!folders.has(from)) continue; // Already there, including older archives that never moved.
       try {
-        await moveWorktree(repo, folder, dest);
+        await moveWorktree(repo, from, archived ? away : path);
       } catch (err) {
-        if (w === paths[0]) throw err;
+        if (!archived || path === home[0]) throw err;
       }
     }
-    const home = paths.map((p) => archivedFrom(p) ?? p);
     const layout = await store.layout();
     const others = layout.archivedWorktrees.filter((p) => !home.includes(p));
     layout.archivedWorktrees = archived ? [...others, ...home] : others;
@@ -159,7 +157,7 @@ async function sessionsIn(folder: string, open: boolean): Promise<string[]> {
 }
 
 /**
- * A folder archived, or back, by its path (Settings' Archived worktrees' Restore): archived, the sessions working in it, each
+ * A folder archived, or back, by its path: archived, the sessions working in it, each
  * whole (archiveChat), then it, if it's still out, with those the app made off it that no open chat works in. Back, it (where
  * it's given: in .archived, it goes back from there, or not at all if its place is taken), with those made off it that went
  * with it, then the sessions archived in it, each whole, and their folders.
@@ -176,12 +174,21 @@ export async function archiveFolderOf(project: StoredProject, worktreePath: stri
   for (const root of await sessionsIn(home, false)) await archiveChat(root, false);
 }
 
+/** An archived session remembers its original path. Never delete another checkout that now occupies it. */
+async function worktreeForRemoval(trees: Worktree[], path: string): Promise<Worktree | undefined> {
+  const home = trees.find((w) => w.path === path);
+  const archived = archiveFolder(path);
+  const away = trees.find((w) => w.path === archived);
+  if (!home || !away) return home ?? away;
+  return (await store.layout()).archivedWorktrees.includes(path) ? away : home;
+}
+
 /** A folder that can be deleted (not a repository's own checkout), with its chats; an archived one as git lists it, in .archived. */
 export async function deletable(projectId: string, worktreePath: string) {
   const project = (await store.projects()).find((p) => p.id === projectId);
   if (!project) throw new Error("Project not found.");
   const listed = project.path ? await worktreesOf(project.path) : null;
-  const worktree = listed?.worktrees.find((w) => w.path === worktreePath) ?? listed?.worktrees.find((w) => w.path === archiveFolder(worktreePath));
+  const worktree = await worktreeForRemoval(listed?.worktrees ?? [], worktreePath);
   if (worktree?.isMain) throw new Error("The main worktree can't be deleted.");
   const chats = (await store.threads()).filter((t) => t.projectId === project.id && t.worktreePath === worktreePath);
   const label = worktree?.label ?? chats[0]?.worktreeLabel;
@@ -243,14 +250,14 @@ const withFamilies = async (ids: readonly string[]) => {
 async function removeAll(folders: readonly Folder[]): Promise<void> {
   let failure: unknown = null;
   for (const { project, path } of folders) {
-    const removed = await removeFolder(project.id, path).catch((err: unknown) => ({ failure: err }));
-    failure ??= removed.failure;
+    const removed = await removeFolder(project.id, path).catch((err: unknown) => ({ deleted: false, failure: err }));
+    failure ??= removed.failure ?? (removed.deleted ? null : new Error(`Couldn’t delete the worktree at ${path}.`));
   }
   if (failure) throw failure instanceof Error ? failure : new Error("Couldn’t delete the worktree.");
 }
 
 /**
- * A folder deleted by its path (Settings' Archived worktrees): it first, then, once it's gone, its
+ * A folder deleted by its path: it first, then, once it's gone, its
  * chats (closed ones too), each with what goes with it, and the folders they worked in that no chat left works in.
  */
 export const deleteFolder = sharePending(async (projectId: string, where: string): Promise<boolean> => {
@@ -294,21 +301,51 @@ async function sessionGoing(threadId: string) {
   return { ids, places, folders };
 }
 
+async function branchOf({ project, path }: Folder): Promise<string | null> {
+  if (!project.path) return null;
+  const { worktrees } = await worktreesOf(project.path);
+  return (await worktreeForRemoval(worktrees, path))?.branch ?? null;
+}
+
+/** Count earlier closed chats too, including the private worktrees removed separately by forgetBackgroundWorktrees. */
+async function archivedDeletion(places: ThreadInfo[], folders: Folder[]): Promise<string> {
+  const sides = places.filter((t) => t.role === "side").length;
+  const agents = places.filter((t) => t.role === "background");
+  const count = (n: number, name: string) => n && `${n} ${name}${n === 1 ? "" : "s"}`;
+  const included = [count(sides, "side chat"), count(agents.length, "background agent")].filter(Boolean).join(" and ");
+  const total = places.length === 1 ? "its chat" : `its ${places.length} chats`;
+  const chats = included ? `${total} (including ${included})` : total;
+  const trees = new Set(folders.map((f) => f.path));
+  for (const { worktreePath } of agents) if (worktreePath && isBackgroundWorktree(worktreePath)) trees.add(worktreePath);
+  if (!trees.size) return `Deletes ${chats}. No worktrees will be deleted. Can’t be undone.`;
+  const warning = "including uncommitted changes. Can’t be undone.";
+  if (trees.size > 1) return `Deletes ${chats}, ${trees.size} worktrees and their local branches, ${warning}`;
+  if (!folders[0]) return `Deletes ${chats} and the background agent’s worktree and local branch, ${warning}`;
+  const branch = await branchOf(folders[0]);
+  if (branch) return `Deletes ${chats}, the worktree and local branch ${branch}, ${warning}`;
+  return `Deletes ${chats} and the worktree, ${warning}`;
+}
+
 /** Deleting a session asks first: its own chat's branch, if its folder goes; its chats (its own and its tabs); the other folders that go. */
 export async function sessionDeletion(threadId: string): Promise<{ detail: string; paths: string[] }> {
   const root = await store.need(threadId);
   const { places, folders } = await sessionGoing(threadId);
+  const paths = folders.map((f) => f.path);
   const own = folders.find((f) => f.path === root.worktreePath);
-  const branch = own?.project.path ? ((await worktreesOf(own.project.path)).worktrees.find((w) => w.path === own.path)?.branch ?? null) : null;
+  if (root.archivedAt) return { detail: await archivedDeletion(places, folders), paths };
+  const branch = own ? await branchOf(own) : null;
   const chats = places.filter((t) => !isAside(t) && !isHiddenChat(t)).length;
-  return { detail: deletionWords({ branch, chats, others: folders.length - (own ? 1 : 0) }), paths: folders.map((f) => f.path) };
+  return { detail: deletionWords({ branch, chats, others: folders.length - (own ? 1 : 0) }), paths };
 }
 
-/** A session deleted (its row's Delete…): its chats, each with what goes with it; then every folder of theirs that goes (foldersWith). */
+/** Keep the archived session in Settings until its folders are gone, so a failed deletion can be retried. An open
+ * session still has to stop its agents and remove their chats first. */
 export async function deleteSession(threadId: string): Promise<void> {
-  const { ids, folders } = await sessionGoing(threadId);
+  const { ids, places, folders } = await sessionGoing(threadId);
+  const archived = places.every((t) => t.archivedAt);
+  if (archived) await removeAll(folders);
   await deleteAll(ids);
-  await removeAll(folders);
+  if (!archived) await removeAll(folders);
 }
 
 /**

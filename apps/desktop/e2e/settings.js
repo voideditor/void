@@ -3,7 +3,7 @@
 // scrolls (and at its end, the last), and one chosen there scrolled to and kept
 // chosen, then shown again as Settings opens again. About shows the Void version and Check for updates
 // (Update once one's known). Internal prompts'
-// read-only System prompt, the app's own part of each agent's. The lists of closed chats and archived worktrees naming
+// read-only System prompt, the app's own part of each agent's. The lists of closed chats and archived sessions naming
 // their projects only when there's more than one. Each setting a click changes shown changed by the click itself, not a
 // task later or once it's saved. And no system prompt atop a chat: Settings has it; the model still gets the
 // whole of it.
@@ -61,8 +61,8 @@ const repo = (name, files) => {
   for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "init"]]) execFileSync("git", args, { cwd: dir, env });
   return dir;
 };
-const worktree = (dir, name) => {
-  const at = path.join(WORK, "worktrees", name);
+const worktree = (dir, name, parent = path.join(WORK, "worktrees")) => {
+  const at = path.join(parent, name);
   execFileSync("git", ["worktree", "add", "-qb", name, at], { cwd: dir, env });
   return at;
 };
@@ -97,8 +97,18 @@ thread("aaaaaaaa-0000-4000-8000-000000000002", "Talk", "p-shop", SHOP, "main", [
   { id: "c-2", role: "assistant", text: "Hello.", parts: [{ type: "text", text: "Hello." }], createdAt: at + 1, finished: true },
 ], { createdAt: at + 1 });
 thread("aaaaaaaa-0000-4000-8000-000000000003", "Posts", "p-blog", BLOG, "main", conversation("b"));
-thread("aaaaaaaa-0000-4000-8000-000000000004", "Old idea", "p-shop", SHOP_WT[0], "storefront", [], { archivedAt: at + 10 });
-thread("aaaaaaaa-0000-4000-8000-000000000005", "Older idea", "p-shop", SHOP, "main", [], { archivedAt: at + 5 });
+const side = { role: "side", sideOf: "aaaaaaaa-0000-4000-8000-000000000001" };
+thread("aaaaaaaa-0000-4000-8000-000000000004", "Old idea", "p-shop", SHOP, "main", [], { ...side, archivedAt: at + 10 });
+thread("aaaaaaaa-0000-4000-8000-000000000005", "Older idea", "p-shop", SHOP, "main", [], { ...side, archivedAt: at + 5 });
+// Its tab, previously closed side chat and background agent all go with this session.
+const checkout = "aaaaaaaa-0000-4000-8000-000000000007";
+const notes = "aaaaaaaa-0000-4000-8000-000000000009";
+const helper = "aaaaaaaa-0000-4000-8000-000000000010";
+const helperTree = worktree(SHOP, "helper", path.join(DATA, "background-worktrees", helper));
+thread(checkout, "Improve checkout", "p-shop", SHOP_WT[1], "checkout", []);
+thread("aaaaaaaa-0000-4000-8000-000000000008", "Find a product", "p-shop", SHOP_WT[2], "search", [], { role: "agent", taskId: checkout, parentId: checkout });
+thread(notes, "Checkout notes", "p-shop", SHOP_WT[1], "checkout", [], { role: "side", sideOf: checkout, archivedAt: at + 2 });
+thread(helper, "Checkout helper", "p-shop", helperTree, "helper", [], { role: "background", parentId: notes, archivedAt: at + 1 });
 // The blog's drafts worktree's chat: a task on the blog's Kanban, whose menu archives the worktree.
 thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, "drafts", []);
 
@@ -196,7 +206,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await page.locator(".page.settings .settings-nav-item", { hasText: /^Account$/ }).click();
   let got = (await atTop("account", "Account")) || (await layout());
   check(
-    same(got.sections.map((s) => s.id), ["account", "share", "projects", "providers", "configurations", "internal-prompts", "archived", "worktrees", "plugins", "about"]),
+    same(got.sections.map((s) => s.id), ["account", "share", "projects", "providers", "configurations", "internal-prompts", "sessions", "archived", "plugins", "about"]),
     "Team contains the project links and is followed by New projects and Providers; Plugins is last, right above About",
     got.sections.map((s) => s.id),
   );
@@ -382,7 +392,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   check(!!(await atTop("configurations", "Toggles")), "opened again, it's at the section last in view", await layout());
 
   // ---- at the page's end: the last chosen, though it can't reach the page's top; one of the last few chosen there stays so.
-  // A window a little taller here: the last internal prompt's in view at the page's end, over the last few sections (Closed chats on).
+  // A window a little taller here: the last internal prompt's in view at the page's end, over the last few sections (Archived sessions on).
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 1040));
   await sleep(300);
   await page.evaluate(() => {
@@ -393,10 +403,10 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   // (Providers: far enough up the page that its top can be the page's.)
   await page.locator(".page.settings .settings-nav-item", { hasText: /^Providers$/ }).click();
   check(!!(await atTop("providers", "Providers")), "chosen in the sidebar again, back up the page");
-  await page.locator(".page.settings .settings-nav-item", { hasText: /^Closed chats$/ }).click();
+  await page.locator(".page.settings .settings-nav-item", { hasText: /^Archived sidebar items$/ }).click();
   await sleep(500);
   got = await layout();
-  check(got.end && inView(got, "archived") && same(got.chosen, ["Closed chats"]), "one of the last few chosen: scrolled to as far as the page goes, at its end, and it's chosen, not the last", got);
+  check(got.end && inView(got, "archived") && same(got.chosen, ["Archived sidebar items"]), "one of the last few chosen: scrolled to as far as the page goes, at its end, and it's chosen, not the last", got);
   // something done in the page then, an internal prompt opened over it: nothing moves but the prompt
   const prompted = page.locator('.page.settings .internal-prompt[data-prompt="system-prompt"]');
   const was = (await prompted.locator(".internal-prompt-trigger").boundingBox()).y;
@@ -404,7 +414,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await prompted.locator("textarea").waitFor({ timeout: 5000 });
   await sleep(400);
   const now = (await prompted.locator(".internal-prompt-trigger").boundingBox()).y;
-  check(Math.abs(now - was) < 1 && same((await layout()).chosen, ["Closed chats"]), "an internal prompt opened over it there: it stays where it was, not scrolled away to Closed chats, which stays chosen", { was, now, chosen: (await layout()).chosen });
+  check(Math.abs(now - was) < 1 && same((await layout()).chosen, ["Archived sidebar items"]), "an internal prompt opened over it there: it stays where it was, not scrolled away to Archived sidebar items, which stays chosen", { was, now, chosen: (await layout()).chosen });
   await prompted.locator(".internal-prompt-trigger").click();
   await until(async () => (await prompted.locator("textarea").count()) === 0, 3000);
   await scrollTo("providers", -0.9);
@@ -439,12 +449,17 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await field.evaluate((el) => el.closest(".internal-prompt").scrollIntoView());
   await shot("system-prompt");
 
-  // ---- closed chats and archived worktrees: no project named while they're all one project's
+  // ---- closed chats and archived sessions: no project named while they're all one project's
   const where = (section) => page.locator(`.page.settings [data-section="${section}"] .archived li`).evaluateAll((lis) => lis.map((li) => [li.querySelector(".label").textContent, li.querySelector(".where")?.textContent ?? null]));
-  check(same(await where("archived"), [["Old idea", "storefront"], ["Older idea", "main"]]), "closed chats, all one project's: each with its worktree only", await where("archived"));
-  check(same(await where("worktrees"), [["checkout", null], ["search", null]]), "archived worktrees, all one project's: their names only", await where("worktrees"));
-  await page.locator(".page.settings .settings-nav-item", { hasText: /^Closed chats$/ }).click();
-  const oldIdea = page.locator('.page.settings [data-section="archived"] .archived li', { hasText: "Old idea" });
+  check(same(await where("archived"), [["Old idea", "main"], ["Older idea", "main"]]), "only independently closed chats, with their worktrees", await where("archived"));
+  const sessions = page.locator('.page.settings [data-section="sessions"]');
+  check(same(await where("sessions"), [["Improve checkout", "checkout"], ["Find a product", "search"]]) && (await sessions.locator(".archived button").count()) === 2 && (await sessions.locator("li > svg").count()) === 1, "one archived session: title, worktree, its nested tab and just one pair of actions", await where("sessions"));
+  await page.locator(".page.settings .settings-nav-item", { hasText: /^Archived sidebar items$/ }).click();
+  const sidebarItems = page.locator('.page.settings [data-section="archived"] .archived');
+  const oldIdea = sidebarItems.locator("li", { hasText: "Old idea" });
+  await oldIdea.getByRole("img", { name: "Side chat" }).hover();
+  await page.getByRole("tooltip").filter({ hasText: /^Side chat$/ }).waitFor();
+  check((await sidebarItems.locator("li > .label + .lucide-message-square").count()) === 2, "each side chat title is followed by a speech bubble with a Side chat tooltip");
   await settingsAction(page, oldIdea, "Delete");
   const deleteChat = page.getByRole("alertdialog");
   check((await deleteChat.locator(".alert-title").textContent()) === "Delete “Old idea”?", "More → Delete confirms the selected closed chat");
@@ -462,9 +477,22 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await until(async () => (await drafts.count()) === 0, 5000);
   await page.locator(".sidebar .row-main", { hasText: /^Settings$/ }).click();
   await modal.waitFor();
-  await page.locator(".page.settings .settings-nav-item", { hasText: /^Archived worktrees$/ }).click();
-  await until(async () => (await where("worktrees")).length === 3, 5000);
-  check(same(await where("worktrees"), [["checkout", "shop"], ["search", "shop"], ["drafts", "blog"]]), "one of another project's archived too: each with its project", await where("worktrees"));
+  await page.locator(".page.settings .settings-nav-item", { hasText: /^Archived sessions$/ }).click();
+  await sessions.getByRole("button", { name: "Restore Draft posts" }).waitFor();
+  check(same(await where("sessions"), [["Draft posts", "blogdrafts"], ["Improve checkout", "shopcheckout"], ["Find a product", "shopsearch"]]), "two projects: newest session first, project and worktree shown", await where("sessions"));
+  await settingsAction(page, sessions.locator(".archived li", { hasText: "Improve checkout" }), "Delete");
+  const detail = await deleteChat.textContent();
+  check(detail.includes("4 chats (including 1 side chat and 1 background agent)") && detail.includes("3 worktrees"), "the session's confirmation counts closed children and the agent's dedicated worktree", detail);
+  await deleteChat.getByRole("button", { name: "Cancel" }).click();
+  await deleteChat.waitFor({ state: "detached" });
+  await sessions.getByRole("button", { name: "Delete all" }).click();
+  check((await deleteChat.locator(".alert-title").textContent()) === "Delete 2 archived sessions?", "Delete all counts sessions, not tabs or folders");
+  await deleteChat.getByRole("button", { name: "Delete all" }).click();
+  await sessions.getByText("No archived sessions").waitFor();
+  const files = fs.readdirSync(path.join(DATA, "threads"));
+  check([DRAFTS, ...SHOP_WT.slice(1)].every((dir) => !fs.existsSync(dir)) && fs.existsSync(SHOP_WT[0]) && files.length === 5 && (await where("archived")).length === 2, "Delete all removes both sessions, their tabs and worktrees, but not independent chats or worktrees", files);
+  const helperGone = await until(() => !fs.existsSync(helperTree) && !execFileSync("git", ["branch", "--list", "helper"], { cwd: SHOP, env, encoding: "utf8" }).trim());
+  check(!files.includes(`${notes}.json`) && !files.includes(`${helper}.json`) && helperGone, "also deletes a previously closed side chat, its archived background agent, that agent’s own worktree and local branch", files);
 
   // ---- each setting a click changes (in Toggles, Team and New projects): shown changed by the click itself, not a task later
   // or once it's saved (read as soon as the click's done, nothing waited for), then put back the same way

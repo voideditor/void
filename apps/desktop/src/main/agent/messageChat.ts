@@ -40,7 +40,8 @@ function checkHere(chat: ThreadHead, sender: Thread["creator"]): void {
 /**
  * Who sends, and whether the user must allow it first (`held`): a chat whose last message came from another chat mustn't go
  * on to message chats by itself, including when it resumes with a report, or two could loop. It can answer that one, if
- * it's another of the user's own (`to`), its answer marked so that one can't answer it in turn; any other send asks.
+ * it's another of the user's own (`to`), its answer marked so that one can't answer it in turn; any other send asks. Only a
+ * message the user writes in the chat lifts that: what they answer a question of its agent's is a tool's result, no message.
  */
 async function senderFor(ctx: ToolContext, store: Store, to?: ThreadHead) {
   const source = await store.need(ctx.threadId);

@@ -655,7 +655,8 @@ Background tab, its project's Review bots. Only a bot has its own robot, this on
 Bots heading). Use `Sparkles` in `--muted` for a background agent everywhere: its calls, messages and reports,
 its row and the filter in Background. A plugin's tool (or any the app doesn't know) has `Blocks`, as a plugin
 with no logo has. Its chat line uses the provider's name, not an MCP tool id: “Using PostHog” while it runs,
-“Used PostHog” when done. Approval still names the specific tool and shows its input.
+“Used PostHog” when done; its tools only looked up (`use_plugin`), “Read PostHog's tools”. Approval still names the specific
+tool and shows its input.
 
 ### Task row — `.task-row`
 
@@ -757,8 +758,8 @@ works in either has no Archive here: neither is the app's to put away; its tab's
 
 Stop ends a running reply and Archive takes a session off the board: its chats closed together (its own, its tabs, and
 theirs), the folders the app made that they work in moved into .archived once no open chat works in one; its chats and
-files kept. Restored (its own chat or a tab of its, from Settings › Closed chats or its Archived notice; or a worktree of
-its, from Archived worktrees), its chats come back together, those closed before it staying closed, and their folders first.
+files kept. Restored (Settings › Archived sessions or its Archived notice), its chats come back together, those closed
+before it staying closed, and their folders first.
 A tab's × archives that session alone, its side chats and background agents with it, its folder put away as above. With a new
 leader picked (Dialog), links alone change first (`main/sessionMoves.ts` `archiveLeader`; `relink`, the page's too, so it's at
 once): in the session's own chat's place, that one's the session's own, its row by its name, where it was on the board and
@@ -1179,8 +1180,9 @@ other, on one line's middle as Send's; the words 6 after it, its +'s room to the
 Clicked, a menu of what it adds (the user's call, Dec 20: "+ should open a menu with optionns, not just have file system
 picker immediatel open"): Add file or folder (⌘U; the system's picker, files and folders at once, `main/pickAttachments.ts`:
 Andrew's, Dec 20; off a Mac, Add file and Add folder apart, as their pickers are). No Take a screenshot (the user's call,
-Dec 23: "it seems nonstandard, i think the person can take a screnshot"): one's pasted or dropped in. A folder contributes
-only its path.
+Dec 23: "it seems nonstandard, i think the person can take a screnshot"): one's pasted or dropped in. (macOS judges whatever
+Void starts by Void's own permissions, a chat's commands too: a `screencapture` it refuses fails, and nothing asks the user.)
+A folder contributes only its path.
 The picker accepts the same files as a drop, including binary files. Local files over 20 MiB are linked.
 Every input box that takes files has it (the
 user's call, Dec 19: "plus button should be on all chat bars ... not just the agent but also projectboard"): a chat's, and
@@ -1207,6 +1209,8 @@ The draft stays in place. Its newest tentative word appears in `--muted` until t
 It stays editable while listening, Shift-Enter for a new line: typing or moving the caret keeps the words so far, and the
 next go at the caret, as typed ones would. The add button and ⌘U wait till dictation ends: the file picker would take the
 focus.
+It types only into that box: following the caret into any field of the window was tried and undone (the user's call, Dec 22:
+"too confusing").
 An empty box says what is happening. The pickers below stay unchanged. ⌘Z takes the words dictated since the last edit or
 caret move (or the start) back out at once, the recognizer's corrections and pauses in them, and restores the selection
 (Undo in text; "can we make it so that the dictation step is undoable").
@@ -1508,7 +1512,8 @@ question neither answered nor skipped, going round to the first, and with none l
 skipped; Skip passes over the one shown. A secret offers Skip and Save (or Share). Tool permissions offer Deny, Always allow
 (when available for a plugin) and Allow; a plugin, Skip and Connect (or Add); a session an agent proposes, Skip and Start, or
 Skip and Move; a message to send, Reject and Approve.
-A file outside the chat's worktree (read, written, edited, searched, shown, or opened
+An agent's tool never just refuses what the user could allow: it asks, and fails only if they say no or it can't be done (the
+user's call, Dec 22). A file outside the chat's worktree (read, written, edited, searched, shown, or opened
 in a browser tab), or a folder listed there (glob: its pattern's start, `../notes` of `../notes/*.md`, which is all it lists; it
 follows no link, and a pattern whose start it can't be sure of, `..*` or `u\p/\..`, is an error, never a look), is never
 refused: it asks, its line what's done, the file's path and ", outside this worktree" (`.asks-outside`), on one line, the
@@ -1583,6 +1588,11 @@ Keys stay in the setup dialog, never in the chat. The card waits through sign-in
 retry or skip. Once connected, even from elsewhere, the card closes without a second prompt. The agent can use the plugin
 in that reply (`use_plugin`); a tool that needs permission still shows its actual action and input before it can run.
 
+A plugin's tools go to the AI with every request only while they're short (4,000 characters in all). With more, its prompt
+only names the plugin, and it looks its tools up as it needs them (`use_plugin`): all of them, or a line about each where
+that's over 30,000 characters, then what one takes (`main/plugins/listing.ts`; the user's call, Dec 24: every plugin's tools
+were two thirds of what a chat started with, and few chats used one).
+
 A session proposal (`ProposalStep`) is laid out as a plugin's: its icon (16, `--muted`: `SessionIcon` for a new session,
 `Merge` for a move) and question (“Start “Fix the flaky login test” under this session?”, “Move “Fix login” under this
 session?”), a line naming both sessions (`--text-sm`, `--muted`: “Start a new session “Fix the flaky login test” under “Plan
@@ -1598,7 +1608,7 @@ login””). Sending a message skips a proposal waiting, as it does a plugin's.
 ### Empty — `EmptyState`, `.empty`
 
 Nothing to show in a pane: `<EmptyState>` (`ui/EmptyState.tsx`): one line in `--muted` in the pane's middle, and under
-it, 12 down, the one button that would fill it, if there is one. Nothing in a list inside a page (Settings' closed chats,
+it, 12 down, the one button that would fill it, if there is one. Nothing in a list inside a page (Settings' archived sidebar items,
 the board's tasks, plugins found): `.empty`, the line alone in its first row's place, as that row is: one of the list's own
 rows (its class, so as tall and as far in), its words where that row's words are (past a heading's caret and icon, a
 plugin's logo, a pull request's icon), in `--muted`, nothing about it pointed at, and nothing of the row's look (a card's
@@ -1737,10 +1747,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   row new on the board or come from the other section (out of Repeats), a bot made; not as a board's first shown, nor for
   a teammate's task first synced in (the user's call, Dec 17: "if something gets added to a category ... it should always
   do this"). The sidebar shows all your sessions, in board order. An archived task (its menu's Archive: its chats closed
-  together, the folders the app made that they work in with them) isn't on the board, nor in the sidebar: Settings has
-  them, to restore or delete (Archived worktrees, Closed chats, a tab's Restore bringing back its session archived with it:
-  each Restore with the one restore icon, `ArchiveRestore`, in both lists; the
-  user's call, Dec 19, "just use the typical restore icon"); one shown (from a link) opens only to read, with the
+  together, the folders the app made that they work in with them) isn't on the board, nor in the sidebar: Settings ›
+  Archived sessions has it, to restore or delete. One shown (from a link) opens only to read, with the
   borderless Archived notice in place of its input box (see Notice). A task never moves on its own: it rises as you write
   to it. Its state as it's worked out and shared with the team (`TaskStatus`: working, needs you, ready, in PR, backlog,
   done) stays as it was, only no longer a place on the board. A recurring task is a task as any other (its row a task's:
@@ -1876,9 +1884,13 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Each key on a team project indicates Local or Shared. Eligible keys have a scope picker and confirmation naming
   the team. Everyone on that team can use and copy a shared key. Any current member can change or revoke it. Shared variables stay with the team when someone leaves.
   Local keys take priority when names match. Removing a key cannot recall earlier copies or stop running commands.
-  **Memories** has one button, **View memories**, at the right. Agents write memories as they work (`create_memory`,
-  `update_memory`, `delete_memory`), not when the task is marked Done. The chat shows `Write a project memory: <name>`,
-  `Update a project memory` or `Delete a project memory`.
+  **Memories** has one button, **View memories**, at the right. Agents write few (the user's call, Dec 24: "the create memory
+  tool is too aggressive"): what the user asks them to remember, how they want work done, and what about working in the
+  project cost them real time. What a feature does, how code works and which tests are flaky go here or beside the code.
+  They write one as they work (`create_memory`, `update_memory`, `delete_memory`), not when the task is marked Done, and
+  read them with `list_memories`, whole and by words in them; their prompt lists the latest by name. The chat shows
+  `Write a project memory: <name>`, `Update a project memory`, `Delete a project memory`, `Read project memories` or
+  `Look for project memories about <words>`.
   For a local project (Sharing), **Only you** follows the row's name. The button opens this computer's folder of
   memories, one file each and a README. For No project or a team project out of reach (another team shown, signed out),
   the button stays visible and disabled.
@@ -1894,7 +1906,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   to use it and What it says, each saved as it's left, all three together, one after another (one saved a moment before
   never undone); a teammate's change meanwhile, none saved over it, an error popup saying so, and the skill shown as it is
   now. New skill, an Add's row under them, makes one (new-skill), opened; Open skills folder, at the section's title's right
-  (as Closed chats' Delete all), opens their synced folder. Read again as the
+  (as Archived sidebar items' Delete all), opens their synced folder. Read again as the
   section's shown and as the app's come back to, so a teammate's change shows. A project not on a shared team's list has
   its own skills on this computer (**Only you** after the section's title). No project or a team project out of reach
   shows None, greyed, as Environment variables' with none (the user's call, Dec 20: the longer line was "a bit wordy").
@@ -2001,7 +2013,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   The Main agent can request reviews and get the verdicts together (Review bots).
   A reviewer agent's chat from while tasks
   had those is kept as it was, shown nowhere: no tab, not among the app's chats (`isHiddenChat`). Its review bots' runs
-  are in its side column's Background tab (Running). No Past chats: a closed chat is reopened from Settings › Closed chats.
+  are in its side column's Background tab (Running). No Past chats: a closed tab is reopened from Settings › Archived sessions.
   The system prompt and instruction files aren't shown in chats or tests: the app's own part is in Settings ›
   Internal prompts. There's no Tests tab. Each of its tabs (Main agent, each agent) has its own column beside it, its folder that
   tab's worktree (The side column); a side chat in one is no tab of the task's (A side chat).
@@ -2026,9 +2038,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   chat; any other by its title, as its tab has it, if it's unique) or id, never by its tab's place, which the user reorders.
   One delivery rule in every direction: steer a running agent, otherwise start a turn, but never undo
   the user's Stop. A direct message is not user authorization. Only the direct parent can use `interrupt_agent` (stop
-  the current turn; a message can resume it) or `kill_agent` (stop and archive the subtree, preserving the branch; in
-  Settings › Closed chats then, a background agent too, `AppState.closedBackgroundAgents`, its Restore its card back; not
-  one closed with its parent, which comes back with it).
+  the current turn; a message can resume it) or `kill_agent` (stop and archive the subtree, preserving the branch).
+  Restore a tab in Settings › Archived sessions, a background agent in Archived sidebar items (`AppState.closedBackgroundAgents`)
+  to put its card back. One archived with its parent comes back with it.
   A delegated turn sends one final answer, not progress or a separate recap, to the original parent, even when another
   agent messaged it. Direct messages arrive independently. Completion reports start a single parent turn after the
   children finish. If the parent is busy, they wait for it to finish.
@@ -2283,7 +2295,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   only an open file is picked (a folder opened or shut isn't); its tree takes 36%, as Changes' list does; an open file's
   tab has the words' own size and an × as gray as every tab's. What a chat's agent opens beside it (a terminal, a page) opens in its own
   tab's column, wherever the user is. Its side chats are always among its tabs: after a restart, or reopened from Settings ›
-  Closed chats, they're back in it.
+  Archived sidebar items, they're back in it.
 - **A preview** (`main/previews.ts`, an agent's start_preview): what an agent made for the user to look at, a page they open
   from its link (Link), which opens the chat whose agent made it at once, its page coming in front in that chat's column: a page of its own (its HTML, kept in the app's folder,
   `previews/<id>.html`, never in the repository) or an HTML file of the work's (with what's in its folder), served by the app
@@ -2381,7 +2393,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   saved, its messages, its input box (its model and permissions its own, at first a side chat's latest: A chat's settings), replying in its tab's chat's
   worktree, inset as a pane's content is. Not an agent: no tab in the task's bar, no row or status on the board, nothing the
   Main agent's tools list. Its × (⌘W, the column's tab in front) closes it, as a
-  chat's closed (Settings › Closed chats reopens it, in its column); its chat deleted or archived, or its task deleted, it
+  chat's closed (Settings › Archived sidebar items reopens it, in its column); its chat deleted or archived, or its task deleted, it
   goes too. A link to it, or a notification, shows its chat, its column open on it.
 - **Plugins**: a section of Settings (the last but About): a search
   field (what's typed is searched a moment after the last key; every part as it was till the registry's answered, then all
@@ -2417,9 +2429,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **Setting explanations** are a line under the setting's name, `--text-sm` in `--muted` (`.setting-about`), the same way
   on every setting, never an icon to point at (the user's call, Dec 20: "nonuniform way of doing text and descriptions"; an
   `Info` (i) beside its name till then).
-- **Settings** has a column of sections, with Account first and About last; in its nav each is its icon (14, as a
-  sidebar row's) and name, in groups a little apart (12): Account and Team; New projects to Internal prompts; Closed chats
-  and Archived worktrees; Plugins (the user's call, Dec 23: "put Plugins as the very last thing right above about/update");
+- **Settings** uses sentence case for section titles and their matching navigation labels, keeping proper names and acronyms
+  as written. Account comes first and About last. In the nav each section has its icon (14, as a
+  sidebar row's) and name, in groups a little apart (12): Account and Team; New projects to Internal prompts; Archived sessions
+  and Archived sidebar items; Plugins (the user's call, Dec 23: "put Plugins as the very last thing right above about/update");
   About (the redesign's, Dec 20). New projects follows Team. Each team has one Team projects list in sidebar order, including local
   folders and a single No project link even when it has no sessions (Andrew's, 0.2.46); each link shows a settings gear,
   the project name and a chevron immediately after the name. Each row is a single 40px-tall link spanning
@@ -2520,6 +2533,15 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   computer doesn't sleep on its own while an agent's at work (its reply going and not waiting on the user, or a background
   agent of its), as `caffeinate` keeps a Mac awake; its screen still sleeps (`main/caffeinate.ts`). Then Search engine
   and Analytics, a switch, on (sharing) at first; off, its privacy mode.
+- **Archived sessions** (`Archive`): newest archived first, by title, its worktree after it in faint small text (project ›
+  worktree when more than one project's listed). Its tabs underneath in tab order, marked by `CornerDownRight` (14, muted),
+  their worktrees in the same column. A tab archived on its own names the session it's under. One Restore (`Undo2`) and
+  Delete (`Trash2`) per group: the whole session and its worktrees, never another session using the same folder. Delete
+  asks first and includes earlier closed tabs, side chats and background agents; Restore leaves those closed.
+- **Archived sidebar items** (`PanelRight`) follows Archived sessions. It lists side chats and background agents closed
+  on their own while their parent is open. A muted 14 icon follows the title by 6, with a tooltip: `MessageSquare` for
+  “Side chat”, `Sparkles` for “Background agent”. Each row has Restore and Delete. Both archives have Delete all by
+  their headings when not empty.
 - **About** follows Plugins at the bottom of Settings. Void version shows the running version. Check for updates
   shows Checking… and then Up to date if there's no newer release. When there's an update, the row shows the download
   status (“Downloading 0.2.53… 42%”, its digits tabular; on a Mac then “Preparing 0.2.53…” while it's unpacked and its

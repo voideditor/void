@@ -3,9 +3,9 @@ import { useEffect, useEffectEvent, useLayoutEffect, type RefObject } from "reac
 
 /** How wide a field's words are on one line, as they're drawn; on more than one, wider than any. */
 function widthOf(words: EditorView): number {
+  if (!words.state.doc.length) return 0;
   const from = words.coordsAtPos(0, 1);
   const to = words.coordsAtPos(words.state.doc.length, -1);
-  if (!words.state.doc.length) return 0;
   return from && to && to.top < from.bottom ? to.right - from.left : Infinity;
 }
 

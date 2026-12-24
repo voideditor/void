@@ -63,7 +63,10 @@ const always: Extension = [
 /** What the app sets in it, changed as it changes. */
 const given = new Compartment();
 
-/** Focused from anywhere in the app (a menu shut, a chat come back to), its caret's where it was, as a text box's is: Chromium puts it at the start. */
+/**
+ * Focused from anywhere in the app (a menu shut, a chat come back to), its caret's where it was, as a text box's is: Chromium
+ * puts it at the start.
+ */
 function keepCaret(view: EditorView) {
   const { contentDOM } = view;
   let focusing = false;
@@ -93,9 +96,9 @@ interface MessageFieldProps extends Pick<HTMLAttributes<HTMLElement>, Events> {
 }
 
 /**
- * The field an input box's words are typed in (docs/design.md, An input box's words): CodeMirror's editor, holding plain text, so a skill
- * called can be one thing in it (skillChip.ts). Words the app sets (a draft shown or put back, a message sent and cleared) go in
- * with the caret at their end, nothing before them left to undo.
+ * The field an input box's words are typed in (docs/design.md, An input box's words): CodeMirror's editor, holding plain text, so
+ * a skill called can be one thing in it (skillChip.ts). Words the app sets (a draft shown or put back, a message sent and
+ * cleared) go in with the caret at their end, nothing before them left to undo.
  */
 export function MessageField({ ref, draftId, text, placeholder, autoFocus, readOnly, extensions, onUpdate, ...events }: MessageFieldProps) {
   const place = useRef<HTMLDivElement>(null);

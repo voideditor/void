@@ -35,7 +35,10 @@ interface Call {
 
 const NONE: Call = { end: 0, drawn: Decoration.none };
 
-/** The skill the words call, once its name's typed and ended (a space after it). While the caret's in its name, being put right, none yet. */
+/**
+ * The skill the words call, once its name's typed and ended (a space after it). While the caret's in its name, being put right,
+ * none yet.
+ */
 function callIn(state: EditorState): Call {
   const [call, slashed] = /^(\/[a-z0-9-]+)(?:[^\S\n]|(?=\n))/i.exec(state.sliceDoc(0, 200)) ?? [];
   if (!call || !slashed) return NONE;
@@ -60,9 +63,10 @@ const called = StateField.define<Call>({
 
 /** Selected in part, it's selected whole: a double-click's word isn't, by CodeMirror's own (6.44.5). */
 const selectedWhole = EditorState.transactionFilter.of((tr) => {
+  if (!tr.selection || tr.docChanged) return tr;
   const { from, to, anchor, head, empty } = tr.newSelection.main;
   const { end } = tr.startState.field(called);
-  if (!tr.selection || tr.docChanged || empty || from >= end || (from === 0 && to >= end)) return tr;
+  if (empty || from >= end || (from === 0 && to >= end)) return tr;
   const past = Math.max(to, end);
   return [tr, { selection: anchor < head ? EditorSelection.range(0, past) : EditorSelection.range(past, 0), sequential: true }];
 });

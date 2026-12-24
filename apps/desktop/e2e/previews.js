@@ -243,10 +243,13 @@ const saved = (id) => threads().find((t) => t.id === id);
 
   // ---- an empty browser tab beside it: the previews its replies linked (the mock's quote each call's), one picked in that tab
   await page.click('.side-tabs button[aria-label="New tab"]');
-  await page.locator(".side-new-option", { hasText: "Browser" }).click();
+  const browser = page.locator(".side-new-option", { hasText: "Browser" });
+  const counted = await browser.locator(".count").textContent({ timeout: 8000 }).catch(() => null);
+  await browser.click();
   await page.locator(".side .browser-view .linked-previews").waitFor({ timeout: 8000 });
   const offered = await page.locator(".linked-previews .list-item").allTextContents();
   check(JSON.stringify(offered) === JSON.stringify(["Demo app", "Pricing cards", "Outside notes", "Work page", "Peek"]), "an empty browser tab offers the previews its chat's replies linked: each once, the last linked first, none this computer doesn't have", offered);
+  check(counted === String(offered.length), "the new tab said how many after Browser", counted);
   const tabCount = await page.locator(".side .side-tab").count();
   await page.locator(".linked-previews .list-item", { hasText: "Pricing cards" }).click();
   await until(async () => (await shownAddress()).includes(`/${cards}/`), "the preview picked", 8000);

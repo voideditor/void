@@ -383,10 +383,14 @@ export function useShellActions(s: Shell) {
     /** The column shown changed; or the one `key` (a tab kept drawn's, which may be shown elsewhere by the time it's changed). */
     update: (change: (panes: Panes) => Panes, key?: string) => s.updatePanes(s.byUser(change, key), key),
     close: s.closeSideTab,
-    /** The new tab `key` a browser tab, its page made first, for the tab shown now, wherever the user is by then. */
-    openBrowser: (key: string) => {
+    /** The new tab `key` a browser tab, its page made and what it offers read (`ready`) first, for the tab shown now, wherever the user is by then. */
+    openBrowser: (key: string, ready?: Promise<unknown>) => {
       const owner = s.sideKey;
-      void api.browserOpen(s.shownKey).then((id) => s.updatePanes((p) => chooseBrowser(p, key, id), owner), report);
+      void Promise.all([api.browserOpen(s.shownKey), ready?.catch(() => {})]).then(([id]) => {
+        // Known to be empty, it says so from its first frame (BrowserView); one opened for a page never does.
+        queryClient.setQueryData<BrowserState>(["browser", id], { url: "", title: "", loading: false, canGoBack: false, canGoForward: false });
+        s.updatePanes((p) => chooseBrowser(p, key, id), owner);
+      }, report);
     },
     newChat: (key: string) => newSideChat(s, key),
   });

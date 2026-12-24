@@ -1712,7 +1712,8 @@ login””). Sending a message skips a proposal waiting, as it does a plugin's.
 ### Empty — `EmptyState`, `.empty`
 
 Nothing to show in a pane: `<EmptyState>` (`ui/EmptyState.tsx`): one line in `--muted` in the pane's middle, and under
-it, 12 down, the one button that would fill it, if there is one. Nothing in a list inside a page (Settings' archived sidebar items,
+it, 12 down, the one button that would fill it, if there is one. An empty browser tab offers the previews its chat linked
+instead, if there are any (A preview). Nothing in a list inside a page (Settings' archived sidebar items,
 the board's tasks, plugins found): `.empty`, the line alone in its first row's place, as that row is: one of the list's own
 rows (its class, so as tall and as far in), its words where that row's words are (past a heading's caret and icon, a
 plugin's logo, a pull request's icon), in `--muted`, nothing about it pointed at, and nothing of the row's look (a card's
@@ -2430,6 +2431,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   each agent's preview (list_agents gives them), which shows as its agent's
   tab's name › the preview ("Agent 1 › Settings page") and opens beside the Main agent's chat, where the user is, when it
   tells the user of it (a branch with nothing to see, its chat); a branch's agent ends with its preview's link, as its last reply is its report.
+  An empty browser tab offers the previews its chat's replies link (`LinkedPreviews`; the user's call, Dec 24), the last linked
+  first, in its middle as a new tab has its choices: each a large list item, `AppWindow` 16, its own title (never the link's
+  words, which are a sentence's: "view it in both themes"), then, for one another chat made, that chat's name as its detail; all
+  as wide as the longest needs, 240 to 360. They're there from the tab's first frame, and never in one opened for a page. One
+  that wouldn't open (its file, or its server's worktree, gone) isn't offered. One picked opens in that tab, even if it's open
+  in another; if it can't, why (Error popup), and the list again. With none, "No page open" (Empty).
 - **A browser tab's files** (`main/browserFiles.ts`): a page at a `file:` address reads any file it asks for, its workers too
   (Electron's GrantFileProtocolExtraPrivileges, which the app's own window, loaded from `file://`, needs on), and an agent
   drives a tab's page. So no tab loads a `file:` address: a file's page is served at `void-file://<key>/<its path>`, the key

@@ -399,10 +399,10 @@ export function openLoading(threadId: string, by: "user" | "agent"): string {
   return tab.id;
 }
 
-/** A tab's page on its way (a preview's server starting): its address, loading, till it's loaded there. */
-export function pageComing(id: string, url: string): void {
+/** A tab's page on its way (a preview's server starting): its address, loading, till it's loaded there; null, it isn't coming after all. */
+export function pageComing(id: string, url: string | null): void {
   const tab = tabs.get(id);
-  if (tab && !tab.dropped) emit("browser:state", id, { ...state(tab.view.webContents), url, loading: true });
+  if (tab && !tab.dropped) emit("browser:state", id, { ...state(tab.view.webContents), ...(url !== null && { url, loading: true }) });
 }
 
 /** An agent's page in a new tab; `given`, for a page from a file, what the tab's given for it (the agent asked first). */

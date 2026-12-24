@@ -396,7 +396,7 @@ function sideColumn(s: ShellState) {
   const closeSideTab = (key: string) => {
     const tab = tabsOf(s.panes).find((t) => t.key === key);
     if (tab?.kind === "browser") void api.browserClose(tab.id);
-    // A side chat's closed as a chat is: Settings › Closed chats has it.
+    // A side chat's closed as a chat is: Settings › Archived sidebar items has it.
     if (tab?.kind === "chat") editThread(tab.id, () => api.archiveThread(tab.id, true), (t) => ({ ...t, archivedAt: Date.now() }));
     updatePanes(byUser((p) => closeSide(p, key)));
   };

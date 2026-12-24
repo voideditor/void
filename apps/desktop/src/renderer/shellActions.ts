@@ -1,6 +1,6 @@
 import type { FileUIPart } from "ai";
 import { useEffect, useState } from "react";
-import { isSideChat, type AgentThread, type AppCommand, type BrowserState, type ProjectSetup, type RepoReviewer, type TeamProjectLink, type ThreadInfo } from "../shared/types";
+import type { AgentThread, AppCommand, BrowserState, ProjectSetup, RepoReviewer, TeamProjectLink, ThreadInfo } from "../shared/types";
 import { api, on, platform } from "./api";
 import { attachmentKey } from "./attachmentFiles";
 import { useBackKeys } from "./backKeys";
@@ -18,7 +18,7 @@ import type { NewTask } from "./NewChat";
 import { addFolder, created, makeProject } from "./projectMaking";
 import { archiveSession, closeTab, deleteSession } from "./sessionActions";
 import type { NewProjectAsk } from "./newProject";
-import { aiSettingsKey, chatOriginQuery, editThread, openWhenRead, putState, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, setUpProject, settingsProject, stateKey, unarchive, updateState, useStableCallbacks } from "./queries";
+import { aiSettingsKey, chatOriginQuery, editThread, openWhenRead, putState, queryClient, refreshWorktree, renameProject, setProjectFolder, setUpProject, settingsProject, stateKey, unarchive, updateState, useStableCallbacks } from "./queries";
 import { botPage, boxAt, boxOf, showing, type Box, type Shell, type View } from "./shell";
 import { focusSideChat, newSideChat } from "./SideChats";
 import { chooseBrowser, closedSide, closeFile, closeSide, openBrowser, openFile, openSide, showKey, tabsOf, withPanes, type Panes, type SideTab } from "./sideTabs";
@@ -98,27 +98,6 @@ function removeOnce(key: string, run: () => Promise<void>) {
   void run().catch(report).finally(() => removing.delete(key));
 }
 
-/** Delete a worktree by its path (an archived one, from Settings) and the chats in it, after confirming what goes with it (unless `asked` already). */
-async function removeWorktree(s: Shell, projectId: string, path: string, asked: boolean) {
-  const { label, detail } = await api.worktreeDeletion(projectId, path);
-  const title = s.state.threads.filter((t) => t.worktreePath === path && !isSideChat(t)).sort((a, b) => a.createdAt - b.createdAt)[0]?.title;
-  if (!asked && !(await s.confirm({ title: `Delete “${title ?? label}”?`, description: detail, action: "Delete", danger: true }))) return;
-  s.setView((current) => showing(s.state, current, projectId, path) ? boxAt(boardTarget(s.state.projects, projectId, path)) : current);
-  // Its chats gone at once, each with what goes with it (a session's own chat, its tabs: shared/newChat.ts chatFamily).
-  const chats = s.state.threads.filter((t) => t.worktreePath === path).map((t) => startDeleting({ chat: t.id }));
-  const done = [startDeleting({ paths: [path] }), ...chats];
-  try {
-    const { state } = await api.deleteWorktree(projectId, path);
-    putState(state);
-  } catch (err) {
-    void queryClient.invalidateQueries({ queryKey: stateKey });
-    showError(`Couldn’t delete “${label}”`, err);
-  } finally {
-    for (const settle of done) settle();
-    void queryClient.invalidateQueries({ queryKey: ["status", projectId] });
-  }
-}
-
 function projectActions(s: Shell) {
   return {
     openKanban: (projectId: string | null) => s.startNew(boardTarget(s.state.projects, projectId)),
@@ -194,15 +173,18 @@ function projectActions(s: Shell) {
     openBilling: () => s.settingsAt({ to: "team-billing" }),
     newTask: s.newTask,
     newTaskIn: s.newTaskIn,
-    // Settings' (its Closed chats, Worktrees and Projects).
-    renameProject, setProjectFolder, restoreWorktree, unarchive,
+    // Settings' (its Archived sessions, Archived sidebar items and Projects).
+    renameProject, setProjectFolder, unarchive,
   };
 }
 
 /** A closed chat's Delete (Settings), asked first: gone at once. */
 async function removeChat(s: Shell, id: string) {
-  const gone = [...s.state.threads, ...s.state.closedBackgroundAgents].find((t) => t.id === id);
-  if (!gone || !(await s.confirm({ title: `Delete “${gone.title}”?`, description: "Deletes the chat. Can’t be undone.", action: "Delete", danger: true }))) return;
+  const chat = s.state.threads.find((t) => t.id === id);
+  const gone = chat ?? s.state.closedBackgroundAgents.find((t) => t.id === id);
+  if (!gone) return;
+  const description = chat ? "Deletes the chat. Can’t be undone." : "Deletes this background agent’s chat and any worktree and local branch created for it. Can’t be undone.";
+  if (!(await s.confirm({ title: `Delete “${gone.title}”?`, description, action: "Delete", danger: true }))) return;
   s.leaveChat(id);
   const done = startDeleting({ chat: id });
   try {
@@ -219,7 +201,6 @@ function taskActions(s: Shell) {
   return {
     archiveSession: (id: string) => void archiveSession(s, id).catch(report),
     deleteSession: (id: string, asked = false) => removeOnce(id, () => deleteSession(s, id, asked)),
-    deleteWorktree: (projectId: string, path: string, asked = false) => removeOnce(path, () => removeWorktree(s, projectId, path, asked)),
     /** A tab's ×, any session's (sessionActions.ts). */
     closeTab: (id: string) => removeOnce(id, () => closeTab(s, id)),
     /** A chat opened; `alongside`, what else opening it changes, then too. */

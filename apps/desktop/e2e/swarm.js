@@ -214,7 +214,7 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   check(!!put && !!kept() && branches()[agent.worktreePath] === TASK, "and its chat archived, its worktree's folder put away with it, its branch kept", { chat: byId(agent.id)?.archivedAt, folder: fs.existsSync(agent.worktreePath), kept: kept() });
   await page.evaluate((where) => window.api.deleteWorktree("p-demo", where), agent.worktreePath);
   const swept = await until(() => !byId(agent.id) && !kept() && !(agent.worktreePath in branches()), 10000);
-  check(!!swept, "deleted then, by its folder (Settings' Archived worktrees): its chat, its branch and its mark", { chat: !!byId(agent.id), kept: kept() });
+  check(!!swept, "deleted then, by its folder: its chat, its branch and its mark", { chat: !!byId(agent.id), kept: kept() });
   console.log(`  + took ${took}ms, × ${gone.took}ms (as Playwright sees it, its own few ms in it)`);
 
   // ---- + and its × at once. Hold Git as its branch is made: the tab must go before it exists, and stay gone as the
@@ -249,7 +249,7 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   const closing = await page.evaluate(() => (cancelAnimationFrame(window.__closing.raf), window.__closing));
   check(!!branch && branches()[branch] === TASK && same(await tabs(), ["Main agent"]) && !closing.wrong, "+ and its × at once: made, it's archived, its folder put away; its tab never returns", { at: byId(pendingId), closing });
 
-  // ---- deleted twice at once, by its chat and by its folder (Settings' Closed chats, Archived worktrees): another arriving
+  // ---- deleted twice at once, by its chat and by its folder: another arriving
   // while Git is still busy joins the first, never removing the same tree twice
   const repeat = () => page.evaluate(([id, where]) => Promise.all([window.api.deleteWorktree("p-demo", where), window.api.deleteThread(id)]).then(() => null, (err) => err.message), [pendingId, branch]);
   const first = repeat();

@@ -138,7 +138,7 @@ write(path.join(DATA, "sidebar.json"), JSON.stringify({ projects: ["p-demo", "p-
 write(path.join(DATA, "fake-account.json"), JSON.stringify({ user: { id: "u-ada", email: "ada@example.com" }, profile: {}, devices: [], github: "void-tester" }));
 let n = 0;
 /** A chat, Ada's unless a teammate made it: waiting on the user, closed, or its last reply finished. */
-const thread = (projectId, worktreePath, title, { minutesAgo = 30, waiting, archived, finished, visibility, creator = { id: "u-ada", name: "Ada Lovelace" } } = {}) => {
+const thread = (projectId, worktreePath, title, { minutesAgo = 30, waiting, sideOf, finished, visibility, creator = { id: "u-ada", name: "Ada Lovelace" } } = {}) => {
   const id = `aaaaaaaa-0000-4000-8000-${String(++n).padStart(12, "0")}`;
   const at = Date.now() - minutesAgo * 60_000;
   const reply = waiting
@@ -159,7 +159,7 @@ const thread = (projectId, worktreePath, title, { minutesAgo = 30, waiting, arch
       { id: `u-${id}`, role: "user", text: title, createdAt: at },
       { id: `a-${id}`, role: "assistant", createdAt: at + 1000, ...reply },
     ],
-    ...(archived ? { archivedAt: at + 3000 } : {}),
+    ...(sideOf ? { role: "side", sideOf, archivedAt: at + 3000 } : {}),
   };
   write(path.join(DATA, "threads", `${id}.json`), JSON.stringify(t));
   return t;
@@ -167,7 +167,6 @@ const thread = (projectId, worktreePath, title, { minutesAgo = 30, waiting, arch
 const T = {
   plan: thread("p-demo", TASK, "Plan the work", { minutesAgo: 90 }),
   tests: thread("p-demo", TASK, "Write the tests", { minutesAgo: 80 }),
-  old: thread("p-demo", TASK, "An old idea", { minutesAgo: 70, archived: true }),
   // Nothing in its task waits on the user (which would put it under Needs you, not Working).
   api: thread("p-demo", API, "Build the API", { minutesAgo: 60 }),
   schema: thread("p-demo", API, "Check the schema", { minutesAgo: 55 }),
@@ -183,8 +182,9 @@ const T = {
   ideas: thread("p-notes", null, "Ideas", { minutesAgo: 31 }),
   loose: thread(null, null, "A loose chat", { minutesAgo: 30, waiting: "Say which one" }),
 };
-// Closed chats from two projects show the project and worktree together for the demo chat.
-thread("p-notes", null, "Old notes", { archived: true });
+// Archived sidebar items from two projects show the project and worktree together for the demo chat.
+thread("p-demo", TASK, "An old idea", { minutesAgo: 70, sideOf: T.plan.id });
+thread("p-notes", null, "Old notes", { sideOf: T.notes.id });
 // Claude Code's sessions in the task's folder: in its Past chats, and suggested on its new chat page.
 const claudeSession = (cwd, title, minutes) => {
   const id = randomUUID();
@@ -1082,9 +1082,15 @@ function checkSettings(theme, page, s) {
     checkSettings(theme, "signing in to a provider", (await page.evaluate(dialogs)).settings);
     await page.locator('.connect-head button[aria-label="Back to providers"]').click();
     await page.locator('.connect-list .command-search button[aria-label="Cancel"]').click();
-    await page.locator(".settings-nav-item", { hasText: "Closed chats" }).click();
+    await page.locator(".settings-nav-item", { hasText: "Archived sidebar items" }).click();
     await page.locator(".settings-page:not([data-state=inactive]) .archived li").first().waitFor();
-    checkSettings(theme, "closed chats", (await page.evaluate(dialogs)).settings);
+    checkSettings(theme, "archived sidebar items", (await page.evaluate(dialogs)).settings);
+    const gaps = await page.locator('.page.settings [data-section="archived"] li:not(.empty)').evaluateAll((rows) => rows.map((row) => {
+      const title = document.createRange();
+      title.selectNodeContents(row.querySelector(".label"));
+      return row.querySelector('svg[role="img"]').getBoundingClientRect().left - title.getBoundingClientRect().right;
+    }));
+    check(gaps.length > 0 && gaps.every((gap) => Math.abs(gap - 6) <= NEAR), `${theme} archived sidebar icons sit six pixels after the text, not by the worktree`, gaps);
     await checkCrumbSpacing(page.locator('.page.settings [data-section="archived"] .where > .crumb-sep'), `${theme} closed chat location`, check, 8);
     await page.keyboard.press("Escape");
     await page.locator(".page.settings").waitFor({ state: "detached" });

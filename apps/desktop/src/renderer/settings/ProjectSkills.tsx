@@ -101,7 +101,7 @@ function SkillList({ scope }: { scope: MemoryScope }) {
   const list = skills.data ?? [];
   return (
     <>
-      {/* Its folder opened at its title's right, as Closed chats' Delete all is (the user's call, Dec 20: "reposition those new
+      {/* Its folder opened at its title's right, as Archived sessions' Delete all is (the user's call, Dec 20: "reposition those new
           skill open skills buttons to appropriate place now we have this whole listing of skills"). */}
       <div className="settings-heading-action">
         <button type="button" className="button" onClick={() => view.mutate()}>

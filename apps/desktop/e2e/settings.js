@@ -374,10 +374,11 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   // ---- shown again as it opens again
   await page.keyboard.press("Escape");
   await modal.waitFor({ state: "detached" });
-  // (On the way, Settings closed, the update row pointed at: its version in its tooltip.)
+  // (On the way, Settings closed, the update card pointed at: its version on it, under its words, no tooltip saying it again.)
   await updateRow.hover({ timeout: 5000 }).catch(() => {});
-  const updateTip = await page.getByRole("tooltip", { name: "Update to 9.9.9" }).waitFor({ timeout: 5000 }).then(() => true, () => false);
-  check(updateTip, "and pointed at, its version in its tooltip: Update to 9.9.9", await page.locator(".tooltip").allInnerTexts());
+  const shownOn = await updateRow.locator(".update-version").innerText({ timeout: 5000 }).catch(() => null);
+  const tips = await page.locator(".tooltip").count();
+  check(shownOn === "Update to 9.9.9" && tips === 0, "and pointed at, its version on the card itself (Update to 9.9.9), no tooltip", { shownOn, tips });
   await page.locator(".sidebar .row-main", { hasText: /^Settings$/ }).click();
   await modal.waitFor();
   check(!!(await atTop("configurations", "Toggles")), "opened again, it's at the section last in view", await layout());

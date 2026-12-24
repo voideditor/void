@@ -12,6 +12,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
+const { openPerson, openSession } = require("./lib/open");
 const WORK = path.join(TMP, "back");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -101,13 +102,13 @@ thread("aaaaaaaa-0000-4000-8000-000000000003", null, "Write the docs");
   };
   const BOT = "bot Tests / Sessions";
   const SESSION = "task Fix the totals / Main agent";
-  /** The bot's page from the board shown: on Sessions, its first tab. */
+  /** The bot's page from its card on the board shown: on Sessions, its first tab. */
   const openBot = async () => {
-    await page.locator(".kanban .card-head", { hasText: "Tests" }).click();
+    await page.locator('.kanban .card[data-card="b-tests"]').click();
     return shows(BOT);
   };
-  /** A session of the bot's, from its page. */
-  const openSession = async () => {
+  /** A session of the bot's, from its row on its page. */
+  const openFromBot = async () => {
     await page.locator('.bot-page .task-row[data-title="Fix the totals"]').click();
     return shows(SESSION);
   };
@@ -116,7 +117,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000003", null, "Write the docs");
   // its board opened, to its board. And from a person's page the same
   await openBoard();
   await openBot();
-  const atSession = await openSession();
+  const atSession = await openFromBot();
   await back();
   const atBot = await shows(BOT);
   await back();
@@ -126,9 +127,9 @@ thread("aaaaaaaa-0000-4000-8000-000000000003", null, "Write the docs");
     "a session opened from its bot's page (demo › its title), ⌘← to the bot's page, on Sessions; then ⌘← to its board",
     { atSession, atBot, atBoard },
   );
-  await page.locator('.kanban .card-head[data-key="me"]').click();
+  const row = await openPerson(page);
   const person = await shows("person You");
-  await page.locator('.person-page .task-row[data-title="Write the docs"]').click();
+  await row("Write the docs").click();
   const theirs = await shows("task Write the docs / Main agent");
   await back();
   const personAgain = await shows("person You");
@@ -138,7 +139,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000003", null, "Write the docs");
 
   // ---- the task's page changed meanwhile changes nothing: its column opened, Main agent picked, then back: still the bot's page
   await openBot();
-  await openSession();
+  await openFromBot();
   await page.locator('button[aria-label="Side panel"]').first().click();
   await page.locator('[data-pane="side"]').waitFor({ timeout: 3000 });
   await page.locator(".main-header .main-tab", { hasText: "Main agent" }).locator("visible=true").click();
@@ -152,7 +153,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000003", null, "Write the docs");
   );
 
   // ---- ⌘W is its tab's ×, asking first; ⌘← in its input box with nothing in it: back as ⌘← goes with nothing focused
-  await openSession();
+  await openFromBot();
   await command("close-tab");
   const asked = await page.locator(".alert-title").textContent({ timeout: 5000 }).catch(() => null);
   await page.keyboard.press("Escape");
@@ -170,18 +171,18 @@ thread("aaaaaaaa-0000-4000-8000-000000000003", null, "Write the docs");
     { asked, stayed, viaKeys },
   );
 
-  // ---- a board shown starts the way back again: the session's page, its project's name (its board), the session from there: back
-  // goes to the board
-  await openSession();
+  // ---- a board shown starts the way back again: the session's page, its project's name (its board), the session opened there:
+  // back goes to the board
+  await openFromBot();
   await page.locator(".page-title .crumb").locator("visible=true").click();
   const crumbBoard = await shows("board demo");
-  await page.locator('.kanban .task-row[data-title="Fix the totals"]').click();
+  await openSession(page, "Fix the totals");
   const fromBoard = await shows("task Fix the totals / Main agent");
   await back();
   const boardAgain = await shows("board demo");
   check(
     crumbBoard.ok && fromBoard.ok && fromBoard.back === "demo" && boardAgain.ok,
-    "a board shown starts the way back again: the session opened from its board after its bot's page (demo › its title) goes back to the board",
+    "a board shown starts the way back again: the session opened on its board after its bot's page (demo › its title) goes back to the board",
     { crumbBoard, fromBoard, boardAgain },
   );
 
@@ -190,7 +191,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000003", null, "Write the docs");
   await page.locator(".sidebar-head-label").click();
   await shows("board All projects");
   await openBot();
-  const allSession = await openSession();
+  const allSession = await openFromBot();
   await back();
   const allBot = await shows(BOT);
   await back();
@@ -204,7 +205,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000003", null, "Write the docs");
   // Remove the bot externally so its session stays open. Back should skip the missing bot and return to the board.
   await openBoard();
   await openBot();
-  await openSession();
+  await openFromBot();
   await page.evaluate(() => window.api.removeBot("b-tests"));
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
   const gone = await until(async () => {

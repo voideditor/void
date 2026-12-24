@@ -17,6 +17,7 @@ const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
 const { installTimer, calibration } = require("./lib/timing");
 const { watch, stats, sleep } = require("./lib/load");
+const { openPerson } = require("./lib/open");
 const WORK = path.join(TMP, "load-side");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -194,7 +195,7 @@ for (let b = 0; b < 12; b++) {
     if (spawnedAtMost !== undefined) check(started.count <= spawnedAtMost, `${what}: ${started.count} processes started (at most ${spawnedAtMost})`, started);
   };
 
-  // ---- the task opened from its board, its column hidden; then its column's button, and Changes chosen in its new tab: drawn
+  // ---- the task opened from your page, its column hidden; then its column's button, and Changes chosen in its new tab: drawn
   const selected = (kind) => [...document.querySelectorAll(".side-tab.selected")].some((t) => t.dataset.sideTab === kind);
   const DRAWN = {
     changes: ".review .changed-file .diff",
@@ -208,11 +209,12 @@ for (let b = 0; b < 12; b++) {
   const drawn = ([kind, view]) => [...document.querySelectorAll(".side-tab.selected")].some((t) => t.dataset.sideTab === kind) && !!document.querySelector(`.side-body ${view}`);
   const sideTab = (kind) => page.locator(`.side-tab[data-side-tab="${kind}"] .side-tab-main`);
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("mono")') }).click();
-  await page.locator('.kanban .task-row[data-title="Side load"]').waitFor();
+  const row = (await openPerson(page))("Side load");
+  await row.waitFor();
   await idle();
   await spawned();
   const pageShown = (title) => document.querySelector(".page-title .bar-title")?.textContent === title && !!document.querySelector(".thread");
-  const opened = await timed(await clickOn(page.locator('.kanban .task-row[data-title="Side load"]')), pageShown, "Side load");
+  const opened = await timed(await clickOn(row), pageShown, "Side load");
   within("a task opened", [opened], SHOWN);
   await (await clickOn(page.locator('.panel-toggles button[aria-label="Side panel"]')))();
   await page.locator(".side-body .side-new-option").first().waitFor();

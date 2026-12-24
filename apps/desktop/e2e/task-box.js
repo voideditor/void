@@ -1,5 +1,6 @@
-// The board's task box, order and groups (docs/design.md, The board): each person's sessions on their card, newest written to
-// first; a row's group changed from its sticky note or its menu's Group › (or its keys: G, 1). The box: it makes a session.
+// The board's task box, order and groups (docs/design.md, The board): each person's latest sessions on their card, newest
+// written to first; on their page, a row's group, changed from its sticky note or its menu's Group › (or its keys: G, 1). The
+// box: it makes a session.
 // Usage: node e2e/task-box.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -11,6 +12,7 @@ const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
 const { RETINA } = require("./lib/retina");
 const { savedChats } = require("./lib/saved");
+const { openPerson, openSession } = require("./lib/open");
 const WORK = path.join(TMP, "task-box");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -90,25 +92,31 @@ const titled = (title) => saved().find((t) => t.title === title);
     return got;
   };
   const box = ".kanban .composer textarea";
-  const row = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
+  /** A session on its person's card, only to read (its row, with its group, is on their page: openPerson). */
+  const line = (title) => page.locator(`.kanban .card-session[data-title="${title}"]`);
   const menu = () => page.locator(".menu .menu-item .label").allInnerTexts();
 
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
-  await row("Low thing").waitFor({ timeout: 15000 });
+  await line("Low thing").waitFor({ timeout: 15000 });
   check((await page.locator('.kanban [aria-label="Mode"], .kanban [aria-label="New Task Mode"]').count()) === 0, "the task box has no per-task mode picker");
 
   // ---- a card for each person, no statuses (the user's call, Dec 21), A–Z (none of these the user's), newest written to
-  // first on each; a teammate's row in a group shows its note, not a button (a group's picked on your own sessions alone)
-  const cards = await page.locator('.kanban-group[data-group="people"] .card').evaluateAll((all) => all.map((c) => [c.querySelector(".card-head .label").textContent, ...[...c.querySelectorAll(".task-row")].map((r) => r.dataset.title)]));
+  // first on each
+  const cards = await page.locator('.kanban-group[data-group="people"] .card').evaluateAll((all) => all.map((c) => [c.querySelector(".card-head .label").textContent, c.querySelector(".card-about").textContent, ...[...c.querySelectorAll(".card-session")].map((l) => l.dataset.title)]));
   const others = await page.locator('.kanban-group:not([data-group="reviewers"], [data-group="people"], [data-group="bots"])').count();
-  const teammates = { note: await row("Low thing").locator('.task-label-note .label-note[data-color="red"]').count(), button: await row("Low thing").locator(".task-label-button").count() };
   check(
-    same(cards, [["Ann Lee", "Low thing", "Old shared task"], ["Bo Park", "Private chore"]]) && others === 0 && same(teammates, { note: 1, button: 0 }),
-    "each person's sessions on their card, Ann Lee's newest written to first, then Bo Park's; no status groups; a teammate's row in Bugs shows its red note, not a button",
-    { cards, others, teammates },
+    same(cards, [["Ann Lee", "2 sessions", "Low thing", "Old shared task"], ["Bo Park", "1 session", "Private chore"]]) && others === 0,
+    "each person's sessions on their card, Ann Lee's newest written to first, then Bo Park's; no status groups",
+    { cards, others },
   );
   const everyTask = (await page.evaluate(() => window.api.getState())).threads.map((t) => t.title);
-  check(everyTask.includes("Other team's task") && (await row("Other team's task").count()) === 0, "a board shows its team's tasks alone: one made in another team is kept, but not on it", everyTask);
+  check(everyTask.includes("Other team's task") && (await line("Other team's task").count()) === 0, "a board shows its team's tasks alone: one made in another team is kept, but not on it", everyTask);
+  // A teammate's row in a group, on their page, shows its note, not a button (a group's picked on your own sessions alone).
+  const lowRow = (await openPerson(page, "u1"))("Low thing");
+  const teammates = { note: await lowRow.locator('.task-label-note .label-note[data-color="red"]').count(), button: await lowRow.locator(".task-label-button").count() };
+  check(same(teammates, { note: 1, button: 0 }), "a teammate's row in Bugs shows its red note, not a button", teammates);
+  await page.locator(".page-title .crumb").click();
+  await page.locator(box).waitFor();
 
   // ---- its placeholder, a question (the user's words, Dec 20), nothing of its keys
   const hint = await page.locator(box).getAttribute("placeholder");
@@ -158,24 +166,26 @@ const titled = (title) => saved().find((t) => t.title === title);
     sent && { unassigned: sent.unassigned ?? null, labelId: sent.labelId ?? null, text: sent.messages[0].text },
   );
   await page.locator(".page-title .crumb").click();
-  const made = page.locator(`.kanban .task-row[data-key="${sent?.id}"]`);
-  await made.waitFor({ timeout: 5000 });
+  const onCard = page.locator(`.kanban .card-session[data-key="${sent?.id}"]`);
+  await onCard.waitFor({ timeout: 5000 });
   const returned = {
-    first: (await page.locator('.kanban-group[data-group="people"] .card').first().locator(".task-row").first().getAttribute("data-key")) === sent?.id,
+    first: (await page.locator('.kanban-group[data-group="people"] .card').first().locator(".card-session").first().getAttribute("data-key")) === sent?.id,
     emptied: (await page.inputValue(box)) === "",
   };
   check(same(returned, { first: true, emptied: true }), "back on the board: the new session on your card, before your teammates'; the box emptied", returned);
 
   // ---- a row's group, on your own session. From the keys alone (the user's call, Dec 22: "right click and press G 1 and just
   // have that label apply"): its sidebar row right-clicked, G opens Group ›, 1 puts it in the first group (Bugs), the menu shut.
-  await page.locator(`.project-tasks .row[data-title="${await made.getAttribute("data-title")}"]`).click({ button: "right" });
+  await page.locator(`.project-tasks .row[data-title="${await onCard.getAttribute("data-title")}"]`).click({ button: "right" });
   await page.locator(".menu").waitFor();
   await page.keyboard.press("g");
   await page.keyboard.press("1");
   const keyed = await until(async () => (await page.locator(".menu").count()) === 0 && saved().some((t) => t.id === sent?.id && t.labelId === "l-bugs"), 3000);
   check(!!keyed, "its sidebar row right-clicked, then G, 1: in the first group (Bugs), the menu shut", { labelId: saved().find((t) => t.id === sent?.id)?.labelId ?? null, menus: await page.locator(".menu").count() });
-  // Its sticky note on the board a button, red now; clicked, the picker, its group picked out; No group: saved, an
+  // Its sticky note on your page a button, red now; clicked, the picker, its group picked out; No group: saved, an
   // outline only while the row's pointed at. Its menu: Group › under Rename, no Priority or Status.
+  await openPerson(page);
+  const made = page.locator(`.person-page .task-row[data-key="${sent?.id}"]`);
   await made.locator('.task-label-button .label-note[data-color="red"]').waitFor({ timeout: 3000 });
   await made.locator(".task-label-button").click();
   await page.locator(".label-menu").waitFor();
@@ -196,14 +206,15 @@ const titled = (title) => saved().find((t) => t.title === title);
     { inIt, red, ungrouped: !!ungrouped, outline, rowItems },
   );
 
-  // ---- ⌘↩: sent, and the board stays, its row on it (the user's call, Dec 20: "cmd+enter to send without going to the chat"),
-  // the box emptied for the next
+  // ---- ⌘↩: sent, and the board stays, the session on your card (the user's call, Dec 20: "cmd+enter to send without going to
+  // the chat"), the box emptied for the next
+  await page.locator(".page-title .crumb").click();
   await page.locator(".kanban").waitFor();
   await page.fill(box, "Tidy the readme");
   await page.press(box, "Meta+Enter");
-  const keptBoard = await until(async () => (await row("Tidy the readme").count()) === 1 && (await page.locator(".kanban").count()) === 1 && (await page.locator(box).inputValue()) === "", 8000);
+  const keptBoard = await until(async () => (await line("Tidy the readme").count()) === 1 && (await page.locator(".kanban").count()) === 1 && (await page.locator(box).inputValue()) === "", 8000);
   const chatOpened = await page.locator(".thread-composer").count();
-  check(!!keptBoard && chatOpened === 0, "⌘↩: the session sent, its row on the board, the board still shown, the box empty", { keptBoard: !!keptBoard, chatOpened });
+  check(!!keptBoard && chatOpened === 0, "⌘↩: the session sent, on your card, the board still shown, the box empty", { keptBoard: !!keptBoard, chatOpened });
 
   // ---- its buttons (Just me, dictation, Send) (the user's calls, Dec 18: "session and just me and send button
   // shouldnt push the textbox leftwards ... if its multiline, there should be a footer row with all those buttons",
@@ -264,7 +275,7 @@ const titled = (title) => saved().find((t) => t.title === title);
     return getComputedStyle(chip).color === getComputedStyle(model).color;
   });
   check(sameColor, "Just me in the color of the pills under the box");
-  await row("Old shared task").click();
+  await openSession(page, "Old shared task");
   await page.locator(".kanban").waitFor({ state: "detached" });
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban .composer textarea").waitFor();
@@ -292,9 +303,9 @@ const titled = (title) => saved().find((t) => t.title === title);
   await page.fill(box, "Read the plan");
   const planFile = await attach("plan.txt");
   await page.press(box, inPlace);
-  await row("Read the plan").waitFor({ timeout: 5000 });
+  await line("Read the plan").waitFor({ timeout: 5000 });
   const withFile = { ready: !!(await readyForNext()), file: await planFile.count(), opened: await leftBoard() };
-  check(same(withFile, { ready: true, file: 0, opened: false }), "⌘↩ with a file: its row on the board, never opened; the box empty and focused, the file gone from it", withFile);
+  check(same(withFile, { ready: true, file: 0, opened: false }), "⌘↩ with a file: on your card, never opened; the box empty and focused, the file gone from it", withFile);
   const ranWithFile = await until(() => {
     const task = titled("Read the plan");
     return task?.messages.at(-1)?.role === "assistant" && task.messages[0].parts?.some((p) => p.filename === "plan.txt");
@@ -302,7 +313,7 @@ const titled = (title) => saved().find((t) => t.title === title);
   check(!!ranWithFile, "and it runs, with its file, never opened", titled("Read the plan")?.messages.map((m) => m.role) ?? null);
   // One that fails (its worktree can't be made: the worktrees' folder chosen is gone), sent with Just me: the board still
   // shown, what was typed, the file sent and Just me back in its box together (none of it left to go with the next, shared),
-  // its row gone.
+  // the session gone from your card.
   const missing = path.join(WORK, "missing");
   fs.writeFileSync(path.join(DATA, "worktrees.json"), JSON.stringify({ path: missing }));
   await page.fill(box, "Retry this session");
@@ -313,9 +324,9 @@ const titled = (title) => saved().find((t) => t.title === title);
   await privatePill.waitFor({ timeout: 3000 });
   await page.press(box, inPlace);
   await page.locator(".error-popup", { hasText: missing }).waitFor({ timeout: 10000 });
-  const back = async () => ({ typed: await page.inputValue(box), file: await retryFile.count(), justMe: await privatePill.count(), row: await row("Retry this session").count() });
-  const restored = await until(async () => same(await back(), { typed: "Retry this session", file: 1, justMe: 1, row: 0 }), 5000);
-  check(!!restored, "⌘↩ with Just me that fails: the board still shown, what was typed, its file and Just me back in its box, its row gone", await back());
+  const back = async () => ({ typed: await page.inputValue(box), file: await retryFile.count(), justMe: await privatePill.count(), onCard: await line("Retry this session").count() });
+  const restored = await until(async () => same(await back(), { typed: "Retry this session", file: 1, justMe: 1, onCard: 0 }), 5000);
+  check(!!restored, "⌘↩ with Just me that fails: the board still shown, what was typed, its file and Just me back in its box, the session gone from your card", await back());
   fs.rmSync(path.join(DATA, "worktrees.json"));
 
   const unexpected = logs.filter((line) => !line.includes(`${missing} isn’t there any more.`));

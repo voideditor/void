@@ -3,7 +3,7 @@
 // Driven through the built app, hidden, --mock-ai.
 const { seed, launch } = require("./lib/world");
 const { recorder, analyze, framesOf, from, describe } = require("./lib/frames");
-const { openSession } = require("./lib/open");
+const { openPerson } = require("./lib/open");
 
 let failures = 0;
 function check(ok, what, got) {
@@ -17,7 +17,8 @@ const world = seed("reply-ends");
 (async () => {
   const { app, page, errors } = await launch(world);
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
-  await openSession(page, "Add the checkout flow");
+  // By its row, which opens its project out in the sidebar.
+  await (await openPerson(page))("Add the checkout flow").click();
   await page.locator(".messages:not([hidden]) .messages-inner .message").first().waitFor();
   await page.locator('.project-tasks .row[data-title="Add the checkout flow"]').waitFor();
   const button = (label) => page.locator(`.thread-composer .send[aria-label="${label}"]`);

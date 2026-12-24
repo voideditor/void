@@ -11,6 +11,7 @@ const { setTimeout: delay, setImmediate: turn } = require("node:timers/promises"
 const { askedOn, askPage, asking, modelAsked, NotItsModel, onItsModel, replies, resumableOnQuit } = require("../dist/main/replies");
 const { folderless } = require("./lib/folderless");
 const { describe, watch } = require("./lib/frames");
+const { openPerson, openSession } = require("./lib/open");
 const { savedChats } = require("./lib/saved");
 const { TMP, shotPrefix } = require("./lib/scratch");
 
@@ -149,7 +150,7 @@ for (const scenario of ["a normal quit", "an update", "a process kill"]) test(`r
     const prompts = await next.evaluate((c) => c.prompts);
     assert.equal(prompts.length, 1);
     assert.ok(prompts[0].includes(text));
-    await page.locator(".kanban .task-row").click();
+    await openSession(page);
     await log.getByText(continuation, { exact: true }).waitFor();
     assert.equal(await log.getByText("Interrupted", { exact: true }).count(), 0);
     assert.equal(await page.locator(resumeButton).count(), 0);
@@ -163,7 +164,10 @@ for (const scenario of ["a normal quit", "an update", "a process kill"]) test(`r
   assert.equal(recovered.messages[1].id, replyId);
   assert.ok(!recovered.messages[1].finished);
   assert.equal(fs.existsSync(draft), false);
-  const row = page.locator(".kanban .task-row");
+  // On its line on your card, then on its row on your page.
+  await page.locator(".kanban .card-session").getByRole("img", { name: "Interrupted" }).waitFor();
+  await openPerson(page);
+  const row = page.locator(".person-page .task-row");
   await row.getByRole("img", { name: "Interrupted" }).waitFor();
   // The hover button has its own status icon. Only the interruption should show in the row itself.
   assert.equal(await row.locator(".task-state > :is(.activity-dot, .state-icon)").count(), 0);
@@ -226,7 +230,7 @@ for (const how of ["quit", "crash"]) test(`a chat interrupted before its first w
   });
   const resume = page.locator(resumeButton);
   if (how === "crash") {
-    await page.locator(".kanban .task-row").click();
+    await openSession(page);
     await resume.waitFor();
     const before = await chat();
     assert.deepEqual(before.messages.map((m) => m.role), ["user"]);
@@ -470,10 +474,11 @@ test("the task warning leads to the interrupted agent and clears when it resumes
   for (const item of [task, child, canceled]) fs.writeFileSync(path.join(dir, item.id + ".json"), JSON.stringify(item));
   const { page, app, errors } = await first.relaunch();
   await agent(app, false);
-  const row = page.locator('.kanban .task-row[data-title="Review changes"]');
-  await row.locator(".interrupted-icon").waitFor();
+  await page.locator('.kanban .card-session[data-title="Review changes"] .interrupted-icon').waitFor();
   // One canceled before statuses went: on your card as any other (the user's call, Dec 21).
-  await page.locator('.kanban .card .task-row[data-title="Canceled task"]').waitFor();
+  await page.locator('.kanban .card-session[data-title="Canceled task"]').waitFor();
+  const row = (await openPerson(page))("Review changes");
+  await row.locator(".interrupted-icon").waitFor();
   await row.click();
   await page.locator(`.thread[data-chat="${child.id}"]`).waitFor();
   await page.locator('.main-tab[aria-selected="true"] .interrupted-icon').waitFor();
@@ -635,7 +640,7 @@ test("what's typed and pasted in a chat's box and the board's, not sent, is ther
   await first.app.close();
   const { page: next, errors } = await first.relaunch((app) => agent(app, false));
   assert.deepEqual(await boxNow(next.locator(".new-chat .composer")), onBoard);
-  await next.locator(".kanban .task-row").click();
+  await openSession(next);
   const nextChat = next.locator(".thread-composer .composer");
   await nextChat.locator(".file-card img").waitFor();
   assert.deepEqual(await boxNow(nextChat), inChat);

@@ -15,6 +15,7 @@ const path = require("node:path");
 const { seed, launch, turnEdits } = require("./lib/world");
 const { installTimer, calibration } = require("./lib/timing");
 const { watch, sleep } = require("./lib/load");
+const { openPerson } = require("./lib/open");
 const { profiler, pageMapped } = require("./lib/profile");
 
 /**
@@ -189,7 +190,8 @@ const far = (turnEdits, share) => {
   // ---- where it all is
   const projectRow = page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') });
   const boardShown = () => document.querySelector(".kanban .board-title")?.textContent === "shop" && !!document.querySelector(".kanban .new-chat .composer textarea");
-  const row = page.locator(`.kanban .task-row[data-title="${TITLE}"]`);
+  const card = page.locator('.kanban .card[data-card="me"]');
+  const yoursShown = () => !!document.querySelector(".person-page .task-row");
   const chatShown = (title) => document.querySelector(".page-title .bar-title")?.textContent === title && !!document.querySelector(".messages:not([hidden]) .turn-edits");
   /** The Changes beside the chat on `file`: its lines drawn, its start in view (at the top, gone to; or below, pushed down). */
   const fileShown = ([name, folder]) => {
@@ -231,9 +233,11 @@ const far = (turnEdits, share) => {
 
   // ---- the long chat
   await toBoard();
+  const row = (await openPerson(page))(TITLE);
   await row.waitFor({ timeout: 30000 });
-  await measure(`the ${mb} MB chat opened from its board, pressed without pausing over it first`, async () => timed(await pressAt(row), chatShown, TITLE));
+  await measure(`the ${mb} MB chat opened from your page, pressed without pausing over it first`, async () => timed(await pressAt(row), chatShown, TITLE));
   await measure("back to its board", async () => timed(await clickOn(projectRow), boardShown));
+  await measure("your card on the board: your page", async () => timed(await clickOn(card), yoursShown));
   await measure(`the ${mb} MB chat opened again, pointed at first (read ahead)`, async () => timed(await clickOn(row), chatShown, TITLE));
 
   // ---- a turn's files (its card shows four, then all), each gone to in Changes beside the chat; and ones far down, from Changes' Files menu

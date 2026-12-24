@@ -2,8 +2,8 @@
 // of the task's agents (a tab on its page, no row on its Kanban), with chats of its own. The task's agent follows them
 // (list_agents) and messages them (message_agent); each turn of an agent's that it began ends with its report in the task's
 // chat ("[agent report] …", a line of the app's: "Received the result from" its agent, its final message), which starts
-// its turn: none for one the user began in the agent's tab. A commit on the agent's branch adds no action to the task's menu
-// or either chat.
+// its turn: none for one the user began in the agent's tab. A commit on the agent's branch adds no action to the task's row's
+// menu or either chat.
 // The column beside a task with changes starts on them alone. Closing its last tab hides the column.
 // The mock model calls a tool for "/tool <name> <json>" and answers "/system" with its system prompt.
 // Usage: node e2e/tasks.js [shots-prefix]
@@ -15,6 +15,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
+const { openPerson, openSession } = require("./lib/open");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "tasks");
 const DATA = path.join(WORK, "data");
@@ -113,24 +114,29 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
     return got;
   };
   const state = () => page.evaluate(() => window.api.getState());
-  /** The project's row in the sidebar; a task's row on its Kanban, by its name (its chat's). */
+  /** The project's row in the sidebar; a task on your card on its Kanban, only to read, by its name (its chat's). */
   const projectRow = page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') });
   const projectSelected = () => projectRow.evaluate((el) => el.classList.contains("selected"));
-  const taskRow = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
-  const kanbanTitles = () => page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => r.dataset.title));
+  const taskLine = (title) => page.locator(`.kanban .card-session[data-title="${title}"]`);
+  const kanbanTitles = () => page.locator(".kanban .card-session").evaluateAll((lines) => lines.map((l) => l.dataset.title));
   /** The project's Kanban: its row in the sidebar, clicked. */
   const showKanban = async () => {
     await projectRow.locator(".row-main").click();
     await page.locator(".kanban").waitFor();
   };
+  /** A task's row, on your page, which your card on its Kanban opens: what's clicked, and has its menu. */
+  const showRow = async (title) => {
+    await showKanban();
+    return (await openPerson(page))(title);
+  };
   /** The task shown, by its name (its chat's): its page's title, its agents' tabs' too. */
   const shownChat = () => page.locator(".page-title .bar-title").innerText({ timeout: 2000 }).catch(() => null);
   // The task's tab shown: its chat's (Main agent), or its agent's (Agent 1), which has no row of its own.
   const shownTab = () => page.locator(".main-header .main-tab-item.selected .label").innerText({ timeout: 2000 }).catch(() => null);
-  /** A task, from the Kanban: its row there, clicked, shows its chat (Main agent). */
+  /** A task, from the Kanban: its chat (Main agent). */
   const showChat = async (title) => {
     await showKanban();
-    await taskRow(title).click();
+    await openSession(page, title);
     await until(async () => (await shownChat()) === title && (await shownTab()) === "Main agent");
   };
   const openAgent = async () => {
@@ -209,29 +215,29 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const s = await state();
   check(s.projects[0].worktrees.find((w) => w.path === BRANCH)?.task === TASK, "the state marks the worktree the task's branch");
 
-  // ---- the branch: no row of its own on the Kanban, its agent being its task's; the task's row stands for its chat, and
+  // ---- the branch: nothing of its own on the Kanban, its agent being its task's; the task there stands for its chat, and
   // there are no tabs
   await page.reload();
   await page.waitForSelector(".sidebar");
   await showKanban();
-  const rows = await page.locator(".kanban .task-row").evaluateAll((els) =>
+  const cardTasks = await page.locator(".kanban .card-session").evaluateAll((els) =>
     // By name, with its state, the group it's under (its chats', the agent's on its branch too).
     els.map((el) => `${el.dataset.title}: ${el.closest(".kanban-group")?.dataset.group}`).sort(),
   );
   check(
-    rows.length === 2 && rows[0].startsWith("Other work: ") && rows[1].startsWith("Plan the work: "),
-    "the Kanban: each task named for its chat; the task's agent, on its branch, has no row: its state is the task's",
-    rows,
+    cardTasks.length === 2 && cardTasks[0].startsWith("Other work: ") && cardTasks[1].startsWith("Plan the work: "),
+    "the Kanban: each task named for its chat; the task's agent, on its branch, isn't on it: its state is the task's",
+    cardTasks,
   );
   await shot("branch-row");
-  await taskRow("Plan the work").click();
+  await (await showRow("Plan the work")).click();
   await until(async () => (await shownChat()) === "Plan the work");
   check(
     (await shownChat()) === "Plan the work" && (await page.locator(".main-header .chat-tab").count()) === 0 && (await page.locator(".messages .message", { hasText: "Plan the work" }).count()) > 0,
     "the task's row opens its chat, with no tabs over it",
     await shownChat(),
   );
-  // Opened from its board: its project opened out in the sidebar, the task's row there picked out, the project's not.
+  // Opened by its row: its project opened out in the sidebar, the task's row there picked out, the project's not.
   const marked = () => page.locator(".tree .row.selected .label").allTextContents();
   check(
     JSON.stringify(await marked()) === JSON.stringify(["Plan the work"]) && !(await projectSelected()),
@@ -270,12 +276,12 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const side = await until(() => savedThreads().find((t) => t.messages[0]?.text === "A side question"));
   check(side?.worktreePath === BRANCH, "and saved there", side?.worktreePath);
   await until(async () => saved(side).messages.length === 2 && !(await replying(side.id)), 20000);
-  // Another chat on the agent's branch: the task's, its page the task's, no row of its own on the Kanban, as its agents have
-  // none; closed, so the task messages its branch's own chat.
+  // Another chat on the agent's branch: the task's, its page the task's, not on the Kanban by itself, as its agents aren't;
+  // closed, so the task messages its branch's own chat.
   await until(async () => (await shownChat()) === "Plan the work");
   check((await shownChat()) === "Plan the work", "another chat on the agent's branch is the task's: its page is the task's", await shownChat());
   await showKanban();
-  check((await taskRow("A side question").count()) === 0 && (await taskRow("Plan the work").count()) === 1, "and it has no row of its own on the Kanban", await kanbanTitles());
+  check((await taskLine("A side question").count()) === 0 && (await taskLine("Plan the work").count()) === 1, "and it isn't on the Kanban by itself", await kanbanTitles());
   await page.evaluate((id) => window.api.archiveThread(id, true), side.id);
   await until(() => !!saved(side).archivedAt);
   await showChat("Plan the work");
@@ -373,11 +379,12 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   git(BRANCH, "commit", "-qm", "Add the page");
   // Refresh as the agent's tools would. The hidden window doesn't poll for changes.
   await app.evaluate(({ BrowserWindow }, worktree) => BrowserWindow.getAllWindows()[0].webContents.send("worktree:changed", worktree), BRANCH);
-  check((await taskRow("Add the page").count()) === 0, "the branch has no row, so no next step of its own: its work goes into its task's");
-  await taskRow("Plan the work").hover();
-  const buttons = await taskRow("Plan the work").locator(".row-buttons > button").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+  check((await taskLine("Add the page").count()) === 0 && (await kanbanTitles()).length === 2, "the branch isn't on the Kanban, so it has no next step of its own: its work goes into its task's", await kanbanTitles());
+  const planRow = await showRow("Plan the work");
+  await planRow.hover();
+  const buttons = await planRow.locator(".row-buttons > button").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
   check(JSON.stringify(buttons) === JSON.stringify(["More"]), "the row has no button that merges by itself", buttons);
-  // On the Kanban, it only goes there: the task, nothing over its input box, its column as it was (nothing opened in it).
+  // Clicked, its row only goes there: the task, nothing over its input box, its column as it was (nothing opened in it).
   await page.mouse.move(700, 400);
   await showChat("Plan the work");
   const messagesBefore = savedThreads().reduce((n, t) => n + t.messages.length, 0);
@@ -385,12 +392,11 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const halves = () =>
     page.evaluate(() => [...document.querySelectorAll(".side .side-tabs")].map((bar) => [...bar.querySelectorAll(".side-tab")].map((t) => `${t.querySelector(".label")?.textContent}${t.classList.contains("selected") ? "*" : ""}`)));
   const sideBefore = await halves();
-  await showKanban();
-  await taskRow("Plan the work").click();
+  await (await showRow("Plan the work")).click();
   await until(async () => (await shownChat()) === "Plan the work" && (await shownTab()) === "Main agent", 15000);
   await page.locator(`.thread[data-chat="${T.id}"] .thread-composer textarea`).waitFor({ timeout: 15000 });
   await sleep(500);
-  check((await shownChat()) === "Plan the work" && (await shownTab()) === "Main agent", "clicking it opens the task, as clicking its row does", { chat: await shownChat(), tab: await shownTab() });
+  check((await shownChat()) === "Plan the work" && (await shownTab()) === "Main agent", "clicking its row opens the task", { chat: await shownChat(), tab: await shownTab() });
   check(savedThreads().reduce((n, t) => n + t.messages.length, 0) === messagesBefore, "clicking it sends nothing");
   const floating = () => page.locator(".thread[data-chat] > :not(.messages, .thread-composer)").evaluateAll((all) => all.map((el) => el.className));
   check((await floating()).length === 0, "nothing over its input box: its branch's work is its Main agent's to ship", await floating());
@@ -437,8 +443,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
 
   // After a reply, the read action is right under Pin to board (no Priority or Status on a board now: the user's call, Dec 21).
   await showChat("Plan the work");
-  await showKanban();
-  const planRow = taskRow("Plan the work");
+  await showRow("Plan the work");
   await planRow.click({ button: "right" });
   await page.getByRole("menu").waitFor();
   const planMenu = (await page.getByRole("menuitem").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
@@ -452,9 +457,11 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   check(/^Pin to board/.test(planMenu[0] ?? "") && /^Mark as (un)?read U$/.test(planMenu[1] ?? "") && planMenu.filter((entry) => /^Mark as (un)?read/.test(entry)).length === 1, "a task with a reply finished has one read action, right under Pin to board", planMenu);
 
   // ---- archiving a task archives its branches; restoring it brings them back
-  await showKanban();
-  await taskRow("Plan the work").click({ button: "right" });
+  await showRow("Plan the work");
+  await planRow.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Archive" }).click();
+  await planRow.waitFor({ state: "detached" });
+  await showKanban();
   await until(async () => (await kanbanTitles()).length === 1);
   const archived = (await state()).projects[0];
   check(

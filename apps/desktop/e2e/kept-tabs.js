@@ -13,6 +13,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { seed, launch } = require("./lib/world");
 const { watch, describe } = require("./lib/frames");
+const { openPerson, openSession } = require("./lib/open");
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -35,8 +36,13 @@ async function run(page, app) {
   };
   const openTask = async (title) => {
     await showBoard();
-    await page.locator(`.kanban .task-row[data-title="${title}"]`).click();
+    await openSession(page, title);
     await page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t && !document.querySelector(".kanban"), title);
+  };
+  /** The board, then your page from your card on it: the row there of the task whose tabs these are. */
+  const taskRow = async () => {
+    await showBoard();
+    return (await openPerson(page))("Add the checkout flow");
   };
   const sideTab = (label) => page.locator(".side-tabs .side-tab", { hasText: label }).locator(".side-tab-main");
   const newTab = async (kind) => {
@@ -109,11 +115,9 @@ async function run(page, app) {
   await back("its Conversation, then Files changed again", page.locator(".pr-tab", { hasText: "Files changed" }), prPlace, prWas);
   await back("another tab (Changes) in front", sideTab("Changes"), changesPlace, changesWas);
   await back("then the pull request's again", sideTab("PR 12"), prPlace, prWas);
-  await showBoard();
-  await back("the board, then the task again", page.locator('.kanban .task-row[data-title="Add the checkout flow"]'), prPlace, prWas);
+  await back("the board, then the task again, its row on your page", await taskRow(), prPlace, prWas);
   await openTask("Fix totals");
-  await showBoard();
-  await back("another task, then this one again", page.locator('.kanban .task-row[data-title="Add the checkout flow"]'), prPlace, prWas);
+  await back("another task, then this one again", await taskRow(), prPlace, prWas);
   const toggle = page.locator('.panel-toggles button[aria-label="Side panel"]');
   await toggle.click();
   await page.locator(".side-body").waitFor({ state: "detached" });
@@ -123,8 +127,7 @@ async function run(page, app) {
   await page.locator(".pr-tab", { hasText: "Conversation" }).click();
   await page.locator(".pr-conversation").waitFor();
   const onConversation = await prPlace();
-  await showBoard();
-  await back("left on Conversation: the board, then the task again", page.locator('.kanban .task-row[data-title="Add the checkout flow"]'), prPlace, onConversation);
+  await back("left on Conversation: the board, then the task again", await taskRow(), prPlace, onConversation);
   check(onConversation.part === "Conversation", "on Conversation still", onConversation);
 
   // ---- Files: a folder open, a file scrolled, another opened, then the first's tab again; then another tab and back
@@ -262,14 +265,14 @@ async function run(page, app) {
 
   // ---- a bot's page: its Setup, the board and back
   await showBoard();
-  const botCard = page.locator(".kanban .card-head", { hasText: "Morning summary" });
+  const botCard = page.locator('.kanban-group[data-group="bots"] .card', { hasText: "Morning summary" });
   await botCard.click();
   await page.locator(".bot-page .main-tab", { hasText: "Setup" }).click();
-  await page.locator(".bot-page .bot-instructions").waitFor();
+  await page.locator(".bot-page .agent-instructions").waitFor();
   const botPlace = () =>
     page.evaluate(() => ({
       tab: document.querySelector(".bot-page .main-tab[data-state=active] .label")?.textContent ?? null,
-      instructions: document.querySelector(".bot-page .bot-instructions")?.value ?? null,
+      instructions: document.querySelector(".bot-page .agent-instructions")?.value ?? null,
     }));
   const botWas = await botPlace();
   check(botWas.tab === "Setup" && !!botWas.instructions, "a bot's Setup, its instructions there", botWas);

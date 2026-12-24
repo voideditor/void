@@ -12,7 +12,7 @@ const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
 const { settingsAction } = require("./lib/settingsMenu");
 const { followProjectLink } = require("./lib/projectSettings");
-const { openPerson, openSession } = require("./lib/open");
+const { openPerson } = require("./lib/open");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "oneline");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
@@ -142,10 +142,10 @@ fs.writeFileSync(
   // The board's rows are wide (its column up to 1100): one line, cut with an ellipsis once it doesn't fit.
   check(taskLabel.oneLine && taskLabel.ellipsis, "so is a long task name on the Kanban, its chat's: one line, cut with an ellipsis when it doesn't fit", taskLabel);
 
-  // A task's page, opened from its project's Kanban: its row (its project opened out); Back, its Kanban: the project's; a worktree picked in
+  // A task's page, opened from its project's Kanban, by your card: its row (its project opened out); Back, its Kanban: the project's; a worktree picked in
   // the Kanban's box (the Kanban stays, its box set to start a chat there) keeps the project's.
   await projectRow.locator(".row-main").click();
-  await openSession(page, TITLE);
+  await (await openPerson(page))(TITLE).click();
   await page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t, TITLE);
   check(JSON.stringify(await selectedRows()) === JSON.stringify([TITLE]), "a task's page (opened from its board) picks out its row in its project's list, as agents.js has it", await selectedRows());
   await page.locator(".page-title .crumb").click();

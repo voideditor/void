@@ -1,8 +1,8 @@
 // No frame shows a passing state: around the interactions that once did, each frame and each change to
 // the page is recorded, and anything between the state before and the state after fails. A project's row
-// dropped in the sidebar goes straight to its place; a renamed row (a project's in the sidebar, a task's on its
-// project's Kanban, a chat in no project's on theirs) never shows its old name again; a new
-// project's name stays until its row takes its place; a task archived from its row's menu on the Kanban goes with
+// dropped in the sidebar goes straight to its place; a renamed row (a project's in the sidebar, a task's on your
+// page, a chat in no project's too) never shows its old name again; a new
+// project's name stays until its row takes its place; a task archived from its row's menu on your page goes with
 // the menu; a chat
 // sent from the Kanban's box shows at once, whole, its reply started, nothing between; a
 // reply streaming in keeps the chat at its bottom in every frame; questions scroll with the chat and
@@ -19,6 +19,7 @@ const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
+const { openPerson } = require("./lib/open");
 const { TMP } = require("./lib/scratch");
 const { askDeleteProject, closeSettingsAfterProject } = require("./lib/projectSettings");
 const WORK = path.join(TMP, "flicker-sweep");
@@ -153,10 +154,8 @@ const RECORDER = `(() => {
   const values = (log) => log.map((s) => s.v);
   /** A row in the sidebar by its name: a project's (the chats in no project's too, NONE). */
   const row = (label) => page.locator(".sidebar .row", { has: page.locator(`.label:text-is("${label}")`) }).first();
-  /** A task's row on the Kanban shown, by its title (its first chat's). */
-  const taskRow = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
   const menuItem = (text) => page.locator(`[role=menu] [role=menuitem]:has-text("${text}")`).first();
-  /** The ⋯ menu of a row: a project's in the sidebar, or a task's on the Kanban. */
+  /** The ⋯ menu of a row: a project's in the sidebar, or a task's on your page. */
   const more = async (target) => {
     await target.hover();
     await target.locator(".row-buttons button[aria-label=More]").click();
@@ -165,6 +164,11 @@ const RECORDER = `(() => {
   const kanban = async (name) => {
     await row(name).locator(".row-main").click();
     await page.waitForFunction((title) => document.querySelector(".kanban .board-title")?.textContent === title, name === NONE ? name : `${name}`);
+  };
+  /** Your page in a project (or in none), from your card on its Kanban: a task's row there, by its title (its first chat's). */
+  const tasksIn = async (name) => {
+    await kanban(name);
+    return openPerson(page);
   };
   /** Once the reply going in the chat shown has ended, here and in the main process. */
   const replied = async () => {
@@ -212,7 +216,7 @@ const RECORDER = `(() => {
   await drop("a project dropped up", row("beta"), row("demo"));
 
   // ---- renaming rows: once the name's typed, the row shows the new one, never the old one again: a project's in the sidebar, a
-  // task's on its project's Kanban, a chat in no project's on theirs
+  // task's on your page, a chat in no project's too
   /** Once a name's input has the focus (a frame after it shows), its text selected. */
   const typing = () => page.waitForFunction(() => document.activeElement?.matches(".row-input") && document.activeElement.selectionEnd === document.activeElement.value.length);
   const renamed = async (what, label, open, name) => {
@@ -221,12 +225,12 @@ const RECORDER = `(() => {
     await page.keyboard.type(name);
     const log = await watch(
       () => ({
-        input: !!document.querySelector(".tree .row-input, .kanban .row-input"),
-        labels: [...document.querySelectorAll(".tree .row .label, .kanban .task-row .label")].map((l) => l.textContent),
+        input: !!document.querySelector(".tree .row-input, .person-page .row-input"),
+        labels: [...document.querySelectorAll(".tree .row .label, .person-page .task-row .label")].map((l) => l.textContent),
       }),
       async () => {
         await page.keyboard.press("Enter");
-        await page.locator(".tree .row-input, .kanban .row-input").waitFor({ state: "detached", timeout: 15000 });
+        await page.locator(".tree .row-input, .person-page .row-input").waitFor({ state: "detached", timeout: 15000 });
       },
     );
     const after = values(log).filter((v) => !v.input);
@@ -236,14 +240,12 @@ const RECORDER = `(() => {
     await more(row("demo"));
     await menuItem("Rename").click();
   }, "demo2");
-  await kanban("demo2");
-  await renamed("a task renamed, on its project's Kanban: its chat, as its row's named", "Other work", async () => {
-    await more(taskRow("Other work"));
+  await renamed("a task renamed, on your page: its chat, as its row's named", "Other work", async () => {
+    await more((await tasksIn("demo2"))("Other work"));
     await menuItem("Rename").click();
   }, "Other things");
-  await kanban(NONE);
-  await renamed(`a chat in no project renamed, on the ${NONE} Kanban`, "A loose idea", async () => {
-    await taskRow("A loose idea").click({ button: "right" });
+  await renamed("a chat in no project renamed, on your page there", "A loose idea", async () => {
+    await (await tasksIn(NONE))("A loose idea").click({ button: "right" });
     await menuItem("Rename").click();
   }, "A looser idea");
 
@@ -280,13 +282,13 @@ const RECORDER = `(() => {
     await closeSettingsAfterProject(page);
   }
 
-  // ---- archiving a task, from its row's menu on its project's Kanban: its row goes with its menu
-  await kanban("demo2");
+  // ---- archiving a task, from its row's menu on your page: its row goes with its menu
+  const taskRow = await tasksIn("demo2");
   await sleep(500);
   await taskRow("Other things").click({ button: "right" });
   {
     const log = await watch(
-      () => ({ menu: !!document.querySelector("[role=menu]"), row: !!document.querySelector('.kanban .task-row[data-title="Other things"]') }),
+      () => ({ menu: !!document.querySelector("[role=menu]"), row: !!document.querySelector('.person-page .task-row[data-title="Other things"]') }),
       () => menuItem("Archive").click(),
     );
     check(values(log).every((v) => v.menu || !v.row) && !values(log).at(-1).row, "an archived task's row goes with its menu", values(log));
@@ -294,6 +296,7 @@ const RECORDER = `(() => {
 
   // ---- sending from the Kanban's box, a worktree picked in it (the Kanban staying): the chat shows with its reply started, its
   // activity line staying put until text arrives, then below it as it streams, till the reply's done
+  await kanban("demo2");
   await page.click(".kanban .composer-footer .pill[aria-label=Worktree]");
   await page.locator('[role=option]:has-text("feature")').click();
   await page.fill(".new-chat .composer textarea", "Make the first page");

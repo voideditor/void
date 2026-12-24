@@ -1,8 +1,8 @@
 // A board's header and its empty line (docs/design.md, The board; Empty): every board's tasks start as high, No project's and
 // All projects' too; with no tasks, nothing written on it (the user's call, Dec 20). A task is shared only in a project on
-// GitHub: in one that isn't (or in no project), its row says nothing; every board's ⋯ has Just me. The task box's New project
-// (on every project's board)
-// opens New project's menu beside it, as Projects' + has it, and what's chosen there is done as from the +.
+// GitHub: in one that isn't (or in no project), its row on its maker's page says nothing; every board's ⋯ has Just me. The
+// task box's New project (on every project's board) opens New project's menu beside it, as Projects' + has it, and what's
+// chosen there is done as from the +.
 // Usage: node e2e/board-header.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -12,6 +12,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
+const { openPerson } = require("./lib/open");
 const WORK = path.join(TMP, "board-header");
 const DATA = path.join(WORK, "data");
 const REPO = path.join(WORK, "shop");
@@ -68,7 +69,7 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOPROJ}.json`), JSON.stringify({ 
   const page = await app.firstWindow();
   await page.waitForSelector(".sidebar");
   await page.locator(".kanban").waitFor();
-  await page.locator(".kanban .task-row").first().waitFor();
+  await page.locator(".kanban .card-session").first().waitFor();
   await sleep(500);
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1200, 780));
   await sleep(400);
@@ -90,18 +91,25 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOPROJ}.json`), JSON.stringify({ 
   const empty = await page.evaluate(() => ({ text: document.querySelector(".kanban .empty-state, .kanban .kanban-empty, .kanban .empty")?.textContent ?? null, headings: [...document.querySelectorAll(".kanban .kanban-heading .label")].map((l) => l.textContent) }));
   check(empty.text === null && JSON.stringify(empty.headings) === JSON.stringify(["Bots"]), "an empty board: no line in it, Bots alone to make one from (no PR Reviewers: it isn't on GitHub)", empty);
   // Shared only on GitHub: shop's rows say who sees them, docs' say nothing (its task's only yours); every board's ⋯ has
-  // Just me; on All projects, each row as on its own board.
+  // Just me; from All projects, each row as from its own board. A row's on its person's page, each card's opened in turn (yours,
+  // Ada's): a card's own lines say nothing of it.
   const sharing = async (name) => {
     await open(name);
-    const labels = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll(".kanban .task-row")].map((r) => {
-      const icon = r.querySelector(".task-share-icon");
-      return [r.dataset.title, icon?.getAttribute("aria-label") ?? r.getAttribute("aria-description")];
-    })));
     let more = null;
     if (name !== "All") {
       await page.locator(".kanban .board-more").click();
       more = await page.locator(".menu .menu-item > .label").allTextContents();
       await page.keyboard.press("Escape");
+      await page.locator(".menu").waitFor({ state: "detached" });
+    }
+    const labels = {};
+    for (const who of await page.locator(".kanban .card").evaluateAll((all) => all.map((c) => c.dataset.card))) {
+      await openPerson(page, who);
+      Object.assign(labels, await page.locator(".person-page .task-row").evaluateAll((rows) => Object.fromEntries(rows.map((r) => {
+        const icon = r.querySelector(".task-share-icon");
+        return [r.dataset.title, icon?.getAttribute("aria-label") ?? r.getAttribute("aria-description")];
+      }))));
+      await open(name);
     }
     return { labels, more };
   };

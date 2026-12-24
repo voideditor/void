@@ -11,7 +11,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
 const { checkTabOverlay } = require("./lib/tabOverlay");
-const { openSession } = require("./lib/open");
+const { openPerson, openSession } = require("./lib/open");
 const WORK = path.join(TMP, "manager-close");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -150,7 +150,8 @@ const words = (id) => (saved(id)?.messages ?? []).map((m) => m.text);
   await page.locator(".tree .row-main", { hasText: "shop" }).click();
   const expand = page.locator('.tree .row-expand[aria-description="shop"]');
   if (await expand.getAttribute("aria-expanded") === "true") await expand.click();
-  await openSession(page, "Review catalog");
+  // By its row on Sam's page: a click on yours would open the project out.
+  await (await openPerson(page, "another-account"))("Review catalog").click();
   const otherClose = page.getByRole("button", { name: "Close Main agent" });
   await otherClose.waitFor({ timeout: 5000 });
   check(await otherClose.isDisabled(), "a different account's local Main agent has a disabled ×");

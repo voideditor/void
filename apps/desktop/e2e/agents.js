@@ -12,7 +12,7 @@ const { DatabaseSync } = require("node:sqlite");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
-const { openSession } = require("./lib/open");
+const { openPerson } = require("./lib/open");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "agents");
 const DATA = path.join(WORK, "data");
@@ -308,10 +308,10 @@ chatFile("s3.jsonl", JSON.stringify({ kind: 0, v: { version: 3, sessionId: "copi
   const projectRow = page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') });
   /** The tasks on the project's Kanban, by name: their first chats'. */
   const tasks = () => page.locator(".kanban .card-session").evaluateAll((els) => els.map((el) => el.dataset.title));
-  /** Opens the task titled `title` from the project's Kanban: its row there. */
+  /** Opens the task titled `title` as a click does, from the project's Kanban: your card, then its row. */
   const openTask = async (title) => {
     await projectRow.locator(".row-main").click();
-    await openSession(page, title);
+    await (await openPerson(page))(title).click();
     await page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t, title);
   };
   /** The Kanban's box's Worktree picker, set to the worktree `label`: the box starts a chat there (the Kanban still shown). */

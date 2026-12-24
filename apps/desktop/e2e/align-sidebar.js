@@ -4,8 +4,8 @@
 // sidebar's bottom, a row's height, has its round button on the projects' + column, at their right. On the board's task rows, all
 // pinned to it so each has every column, a table's: who made it, its pull requests and its buttons sit on their name's lowercase
 // letters too, its smaller words (when) and line counts on its baseline, every row's columns at the same edges; their heading's
-// caret on its name's, as tall and wide as its rows, their dots under its name. On a person's card, the dots under their face,
-// the titles under their name.
+// caret on its name's, as tall and wide as its rows, their dots under its name. The people's cards are as tall and as wide, each
+// session's title where their face starts, its dot or when it was written to 14 in from their right.
 // The title bar, the header's buttons under it, menus, tooltips, the Kanban box's suggestions, dialogs and Settings sit on
 // whole pixels, their icons on their words' lowercase letters too; renaming in place keeps the name where it was.
 // Text's lowercase middle: its baseline (a marker on it) less half the font's x-height (canvas).
@@ -22,6 +22,7 @@ const { TMP } = require("./lib/scratch");
 const { RETINA } = require("./lib/retina");
 const { checkCrumbSpacing } = require("./lib/crumbs");
 const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
+const { openSession } = require("./lib/open");
 const WORK = path.join(TMP, "align-sidebar");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -233,6 +234,20 @@ function install() {
       box: box(el),
     };
   }
+  /**
+   * Words that are a text node of a flex box's own (a task's time, a group's name), where a marker after them would be a box
+   * of its own: measured in a span of their own for the moment, then put back as they were.
+   */
+  const words = (el) => {
+    const node = el && [...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
+    if (!node) return null;
+    const span = document.createElement("span");
+    node.replaceWith(span);
+    span.appendChild(node);
+    const got = text(span);
+    span.replaceWith(node);
+    return got;
+  };
   /** A row's or an item's leading icon: an svg, an agent's logo, a dot's slot. */
   const iconOf = (el) => {
     const first = el?.firstElementChild;
@@ -249,7 +264,7 @@ function install() {
       firstSection: box(page.querySelector(".page-nav > .settings-nav-item")),
     };
   }
-  window.__align = { box, text, iconOf, settingsHeader };
+  window.__align = { box, text, words, iconOf, settingsHeader };
 }
 
 function sidebarRows() {
@@ -302,13 +317,21 @@ function endInsets(what, row, button) {
   );
 }
 
-/** Each card on the board: its face and name, and its rows' dots, titles and times. */
+/** Each card on the board: its box, its face, and its sessions' titles, pull requests, and dots or times. */
 function cards() {
-  const { box, text } = window.__align;
+  const { box, text, words } = window.__align;
   return [...document.querySelectorAll(".kanban .card")].map((card) => ({
+    name: card.querySelector(".card-who > .label").textContent,
+    card: box(card),
     face: box(card.querySelector(".card-head > .avatar")),
-    label: text(card.querySelector(".card-head > .label")),
-    rows: [...card.querySelectorAll(".task-row")].map((row) => ({ name: row.dataset.title, row: box(row), dot: box(row.querySelector(".task-state .activity-dot")), label: text(row.querySelector(".task-title > .label")), time: box(row.querySelector(".task-time")) })),
+    sessions: [...card.querySelectorAll(".card-session")].map((session) => ({
+      name: session.dataset.title,
+      line: box(session),
+      label: text(session.querySelector(":scope > .label")),
+      pr: box(session.querySelector(":scope > .card-pr > .pr-icon")),
+      dot: box(session.querySelector(":scope > .card-state > .activity-dot")),
+      time: words(session.querySelector(":scope > .card-state > .task-time")),
+    })),
   }));
 }
 
@@ -317,21 +340,7 @@ function cards() {
  * when, and its buttons. And their heading, its caret and its name.
  */
 function kanbanRows() {
-  const { box, text } = window.__align;
-  /**
-   * Words that are a text node of a flex box's own (a task's time, a group's name), where a marker after them would be a box
-   * of its own: measured in a span of their own for the moment, then put back as they were.
-   */
-  const words = (el) => {
-    const node = el && [...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
-    if (!node) return null;
-    const span = document.createElement("span");
-    node.replaceWith(span);
-    span.appendChild(node);
-    const got = text(span);
-    span.replaceWith(node);
-    return got;
-  };
+  const { box, text, words } = window.__align;
   const rows = [...document.querySelectorAll('.kanban-group[data-group="pinned"] .task-row')].map((row) => {
     const title = row.querySelector(":scope > .task-title");
     const fill = getComputedStyle(row, "::before");
@@ -542,7 +551,7 @@ async function crispTop(b, scale) {
 function checkSidebar(theme, { rows, head, heading, update }) {
   const at = (what) => `${theme}: ${what}`;
   const named = (r) => `"${r.name}"`;
-  // Its chats' state is on their tasks' rows, on its board: a project's row is its letter and name alone.
+  // Its chats' state is on their tasks, on its board: a project's row is its letter and name alone.
   const marked = rows.filter((r) => r.extra.length > 0).map(named);
   check(marked.length === 0, at("no row has a state mark: its icon or letter, and its name"), marked);
   const centered = offCenter(
@@ -609,15 +618,39 @@ function checkSidebar(theme, { rows, head, heading, update }) {
   check(off.length === 0, at("the update row, first at the sidebar's bottom, a row's height; its round button lines up with the projects' +"), off);
 }
 
-/** A card: each row's dot under its face's middle, its title under its name, its time ending where the others' do, all on whole pixels. */
+/**
+ * The people's cards, side by side: 8 apart, as wide, each 142 tall. On each, a session's title starts where the face does; its
+ * dot or, with none, when it was written to ends 14 in from the card's right; its pull request's icon is in a column with the
+ * others'. Dots and icons sit on the title's lowercase letters, when on its baseline, all on whole pixels.
+ */
 function checkCards(theme, all) {
-  const off = all.flatMap(({ face, label, rows }) => [
-    ...offBy(rows.filter((r) => r.dot).map((r) => [`"${r.name}"'s dot under the face`, r.dot.cx, face.cx])),
-    ...offBy(rows.map((r) => [`"${r.name}"'s title under the name`, r.label.left, label.left])),
-    ...offBy(rows.map((r) => [`"${r.name}"'s time's end`, r.time.r, rows[0].time.r]), 0.01),
-    ...offPixels([["the face", face], ...rows.map((r) => [`"${r.name}"'s row`, r.row])]),
+  const at = (what) => `${theme}: ${what}`;
+  const sessions = all.flatMap((c) => c.sessions);
+  check(
+    all.length === 2 && sessions.every((s) => !s.dot !== !s.time) && ["dot", "time", "pr"].every((kind) => sessions.some((s) => s[kind])),
+    at("the people's cards have a session with a dot, one with when it was written to, never both, and one with a pull request"),
+    all.map((c) => [c.name, ...c.sessions.map((s) => [s.name, !!s.dot, s.time?.text, !!s.pr])]),
+  );
+  const off = all.flatMap(({ name, card, face, sessions }, i) => [
+    ...offBy(
+      [
+        [`${name}'s card's height − 142`, card.h, 142],
+        ...(i ? [[`${name}'s card's gap − 8`, card.x - all[i - 1].card.r, 8], [`${name}'s card's top off the first's`, card.y, all[0].card.y], [`${name}'s card's width off the first's`, card.w, all[0].card.w]] : []),
+      ],
+      0.01,
+    ),
+    ...offBy(
+      sessions.flatMap((s) => [
+        [`"${s.name}"'s title off the face's left`, s.label.left, face.x],
+        [`"${s.name}"'s end off 14 in from the card's right`, (s.dot ?? s.time?.box)?.r, card.r - 14],
+        [`"${s.name}"'s pull request off the others'`, s.pr?.cx, sessions.find((other) => other.pr)?.pr.cx, 0.01],
+        [`"${s.name}"'s time's baseline`, s.time?.baseline, s.label.baseline],
+      ]),
+    ),
+    ...offCenter(sessions.flatMap((s) => [[`"${s.name}"'s dot`, s.dot, s.label], [`"${s.name}"'s pull request`, s.pr, s.label]])),
+    ...offPixels([[`${name}'s card`, card], [`${name}'s face`, face], ...sessions.flatMap((s) => [[`"${s.name}"`, s.line], [`"${s.name}"'s dot`, s.dot], [`"${s.name}"'s pull request`, s.pr]])]),
   ]);
-  check(all.length === 2 && all.some((c) => c.rows.some((r) => r.dot)) && off.length === 0, `${theme}: on each person's card, the dots are under their face, the titles under their name, the times end at one edge`, off);
+  check(off.length === 0, at("the people's cards, 142 tall, as wide, 8 apart: each session's title starts where the face does, its dot or time ends 14 in from the card's right, its pull request in a column"), off);
 }
 
 /**
@@ -915,8 +948,8 @@ function checkSettings(theme, page, s) {
     }, selector);
   /** A project's row in the sidebar (the No project row too), by its name. */
   const projectRow = (name) => page.locator(".tree .row", { has: page.locator(`.row-main > .label:text-is("${name}")`) });
-  /** A task's row on the Kanban shown, by its name: its first chat's. */
-  const taskRow = (title) => page.locator(`.kanban .card .task-row[data-title="${title}"]`);
+  /** A task's row on the Kanban shown, in its Pinned, by its name: its first chat's. */
+  const taskRow = (title) => page.locator(`.kanban .kanban-group[data-group="pinned"] .task-row[data-title="${title}"]`);
   const demoRow = projectRow("demo");
   const featureRow = taskRow(T.feature.title);
   /** The pointer off every row: in the main area, left of the Kanban's column (800 wide, in the middle), over no row of it. */
@@ -928,12 +961,12 @@ function checkSettings(theme, page, s) {
   };
   // The task's agents (its other chat, its branches' first chats), oldest first, have no rows: each is a tab over its chat.
   const AGENT_TABS = { [T.tests.title]: "Agent 1", [T.api.title]: "Agent 2" };
-  /** A chat, shown: its task's row on its project's Kanban (No project's, for a chat in none), then its tab. */
+  /** A chat, shown: its task, from its project's Kanban (No project's, for a chat in none), then its tab. */
   const show = async (t) => {
     const tab = AGENT_TABS[t.title];
     const title = tab ? T.plan.title : t.title;
     await openKanban(t.projectId === null ? "No project" : t.projectId === "p-notes" ? "Notes" : "demo");
-    await taskRow(title).click();
+    await openSession(page, title);
     await page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t, title);
     if (tab) await page.locator(".main-header .main-tab", { hasText: tab }).click();
     await page.locator(".main-header .main-tab-item.selected", { hasText: tab ?? "Main agent" }).waitFor();
@@ -964,7 +997,7 @@ function checkSettings(theme, page, s) {
   // The app opens on the first project's Kanban: its tasks' next steps and line counts, once its worktrees' status is read.
   await until(async () => (await page.locator(".kanban .task-row .row-pr").count()) >= 1, 20000);
   // Replies in progress, long enough to last the checks: a task's other chat's and a branch's agent's, both its agents, so
-  // both on its row on the Kanban: its spinner.
+  // both the task's on the Kanban: its dot.
   for (const t of [T.tests, T.api]) {
     await show(t);
     await page.fill(".thread-composer textarea", "lorem ".repeat(6000));
@@ -987,12 +1020,12 @@ function checkSettings(theme, page, s) {
     // ---- the sidebar
     checkSidebar(theme, await page.evaluate(sidebarRows));
 
-    // ---- the Kanban's task rows, its project's row clicked; then the task's chat again
+    // ---- the Kanban's task rows and its cards, its project's row clicked; then the task's chat again
     await openKanban("demo");
-    // Its agents' replies going: the task's row Working (its dot Beacon).
-    await until(async () => (await page.evaluate((title) => document.querySelector(`.kanban .task-row[data-title="${title}"]`)?.dataset.status, T.plan.title)) === "working");
+    // Its agents' replies going: the task Working (its dot Beacon).
+    await until(async () => (await page.evaluate((title) => document.querySelector(`.kanban .card-session[data-title="${title}"]`)?.dataset.status, T.plan.title)) === "working");
     await away();
-    await settled(".kanban .task-row, .kanban .kanban-heading");
+    await settled(".kanban .card, .kanban .task-row, .kanban .kanban-heading");
     checkKanban(theme, await page.evaluate(kanbanRows));
     checkCards(theme, await page.evaluate(cards));
     await show(T.plan);

@@ -6,6 +6,7 @@ const { pathToFileURL } = require("node:url");
 const { TMP } = require("./lib/scratch");
 const { RETINA } = require("./lib/retina");
 const { watch, describe } = require("./lib/frames");
+const { openSession } = require("./lib/open");
 
 function bridge() {
   // Real, distinct images, so the selected slide and the order can be checked against the tool results.
@@ -58,7 +59,7 @@ function bridge() {
   const read = (id) => (id === "chat" ? { version: 1, messages } : null);
   const defaults = { model: null, autoApprove: false, efforts: {}, fast: {} };
   const cloud = { available: false, currentTeam: null, me: null, teams: [] };
-  const state = { projects, cloud, threads, closedBackgroundAgents: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], stopping: [], replyingSince: {}, subagents: {}, work: {}, requests: [], bots: [], prReviews: [] };
+  const state = { projects, cloud, threads, closedBackgroundAgents: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], stopping: [], replyingSince: {}, subagents: {}, work: {}, requests: [], bots: [], prReviewers: [], prReviews: [] };
   navigator.clipboard.write = async ([item]) => {
     window.copied = await createImageBitmap(await item.getType("image/png"));
   };
@@ -152,7 +153,7 @@ async function check(page, app) {
   await page.setViewportSize({ width: 1050, height: 728 });
   await page.addInitScript(bridge);
   await page.goto(pathToFileURL(path.resolve(__dirname, "../dist/renderer/index.html")).href);
-  await page.locator('.kanban .task-row[data-title="Image review"]').click();
+  await openSession(page, "Image review");
   const group = page.locator(".tool-group").first();
   const toggle = group.locator(".tool-group-head");
   const thumbs = group.locator(".tool-thumbnail");

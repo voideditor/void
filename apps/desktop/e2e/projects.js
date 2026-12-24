@@ -16,6 +16,7 @@ const { TMP, shotPrefix } = require("./lib/scratch");
 const { settingsAction } = require("./lib/settingsMenu");
 const { followProjectLink, askDeleteProject, closeSettingsAfterProject } = require("./lib/projectSettings");
 const { quiet } = require("./lib/quiet");
+const { openPerson } = require("./lib/open");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "projects");
 const DATA = path.join(WORK, "data");
@@ -126,10 +127,13 @@ const threads = () =>
     await closeSettingsAfterProject(page);
   };
   const projectNames = () => page.locator(".tree .row:not(.project-tasks .row) .label").allTextContents();
-  /** The Kanban shown's tasks' rows, by title, as they're listed. */
-  const kanbanTasks = () => page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => r.dataset.title));
-  // Its title in a CSS string: a tool call's has quotes.
-  const taskRow = (title) => page.locator(`.kanban .task-row[data-title="${title.replace(/["\\]/g, "\\$&")}"]`);
+  /** The tasks on your card on the Kanban shown (its three latest), by title, as they're listed. */
+  const kanbanTasks = () => page.locator(".kanban .card-session").evaluateAll((lines) => lines.map((l) => l.dataset.title));
+  // A title in a CSS string: a tool call's has quotes.
+  const quoted = (title) => title.replace(/["\\]/g, "\\$&");
+  const taskLine = (title) => page.locator(`.kanban .card-session[data-title="${quoted(title)}"]`);
+  /** Its row, on your page, which your card opens: what's clicked, and has its menu. */
+  const taskRow = async (title) => (await openPerson(page))(quoted(title));
   /** What's shown: the page's title (its task's), its tab shown, and where its Back goes. */
   const shown = () =>
     page.evaluate(() => ({
@@ -389,7 +393,7 @@ const threads = () =>
   await projectRow("Research").locator(".row-main").click();
   await kanbanOf("Research");
   check((await selected("Research")) && same((await kanbanTasks()).sort(), ["plan the launch", toolMessage.slice(0, 80)].sort()), "back on the project: its Kanban, its chats tasks on it", await kanbanTasks());
-  await taskRow("plan the launch").click();
+  await (await taskRow("plan the launch")).click();
   await titled("plan the launch");
   const plannedPage = await shown();
   check(
@@ -417,7 +421,7 @@ const threads = () =>
     "its Kanban: its chat from before, still a task of its own; and now its box has a Worktree picker, for its folder's worktrees",
     await kanbanTasks(),
   );
-  await taskRow("plan the launch").click();
+  await (await taskRow("plan the launch")).click();
   check(await titled("plan the launch").then(() => true, () => false), "clicking its row shows it again");
   await projectRow("Launch").hover();
   await projectSettings("Launch");
@@ -477,7 +481,7 @@ const threads = () =>
   await pickFolder(OTHER);
   await setUp.getByRole("button", { name: "Choose folder…" }).click();
   await page.locator(".kanban .composer").waitFor({ timeout: 5000 });
-  check(launch().path === OTHER && (await taskRow("plan the launch").isVisible()) && !(await setUp.count()),
+  check(launch().path === OTHER && (await taskLine("plan the launch").isVisible()) && !(await setUp.count()),
     "Choose folder… restores the original project's composer with its chats intact");
 
   // ---- deleting a project without a folder asks first too
@@ -583,11 +587,11 @@ const threads = () =>
   );
   const readReply = await page.locator(".messages-inner > .reply").last().textContent();
   check(readReply.includes("a cat, in pencil"), "and its agent reads the folder's files", readReply);
-  // Its task's row, on its Kanban (Back): the folder's, named for its chat.
-  const folderRow = taskRow(view);
+  // Its task, on its Kanban (Back): the folder's, named for its chat; and its row, on your page.
   await page.locator(".page-title .crumb").click();
   await kanbanOf("sketches");
-  check(same(await kanbanTasks(), [view]), "its task's row on its Kanban is the folder's, named for its chat", await kanbanTasks());
+  check(same(await kanbanTasks(), [view]), "its task on its Kanban is the folder's, named for its chat", await kanbanTasks());
+  const folderRow = await taskRow(view);
   await folderRow.click({ button: "right" });
   const folderMenu = await page.getByRole("menuitem").allInnerTexts();
   await page.keyboard.press("Escape");
@@ -616,17 +620,17 @@ const threads = () =>
   );
   await shot("no-commits");
 
-  // Once it has a commit, a new chat gets a worktree of its own again, and the folder's row stays with its chat.
+  // Once it has a commit, a new chat gets a worktree of its own again, and the folder's task stays with its chat.
   execFileSync("git", ["add", "."], { cwd: EMPTY, env });
   execFileSync("git", ["commit", "-qm", "first"], { cwd: EMPTY, env });
   await newWorktree();
   await send("ink it");
   const inked = threads().find((t) => t.title === "ink it");
   await newWorktree();
-  await taskRow("ink it").waitFor({ timeout: 5000 }).catch(() => {});
+  await taskLine("ink it").waitFor({ timeout: 5000 }).catch(() => {});
   check(
-    !!inked?.worktreePath && inked.worktreePath !== EMPTY && worktreesOf(EMPTY) === 2 && (await folderRow.count()) === 1 && (await taskRow("ink it").count()) === 1,
-    "once it has a commit, a new task makes a worktree again; the folder's row stays",
+    !!inked?.worktreePath && inked.worktreePath !== EMPTY && worktreesOf(EMPTY) === 2 && (await taskLine(view).count()) === 1 && (await taskLine("ink it").count()) === 1,
+    "once it has a commit, a new task makes a worktree again; the folder's stays",
     inked && { worktreePath: inked.worktreePath, worktrees: worktreesOf(EMPTY), tasks: await kanbanTasks() },
   );
   check(mainErrors.length === erred, "and nothing failed in the app", mainErrors.slice(erred));

@@ -11,6 +11,7 @@ const { TMP } = require("./lib/scratch");
 const { checkTabOverlay } = require("./lib/tabOverlay");
 const { quiet } = require("./lib/quiet");
 const { flashOf } = require("./lib/flash");
+const { openPerson, openSession } = require("./lib/open");
 
 const [owner, sender, teammate, team, project, device, task, agent] = Array.from({ length: 8 }, () => uuid());
 const repo = "github.com/acme/demo";
@@ -138,9 +139,9 @@ async function checkRemoteMainClose(page, selected) {
   assert.equal(await page.locator('.remote-task .main-tab[data-state="active"]').innerText(), selected);
 }
 
-// A teammate's session still has its ⋯ and right-click menu on the board. team-chats.js checks the sidebar menu on our own remote session.
+// A teammate's session has its ⋯ and right-click menu on their page, and pinned, on the boards. team-chats.js checks the
+// sidebar menu on our own remote session.
 async function checkRemoteMenus(page) {
-  const board = page.locator('.kanban .task-row[data-remote][data-title="Review checkout"]');
   const menu = page.locator('.menu[role="menu"]:visible');
   const reveal = menu.getByRole("menuitem", { name: "View on board" });
   const check = async (row, rightClick, expected) => {
@@ -160,25 +161,31 @@ async function checkRemoteMenus(page) {
     await page.keyboard.press("Escape");
     await menu.waitFor({ state: "hidden" });
   };
-  assert.equal(await page.locator(".kanban .card", { has: page.locator('.task-row[data-title="Review checkout"]') }).locator(".card-head .avatar").innerText(), "SR");
-  await check(board, true, ["Pin to board"]);
+  const pin = async () => {
+    await menu.getByRole("menuitem", { name: "Pin to board" }).click();
+    await menu.waitFor({ state: "hidden" });
+  };
+  assert.equal(await page.locator(".kanban .card", { has: page.locator('.card-session[data-title="Review checkout"]') }).locator(".card-head .avatar").innerText(), "SR");
+  const theirs = await openPerson(page, owner);
+  await check(theirs("Review checkout"), true, ["Pin to board"]);
   await closeMenu();
-  await check(board, false, ["Pin to board"]);
-  await closeMenu();
-  const withPr = page.locator('.task-row[data-remote][data-title="Review receipts"]:visible');
-  await check(withPr, true, ["Open pull request", "Pin to board"]);
-  await closeMenu();
+  await check(theirs("Review checkout"), false, ["Pin to board"]);
+  await pin();
+  await check(theirs("Review receipts"), true, ["Open pull request", "Pin to board"]);
+  await pin();
+  // Pinned, each has a row on the boards: from All projects', View on board goes to its project's.
   await page.locator(".sidebar-head-label").click();
   await page.getByText("All projects", { exact: true }).first().waitFor();
-  await check(withPr, false, ["View on board", "Open pull request", "Pin to board"]);
+  const pinned = (title) => page.locator(`.kanban .task-row[data-remote][data-title="${title}"]`);
+  await check(pinned("Review receipts"), false, ["View on board", "Open pull request", "Unpin"]);
   await closeMenu();
-  await check(board, true, ["View on board", "Pin to board"]);
+  await check(pinned("Review checkout"), true, ["View on board", "Unpin"]);
   await capture(page, "remote-menu");
   await reveal.click();
   await page.locator(".board-title", { hasText: "Demo" }).waitFor();
-  // Its row flashing blue, no ring (the user's call, Dec 22: "for board we should do blue pang").
-  assert.deepEqual(await flashOf(page, '.kanban .task-row[data-remote][data-title="Review checkout"]'), { duration: 3200, on: "::before", ringed: false });
-  await board.click();
+  // Its line on their card flashing blue, no ring (the user's call, Dec 22: "for board we should do blue pang").
+  assert.deepEqual(await flashOf(page, '.kanban .card-session[data-remote][data-title="Review checkout"]'), { duration: 3200, on: "::before", ringed: false });
+  await pinned("Review checkout").click();
   await page.locator('.remote-task[data-title="Review checkout"]').waitFor();
   assert.equal(await demoArrow(page).getAttribute("aria-expanded"), "false", "opening a teammate's session leaves the project closed");
   assert.equal(await page.locator('.sidebar .row.selected, .sidebar-head-label[aria-pressed="true"]').count(), 0, "opening a teammate's session leaves nothing selected");
@@ -249,17 +256,16 @@ async function checkReceipt(outgoing, status) {
 // Send through the actual tool. Priya's chat has Full access; Sam's laptop chat has it off.
 async function caller(cloud, page, who) {
   await row(page, "Demo").click();
-  const remote = page.locator('.kanban .task-row[data-title="Review checkout"]');
-  await remote.waitFor();
+  await page.locator('.kanban .card-session[data-title="Review checkout"]').waitFor();
   if (who === "laptop") {
-    await remote.click({ button: "right" });
+    await (await openPerson(page))("Review checkout").click({ button: "right" });
     const menu = page.locator('.menu[role="menu"]:visible');
     await menu.waitFor();
-    assert.deepEqual(await menu.locator(".menu-item > .label").allTextContents(), ["Pin to board"], "a session on your other device can be pinned, on its own project's board");
+    assert.deepEqual(await menu.locator(".menu-item > .label").allTextContents(), ["Pin to board"], "a session on your other device can be pinned, from your page");
     await page.keyboard.press("Escape");
     await menu.waitFor({ state: "hidden" });
   }
-  await page.locator('.kanban .task-row[data-title="Coordinate receipts"]').click();
+  await openSession(page, "Coordinate receipts");
   const thread = page.locator(".thread[data-chat]:visible");
   await thread.locator('[aria-label="Permissions"]', { hasText: who === sender ? "Full access" : "Ask" }).waitFor();
   const id = await thread.getAttribute("data-chat");
@@ -557,7 +563,7 @@ async function checkRemoteThinking({ db, realtime }, viewer) {
     db.messages.push(reply);
   });
   await row(viewer, "Demo").click();
-  await viewer.locator('.task-row[data-title="Review shipping"]').click();
+  await openSession(viewer, title);
   const chat = viewer.locator(".remote-task");
   const cube = chat.getByRole("status", { name: "Thinking" }).locator("canvas.void-braille");
   await cube.waitFor();
@@ -601,7 +607,7 @@ async function exercise(cloud) {
   await row(viewer, "Demo").click();
   const setupNotice = viewer.locator(".remote-task .set-up");
   for (const title of ["Review receipts", "Check refunds"]) {
-    await viewer.locator(`.kanban .task-row[data-remote][data-title="${title}"]`).click();
+    await openSession(viewer, title);
     await viewer.getByText(title === "Review receipts" ? "Review the receipt layout." : "Nothing shared yet", { exact: true }).first().waitFor();
     await setupNotice.getByText("Folder disconnected", { exact: true }).waitFor();
     assert.equal(await viewer.locator(".remote-task textarea:visible").count(), 0);
@@ -678,9 +684,11 @@ async function exercise(cloud) {
   assert.equal(read(task).length, 2);
   assert.ok(realtime.deliveries.some((r) => r.who === owner && r.table === "chat_inbox" && r.event === "INSERT" && r.id === first.id));
   await capture(viewer, "pending");
-  const taskRow = host.locator('.task-row[data-title="Review checkout"]:visible').first();
-  await taskRow.locator(dot).waitFor();
+  // On its line on your card, then on its row on your page, which opens the chat it's in.
+  await host.locator('.kanban .card-session[data-title="Review checkout"]').locator(dot).waitFor();
   await capture(host, "incoming");
+  const taskRow = (await openPerson(host))("Review checkout");
+  await taskRow.locator(dot).waitFor();
   await taskRow.click();
   await host.locator(".main-tab " + dot).waitFor();
   // On its sidebar row too, though under its ⋯ while it's the session shown (the user's call, Dec 20).
@@ -749,9 +757,9 @@ async function exercise(cloud) {
   assert.equal(await pending.count(), 3);
   const observer = await launch(cloud, teammate);
   await row(observer, "Demo").click();
-  await observer.locator('.task-row[data-title="Review checkout"]:visible').first().click();
+  await (await openPerson(observer, owner))("Review checkout").click();
   await observer.locator('.messages:visible .message-sender[aria-label="Priya Shah"]').first().waitFor();
-  assert.equal(await demoArrow(observer).getAttribute("aria-expanded"), "false", "clicking a teammate's board row leaves the project closed");
+  assert.equal(await demoArrow(observer).getAttribute("aria-expanded"), "false", "clicking a teammate's session on their page leaves the project closed");
   await demoArrow(observer).click();
   // Opened out, nothing under it and nothing saying so (Mathew's call, Dec 20: "just dont say these things"), as project-tasks.js has it.
   await until(async () => (await demoArrow(observer).getAttribute("aria-expanded")) === "true", "Demo opened");
@@ -901,7 +909,7 @@ async function exercise(cloud) {
   assert.equal(read(agent).filter((m) => m.inboxId === next.id).length, 1);
   assert.equal(db.chat_inbox.length, 7);
   assert.deepEqual(db.tasks.map((r) => r.id), [task], "a restored copy must not take over the original device’s route");
-  await host.locator('.task-row[data-title="Review checkout"]:visible').first().click();
+  await openSession(host, "Review checkout");
   await host.locator(".main-tab", { hasText: "Main agent" }).first().click();
   await declined(host, another);
   await declined(host, held);

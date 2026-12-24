@@ -15,6 +15,7 @@ const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
 const { quiet } = require("./lib/quiet");
 const { flashOf } = require("./lib/flash");
+const { openPerson, openSession } = require("./lib/open");
 const WORK = path.join(TMP, "team-chats");
 const HOME = path.join(WORK, "home");
 const DATA = path.join(WORK, "data");
@@ -193,7 +194,7 @@ const threads = () =>
   };
   const openOwn = async () => {
     await showKanban();
-    await page.locator('.kanban .task-row[data-title="Make a dark mode toggle"]').click();
+    await openSession(page, "Make a dark mode toggle");
     await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Make a dark mode toggle");
   };
   /** Sends `text` in the chat and waits for the whole reply to be saved and shown. */
@@ -220,10 +221,10 @@ const threads = () =>
 
   // ---- signed in: the team's tasks on the board, the cloud read as the user
   await showKanban();
-  await page.locator('.kanban .task-row[data-title="Add dark mode"]').waitFor({ timeout: 20000 });
-  check(true, "signed in to the stand-in cloud: Sam's shared task is on the board");
+  await page.locator(`.kanban .card[data-card="${SAM}"] .card-session[data-title="Add dark mode"]`).waitFor({ timeout: 20000 });
+  check(true, "signed in to the stand-in cloud: Sam's shared task is on Sam's card, on the board");
   // A teammate's pull request as GitHub lists it, not guessed from their task's status (In PR, not Done: open).
-  const tokensPr = page.locator('.kanban .task-row[data-remote][data-title="Theme tokens"] .row-pr .pr-icon');
+  const tokensPr = page.locator(`.kanban .card[data-card="${PRIYA}"] .card-session[data-remote][data-title="Theme tokens"] .pr-icon`);
   await tokensPr.and(page.locator(".merged")).waitFor({ timeout: 10000 }).catch(() => {});
   const tokensIcon = await tokensPr.getAttribute("class", { timeout: 5000 }).catch(() => null);
   check(/\bmerged\b/.test(tokensIcon ?? ""), "a teammate's pull request shows as GitHub has it: merged, though their task's still In PR", tokensIcon);
@@ -238,7 +239,7 @@ const threads = () =>
   };
   await checkSidebar("only the user's own sessions in progress, here and on another computer, in board order");
   // Both tabs of a task without a destination device are read-only.
-  await page.locator('.kanban .task-row[data-title="Add dark mode"]').click();
+  await openSession(page, "Add dark mode");
   const shared = page.locator('.remote-task[data-title="Add dark mode"]');
   await shared.locator(".message", { hasText: "Add a dark mode toggle" }).waitFor();
   await shared.getByRole("tab", { name: "Agent 1", exact: true }).click();
@@ -255,11 +256,10 @@ const threads = () =>
   await page.locator(".project-tasks").waitFor({ state: "detached" });
   check((await highlighted.count()) === 0, "collapsing the project still leaves nothing highlighted", await highlighted.allTextContents());
 
-  // Opening the user's own session on another computer does expand the project. Its sidebar menu is read-only.
+  // Opening the user's own session on another computer, from their page, does expand the project. Its sidebar menu is read-only.
   await showKanban();
-  const loginOnBoard = page.locator('.kanban .task-row[data-remote][data-title="Login page"]');
   const message = page.locator(".remote-task .message", { hasText: "Make the login page" });
-  await loginOnBoard.click();
+  await (await openPerson(page))("Login page").click();
   await message.waitFor();
   check(same(await highlighted.allTextContents(), ["Login page"]), "the user's own remote session is highlighted in the expanded project");
   const menu = page.locator('.menu[role="menu"]:visible');
@@ -272,7 +272,7 @@ const threads = () =>
   await login.click({ button: "right" });
   await checkMenu();
   await page.keyboard.press("v");
-  await flashOf(page, '.kanban .task-row[data-remote][data-title="Login page"]');
+  await flashOf(page, '.kanban .card-session[data-remote][data-title="Login page"]');
   await login.hover();
   await login.getByRole("button", { name: "More", exact: true }).click();
   await checkMenu();

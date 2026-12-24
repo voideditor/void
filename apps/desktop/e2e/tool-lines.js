@@ -7,6 +7,7 @@ const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { RETINA } = require("./lib/retina");
 const { TMP } = require("./lib/scratch");
+const { openSession } = require("./lib/open");
 
 function bridge() {
   let n = 0;
@@ -47,7 +48,7 @@ function bridge() {
   const read = (id) => (id === "chat" ? { version: 1, messages } : null);
   const defaults = { model: null, autoApprove: false, efforts: {}, fast: {} };
   const cloud = { available: false, currentTeam: null, me: null, teams: [] };
-  const state = { projects, cloud, threads, closedBackgroundAgents: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], stopping: [], replyingSince: {}, subagents: {}, work: {}, requests: [], bots: [], prReviews: [] };
+  const state = { projects, cloud, threads, closedBackgroundAgents: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], stopping: [], replyingSince: {}, subagents: {}, work: {}, requests: [], bots: [], prReviewers: [], prReviews: [] };
   window.bridge = {
     platform: "darwin", home: "/tmp", on: () => () => {}, readChatNow: read,
     invoke: async (name, args) => {
@@ -105,7 +106,7 @@ async function check(page) {
   page.setDefaultTimeout(6000);
   await page.addInitScript(bridge);
   await page.goto(pathToFileURL(path.resolve(__dirname, "../dist/renderer/index.html")).href);
-  await page.locator('.kanban .task-row[data-title="Edits"]').click();
+  await openSession(page, "Edits");
   const replies = page.locator(".messages:not([hidden]) .reply");
   const group = replies.nth(0).locator(".tool-group");
   const toggle = group.locator(".tool-group-head");

@@ -4,6 +4,7 @@ const path = require("node:path");
 const { randomUUID: id } = require("node:crypto");
 const { setTimeout: sleep } = require("node:timers/promises");
 const { fakeCloud } = require("../fakes/cloud");
+const { openPerson } = require("./open");
 const { TMP } = require("./scratch");
 
 const turns = 12;
@@ -64,7 +65,8 @@ async function fixture() {
   const bin = path.join(data, "bin");
   fs.mkdirSync(bin);
   for (const tool of ["git", "gh"]) fs.writeFileSync(path.join(bin, tool), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
-  const rows = seed(me, id(), team);
+  const sam = id();
+  const rows = seed(me, sam, team);
   const waiting = new Set(rows.tasks.slice(0, 8).map((t) => t.id));
   const [older, oldest] = rows.tasks.slice(8);
   let readOlder = false;
@@ -91,10 +93,9 @@ async function fixture() {
     await project.click();
     const expand = page.locator('.tree .row-expand[aria-description="Demo"]');
     if (await expand.getAttribute("aria-expanded") !== "true") await expand.click();
-    const board = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
     const sidebarRow = (title) => page.locator(`.project-tasks .row[data-title="${title}"]`);
     const sidebar = (title) => sidebarRow(title).locator(".row-main");
-    await board(rows.tasks[0].title).waitFor();
+    await page.locator(`.kanban .card-session[data-title="${rows.tasks[0].title}"]`).waitFor();
     const deadline = Date.now() + 10_000;
     while (waiting.size && Date.now() < deadline) await sleep(50);
     check(!waiting.size && !readOlder, "only the eight most recent remote transcripts requested before any session is opened", [...waiting]);
@@ -111,10 +112,10 @@ async function fixture() {
     const own = rows.tasks.slice(4, 8);
     for (const { title } of rows.tasks.slice(0, 4)) {
       if (first.length) await project.click();
-      first.push(await open(board, title));
+      first.push(await open(await openPerson(page, sam), title));
     }
     for (const { title } of own) switches.push(await open(sidebar, title));
-    within("a teammate's chat opened from the board for the first time, last reply shown", first);
+    within("a teammate's chat opened from their page for the first time, last reply shown", first);
     within("switching between your other computer's chats in the sidebar, last reply shown", switches);
     // Intentional cold misses. The old page stays usable, and picking a different session cancels the first navigation.
     await sidebar(older.title).click();

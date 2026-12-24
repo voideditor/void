@@ -13,8 +13,8 @@
 // in the file of 6000 lines, its bar opened, a letter typed (every match found and counted), ↩ and Escape, as a switch. And resizing, the window or a panel's edge dragged a step a
 // frame beside a chat of 500 messages and the 6000-line file or the changes' diffs: each frame at
 // 34ms and 200ms. And pointing right after a switch (a project's row, its board; Projects, every
-// project's; a task's tab; a tab beside its chat; the window back from the background): the pointer
-// moved over rows or tabs from the click on, each move's wait for a frame showing what's under it
+// project's; your card, your page; a task's tab; a tab beside its chat; the window back from the background): the pointer
+// moved over cards, rows or tabs from the click on, each move's wait for a frame showing what's under it
 // pointed at; a switch's longest wait in the second after it's drawn at 50ms and 150ms (a frame or
 // two; a moment of pointing showing nothing, the main thread or the page's held, fails). The limits are for the Mac they were
 // set on; on a slower computer (CI's), each is as many times as long as a calibration timed first takes it longer (REFERENCE).
@@ -288,7 +288,7 @@ const notesTwo = chat("Notes two", "p-notes", null, 3);
 const loose = chat("Loose one", null, null, 30);
 const named = (title) => threads.find((t) => t.title === title);
 // A task's agents (its other chats, and its branch's) have no rows: each is a tab over its chat, oldest first, on its task's page,
-// whose row on the Kanban stands for them all. task0's: Heavy B, Light A, Light B, then Closed one while it's open, then its
+// whose row on your page stands for them all. task0's: Heavy B, Light A, Light B, then Closed one while it's open, then its
 // branch's, Fix agent; task2's, after its own two others, the chats to delete, each the third once those before it have gone.
 const AGENTS = new Map([
   [heavyB, ["Heavy A", "Agent 1"]],
@@ -323,8 +323,8 @@ console.log(`${threads.length} chats, ${(total / 1e6).toFixed(1)} MB of them`);
 
 /**
  * In the page: each frame once the pointer's moved, the last move it's had (when it was made: the test sends each with its
- * time) and whether the row or tab under it (one of `targets`) is drawn pointed at, its background there; that frame made,
- * the task after it.
+ * time) and whether the card, row or tab under it (one of `targets`) is drawn pointed at, its background there (a card's has one
+ * of its own: the film over it); that frame made, the task after it.
  */
 function installPointer() {
   let last = null;
@@ -334,7 +334,8 @@ function installPointer() {
     if (watched !== w) return;
     if (last) {
       const under = document.elementFromPoint(last.x, last.y)?.closest(w.targets);
-      const shown = !!under?.matches(":hover") && [null, "::before"].some((pseudo) => getComputedStyle(under, pseudo).backgroundColor !== "rgba(0, 0, 0, 0)");
+      const films = under?.matches(".card") ? ["::before"] : [null, "::before"];
+      const shown = !!under?.matches(":hover") && films.some((pseudo) => getComputedStyle(under, pseudo).backgroundColor !== "rgba(0, 0, 0, 0)");
       const entry = { at: last.at, shown, drawn: null };
       w.frames.push(entry);
       const channel = new MessageChannel();
@@ -525,8 +526,10 @@ async function run() {
 }
 
 async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, timed, idle, rounds }, calibrate, within) {
-  /** A task's row on the Kanban shown, by its title (its first chat's): clicked, its page. */
-  const row = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
+  /** Your card on the Kanban shown: clicked, your page. */
+  const card = page.locator('.kanban .card[data-card="me"]');
+  /** A task's row on your page, shown, by its title (its first chat's): clicked, its page. */
+  const row = (title) => page.locator(`.person-page .task-row[data-title="${title}"]`);
   /** A project's row in the sidebar (the chats in no project's too), by its name: clicked, its Kanban. */
   const projectRow = (name) => page.locator(".tree .row-main", { has: page.locator(`.label:text-is("${name}")`) });
   /** A chat is shown, its task's page titled `task` (its first chat's title) and its tab `tab` over it, at its bottom, its last message from the user `last`. */
@@ -554,9 +557,18 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     );
   };
   const whole = (thread) => [thread.title, lastSaid(thread), thread.messages.filter((m) => m.role === "user").length];
-  /** What shows the chat: its task's row on its project's Kanban (shown); an agent's, its tab over its task's chat (shown). */
-  const opener = (thread) => (AGENTS.has(thread) ? page.locator(".main-header .main-tab", { hasText: where(thread)[1] }) : row(thread.title));
-  const opening = (thread, target = opener(thread)) => [() => clickOn(target), chatShown, [...where(thread), lastSaid(thread)]];
+  /**
+   * What shows the chat, timed: its task's row on your page in its project (gone to first, unless it's shown); an agent's, its tab
+   * over its task's chat (shown); or `target`.
+   */
+  const opening = (thread, target = AGENTS.has(thread) ? page.locator(".main-header .main-tab", { hasText: where(thread)[1] }) : null) => [
+    async () => {
+      if (!target) await toTasks(projectOf(thread));
+      return clickOn(target ?? row(thread.title));
+    },
+    chatShown,
+    [...where(thread), lastSaid(thread)],
+  ];
   /**
    * The Kanban of the project `name` (titled "Project" and its name), or of the chats in no project (its title their name), its
    * input box at its bottom.
@@ -569,20 +581,29 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     await page.waitForFunction(kanbanShown, name);
     await idle();
   };
+  /** Your page in the project `name` (or in none), your tasks there drawn. */
+  const tasksShown = (name) => document.querySelector(".person-page .crumb")?.textContent === name && !!document.querySelector(".person-page .task-row");
+  /** Your page in the project, from your card on its Kanban, unless it's shown. */
+  const toTasks = async (name) => {
+    if (await page.evaluate(tasksShown, name)) return;
+    await toKanban(name);
+    await click(card);
+    await page.waitForFunction(tasksShown, name);
+    await idle();
+  };
   /**
-   * The chat, shown from its task's row on its project's Kanban (or `target`), an agent's from its tab, its project's Kanban or its
+   * The chat, shown from its task's row on your page in its project (or `target`), an agent's from its tab, your page or its
    * task's page first if it isn't shown: how long the last click took.
    */
   const show = async (thread, target) => {
     const agent = !target && AGENTS.get(thread);
     const onTask = ([task, tab]) => document.querySelector(".page-title .bar-title")?.textContent === task && [...document.querySelectorAll(".main-header .main-tab .label")].some((l) => l.textContent === tab);
     if (agent && !(await page.evaluate(onTask, agent))) {
-      await toKanban(projectOf(thread));
+      await toTasks(projectOf(thread));
       await click(row(agent[0]));
       await page.waitForFunction(onTask, agent);
       await idle();
     }
-    if (!agent && !target) await toKanban(projectOf(thread));
     const [act, done, arg] = opening(thread, target);
     const time = await timed(await act(), done, arg);
     await idle();
@@ -592,6 +613,8 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
   const back = (name) => [() => clickOn(page.locator(".page-title .crumb")), kanbanShown, name];
   /** A project's row in the sidebar: its Kanban, timed. */
   const kanban = (name) => [() => clickOn(projectRow(name)), kanbanShown, name];
+  /** Your card on the project's Kanban (shown): your page there, timed. */
+  const yours = (name) => [() => clickOn(card), tasksShown, name];
   /** On the Kanban, its box set to a worktree, picked in its Worktree picker (the Kanban stays: its box then starts a chat there). */
   const pickWorktree = async (label) => {
     await click(page.locator('.kanban .new-chat button[aria-label="Worktree"]'));
@@ -605,8 +628,8 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
   await idle();
   await calibrate(page);
 
-  // ---- a task's agents' tabs, a project's Kanban (its row in the sidebar, or Back) and a task's row on it: a chat in the same
-  // task, short or long, another worktree's, another project's, a branch's…
+  // ---- a task's agents' tabs, a project's Kanban (its row in the sidebar, or Back), your page (your card there) and a task's row
+  // on it: a chat in the same task, short or long, another worktree's, another project's, a branch's…
   {
     const [a, b] = await rounds(5, [opening(lightB), opening(lightA)]);
     within("a short chat's tab (an agent's), in the same task", [...a, ...b], SWITCH);
@@ -617,14 +640,15 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     await show(heavyB);
     const [c, d] = await rounds(4, [opening(heavyA, page.locator(".main-header .main-tab", { hasText: where(heavyA)[1] })), opening(heavyB)]);
     within("a chat of 500 messages, in the same task: its own tab, or its agent's", [...c, ...d], LONG);
-    // Another worktree's task: Back to the Kanban, then its row there.
-    const [e, f, g, h] = await rounds(4, [back("proj0"), opening(named("proj0 t2 c0")), back("proj0"), opening(named("proj0 t3 c0"))]);
+    // Another worktree's task: Back to the Kanban, your card there, then its row on your page.
+    const [e, y, f, g, z, h] = await rounds(4, [back("proj0"), yours("proj0"), opening(named("proj0 t2 c0")), back("proj0"), yours("proj0"), opening(named("proj0 t3 c0"))]);
     within("Back, from a task: its project's Kanban", [...e, ...g], SWITCH);
-    within("a task's row on the Kanban, its chat of 60 messages", [...f, ...h], SWITCH);
-    // Another project's: its row in the sidebar, its Kanban, then a task's row there.
+    within("your card on the Kanban: your page", [...y, ...z], SWITCH);
+    within("a task's row on your page, its chat of 60 messages", [...f, ...h], SWITCH);
+    // Another project's: its row in the sidebar, its Kanban, then a task's row on your page there.
     const [i, j, k, l] = await rounds(4, [kanban("proj3"), opening(named("proj3 t0 c0")), kanban("proj5"), opening(named("proj5 t1 c0"))]);
     within("another project's row: its Kanban", [...i, ...k], SWITCH);
-    within("a task's row, on another project's Kanban", [...j, ...l], SWITCH);
+    within("a task's row on your page, in another project", [...j, ...l], SWITCH);
     // An agent's tab, on its branch, from another of its task's.
     await show(lightA);
     const [m] = await rounds(4, [opening(fixAgent), opening(lightA)]);
@@ -632,16 +656,16 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     // A project without a folder's row opens its Kanban, each of its chats a task there; so does the chats in no project's row.
     const [n, o, p, q] = await rounds(4, [kanban("notes"), opening(notes), kanban(NONE), opening(loose)]);
     within("a project without a folder's row: its Kanban", n, SWITCH);
-    within("a chat's row, on a project without a folder's Kanban", o, SWITCH);
+    within("a chat's row on your page, in a project without a folder", o, SWITCH);
     within(`the ${NONE} row (the chats in no project): its Kanban`, p, SWITCH);
-    within(`a chat's row, on the ${NONE} Kanban`, q, SWITCH);
+    within(`a chat's row on your page, in ${NONE}`, q, SWITCH);
   }
 
-  // ---- a project's row (its Kanban) and a task's row there, ⌃Tab through a task's tabs, around
+  // ---- a project's row (its Kanban) and a task's row on your page there, ⌃Tab through a task's tabs, around
   {
     const [a, b] = await rounds(4, [kanban("proj0"), opening(lightC)]);
     within("a project's row, from a chat: its Kanban", a, SWITCH);
-    within("a chat's row, from the Kanban", b, SWITCH);
+    within("a chat's row, from your page", b, SWITCH);
     // task0's tabs, as its header has them: Heavy A, Heavy B, Light A, Light B, then its branch's, Fix agent; past it, Heavy A again.
     const tab = (thread) => [() => shortcut("Tab", "control"), chatShown, [...where(thread), lastSaid(thread)]];
     await show(lightB);
@@ -894,8 +918,8 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     const [e] = await rounds(3, [[() => shortcut("J", "meta"), sideShown, "terminal"], [() => clickOn(sideTab("files")), sideShown, "files"]]);
     within("⌘J, the terminal", e, SWITCH);
   }
-  // ---- another chat, with the column open on a file beside it: Back to the Kanban, a short chat's row there, and Back again to
-  // this one's
+  // ---- another chat, with the column open on a file beside it: Back to the Kanban, a short chat's row on your page, and Back
+  // again to this one's
   {
     const [a, , , b] = await rounds(3, [back("proj0"), opening(lightC), back("proj0"), opening(heavyC)]);
     within("Back, from a chat of 500 messages with a file of 6000 lines open beside it: its project's Kanban", a, SWITCH);
@@ -1037,11 +1061,12 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     within("a chat ⌘K found, picked: its chat of 500 messages at that message, in its middle", picked, LONG_FIRST);
   }
 
-  // ---- pointing right after a switch: a project's row (its board; Projects, every project's), a task's tab, a tab beside its
-  // chat, and the window back from the background. From the click (or the window's return) on, the pointer's moved back and
-  // forth over two rows or tabs, a move each 25ms; each made once the switch is drawn shows at once, what's under the pointer
-  // drawn pointed at, not after a moment of nothing (a burst of git started for every worktree held the main thread, which
-  // passes the window's input on to the page). For each switch, the longest a move waited, in the second after it's drawn.
+  // ---- pointing right after a switch: a project's row (its board; Projects, every project's), your card (your page), a task's
+  // tab, a tab beside its chat, and the window back from the background. From the click (or the window's return) on, the
+  // pointer's moved back and forth over two rows or tabs (on a board, your card and a heading), a move each 25ms; each made once
+  // the switch is drawn shows at once, what's under the pointer drawn pointed at, not after a moment of nothing (a burst of git
+  // started for every worktree held the main thread, which passes the window's input on to the page). For each switch, the
+  // longest a move waited, in the second after it's drawn.
   {
     await page.evaluate(installPointer);
     const middle = async (locator) => {
@@ -1082,19 +1107,29 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
       // None made once it was drawn (it took longer than the moves went on): as long as can be.
       return waits.length > 0 ? Math.max(...waits) : Infinity;
     };
-    const ROWS = ".kanban .task-row";
-    // Its 2nd and 4th rows, where they are on each project's board (each has 6 tasks), and on every project's.
+    // Your card and the Bots heading under it, where they are on each project's board, and on every project's.
+    const BOARD = ".kanban :is(.card, .kanban-heading)";
     await toKanban("proj3");
-    const rows = [await middle(page.locator(ROWS).nth(1)), await middle(page.locator(ROWS).nth(3))];
+    const spots = [await middle(card), await middle(page.locator('.kanban-group[data-group="bots"] > .kanban-heading'))];
     const boards = [];
-    for (const name of ["proj1", "proj2", "proj4", "proj6"]) boards.push(await pointing(() => clickOn(projectRow(name)), ROWS, rows, kanbanShown, name));
+    for (const name of ["proj1", "proj2", "proj4", "proj6"]) boards.push(await pointing(() => clickOn(projectRow(name)), BOARD, spots, kanbanShown, name));
     within("a project's row, the pointer moved over its board at once: the longest wait", boards, POINT);
     const all = [];
     for (const name of ["proj5", "proj7", "proj3"]) {
       await toKanban(name);
-      all.push(await pointing(() => clickOn(page.locator(".sidebar-head-label")), ROWS, rows, kanbanShown, "All projects"));
+      all.push(await pointing(() => clickOn(page.locator(".sidebar-head-label")), BOARD, spots, kanbanShown, "All projects"));
     }
     within("Projects (every project's board), the pointer moved over it at once: the longest wait", all, POINT);
+    // Your page's 2nd and 4th rows, where they are in each project (each has 6 tasks).
+    const ROWS = ".person-page .task-row";
+    await toTasks("proj3");
+    const rows = [await middle(page.locator(ROWS).nth(1)), await middle(page.locator(ROWS).nth(3))];
+    const mine = [];
+    for (const name of ["proj1", "proj2", "proj4", "proj6"]) {
+      await toKanban(name);
+      mine.push(await pointing(() => clickOn(card), ROWS, rows, tasksShown, name));
+    }
+    within("your card, the pointer moved over your page's rows at once: the longest wait", mine, POINT);
     // A task's tabs, its own (Main agent) and its agent's, both chats of 500 messages; the pointer over its other agents' tabs.
     const TABS = ".main-header .main-tab-item";
     await show(heavyA);
@@ -1120,8 +1155,8 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     const sided = [];
     for (const kind of ["changes", "files", "changes", "files"]) sided.push(await pointing(() => clickOn(sideTab(kind)), SIDE, side, sideShown, kind));
     within("a tab beside the chat (Changes, Files), the pointer moved over the others at once: the longest wait", sided, POINT);
-    // The window in the background a while, then back, on every project's board or a task's page: the pointer over rows or tabs
-    // as it comes back. The checks' window is never shown, so its page is never really hidden: the page's told so (as the
+    // The window in the background a while, then back, on every project's board or a task's page: the pointer over your card or
+    // tabs as it comes back. The checks' window is never shown, so its page is never really hidden: the page's told so (as the
     // system tells it), and the main process hears the window's blur and focus.
     const away = async () => {
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].emit("blur"));
@@ -1147,7 +1182,7 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
       await click(page.locator(".sidebar-head-label"));
       await page.waitForFunction(kanbanShown, "All projects");
       await idle();
-      returned.push(await pointing(away, ROWS, rows));
+      returned.push(await pointing(away, BOARD, spots));
       await show(heavyA);
       returned.push(await pointing(away, TABS, tabs));
     }
@@ -1347,22 +1382,22 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     within("a project added from its folder: its row and page there at once", addedAnswered, SWITCH);
     within("a project added from its folder", added, MAKE);
 
-    // A task's row's ⋯ Rename, on its project's Kanban: a chat of its own, in a project without a folder.
+    // A task's row's ⋯ Rename, on your page: a chat of its own, in a project without a folder.
     const renamed = [];
     let title = notes.title;
-    await toKanban("notes");
+    await toTasks("notes");
     for (let i = 0; i < 3; i++) {
       await row(title).hover();
       await click(row(title).locator('button[aria-label="More"]'));
       await click(page.getByRole("menuitem", { name: /Rename/ }));
-      await page.waitForFunction(() => document.activeElement?.matches(".kanban .row-input"));
+      await page.waitForFunction(() => document.activeElement?.matches(".person-page .row-input"));
       title = `Notes one ${i + 1}`;
       await page.keyboard.press("Meta+A");
       await page.keyboard.type(title);
-      renamed.push(await timed(key("Enter"), (t) => !!document.querySelector(`.kanban .task-row[data-title="${t}"]`) && !document.querySelector(".kanban .row-input"), title));
+      renamed.push(await timed(key("Enter"), (t) => !!document.querySelector(`.person-page .task-row[data-title="${t}"]`) && !document.querySelector(".person-page .row-input"), title));
       await idle();
     }
-    within("a task renamed, on its project's Kanban", renamed, MAKE);
+    within("a task renamed, on your page", renamed, MAKE);
   }
 }
 

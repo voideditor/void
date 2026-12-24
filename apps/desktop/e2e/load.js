@@ -19,6 +19,7 @@ const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
 const { installTimer, calibration } = require("./lib/timing");
 const { watch, stats } = require("./lib/load");
+const { openPerson } = require("./lib/open");
 const WORK = path.join(TMP, "load");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -297,7 +298,7 @@ const heaviest = (profile, n) => {
   noted(`the ${tabs} previews' processes: how many, their memory (MB)`, `${processes}, ${mb(previewKb)}`);
   check(mb(previewKb) <= 800, `the ${tabs} previews take ${mb(previewKb)} MB together (at most 800: 2.4 GB, a process each)`, { processes });
 
-  // ---- long chats: big's first task's three, each with its previews beside it, shown the first time from the Kanban, then
+  // ---- long chats: big's first task's three, each with its previews beside it, shown the first time from your page, then
   // switched between by their tabs
   const projectRow = (name) => page.locator(".tree .row-main", { has: page.locator(`.label:text-is("${name}")`) });
   const kanbanShown = (name) => document.querySelector(".kanban .board-title")?.textContent === name && !!document.querySelector(".kanban .new-chat .composer textarea");
@@ -317,17 +318,12 @@ const heaviest = (profile, n) => {
     await page.waitForFunction(kanbanShown, name);
     await idle();
   };
-  /** A row on your card, or past its first ten on your page (See all, then fifty more each See more): pressed till it's drawn, not timed. */
-  const boardRow = async (title) => {
-    const found = page.locator(`:is(.kanban, .person-page) .task-row[data-title="${title}"]`);
-    const more = page.locator(":is(.kanban, .person-page) .kanban-more");
-    while ((await found.count()) === 0 && (await more.count()) > 0) {
-      const rows = await page.locator(".task-row").count();
-      await more.first().click();
-      await page.waitForFunction((n) => document.querySelectorAll(".task-row").length > n, rows);
-    }
+  /** big's task `title`'s row on your page (its sixteen are all among the first fifty there), from your card on its Kanban: not timed. */
+  const taskRow = async (title) => {
+    await toKanban("big");
+    const row = await openPerson(page);
     await idle();
-    return found;
+    return row(title);
   };
   // With --profile: the main process's CPU and the page's, while the long chats are shown (the first time, then again), kept in the scratch
   // folder (main.cpuprofile, page.cpuprofile: open them in Chrome's DevTools, Performance) and their heaviest functions printed.
@@ -350,8 +346,7 @@ const heaviest = (profile, n) => {
   const first = [];
   const firstHolds = [];
   for (const thread of [trio[0], ...tasks.slice(0, 5)]) {
-    await toKanban("big");
-    first.push(await timed(await clickOn(await boardRow(thread.title)), chatShown, [thread.title, "Main agent", lastSaid(thread)]));
+    first.push(await timed(await clickOn(await taskRow(thread.title)), chatShown, [thread.title, "Main agent", lastSaid(thread)]));
     await idle();
     firstHolds.push((await loop()).max);
   }
@@ -363,8 +358,7 @@ const heaviest = (profile, n) => {
   const sideShown = await page.locator(".side .browser-view").count();
   check(sideShown > 0, "its preview shown beside it");
   // Big's first task again, its three long chats switched between by their tabs (each drawn the first time, then kept).
-  await toKanban("big");
-  await (await clickOn(await boardRow(trio[0].title)))();
+  await (await clickOn(await taskRow(trio[0].title)))();
   await page.waitForFunction(chatShown, [trio[0].title, "Main agent", lastSaid(trio[0])]);
   const tabOf = (name) => page.locator(".main-header .main-tab", { hasText: name });
   const names = ["Main agent", "Agent 1", "Agent 2"];

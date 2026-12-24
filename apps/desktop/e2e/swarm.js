@@ -14,6 +14,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
+const { openPerson, openSession } = require("./lib/open");
 const MODES = ["cow", "git"];
 const mode = process.argv[2] ?? process.env.WORKTREE_MODE ?? "cow";
 if (mode === "--parts") {
@@ -131,7 +132,9 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
     }
     return got;
   };
-  const row = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
+  /** A session on your card, only to read; and its row on your page (openPerson), with its menu. */
+  const line = (title) => page.locator(`.kanban .card-session[data-title="${title}"]`);
+  const row = (title) => page.locator(`.person-page .task-row[data-title="${title}"]`);
   const tabs = () => page.locator(".main-header .main-tab .label").allInnerTexts();
   const shownTab = () => page.locator(".main-header .main-tab-item.selected .label").innerText().catch(() => null);
   // What the page did meanwhile: a loading page shown, and work that held the page up (50ms or more at a time).
@@ -151,7 +154,7 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   });
 
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
-  await row("Build the checkout page").click();
+  await openSession(page, "Build the checkout page");
   await page.locator('.main-header button[aria-label="New agent"]').waitFor({ timeout: 10000 });
   await sleep(500);
   await seen();
@@ -264,11 +267,11 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   await sleep(500);
   check(!!answered && !saved().some((t) => t.role === "reviewer") && same(await tabs(), ["Main agent"]), "start_reviewer, asked for: no such tool, no reviewer agent made, no tab", { tabs: await tabs(), last: JSON.stringify(byId(MANAGER.id)?.messages.at(-1) ?? "").slice(0, 300) });
 
-  // + links an agent to an unstarted task's chat. The board keeps one row and Delete removes both.
+  // + links an agent to an unstarted task's chat. Your page keeps one row and Delete removes both.
   const plus = page.locator('.main-header button[aria-label="New agent"]');
-  /** On the board: `title`'s row opened, and its +. */
+  /** `title` opened, and its +. */
   const addAgent = async (title) => {
-    await row(title).click();
+    await openSession(page, title);
     await plus.waitFor({ timeout: 10000 });
     await plus.click();
     await until(async () => (await shownTab()) === "Agent 1", 3000);
@@ -282,8 +285,9 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
     { noted: noted && { role: noted.role, worktreePath: noted.worktreePath }, tabs: await tabs() },
   );
   await page.locator(".page-title .crumb").click();
+  await openPerson(page);
   await row(NOTE.title).waitFor();
-  check((await row(NOTE.title).count()) === 1 && (await row("Agent 1").count()) === 0, "on the board, still one row: its agent's in it, not a task of its own");
+  check((await row(NOTE.title).count()) === 1 && (await row("Agent 1").count()) === 0, "on your page, still one row: its agent's in it, not a task of its own");
   await row(NOTE.title).hover();
   await row(NOTE.title).getByRole("button", { name: "More" }).click();
   await page.getByRole("menuitem", { name: "Delete…" }).click();
@@ -313,10 +317,12 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   await start(POLICY.id);
   const own = await until(() => !byId(POLICY.id)?.unassigned && byId(POLICY.id), 15000);
   check(!!own && !own.role && own.worktreePath && own.worktreePath !== TASK, "and one like no other: a task of its own too", own && { role: own.role, worktreePath: own.worktreePath });
-  const rowsLook = await page.evaluate(() => ({ subs: document.querySelectorAll(".kanban .task-row.sub").length, branches: [...document.querySelectorAll(".kanban .task-row")].filter((r) => getComputedStyle(r, "::after").content !== "none").length }));
-  check(rowsLook.subs === 0 && rowsLook.branches === 0, "on the board, each a row of its own: none under another's, no branch", rowsLook);
+  await openPerson(page);
+  await until(async () => (await page.locator(".person-page .task-row").count()) === 3);
+  const rowsLook = await page.evaluate(() => ({ rows: document.querySelectorAll(".person-page .task-row").length, subs: document.querySelectorAll(".person-page .task-row.sub").length, branches: [...document.querySelectorAll(".person-page .task-row")].filter((r) => getComputedStyle(r, "::after").content !== "none").length }));
+  check(rowsLook.rows === 3 && rowsLook.subs === 0 && rowsLook.branches === 0, "on your page, each a row of its own: none under another's, no branch", rowsLook);
   // The checkout's own tabs: its Main agent alone, nothing of the receipt's.
-  await row("Build the checkout page").click();
+  await openSession(page, "Build the checkout page");
   await plus.waitFor({ timeout: 10000 });
   await sleep(500);
   check(same(await tabs(), ["Main agent"]), "the checkout's tabs: its Main agent, no tab of the receipt's", await tabs());
@@ -324,7 +330,7 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   // ---- another swarm: its Main agent alone; a new agent there, before it's written to: an agent, with nothing in its
   // chat or on its tab to make it a reviewer
   await page.locator(".page-title .crumb").click();
-  await row("Write the privacy policy").click();
+  await openSession(page, "Write the privacy policy");
   await plus.waitFor({ timeout: 10000 });
   await sleep(500);
   check(same(await tabs(), ["Main agent"]), "another swarm: its Main agent alone", await tabs());
@@ -351,16 +357,25 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   check(picked.every(([, ok]) => ok) && (await shownTab()) === "Agent 1" && (await showing()) === ids["Agent 1"], "each tab picked shows, and its chat; picked quickly, the last one", { picked, shown: await shownTab() });
   await page.locator(".page-title .crumb").click();
 
-  // ---- the sidebar's Projects: every project's tasks, each with its project's name
+  // ---- the sidebar's Projects: every project's tasks, each with its project's name, on your card and on the page it opens
   await page.locator(".sidebar-head-label").click();
   await until(async () => (await page.locator(".kanban .board-title").innerText()) === "All projects");
-  const all = await page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => [r.dataset.title, r.querySelector(".task-title > .task-place")?.textContent ?? null]));
+  const pressed = () => page.locator(".sidebar-head-label").getAttribute("aria-pressed");
+  const placesOf = (sessions, place) => sessions.evaluateAll((all, place) => all.map((s) => [s.dataset.title, s.querySelector(place)?.textContent ?? null]), place);
+  const onCard = { about: await page.locator(".kanban .card-about").allTextContents(), places: await placesOf(page.locator(".kanban .card-session"), ".card-place"), pressed: await pressed() };
   check(
-    all.some(([t, p]) => t === "Redo the landing" && p === "site") && all.some(([t, p]) => t === "Build the checkout page" && p === "demo") && (await page.locator(".sidebar-head-label").getAttribute("aria-pressed")) === "true",
-    "Projects, clicked: every project's tasks on one board, each with its project's name; Projects picked out",
-    all,
+    same(onCard.about, ["4 sessions"]) && onCard.places.length === 3 && onCard.places.every(([t, p]) => p === (t === SITE.title ? "site" : "demo")) && onCard.pressed === "true",
+    "Projects, clicked: every project's tasks on one board, your card's three latest each with its project's name; Projects picked out",
+    onCard,
   );
   check((await page.locator(".kanban .new-chat").count()) === 1 && (await page.locator(".tree .row.selected").count()) === 0, "the task box there, as on every board, and no project's row picked out");
+  await openPerson(page);
+  const all = await placesOf(page.locator(".person-page .task-row"), ".task-title > .task-place");
+  check(
+    all.length === 4 && all.some(([t, p]) => t === "Redo the landing" && p === "site") && all.some(([t, p]) => t === "Build the checkout page" && p === "demo") && (await pressed()) === "true",
+    "your page, from there: every project's tasks, each with its project's name; Projects still picked out",
+    all,
+  );
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await until(async () => (await page.locator(".kanban .board-title").innerText()) === "demo");
   check((await page.locator(".sidebar-head-label").getAttribute("aria-pressed")) === "false", "a project's row: its board, Projects no longer picked out");
@@ -391,9 +406,9 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   check(await until(() => unfiled.isVisible()), "creating a session from the picker makes No project appear in the sidebar");
   check(!!tidy && !!tidy.worktreePath && tidy.worktreePath !== NP, "a task sent from its board: in No project, in a worktree of its own", tidy && { projectId: tidy.projectId, worktreePath: tidy.worktreePath });
   if (tidy) {
-    // Sent from a board, it stays there: its row opened.
-    await until(async () => (await row(byId(tidy.id).title).count()) > 0 || (await plus.count()) > 0);
-    if ((await plus.count()) === 0) await row(byId(tidy.id).title).click();
+    // Sent from a board, if it stays there (on your card): opened.
+    await until(async () => (await line(byId(tidy.id).title).count()) > 0 || (await plus.count()) > 0);
+    if ((await plus.count()) === 0) await openSession(page, byId(tidy.id).title);
     await plus.waitFor({ timeout: 10000 });
     await plus.click();
     await until(async () => (await shownTab()) === "Agent 1", 3000);
@@ -402,6 +417,7 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
 
     // ---- Delete…, on its row: the task, and its agent's branch with it (asked, the branch counted), no task of its own left
     await page.locator(".page-title .crumb").click();
+    await openPerson(page);
     const title = byId(tidy.id).title;
     await row(title).hover();
     await row(title).getByRole("button", { name: "More" }).click();
@@ -410,7 +426,7 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
     await page.locator(".alert").getByRole("button", { name: "Delete" }).click();
     const cleared = await until(() => !byId(tidy.id) && !byId(helper?.id) && !fs.existsSync(helper?.worktreePath ?? "") && !fs.existsSync(tidy.worktreePath) && !(helper?.worktreePath in branches()), 15000);
     await sleep(300);
-    const rows = await page.locator(".kanban .task-row").evaluateAll((all) => all.map((r) => r.dataset.title));
+    const rows = await page.locator(".person-page .task-row").evaluateAll((all) => all.map((r) => r.dataset.title));
     const left = { task: !!byId(tidy.id), taskFolder: fs.existsSync(tidy.worktreePath), agent: !!byId(helper?.id), agentFolder: fs.existsSync(helper?.worktreePath ?? ""), marks: branches(), popups: await page.locator(".error-popup").allInnerTexts() };
     check(!!cleared && warned.includes("its agent’s branch") && !rows.includes("Agent 1") && !rows.includes(title), "Delete… a task: its agent's branch with it (the alert says so), no task left of either", { warned, rows, left });
   }

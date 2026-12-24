@@ -1001,10 +1001,11 @@ svg.group-icon {
   outline: none;
 }
 
-/* Between its looks and its title, a menu's line (the user's call, Dec 23: "maybe divider line and c name?"), the picker's gap
-   (4) over and under it, as a menu's separator has. */
+/* Between its looks and its title, a menu's line (the user's call, Dec 23: "maybe divider line and c name?"), 2 over and under
+   it, the looks' and the title's own room past that (the user's call, Dec 23: "the divider has too much space to its top/bottom";
+   the picker's gap, 4, till then). */
 .group-picker > .menu-separator {
-  margin-block: 0;
+  margin-block: -2px;
 }
 
 .group-picker > .input:hover:not(:focus, [readonly]) {

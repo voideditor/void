@@ -792,8 +792,9 @@ dimmed out or something right so its clear u cant click it"), as tall as a look 
 looks is from the next (Dec 23: "theres too much space between last row and tagname"), never outlined, typed in or not (Dec 23:
 "the box initially (when unfocused etc) shouldnt have an outline/border just the hover effect", "never show a focus outline
 thing around it actually"), its words at its left, where the looks start (a menu's words start at its left; at its right,
-tried Dec 23), a menu's line between it and the looks, 2 over and under it (Dec 23: "maybe divider line and c name?", "the divider has too
-much space to its top/bottom"), `--hover` behind it while it's pointed at and not typed in
+tried Dec 23), three rows as tall (the looks' two, then the title, 24 each), 5 apart, a menu's line in the middle of the last gap, 2 over and
+under it (Dec 23: "maybe divider line and c name?", "the divider has too much space to its top/bottom", "it should belike 3 rows
+of the same height , same amount of space top+botom of diviver"), `--hover` behind it while it's pointed at and not typed in
 (Dec 23: "on hover the name of the tag shoud have bg effect"). A look clicked is picked at once (its group made, its first
 time, titled with its look's own name, its color's or its status's: "Red", "Backlog"), the picker open, its title in the field
 there to change (the user's call, Dec 23: "the default names of the tags should appear in title ... dont start it

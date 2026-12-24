@@ -962,10 +962,11 @@ svg.group-icon {
  * status symbols; each an icon button (24, its look 14), the picked one's background --selected; under them, the picked one's
  * title. The rows' looks start where the title's words do (the field's 8 in, past its 1 of border).
  */
+/* Three rows as tall (a look's, 24: its two rows of looks, then its title), 5 apart, its line in the middle of the last gap. */
 .group-picker {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
   width: calc(10 * var(--control-sm) + 8px);
 }
 
@@ -1001,11 +1002,11 @@ svg.group-icon {
   outline: none;
 }
 
-/* Between its looks and its title, a menu's line (the user's call, Dec 23: "maybe divider line and c name?"), 2 over and under
-   it, the looks' and the title's own room past that (the user's call, Dec 23: "the divider has too much space to its top/bottom";
-   the picker's gap, 4, till then). */
+/* Between its looks and its title, a menu's line (the user's call, Dec 23: "maybe divider line and c name?"), in the middle of
+   that gap, 2 over and under it, the rows all as far apart (the user's calls, Dec 23: "the divider has too much space to its
+   top/bottom", "it should belike 3 rows of the same height , same amount of space top+botom of diviver"). */
 .group-picker > .menu-separator {
-  margin-block: -2px;
+  margin-block: -3px;
 }
 
 .group-picker > .input:hover:not(:focus, [readonly]) {

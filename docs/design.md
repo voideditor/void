@@ -539,7 +539,7 @@ in the conversation shows a yellow `TriangleAlert` (13px, `--warning`). Use the 
 background agents and the affected tab in a task with several agents. An intentional Stop gets no warning.
 A quit or an update (⌘Q, Quit, the last window closed, logging out: any quit Void sees) resumes the chats it cut off by
 itself, once Void has started again and its window is drawn (the user's call, Dec 22): as Resume would, “Continue from
-where you stopped.” (the app's words) for a reply cut off partway, the prompt asked again for one cut off before its first
+where you were interrupted.” (the app's words) for a reply cut off partway, the prompt asked again for one cut off before its first
 words. Agents too, each still owing its parent its report. Not a PR review's chat (its run settles it), one just stopped
 (its Stop not yet saved), one waiting on the user (an approval, an answer, a key), nor one whose own model isn't there as
 Void starts (a local one not up yet: its reply would fall back to another, maybe a cloud one, which only the user may

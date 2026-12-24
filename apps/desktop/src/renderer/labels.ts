@@ -1,4 +1,4 @@
-import { lookName, LOOKS, sameLook, type Label, type Look } from "../shared/labels";
+import { lookName, sameLook, type Label, type Look } from "../shared/labels";
 import type { AppState, ThreadInfo } from "../shared/types";
 import { api } from "./api";
 import { queryClient, stateKey, updateState } from "./queries";
@@ -71,7 +71,3 @@ export function renameLabel(id: string, name: string) {
   if (labels?.some((l) => l.id === id && l.name !== titled)) saveLabels(labels.map((l) => (l.id === id ? { ...l, name: titled } : l)));
 }
 
-/** The first tag with no title (no group of its own yet, or one untitled), for a title typed with none picked; none, none. */
-export function freeTag(labels: Label[]): Look | undefined {
-  return LOOKS.find((look) => look.icon === "tag" && !labelFor(labels, look)?.name);
-}

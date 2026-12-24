@@ -782,19 +782,21 @@ The group picker is no list (Dec 23: "not be a dropdown row-like menu"; no searc
 once, in two rows, the blank tag (none: the user's call, Dec 23, "blank tag sohuld be the 0th option yeah? no none butotn") and
 the tags, then the status symbols a look in, under the tags, the blank tag alone in its column (Dec 23: "can we try making 2nd
 row of tags being shifted right 1 tag"), each an icon button (24, its look 14), the one picked by its background, no tooltip (the
-user's call, Dec 23: "the tooltips o the tag picker are super buggy ... no tooltip k?"); under them, the picked one's title,
-one field simply there all the while (no mode to start typing in), `--hover` behind it while it's pointed at and not typed in
+user's call, Dec 23: "the tooltips o the tag picker are super buggy ... no tooltip k?"); under them, the picked one's title, a
+field simply there while one's picked (no mode to start typing in; with none, no field: there's no tag to name, Dec 23: "for
+notag it shouldnt ket me select/type in a title yea?"), `--hover` behind it while it's pointed at and not typed in
 (Dec 23: "on hover the name of the tag shoud have bg effect"). A look clicked is picked at once (its group made, its first
 time, titled with its look's own name, its color's or its status's: "Red", "Backlog"), the picker open, its title in the field
 there to change (the user's call, Dec 23: "the default names of the tags should appear in title ... dont start it
 preselected"); the field's focused only as you click or tab into it, never for you (Dec 23: "it shouldnt autofocus the title
-of the tag oly when the user does sohuld that happen"), all of its words then picked out, to type over (Dec 23: "clicking on
-the input box for tag should sleect whole thing"), as an address bar's are: once it's focused, a click places the caret and a
-drag picks. A look pressed never takes the focus, so a title being typed stays
-focused as one look then another's clicked (Dec 23: "focuses and unfcosuses each time i click a tag its shit dont do that").
-What's typed is its title (blank: its look's
-own again), kept as it's left (Enter, which shuts it, elsewhere, Escape, another look picked). With none picked, a title typed
-goes to the look picked next, or, Enter, to the first tag with no group or none titled. Opened from the keys (Enter on its tag; G
+of the tag oly when the user does sohuld that happen"), all of its words then picked out as it's pressed, to type over, no
+caret first (Dec 23: "clicking on the input box for tag should sleect whole thing", "i see the cursor blinker for split second
+then it selects; it should immediatly select though"), as an address bar's are: once it's focused, a click places the caret
+and a drag picks. A look pressed takes the focus, as a button does: a title being typed is kept and left, the next look's
+title shown, not focused (Dec 23: "when i click other tags it shouldnt kepe them focused if i was editing anothe tag"), never
+blurred and focused again (Dec 23: "focuses and unfcosuses each time i click a tag its shit dont do that"). What's typed is its
+title (blank: its look's own again), kept as it's left (Enter, which shuts it, elsewhere, Escape, another look picked).
+Opened from the keys (Enter on its tag; G
 in a row's menu), its picked look's focused, the arrows going round them, Enter picking one (the focus staying on it); the numbers, 0 (none) and the
 tags' 1 to 9, pick one and shut it: right-click,
 G, 1, the first (the user's call, Dec 22: "right click and press G 1 and just have that label apply"), the sidebar's and the

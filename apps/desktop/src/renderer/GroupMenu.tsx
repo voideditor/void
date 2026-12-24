@@ -1,9 +1,9 @@
 import clsx from "clsx";
 import { Popover } from "radix-ui";
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactElement, type RefObject } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactElement } from "react";
 import { LABEL_COLORS, lookName, LOOKS, sameLook, titleOf, type Label, type Look } from "../shared/labels";
 import type { ThreadInfo } from "../shared/types";
-import { freeTag, groupOf, labelFor, renameLabel, setLabel } from "./labels";
+import { groupOf, labelFor, renameLabel, setLabel } from "./labels";
 import { MENU_INSET, usePopupBounds } from "./popups";
 import type { MenuEntry } from "./RightClickMenu";
 import { Tip } from "./Tip";
@@ -55,17 +55,10 @@ const moves = (at: number): Partial<Record<string, number>> => ({ ArrowLeft: at 
 
 function GroupPicker({ labels, picked, none, onPick, close, focus = false }: Picking) {
   const root = useRef<HTMLDivElement>(null);
-  // A title typed with none picked: the look picked next takes it.
-  const pending = useRef("");
-  /** `choice` picked: a look's group (made, its first time, with what's typed for it), or none. */
+  /** `choice` picked: a look's group (made, its first time, titled with its look's own name), or none. */
   const choose = (choice: string) => {
     const look = LOOKS[Number(choice)];
-    if (!look) return onPick(null);
-    const titled = picked ? "" : pending.current;
-    pending.current = "";
-    const group = groupOf(look, titled);
-    if (titled.trim()) renameLabel(group.id, titled);
-    onPick(group.id);
+    onPick(look ? groupOf(look).id : null);
   };
   const buttons = () => [...(root.current?.querySelectorAll<HTMLButtonElement>("button[data-look]") ?? [])];
   // Open from the keys (a popover, or a submenu G opened, its focus on it), the picked one focused, the arrows then going round.
@@ -113,8 +106,8 @@ function GroupPicker({ labels, picked, none, onPick, close, focus = false }: Pic
         aria-pressed={on}
         data-look={choice}
         data-key={at < ROW ? String(at) : undefined}
-        // Pressed, the focus stays where it is (in the title, typed in): nothing blurs and refocuses as one look then another's clicked.
-        onMouseDown={(e) => e.preventDefault()}
+        // Pressed, it takes the focus, as a button does: a title being typed is kept and left, the next one's shown, not focused
+        // (the user's call, Dec 23: "when i click other tags it shouldnt kepe them focused if i was editing anothe tag").
         // A look's number, pressed in its menu (Group's G, then 1): picked and shut, as an entry's key does; clicked, picked, the picker
         // open, its title under it there to change, the focus left where it is (the user's call, Dec 23: "it shouldnt autofocus the
         // title of the tag oly when the user does sohuld that happen").
@@ -128,43 +121,41 @@ function GroupPicker({ labels, picked, none, onPick, close, focus = false }: Pic
     <div ref={root} className="group-picker" role="group" aria-label="Group" onKeyDown={onKeyDown}>
       <div className="group-looks-row">{CHOICES.slice(0, ROW).map(option)}</div>
       <div className="group-looks-row">{CHOICES.slice(ROW).map((l, i) => option(l, ROW + i))}</div>
-      <TitleField label={picked} labels={labels} pendingRef={pending} onTitle={(l) => choose(String(LOOKS.indexOf(l)))} close={close} />
+      {/* With none picked, no title: there's no tag to name (the user's call, Dec 23: "for notag it shouldnt ket me select/type in a
+          title yea?"). */}
+      {picked && <TitleField label={picked} close={close} />}
     </div>
   );
 }
 
-/** What's typed in a picker's title, and for which group (none picked: for the look picked next). */
-type Draft = { id: string | undefined; text: string };
+/** What's typed in a picker's title, and for which group. */
+type Draft = { id: string; text: string };
 
 /**
- * The picked group's title, simply there (no modes), one field all the while the picker's open (the user's call, Dec 23: "the
- * focus of the title box thing focuses and unfcosuses each time i click a tag its shit dont do that"), focused only as you click
- * or tab into it, never for you: its title (titleOf: its name, else its look's own, "Red", "Backlog"), there to change, nothing
- * picked out till it's clicked into, then all of it (the user's call, Dec 23: "the default names of the tags should appear in
- * title ... allow user to change it obvoisouly and dont start it preselected"). What's typed is its
- * title, kept as it's left (Enter, elsewhere, another look picked, the picker shut; blank, its look's own again). With none
- * picked, what's typed goes to the look picked next, or, Enter, to the first tag with no title (freeTag).
+ * The picked group's title, simply there (no modes), focused only as you click or tab into it, never for you, and left as
+ * another look's pressed (the user's calls, Dec 23: "the focus of the title box thing focuses and unfcosuses each time i click a
+ * tag its shit dont do that", "when i click other tags it shouldnt kepe them focused if i was editing anothe tag"): its title
+ * (titleOf: its name, else its look's own, "Red", "Backlog"), there to change, nothing picked out till it's clicked into, then
+ * all of it (the user's call, Dec 23: "the default names of the tags should appear in title ... allow user to change it
+ * obvoisouly and dont start it preselected"). What's typed is its title, kept as it's left (Enter, elsewhere, another look
+ * picked, the picker shut; blank, its look's own again).
  */
-function TitleField({ label, labels, pendingRef, onTitle, close }: { label: Label | null; labels: Label[]; pendingRef: RefObject<string>; onTitle: (look: Look) => void; close: (from: Element) => void }) {
-  const id = label?.id;
+function TitleField({ label, close }: { label: Label; close: (from: Element) => void }) {
+  const { id } = label;
   const [draft, setDraft] = useState<Draft | null>(null);
   const typed = useRef<Draft | null>(null);
-  // Clicked into, all of it picked out, to type over (the user's call, Dec 23: "clicking on the input box for tag should sleect
-  // whole thing"), as an address bar is: the click that focuses it; once it's focused, a click places the caret, a drag picks.
-  const entering = useRef(false);
   // Another group picked: what was typed is the one before's (kept as it's left), its own title shown.
   if (draft && draft.id !== id) setDraft(null);
-  const own = label ? titleOf(label) : "";
-  const text = draft && draft.id === id ? draft.text : own;
+  const text = draft?.id === id ? draft.text : titleOf(label);
   const keep = () => {
     const was = typed.current;
-    if (was?.id) renameLabel(was.id, was.text);
+    if (was) renameLabel(was.id, was.text);
   };
   useEffect(
     () => () => {
       const was = typed.current;
       if (!was || was.id !== id) return;
-      if (was.id) renameLabel(was.id, was.text);
+      renameLabel(was.id, was.text);
       typed.current = null;
     },
     [id],
@@ -173,29 +164,28 @@ function TitleField({ label, labels, pendingRef, onTitle, close }: { label: Labe
     <input
       className="input"
       aria-label="Title"
-      placeholder={label ? lookName(label) : "Title"}
+      placeholder={lookName(label)}
       value={text}
       onChange={(e) => {
         const next = { id, text: e.target.value };
         typed.current = next;
         setDraft(next);
-        if (!id) pendingRef.current = next.text;
       }}
+      // Pressed into, all of it picked out at once, to type over, no caret first (the user's calls, Dec 23: "clicking on the input box
+      // for tag should sleect whole thing", "i see the cursor blinker for split second then it selects; it should immediatly select
+      // though"), as an address bar is; once it's focused, a press places the caret, a drag picks.
       onMouseDown={(e) => {
-        entering.current = document.activeElement !== e.currentTarget;
-      }}
-      onMouseUp={(e) => {
         const field = e.currentTarget;
-        if (entering.current && field.selectionStart === field.selectionEnd) field.select();
-        entering.current = false;
+        if (document.activeElement === field) return;
+        e.preventDefault();
+        field.focus();
+        field.select();
       }}
       onBlur={keep}
       onKeyDown={(e) => {
         if (e.key !== "Enter") return;
         e.preventDefault();
-        const free = id ? undefined : freeTag(labels);
-        if (free && text.trim()) onTitle(free);
-        else keep();
+        keep();
         close(e.currentTarget);
       }}
     />

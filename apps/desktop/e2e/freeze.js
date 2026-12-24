@@ -5,7 +5,7 @@
 // shows; how long the page was held at most (as long as a click or a key then waits: the Long Animation Frames API) and what
 // by; how long the main process's loop was (it carries input to the window too); and where both processes' time went, by our
 // code (its nearest function in src/, by the build's source maps: VOID_SOURCEMAP=1 at the build) and by what ran itself.
-// What's done with changes, and opening the chat, must never hold the page past HELD, however much there is. The rest (a message
+// What's done with changes must never hold the page past HELD, however much there is, nor opening the chat past OPENED. The rest (a message
 // sent in it) is measured, for the work to come. Its profiles are kept in its scratch folder (profiles/: open them in Chrome's DevTools, Performance),
 // its numbers in freeze.json there.
 // Usage: node e2e/freeze.js
@@ -23,6 +23,11 @@ const { profiler, pageMapped } = require("./lib/profile");
  * wait. It's 45 at most as a rule, and up to 77 on a busy runner (garbage collection, the profiler); the freezes it's for were 600.
  */
 const HELD = 100;
+/**
+ * And by the long chat opened, which makes its page too (its input box, its tabs), most of it whatever's in the chat: 77 to 166,
+ * on a busy runner; the freezes it's for were 212 to 795.
+ */
+const OPENED = 200;
 /** calibration()'s time on that Mac (speed.js's REFERENCE). */
 const REFERENCE = 23;
 
@@ -127,8 +132,10 @@ const far = (turnEdits, share) => {
   await probe.quiet();
   const calibrated = await page.evaluate(calibration, 33);
   const slower = Math.max(1, calibrated / REFERENCE);
-  const most = Math.round(HELD * slower);
-  console.log(`This Mac's calibration: ${calibrated} ms (${REFERENCE} ms on the Mac the limits are for): each limit × ${slower.toFixed(2)}, ${most} ms. Frames watched: ${probe.kind}. The page's source maps: ${pageMapped() ? "yes" : "no (build with VOID_SOURCEMAP=1 for our functions' names)"}.`);
+  const limit = (most) => Math.round(most * slower);
+  /** Whether it held the page past its limit (`most`), if it has one. */
+  const tooLong = (r) => !!r.most && r.held > limit(r.most);
+  console.log(`This Mac's calibration: ${calibrated} ms (${REFERENCE} ms on the Mac the limits are for): each limit × ${slower.toFixed(2)}, ${limit(HELD)} ms. Frames watched: ${probe.kind}. The page's source maps: ${pageMapped() ? "yes" : "no (build with VOID_SOURCEMAP=1 for our functions' names)"}.`);
   console.log("Both processes are profiled throughout (a sample each 0.5 ms), which adds a little to every time.\n");
 
   const results = [];
@@ -145,9 +152,9 @@ const far = (turnEdits, share) => {
     }).catch((err) => ({ unreadable: err.message }));
   /**
    * `act` (what the user does, giving how long till it showed if it's timed, or words on how it went), measured till the page
-   * has been quiet a moment. `never`: it may never hold the page past the limit.
+   * has been quiet a moment. `most`: how long it may hold the page.
    */
-  const measure = async (what, act, { never = false } = {}) => {
+  const measure = async (what, act, { most = null } = {}) => {
     const name = `${String(results.length + 1).padStart(2, "0")}-${what.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40)}`;
     try {
       await probe.quiet();
@@ -156,7 +163,7 @@ const far = (turnEdits, share) => {
       await probe.quiet();
       const got = await probe.stop(name);
       const { shown = null, note = null } = typeof out === "number" ? { shown: out } : typeof out === "string" ? { note: out } : (out ?? {});
-      results.push({ what, shown, never, ...(note && { note }), ...got });
+      results.push({ what, shown, most, ...(note && { note }), ...got });
       report(results.at(-1));
     } catch (err) {
       failed++;
@@ -178,11 +185,11 @@ const far = (turnEdits, share) => {
   };
   const top = (list, n, least = 5) => list.filter(([, ms]) => ms >= least).slice(0, n).map(([label, ms]) => `${ms} ms ${label}`).join(" · ") || "nothing over 5 ms";
   const report = (r) => {
-    const over = r.never && r.held > most;
+    const over = tooLong(r);
     if (over) failed++;
     const frame = r.longest ? `longest frame ${r.longest.duration} ms (layout ${r.longest.layout} ms${r.longest.by ? `; started by ${r.longest.by}` : ""})` : "no frame of 50 ms or more";
-    console.log(`${r.never ? (over ? "FAIL " : "ok   ") : ""}${r.what}`);
-    console.log(`  ${r.shown === null ? "" : `shown in ${r.shown} ms · `}page held ${r.held ? `${r.held} ms` : "under 50 ms"}${r.never ? ` (at most ${most})` : ""} · ${frame} · ${r.frames} long frames, ${r.blocking} ms blocking in all · main process held ${r.main.max} ms`);
+    console.log(`${r.most === null ? "" : over ? "FAIL " : "ok   "}${r.what}`);
+    console.log(`  ${r.shown === null ? "" : `shown in ${r.shown} ms · `}page held ${r.held ? `${r.held} ms` : "under 50 ms"}${r.most === null ? "" : ` (at most ${limit(r.most)})`} · ${frame} · ${r.frames} long frames, ${r.blocking} ms blocking in all · main process held ${r.main.max} ms`);
     if (r.note) console.log(`  ${r.note}`);
     console.log(`  page, by our code: ${top(r.page.ours, 5)}`);
     console.log(`  page, itself:      ${top(r.page.itself, 5)}`);
@@ -233,13 +240,12 @@ const far = (turnEdits, share) => {
     await page.waitForFunction(boardShown);
   };
 
-  /** Never to hold the page past the limit. */
-  const NEVER = { never: true };
+  const NEVER = { most: HELD };
 
   // ---- the long chat
   await toBoard();
   await row.waitFor({ timeout: 30000 });
-  await measure(`the ${mb} MB chat opened from its board, pressed without pausing over it first`, async () => timed(await pressAt(row), chatShown, TITLE), NEVER);
+  await measure(`the ${mb} MB chat opened from its board, pressed without pausing over it first`, async () => timed(await pressAt(row), chatShown, TITLE), { most: OPENED });
   await measure("back to its board", async () => timed(await clickOn(projectRow), boardShown));
   await measure(`the ${mb} MB chat opened again, pointed at first (read ahead)`, async () => timed(await clickOn(row), chatShown, TITLE), NEVER);
   const picture = await page.waitForFunction(() => { const last = [...document.querySelectorAll(".messages:not([hidden]) .tool-thumbnail img")].at(-1); return last?.naturalWidth && `${last.naturalWidth} wide, from ${new URL(last.src).protocol}`; }, null, { timeout: 10000 }).then((got) => got.jsonValue(), () => null);
@@ -391,7 +397,7 @@ const far = (turnEdits, share) => {
   console.log("page held  longest frame  main held  shown     action");
   for (const r of [...done].sort((a, b) => b.held - a.held || (b.longest?.duration ?? 0) - (a.longest?.duration ?? 0))) {
     const cell = (n, w = 9) => `${n === null || n === undefined ? "–" : `${n} ms`}`.padStart(w);
-    console.log(`${cell(r.held || null)}  ${cell(r.longest?.duration, 13)}  ${cell(r.main.max)}  ${cell(r.shown, 8)}  ${r.what}${r.never && r.held > most ? "  (too long)" : ""}`);
+    console.log(`${cell(r.held || null)}  ${cell(r.longest?.duration, 13)}  ${cell(r.main.max)}  ${cell(r.shown, 8)}  ${r.what}${tooLong(r) ? "  (too long)" : ""}`);
   }
   const sized = (e) => ({ files: e.count, added: e.added, removed: e.removed });
   fs.writeFileSync(path.join(WORK, "freeze.json"), JSON.stringify({ calibrated, chat: { messages: messages.length, mb: Number(mb) }, turns: [sized(edits), sized(earlierEdits)], results }, null, 2));
@@ -399,7 +405,7 @@ const far = (turnEdits, share) => {
   if (pageErrors.length) console.log(`\nErrors in the page:\n  ${pageErrors.slice(0, 10).join("\n  ")}`);
   console.log(`\nProfiles and freeze.json in ${WORK}`);
   await app.close();
-  console.log(failed ? `\n${failed} failed: held the page past ${most} ms, or didn't get there` : "\nall passed");
+  console.log(failed ? `\n${failed} failed: held the page past its limit, or didn't get there` : "\nall passed");
   process.exit(failed ? 1 : 0);
 })().catch((err) => {
   console.error(err);

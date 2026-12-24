@@ -121,6 +121,8 @@ function GroupPicker({ labels, picked, none, onPick, close, focus = false }: Pic
     <div ref={root} className="group-picker" role="group" aria-label="Group" onKeyDown={onKeyDown}>
       <div className="group-looks-row">{CHOICES.slice(0, ROW).map(option)}</div>
       <div className="group-looks-row">{CHOICES.slice(ROW).map((l, i) => option(l, ROW + i))}</div>
+      {/* Its looks, then its title, a menu's line between (the user's call, Dec 23: "maybe divider line and c name?"). */}
+      <div className="menu-separator" role="separator" />
       {/* With none picked, its title None, there as a title is but not to pick out or type in: no tag to name (the user's calls,
           Dec 23: "for notag it shouldnt ket me select/type in a title yea?", "it should show the title for notag None but just not
           let u select it"). */}

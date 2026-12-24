@@ -11,6 +11,7 @@ const { randomUUID } = require("node:crypto");
 const APP = path.join(__dirname, "..");
 const { _electron: electron } = require("playwright-core");
 const ELECTRON = require("electron");
+const { dragTo } = require("../e2e/lib/drag");
 const OUT = path.resolve(process.argv[2] ?? "tour-out");
 const ONLY = process.argv.slice(3);
 // Its scratch repos and data where the checks' go (e2e/lib/scratch.js): this checkout's own, so two checkouts' tours don't share one.
@@ -71,8 +72,10 @@ write(WT, ".void/tests.json", JSON.stringify({
 write(WT, ".void/test-state.json", JSON.stringify({ "unit/cart": { state: "passed" }, "unit/checkout": { state: "failed", message: "Expected checkout([]) to throw 'empty'\n  at test/checkout.test.js:4:3" }, lint: { state: "passed" } }));
 
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-shop", name: "shop", path: MAIN }, { id: "p-blog", name: "blog" }]));
-// Two groups, each by its dot in the box's group picker (kanban-box); no session's in one.
-fs.writeFileSync(path.join(DATA, "labels.json"), JSON.stringify([{ id: randomUUID(), name: "Checkout", color: "purple" }, { id: randomUUID(), name: "Bugs", color: "red" }]));
+// Two groups, their notes on the board, in the sidebar and in the group picker. Leave Round to cents ungrouped.
+const checkout = randomUUID();
+const bugs = randomUUID();
+fs.writeFileSync(path.join(DATA, "labels.json"), JSON.stringify([{ id: checkout, name: "Checkout", color: "purple" }, { id: bugs, name: "Bugs", color: "red" }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true }));
 // Anthropic's models as models.dev has them, so Opus has its effort levels and its fast mode in the model menu.
@@ -87,14 +90,16 @@ const thread = (id, worktreePath, worktreeLabel, title, extra = {}) =>
   );
 const CHAT = randomUUID();
 // Its agent done since it was last shown: new to you, its row's blue dot.
-thread(CHAT, WT, "checkout-flow", "Add the checkout flow", { finishedAt: at + 60_000, seenAt: at });
+thread(CHAT, WT, "checkout-flow", "Add the checkout flow", { labelId: checkout, finishedAt: at + 60_000, seenAt: at });
 // An unfinished checklist, paused between steps.
 const todos = [
   { content: "Round totals to cents", status: "completed" },
   { content: "Round refunds the same way", status: "in_progress" },
   { content: "Test half-cent amounts", status: "pending" },
 ];
-thread(randomUUID(), WT2, "fix-totals", "Fix totals", {
+const TOTALS = randomUUID();
+thread(TOTALS, WT2, "fix-totals", "Fix totals", {
+  labelId: bugs,
   messages: [
     { id: randomUUID(), role: "user", text: "Totals should round to cents, half up.", createdAt: at },
     { id: randomUUID(), role: "assistant", text: "Totals round half up to cents now: **$10.005** is **$10.01**.", createdAt: at + 1, finished: true },
@@ -116,6 +121,17 @@ thread(randomUUID(), WT2, "fix-totals", "Fix totals", {
   ],
 });
 thread(randomUUID(), WT2, "fix-totals", "Round to cents", { createdAt: at + 5 });
+// Settings: an archived session with a tab, a tab archived on its own, and a session with no folder.
+const CART = randomUUID();
+const cart = path.join(WORK, "worktrees", "cart");
+git(MAIN, "worktree", "add", "-q", "-b", "cart", path.join(WORK, "worktrees", ".archived", "cart"));
+fs.writeFileSync(path.join(DATA, "sidebar.json"), JSON.stringify({ archivedWorktrees: [cart] }));
+thread(CART, cart, "cart", "Review cart behavior", { archivedAt: at + 3 });
+thread(randomUUID(), cart, "cart", "Check discount codes", { role: "agent", taskId: CART, parentId: CART, archivedAt: at + 3 });
+thread(randomUUID(), WT2, "fix-totals", "Test rounding", { role: "agent", taskId: TOTALS, parentId: TOTALS, archivedAt: at + 2 });
+thread(randomUUID(), null, "", "Draft release notes", { projectId: "p-blog", archivedAt: at + 1 });
+thread(randomUUID(), WT, "checkout-flow", "Receipt copy", { role: "side", sideOf: CHAT, archivedAt: at });
+thread(randomUUID(), WT, "checkout-flow", "Check receipt totals", { role: "background", parentId: CHAT, archivedAt: at - 1 });
 // A chat in no project, from before every chat was a project's: No project's row, and its Kanban.
 thread(randomUUID(), null, null, "Plan the launch", { projectId: null });
 // Shop's PR reviewers (its board's Bots, each opening a bot's page), three made for it; and their
@@ -486,7 +502,7 @@ async function teamScreens() {
     await page.locator(".kanban .task-row").first().hover();
     await sleep(300);
     await shot("kanban-hover");
-    // Its group's dot clicked: the picker; New group…, its page: its name and its colors (seven: no orange or blue, the
+    // Its group's note clicked: the picker; New group…, its page: its name and its colors (seven: no orange or blue, the
     // user's call, Dec 22).
     await page.locator(".kanban .task-row").first().locator(".task-label-button").click();
     await page.locator(".label-menu").waitFor();
@@ -980,6 +996,26 @@ async function teamScreens() {
     await until(async () => !(await replying(CHAT)), 30000);
   }
 
+  // A session an agent proposes (propose_session): its icon and question, what it'd be, why, its first message; Skip or
+  // Start. Then another of the user's moved under this one (propose_session_move), Fix totals: its chats nested here. Skipped.
+  if (!ONLY.length || ONLY.some((name) => name.startsWith("chat-proposal"))) {
+    await openTask("Add the checkout flow");
+    await page.locator(".thread-composer textarea").waitFor();
+    const card = page.locator(".messages:not([hidden]) .messages-inner > .asks:last-child:visible");
+    const proposals = [
+      ["chat-proposal", "propose_session", { title: "Fix the flaky login test", prompt: "The login test fails one run in five. Find why and fix it, then run it ten times.", reason: "It's apart from the checkout work." }],
+      ["chat-proposal-move", "propose_session_move", { session: TOTALS, reason: "Both change how totals round, so they should land together." }],
+    ];
+    for (const [name, tool, input] of proposals) {
+      await page.fill(".thread-composer textarea", `/tool ${tool} ${JSON.stringify(input)}`);
+      await page.press(".thread-composer textarea", "Enter");
+      await card.getByRole("button", { name: "Skip", exact: true }).waitFor();
+      await shot(name);
+      await card.getByRole("button", { name: "Skip", exact: true }).click();
+      await until(async () => !(await replying(CHAT)), 30000);
+    }
+  }
+
   // A file outside the worktree, asking first (Asks): its path on one line, cut short in its middle, its folder down to the
   // least of it, then its long name; whole in its tooltip. Denied.
   if (!ONLY.length || ONLY.includes("chat-outside-ask")) {
@@ -1022,6 +1058,26 @@ async function teamScreens() {
     await group.locator(".compacted-summary").waitFor();
     await shot("chat-compacted");
   }
+  // A tab's agent at work, among more than one: Beacon before its name, as its task's row has it for them all (tabState); its
+  // reply over while another tab's shown, new to you, the blue dot, till it's shown.
+  if (!ONLY.length || ONLY.includes("task-tab-running")) {
+    const tab = (name) => page.locator(`.main-header .main-tab-item[data-place="${name}"] .main-tab`);
+    await tab("Agent 1").click();
+    const composer = page.getByTestId("conversation").locator(".thread-composer textarea");
+    await composer.fill('/tool bash {"command":"sleep 5"}');
+    await composer.press("Enter");
+    await tab("Main agent").click();
+    const beacon = page.locator('.main-header .main-tab-item[data-place="Agent 1"] .activity-dot[data-activity="running"]');
+    await beacon.waitFor();
+    await page.mouse.move(0, 0);
+    await shot("task-tab-running");
+    await beacon.waitFor({ state: "detached", timeout: 30000 });
+    await page.locator('.main-header .main-tab-item[data-place="Agent 1"] .activity-dot[data-activity="new"]').waitFor();
+    await shot("task-tab-new");
+    // Its reply seen, so nothing's new on the board after.
+    await tab("Agent 1").click();
+    await tab("Main agent").click();
+  }
 
   await openTask("Add the checkout flow", { button: "right" });
   await page.getByRole("menu").waitFor();
@@ -1036,6 +1092,14 @@ async function teamScreens() {
   await page.locator('.kanban .task-row[data-title="Plan the launch"]').waitFor();
   await sleep(300);
   await shot("no-project");
+  const shotFind = async (place, name, query) => {
+    if (ONLY.length && !ONLY.includes(name)) return;
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", "find", false));
+    const find = place.locator(".find-input");
+    await find.fill(query);
+    await shot(name);
+    await find.press("Escape");
+  };
   // Open Project settings from the board's ⋯ menu.
   const projectSettings = page.locator(".page.project-settings");
   const openProjectSettings = async () => {
@@ -1056,12 +1120,13 @@ async function teamScreens() {
     await returnToBoard();
   }
   // A Git project's General settings include a local merge branch picker.
-  if (!ONLY.length || ONLY.includes("project-settings-git")) {
+  if (!ONLY.length || ONLY.includes("project-settings-git") || ONLY.includes("project-settings-find")) {
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
     await page.locator(".kanban .task-row").first().waitFor();
     await openProjectSettings();
     await projectSettings.locator('[data-section="general"] .project-folder-row').waitFor();
     await shot("project-settings-git");
+    await shotFind(projectSettings, "project-settings-find", "memories");
     await projectSettings.locator(".page-back").click();
     await returnToBoard();
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("No project")') }).click();
@@ -1156,6 +1221,7 @@ async function teamScreens() {
   await page.locator(".settings-nav").getByRole("button", { name: "Toggles", exact: true }).click();
   await page.locator('.page.settings [data-section="configurations"][data-state="active"] button[aria-label="New worktree mode"]').waitFor();
   await shot("settings-config");
+  await shotFind(page.locator(".page.settings"), "settings-find", "worktree");
   // Internal prompts, each read-only: Chat title (what titles a new chat) opened, the System prompt under it.
   await page.locator(".settings-nav").getByRole("button", { name: "Internal prompts", exact: true }).click();
   const titlePrompt = page.locator('.page.settings [data-section="internal-prompts"] [data-prompt="chat-title"]');
@@ -1163,6 +1229,25 @@ async function teamScreens() {
   await titlePrompt.locator(".internal-prompt-text").waitFor();
   await page.mouse.move(0, 0);
   await shot("settings-internal-prompts");
+  await titlePrompt.locator(".internal-prompt-trigger").click();
+  await page.locator(".settings-nav").getByRole("button", { name: "Archived sessions", exact: true }).click();
+  await page.locator('.page.settings [data-section="sessions"][data-state="active"] button[aria-label="Restore Review cart behavior"]').waitFor();
+  await page.mouse.move(0, 0);
+  await shot("settings-archives");
+  if (!ONLY.length || ONLY.some((name) => name.startsWith("settings-sidebar-"))) {
+    await page.locator(".settings-nav").getByRole("button", { name: "Archived sidebar items" }).click();
+    const items = page.locator('.page.settings [data-section="archived"][data-state="active"]');
+    await items.waitFor();
+    await page.mouse.move(0, 0);
+    await shot("settings-sidebar-items");
+    for (const [label, screen] of [["Side chat", "chat"], ["Background agent", "agent"]]) {
+      await items.getByRole("img", { name: label }).hover();
+      await page.getByRole("tooltip").filter({ hasText: label }).waitFor();
+      await shot(`settings-sidebar-${screen}`);
+    }
+    await page.mouse.move(0, 0);
+    await page.getByRole("tooltip").waitFor({ state: "hidden" });
+  }
 
   // A newer version, downloaded: its row, first at the sidebar's bottom, Download latest updates and its round button.
   await page.keyboard.press("Escape");
@@ -1257,7 +1342,47 @@ async function teamScreens() {
   onGitHub({ approve: true });
   await gitHubRow.locator(".setting-value", { hasText: "@octo" }).waitFor();
   await shot("settings-github-connected");
-  await page.keyboard.press("Escape");
+  // Settings closed: an Escape as Connect's dialog still goes closes that instead, so again till it's gone.
+  await until(async () => (await page.locator(".page.settings").count()) === 0 || void (await page.keyboard.press("Escape")), 5000);
+  // Moving sessions (sessionDrag.tsx), each drag held where it'd go for the picture, then let go after Escape, so nothing
+  // moves: a session's row over another's in the sidebar, that one's rows lit as one, its tabs' with its own; over one of its
+  // tabs' rows, the same; over the tab bar shown, the bar lit; a tab over the sidebar, its project lit; a tab along its bar,
+  // where it'd go marked. Then two let go, each's dialog (MovePreview), canceled.
+  // First two new tabs (+), each a row under its session's in the sidebar, a level in.
+  if (!ONLY.length || ONLY.some((name) => name.startsWith("session-"))) {
+    await openTask("Add the checkout flow");
+    const sideRow = (title) => page.locator(`.project-tasks .row[data-title="${title}"]`);
+    await sideRow("Fix totals").waitFor();
+    const held = (name) => async () => {
+      await shot(name);
+      await page.keyboard.press("Escape");
+    };
+    const tabs = page.locator(".main-header .main-tab-item");
+    for (const count of [2, 3]) {
+      await page.locator('.main-header button[aria-label="New agent"]').click();
+      await until(async () => (await tabs.count()) === count && (await page.locator(".project-tasks .row.sub").count()) === count - 1, 30000);
+    }
+    await sleep(500);
+    await page.mouse.move(0, 0);
+    await shot("session-subsessions");
+    await dragTo(page, sideRow("Fix totals"), sideRow("Add the checkout flow"), held("session-drag-row"));
+    const checkoutRows = page.locator(".project-tasks .session-rows", { has: page.locator('.row:not(.sub)[data-title="Add the checkout flow"]') });
+    await dragTo(page, sideRow("Fix totals"), checkoutRows.locator(".row.sub").last(), held("session-drag-nested"));
+    await dragTo(page, sideRow("Fix totals"), page.locator(".main-header .main-tabs"), held("session-drag-bar"));
+    await dragTo(page, tabs.last(), page.locator(".tree .row", { has: page.locator('.label:text-is("shop")') }), held("session-drag-tab"));
+    await dragTo(page, tabs.last(), tabs.nth(1), held("session-reorder"));
+    const dialog = page.getByRole("alertdialog");
+    const asked = async (name) => {
+      await dialog.waitFor();
+      await shot(name);
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+      await dialog.waitFor({ state: "detached" });
+    };
+    await dragTo(page, sideRow("Fix totals"), sideRow("Add the checkout flow"));
+    await asked("session-merge-asked");
+    await dragTo(page, tabs.last(), page.locator(".tree .row", { has: page.locator('.label:text-is("shop")') }));
+    await asked("session-separate-asked");
+  }
   // What went wrong, an error popup at the window's top right (last, as it stays till it's closed): a reply that failed, why
   // under it (a long error, a host in it), and Retry.
   if (!ONLY.length || ONLY.includes("error")) {

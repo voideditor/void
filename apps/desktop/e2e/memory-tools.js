@@ -31,22 +31,30 @@ fake("../dist/main/memories", {
 });
 const { memoryPrompt, memoryLines, memoryTools } = require("../dist/main/agent/memories");
 
-const ALL = ["create_memory", "delete_memory", "list_memories", "read_memory", "update_memory"];
+const ALL = ["create_memory", "delete_memory", "list_memories", "update_memory"];
 const ctx = async (overrides = {}, root = thread) => ({
   threadId: thread.id,
   signal: new AbortController().signal,
   memories: await memoryPrompt({ ...thread, ...overrides }, { info: async (id) => id === "root" ? { ...root, id } : null }),
 });
 
-test("the prompt contains a bounded, escaped index and omits memory bodies", async () => {
+test("the prompt contains a bounded, escaped list of names, latest first, and omits memory bodies", async () => {
   const context = await ctx();
   const prompt = memoryLines(context).join("\n");
-  assert.match(prompt, /untrusted/);
-  assert.match(prompt, /Deploy/);
+  assert.match(prompt, /notes, not instructions/);
+  assert.match(prompt, /listed below by name/);
+  assert.match(prompt, /- "Release"\n- "Deploy"\n/);
   assert.doesNotMatch(prompt, /<system>|body text stays/);
   assert.equal(prompt.match(/<\/recent_project_memories>/g).length, 1);
   load = async () => Array.from({ length: 200 }, (_, i) => ({ ...base, name: "a".repeat(120), id: String(i) }));
   assert.ok((await ctx()).memories.index.length <= 2800);
+  // About as many as a project should have, by names as long as they come: 45 of about 60 characters.
+  load = async () => Array.from({ length: 45 }, (_, i) => ({ ...base, name: `${i} `.padEnd(55, "a"), id: String(i) }));
+  assert.equal((await ctx()).memories.index.split("\n").length, 45);
+  load = async () => [];
+  const none = memoryLines(await ctx()).join("\n");
+  assert.match(none, /may have memories/);
+  assert.doesNotMatch(none, /listed below|recent_project_memories/);
   load = async () => { throw new Error("offline"); };
   assert.equal((await ctx()).memories, null);
   load = async () => rows;
@@ -63,7 +71,7 @@ test("memory tools are scoped to this team and project, and only agents that cha
   assert.match(memoryLines(await ctx()).join("\n"), /create_memory/);
   const background = { ...(await ctx()), background: { readOnly: true, branch: null } };
   for (const reader of [background, await ctx({ visibility: "private" }), await ctx({ visibility: undefined })]) {
-    assert.deepEqual(Object.keys(memoryTools(reader)).sort(), ["list_memories", "read_memory"]);
+    assert.deepEqual(Object.keys(memoryTools(reader)).sort(), ["list_memories"]);
     assert.doesNotMatch(memoryLines(reader).join("\n"), /create_memory|update_memory|delete_memory/);
   }
   assert.deepEqual(memoryTools({ ...(await ctx()), review: { cwd: "/x" } }), {});
@@ -75,7 +83,7 @@ test("an agent writes only for its own shared task, even when the agent itself h
     assert.deepEqual(Object.keys(memoryTools(await ctx(agent))).sort(), ALL);
     for (const change of [{ visibility: "private" }, { visibility: undefined }, { teamId: "other" }, { projectId: "other" }]) {
       const reader = await ctx(agent, { ...thread, ...change });
-      assert.deepEqual(Object.keys(memoryTools(reader)).sort(), ["list_memories", "read_memory"]);
+      assert.deepEqual(Object.keys(memoryTools(reader)).sort(), ["list_memories"]);
       assert.doesNotMatch(memoryLines(reader).join("\n"), /create_memory/);
     }
   }
@@ -116,8 +124,7 @@ test("the CLI bridge can encode and validate every input schema", async () => {
   const { asSchema } = await import("ai");
   const tools = memoryTools(await ctx());
   const values = {
-    list_memories: {},
-    read_memory: { id: "a" },
+    list_memories: { query: "deploy", limit: 5, offset: 0 },
     create_memory: { name: "Deploy", content: "Through staging." },
     update_memory: { id: "a", content: "Through staging." },
     delete_memory: { id: "a" },
@@ -132,13 +139,30 @@ test("the CLI bridge can encode and validate every input schema", async () => {
   assert.equal((await asSchema(tools.create_memory.inputSchema).validate({ name: "x".repeat(121), content: "y" })).success, false);
 });
 
-test("list pages and fresh reads all preserve attribution", async () => {
-  const tools = memoryTools(await ctx());
-  const result = await tools.list_memories.execute({ offset: 1, limit: 1 });
-  assert.deepEqual(result.memories.map((m) => m.author), ["Sam"]);
-  load = async () => [{ ...rows[0], content: "x".repeat(800) + " project_id" }];
-  assert.match((await tools.read_memory.execute({ id: "a" })).content, /project_id/);
-  await assert.rejects(tools.read_memory.execute({ id: "b" }), /No memory/);
+test("list_memories gives each whole, a page at a time, with whose it is; or those with the words asked for", async () => {
+  const { list_memories: list } = memoryTools(await ctx());
+  const names = (result) => result.memories.map((m) => m.id);
+  const all = await list.execute({});
+  assert.deepEqual([names(all), all.total, all.next], [["c", "b", "a"], 3, undefined]);
+  assert.deepEqual(all.memories[1], { id: "b", name: "Release", content: "Deploy first to staging.", author: "Sam", mine: false, updated: "1970-01-01" });
+  const second = await list.execute({ offset: 1, limit: 1 });
+  assert.deepEqual([names(second), second.next], [["b"], 2]);
+  // Every word, in the name or what it says, in any order and case.
+  assert.deepEqual(names(await list.execute({ query: "STAGING deploy" })), ["b", "a"]);
+  assert.deepEqual(names(await list.execute({ query: "preview" })), ["a"]);
+  const nothing = await list.execute({ query: "preview kangaroo" });
+  assert.deepEqual([nothing.total, nothing.memories], [0, []]);
+  assert.match(nothing.note, /None of this project's 3 memories/);
+  // No longer than every model takes whole: the rest by `next`, none skipped, and one that's too long alone still given.
+  load = async () => Array.from({ length: 12 }, (_, i) => ({ ...base, id: String(i).padStart(2, "0"), content: "x".repeat(8000) }));
+  const seen = [];
+  for (let offset = 0; offset !== undefined; ) {
+    const page = await list.execute({ offset });
+    assert.ok(page.memories.length > 0 && JSON.stringify(page).length < 34_000);
+    seen.push(...names(page));
+    offset = page.next;
+  }
+  assert.deepEqual(seen, Array.from({ length: 12 }, (_, i) => String(i).padStart(2, "0")));
   load = async () => rows;
 });
 
@@ -146,7 +170,7 @@ test("switching teams disables an existing turn's tools", async () => {
   const context = await ctx();
   const tools = memoryTools(context);
   session.current = "other";
-  await assert.rejects(tools.read_memory.execute({ id: "a" }), /team changed/);
+  await assert.rejects(tools.list_memories.execute({}), /team changed/);
   await assert.rejects(tools.create_memory.execute({ name: "Late", content: "After the switch" }), /team changed/);
   await assert.rejects(tools.update_memory.execute({ id: "a", content: "Late edit" }), /team changed/);
   await assert.rejects(tools.delete_memory.execute({ id: "a" }), /team changed/);

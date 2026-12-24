@@ -25,8 +25,10 @@ import { openStore, store } from "./data";
 import { blockPageMicrophone, dictationHandlers, dictationWindow } from "./dictation";
 import { editorHandlers } from "./editors";
 import { createWorktree } from "./git";
-import { gitHubHandlers } from "./github";
+import { freezeHandlers, watchFreezes } from "./freezes";
+import { forgetPullRequests, gitHubHandlers } from "./github";
 import { appWindow, emit, serve, type Handlers } from "./ipc";
+import { linkTabs } from "./linkTabs";
 import { pickAttachments, registerAttachmentLinks } from "./pickAttachments";
 import { previewHandlers } from "./previews";
 import { onVerdict, prReviewEnded, prReviewHandlers, startPrReviews } from "./prReviews";
@@ -41,14 +43,14 @@ import { reviewRunHandlers } from "./reviewRuns";
 import { reviewHandlers } from "./reviews";
 import { stopLeftovers } from "./runaway";
 import { saveImage } from "./saveImage";
-import { takeScreenshot } from "./screenshot";
 import { handleShortcuts } from "./shortcuts";
 import { liveProject, stateChanged } from "./state";
 import { clearStatusCache } from "./status";
 import { onTasksChange, run, stopAllTasks, stopWork, workLog } from "./tasks";
 import { closeTerminals, onCommandRan, smokeShell, terminalHandlers } from "./terminal";
-import { finished, turnEnded } from "./taskLife";
+import { finished, seenByTab, turnEnded } from "./taskLife";
 import { labelHandlers } from "./labels";
+import { sessionHandlers } from "./sessionMoves";
 import { makeRecurring, threadHandlers } from "./threads";
 import { queueHandlers } from "./queues";
 import { editHandlers } from "./edits";
@@ -98,6 +100,7 @@ if (hidden) quitWithParent();
 protocol.registerSchemesAsPrivileged([widgetScheme, filesScheme]);
 if (process.platform === "darwin") app.on("session-created", blockPageMicrophone);
 openStore();
+watchFreezes();
 
 /**
  * Hidden (the checks), the app goes once what started it has, however it went: a check killed outright (a timeout's SIGKILL)
@@ -129,6 +132,9 @@ const NAME = "Void";
 /** Every call the page makes, by name (shared/types.ts Api). */
 async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>): Promise<Handlers> {
   await recoverReplies(store);
+  // Once each: every chat linked to its session first, as what's read of sessions from here on goes by those links; then each
+  // tab seen as its session was, which goes by them too. One that fails is tried again at the next start.
+  await linkTabs(store).then(seenByTab).catch((err: unknown) => console.error("Couldn't link each chat to its session:", err));
   // The chats the last quit cut off: they go on by themselves once the window's drawn (resumeAfterQuit.ts).
   const cutOff = await takeCutOff(store).catch((err: unknown) => {
     console.error("Couldn't read the chats the last quit cut off:", err);
@@ -176,6 +182,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...(await browserHandlers(store.dir)),
     ...previewHandlers,
     ...editorHandlers,
+    ...freezeHandlers,
     ...updateHandlers,
     ...analytics,
     ...(await appearance(store.dir)),
@@ -183,6 +190,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...(await registerSetup(store.dir)),
     ...projectHandlers,
     ...threadHandlers,
+    ...sessionHandlers,
     ...queueHandlers,
     ...labelHandlers,
     ...editHandlers,
@@ -195,7 +203,6 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...(await caffeinateHandlers()),
     pickAttachments,
     saveImage,
-    takeScreenshot,
     // What's in each input box and not sent, kept across restarts (composerDrafts.ts).
     ...composerDraftHandlers(store),
     // A chat's background agents and commands, for their tabs (docs/design.md, A run): what they've done, and the user's Stop.
@@ -239,9 +246,11 @@ function setMenu(): void {
       unpinch();
     },
   };
+  // Hidden in the packaged app, where only the browser pane's pages have them (createWindow): its shortcut still works there.
+  const devTools: MenuItemConstructorOptions = { role: "toggleDevTools", visible: !app.isPackaged };
   const viewMenu: MenuItemConstructorOptions = {
     label: "View",
-    submenu: [{ role: "reload" }, { role: "forceReload" }, { role: "toggleDevTools" }, separator, actualSize, { role: "zoomIn" }, { role: "zoomOut" }, separator, { role: "togglefullscreen" }],
+    submenu: [{ role: "reload" }, { role: "forceReload" }, devTools, separator, actualSize, { role: "zoomIn" }, { role: "zoomOut" }, separator, { role: "togglefullscreen" }],
   };
   const appMenu: MenuItemConstructorOptions = {
     label: NAME,
@@ -279,7 +288,8 @@ function createWindow(): BrowserWindow {
     enableLargerThanScreen: hidden,
     backgroundColor: windowBackground(),
     ...(process.platform === "darwin" ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 16, y: 14 } } : {}),
-    webPreferences: { preload: path.join(__dirname, "..", "preload", "preload.js"), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: !hidden, additionalArguments: dictationWindow.args() },
+    // Developer tools open on the app's own page only when it's run from source.
+    webPreferences: { preload: path.join(__dirname, "..", "preload", "preload.js"), contextIsolation: true, sandbox: true, nodeIntegration: false, devTools: !app.isPackaged, backgroundThrottling: !hidden, additionalArguments: dictationWindow.args() },
   });
   // Closing the last window quits on Windows and Linux. Keep it open until the user decides.
   if (process.platform !== "darwin") win.on("close", (event) => {
@@ -380,7 +390,11 @@ if (process.platform === "win32") app.setAppUserModelId("com.void.desktop");
 // still: previews are all localhost's, and each had a renderer of its own, 80 MB or more (e2e/load.js: 28 previews took
 // 2.4 GB, 325 MB in one). The app's own page is a site of its own.
 app.commandLine.appendSwitch("process-per-site");
-app.on("browser-window-focus", clearStatusCache);
+// Back from elsewhere: a worktree may have been edited there, a pull request merged.
+app.on("browser-window-focus", () => {
+  clearStatusCache();
+  forgetPullRequests();
+});
 
 void app.whenReady().then(async () => {
   // Let the download run alongside account setup and the first window's load.

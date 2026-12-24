@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import type { Found } from "../../shared/find";
+import { useOwnEscape } from "../NameInput";
 import { useStableCallbacks } from "../queries";
 import { Tip } from "../Tip";
 import { Keys } from "../ui/Keys";
@@ -93,6 +94,7 @@ const answered = new Map<string, number>();
 export function FindBar({ find }: { find: FindScope }) {
   const { key, state, type, step, close } = find;
   const field = useRef<HTMLInputElement>(null);
+  useOwnEscape(field); // In Settings, close Find without dismissing the page.
   useLayoutEffect(() => {
     const el = field.current;
     if (!el?.isConnected || answered.get(key) === state.asked) return;
@@ -167,7 +169,7 @@ function underBars(anchor: HTMLElement): number {
 
 /**
  * Where a place's find bar goes (`region`: the main area's, or the column's), under its bar, at its top right; under a tab's
- * own bars too, kept there as they come and go. `bar`: false where it's drawn elsewhere (a browser tab's, in its toolbar).
+ * own bars too, kept there as they come and go. `bar`: false where it's drawn elsewhere (a browser tab's, under its toolbar).
  */
 export function FindPlace({ find, region, bar = true }: { find: FindScope; region: "main" | "side"; bar?: boolean }) {
   const { state, anchor } = find;

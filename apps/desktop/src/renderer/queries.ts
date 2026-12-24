@@ -2,12 +2,13 @@ import { hashKey, notifyManager, QueryClient, queryOptions, replaceEqualDeep, sk
 import { useCallback, useInsertionEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { changedSettings, withSettings, type SettingsChange } from "../shared/chatSettings";
+import { sendingAtOnce } from "../shared/newChat";
 import { shareNext } from "../shared/shareNext";
 import type { HarnessId } from "../shared/harnesses";
 import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, Effort, PendingComment, ProjectDestination, ProjectSetup, RequestAnswer, Suggestion, TeamProjectLink, ThreadInfo, WorktreeStatus } from "../shared/types";
 import { api, errorMessage } from "./api";
 import type * as CodeEditor from "./CodeEditor";
-import { loadHighlighters } from "./diffColors";
+import { readKnown } from "./diff/read";
 import { heldMessages, useMaking, withMaking } from "./making";
 import { report, showError } from "./ui/ErrorPopups";
 
@@ -157,15 +158,18 @@ export const filesQuery = (cwd: string) => queryOptions({ queryKey: ["files", cw
  */
 export const prsQuery = (projectId: string | null) => queryOptions({ queryKey: ["prs", projectId], queryFn: () => (projectId === null ? [] : api.listPullRequests(projectId)) });
 
-/** A pull request's page, as its tab shows it: its files' highlighters loaded with it, so they show colored from their first frame. */
+/** A pull request and its diff's files, read in the worker. */
+export async function readWithFiles(ref: string, projectId: string | null) {
+  const pr = await api.getPullRequest(ref, projectId);
+  await readKnown(pr.diff);
+  return pr;
+}
+
+/** A pull request's page, as its tab shows it: its files read with it, so it's drawn whole. */
 export const prQuery = (url: string, projectId: string | null) =>
   queryOptions({
     queryKey: ["pr", url],
-    queryFn: async () => {
-      const pr = await api.getPullRequest(url, projectId);
-      await loadHighlighters(pr.diff);
-      return pr;
-    },
+    queryFn: () => readWithFiles(url, projectId),
     staleTime: 30_000,
   });
 /** A pull request read as what opens it is reached (pointed at, or by the keyboard). */
@@ -412,8 +416,7 @@ export const sendQueued = (id: string, ids: readonly string[]) => {
   const shown = (s: AppState): AppState => {
     const held = heldMessages(s, id);
     if (!held?.steers?.some((x) => sent.has(x.id) && !x.sending)) return s;
-    const steers = held.steers.map((x) => (sent.has(x.id) ? { ...x, queue: "now" as const, sending: true as const } : x));
-    return { ...s, messages: { ...s.messages, [id]: { ...held, steers } } };
+    return { ...s, messages: { ...s.messages, [id]: { ...held, steers: sendingAtOnce(held.steers, sent) } } };
   };
   return updateState(() => api.sendQueued(id, [...ids]).then(() => api.getState()), shown);
 };
@@ -440,11 +443,14 @@ export function changeSettings(id: string, change: SettingsChange): void {
 
 const unseen = ({ seenAt: _, ...thread }: ThreadInfo): ThreadInfo => thread;
 
-/** Mark as unread: the task's chats (`ids`) as if never shown, its blue dot back at once, then saved. */
+/** Mark as unread: chats (`ids`) as if never shown, their tabs' blue dots back at once, so their rows', then saved. */
 export const markUnread = (ids: readonly string[]) => save(() => api.setUnseen([...ids]), (s) => ({ ...s, threads: s.threads.map((t) => (ids.includes(t.id) ? unseen(t) : t)) }));
 
-/** Mark as read: the task's chat `id` seen now, its blue dot gone at once, then saved. */
-export const markRead = (id: string) => save(() => api.setSeen(id), (s) => ({ ...s, threads: s.threads.map((t) => (t.id === id ? { ...t, seenAt: Date.now() } : t)) }));
+/** Chats seen now, one after another: the state as the last left it. */
+const seeAll = (ids: readonly string[]) => ids.reduce<Promise<AppState | null>>((before, id) => before.then(() => api.setSeen(id)), Promise.resolve(null)).then((state) => state ?? api.getState());
+
+/** Mark as read: chats (`ids`) seen now, their blue dots gone at once, then saved. */
+export const markRead = (ids: readonly string[]) => save(() => seeAll(ids), (s) => ({ ...s, threads: s.threads.map((t) => (ids.includes(t.id) ? { ...t, seenAt: Date.now() } : t)) }));
 
 export const renameThread = (threadId: string, title: string | null) => {
   if (title) editThread(threadId, () => api.renameThread(threadId, title), (t) => ({ ...t, title }));

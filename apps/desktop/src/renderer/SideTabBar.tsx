@@ -161,6 +161,7 @@ function SideTabItem({ tab, place, chats, selected, onClose }: { tab: SideTab; p
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={clsx("side-tab", selected && "selected", isDragging && "dragging")}
       data-side-tab={tab.kind}
+      data-key={tab.key}
       {...listeners}
       onAuxClick={(e) => e.button === 1 && onClose()}
       // A side chat's messages read as its tab's reached: picked, it shows whole at once.

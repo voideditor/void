@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, useState } from "react";
-import type { FileData } from "react-diff-view";
+import { useInsertionEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ChangesScope, CommitSummary, Message } from "../shared/types";
+import type { ChangedFile } from "./diff/text";
+import type { NearView } from "./near";
 
 /** Which changes Changes shows (DiffView): those not committed (at first), all its branch's, a turn's, or a commit's, as asked for or picked. */
 
@@ -50,17 +51,24 @@ export function useScope(commits: CommitSummary[], asked: Asked | undefined, lat
   return [there ? picked : "uncommitted", (to: ChangesScope) => setChosen(to === turn ? TURN : to), turn] as const;
 }
 
+/** Whether a scope is the one asked for: its changes, once they're read, have the file to go to. */
+export const isAsked = (asked: Asked | undefined, scope: ChangesScope): boolean => (asked?.commit ?? "uncommitted") === scope;
+
 /**
- * The file asked for with its turn, gone to (`goTo`) once that turn's changes are what shows (`files`: not those shown before
- * while it's read), in the frame they're drawn, once each time it's asked for.
+ * The file asked for with its turn, gone to (`goTo`; none, it isn't one of them) once that turn's changes are what shows
+ * (`files`: not those shown before while it's read), in the frame they're drawn, once each time it's asked for.
  */
-export function useAskedFile(asked: Asked | undefined, scope: ChangesScope, files: FileData[] | undefined, goTo: (file: FileData) => void): void {
+export function useAskedFile(asked: Asked | undefined, files: readonly ChangedFile[] | undefined, near: NearView, goTo: (file: ChangedFile | undefined) => void): void {
   const goneTo = useRef<number>(undefined);
-  const shown = asked && (asked.commit ?? "uncommitted") === scope ? files : undefined;
+  const shown = asked?.file ? files : undefined;
+  // Before the files' own effects draw those in view, which isn't where it's going.
+  useInsertionEffect(() => {
+    if (shown && goneTo.current !== asked?.at) near.hold();
+  }, [asked, shown, near]);
   useLayoutEffect(() => {
-    if (!asked?.file || !shown || goneTo.current === asked.at) return;
+    if (!asked || !shown || goneTo.current === asked.at) return;
     goneTo.current = asked.at;
-    const file = shown.find((f) => (f.type === "delete" ? f.oldPath : f.newPath) === asked.file);
-    if (file) goTo(file);
+    // The commit done, still before its frame: what it goes to is drawn at once, which can't be in one.
+    queueMicrotask(() => goTo(shown.find((file) => file.path === asked.file)));
   }, [asked, shown, goTo]);
 }

@@ -2,7 +2,8 @@ import { LoaderCircle, Plus } from "lucide-react";
 import { useEffectEvent, useLayoutEffect } from "react";
 import type { PluginInfo, RegistryServer } from "../../shared/types";
 import { api } from "../api";
-import { Shell, type AskOf } from "../Asks";
+import type { AskOf } from "../Asks";
+import { Shell } from "../AskShell";
 import { Logo, useAdding, usePlugins } from "./PluginsPage";
 
 type Adding = ReturnType<typeof useAdding>;

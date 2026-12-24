@@ -464,7 +464,7 @@ const mutedNow = (page) => page.evaluate(() => {
   const placed = {
     name: threads().find((t) => t.id === threadId)?.title,
     page: await page.locator(".page-title .bar-title").textContent(),
-    tab: await page.locator(".main-header .main-tab-item.selected .label").textContent(),
+    tab: await page.locator(`.main-header .main-tab-item.selected`).getAttribute("data-place"),
   };
   check(
     placed.name === view("README.md") && placed.page === "Earlier work on the login page" && placed.tab === "Agent 1",
@@ -559,6 +559,11 @@ const mutedNow = (page) => page.evaluate(() => {
   await page.locator(".side").waitFor({ state: "detached" });
   await ask(tool("browser_open", { url: `${site}/second` }));
   await tab("browser").waitFor({ timeout: 5000 });
+  await shortcut("W", "meta");
+  const chatAsked = await page.locator(".alert").waitFor({ timeout: 5000 }).then(() => true, () => false);
+  await page.keyboard.press("Escape");
+  await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+  check(chatAsked && (await tab("browser").count()) === 1, "a page the agent opens leaves the user in the chat: ⌘W there asks about the chat, and the page stays", { chatAsked });
   const sent = await app.evaluate(({ webContents }) => {
     const wc = webContents.getAllWebContents().find((w) => w.getURL().endsWith("/second"));
     if (!wc) return false;
@@ -587,7 +592,7 @@ const mutedNow = (page) => page.evaluate(() => {
   await app.close();
   ({ app, page } = await launch());
   await openWork();
-  await page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click();
+  await page.locator(`.main-header .main-tab-item[data-place="Agent 1"] .main-tab`).click();
   await page.waitForSelector(".tool-call", { timeout: 15000 });
   check((await page.locator(".tool-call").count()) >= 20, "after a restart, the chat shows its tool calls", await page.locator(".tool-call").count());
   ({ reply } = await ask(view("src/app.txt")));

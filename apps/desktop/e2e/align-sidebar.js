@@ -138,7 +138,7 @@ write(path.join(DATA, "sidebar.json"), JSON.stringify({ projects: ["p-demo", "p-
 write(path.join(DATA, "fake-account.json"), JSON.stringify({ user: { id: "u-ada", email: "ada@example.com" }, profile: {}, devices: [], github: "void-tester" }));
 let n = 0;
 /** A chat, Ada's unless a teammate made it: waiting on the user, closed, or its last reply finished. */
-const thread = (projectId, worktreePath, title, { minutesAgo = 30, waiting, archived, finished, visibility, creator = { id: "u-ada", name: "Ada Lovelace" } } = {}) => {
+const thread = (projectId, worktreePath, title, { minutesAgo = 30, waiting, sideOf, finished, visibility, creator = { id: "u-ada", name: "Ada Lovelace" } } = {}) => {
   const id = `aaaaaaaa-0000-4000-8000-${String(++n).padStart(12, "0")}`;
   const at = Date.now() - minutesAgo * 60_000;
   const reply = waiting
@@ -159,7 +159,7 @@ const thread = (projectId, worktreePath, title, { minutesAgo = 30, waiting, arch
       { id: `u-${id}`, role: "user", text: title, createdAt: at },
       { id: `a-${id}`, role: "assistant", createdAt: at + 1000, ...reply },
     ],
-    ...(archived ? { archivedAt: at + 3000 } : {}),
+    ...(sideOf ? { role: "side", sideOf, archivedAt: at + 3000 } : {}),
   };
   write(path.join(DATA, "threads", `${id}.json`), JSON.stringify(t));
   return t;
@@ -167,7 +167,6 @@ const thread = (projectId, worktreePath, title, { minutesAgo = 30, waiting, arch
 const T = {
   plan: thread("p-demo", TASK, "Plan the work", { minutesAgo: 90 }),
   tests: thread("p-demo", TASK, "Write the tests", { minutesAgo: 80 }),
-  old: thread("p-demo", TASK, "An old idea", { minutesAgo: 70, archived: true }),
   // Nothing in its task waits on the user (which would put it under Needs you, not Working).
   api: thread("p-demo", API, "Build the API", { minutesAgo: 60 }),
   schema: thread("p-demo", API, "Check the schema", { minutesAgo: 55 }),
@@ -183,8 +182,9 @@ const T = {
   ideas: thread("p-notes", null, "Ideas", { minutesAgo: 31 }),
   loose: thread(null, null, "A loose chat", { minutesAgo: 30, waiting: "Say which one" }),
 };
-// Closed chats from two projects show the project and worktree together for the demo chat.
-thread("p-notes", null, "Old notes", { archived: true });
+// Archived sidebar items from two projects show the project and worktree together for the demo chat.
+thread("p-demo", TASK, "An old idea", { minutesAgo: 70, sideOf: T.plan.id });
+thread("p-notes", null, "Old notes", { sideOf: T.notes.id });
 // Claude Code's sessions in the task's folder: in its Past chats, and suggested on its new chat page.
 const claudeSession = (cwd, title, minutes) => {
   const id = randomUUID();
@@ -342,7 +342,7 @@ function kanbanRows() {
       title: box(title),
       lines: box(title?.querySelector(":scope > .line-counts")),
       history: box(row.querySelector(":scope > .task-history")),
-      // Its group's dot, where a priority was.
+      // Its group's note, where a priority was.
       groupCell: box(row.querySelector(":scope > .task-label")),
       creator: box(row.querySelector(":scope > .task-person")),
       added: text(title?.querySelector(":scope > .line-counts .added")),
@@ -432,8 +432,8 @@ function newChat() {
       // The box's + (AddFiles), first on its words' line, and its icon: the top of a column of icons down the box's left.
       plus: box(document.querySelector(".new-chat .composer-add")),
       plusIcon: box(document.querySelector(".new-chat .composer-add svg")),
-      // No group's dot under it (the user's call, Dec 22: "remove the group picker thing under the chatbar").
-      group: document.querySelector(".new-chat .label-dot") !== null,
+      // No group's note under it (the user's call, Dec 22: "remove the group picker thing under the chatbar").
+      group: document.querySelector(".new-chat .label-note") !== null,
     }
   );
 }
@@ -629,7 +629,7 @@ function checkKanban(theme, { rows, headings }) {
     counts.map((r) => [r.name, r.label.box.r, r.lines.x, r.lines.r, r.ghost, r.history, r.title.r]),
   );
   check(
-    // The group's dot after history, where a priority was.
+    // The group's note after history, where a priority was.
     rows.every((r) => [r.history, r.groupCell, r.creator, r.timeCell].every((cell, i) => cell?.w === 24 && cell.x === r.history.x + 32 * i)
       && (!r.prs || r.prs.cx === r.history.cx) && (!r.person || r.person.cx === r.creator.cx)),
     at("history, group, who and time columns are centered 32px apart with empty columns reserved"),
@@ -779,7 +779,7 @@ function checkNewChat(theme, nc) {
   const off = !nc
     ? ["no chats to go on with"]
     : !nc.plus || !nc.plusIcon || nc.group
-      ? [nc.group ? "a group's dot under the box" : "no + in the box"]
+      ? [nc.group ? "a group's note under the box" : "no + in the box"]
       : [
           ...offCenter(nc.items.map((i) => [`"${i.label.text}" logo`, i.icon, i.label])),
           ...offPixels(nc.items.flatMap((i) => [[`"${i.label.text}"`, i.box, "xyh"], [`"${i.label.text}" logo`, i.icon, "yh"]])),
@@ -916,8 +916,8 @@ function checkSettings(theme, page, s) {
     await openKanban(t.projectId === null ? "No project" : t.projectId === "p-notes" ? "Notes" : "demo");
     await taskRow(title).click();
     await page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t, title);
-    if (tab) await page.locator(".main-header .main-tab", { hasText: tab }).click();
-    await page.locator(".main-header .main-tab-item.selected", { hasText: tab ?? "Main agent" }).waitFor();
+    if (tab) await page.locator(`.main-header .main-tab-item[data-place="${tab}"] .main-tab`).click();
+    await page.locator(`.main-header .main-tab-item.selected[data-place="${tab ?? "Main agent"}"]`).waitFor();
   };
   /** The tooltips shown on hovering it: away and back again, a few times, as one doesn't always open at once. */
   /** `locator`'s tooltip, hovered; `within`, hovered first, for a button that shows only while its row is. */
@@ -1082,9 +1082,15 @@ function checkSettings(theme, page, s) {
     checkSettings(theme, "signing in to a provider", (await page.evaluate(dialogs)).settings);
     await page.locator('.connect-head button[aria-label="Back to providers"]').click();
     await page.locator('.connect-list .command-search button[aria-label="Cancel"]').click();
-    await page.locator(".settings-nav-item", { hasText: "Closed chats" }).click();
+    await page.locator(".settings-nav-item", { hasText: "Archived sidebar items" }).click();
     await page.locator(".settings-page:not([data-state=inactive]) .archived li").first().waitFor();
-    checkSettings(theme, "closed chats", (await page.evaluate(dialogs)).settings);
+    checkSettings(theme, "archived sidebar items", (await page.evaluate(dialogs)).settings);
+    const gaps = await page.locator('.page.settings [data-section="archived"] li:not(.empty)').evaluateAll((rows) => rows.map((row) => {
+      const title = document.createRange();
+      title.selectNodeContents(row.querySelector(".label"));
+      return row.querySelector('svg[role="img"]').getBoundingClientRect().left - title.getBoundingClientRect().right;
+    }));
+    check(gaps.length > 0 && gaps.every((gap) => Math.abs(gap - 6) <= NEAR), `${theme} archived sidebar icons sit six pixels after the text, not by the worktree`, gaps);
     await checkCrumbSpacing(page.locator('.page.settings [data-section="archived"] .where > .crumb-sep'), `${theme} closed chat location`, check, 8);
     await page.keyboard.press("Escape");
     await page.locator(".page.settings").waitFor({ state: "detached" });

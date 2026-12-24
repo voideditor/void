@@ -1,7 +1,6 @@
 // The board's task box, filters, order and groups (docs/design.md, The board): every session in one Sessions list, newest
-// written to first; a row's group (its dot) changed from its dot or its menu's Group › (or its keys: G, 1); the creator
-// filter. The box: its group's dot at its bottom left (no Name, Status or Priority: the user's call, Dec 21), the task
-// picker (Session, and Repeats, which runs a task now and again on its schedule).
+// written to first; a row's group changed from its sticky note or its menu's Group › (or its keys: G, 1); the creator
+// filter. The box: the task picker (Session, and Repeats, which runs a task now and again on its schedule).
 // Usage: node e2e/task-box.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -109,14 +108,14 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   check((await page.locator('.kanban [aria-label="Mode"], .kanban [aria-label="New Task Mode"]').count()) === 0, "the task box has no per-task mode picker");
 
   // ---- one Sessions list, no statuses (the user's call, Dec 21: "all sessions should just go in Sessions"): each person's
-  // together, A–Z (none of these the user's), newest written to first in each; a teammate's row in a group shows its dot,
+  // together, A–Z (none of these the user's), newest written to first in each; a teammate's row in a group shows its note,
   // not a button (a group's picked on your own sessions alone)
   const order = await inGroup("sessions");
   const statusGroups = await page.locator('.kanban-group:not([data-group="sessions"], [data-group="bots"], [data-group="recurring"])').count();
-  const teammates = { dot: await row("Low thing").locator('.task-label-dot .label-dot[data-color="red"]').count(), button: await row("Low thing").locator(".task-label-button").count() };
+  const teammates = { note: await row("Low thing").locator('.task-label-note .label-note[data-color="red"]').count(), button: await row("Low thing").locator(".task-label-button").count() };
   check(
-    same(order, ["Low thing", "Old shared task", "Private chore"]) && statusGroups === 0 && same(teammates, { dot: 1, button: 0 }),
-    "every session in one Sessions list, Ann Lee's newest written to first, then Bo Park's; no status groups; a teammate's row in Bugs shows its red dot, not a button",
+    same(order, ["Low thing", "Old shared task", "Private chore"]) && statusGroups === 0 && same(teammates, { note: 1, button: 0 }),
+    "every session in one Sessions list, Ann Lee's newest written to first, then Bo Park's; no status groups; a teammate's row in Bugs shows its red note, not a button",
     { order, statusGroups, teammates },
   );
   const everyTask = (await page.evaluate(() => window.api.getState())).threads.map((t) => t.title);
@@ -251,24 +250,26 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.keyboard.press("1");
   const keyed = await until(async () => (await page.locator(".menu").count()) === 0 && saved().some((t) => t.id === sent?.id && t.labelId === "l-bugs"), 3000);
   check(!!keyed, "its sidebar row right-clicked, then G, 1: in the first group (Bugs), the menu shut", { labelId: saved().find((t) => t.id === sent?.id)?.labelId ?? null, menus: await page.locator(".menu").count() });
-  // Its dot on the board a button, red now; clicked, the picker, its group picked out; No group: saved, a ring for its dot
-  // (shown only while the row's pointed at). Its menu: Group › under Rename, no Priority or Status.
-  await made.locator('.task-label-button .label-dot[data-color="red"]').waitFor({ timeout: 3000 });
+  // Its sticky note on the board a button, red now; clicked, the picker, its group picked out; No group: saved, an
+  // outline only while the row's pointed at. Its menu: Group › under Rename, no Priority or Status.
+  await made.locator('.task-label-button .label-note[data-color="red"]').waitFor({ timeout: 3000 });
   await made.locator(".task-label-button").click();
   await page.locator(".label-menu").waitFor();
-  const inIt = await page.locator(".label-menu .menu-item[data-checked] .label").allInnerTexts();
+  const pickedGroup = page.locator(".label-menu .menu-item[data-checked]");
+  const inIt = await pickedGroup.locator(".label").allInnerTexts();
+  const red = await pickedGroup.locator('.label-note[data-color="red"]').count();
   await page.locator(".label-menu .menu-item", { hasText: "No group" }).click();
   await page.locator(".label-menu").waitFor({ state: "detached" });
   const ungrouped = await until(() => saved().some((t) => t.id === sent?.id && t.labelId === undefined), 3000);
-  const ring = await made.locator(".task-label-button[data-empty] .label-dot[data-hollow]").count();
+  const outline = await made.locator(".task-label-button[data-empty] .label-note svg").count();
   await made.click({ button: "right" });
   const rowItems = await menu();
   await page.keyboard.press("Escape");
   await page.locator(".menu").waitFor({ state: "detached" });
   check(
-    same(inIt, ["Bugs"]) && !!ungrouped && ring === 1 && rowItems.indexOf("Group") === rowItems.indexOf("Rename") + 1 && !rowItems.includes("Priority") && !rowItems.includes("Status"),
-    "a row's dot, clicked: the picker, Bugs picked out; No group: saved, a ring for its dot; its menu: Group under Rename, no Priority or Status",
-    { inIt, ungrouped: !!ungrouped, ring, rowItems },
+    same(inIt, ["Bugs"]) && red === 1 && !!ungrouped && outline === 1 && rowItems.indexOf("Group") === rowItems.indexOf("Rename") + 1 && !rowItems.includes("Priority") && !rowItems.includes("Status"),
+    "a row's note, clicked: the picker, Bugs picked out with its red note; No group: saved, an outline; its menu: Group under Rename, no Priority or Status",
+    { inIt, red, ungrouped: !!ungrouped, outline, rowItems },
   );
 
   // ---- Repeats: a task as any other (in the board's Repeats group), made now and opened, as a run task is, then asked

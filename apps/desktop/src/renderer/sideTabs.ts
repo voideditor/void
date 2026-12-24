@@ -50,6 +50,8 @@ export interface Half {
  */
 export interface Panes extends Half {
   low?: Half;
+  /** Split, the half last changed: where the user is, if it was them (userAt.ts). */
+  at?: Place;
 }
 
 export type Place = "top" | "low";
@@ -84,8 +86,8 @@ function joined(top: Half, low?: Half): Panes {
 function inHalf(panes: Panes, at: string | null, change: (half: Half) => Half): Panes {
   const top: Half = { side: panes.side, shown: panes.shown };
   const place = at === "top" || at === "low" ? at : placeOf(panes, at);
-  if (place === "low") return joined(top, change(panes.low ?? { side: [], shown: null }));
-  return joined(change(top), panes.low);
+  const next = place === "low" ? joined(top, change(panes.low ?? { side: [], shown: null })) : joined(change(top), panes.low);
+  return next.low ? { ...next, at: place } : next;
 }
 
 /**
@@ -186,9 +188,15 @@ function without(half: Half, gone: (tab: SideTab) => boolean): Half {
   return { side, shown: (side.at(kept.length) ?? side.at(-1))?.key ?? null };
 }
 
-/** A chat's side chats (docs/design.md, A side chat), oldest first: its column's tabs. */
-export const sideChatsOf = (threads: readonly Pick<ThreadInfo, "id" | "sideOf" | "archivedAt" | "createdAt">[], key: string): string[] =>
-  threads.filter((t) => t.sideOf === key && !t.archivedAt).sort((a, b) => a.createdAt - b.createdAt).map((t) => t.id);
+/**
+ * A chat's side chats (docs/design.md, A side chat), oldest first: its column's tabs. A chat archived (its session's archived
+ * with it), those archived with it too, shown with it to read, as it is (not one closed before).
+ */
+export function sideChatsOf(threads: readonly Pick<ThreadInfo, "id" | "sideOf" | "archivedAt" | "createdAt">[], key: string): string[] {
+  const since = threads.find((t) => t.id === key)?.archivedAt;
+  const shown = (t: Pick<ThreadInfo, "archivedAt">) => !t.archivedAt || (since !== undefined && t.archivedAt >= since);
+  return threads.filter((t) => t.sideOf === key && shown(t)).sort((a, b) => a.createdAt - b.createdAt).map((t) => t.id);
+}
 
 /**
  * The column's chat tabs, its side chats' (`ids`, oldest first): one made elsewhere or opened again added at the end, one
@@ -255,7 +263,6 @@ export function moveTab(panes: Panes, key: string, to: Place, before: string | n
   };
   // Its own half's last tab dragged to the other half: the halves are one again, as they were.
   if (from !== to && (from === "top" ? panes.side : (panes.low?.side ?? [])).length === 1 && panes.low) return joined(into(from === "top" ? panes.low : { side: panes.side, shown: panes.shown }));
-  if (to === "low" && !out.low) return joined({ side: out.side, shown: out.shown }, into({ side: [], shown: null }));
   return inHalf(out, to, into);
 }
 

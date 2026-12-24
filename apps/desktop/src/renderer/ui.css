@@ -766,7 +766,7 @@
 }
 
 /*
- * The board's task and bot rows share a grid: its box (to pick it) and status, its title, then its history, its label's dot
+ * The board's task and bot rows share a grid: its box (to pick it) and status, its title, then its history, its group's note
  * (where a priority was), who (a face, or Just me: "the justme move to the who or justme") and time, each a button's width
  * even when empty. The time ends 12px from the right.
  */
@@ -886,18 +886,34 @@
   place-items: center;
 }
 
-/* A label's dot (labels.tsx LabelDot): its color's, --dot across; hollow, a ring in --faint (No label, in its menus). */
-.label-dot {
+/* No group: an outline. Otherwise a sticky note with its bottom right corner turned up. */
+.label-note {
+  display: grid;
   flex: none;
-  width: var(--dot);
-  height: var(--dot);
-  border-radius: var(--radius-full);
-  background: var(--label-color, var(--label-gray));
+  color: var(--faint);
 }
 
-.label-dot[data-hollow] {
-  box-shadow: inset 0 0 0 1.5px var(--faint);
-  background: none;
+/* Lucide's StickyNote folds at the top; match the filled notes below. */
+.label-note > svg {
+  transform: scaleY(-1);
+}
+
+.label-note[data-color] {
+  --crease: calc(100% * 2 / 3);
+  position: relative;
+  width: var(--label-size);
+  height: var(--label-size);
+  border-radius: calc(100% / 6);
+  background: var(--label-color, var(--label-gray));
+  clip-path: polygon(0 0, 100% 0, 100% var(--crease), var(--crease) 100%, 0 100%);
+}
+
+.label-note[data-color]::after {
+  content: "";
+  position: absolute;
+  inset: var(--crease) 0 0 var(--crease);
+  border-top-left-radius: 25%;
+  background: var(--label-fold);
 }
 
 [data-color="red"] { --label-color: var(--label-red); }
@@ -907,7 +923,7 @@
 [data-color="purple"] { --label-color: var(--label-purple); }
 [data-color="pink"] { --label-color: var(--label-pink); }
 
-/* Yours, a button: its dot; with none, a ring only while its row's pointed at. */
+/* Yours, a button: its note; with none, an outline only while its row's pointed at. */
 .row-button.task-label-button {
   display: grid;
   place-items: center;
@@ -926,14 +942,14 @@
   visibility: visible;
 }
 
-.task-label-dot {
+.task-label-note {
   display: grid;
   place-items: center;
   width: var(--control-sm);
   height: var(--control-sm);
 }
 
-/* Its list: a search (or a name to make), then No label and each label by its dot, a pencil at its right while it's pointed at. */
+/* Its list: a search (or a name to make), then No group and each group by its note, a pencil at its right while it's pointed at. */
 .label-menu {
   width: 240px;
 }
@@ -945,9 +961,9 @@
   scrollbar-gutter: auto;
 }
 
-/* In a menu, a group's dot as wide as an icon (14), so its name lines up with New group's beside its +. */
-.menu-item > .label-dot {
-  margin: 0 3px;
+/* Give the filled note the same space as the 14px outline and New group's +. */
+.menu-item > .label-note[data-color] {
+  margin-inline: calc((14px - var(--label-size)) / 2);
 }
 
 .label-item > .label {
@@ -1012,16 +1028,24 @@
 }
 
 .label-swatch {
+  --label-size: 18px;
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-full);
-  background: var(--label-color, var(--label-gray));
+  border-radius: var(--radius-xs);
+  background: transparent;
   color: var(--bg);
   cursor: pointer;
+}
+
+/* Keep the check on top of the note, the selection ring outside its clipped corner. */
+.label-swatch > * {
+  grid-area: 1 / 1;
+}
+
+.label-swatch > svg {
+  z-index: 1;
 }
 
 .label-swatch:hover,
@@ -1418,8 +1442,8 @@
 }
 
 /* Links: words in --link, underlined in their color 3px under them, the same pointed at or not (the user's call, Dec 22: "links
-   show up link colored and with underline"). A link that acts in place is a button, without a button's box. What opens beside
-   the chat (a file, a site) keeps the arrow cursor; a chat, the hand (Markdown.css). */
+   show up link colored and with underline"). A link that acts in place is a button, without a button's box. The hand over every
+   one, whatever it opens (the user's call, Dec 23: "links should appear cursor-pointer instead of default"). */
 .link {
   color: var(--link);
   text-decoration: underline;
@@ -1442,6 +1466,11 @@
    square, rounded like the row is"). */
 :is(.team-project-row, .settings-card .setting, .team-settings > .setting, .share-member)[data-linked] {
   border-radius: var(--radius-md);
+  animation-name: linked-in;
+}
+
+/* A tab beside the chat lit (a link's, there already): inside it too, as its bar would clip one outside, and in its corners. */
+.side-tab[data-linked] {
   animation-name: linked-in;
 }
 
@@ -1809,6 +1838,11 @@
   padding-block: 4px;
 }
 
+/* One of a great many entries (RightClickMenu's LONG), only those near its view drawn: as wide as a menu gets, whichever they are. */
+.menu.long-menu {
+  width: 360px;
+}
+
 /* A pill's list, as wide as it is rounded up to a whole pixel, so one lined up with its pill's right edge has its entries
    on whole pixels too. */
 .select-menu,
@@ -2155,7 +2189,7 @@
  * Find (docs/design.md, Find): ⌘F's bar, a field (28 tall, outlined in --border typed in or not, as a list's search) that
  * floats at its place's top right (FindPlace: an anchor under the place's bar, as tall as nothing, moved under a tab's own
  * bars), 6 under it and 16 in from its right: what's typed, which of how many, Previous, Next and ×, 2 apart, the × 2 in
- * from its end as from its top and bottom. A browser tab's in its toolbar, after its address, not floating.
+ * from its end as from its top and bottom. A browser tab's in a bar of its own under its toolbar, not floating.
  */
 .find-place {
   position: relative;
@@ -2194,8 +2228,10 @@
   box-shadow: var(--shadow-md);
 }
 
-.browser-bar > .find-bar {
-  max-width: 50%;
+/* Ending where the address over it does. */
+.browser-find > .find-bar {
+  max-width: calc(100% - 4px);
+  margin: 0 4px 0 auto;
 }
 
 /* Its words 8 in, as a field's (its outline's pixel and 7). */
@@ -2629,7 +2665,8 @@ body[style*="pointer-events: none"]::before {
 
 /*
  * Loading (main.tsx's Boot): while the app reads what it first shows, if that takes a moment, the window, empty, and the
- * Braille cube in its middle, in --muted, fading in; then, the app drawn under it, all of it fading out to that.
+ * Braille cube in its middle, in --muted, fading in; then, the app drawn under it, all of it fading out to that. All of it
+ * moves the window, as nothing else there does: it stays as long as reading takes.
  */
 .loading {
   position: fixed;
@@ -2639,6 +2676,7 @@ body[style*="pointer-events: none"]::before {
   background: var(--bg);
   color: var(--muted);
   transition: opacity 0.2s ease-in;
+  -webkit-app-region: drag;
 }
 
 .loading-main {
@@ -2650,11 +2688,23 @@ body[style*="pointer-events: none"]::before {
 .loading.going {
   opacity: 0;
   pointer-events: none;
+  -webkit-app-region: no-drag;
 }
 
 .loading-mark {
+  position: relative;
   display: flex;
   animation: loading-in 0.3s ease-out both;
+}
+
+/* Under the cube, which stays in the middle, once it's taken 8s: only the network takes that long (main/boardKnown.ts). */
+.loading-words {
+  position: absolute;
+  top: calc(100% + 16px);
+  left: 50%;
+  translate: -50%;
+  white-space: nowrap;
+  animation: loading-in 0.3s ease-out 8s both;
 }
 
 @keyframes loading-in {
@@ -2673,6 +2723,11 @@ body[style*="pointer-events: none"]::before {
   place-items: center;
   color: var(--faint);
   animation: loading-in 0.3s ease-out 0.4s both;
+}
+
+/* In place of what was shown while it took that moment. */
+.page-loading[data-late] {
+  animation-delay: 0s;
 }
 
 /*
@@ -2711,6 +2766,11 @@ body[style*="pointer-events: none"]::before {
   .page-loading {
     transition: none;
     animation: none;
+  }
+
+  /* No fade, but still only once it's taken a while. */
+  .loading-words {
+    animation-duration: 0s;
   }
 }
 

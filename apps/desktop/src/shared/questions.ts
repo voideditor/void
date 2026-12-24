@@ -15,6 +15,30 @@ export interface QuestionRequest {
   layout?: "actions" | undefined;
 }
 
+/**
+ * A new session an agent proposes (propose_session; docs/design.md, Asks): its name, its own session's (`into`), what it's to be
+ * asked, and why. Made, a new tab of the agent's session, only as the user starts it.
+ */
+export interface SessionProposal {
+  kind: "session";
+  title: string;
+  into: string;
+  prompt: string;
+  reason: string;
+}
+
+/**
+ * Another of the user's sessions an agent proposes moving under its own (propose_session_move): its name, its own's (`into`), how
+ * many of its chats become tabs here, and why. Moved only as the user moves it.
+ */
+export interface MergeProposal {
+  kind: "merge";
+  title: string;
+  into: string;
+  chats: number;
+  reason: string;
+}
+
 /** Their answers to `questions`, as they're taken: each one given, trimmed and cut to 4,000 characters, by its question; none, null. */
 export function answersTaken(questions: Pick<Question, "question">[], answer: unknown): Record<string, string> | null {
   if (typeof answer !== "object" || answer === null) return null;

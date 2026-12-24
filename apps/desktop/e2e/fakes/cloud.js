@@ -175,7 +175,7 @@ async function fakeCloud(seed, options = {}) {
   for (const org of db.orgs) org.sharing ??= true;
   for (const row of db.profiles) {
     row.teammate_messages ??= "ask";
-    row.outgoing_agent_messages ??= "ask";
+    row.outgoing_agent_messages ??= "immediate";
   }
   const people = new Map(db.profiles.map((p) => [p.id, p]));
   const member = (who, org) => db.org_members.some((m) => m.org_id === org && m.user_id === who);
@@ -250,7 +250,7 @@ async function fakeCloud(seed, options = {}) {
   }
 
   const DEFAULTS = {
-    profiles: () => ({ teammate_messages: "ask", outgoing_agent_messages: "ask" }),
+    profiles: () => ({ teammate_messages: "ask", outgoing_agent_messages: "immediate" }),
     tasks: (who) => ({ creator_id: who, created_at: now(), updated_at: now(), deleted_at: null, rank: null, device_id: null, branch: null, pr_number: null, pr_url: null, status: "unassigned" }),
     projects: (who) => ({ id: randomUUID(), created_by: who, created_at: now(), removed_at: null }),
     memories: (who) => ({ id: randomUUID(), created_by: who, created_at: now(), updated_at: now(), version: 1, origin: "manual", source_task_id: null }),
@@ -612,6 +612,8 @@ async function fakeCloud(seed, options = {}) {
     const prefer = req.headers.prefer ?? "";
     const one = (req.headers.accept ?? "").includes("vnd.pgrst.object");
     const [, kind, name] = /^\/(?:rest\/v1\/(rpc\/)?|auth\/v1\/)([\w/]+)$/.exec(url.pathname) ?? [];
+    // Logged in with an email and any password. A session's never renewed here: refused, as one ended elsewhere is.
+    if (url.pathname === "/auth/v1/token" && url.searchParams.get("grant_type") === "password") return { status: 200, json: sessionOf([...people.values()].find((p) => p.email === body.email).id) };
     if (url.pathname.startsWith("/auth/v1/")) return { status: 200, json: { id: who, aud: "authenticated", role: "authenticated" } };
     if (kind) {
       if (!RPC[name]) throw Object.assign(new Error(`Could not find the function public.${name}`), { code: "PGRST202", status: 404 });
@@ -685,20 +687,24 @@ async function fakeCloud(seed, options = {}) {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const url = `http://127.0.0.1:${server.address().port}`;
 
-  /**
-   * The app's data folder, signed in as `id` (its session, as the app keeps it with the checks' encryptor) and past getting
-   * started; and (but `sharing: false`) sharing with the teams it's in by then, as an account that shared before Dec 20
-   * does: those teams' switches on (supabase/migrations' team_sharing), and this computer's yes (sharing.json, main/sharing.ts)
-   * for a server without them.
-   */
-  function signIn(dir, id, { sharing = true } = {}) {
-    const exp = Math.floor(Date.now() / 1000) + 7 * 86400;
+  /** A session of `id`'s, good for a week; or `expired`, ten minutes ago. */
+  function sessionOf(id, expired = false) {
+    const exp = Math.floor(Date.now() / 1000) + (expired ? -600 : 7 * 86400);
     const email = people.get(id)?.email ?? "someone@example.com";
     const access_token = `${b64url({ alg: "HS256", typ: "JWT" })}.${b64url({ sub: id, role: "authenticated", aud: "authenticated", exp, email })}.fake`;
     const user = { id, aud: "authenticated", role: "authenticated", email, app_metadata: { provider: "email" }, user_metadata: {}, identities: [], created_at: now() };
-    const session = { access_token, token_type: "bearer", expires_in: 7 * 86400, expires_at: exp, refresh_token: "fake-refresh", user };
+    return { access_token, token_type: "bearer", expires_in: 7 * 86400, expires_at: exp, refresh_token: "fake-refresh", user };
+  }
+
+  /**
+   * The app's data folder, signed in as `id` (its session, as the app keeps it with the checks' encryptor; `expired`, its
+   * token run out, as after an hour closed) and past getting started; and (but `sharing: false`) sharing with the teams it's
+   * in by then, as an account that shared before Dec 20 does: those teams' switches on (supabase/migrations' team_sharing),
+   * and this computer's yes (sharing.json, main/sharing.ts) for a server without them.
+   */
+  function signIn(dir, id, { sharing = true, expired = false } = {}) {
     const key = `sb-${new URL(url).hostname.split(".")[0]}-auth-token`;
-    fs.writeFileSync(path.join(dir, "account.json"), JSON.stringify({ [key]: Buffer.from(JSON.stringify(session)).toString("base64") }));
+    fs.writeFileSync(path.join(dir, "account.json"), JSON.stringify({ [key]: Buffer.from(JSON.stringify(sessionOf(id, expired))).toString("base64") }));
     fs.writeFileSync(path.join(dir, "getting-started.json"), JSON.stringify({ connections: true, done: true }));
     if (!sharing) return;
     for (const m of db.org_members.filter((m) => m.user_id === id)) {

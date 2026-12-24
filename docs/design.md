@@ -401,12 +401,12 @@ in the chat Read the <name> skill.
 
 The user calls one by its name, as in Claude Code: a message that starts `/ui-review the login page` (the user's call,
 Dec 24: "allow /{command} or whatever using the standard convention for this"). A / typed at the start of a chat's box
-or the board's opens a menu of the project's skills over it (`SkillMenu`: a Menu, 360 wide, at the box's left edge, 6
-over it; a long one scrolls with no scrollbar, as a picker's searched list): each its name, whole, and when to use it at
-its right, cut short. As more's typed, those whose names have it, the ones that start with it first. The box keeps the
-focus. ↑ and ↓ move in it; ↩ or Tab puts the one lit in the box, a space after it, for what it's for to be typed (one
-step to undo); ↩ on a name typed in full sends it. Escape shuts it (and stops no reply), as a space, the caret out of
-the name or a click elsewhere does. With no skills there's none, nor in a teammate's task's box.
+or the board's opens a menu of the project's skills over it (`SkillMenu`: a Menu, 360 wide or as wide as a narrower box,
+at the box's left edge, 6 over it; a long one scrolls with no scrollbar, as a picker's searched list): each its name,
+whole, and when to use it at its right, cut short. As more's typed, those whose names have it, the ones that start with
+it first. The box keeps the focus. ↑ and ↓ move in it; ↩ or Tab puts the one lit in the box, a space after it, for what
+it's for to be typed (one step to undo); ↩ on a name typed in full sends it. Escape shuts it (and stops no reply), as a
+space, the caret out of the name or a click elsewhere does. With no skills there's none, nor in a teammate's task's box.
 
 The message stays as typed, in the chat and in Repeats. Its agent, any of them, gets what the skill says before it
 (`shared/skillCall.ts` withSkill), as it is at that reply, with what it's called with in Claude Code's placeholders:

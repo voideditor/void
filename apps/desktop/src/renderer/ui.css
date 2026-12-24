@@ -1851,10 +1851,12 @@
   padding-bottom: 0;
 }
 
-/* The skills an input box's / offers (SkillMenu): as wide however few a name typed leaves, no scrollbar nor room kept for one,
-   as a picker's searched list. Each its name, as wide as it is first, then when to use it in what's left, cut short. */
+/* The skills an input box's / offers (SkillMenu): as wide however few a name typed leaves, never wider than the box, no scrollbar
+   nor room kept for one, as a picker's searched list. Each its name, as wide as it is first, then when to use it in what's
+   left, cut short. */
 .skill-menu {
-  width: min(360px, var(--radix-popover-content-available-width));
+  min-width: 0;
+  width: min(360px, var(--radix-popover-trigger-width));
 }
 
 .skill-menu > .menu-scroll {

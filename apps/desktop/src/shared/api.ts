@@ -10,6 +10,7 @@ import type { WorkState } from "./kanban";
 import type { Label } from "./labels";
 import type { BillingTeam, MessageDirection, MessageReceipt, TeamLimit } from "./teams";
 import type { WorktreeMode } from "./worktreeMode";
+import type { MovePlan } from "./moves";
 import type { OutgoingMessage, PickedAttachment, ProjectDestination, SeenUpTo, ProjectSetup, Steer, TeamKeyInfo, TeamProjectLink, TeamProjectScope, TeammateMessages } from "./types";
 
 /**
@@ -56,10 +57,17 @@ export interface Api {
   setUpProject: (projectId: string, how: ProjectSetup, path?: string, confirmed?: ProjectDestination) => Promise<{ state: AppState; projectId: string | null; error?: string }>;
   /** The project's folder: the repository `path` is in, a folder asked for with none, or (null) none. */
   setProjectFolder: (projectId: string, path?: string | null) => Promise<{ state: AppState; error?: string }>;
-  /** Deletes the worktree's folder and branch, then its chats once the folder's gone (`deleted`). */
+  /**
+   * Deletes the worktree's folder and branch, then, once the folder's gone (`deleted`), its chats, each with what goes with it,
+   * and the folders the app made that they worked in and no chat left works in (main/sessionLife.ts).
+   */
   deleteWorktree: (projectId: string, worktreePath: string) => Promise<{ state: AppState; deleted: boolean }>;
   /** What deleting the worktree would delete, to ask about first. */
   worktreeDeletion: (projectId: string, worktreePath: string) => Promise<{ label: string; detail: string }>;
+  /** What deleting a session (by its own chat) would delete, to ask about first: in words, and the folders that'd go. */
+  sessionDeletion: (threadId: string) => Promise<{ detail: string; paths: string[] }>;
+  /** A session deleted (its row's Delete…): its chats, each with what goes with it, then every folder of theirs no other chat works in. */
+  deleteSession: (threadId: string) => Promise<AppState>;
   createThread: (input: CreateThreadInput) => Promise<{ state: AppState; threadId: string }>;
   /** Who a chat made now is made by, and on which computer (main/origin.ts): the page shows one being made as it'll be saved. */
   chatOrigin: () => Promise<Pick<Thread, "creator" | "deviceId">>;
@@ -92,8 +100,8 @@ export interface Api {
    * run), in Recurring; one that repeats already, its schedule changed.
    */
   repeatTask: (threadId: string, schedule: Schedule) => Promise<AppState>;
-  /** A new agent for the task at `task` (its worktree): a plain chat there; `id`, the page's for it, which shows it at once. */
-  createAgent: (task: string, id?: string) => Promise<{ state: AppState; threadId: string }>;
+  /** A new tab of the session `session` (any chat of its): a plain chat linked to it; `id`, the page's for it, which shows it at once. */
+  createAgent: (session: string, id?: string) => Promise<{ state: AppState; threadId: string }>;
   /** A side chat beside the chat `beside` (docs/design.md, A side chat): a plain chat in its worktree; `id`, the page's, which shows it at once. */
   createSideChat: (beside: string, id?: string) => Promise<{ state: AppState; threadId: string }>;
   refreshTeams: () => Promise<void>;
@@ -160,6 +168,19 @@ export interface Api {
   sendMessage: (threadId: string, text: string, files?: FileUIPart[], options?: SendOptions) => Promise<AppState>;
   renameThread: (threadId: string, title: string) => Promise<AppState>;
   archiveThread: (threadId: string, archived: boolean) => Promise<AppState>;
+  /** A session with subsessions archived (its tab's ×), `next`, one of them, in its place: the session's own chat, over the others. */
+  archiveLeader: (threadId: string, next: string) => Promise<AppState>;
+  /**
+   * A session dragged onto another (docs/design.md, Moving sessions): what it'd do, its dialog's (`planJoin`); then done,
+   * `from`'s chats `into`'s tabs, as Move on propose_session_move's card makes them, each told by a line.
+   */
+  planJoin: (from: string, into: string) => Promise<MovePlan>;
+  joinSession: (from: string, into: string) => Promise<AppState>;
+  /** A tab dragged out of its session: a session of its own (`into` null), or another session's tab; asked first (`planMove`). */
+  planMove: (chat: string, into: string | null) => Promise<MovePlan>;
+  moveTab: (chat: string, into: string | null) => Promise<AppState>;
+  /** A session's tabs, but its own (always first), dragged into this order along its tab bar. */
+  orderTabs: (session: string, tabs: string[]) => Promise<AppState>;
   /**
    * ⌘K's search, of `chats` (the window's: those on the team shown's boards): those with every word in what the user typed or
    * the AI said, each by its message that has them.
@@ -199,8 +220,6 @@ export interface Api {
    */
   setChatSettings: (threadId: string, change: SettingsChange) => Promise<AppState>;
   deleteThread: (threadId: string) => Promise<AppState>;
-  /** A task's Main agent (`managerId`, its own chat) replaced: by the agent picked (its conversation moved in, its chat deleted), or, null, a new one. */
-  replaceManager: (managerId: string, agentId: string | null) => Promise<AppState>;
   /** Git state of each of a project's worktrees, by path. */
   /** With `focus` (the worktrees a task's page shows), the others' as read in the last 30 s, unless a commit's moved since. */
   getStatus: (projectId: string, focus?: string[]) => Promise<Record<string, WorktreeStatus>>;

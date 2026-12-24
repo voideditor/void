@@ -18,6 +18,7 @@ import { browserTools } from "./browser";
 import { terminalTools } from "./panels";
 import { previewTools } from "./preview";
 import { reviewerPrompt, reviewerTools } from "./review";
+import { sessionTools } from "./sessions";
 import { shellTools, taskTools } from "./shell";
 import { teamLines } from "./team";
 import { userTools } from "./user";
@@ -97,7 +98,9 @@ function allTools(ctx: ToolContext, store: Store): ToolSet {
     ...(ctx.review && reviewerTools(ctx.review)),
   };
   if (ctx.background) return { ...tools, ...family };
-  return { ...tools, ...userTools(ctx), ...(ctx.lead && leadTools(ctx, store, ctx.lead)), ...backgroundTools(ctx, store), ...parentTools(ctx, store), ...family };
+  // Proposing sessions is the user's chats' alone (a new one, Main's): not a review's, nor a hidden chat asking in its task's.
+  const sessions = !ctx.review && !ctx.requestTarget.reviewer && sessionTools(ctx, store);
+  return { ...tools, ...userTools(ctx), ...sessions, ...(ctx.lead && leadTools(ctx, store, ctx.lead)), ...backgroundTools(ctx, store), ...parentTools(ctx, store), ...family };
 }
 
 /**
@@ -125,6 +128,7 @@ export function systemPrompt(ctx: PromptContext): string {
     "Use read_attachment with an attachment ID to read any file attached to this chat, even a linked file outside the worktree. This needs no command or approval and gives no access to neighboring files.",
     ...workLines(ctx),
     ...(ctx.team ? teamLines(ctx.team) : []),
+    ...projectLines(ctx.project),
     // Its group, late with what else changes between replies: a change is a new system prompt (its conversation's cache too).
     ...groupLines(ctx.group),
     ...botLines(ctx.bots),
@@ -135,6 +139,10 @@ export function systemPrompt(ctx: PromptContext): string {
     ...(ctx.instructions ? ["", ctx.instructions] : []),
   ].join("\n");
 }
+
+/** Which project the chat's in, so its tools' "this project" says something. None, nothing said. */
+const projectLines = (project: string | null | undefined): string[] =>
+  project ? [`This chat is in the user's project ${JSON.stringify(project)}. When a tool talks about this project, that's the one it means.`] : [];
 
 /** Where the agent works, and with what. */
 function placeLines(cwd: string | null, label: string): string[] {

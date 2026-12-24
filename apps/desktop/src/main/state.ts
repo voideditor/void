@@ -57,8 +57,8 @@ const NO_FOLDER: Folder = { git: false, worktrees: [], there: false };
 /**
  * A project's worktrees in the sidebar: git's (not the repo's own checkout, unless chats are in it, nor a PR review's or a
  * background agent's own), and
- * any a chat still points at after git forgot them (not a review chat's, gone once it's done). Archived: marked so (or its
- * task is), or its folder moved into .archived beside where it was (the path it goes back to), unless another's there now.
+ * any a chat still points at after git forgot them (not a review chat's, gone once it's done). Archived: marked so, or its
+ * folder moved into .archived beside where it was (the path it goes back to), unless another's there now.
  */
 function projectWorktrees(project: StoredProject, threads: ThreadInfo[], layout: Layout, found: Folder) {
   const { git } = found;
@@ -77,12 +77,11 @@ function projectWorktrees(project: StoredProject, threads: ThreadInfo[], layout:
     if (t.worktreePath !== null && !worktrees.some((w) => w.path === t.worktreePath)) worktrees.push({ path: t.worktreePath, label: t.worktreeLabel, branch: null, isMain: false });
   }
   const marked = new Set(layout.archivedWorktrees);
-  for (const [branch, task] of Object.entries(layout.branches)) if (marked.has(task)) marked.add(branch);
   const listed = worktrees.filter((w) => !w.isMain || chats.some((t) => t.worktreePath === w.path));
-  // Each branch a task started marked as that task's, while the task's among them.
+  // Each one the app made off another marked as made off it, while that one's among them.
   for (const w of listed) {
-    const task = layout.branches[w.path];
-    if (task && listed.some((t) => t.path === task)) w.task = task;
+    const from = layout.branches[w.path];
+    if (from && listed.some((t) => t.path === from)) w.from = from;
     const past = layout.pastBranches[w.path];
     if (past?.length) w.past = past;
   }

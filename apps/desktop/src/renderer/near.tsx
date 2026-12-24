@@ -49,7 +49,7 @@ const views = new WeakMap<Element, NearView>();
 export function undrawnAt(el: Element): { words: () => string; draw: () => void } | null {
   const view = views.get(el);
   const part = view?.partOf(el);
-  return view && part?.words && !part.drawn ? { words: part.words, draw: () => view.change([part], true) } : null;
+  return view && part?.words && !part.drawn ? { words: part.words, draw: () => view.draw(part) } : null;
 }
 
 /** The part `node` is in (or is), the innermost, if it's in the page, drawn. */
@@ -68,7 +68,7 @@ export class NearView {
   private readonly sizes = new ResizeObserver(() => this.soon());
   private view: HTMLElement | null = null;
   private frame = 0;
-  /** A part's to be gone to first (`hold`): drawing what's in view before is for nothing. */
+  /** A part's to be gone to first (`hold`, `draw`): drawing what's in view before is for nothing. */
   private held = false;
   /** The section each of a great many parts is in, by what each shows (NearParts). */
   private readonly sections = new WeakMap<object, object>();
@@ -85,9 +85,10 @@ export class NearView {
     views.set(part.el, this);
     if (!this.runs.has(run)) this.sizes.observe(run);
     this.runs.set(run, (this.runs.get(run) ?? 0) + 1);
-    const { top, bottom } = spanOf(part.el);
-    const view = this.view && spanOf(this.view);
-    if (!this.held && !part.drawn && view && bottom > view.top && top < view.bottom) this.set(part, true);
+    if (!this.held && !part.drawn && this.view) {
+      const [at, view] = [spanOf(part.el), spanOf(this.view)];
+      if (at.bottom > view.top && at.top < view.bottom) this.set(part, true);
+    }
     this.soon();
     return () => {
       this.parts.delete(part.el);
@@ -130,19 +131,28 @@ export class NearView {
   /** What's in view drawn, in this frame: as it's scrolled, or what's in view changes (a file folded). */
   readonly look = (): void => {
     if (this.held || !this.view?.clientHeight) return;
-    for (let part = this.waiting(0); part; part = this.waiting(0)) this.change([part], true);
+    // Drawn, they can be shorter than their rooms were, others in view then.
+    for (let parts = this.blank(this.view); parts.length > 0; parts = this.blank(this.view)) this.change(parts, true);
     this.soon();
   };
 
+  /** A part drawn, where it is, and nothing else with it (none of its own parts): what's to be in view isn't known yet. */
+  draw(part: Part): void {
+    const { held } = this;
+    this.held = true;
+    if (!part.drawn) this.change([part], true);
+    this.held = held;
+  }
+
   /** The part that shows `id` at the view's top, or as near it as the list goes, drawn with all that's in view then, in this frame. */
   goTo(id: object | undefined): void {
-    this.held = false;
     let part: Part | undefined;
     for (const one of [id && this.sections.get(id), id]) {
       if (!one) continue;
       part = [...this.parts.values()].find((p) => p.id === one);
-      if (part && !part.drawn) this.change([part], true);
+      if (part) this.draw(part);
     }
+    this.held = false;
     const { view } = this;
     if (!part || !view) return this.look();
     // Drawn, what's in view can be shorter or taller than its room was, and the list's end, where a part can't get to its top, moves.
@@ -192,11 +202,15 @@ export class NearView {
     return found;
   }
 
-  /** What's drawn next: of the parts in view or within `ahead` of its heights of it, not drawn yet, the nearest to it. */
-  private waiting(ahead: number): Part | undefined {
-    if (!this.view) return undefined;
-    const { top, bottom } = spanOf(this.view);
-    const away = (bottom - top) * ahead;
+  /** The parts in view that aren't drawn yet. */
+  private blank(view: HTMLElement): Part[] {
+    return this.between(spanOf(view)).filter((part) => !part.drawn);
+  }
+
+  /** What's drawn ahead next: of the parts within AHEAD of the view, not drawn yet, the nearest to it. */
+  private waiting(view: HTMLElement): Part | undefined {
+    const { top, bottom } = spanOf(view);
+    const away = (bottom - top) * AHEAD;
     const off = (part: Part) => {
       const at = spanOf(part.el);
       return Math.max(at.top - bottom, top - at.bottom, 0);
@@ -217,7 +231,7 @@ export class NearView {
   }
 
   /** Parts drawn, or put away, in this frame, what's at the view's top kept where it is. */
-  change(parts: Part[], drawn: boolean): void {
+  private change(parts: Part[], drawn: boolean): void {
     const back = this.steady();
     if (!drawn) for (const part of this.parts.values()) if (part.drawn && parts.some(({ el }) => el !== part.el && el.contains(part.el))) this.rooms.set(part.id, part.el.offsetHeight);
     flushSync(() => parts.forEach((part) => this.set(part, drawn)));
@@ -247,10 +261,11 @@ export class NearView {
       this.frame = 0;
       if (this.held || !this.view?.clientHeight) return;
       const until = performance.now() + SLICE;
-      let part = this.waiting(AHEAD);
-      for (; part && performance.now() < until; part = this.waiting(AHEAD)) this.change([part], true);
+      const { view } = this;
+      let part = this.waiting(view);
+      for (; part && performance.now() < until; part = this.waiting(view)) this.change([part], true);
       if (part) this.soon();
-      else this.tidy(this.view);
+      else this.tidy(view);
     });
   }
 

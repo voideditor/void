@@ -38,6 +38,9 @@ export interface ChangedFile {
   pieces: Piece[];
 }
 
+/** A file as it's read of a diff: where its part of the text is, not the text again. */
+export type FileRead = Omit<ChangedFile, "text"> & { start: number; end: number };
+
 /** A line as it's drawn: its words, and its number before and after (null, where it isn't there). */
 export interface Line {
   kind: "insert" | "delete" | "normal";
@@ -154,31 +157,32 @@ function cut(text: string, start: number): Pick<ChangedFile, "pieces" | "added" 
   return { pieces, added, removed };
 }
 
-function fileIn(text: string): ChangedFile {
+function fileIn(diff: string, start: number, end: number): FileRead {
+  const text = diff.slice(start, end);
   const about: About = { type: "modify", old: "", now: "", binary: false };
   let at = 0;
   while (at < text.length && !text.startsWith("@@ ", at)) {
     const line = text.slice(at, endOf(text, at));
-    const [start, note] = ABOUT.find(([start]) => line.startsWith(start)) ?? [];
-    if (start) note?.(about, line.slice(start.length));
+    const [says, note] = ABOUT.find(([says]) => line.startsWith(says)) ?? [];
+    if (says) note?.(about, line.slice(says.length));
     at += line.length + 1;
   }
   const lines = cut(text, at);
   const path = about.type === "delete" ? about.old : about.now;
   // Moved and changed, it's shown as changed: its lines say how.
   const moved = about.type === "rename" && lines.pieces.length === 0;
-  return { key: about.type === "delete" ? `\0${path}` : path, type: about.type === "rename" && !moved ? "modify" : about.type, path, ...(moved && { from: about.old }), binary: about.binary, text, ...lines };
+  return { key: about.type === "delete" ? `\0${path}` : path, type: about.type === "rename" && !moved ? "modify" : about.type, path, ...(moved && { from: about.old }), binary: about.binary, start, end, ...lines };
 }
 
 /** The files a unified diff changes, in its order. */
-export function filesIn(diff: string): ChangedFile[] {
-  const files: ChangedFile[] = [];
+export function filesIn(diff: string): FileRead[] {
+  const files: FileRead[] = [];
   let at = diff.startsWith(FILE) ? 0 : diff.indexOf(`\n${FILE}`) + 1;
   if (at === 0 && !diff.startsWith(FILE)) return files;
   while (at < diff.length) {
     const next = diff.indexOf(`\n${FILE}`, at);
     const end = next < 0 ? diff.length : next + 1;
-    files.push(fileIn(diff.slice(at, end)));
+    files.push(fileIn(diff, at, end));
     at = end;
   }
   return files;

@@ -63,17 +63,21 @@ function isDiff(files: ChangedFile[], diff: string): boolean {
 }
 
 /**
- * A diff's files, read in the worker. Those that are as they were in `was` (the same changes, read before) are those very
- * objects again, so nothing showing one draws again, nor are its colors worked out again: an agent's edit costs the file it's in.
+ * A diff's files, read in the worker, which says where each one's text is in it. Those that are as they were in `was` (the same
+ * changes, read before) are those very objects again, so nothing showing one draws again, nor are its colors worked out again:
+ * an agent's edit costs the file it's in.
  */
 export async function readDiff(diff: string, was: ChangedFile[] = []): Promise<ChangedFile[]> {
   if (isDiff(was, diff)) return was;
   const files = await ask({ kind: "files", diff });
   if (!Array.isArray(files)) return [];
   const before = new Map(was.map((file) => [file.key, file]));
-  return files.map((file) => {
+  return files.map(({ start, end, ...file }) => {
+    const text = diff.slice(start, end);
     const same = before.get(file.key);
-    return same?.text === file.text ? same : file;
+    if (same?.text === text) return same;
+    // A slice keeps all it's of: beside others kept from before, a copy, or each edit would keep a whole diff more.
+    return { ...file, text: was.length > 0 ? structuredClone(text) : text };
   });
 }
 

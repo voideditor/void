@@ -13,6 +13,8 @@ import type { Handlers } from "./ipc";
 const FELT = 200;
 /** How often the main process's loop is looked at. */
 const EVERY = 250;
+/** Late by more, the computer was asleep, unless the process was busy. */
+const ASLEEP = 60_000;
 /** The file's most, in bytes: past it, its older half goes. */
 const MOST = 500_000;
 
@@ -42,7 +44,7 @@ export function watchFreezes(): void {
     const now = performance.now();
     const late = now - due;
     const { user, system } = process.cpuUsage(cpu);
-    const real = BrowserWindow.getFocusedWindow() !== null || (user + system) / 1000 > late / 2;
+    const real = (user + system) / 1000 > late / 2 || (late < ASLEEP && BrowserWindow.getFocusedWindow() !== null);
     if (late >= FELT && real) note("main", { ms: late, by: didSince(due - EVERY).slice(0, 8) });
     [due, cpu] = [performance.now() + EVERY, process.cpuUsage()];
   }, EVERY).unref();

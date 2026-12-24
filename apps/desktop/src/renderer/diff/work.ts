@@ -1,9 +1,9 @@
 import { colorsOf, type Colors } from "./color";
-import { filesIn, type ChangedFile } from "./text";
+import { filesIn, type FileRead } from "./text";
 
 /** What the page asks of the worker: a diff's files, or the colors of some of a file's lines. */
 export type Asked = { kind: "files"; diff: string } | { kind: "colors"; name: string; part: string };
-export type Answer = ChangedFile[] | Colors | null;
+export type Answer = FileRead[] | Colors | null;
 /** What it says back, by the asking's own number: its answer, or that it couldn't. */
 export type Answered = { id: number; answer: Answer } | { id: number; failed: string };
 

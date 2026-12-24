@@ -49,9 +49,12 @@ const site = (url: string) => URL.parse(url)?.host.replace(/^www\./, "") || clip
 const LEADING = new Set("sudo env time nohup exec command builtin noglob if elif then else do while until ! {".split(" "));
 const SETUP = new Set("cd pushd popd export unset set source . for done fi esac } [ [[ true false :".split(" "));
 
+/** A variable set from what a command prints (`D=$(mktemp -d)`), its command's words and all: it only sets up, whatever's in it. */
+const FROM_OUTPUT = /(?<![\w$])[A-Za-z_]\w*="?\$\([^()]*\)"?/g;
+
 /** "npm" for `cd app && FOO=1 npm test`. */
 function programOf(command: string): string {
-  for (const step of command.split(/&&|\|\||[;|&\n]/)) {
+  for (const step of command.replace(FROM_OUTPUT, "").split(/&&|\|\||[;|&\n]/)) {
     const word = step.trim().split(/\s+/).map((w) => w.replace(/^[("']+|[)"']+$/g, "")).find((w) => w && !LEADING.has(w) && !/^[A-Za-z_]\w*=/.test(w));
     if (word && !SETUP.has(word)) return short(baseName(word));
   }

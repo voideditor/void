@@ -522,7 +522,7 @@ it at its core"); ended outright only if it hasn't ended its turn 5 s on. Every 
 chat from before, was the user stopping it, never to be mentioned. And every agent going on in its conversation after a reply
 it was cut off in (stopped, or a message sent into it) is told so with its next prompt, with the last of what the user saw of
 it (`cli-agents/reply.ts` cutOff): an agent's own record can lose what it had written as it was stopped.
-When you stop a chat, a reply runs out of steps, or Void quits during a reply,
+When you stop a chat, a reply runs out of steps or fails, or Void quits during a reply,
 the empty input box offers Resume in Send’s place (`CirclePlay`, 22px, tooltip “Resume”). Typing or attaching a file
 brings Send back. Resume takes an explicit click or keyboard activation. An empty Return in the text field does nothing.
 After an update, quit or crash, the chat keeps the partial reply and completed tool calls. An “Interrupted” line
@@ -536,6 +536,22 @@ words. Agents too, each still owing its parent its report. Not a PR review's cha
 Void starts (a local one not up yet: its reply would fall back to another, maybe a cloud one, which only the user may
 choose): those keep Interrupted and Resume.
 After a crash or a Force Quit, nothing goes on by itself: Interrupted and Resume, as above.
+A reply that fails is Interrupted too, on its rows and tab as well, never an error popup's, nor said as if it were the reply
+(the user's calls, Dec 24: "i thought they would show as interrupted or something", "why is it appearing as a plaintext
+message and not an error?"). Its line says why after “Interrupted: ”, in its agent's or provider's own words, all of them,
+wrapped (`.interrupted-why`), to read, select and copy, and with a link where they send you to Settings, as an error popup's;
+past 8 lines it scrolls. It's kept with the chat (`Thread.failed`) till its next reply starts, a restart too. Resume goes on in
+the reply it had begun, with nothing said in the chat.
+One the connection cut off says “Interrupted: connection lost”, and goes on by itself once that's back (the user's call, Dec
+24: "yes they should resume"; `main/backOnline.ts`): those that would after a quit, each from where it stopped, an agent still
+owing its parent its report; one that can't is left Interrupted, saying why. Void finds out for itself whether there's internet, the
+same way for every provider, never by an agent's error codes or words (the user's call, Dec 24: "were you planning on making
+cursor, codex, api keys etc work too?"; `main/connection.ts`): whether the computer's on a network, then whether either of two
+sites it uses anyway (GitHub, models.dev) answers. Asked as a reply fails; then, while a chat waits, of the computer every 5 s
+and of the sites as it's back on a network and every 30 s, but not till it's been awake for 15 s (asleep with its lid closed, a
+Mac wakes for seconds at a time). Where neither site ever answers (a firewall), a failure is only that. A local model's needs
+no internet, one an agent runs (OpenCode's Ollama) too; nor is a reply that finished ever one cut off, whatever the network.
+What comes to the chat meanwhile, a command's report or another chat's message, waits there for it.
 Stop ends every call the reply has going, at once (the user's call, Dec 20: "when the user cancels a running session, we
 need to stop all its running tools (but not bg tasks)"): a command killed with all it started, a wait given up (on a
 command, a page, a background agent it waited on, which stops too), whatever else it was doing let go. Each stays in the
@@ -1634,7 +1650,8 @@ stays put: it's never swiped away, and a drag over its words selects them. Close
 pointer as it goes: a click or a folder dropped where it was reaches what's under it at once. It stays till it's closed, retried, or what
 failed is gone (its view closed, the error cleared); closed, it's back
 only when it fails again (what's polled stops polling while it fails); the same error again doesn't stack; past three, the oldest go; the newest on top, 8 apart. `showError(title, error)` for something
-just done that failed; `useErrorPopup(error, title, retry)` for one that stands (a load, a send).
+just done that failed; `useErrorPopup(error, title, retry)` for one that stands (a load, a send). A reply that failed has
+none: its chat says why, Interrupted.
 
 ### Block — `.block`
 
@@ -2644,7 +2661,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   shouldn't say undo reset"); Escape in the box too, as it's Stop. A chat's first message is one too: Stop leaves the chat
   empty, its words in the box, from the frame it's pressed, though the chat's still being made. With the user's messages
   queued, Stop sends them now; otherwise Stop stops. However early it's pressed (its agent still starting), Stop is never a
-  failure: no "Couldn't finish the reply" (`endedByStop`). A stopped chat, no reply going, shows no call going, its saved copy
+  failure: never Interrupted (`endedByStop`). A stopped chat, no reply going, shows no call going, its saved copy
   on its way or not. Every change the page makes is drawn in the frame it's made: the state's observers are told at once
   (react-query's scheduler a microtask, not a timer's tick).
 - **Editing a message** (a bot's instructions, and a chat's before Dec 23; `UserBubble`, `main/edits.ts`): a message the user

@@ -179,12 +179,16 @@ export function parentTools(ctx: ToolContext, store: Store) {
       inputSchema: z.object({ agent: YOURS }),
       execute: async ({ agent }) => {
         const child = await findChild(store, await store.need(ctx.threadId), agent);
-        if (isBusy(child.id)) {
-          // A reply going ends, and its end says who stopped it; one only asked for never starts, so nothing ends.
+        if (isBusy(child.id) || child.failed?.offline) {
+          // A reply going ends, and its end says who stopped it; one only asked for, or waiting for the connection, never starts,
+          // so nothing ends.
           const going = isGoing(child.id);
           stoppedBy(child.id, "parent");
           await interrupt(child.id);
-          await store.update(child.id, (t) => void (t.stopped = { at: Date.now(), by: "parent" }));
+          await store.update(child.id, (t) => {
+            t.stopped = { at: Date.now(), by: "parent" };
+            delete t.failed;
+          });
           if (!going) await stoppedEarly(store, child.id);
         }
         return { stopped: true, agent: await describe(store, (await store.thread(child.id)) ?? child) };

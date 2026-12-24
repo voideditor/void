@@ -3,8 +3,9 @@ import { byTabOrder } from "../../shared/newChat";
 import { CUT, ENDED } from "../../shared/reports";
 import { lookup, sessionIdOf, tabsIn } from "../../shared/sessions";
 import { savedLog } from "../../shared/messages";
-import type { Message, StopBy, Thread, ThreadHead, ThreadInfo, WorkItem, WorkLog } from "../../shared/types";
-import { interrupt, isBusy, liveReply, replyFailed, type ReplyOutcome } from "../ai";
+import type { StopBy } from "../../shared/cutOff";
+import type { Message, Thread, ThreadHead, ThreadInfo, WorkItem, WorkLog } from "../../shared/types";
+import { interrupt, isBusy, liveReply, type ReplyOutcome } from "../ai";
 import { forgetBackgroundChat, knowBackgroundChats, runningSubagents } from "../backgroundChats";
 import { isBackgroundWorktree } from "../backgroundWorktrees";
 import { exec, GIT_MS } from "../children";
@@ -30,15 +31,19 @@ const waiting = new Map<string, (report: string) => void>();
 /** Each parent's reports so far, held till none of the turns it began goes on. */
 const batches = new Map<string, { of: string; at: number; text: string }[]>();
 
-/** Where a child is (list_agents, its report). */
-export type AgentState = "working" | "waiting" | "stopped" | "failed" | "done";
+/** Where a child is (list_agents, its report); `offline`, cut off by a lost connection, to go on by itself once that's back. */
+export type AgentState = "working" | "waiting" | "offline" | "stopped" | "failed" | "done";
 
 export function stateOf(chat: ThreadHead): AgentState {
   if (pendingRequests().some((r) => r.threadId === chat.id)) return "waiting";
   if (isBusy(chat.id) || (runningSubagents()[chat.id] ?? 0) > 0) return "working";
   if (chat.stopped) return "stopped";
-  return replyFailed(chat.id) ? "failed" : "done";
+  if (chat.failed) return chat.failed.offline ? "offline" : "failed";
+  return "done";
 }
+
+/** Its turn isn't over: it's at it, or goes on once the connection's back (backOnline.ts), still owing its parent its report. */
+const goesOn = (chat: ThreadHead) => ["working", "offline"].includes(stateOf(chat));
 
 /** A stopped child's status line doesn't start a new turn. Don't look past any other input. */
 function statusLine(m: Message): boolean {
@@ -252,7 +257,7 @@ const clearOwed = (store: Store, id: string) =>
 async function settleOwed(store: Store, id: string, by: StopBy | null, at: number): Promise<void> {
   const chat = await store.thread(id);
   if (!chat?.owed || !chat.parentId) return;
-  if (!by && stateOf(chat) === "working") return;
+  if (!by && goesOn(chat)) return;
   // Recheck inside the write queue. A parent can send another instruction after the read above.
   if (!(await claimReport(store, chat, by))) return;
   const heard = waiting.get(id);
@@ -261,7 +266,7 @@ async function settleOwed(store: Store, id: string, by: StopBy | null, at: numbe
   else await sendResult(store, chat, chat.parentId, { at, heard });
   await sendBatch(store, chat.parentId);
   const parent = await store.thread(chat.parentId);
-  if (parent?.owed && !isBusy(parent.id) && stateOf(parent) !== "working") await settleOwed(store, parent.id, null, Date.now());
+  if (parent?.owed && !isBusy(parent.id) && !goesOn(parent)) await settleOwed(store, parent.id, null, Date.now());
 }
 
 /** A wait gets exactly one tool result. Other completions arrive together. */
@@ -277,7 +282,7 @@ function claimReport(store: Store, chat: Thread, by: StopBy | null) {
   return store.update(chat.id, (now) => {
     if (!now.owed || now.archivedAt || now.parentId !== chat.parentId) return false;
     if (isBusy(now.id) || now.messages.at(-1)?.id !== last || now.steers?.some((s) => s.app)) return false;
-    if (!by && stateOf(now) === "working") return false;
+    if (!by && goesOn(now)) return false;
     delete now.owed;
     return true;
   });
@@ -292,7 +297,7 @@ async function stoppedTurn(chat: ThreadHead, parent: string, o: { by: StopBy; at
 /**
  * A chat's reply ended (main.ts): the reports held for it as it replied (agent/reports.ts), and its children's, if none goes on;
  * then, a background agent's, its commands stop with its turn; a turn its parent began,
- * its report or line.
+ * its report or line. One the connection cut off isn't over: it goes on by itself (backOnline.ts).
  */
 export async function agentTurnEnded(threadId: string, outcome: ReplyOutcome): Promise<void> {
   const at = Date.now();
@@ -304,6 +309,7 @@ export async function agentTurnEnded(threadId: string, outcome: ReplyOutcome): P
   if (!chat) return;
   // Its children's reports, held while it was busy, if none of them goes on (stopped, they wake nothing).
   await sendBatch(store, threadId);
+  if (outcome === "offline") return;
   if (chat.role === "background" && !isBusy(threadId)) stopCommandsOf(threadId);
   if (chat.owed) await settleOwed(store, threadId, outcome === "stopped" ? by : null, at);
 }
@@ -378,13 +384,14 @@ export async function cutOff(chat: ThreadHead, how: "archived" | "deleted"): Pro
 
 /**
  * The app started (main.ts): its background agents' chats known; a turn a parent began that a quit cut off, stopped so, and
- * a line for its parent. One that goes on by itself (`resuming`, resumeAfterQuit.ts) still owes its parent its turn's report.
+ * a line for its parent. One that goes on by itself (`resuming`, resumeAfterQuit.ts; or waiting for the connection,
+ * backOnline.ts) still owes its parent its turn's report.
  */
 export async function afterRestart(store: Store, resuming: ReadonlySet<string> = new Set()): Promise<void> {
   const threads = await store.threads();
   knowBackgroundChats(threads);
   const at = Date.now();
-  for (const chat of threads.filter((t) => t.owed && !t.archivedAt)) {
+  for (const chat of threads.filter((t) => t.owed && !t.archivedAt && !t.failed?.offline)) {
     if (!resuming.has(chat.id)) await cutOffByQuit(store, chat, at);
     else await store.update(chat.id, (t) => void (t.stopped = { at, by: "quit" }));
   }
@@ -411,8 +418,8 @@ function itemOf(chat: ThreadHead, lastAt: number | null): WorkItem {
   const busy = isBusy(chat.id);
   const ended = busy ? null : (lastAt ?? chat.updatedAt);
   let exitCode: number | null = null;
-  if (!busy) exitCode = replyFailed(chat.id) || chat.stopped ? 1 : 0;
-  return { id: chat.id, kind: "agent", title: chat.title, toolCallId: chat.startCall ?? chat.id, background: !chat.waited, startedAt: chat.createdAt, endedAt: ended, exitCode, stopped: !busy && !!chat.stopped, interrupted: !busy && chat.stopped?.by === "quit" };
+  if (!busy) exitCode = chat.failed || chat.stopped ? 1 : 0;
+  return { id: chat.id, kind: "agent", title: chat.title, toolCallId: chat.startCall ?? chat.id, background: !chat.waited, startedAt: chat.createdAt, endedAt: ended, exitCode, stopped: !busy && !!chat.stopped, interrupted: !busy && (chat.stopped?.by === "quit" || !!chat.failed?.offline) };
 }
 
 /** Each chat's background agents, as its Background tab lists them (AppState.work, beside its commands). */

@@ -19,7 +19,7 @@ const metered = [];
 const data = { store: null };
 fake("data", data);
 fake("ipc", { emit() {} });
-fake("ai", { replyTo: (id) => woken.push(id), isBusy: (id) => replies.has(id), replyFailed: () => false, replyingThreads: () => [...replies.keys()] });
+fake("ai", { replyTo: (id) => woken.push(id), isBusy: (id) => replies.has(id), replyingThreads: () => [...replies.keys()] });
 fake("backgroundChats", { runningSubagents: () => ({}) });
 fake("requests", { pendingRequests: () => [] });
 for (const name of ["backgroundWorktrees", "children"]) fake(name, {});
@@ -88,8 +88,8 @@ test("a message cannot override the user's Stop", async (t) => {
   assert.deepEqual((await saved()).messages[0].fromAgent, fromMain.fromAgent);
 });
 
-test("a direct message, not an automatic report, resumes an interrupted turn", async (t) => {
-  const { id, saved } = await chat(t, { stopped: { at: 1, by: "parent" } });
+for (const [how, extra] of [["an interrupted turn", { stopped: { at: 1, by: "parent" } }], ["one the connection cut off", { failed: { at: 1, why: "", offline: true } }]]) test("a direct message, not an automatic report, resumes " + how, async (t) => {
+  const { id, saved } = await chat(t, extra);
   await report(id, "finished", 1, "[agent report] Finished");
   assert.equal(woken.includes(id), false);
   await deliver(id, "Continue", fromMain);

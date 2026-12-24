@@ -1,10 +1,11 @@
+import { wasCutOff } from "../shared/cutOff";
 import type { AppState, ThreadInfo } from "../shared/types";
 
 /**
  * What a chat's agent is doing, by its tab's icon (ChatTabs) and its row's in the sidebar (TaskRow RowState), a session's
  * row its own chat's: each its own, never merged (the user's call, Dec 22: "just give each one its own state. Because the
  * user is able to see each state in the sidebar individually"). Asking you (a question or an approval its reply waits on, a
- * teammate's request); cut off by a quit; at work (a reply, its background agents, commands or subagents, its bots
+ * teammate's request); cut off, by a quit or by its reply failing; at work (a reply, its background agents, commands or subagents, its bots
  * reviewing its worktree); or new to you (a reply for you ended since it was last shown).
  */
 export type ChatState = "asking" | "interrupted" | "running" | "new";
@@ -29,11 +30,11 @@ const asking = (chat: ThreadInfo, going: Going) => going.requests.some((r) => r.
 const besides = (chat: ThreadInfo, going: Going) =>
   !!going.work[chat.id]?.some((w) => w.background && w.endedAt === null) || (going.subagents[chat.id] ?? 0) > 0 || (chat.worktreePath !== null && going.reviewing.has(chat.worktreePath));
 
-/** A chat's state. `settled`: its session's marked done or canceled, so what a quit cut off is nothing to pick up again. */
+/** A chat's state. `settled`: its session's marked done or canceled, so what was cut off is nothing to pick up again. */
 export function chatState(chat: ThreadInfo, going: Going, settled = false): ChatState | null {
   if (asking(chat, going)) return "asking";
   const replying = going.replying.has(chat.id);
-  if (!settled && !replying && chat.stopped?.by === "quit") return "interrupted";
+  if (!settled && !replying && wasCutOff(chat)) return "interrupted";
   if (replying || besides(chat, going)) return "running";
   return isNew(chat) ? "new" : null;
 }

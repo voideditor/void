@@ -6,7 +6,7 @@ import { WIDGET_SCHEME } from "../shared/widget";
 import { firstRun, registerAccount, registerSetup } from "./account";
 import { afterRestart, agentTurnEnded, backgroundLog, stopBackground } from "./agent/agents";
 import { terminalRan } from "./agent/reports";
-import { liveReply, onReplyEnded, registerAiIpc, replyingThreads } from "./ai";
+import { liveReply, onReplyEnded, registerAiIpc, replyingThreads, type ReplyOutcome } from "./ai";
 import { flushAnalytics, newInstall, registerAnalytics, track } from "./analytics";
 import { appearance, windowBackground } from "./appearance";
 import { forgetBackgroundWorktrees } from "./backgroundWorktrees";
@@ -35,6 +35,7 @@ import { onVerdict, prReviewEnded, prReviewHandlers, startPrReviews } from "./pr
 import { look as lookAtReviewAsks, watchAsks } from "./reviewAsks";
 import { flushReplies, recoverReplies } from "./replyDrafts";
 import { resumableOnQuit, stopRepliesOnQuit } from "./replies";
+import { goOnOnceOnline } from "./backOnline";
 import { rememberCutOff, resumeCutOff, takeCutOff } from "./resumeAfterQuit";
 import { ensureNoProject, projectHandlers, projectWorktreeStatus } from "./projects";
 import * as recurring from "./recurring";
@@ -130,6 +131,18 @@ function quitWithParent(): void {
  */
 const NAME = "Void";
 
+/** A chat's reply ended: said in its row, and what waited for its end goes. */
+function replyEnded(threadId: string, outcome: ReplyOutcome): void {
+  void finished(threadId).then(stateChanged);
+  void prReviewEnded(threadId).catch((err: unknown) => console.error("A PR review failed:", err));
+  // A task's chat may have opened or merged a pull request; its task's chats all done, one merged, it goes on past it (taskLife.ts).
+  void turnEnded(threadId, replyingThreads()).then(stateChanged, () => {});
+  // The agents' reports held for it as it replied, and its own to its parent, if it has one (agent/reports.ts, agent/agents.ts).
+  void agentTurnEnded(threadId, outcome).catch((err: unknown) => console.error("An agent's report failed:", err));
+  // Cut off by a lost connection: it goes on once that's back.
+  if (outcome === "offline") goOnOnceOnline(store);
+}
+
 /** Every call the page makes, by name (shared/types.ts Api). */
 async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>): Promise<Handlers> {
   await recoverReplies(store);
@@ -151,14 +164,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
   const ai = await registerAiIpc(store, changed);
   // Its background agents' chats known, and turns a quit cut off told of (agent/agents.ts), before any reply starts.
   await afterRestart(store, cutOff).catch((err: unknown) => console.error("Agents cut off by the last quit couldn't be told of:", err));
-  onReplyEnded((threadId, outcome) => {
-    void finished(threadId).then(stateChanged);
-    void prReviewEnded(threadId).catch((err: unknown) => console.error("A PR review failed:", err));
-    // A task's chat may have opened or merged a pull request; its task's chats all done, one merged, it goes on past it (taskLife.ts).
-    void turnEnded(threadId, replyingThreads()).then(stateChanged, () => {});
-    // The agents' reports held for it as it replied, and its own to its parent, if it has one (agent/reports.ts, agent/agents.ts).
-    void agentTurnEnded(threadId, outcome).catch((err: unknown) => console.error("An agent's report failed:", err));
-  });
+  onReplyEnded(replyEnded);
   startPrReviews();
   // A project reviewer's verdict: the reviews a Main agent asked may all be in.
   onVerdict(() => void lookAtReviewAsks());
@@ -218,13 +224,15 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
       settingsReady = ready;
       if (ready && pendingBilling) openBillingSettings();
     },
-    // The page has drawn what it first shows (main.tsx): the window shows, and the chats the last quit cut off go on in it.
+    // The page has drawn what it first shows (main.tsx): the window shows, and the chats the last quit cut off go on in it, those
+    // waiting for the connection once it's back.
     windowDrawn: () => {
       const win = appWindow();
       if (win && !hidden && !win.isVisible()) win.show();
       drawn = true;
       if (pendingBilling) openBillingSettings();
       void resumeCutOff(store);
+      goOnOnceOnline(store);
     },
   };
 }

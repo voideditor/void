@@ -1,5 +1,6 @@
 import type { FileUIPart, UIMessage } from "ai";
 import { useMemo } from "react";
+import { cutOffOf, type CutOff } from "../shared/cutOff";
 import { RESUME_WORDS, savedLog, withStopped } from "../shared/messages";
 import { localInput, putBackOf } from "../shared/newChat";
 import type { ThreadInfo } from "../shared/threadInfo";
@@ -27,11 +28,12 @@ function typed(m: Message): boolean {
 
 /**
  * What a reset put back in a chat's input box, by chat: taken out again by its Undo reset, where the box still starts with it;
- * and what it took out of the chat (`previous`, `stopped`), shown back by its Undo reset before the main process has the reset.
+ * and what it took out of the chat (`previous`, and how its last reply was cut off), shown back by its Undo reset before the main
+ * process has the reset.
  */
-const putBack = new Map<string, { text: string; files: FileUIPart[]; previous: Message[]; stopped?: Thread["stopped"] }>();
+const putBack = new Map<string, { text: string; files: FileUIPart[]; previous: Message[] } & CutOff>();
 
-const withoutStop = ({ stopped: _, ...info }: ThreadInfo): ThreadInfo => info;
+const withoutCutOff = ({ stopped: _, failed: _failed, ...info }: ThreadInfo): ThreadInfo => info;
 const withoutReset = ({ reset: _, ...info }: ThreadInfo): ThreadInfo => info;
 
 /**
@@ -47,21 +49,21 @@ const resetShown = (id: string, at: number, taken: ReadonlySet<string>, { undoab
   return {
     ...s,
     stopping: going && !s.stopping.includes(id) ? [...s.stopping, id] : s.stopping,
-    threads: s.threads.map((t) => (t.id === id ? { ...withoutReset(withoutStop(t)), ...(undoable && { reset: { previous: t.reset?.at === at ? t.reset.previous : [], at } }), steering: steers.length > 0 } : t)),
+    threads: s.threads.map((t) => (t.id === id ? { ...withoutReset(withoutCutOff(t)), ...(undoable && { reset: { previous: t.reset?.at === at ? t.reset.previous : [], at } }), steering: steers.length > 0 } : t)),
     messages: { ...s.messages, [id]: { ...rest, messages: rest.messages.slice(0, at), ...(steers.length > 0 && { steers }) } },
   };
 };
 
-/** The page's state as an Undo reset leaves the chat `id`: what its reset took out (`previous`) back, stopped as it was. */
-const undoShown = (id: string, previous: Message[], stopped: Thread["stopped"]) => (s: AppState): AppState => {
+/** The page's state as an Undo reset leaves the chat `id`: what its reset took out (`previous`) back, cut off as it was. */
+const undoShown = (id: string, { previous, ...cutOff }: { previous: Message[] } & CutOff) => (s: AppState): AppState => {
   const held = heldMessages(s, id);
   const info = s.threads.find((t) => t.id === id);
   if (!held || !info?.reset || held.messages.length !== info.reset.at) return s;
   const { reset, ...rest } = info;
-  const back = reset.previous.length > 0 ? reset : { previous, stopped };
+  const back = reset.previous.length > 0 ? reset : { previous, ...cutOff };
   return {
     ...s,
-    threads: s.threads.map((t) => (t.id === id ? { ...rest, ...(back.stopped && { stopped: back.stopped }) } : t)),
+    threads: s.threads.map((t) => (t.id === id ? { ...rest, ...cutOffOf(back) } : t)),
     messages: { ...s.messages, [id]: { ...held, messages: [...held.messages, ...back.previous] } },
   };
 };
@@ -96,7 +98,7 @@ function useResetting(thread: Thread, readOnly: boolean, draft: ReturnType<typeo
     // Going as the page shows it (its stream here, or the app's say), as Stop has it (chat.ts stopReply).
     const going = replyGoing(thread.id) || !!queryClient.getQueryData<AppState>(stateKey)?.replying.includes(thread.id);
     const stopped = thread.stopped ?? (going ? { at: Date.now(), by: "you" as const } : undefined);
-    if (undoable) putBack.set(thread.id, { text, files, previous: asStopped(thread.messages.slice(at)), ...(stopped && { stopped }) });
+    if (undoable) putBack.set(thread.id, { text, files, previous: asStopped(thread.messages.slice(at)), ...cutOffOf({ ...thread, ...(stopped && { stopped }) }) });
     else putBack.delete(thread.id);
     draft.restoreInput(text, files);
     try {
@@ -158,10 +160,10 @@ function useUndoReset(thread: Thread, readOnly: boolean, draft: ReturnType<typeo
     const put = putBack.get(thread.id);
     putBack.delete(thread.id);
     if (put) draft.takeOut(put.text, put.files);
-    const back = thread.reset?.previous.length ? thread.reset : { previous: put?.previous ?? [], stopped: put?.stopped };
+    const back = thread.reset?.previous.length ? thread.reset : { previous: [], ...put };
     showAs({ ...thread, messages: [...thread.messages, ...back.previous] });
     try {
-      await updateState(() => draft.inTurn(() => api.undoReset(thread.id)), undoShown(thread.id, back.previous, back.stopped));
+      await updateState(() => draft.inTurn(() => api.undoReset(thread.id)), undoShown(thread.id, back));
     } catch (err) {
       if (put) putBack.set(thread.id, put);
       if (put) draft.restoreInput(put.text, put.files);

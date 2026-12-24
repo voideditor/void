@@ -112,6 +112,11 @@ export class Providers {
     await writeJson(this.file, { ...(await this.saved()), [target]: { method, settings } });
   }
 
+  /** Looks for a coding agent on this computer again, now, not in its turn; null for a provider that isn't one, or isn't here. */
+  lookAgain(id: string): Promise<unknown> {
+    return this.options.agents.lookAgain(id);
+  }
+
   private async connectAgent(id: string): Promise<void> {
     const agent = AGENTS.find((a) => a.id === id);
     if (!agent) throw new Error("Unknown provider.");

@@ -2,9 +2,10 @@
 // Card): a check that only needs a session open opens it as a link to it does, its Back the board; one of what a session's row
 // does has the row on its person's page.
 
-/** The session `named` (its title, or its chat's ID; none, the first on the board) opened, once the app has it (15 s at most), as a link to it opens it. */
+/** The session `named` (its title, or its chat's ID; none, the first on the board) opened, once the app's loaded and has it (15 s at most), as a link to it opens it. */
 async function openSession(page, named, timeout = 15000) {
   const until = Date.now() + timeout;
+  await page.waitForFunction(() => !!window.api, null, { timeout });
   const shown = (title) => [...document.querySelectorAll(".page-title")].some((bar) => bar.getClientRects().length > 0 && bar.textContent.includes(title));
   for (;;) {
     const title = await page.evaluate(async (asked) => {

@@ -169,8 +169,8 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   /** The page shown is the task titled `title`'s (its title bar's). */
   const taskShown = (title) => page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t, title, { timeout: 10000 });
 
-  // ---- the project's Kanban (the app opens on it), your sessions on your card
-  await page.locator('.kanban .card-session[data-title="Plan the store"]').waitFor({ timeout: 15000 });
+  // ---- the project's Kanban (the app opens on it), your latest sessions on your card
+  await page.locator('.kanban .card-session[data-title="Tidy the readme"]').waitFor({ timeout: 15000 });
   // Use the board's left inset so the click misses every task and group heading.
   const boardMenu = async () => {
     await page.locator(".kanban .kanban-scroll").click({ button: "right", position: { x: 6, y: 16 } });

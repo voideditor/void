@@ -71,6 +71,7 @@ async function exercise(page, release) {
   assert.equal(await page.locator(".person-page .bar-title").textContent(), "Sam Rivera");
   assert.deepEqual(await listed(), mine.slice(0, 50));
   await page.locator(".person-page .kanban-more").click();
+  await page.mouse.move(2, 400); // See more's hover is held, the rows round it taking no pointer, till it moves (holdHover).
   await page.locator('.person-page .task-row[data-title="Mine later 55"]').waitFor();
   assert.deepEqual(await listed(), mine);
   const goBack = async () => {

@@ -638,10 +638,11 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
 
   await page.locator(".messages:not([hidden]) .user-message", { hasText: T.title }).waitFor();
 
-  // ---- back on the board: the task from before tasks could be shared says just you (it isn't shared)
-  await page.locator(".page-title .crumb").click();
-  await page.locator(".kanban").waitFor({ timeout: 5000 });
+  // ---- your page: the task from before tasks could be shared says just you (it isn't shared)
+  await toBoard();
+  await toMyPage();
   check((await sharing(T.title)).justMe, "a task from before sharing was available shows the Just me icon");
+  await toBoard();
 
   // ---- back on the first task: the board panel as it was last left, hidden
   await openSession(page, "Add a footer");

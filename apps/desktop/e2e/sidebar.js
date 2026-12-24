@@ -610,7 +610,7 @@ const savedThreads = () => savedChats(DATA);
     await page.getByRole("menu").waitFor();
     if (title === "Sketch an idea") {
       const looseMenu = await menuEntries();
-      check(same(looseMenu, ["Rename R", "Group G", "Archive A", "Delete… D"]), "a chat in No project offers Rename, Group, Archive and Delete in its menu, as a project board's rows do", looseMenu);
+      check(same(looseMenu, ["Pin to board B", "Rename R", "Group G", "Archive A", "Delete… D"]), "a chat in No project offers Pin, Rename, Group, Archive and Delete in its menu, as a project board's rows do", looseMenu);
     }
     await page.getByRole("menuitem", { name: "Delete…" }).click();
     await alert.getByRole("button", { name: "Delete" }).click();
@@ -862,7 +862,7 @@ const savedThreads = () => savedChats(DATA);
   await page.getByRole("menu").waitFor();
   // No Priority or Status (the user's call, Dec 21): Group under Rename.
   const outlineMenu = await menuEntries();
-  check(same(outlineMenu, ["Rename R", "Group G", "Archive A", "Delete… D"]), "a chat without a worktree or schedule offers Rename, Group, Archive and Delete", outlineMenu);
+  check(same(outlineMenu, ["Pin to board B", "Rename R", "Group G", "Archive A", "Delete… D"]), "a chat without a worktree offers Pin, Rename, Group, Archive and Delete", outlineMenu);
   await away();
   // Its background is its ::before's, 1 in from its top and bottom.
   const rowLook = await outline.evaluate((el) => getComputedStyle(el, "::before").backgroundColor);
@@ -1048,11 +1048,11 @@ const savedThreads = () => savedChats(DATA);
   });
   await dbRow.click({ button: "right" });
   await page.getByRole("menu").waitFor();
-  // After a reply, the read action first (no Priority or Status: the user's call, Dec 21), before the worktree's.
+  // After a reply, the read action right under Pin (no Priority or Status: the user's call, Dec 21), before the worktree's.
   const dbMenu = await menuItems();
   check(
-    /^Mark as (un)?read U$/.test(dbMenu[0] ?? "") && same(dbMenu.slice(1), ["Open in", "Copy worktree name W", "Rename R", "Group G", "Archive A", "Delete… D"]),
-    "a task's menu shows the read action first, before worktree actions",
+    dbMenu[0] === "Pin to board B" && /^Mark as (un)?read U$/.test(dbMenu[1] ?? "") && same(dbMenu.slice(2), ["Open in", "Copy worktree name W", "Rename R", "Group G", "Archive A", "Delete… D"]),
+    "a task's menu shows the read action right under Pin, before worktree actions",
     dbMenu,
   );
   const worktreeLook = await dbRow.evaluate((el) => ({ background: getComputedStyle(el, "::before").backgroundColor, buttons: getComputedStyle(el.querySelector(".row-buttons")).visibility }));
@@ -1118,8 +1118,8 @@ const savedThreads = () => savedChats(DATA);
   await blogRow.click({ button: "right" });
   await page.getByRole("menu").waitFor();
   check(
-    JSON.stringify(await menuItems()) === JSON.stringify(["New session N", "New review bot B", "Rename R", "Project settings S", "Delete project…"]),
-    "a project's menu has New session, New review bot, Rename, Project settings and Delete project…",
+    JSON.stringify(await menuItems()) === JSON.stringify(["New session N", "New bot B", "Rename R", "Project settings S", "Delete project…"]),
+    "a project's menu has New session, New bot, Rename, Project settings and Delete project… (New PR reviewer only on GitHub)",
     await menuItems(),
   );
   await page.getByRole("menuitem", { name: "Delete project…" }).click();

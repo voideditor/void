@@ -1890,10 +1890,11 @@
   overflow-y: auto;
 }
 
-/* A pill's list, as wide as it is rounded up to a whole pixel, so one lined up with its pill's right edge has its entries
-   on whole pixels too. */
+/* A pill's list, or a menu lined up with the right edge of what opens it, as wide as it is rounded up to a whole pixel, so
+   its entries are on whole pixels too. */
 .select-menu,
-.pill-menu {
+.pill-menu,
+:where(.menu[data-align="end"]) {
   width: calc-size(max-content, round(up, size, 1px));
 }
 

@@ -30,6 +30,9 @@ git("init", "-qb", "main");
 git("add", ".");
 git("commit", "-qm", "init");
 git("remote", "add", "origin", "git@github.com:acme/demo.git");
+// What a clone knows of origin: its default branch.
+git("update-ref", "refs/remotes/origin/main", "main");
+git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
 // The checkout's on another branch: a bot's sessions start from the default one all the same.
 git("checkout", "-qb", "elsewhere");
 git("commit", "-q", "--allow-empty", "-m", "Not on main");
@@ -111,7 +114,9 @@ const threads = () => fs.readdirSync(path.join(DATA, "threads")).filter((f) => f
   await page.getByRole("button", { name: "Run now" }).click();
   await page.locator(".conversation .message", { hasText: "Do what your instructions say." }).first().waitFor();
   const [now] = (await runs(id, 1)) ?? [];
-  const from = now?.worktreePath && execFileSync("git", ["log", "-1", "--format=%s"], { cwd: now.worktreePath, encoding: "utf8" }).trim();
+  /** The commit its worktree was made on. */
+  const base = (run) => run?.worktreePath && execFileSync("git", ["log", "-1", "--format=%s"], { cwd: run.worktreePath, encoding: "utf8" }).trim();
+  const from = base(now);
   check(/^\w{3}, \w{3} \d+, \d+:\d{2} [AP]M$/.test(now?.title) && /^morning-summary-/.test(now?.worktreeLabel) && from === "init" && now.visibility === "private", "Run now: a session named when it ran, in a new worktree off the default branch, kept to this computer", { title: now?.title, label: now?.worktreeLabel, from });
   await goBack();
   await page.locator(".bot-page .composer textarea").fill("/system");
@@ -180,7 +185,7 @@ const threads = () => fs.readdirSync(path.join(DATA, "threads")).filter((f) => f
   json("bots", bots().map((b) => ({ ...b, triggers: b.triggers.map((t) => ({ ...t, nextAt: Date.now() - 3 * 7 * 86_400_000 })) })));
   const [due] = (await runs(id, 3)) ?? [];
   const next = bots().find((b) => b.id === id).triggers[0].nextAt;
-  check(due?.messages[0].text === "What's new?" && due.messages[0].app === true && next > Date.now(), "due while the app was closed, it runs once: a session sent its message, by the app", { due: due?.messages[0], next });
+  check(due?.messages[0].text === "What's new?" && due.messages[0].app === true && base(due) === "init" && next > Date.now(), "due while the app was closed, it runs once: a session sent its message, by the app, off the default branch too", { due: due?.messages[0], from: base(due), next });
 
   // ---- renamed and deleted from its card
   await openBoard();

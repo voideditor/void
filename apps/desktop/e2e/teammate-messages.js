@@ -160,7 +160,7 @@ async function checkRemoteMenus(page) {
     await page.keyboard.press("Escape");
     await menu.waitFor({ state: "hidden" });
   };
-  assert.equal(await page.locator(".kanban .card", { has: board }).locator(".card-head .avatar").innerText(), "SR");
+  assert.equal(await page.locator(".kanban .card", { has: page.locator('.task-row[data-title="Review checkout"]') }).locator(".card-head .avatar").innerText(), "SR");
   await check(board, true, ["Pin to board"]);
   await closeMenu();
   await check(board, false, ["Pin to board"]);

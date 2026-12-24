@@ -181,15 +181,10 @@ const byId = (id) => saved().find((t) => t.id === id);
   const placed = await page.evaluate(() => {
     const box = (q) => document.querySelector(q).getBoundingClientRect();
     return {
-      seen: [...document.querySelectorAll(".board-filters .segmented button")].map((b) => b.getAttribute("aria-label")),
-      // Its ⋯ in its title bar, at its right; its filter under it, over its tasks, at the column's right, in their scroll
-      // (it scrolls with them: rows never cut off under it).
+      // Its ⋯ in its title bar, at its right; its sections 8 under its line, no filter over them (each person has a card).
       inTitleBar: document.querySelectorAll(".kanban .board-bar .board-more").length,
-      filterUnder: document.querySelectorAll(".kanban-scroll > .board-filter-bar .board-filters").length,
-      filterRight: Math.round(box(".kanban-tasks").right - box(".board-filters").right),
-      // Its filter 8 under its title bar's line, its tasks 4 under its filter.
-      filterTop: Math.round(box(".board-filters").top - box(".board-bar").bottom),
-      under: Math.round(box(".kanban-tasks").top - box(".board-filter-bar").bottom),
+      filters: document.querySelectorAll(".kanban .segmented").length,
+      under: Math.round(box(".kanban-tasks").top - box(".board-bar").bottom),
       line: getComputedStyle(document.querySelector(".kanban .board-bar")).borderBottomColor,
       // Its ⋯ as far in from the title bar's right as its left (6: the user's call, Dec 17, the lesser of the two).
       right: Math.round(box(".kanban .board-bar").right - box(".board-more").right),
@@ -198,8 +193,8 @@ const byId = (id) => saved().find((t) => t.id === id);
     };
   });
   check(
-    placed.seen.length === 0 && placed.inTitleBar === 1 && placed.filterUnder === 1 && placed.filterRight === 0 && placed.filterTop === 8 && placed.under === 4 && placed.line !== "rgba(0, 0, 0, 0)" && placed.right === 6,
-    "4. The project's ⋯ at its title bar's right, its line under it as every page's; its filter (who made them; none of who sees them) under it at the column's right, scrolled with its tasks, they 4 under",
+    placed.inTitleBar === 1 && placed.filters === 0 && placed.under === 8 && placed.line !== "rgba(0, 0, 0, 0)" && placed.right === 6,
+    "4. The project's ⋯ at its title bar's right, its line under it as every page's, its sections 8 under that, no filter over them",
     placed,
   );
   // Force overflow in the short board, then let it fit again. Neither edge of the rows should shift.
@@ -236,7 +231,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.locator(".app.incognito").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
   const after = (await style(".kanban", "backgroundColor")).backgroundColor;
   const group = await row("Tidy the footer").evaluate((r) => r.closest(".kanban-group").dataset.group);
-  check(!!tidy?.worktreePath && tidy.visibility === "private" && !tidy.unassigned && group === "sessions" && after === plain.page, "7. Enter starts a private task in Sessions, then turns Just me off", { visibility: tidy?.visibility, group, after });
+  check(!!tidy?.worktreePath && tidy.visibility === "private" && !tidy.unassigned && group === "people" && after === plain.page, "7. Enter starts a private task on your card, then turns Just me off", { visibility: tidy?.visibility, group, after });
   check(
     (await row("Tidy the footer").locator('.task-person > .task-share-icon[aria-label="Just me"] svg.lucide-user').count()) === 1 &&
       (await row("Build the checkout page").evaluate((r) => r.getAttribute("aria-description") === "Shared with team" && !r.querySelector(".task-share-icon"))),

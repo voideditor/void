@@ -726,12 +726,12 @@ svg {
   visibility: hidden;
 }
 
-/* The hover buttons sit on the row's own background. Only project rows let them cover the name. */
+/* The hover buttons sit on the row's own background, in the same states (ui.css). Only project rows let them cover the name. */
 .sidebar .row {
   --row-tint: transparent;
 }
 
-.sidebar .row:where(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])) {
+.sidebar .row:where(:hover:not(:has(.row-expand:hover)), [data-state="open"], :has(.row-button[aria-expanded="true"])) {
   --row-tint: var(--hover);
 }
 

@@ -35,6 +35,8 @@ export interface HarnessStatus {
   /** Where the upstream harness lives (if external). */
   source: "builtin" | "bundled" | "installed" | "missing";
   location?: string;
+  /** Missing runtime tool required before installing (checked pre-flight before cloning). */
+  missingPrereq?: "uv";
 }
 
 export const HARNESS_CATEGORIES: readonly { id: HarnessCategory; label: string }[] = [

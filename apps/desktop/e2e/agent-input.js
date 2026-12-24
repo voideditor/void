@@ -30,9 +30,7 @@ const ctx = {
   cwd: "/tmp/project",
   worktreeLabel: "main",
   requestTarget: { threadId: "main" },
-  main: true,
   lead: { repo: "/tmp/project", task: "/tmp/project", projectId: "project", model: "model" },
-  branch: false,
   background: null,
   parent: null,
   review: null,
@@ -228,9 +226,9 @@ test("only successful question answers and known skips replace tool lines", () =
 });
 
 test("one prompt, the same messaging tools, and role limits enforced by tool availability", () => {
-  const child = { ...ctx, main: false, lead: null, parent: "parent" };
+  const child = { ...ctx, lead: null, parent: "parent" };
   const backgrounds = [false, true].map((readOnly) => ({ ...child, background: { readOnly, branch: null } }));
-  for (const context of [ctx, { ...child, branch: true }, ...backgrounds]) {
+  for (const context of [ctx, child, ...backgrounds]) {
     const tools = createTools(context, {});
     assert.equal(systemPrompt(context), systemPrompt(ctx));
     assert.doesNotMatch(systemPrompt(context), /wrap_up|message_parent|you lead it|by default, not to you/);
@@ -243,8 +241,9 @@ test("one prompt, the same messaging tools, and role limits enforced by tool ava
     assert.equal(!!tools.start_agent, !!context.lead);
     // It's told of start_agent, for work that deserves a session, only where it has it.
     if (tools.start_background_agent) assert.equal(tools.start_background_agent.description.includes("start_agent"), !!context.lead);
-    // A new session is its session's own chat's (Main) alone to propose (the user's call, Dec 23).
-    assert.equal(!!tools.propose_session, context.main);
+    // Any chat but a background agent proposes a new session, a session's own and an agent alike (the user's call, Dec 24:
+    // "nothing special about swarm manager except for the fact that it owns agents").
+    assert.equal(!!tools.propose_session, !context.background);
     for (const name of ["propose_session_move", "start_background_agent", "interrupt_agent", "kill_agent", "ask_user_options"]) assert.equal(!!tools[name], !context.background);
     if (context.background?.readOnly) assert.equal(tools.message_chat, undefined);
   }
@@ -284,16 +283,23 @@ test("list_agents gives the full background answer without progress or a recap",
 
 const user = (typed, files = []) => userMessage({ id: randomUUID(), typed, files, createdAt: 1 });
 
-test("old subtask tabs reopen as agents with their conversation intact", async (t) => {
+test("old subtask and agent tabs reopen as agents, by whom they report to, with their conversation intact", async (t) => {
   const dir = await mkdtemp(path.join(tmpdir(), "void-agent-input-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const store = new Store(dir);
   await mkdir(path.join(dir, "threads"));
-  const agent = { id: randomUUID(), projectId: "repo", worktreePath: "/task", role: "subtask", messages: [user("Review")] };
-  await writeFile(path.join(dir, "threads", agent.id + ".json"), JSON.stringify(agent));
-  const restored = await store.need(agent.id);
-  assert.equal(restored.role, "agent");
-  assert.deepEqual(restored.messages, agent.messages);
+  // A subtask (before agents), then an agent of Dec 22-24's (its session's own chat its `taskId`), then one that reported to
+  // another agent: none has a role of its own now (shared/sessions.ts: an agent's link makes it one).
+  const task = randomUUID();
+  const subtask = { id: randomUUID(), projectId: "repo", worktreePath: "/task", role: "subtask", messages: [user("Review")] };
+  const tab = { id: randomUUID(), projectId: "repo", worktreePath: "/tab", role: "agent", taskId: task, messages: [user("Test")] };
+  const nested = { id: randomUUID(), projectId: "repo", worktreePath: "/nested", role: "agent", taskId: task, parentId: tab.id, messages: [] };
+  for (const chat of [subtask, tab, nested]) await writeFile(path.join(dir, "threads", chat.id + ".json"), JSON.stringify(chat));
+  const [a, b, c] = await Promise.all([subtask, tab, nested].map((chat) => store.need(chat.id)));
+  assert.deepEqual([a.role, b.role, c.role], [undefined, undefined, undefined]);
+  assert.deepEqual([a.parentId, b.parentId, c.parentId], [undefined, task, tab.id]);
+  assert.equal("taskId" in b, false);
+  assert.deepEqual(a.messages, subtask.messages);
 });
 
 test("the model sees chat input as typed, including literal bracketed text", () => {
@@ -495,7 +501,7 @@ test("chats and helpers get worktree context without a built-in Git workflow", a
   const retired = ["user_git_permissions", "user_git_preferences", "propose_commit", "propose_push", "propose_create_pr", "propose_merge_pr", "set_task_status"];
   const workflow = /\b(commit|commits|push|pushes|merge|merged|PRs?|pull requests?|gh pr)\b|preferred base|run_reviewers|list_reviewers|passing checks|Co-Authored-By|Made with \[Void\]/i;
   const others = [
-    {}, { branch: true }, { cwd: null },
+    {}, { cwd: null },
     { background: { readOnly: false, branch: null } },
     { background: { readOnly: false, branch: "child" } },
     { background: { readOnly: true, branch: null } },

@@ -57,7 +57,7 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
   a diff, coloring its code) is done in a worker (`diff/worker.ts`), the page going on meanwhile. What isn't ready fills in
   without moving anything: a line's code shows plain, then in its colors. The page never waits on another process (but, still,
   for a chat's messages, where it's shown without having been pointed at: `readChatNow`), or draws in one frame what can't be
-  told to be small. `e2e/freeze.js` fails past 50 ms on a turn of 549 files; and the app notes its
+  told to be small. `e2e/freeze.js` fails past 100 ms on a turn of 549 files; and the app notes its
   own freezes, 200 ms or more, in `freezes.jsonl` in its data folder, with what ran (`main/freezes.ts`): kept on the
   computer, never what's in a chat or a file.
 - **As it was left.** A tab, a part of one (a pull request's Conversation or Files changed, an open file, a list under a

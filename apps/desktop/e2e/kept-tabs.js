@@ -237,8 +237,6 @@ async function run(page, app) {
   const shown = await halves();
   check(switchAway.ok && switchAway.changed && switchAway.settled && same(shown, ["files", "pr"]), "a late CI answer never takes over either half", { shown, frames: describe(switchAway) });
   await back("CI when chosen again", sideTab("CI"), halves, ["files", "ci"]);
-  await below("Changes");
-  check((await changesPlace())?.top === changesWas.top, "Changes dragged to the bottom half: scrolled as it was", await changesPlace());
 
   // ⌘W closes the tab where the user is (The side column), in whichever half: one below opened by its link in the chat; one
   // dragged there.
@@ -254,6 +252,7 @@ async function run(page, app) {
   const linked = await closeTab("PR 12");
   check(same(linked, { low: ["Background", "CI"], halves: ["files", "ci"] }), "a tab in the bottom half opened from the chat: ⌘W closes it, not the top half's", linked);
   await below("Changes");
+  check((await changesPlace())?.top === changesWas.top, "Changes dragged to the bottom half: scrolled as it was", await changesPlace());
   const moved = await closeTab("Changes");
   check(same(moved, { low: ["Background", "CI"], halves: ["files", "ci"] }), "a tab dragged to the bottom half: ⌘W closes it, not the top half's", moved);
 

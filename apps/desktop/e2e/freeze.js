@@ -17,8 +17,11 @@ const { installTimer, calibration } = require("./lib/timing");
 const { watch, sleep } = require("./lib/load");
 const { profiler, pageMapped } = require("./lib/profile");
 
-/** The longest the page may be held by what's done with changes, in ms, on the Mac the limits are for: a frame late or two, never felt. */
-const HELD = 50;
+/**
+ * The longest the page may be held by what's done with changes, in ms, on the Mac the limits are for: past it, a click's felt to
+ * wait. It's 45 at most as a rule, and up to 77 on a busy runner (garbage collection, the profiler); the freezes it's for were 600.
+ */
+const HELD = 100;
 /** calibration()'s time on that Mac (speed.js's REFERENCE). */
 const REFERENCE = 23;
 

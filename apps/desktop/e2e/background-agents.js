@@ -224,7 +224,7 @@ const firstLine = (m) => m.text.split("\n")[0];
   // ---- a task's agent that ends its turn with a background agent at work isn't done: its report comes once that one's has
   count = reports().length;
   await send(tool("start_agent", { title: "Branch one", prompt: background("Branch helper", LONG) }));
-  const agent = await until(() => threads().find((t) => t.role === "agent" && t.title === "Branch one"), "the agent's chat");
+  const agent = await until(() => threads().find((t) => (!!t.parentId && !t.role) && t.title === "Branch one"), "the agent's chat");
   await until(async () => saved(agent.id).messages.at(-1)?.role === "assistant" && !(await replying(agent.id)), "the agent's first turn");
   const helping = (await state()).subagents[agent.id] ?? 0;
   await sleep(1000);

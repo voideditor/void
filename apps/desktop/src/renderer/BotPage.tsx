@@ -3,6 +3,7 @@ import { Tabs } from "radix-ui";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { asTyped } from "../shared/instructions";
+import { isSessionRoot } from "../shared/sessions";
 import type { RepoReviewer, Review, ReviewRun, ThreadInfo } from "../shared/types";
 import { api } from "./api";
 import { BotModel, BotTiming } from "./BotModel";
@@ -263,7 +264,7 @@ function BotTabs({ tab, onPick }: { tab: BotTab; onPick: (tab: BotTab) => void }
 function runsOf(reviewRuns: ReviewRun[], threads: ThreadInfo[], botId: string) {
   const chats = new Map<string, ThreadInfo | undefined>();
   const chatOf = (task: string) => {
-    if (!chats.has(task)) chats.set(task, chatsIn(threads, task).find((t) => !t.role && !t.taskId));
+    if (!chats.has(task)) chats.set(task, chatsIn(threads, task).find(isSessionRoot));
     return chats.get(task);
   };
   return reviewRuns

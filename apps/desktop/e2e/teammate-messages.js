@@ -64,7 +64,7 @@ function setup(cloud, who) {
     return;
   }
   write("threads/" + task, { ...common, id: task, visibility: "shared", title: "Review checkout", createdAt: at, messages: messages("Review checkout") });
-  write("threads/" + agent, { ...common, id: agent, taskId: task, title: "Review totals", createdAt: at + 1, messages: messages("Review totals") });
+  write("threads/" + agent, { ...common, id: agent, parentId: task, title: "Review totals", createdAt: at + 1, messages: messages("Review totals") });
   const restored = uuid();
   write("threads/" + restored, { ...common, id: restored, deviceId: uuid(), visibility: "shared", title: "Receipt layout", createdAt: at, messages: [] });
 }

@@ -1,6 +1,6 @@
 import type { RemoteTask } from "../shared/teams";
 import type { AppState } from "../shared/types";
-import { taskRootOf } from "./shell";
+import { chainOf, taskRootOf } from "./shell";
 import { sideChatsOf } from "./sideTabs";
 
 /** A chat, and the chat whose page shows it: a side chat's, the chat it's beside; any other's, its own. */
@@ -17,17 +17,15 @@ export function taskOf(state: AppState, chatId: string): string | null {
 }
 
 /**
- * Where a chat is, whole, as a link to it from another task says on hover (docs/design.md, Link): its project › its task
- * (the title bar's crumbs) › one of the task's tabs by its name (its chat's title); a side chat, the chat it's beside's › its
- * own tab (Side Chat 1…). Null for a chat this computer doesn't have.
+ * Where a chat is, whole, as a link to it from another task says on hover (docs/design.md, Link): its project › its session ›
+ * the chats down to it, each by its name (its chat's title: the title bar's crumbs, then its tab's); a side chat, the chat
+ * it's beside's › its own tab (Side Chat 1…). Null for a chat this computer doesn't have.
  */
 export function crumbsOf(state: AppState, chatId: string): string[] | null {
   const { chat, page } = pageOf(state, chatId);
   if (!chat || !page) return null;
-  const root = taskRootOf(state, page);
   const project = state.projects.find((p) => p.id === page.projectId)?.name;
-  const crumbs = project ? [project, root.title] : [root.title];
-  if (root.id !== page.id) crumbs.push(page.title);
+  const crumbs = [...(project ? [project] : []), ...chainOf(state, page).map((t) => t.title), page.title];
   if (page === chat) return crumbs;
   const side = sideChatsOf(state.threads, page.id).indexOf(chat.id);
   return [...crumbs, side < 0 ? chat.title : `Side Chat ${side + 1}`];

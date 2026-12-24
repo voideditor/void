@@ -401,8 +401,9 @@ const reviewers = () => {
   const tabLines = await page.locator(".main-tab-item").evaluateAll((tabs) =>
     tabs.map((t) => [t instanceof HTMLElement ? t.dataset.place : null, t.querySelector(".main-tab-lines .added")?.textContent ?? null, t.querySelector(".main-tab-lines .removed")?.textContent ?? null]),
   );
-  // The counts sit 8px after the label, then the tab's state at its end, 10px from the tab edge (the user's call, Dec 24: "the
-  // status indicator dot should go on right side of tabs").
+  // The counts sit 8px after the label, then the tab's state's slot at its end, 2 after them: the ×'s room (18), 4 from the tab
+  // edge, blank or its dot (the user's calls, Dec 24: "the status indicator dot should go on right side of tabs"; "tab dot/x
+  // button should be same size, so we have placeholder for status dot/xbutton").
   const sideBySide = await page.locator(".main-tab-item .main-tab-lines").evaluateAll((all) =>
     all.every((lines) => {
       const said = [...lines.children].map((el) => ({ text: el.textContent, top: el.getBoundingClientRect().top }));
@@ -411,19 +412,19 @@ const reviewers = () => {
       const style = getComputedStyle(lines);
       const end = lines.querySelector(".removed").getBoundingClientRect().right;
       return style.fontSize === "11px" && style.transform === "none" && said.every((s) => Math.abs(s.top - said[0].top) < 1) &&
-        Math.abs(box.left - words.right - 8) <= 1 && Math.abs(mark.left - end) <= 1 && Math.abs(edge.right - mark.right - 10) <= 1;
+        Math.abs(box.left - words.right - 8) <= 1 && Math.abs(mark.left - end - 2) <= 1 && Math.abs(mark.width - 18) <= 0.5 && Math.abs(edge.right - mark.right - 4) <= 1;
     }),
   );
   const restWidth = (await agentTab.boundingBox()).width;
   await agentTab.hover();
-  // Pointed at, its × over its state, which makes way for it; its counts as they were, clear of it.
+  // Pointed at, its × over its state's slot, exactly, which makes way for it; its counts as they were, clear of it.
   const hovered = await until(() => agentTab.evaluate((t) => {
     const lines = t.querySelector(".main-tab-lines");
     const close = t.querySelector(".main-tab-close");
     const mark = t.querySelector(".tab-mark");
     const [x, counts, dot] = [close.getBoundingClientRect(), lines.getBoundingClientRect(), mark.getBoundingClientRect()];
     return getComputedStyle(close).opacity === "1" && getComputedStyle(mark).visibility === "hidden" && !getComputedStyle(lines).maskImage.includes("gradient") &&
-      x.left < dot.right && dot.right <= x.right && counts.right <= x.left;
+      Math.abs(x.left - dot.left) <= 0.5 && Math.abs(x.right - dot.right) <= 0.5 && counts.right <= x.left;
   }), 2000);
   const hoverWidth = (await agentTab.boundingBox()).width;
   await page.mouse.move(0, 0);

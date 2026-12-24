@@ -103,7 +103,7 @@ const threads = () => savedChats(DATA);
   // ---- a new agent begins with the prompt its parent sent
   await page.fill(".thread-composer textarea", '/tool start_agent {"title":"Draft the intro","prompt":"Draft the intro."}');
   await page.press(".thread-composer textarea", "Enter");
-  const agent = await until(() => threads().find((t) => t.role === "agent" && t.title === "Draft the intro" && t.messages.length));
+  const agent = await until(() => threads().find((t) => (!!t.parentId && !t.role) && t.title === "Draft the intro" && t.messages.length));
   check(agent?.messages[0].text === "Draft the intro." && !("mode" in agent), "start_agent saves its prompt verbatim", agent);
 
   check(logs.length === 0, "no errors or warnings in the console", logs);

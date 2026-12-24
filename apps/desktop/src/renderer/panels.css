@@ -539,23 +539,23 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
 }
 
 /*
- * A chat tab's state (MainTabs: its dot; interrupted, the triangle), at its end, after its words and lines: its room the 6
- * before it and its icon, there at once as one comes and gone as it goes, as the icon is (IconIn; docs/design.md, State icon).
+ * A chat tab's state (MainTabs: its dot; interrupted, the triangle), at its end, after its words and lines: the ×'s room, kept
+ * with or without one (the user's call, Dec 24: "tab dot/x button should be same size, so we have placeholder for status
+ * dot/xbutton, but never replace what should be "blank" with "darkish dot""), its icon in its middle as the × is in its own,
+ * which takes its place as the tab's pointed at; 2 after its words, 4 from the tab's end (the ×'s: .main-tab-end). So a tab
+ * never changes width as its state comes and goes, and its words are never under its ×.
  */
 .tab-mark {
   display: grid;
   flex: none;
-  place-items: center end;
-  width: 0;
-  overflow: hidden;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-left: 2px;
 }
 
-.tab-mark:has(> :is(.activity-dot, .status-none)) {
-  width: calc(var(--dot) + 6px);
-}
-
-.tab-mark:has(> .interrupted-icon) {
-  width: calc(14px + 6px);
+.main-tab:has(> .tab-mark) {
+  padding-right: 4px;
 }
 
 .reviewer-icon[data-verdict="passed"] {

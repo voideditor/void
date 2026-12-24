@@ -622,7 +622,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   // Agent 2 made by now (its branch, then its chat saved: threads.ts's saveAgent) and the page has it so (its tab's its
   // branch's), as one is long before it's closed: its × archives it at once, not after its making.
   // Named New session (main/chatNames.ts NEW_TAB) till its first message names it.
-  const second = await until(() => saved().find((t) => t.role === "agent" && t.title === "New session"), 15000);
+  const second = await until(() => saved().find((t) => (!!t.parentId && !t.role) && t.title === "New session"), 15000);
   await until(async () => (await page.locator(`.main-tab-item[data-place="Agent 2"] .main-tab`).getAttribute("data-view").catch(() => null)) === `agent:${second?.worktreePath}`, 5000);
   await page.locator('.main-header .main-tab-item[data-place="Agent 2"] .main-tab-close').click();
   await page.locator(".alert").getByRole("button", { name: "Archive" }).click();

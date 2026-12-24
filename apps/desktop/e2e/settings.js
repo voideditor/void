@@ -106,7 +106,7 @@ const notes = "aaaaaaaa-0000-4000-8000-000000000009";
 const helper = "aaaaaaaa-0000-4000-8000-000000000010";
 const helperTree = worktree(SHOP, "helper", path.join(DATA, "background-worktrees", helper));
 thread(checkout, "Improve checkout", "p-shop", SHOP_WT[1], "checkout", []);
-thread("aaaaaaaa-0000-4000-8000-000000000008", "Find a product", "p-shop", SHOP_WT[2], "search", [], { role: "agent", taskId: checkout, parentId: checkout });
+thread("aaaaaaaa-0000-4000-8000-000000000008", "Find a product", "p-shop", SHOP_WT[2], "search", [], { parentId: checkout });
 thread(notes, "Checkout notes", "p-shop", SHOP_WT[1], "checkout", [], { role: "side", sideOf: checkout, archivedAt: at + 2 });
 thread(helper, "Checkout helper", "p-shop", helperTree, "helper", [], { role: "background", parentId: notes, archivedAt: at + 1 });
 // The blog's drafts worktree's chat: a task on the blog's Kanban, whose menu archives the worktree.

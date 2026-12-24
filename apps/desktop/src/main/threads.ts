@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { changedSettings, kindOf, newSettings, putSettings, type SettingsChange } from "../shared/chatSettings";
 import { boardGroupOf, moveTo } from "../shared/kanban";
 import { chatTitle, givenOf, namesOf, userMessage } from "../shared/newChat";
-import { lookup, sessionAt, sessionIdOf } from "../shared/sessions";
+import { isAgent, lookup, sessionAt, sessionIdOf, subtreeOf } from "../shared/sessions";
 import { ownsSession, isAside, NO_PROJECT, type CreateThreadInput, type Message, type Recurring, type Thread, type Worktree } from "../shared/types";
 import { branchOf } from "./agent/agentTools";
 import { incomingSaved } from "./agent/incoming";
@@ -72,7 +72,7 @@ async function saveChat(id: string, input: CreateThreadInput, automatic: boolean
     id,
     projectId,
     ...placeOf(worktree),
-    ...(joins && { taskId: joins }),
+    ...(joins && { parentId: joins }),
     title: names.title,
     createdAt: now,
     updatedAt: now,
@@ -156,7 +156,7 @@ async function send(args: Parameters<Handlers["sendMessage"]>, steer: boolean) {
       delete thread.reset;
       thread.updatedAt = Date.now();
       // A new tab's first message names it, as a session's does: its first line at once, the model's name after (nameTab).
-      const named = thread.role === "agent" && thread.title === NEW_TAB && text.trim() !== "";
+      const named = isAgent(thread) && thread.title === NEW_TAB && text.trim() !== "";
       if (named) thread.title = chatTitle("", text);
       const message = userMessage({ ...source, typed: text, files, createdAt: thread.updatedAt });
       thread.messages.push(message);
@@ -186,9 +186,9 @@ const makingAgents = oneAtATime();
 type Place = Pick<Thread, "worktreePath" | "worktreeLabel">;
 
 /**
- * Where a session's new tab works: on a branch of its own off where its own chat works, as it is then (branchOf), so no two
- * tabs share a worktree; in a repository with no commit to branch from yet, or a folder that isn't a repository's, where its
- * own chat works. Whose tab it is is its link (`taskId`), wherever it works.
+ * Where a new agent works: on a branch of its own off where the chat it's under works, as it is then (branchOf), so no two
+ * tabs share a worktree; in a repository with no commit to branch from yet, or a folder that isn't a repository's, where that
+ * chat works. Whose tab it is is its link (`parentId`), wherever it works.
  */
 async function agentPlace(projectId: string | null, task: { worktreePath: string; worktreeLabel: string }, title: string): Promise<Place> {
   const repo = (await liveProject(projectId))?.path;
@@ -197,28 +197,31 @@ async function agentPlace(projectId: string | null, task: { worktreePath: string
 }
 
 /**
- * A session's new tab saved, as `id`, by any chat of the session's (`session`): a plain chat with the latest settings a task's
- * chats start with, named `title` (New session till its first message names it: nameTab), linked to the session's own chat
- * (`taskId`), on a branch of its own named after it (agentPlace); a session with no worktree yet's, in none till it has one
- * (startThread).
+ * A new agent saved, as `id`, under `under` (the + of the tab bar it's on: that bar's own chat's, a session's own or an agent
+ * alike; a side chat's, its session's): a plain chat with the latest settings a task's chats start with, named `title` (New
+ * session till its first message names it: nameTab), reporting to it (`parentId`), on a branch of its own named after it
+ * (agentPlace); under one with no worktree yet (a backlog one's), in none till it has one (startThread).
  */
-export function saveAgent(id: string, session: string, title = NEW_TAB): Promise<void> {
+export function saveAgent(id: string, under: string, title = NEW_TAB): Promise<void> {
   return makingAgents(async () => {
     const threads = await store.threads();
     const byId = lookup(threads);
-    const asked = byId(session);
-    const manager = asked && byId(sessionIdOf(asked, byId));
-    if (!manager || manager.archivedAt) throw new Error("Session not found.");
-    const { projectId, worktreePath, worktreeLabel } = manager;
+    const asked = byId(under);
+    const over = asked && (isAside(asked) ? byId(sessionIdOf(asked, byId)) : asked);
+    if (!over || over.archivedAt) throw new Error("Session not found.");
+    const { projectId, worktreePath, worktreeLabel } = over;
     const now = Date.now();
     const place = worktreePath === null ? { worktreePath, worktreeLabel } : await agentPlace(projectId, { worktreePath, worktreeLabel }, title);
-    const thread: Thread = { id, projectId, ...place, title, createdAt: now, updatedAt: now, ...newSettings(await aiSettings(), "main"), role: "agent", parentId: manager.id, taskId: manager.id, ...(await origin(manager)), messages: [] };
+    const thread: Thread = { id, projectId, ...place, title, createdAt: now, updatedAt: now, ...newSettings(await aiSettings(), "main"), parentId: over.id, ...(await origin(over)), messages: [] };
     await store.saveThread(thread);
   });
 }
 
-/** A session's tabs made while it had no worktree (a backlog one's): linked to its own chat, working in none. */
-const tabsWaiting = async (threadId: string) => (await store.threads()).filter((t) => t.taskId === threadId && t.worktreePath === null);
+/** The agents under a chat (any depth) made while it had no worktree (a backlog one's): working in none. */
+const tabsWaiting = async (threadId: string) => {
+  const threads = await store.threads();
+  return subtreeOf(threads, threadId).filter((t) => t.worktreePath === null);
+};
 
 /** Side chats made one at a time, each numbered after those before it. */
 const makingSideChats = oneAtATime();
@@ -284,11 +287,10 @@ export const threadHandlers = {
     return { ...(creator && { creator }), ...(deviceId && { deviceId }) };
   },
   startThread: (threadId) => start(threadId),
-  // A task's +, any task's: a plain chat beside its own, with the latest settings, on a branch of its own (the page shows it at once),
-  // linked to the session's own chat, by any chat of its.
-  createAgent: async (session, given) => {
+  // A tab bar's +, any chat's: a plain chat under it, with the latest settings, on a branch of its own (the page shows it at once).
+  createAgent: async (under, given) => {
     const id = newId(given);
-    const saving = saveAgent(id, session);
+    const saving = saveAgent(id, under);
     // Till it's saved, what's asked of it waits: the page shows it at once, and may ask.
     store.makes(id, saving);
     await saving;

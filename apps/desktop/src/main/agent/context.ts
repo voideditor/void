@@ -56,10 +56,7 @@ export interface TeamPrompt {
 
 /** Roles constrain tools, not the shared system prompt. */
 export interface Capabilities {
-  /** It's its session's own chat (Main), in a repository or not: who proposes new sessions (agent/sessions.ts). */
-  main: boolean;
   lead: TaskLead | null;
-  branch: boolean;
   background: { readOnly: boolean } | null;
 }
 
@@ -91,8 +88,8 @@ export interface ToolContext extends PromptContext, Capabilities {
 export type ModelChoice = { id: string; label: string };
 
 /**
- * The session a main agent leads (its own chat: lead.ts): where it works (`task`), in its project's repository, and the model
- * its tabs' chats get; each tab it starts works on a branch of its own off `task`, linked to it by its `taskId`.
+ * The agents a chat leads (lead.ts: a session's own chat or an agent alike), where it works (`task`), in its project's
+ * repository, and the model the agents it starts get; each works on a branch of its own off `task`, under it (`parentId`).
  */
 export interface TaskLead {
   repo: string;

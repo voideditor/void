@@ -1,5 +1,5 @@
 import { tintOf, type Label, type LabelIcon } from "../../shared/labels";
-import { lookup, sessionIdOf } from "../../shared/sessions";
+import { lookup, upOf } from "../../shared/sessions";
 import type { ThreadHead } from "../../shared/types";
 import type { Store } from "../store";
 
@@ -22,20 +22,28 @@ export const groupWords = (label: Label): string => (label.name ? `${label.name}
 const named = (labels: readonly Label[], id: string | undefined): Label | null => (id === undefined ? null : (labels.find((l) => l.id === id) ?? null));
 
 /**
- * Each chat's session's group, or null (none, or one since deleted): its session's own chat's (its row's), by its link
- * (shared/sessions.ts: a tab's session's, a side chat's chat's, a background agent's parent's). The chats looked up by id
- * once, for every chat asked of.
+ * Each chat's group, or null (none, or one since deleted): its own tag (every chat's row has one: the user's call, Dec 24, "all
+ * agent should get a tag to their immediate left of the text just like at root level"), else the nearest one over it, up its
+ * links (shared/sessions.ts: an agent's, the chats it reports to; a side chat's, its chat's). The chats looked up by id once,
+ * for every chat asked of.
  */
 export function taskLabels(threads: readonly ThreadHead[], labels: readonly Label[]): (thread: ThreadHead) => Label | null {
   const byId = lookup(threads);
-  return (thread) => named(labels, byId(sessionIdOf(thread, byId))?.labelId ?? thread.labelId);
+  return (thread) => {
+    const seen = new Set<string>();
+    for (let at: ThreadHead | undefined = thread; at && !seen.has(at.id); at = byId(upOf(at) ?? "")) {
+      seen.add(at.id);
+      if (at.labelId !== undefined) return named(labels, at.labelId);
+    }
+    return null;
+  };
 }
 
-/** A chat's session's group, for its system prompt: read only as far as it takes (a session's own chat's is its own). */
+/** A chat's group, for its system prompt: read only as far as it takes (one with its own tag, or under none, its own). */
 export async function groupOf(store: Store, thread: ThreadHead): Promise<Label | null> {
   const labels = await store.labels();
   if (labels.length === 0) return null;
-  if (!thread.role && !thread.taskId) return named(labels, thread.labelId);
+  if (thread.labelId !== undefined || !upOf(thread)) return named(labels, thread.labelId);
   return taskLabels(await store.threads(), labels)(thread);
 }
 

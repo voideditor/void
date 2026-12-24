@@ -238,19 +238,20 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
     { session, agent, other, backToAgent, forward, nothingAhead, twice, toBoard },
   );
 
-  // ---- right after a Mac's window buttons (they end 76 in), level with the title bar's words; in full screen, which has none, as
-  // far in as the sidebar's rows
+  // ---- at the sidebar's top bar's right end (the user's call, Dec 24: "back and forward buttons should go on rhs of top
+  // leftsidebar bar"), 8 in from its edge as its rows are, level with the title bar's words; in full screen too, where it stays
   const place = () => page.evaluate(() => {
-    const [back, title] = [".title-nav button", ".page-title .bar-title"].map((s) => document.querySelector(s).getBoundingClientRect());
-    return { left: back.left, level: Math.abs(back.top + back.height / 2 - (title.top + title.height / 2)) <= 1 };
+    const [bar, back, forward, title] = [".sidebar > .titlebar", ".title-nav [aria-label=\"Back\"]", ".title-nav [aria-label=\"Forward\"]", ".page-title .bar-title"].map((s) => document.querySelector(s).getBoundingClientRect());
+    return { fromEnd: Math.round(bar.right - forward.right), apart: Math.round(forward.left - back.right), level: Math.abs(back.top + back.height / 2 - (title.top + title.height / 2)) <= 1 };
   });
   const fullScreen = (on) => app.evaluate(({ BrowserWindow }, on) => BrowserWindow.getAllWindows()[0].webContents.send("window:full-screen", on), on);
   const places = [];
-  for (const [on, left] of [[false, 84], [true, 8], [false, 84]]) {
+  for (const on of [false, true, false]) {
     await fullScreen(on);
-    places.push(await until(async () => ((await place()).left === left ? place() : null), 3000));
+    await sleep(100);
+    places.push(await place());
   }
-  check(places.every((at) => at?.level), "Back is right after the window's buttons, level with the title; in full screen, as far in as the sidebar's rows, then back", places);
+  check(places.every((at) => at.level && at.fromEnd === 8 && at.apart === 2), "Back and Forward at the sidebar's top bar's right end, 8 in, 2 apart, level with the title; in full screen and out, the same", places);
 
   // Remove the bot externally so the run stays open. Back should skip the missing bot and return to the board.
   await openBoard();

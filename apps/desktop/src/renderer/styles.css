@@ -228,19 +228,16 @@ svg {
 }
 
 /*
- * The sidebar's, as tall on every platform, has Back and Forward (PageNav), level with the title bar's words beside it: 8
- * after a Mac's window buttons, which end 76 in (main.ts: 16 in, each 14 wide, 9 apart); with none (another platform, full
- * screen), as far in as the rows under it.
+ * The sidebar's, as tall on every platform, has Back and Forward (PageNav) at its right end, level with the title bar's words
+ * beside it (the user's call, Dec 24: "back and forward buttons should go on rhs of top leftsidebar bar"), as far in from its
+ * edge as the rows under it are; a Mac's window buttons at its left.
  */
 .sidebar > .titlebar {
   display: flex;
   align-items: flex-start;
+  justify-content: flex-end;
   height: 48px;
   padding: calc(1px + (var(--title-bar) - var(--control-md)) / 2) 8px 0;
-}
-
-[data-platform="darwin"]:not([data-full-screen]) .sidebar > .titlebar {
-  padding-left: 84px;
 }
 
 .title-nav {
@@ -444,11 +441,12 @@ svg {
 }
 
 /*
- * A session's tabs under its row in the sidebar (Sidebar.tsx SubItem), a level in: their marks where its title starts (its
- * mark's 14 and its gap's 8 past its own), as its row is a level past its project's.
+ * The agents under a chat's row in the sidebar (SidebarSessions.tsx), a level in for each level down, at any depth (`--depth`):
+ * each one's mark (its tag's room) where the title of the row over it starts (that one's mark's 14 and its gap's 8 past its
+ * own), as a session's row is a level past its project's. Typed over, its name's where it was.
  */
-.project-tasks .row.sub > .row-main {
-  padding-left: calc(8px + 14px + 8px);
+.project-tasks .row > :is(.row-main, .row-edit) {
+  padding-left: calc(8px + var(--depth, 0) * (14px + 8px));
 }
 
 /* A session's arrow (its tabs under it shown or folded) right after its name, as a project's is: no room kept for buttons after it. */
@@ -1214,21 +1212,11 @@ svg {
   background: var(--muted);
 }
 
-/* A row's dot uses --busy for a question, --unread for a new result and --running, breathing, while at work; a tab's quiet twin (.status-none), with none of those, too. */
-.activity-dot,
-.status-none {
+/* A row's dot uses --busy for a question, --unread for a new result and --running, breathing, while at work. With none of those, nothing (ActivityDot). */
+.activity-dot {
   width: var(--dot);
   height: var(--dot);
   border-radius: var(--radius-full);
-}
-
-/*
- * A tab's no status (ActivityDot's `quiet`), where its dot would be, never a blank: the at-work dot's gray, still, at 15%
- * (Andrew's calls, Dec 22: "a gray version of the in-progress thing", then "a dimmer version"): fainter than that one at its
- * faintest (half: running-pulse), so the two never look alike, even in a still picture. A row's stays blank (ActivityDot).
- */
-.status-none {
-  background: color-mix(in srgb, var(--running) 15%, transparent);
 }
 
 /* A row's at work, asking or new to you: its dot over its group's icon (StateIcon's `activity`), as small as a ring's dot. */

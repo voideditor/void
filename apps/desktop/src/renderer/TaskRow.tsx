@@ -37,8 +37,11 @@ const prAt = (pr: Pick<PullRequestSummary, "state" | "createdAt" | "mergedAt" | 
  * own chat's (sessionState.ts), its dot's; each of its tabs has its own.
  */
 export type Row = { key: string; title: string; group: BoardGroup; status: TaskStatus; repeats: Recurring | null; at: number; since: number; shared: boolean | null; label: Label | undefined; place: string | null; unread: boolean; history: RowEvent[] } & (
-  /** `worktreePath`, where its own chat works; `folders`, where its chats do, its own chat's first, each once. */
-  | { kind: "local"; chat: ThreadInfo; worktreePath: string | null; folders: string[]; state: ChatState | null }
+  /**
+   * `worktreePath`, where its own chat works; `folders`, where its chats do (it and the agents under it), its own chat's first,
+   * each once; `agents`, the rows of the agents directly under it, in their bar's order (the sidebar's, under it a level in).
+   */
+  | { kind: "local"; chat: ThreadInfo; worktreePath: string | null; folders: string[]; state: ChatState | null; agents: Row[] }
   | { kind: "remote"; task: RemoteTask }
 );
 

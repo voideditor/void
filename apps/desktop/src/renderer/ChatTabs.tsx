@@ -65,13 +65,13 @@ export function reviewerIcon(review: Review | undefined) {
  */
 export function MainTabs({ view, label, state, lines, read, onChange, onClose, agents = [], onAddAgent, into, drag }: {
   /**
-   * The session shown, its own chat's, yours: another session dropped on the bar merges into it, another's tab joins it, one
-   * of its tabs goes where it's let go among them (sessionDrag.tsx).
+   * The bar's own chat (`over`), yours: another chat dropped on the bar goes under it, one of its tabs goes where it's let go
+   * among them (sessionDrag.tsx).
    */
-  into?: { session: string; projectId: string | null } | undefined;
-  /** The session's own tab dragged: the whole session (its row's drag). */
+  into?: { over: string; projectId: string | null } | undefined;
+  /** The bar's own tab dragged: its chat, the agents under it with it (its row's drag). */
   drag?: Dragged | null | undefined;
-  /** The session's own tab's name: its title, as its row has it. */
+  /** The bar's own tab's name: its chat's title, as its row has it. */
   label: string;
   /** The chat's own lines (its branch's, AgentTab's), on its tab. */
   lines?: Lines | undefined;
@@ -100,7 +100,7 @@ export function MainTabs({ view, label, state, lines, read, onChange, onClose, a
       <Tabs.List ref={list} className="main-tab-list" aria-label="Task chats" {...scrollbar.events}>
         {tabs.map(({ key, value, label, state: doing, onPick, onClose, lines: counts, read: reach, drag: dragged }, i) => {
           // Its status, as its row in the sidebar has it (the user's call, Dec 22: "the state should be reflected in the tab too").
-          const icon = <IconIn className="tab-mark" {...markOf(doing ?? null, true)} />;
+          const icon = <IconIn className="tab-mark" {...markOf(doing ?? null)} />;
           // Its place's name (the session's own, then 1 on), for the checks that pick a tab by its place: never shown.
           const place = i === 0 ? "Main agent" : `Agent ${i}`;
           return <TabItem key={key} value={value} label={label} icon={icon} selected={value === view} onPick={onPick} onClose={onClose} lines={counts} onPointerEnter={reach} onFocus={reach} data-place={place} data-insert={insertAt(spot, i, tabs.length)} {...dragFrom(dragged ? { ...dragged, icon } : null)} />;
@@ -123,16 +123,16 @@ function insertAt(spot: number | null, i: number, count: number): "before" | "af
 }
 
 /**
- * The bar as a place a drag ends (sessionDrag.tsx tabBarTarget): the session shown's, yours (`into`), its tabs after its own
- * in their order (`agents`' chats), as the bar draws them (`list`'s).
+ * The bar as a place a drag ends (sessionDrag.tsx tabBarTarget): its own chat's, yours (`into`), its tabs after its own in their
+ * order (`agents`' chats), as the bar draws them (`list`'s).
  */
-function useTabBar(into: { session: string; projectId: string | null } | undefined, agents: readonly AgentTab[], list: RefObject<HTMLDivElement | null>): DropTarget | null {
-  const { session, projectId = null } = into ?? {};
+function useTabBar(into: { over: string; projectId: string | null } | undefined, agents: readonly AgentTab[], list: RefObject<HTMLDivElement | null>): DropTarget | null {
+  const { over, projectId = null } = into ?? {};
   const order = agents.flatMap((a) => (a.drag ? [a.drag.id] : []));
   const key = order.join(",");
   return useMemo(
-    () => (session ? tabBarTarget(session, projectId, { order: key ? key.split(",") : [], tabs: () => [...(list.current?.querySelectorAll(".main-tab-item") ?? [])] }) : null),
-    [session, projectId, key, list],
+    () => (over ? tabBarTarget(over, projectId, { order: key ? key.split(",") : [], tabs: () => [...(list.current?.querySelectorAll(".main-tab-item") ?? [])] }) : null),
+    [over, projectId, key, list],
   );
 }
 

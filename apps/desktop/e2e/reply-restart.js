@@ -543,7 +543,7 @@ test("the task warning leads to the interrupted agent and clears when it resumes
     createdAt: at, updatedAt: at, model: "codex/test", autoApprove: false, messages: [],
   };
   const child = {
-    ...task, id: randomUUID(), title: "Check refunds", taskId: task.id, role: "agent", createdAt: at + 1,
+    ...task, id: randomUUID(), title: "Check refunds", parentId: task.id, createdAt: at + 1,
     stopped: { at, by: "quit" }, messages: [{ id: randomUUID(), role: "user", text: question, createdAt: at }],
   };
   const canceled = { ...task, id: randomUUID(), title: "Canceled task", canceledAt: at };

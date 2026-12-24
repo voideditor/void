@@ -78,7 +78,7 @@ function tasksOf(threads: ThreadInfo[]) {
 }
 
 const kindOf = (t: ThreadHead, root: ThreadHead | undefined): ChatKind => {
-  if (t.role === "agent" || t.role === "side" || t.role === "background") return t.role;
+  if (t.role === "side" || t.role === "background") return t.role;
   return root?.id === t.id ? "task" : "agent";
 };
 

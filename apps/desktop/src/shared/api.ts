@@ -503,6 +503,8 @@ export interface Events {
   "window:drag-pressed": [];
   /** The window got the focus, or lost it (to another app's): its browser pane's page having it, it has it still. */
   "window:focus": [focused: boolean];
+  /** The window went full screen, or came back from it: a Mac's has no buttons of its own there. */
+  "window:full-screen": [full: boolean];
 }
 
 /**

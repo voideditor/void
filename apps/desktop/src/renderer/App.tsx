@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { ArrowLeft, LoaderCircle } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { Group, Panel, Separator, useDefaultLayout, useGroupRef, type Layout } from "react-resizable-panels";
@@ -112,7 +112,7 @@ function Shell({ state }: { state: AppState }) {
     <OpeningRemote.Provider value={shell.openingRemote}>
       <Group orientation="horizontal" className={clsx("app", incognito && "incognito")} defaultLayout={sidebarLayout.defaultLayout} onLayoutChanged={sidebarLayout.onLayoutChanged}>
         <Panel id="sidebar" defaultSize="264px" minSize="200px" maxSize="480px" groupResizeBehavior="preserve-pixel-size">
-          <Sidebar state={state} projects={shell.listedProjects} shown={teammate ? null : shell.here} thread={shell.thread ?? null} current={view.kind === "remote" ? view.taskId : (shell.taskRoot?.id ?? null)} pending={shell.makingProjects} pendingShown={view.kind === "making-project" ? view.key : null} naming={shell.naming !== null} actions={actions} />
+          <Sidebar state={state} history={shell.history} projects={shell.listedProjects} shown={teammate ? null : shell.here} thread={shell.thread ?? null} current={view.kind === "remote" ? view.taskId : (shell.taskRoot?.id ?? null)} pending={shell.makingProjects} pendingShown={view.kind === "making-project" ? view.key : null} naming={shell.naming !== null} actions={actions} />
         </Panel>
         <Separator className="split-handle" />
         <Panel id="main" minSize="400px">
@@ -173,23 +173,20 @@ function BoardPage({ scope, box, shell, actions }: PageProps & { scope: Scope; b
   );
 }
 
-/** The arrow and first board name share a button. Each name opens its own board. */
-function Crumb({ shell: { back, allBoard, goBack } }: { shell: ShellModel }) {
-  const arrow = <ArrowLeft size={16} className="crumb-arrow" aria-hidden />;
+/** A page's crumbs, before its title: its project's board, and first, for one opened from there, All projects'. */
+function Crumb({ shell: { back, allBoard, openCrumb } }: { shell: ShellModel }) {
   return (
     back && (
       <>
         {allBoard && (
           <>
-            <button type="button" className="crumb" onClick={() => goBack("all")}>
-              {arrow}
+            <button type="button" className="crumb" onClick={() => openCrumb("all")}>
               All projects
             </button>
             <CrumbSeparator />
           </>
         )}
-        <button type="button" className="crumb" onClick={() => goBack("project")}>
-          {!allBoard && arrow}
+        <button type="button" className="crumb" onClick={() => openCrumb("project")}>
           {back.name}
         </button>
         <CrumbSeparator />

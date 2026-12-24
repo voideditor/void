@@ -613,23 +613,7 @@
   padding: 1px 6px 0;
 }
 
-/*
- * A title bar's leading mark, one slot on every page so its name never moves between them (the user's call, Dec 17): a
- * board's room for it (.title-mark, Kanban's BoardTitle: its home icon there, unseen, the user's call, Dec 17, "dont put
- * the home icon ... but keep ... the space there as if it were there"), or on a page under it Back's arrow, in its first
- * crumb (.crumb-arrow), 16 wide where its words would start, its words 6 after it; --muted, a pixel up as the words are. A
- * run's page in the Background tab has it too, in its bar's Background crumb (RunningTab).
- */
-.bar.page-title > .title-mark {
-  position: relative;
-  top: -1px;
-  flex: none;
-  /* 6 in, where a crumb's arrow is; its name 6 after it, as the crumb's after its arrow (the bar's 4 gap, then its own 4 in). */
-  margin: 0 -2px 0 6px;
-  color: var(--muted);
-  visibility: hidden;
-}
-
+/* Back's arrow in a run's page's first crumb in the Background tab (RunningTab): 16 wide, its words 6 after it. */
 .crumb-arrow {
   flex: none;
   margin-right: 6px;
@@ -668,16 +652,16 @@
 }
 
 /*
- * The arrow and project name share a 32px hover background, inset 4px from the bar's top, bottom and left.
- * Transparent borders extend the hit area to the full bar height. Discount the 2px side border beside a chevron
- * so spacing starts at the visible edge of the button.
+ * A board's name has a 32px hover background, inset 4px from the bar's top, bottom and left. Its words start 12 in, as the
+ * first tab's dot or words do under them. Transparent borders extend the hit area to the full bar height. Discount the 2px side border
+ * beside a chevron so spacing starts at the visible edge of the button.
  */
 .bar.page-title > .crumb {
   top: 0;
   height: var(--title-bar);
   margin-right: -2px;
   margin-left: -4px;
-  padding: 0 10px 0 8px;
+  padding: 0 8px;
   border: solid transparent;
   border-width: 4px 2px;
   border-radius: calc(var(--radius-sm) + 2px) / calc(var(--radius-sm) + 4px);
@@ -692,9 +676,9 @@
 /*
  * A page's title bar: its words on its middle, the room over them as much as the room under them to its line, not a pixel
  * up as words beside icons elsewhere are (the user's call, Dec 17: "that whole row has a few pixels of space below it"):
- * its crumbs', its title's, its mark's and its facts' alike, a board's as a task's, so nothing moves between them.
+ * its crumbs', its title's and its facts' alike, a board's as a task's, so nothing moves between them.
  */
-.bar.page-title > :is(.bar-title, .title-mark, .board-title),
+.bar.page-title > :is(.bar-title, .board-title),
 .bar.page-title .pill .pill-label {
   top: 0;
 }
@@ -719,7 +703,11 @@
 /* A second button follows the All projects chevron. */
 .bar.page-title > .crumb-sep + .crumb {
   margin-left: -2px;
-  padding-left: 10px;
+}
+
+/* A name with no crumb before it (a board's, typed over too) starts where a crumb's words do, so it never moves between pages. */
+.bar.page-title > :is(.bar-title, .board-rename):first-child {
+  margin-left: 2px;
 }
 
 /*

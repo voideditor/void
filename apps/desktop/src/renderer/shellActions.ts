@@ -145,7 +145,7 @@ function projectActions(s: Shell) {
     },
     openPendingProject: (key: string) => s.setView({ kind: "making-project", key }),
     openAll: () => s.setView({ kind: "all" }),
-    openRemote: s.openRemote,
+    openRemote: s.openRemote, goBack: s.goBack, goForward: s.goForward,
     /** A bot's row, clicked: its page (docs/design.md, A bot). */
     openBot: (bot: RepoReviewer) => s.setView(botPage(bot)),
     /** A bot deleted from its row's ⋯ on the board, asked first, as a task is. */
@@ -321,7 +321,7 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
     },
     // The tab in front where the user is: beside the chat, its tab (in Files, the file in front), or beside a bot's page, its
     // Transcript; over a task, the tab shown, as its × does (asking first: its session's archived); elsewhere (or on a tab
-    // with no ×) a page goes back, as its Back does.
+    // with no ×) a page goes back, as Back does; a board, nowhere.
     "close-tab": (inBrowser) => {
       if (covered()) return;
       const front = tabToClose(s, inBrowser);
@@ -330,7 +330,7 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
       const beside = userAt() && document.querySelector<HTMLButtonElement>(".bot-transcript .side-tab-close");
       const shownTab = beside || document.querySelector<HTMLButtonElement>(".main-header .main-tab-item.selected .main-tab-close");
       if (shownTab) shownTab.click();
-      else s.goBack();
+      else if (!s.board) s.goBack();
     },
   };
 }

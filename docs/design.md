@@ -231,7 +231,7 @@ Use a horizontal radio group so the arrow keys change the selection.
 it was (pointing at a thing, or its tooltip showing, never darkens it: not a row's ⋯, nor a tab's or a chip's ×). Every ×
 shows what's behind it when pointed at: an icon button's, `--hover`; a tab's or a chip's, `--selected`, over the tab's own;
 `--selected` while pressed (`.on`) or its menu's open, its icon as it was (clicking never darkens a thing); off (disabled, or aria-disabled when its
-tooltip says why), its icon `--faint`, nothing behind it. Named by a tooltip (`Tip`) only where its icon doesn't say what it does: × and a bin don't need one, nor the browser's Back, Forward and Reload, nor a + by tabs. A tooltip in the bar under the title bar (Back's, New agent's, the side panel's) opens under its button, never over the title bar's words.
+tooltip says why), its icon `--faint`, nothing behind it. Named by a tooltip (`Tip`) only where its icon doesn't say what it does: × and a bin don't need one, nor the browser's Back, Forward and Reload, nor a + by tabs. A tooltip at the window's top (Back's and Forward's, in the sidebar) or in the bar under the title bar (New agent's, the side panel's) opens under its button, never over the title bar's words.
 
 ### Field — `.input`
 
@@ -484,12 +484,12 @@ else leaves it (the user's call, Dec 18: "I'm clicking out of text in header etc
 
 ### Project › title — `.crumb`
 
-A board reserves a 16px slot (`.title-mark`) before its name, with no visible home icon. On a session page the
-Back arrow (`ArrowLeft`, 16, `--muted`) occupies that slot, so the project name stays in place. The arrow and name
-share one button that returns to the board. When opened from All projects, the arrow and All projects share the
-first button, followed by the project's own button. Each breadcrumb has a 40px hit area with a 32px hover fill
-inset 4px from the bar’s edges. Use `CrumbSeparator` in every breadcrumb, including pane headers, preview
-links and closed chat locations. If either item has its own hover background, leave 14px on both sides
+A session page starts with its project, a button that opens its board, its row there lit as Back's is. When opened from All
+projects, All projects is the first button, followed by the project's own. Neither has an arrow before it: Back is a button
+of its own, at the sidebar's top (Back and forward; it shared the first button till Dec 24). A board's name starts where a
+session page's project does, so it never moves between them: 12 in, as the first tab's dot or words are under it. Each
+breadcrumb has a 40px hit area with a 32px hover fill inset 4px from the bar’s edges. Use `CrumbSeparator` in every
+breadcrumb, including pane headers, preview links and closed chat locations. If either item has its own hover background, leave 14px on both sides
 of the visible chevron. Measure from the edge of the hover fill even at rest, and from the text or icon on
 a plain side. That keeps Project › title balanced. When neither item has its own background, leave 8px on
 both sides, as in a closed chat’s project › worktree or a single preview link. The preview’s 12px chevron
@@ -559,22 +559,35 @@ reply, its tool's icon kept, opening to “Stopped” (Asks), and its agent's to
 background goes on: a command run in the background, a background agent it didn't wait on, a preview's server.
 A reply that reached the step limit ends with a quiet line (`CirclePause`,
 "Ran out of steps"). The 500-step guard catches loops. Claude Code and Codex have no such limit.
-⌘← (wherever the keys aren't a field's: nothing focused, a button, a row, a chat's box with nothing in it; ⌘W too, on a
-tab with no ×) goes back to where the page was
-opened from: one a link on another page opened (a bot's run, its task's page), that page, on the tab it had, and from it
-on back as that page goes (tabs picked meanwhile change nothing; one gone since is passed over); one a board opened, the
-board: All projects if it was opened there, else its own. Back to a board (by key or breadcrumb) puts the board where it
-was left scrolled, from its first frame, and briefly highlights the session's or bot's row as View on board does, without
-selecting it; the row's scrolled to only if it's out of sight there (the user's call, Dec 22: "we shouldnt scroll them to
-the place on the board where the thing is"). A board shown starts the way back again.
-The project row in the sidebar opens its board. ⌘← and ⌘→ in a field with words in it are the field's (to the line's start or end), and a menu's, a
-dialog's or a list's are their own (`backKeys.ts`). ⌘← keeps the page it left: ⌘→, wherever ⌘← goes back, goes forward
-to it again, till another page or board is shown (as a browser's forward). The tab bar under it starts with the page's tabs, 2 in from its left (as far
+The project row in the sidebar opens its board. The tab bar under it starts with the page's tabs, 2 in from its left (as far
 as from its top and bottom), then +, each 2 apart.
 
-A run opened from the Background tab has its own bar (`.sub-bar`, 32). Its first crumb, Back's arrow and Background (as a
-page's title bar has its project's), returns to the list.
+A run opened from the Background tab has its own bar (`.sub-bar`, 32). Its first crumb, an arrow (`ArrowLeft`, 16,
+`--muted`) and Background, returns to the list.
 A chevron separates the breadcrumb from the run title.
+
+### Back and forward — `PageNav`, `.title-nav`
+
+At the sidebar's top, right after the window's buttons (the user's calls, Dec 24: "can we add a history of sessions viewed
+and let the user go back and forth"; "to the right of the X button etc, on the left sidebar"), are two icon buttons, 2
+apart: Back and Forward (`ArrowLeft`, `ArrowRight`). There's no list of the pages viewed (the user's call, Dec 24: "remove
+the history icon, back and forth alone is fine"). They're level with the window's buttons and the title bar's words, and
+start 84 in, 8 after a Mac's buttons. With none there (full screen, another platform) they're 8 in, as the rows under them
+are. The strip is 48 tall on every platform. They stay put from page to page, whatever the sidebar's width.
+
+Back goes to the page shown before this one, and Forward to the one Back left, as a browser's do (`pageHistory.ts`). Boards
+and bots count, and every session, another's tab too (a tab is a session: A task). A teammate's shows once it's read. Each
+comes back as it was left. Opening another page clears what was forward. Switching a bot's tabs, or the worktree in a board's
+box, adds nothing. A page deleted or archived since, or another team's, is passed over. With none left that way, the button's
+off. Pointing at a button reads what it goes to.
+
+Back to a board (or its crumb) puts it where it was left scrolled, from its first frame. The row of the page left is briefly
+highlighted as View on board does, not selected, and scrolled to only if it's out of sight (the user's call, Dec 22: "we
+shouldnt scroll them to the place on the board where the thing is").
+
+⌘← and ⌘→ do the same wherever the keys aren't a field's: nothing focused, a button, a row, a chat's box with nothing in it.
+In a field with words in it they go to the line's start or end. A menu, a dialog or a list keeps its own (`backKeys.ts`).
+⌘W goes back too, on a page with no tab to close, but not from a board.
 
 ### Just me — `.task-share-icon`
 
@@ -1236,11 +1249,12 @@ caret move (or the start) back out at once, the recognizer's corrections and pau
 
 ### Keys — `Keys`, `.keys`
 
-A shortcut, where a menu's item or a tooltip shows one: its keys in a row, centered on the words beside them; ⌘, ⇧, ⌥
-and ↩ drawn (lucide's `Command`, `ArrowBigUp`, `Option`, `CornerDownLeft`, 12), as a font's glyphs for them sit off the
-line's middle (↩ high, ⌘ low) and aren't every font's; any other key as typed. A drawn key's character is still its words,
-unseen (a screen reader's, the page's text). A placeholder with keys in it (the task box's) is drawn the same way, over the
-empty box where its own would be (`.composer-hint`, its color and size, the box's own unseen).
+A shortcut, where a menu's item or a tooltip shows one: its keys in a row, centered on the words beside them; ⌘, ⇧, ⌥,
+↩, ← and → drawn (lucide's `Command`, `ArrowBigUp`, `Option`, `CornerDownLeft`, `ArrowLeft`, `ArrowRight`, 12), as a font's
+glyphs for them sit off the line's middle (↩ and the arrows high, ⌘ low) and aren't every font's; any other key as typed. A
+drawn key's character is still its words, unseen (a screen reader's, the page's text). A placeholder with keys in it (the
+task box's) is drawn the same way, over the empty box where its own would be (`.composer-hint`, its color and size, the
+box's own unseen).
 
 ### Tooltip — `.tooltip`
 
@@ -1477,7 +1491,7 @@ command goes, here only (none on its page). Stopped so, its agent's told nothing
 agent waiting only on it reports to its Main agent as its turn's end would.
 Nothing run at all, "Nothing has run yet" in its middle (Empty). A row
 clicked opens its page in the tab's place (A run), under a bar of its own: ← Background (one button: Back's arrow,
-`ArrowLeft`, 16, `--muted`, 6 before its word, as a page's title bar has it, not the tab's icon; the user's call, Dec 22:
+`ArrowLeft`, 16, `--muted`, 6 before its word, not the tab's icon; the user's call, Dec 22:
 "remoev the background icon ... and replace it with a back button"; no Back of its own beside it: they'd do the same) ›
 its name (a review's, its bot's robot and name, words alone: not a link to the bot's page, the user's call, Dec 22: "too
 confusing"). Clicked, the list again as it was left (scrolled, folded: As it was left), the row come back from flashing
@@ -1665,10 +1679,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 
 - **The window**: the sidebar at the left; the chat, with its bar; the panes beside and under it, each with its bar. The
   bars line up across the window.
-- **The sidebar**: at its top, the team picked (its letter on a square in `--text`, then its name; its menu: the teams,
-  Invite people…) and New (`Plus`, the user's call, Dec 17: "just + New"; its name 6 past the icon's box, as Settings' is,
-  "too much space between + and New"; ⌘N, shown on hover at its right: the board of the project shown, else the first, else,
-  with no projects yet, every project's (All projects, as the app opens then too), its box ready to type in, making a Session). Then
+- **The sidebar**: at its top, by the window's buttons, Back and Forward (Back and forward); under them, the team picked (its
+  letter on a square in `--text`, then its name; its menu: the teams, Invite people…) and New (`Plus`, the user's call, Dec
+  17: "just + New"; its name 6 past the icon's box, as Settings' is, "too much space between + and New"; ⌘N, shown on hover at
+  its right: the board of the project shown, else the first, else, with no projects yet, every project's (All projects, as the
+  app opens then too), its box ready to type in, making a Session). Then
   the **Projects** heading opens **All projects**. It uses the same row height and hover and selection
   backgrounds as a project. The + appears on hover and stays while its menu is open. Use it to add an
   existing GitHub repository or folder, or create a new one.
@@ -1881,7 +1896,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   session runs immediately, then on its schedule while the app is open (one missed while it was
   closed, once, within a minute of it opening). ⌘W on a task's page closes the tab in front as its × does, asking first,
   its dialog as the ×'s (an agent's; the Main agent's, Close Main agent?); on a page with no tab, it
-  goes back, as ⌘← does.
+  goes back, as ⌘← does (Back and forward).
 - **Project settings** (`ProjectSettingsPage`) uses the same full-window layout and section navigation as Settings.
   Every project shows General, Environment variables, Memories and Skills in that order.
   Keep unavailable settings in place and disable their controls.

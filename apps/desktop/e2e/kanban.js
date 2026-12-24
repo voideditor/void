@@ -402,17 +402,16 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   check(!!savedTitled("Write the docs")?.messages.some((m) => m.role === "assistant"), "its agent replies to the original message");
 
   // ---- Enter: a task started and opened, as a task: its project › its title, Main agent, +
-  // Where the board has its icon and its name, to the pixel, and the name's font: its page's crumb has the same (its name
-  // never moves, nor changes).
+  // Where the board has its name, to the pixel, and its font: its page's crumb has the same (its name never moves, nor
+  // changes).
   const looks = () => {
-    window.__titleLook = (mark, text) => {
+    window.__titleLook = (text) => {
       const range = document.createRange();
       range.selectNodeContents(text);
-      const [box, icon] = [range.getBoundingClientRect(), mark.getBoundingClientRect()];
+      const box = range.getBoundingClientRect();
       const font = getComputedStyle(text.parentElement);
       const r = (n) => Math.round(n * 100) / 100;
       return {
-        icon: [r(icon.left), r(icon.top), r(icon.width), r(icon.height)],
         name: [r(box.left), r(box.top), r(box.height)],
         font: [font.fontSize, font.fontWeight, font.fontFamily, font.letterSpacing, font.lineHeight],
       };
@@ -420,12 +419,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   };
   await page.evaluate(looks);
   const boardLook = await page.evaluate(() => {
-    const title = document.querySelector(".kanban .board-title");
-    return window.__titleLook(document.querySelector(".kanban .title-mark"), title.firstChild);
+    return window.__titleLook(document.querySelector(".kanban .board-title").firstChild);
   });
-  // The board's home icon not drawn, its room kept (its name where a task's page has its project's, after Back's arrow).
-  const markShown = await page.evaluate(() => getComputedStyle(document.querySelector(".kanban .title-mark")).visibility);
-  check(markShown === "hidden", "a board's title: no home icon, its room kept", markShown);
   await page.fill(box, "Add a footer");
   await page.press(box, "Enter");
   await page.locator(".page-title .crumb").waitFor({ timeout: 10000 });
@@ -439,20 +434,20 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     "and opens it: its project › its title, Main agent (shown), +",
     { tabs: await tabs(), shown: await shownTab() },
   );
-  // Back's arrow in its first crumb, where its board has its icon, so its name's where the board has it; none under it (opened
-  // from its own board: its project's name alone, no All projects).
+  // Its project's name where the board has it; no Back under it (opened from its own board: its project's name alone, no All
+  // projects).
   await page.evaluate(looks);
   const back = await page.evaluate(() => {
     const crumb = document.querySelector(".page-title > .crumb");
     return {
       backs: document.querySelectorAll(".main-header .bar-back").length,
-      look: window.__titleLook(crumb.querySelector(".crumb-arrow"), [...crumb.childNodes].find((n) => n.nodeType === Node.TEXT_NODE)),
+      look: window.__titleLook([...crumb.childNodes].find((n) => n.nodeType === Node.TEXT_NODE)),
       crumbs: [...document.querySelectorAll(".page-title .crumb")].map((c) => c.textContent),
     };
   });
   check(
     back.backs === 0 && JSON.stringify(back.look) === JSON.stringify(boardLook) && JSON.stringify(back.crumbs) === JSON.stringify(["demo"]),
-    "← demo: Back's arrow in its first crumb, the board's icon's box exactly; the name where the board has it, as big, in its font; none under it",
+    "demo, its project's name: exactly where the board has it, as big, in its font; no Back under it",
     { back, boardLook },
   );
   // Its place was set as it was made: its own box has none to switch it.

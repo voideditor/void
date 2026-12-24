@@ -1,14 +1,12 @@
 import { useCallback, useLayoutEffect, useRef, useState, type SetStateAction } from "react";
 import type { AppState } from "../shared/types";
 import { holdOnly, readNow, whenRead } from "./chatMessages";
-import type { AllBoard, View } from "./shell";
+import type { Nav } from "./pageHistory";
 import { shownTabs, sideChatsOf, withChats, type Side } from "./sideTabs";
 
-/** The view picked and the way back to it (shell.ts useNav). */
-export type Nav = { view: View | null; allBoard: AllBoard | null; trail: View[]; ahead: View | null };
 /** Each tab's column beside its chat, by its tab's key (shell.ts sideKey). */
 type Sides = Readonly<Record<string, Side>>;
-/** What the page shows: the view picked, and the columns beside its chats. */
+/** What the page shows: the view picked (and the pages before and after it), and the columns beside its chats. */
 type Shown = { nav: Nav; sides: Sides };
 
 /** The chats a page shows: its chat, and the side chats in front in its column, if it's open. */
@@ -28,7 +26,7 @@ function chatsShown(state: AppState, { nav: { view }, sides }: Shown): string[] 
  * shown stays till they're read, 150 ms at most, then its page shows, saying it's reading (docs/design.md, Page loading).
  */
 export function useReadFirst(state: AppState) {
-  const [shown, setShown] = useState<Shown>({ nav: { view: null, allBoard: null, trail: [], ahead: null }, sides: {} });
+  const [shown, setShown] = useState<Shown>({ nav: { view: null, past: [], next: [] }, sides: {} });
   /** What was asked for last: the state's next, as changes are applied in turn. */
   const asked = useRef(shown);
   const stateNow = useRef(state);
@@ -61,5 +59,7 @@ export function useReadFirst(state: AppState) {
     },
     [show],
   );
-  return { nav: shown.nav, sides: shown.sides, setNav, setSides };
+  /** The view asked for last, with its pages: `nav`'s next, while a long chat's being read. */
+  const navNow = useCallback(() => asked.current.nav, []);
+  return { nav: shown.nav, sides: shown.sides, navNow, setNav, setSides };
 }

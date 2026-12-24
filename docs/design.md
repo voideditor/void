@@ -596,7 +596,8 @@ shouldnt scroll them to the place on the board where the thing is").
 
 ⌘← and ⌘→ do the same wherever the keys aren't a field's: nothing focused, a button, a row, a chat's box with nothing in it.
 In a field with words in it they go to the line's start or end. A menu, a dialog or a list keeps its own (`backKeys.ts`).
-⌘W goes back too, on a page with no tab to close, but not from a board.
+⌘W goes back too, on a page with no tab to close, but not from a board. A session with no other tabs it leaves for its
+project's board, whatever page opened it (Layouts, The board).
 
 ### Just me — `.task-share-icon`
 
@@ -1969,9 +1970,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   it made a review bot, whatever was picked, till then). One that can't be made puts what was typed, its files and Just
   me back in the box, unless something's been typed or attached there since. A repeating
   session runs immediately, then on its schedule while the app is open (one missed while it was
-  closed, once, within a minute of it opening). ⌘W on a task's page closes the tab in front as its × does, asking first,
-  its dialog as the ×'s (an agent's; the Main agent's, Close Main agent?); on a page with no tab, it
-  goes back, as ⌘← does (Back and forward).
+  closed, once, within a minute of it opening). ⌘W on a session with other tabs closes the one in front
+  as its × does, asking first, its dialog as the ×'s. One with none it leaves for its project's board, as its crumb does,
+  nothing asked or archived (the user's call, Dec 24: "if a session doesnt have any children, can we jut make cmd+w close
+  out of it and go back to project board instead of proposing to archive it"); a teammate's too, no tab of it yours to
+  close. On a page with no tab, it goes back, as ⌘← does (Back and forward).
 - **Project settings** (`ProjectSettingsPage`) uses the same full-window layout and section navigation as Settings.
   Every project shows General, Environment variables, Memories and Skills in that order.
   Keep unavailable settings in place and disable their controls.

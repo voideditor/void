@@ -324,15 +324,18 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
       if (front && !covered()) s.closeSideTab(front.key);
     },
     // The tab in front where the user is: beside the chat, its tab (in Files, the file in front), or beside a bot's page, its
-    // Transcript; over a task, the tab shown, as its × does (asking first: its session's archived); elsewhere (or on a tab
-    // with no ×) a page goes back, as Back does; a board, nowhere.
+    // Transcript; over a session with other tabs, the tab shown, as its × does (asking first: its session's archived). One
+    // with none, or a teammate's (no tab of it yours to close), is left for its project's board, nothing archived. Elsewhere
+    // (or on a tab with no ×) a page goes back, as Back does; a board, nowhere.
     "close-tab": (inBrowser) => {
       if (covered()) return;
       const front = tabToClose(s, inBrowser);
       if (front?.kind === "files" && front.active) return void closeFileTab(front.active, s.confirm, (file) => s.updatePanes((p) => closeFile(p, file)));
       if (front) return s.closeSideTab(front.key);
       const beside = userAt() && document.querySelector<HTMLButtonElement>(".bot-transcript .side-tab-close");
-      const shownTab = beside || document.querySelector<HTMLButtonElement>(".main-header .main-tab-item.selected .main-tab-close");
+      if (beside) return beside.click();
+      if (s.back && (s.view.kind === "remote" || s.agentChats?.length === 0)) return s.openCrumb("project");
+      const shownTab = document.querySelector<HTMLButtonElement>(".main-header .main-tab-item.selected .main-tab-close");
       if (shownTab) shownTab.click();
       else if (!s.board) s.goBack();
     },

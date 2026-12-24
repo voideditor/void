@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { LuArrowLeft, LuCheck, LuChevronDown, LuFileDiff, LuGitPullRequestArrow, LuInfo, LuLayers, LuPanelRight, LuPlus, LuSearchCheck } from "react-icons/lu";
-import { BotRobot, Composer, Counts, Pointer, Replay, Sidebar, Spinner, TabClose, TitleBar, movePointer, pressPointer, type BotColor } from "./app-window";
+import { Composer, Counts, Pointer, Replay, ReviewerRobot, Sidebar, Spinner, TabClose, TitleBar, movePointer, pressPointer, type ReviewerColor } from "./app-window";
 import { Script, ending, rise, useWalkthrough, within } from "./walkthrough";
 
 /** The spec, item by item, in the order they're added. */
@@ -31,7 +31,7 @@ const FILES: { name: string; counts: [number, number] }[] = [
 ];
 
 /** The project's PR reviewers, the three every project starts with, each in its color. */
-const BOTS: { name: string; color: BotColor }[] = [
+const REVIEWERS: { name: string; color: ReviewerColor }[] = [
   { name: "Code quality", color: "blue" },
   { name: "UI quality", color: "purple" },
   { name: "Flash", color: "teal" },
@@ -316,26 +316,26 @@ export default function SpecDemo() {
 
 /**
  * The column's Background tab, as the app's (RunningTab.tsx): the PR reviewers at the task's last commit, a card each (its
- * verdict, its bot's robot, its name, the commit), Running now; once they've passed it, under Past.
+ * verdict, its robot, its name, the commit), Running now; once they've passed it, under Past.
  */
 function Reviews({ passed }: { passed: boolean }) {
   const last = COMMITS.at(-1);
   const commit = last ? `${last.detail.split(" ")[0]} ${last.title}` : "";
-  const cards = BOTS.map((bot) => (
-    <div key={bot.name} className="aw-run">
+  const cards = REVIEWERS.map((reviewer) => (
+    <div key={reviewer.name} className="aw-run">
       {passed ? <LuSearchCheck className="aw-passed" /> : <Spinner />}
-      <BotRobot className="aw-bot" data-color={bot.color} />
-      <span>{bot.name}</span>
+      <ReviewerRobot className="aw-reviewer" data-color={reviewer.color} />
+      <span>{reviewer.name}</span>
       <span className="aw-run-detail">{commit}</span>
     </div>
   ));
   return (
     <div className="aw-runs">
-      <RunsPart label="Running now" count={passed ? 0 : BOTS.length}>
+      <RunsPart label="Running now" count={passed ? 0 : REVIEWERS.length}>
         {passed ? <div className="aw-run none">Nothing running</div> : cards}
       </RunsPart>
       {passed && (
-        <RunsPart label="Past" count={BOTS.length}>
+        <RunsPart label="Past" count={REVIEWERS.length}>
           {cards}
         </RunsPart>
       )}

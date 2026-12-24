@@ -679,7 +679,9 @@ hover for PR/merge history column is bad remove", and Dec 22: "no bg on hover or
 `--pr-merged`, closed `--pr-closed`, draft `--muted`. Clicking always opens history, never pushes.
 The menu aligns to the button’s right edge. List pushes from this computer and PRs for the session’s current, earlier
 and agent branches together, newest first, with the age on the right. Show each PR once, dated by when it was merged or
-closed, otherwise when it was opened. A PR takes precedence over a push with the same timestamp. Pushes one after another
+closed, otherwise when it was opened. A PR takes precedence over a push with the same timestamp. PRs are read again as an
+agent's command that may have changed one ends (a push, `gh pr merge`), as a reply ends, and as you come back to the window,
+else once a minute while their project's shown; GitHub not reached, they stay as last read. Pushes one after another
 are one line (“Pushed 3 times”, the newest's age). A push is only said, in `--muted`, nothing to point at or pick (a menu
 note): Changes shows what isn't committed, a branch or a commit, never what one push sent (the user's call, Dec 22). A PR
 (`#N` and its title) opens in a tab beside the chat named “PR 12” (no #). A teammate’s PR opens on GitHub; its state and
@@ -873,10 +875,12 @@ the result and at most 168px of height.
 The turn's checklist is at the end of the scrolling chat, under all that's been said, above questions and what waits to be
 taken in, the activity line (Thinking, Running tools) under it (the user's call, Dec 22: "plan should stay at bottom ... Plan /
 Then thinking"). It's the turn's (the user's call, Dec 23): the latest a reply wrote since the last
-message a person sent (the user, or a teammate; not the app's words, an agent's report or another chat's), done or not; a
+message a person sent (the user, or a teammate; not the app's words, an agent's report or another chat's); a
 message sent starts a turn, and a turn whose replies don't touch the plan shows none, the earlier one left behind. Its agent
-still has the earlier plan, its own calls (a conversation started afresh is quoted the latest plan's steps). As its turn ends
-with every step done but the last, still going, that one's shown done too. Stopped, the plan goes, from the frame Stop's
+still has the earlier plan, its own calls (a conversation started afresh is quoted the latest plan's steps). Every step done,
+it goes at once, its reply still going or over (Andrew's call, Dec 23, for now: "a 100% finished plan doesnt get glued to the
+bottom"). Not settled with Mathew, whose change earlier that day kept it there, checked off, till the next message. As its turn ends
+with every step done but the last, still going, that one counts as done too. Stopped, the plan goes, from the frame Stop's
 pressed (the user's call, Dec 23: "stop should make the plan disappear no?"); Resume starts a turn, which shows it again once
 it's updated. Till Dec 23 it stayed across turns
 till every step was done. Its line says Plan alone, never how far
@@ -1131,8 +1135,9 @@ too"): at the box's bottom left as Send is at its bottom right, its middle 22 in
 other, on one line's middle as Send's; the words 6 after it, its +'s room to them the same as to the box's edge (Dec 20).
 Clicked, a menu of what it adds (the user's call, Dec 20: "+ should open a menu with optionns, not just have file system
 picker immediatel open"): Add file or folder (⌘U; the system's picker, files and folders at once, `main/pickAttachments.ts`:
-Andrew's, Dec 20; off a Mac, Add file and Add folder apart, as their pickers are), and on a Mac Take a screenshot (the Mac's
-own, a part of the screen picked, `main/screenshot.ts`), attached as a dropped image is. A folder contributes only its path.
+Andrew's, Dec 20; off a Mac, Add file and Add folder apart, as their pickers are). No Take a screenshot (the user's call,
+Dec 23: "it seems nonstandard, i think the person can take a screnshot"): one's pasted or dropped in. A folder contributes
+only its path.
 The picker accepts the same files as a drop, including binary files. Local files over 20 MiB are linked.
 Every input box that takes files has it (the
 user's call, Dec 19: "plus button should be on all chat bars ... not just the agent but also projectboard"): a chat's, and
@@ -1193,8 +1198,8 @@ shows every project's tasks), `align` end: its right edge at the row's.
 ⌘F finds words in what's shown, as a browser's find bar does, in two places, each its own (the user's call, Dec 20: "one
 that appears in the top right of the main content section and the other that appears in the top right of ... the actual
 right sidebar"): the main area (a chat, a board, a bot's page, a teammate's session) and the column beside it (the tab in
-front in the half last clicked in, where it's split; a bot's Transcript). Which is where the user last clicked or moved the
-focus: in the column, its; anywhere else, the main area's; a browser tab's page having the focus, that tab's. In Settings
+front in their half, where it's split; a bot's Transcript). Which is where the user is (The side column): in the column, its;
+anywhere else, the main area's; a browser tab's page having the focus, that tab's. In Settings
 or Project settings, ⌘F and ⌘G use the page in front instead, across all its sections but not the navigation. Each page has
 its own find. Escape in the field closes just Find; another dialog over the page blocks Find underneath it. Its bar floats
 at that place's top right, 6 under the bar over it (and under a tab's own bars: Changes', a pull request's parts', Files'
@@ -2087,7 +2092,13 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   in its bar (picked out only if it's the one shown, never as pointed at), a hair of `--border` outline and shadow round it;
   where it was, and where it'd go among a bar's tabs, only empty room (no faint copy). One half's last tab dragged to the
   other, the column's one again, as it is when a half's last tab is closed. While a tab's dragged, a browser tab's page hides
-  (it'd take the pointer from the drag). Keys act on the half with the focus (⌘W closes its tab), else the top's.
+  (it'd take the pointer from the drag).
+  ⌘W, ⌘\ and ⌘F act where the user is (`userAt.ts`): where they last clicked, typed or moved the focus. Opening a tab in the
+  column, from anywhere (its button, ⌥⌘B, ⌘J; a link, a file or a preview in the chat), puts them in its half, as if they'd
+  clicked it there (the user's call, Dec 23: "if the user goes to Changes tab in right sidebar it doesnt select it"). A menu or
+  a dialog doesn't move them, nor does what an agent opens. Hiding the column, or going to a chat, puts them in the chat. In the
+  column, ⌘W closes its tab in front (in Files, the file in front; beside a bot's page, its Transcript), never the chat's; under
+  Settings or a dialog, nothing.
   A browser page stays visible behind a dialog, including the image viewer, or a menu or tooltip that overlaps it.
   Its last frame fills its box until the overlay closes, then the same live tab takes over.
   Changes has nothing beside its changes, at any width, so they're never squeezed: over them one bar, 36 tall, its line
@@ -2216,14 +2227,16 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Main agent's tools list. Its × (⌘W, the column's tab in front) closes it, as a
   chat's closed (Settings › Closed chats reopens it, in its column); its chat deleted or archived, or its task deleted, it
   goes too. A link to it, or a notification, shows its chat, its column open on it.
-- **Plugins**: a section of Settings (after Providers): a search
+- **Plugins**: a section of Settings (the last but About): a search
   field (what's typed is searched a moment after the last key; every part as it was till the registry's answered, then all
   at once, never Added or In your other apps first; what's under it `aria-busy` meanwhile: the checks wait on it), then its
   parts, 24 apart (the first 24 under the search), each under a section label, 4 apart (no line: a divider
   is a Settings section's): Added, In your other apps, and All plugins: the curated ones, about
   30 makers' own servers on the web, picked by hand (`main/plugins/curated.ts`), each its logo; searched, those that match,
   then the registry's (none twice; more as it's scrolled to its end; a search not answered yet keeps the last one's list
-  till its own comes, never a spinner in its place). Each plugin a large list item: its logo, its name, a detail (an added one's state: its tools'
+  till its own comes, never a spinner in its place). Searched, the page has room under it for About to be scrolled to its
+  top, so the field stays where it is however short the list gets, and About chosen never has the list's end in view,
+  loading more. Each plugin a large list item: its logo, its name, a detail (an added one's state: its tools'
   count, "Connecting…", "Signing in…", "Sign in needed", why it failed, in `--danger`; a listed one's description; another
   app’s, its source apps' icons at the right before Add), and at its right its one action as a small button, rightmost (+ Add,
   whatever it takes to add: on the web or a package, or from another app; Sign in, Enter key, Retry, Cancel), a spinner while
@@ -2250,7 +2263,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   `Info` (i) beside its name till then).
 - **Settings** has a column of sections, with Account first and About last; in its nav each is its icon (14, as a
   sidebar row's) and name, in groups a little apart (12): Account and Team; New projects to Internal prompts; Closed chats
-  and Archived worktrees; About (the redesign's, Dec 20). New projects follows Team. Each team has one Team projects list in sidebar order, including local
+  and Archived worktrees; Plugins (the user's call, Dec 23: "put Plugins as the very last thing right above about/update");
+  About (the redesign's, Dec 20). New projects follows Team. Each team has one Team projects list in sidebar order, including local
   folders and a single No project link even when it has no sessions (Andrew's, 0.2.46); each link shows a settings gear,
   the project name and a chevron immediately after the name. Each row is a single 40px-tall link spanning
   the card, with its gear aligned to the Team projects heading. On hover the highlight fills the row
@@ -2300,9 +2314,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   how each task, branch or review gets its worktree. “Void's version (fast)” uses copy-on-write to include
   ignored files such as node_modules. “Git's default (slow)” leaves them out. On Windows, Void copies file by file,
   so the speed labels switch places. The faster mode starts selected (`defaultWorktreeMode`).
-  **Team** starts with two adjacent Ask / Allow dropdowns. **My AI can message teammates** starts on Ask.
-  **Teammates can message my AI** covers both teammates and their AI agents. New accounts start on Ask for incoming
-  messages too (the user's call, Dec 20), so nobody else's message runs an agent unasked. Existing accounts keep their choice. Each setting applies across all teams and devices.
+  **Team** starts with two adjacent Ask / Allow dropdowns. **My AI can message teammates** starts on Allow (the user's
+  call, Dec 23). **Teammates can message my AI** covers both teammates and their AI agents. It starts on Ask (the user's
+  call, Dec 20), so nobody else's message runs an agent unasked. Those are for new accounts: existing ones keep their choice. Each setting applies across all teams and devices.
   Each team's Members are one list under its name, each other member's Remove member at its right (owners'); its last row Add a member,
   at its left, and Delete team (an owner's, but the account's only team) or Leave team at its right (the user's call,
   Dec 20: "delete team/leave team should go in last row with add a team member but on rhs"). Its name, an owner's, a field at
@@ -2350,7 +2364,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   computer doesn't sleep on its own while an agent's at work (its reply going and not waiting on the user, or a background
   agent of its), as `caffeinate` keeps a Mac awake; its screen still sleeps (`main/caffeinate.ts`). Then Search engine
   and Analytics, a switch, on (sharing) at first; off, its privacy mode.
-- **About** follows Archived worktrees at the bottom of Settings. Void version shows the running version. Check for updates
+- **About** follows Plugins at the bottom of Settings. Void version shows the running version. Check for updates
   shows Checking… and then Up to date if there's no newer release. When there's an update, the row shows the download
   status (“Downloading 0.2.53… 42%”, its digits tabular; on a Mac then “Preparing 0.2.53…” while it's unpacked and its
   signature checked), Check for updates waiting beside it, then the version that's ready to install, with Update. Update,
@@ -2535,10 +2549,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (`.overlay`), the image as big as fits 48 in from its edges (never bigger than it is), on whole pixels, `--radius-lg`,
   `--shadow-lg`. Transparent pixels show the dimmed window beneath the image. The image grows out of its card (240ms, eased) from the card's
   place and crop to the whole image. The card's own image stays hidden while it's open. This fit is 100%. It zooms only
-  as the user zooms it: a click on the image does nothing, under the plain arrow (no zoom-in cursor). Pinch or scroll to
-  zoom at the pointer (up to 800%). Drag a zoomed image to pan, stopping at its edges. The bar's + and − (or those keys)
-  zoom at the center; the percentage or 0 fits the image. Button and key presses ease over 160ms; pinching, scrolling
-  and dragging follow the hand. Clicking
+  as the user zooms it: a click on the image does nothing, under the plain arrow (no zoom-in cursor). Pinch, or turn a
+  mouse's wheel, to zoom at the pointer (up to 800%). Swipe two fingers on a trackpad, or drag, to pan a zoomed image,
+  stopping at its edges. The bar's + and − (or those keys) zoom at the center; the percentage or 0 fits the image. Button
+  and key presses ease over 160ms; pinching, scrolling and dragging follow the hand. Clicking
   the backdrop, Close or Escape shrinks the image back into its card from wherever it is (it fades if the card is gone)
   and returns focus. With less motion, all changes are immediate. Right-click an attachment, a tool thumbnail or the open image for
   Copy image and Save image. This menu opens above the viewer. Copy image puts the full-size image on the clipboard,

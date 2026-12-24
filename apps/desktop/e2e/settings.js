@@ -50,7 +50,10 @@ for (const dir of [path.join(DATA, "threads"), BIN, OUT]) fs.mkdirSync(dir, { re
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true }));
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
-const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
+// No plugins listed: with them all, Plugins is taller than the window, and only About, under it, can't reach the page's top.
+const CURATED = path.join(DATA, "curated.json");
+fs.writeFileSync(CURATED, "[]");
+const env = { ...process.env, VOID_CURATED_PLUGINS: CURATED, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
 const repo = (name, files) => {
   const dir = path.join(WORK, name);
   fs.mkdirSync(dir, { recursive: true });
@@ -193,8 +196,8 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await page.locator(".page.settings .settings-nav-item", { hasText: /^Account$/ }).click();
   let got = (await atTop("account", "Account")) || (await layout());
   check(
-    same(got.sections.map((s) => s.id), ["account", "share", "projects", "providers", "plugins", "configurations", "internal-prompts", "archived", "worktrees", "about"]),
-    "Team contains the project links and is followed by New projects, Providers and Plugins",
+    same(got.sections.map((s) => s.id), ["account", "share", "projects", "providers", "configurations", "internal-prompts", "archived", "worktrees", "plugins", "about"]),
+    "Team contains the project links and is followed by New projects and Providers; Plugins is last, right above About",
     got.sections.map((s) => s.id),
   );
   check(
@@ -358,7 +361,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     );
   await scrollTo("configurations", -1.1);
   const chosen = async (label) => until(async () => same((await layout()).chosen, [label]), 3000);
-  check(await chosen("Plugins"), "scrolled to where a section's top is just below the line: the one above it's chosen", await layout());
+  check(await chosen("Providers"), "scrolled to where a section's top is just below the line: the one above it's chosen", await layout());
   await scrollTo("configurations", -0.9);
   check(await chosen("Toggles"), "and where it's just above it: that one", await layout());
   await page.mouse.move(900, 500);
@@ -387,9 +390,9 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     view.scrollTop = view.scrollHeight;
   });
   check(await chosen("About"), "scrolled by hand to the page's end: the last section's chosen", await layout());
-  // (Plugins: far enough up the page that its top can be the page's.)
-  await page.locator(".page.settings .settings-nav-item", { hasText: /^Plugins$/ }).click();
-  check(!!(await atTop("plugins", "Plugins")), "chosen in the sidebar again, back up the page");
+  // (Providers: far enough up the page that its top can be the page's.)
+  await page.locator(".page.settings .settings-nav-item", { hasText: /^Providers$/ }).click();
+  check(!!(await atTop("providers", "Providers")), "chosen in the sidebar again, back up the page");
   await page.locator(".page.settings .settings-nav-item", { hasText: /^Closed chats$/ }).click();
   await sleep(500);
   got = await layout();
@@ -404,8 +407,8 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   check(Math.abs(now - was) < 1 && same((await layout()).chosen, ["Closed chats"]), "an internal prompt opened over it there: it stays where it was, not scrolled away to Closed chats, which stays chosen", { was, now, chosen: (await layout()).chosen });
   await prompted.locator(".internal-prompt-trigger").click();
   await until(async () => (await prompted.locator("textarea").count()) === 0, 3000);
-  await scrollTo("plugins", -0.9);
-  check(await chosen("Plugins"), "scrolled from there by hand: the one across the line chosen again", await layout());
+  await scrollTo("providers", -0.9);
+  check(await chosen("Providers"), "scrolled from there by hand: the one across the line chosen again", await layout());
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 900));
   await sleep(300);
 
@@ -512,7 +515,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   check(Object.keys(icons).length === PICKERS.length && Object.values(icons).every((n) => n === 0), "no icon in any of Settings' dropdowns, in its pill or its list: words alone", icons);
   check(!marked.length, "Settings menus have no default indicators", marked);
   // Permissions were saved in this fixture.
-  const DEFAULTS = { "My AI can message teammates": "Ask", "Teammates can message my AI": "Ask", "While agents are running": "Caffeinate", Theme: "Dark", "Search engine": "Google", "New worktree mode": process.platform === "win32" ? "Git's default (fast)" : "Void's version (fast)" };
+  const DEFAULTS = { "My AI can message teammates": "Allow", "Teammates can message my AI": "Ask", "While agents are running": "Caffeinate", Theme: "Dark", "Search engine": "Google", "New worktree mode": process.platform === "win32" ? "Git's default (fast)" : "Void's version (fast)" };
   check(Object.entries(DEFAULTS).every(([label, value]) => atFirst[label] === value), "Toggles and project defaults reflect saved choices", atFirst);
   await page.keyboard.press("Escape");
   await modal.waitFor({ state: "detached" });

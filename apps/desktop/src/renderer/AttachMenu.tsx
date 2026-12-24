@@ -1,8 +1,7 @@
-import type { FileUIPart } from "ai";
-import { Camera, Folder, Paperclip, Plus } from "lucide-react";
+import { Folder, Paperclip, Plus } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import type { RefObject } from "react";
-import { api, errorMessage, platform } from "./api";
+import { platform } from "./api";
 import { isAttachShortcut, pickFor } from "./FileCards";
 import { usePopupBounds } from "./popups";
 import { Tip } from "./Tip";
@@ -12,25 +11,15 @@ const mac = platform === "darwin";
 const label = "Add file or folder";
 const shortcut = mac ? "Meta+U" : "Control+U";
 
-/**
- * Windows and Linux use separate system dialogs for files and directories. On a Mac, Take a screenshot too (the user's call,
- * Dec 20: "+ should open a menu with optionns"): a part of the screen picked as the Mac's screenshot picks it
- * (main/screenshot.ts), attached as a dropped image is.
- */
-export function AttachMenu({ box, disabled, onAttach, onError }: {
+/** Windows and Linux use separate system dialogs for files and directories. */
+export function AttachMenu({ box, disabled, takesFiles }: {
   box: RefObject<HTMLElement | null>;
   disabled: boolean;
-  /** None: a box that takes no files (a teammate's task's), so no +. */
-  onAttach: ((files: FileUIPart[]) => void) | null | undefined;
-  onError: (message: string | null) => void;
+  /** No + in a box that doesn't (a teammate's task's). */
+  takesFiles: boolean;
 }) {
   const bounds = usePopupBounds();
-  if (!onAttach) return null;
-  const shoot = () =>
-    void api.takeScreenshot().then(
-      (shot) => shot && onAttach([{ type: "file", ...shot }]),
-      (err: unknown) => onError(errorMessage(err)),
-    );
+  if (!takesFiles) return null;
   return (
     <DropdownMenu.Root>
       <Tip label={label}>
@@ -60,12 +49,6 @@ export function AttachMenu({ box, disabled, onAttach, onError }: {
             <DropdownMenu.Item className="menu-item" onSelect={() => void pickFor(box.current, "folder")}>
               <Folder size={14} />
               <span className="label">Add folder</span>
-            </DropdownMenu.Item>
-          )}
-          {mac && (
-            <DropdownMenu.Item className="menu-item" onSelect={shoot}>
-              <Camera size={14} />
-              <span className="label">Take a screenshot</span>
             </DropdownMenu.Item>
           )}
         </DropdownMenu.Content>

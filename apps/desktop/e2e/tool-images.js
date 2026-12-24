@@ -88,7 +88,7 @@ async function checkZoom(page, slide, button) {
   const fit = await box();
   assert.equal(await level(), "100%");
   assert.ok(await button("Zoom out").isDisabled());
-  // A click zooms nothing: the user zooms it (a pinch, a scroll, the bar or keys).
+  // A click zooms nothing: the user zooms it (a pinch, a mouse's wheel, the bar or keys).
   await slide.click();
   assert.equal(await level(), "100%");
   assert.deepEqual(await box(), fit);
@@ -105,6 +105,11 @@ async function checkZoom(page, slide, button) {
   await page.mouse.up();
   // Dragging past the edges stops at the original box.
   assert.deepEqual(await box(), { ...fit, width: 2 * fit.width, height: 2 * fit.height });
+  // Two fingers on a trackpad pan it by as much as they move, unzoomed: here by a wheelDelta that's a mouse wheel's notch too.
+  assert.ok(await slide.evaluate((img) => !img.dispatchEvent(new WheelEvent("wheel", { deltaX: 60, deltaY: 40, wheelDeltaX: -180, wheelDeltaY: -120, bubbles: true, cancelable: true }))));
+  await page.waitForFunction((x) => document.querySelector(".image-viewer-image").getBoundingClientRect().x < x, fit.x);
+  const swiped = await box();
+  assert.ok(Math.abs(swiped.x - fit.x + 60) <= 1 && Math.abs(swiped.y - fit.y + 40) <= 1, JSON.stringify(swiped));
   await slide.click({ position: { x: 20, y: 20 } }); // Transparent corners still belong to the image: it stays open, as zoomed.
   assert.equal(await level(), "200%");
   await page.keyboard.press("0");
@@ -115,7 +120,7 @@ async function checkZoom(page, slide, button) {
   const clientY = fit.y + 3 * fit.height / 4;
   let width = fit.width;
   for (const ctrlKey of [true, false]) {
-    assert.ok(await slide.evaluate((img, init) => !img.dispatchEvent(new WheelEvent("wheel", init)), { clientX, clientY, ctrlKey, deltaY: -50, bubbles: true, cancelable: true }));
+    assert.ok(await slide.evaluate((img, init) => !img.dispatchEvent(new WheelEvent("wheel", init)), { clientX, clientY, ctrlKey, deltaY: -50, wheelDeltaY: 120, bubbles: true, cancelable: true }));
     await page.waitForFunction((w) => document.querySelector(".image-viewer-image").getBoundingClientRect().width > w, width);
     const at = await box();
     assert.ok(Math.abs(at.x + at.width / 4 - clientX) <= 1 && Math.abs(at.y + 3 * at.height / 4 - clientY) <= 1);
@@ -133,7 +138,7 @@ async function checkZoom(page, slide, button) {
   await page.keyboard.press("=");
   await page.keyboard.press("0");
   assert.deepEqual(await box(), fit);
-  console.log("ok a click zooms nothing, bounded dragging, cursor-centered wheel and pinch, buttons and keys");
+  console.log("ok a click zooms nothing, bounded dragging, a trackpad's swipe, cursor-centered wheel and pinch, buttons and keys");
 }
 
 async function check(page, app) {
@@ -326,6 +331,9 @@ async function check(page, app) {
   await viewer.waitFor({ state: "hidden" });
   assert.ok(await second.evaluate((el) => document.activeElement === el));
   assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+  // The rest of a swipe's momentum, once it's closed, never scrolls the chat behind; the next swipe does.
+  const scrolls = await second.evaluate((el) => [true, false, true].map((momentum) => el.dispatchEvent(new WheelEvent("wheel", { deltaY: 9, momentum, bubbles: true, cancelable: true }))));
+  assert.deepEqual(scrolls, [false, true, true]);
   console.log("ok the thumbnails open the right slides, with keyboard and button navigation and focus restored");
 
   await thumbs.nth(3).click();

@@ -44,12 +44,22 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
   its row, its tab, its page. A chat (a task sent, an agent or a side chat added) is whole from
   its first frame, as it'll be saved (`renderer/making.ts`): its title, its tabs and +, its message, its reply started, its input box, while
   its worktree's made; a project (made, or a folder added), its page with its name, quiet (`.page-loading`) until it's made. A task started moves
-  on the Kanban at once. Nothing on a page comes in after it, a frame late or once something's read: checks compare every
-  frame. What a click shows is read as what's clicked is reached (pointed at, or by the keyboard), and shown once it's
+  on the Kanban at once. Nothing on a page comes in after it, a frame late or once something's read, but what would hold the
+  frame (Nothing freezes): checks compare every frame. What a click shows is read as what's clicked is reached (pointed at, or by the keyboard), and shown once it's
   read, 150ms at most. If a remote session needs a longer read, keep the current chat usable and show
   “Opening session” in the requested row’s status slot until the new chat is ready. A chat's messages too: the app holds
   only those of the chats in use, never all of the user's history (`renderer/chatMessages.ts`, `main/store.ts`), each read
   as what opens it is reached, else at once as it's shown, in the frame whatever else the click changed does.
+- **Nothing freezes.** A click's answered in the next frame, always (the user's call, Dec 23: "absolutely nothing should freeze
+  the renderer process"). What the page does in a frame goes by what's on the screen, never by how much there is behind it.
+  So a long list draws only what's near its view (`near.tsx`), the rest of it empty room, as tall as what's in it: Changes and
+  a pull request's files, a turn's files past 60, a menu's entries past 60. And what takes as long as the data's long (reading
+  a diff, coloring its code) is done in a worker (`diff/worker.ts`), the page going on meanwhile. What isn't ready fills in
+  without moving anything: a line's code shows plain, then in its colors. The page never waits on another process (but, still,
+  for a chat's messages, where it's shown without having been pointed at: `readChatNow`), or draws in one frame what can't be
+  told to be small. `e2e/freeze.js` fails past 100 ms on a turn of 549 files; and the app notes its
+  own freezes, 200 ms or more, in `freezes.jsonl` in its data folder, with what ran (`main/freezes.ts`): kept on the
+  computer, never what's in a chat or a file.
 - **As it was left.** A tab, a part of one (a pull request's Conversation or Files changed, an open file, a list under a
   page opened from it) or a page, left and come back to (another tab, another task, the board, the column hidden), is as it
   was: the part in front, where each part of it was scrolled, what's folded or opened, what's half typed, an edit's undo.
@@ -793,7 +803,9 @@ taken for your own face; while one's picked, their face first, the others faded 
 ### Page loading — `.page-loading`
 
 A page whose content is on its way, quietly: in its middle, `LoaderCircle` (14, spinning) in `--faint`, shown only once it's
-taken 0.4s (most don't), fading in over 0.3s; no words, and nothing else on the page or its tab says it's loading.
+taken 0.4s (most don't), fading in over 0.3s; no words, and nothing else on the page or its tab says it's loading. Changes
+slow to read (a huge repository) has it under its bar, which is there at once, its files not counted till they're read, never
+“0 files”; a turn's asked for while others show, those stay for the 0.4s, then it takes their place.
 
 ### Skeleton — `.skeleton`
 
@@ -1059,7 +1071,7 @@ better"; 28 till then), with `--radius-xs` corners, a key that picks one at the 
 a submenu's entry's key, if it has one, just before its chevron, as Effort's level is (Group G ›): pressed, it opens its
 submenu, the focus in it on its first entry, as → does (Group note: the user's call, Dec 22). Every menu, select and list
 alike: the item pointed at (or come to by the keys) on `--hover`; the one picked, or on, on `--selected`, darker, and it
-stays so pointed at (the user's call, Dec 21), never a check; and as wide as what's in it, never narrowed to what opened it; longer than 420, or than the room there is
+stays so pointed at (the user's call, Dec 21), never a check; and as wide as what's in it, never narrowed to what opened it (one of more than 60 entries, 360: only those near its view are drawn, Nothing freezes); longer than 420, or than the room there is
 (Radix's available height), it scrolls inside its border, never past the window's edge nor over most of the window: a list
 of any length (history, branches, editors, people, projects, a select's or a pill's) as much as any; never sideways, nothing in it
 wider than it: an entry's words cut short instead (its label, for what's at its right, which is whole, but never more than
@@ -1229,6 +1241,7 @@ box. As what's found changes (a reply coming in), it keeps up, the match picked 
 has it. Each tab's find is its own (a chat's, each agent's, a board's, each tab beside it), kept as it was left: shown again,
 it's open or not as it was, with what was typed and the match picked; a tab's parts (a pull request's Conversation and Files
 changed, Files' open files) share their tab's. Files finds in its open file, all of it (CodeMirror's text, not what's drawn),
+Changes and a pull request's files in all their names and lines, drawn or not (what's gone to is drawn; not a line's numbers),
 the terminal in all it keeps (xterm's search), a browser tab in its page (Chromium's own find and lights).
 
 ### Dialog — `.alert`, `.modal`
@@ -2131,8 +2144,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   shown only then (or its menu open), their room kept; a file's name cut short keeps its end ("che…kout.ts"). Its row sticks
   at the top while its lines are scrolled past under it; folded from there, the view goes to it, its row at the view's top
   (under what's stuck over it), never left as far down as it was, in some file after it: the same in every view of changes
-  (Changes, a commit's, a pull request's Files changed). Opened or folded, the files that come into view are drawn in that
-  same frame, never their room alone first (no flash of blank). In Files,
+  (Changes, a commit's, a pull request's Files changed). Opened, folded, scrolled or gone to, what comes into view is drawn in
+  that same frame, never its room alone first (no flash of blank); what's in view stays where it is as what's over it is drawn,
+  or an agent changes it. A file gone to is at the view's top. A line is drawn to its 10,000th character, how many more there
+  are after it in `--faint` ("… 48,210 more characters"). In Files,
   only an open file is picked (a folder opened or shut isn't); its tree takes 36%, as Changes' list does; an open file's
   tab has the words' own size and an × as gray as every tab's. What a chat's agent opens beside it (a terminal, a page) opens in its own
   tab's column, wherever the user is. Its side chats are always among its tabs: after a restart, or reopened from Settings ›

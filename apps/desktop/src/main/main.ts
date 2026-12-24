@@ -25,6 +25,7 @@ import { openStore, store } from "./data";
 import { blockPageMicrophone, dictationHandlers, dictationWindow } from "./dictation";
 import { editorHandlers } from "./editors";
 import { createWorktree } from "./git";
+import { freezeHandlers, watchFreezes } from "./freezes";
 import { forgetPullRequests, gitHubHandlers } from "./github";
 import { appWindow, emit, serve, type Handlers } from "./ipc";
 import { pickAttachments, registerAttachmentLinks } from "./pickAttachments";
@@ -97,6 +98,7 @@ if (hidden) quitWithParent();
 protocol.registerSchemesAsPrivileged([widgetScheme, filesScheme]);
 if (process.platform === "darwin") app.on("session-created", blockPageMicrophone);
 openStore();
+watchFreezes();
 
 /**
  * Hidden (the checks), the app goes once what started it has, however it went: a check killed outright (a timeout's SIGKILL)
@@ -175,6 +177,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...(await browserHandlers(store.dir)),
     ...previewHandlers,
     ...editorHandlers,
+    ...freezeHandlers,
     ...updateHandlers,
     ...analytics,
     ...(await appearance(store.dir)),

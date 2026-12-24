@@ -28,6 +28,8 @@ export default defineConfig({
   root: "src/renderer",
   base: "./",
   plugins: [react(), keepEarlierChunks()],
+  // The diff worker's languages load as they're needed, each a chunk of its own, as the page's do.
+  worker: { format: "es" },
   build: {
     outDir: "../../dist/renderer",
     // Not emptied: an app still open on the last build keeps its chunks (keepEarlierChunks).
@@ -36,5 +38,8 @@ export default defineConfig({
     // Query, dnd-kit, the split view) is about 520 kB; the chat view with the AI SDK, and the
     // terminal with xterm.js, are separate chunks that load on first use.
     chunkSizeWarningLimit: 600,
+    // For e2e/freeze.js: maps beside the chunks, unlinked from them (the app loads nothing more), naming the functions its
+    // profiles' time went to.
+    sourcemap: process.env.VOID_SOURCEMAP ? "hidden" : false,
   },
 });

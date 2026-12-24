@@ -43,7 +43,7 @@ app.whenReady().then(async () => {
   await new Promise((r) => server.once("listening", r));
   const page = (color) => `http://localhost:${server.address().port}/?color=${color}`;
   const win = new BrowserWindow({ show: false, width: 1000, height: 700 });
-  const { browserBounds } = await browserHandlers(DATA);
+  const { browserBounds, browserFrame } = await browserHandlers(DATA);
   /** What a picture of the tab shows: the color in its middle, or why there's none. */
   const shown = (tab) => capture(tab).then((image) => {
     const { width, height } = image.getSize();
@@ -92,11 +92,16 @@ app.whenReady().then(async () => {
   void openPage("chat", `http://localhost:${server.address().port}/late`, null);
   const late = agentTab("chat");
   browserBounds(late.id, box);
-  for (const end = Date.now() + 10_000; !over(late) && Date.now() < end; ) await new Promise((r) => setTimeout(r, 5));
+  let pictured = false;
+  for (const end = Date.now() + 10_000; !over(late) && Date.now() < end; ) {
+    pictured ||= (await browserFrame(late.id).catch(() => null)) !== null && !over(late);
+    await new Promise((r) => setTimeout(r, 5));
+  }
   const came = Date.now();
   const painted = await late.view.webContents.executeJavaScript('performance.timeOrigin + performance.getEntriesByName("first-paint")[0]?.startTime');
   // (The two clocks may be a few ms apart; the page is blank 800.)
   check(over(late) && painted <= came + 50, "a page slow to draw itself comes over its box once it's painted, not blank", { came, painted });
+  check(!pictured && (await browserFrame(late.id)) !== null, "nor is it pictured blank, for under a dialog, till then", { pictured });
 
   // Sent on to another page while one's loading: Electron says the first was aborted of both.
   const { webContents } = late.view;

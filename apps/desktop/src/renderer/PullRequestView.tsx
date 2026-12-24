@@ -8,6 +8,7 @@ import { api } from "./api";
 import { useConnectGitHub, useGitHub } from "./ConnectGitHub";
 import { EmptyState } from "./ui/EmptyState";
 import { useErrorPopup } from "./ui/ErrorPopups";
+import { PageLoading } from "./ui/PageLoading";
 import { useLate } from "./ui/useLate";
 import { FileDiff } from "./diff/FileDiff";
 import { spotsOf, type Notes } from "./diff/Lines";
@@ -118,7 +119,7 @@ function PullRequestPage({ url, part, projectId, onPart }: Omit<PullRequestViewP
   const files = useKnown(pr?.diff ?? "");
   const parts = useDrawn(part);
   useErrorPopup(error, "Couldn’t load the pull request", () => void refetch());
-  if (!pr) return error ? null : <div className="page-loading" role="status" aria-label="Reading pull request"><LoaderCircle size={14} className="spin" /></div>;
+  if (!pr) return error ? null : <PageLoading label="Reading pull request" />;
   const { state, label } = pullRequestState(pr);
   return (
     <div className="pr">

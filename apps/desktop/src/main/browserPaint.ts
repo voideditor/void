@@ -5,9 +5,22 @@ import { setTimeout as sleep } from "node:timers/promises";
 const LOOK_MS = 10;
 const BLANK_MS = 300;
 const SLOW_MS = 5000;
+/**
+ * How long a page's on its way before its loader's seen (renderer/ui/PageLoading.tsx); how long that has to fade out (it takes
+ * 200, once the picture under it is drawn); and how long that picture's waited for.
+ */
+const LOADER_MS = 400;
+const FADE_MS = 240;
+const STILL_MS = 250;
 
 /** A page's first paint, as Chromium has it: of something, never the blank frame it may draw before. */
 const PAINTED = 'performance.getEntriesByName("first-paint").length > 0';
+
+/** A picture of the page as it is, for where the app has to draw and can't over the page itself; null if there's none. */
+export async function stillOf(wc: WebContents): Promise<string | null> {
+  const image = await wc.capturePage();
+  return image.isEmpty() ? null : `data:image/jpeg;base64,${image.toJPEG(95).toString("base64")}`;
+}
 
 /** Whether the page has painted; not, if it's too busy to say, or gone (its process crashed). */
 async function hasPainted(wc: WebContents): Promise<boolean> {
@@ -42,13 +55,17 @@ async function firstPaint(wc: WebContents, wanted: () => boolean): Promise<void>
 export class PageBox {
   /** Whether its page has been let over the box. */
   over = false;
+  /** A picture of its page, about to be over the box: in it, for its loader to fade out over (nothing of the app's is, over a page). */
+  still: string | null = null;
   /** Where the box is; null while its page isn't to be shown. */
   private at: Rectangle | null = null;
+  /** Since when it's been to be shown. */
+  private since = 0;
   private painting = false;
   private readonly wc: WebContents;
 
-  /** `came`: its page is over the box, just now. */
-  constructor(private readonly view: WebContentsView, private readonly came: () => void) {
+  /** `changed`: its page is over the box, just now, or there's a picture of it. */
+  constructor(private readonly view: WebContentsView, private readonly changed: () => void) {
     this.wc = view.webContents;
     // One gone to out of sight is another to show; for one gone to over the box, Chromium keeps the page before it a while.
     this.wc.on("did-navigate", () => {
@@ -60,6 +77,7 @@ export class PageBox {
 
   /** Its page over the box there, or hidden (null). */
   show(at: Rectangle | null): void {
+    if (at && !this.at) this.since = Date.now();
     this.at = at;
     this.place();
   }
@@ -79,7 +97,7 @@ export class PageBox {
     // nothing that's all outside.
     if (at) this.view.setBounds(this.over ? at : { ...at, x: 1 - at.width, y: 1 - at.height });
     if (this.view.getVisible() !== !!at) this.view.setVisible(!!at);
-    if (comes) this.came();
+    if (comes) this.changed();
   }
 
   private async paint(): Promise<void> {
@@ -87,10 +105,20 @@ export class PageBox {
     this.painting = true;
     const wanted = () => this.at !== null && !this.wc.isDestroyed();
     await firstPaint(this.wc, wanted);
+    if (wanted() && Date.now() - this.since >= LOADER_MS) await this.fadeLoader();
     this.painting = false;
     if (!wanted()) return;
     this.over = true;
     this.place();
-    this.came();
+    this.changed();
+  }
+
+  /** Its loader, seen by now, fades out over a picture of its page (if there's one soon enough). */
+  private async fadeLoader(): Promise<void> {
+    this.still = await Promise.race([stillOf(this.wc).catch(() => null), sleep(STILL_MS, null)]);
+    if (this.still === null) return;
+    this.changed();
+    await sleep(FADE_MS);
+    this.still = null;
   }
 }

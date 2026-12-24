@@ -4,6 +4,7 @@ import type { BrowserState } from "../shared/types";
 import { api } from "./api";
 import { LinkedPreviews } from "./LinkedPreviews";
 import { useBrowserState } from "./queries";
+import { PageLoading } from "./ui/PageLoading";
 import { VoidBraille } from "./ui/VoidBraille";
 
 /**
@@ -167,7 +168,8 @@ export function BrowserView({ id, chat, visible, find }: { id: string; chat: str
   // What's typed in the address bar while it has the focus; else it shows the page's address.
   const [typed, setTyped] = useState<string | null>(null);
   const address = typed ?? (blank ? "" : page.url);
-  const showPage = visible && !blank;
+  // One on its way too, before its address is known (a preview's, its server starting).
+  const showPage = visible && (!blank || !!page?.loading);
   useLayoutEffect(() => {
     if (!showPage || !viewport.current) return;
     return showBrowser(id, viewport.current);
@@ -212,11 +214,13 @@ export function BrowserView({ id, chat, visible, find }: { id: string; chat: str
 
 /**
  * What's in the box while no page is over it: a page on its way (a preview's server starting, an app drawing itself), the cube,
- * once that's taken a moment; an empty tab, what goes in it.
+ * once that's taken a moment, then a picture of the page for that to fade out over; an empty tab, what goes in it.
  */
 function Meanwhile({ id, chat, page, blank }: { id: string; chat: string | null; page: BrowserState; blank: boolean }) {
   if (blank && !page.loading) return <LinkedPreviews tab={id} chat={chat} />;
-  return page.waiting && <div className="page-loading" role="status" aria-label="Loading the page"><VoidBraille /></div>;
+  if (!page.waiting) return null;
+  if (page.still) return <img src={page.still} alt="" />;
+  return <PageLoading label="Loading the page"><VoidBraille /></PageLoading>;
 }
 
 function BarButton({ label, disabled, onClick, children }: { label: string; disabled: boolean; onClick: () => void; children: ReactNode }) {

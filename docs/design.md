@@ -44,7 +44,7 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
 - **Nothing waits to show.** What's made (a chat, a task, an agent, a side chat, a project) shows at once, as it will be:
   its row, its tab, its page. A chat (a task sent, an agent or a side chat added) is whole from
   its first frame, as it'll be saved (`renderer/making.ts`): its title, its tabs and +, its message, its reply started, its input box, while
-  its worktree's made; a project (made, or a folder added), its page with its name, quiet (`.page-loading`) until it's made. A task started moves
+  its worktree's made; a project (made, or a folder added), its page with its name, quiet (Page loading) until it's made. A task started moves
   on the Kanban at once. Nothing on a page comes in after it, a frame late or once something's read, but what would hold the
   frame (Nothing freezes): checks compare every frame. What a click shows is read as what's clicked is reached (pointed at, or by the keyboard), and shown once it's
   read, 150ms at most. If a remote session needs a longer read, keep the current chat usable and show
@@ -963,16 +963,20 @@ then "+N" (`--text-sm`) for the rest: a button, `--hover` when pointed at or ope
 one, scrolling past 420), the one picked by its background; while none's picked, Everyone's Avatar (E) alone, so it's never
 taken for your own face; while one's picked, their face first, the others faded (0.35).
 
-### Page loading — `.page-loading`
+### Page loading — `PageLoading`
 
 A page whose content is on its way, quietly: in its middle, `LoaderCircle` (14, spinning) in `--faint`, shown only once it's
-taken 0.4s (most don't), fading in over 0.3s; no words, and nothing else on the page or its tab says it's loading. Changes
-slow to read (a huge repository) has it under its bar, which is there at once, its files not counted till they're read, never
-“0 files”; a turn's asked for while others show, those stay for the 0.4s, then it takes their place.
+taken 0.4s (most don't), fading in over 0.3s; no words, and nothing else on the page or its tab says it's loading. It fades
+out as the opening screen's does (the user's call, Dec 24: "can we make the loader fade out instead of abruptly popping, and
+do that in general"): over 0.2s, where it was, over what it waited for, all of that there from the fade's first frame. Its page
+left for another meanwhile, it goes with that, at once.
+Changes slow to read (a huge repository) has it under its bar, which is there at once, its files not counted till they're
+read, never “0 files”; a turn's asked for while others show, those stay for the 0.4s, then it takes their place.
 A pull request typed by its number, in the PR tab, has it in its field instead, after as long: 14, `--muted`, at its right,
 as a search's. A browser tab's page, its Reload turning from the start, has the large Braille cube in its box besides (the
-user's call, Dec 24: "can we show a void cube loader there"), after as long, till it's over it: its server starting, its
-address answering, or an app drawing itself. With reduced motion there's no fade, but it's still only after as long.
+user's call, Dec 24: "can we show a void cube loader there"), after as long: its server starting, its address answering, or an
+app drawing itself. Nothing of the app's can be drawn over the page itself, so the cube fades over a picture of it, in whose
+place the page then comes. With reduced motion there's no fade, but it's still only after as long.
 
 ### Skeleton — `.skeleton`
 
@@ -2489,7 +2493,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   column, ⌘W closes its tab in front (in Files, the file in front; beside a bot's page, its Transcript), never the chat's; under
   Settings or a dialog, nothing.
   A browser page stays visible behind a dialog, including the image viewer, or a menu or tooltip that overlaps it.
-  Its last frame fills its box until the overlay closes, then the same live tab takes over.
+  Its last frame fills its box until the overlay closes, then the same live tab takes over. One still to come has none (it'd be
+  blank, white): its box stays as it was.
   A page still loading comes into its box once it's painted (`main/browserPaint.ts`), the box the app's till then, with the cube
   in it if that takes a moment (Page loading): Chromium draws one slow to draw itself (a dev server's app) blank first, white, a
   flash over the dark theme. One that's loaded is there at once. A page on its way has its address from the start, and one let go

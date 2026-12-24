@@ -19,6 +19,7 @@ const { TMP } = require("./lib/scratch");
 const { checkCrumbSpacing } = require("./lib/crumbs");
 const { savedChats } = require("./lib/saved");
 const { quiet } = require("./lib/quiet");
+const { fadesOver } = require("./lib/fades");
 const WORK = path.join(TMP, "previews");
 const DATA = path.join(WORK, "data");
 const HOME = path.join(WORK, "home");
@@ -357,11 +358,13 @@ const saved = (id) => threads().find((t) => t.id === id);
   const opened = Date.now() - clicked;
   await until(async () => /^http:\/\/localhost:\d+\/$/.test(await shownAddress()) && (await shownAddress()) !== url, "its address in its tab", 2000);
   const meanwhile = { address: await shownAddress(), spinning: await spinning(), empty: await page.locator(".side:visible .browser-view .empty-state").count() };
-  const cube = page.locator(".side:visible .browser-viewport .void-braille");
-  const seen = await until(() => cube.evaluate((el) => Number(getComputedStyle(el.parentElement).opacity) > 0), "the cube in its box", 2000).catch(() => false);
+  const cube = page.locator(".side:visible .browser-viewport .page-loading:has(.void-braille)");
+  const seen = await until(() => cube.evaluate((el) => Number(getComputedStyle(el).opacity) > 0), "the cube in its box", 2000).catch(() => false);
+  // Over a picture of its page: nothing of the app's is drawn over the page itself.
+  const fades = fadesOver(page, ".side .browser-viewport > img");
   await until(async () => (await spinning()) === 0 && (await served(await shownAddress())).includes("Slow"), "its page, once its server serves", 20000);
-  await until(async () => (await cube.count()) === 0, "the cube gone, its page over it", 5000);
-  check(seen, "the Void cube turns in its box once that's taken a moment, till its page is there");
+  check(seen && (await fades), "the Void cube turns in its box once that's taken a moment, then fades out over its page", { seen, fades: await fades });
+  await until(async () => (await page.locator(".page-loading-mark, .side .browser-viewport > img").count()) === 0, "nothing in its box, its page over it", 5000);
   check(
     opened < 1000 && meanwhile.spinning === 1 && meanwhile.empty === 0 && (await tabNow()) === "Main agent",
     "a link to a stopped server: at once its tab in the Main agent's column, where the user stays, loading (its address, Reload turning) till the page comes",

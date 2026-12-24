@@ -6,7 +6,7 @@ import { located } from "./agent/context";
 import { Cdp } from "./browserCdp";
 import { displayed, fileOf, FILES_SCHEME, forget, keepToTab, keyTab, served, serveFiles, unkeyed, type Given } from "./browserFiles";
 import { goTo } from "./browserLoad";
-import { PageBox } from "./browserPaint";
+import { PageBox, stillOf } from "./browserPaint";
 import { store } from "./data";
 import { appWindow, emit, type Handlers } from "./ipc";
 import { handleShortcuts } from "./shortcuts";
@@ -77,6 +77,7 @@ const state = ({ view: { webContents: wc }, box, coming }: Tab): BrowserState =>
   ...(coming ?? { url: displayed(wc.getURL()), title: titleOf(wc) }),
   loading: coming !== null || wc.isLoading(),
   waiting: !box.over && (coming !== null || wc.getURL() !== ""),
+  ...(box.still !== null && { still: box.still }),
   canGoBack: wc.navigationHistory.canGoBack(),
   canGoForward: wc.navigationHistory.canGoForward(),
 });
@@ -505,9 +506,10 @@ export async function browserHandlers(dir: string) {
     },
     browserOpen: (owner) => openTab(owner).id,
     browserClose: closeTab,
+    // One still to come has none: it's blank, and what's in its box meanwhile is the app's.
     browserFrame: async (id) => {
-      const image = await live(id)?.capturePage();
-      return !image || image.isEmpty() ? null : `data:image/jpeg;base64,${image.toJPEG(95).toString("base64")}`;
+      const wc = live(id);
+      return wc && tabs.get(id)?.box.over ? stillOf(wc) : null;
     },
     browserBounds: (id, r) => {
       if (r && r.width > 0 && r.height > 0 && tabs.has(id)) {

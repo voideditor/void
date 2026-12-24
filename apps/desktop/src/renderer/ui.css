@@ -2877,6 +2877,18 @@ body[style*="pointer-events: none"]::before {
   animation-delay: 0s;
 }
 
+.page-loading-mark {
+  display: flex;
+}
+
+/* What it waited for there, fading out where it was over all of that (ui/PageLoading.tsx), under any menu or dialog. */
+.page-loading-mark.left {
+  position: fixed;
+  z-index: 10;
+  color: var(--faint);
+  pointer-events: none;
+}
+
 /*
  * Skeleton (docs/design.md, Skeleton): a line of a row on its way, a bar in --bubble half its line's height (its font's
  * --leading-*, set by where it's used, as `--skeleton-line`), centered in it; its width where it's used. Pulsing, all at once.

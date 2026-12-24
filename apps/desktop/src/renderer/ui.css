@@ -2860,8 +2860,9 @@ body[style*="pointer-events: none"]::before {
 }
 
 /*
- * A page whose content's on its way (a new agent's, while its worktree's made): in its middle, a small spinner (14) in
- * --faint, only once it's taken a moment (most are quicker), fading in: nothing to read, nothing to wait on.
+ * A page whose content's on its way (a new agent's, while its worktree's made): in its middle, a small spinner (14; a browser
+ * tab's, the Braille cube) in --faint, only once it's taken a moment (most are quicker), fading in: nothing to read, nothing
+ * to wait on.
  */
 .page-loading {
   display: grid;
@@ -2908,13 +2909,13 @@ body[style*="pointer-events: none"]::before {
 
   .error-popup,
   .loading,
-  .loading-mark,
-  .page-loading {
+  .loading-mark {
     transition: none;
     animation: none;
   }
 
   /* No fade, but still only once it's taken a while. */
+  .page-loading,
   .loading-words {
     animation-duration: 0s;
   }

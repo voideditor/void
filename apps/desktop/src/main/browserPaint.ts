@@ -34,48 +34,63 @@ async function firstPaint(wc: WebContents, wanted: () => boolean): Promise<void>
 }
 
 /**
- * What shows a view's page over a box, or hides it (null). Chromium draws a page that's slow to draw itself (a dev server's app,
- * blank till its scripts have run) all the same, half a second after it's come: blank, white, a flash over a dark app. So one
- * still loading as it's first shown comes over its box once it's painted, the box empty till then. One that's loaded has what
- * to paint, so it's there at once, as one shown before is.
+ * A tab's page over its box. Chromium draws a page that's slow to draw itself (a dev server's app, blank till its scripts have
+ * run) all the same, half a second after it's come: blank, white, a flash over a dark app. So one still loading as it's first
+ * shown comes over its box once it's painted, the box the app's till then. One that's loaded has what to paint, so it's there at
+ * once, as one shown before is.
  */
-export function overBox(view: WebContentsView): (box: Rectangle | null) => void {
-  const wc = view.webContents;
-  let box: Rectangle | null = null;
-  /** Whether its page has been let over its box; and whether it's painting first. */
-  let over = false;
-  let painting = false;
-  const place = () => {
+export class PageBox {
+  /** Whether its page has been let over the box. */
+  over = false;
+  /** Where the box is; null while its page isn't to be shown. */
+  private at: Rectangle | null = null;
+  private painting = false;
+  private readonly wc: WebContents;
+
+  /** `came`: its page is over the box, just now. */
+  constructor(private readonly view: WebContentsView, private readonly came: () => void) {
+    this.wc = view.webContents;
+    // One gone to out of sight is another to show; for one gone to over the box, Chromium keeps the page before it a while.
+    this.wc.on("did-navigate", () => {
+      if (!this.at) this.over = false;
+      this.arrived();
+    });
+    this.wc.on("did-stop-loading", () => this.arrived());
+  }
+
+  /** Its page over the box there, or hidden (null). */
+  show(at: Rectangle | null): void {
+    this.at = at;
+    this.place();
+  }
+
+  /** There to show now; or it didn't load, and it's as blank as it'll be. */
+  private arrived(): void {
+    if (this.at && !this.over) this.place();
+  }
+
+  private place(): void {
     // With no page yet, there's nothing to show.
-    const at = box && !wc.isDestroyed() && wc.getURL() ? box : null;
-    if (at && !over && !painting) {
-      if (wc.isLoading()) void paint();
-      else over = true;
-    }
-    // To paint, it's as large as its box but outside the window's top left corner, all but its last pixel: Chromium paints
+    const at = this.at && !this.wc.isDestroyed() && this.wc.getURL() ? this.at : null;
+    const comes = at !== null && !this.over && !this.painting && !this.wc.isLoading();
+    if (comes) this.over = true;
+    else if (at && !this.over) void this.paint();
+    // To paint, it's as large as the box but outside the window's top left corner, all but its last pixel: Chromium paints
     // nothing that's all outside.
-    if (at) view.setBounds(over ? at : { ...at, x: 1 - at.width, y: 1 - at.height });
-    if (view.getVisible() !== !!at) view.setVisible(!!at);
-  };
-  const paint = async () => {
-    painting = true;
-    await firstPaint(wc, () => box !== null && !wc.isDestroyed());
-    painting = false;
-    if (!box) return;
-    over = true;
-    place();
-  };
-  /** There to show now, or it didn't load, and it's as blank as it'll be. */
-  const came = () => {
-    if (box && !over) place();
-  };
-  // A page gone to out of sight is another to show; for one gone to over its box, Chromium keeps the page before it a while.
-  wc.on("did-navigate", () => {
-    if (!box) over = false;
-    came();
-  }).on("did-stop-loading", came);
-  return (next) => {
-    box = next;
-    place();
-  };
+    if (at) this.view.setBounds(this.over ? at : { ...at, x: 1 - at.width, y: 1 - at.height });
+    if (this.view.getVisible() !== !!at) this.view.setVisible(!!at);
+    if (comes) this.came();
+  }
+
+  private async paint(): Promise<void> {
+    if (this.painting) return;
+    this.painting = true;
+    const wanted = () => this.at !== null && !this.wc.isDestroyed();
+    await firstPaint(this.wc, wanted);
+    this.painting = false;
+    if (!wanted()) return;
+    this.over = true;
+    this.place();
+    this.came();
+  }
 }

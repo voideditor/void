@@ -39,7 +39,7 @@ declare global {
 const PR_URL = /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+/;
 
 /** A browser tab just made, known from its first frame: empty, which it says (BrowserView), or on its way to `url`, which it never does. */
-const tabMade = (id: string, url = "") => queryClient.setQueryData<BrowserState>(["browser", id], { url, title: "", loading: url !== "", canGoBack: false, canGoForward: false });
+const tabMade = (id: string, url = "") => queryClient.setQueryData<BrowserState>(["browser", id], { url, title: "", loading: url !== "", waiting: url !== "", canGoBack: false, canGoForward: false });
 
 /** A page's address as browsers tell pages apart: the same page written two ways is one (a bare host gets its /). */
 const address = (url: string) => URL.parse(url)?.href ?? url;

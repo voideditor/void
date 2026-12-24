@@ -357,7 +357,11 @@ const saved = (id) => threads().find((t) => t.id === id);
   const opened = Date.now() - clicked;
   await until(async () => /^http:\/\/localhost:\d+\/$/.test(await shownAddress()) && (await shownAddress()) !== url, "its address in its tab", 2000);
   const meanwhile = { address: await shownAddress(), spinning: await spinning(), empty: await page.locator(".side:visible .browser-view .empty-state").count() };
+  const cube = page.locator(".side:visible .browser-viewport .void-braille");
+  const seen = await until(() => cube.evaluate((el) => Number(getComputedStyle(el.parentElement).opacity) > 0), "the cube in its box", 2000).catch(() => false);
   await until(async () => (await spinning()) === 0 && (await served(await shownAddress())).includes("Slow"), "its page, once its server serves", 20000);
+  await until(async () => (await cube.count()) === 0, "the cube gone, its page over it", 5000);
+  check(seen, "the Void cube turns in its box once that's taken a moment, till its page is there");
   check(
     opened < 1000 && meanwhile.spinning === 1 && meanwhile.empty === 0 && (await tabNow()) === "Main agent",
     "a link to a stopped server: at once its tab in the Main agent's column, where the user stays, loading (its address, Reload turning) till the page comes",

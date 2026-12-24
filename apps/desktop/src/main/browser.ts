@@ -6,7 +6,7 @@ import type { BrowserState, SearchEngine } from "../shared/types";
 import { located } from "./agent/context";
 import { Cdp } from "./browserCdp";
 import { displayed, fileOf, FILES_SCHEME, forget, keepToTab, keyTab, served, serveFiles, unkeyed, type Given } from "./browserFiles";
-import { overBox } from "./browserPaint";
+import { PageBox } from "./browserPaint";
 import { store } from "./data";
 import { appWindow, emit, type Handlers } from "./ipc";
 import { handleShortcuts } from "./shortcuts";
@@ -16,8 +16,8 @@ import { readJson, writeJson } from "./store";
 export interface Tab {
   id: string;
   view: WebContentsView;
-  /** Shows its page over a box, or hides it (null). */
-  show: (box: Rectangle | null) => void;
+  /** Its page over its box in the app. */
+  box: PageBox;
   console: string[];
   /** The chat it was opened beside, whose agent finds it with browser_tabs. */
   owner: string | null;
@@ -29,7 +29,10 @@ export interface Tab {
   idleSince: number | null;
   /** Its page let go, idle IDLE_MS: where it was, loaded again as it's shown or an agent uses it. */
   dropped: { url: string; title: string } | null;
-  /** The page on its way to it, with none there yet or a preview's server starting: its address ("" till it's known), and its title if it had one, the tab's till it's there. */
+  /**
+   * The page on its way to it, with none there yet or a preview's server starting: its address ("" till it's known), and its
+   * title if it had one, the tab's till it's there.
+   */
   coming: { url: string; title: string } | null;
   /** The page it was to show that didn't load: a file it wasn't given (browserFiles.ts), which browser_navigate asks the user for. */
   blocked: string | null;
@@ -70,9 +73,10 @@ function theWindow(): BrowserWindow {
 /** A page's title, with no key in it (unkeyed): one without, its address (Chromium's), as the app shows that. */
 const titleOf = (wc: WebContents) => unkeyed(wc.getTitle());
 
-const state = ({ view: { webContents: wc }, coming }: Tab): BrowserState => ({
+const state = ({ view: { webContents: wc }, box, coming }: Tab): BrowserState => ({
   ...(coming ?? { url: displayed(wc.getURL()), title: titleOf(wc) }),
   loading: coming !== null || wc.isLoading(),
+  waiting: !box.over && (coming !== null || wc.getURL() !== ""),
   canGoBack: wc.navigationHistory.canGoBack(),
   canGoForward: wc.navigationHistory.canGoForward(),
 });
@@ -80,7 +84,7 @@ const state = ({ view: { webContents: wc }, coming }: Tab): BrowserState => ({
 const PARTITION = "persist:browser";
 
 /** A tab's page: hidden, laid out at the size tabs were last shown at, in the window. */
-function newPage(id: string): Pick<Tab, "view" | "show" | "cdp"> {
+function newPage(id: string): Pick<Tab, "view" | "box" | "cdp"> {
   const win = theWindow();
   if (!watched.has(win)) {
     watched.add(win);
@@ -151,7 +155,7 @@ function newPage(id: string): Pick<Tab, "view" | "show" | "cdp"> {
     if (tab && !/^file:/i.test(url) && !url.startsWith(`${FILES_SCHEME}:`)) void load(tab, url).catch(() => {});
     return { action: "deny" };
   });
-  return { view, show: overBox(view), cdp: new Cdp(wc) };
+  return { view, box: new PageBox(view, update), cdp: new Cdp(wc) };
 }
 
 /** A new, empty tab, hidden until its tab in the app shows it. */
@@ -191,11 +195,11 @@ function used(tab: Tab): void {
  */
 function place(tab: Tab): void {
   if (drawing.has(tab.id)) return;
-  const box = shown?.id === tab.id ? shown.bounds : null;
-  if (box) restore(tab);
+  const at = shown?.id === tab.id ? shown.bounds : null;
+  if (at) restore(tab);
   if (tab.dropped) return;
-  tab.show(box);
-  tab.idleSince = box ? null : (tab.idleSince ?? Date.now());
+  tab.box.show(at);
+  tab.idleSince = at ? null : (tab.idleSince ?? Date.now());
 }
 
 /** How long a page has to be drawn for a picture of it, out of sight; where it's shown; and between looks at whether it is. */
@@ -530,7 +534,7 @@ export async function browserHandlers(dir: string) {
     },
     browserState: (id) => {
       const tab = tabOf(id);
-      return tab.dropped ? { url: displayed(tab.dropped.url), title: tab.dropped.title, loading: false, canGoBack: false, canGoForward: false } : state(tab);
+      return tab.dropped ? { url: displayed(tab.dropped.url), title: tab.dropped.title, loading: false, waiting: false, canGoBack: false, canGoForward: false } : state(tab);
     },
     // The user's own address: a page from a file loads (userGiven). One the tab's shown, sent again (Enter in its bar), is
     // loaded where it was shown, under the key it had, nothing more given: a page may have sent the tab there, or set it

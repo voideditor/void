@@ -970,7 +970,9 @@ taken 0.4s (most don't), fading in over 0.3s; no words, and nothing else on the 
 slow to read (a huge repository) has it under its bar, which is there at once, its files not counted till they're read, never
 “0 files”; a turn's asked for while others show, those stay for the 0.4s, then it takes their place.
 A pull request typed by its number, in the PR tab, has it in its field instead, after as long: 14, `--muted`, at its right,
-as a search's.
+as a search's. A browser tab's page, its Reload turning from the start, has the large Braille cube in its box besides (the
+user's call, Dec 24: "can we show a void cube loader there"), after as long, till it's over it: its server starting, its
+address answering, or an app drawing itself. With reduced motion there's no fade, but it's still only after as long.
 
 ### Skeleton — `.skeleton`
 
@@ -1558,10 +1560,10 @@ it look to dive, and settling back, 3.2s a loop), drawn as round dots, each cell
 around it, as far as its dots reach; still, as the icon, for reduced motion. It rests on the dots: its middle on a dot's
 middle and its top and bottom corners inside dots (3/4 and 1/4 down their rows), never on the lines between them, where
 the slightest turn rounded them the other way and its tips popped on as it landed. Large, on the opening screen
-(Loading, below): 5⅞ cells tall, its dots 3 apart, 63 by 75 (`assets/void-braille.json`). Small (`<VoidBraille small />`),
-where an agent's at work: 2⅜, its dots 1.5 apart, 13.5 by 16.5 (`assets/void-braille-small.json`). Both made by
-`make-spinner.mjs` there (`--size 2.5`, the small one; each drawn at the most under the size asked for that sits on the
-dots). Lucide's `LoaderCircle` spins everywhere else.
+(Loading, below) and in a browser tab whose page is on its way (Page loading): 5⅞ cells tall, its dots 3 apart, 63 by 75
+(`assets/void-braille.json`). Small (`<VoidBraille small />`), where an agent's at work: 2⅜, its dots 1.5 apart, 13.5 by 16.5
+(`assets/void-braille-small.json`). Both made by `make-spinner.mjs` there (`--size 2.5`, the small one; each drawn at the
+most under the size asked for that sits on the dots). Lucide's `LoaderCircle` spins everywhere else.
 
 ### Waiting for a reply — `VoidBraille`
 
@@ -2488,9 +2490,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Settings or a dialog, nothing.
   A browser page stays visible behind a dialog, including the image viewer, or a menu or tooltip that overlaps it.
   Its last frame fills its box until the overlay closes, then the same live tab takes over.
-  A page still loading comes into its box once it's painted, the box empty till then (`main/browserPaint.ts`): Chromium draws one
-  slow to draw itself (a dev server's app) blank first, white, a flash over the dark theme. One that's loaded is there at once. A
-  page on its way has its address from the start, and one let go while out of sight, loading again, its tab's name too.
+  A page still loading comes into its box once it's painted (`main/browserPaint.ts`), the box the app's till then, with the cube
+  in it if that takes a moment (Page loading): Chromium draws one slow to draw itself (a dev server's app) blank first, white, a
+  flash over the dark theme. One that's loaded is there at once. A page on its way has its address from the start, and one let go
+  while out of sight, loading again, its tab's name too.
   Changes has nothing beside its changes, at any width, so they're never squeezed: over them one bar, 36 tall, its line
   under it (`ChangesBar`): at its left two pickers, pills as the task box's are: which changes show (All changes,
   the worktree's since it was made (Line counts), at first; Uncommitted, what's changed since the latest commit; This turn,

@@ -1,8 +1,10 @@
 import { ArrowLeft, ArrowRight, LoaderCircle, RotateCw } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import type { BrowserState } from "../shared/types";
 import { api } from "./api";
 import { LinkedPreviews } from "./LinkedPreviews";
 import { useBrowserState } from "./queries";
+import { VoidBraille } from "./ui/VoidBraille";
 
 /**
  * The native view sits above the whole window. Paint its last frame under the overlay before hiding it.
@@ -201,12 +203,20 @@ export function BrowserView({ id, chat, visible, find }: { id: string; chat: str
         />
       </form>
       {find && <div className="bar browser-find">{find}</div>}
-      {/* A page on its way (a preview's server starting) shows nothing meanwhile, nor does a tab till it's known to be empty; only an empty one says what goes in it. */}
       <div className="browser-viewport" ref={viewport} data-page={showPage || undefined}>
-        {page && blank && !page.loading && <LinkedPreviews tab={id} chat={chat} />}
+        {page && <Meanwhile id={id} chat={chat} page={page} blank={blank} />}
       </div>
     </div>
   );
+}
+
+/**
+ * What's in the box while no page is over it: a page on its way (a preview's server starting, an app drawing itself), the cube,
+ * once that's taken a moment; an empty tab, what goes in it.
+ */
+function Meanwhile({ id, chat, page, blank }: { id: string; chat: string | null; page: BrowserState; blank: boolean }) {
+  if (blank && !page.loading) return <LinkedPreviews tab={id} chat={chat} />;
+  return page.waiting && <div className="page-loading" role="status" aria-label="Loading the page"><VoidBraille /></div>;
 }
 
 function BarButton({ label, disabled, onClick, children }: { label: string; disabled: boolean; onClick: () => void; children: ReactNode }) {

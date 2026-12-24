@@ -215,8 +215,7 @@ async function sweep(part, names, only = []) {
       screen(`side: ${choice}`, () => sideTab(kind, choice), onTask("Add the checkout flow", kind), [".side"], { group: "the column beside the chat" }),
     ),
     // Settings, each section, in its group (SECTION_GROUPS). A theme picked: the system recolors the window a frame or two
-    // after its name shows (it's main's). About's Check for updates can fail by chance, as a flash of "Checking…": from source
-    // there's no updater, so it's answered at once, and that can be drawn for one frame. A fresh run passes.
+    // after its name shows (it's main's).
     ...settingsScreens("Settings", ".page.settings", SECTIONS),
     ...settingsScreens("Project settings", ".page.project-settings", PROJECT_SECTIONS),
     // The first run's Welcome screen (on a data folder with nothing in it): its account step, signing up and logging in, a

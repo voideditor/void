@@ -237,9 +237,11 @@ function setMenu(): void {
       unpinch();
     },
   };
+  // Hidden in the packaged app, where only the browser pane's pages have them (createWindow): its shortcut still works there.
+  const devTools: MenuItemConstructorOptions = { role: "toggleDevTools", visible: !app.isPackaged };
   const viewMenu: MenuItemConstructorOptions = {
     label: "View",
-    submenu: [{ role: "reload" }, { role: "forceReload" }, { role: "toggleDevTools" }, separator, actualSize, { role: "zoomIn" }, { role: "zoomOut" }, separator, { role: "togglefullscreen" }],
+    submenu: [{ role: "reload" }, { role: "forceReload" }, devTools, separator, actualSize, { role: "zoomIn" }, { role: "zoomOut" }, separator, { role: "togglefullscreen" }],
   };
   const appMenu: MenuItemConstructorOptions = {
     label: NAME,
@@ -277,7 +279,8 @@ function createWindow(): BrowserWindow {
     enableLargerThanScreen: hidden,
     backgroundColor: windowBackground(),
     ...(process.platform === "darwin" ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 16, y: 14 } } : {}),
-    webPreferences: { preload: path.join(__dirname, "..", "preload", "preload.js"), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: !hidden, additionalArguments: dictationWindow.args() },
+    // Developer tools open on the app's own page only when it's run from source.
+    webPreferences: { preload: path.join(__dirname, "..", "preload", "preload.js"), contextIsolation: true, sandbox: true, nodeIntegration: false, devTools: !app.isPackaged, backgroundThrottling: !hidden, additionalArguments: dictationWindow.args() },
   });
   // Closing the last window quits on Windows and Linux. Keep it open until the user decides.
   if (process.platform !== "darwin") win.on("close", (event) => {

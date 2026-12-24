@@ -1793,7 +1793,8 @@ svg.group-icon {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  max-width: 100%;
+  /* Room for that space, so what's typed after a name as wide as the box starts its own line at its left. */
+  max-width: calc(100% - 8px);
   height: 21px;
   margin-right: 2px;
   padding: 0 6px;

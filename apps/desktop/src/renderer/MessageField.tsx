@@ -1,6 +1,6 @@
 import { deleteCharBackwardStrict, history, insertNewline, redo, standardKeymap, undo } from "@codemirror/commands";
 import { Annotation, Compartment, EditorState, StateField, Text, type Extension, type Transaction } from "@codemirror/state";
-import { EditorView, keymap, type ViewUpdate } from "@codemirror/view";
+import { EditorView, keymap, type Command, type KeyBinding, type ViewUpdate } from "@codemirror/view";
 import { useEffectEvent, useImperativeHandle, useLayoutEffect, useMemo, useRef, type ClipboardEvent, type HTMLAttributes, type Ref } from "react";
 
 /** The field an input box's words are typed in, for what finds one in the page. */
@@ -22,6 +22,12 @@ const lastKind = StateField.define<string | null>({ create: () => null, update: 
 /** Undone as every field is (docs/design.md, Undo in text): a run of typing at once, or of deleting; anything else, its own step. */
 const undoing = [lastKind, history({ joinToEvent: (tr, beside) => beside && kindOf(tr) !== null && kindOf(tr) === tr.startState.field(lastKind) })];
 
+/** An arrow goes about the words: with none, it's left to the app, whose Back and Forward are ⌘← and ⌘→ (backKeys.ts). */
+const inWords = ({ run, shift, ...binding }: KeyBinding): KeyBinding => {
+  const when = (command: Command | undefined): Command => (view) => view.state.doc.length > 0 && (command?.(view), true);
+  return { ...binding, run: when(run), shift: when(shift), preventDefault: false };
+};
+
 const keys = keymap.of([
   // Plain text's: no code's indents kept or taken out.
   { key: "Enter", run: insertNewline, shift: insertNewline },
@@ -29,8 +35,8 @@ const keys = keymap.of([
   { key: "Mod-z", run: undo, preventDefault: true },
   { key: "Mod-Shift-z", run: redo, preventDefault: true },
   { win: "Ctrl-y", linux: "Ctrl-y", run: redo, preventDefault: true },
-  // One with nowhere to go is left to the app: ⌘← in an empty box is Back's (backKeys.ts).
-  ...standardKeymap.map((binding) => ({ ...binding, preventDefault: false })),
+  // ^K is macOS's own: ^Y puts back what it cut.
+  ...standardKeymap.filter(({ mac }) => mac !== "Ctrl-k").map((binding) => ((binding.mac ?? binding.key)?.includes("Arrow") ? inWords(binding) : binding)),
 ]);
 
 const always: Extension = [
@@ -87,7 +93,7 @@ interface MessageFieldProps extends Pick<HTMLAttributes<HTMLElement>, Events> {
 }
 
 /**
- * The field an input box's words are typed in (docs/design.md, Input box): CodeMirror's editor, holding plain text, so a skill
+ * The field an input box's words are typed in (docs/design.md, An input box's words): CodeMirror's editor, holding plain text, so a skill
  * called can be one thing in it (skillChip.ts). Words the app sets (a draft shown or put back, a message sent and cleared) go in
  * with the caret at their end, nothing before them left to undo.
  */

@@ -1,6 +1,7 @@
 // A chat message and a steer on the first frame after Enter, while their save is still held in IPC.
 // A failed save puts the draft back. A successful one keeps the bubble through the handoff to the saved message.
 // Usage: node e2e/send-message.js
+const { typedIn } = require("./lib/box");
 const { seed, launch } = require("./lib/world");
 
 let failures = 0;
@@ -77,7 +78,7 @@ function record(box, text) {
       await watch.evaluate((w) => w.stop());
       await held.evaluate((gate) => gate.reject(new Error("Could not save this message")));
       await page.locator(".error-popup", { hasText: "Could not save this message" }).waitFor();
-      const recovered = await input.textContent();
+      const recovered = await typedIn(input);
       check(recovered === text + "\n" + draft && (await bubble(text).count()) === 0 && !(await page.locator(".reply-pending").count()), "on failure the cube clears and the message goes back above the next draft", recovered);
     } else {
       const result = await page.evaluate(({ method, args }) => window.api[method](...args), { method, args });

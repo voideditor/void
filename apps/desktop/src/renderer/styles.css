@@ -1420,6 +1420,7 @@ svg.interrupted-icon {
 
 /* One line's lowercase letters' middle level with ↵'s. */
 .composer-words .cm-content {
+  min-width: 0;
   padding: 4px 0 7px;
   caret-color: auto;
   user-select: text;

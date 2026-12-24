@@ -689,7 +689,9 @@ hover for PR/merge history column is bad remove", and Dec 22: "no bg on hover or
 `--pr-merged`, closed `--pr-closed`, draft `--muted`. Clicking always opens history, never pushes.
 The menu aligns to the button’s right edge. List pushes from this computer and PRs for the session’s current, earlier
 and agent branches together, newest first, with the age on the right. Show each PR once, dated by when it was merged or
-closed, otherwise when it was opened. A PR takes precedence over a push with the same timestamp. Pushes one after another
+closed, otherwise when it was opened. A PR takes precedence over a push with the same timestamp. PRs are read again as an
+agent's command that may have changed one ends (a push, `gh pr merge`), as a reply ends, and as you come back to the window,
+else once a minute while their project's shown; GitHub not reached, they stay as last read. Pushes one after another
 are one line (“Pushed 3 times”, the newest's age). A push is only said, in `--muted`, nothing to point at or pick (a menu
 note): Changes shows what isn't committed, a branch or a commit, never what one push sent (the user's call, Dec 22). A PR
 (`#N` and its title) opens in a tab beside the chat named “PR 12” (no #). A teammate’s PR opens on GitHub; its state and
@@ -2232,14 +2234,16 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Main agent's tools list. Its × (⌘W, the column's tab in front) closes it, as a
   chat's closed (Settings › Closed chats reopens it, in its column); its chat deleted or archived, or its task deleted, it
   goes too. A link to it, or a notification, shows its chat, its column open on it.
-- **Plugins**: a section of Settings (after Providers): a search
+- **Plugins**: a section of Settings (the last but About): a search
   field (what's typed is searched a moment after the last key; every part as it was till the registry's answered, then all
   at once, never Added or In your other apps first; what's under it `aria-busy` meanwhile: the checks wait on it), then its
   parts, 24 apart (the first 24 under the search), each under a section label, 4 apart (no line: a divider
   is a Settings section's): Added, In your other apps, and All plugins: the curated ones, about
   30 makers' own servers on the web, picked by hand (`main/plugins/curated.ts`), each its logo; searched, those that match,
   then the registry's (none twice; more as it's scrolled to its end; a search not answered yet keeps the last one's list
-  till its own comes, never a spinner in its place). Each plugin a large list item: its logo, its name, a detail (an added one's state: its tools'
+  till its own comes, never a spinner in its place). Searched, the page has room under it for About to be scrolled to its
+  top, so the field stays where it is however short the list gets, and About chosen never has the list's end in view,
+  loading more. Each plugin a large list item: its logo, its name, a detail (an added one's state: its tools'
   count, "Connecting…", "Signing in…", "Sign in needed", why it failed, in `--danger`; a listed one's description; another
   app’s, its source apps' icons at the right before Add), and at its right its one action as a small button, rightmost (+ Add,
   whatever it takes to add: on the web or a package, or from another app; Sign in, Enter key, Retry, Cancel), a spinner while
@@ -2266,7 +2270,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   `Info` (i) beside its name till then).
 - **Settings** has a column of sections, with Account first and About last; in its nav each is its icon (14, as a
   sidebar row's) and name, in groups a little apart (12): Account and Team; New projects to Internal prompts; Closed chats
-  and Archived worktrees; About (the redesign's, Dec 20). New projects follows Team. Each team has one Team projects list in sidebar order, including local
+  and Archived worktrees; Plugins (the user's call, Dec 23: "put Plugins as the very last thing right above about/update");
+  About (the redesign's, Dec 20). New projects follows Team. Each team has one Team projects list in sidebar order, including local
   folders and a single No project link even when it has no sessions (Andrew's, 0.2.46); each link shows a settings gear,
   the project name and a chevron immediately after the name. Each row is a single 40px-tall link spanning
   the card, with its gear aligned to the Team projects heading. On hover the highlight fills the row
@@ -2366,7 +2371,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   computer doesn't sleep on its own while an agent's at work (its reply going and not waiting on the user, or a background
   agent of its), as `caffeinate` keeps a Mac awake; its screen still sleeps (`main/caffeinate.ts`). Then Search engine
   and Analytics, a switch, on (sharing) at first; off, its privacy mode.
-- **About** follows Archived worktrees at the bottom of Settings. Void version shows the running version. Check for updates
+- **About** follows Plugins at the bottom of Settings. Void version shows the running version. Check for updates
   shows Checking… and then Up to date if there's no newer release. When there's an update, the row shows the download
   status (“Downloading 0.2.53… 42%”, its digits tabular; on a Mac then “Preparing 0.2.53…” while it's unpacked and its
   signature checked), Check for updates waiting beside it, then the version that's ready to install, with Update. Update,

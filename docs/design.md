@@ -2352,6 +2352,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   `Plus` 14, looking and pointed at the same), and at its right the button that shows or hides it (Side panel,
   `PanelRight`, ⌥⌘B, as VS Code's secondary side bar; Ctrl+Alt+B off a Mac), kept in the window's top right corner: in the
   column's bar, 6 in from its right, while it's shown, else in the chat's header; pressed (`--selected`) while it's shown.
+  A browser tab's address, under it, ends where it does (the user's call, Dec 24: "too much padding right of search bar").
   Closing the last tab hides the column. Opening the empty column with its button shows a new tab.
   No board beside a chat (the user's call, Dec 16: a board is its own page; the sidebar lists a project's tasks). Every tab of a task's (Main
   agent, each agent) has its own, as every chat outside a task does (`sideKey`, the tab's chat), all of

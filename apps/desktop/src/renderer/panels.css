@@ -537,9 +537,10 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   padding-left: 6px;
 }
 
+/* Its right end at the side panel button's over it: as far in as any bar's last thing. */
 .browser-address {
   flex: 1;
-  margin: 0 4px;
+  margin-left: 4px;
 }
 
 /*

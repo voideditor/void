@@ -786,8 +786,9 @@ under it reads as a break, not a hole (Dec 23: "can we try making 2nd row of tag
 each an icon button (24, its look 14), the one picked by its background, no tooltip (the
 user's call, Dec 23: "the tooltips o the tag picker are super buggy ... no tooltip k?"); under them, the picked one's title, a
 field simply there (no mode to start typing in; with none, its title None, there as a title is but never to pick out or type
-in, no tag to name, Dec 23: "for notag it shouldnt ket me select/type in a title yea?", "it should show the title for notag None
-but just not let u select it"), as tall as a look (24), 4 under them, so its words are as far from the symbols as one row of
+in, no tag to name, in `--muted` so it reads as no name, not one to click into, Dec 23: "for notag it shouldnt ket me
+select/type in a title yea?", "it should show the title for notag None but just not let u select it", "the none should be a bit
+dimmed out or something right so its clear u cant click it"), as tall as a look (24), 4 under them, so its words are as far from the symbols as one row of
 looks is from the next (Dec 23: "theres too much space between last row and tagname"), never outlined, typed in or not (Dec 23:
 "the box initially (when unfocused etc) shouldnt have an outline/border just the hover effect", "never show a focus outline
 thing around it actually"), its words at its left, where the looks start (a menu's words start at its left; at its right,

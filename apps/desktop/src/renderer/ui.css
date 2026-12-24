@@ -1018,7 +1018,10 @@ svg.group-icon {
   background: var(--hover);
 }
 
+/* None's, nothing to type in, in --muted, so it reads as no name, not one to click into (the user's call, Dec 23: "when its none
+   the none should be a bit dimmed out or something right so its clear u cant click it"). */
 .group-picker > .input[readonly] {
+  color: var(--muted);
   cursor: default;
   user-select: none;
 }

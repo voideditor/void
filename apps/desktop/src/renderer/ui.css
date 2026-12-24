@@ -1469,6 +1469,11 @@
   animation-name: linked-in;
 }
 
+/* A tab beside the chat lit (a link's, there already): inside it too, as its bar would clip one outside, and in its corners. */
+.side-tab[data-linked] {
+  animation-name: linked-in;
+}
+
 @keyframes linked {
   from,
   83.33% {

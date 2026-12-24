@@ -296,7 +296,7 @@ function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
     },
     /** A pull request in a PR tab beside the chat shown, any other page in a browser tab of its own; either way in front. */
     openUrl: (url: string) => {
-      if (PR_URL.test(url)) return s.openBeside((p) => openSide(p, "pr", url));
+      if (PR_URL.test(url)) return s.openLinked((p) => openSide(p, "pr", url));
       const owner = s.sideKey;
       const link = `${owner}\n${address(url)}`;
       const made = linkTabs.get(link);
@@ -305,7 +305,7 @@ function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
       const tabs = tabsOf((s.sides[owner] ?? closedSide).panes).flatMap((t) => (t.kind === "browser" ? [t] : []));
       const open = tabs.find((t) => t.id === made?.id) ?? tabs.find((t) => address(queryClient.getQueryData<BrowserState>(["browser", t.id])?.url ?? "") === address(url));
       if (made?.id === null) return;
-      if (open) return s.openBeside((p) => showKey(p, open.key), owner);
+      if (open) return s.openLinked((p) => showKey(p, open.key), owner);
       const tab: { id: string | null } = { id: null };
       linkTabs.set(link, tab);
       void api.browserOpen(s.shownKey).then(
@@ -322,11 +322,12 @@ function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
       );
     },
     openAttachment: (file: FileUIPart) => s.openBeside((p) => openFile(p, attachmentKey(file), null)),
-    /** A tab opened beside a chat, in its own column (a side chat's, its chat's): by the user; or by its agent, wherever the user is, who stays there. */
-    openBesideChat: (threadId: string, change: (panes: Panes) => Panes, by: "user" | "agent" = "user") => {
+    /** A tab opened beside a chat, in its own column (a side chat's, its chat's): by the user, or a link they clicked; or by its agent, wherever the user is, who stays there. */
+    openBesideChat: (threadId: string, change: (panes: Panes) => Panes, by: "user" | "link" | "agent" = "user") => {
       const key = s.state.threads.find((t) => t.id === threadId)?.sideOf ?? threadId;
-      if (by === "user") s.openBeside(change, key);
-      else s.updatePanes(change, key, true);
+      if (by === "agent") s.updatePanes(change, key, true);
+      else if (by === "link") s.openLinked(change, key);
+      else s.openBeside(change, key);
     },
     /** Another agent's chat, continued: its board's box shown, the chat attached to its draft. */
     continueChat: (file: FileUIPart) => {
@@ -464,7 +465,8 @@ export function useShellActions(s: Shell) {
       on("worktree:changed", (worktree) => refreshWorktree(queryClient, worktree)),
       on("browser:state", (id, browser) => queryClient.setQueryData(["browser", id], browser)),
       on("panel:show", (_panel, threadId) => actions.openBesideChat(threadId, (p) => openSide(p, "terminal"), "agent")),
-      on("browser:opened", (threadId, id, by) => actions.openBesideChat(threadId, (p) => openBrowser(p, id), by)),
+      // By the user: a preview's link, clicked.
+      on("browser:opened", (threadId, id, by) => actions.openBesideChat(threadId, (p) => openBrowser(p, id), by === "user" ? "link" : by)),
       on("browser:closed", (id) => actions.closeBrowser(id)),
       on("chat:open", (threadId) => actions.openChat(threadId)),
       on("chat:review", (id) => actions.reviewRequest(id)),

@@ -128,20 +128,22 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; history: 
   );
 });
 
+/** Over the projects, every project's board: a line as theirs are, with no arrow (nothing's under it), New project's + at its end. */
 function ProjectsHead({ all, onAll, menu }: { all: boolean; onAll: () => void; menu: ReturnType<typeof useNewProjectMenu> }) {
   return (
     <div className="sidebar-head">
-      {/* Clicked, All projects: no tooltip, it says so itself. */}
+      {/* No tooltip: it says what it opens. */}
       <button type="button" className="sidebar-head-label" aria-pressed={all} onClick={onAll}>
-        Projects
+        All projects
       </button>
       <Dropdown
         align="end"
         entries={menu.entries}
         onOpenChange={menu.onOpenChange}
         trigger={
+          // Its box, not the button: a closed menu gives its trigger the focus, and the + would stay shown for it.
           <div>
-            <button type="button" className="icon-button small" aria-label="New project">
+            <button type="button" className="row-button" aria-label="New project">
               <Plus size={14} />
             </button>
           </div>

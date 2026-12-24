@@ -318,8 +318,9 @@ svg {
 }
 
 /*
- * The projects' heading: a row of its own, as a project's is, all of it a button but New project's + at its right: clicked,
- * every project's tasks on one board. Pointed at, --hover behind the whole row; --selected while that board shows.
+ * All projects, over the projects: a line as a project's is (the user's call, Dec 24: "style it like a normal project line"; it
+ * was a heading, Projects), all of it a button but New project's + at its right: clicked, every project's tasks on one board.
+ * Pointed at, --hover behind the whole row; --selected while that board shows.
  */
 .sidebar-head {
   display: flex;
@@ -331,25 +332,27 @@ svg {
   padding-right: calc((32px - var(--control-sm)) / 2);
 }
 
-/* Its name, in a row's words (their size and weight), where the projects' names start; the button's the row, all but its +. */
+/*
+ * Its name, where the projects' names start, a pixel up as theirs are (by room under it), in their size and color (below, with
+ * theirs); the button's the row, all but its +.
+ */
 .sidebar-head-label {
   flex: 1;
   align-self: stretch;
   min-width: 0;
-  padding: 0 8px;
-  color: var(--text);
+  padding: 0 8px 2px;
   text-align: left;
 }
 
 /*
- * Its +, as a row's ⋯ (Hover buttons): shown only while the heading's pointed at, its menu's open or the keys are on it, its
+ * Its +, as a project's (Hover buttons): shown only while its row's pointed at, its menu's open or the keys are on it, its
  * space kept meanwhile so nothing moves. Unseen rather than hidden, so Tab still comes to it.
  */
-.sidebar-head .icon-button {
+.sidebar-head .row-button {
   opacity: 0;
 }
 
-.sidebar-head:is(:hover, :has([aria-expanded="true"], :focus-visible)) .icon-button {
+.sidebar-head:is(:hover, :has([aria-expanded="true"], :focus-visible)) .row-button {
   opacity: 1;
 }
 
@@ -544,10 +547,11 @@ svg {
 /*
  * A project's name in the sidebar, as Claude has a group's (the user's call, Dec 17: "make it so the project name is smaller
  * and slightly dimmer like how claude does it"): a step under its sessions' titles (12, regular: never the small medium
- * label) in --muted, kept so pointed at or picked (hover never recolors); typed over, the same.
+ * label) in --muted, kept so pointed at or picked (hover never recolors); typed over, the same. All projects' too.
  */
 .tree .group > .row > .row-main > .label,
-.tree .group > .row .row-input {
+.tree .group > .row .row-input,
+.sidebar-head-label {
   color: var(--muted);
   font-size: var(--text-sm);
 }
@@ -760,10 +764,9 @@ svg {
 }
 
 /* The pointer marks actions separate from clicking the row or attachment. */
-.row .row-button,
+:is(.row, .sidebar-head) .row-button,
 .file-card-remove,
-.row-expand,
-.sidebar-head .icon-button {
+.row-expand {
   cursor: pointer;
 }
 
@@ -825,7 +828,7 @@ svg {
 }
 
 /*
- * As big and as dark as the Projects heading's +; as far in from its row's end as from its background's top and bottom (32
+ * As big and as dark as All projects' +; as far in from its row's end as from its background's top and bottom (32
  * tall, it 14: 9), over the +'s and ⋯'s middles.
  */
 .team-switcher-chevron {

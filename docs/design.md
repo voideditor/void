@@ -650,9 +650,9 @@ nothing to open); `--selected` when it's the one shown. Rows in a list are 2 apa
 
 ### Hover buttons — `.row-buttons`, `.row-button`
 
-A row's ⋯ (and the other small buttons at its end: a changed file's Edit file, a plugin's Retry, Projects' +): 24 square, shown on
+A row's ⋯ (and the other small buttons at its end: a changed file's Edit file, a plugin's Retry, All projects' +): 24 square, shown on
 hover (and while its menu is open), their space kept while hidden. The last one is as far in from the row's end as from
-the top and bottom of the row's background: (its height − 24) / 2, so 4 in a sidebar row's (32: Projects' + too),
+the top and bottom of the row's background: (its height − 24) / 2, so 4 in a sidebar row's (32: All projects' + too),
 2 in a changed file's header (28) and 4 in a plugin's (32). On the board, as in the sidebar, ⋯ takes its status's place,
 at its right end (the user's call, Dec 23: "the ... should go in rightmost column"). An icon alone at a row's end (the team
 switcher's chevron) is placed by the same rule, its middle on the ⋯' column. Buttons with an action of their own
@@ -1195,7 +1195,7 @@ wider than it: an entry's words cut short instead (its label, for what's at its 
 60% of the entry; a file's name as wide as it is first, its folder in what's left, cut first, at its start,
 …/screenshots/iphone-6.3, its lines whole). The sweeps measure each menu they open. A submenu opens the moment its entry's pointed at, and the entry pointed at is the one lit, always: moving on, the next lights at once (only a pointer heading for an open submenu, its line of travel meeting the submenu's near edge, as Amazon's menus judge it, leaves the entries it crosses dark, 300ms at most, so it gets there; one moving down or up the menu never is, however near the submenu it passes; stopped on an entry, 150ms without a move, it lights it). Heading to it, from whichever way the pointer came to its entry and on whichever side it opens, it stays open all the way there: never a click or a wiggle to open it, nor to keep it. One from a button lines up with the button's edge
 on the side of what it's in the button is at: at its right (a sidebar row's ⋯ or a file's, a task row's See history,
-Projects' +, Bots' + on All projects, the board's ⋯ and filter, the task box's model, permissions, schedule and what
+All projects' +, Bots' + on its board, the board's ⋯ and filter, the task box's model, permissions, schedule and what
 it makes, a task row's ⋯ and a bot row's, at its right end), the button's right edge, the menu opening leftward; at its left (a
 row's group's tag, the box's worktree and project, a setting's picker), its left edge; the team picker, its up/down arrows at its right, its right edge (the user's call, Dec 17). A menu or tooltip comes as near the window's edge as a bar's last button does (6), so
 one from that button lines up with it too. Groups are split by `.menu-separator`, and
@@ -1753,19 +1753,20 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   17: "just + New"; its name 6 past the icon's box, as Settings' is, "too much space between + and New"; ⌘N, shown on hover at
   its right: the board of the project shown, else the first, else, with no projects yet, every project's (All projects, as the
   app opens then too), its box ready to type in, making a Session). Then
-  the **Projects** heading opens **All projects**. It uses the same row height and hover and selection
-  backgrounds as a project. The + appears on hover and stays while its menu is open. Use it to add an
-  existing GitHub repository or folder, or create a new one.
+  **All projects**, a line as a project's is (the user's call, Dec 24: "style it like a normal project line"; it was a heading,
+  Projects): the same name size and color, row height, and hover and selection backgrounds, with no arrow, as nothing opens
+  out under it. The + appears on hover and stays while its menu is open. Use it to add an existing GitHub repository or
+  folder, or create a new one.
   Each session in All projects shows its project name in `--text-sm` and `--faint` at the right of the title.
   Its composer initially targets the last project written to, or the first available project.
   All projects and No project use the same project picker beside the worktree picker. Project names use
   the standard menu text size and color. The picker includes No project, New project and suggested
   repositories. Choosing, adding or creating a project opens its board with the draft and attachments,
   even when choosing the default project. Choosing a worktree keeps the current board.
-  The Projects heading and its + button scroll with the project rows. The team switcher, New and Settings stay in place.
+  All projects and its + button scroll with the project rows. The team switcher, New and Settings stay in place.
   The sidebar lists the current team's projects. GitHub repositories are shared live across the team
   (`main/teamProjects.ts`). Local folders appear only on this computer in the teams they were added to.
-  Project names line up with the heading and use regular `--text-sm` in `--muted`. Click a name to open the
+  Project names line up with All projects and use regular `--text-sm` in `--muted`, as it does. Click a name to open the
   board. Only the arrow toggles the session list; pointed at, it brightens and its row has no fill, as a fill shows only
   where a click does its row's thing (the user's call, Dec 23: "pair the bg hover effect to the action that hapens with
   it"; a turn's Modified N files row's arrow alike). Double-click to rename in place and drag to reorder. A name typed in
@@ -2937,7 +2938,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   the later one's (but for a turn interrupted for the send-now queue: the later one waits). An edit leaves pending messages for
   the replacement reply. Archived chats save them without replying.
 - **The team switcher**: once there's an account, at the sidebar's top, a row with the team picked's letter (`.mark`) and
-  name, and `ChevronsUpDown` (14, `--muted`: as the Projects heading's +, on the same line, 9 in from the row's end, as from its background's top and bottom) at its right; it opens a menu under it, its right edge at the row's, as wide as what's in it (200 at least, not the row's width) of the account's teams (Owner, `--faint`, beside
+  name, and `ChevronsUpDown` (14, `--muted`: as All projects' +, on the same line, 9 in from the row's end, as from its background's top and bottom) at its right; it opens a menu under it, its right edge at the row's, as wide as what's in it (200 at least, not the row's width) of the account's teams (Owner, `--faint`, beside
   those they own; the one picked by its background) and, after a separator, Invite people…, which opens its dialog
   (Invite people). The team picked is whose shared tasks the Kanban shows, where tasks shared from then on go, and the one its
   invite link joins. Without the server (offline, or it down), however long, the account stays signed in and its teams are

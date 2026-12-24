@@ -19,8 +19,8 @@ function free(target: EventTarget | null): boolean {
 }
 
 /**
- * ⌘← and ⌘→ (Ctrl+← and Ctrl+→ off a Mac), as a browser's (docs/design.md, Back): back, as the page's Back goes; forward, to
- * the page Back left. Wherever the focus is (nothing, a button, a row, a chat's input box with nothing in it), but a field
+ * ⌘← and ⌘→ (Ctrl+← and Ctrl+→ off a Mac), as a browser's: the sidebar's Back and Forward (docs/design.md, Back and
+ * forward). Wherever the focus is (nothing, a button, a row, a chat's input box with nothing in it), but a field
  * with words in it, or a menu, a dialog or a list, which keep them.
  */
 export function useBackKeys(s: Shell) {

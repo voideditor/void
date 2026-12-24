@@ -4,7 +4,7 @@ import { DropdownMenu } from "radix-ui";
 import { useMemo, useState, type ReactNode } from "react";
 import { boardGroupOf, taskStatus } from "../shared/kanban";
 import { lookup, sessionIdOf, tabsIn } from "../shared/sessions";
-import { House, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { isSideChat, ownsSession, type AppState, type Project, type PullRequestSummary, type ThreadInfo, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
 import { BoardBots, botPlaces, newBotEntry } from "./BoardBots";
@@ -297,16 +297,11 @@ function BoardHead({ project, menu }: { project: Project | null; menu: MenuEntry
   );
 }
 
-/**
- * A board's title bar: its icon, a home (`House`, every board's: a project's, All projects', No project's), where a
- * page under it has Back's arrow, so its name stays put between them (.title-mark); its name (a project's renamed in place, double-clicked);
- * at its right, its tools (`children`).
- */
+/** A board's title bar: its name (a project's renamed in place, double-clicked); at its right, its tools (`children`). */
 function BoardTitle({ project, children }: { project: Project | null; children: ReactNode }) {
   const [renaming, setRenaming] = useState(false);
   return (
     <header className="bar board-bar page-title">
-      <House size={16} className="title-mark" aria-hidden />
       {renaming && project ? (
         <NameInput
           className="board-rename"

@@ -190,9 +190,9 @@ function replyOptions(option: ModelOption, chat: string): ReplyCall["providerOpt
   return option.provider === "openai" ? { openai: { promptCacheKey: chat } } : undefined;
 }
 
-/** Why a reply that ended with nothing in it failed; none, stopped or cut off by the connection, nor to a report alone (a command's, an agent's), which may need no words. */
-export function noReply(thread: Thread, { stopped, offline }: { stopped: boolean; offline?: boolean }, finishReason: string | undefined): string | undefined {
-  if (stopped || offline) return;
+/** Why a reply that ended with nothing in it failed; none, stopped, nor to a report alone (a command's, an agent's), which may need no words. */
+export function noReply(thread: Thread, stopped: boolean, finishReason: string | undefined): string | undefined {
+  if (stopped) return;
   if (finishReason === "content-filter") return "The model declined to answer.";
   const last = thread.messages.at(-1);
   return last && reportOnly(last) ? undefined : "The reply came back empty.";

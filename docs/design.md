@@ -546,7 +546,8 @@ cursor, codex, api keys etc work too?"; `main/connection.ts`): whether the compu
 sites it uses anyway (GitHub, models.dev) answers. Asked as a reply fails; then, while a chat waits, of the computer every 5 s
 and of the sites as it's back on a network and every 30 s, but not till it's been awake for 15 s (asleep with its lid closed, a
 Mac wakes for seconds at a time). Where neither site ever answers (a firewall), a failure is only that. A local model's needs
-no internet. What comes to the chat meanwhile, a command's report or another chat's message, waits there for it.
+no internet, one an agent runs (OpenCode's Ollama) too; nor is a reply that finished ever one cut off, whatever the network.
+What comes to the chat meanwhile, a command's report or another chat's message, waits there for it.
 Stop ends every call the reply has going, at once (the user's call, Dec 20: "when the user cancels a running session, we
 need to stop all its running tools (but not bg tasks)"): a command killed with all it started, a wait given up (on a
 command, a page, a background agent it waited on, which stops too), whatever else it was doing let go. Each stays in the

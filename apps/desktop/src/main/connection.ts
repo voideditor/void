@@ -33,11 +33,10 @@ export function noteOnline(): void {
 }
 
 /**
- * Whether the connection cut off a reply from `provider`, as it ends: one that failed, with no internet, as far as can be told from
- * here; or one that ended as if it were done with the computer on no network, as Cursor can (cli-agents/cursor.ts). Not one
- * stopped, nor a local model's, which needs none.
+ * Whether the connection cut off a reply from `model` (its ID), as it ends: it failed, with no internet, as far as can be told from
+ * here. Not one stopped, nor one that finished (an agent's own model can need none), nor a local model's.
  */
-export async function cutByConnection(provider: string, { stopped, failure }: { stopped: boolean; failure?: string | undefined }): Promise<boolean> {
-  if (stopped || isLocal(provider)) return false;
-  return !onNetwork() || (failure !== undefined && reached && !(await online()));
+export async function cutByConnection(model: string, { stopped, failure }: { stopped: boolean; failure?: string | undefined }): Promise<boolean> {
+  if (stopped || failure === undefined || isLocal(model)) return false;
+  return !onNetwork() || (reached && !(await online()));
 }

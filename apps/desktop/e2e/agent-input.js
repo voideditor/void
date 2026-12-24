@@ -11,7 +11,7 @@ const safeStorage = {
   encryptStringAsync: async (key) => Buffer.from(key),
   decryptStringAsync: async (bytes) => ({ result: bytes.toString(), shouldReEncrypt: false }),
 };
-require.cache[electron] = { id: electron, filename: electron, loaded: true, exports: { app: { isPackaged: false }, safeStorage } };
+require.cache[electron] = { id: electron, filename: electron, loaded: true, exports: { app: { isPackaged: false }, net: { isOnline: () => false }, safeStorage } };
 
 const { createTools, systemPrompt } = require("../dist/main/agent");
 const { firstMessages } = require("../dist/main/agent/agentTools");
@@ -52,6 +52,14 @@ test("a request of Claude Code's that failed, which it says as if it were the re
   const text = "API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)";
   turn.handle({ type: "assistant", error: "server_error", parent_tool_use_id: null, message: { id: "msg", model: "<synthetic>", content: [{ type: "text", text }] } });
   assert.deepEqual([said, turn.failure], [[], text]);
+});
+
+test("on no network, only a reply that failed was cut off by it, and never one of a model that runs on this computer", async () => {
+  const { cutByConnection } = require("../dist/main/connection");
+  const cut = (model, failure) => cutByConnection(model, { stopped: false, failure });
+  const local = "opencode-cli/ollama/llama3.1:8b";
+  const asked = [cut("claude-code/opus", "ENOTFOUND"), cut("claude-code/opus"), cut(local), cut(local, "model not found")];
+  assert.deepEqual(await Promise.all(asked), [true, false, false, false]);
 });
 
 test("a chat message skips only questions already waiting in that chat when it was sent", async (t) => {

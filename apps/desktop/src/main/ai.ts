@@ -481,10 +481,10 @@ async function run({ thread, option, ctx, entry, produce, start }: Turn & { star
     checkPrompt(entry);
     // A Stop's abort is no failure, however early it lands (its agent still starting).
     if (!endedByStop(entry)) entry.failure = failure;
-    entry.offline = await cutByConnection(option.provider, entry);
     const { finished, ranOut } = howItEnded(seen, finishReason, steps);
-    const kept = await draft.finish({ finished: finished && !entry.offline, ranOut, usage: usage?.(), ...(await endTurn(start, seen)) });
-    if (!kept) entry.failure ??= noReply(thread, entry, finishReason);
+    const kept = await draft.finish({ finished, ranOut, usage: usage?.(), ...(await endTurn(start, seen)) });
+    if (!kept) entry.failure ??= noReply(thread, entry.stopped, finishReason);
+    entry.offline = await cutByConnection(option.id, entry);
     // Its chat's summary begun for the next reply, near its window, before the page hears it's ended (and may send another);
     // and, if it's left idle, its compaction.
     if (!wasCut(entry)) {

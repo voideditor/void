@@ -312,13 +312,13 @@ export const page = (tab: Tab) => ({
 
 /**
  * A new tab beside the chat, in front in its column, its page to come (a preview's, its server starting): loading, with
- * nothing in it yet. Its id.
+ * nothing in it yet; `by` the user (its link clicked), or an agent. Its id.
  */
-export function openLoading(threadId: string): string {
+export function openLoading(threadId: string, by: "user" | "agent"): string {
   const tab = openTab(threadId);
   lastUsed.set(threadId, tab.id);
   emit("browser:state", tab.id, { ...state(tab.view.webContents), loading: true });
-  emit("browser:opened", threadId, tab.id);
+  emit("browser:opened", threadId, tab.id, by);
   return tab.id;
 }
 
@@ -333,7 +333,7 @@ export async function openPage(threadId: string, url: string, given: Given | nul
   normalizeUrl(url); // a bad one is refused before a tab opens for it
   const tab = openTab(threadId);
   lastUsed.set(threadId, tab.id);
-  emit("browser:opened", threadId, tab.id);
+  emit("browser:opened", threadId, tab.id, "agent");
   await load(tab, url, given);
   return page(tab);
 }

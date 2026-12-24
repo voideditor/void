@@ -1198,8 +1198,8 @@ shows every project's tasks), `align` end: its right edge at the row's.
 ⌘F finds words in what's shown, as a browser's find bar does, in two places, each its own (the user's call, Dec 20: "one
 that appears in the top right of the main content section and the other that appears in the top right of ... the actual
 right sidebar"): the main area (a chat, a board, a bot's page, a teammate's session) and the column beside it (the tab in
-front in the half last clicked in, where it's split; a bot's Transcript). Which is where the user last clicked or moved the
-focus: in the column, its; anywhere else, the main area's; a browser tab's page having the focus, that tab's. In Settings
+front in their half, where it's split; a bot's Transcript). Which is where the user is (The side column): in the column, its;
+anywhere else, the main area's; a browser tab's page having the focus, that tab's. In Settings
 or Project settings, ⌘F and ⌘G use the page in front instead, across all its sections but not the navigation. Each page has
 its own find. Escape in the field closes just Find; another dialog over the page blocks Find underneath it. Its bar floats
 at that place's top right, 6 under the bar over it (and under a tab's own bars: Changes', a pull request's parts', Files'
@@ -2092,7 +2092,13 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   in its bar (picked out only if it's the one shown, never as pointed at), a hair of `--border` outline and shadow round it;
   where it was, and where it'd go among a bar's tabs, only empty room (no faint copy). One half's last tab dragged to the
   other, the column's one again, as it is when a half's last tab is closed. While a tab's dragged, a browser tab's page hides
-  (it'd take the pointer from the drag). Keys act on the half with the focus (⌘W closes its tab), else the top's.
+  (it'd take the pointer from the drag).
+  ⌘W, ⌘\ and ⌘F act where the user is (`userAt.ts`): where they last clicked, typed or moved the focus. Opening a tab in the
+  column, from anywhere (its button, ⌥⌘B, ⌘J; a link, a file or a preview in the chat), puts them in its half, as if they'd
+  clicked it there (the user's call, Dec 23: "if the user goes to Changes tab in right sidebar it doesnt select it"). A menu or
+  a dialog doesn't move them, nor does what an agent opens. Hiding the column, or going to a chat, puts them in the chat. In the
+  column, ⌘W closes its tab in front (in Files, the file in front; beside a bot's page, its Transcript), never the chat's; under
+  Settings or a dialog, nothing.
   A browser page stays visible behind a dialog, including the image viewer, or a menu or tooltip that overlaps it.
   Its last frame fills its box until the overlay closes, then the same live tab takes over.
   Changes has nothing beside its changes, at any width, so they're never squeezed: over them one bar, 36 tall, its line

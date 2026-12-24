@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { FindCommand, Found } from "../../shared/find";
+import { userAt } from "../userAt";
 
 // A find (docs/design.md, Find): ⌘F in the main area or the column beside it, each tab's its own, kept as it was left.
 
@@ -47,39 +48,20 @@ export function placeFind(anchor: Element, actions: FindPlaceActions): () => voi
   return () => void places.delete(anchor);
 }
 
-/** A half of the column beside a chat (split, each its own), or a bot's Transcript: the side's places. */
-const SIDE = '.side-half, [data-pane="side"]';
-
-/** Where the user last clicked or moved the focus: in a place of the column beside the chat, or not (null). */
-let lastSide: Element | null = null;
-let wasSide = false;
-
-/** Notes where each click and focus goes, for ⌘F to find there. Once, as the window starts. */
-export function installFind(): void {
-  // A find's own bar is in its place too: ⌘F typing in it is that find's.
-  const note = ({ target }: Event) => {
-    if (!(target instanceof Element)) return;
-    lastSide = target.closest(SIDE);
-    wasSide = lastSide !== null;
-  };
-  window.addEventListener("pointerdown", note, true);
-  window.addEventListener("focusin", note, true);
-}
-
 const anchorIn = (area: Element | null | undefined) => area?.querySelector(".find-place") ?? null;
 
 /**
- * The place the user's in: a browser tab's page having the focus (`inBrowser`), that tab's; where they last clicked or moved
- * the focus in the column beside the chat, its half's (gone since, its top's); anywhere else, the main area's.
+ * The place the user's in (userAt.ts): a browser tab's page having the focus (`inBrowser`), that tab's; in the column beside the
+ * chat, their half's (gone since, its top's); anywhere else, the main area's.
  */
 function placeAt(inBrowser: boolean): Element | null {
   // Only the front dialog (the last portal) can answer. Settings pages have a find; other dialogs block it.
   // Don't rely on aria-hidden: Radix leaves ancestors of live regions, like Find's count, exposed behind another page.
   const dialogs = document.querySelectorAll('[role="dialog"], [role="alertdialog"]');
   if (dialogs.length) return anchorIn(dialogs[dialogs.length - 1]);
-  if (inBrowser) return anchorIn(document.querySelector(".browser-viewport[data-page]")?.closest(SIDE));
-  if (lastSide?.isConnected) return anchorIn(lastSide);
-  return (wasSide && anchorIn(document.querySelector(SIDE))) || document.querySelector('.find-place[data-region="main"]');
+  if (inBrowser) return anchorIn(document.querySelector(".browser-viewport[data-page]")?.closest(".side-body"));
+  const low = userAt() === "low" && document.querySelector('.side-body[data-place="low"]');
+  return anchorIn(low || (userAt() && document.querySelector('[data-pane="side"]'))) ?? document.querySelector('.find-place[data-region="main"]');
 }
 
 /** ⌘F: the find where the user is, open, its field ready to type in; ⌘G and ⇧⌘G: on to its next match, or back. */

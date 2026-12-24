@@ -448,8 +448,8 @@ export interface Events {
   "browser:state": [id: string, state: BrowserState];
   /** What a browser tab's find found (browserFind). */
   "browser:found": [id: string, found: Found];
-  /** A chat's agent opened a page in a new browser tab. */
-  "browser:opened": [threadId: string, id: string];
+  /** A page to show in a browser tab beside a chat: its agent's, or one the user clicked for (a preview's link). */
+  "browser:opened": [threadId: string, id: string, by: "user" | "agent"];
   /** A chat's agent closed a browser tab. */
   "browser:closed": [id: string];
   /** A chat's agent is using the terminal. */

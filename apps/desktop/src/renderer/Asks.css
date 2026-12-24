@@ -39,13 +39,14 @@
 }
 
 /* Over its box, on nothing, 6 above it, its start the box's (the user's call, Dec 22: "needs an answer should not be part of that
-   box but floating above it freely"). */
+   box but floating above it freely"); its words --text, not faded: they say what waits on you (the user's call, Dec 23: "organdot
+   then chat request row text looks faded it should looj like nromal text for this type of thing"). */
 .asks-head {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-bottom: 6px;
-  color: var(--muted);
+  color: var(--text);
   white-space: nowrap;
   user-select: none;
 }

@@ -2122,8 +2122,11 @@ svg.interrupted-icon {
   outline-offset: -1px;
 }
 
-/* Pending words use secondary text (its message's, however deep in it). Keep initials and actions at full contrast. */
-.pending-request :is(.message > .message-text, .chat-message .chat-message-body) {
+/* Pending words use secondary text (its message's, however deep in it): a message of yours a teammate's yet to take in. Keep
+   initials and actions at full contrast. One that waits on you (a chat request, a message to allow: .chat-request) reads as a
+   message, its words --text (the user's call, Dec 23: "chat request row text looks faded it should looj like nromal text for
+   this type of thing"). */
+.pending-request:not(.chat-request) :is(.message > .message-text, .chat-message .chat-message-body) {
   color: var(--muted);
 }
 

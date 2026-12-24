@@ -1464,7 +1464,8 @@ then what's to be allowed (the user's calls, Dec 22: "dont show all the question
 should have <n of N> to slide between them", "no horizontal slider to move between questions"). A box, as the chat's others
 are (a hairline of `--edge`, no fill, `--radius-lg`: "it should look contained", "shouldnt have bg"), at most `--ask-width`
 (520) wide, every kind alike, so it's as wide as one's gone to from another; over it, on nothing, 6 above it, the orange dot
-and what the one shown waits for, its start the box's: Needs an answer (a question, a reply in the user's words), Permission
+and what the one shown waits for, in `--text` (Dec 23: "organdot then chat request row text looks faded it should looj like
+nromal text for this type of thing"), its start the box's: Needs an answer (a question, a reply in the user's words), Permission
 (a tool to allow, a plugin), Key needed (a secret), Message permission (a message to send) ("needs an answer should not be part
 of that box but floating above it freely"). In it, 14 in: what it's about (`--muted`, one line, cut short), only where nothing
 around it says (a background agent's call, for example), then its question or line (`--text-lg`, not bold), then what answers
@@ -2724,7 +2725,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   send again. Revoke sits flush with the right edge of the bubble and is the sender’s only action while
   the request is pending. Copy appears on hover once the request is resolved.
 - **Chat requests** wait near the end of their chat on the session’s computer, above any messages the owner queued.
-  With Ask, each request has muted text, the sender’s initials and its own Accept and Decline controls. Over it at the
+  With Ask, each request has its text in `--text`, as a message's (the user's call, Dec 23: "chat request row text looks faded
+  it should looj like nromal text for this type of thing"), the sender’s initials and its own Accept and Decline controls. Over it at the
   column's left, its orange dot and "Chat request", as everything waiting on the user shows (an ask's head, 6 over it); its
   message at the column's right, Copy, Decline and Accept under it, 8 down and lined up with its right edge, the ask boxes'
   buttons (Decline words alone, Accept filled). Answered, it's gone at once, back with why if that couldn't be (the user's

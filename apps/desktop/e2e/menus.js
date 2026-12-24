@@ -477,11 +477,15 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
     const popup = page.locator(".menu").first();
     await popup.waitFor();
     const m = await popup.boundingBox();
+    // A group picker's first look (the blank tag).
+    const looks = popup.locator(".group-look");
+    const look = (await looks.count()) ? await looks.first().boundingBox() : null;
     await page.keyboard.press("Escape");
     await popup.waitFor({ state: "detached" });
+    if (look && Math.abs(b.x - look.x) <= 1) return "under";
     if (Math.abs(b.x + b.width - (m.x + m.width)) <= 1) return "end";
     if (Math.abs(b.x - m.x) <= 1) return "start";
-    return { button: b, menu: m };
+    return { button: b, menu: m, look };
   };
   // A bot on the board too (a PR reviewer): its row's ⋯ is in its robot's place; the window told, as nothing in it made it.
   await page.evaluate(() => window.api.addRepoReviewer({ projectId: "p-shop", name: "Code quality", instructions: "Check the code quality.", runs: "local" }));
@@ -506,17 +510,18 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
       "a project's ⋯": "end",
       "the board's ⋯": "end",
       "the board's filter": "end",
-      // At the row's right end, over its time.
+      // At the row's right end, over its status.
       "a task's ⋯": "end",
-      // At the row's start, before its title (the user's call, Dec 23).
-      "a task's group on its row": "start",
+      // At the row's start, before its title (the user's call, Dec 23), its picker's first look (the blank tag) right under it
+      // (the user's call, Dec 23: "the none tag is fully haligned with the tag buton").
+      "a task's group on its row": "under",
       // At its right end too, as a task's.
       "a bot's ⋯": "end",
       // At the box's left.
       "the box's worktree": "start",
       "what the box makes, by Send": "end",
     }),
-    "every menu lines up with its button: its right edge for one at the right of what it's in, its left for one at the left",
+    "every menu lines up with its button: its right edge for one at the right of what it's in, its left for one at the left (a group picker's first look under its tag)",
     edges,
   );
 

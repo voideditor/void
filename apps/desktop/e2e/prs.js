@@ -167,7 +167,9 @@ const answer = (stdin) => {
       fs.writeFileSync(process.env.FAKE_GH_POSTED, JSON.stringify({ route, body: JSON.parse(stdin) }));
       return process.stdout.write("{}");
     }
-    const number = /pulls\\/(\\d+)\\/comments/.exec(route)[1];
+    // GitHub's answer once agents have spent the hour's REST requests (Dec 24): a pull request's page needs none of them.
+    if (!args.includes("graphql")) fail("gh: API rate limit exceeded for user ID 1. If you reach out to GitHub Support for help, please include the request ID 1. (HTTP 403)");
+    const number = args.find((a) => a.startsWith("number=")).slice("number=".length);
     return process.stdout.write(data.prs[number].lines.map((l) => JSON.stringify(l)).join("\\n"));
   }
   fail("unknown command: " + args.join(" "));

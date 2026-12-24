@@ -525,17 +525,17 @@ test("while a reply goes, Enter's messages wait together then interrupt it, âŒ˜â
   assert.ok(await until(async () => (await queued()).later?.length === 2));
   await input.fill("typed already");
   await log.locator(".queued").first().hover();
-  assert.deepEqual(await log.locator(".steers button").evaluateAll((els) => els.map((b) => b.getAttribute("aria-label"))), ["Edit", "Send"]);
+  assert.deepEqual(await log.locator(".steers button").evaluateAll((els) => els.map((b) => b.getAttribute("aria-label"))), ["Edit", "Send now"]);
   await log.getByRole("button", { name: "Edit", exact: true }).click();
   assert.ok(await until(async () => (await input.inputValue()) === "Later A\n\nLater B\ntyped already"), "Edit: all of it back in the box, above what's typed");
   assert.deepEqual(await queued(), {});
   assert.equal((await savedChat(page, id)).steers, undefined);
-  // Send takes both queues' at once, one turn's, in the order they're shown waiting: Enter's first, though typed last.
+  // Send now takes both queues' at once, one turn's, in the order they're shown waiting: Enter's first, though typed last.
   await input.fill("Later C");
   await input.press(process.platform === "darwin" ? "Meta+Enter" : "Control+Enter");
   await enter(page, "Now three");
   assert.ok(await until(async () => JSON.stringify(await queued()) === JSON.stringify({ now: ["Now three"], later: ["Later C"] })));
-  await log.getByRole("button", { name: "Send", exact: true }).click();
+  await log.getByRole("button", { name: "Send now", exact: true }).click();
   assert.ok(await until(async () => (await turns()) === 4), "the reply interrupted for all of it");
   assert.match(await agent.evaluate((a) => String(a.seen.prompts.at(-1))), /Now three\n\nLater C$/);
   assert.deepEqual(await agent.evaluate((a) => a.seen.aborted), [0, 2]);

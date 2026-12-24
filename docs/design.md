@@ -2603,13 +2603,13 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   then the later queue's, all 2 apart, almost on top of each other, one stack; every one grayed, the send-now queue's a little
   (`--dimmed-less`), the later one's more (`--dimmed`) (the user's calls, Dec 23). Under the stack, at its right, one pair of
   small icon buttons, their names their tooltips, each for all of it, both queues', in the order it's shown: **Edit** (`Pencil`
-  14), which takes it all out and puts it back in the input box, and **Send** (`ArrowUp` 14), which sends it all at once, the
-  reply interrupted for it. No message has buttons of its own (the user's call, Dec 23: "just have 1 pair of buttons that
+  14), which takes it all out and puts it back in the input box, and **Send now** (`ArrowUp` 14), which sends it all at once,
+  the reply interrupted for it. No message has buttons of its own (the user's calls, Dec 23: "just have 1 pair of buttons that
   appears after all the queued messages saying Edit or Send", "make them icons with tooltips instead of the words", "apply to
-  all of the stacked messages, no individuality options for sending"). Always shown ("not just on hover"), where a sent
-  message's Copy and Reset are, 4 under the stack and 4 apart, so it's as tall sent as it was queued. Pointed at, the stack or
-  its buttons, the send-now queue is (its wait, above). Back in the box, it goes above what's typed there, never over it (a
-  blank line between its messages). Nothing to reorder.
+  all of the stacked messages, no individuality options for sending"; Dec 24: "change Send tooltip to say Send now"). Always
+  shown ("not just on hover"), where a sent message's Copy and Reset are, 4 under the stack and 4 apart, so it's as tall sent
+  as it was queued. Pointed at, the stack or its buttons, the send-now queue is (its wait, above). Back in the box, it goes
+  above what's typed there, never over it (a blank line between its messages). Nothing to reorder.
   Sent, they keep their look: the user's messages one after another, sent, being sent or queued, sit 2 apart ("when a stack
   of messages in a queue sends it should appear ... with the same layout/spacing").
   A chat's input box says “Send a message”, and while a reply goes “Send a message, ⌘↩ adds to queue” (the user's calls,

@@ -10,7 +10,7 @@ import { useConnectGitHub } from "./ConnectGitHub";
 import type { Scope } from "./Kanban";
 import { draftKey } from "./composerDrafts";
 import { agentBeingMade, startMaking } from "./making";
-import { returnToBoard, whenDrawn } from "./moved";
+import { returnToBoard, returnToList, whenDrawn } from "./moved";
 import { askBox } from "./NewChat";
 import { sidebarProjects } from "./openProjects";
 import { useRemoteNavigation } from "./remoteReads";
@@ -448,7 +448,8 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
    * goes straight to the named board. Either way, reveal the row for the page, even from one of its agent tabs.
    */
   const goBack = (crumb?: Scope["kind"]) => {
-    if (!crumb && s.behind) return s.backTo(s.behind.at);
+    const { behind } = s;
+    if (!crumb && behind) return returnToList(s.view.kind === "remote" ? s.view.taskId : s.taskRoot?.id, () => s.backTo(behind.at));
     // A person's page of every project's sessions has only All projects over it.
     const target = s.back && boardTarget(s.state.projects, s.back.id);
     if (!target && !s.allBoard) return;

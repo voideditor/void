@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ownsSession, type AppState, type Project } from "../shared/types";
 import { useSelection } from "./boardSelection";
 import { botOf } from "./BoardSections";
@@ -6,6 +6,7 @@ import { useConfirm } from "./ConfirmDialog";
 import { useOpenIn } from "./fileMenu";
 import type { BoardActions, MenuContext, Statuses } from "./Kanban";
 import { labelsOf, setLabel } from "./labels";
+import { goingBack, useBackScroll } from "./moved";
 import { renameThread } from "./queries";
 import type { Who } from "./RowPeople";
 import { manyMenuOf, menuOf, openRow, rowDetails } from "./rowMenus";
@@ -80,15 +81,23 @@ export function whoseOf(state: AppState, row: Row): Who | null {
 /** How many of a page's sessions show at first, and how many more each See more shows (the user's call, Dec 22: "50 more chats at a time"). */
 const PAGE = 50;
 
-/** All of a person's or a bot's sessions, on its page: fifty, then fifty more with each See more. */
-export function SessionList({ rows, empty, ...listed }: Listed & { rows: Row[]; empty: ReactNode }) {
-  const [pages, setPages] = useState(1);
+/** How many fifties each list showed as it was left, by its page's key. */
+const leftWith = new Map<string, number>();
+
+/**
+ * All of a person's or a bot's sessions, on its page (`page`, its key): fifty, then fifty more with each See more. Back to it
+ * from one of them, it's as it was left: as many, scrolled where it was.
+ */
+export function SessionList({ page, rows, empty, ...listed }: Listed & { page: string; rows: Row[]; empty: ReactNode }) {
+  const [pages, setPages] = useState(() => (goingBack() && leftWith.get(page)) || 1);
+  useEffect(() => void leftWith.set(page, pages), [page, pages]);
+  const scroll = useBackScroll(page);
   const { drawer, letGo } = useSessionRows(listed);
   const drawn = rows.slice(0, pages * PAGE);
   const draw = drawer(drawn);
   if (rows.length === 0) return empty;
   return (
-    <div className="kanban-scroll" onClick={(e) => e.target === e.currentTarget && letGo()}>
+    <div ref={scroll.ref} className="kanban-scroll" onScroll={scroll.onScroll} onClick={(e) => e.target === e.currentTarget && letGo()}>
       <div className="kanban-tasks session-list">
         {drawn.map((row) => draw(row))}
         {rows.length > drawn.length && <SeeMore onClick={() => setPages(pages + 1)} />}

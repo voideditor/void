@@ -9,7 +9,7 @@ import { BoardContent, newEntries } from "./BoardContent";
 import { Find } from "./find/FindBar";
 import { setIncognito, useIncognito } from "./incognito";
 import { labelOf } from "./labels";
-import { useBoardScroll } from "./moved";
+import { useBackScroll } from "./moved";
 import { NameInput } from "./NameInput";
 import { renameProject, STATUS_EVERY, statusQuery } from "./queries";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
@@ -159,7 +159,7 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
   const project = scope.kind === "project" ? scope.project : null;
   const projects = useMemo(() => (scope.kind === "all" ? state.projects : [project].filter((p) => p !== null)), [scope.kind, project, state.projects]);
   const scopeKey = `${state.cloud.currentTeam}:${project?.id ?? scope.kind}`;
-  const scroll = useBoardScroll(scopeKey);
+  const scroll = useBackScroll(scopeKey);
   // A project's own board keeps its worktrees' pull requests and merges fresh.
   const { statuses, prs } = useBoardStatuses(state, projects, project ? STATUS_EVERY : false);
   const { menu, incognito } = useBoardMenu(project, justMeFor, actions);

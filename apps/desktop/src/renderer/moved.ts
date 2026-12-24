@@ -3,7 +3,7 @@ import type { View } from "./shell";
 import { scrollQuietly, stopFollowing } from "./scroll";
 
 /**
- * Back to a board: the board where it was left scrolled (useBoardScroll), the page's row revealed there, scrolled to only if
+ * Back to a board: the board where it was left scrolled (useBackScroll), the page's row revealed there, scrolled to only if
  * it's out of sight (the user's call, Dec 22). A task's agent tabs lead back to the same row as its Main tab.
  */
 export function returnToBoard(view: View, task: string | undefined, open: () => void) {
@@ -12,6 +12,13 @@ export function returnToBoard(view: View, task: string | undefined, open: () => 
   if (view.kind === "bot" || view.kind === "reviewer") return revealOnBoard(view.agentId, open);
   if (view.kind === "person") return revealOnBoard(view.personId, open);
   return task ? revealOnBoard(task, open) : open();
+}
+
+/** Back to the page a session was opened from, a person's or a bot's: its list as it was left (useBackScroll), the session's row flashing there. */
+export function returnToList(session: string | undefined, open: () => void) {
+  returnedAt = performance.now();
+  open();
+  if (session) revealRow(`:is(.person-page, .bot-page) .task-row[data-key="${CSS.escape(session)}"]`);
 }
 
 /** How long a row gone to is looked for, and how long it flashes: slowly, its blue held a moment, then fading over the rest. */
@@ -156,21 +163,24 @@ export const useRevealing = (): string | null =>
     () => revealing,
   );
 
-/** Where each board was left scrolled, by its key (useBoardScroll). */
+/** Where each board and list of sessions was left scrolled, by its key (useBackScroll). */
 const leftAt = new Map<string, number>();
-/** When Back last went to a board (returnToBoard): the board drawn for it is put back where it was left. */
+/** When Back last went to one (returnToBoard, returnToList): the one drawn for it is put back where it was left. */
 let returnedAt = -Infinity;
+/** Whether what's being drawn is drawn for Back. */
+export const goingBack = (): boolean => performance.now() - returnedAt < WATCH;
 
 /**
- * A board's scroll (`key`: its team's and scope's), kept as it's scrolled. Drawn for Back, it's put back where it was left
- * before it shows. A board shown in another's place starts where that one was scrolled, so that's where it's kept.
+ * The scroll of a board (`key`: its team's and scope's), or of a page's sessions (its page's), kept as it's scrolled. Drawn for
+ * Back, it's put back where it was left before it shows. A board shown in another's place starts where that one was scrolled,
+ * so that's where it's kept.
  */
-export function useBoardScroll(key: string) {
+export function useBackScroll(key: string) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (performance.now() - returnedAt < WATCH) scrollQuietly(el, leftAt.get(key) ?? 0);
+    if (goingBack()) scrollQuietly(el, leftAt.get(key) ?? 0);
     returnedAt = -Infinity;
     leftAt.set(key, el.scrollTop);
   }, [key]);

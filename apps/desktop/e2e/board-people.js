@@ -73,9 +73,24 @@ async function exercise(page, release) {
   await page.locator(".person-page .kanban-more").click();
   await page.locator('.person-page .task-row[data-title="Mine later 55"]').waitFor();
   assert.deepEqual(await listed(), mine);
-  await page.mouse.move(2, 400);
-  await page.evaluate(() => document.activeElement?.blur?.());
-  await page.keyboard.press("Meta+ArrowLeft");
+  const goBack = async () => {
+    await page.mouse.move(2, 400);
+    await page.evaluate(() => document.activeElement?.blur?.());
+    await page.keyboard.press("Meta+ArrowLeft");
+  };
+  // One opened from far down it, past the fifty: Back shows the list as it was left, that one flashing.
+  const far = '.person-page .task-row[data-title="Mine later 52"]';
+  const scrolled = () => page.locator(".person-page .kanban-scroll").evaluate((el) => el.scrollTop);
+  await page.locator(far).scrollIntoViewIfNeeded();
+  const left = await scrolled();
+  await page.locator(far).click();
+  await page.locator(".page-title .bar-title", { hasText: "Mine later 52" }).waitFor();
+  await goBack();
+  await flashOf(page, far);
+  assert.ok(left > 0, "the list is long enough to scroll");
+  assert.deepEqual([await listed(), await scrolled()], [mine, left]);
+  console.log("ok   Back from one of them: their page as it was left, all fifty-nine, scrolled where it was, that one flashing");
+  await goBack();
   await flashOf(page, '.kanban .card[data-key="me"]');
   console.log("ok   a card clicked anywhere opens their sessions, fifty at a time; Back flashes their card");
 

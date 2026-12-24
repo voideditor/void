@@ -530,6 +530,7 @@ A reply that reached the step limit ends with a quiet line (`CirclePause`,
 ⌘← (wherever the keys aren't a field's: nothing focused, a button, a row, a chat's box with nothing in it; ⌘W too, on a
 tab with no ×) goes back to where the page was
 opened from: one another page opened (a session opened from its bot's page, or its maker's), that page, on the tab it had,
+its sessions as they were left (as many shown, scrolled where they were, `returnToList`), that one flashing as on a board,
 and from it on back as that page goes (tabs picked meanwhile change nothing; one gone since is passed over); one a board
 opened, the board: All projects if it was opened there, else its own. Back to a board (by key or breadcrumb) puts the board
 where it was left scrolled, from its first frame, and briefly highlights the session's row or the bot's card as View on board

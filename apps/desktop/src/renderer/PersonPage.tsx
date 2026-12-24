@@ -35,7 +35,7 @@ export function PersonPage({ view, state, actions, crumb }: { view: Extract<View
         <span className="bar-title">{name ?? "Sessions"}</span>
       </header>
       <Find id={`person:${projectId}:${personId}`} region="main" />
-      <SessionList state={board} projects={projects} statuses={statuses} actions={actions} from="page" rows={person?.rows ?? []} empty={<EmptyState>No sessions</EmptyState>} />
+      <SessionList page={`person ${projectId} ${personId}`} state={board} projects={projects} statuses={statuses} actions={actions} from={projectId === null ? "all" : "page"} rows={person?.rows ?? []} empty={<EmptyState>No sessions</EmptyState>} />
     </div>
   );
 }

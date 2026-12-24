@@ -55,7 +55,7 @@ function Sessions({ bot, shell, actions, pickers }: { bot: Bot; shell: Shell; ac
   const own = rows.filter((r) => botOf(board, r)?.id === bot.id);
   return (
     <div className="bot-sessions">
-      <SessionList state={board} projects={projects} statuses={statuses} actions={actions} from="page" rows={own} empty={<EmptyState>No sessions yet</EmptyState>} />
+      <SessionList page={`bot ${bot.id}`} state={board} projects={projects} statuses={statuses} actions={actions} from="page" rows={own} empty={<EmptyState>No sessions yet</EmptyState>} />
       <MessageBox bot={bot} shell={shell} pickers={pickers} />
     </div>
   );

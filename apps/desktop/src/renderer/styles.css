@@ -565,8 +565,9 @@ svg {
  * Words beside icons, a pixel up: centered in their line, their capitals are, so their lowercase
  * letters' middle is a pixel under the icons'. Up a pixel, it's on it, and the icons stay in the
  * middle of the row's or item's background. A task's other words with it, on its title's baseline,
- * and a new tab's counts, on their choices'; a dialog's title, on its close button's middle. Not a board's group's heading: its name's capitals
- * (Needs you, Ready) are what the eye centers its caret and icon on, as their line has them.
+ * and a new tab's counts, on their choices'; a dialog's title, on its close button's middle. Not a
+ * board's group's heading: its name's capitals (Needs you, Ready) are what the eye centers its caret
+ * and icon on, as their line has them.
  */
 :is(.row-main, .menu-item, .settings-nav-item, .page-back, .new-chat-agent, .archived li) > :is(.label, .menu-key, .menu-value, .where),
 :is(.list-item, .task-title, .run-head, .plugin-open) > :is(.label, .list-detail, .list-time),

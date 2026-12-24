@@ -90,7 +90,8 @@ const showing = new Map<string, object>();
  * Keep the page aligned with its box. An unrelated popup leaves the native view alone. The native view is drawn the moment
  * it's told, over whatever the window shows then; the window's frame only once it's laid out and painted, which takes a while
  * for a long chat. So it's shown once the frame with its box is painted, never over the tab before; and hidden once the frame
- * without it is, never leaving a hole in the tab going. Only a box moved while it's shown takes it along at once.
+ * without it is, never leaving a hole in the tab going. Only a box moved while it's shown takes it along at once. One still
+ * loading comes later yet, once it's painted (main/browserPaint.ts).
  */
 function showBrowser(id: string, el: HTMLElement) {
   const self = {};

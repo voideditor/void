@@ -38,8 +38,8 @@ declare global {
 
 const PR_URL = /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+/;
 
-/** A browser tab just made, known from its first frame: empty, which it says (BrowserView), or `loading` the page it's for, which it never does. */
-const tabMade = (id: string, loading: boolean) => queryClient.setQueryData<BrowserState>(["browser", id], { url: "", title: "", loading, canGoBack: false, canGoForward: false });
+/** A browser tab just made, known from its first frame: empty, which it says (BrowserView), or on its way to `url`, which it never does. */
+const tabMade = (id: string, url = "") => queryClient.setQueryData<BrowserState>(["browser", id], { url, title: "", loading: url !== "", canGoBack: false, canGoForward: false });
 
 /** A page's address as browsers tell pages apart: the same page written two ways is one (a bare host gets its /). */
 const address = (url: string) => URL.parse(url)?.href ?? url;
@@ -253,8 +253,9 @@ function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
       void api.browserOpen(s.shownKey).then(
         (id) => {
           tab.id = id;
-          tabMade(id, true);
-          void api.browserNavigate(id, url).catch(() => {});
+          tabMade(id, url);
+          // It says it's empty after all, if it can't go there.
+          void api.browserNavigate(id, url).catch(() => queryClient.invalidateQueries({ queryKey: ["browser", id] }));
           // Reveal the column and select the new tab together, never flashing the previous tab first.
           s.openBeside((p) => openBrowser(p, id), owner);
         },
@@ -394,7 +395,7 @@ export function useShellActions(s: Shell) {
     openBrowser: (key: string) => {
       const owner = s.sideKey;
       void api.browserOpen(s.shownKey).then((id) => {
-        tabMade(id, false);
+        tabMade(id);
         s.updatePanes((p) => chooseBrowser(p, key, id), owner);
       }, report);
     },

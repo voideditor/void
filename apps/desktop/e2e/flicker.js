@@ -896,11 +896,12 @@ function installRecorder() {
     await page.fill(".browser-address", `file://${file}`);
     await page.press(".browser-address", "Enter");
     await page.locator(".side-tab", { hasText: "Green page" }).waitFor();
-    // Its view, each time it's shown, moved or hidden: when, on the clock the window's frames are timed by, and how it's left.
+    // Its view, each time it's shown, moved or hidden: when, on the clock the window's frames are timed by, and how it's left
+    // (one still to paint waits outside the window, unseen: main/browserPaint.ts).
     const view = () => app.evaluate(({ BrowserWindow }) => {
       const child = BrowserWindow.getAllWindows()[0].contentView.children.find((c) => c.webContents);
       const b = child.getBounds();
-      return { visible: child.getVisible(), bounds: [b.x, b.y, b.width, b.height].join(" ") };
+      return { visible: child.getVisible() && b.x >= 0, bounds: [b.x, b.y, b.width, b.height].join(" ") };
     });
     await app.evaluate(({ WebContentsView }) => {
       globalThis.nativeLog = [];
@@ -909,7 +910,7 @@ function installRecorder() {
         WebContentsView.prototype[name] = function (...args) {
           const result = original.apply(this, args);
           const b = this.getBounds();
-          globalThis.nativeLog.push({ at: performance.timeOrigin + performance.now(), visible: this.getVisible(), bounds: [b.x, b.y, b.width, b.height].join(" ") });
+          globalThis.nativeLog.push({ at: performance.timeOrigin + performance.now(), visible: this.getVisible() && b.x >= 0, bounds: [b.x, b.y, b.width, b.height].join(" ") });
           return result;
         };
       }

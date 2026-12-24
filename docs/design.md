@@ -2488,6 +2488,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Settings or a dialog, nothing.
   A browser page stays visible behind a dialog, including the image viewer, or a menu or tooltip that overlaps it.
   Its last frame fills its box until the overlay closes, then the same live tab takes over.
+  A page still loading comes into its box once it's painted, the box empty till then (`main/browserPaint.ts`): Chromium draws one
+  slow to draw itself (a dev server's app) blank first, white, a flash over the dark theme. One that's loaded is there at once. A
+  page on its way has its address from the start, and one let go while out of sight, loading again, its tab's name too.
   Changes has nothing beside its changes, at any width, so they're never squeezed: over them one bar, 36 tall, its line
   under it (`ChangesBar`): at its left two pickers, pills as the task box's are: which changes show (All changes,
   the worktree's since it was made (Line counts), at first; Uncommitted, what's changed since the latest commit; This turn,

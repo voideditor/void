@@ -1,7 +1,8 @@
 // An agent's picture of a browser tab out of sight, and its mouse and keys there (main/browser.ts capture, drawn): its page never
 // on screen, or gone to since. Chromium has nothing to capture of either ("Current display surface not available for capture",
 // "UnknownVizError"), so half the agents' screenshots failed (Dec 24), and drops what's pressed on them, saying it was. In an Electron with nothing driving it: Playwright, as the other checks have it, keeps
-// a hidden page drawn, and there these passed all along. Usage: node e2e/browser-capture.js
+// a hidden page drawn, and there these passed all along. And, for the same reason, a page shown while it loads: over its box once
+// it's painted (main/browserPaint.ts). Usage: node e2e/browser-capture.js
 const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const http = require("node:http");
@@ -33,7 +34,12 @@ const RED = [200, 60, 40];
 app.whenReady().then(async () => {
   const { agentTab, browserHandlers, capture, navigate, openPage } = require("../dist/main/browser");
   const { browserTools } = require("../dist/main/agent/browser");
-  const server = http.createServer((req, res) => res.setHeader("content-type", "text/html").end(`<body style="height: 3000px; background: rgb(${new URL(req.url, "http://x").searchParams.get("color")})"><script>got = []; for (const e of ["click", "keydown", "wheel"]) addEventListener(e, () => got.push(e))</script>`)).listen(0);
+  const server = http.createServer((req, res) => {
+    // As a dev server's app is: blank till its script, a while after it, draws it.
+    if (req.url === "/late") return res.setHeader("content-type", "text/html").end('<body><script src="/late.js"></script>');
+    if (req.url === "/late.js") return setTimeout(() => res.end('document.body.style.background = "blue"'), 800);
+    res.setHeader("content-type", "text/html").end(`<body style="height: 3000px; background: rgb(${new URL(req.url, "http://x").searchParams.get("color")})"><script>got = []; for (const e of ["click", "keydown", "wheel"]) addEventListener(e, () => got.push(e))</script>`);
+  }).listen(0);
   await new Promise((r) => server.once("listening", r));
   const page = (color) => `http://localhost:${server.address().port}/?color=${color}`;
   const win = new BrowserWindow({ show: false, width: 1000, height: 700 });
@@ -78,7 +84,19 @@ app.whenReady().then(async () => {
   const box = { x: 300, y: 80, width: 600, height: 500 };
   browserBounds(id, box);
   got = await drawing;
-  check(is(got, BLUE) && tab.view.getVisible() && JSON.stringify(tab.view.getBounds()) === JSON.stringify(box), "shown meanwhile, it's where its box is", { got, visible: tab.view.getVisible(), at: tab.view.getBounds() });
+  const over = ({ view }) => view.getVisible() && JSON.stringify(view.getBounds()) === JSON.stringify(box);
+  check(is(got, BLUE) && over(tab), "shown meanwhile, it's where its box is", { got, visible: tab.view.getVisible(), at: tab.view.getBounds() });
+
+  // One slow to draw itself isn't over its box till it's painted: Chromium draws it blank first, white, a flash over a dark app.
+  win.showInactive();
+  void openPage("chat", `http://localhost:${server.address().port}/late`, null);
+  const late = agentTab("chat");
+  browserBounds(late.id, box);
+  for (const end = Date.now() + 10_000; !over(late) && Date.now() < end; ) await new Promise((r) => setTimeout(r, 5));
+  const came = Date.now();
+  const painted = await late.view.webContents.executeJavaScript('performance.timeOrigin + performance.getEntriesByName("first-paint")[0]?.startTime');
+  // (The two clocks may be a few ms apart; the page is blank 800.)
+  check(over(late) && painted <= came + 50, "a page slow to draw itself comes over its box once it's painted, not blank", { came, painted });
 
   server.close();
   console.log(failures ? `\n${failures} failed` : "\nall passed");

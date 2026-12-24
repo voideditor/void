@@ -5,17 +5,19 @@ import http from "node:http";
 import net from "node:net";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { previewLink } from "../shared/chatLinks";
+import { previewLink, previewsIn, type LinkedPreview } from "../shared/chatLinks";
 import type { Thread } from "../shared/types";
 import { projectEnv } from "./ai";
-import { closeTab, hasTab, openLoading, pageComing, showPage, tabUrl } from "./browser";
+import { agentTab, closeTab, hasTab, openLoading, pageComing, showPage, tabUrl } from "./browser";
 import { TYPES } from "./browserFiles";
 import { dataFile, store } from "./data";
 import { redact } from "./envVars";
 import { emit, type Handlers } from "./ipc";
 import { inFolder, realIn } from "./agent/context";
 import { commandEnded } from "./agent/reports";
+import { liveReply } from "./replies";
 import { commandTask, startTask, stopTaskById, type CommandEnded } from "./tasks";
+import { textOf } from "./transcript";
 
 /**
  * Previews (docs/design.md, A preview): what an agent made for the user to look at, opened from its link
@@ -320,17 +322,20 @@ async function shown(threadId: string, id: string, url: string, waitMs: number):
 
 /**
  * At once, its tab in front in the column of `threadId` (the chat its link's in): the one it was last in there, if that's still
- * open; else a new one, loading. Whether it's new.
+ * open; else a new one, loading. Picked in an `empty` tab there, that one, loading. Whether it's empty yet, made for it or not.
  */
-function front(preview: Preview, threadId: string): { tab: string; made: boolean } {
-  const was = tabs.get(tabKey(preview.id, threadId));
-  if (was && hasTab(was)) {
+function front(preview: Preview, threadId: string, empty: string | undefined): { tab: string; fresh: boolean } {
+  const key = tabKey(preview.id, threadId);
+  const was = tabs.get(key);
+  if (was && hasTab(was) && !empty) {
     emit("browser:opened", threadId, was, "user");
-    return { tab: was, made: false };
+    return { tab: was, fresh: false };
   }
-  const tab = openLoading(threadId, "user");
-  tabs.set(tabKey(preview.id, threadId), tab);
-  return { tab, made: true };
+  // An empty one's page is back if it was let go (agentTab).
+  const tab = empty ? agentTab(threadId, empty).id : openLoading(threadId, "user");
+  if (empty) pageComing(tab, "");
+  tabs.set(key, tab);
+  return { tab, fresh: true };
 }
 
 /** The previews the chats' agents made, oldest first, each by its title and link: what list_agents says of an agent's. */
@@ -340,24 +345,40 @@ export async function previewsOf(threadIds: string[]): Promise<{ title: string; 
 }
 
 export const previewHandlers = {
+  // By their own titles, not the links' words, which are a sentence's ("see it in both themes"). The reply going counts too.
+  linkedPreviews: async (chat) => {
+    // One still being made (not saved yet) has said nothing: not waited for.
+    const thread = (await store.has(chat)) ? await store.whole(chat) : null;
+    const replies = thread?.messages.filter((m) => m.role === "assistant") ?? [];
+    const said = [...replies.map((m) => (m.parts ? textOf(m.parts) : m.text)), textOf(liveReply(chat)?.parts)];
+    const all = new Map((await saved.read()).map((p) => [p.id, p]));
+    const linked = [...new Set(said.flatMap(previewsIn).reverse())].flatMap((id) => all.get(id) ?? []);
+    const offered = linked.map(async ({ id, title, threadId, file }): Promise<LinkedPreview[]> => {
+      const from = await store.info(threadId);
+      // One that wouldn't open isn't offered: its chat's gone, or its file, or the worktree its server runs in.
+      if (!from || !existsSync(file ?? from.worktreePath ?? "")) return [];
+      return [{ id, title, ...(threadId !== chat && { by: from.title }) }];
+    });
+    return (await Promise.all(offered)).flat();
+  },
   // Its tab in front at once in the column of the chat its link's in, where the user stays (a link with none, or to a chat
   // that's gone: in its own chat's), then its page there: once its server's serving, started again if it stopped, its
-  // address and loading shown meanwhile. A tab made for it goes if it can't be.
-  previewOpen: async (id, chat) => {
+  // address and loading shown meanwhile. A tab made for it goes if it can't be; any other is as it was.
+  previewOpen: async (id, chat, empty) => {
     const preview = (await saved.read()).find((p) => p.id === id);
     if (!preview || !(await store.info(preview.threadId))) throw new Error("This preview isn't on this computer: it was made on another one, or its chat was deleted.");
     const into = typeof chat === "string" && (await store.info(chat)) ? chat : preview.threadId;
-    const { tab, made } = front(preview, into);
+    const { tab, fresh } = front(preview, into, empty);
     try {
       const url = await pageOf(preview, PREVIEW_WAIT_S * 1000, (coming) => pageComing(tab, coming));
-      if (made || siteOf(tabUrl(tab)) !== siteOf(url)) await showPage(into, url, tab);
+      if (fresh || siteOf(tabUrl(tab)) !== siteOf(url)) await showPage(into, url, tab);
       return { chat: into, url };
     } catch (err) {
-      if (made) {
-        tabs.delete(tabKey(preview.id, into));
+      if (fresh) tabs.delete(tabKey(preview.id, into));
+      if (fresh && !empty) {
         closeTab(tab);
         emit("browser:closed", tab);
-      }
+      } else pageComing(tab, null);
       throw err;
     }
   },

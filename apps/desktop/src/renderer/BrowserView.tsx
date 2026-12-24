@@ -1,8 +1,8 @@
 import { ArrowLeft, ArrowRight, LoaderCircle, RotateCw } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "./api";
+import { LinkedPreviews } from "./LinkedPreviews";
 import { useBrowserState } from "./queries";
-import { EmptyState } from "./ui/EmptyState";
 
 /**
  * The native view sits above the whole window. Paint its last frame under the overlay before hiding it.
@@ -153,10 +153,11 @@ function showBrowser(id: string, el: HTMLElement) {
 }
 
 /**
- * A browser tab's toolbar and the box its page goes in. Its find's bar (`find`, docs/design.md, Find) in a bar of its own
- * between them, the page moved down for it: nothing of the app's can be drawn over the page.
+ * A browser tab's toolbar and the box its page goes in, beside `chat` (null, none of the app's). Its find's bar (`find`,
+ * docs/design.md, Find) in a bar of its own between them, the page moved down for it: nothing of the app's can be drawn over
+ * the page.
  */
-export function BrowserView({ id, visible, find }: { id: string; visible: boolean; find?: ReactNode }) {
+export function BrowserView({ id, chat, visible, find }: { id: string; chat: string | null; visible: boolean; find?: ReactNode }) {
   const viewport = useRef<HTMLDivElement>(null);
   const page = useBrowserState(id);
   const blank = !page?.url || page.url === "about:blank";
@@ -199,9 +200,9 @@ export function BrowserView({ id, visible, find }: { id: string; visible: boolea
         />
       </form>
       {find && <div className="bar browser-find">{find}</div>}
-      {/* A page on its way (a preview's server starting) shows nothing meanwhile; only an empty tab says what goes in it. */}
+      {/* A page on its way (a preview's server starting) shows nothing meanwhile, nor does a tab till it's known to be empty; only an empty one says what goes in it. */}
       <div className="browser-viewport" ref={viewport} data-page={showPage || undefined}>
-        {blank && !page?.loading && <EmptyState>No page open</EmptyState>}
+        {page && blank && !page.loading && <LinkedPreviews tab={id} chat={chat} />}
       </div>
     </div>
   );

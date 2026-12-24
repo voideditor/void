@@ -421,6 +421,17 @@
   width: min(240px, 100%);
 }
 
+/* An empty browser tab's previews (docs/design.md, A preview): as wide as the longest needs, its chat's name cut short before its own. */
+.side-new-group.linked-previews {
+  width: calc-size(max-content, round(up, size, 2px));
+  min-width: min(240px, 100%);
+  max-width: min(360px, 100%);
+}
+
+.linked-previews .list-detail {
+  flex: 1;
+}
+
 .ci {
   flex: 1;
   min-height: 0;
@@ -526,9 +537,10 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   padding-left: 6px;
 }
 
+/* Its right end at the side panel button's over it: as far in as any bar's last thing. */
 .browser-address {
   flex: 1;
-  margin: 0 4px;
+  margin-left: 4px;
 }
 
 /*

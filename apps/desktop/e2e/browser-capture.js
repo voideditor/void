@@ -2,7 +2,7 @@
 // on screen, or gone to since. Chromium has nothing to capture of either ("Current display surface not available for capture",
 // "UnknownVizError"), so half the agents' screenshots failed (Dec 24), and drops what's pressed on them, saying it was. In an Electron with nothing driving it: Playwright, as the other checks have it, keeps
 // a hidden page drawn, and there these passed all along. And, for the same reason, a page shown while it loads: over its box once
-// it's painted (main/browserPaint.ts). Usage: node e2e/browser-capture.js
+// it's painted (main/browserPaint.ts), and gone on from as it loads (main/browserLoad.ts). Usage: node e2e/browser-capture.js
 const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const http = require("node:http");
@@ -97,6 +97,14 @@ app.whenReady().then(async () => {
   const painted = await late.view.webContents.executeJavaScript('performance.timeOrigin + performance.getEntriesByName("first-paint")[0]?.startTime');
   // (The two clocks may be a few ms apart; the page is blank 800.)
   check(over(late) && painted <= came + 50, "a page slow to draw itself comes over its box once it's painted, not blank", { came, painted });
+
+  // Sent on to another page while one's loading: Electron says the first was aborted of both.
+  const { webContents } = late.view;
+  const come = new Promise((r) => webContents.once("did-navigate", r));
+  const first = navigate("chat", `http://localhost:${server.address().port}/late`, late.id, null);
+  await come;
+  const told = await Promise.all([first, navigate("chat", page(RED), late.id, null)].map((going) => going.then((p) => p.url, (err) => err.message)));
+  check(told.every((url) => url === page(RED)), "sent on to another page while one's loading, its agent's told the one that's there, not that it failed", told);
 
   server.close();
   console.log(failures ? `\n${failures} failed` : "\nall passed");

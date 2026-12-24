@@ -1,11 +1,11 @@
 import { BaseWindow, session, WebContentsView, type BrowserWindow, type NativeImage, type Rectangle, type WebContents } from "electron";
-import { once } from "node:events";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { BrowserState, SearchEngine } from "../shared/types";
 import { located } from "./agent/context";
 import { Cdp } from "./browserCdp";
 import { displayed, fileOf, FILES_SCHEME, forget, keepToTab, keyTab, served, serveFiles, unkeyed, type Given } from "./browserFiles";
+import { goTo } from "./browserLoad";
 import { PageBox } from "./browserPaint";
 import { store } from "./data";
 import { appWindow, emit, type Handlers } from "./ipc";
@@ -370,12 +370,7 @@ async function load(tab: Tab, url: string, given: Given | null = null): Promise<
     return;
   }
   if (!wc.getURL()) tab.coming = { url: displayed(address), title: tab.coming?.title ?? "" };
-  try {
-    await wc.loadURL(address);
-  } catch (err) {
-    // A redirect or a newer navigation aborts this one, and the page still loads; or its tab was closed meanwhile.
-    if (!String(err).includes("ERR_ABORTED") && !wc.isDestroyed()) throw err;
-  }
+  await goTo(wc, address);
 }
 
 /** The chat's agent's tab when it names none: the one it last used, else the newest still open beside the chat. */
@@ -471,12 +466,6 @@ export function ownTab(threadId: string, id: string | undefined): void {
 }
 
 export const listTabs = (threadId: string) => [...tabs.values()].filter((tab) => tab.owner === threadId).map(page);
-
-/** After a click or a submit: waits for any navigation it started (10 s at most). */
-export async function settle(wc: WebContents): Promise<void> {
-  await sleep(300);
-  if (wc.isLoading()) await Promise.race([once(wc, "did-stop-loading"), sleep(10_000)]);
-}
 
 /**
  * What a tab's page may have of what it asks for: to copy to the clipboard, go full screen, keep the pointer. Never the user's

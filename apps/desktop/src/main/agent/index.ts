@@ -7,6 +7,7 @@ import { marksCommands } from "../shellMarks";
 import type { Store } from "../store";
 import { backgroundTools, familyTools, leadTools, parentTools } from "./agentTools";
 import { attachmentTools } from "./attachments";
+import { checkTools } from "./checks";
 import { realIn, type PromptContext, type ToolContext } from "./context";
 import { editTools, fileTools, searchTools } from "./files";
 import { groupLines } from "./groups";
@@ -87,7 +88,7 @@ function allTools(ctx: ToolContext, store: Store): ToolSet {
   const history = { ...historyTools(ctx, store), ...attachmentTools(ctx, store), ...memoryTools(ctx), ...skillTools(ctx) };
   if (ctx.background?.readOnly) return { ...(worktree && { read_file: editTools(worktree).read_file, ...searchTools(worktree) }), ...webTools(ctx), ...history, ...family };
   const tools = {
-    ...(worktree && { ...fileTools(worktree), ...shellTools(worktree), ...terminalTools(worktree) }),
+    ...(worktree && { ...fileTools(worktree), ...shellTools(worktree), ...(!ctx.review && checkTools(worktree)), ...terminalTools(worktree) }),
     ...taskTools(ctx),
     ...webTools(ctx),
     ...browserTools(ctx),

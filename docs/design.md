@@ -2635,7 +2635,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   "npm test" failed (exit code 1)" (finished, with exit code 0; was killed, and by what signal, if one ended it), then its
   id, all of its command if that line cut it short, and the last 30 lines of what it printed (no colors, its
   project's secrets hidden); a preview's server too, once it served (A preview). The chat shows a `SquareTerminal`
-  report in the tool group. A command that runs away (an agent's, in the background or not, or a preview's server: past 256
+  report in the tool group. CI an agent waits on (watch_checks, `main/agent/checks.ts`) is as a command in the background:
+  its line and row say “checks”, its page how they stand, Stop ends the wait, and its report's line is whole (“Checks on
+  #12 finished: 17 passed, 1 failed”), opening to each that failed. Asked once they've finished, it's a line, “Checked CI”,
+  opening to the same. Every chat waiting is one request to GitHub every 30 s, and no chat waits on that request; the app
+  restarted, it goes on waiting (a command's gone). A command that runs away (an agent's, in the background or not, or a preview's server: past 256
   processes, or half the computer's memory, counted every 5 s, `main/runaway.ts`) is stopped at once, all of it, the end of
   what it printed saying why ("[Stopped by the app: it was running 412 processes using 19.6 GB, past its limit …]"), so
   one can't take the computer down (a dev server once spawned thousands of workers, 156 GB). A command's watched till

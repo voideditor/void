@@ -184,6 +184,8 @@ const TOOLS: [string, Describe][] = [
   // Its background commands and agents (an earlier version's names too: task_output, task_stop).
   ["check_background task_output", (i) => step(Timer, "Check", "terminal", str(i.id))],
   ["stop_background task_stop", on(Timer, "Stop", field("id"), short)],
+  // Finished as it was asked; still going, it's a line of the Background tab's (WorkLine).
+  ["watch_checks", () => step(ListChecks, "Check", "CI")],
   ["run_in_terminal", (i) => step(SquareTerminal, "Run", `${programOf(command(i))} in the terminal`, `${command(i)} in the terminal`)],
   ["read_terminal", () => step(SquareTerminal, "Read", "the terminal")],
   ["exec", () => step(SquareTerminal, "Run", "code")],

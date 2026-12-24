@@ -164,6 +164,20 @@ const saved = (id) => threads().find((t) => t.id === id);
     (await served(`http://localhost:${pages}/${work}/style.css`)).includes("rgb(1, 2, 3)") && (await raw(`/${work}/..%2F..%2Fserve.js`)) === 404 && (await raw(`/${work}/index.html`, "evil.example")) === 403 && (await raw(`/${cards}/style.css`)) === 404,
     "what's in its folder loads; nothing outside it, nothing beside a page of its own, and only for localhost",
   );
+  // One outside the worktree: asked first; allowed, served alone, never what's beside it.
+  const notes = path.join(WORK, "kept outside", "notes.html");
+  fs.mkdirSync(path.dirname(notes), { recursive: true });
+  fs.writeFileSync(notes, "<!doctype html><title>Outside notes</title><h1>Notes</h1>");
+  fs.writeFileSync(path.join(path.dirname(notes), "beside.txt"), "BESIDE-IT");
+  r = await call("start_preview", { title: "Outside notes", file: notes }, { answer: "Allow" });
+  const alone = ownPreview(r.out?.link, "Outside notes");
+  check(r.asked === `Show ${notes}, outside this worktree` && r.out?.url === `http://localhost:${pages}/${alone}/notes.html` && (await served(r.out.url)).includes("Outside notes"), "an HTML file outside the worktree: asked first, then served", { asked: r.asked, out: r.out });
+  check((await raw(`/${alone}/beside.txt`)) === 404, "alone: nothing beside it");
+  // Saved as before such a file was served alone (no alone): nothing at all, as its file's outside its chat's worktree.
+  const savedPreviews = path.join(DATA, "previews.json");
+  fs.writeFileSync(savedPreviews, JSON.stringify(JSON.parse(fs.readFileSync(savedPreviews, "utf8")).map(({ alone: _, ...p }) => p)));
+  check((await raw(`/${alone}/notes.html`)) === 404 && (await raw(`/${alone}/beside.txt`)) === 404 && (await raw(`/${work}/style.css`)) === 200,
+    "one saved without alone: nothing outside its chat's worktree; the work's page still loads what's in its folder");
 
   // ---- a dev server: asked first, run on a free port in the worktree, its page opened
   r = await call("start_preview", { title: "Demo app", command: "node serve.js", path: "settings" }, { answer: "Allow" });
@@ -185,6 +199,10 @@ const saved = (id) => threads().find((t) => t.id === id);
   check(JSON.stringify(links.slice(-2)) === JSON.stringify(["Demo app", "Pricing cards"]) && crumbs === 0, "a reply's links to its own chat's previews: links, the preview's icon before their words, no chat before them", { links, crumbs });
   await previewLinks().filter({ hasText: "Pricing cards" }).last().click();
   await until(async () => (await shownAddress()).includes(`/${cards}/`), "the page of its own in front", 8000);
+  // Opened by its link, it's where the user is (docs/design.md, The side column).
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", "close-tab", false));
+  await until(async () => !(await shownAddress()).includes(`/${cards}/`), "⌘W to close its tab", 8000);
+  check((await page.locator(".alert").count()) === 0, "⌘W then closes its tab, not the chat");
   await previewLinks().filter({ hasText: "Demo app" }).last().click();
   await until(async () => (await shownAddress()) === url, "the server's page in front", 8000);
   check((await shownAddress()) === url, "clicked, each opens its page beside the chat, the one shown", await shownAddress());

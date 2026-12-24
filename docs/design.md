@@ -30,6 +30,8 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
   what's in them: rows in `--text`, their name in `--text`.
 - **Keyboard focus.** Tab and Shift+Tab show a 2px solid `--accent` outline (near-black on light, near-white on dark),
   separated from the control by 2px. A modal shows this ring on its focused control as soon as it opens, even after a click.
+  Once a modal closes (a chat's Delete asked, say), no ring shows wherever the focus lands, till the next Tab (the user's
+  call, Dec 22: "after a modal is closed we clear it").
   In clipped lists and tab strips, draw it just inside the edge. Reveal a focused × as on hover. A pointer press clears the
   keyboard ring; neither focus nor selection moves the layout.
 - **Nothing under a fade.** A scrolling area fades out at an edge with more past it (over its first 24 scrolled), at both
@@ -89,7 +91,7 @@ new, and GitHub's for pull requests.
 | `--warning` | The yellow triangle on a failed tool call |
 | `--added`, `--removed` | Lines added and removed; reviews passed and failed |
 | `--busy` | Waiting on the user, or a reply going |
-| `--running` | The silver of Beacon, a running session's dot |
+| `--running` | A session's dot while its agents are at work, breathing |
 
 Pull requests (`--pr-*`, `--banner-*`), files' icons (`--seti-*`) and code (`--tok-*`) keep their own colors: GitHub's,
 VS Code's and GitHub's. Review bots (`--bot-red`, `--bot-orange`, `--bot-yellow`, `--bot-green`, `--bot-teal`, `--bot-blue`,
@@ -98,9 +100,9 @@ tag their comments start with (their robot's `--muted`, as every icon's: Bot ico
 Labels (`--label-gray` … `--label-pink`: each a hue shift, a 134° gradient from its hue to its neighbour's, as are a row's
 `--dot-asking` and `--dot-new`) are the color a session's group has (called a group on screen, never a label); seven, no
 orange or blue, those being the asking and new-to-you dots' (the user's call, Dec 22: "they look identical to other states
-in the app"; a group saved in one takes its nearest, red or purple, or another no group has): a dot (`.label-dot`,
-`--dot` across) on its board row and its sidebar row (where its ⋯ is, while that's hidden), in the menus that pick one, and
-in the board's box (No group's ring while none's picked). A group's name is only in menus and tooltips, never on a row.
+in the app"; a group saved in one takes its nearest, red or purple, or another no group has). A sticky note (`.label-note`)
+shows that color on its board and sidebar rows and in the menus that pick one. A group's name is only in menus and
+tooltips, never on a row.
 
 ### Type
 
@@ -150,19 +152,26 @@ menus and buttons with words, 12 for a × or a chevron. A setting's row is 36.
 ### Space
 
 Content in a pane is inset `--inset` (16); a row's words are `--inset-row` (8) in from its edge, so a list's words line
-up with a bar's title. A chat's messages and input box are 32 in from its pane's sides (its messages 720 wide at most; its input
+up with a bar's title. A chat's input box is 32 in from its pane's sides, and its messages `--bar-past` (20) further in at every
+width, so the box is a little wider than everything over it (the user's call, Dec 22: "chat bar should be slightly larger width
+than chat content"); a run's page, with no box, places them the same. Its messages are 720 wide at most; its input
 box, as a board's, `--bar-width`, 760, at most (the user's call, Dec 20, of the redesign's: "the width of the bar seems better
 instead of making it the full size"; 1100 till then), and what sits on it, its asks, what's running, a suggestion: the same bar on
 a board and in a chat, the user's call, Dec 19: "the chatbar seems slightly less long in session vs projectboard fix"); a side chat's, in the column beside
 it, `--inset`, as any pane's content. Between buttons with words, 8; icon buttons, 2 to 4; groups of rows, 12; rows in a list, 2.
+A path cut short at its start (an ask's file outside the worktree) keeps at least `--path-least` (64) of its folder, its end
+beside the file's name (all of a shorter one), so where it is never goes; the file's name gives way after.
 
 Project lists, boards, chats, input boxes, settings, dialogs, menus, file views and side panels reserve a stable scrollbar gutter (`--scrollbar-size`, 10px).
 A picker's searched list (a chat's branch's, a worktree's) has neither gutter nor scrollbar: its entries are as wide as its search
 (the user's call, Dec 22: "why do the branches have padding to their right"), its end fading where there's more.
 Boards and chats include it in their right inset so the rows still line up with the input box as content grows.
 In the project list the gutter fits the sidebar’s 8px inset. Show the thumb only while scrolling or dragging
-and hide it after 800 ms of inactivity, even when the pointer stays over the list. Restoring a chat’s scroll
-position quietly keeps its thumb hidden.
+and hide it after 800 ms of inactivity, even when the pointer stays over the list. Restoring a scroll position
+quietly keeps its thumb hidden. A chat's own scrollbar, up and down, is a standard one: its thumb (`--scrollbar`;
+`--scrollbar-hover` pointed at or dragged) is there all the while the chat's longer than its column, never faded in
+and out (the user's calls, Dec 22: "just use standard scrollbar", "i meant for the vertical scrolling behavior up down;
+the tab scrolling shouldnt change"); the tabs' and every other list's stay as they are.
 
 A chat opens at the bottom and follows new content while the reader is there. Scrolling up stops that behavior.
 When the user opens or closes a tool group or a long message, follow the bottom only if they were already there.
@@ -176,7 +185,8 @@ error popups, `--shadow-lg` for dialogs. Anything raised has a 1px `--border` to
 
 ### Dimmed
 
-`--dimmed` (50%) marks what an edit will take away (Editing a message). Disabled is 40% (Button).
+`--dimmed` (50%) marks what an edit will take away (Editing a message), and grays the later queue's messages; `--dimmed-less`
+(65%) the send-now queue's, a little less (the user's call, Dec 23). Disabled is 40% (Button).
 
 ## Components
 
@@ -347,7 +357,8 @@ user's call, Dec 18: "all textboxes should use a component or shared system that
 character by character"). The browser's own took typing back a letter at a time; this takes it back as text editors do
 (ProseMirror's and CodeMirror's history, Lexical's, Cocoa's text system): a run of typing at once, till a pause of 500 ms
 (their newGroupDelay), the caret moved, or typing turned to deleting (or back), each ending it; a paste, a cut, a drop, a
-new line or a correction a step of its own. ⌘Z (Ctrl+Z) takes the last step back, ⇧⌘Z (Ctrl+Y, Ctrl+⇧Z) puts it back,
+new line or a correction a step of its own; a dictation's words one, however long its pauses, till an edit or the caret
+moved ends it (`writeSpeech`). ⌘Z (Ctrl+Z) takes the last step back, ⇧⌘Z (Ctrl+Y, Ctrl+⇧Z) puts it back,
 the caret or selection where it was; an edit after drops what's left to redo; the Edit menu's Undo and Redo do the same.
 A box the app sets (a draft put back, a message sent and its box cleared) starts its history again there: what it set,
 and what was sent, is never put back. 100 steps kept a box, the field's own words at each.
@@ -479,11 +490,23 @@ Dec 17); then a chevron (`ChevronRight`, 14, `--faint`), then its title, cut sho
 the project's name is. At the title bar's right, a task's facts, as its row on the board has them (`TaskFacts`): who made
 it (a pill only to read: their Avatar and name), pointed at as any pill is. No priority or status (the user's call, Dec 21).
 Command approvals appear in the conversation (Asks). Submit review is in the PR tab.
-A stopped reply can take a while to end (a coding agent ends its own turn): from the click till it has, Stop's place in
-the empty input box shows a spinning `LoaderCircle` (16) (not for a reply stopping for the user's message, Interrupting a
-reply: its Stop stays till it's pressed), disabled as Send is while it sends, named “Stopping” (the user's
-call, Dec 22: "pressing stop doesnt always immediately sotp the chat ... show something indicating that the chat is
-stopping, like a spinner where the stop button is").
+A stopped reply can take a while to end (a coding agent ends its own turn), which the user never waits on: from the frame
+Stop's pressed the chat shows as the stop leaves it, never a spinner (the user's call, Dec 23: "when I stop there's a loading
+symbol fuck that stops and their subsequent behavior should appear to happen instantly"). Its activity line's gone, its
+calls going show Stopped, the board and sidebar show it idle, and the empty input box offers Resume. A message sent
+meanwhile goes at once, shown sent, the next turn: answered once the agent's ended (`main/threads.ts` queued). Stop with
+the user's messages queued sends them all at once, as their queues' sends do, the reply stopping for them: shown sent, its
+line Thinking into the next turn. A reset (Stop on a turn's one message, or Reset) and its Undo reset show at once too, the
+main process catching up behind them; what's sent meanwhile goes after (`chatDraft.ts` inTurn). A change shown before the
+main process has it stays over every state read till it answers (`queries.ts` withPending). An agent run through its SDK
+(`cli-agents/claude-code.ts`) is stopped as a person's Esc in a terminal stops it (the SDK's interrupt), so its own record keeps
+what it had written: its process ended
+outright, it lost that, and its next turn found "No response requested." in its place, which it then apologized for, a thing
+the user never saw (the user's call, Dec 23: "why is it telling user ... some random error they don't even know about ... fix
+it at its core"); ended outright only if it hasn't ended its turn 5 s on. Every agent's system prompt says such a reply, in a
+chat from before, was the user stopping it, never to be mentioned. And every agent going on in its conversation after a reply
+it was cut off in (stopped, or a message sent into it) is told so with its next prompt, with the last of what the user saw of
+it (`cli-agents/reply.ts` cutOff): an agent's own record can lose what it had written as it was stopped.
 When you stop a chat, a reply runs out of steps, or Void quits during a reply,
 the empty input box offers Resume in Send’s place (`CirclePlay`, 22px, tooltip “Resume”). Typing or attaching a file
 brings Send back. Resume takes an explicit click or keyboard activation. An empty Return in the text field does nothing.
@@ -558,7 +581,8 @@ Tabbing to the close button also reveals it, with a focus ring and a tooltip nam
 The 18px square button sits 4px from the right edge, over the label, line counts or unsaved file dot.
 The content fades to transparent in the 12px before the ×. Both the mask and button appear and disappear
 in the same frame. The tab keeps its width. File tabs are at least 48px wide so a click in the center selects the file.
-A task tab has 10px of padding at each end, 8px from its name to the line counts, and 4px between the counts.
+A task tab has 10px of padding at each end, 8px from its name to the line counts, and 4px between the counts (Andrew's
+spacing, back at the user's call, Dec 23: "tab spaces should just be what Andrew had ... no space devoted to x").
 Each tab and its × show the pointing hand. The bar behind them shows the arrow.
 A count after a tab's words is a `.count`. A header tab's words are as wide as they are rounded up to a
 whole pixel, so whatever follows the tabs (a task's +) sits on whole pixels, whatever the tabs say.
@@ -624,14 +648,17 @@ with no logo has. Its chat line uses the provider's name, not an MCP tool id: �
 A task on its project's board, as Linear has one and Claude's list: a row 36 tall at least (`--text-md`), as wide as its
 group's heading, every row's columns the same, 8 apart, each cell in its own column on the one line. First its dot, under
 its heading's icon (a box as wide as a row button, its center where the heading's icon's is), only while there's something
-to see (`ActivityDot`, `--dot`, 8 across, Claude's): its agents at work, silver in a hue shift (`--running-from` to
-`--running-to`) flowing through it every 2.4s, lit at its top left, a faint glow of its own (`--running-glow`) breathing out
-and back as it flows. Every dot at work flows and breathes in step across boards and the sidebar, a dot's first frame too.
-For reduced motion it stays still, unlit by the glow. Asking you, `--dot-asking` (it wins over at work); done since you
-last looked, `--dot-new`; none once you've seen it. A session's dot is its own chat's alone, never merged with its tabs'
-(the user's call, Dec 22: "just give each one its own state. Because the user is able to see each state in the sidebar
-individually"): each tab has its own state (`chatState`, A task), on its tab and on its row under the session's in the
-sidebar (The sidebar), so one tab at work lights its own tab and row, not its session's.
+to see (`ActivityDot`, `--dot`, 8 across, Claude's): its agents at work, a calm gray (`--running`), breathing slowly from
+full to a quarter and back every 3s, so it's plain it's alive (the user's call, Dec 22: "the pulse animation thing color looks
+too prominent should be less prominent color, and pulse should be slow ... and more visible"; till then silver flowing
+through a hue shift, a faint glow breathing). Every dot at work breathes in step across boards and the sidebar, a dot's first
+frame too. For reduced motion it stays still and full. Asking you, `--dot-asking` (it wins over at work); done since you
+last looked, `--dot-new`; none of those, the at-work dot's quiet twin (`.status-none`): its gray, still, at 15%, fainter than
+that one at its faintest, so the two never look alike, even in a still picture. One changing crossfades in its place (State
+icon). A session's dot is its own chat's alone, never merged with its tabs' (the user's call, Dec 22: "just give each one
+its own state. Because the user is able to see each state in the sidebar individually"): each tab has its own state
+(`chatState`, A task), on its tab and on its row under the session's in the sidebar (The sidebar), so one tab at work lights
+its own tab and row, not its session's.
 Every session shows its dot alone, never a status's icon (the user's call, Dec 21: "completely remove priority and in
 progress/etc selector"); Repeats' shows its icon, the dot over it only while it's for you, asking you or new to you, not at
 work (the user's call, Dec 20: "repeats should be able to have a status (read/unread, orange) which showsup in middle as a
@@ -641,7 +668,7 @@ until the last one ends, even if the reply has finished. Past items and side cha
 A yellow `TriangleAlert` (14px, `--warning`, “Interrupted”) replaces the dot for an interrupted chat
 on an open task until the chat continues. A pending request for attention takes priority. Opening the row leads
 to the chat that needs attention or was interrupted. No icon on a section's heading. On
-hover or with the menu open, ⋯ replaces the time, keeping Just me visible. History, its group's dot (where a priority was),
+hover or with the menu open, ⋯ replaces the time, keeping Just me visible. History, its group's note (where a priority was),
 who (a face, or Just me) and time each have a 24px column, even when empty, their centers 32px apart. The title takes the
 remaining space and truncates with an ellipsis. No Run on a row (the user's call, Dec 18: "remove the overlayed playbutton ... just dont have that"): a task not
 started (one an older version saved so) starts as a message is sent to it. On the board and in the sidebar, the
@@ -653,13 +680,14 @@ if needed). Below 180px of title space, the project name disappears to keep the 
 History is a row button (24) showing the newest event's icon alone, no words or tooltip ("See history" for screen
 readers; on the board, never a background, pointed at, pressed or its menu open, the users' calls, Dec 21: "the bg on
 hover for PR/merge history column is bad remove", and Dec 22: "no bg on hover or active or any time"; in the sidebar,
-`--selected` on hover and while its menu is open, as its ⋯ has, Andrew's call, Dec 22). A push shows our own push icon, a
-circle with a line coming out below it (the stem every PR icon starts from, so the five read as one; `--muted`; no
-arrows, the user's call, Dec 22), even after a PR was opened. A PR shows `PullRequestIcon`: open `--pr-open`, merged
+`--selected` on hover and while its menu is open, as its ⋯ has, Andrew's call, Dec 22). A push shows `GitCommitHorizontal`
+(14, `--muted`), even after a PR was opened. A PR shows `PullRequestIcon`: open `--pr-open`, merged
 `--pr-merged`, closed `--pr-closed`, draft `--muted`. Clicking always opens history, never pushes.
 The menu aligns to the button’s right edge. List pushes from this computer and PRs for the session’s current, earlier
 and agent branches together, newest first, with the age on the right. Show each PR once, dated by when it was merged or
-closed, otherwise when it was opened. A PR takes precedence over a push with the same timestamp. Pushes one after another
+closed, otherwise when it was opened. A PR takes precedence over a push with the same timestamp. PRs are read again as an
+agent's command that may have changed one ends (a push, `gh pr merge`), as a reply ends, and as you come back to the window,
+else once a minute while their project's shown; GitHub not reached, they stay as last read. Pushes one after another
 are one line (“Pushed 3 times”, the newest's age). A push is only said, in `--muted`, nothing to point at or pick (a menu
 note): Changes shows what isn't committed, a branch or a commit, never what one push sent (the user's call, Dec 22). A PR
 (`#N` and its title) opens in a tab beside the chat named “PR 12” (no #). A teammate’s PR opens on GitHub; its state and
@@ -667,11 +695,11 @@ date are GitHub's, from its repository's PR list (their app shares it while it's
 by hand, so it says nothing of a merge), and only one not listed there is Open, or Merged once their task's Done. The line counts use each
 worktree's totals as shown in its tab (what it hasn't committed yet, since its last commit): the Main agent's, or its
 agents' added up, whichever's more (+N −M, `--text-sm`, `--added`
-and `--removed`, its digits tabular; no tooltip, they say what they are). Then its group's dot (Group dot, below). Then a
+and `--removed`, its digits tabular; no tooltip, they say what they are). Then its group's note (Group note, below). Then a
 teammate's Avatar (20, their name its tooltip). Your own sessions leave this column blank except for the Just me mark on
 private ones. The last column shows when you last wrote to it, 12 in from the row's end (24, right-aligned,
 `--text-sm` in `--faint`, refreshed every 20 s by `useNow`). Its
-buttons (See history, its group's dot, its ⋯) show the pointing hand and the row the arrow, so a click on one reads apart
+buttons (See history, its group's note, its ⋯) show the pointing hand and the row the arrow, so a click on one reads apart
 from a click on the row, which opens the task. A bot's row (Bots)
 has the same columns, empty where it has nothing. Every row is a task of its own: none is ever under another's, nor has a
 branch to it. Its background (`--hover`, `--radius-md`) is 1 in from its top and
@@ -730,20 +758,22 @@ the next number: `billing-page-2`), its tabs' branches (each one only its chats 
 request has only what's new (GitHub takes no more commits on a merged one); its earlier branches are kept as its own
 (`Worktree.past`), so their pull requests are still its, in See history.
 
-### Group dot — `.label-dot`, `LabelPicker`
+### Group note — `.label-note`, `LabelPicker`
 
 A session's group (the user's call, Dec 21: "groups should have both a color and a name, only color appears in the rows"):
 one each at most, every project's alike, kept on this computer (`labels.json`; called labels in the code, groups on
-screen). Its dot (`--dot` across, its color's hue shift: Labels, under Colors) in its row's group column, after its
-history, its status at the row's start (the user's call, Dec 22, back from trying them swapped: "i liked it more the
-original way"); your own row's
-a row button (`.task-label-button`, "Group" or "Group: Bugs" for screen readers): with none, No group's ring, only while
-its row's pointed at (hidden, not faded, so nothing else of the row's hover lags behind it); a teammate's, the dot alone
-(`.task-label-dot`), its name its tooltip. In the sidebar, the dot alone where its row's ⋯ is, while that's hidden (its
-group set from its menu's Group ›). Clicked (or
-the box's dot, Task box), its picker (`LabelPicker`, a menu 240 wide): Search groups…, then No group and each group by
-its dot, the one it's in picked out (dark when pointed at too), a pencil at its right while pointed at (its own page:
-Back, its name, its colors, seven, 18 across and 8 apart from where its name's words start (the user's call, Dec 22:
+screen). A filled sticky note (`LabelNote`, the user's pick, Dec 23) distinguishes it from a round activity dot. It's
+12px square (`--label-size`), corners a sixth of its side, in its group's hue shift (Labels, under Colors). The bottom
+right third folds up, shaded with 25% black (`--label-fold`). No group: `StickyNote` in outline, 14px in `--faint`.
+
+The note sits in its row's group column, after its history, its status at the row's start (the user's call, Dec 22, back
+from trying them swapped: "i liked it more the original way"). On your own row it's a row button (`.task-label-button`,
+"Group" or "Group: Bugs" for screen readers): with none, the outline only while its row's pointed at (hidden, not faded,
+so nothing else of the row's hover lags behind it); a teammate's, the note alone (`.task-label-note`), its name its tooltip.
+In the sidebar, the note alone where its row's ⋯ is, while that's hidden (its group set from its menu's Group ›).
+Click the board button for its picker (`LabelPicker`, a menu 240 wide): Search groups…, then No group and each group by
+its note, the one it's in picked out (dark when pointed at too), a pencil at its right while pointed at (its own page:
+Back, its name, its colors, seven notes, 18 across and 8 apart from where its name's words start (the user's call, Dec 22:
 "the colors are all the way up to the edge but have big spacing between"); its ⋯'s Delete group, red with a trash can, asked first while sessions are
 in it, "N sessions are in it. They’ll stay, in no group."), then New group… (Cancel and Create at its foot, or Enter), or
 New group “…” for a name typed that isn't one. A row's menu's Group › has the same: No group, each group, and a field to
@@ -758,8 +788,19 @@ Section headings show a caret without a state icon. Rows show no status's icon: 
 Repeats' uses `RepeatsIcon` (a media player's repeat: two arrows round a rounded rectangle, solid heads, the gallery's 22:
 the user's pick, Dec 20; `RotateCw` till then), its arrows alone, no dot in them (the user's call, Dec 20: "the repeats
 shouldnt have a dot in it"), in `--muted`. A question, approval or plan that needs a response shows `--busy`. A completed
-task the user has yet to see shows `--unread`. The slot stays empty once the user has seen it. Teammates' sessions show
+task the user has yet to see shows `--unread`, the at-work dot's quiet twin once they've seen it. Teammates' sessions show
 only working and waiting states. Bots use their robot icon.
+
+A chat's state's place is never empty: with nothing to see, the at-work dot's quiet twin is there (`markOf`, Task row).
+A state's icon never pops in or out where it's seen (the user's call, Dec 22: "the state icons (like the blue dot indicating
+unread etc) dont abruptly appear/disappear, but transition cleanly"): a row's dot or triangle, the dot over Repeats'
+arrows, a chat tab's, a background run's, a review's (its verdict coming in on its bot's Runs, where its row stays),
+changing, crossfades in its place over 250ms (`--name-fade`), as a name does
+(`IconIn`): the new fades in over the old, the two adding up to one where they overlap, never dimmer midway. The old is
+drawn alone (its place's `::before`, as a line's old words are), so nothing reads it, a check or a screen reader, as what's
+there now; only a dot (a run's at work too) and the triangle fade out (a spinner or Repeats' arrows leaving go at once). A tab's
+room is its icon's (a dot's 8, the triangle's 14) and the 6 after it, gliding from one to the other, so its words slide, never jump.
+Drawn fresh (a row first shown), in a view kept out of sight, or with reduced motion: at once.
 
 ### Facepile — `.facepile`
 
@@ -795,57 +836,108 @@ sessions break the group.
 
 While a reply works, the run of calls it ends with is on its activity line (Waiting for a reply), below the current plan
 (from the chat's New line, should that split the run: the calls over it stay in the reply, each call shown once):
-the spinning cube as its icon, even for a single call, by what its call does as it's under way, in its own words (Reading
-ToolCall.tsx, Running npm: the user's call, Dec 22, “Instead of saying Running tools, we would say {current tool in tool
-group that's running}ing”): its latest whose input's all in and still going, else its latest going, else (through the
-pauses between its calls) its latest (the user's call, Dec 22: Thinking “separates from the currently running tool group
-and then rejoins it frequently which is not what i want at all”). Opening the line shows each call's own icon and label.
-Once prose, a message, an answer or a visual
+the spinning cube before its words (the chat's one loading mark: no other line has a mark before its words), even for a
+single call, by what its call does as it's under way, in its own words (Reading ToolCall.tsx, Running npm: the user's call,
+Dec 22, “Instead of saying Running tools, we would say {current tool in tool group that's running}ing”): its latest whose
+input's all in and still going, else its latest going, else (through the pauses between its calls) its latest (the user's
+call, Dec 22: Thinking “separates from the currently running tool group and then rejoins it frequently which is not what i
+want at all”). Opening the line shows each call's own label. Once prose, a message, an answer or a visual
 follows the run, or the reply ends or waits on the user, the run is in its reply: a single call shows its own line, a group
-says “Ran tools”, still open if it was opened on the line. A run of only what arrived (reports, compactions) stays in its
-reply. A run still going in a reply (two in parallel, a stopped reply's) says “Running tools” with `Wrench`, never a second
+says what its calls did (below), still open if it was opened on the line. A run of only what arrived (reports, compactions) stays in its
+reply. A run still going in a reply (two in parallel, a stopped reply's) says “Running tools”, its words alone, never a second
 cube.
 
-Tool labels use `--muted`. Center the icon and caret in the line and lift the words 1.5px so their lowercase letters
-line up with both, open or closed. The disclosure ends at the caret. Hover adds a `--hover` background extending
-6px on each side and 1px above and below the disclosure, not the row. The text and icons keep their color
-and position. The same rule applies to `+N`. Tool labels, results, errors, counts, plan steps and request text can
-be selected and copied. A drag to select text never opens a disclosure, follows a link or picks an answer.
+A finished group's line says what its calls did, not “Ran tools” (the user's call, Dec 22). It has one part for each
+kind of call, most telling first, joined with commas, the first capitalized:
+- edits (`FilePen`, “Modified 2 files”, counted by the files they're on; a file changed is Modified, never Edited: the
+  user's call, Dec 23, "where Edited is used as an action word you should say Modified")
+- commands (`SquareTerminal`, “Ran 3 commands”)
+- the browser (`Globe`, “Used the browser”)
+- pages read (`Globe`, “Read 2 pages”)
+- web searches (`Search`, “Searched the web twice”)
+- files read (`FileText`, “Read 3 files”)
+- searches (`Search`, “Searched 3 times”)
+- the chats tools (`MessagesSquare`, “Looked through chats”)
+- anything else (“used 2 other tools”; on its own, “Used 2 tools”)
+
+Where all of a kind's calls did the same thing, its part uses that call's own words, then how often: “Ran node twice”.
+A file is named once, however often it was changed: “Modified ToolCall.css”. A line without a verb (“Preview: Settings
+page”) is used as is only when it's the line's only part. The line's icon is its first part's; for anything else, that
+call's own icon, which it never shows (its words alone). Plans, compactions, reports, and failed or refused calls aren't counted. If nothing's left, the line
+says “Ran tools” with `Wrench` (`renderer/runWords.ts`).
+
+Tool labels use `--muted`, its words first: no icon before them (the user's calls, Dec 22: "Remove the icon to the left of
+Edited... etc those colapsible lines", "dont start with a link or number or icon; instead start with an action word"); how
+it is, after them: a failed call's `TriangleAlert`, a call going (outside a chat whose activity line says so) its spinner,
+else nothing. Its caret close after what's before it, 6 shut and 5 open counting the chevron's own room (the user's call,
+Dec 22: "> often has way too much space to its left"), always the line's last ("the rightarrow > should always appear
+rightmost of everything"). Center the caret in the line and lift the words 1.5px so their lowercase letters line up
+with it, open or closed. Opened, a run of calls is in a box under its line, never along a rule (a hairline of `--edge`,
+`--radius-lg`, 4 in: "for dropdown subitems never use quote lines |"): a row each, one that opens filled across with
+`--hover` as it's pointed at, what it opens to under it, as far in as its words; what a call, a report or a message opens to
+is in a box too (a hairline of `--edge`, `--radius-md`), no line inside it. A call that reads, writes or edits a file, with
+nothing under it, opens that file beside the chat clicked anywhere on its line, as a reply's link to it does (the user's call,
+Dec 22: "the edited X files dropdown thing the rows don't appear clickable ... when I click one IT should open that file"); one
+that changed it, its lines added and removed after its words, opens its change instead: Changes beside the chat on its turn's
+diff, gone to the file, or, its turn still going, on what's not committed (Dec 23: "when there's +- change it should take you
+to the diff thing not the raw file"). In an opened run, every row alike, whatever draws it (a call's line, an earlier plan's, an agent's report or message): filled across with `--hover` as it's pointed at, all of it a click (the user's call, Dec 23: "check all rows behave similarly ... do it in general"). The disclosure ends at the caret. A line is part of the reply, not a button: pointed
+at, it keeps its look, with no background and no color change. Only its caret shows it opens (the user's call, Dec 22:
+"dont like them feeling like buttons ... just normal with no bg"). A tool's line, its counts and a plan's steps are the app's, not text: the arrow over them, never
+the hand nor the text cursor, and a drag picks out none of their words (the user's call, Dec 22: "dont want the normal
+plain toolcalls to appear as selectable text ... cursor default"); a link in a line keeps a link's hand. Right-click a
+line to copy its input and output. Results, errors and request text can be selected and copied. A drag to select text never
+opens a disclosure, follows a link or picks an answer.
 A group of calls scrolls past 360px or half the window height, whichever comes first.
 An individual result, earlier checklist, report or compaction summary scrolls past 240px or 35% of the window height.
 Inside a group the result stops at 160px or 25% so neighboring calls stay in view. Images in reports fit within
 the result and at most 168px of height.
 
-The latest successful checklist opens near the end of the scrolling chat, above active tools and questions.
-It stays there across replies and failed updates. Once a message follows the reply that wrote it (the user's, a steer
-taken in, another chat's), it stays above that message as the conversation goes on below, till the agent writes a new
-one, which opens at the end again (the user's call, Dec 22: “if the user sends a message, the plan should not appear glued
-anymore, until the ai does anything with the plan again”). Folding it by hand keeps it folded. The checklist
+The turn's checklist is at the end of the scrolling chat, under all that's been said, above questions and what waits to be
+taken in, the activity line (Thinking, Running tools) under it (the user's call, Dec 22: "plan should stay at bottom ... Plan /
+Then thinking"). It's the turn's (the user's call, Dec 23): the latest a reply wrote since the last
+message a person sent (the user, or a teammate; not the app's words, an agent's report or another chat's); a
+message sent starts a turn, and a turn whose replies don't touch the plan shows none, the earlier one left behind. Its agent
+still has the earlier plan, its own calls (a conversation started afresh is quoted the latest plan's steps). Every step done,
+it goes at once, its reply still going or over (Andrew's call, Dec 23, for now: "a 100% finished plan doesnt get glued to the
+bottom"). Not settled with Mathew, whose change earlier that day kept it there, checked off, till the next message. As its turn ends
+with every step done but the last, still going, that one counts as done too. Stopped, the plan goes, from the frame Stop's
+pressed (the user's call, Dec 23: "stop should make the plan disappear no?"); Resume starts a turn, which shows it again once
+it's updated. Till Dec 23 it stayed across turns
+till every step was done. Its line says Plan alone, never how far
+it's got (the user's call, Dec 22: "dont say plan5 of 8 done leave that off just say plan"), and never folds: its steps are
+always shown under it ("Plan 4 of 7 done shouldnt be collapsible"); an earlier version of it, in the reply that wrote it, is a
+line saying what was done, "Made a plan" while none of its steps is done (a first plan, or one begun again), else "Updated the
+plan" (the user's call, Dec 23, over "Plan · 3 of 7 done"), which opens to its steps as they were. The checklist
 scrolls internally above 70% of the window's height (the user's call, Dec 20: "a very tall max height").
-Its step icons are all gray (`--faint`): `CircleCheck` done, `CircleX` cancelled, `Circle` to do. The active step's
-`LoaderCircle` turns while the reply works; while the agent waits for the user, and once the reply stops with the plan
-unfinished, `StepDotIcon` takes its place (the user's call, Dec 22: "plan icons are gray instead of colored, and both
+Its step icons are all gray (`--faint`): a solid disc with its check cut out done (`StepDoneIcon`; the user's call, Dec 22:
+"it shoud have solid checkmarks not hollow"), `CircleX` cancelled, `Circle` to do, a plain solid ring (the user's call, Dec
+22: "make them ... solid rings"; till then dashed, a call from Andrew's branch, Dec 22: "incomplete items are dashed circles
+instead of being closed circles"). The active step's
+`LoaderCircle` turns while the reply works; while the agent waits for the user, and once the reply ends with the plan
+unfinished (not stopped: a stopped turn shows none), `StepDotIcon` takes its place (the user's call, Dec 22: "plan icons are gray instead of colored, and both
 paused and the orange dot are replaced with a circled dot"): lucide's `CircleDot`, its dot filled and 8 of its 24 across,
 twice lucide's (Dec 22: "the dot needs to be bigger"). Replacing or
 completing a plan puts it back in its reply, folded, without closing an open tool group. Once every step is done,
 there's no plan at the bottom until the agent writes a new one.
 
-An unanswered choice shows `MessageCircleQuestion` in `--busy`. A group containing a pending request shows
-“Waiting for you” even when another tool in the group is running. Individual tools doing work keep their spinners.
+A group containing a pending request shows “Waiting for you” even when another tool in the group is running. Individual tools
+doing work keep their spinners. A question's line, from either tool, reads as what it asked.
 
-Keep the label and caret together on the left. Right-align line counts and thumbnails together at the row's end,
-wrapping them below the label when space is tight. A file, screenshot or plugin image the agent saw gets a thumbnail.
-A run of calls shows its first three images in order even when folded. Each is a small control (24 square, 4 apart,
-`--radius-sm`, `--border`), cropped to fill. A small `+N` after the third opens the first image past those shown.
-Opening the run shows each call's own thumbnails on the right. A call that returns an image has no extra
+Keep the label, its line counts and its caret together on the left. Put the thumbnails on a row of their own under the line,
+at its left, however wide it is (the user's call, Dec 23: "where images appear on right of collapsible thing instead put them
+on row below to left"); what the line opens to goes under them. A file, screenshot or plugin image the agent saw gets a thumbnail.
+A run of calls shows all its images in order even when folded, never a `+N` in place of some (the user's call, Dec 23:
+"don't say +1 etc just show them all since we have the space"), wrapping onto more rows if they must. Each is a small
+control (24 square, 4 apart, `--radius-sm`, `--border`), cropped to fill.
+Opening the run shows each call's own thumbnails under its line. A call that returns an image has no extra
 fold for the image. Click its thumbnail to see it at full size. Right-click the image for Copy image and Save image.
 Right-click the tool label for the call's input and output.
 
 A call that changes files (an edit, a write, a patch: the app's tools, Claude Code's, Codex's, OpenCode's, Cursor's, an ACP
-agent's) shows the lines it changed right after its line, 8 after its chevron (or its words, with none), never at the
-right (the user's call, Dec 22: "put after the ran tools thing instead of right aligning it"): `LineCounts` (+N −M,
-`--text-sm`, `--added` and `--removed`, its digits tabular, as a task's row has them, a pixel up onto its words'
-baseline), outside its fold button; its thumbnails stay at the right. A write counts all its
+agent's) shows the lines it changed in its line, 8 after its words and 7 before its caret, inside its fold button, never
+at the right (the user's calls, Dec 22: "put after the ran tools thing instead of right aligning it", then in the line
+before the caret): `LineCounts` (+N −M, `--text-sm`, `--added` and `--removed`, its digits tabular, as a task's row
+has them, a pixel up onto its words' baseline). Its thumbnails stay on their row under it. A write counts all its
 lines as added; an edit, its old and new text's lines that differ; a patch, its `+` and `-` lines, over all its files.
 They show once its input is all in (asking to be allowed too), never while it streams, nor for one that failed or was
 refused, nor where it changed none. A run of calls shows theirs added up, even when folded; opened, each call its own
@@ -864,14 +956,17 @@ An agent’s `message_chat` gets its own full-width row from the first part of t
 before it and never folds into the next one. The receiving chat shows the same row, not a human bubble or an agent
 report.
 
-- The header fits its contents like a tool group, with the same height, alignment and hover. Use `ArrowUpRight` for
-  “Sent a message to” and `ArrowDownLeft` for “Received a message from”. An underlined chat name opens that
+- The header fits its contents like a tool group, with the same height and alignment, and nothing on hover: the arrow
+  over it, as over a tool's line. It starts with what happened, “Sent a message to”, “Received a message from”, no icon
+  before it (Tool activity); a report, “Received the result from Fix totals” or “Received a message from Fix totals”, how its
+  turn ended other than by finishing after it (“failed”, “stopped”); a command's, “Ran npm test in the background”; the
+  review bots', “Received reviews from the review bots” (the user's call, Dec 22). An underlined chat name opens that
   exact chat, including the right agent tab on a shared task. Truncate long names before the Caret and show
   the full name on hover. Show a teammate’s initials and name, as in “Priya Shah’s agent Coordinate receipts”.
   When the source is private or no longer available, stop at “Priya Shah’s agent”.
 - Click the arrow, words or caret to expand or collapse the message. The blank space beyond the caret does
   nothing. Only requests awaiting approval start open.
-  Show the message along the same thin rule as an opened run of calls, in `--text-lg`, selectable and wrapped
+  Show the message in a box under its line, as what an opened run of calls opens to is, in `--text-lg`, selectable and wrapped
   exactly as sent. Show See more past ten lines. In the transcript, show Copy on the right for the full text. The chat name
   appears only in the header. No Edit or Remove.
 - Keep the status visible even when folded. While the teammate decides, keep the full headline
@@ -945,15 +1040,21 @@ tall `--bubble` pill till then).
 
 ### Link — `.link`
 
-Words in `--accent`, underlined in `--faint` 3px under them, the line in their color when pointed at: a reply's links,
-the files it names, a search's results. On a button, one that acts in place, without a button's box: the Welcome
-screen's Forgot password?, Sign up and Log in. A chat a reply links (`.chat-link`: `[its title](void-desktop://chat/<id>)`, as
-a Main agent links its agents), no icon: one of a task's agents named as its tab is, whatever its words (Agent 1,
+Words in `--link` (a calm blue), underlined in their color 3px under them, the same pointed at or not (the user's call, Dec 22:
+"links show up link colored and with underline"): a reply's links,
+the files it names (in `code` or not: in the reply's font, without code's box; the user's call, Dec 23: "file links shoud look
+like blue links no?"), a search's results. A path a reply names on another computer (Windows' `\\server\share`, which would be
+sent the user's login; `/net/<host>`), or through a link to one, is never looked at, so it's no link. A reply's image
+shows if it's in the reply itself (`data:`); any other is never loaded (the app's page is a file, so `//host/x.png` would be
+read from another computer; its policy shows no web image), but a link to it, by its words. On a button, one that acts in
+place, without a button's box: the Welcome screen's Forgot password?, Sign up and Log in. A chat a reply links (`.chat-link`: `[its title](void-desktop://chat/<id>)`, as
+a Main agent links its agents), the hand over it and `ArrowUpRight` (12, its words' color, 2 after them) ending it, as every
+link to a session or an agent has (the user's call, Dec 22: "links to other sessions/agents should be cursor and have link
+indicator icon simple arrow thing"); a file's or a site's (what opens beside the chat), the arrow cursor: one of a task's agents named as its tab is, whatever its words (Agent 1,
 Agent 2…: `tabNameOf`, the names the tabs have, so the two always match, an agent closed too), any other chat by its
 words; clicking opens the chat, as its row does. A link to a chat in another task than the one it's in (another session's,
-a teammate's; a message's between sessions too) is away: `ArrowUpRight` (12, its words' color, 2 after them) ends it, and
-its tooltip says where it goes, whole, crumb › crumb (`crumbsOf`): "void › Remember each project's board branch across
-sessions and restarts › Agent 2" (the user's call, Dec 22). In its own task (its Main agent, its agents), neither. A preview a reply links (A preview: `[its title](void-desktop://chat/<its
+a teammate's; a message's between sessions too) is away: its tooltip says where it goes, whole, crumb › crumb (`crumbsOf`): "void › Remember each project's board branch across
+sessions and restarts › Agent 2" (the user's call, Dec 22). In its own task (its Main agent, its agents), no tooltip. A preview a reply links (A preview: `[its title](void-desktop://chat/<its
 agent's chat>/preview/<id>)`) is one link too, a crumb: its agent, named as its tab is (else its chat's title), › (`CrumbSeparator`
 in its words' color) the preview (`AppWindow`, its words), one line under all of it (`.link`'s, where its sits, under the
 icon and the chevron too), "Agent 1 › Settings page"; in that agent's chat itself, the preview alone. Clicked, the preview opens
@@ -968,7 +1069,7 @@ Radix's menus, selects and context menus, and cmdk's lists: on `--input`, outlin
 tall (the user's calls: "menus need to be high info density"; Dec 20, the redesign's: "the size/spacing in the menu ... are
 better"; 28 till then), with `--radius-xs` corners, a key that picks one at the right in `--faint` (in a submenu too), as Keys draws it;
 a submenu's entry's key, if it has one, just before its chevron, as Effort's level is (Group G ›): pressed, it opens its
-submenu, the focus in it on its first entry, as → does (Group dot: the user's call, Dec 22). Every menu, select and list
+submenu, the focus in it on its first entry, as → does (Group note: the user's call, Dec 22). Every menu, select and list
 alike: the item pointed at (or come to by the keys) on `--hover`; the one picked, or on, on `--selected`, darker, and it
 stays so pointed at (the user's call, Dec 21), never a check; and as wide as what's in it, never narrowed to what opened it; longer than 420, or than the room there is
 (Radix's available height), it scrolls inside its border, never past the window's edge nor over most of the window: a list
@@ -978,7 +1079,7 @@ wider than it: an entry's words cut short instead (its label, for what's at its 
 …/screenshots/iphone-6.3, its lines whole). The sweeps measure each menu they open. A submenu opens the moment its entry's pointed at, and the entry pointed at is the one lit, always: moving on, the next lights at once (only a pointer heading for an open submenu, its line of travel meeting the submenu's near edge, as Amazon's menus judge it, leaves the entries it crosses dark, 300ms at most, so it gets there; one moving down or up the menu never is, however near the submenu it passes; stopped on an entry, 150ms without a move, it lights it). Heading to it, from whichever way the pointer came to its entry and on whichever side it opens, it stays open all the way there: never a click or a wiggle to open it, nor to keep it. One from a button lines up with the button's edge
 on the side of what it's in the button is at: at its right (a sidebar row's ⋯ or a file's, a task row's group and See history,
 Projects' +, Bots' + on All projects, the board's ⋯ and filter, the task box's model, permissions, schedule and what
-it makes, a task row's ⋯ and a bot row's, at its right end), the button's right edge, the menu opening leftward; at its left (the box's group, worktree and
+it makes, a task row's ⋯ and a bot row's, at its right end), the button's right edge, the menu opening leftward; at its left (the box's worktree and
 project, a setting's picker), its left edge; the team picker, its up/down arrows at its right, its right edge (the user's call, Dec 17). A menu or tooltip comes as near the window's edge as a bar's last button does (6), so
 one from that button lines up with it too. Groups are split by `.menu-separator`, and
 named, if they need it, by a `.menu-label` (in the items' own size and weight, `--faint`; a menu's
@@ -1037,7 +1138,9 @@ its own is picked, then all of them are its own.
 **A chat's branch** (`ChatBranch`, the user's call, Dec 22: "below each chat ... a branch indicator saying what branch the
 worktree ... is working off of"): under a chat's input box, at its left, where the board's box has its Worktree picker, a
 pill (`GitBranch`) names the branch its worktree's on (Detached HEAD on none); a chat with no folder, or in a plain one, has
-none. Its tooltip, at its right, says what picking does: "Asks your agent to switch", there while it's pointed at and all the
+none. A new task's is named from its first frame: its new worktree's branch is known as it's sent (`branchName`, shared, its
+four hex digits its chat's ID's), and the worktree's made on it (the user's call, Dec 22: "when i start a chat it takes a while
+for the workspace name to appear"). Its tooltip, at its right, says what picking does: "Asks your agent to switch", there while it's pointed at and all the
 while its menu's open (the user's call, Dec 22: "it's important information"). Its menu is the Worktree picker's search (Search
 branches focused), listing the branch it's on first, picked, then its repository's others, local then origin's, each read
 out as Switch to its name. Picking one switches nothing itself: it sends the chat "Switch to the X branch" as if typed (an
@@ -1046,14 +1149,15 @@ names the new branch, as it reads the worktree's own.
 
 ### Add files — `AttachMenu`, `.composer-add`
 
-A chat's input box (Reply, Steer while a reply goes) starts its words' line with a + (`Plus`, an `.icon-button`, named Add file or folder), as
+A chat's input box (“Send a message”; while a reply goes, “Send a message, ⌘↩ adds to queue”) starts its words' line with a + (`Plus`, an `.icon-button`, named Add file or folder), as
 Claude's does (the user's call, Dec 19: "make it so theres a + button to the left of the placeholder like how claude does it
 too"): at the box's bottom left as Send is at its bottom right, its middle 22 in from the box's edge as Send's is from the
 other, on one line's middle as Send's; the words 6 after it, its +'s room to them the same as to the box's edge (Dec 20).
 Clicked, a menu of what it adds (the user's call, Dec 20: "+ should open a menu with optionns, not just have file system
 picker immediatel open"): Add file or folder (⌘U; the system's picker, files and folders at once, `main/pickAttachments.ts`:
-Andrew's, Dec 20; off a Mac, Add file and Add folder apart, as their pickers are), and on a Mac Take a screenshot (the Mac's
-own, a part of the screen picked, `main/screenshot.ts`), attached as a dropped image is. A folder contributes only its path.
+Andrew's, Dec 20; off a Mac, Add file and Add folder apart, as their pickers are). No Take a screenshot (the user's call,
+Dec 23: "it seems nonstandard, i think the person can take a screnshot"): one's pasted or dropped in. A folder contributes
+only its path.
 The picker accepts the same files as a drop, including binary files. Local files over 20 MiB are linked.
 Every input box that takes files has it (the
 user's call, Dec 19: "plus button should be on all chat bars ... not just the agent but also projectboard"): a chat's, and
@@ -1062,7 +1166,8 @@ box sits where a chat's does: 32 in from its pane's sides, 12 under its choices.
 
 ### Dictation — `Dictation`, `.dictation`
 
-On Apple silicon with macOS 26 or later, the voice button (`Mic` 16, tooltip with ⌥V) sits left of Send.
+On Apple silicon with macOS 26 or later, the voice button (`Mic` 16, tooltip with ⌥D; ⌃⇧D works too) sits left of Send
+(the user's call, Dec 22: "make the dictation shortcut option d"; ⌥V till then).
 Clicked, it's at once the Stop dictation button. Until the microphone is open, the mic and the meter's five dots
 are still in `--faint`. During a model download “Downloading the speech model…” replaces the dots. As listening starts,
 the mic becomes a `Check` 16 in `--text` and the bars spring open once and settle into the voice level over 320ms
@@ -1072,10 +1177,16 @@ line's middle, as the caret would; at the box's start in an empty box, which the
 words: with no room left on their line, it waits for the next. Five rounded bars in `--text`, 2 wide and 4 apart (18 in
 all), 8, 14, 18, 14 and 8 tall at full volume, each swaying a little on its own; quieter speech moves them more than its
 share, and silence leaves dots. They rise quickly and settle more slowly. With reduced motion the bars hold still.
-Clicking the check (“Stop dictation”) or pressing Enter finishes recognition and keeps the draft for editing.
+Clicking the check (“Stop dictation”), Enter or Escape finishes recognition and keeps the draft for editing (the user's
+call, Dec 22: "pressing esc should stop the dictation").
 Send stays in place and immediately sends the visible draft, including any tentative word.
 The draft stays in place. Its newest tentative word appears in `--muted` until the next word or a final reading.
-An empty box says what is happening. The pickers below stay unchanged. Escape restores the original draft and selection.
+It stays editable while listening, Shift-Enter for a new line: typing or moving the caret keeps the words so far, and the
+next go at the caret, as typed ones would. The add button and ⌘U wait till dictation ends: the file picker would take the
+focus.
+An empty box says what is happening. The pickers below stay unchanged. ⌘Z takes the words dictated since the last edit or
+caret move (or the start) back out at once, the recognizer's corrections and pauses in them, and restores the selection
+(Undo in text; "can we make it so that the dictation step is undoable").
 
 ### Keys — `Keys`, `.keys`
 
@@ -1107,8 +1218,10 @@ shows every project's tasks), `align` end: its right edge at the row's.
 ⌘F finds words in what's shown, as a browser's find bar does, in two places, each its own (the user's call, Dec 20: "one
 that appears in the top right of the main content section and the other that appears in the top right of ... the actual
 right sidebar"): the main area (a chat, a board, a bot's page, a teammate's session) and the column beside it (the tab in
-front in the half last clicked in, where it's split; a bot's Transcript). Which is where the user last clicked or moved the
-focus: in the column, its; anywhere else, the main area's; a browser tab's page having the focus, that tab's. Its bar floats
+front in their half, where it's split; a bot's Transcript). Which is where the user is (The side column): in the column, its;
+anywhere else, the main area's; a browser tab's page having the focus, that tab's. In Settings
+or Project settings, ⌘F and ⌘G use the page in front instead, across all its sections but not the navigation. Each page has
+its own find. Escape in the field closes just Find; another dialog over the page blocks Find underneath it. Its bar floats
 at that place's top right, 6 under the bar over it (and under a tab's own bars: Changes', a pull request's parts', Files'
 open files', a run's) and 16 in from its right, as a field (28 tall, `--input`, outlined in `--border` whether it's typed in
 or not, as a list's search is; `--radius-sm`) that floats (`--shadow-md`), 280 wide (less where there's less room): what's
@@ -1260,7 +1373,8 @@ words change in place at most once a second, the new crossfading over the old in
 the pauses between calls and after prose, and goes only while the agent waits on the user, and when the reply ends: it fades
 out where it was over 400ms (`--line-fade`), then its row closes over 250ms, what's under it gliding up (the user's call,
 Dec 22: “when it disappears can we make it fade out instead of abruptly vanishing”); out of sight or with reduced motion,
-at once; should the reply go on meanwhile, it's back at once. It's
+at once; stopped, at once too, from the frame Stop's pressed, no cube turning as it fades (the user's call, Dec 23: "when I
+stop there's a loading symbol fuck that"); should the reply go on meanwhile, it's back at once. It's
 the only cube in the chat: a call still running in a reply, or a message being sent, keeps its own icon. Small cubes all turn
 by the page's clock, so one drawn again carries on its turn. Background work alone never shows it.
 
@@ -1329,55 +1443,108 @@ An agent can offer choices (`ask_user_options`, one step per question), ask for 
 (`ask_user_text`), request a secret (`ask_user_env_var`), suggest a plugin (`propose_plugin`), propose a new session
 (`propose_session`) or propose moving another session under its own (`propose_session_move`). Void also asks for permission to run tools,
 including background agents' tools. In Ask mode, all shell commands use the same Allow and Deny buttons.
-A card (`--border`, `--radius-lg`): with
-more than one step, a row of them along its top, 6 in, each a button 24 tall (its icon and a word or two: a question's
-label, the secret's name, what it waits for, the call's line cut short; `--text-sm`, `--muted`), the one shown on
-`--bubble` in `--text`, a question answered but not yet sent with `Check` for its icon; then the step shown, 12 in: what
-it's about (`--text-sm`, `--faint`, one line, cut short), only where nothing around it says (a background agent's call,
-for example), then its question or line (`--text-lg`, 500), then what answers it: its options as a question's
-are (a radio or a checkbox each, its words, what it means under them), the last Something else…, one more of them, no field
-of its own: its radio or checkbox, and what's typed in it where an option's words are, in theirs (the words before any,
-`--text`); typing in it or clicking into it picks it (one choice: in place of the option picked), and picking another, or
-unpicking it, clears it. The entire Something else… row is clickable, including the padding. It starts at
-`--control-lg` and the text wraps and grows up to 160px. An inset border surrounds the full row and its control,
-using `--accent` while focused and `--border` when selected without focus. Shift+Enter adds a line. Enter advances
-or submits the answers. A secret has its hidden field and access choices (below). A free reply uses `ReplyField`,
-with Enter to send. The context and prompt are selectable so the user can copy instructions, URLs or commands.
-A plugin tool shows its input as given (Code). The footer uses the card's `--bg` and 12px inset.
-Actions sit on the left with the primary button first. Next visits the next unanswered question, wrapping around
-when the user jumps ahead. Submit replaces Next when the rest have been answered or skipped. Both require an answer.
-Skip affects only the current question. Its tab shows a minus until the user selects an answer. The last decision
-sends all answers and identifies the skipped questions. A secret offers Save or Share and Skip. Tool permissions offer Allow, Always allow
-(when available for a plugin) and Deny. No buttons for a field
-to reply on; "2 of 5" at its right while there's more than one step. Answered, a step goes at
-once, and the next one waiting shows. A request for the user's own words (`ask_user_text`) shows “Waiting for you”,
-then the question and a line to reply on (`ReplyField`). Its call returns the answer and the reply continues with it (the user's call, Dec 20: "change the tool that waits for a user's
-reply to have a reply box so theres a distinction between replying to that tool and replying in the main chat (and skipping
-the tool)"). The input box doesn't answer it: what's sent there is a steer, which skips it, as it does a choice question, its
-agent told it was skipped and that their message comes next. An earlier version's, which ended its reply, has no line (8px
-above its label, 5px under its last line): the input box answers it. Choice and text questions appear together below the
-plan near the end of the conversation and scroll with it. Tool approvals, secrets and plugin proposals scroll in a separate card after
-questions. Each submitted answer stays in a user bubble with the question above it, outside groups of tools, in its call's
-line's place from the frame its step goes (as its call will return it, before that's back).
-The bubble lets the user copy the answer. A text prompt appears once, on the waiting card, then over its answer (an earlier
-version's, above the user's next message; never above a steer, sent before its reply ended asking). A text or choice
-question asked while the user's messages wait isn't asked at all (no card, no notification, no line left in the chat): its
-agent's told they wrote without seeing it and that their words come next, to answer, then ask again if it still needs to.
+All of what waits on the user is in one box at the chat's end: a chat's questions and requests for its words, the calls it
+waits to have allowed, keys, plugins and a message its agent waits to send a teammate; one at a time, its questions first,
+then what's to be allowed (the user's calls, Dec 22: "dont show all the questions at once, make it shown one after the other,
+should have <n of N> to slide between them", "no horizontal slider to move between questions"). A box, as the chat's others
+are (a hairline of `--edge`, no fill, `--radius-lg`: "it should look contained", "shouldnt have bg"), at most `--ask-width`
+(520) wide, every kind alike, so it's as wide as one's gone to from another; over it, on nothing, 6 above it, the orange dot
+and what the one shown waits for, its start the box's: Needs an answer (a question, a reply in the user's words), Permission
+(a tool to allow, a plugin, a session to start or move), Key needed (a secret), Message permission (a message to send) ("needs an answer should not be part
+of that box but floating above it freely"). In it, 14 in: what it's about (`--muted`, one line, cut short), only where nothing
+around it says (a background agent's call, for example), then its question or line (`--text-lg`, not bold), then what answers
+it. A question's options (a take-an-action question's too: "typically 1 item per row"), a row each, as wide as the box (4 from
+its edge, 36 tall at least): its number (1, 2, 3…, `--text-sm`, `--muted`) on a round `--selected` circle, 20 across, in the
+middle of the row's height, its left edge where the question's words start, 10 before the option's words, the digit in the
+circle's very middle by its own height (its cap height, not its line's: `text-box: trim-both cap alphabetic`, so it sits neither
+high nor low: the user's call, Dec 22, "spacing with number and number ring is a bit off"); its words (`--text-lg`), what it
+means on a line of its own under them (`--text-md`, `--muted`); nothing at rest, `--hover` pointed at, and picked, the row
+`--picked`, pointed at or not, and nothing else, no check, ring or box (the user's calls, Dec 22: "instead 1 2 3 4", "the 1 2 3
+should have bg", "circular", "numbers should be valigned in their row", "just darken the row no checkmark too on selection"; the
+numbers counted in CSS, never read as the answers' words). A click only picks: nothing's sent till Select; clicked again, it's
+unpicked. Of one answer, each picked takes the place of the one that was; of several, each is its own. The last row is
+Something else…, its number the last, no field of its own: what's typed in it where an option's words are, in theirs (its
+placeholder `--muted`). Going into it (a click anywhere on its row, its room and number too, or the keyboard) picks it, as
+typing in it does (one answer: in place of the option picked); pressed again outside its words, or left with nothing in it,
+it's unpicked, its words kept, as they are when another's picked. Its words wrap and grow up to 160px. Shift+Enter adds a line;
+Enter gives what's picked. The keys, while the box is in sight and the focus is in no field, menu or dialog (pressed in the
+input box, they're its): a number picks the option in that place, the one after them Something else, and pressed again unpicks
+it; Enter gives what's picked (Select), never a Skip or a call to allow. A secret has its hidden field and access choices
+(below). A free reply uses `ReplyField`, with Enter to send: a field on `--bg`, its edge a hairline. The context and prompt are
+selectable so the user can copy instructions, URLs or commands. A plugin tool shows its input as given (Code). A message to send
+shows its line (Messages between sessions) and its words opened under it. Its last row, on the box's own background, 14 in:
+with more than one thing waiting, "‹ 1 of 3 ›" at its left (`ChevronLeft` and `ChevronRight`, 14, small icon buttons, the first
+one's mark where the box's words and numbers start), going to the one before or after it, past the last the first; what answers
+the one shown at its right, the main one last, filled; the rest words alone, no outline, filled only pointed at (the user's
+calls, Dec 22: "the <n of N> should go in last row, skip/select on right in that row", "forget your square gray bulky"
+buttons). No control in it is ever off or dimmed: one with nothing to do yet does nothing (Save with no key takes you to its
+field). A question's one button says Skip till something's picked, then Select (never Done or Next): Select shows the next
+question neither answered nor skipped, going round to the first, and with none left sends all that's answered, naming those
+skipped; Skip passes over the one shown. A secret offers Skip and Save (or Share). Tool permissions offer Deny, Always allow
+(when available for a plugin) and Allow; a plugin, Skip and Connect (or Add); a session an agent proposes, Skip and Start, or
+Skip and Move; a message to send, Reject and Approve.
+A file outside the chat's worktree (read, written, edited, searched, shown, or opened
+in a browser tab), or a folder listed there (glob: its pattern's start, `../notes` of `../notes/*.md`, which is all it lists; it
+follows no link, and a pattern whose start it can't be sure of, `..*` or `u\p/\..`, is an error, never a look), is never
+refused: it asks, its line what's done, the file's path and ", outside this worktree" (`.asks-outside`), on one line, the
+path cut short where there isn't room and whole in a tooltip while it is (the user's call, Dec 22): its start gives way
+with an ellipsis, so its folder's end, what says where the file goes, stays beside its file's name ("…/Library/LaunchAgents/
+com.apple.plist"); never all of the folder: `--path-least` of it stays (all of a shorter one), and past that the file's name
+gives way too, at its end. The path is the file's as it is on disk, each link in it followed (a link in the worktree to a
+file outside it is outside; links in a loop, or more than the system follows, an error), and that file is the one used.
+Nothing on another computer is looked at before the user's asked (Windows' `\\server\share`, which would be sent their login;
+`/net/<host>`): a path that goes there, or a link to one, is asked of as it's given; but a worktree that's on one has its
+links followed there as any worktree's are, looked at from the share's own path (`/net/<host>`, `\\server\share`), never the
+computer's way to it (`/net`), which a link's path to the share goes through unlooked at; one reached through a link onto a
+share (`~/code`) too, and one whose path as it is is another's words (a Mac's `/home/<name>`, which is
+`/System/Volumes/Data/home/<name>`): a file in the worktree by its words is followed from the worktree as it is, and the
+share its words name is its own too (a link there by the worktree's path is followed on). A path is on a share whatever the
+case of its letters, as the Mac's disk reads them (U+017F is "s", the Kelvin sign "k", its ligatures U+FB05 and U+FB06
+"st"); but a share's name is its by ASCII's letters: another letter (the Kelvin sign for "K") makes it another computer's.
+One whose way can't be found (no access, links in a loop) is asked of as it's given too, then fails, whatever the answer:
+nothing on disk is told of before the user's asked.
+Bidirectional controls in it (U+202E and its kind, which turn the words after them around) show as what they are,
+`\u{202E}`, on its card, in its tooltip and in its notification.
+Answered, one goes at once, and the one after it shows (answered from within the box, it has the focus, for its keys); those
+not shown are kept as they were left, what's picked and typed. A question for the user's own words (`ask_user_text`) is asked
+as any question is, one with no options to pick (the user's calls, Dec 23: "it should look like the other question asking",
+"Not say waiting for your response because it already has orange dot"): its question, one field to answer in, "Enter your
+response" (no number before it), Skip till something's typed, then Send; Enter sends too. Either tool asks only questions,
+each whole and ending with a question mark, never a command or a label ("all things should be questions when it uses that
+tool"): one that doesn't is refused, its agent told to ask it as a question. Its call returns the answer as a choice
+question's does, and the reply continues with it (Dec 20: "a reply box so theres a distinction between replying to that tool
+and replying in the main chat"). The input box doesn't answer it: what's sent there is a steer, which skips it, as it does a
+choice question, its agent told it was skipped and that their message comes next. An earlier version's, which ended its reply,
+has no field: the input box answers it. The box sits at the chat's end, under the plan, and scrolls with it. It's as wide as
+what's in it needs, `--ask-width` at most, as the answered box and the plan's are (Dec 23: "question boxes should have a max
+width"), at least 280 with a field to type in, each of its pages in the one place so it's as wide as its widest.
+
+What was answered (`Answered`, `.answered`) stays where it was asked, in its call's place, among its reply's words, never among
+its steps, from the frame its step goes (as its call will return it, before that's back): never the user's bubble, as it isn't
+a message of theirs (it goes back to the agent as its question's answer, never as their words: the user's call, Dec 22, "we
+want to make this into a special looking component not a user message"). A box alone under the question it answers, no word
+over it (the user's call, Dec 23: "dont say Answered above the thing jst have the block under it"): a hairline of `--edge`,
+`--radius-lg`, no fill, as wide as its words need, `--ask-width` at most and never past the reply's column ("it should also have
+a mxwidth"), 10 by 12 in, its words where the reply's are, its edge out past them ("looks like its tabbed out a little it
+shouldnt be"); in it, each question in `--muted` and its answer under it in `--text`, 10 between one and the next, nothing bold
+("user messages should never have bold in them"), all of it selectable. A text prompt appears once, on the waiting card, then over its
+answer (an earlier version's, above the user's next message; never above a steer, sent before its reply ended asking). One
+asked while the user's steers wait isn't asked at all (nothing shown, no notification): its agent's told they wrote without
+seeing it and that their words come next, to answer, then ask again if it still needs to.
 Sending a regular message skips the choice and text questions, message drafts and proposals (a plugin, a session, a
 move) waiting in that chat once the message is saved or queued. It never approves a tool, installs a plugin, or starts or
 moves a session.
 Skipping the whole batch completes the call and leaves no question in the conversation.
-Other calls keep their lines. A failed call replaces its tool icon
-with a yellow `TriangleAlert` (13px, `--warning`, “Tool failed”).
-Its title and expanded error use the usual `--muted` text. Skipped secrets, denied calls and calls a Stop ended
-keep the tool's icon and open to “Skipped”, “Denied” or “Stopped” (`shared/saidNo.ts`). The agent gets the full explanation.
+Other calls keep their lines. A failed call has a yellow `TriangleAlert` after its words (13px, `--warning`, “Tool failed”),
+never an icon before them. Its title and expanded error use the usual `--muted` text. Skipped secrets, denied calls and calls a
+Stop ended open to “Skipped”, “Denied” or “Stopped” (`shared/saidNo.ts`). The agent gets the full explanation.
 
-For a single decision, `ask_user_options` can set `layout` to `"actions"`. The question gives all the context.
-Two distinct, short labels become buttons, primary first. Either sends the answer immediately. Omit descriptions,
-multi-select, Next, Submit and Skip. Use a 12px inset with 8px between the question, buttons and full-width
-Something else… row. The buttons wrap when space is tight. Use `MessageCircle` (16px) and the placeholder in
-`--muted`, with the row's inset border always visible. Shift+Enter adds a line. Enter in the field sends only
-the typed reply and does nothing while the field is blank. Keyboard focus on a button uses the accent outline.
+For a single decision, `ask_user_options` can set `layout` to `"actions"`. The question gives all the context. Its two
+distinct, short labels, the main one first, no descriptions, one to pick, are its options as any question's are: a numbered row
+each, not buttons side by side, Something else… the last row (the user's call, Dec 22: "forget your square gray bulky shit for
+every buttons especially in checklist/questions"). A click picks one, and Select gives it, Skip till one's picked. Enter in
+Something else gives what's typed, and nothing while it's blank. Keyboard focus on a row uses the accent outline, inside the
+row's edge.
 
 The key prompt uses a password field. For eligible credentials, a segmented control below the field offers
 **Local** (`UserRound`) and **Shared** (`UsersRound`). Hover or focus the shared option for the team name.
@@ -1395,10 +1562,10 @@ A session proposal (`ProposalStep`) is laid out as a plugin's: its icon (16, `--
 `Merge` for a move) and question (“Start “Fix the flaky login test” under this session?”, “Move “Fix login” under this
 session?”), a line naming both sessions (`--text-sm`, `--muted`: “Start a new session “Fix the flaky login test” under “Plan
 the work”?”; a move's, as a drag's dialog says it: Moving sessions), the agent's reason (`--text-md`), and for a new session
-its first message as it'll be sent (Code, 240 tall at most, then it scrolls). **Start** or **Move**, then
-**Skip**; no default submit, so only a click starts or moves one. Started, the session is made in the proposing chat's
-project, shared as its session is, as the board's box makes one (in a repository, a worktree of its own off the checkout),
-its first message the user's, and its reply starts: its row comes as its worktree's made, as an agent's tab does. Moved, the
+its first message as it'll be sent (Code, 240 tall at most, then it scrolls). **Skip**, then **Start** or **Move**, the main
+one last, as every ask's; no default submit, so only a click starts or moves one. Started, it's a new tab of the proposing
+chat's session, nested under it, as + makes one (in a repository, on a branch of its own, named after it), its first message
+the user's, and its reply starts. Moved, the
 other session's chats (its own and its tabs) become tabs of this one, nested under it (Agents). The call's line says how it
 went: “Started “Fix the flaky login test””, “Moved “Fix login” under this session”, or Skipped (“Skipped moving “Fix
 login””). Sending a message skips a proposal waiting, as it does a plugin's.
@@ -1484,7 +1651,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   After the title, right-align the board’s uncommitted line counts and See history button. Omit either when
   absent. The rightmost slot shows ⋯ on hover or while the menu is open, never just for being the session shown (the
   user's call, Dec 22: "only do it on hover like everyting else"; Mathew's, Dec 20, had it there); while the ⋯ is hidden,
-  its group's dot (Group dot) is where it goes. The
+  its group's note (Group note) is where it goes. The
   title, counts and history stay
   in place. Every dot at work flows in step across all projects, including dots that appear later. Respect reduced motion.
   Under each of your sessions, its tabs but its own, each a row a level in (its mark where the session's title starts: the
@@ -1531,12 +1698,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   rows touch. Each heading is a button that folds or opens its section, nothing of it out in the
   column's margin: 8 in, its caret (Caret: right while it's folded, down while open) in an icon's room (14), no icon (the
   user's calls, Dec 17: the arrow in the icon's place), its name (500) and its count (`--faint`); its rows a level in (the
-  user's call, Dec 17: "tab all the rows on projectboard out"), their icons where its name starts, but 5 to the left, 13
-  before the title (the user's call, Dec 19: "the status hoverable thing is too close to the text it should be further
-  left"). A session shows its dot (what its agents are doing: at work, asking you, done since you last looked; none of
-  those, Beacon's quiet twin, its silver lit but still, no glow, at 30%, never a blank, as its sidebar row and its tab
-  have: the user's calls, Dec 22, "on tabs, left sidebar, and board - no blank status", then "a gray version of the
-  in-progress thing"; blank from Dec 17 till then); one in Repeats, its icon; a bot,
+  user's call, Dec 17: "tab all the rows on projectboard out"), their icons where its name starts, 8 before the title (the
+  user's call, Dec 22: "too much space between leftmost icon and name of session can u reduce?"; from Dec 19, 13). A session
+  shows its dot (what its agents are doing: at work, asking you, done since you last looked; none of those, the at-work
+  dot's quiet twin, still and faint, never a blank, as its sidebar row and its tab have: the user's calls, Dec 22, "on tabs,
+  left sidebar, and board - no blank status", then "a gray version of the in-progress thing"; blank from Dec 17 till
+  then); one in Repeats, its icon; a bot,
   its robot; their titles a level past its name (22). First its Bots, then Repeats, then Sessions (the user's call, Dec 19:
   "bots and repeats should appear above all the session dropdowns"), what says there are no sessions under those.
   Sessions has every session not in Repeats, whatever it's doing (the user's call, Dec 21: "All sessions should just go in
@@ -1563,7 +1730,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   project's, on All projects, each with its project's name), there with none in it too where one can be made (a repository's
   board, one with its folder here), so its first has a place to be made from: its heading a group's, and at its right end a +
   that makes one (`.new-bot`: a small icon button, `Plus` 14, its tooltip "New review bot", over its rows' ⋯, as far in as from
-  its heading's top and bottom; always shown, the heading's `--hover` kept while it's pointed at), which starts a new bot's
+  its heading's top and bottom; shown only while its heading's row is pointed at, its menu's open, it has the focus or an
+  onboarding's drawn back into it, the heading's `--hover` kept while it's pointed at: the user's call, Dec 22, "bots and
+  sessions should only have + button visible on hover over that row on projectboard"; Sessions' heading has one too, New
+  session, the board's box making a Session as New › Session does), which starts a new bot's
   onboarding (A bot; on All projects, with several repositories, from a menu of them): the user's call, Dec 22, tried ("remove
   the Review bot from the main chat thing ... the bot thing has a + icon which starts the onboarding"; the box's Makes made
   one till then); each bot a row as a task's is, in its columns (Task row): its robot where a task's dot is
@@ -1592,9 +1762,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   and worktree, across restarts (Drafts). Switching boards restores the draft immediately.
   Shift+Enter adds a line, and a line more (typed, or pasted) is only that. The box has no fold-out: no Name, Status or
   Priority (the user's call, Dec 21: "remove expansion of the input area completely on the board (no Name field, etc)").
-  In its arrows' place, at the left under the box, its group's dot (`.composer-label`, "Group" or "Group: Bugs" for screen
-  readers): No group's ring till one's picked, then that group's color; clicked, its picker (Group dot) above it; picked,
-  each session the box makes is in it, and it stays picked for the next till another is. A click in the box around its words
+  No group picker under the box (the user's calls, Dec 22: "remove the group picker thing under the chatbar it shoundt be there
+  only in columns", "remove the label picker from the board"): a session it makes is in no group, put in one from its row's menu
+  (Group ›, or G then 1 to 9) or its note on the board (Group note). A click in the box around its words
   (its edge, the room by its buttons) puts the cursor in them, never losing it (every input box's: Composer's
   `focusNearest`); a click in the text places the caret there; a control keeps its action. A session's name is the
   model's: its first line stands in until the default model supplies an extremely brief title of one to three plain words,
@@ -1615,7 +1785,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   why does shift+enter not work in chat the same as it does in projectboard"); only their buttons differ.
   Just me is in Makes' color (the user's call, Dec 18: "should be just consistent look like how session option picker
   looks"). Makes is as wide as its picked choice's words, fitting them (the user's call, Dec 18: "it should fit naturally": kept as
-  wide as its widest choice, it left too much room after its mark). Below the box, its group's dot and the Worktree and Project
+  wide as its widest choice, it left too much room after its mark). Below the box, the Worktree and Project
   pickers sit on the left. The model and permissions stay together on the right and wrap if space runs out. Under the box,
   its pills' words are quieter than the box, `--muted`, `--text-sm` (the user's call, Dec 20, of the redesign's: "the
   colors/font of all the bottom row options are good"; their words and icons as they were). Every box's
@@ -1775,13 +1945,14 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   archives it after asking (Dialog). Every tab but the first is dragged along the bar into
   another place, a line in `--accent` where it'd go (never before the first), or out of it (Moving sessions); the first, the
   session's own, dragged, takes the whole session, as its row does. Each tab is as a session is (the user's call, Dec 22: "a
-  tab is basically a session"): before its words, what its agent's doing (`tabState`, `chatState`), its status as its row
-  in the sidebar has it, on every tab, however many (the user's call, Dec 22: "I'm just asking you to add the status
+  tab is basically a session"): before its words, what its agent's doing (`tabState`, `chatState`, `.tab-mark`), its status as
+  its row in the sidebar has it, on every tab, however many (the user's call, Dec 22: "I'm just asking you to add the status
   indicator into the tab"): asking you, the orange dot (`ActivityDot`); cut off by a quit, Interrupted; at work (a reply,
-  its background agents, commands or subagents, its bots reviewing), Beacon; new to you (a reply for you ended since the
-  tab was last shown; never the tab shown), `--dot-new`; each 6 before its words; else Beacon still and faded (30%, no
-  glow), never a blank (the user's call, Dec 22: "on tabs, left sidebar, and board - no blank status"; a blank's room read as
-  padding, and none at all moved the tabs after it as a reply began and ended). A turn an agent owed the agent that asked it
+  its background agents, commands or subagents, its bots reviewing), the breathing dot; new to you (a reply for you ended
+  since the tab was last shown; never the tab shown), `--dot-new`; else the at-work dot's quiet twin, never a blank (the
+  user's call, Dec 22: "on tabs, left sidebar, and board - no blank status"; a blank's room read as padding, and none at all
+  moved the tabs after it as a reply began and ended); each 6 before its words, crossfading in its place as it changes (State
+  icon). A turn an agent owed the agent that asked it
   (start_agent's, or one a message_agent began) is that agent's to read, its report going to it, so it's never new to you
   (`Thread.finishedAt`). The Main agent's chat never counts its tabs' agents at work, nor shows them as background work
   (the user's call, Dec 22: "don't say N agents running. Because it's not a background tab"): their tabs say so (Running);
@@ -1792,12 +1963,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   time); in a repository with no commit yet, or a folder that isn't a repository's, where the session's own chat works; a
   session with no worktree yet, in none, each on a branch of its own once Start makes the session's worktree; a chat made
   from a board's box in a worktree a session works in, that session's tab, linked as it's made
-  (`Thread.role` "agent": its tab and chat are there in the frame + is clicked, as they'll be saved, its
-  tab's line counts as its branch will have them (what its task hasn't committed, copied), in the
+  (`Thread.role` "agent": its tab and chat are there in the frame + is clicked, as they'll be saved, in the
   task's worktree till its own is made, and what's typed in it waits till then), its tab shown,
   its chat ready to type in. An agent the Main agent starts (start_agent) is a plain chat too, on a branch of its
-  own. Messages to and from a tab's agent stay on their own lines (`AgentLine`): “Messaged Agent 1”, “Agent 1 says”,
-  “Main says”. A branch agent's completion uses the same line (“Agent 1 finished”, “Agent 1 was stopped by the user”).
+  own. Messages to and from a tab's agent stay on their own lines (`AgentLine`), what happened first, then the agent, named
+  as its tab is: “Messaged Fix totals”, “Received a message from Fix totals”. Its turn's end uses the same line (“Received
+  the result from Fix totals”, how it ended other than by finishing after it: “stopped”).
   The name opens that chat or Background card when available; the rest of the line opens just the message, as Markdown.
   No routing ids, duplicate Chat links or quotation wrappers. The initial assignment starts open. Messages to and from a
   background agent, including its reports, appear with `Sparkles` in the surrounding tool group. They don’t split a run
@@ -1943,7 +2114,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   its dimming fading with it, and Onboard me flashes blue then, as a moved row does (Moved rows), so where it opens again
   is seen (the user's call, Dec 19: "if u close out of it it should show the Onboard me thing move back to its location
   so the user knows they can click it again"; Dec 22, the ring it had till then gone: "same for review bot onboarding
-  close"; at once with less motion asked for), and has the keyboard's focus back, come to with Tab;
+  close"; at once with less motion asked for), and has the keyboard's focus back, come to with Tab (no ring, as no
+  modal closed leaves one: Keyboard focus);
   finished (a bot to start from picked), the same, then that's done ("if u pick an option the same fadeout should appear
   with the onboarding modal"). It's a dialog of three pages, the one the user picked of four tried (C: "obviously make it light mode
   in light mode dark mode in dark mode"), centered on whole pixels as every dialog is, 640 wide, one height on all three pages (its last's, the tallest, 462),
@@ -2035,13 +2207,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Another tab shown shows its column as it was left there, in the frame it's clicked, never another's, and each of its tabs as
   it was left (As it was left: Changes, Files, PR, CI and Background kept drawn, the last 8 shown of every column's, one in
   each half when it's split; a terminal and a browser tab keep themselves, a side chat as chats are; a pull request's tab its
-  part in front too). Every chat's column starts hidden, with no tabs; once a task's chat's worktree has changes
-  (its lines since its latest commit; what an agent's made with, its task's changes copied, doesn't count), Changes in it,
-  shown, as it's shown or as they come, with them read first, never "0 files" first; from then on, as it's
-  left. That's so however it's first changed, on screen or not: what opened it off screen first (an agent's page, a pull
-  request from See history) stays in front, Changes behind it. A task started from the board's box keeps the board's
-  column only if it had tabs. While the worktree is being made, a new tab offers the same choices as when it is ready.
-  A choice that needs the folder waits for it.
+  part in front too). Every chat's column starts hidden, with no tabs, its worktree's changes or not: Changes opens only
+  when the user opens it, never by itself (the user's call, Dec 22: "don't make changes auto-open"); from then on, the
+  column's as it's left. A task started from the board's box keeps the board's column only if it had tabs. While the
+  worktree is being made, a new tab offers the same choices as when it is ready. A choice that needs the folder waits for it.
   Split, the column's two halves sit one over the other, each its own bar of tabs (its + making a new tab in that half; the
   header's buttons in the top one's) and its own tab shown, a line between them (dragged, it sizes them; 120 each at the
   least); the bottom bar doesn't move the window. The only split there is: a tab dragged (a few pixels first, so a click
@@ -2052,7 +2221,13 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   in its bar (picked out only if it's the one shown, never as pointed at), a hair of `--border` outline and shadow round it;
   where it was, and where it'd go among a bar's tabs, only empty room (no faint copy). One half's last tab dragged to the
   other, the column's one again, as it is when a half's last tab is closed. While a tab's dragged, a browser tab's page hides
-  (it'd take the pointer from the drag). Keys act on the half with the focus (⌘W closes its tab), else the top's.
+  (it'd take the pointer from the drag).
+  ⌘W, ⌘\ and ⌘F act where the user is (`userAt.ts`): where they last clicked, typed or moved the focus. Opening a tab in the
+  column, from anywhere (its button, ⌥⌘B, ⌘J; a link, a file or a preview in the chat), puts them in its half, as if they'd
+  clicked it there (the user's call, Dec 23: "if the user goes to Changes tab in right sidebar it doesnt select it"). A menu or
+  a dialog doesn't move them, nor does what an agent opens. Hiding the column, or going to a chat, puts them in the chat. In the
+  column, ⌘W closes its tab in front (in Files, the file in front; beside a bot's page, its Transcript), never the chat's; under
+  Settings or a dialog, nothing.
   A browser page stays visible behind a dialog, including the image viewer, or a menu or tooltip that overlaps it.
   Its last frame fills its box until the overlay closes, then the same live tab takes over.
   Changes has nothing beside its changes, at any width, so they're never squeezed: over them one bar, 36 tall, its line
@@ -2086,7 +2261,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   from its link (Link), which opens the chat whose agent made it at once, its page coming in front in that chat's column: a page of its own (its HTML, kept in the app's folder,
   `previews/<id>.html`, never in the repository) or an HTML file of the work's (with what's in its folder), served by the app
   on localhost (never `file://`, whose pages can read every file of the user's; only to localhost, nothing outside the file's
-  folder); or the work's dev server, its command (asked
+  folder, and only while that's in its chat's worktree); one outside the worktree, the user asked first (Asks), alone, never
+  what's beside it (what it loads from there, its styles or images, doesn't load); or the work's dev server, its command (asked
   first, as a command is) run in its chat's worktree as that chat's background task, with `PORT` set to a port that's free as
   it starts, a new one each time. Made, it opens in a browser tab beside its agent's chat (in that chat's column, wherever the
   user is), for the agent to check; its link is its id, never its address, so no link finds another's server on a port its
@@ -2098,6 +2274,27 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   each agent's preview (list_agents gives them), which shows as its agent's
   tab's name › the preview ("Agent 1 › Settings page") and opens beside the Main agent's chat, where the user is, when it
   tells the user of it (a branch with nothing to see, its chat); a branch's agent ends with its preview's link, as its last reply is its report.
+- **A browser tab's files** (`main/browserFiles.ts`): a page at a `file:` address reads any file it asks for, its workers too
+  (Electron's GrantFileProtocolExtraPrivileges, which the app's own window, loaded from `file://`, needs on), and an agent
+  drives a tab's page. So no tab loads a `file:` address: a file's page is served at `void-file://<key>/<its path>`, the key
+  the tab's own, standing for what it was given: its chat's worktree, whose files load (with what's beside them: a page's
+  scripts, styles, frames, fetches); one file outside it, alone, once its agent's browser_open or browser_navigate was
+  allowed it, which asks first, as any use of a file outside the worktree does (Asks; Full access, unasked); or, for a file
+  the user typed there, everything on its disk (the user's call, Dec 23: "everything is allowed to load"). Each file a page
+  asks for is checked, as it is on disk; one its key doesn't give doesn't load ("…didn't load: it's outside this worktree",
+  and the agent's told to go there with browser_navigate). One outside the key's folder by its words is refused unlooked at
+  (the Mac would ask the user to let Void see it). A key is its tab's alone, and its pages': another tab's page (another
+  chat's), a site in a frame of its page (which can learn its address), or a worker (whose requests the app can't tell
+  apart) gets nothing by it; the agent's tools take keys out of what they give, the address bar and tab names too: an address
+  shows as the file's (`file:///…`). A file given alone is served at its own path. A frame, or the tab, goes to a page under a
+  key only from that key's own pages (their links and scripts: one whose frame is gone by then, no one's) or as the app loads
+  it: never a site's doing (one framed in such a page knows its key; one it went to sends it back by a redirect, which the
+  app's pages never send), and never as a pop-up, whose opener can't be told. Enter on an address a tab has shown (a page
+  sent it there, or set it with pushState) loads it where it was shown, under the key it had, giving it nothing; a tab keeps
+  500 such (a page can push more): past that, a file's address from its bar loads nothing. An agent uses its own chat's tabs only,
+  and is refused another's before the user's asked anything. A tab's page may copy to the clipboard, go full screen and keep
+  the pointer; nothing else it asks for (camera, microphone, the clipboard's text, notifications, an app outside opened for
+  it, as `smb://` would be). An upload's card shows its files as they are on disk, and it uploads those.
 - **A run** (`RunView.tsx`): a read-only page in the Background tab (Running). Its bar shows ← Background › the run's
   name. For a background agent (even one the parent's turn waited on), show what it's for. For a review, the bot's
   robot and name, not a link. A command's breadcrumb shows the same program name as in the
@@ -2159,14 +2356,16 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Main agent's tools list. Its × (⌘W, the column's tab in front) closes it, as a
   chat's closed (Settings › Closed chats reopens it, in its column); its chat deleted or archived, or its task deleted, it
   goes too. A link to it, or a notification, shows its chat, its column open on it.
-- **Plugins**: a section of Settings (after Providers): a search
+- **Plugins**: a section of Settings (the last but About): a search
   field (what's typed is searched a moment after the last key; every part as it was till the registry's answered, then all
   at once, never Added or In your other apps first; what's under it `aria-busy` meanwhile: the checks wait on it), then its
   parts, 24 apart (the first 24 under the search), each under a section label, 4 apart (no line: a divider
   is a Settings section's): Added, In your other apps, and All plugins: the curated ones, about
   30 makers' own servers on the web, picked by hand (`main/plugins/curated.ts`), each its logo; searched, those that match,
   then the registry's (none twice; more as it's scrolled to its end; a search not answered yet keeps the last one's list
-  till its own comes, never a spinner in its place). Each plugin a large list item: its logo, its name, a detail (an added one's state: its tools'
+  till its own comes, never a spinner in its place). Searched, the page has room under it for About to be scrolled to its
+  top, so the field stays where it is however short the list gets, and About chosen never has the list's end in view,
+  loading more. Each plugin a large list item: its logo, its name, a detail (an added one's state: its tools'
   count, "Connecting…", "Signing in…", "Sign in needed", why it failed, in `--danger`; a listed one's description; another
   app’s, its source apps' icons at the right before Add), and at its right its one action as a small button, rightmost (+ Add,
   whatever it takes to add: on the web or a package, or from another app; Sign in, Enter key, Retry, Cancel), a spinner while
@@ -2193,7 +2392,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   `Info` (i) beside its name till then).
 - **Settings** has a column of sections, with Account first and About last; in its nav each is its icon (14, as a
   sidebar row's) and name, in groups a little apart (12): Account and Team; New projects to Internal prompts; Closed chats
-  and Archived worktrees; About (the redesign's, Dec 20). New projects follows Team. Each team has one Team projects list in sidebar order, including local
+  and Archived worktrees; Plugins (the user's call, Dec 23: "put Plugins as the very last thing right above about/update");
+  About (the redesign's, Dec 20). New projects follows Team. Each team has one Team projects list in sidebar order, including local
   folders and a single No project link even when it has no sessions (Andrew's, 0.2.46); each link shows a settings gear,
   the project name and a chevron immediately after the name. Each row is a single 40px-tall link spanning
   the card, with its gear aligned to the Team projects heading. On hover the highlight fills the row
@@ -2243,9 +2443,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   how each task, branch or review gets its worktree. “Void's version (fast)” uses copy-on-write to include
   ignored files such as node_modules. “Git's default (slow)” leaves them out. On Windows, Void copies file by file,
   so the speed labels switch places. The faster mode starts selected (`defaultWorktreeMode`).
-  **Team** starts with two adjacent Ask / Allow dropdowns. **My AI can message teammates** starts on Ask.
-  **Teammates can message my AI** covers both teammates and their AI agents. New accounts start on Ask for incoming
-  messages too (the user's call, Dec 20), so nobody else's message runs an agent unasked. Existing accounts keep their choice. Each setting applies across all teams and devices.
+  **Team** starts with two adjacent Ask / Allow dropdowns. **My AI can message teammates** starts on Allow (the user's
+  call, Dec 23). **Teammates can message my AI** covers both teammates and their AI agents. It starts on Ask (the user's
+  call, Dec 20), so nobody else's message runs an agent unasked. Those are for new accounts: existing ones keep their choice. Each setting applies across all teams and devices.
   Each team's Members are one list under its name, each other member's Remove member at its right (owners'); its last row Add a member,
   at its left, and Delete team (an owner's, but the account's only team) or Leave team at its right (the user's call,
   Dec 20: "delete team/leave team should go in last row with add a team member but on rhs"). Its name, an owner's, a field at
@@ -2293,7 +2493,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   computer doesn't sleep on its own while an agent's at work (its reply going and not waiting on the user, or a background
   agent of its), as `caffeinate` keeps a Mac awake; its screen still sleeps (`main/caffeinate.ts`). Then Search engine
   and Analytics, a switch, on (sharing) at first; off, its privacy mode.
-- **About** follows Archived worktrees at the bottom of Settings. Void version shows the running version. Check for updates
+- **About** follows Plugins at the bottom of Settings. Void version shows the running version. Check for updates
   shows Checking… and then Up to date if there's no newer release. When there's an update, the row shows the download
   status (“Downloading 0.2.53… 42%”, its digits tabular; on a Mac then “Preparing 0.2.53…” while it's unpacked and its
   signature checked), Check for updates waiting beside it, then the version that's ready to install, with Update. Update,
@@ -2368,8 +2568,34 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   doesn't mark commands (fish, PowerShell, bash before 4.4). The chat shows a line like an agent's report (`Fold`,
   `.terminal-ran`: `SquareTerminal`, "Ran npm in the terminal", its exit code too unless 0) that opens to the full command
   and what it printed.
-- **Editing a message** (`UserBubble`, `main/edits.ts`): a message the user typed, including an answer, has a pencil
-  under it (`Pencil` 14, a small icon button, `.message-edit`). Agents' reports, commands' output and files sent
+- **Resetting to a message** (`UserBubble` `ResettableBubble`, `main/edits.ts` resetChat; the user's calls, Dec 23: "get rid of
+  edit message ability for already sent messages ... get rid of the pencil, replace it with this reset button"). A chat's
+  message the user typed has Reset (`RotateCcw` 14, a small icon button, "Reset to here"), with its Copy before it, right
+  under the message at its right, shown as it's pointed at, their row kept. Messages sent one after another sit 2 apart, as a
+  queue's do (the user's call, Dec 23: "spacing should be same as in queue if user sends messages one after the other"), and
+  each with the next right under it has its buttons at its left instead, as a queued message's are, the stack's last keeping
+  them under it ("buttons should normally go immediately below messages, except if in stack the non-bottommost ones should
+  get it to the left").
+  Pressed, nothing asked, the chat goes back to before it: it and everything after it taken out, a reply going stopped first;
+  its words and files go back in the input box, above what's typed there, never over it, with the user's own messages still
+  queued after them (a blank line between). Only messages: the worktree's files stay as they are ("should not affect files
+  just messages"). Its agent's conversation had what's taken out, so the next turn starts a new one, the chat so far quoted
+  (every provider alike). At the chat's end, at the right, "Undo reset" (a link, `.reset-undo`) brings it all back, and the
+  agent's conversation, taking its words out of the box if it still starts with them; it's there till anything's added to
+  the chat. A message edited before this keeps its Undo edit. A bot's instructions are still edited, as below.
+  Stop, while a turn's one message is the user's, nothing sent into it or queued since, and it was sent 5 s ago at most (the
+  user's call, Dec 23: "the stop button shouldn't reset it if it's been running for more than 5 seconds"), resets to that
+  message, as its Reset
+  would (the user's call, Dec 23: "if it's the only message in the turn nothing in queue or sent then pressing stop buttpn
+  should count as if I pressed reset button on that message I sent"), but with no Undo reset ("if stop button resets it it
+  shouldn't say undo reset"); Escape in the box too, as it's Stop. A chat's first message is one too: Stop leaves the chat
+  empty, its words in the box, from the frame it's pressed, though the chat's still being made. With the user's messages
+  queued, Stop sends them now; otherwise Stop stops. However early it's pressed (its agent still starting), Stop is never a
+  failure: no "Couldn't finish the reply" (`endedByStop`). A stopped chat, no reply going, shows no call going, its saved copy
+  on its way or not. Every change the page makes is drawn in the frame it's made: the state's observers are told at once
+  (react-query's scheduler a microtask, not a timer's tick).
+- **Editing a message** (a bot's instructions, and a chat's before Dec 23; `UserBubble`, `main/edits.ts`): a message the user
+  typed, including an answer, has a pencil under it (`Pencil` 14, a small icon button, `.message-edit`). Agents' reports, commands' output and files sent
   without words have none. Copy and Edit sit on the right.
   The buttons sit 4px apart and 4px below the message. Copy
   (`Copy` 14, `.message-copy`) copies the words as typed, with the title on the first line when present. A check in
@@ -2411,19 +2637,28 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   One card per message the user sends: a turn that only reports set going (a background command's, an agent's) goes on
   from the card of the reply before it, counting from where that began, and the card moves to the end of the reply's last
   part. Not where files changed between them (no turn's): a card each.
-  The card (`--border`, `--radius-md`) starts open. Its header is 36 tall, its words 12 in. “3 files changed”
-  (`--weight-medium`), the totals (`LineCounts`) and the chevron (`Caret`) form one toggle with the same `--hover`
-  as a tool line. Collapsing hides everything below the header, including the divider and the button for more files.
-  **View changes**, a small ghost button, sits at the header's right, 6 from the edge, and stays in place when folded. It
-  opens the Changes tab beside the chat on the whole turn's diff (scope “This turn”, the end checkpoint with what the turn
-  counts from as its parent), without toggling the card. A turn's edits have no Undo (the user's call, Dec 22: “it's
-  unnecessary and adds complexity”).
-  Below the divider, show the first four files. If any remain, a small ghost button at the left under them says
-  “N more files” (“1 more file” for one). Clicking it opens Changes on the whole turn's diff, as View changes does;
-  the card keeps its four. Each file gets a row (`--control-md`,
-  2 apart, 4 in from the edges, words 8 in): `FileIcon` 14, its name, its folder (`--muted`, `--text-sm`, cut short),
-  and its line counts at the right; nothing says it's new or deleted (the user's call, Dec 22). Hovering or focusing View changes,
-  a row or the button for more preloads the turn's diff. Clicking a row opens Changes directly at that file.
+  The card is a box under the reply (a hairline of `--edge`, `--radius-lg`, no fill), open from the start, no line inside it
+  (the user's calls, Dec 22: "should start autoexpanded ...", "no dividder line"). Its head's arrow, right after its words,
+  the sidebar's project arrow (`.row-expand`, `ChevronRight` 10, `--muted`, no fill of its own, a little brighter pointed at,
+  pointing down while open), folds all under the head away and back; only it does (the user's call, Dec 23: "a little
+  dropdown arrow to the immediate right of modified N files text and clicking just that arrow should collapse/expand
+  everything below it. No bg hover effect for it use same arrow we use type styles in sidebar").
+  Every row is one button, 30 tall at least, 4 in from the box's edge, its words 10 in, filled across with `--hover` as it's
+  pointed at ("EVERY row should be interactible (clcik anywhere = interact) with a bg hover effect"): its head, “Modified 3
+  files” (what was done first, in `--text`, never bold; the user's call, Dec 23: "Changed X files -> Modified X files"), and the
+  totals at its right, no See changes in it (the user's call,
+  Dec 23: "why is the see changes still ... present and that row isnt hoverable anymore"); clicked anywhere but its arrow, it opens the
+  Changes tab beside the chat on the whole turn's diff (scope “This turn”, the end checkpoint with what the turn counts from as
+  its parent). A turn's edits have no Undo (the user's call, Dec 22: “it's
+  unnecessary and adds complexity”). Then its first four files; with more, a last row says **See more** (in `--muted`, where
+  the files' names start; nothing more said, never “2 more files”), which lists the rest under them and then says **See less**,
+  which hides them again. Clicked, See more (or See less) keeps looking pointed at where it went, and nothing else around it
+  does, till the pointer moves (`holdHover`), as every See more does: a long message's, a board part's, a project's in the
+  sidebar (the user's call, Dec 23: "when u clcik see more in places, it shoud carry the hover over to the see less so its
+  clear"). Each file's row: `FileIcon` 14, its name, and its line counts at the right; never its folder (the user's call,
+  Dec 23: "the lists of files shouldn't have the file path desc next to the file names"), nor that it's new or deleted (Dec 22). Lines added and removed are a column each down
+  all its rows, the head's too, a row with only one kind its number in the middle of the two. Hovering or focusing the head or a
+  file's row preloads the turn's diff. Clicking a file's row opens Changes directly at that file.
 - **Adding attachments** (`AttachMenu`): a + at the left of the chat field (`Plus` 18, `--text`, on a `--control-lg`
   icon button) opens Add file or folder (`Paperclip` 14, ⌘U). Windows and Linux offer Add file (Ctrl+U) and Add folder
   (`Folder` 14) separately. In the board's multiline box, the + starts the controls row below the text.
@@ -2444,10 +2679,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (`.overlay`), the image as big as fits 48 in from its edges (never bigger than it is), on whole pixels, `--radius-lg`,
   `--shadow-lg`. Transparent pixels show the dimmed window beneath the image. The image grows out of its card (240ms, eased) from the card's
   place and crop to the whole image. The card's own image stays hidden while it's open. This fit is 100%. It zooms only
-  as the user zooms it: a click on the image does nothing, under the plain arrow (no zoom-in cursor). Pinch or scroll to
-  zoom at the pointer (up to 800%). Drag a zoomed image to pan, stopping at its edges. The bar's + and − (or those keys)
-  zoom at the center; the percentage or 0 fits the image. Button and key presses ease over 160ms; pinching, scrolling
-  and dragging follow the hand. Clicking
+  as the user zooms it: a click on the image does nothing, under the plain arrow (no zoom-in cursor). Pinch, or turn a
+  mouse's wheel, to zoom at the pointer (up to 800%). Swipe two fingers on a trackpad, or drag, to pan a zoomed image,
+  stopping at its edges. The bar's + and − (or those keys) zoom at the center; the percentage or 0 fits the image. Button
+  and key presses ease over 160ms; pinching, scrolling and dragging follow the hand. Clicking
   the backdrop, Close or Escape shrinks the image back into its card from wherever it is (it fades if the card is gone)
   and returns focus. With less motion, all changes are immediate. Right-click an attachment, a tool thumbnail or the open image for
   Copy image and Save image. This menu opens above the viewer. Copy image puts the full-size image on the clipboard,
@@ -2475,24 +2710,50 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   another place takes its words and files along, and what's attached goes to the box it was attached in, whatever's
   shown once it's read. Earlier versions kept the board's words alone, in the page's storage: taken in once, as the team
   shown's, with one team at most (with more, dropped: whose board each was typed in isn't known).
-- **Interrupting a reply** (`Steers`, `main/threads.ts` `interruptFor`, `main/steering.ts`). What the user sends while a
-  reply goes interrupts it, for every agent alike (the user's call, Dec 22: "lets just do interrupt mode only for now"):
-  the reply stops at once, as Stop stops it, its running calls ending Stopped (so from the frame it's sent, however long its
-  agent takes to stop), and the message goes as the next turn. Stop stays Stop while it stops: pressed, the message stays,
-  unanswered (Resume answers it), and Stop's place shows Stopping till the reply's ended.
-  While a reply goes, the input box's placeholder is Steer, not Reply (the user's call, Dec 22: "instead of writing
-  Interrupt just keep the word steer"). Pressing Enter immediately clears the input and
-  shows an ordinary message below questions, requests and the plan, with nothing to take back or move (the user's call,
-  Dec 22: "user shouldnt be able to reorder them etc they should just get sent"). Running counts and the activity line
-  follow the latest message immediately, and the line stays through the stop into the next reply. Messages scroll with
-  the conversation and use the usual spacing, with no queue animation.
-  You can send again while earlier sends are saving. Before the agent writes or calls a tool, a follow-up extends
-  your prompt and starts the reply again with the combined message. Both show one bubble, one newline between sends,
-  files in order. If a save fails, the unsent text and files return ahead of your draft.
+- **Sending while a reply goes: two queues** (`Steers`, `main/queues.ts`, `main/steering.ts`; the user's calls, Dec 23).
+  With no reply going, a message goes at once, as ever. While one goes, what's sent waits in one of two queues, each message
+  its own, never joined to another or to the prompt ("messages should be indepedent and not concatenated"):
+  - Enter: the send-now queue. It goes 10 s after the newest of it came (Steer.queue "now"; "make queue time 10s not 5 For
+    everything"), the reply interrupted for it: it stops at once, as Stop stops it, its running calls ending Stopped, and the
+    queue's messages go as the next turn. Its wait is never shown ("the 5 second counter tthing shouldnt be visible to
+    user"); pointed at for the first time while it waits, the queue's wait begins again ("send now queue should reset timer
+    again if users mouse moves over the queue the first time it moves over only").
+  - ⌘↩ (Ctrl+Enter off a Mac): the later queue, the canonical one. It goes once the reply's turn has ended, the AI
+    completely stopped (Steer.queue "later"); a turn interrupted for the send-now queue isn't that end: it waits for the
+    next one's.
+  As the queues wait, the reply's shown going on, its activity line saying what it's doing; once the send-now queue goes, its
+  messages are shown sent and the reply stopping (Steer.sending), in the same frame, Thinking into the next turn. The agent
+  waiting on the user's answer (a question, a message's draft, a plugin), the AI isn't running: Enter's message puts that
+  question away and goes at once, shown sent from the frame it's sent, before the agent's told the user wrote instead (it
+  would answer the put-away question first, without the message); ⌘↩'s leaves the question up, its turn ending once it's
+  answered, and goes then. A stopped turn says no more, whatever its agent: what it streams as it winds down isn't kept.
+  At the chat's end, under all that's been said, the send-now queue's messages, each its own bubble in the order they came,
+  then the later queue's, a queue's 2 apart, almost on top of each other; every one grayed, the send-now queue's a little
+  (`--dimmed-less`), the later one's more (`--dimmed`) (the user's calls, Dec 23). Both queues alike ("visually sendnow stack
+  buttons same as sendlater"): each message, pointed at, has its × (`X`, Cancel) at its left, which takes it out of its queue
+  and puts it back in the input box, and its send (`ArrowUp`), which sends it at once, the reply interrupted for it ("instead
+  of edit button should be x button"). Under each queue, always shown, words for all that's queued above them, both queues'
+  as far as there (small ghost buttons, `--hover` behind them pointed at): **Cancel above**, which takes all of it out and puts
+  it back in the box, and **Send above**, which sends all of it at once; with one message above, **Cancel** and **Send**
+  ("instead of saying send all/cancel all it should say send/cancel above ... By above I mean the whole stack of sendnow then
+  sendlater queues", "should always be visible not just on hover and be buttons with bg hover effect"). Back in the box, it
+  goes above what's typed there, never over it (all of it in the order it came, a blank line between). Nothing to reorder.
+  Sent, they keep their look: the user's messages one after another, sent, being sent or queued, sit 2 apart ("when a stack
+  of messages in a queue sends it should appear ... with the same layout/spacing").
+  A chat's input box says “Send a message”, and while a reply goes “Send a message, ⌘↩ adds to queue” (the user's calls,
+  Dec 22: "instead of steer or reply just say in both cases Send a message, cmd enter adds to queue", "if agent isn't
+  running doesn't make sense to say add to queue thing"). A board's task box and a teammate's chat keep their own words:
+  there ⌘↩ queues nothing. Stop with messages queued sends them all now, shown sent at once, the reply stopping for them. The
+  app quitting, crashing or stopped with messages queued, they count as sent (the user's call, Dec 23): kept as they're
+  queued, they're sent as it starts again, in their order (`steering.ts` sendLeftOver), and the reply the quit cut off goes on
+  and takes them in (`resumeAfterQuit.ts`).
+  Running counts and the activity line follow the latest message immediately. Messages scroll with the conversation and
+  use the usual spacing, with no queue animation. If a save fails, the unsent text and files return ahead of your draft.
   Messages from other chats, agents' reports and the app's own still steer a reply without stopping it: Codex accepts
   them as soon as its turn starts, Claude Code with its next tool result (`priority: "next"`), API models at the end of a
   step, and ACP agents on the next turn. Each accepted message appears where it joined the conversation. When a reply
-  finishes, stops or fails, the remaining messages go in order into one follow-up. An edit leaves pending messages for
+  finishes, stops or fails, the remaining messages go in order into one follow-up, each its own, the send-now queue's before
+  the later one's (but for a turn interrupted for the send-now queue: the later one waits). An edit leaves pending messages for
   the replacement reply. Archived chats save them without replying.
 - **The team switcher**: once there's an account, at the sidebar's top, a row with the team picked's letter (`.mark`) and
   name, and `ChevronsUpDown` (14, `--muted`: as the Projects heading's +, on the same line, 9 in from the row's end, as from its background's top and bottom) at its right; it opens a menu under it, its right edge at the row's, as wide as what's in it (200 at least, not the row's width) of the account's teams (Owner, `--faint`, beside
@@ -2552,8 +2813,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   A request sent via an agent starts open so the recipient can read it before deciding. Accept and Decline stay
   visible if it’s folded. Once accepted, its row in the transcript starts folded like any other message between sessions.
   An orange dot marks the task on the board and in the sidebar, the chat tab and the request itself. Arrivals
-  leave keyboard focus and drafts alone. The Chat requests shortcut near Settings (`MessagesSquare`, count at
-  the right) cycles through chats with pending requests across teams. A notification opens its specific request.
+  leave keyboard focus and drafts alone. The Chat requests shortcut near Settings (`MessagesSquare`, its count at the
+  right, centered where the rows' ⋯ are, room after it as it's pointed at: the user's call, Dec 22, "the number looks like a
+  bug since it has no space to its right") cycles through chats with pending requests across teams. A notification opens its specific request.
   Accept starts a turn or steers the running agent. Decline leaves the text and initials visible to the team
   with a Declined label above any remaining requests. It clears that request’s dot and keeps the message out
   of the agent’s history. Leaving the chat keeps the request pending. Choosing Allow for **Teammates can message my AI** skips review for new messages.
@@ -2585,8 +2847,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   is there at once, as a project's, and its Kanban, quiet until it's made; a folder picked, the same, its folder's name its
   name till it's added (never waiting on it to show its page). Asked for from a task box's project picker, what the box had
   (its words, its files) goes to the new project's box.
-- **An update, ready**: a small round button over the sidebar's bottom rows (New project, Settings), at their right (centered on the project rows' +, in a
-  row's height), in `--text` with the page's color for its icon, named by its tooltip.
+- **An update, ready**: the first of the sidebar's bottom rows, above Chat requests and Settings, a row of its own in a
+  hairline box with a row's corners: "Download latest updates" in `--text`, where the rows' icons start, and a small round
+  button at its right (centered on the project rows' +), in `--text` with the page's color for its icon; all of it puts the
+  update in, `--hover` behind it pointed at, its version in its tooltip (the user's call, Dec 22: "the download button outght
+  to be above everything else that appears on bottom left like chat requests etc also it sohuld be a box/row not a button
+  Download latest updates and download button on right").
 - **Loading**: as the window opens, if what it first shows takes more than 300ms to read, the window, empty, and in its
   middle the Braille cube (in `--muted`), fading in over 0.3s. Shown 600ms at least, it fades out (0.2s) to what's drawn under it.
 - **If Void can’t load or draw the app**, use the Welcome screen’s layout in the current theme. Show “Something went wrong”

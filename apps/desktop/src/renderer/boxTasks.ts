@@ -10,7 +10,7 @@ import { setIncognito } from "./incognito";
 import { accountOf, startMaking, startReply, taskBeingMade } from "./making";
 import type { NewTask } from "./NewChat";
 import { openProject } from "./openProjects";
-import { chatOriginQuery, queryClient, stateKey, updateState } from "./queries";
+import { chatOriginQuery, putState, queryClient, stateKey, updateState } from "./queries";
 import { taskRootOf, type Box, type Shell } from "./shell";
 import { closedSide, tabsOf } from "./sideTabs";
 import type { Target } from "./target";
@@ -53,7 +53,7 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = fa
   if (ownsSession(root, accountOf(s.state, [chat]))) openProject(chat.projectId);
   if (!stay) {
     // Its task keeps the column its board had, if it had tabs (shown if it was), and the boards' is closed and empty again;
-    // with none, the task's is its own first one (hidden, till its changes come: changesFirst.ts).
+    // with none, the task's is its own first one (hidden, with no tabs).
     const owner = root.id;
     s.setSides((all) => {
       const boards = all[NEW_TAB];
@@ -67,7 +67,7 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = fa
   startReply(chat);
   making.then(
     ({ state: next }) => {
-      queryClient.setQueryData(stateKey, next);
+      putState(next);
       done(true);
       void queryClient.invalidateQueries({ queryKey: ["status", chat.projectId] });
     },
@@ -85,7 +85,7 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = fa
       const back = (next?: AppState) => {
         const shown = s.viewNow.current;
         flushSync(() => {
-          if (next) queryClient.setQueryData(stateKey, next);
+          if (next) putState(next);
           if (shown.kind === "thread" && shown.threadId === chat.id) s.setView(from);
         });
         done(false);
@@ -100,7 +100,7 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = fa
 /** What a box makes, of what's typed and attached in it: on every project's board, in the project picked in it (or none). */
 export async function makeTask(s: Shell, { target }: Box, sent: { text: string; files: FileUIPart[]; task: NewTask; stay?: boolean }): Promise<void> {
   const { text, files, task, stay = false } = sent;
-  const made = { title: task.title, visibility: task.visibility, ...some("labelId", task.labelId) };
+  const made = { title: task.title, visibility: task.visibility };
   // Its settings as the box shows them: the latest a task's chats start with (shared/chatSettings.ts).
   const input = { ...target, text, files, ...made, ...(s.aiSettings && newSettings(s.aiSettings, "main")) };
   switch (task.kind) {
@@ -111,7 +111,7 @@ export async function makeTask(s: Shell, { target }: Box, sent: { text: string; 
     case "recurring": {
       if (!target.projectId) throw new Error("Repeating sessions are a project's: make one on its board.");
       const { state: next, threadId } = await api.addRecurring({ projectId: target.projectId, text, ...task.schedule, ...made });
-      queryClient.setQueryData(stateKey, next);
+      putState(next);
       if (threadId) {
         openProject(target.projectId);
         if (!stay) s.openThread(threadId);

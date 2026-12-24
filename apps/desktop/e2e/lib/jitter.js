@@ -209,7 +209,7 @@ async function sweep(part, names, only = []) {
       await side(false);
       await page.locator(`.main-header .main-tab-item[data-place="Agent 1"] .main-tab`).click();
       await page.waitForFunction(() => document.querySelector(`.main-header .main-tab-item.selected`)?.dataset.place === "Agent 1");
-      // Its own column (its branch's changes open beside it): closed.
+      // Its own column: closed.
       await side(false);
     }, [() => document.querySelector(`.main-header .main-tab-item.selected`)?.dataset.place === "Agent 1" && !document.querySelector(".side") && !document.querySelector(".board-pane") && !document.querySelector(".page.settings"), null], ["main"], { group: "a task's chats" }),
     // The column beside the chat, each kind of tab.
@@ -299,7 +299,6 @@ async function sweep(part, names, only = []) {
     // As in flicker.js: once the plan shows, only the long-running command can still be active.
     await input.fill(`/tool bash {"command":"echo one"}\n/tool todo_write ${JSON.stringify({ todos })}\n/tool bash {"command":"sleep 120"}`);
     await input.press("Enter");
-    const plan = page.locator(".chat-plan button.tool-call-head");
     // The activity line once it names the long command (its words settled: it said Running echo a moment before).
     const tools = page.locator(".tool-group-head", { hasText: "Running sleep" });
     const agent = page.locator('.main-header .main-tab[data-view^="agent:"]');
@@ -312,9 +311,8 @@ async function sweep(part, names, only = []) {
     const go = switches("working");
     // Unlike the crawler, click the tabs cold: no pause on hover to prefetch their contents.
     await go("switch to an agent", cold(agent), other);
+    // The plan never folds (its head's nothing to click): gone back to, it's there whole.
     await go("click back to the plan", cold(main), steps);
-    await go("fold the plan", plan, steps, "hidden");
-    await go("open the plan", plan, steps);
     await go("open the running tools", tools, page.locator(".tool-group-body").last());
     await go("fold the running tools", tools, page.locator(".tool-group-body").last(), "hidden");
     await go("show the side panel", panel, page.locator(".side"));
@@ -381,6 +379,7 @@ async function sweep(part, names, only = []) {
     // The sidebar's edge, then the column's.
     await drag("the sidebar's edge", page.locator(".split-handle").first(), 60);
     await drag("the column beside the chat's edge", page.locator(".main-split > .split-handle"), -60);
+    await sideTab("changes", "Changes");
     await sideTab("files", "Files");
     await page.locator('.file-node[data-path="src"]').click();
     await page.locator('.file-node[data-path="src/cart.ts"]').click();

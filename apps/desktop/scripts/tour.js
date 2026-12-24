@@ -72,8 +72,10 @@ write(WT, ".void/tests.json", JSON.stringify({
 write(WT, ".void/test-state.json", JSON.stringify({ "unit/cart": { state: "passed" }, "unit/checkout": { state: "failed", message: "Expected checkout([]) to throw 'empty'\n  at test/checkout.test.js:4:3" }, lint: { state: "passed" } }));
 
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-shop", name: "shop", path: MAIN }, { id: "p-blog", name: "blog" }]));
-// Two groups, each by its dot in the box's group picker (kanban-box); no session's in one.
-fs.writeFileSync(path.join(DATA, "labels.json"), JSON.stringify([{ id: randomUUID(), name: "Checkout", color: "purple" }, { id: randomUUID(), name: "Bugs", color: "red" }]));
+// Two groups, their notes on the board, in the sidebar and in the group picker. Leave Round to cents ungrouped.
+const checkout = randomUUID();
+const bugs = randomUUID();
+fs.writeFileSync(path.join(DATA, "labels.json"), JSON.stringify([{ id: checkout, name: "Checkout", color: "purple" }, { id: bugs, name: "Bugs", color: "red" }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true }));
 // Anthropic's models as models.dev has them, so Opus has its effort levels and its fast mode in the model menu.
@@ -88,7 +90,7 @@ const thread = (id, worktreePath, worktreeLabel, title, extra = {}) =>
   );
 const CHAT = randomUUID();
 // Its agent done since it was last shown: new to you, its row's blue dot.
-thread(CHAT, WT, "checkout-flow", "Add the checkout flow", { finishedAt: at + 60_000, seenAt: at });
+thread(CHAT, WT, "checkout-flow", "Add the checkout flow", { labelId: checkout, finishedAt: at + 60_000, seenAt: at });
 // An unfinished checklist, paused between steps.
 const todos = [
   { content: "Round totals to cents", status: "completed" },
@@ -97,6 +99,7 @@ const todos = [
 ];
 const TOTALS = randomUUID();
 thread(TOTALS, WT2, "fix-totals", "Fix totals", {
+  labelId: bugs,
   messages: [
     { id: randomUUID(), role: "user", text: "Totals should round to cents, half up.", createdAt: at },
     { id: randomUUID(), role: "assistant", text: "Totals round half up to cents now: **$10.005** is **$10.01**.", createdAt: at + 1, finished: true },
@@ -488,7 +491,7 @@ async function teamScreens() {
     await page.locator(".kanban .task-row").first().hover();
     await sleep(300);
     await shot("kanban-hover");
-    // Its group's dot clicked: the picker; New group…, its page: its name and its colors (seven: no orange or blue, the
+    // Its group's note clicked: the picker; New group…, its page: its name and its colors (seven: no orange or blue, the
     // user's call, Dec 22).
     await page.locator(".kanban .task-row").first().locator(".task-label-button").click();
     await page.locator(".label-menu").waitFor();
@@ -559,18 +562,14 @@ async function teamScreens() {
     await page.locator("[role=option]", { hasText: "Session" }).click();
     await page.mouse.move(0, 400);
   }
-  // Its group's dot (where its fold-out's arrows were) opens its group picker: its search, No group, each group, New group….
+  // The box with a draft of two lines: no group picker in it (the user's call, Dec 22), its worktree first under its words.
   if (!ONLY.length || ["kanban-box", "kanban-makes"].some((name) => ONLY.includes(name))) {
     await page.fill(".kanban .composer textarea", "Add a receipt page");
     await page.press(".kanban .composer textarea", "Shift+Enter");
     await page.keyboard.type("Show what was bought and the total.");
-    await page.click(".kanban .composer-label");
     await page.mouse.move(0, 400);
-    await page.locator(".label-menu").waitFor();
     await sleep(300);
     await shot("kanban-box");
-    await page.keyboard.press("Escape");
-    await page.locator(".label-menu").waitFor({ state: "detached" });
     // Task kinds sit to the left of the model picker.
     await page.click('.kanban .composer button[aria-label="Makes"]');
     await page.locator("[role=option]").first().waitFor();
@@ -651,16 +650,12 @@ async function teamScreens() {
     await page.mouse.move(0, 400);
     await shot("bot-run-instructions");
     // Its Jump to session: its task's page, its column's Background tab on its list (not on the run). Then that column as
-    // the task first opens it (Changes alone), for the screens after.
+    // the task first opens it (hidden, with no tabs), for the screens after.
     await page.locator(".bot-page .bot-transcript .go-to").click();
     await page.locator(".side-body .running-row").first().waitFor();
     await page.mouse.move(0, 400);
     await shot("bot-run-task");
-    await page.click('.side-tabs button[aria-label="New tab"]');
-    await page.locator(".side-body .side-new-option", { hasText: "Changes" }).click();
-    // Changes, chosen, shows once its diff is read: then Background closed.
-    await page.locator('.side .side-tab.selected[data-side-tab="changes"]').waitFor();
-    await page.locator('.side-tab[data-side-tab="running"] .side-tab-close').click();
+    await closeColumn();
   }
 
   await openTask("Add the checkout flow");
@@ -678,16 +673,19 @@ async function teamScreens() {
     await page.keyboard.press("Escape");
     await page.locator(".command-list").waitFor({ state: "detached" });
   }
-  // The last message keeps its width with Cancel and Send inside the bubble at the bottom right.
-  if (!ONLY.length || ONLY.includes("chat-edit")) {
+  // A message pointed at: its Copy and Reset (Resetting to a message); pressed, the chat back to before it, its words in the
+  // input box and Undo reset at the chat's end; then undone, the chat as it was for the screens after.
+  if (!ONLY.length || ONLY.includes("chat-reset")) {
     const asked = page.locator(".messages:not([hidden]) .messages-inner > .user-message").last();
     await asked.locator(".message").hover();
-    await asked.locator(".message-edit").click();
-    await page.locator(".messages:not([hidden]) .message.editing textarea").waitFor();
+    await shot("chat-reset");
+    await asked.locator(".message-reset").click();
+    await page.locator(".messages:not([hidden]) .reset-undo").waitFor();
     await page.mouse.move(0, 0);
-    await shot("chat-edit");
-    await page.keyboard.press("Escape");
-    await page.locator(".messages:not([hidden]) .message.editing").waitFor({ state: "detached" });
+    await shot("chat-reset-undo");
+    await page.locator(".messages:not([hidden]) .reset-undo button").click();
+    await page.locator(".messages:not([hidden]) .reset-undo").waitFor({ state: "detached" });
+    await page.fill(".thread-composer textarea", "");
   }
   // The lines a call changed, beside it (Tool activity): an edit and a new file's write, their run's added up, opened to each's.
   if (!ONLY.length || ONLY.includes("chat-tool-lines")) {
@@ -695,14 +693,14 @@ async function teamScreens() {
     const created = { command: "create", path: "src/discount.ts", file_text: "export const discount = (cents: number, percent: number) =>\n  Math.round(cents * (1 - percent / 100));\n" };
     await send(CHAT, [edit, created].map((input) => `/tool str_replace_based_edit_tool ${JSON.stringify(input)}`).join("\n"));
     const run = page.locator(".messages:not([hidden]) .tool-group").last();
-    await run.locator(":scope > .tool-lines").waitFor();
+    await run.locator(":scope > .tool-group-head > .tool-lines").waitFor();
     await run.locator(".tool-group-head").click();
     await run.locator(".tool-group-body .line-counts").nth(1).waitFor();
     await page.mouse.move(0, 0);
     await shot("chat-tool-lines");
   }
-  // A turn's edits: four of six files, the rest in Changes, collapse the whole block and open This turn beside the chat
-  // (View changes, at the head's right). The Changes tab closed after, the column hidden, as the screens after it start.
+  // A turn's edits: four of six files, See more for the rest, then See less; This turn opened beside the chat from its head.
+  // The Changes tab closed after, the column hidden, as the screens after it start.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("turn-edits"))) {
     const command = "printf 'export const tax = (cents: number) => Math.round(cents * 0.08);\\n' > src/tax.ts && perl -pi -e 's/qty/quantity/g' src/cart.ts && printf '// totals, with quantities\\n' > test/cart.test.js";
     await send(CHAT, `/tool bash ${JSON.stringify({ command: `${command} && touch src/fees.ts src/total.ts test/tax.test.js` })}`);
@@ -710,10 +708,13 @@ async function teamScreens() {
     await edits.locator(".turn-edits-more").waitFor();
     await page.mouse.move(0, 0);
     await shot("turn-edits");
-    await edits.locator(".turn-edits-toggle").click();
-    await shot("turn-edits-closed");
-    await edits.locator(".turn-edits-toggle").click();
-    await edits.getByRole("button", { name: "View changes" }).click();
+    await edits.locator(".turn-edits-more").click();
+    await page.mouse.move(0, 0);
+    await shot("turn-edits-all");
+    await edits.locator(".turn-edits-more").click();
+    // The pointer moved off See less (its hover held till it does: holdHover), to the head.
+    await page.mouse.move(0, 0);
+    await edits.locator(".turn-edits-head").click();
     await page.waitForFunction(() => document.querySelector('.side .review-bar button[aria-label="Changes shown"]')?.textContent.includes("This turn"));
     await sleep(400);
     await shot("turn-edits-changes");
@@ -834,48 +835,38 @@ async function teamScreens() {
     await page.locator('.kanban .task-row[data-title="Add the checkout flow"]').click();
     await page.locator(".thread-composer textarea").waitFor();
   }
-  // Its column, shown as a task opens: a new tab (its changes in its place, once it has some); its bottom half shut, and +.
+  // Its column, shown by its button (hidden as a task opens, its changes or not): a new tab; its bottom half shut, and +.
   if ((await page.locator('.panel-toggles button[aria-label="Side panel"][aria-pressed="true"]').count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
   const lowClose = page.locator('.side-tabs[data-place="low"] .side-tab-close');
   while ((await lowClose.count()) > 0) await lowClose.first().click();
   await page.click('.side-tabs button[aria-label="New tab"]');
   await page.locator(".side-new-option").first().waitFor();
   await shot("side-new");
-  const changesFirst = false;
   const open = async (kind) => {
     await page.click('.side-tabs button[aria-label="New tab"]');
     await openByHand();
     await page.locator(".side-new-option", { hasText: kind }).click();
     await sleep(900);
   };
-  if (changesFirst) {
-    // The new tab shown: Files picked in it.
-    await page.locator(".side-new-option", { hasText: "Files" }).click();
-    await sleep(900);
-  } else {
-    // Files from the new tab, then Changes shown again.
-    await page.locator(".side-new-option", { hasText: "Files" }).click();
-    await page.locator('.side .side-tab.selected[data-side-tab="files"]').waitFor();
-    // The turn-edits shots above close their Changes tab. The task can also have opened one automatically.
-    const changes = page.locator('.side-tab[data-side-tab="changes"] .side-tab-main');
-    if (await changes.count()) await changes.click();
-    else await open("Changes");
-    await page.locator('.side .side-tab.selected[data-side-tab="changes"]').waitFor();
-    await sleep(1200);
-    await shot("side-changes");
-    // Its tab dragged to the column's bottom: its bottom half lit as it's over it; let go, the column's split there.
-    const tab = await page.locator('.side-tab[data-side-tab="changes"]').boundingBox();
-    const body = await page.locator(".side-body").first().boundingBox();
-    await page.mouse.move(tab.x + tab.width / 2, tab.y + tab.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(body.x + body.width / 2, body.y + body.height * 0.8, { steps: 16 });
-    await sleep(200);
-    await shot("side-drop");
-    await page.mouse.up();
-    await sleep(600);
-    await shot("side-split");
-    await open("Files");
-  }
+  // Files from the new tab, then Changes.
+  await page.locator(".side-new-option", { hasText: "Files" }).click();
+  await page.locator('.side .side-tab.selected[data-side-tab="files"]').waitFor();
+  await open("Changes");
+  await page.locator('.side .side-tab.selected[data-side-tab="changes"]').waitFor();
+  await sleep(1200);
+  await shot("side-changes");
+  // Its tab dragged to the column's bottom: its bottom half lit as it's over it; let go, the column's split there.
+  const tab = await page.locator('.side-tab[data-side-tab="changes"]').boundingBox();
+  const body = await page.locator(".side-body").first().boundingBox();
+  await page.mouse.move(tab.x + tab.width / 2, tab.y + tab.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(body.x + body.width / 2, body.y + body.height * 0.8, { steps: 16 });
+  await sleep(200);
+  await shot("side-drop");
+  await page.mouse.up();
+  await sleep(600);
+  await shot("side-split");
+  await open("Files");
   await shot("side-files");
   // A file's menu, its Open in open beside it.
   await page.locator('.file-node[data-path="src"]').click();
@@ -934,11 +925,23 @@ async function teamScreens() {
     const chatAsks = page.locator(".messages:not([hidden]) .messages-inner > .asks:last-child:visible");
     await chatAsks.locator(".question-option").first().waitFor();
     await shot("chat-asks");
-    // Skip goes on to the next question: both skipped, the reply ends.
-    await chatAsks.getByRole("button", { name: "Skip" }).click();
+    // Picked, its row darker and Select in Skip's place; Select goes on to the next question ("‹ 2 of 2 ›"), two of its answers
+    // picked; Select again sends both, the answers then in their own box where they were asked (Answered).
+    await chatAsks.locator(".question-option").first().click();
+    await page.mouse.move(0, 0);
+    await shot("chat-asks-picked");
+    await chatAsks.getByRole("button", { name: "Select" }).click();
     await chatAsks.getByText(questions[1].question).waitFor();
-    await chatAsks.getByRole("button", { name: "Skip" }).click();
+    await chatAsks.locator(".question-option").nth(0).click();
+    await chatAsks.locator(".question-option").nth(1).click();
+    await page.mouse.move(0, 0);
+    await shot("chat-asks-second");
+    await chatAsks.getByRole("button", { name: "Select" }).click();
     await until(async () => !(await replying(CHAT)), 30000);
+    await page.locator(".messages:not([hidden]) .answered").last().waitFor();
+    await page.locator(".messages:not([hidden])").evaluate((m) => (m.scrollTop = m.scrollHeight));
+    await sleep(300);
+    await shot("chat-answered");
   }
 
   // A reply stopped as its command ran (the input box's Stop): the command killed, its call kept, its tool's icon, opened to
@@ -948,11 +951,14 @@ async function teamScreens() {
     await page.locator(".thread-composer textarea").waitFor();
     await page.fill(".thread-composer textarea", '/tool bash {"command":"sleep 30"}');
     await page.press(".thread-composer textarea", "Enter");
+    const sentAt = Date.now();
     await page.locator(".messages:not([hidden]) .tool-group-head", { hasText: "Running sleep" }).locator("canvas.void-braille").waitFor();
     // The reply's activity line names the call it's on (the user's call, Dec 22), not Running tools.
     await page.mouse.move(0, 0);
     await sleep(500);
     await shot("chat-activity-line");
+    // Past the 5 s in which Stop resets to a turn's one message: it stops it.
+    await sleep(Math.max(0, 5300 - (Date.now() - sentAt)));
     await page.locator('.thread-composer .send[aria-label="Stop"]').click();
     await until(async () => !(await replying(CHAT)), 30000);
     // The stopped reply replaces its running group after the last saved message reaches the page.
@@ -964,23 +970,23 @@ async function teamScreens() {
     await shot("chat-stopped");
   }
 
-  // What it waits for you to say in your own words (ask_user_text): Waiting for you, its few words, a line to reply on; the
-  // input box under it steers, which skips it.
+  // A question to answer in your own words (ask_user_text), in the question box as any question is: its one field, Enter your
+  // response; the input box under it steers, which skips it.
   if (!ONLY.length || ONLY.includes("chat-text-ask")) {
     await openTask("Add the checkout flow");
     await page.locator(".thread-composer textarea").waitFor();
-    await page.fill(".thread-composer textarea", '/tool ask_user_text {"awaiting":"Review the plan"}');
+    await page.fill(".thread-composer textarea", '/tool ask_user_text {"question":"Can you review the plan?"}');
     await page.press(".thread-composer textarea", "Enter");
     const textAsk = page.locator(".messages:not([hidden]) .messages-inner > .asks:last-child:visible");
-    await textAsk.locator(".reply-field").waitFor();
+    await textAsk.locator(".question-other").waitFor();
     await shot("chat-text-ask");
-    await textAsk.locator(".reply-field").fill("Looks right");
-    await textAsk.locator(".reply-field").press("Enter");
+    await textAsk.locator(".question-other").fill("Looks right");
+    await textAsk.locator(".question-other").press("Enter");
     await until(async () => !(await replying(CHAT)), 30000);
   }
 
-  // A session an agent proposes (propose_session): its icon and question, what it'd be, why, its first message; Start or
-  // Skip. Then another of the user's moved under this one (propose_session_move), Fix totals: its chats nested here. Skipped.
+  // A session an agent proposes (propose_session): its icon and question, what it'd be, why, its first message; Skip or
+  // Start. Then another of the user's moved under this one (propose_session_move), Fix totals: its chats nested here. Skipped.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("chat-proposal"))) {
     await openTask("Add the checkout flow");
     await page.locator(".thread-composer textarea").waitFor();
@@ -997,6 +1003,27 @@ async function teamScreens() {
       await card.getByRole("button", { name: "Skip", exact: true }).click();
       await until(async () => !(await replying(CHAT)), 30000);
     }
+  }
+
+  // A file outside the worktree, asking first (Asks): its path on one line, cut short in its middle, its folder down to the
+  // least of it, then its long name; whole in its tooltip. Denied.
+  if (!ONLY.length || ONLY.includes("chat-outside-ask")) {
+    await page.evaluate(([id, on]) => window.api.setChatSettings(id, { autoApprove: on }), [CHAT, false]);
+    await openTask("Add the checkout flow");
+    await page.locator(".thread-composer textarea").waitFor();
+    const away = path.join(WORK, "Library", "LaunchAgents", "com.example.updater.helper.with.a.name.long.enough.to.take.the.whole.line.plist");
+    await page.fill(".thread-composer textarea", `/tool str_replace_based_edit_tool ${JSON.stringify({ command: "create", path: away, file_text: "<plist/>\n" })}`);
+    await page.press(".thread-composer textarea", "Enter");
+    const outsideAsk = page.locator(".messages:not([hidden]) .messages-inner > .asks:last-child:visible");
+    await outsideAsk.locator(".asks-outside").waitFor();
+    // The reply's activity line gone, so the card's settled where it stays.
+    await page.waitForFunction(() => !document.querySelector(".messages:not([hidden]) .messages-inner > :is(.reply-pending, .reply-left)"), null, { timeout: 5000 }).catch(() => {});
+    await outsideAsk.locator(".asks-outside-path").hover();
+    await page.locator(".tooltip").waitFor();
+    await shot("chat-outside-ask");
+    await outsideAsk.getByRole("button", { name: "Deny" }).click();
+    await until(async () => !(await replying(CHAT)), 30000);
+    await page.evaluate(([id, on]) => window.api.setChatSettings(id, { autoApprove: on }), [CHAT, true]);
   }
 
   await openTask("Fix totals");
@@ -1054,6 +1081,14 @@ async function teamScreens() {
   await page.locator('.kanban .task-row[data-title="Plan the launch"]').waitFor();
   await sleep(300);
   await shot("no-project");
+  const shotFind = async (place, name, query) => {
+    if (ONLY.length && !ONLY.includes(name)) return;
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", "find", false));
+    const find = place.locator(".find-input");
+    await find.fill(query);
+    await shot(name);
+    await find.press("Escape");
+  };
   // Open Project settings from the board's ⋯ menu.
   const projectSettings = page.locator(".page.project-settings");
   const openProjectSettings = async () => {
@@ -1074,12 +1109,13 @@ async function teamScreens() {
     await returnToBoard();
   }
   // A Git project's General settings include a local merge branch picker.
-  if (!ONLY.length || ONLY.includes("project-settings-git")) {
+  if (!ONLY.length || ONLY.includes("project-settings-git") || ONLY.includes("project-settings-find")) {
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
     await page.locator(".kanban .task-row").first().waitFor();
     await openProjectSettings();
     await projectSettings.locator('[data-section="general"] .project-folder-row').waitFor();
     await shot("project-settings-git");
+    await shotFind(projectSettings, "project-settings-find", "memories");
     await projectSettings.locator(".page-back").click();
     await returnToBoard();
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("No project")') }).click();
@@ -1174,6 +1210,7 @@ async function teamScreens() {
   await page.locator(".settings-nav").getByRole("button", { name: "Toggles", exact: true }).click();
   await page.locator('.page.settings [data-section="configurations"][data-state="active"] button[aria-label="New worktree mode"]').waitFor();
   await shot("settings-config");
+  await shotFind(page.locator(".page.settings"), "settings-find", "worktree");
   // Internal prompts, each read-only: Chat title (what titles a new chat) opened, the System prompt under it.
   await page.locator(".settings-nav").getByRole("button", { name: "Internal prompts", exact: true }).click();
   const titlePrompt = page.locator('.page.settings [data-section="internal-prompts"] [data-prompt="chat-title"]');
@@ -1182,7 +1219,7 @@ async function teamScreens() {
   await page.mouse.move(0, 0);
   await shot("settings-internal-prompts");
 
-  // A newer version, downloaded: its small round button over Settings, at the left.
+  // A newer version, downloaded: its row, first at the sidebar's bottom, Download latest updates and its round button.
   await page.keyboard.press("Escape");
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("update:changed", { version: "9.9.9", downloaded: true }));
   await page.locator(".update-button").waitFor();

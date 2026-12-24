@@ -187,10 +187,20 @@ const mutedNow = (page) => page.evaluate(() => {
   const copiedOutput = (await page.evaluate(() => window.copied)).at(-1) ?? "";
   check(JSON.stringify(callMenu) === JSON.stringify(["Copy input", "Copy output"]) && copiedOutput.includes("hello world"), "right-clicking it copies what it was given, or what came back", { callMenu, copiedOutput });
 
-  // ---- tool calls in a row: one quiet line, Ran tools, closed until opened
+  // ---- tool calls in a row: one quiet line saying what they did, closed until opened
   ({ reply } = await ask([view("README.md"), view("src/app.txt"), tool("glob", { pattern: "**/*.txt" })].join("\n")));
-  const groupHead = { title: await reply.locator(".tool-group-title").textContent(), icon: await reply.locator(".tool-group-head svg").first().getAttribute("class") };
-  check(groupHead.title === "Ran tools" && groupHead.icon.includes("lucide-wrench"), "calls in a row show as one line, Ran tools, its icon none of theirs", groupHead);
+  // Its words first, no icon before them (the user's call, Dec 22: "Remove the icon to the left of Edited... etc those colapsible
+  // lines"): its caret, after them, the one mark it has.
+  const groupHead = await reply.locator(".tool-group-head").evaluate((el) => ({
+    title: el.querySelector(".tool-group-title")?.textContent,
+    first: el.firstElementChild?.className,
+    marks: [...el.querySelectorAll("svg, canvas")].map((mark) => mark.getAttribute("class")),
+  }));
+  check(
+    groupHead.title === "Read 2 files, looked for **/*.txt" && groupHead.first === "tool-group-title" && groupHead.marks.length === 1 && groupHead.marks[0].includes("tool-call-chevron"),
+    "calls in a row show as one line saying what they did, its words first: no icon before them, its caret after",
+    groupHead,
+  );
   check((await reply.locator(".tool-call").count()) === 0, "closed at first: the calls themselves don't show");
   await reply.locator(".tool-group-head").click();
   const rowTitles = await reply.locator(".tool-call-title").allTextContents();
@@ -258,7 +268,7 @@ const mutedNow = (page) => page.evaluate(() => {
       const active = page.locator(".tool-group-head", { hasText: "Running sleep" });
       await active.locator("canvas.void-braille").waitFor({ timeout: 15000 });
       await active.click();
-      await page.locator(".tool-call .tool-call-head", { hasText: "Running sleep" }).locator(".lucide-square-terminal").waitFor({ timeout: 15000 });
+      await page.locator(".tool-call .tool-call-head", { hasText: "Running sleep" }).waitFor({ timeout: 15000 });
       await pickAccess("Ask");
       await page.locator('.asks button:text-is("Allow")').waitFor({ timeout: 15000 });
       askedAgain = !inRepo("mid-3.txt");
@@ -278,6 +288,15 @@ const mutedNow = (page) => page.evaluate(() => {
   check((await replyText(reply)).includes("src/app.txt") && (await replyText(reply)).includes("approved.txt"), "glob finds files", await replyText(reply));
   ({ reply } = await ask(tool("grep", { pattern: "version" })));
   check((await replyText(reply)).includes("src/app.txt:1:version = 2"), "grep finds lines", await replyText(reply));
+  // The name it's given is a path, never git's magic: ":(top)" is a file of that name, not the top of the repository it's in
+  // (whose README says hello too); in the worktree, and outside it (unasked, with Full access).
+  for (const [dir, where] of [[REPO, ":(top)"], [path.join(MAIN, "src"), path.join(MAIN, "src", ":(top)")]]) {
+    fs.writeFileSync(path.join(dir, ":(top)"), "hello from a file named :(top)\n");
+    ({ saved } = await ask(tool("grep", { pattern: "hello", path: where })));
+    const found = saved.parts?.find((p) => p.type === "tool-grep")?.output;
+    check(found?.count === 1 && found.matches === `${where}:1:hello from a file named :(top)`, `grep ${dir === REPO ? "in" : "outside"} the worktree: a name like :(top) is that file, not its repository's top`, found);
+    fs.rmSync(path.join(dir, ":(top)"));
+  }
   ({ reply } = await ask(tool("bash", { command: "cd src && FOO=1 cat app.txt" })));
   check((await toolTitle(reply)) === "Ran cat", "a command shows as its program, past the cd and the variables", await toolTitle(reply));
   ({ reply } = await ask(view("../outside.txt")));
@@ -393,9 +412,8 @@ const mutedNow = (page) => page.evaluate(() => {
   await page.waitForSelector('button[aria-label="Send"]', { timeout: 15000 });
 
   // ---- the browser: each page the agent opens gets a tab of its own beside the chat
-  // The column's own tabs, its top half's; Changes aside: it opens by itself once the agent's written something, if the column's
-  // not been changed before.
-  const sideTabs = async () => (await page.locator('.side-tabs[data-place="top"] .side-tab .label').allInnerTexts()).filter((t) => t !== "Changes");
+  // The column's own tabs, its top half's.
+  const sideTabs = () => page.locator('.side-tabs[data-place="top"] .side-tab .label').allInnerTexts();
   const shownSide = () => page.locator('.side-tabs[data-place="top"] .side-tab.selected .label').innerText();
   ({ reply } = await ask(tool("browser_navigate", { url: `${site}/` })));
   await page.locator(".side .browser-view").waitFor({ timeout: 5000 });
@@ -541,6 +559,11 @@ const mutedNow = (page) => page.evaluate(() => {
   await page.locator(".side").waitFor({ state: "detached" });
   await ask(tool("browser_open", { url: `${site}/second` }));
   await tab("browser").waitFor({ timeout: 5000 });
+  await shortcut("W", "meta");
+  const chatAsked = await page.locator(".alert").waitFor({ timeout: 5000 }).then(() => true, () => false);
+  await page.keyboard.press("Escape");
+  await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+  check(chatAsked && (await tab("browser").count()) === 1, "a page the agent opens leaves the user in the chat: ⌘W there asks about the chat, and the page stays", { chatAsked });
   const sent = await app.evaluate(({ webContents }) => {
     const wc = webContents.getAllWebContents().find((w) => w.getURL().endsWith("/second"));
     if (!wc) return false;

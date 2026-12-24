@@ -166,6 +166,8 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
     sent.map((s) => s.slice(0, 80)),
   );
   const marker = page.locator(".messages:not([hidden]) .reply .compacted");
+  // Saved a moment before the page has drawn it so.
+  await marker.first().waitFor({ timeout: 5000 }).catch(() => {});
   check((await marker.count()) === 1 && (await marker.locator(".tool-call-title").innerText()) === "Compacted", "the reply shows Compacted where it was compacted");
   await marker.locator(".tool-call-head").click();
   const shown = await marker.locator(".compacted-summary").innerText().catch(() => "");
@@ -282,7 +284,7 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
   check(!!awaited && (await cubes()) === 1, "one cube, on the activity line, while waiting for compaction to finish", { titles: await titles(), cubes: await cubes() });
   await until(async () => saved(AHEAD_SLOW).messages.length >= slowAheadBefore + 2 && !(await replying(AHEAD_SLOW)), 60000);
   const group = page.locator(".messages:not([hidden]) .reply .tool-group");
-  const head = group.locator(".tool-group-head", { hasText: "Ran tools" });
+  const head = group.locator(".tool-group-head", { hasText: "Read 4 files" });
   await head.waitFor();
   await marker.waitFor({ state: "detached" });
   check((await head.getAttribute("aria-expanded")) === "false", "the four reads and Compacted fold together by default");
@@ -300,9 +302,14 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
   await page.press(".thread-composer textarea", "Enter");
   const stopWaiting = await until(async () => (await activity.allInnerTexts()).join() === "Compacting", 15000);
   await page.locator('.composer button[aria-label="Stop"]').click();
-  await until(async () => saved(AHEAD_STOP).messages.length > stopBefore && !(await replying(AHEAD_STOP)), 15000);
+  // Its turn's one message: Stop resets the chat to it within 5 s of its send, its words back in the box; later, it stops it
+  // (the user's calls, Dec 23). Either way, nothing's compacted.
+  await until(async () => !(await replying(AHEAD_STOP)), 15000);
   await until(async () => !(await titles()).includes("Compacting") && !(await activity.count()), 5000);
-  check(!!stopWaiting && compactions(AHEAD_STOP).length === 0 && !(await titles()).includes("Compacting") && !(await activity.count()), "stopped while its summary's awaited: none's kept, and Compacting's gone", { titles: await titles(), made: compactions(AHEAD_STOP).length });
+  const resetTo = saved(AHEAD_STOP).messages.length === stopBefore && (await page.locator(".thread-composer textarea").inputValue()) === views;
+  // Stopped, its message kept (with what reply there was: none, before its summary came), stopped by the user.
+  const stoppedAt = saved(AHEAD_STOP).messages[stopBefore]?.text === views && saved(AHEAD_STOP).messages.length <= stopBefore + 2 && saved(AHEAD_STOP).stopped?.by === "you";
+  check(!!stopWaiting && compactions(AHEAD_STOP).length === 0 && (resetTo || stoppedAt) && !(await titles()).includes("Compacting") && !(await activity.count()), "stopped while its summary's awaited: none's kept, and Compacting's gone", { titles: await titles(), made: compactions(AHEAD_STOP).length, resetTo, stoppedAt });
   check((await page.locator('.error-popup[data-state="open"]').count()) === 0, "and no error shows");
 
   // ---- a reply answered without tools, ending within reach: the chat's summary's written for the next (compactor.ts's

@@ -67,11 +67,18 @@ export const chatsIn = (threads: ThreadInfo[], path: string) => threads.filter((
 /** A chat in a worktree of a repository's: its project, and that worktree, whose branch its pill names (ChatBranch). */
 export type ChatRepo = { project: Project; worktree: Worktree };
 
-/** Where `chat` works, if it's a repository's worktree; null with no folder, or in a plain one. */
-export function chatRepo(projects: Project[], chat: Pick<ThreadInfo, "projectId" | "worktreePath">): ChatRepo | null {
+/**
+ * Where `chat` works, if it's a repository's worktree; null with no folder, or in a plain one. While it's made in a new one,
+ * that one as it'll be, on the branch it'll be made on (its label then, a repository's: making.ts), so its branch is named at
+ * once, and kept, its page still, though its folder's found gone as it's made (its board then asks for it).
+ */
+export function chatRepo(projects: Project[], chat: Pick<ThreadInfo, "projectId" | "worktreePath" | "worktreeLabel" | "making">): ChatRepo | null {
   const project = projects.find((p) => p.id === chat.projectId);
-  const worktree = project?.git ? project.worktrees.find((w) => w.path === chat.worktreePath) : undefined;
-  return project && worktree ? { project, worktree } : null;
+  if (!project) return null;
+  const worktree = project.git ? project.worktrees.find((w) => w.path === chat.worktreePath) : undefined;
+  if (worktree) return { project, worktree };
+  const branch = chat.making && chat.worktreePath === null ? chat.worktreeLabel : "";
+  return branch ? { project, worktree: { path: "", label: branch, branch, isMain: false, own: true } } : null;
 }
 
 export const folderName =(path: string) => path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;

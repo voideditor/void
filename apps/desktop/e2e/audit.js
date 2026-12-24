@@ -265,7 +265,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.mouse.click(700, 300);
   check(afterClick === 0, "50. Focus coming back to a button after a click (a menu it opened closing) doesn't bring its tooltip back", { afterClick, fromKeys });
 
-  // ---- The task box (it never opens out: its group's dot where its arrows were, the user's call, Dec 21)
+  // ---- The task box (it never opens out, the user's call, Dec 21)
   const makePicker = page.locator('.kanban .composer-box .composer-actions > [aria-label="Makes"]');
   const makes = (await makePicker.locator(".pill-label").innerText()).trim();
   await makePicker.click();

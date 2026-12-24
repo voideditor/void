@@ -71,7 +71,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   await page.waitForSelector(".sidebar .row");
   await page.locator('.kanban .task-row[data-title="Work"]').click();
   await page.locator(".thread-composer textarea").waitFor();
-  // Its column starts hidden (its worktree has no changes): the Background tab opens it, alone in it, with all its height.
+  // Its column starts hidden: the Background tab opens it, alone in it, with all its height.
   const replying = () => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), CHAT);
   const ask = async (text, ms = 30000) => {
     const before = saved().messages.length;
@@ -123,8 +123,8 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
     agent: !!l.querySelector(".lucide-sparkles"), command: !!l.querySelector(".lucide-square-terminal"),
   })));
   const commandLine = lines.find((l) => l.work === command);
-  check(lines.length === 2 && lines.every((l) => !l.spins && l.arrow) && lines.find((l) => l.work === agent)?.agent && commandLine?.command && commandLine.text === "Running printf",
-    "their lines in the chat: static Sparkles and SquareTerminal, an arrow for the page and only the program for the command", lines);
+  check(lines.length === 2 && lines.every((l) => !l.spins && l.arrow && !l.agent && !l.command) && commandLine?.text === "Running printf",
+    "their lines in the chat: their words first, no icon before them, an arrow for the page and only the program for the command", lines);
 
   // A long checklist scrolls internally. The Background link below it scrolls with the chat.
   await ask(tool("todo_write", { todos: Array.from({ length: 24 }, (_, i) => ({ content: `Check item ${i + 1}`, status: "pending" })) }));

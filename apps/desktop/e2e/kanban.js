@@ -146,8 +146,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     };
   });
   check(
-    home.title === "demo" && home.more === 1 && home.tabs === 0 && home.toggles === 0 && home.boxAtBottom && JSON.stringify(home.under) === JSON.stringify(["Group", "Worktree"]) && home.makes === "Session" && home.eye === 0,
-    "the board shows the project name and ⋯ without tabs or a side column, with Session inside the box and its group's dot (where Expand was) and Worktree below it",
+    home.title === "demo" && home.more === 1 && home.tabs === 0 && home.toggles === 0 && home.boxAtBottom && JSON.stringify(home.under) === JSON.stringify(["Worktree"]) && home.makes === "Session" && home.eye === 0,
+    "the board shows the project name and ⋯ without tabs or a side column, with Session inside the box and Worktree below it, no group picker (the user's call, Dec 22)",
     home,
   );
   const stateOf = (title) => row(title).evaluate((el) => el.dataset.status ?? null).catch(() => null);

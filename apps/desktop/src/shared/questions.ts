@@ -15,12 +15,6 @@ export interface QuestionRequest {
   layout?: "actions" | undefined;
 }
 
-/** What a chat's reply waits on the user to say in their own words (ask_user_text): its few words, answered on a line of its card. */
-export interface TextRequest {
-  kind: "text";
-  what: string;
-}
-
 /**
  * A new session an agent proposes (propose_session; docs/design.md, Asks): its name, its own session's (`into`), what it's to be
  * asked, and why. Made, a new tab of the agent's session, only as the user starts it.
@@ -58,9 +52,6 @@ export function answersTaken(questions: Pick<Question, "question">[], answer: un
   );
   return Object.keys(answers).length > 0 ? answers : null;
 }
-
-/** A reply in their own words, as it's taken: trimmed and cut to 100,000 characters; none, null. */
-export const replyTaken = (answer: unknown): string | null => (typeof answer === "string" && answer.trim() ? answer.trim().slice(0, 100_000) : null);
 
 /** The first option is primary. Use the same test on new calls and questions restored from a saved chat. */
 export function isActionQuestion({ layout, questions }: Pick<QuestionRequest, "layout" | "questions">): boolean {

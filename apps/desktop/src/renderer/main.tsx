@@ -18,10 +18,10 @@ import { ConnectGitHubProvider } from "./ConnectGitHub";
 import { onGettingStarted } from "./gettingStarted";
 import { installTextUndo } from "./textUndo";
 import { installScrollbars } from "./scroll";
-import { installFind } from "./find/state";
 import { accountQuery, agentThreadsQuery, aiSettingsQuery, linkedQuery, queryClient, stateKey, statusQuery } from "./queries";
 import { ErrorPopups } from "./ui/ErrorPopups";
 import { VoidBraille } from "./ui/VoidBraille";
+import { installUserAt } from "./userAt";
 import "./styles.css";
 
 document.documentElement.dataset.platform = platform;
@@ -33,10 +33,18 @@ document.addEventListener("pointerdown", () => {
   document.documentElement.removeAttribute("data-tabbing");
   document.activeElement?.closest('[role="dialog"], [role="alertdialog"]')?.toggleAttribute("data-pointer-used", true);
 }, true);
+// A modal closed (a chat's Delete asked, say) takes the ring away, wherever the focus goes next, till the next Tab (the user's
+// call, Dec 22: "after a modal is closed we clear it"). Each is put straight in <body> (Radix's portals, the image viewer's);
+// a page (Settings) or a menu isn't one, as styles.css has it.
+const MODAL = ':is([role="dialog"], [role="alertdialog"]):not(.page, .menu)';
+new MutationObserver((changes) => {
+  const closed = changes.some((change) => [...change.removedNodes].some((node) => node instanceof Element && node.matches(MODAL)));
+  if (closed) document.documentElement.removeAttribute("data-tabbing");
+}).observe(document.body, { childList: true });
 // Every text field's undo, a run of typing at a time (textUndo.ts).
 installTextUndo();
 installScrollbars();
-installFind();
+installUserAt();
 // A press on a bar's empty room (the window's drag area, which the page never hears of) leaves the text field typed in, as
 // a press anywhere else does (the user's call, Dec 18: "I'm clicking out of text in header etc and it's not unfocusing").
 on("window:drag-pressed", () => {
@@ -172,8 +180,10 @@ createRoot(document.getElementById("root") ?? document.body).render(
     <LucideProvider strokeWidth={1.75}>
       <AppBoundary showWindow={showWindow}>
         <QueryClientProvider client={queryClient}>
-          {/* Tooltips have nothing to click: closed as soon as the pointer leaves, or one on a hover-only button lingers. */}
-          <Tooltip.Provider delayDuration={400} skipDelayDuration={200} disableHoverableContent>
+          {/* Tooltips have nothing to click: closed as soon as the pointer leaves, or one on a hover-only button lingers. Slow to
+              show; one shown, the next pointed at within 0.6 s shows at once (the user's call, Dec 22: "once shown when user moves
+              to other elements with tooltips, those readily appear"). */}
+          <Tooltip.Provider delayDuration={400} skipDelayDuration={600} disableHoverableContent>
             <ConfirmProvider>
               <ConnectGitHubProvider>
                 <Boot />

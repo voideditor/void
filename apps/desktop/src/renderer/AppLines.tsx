@@ -1,35 +1,32 @@
-import { ChevronRight, FoldVertical, LoaderCircle, MessagesSquare, Search, Sparkles, SquareTerminal, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, ChevronRight, LoaderCircle, MessagesSquare, Sparkles, type LucideIcon } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { useContext, useId, useState, type ReactNode } from "react";
 import { linkedChat } from "../shared/chatLinks";
-import { reportBody, reportedAs } from "../shared/reports";
+import { CUT, ENDED, reportBody, reportedAs, SAYS } from "../shared/reports";
 import { fieldsOf } from "../shared/messages";
 import { ChatButton, ChatOf, Markdown } from "./Markdown";
 import { MenuOn } from "./RightClickMenu";
 import { Caret } from "./ui/Caret";
 import { useAppState } from "./queries";
-import { agentLabel, CallIcon, commandPreview, inputOf, isRecord, menuOf, running, WorkLinks, type Part } from "./ToolCall";
+import { agentLabel, CallState, commandPreview, inputOf, isRecord, menuOf, running, WorkLinks, type Part } from "./ToolCall";
 
 export const chevron = <ChevronRight size={12} className="tool-call-chevron" />;
 
-/** A line that opens to what's under it: a checklist's steps, what a compacted chat was, an agent's report. */
-export function Fold({ className, icon: Icon, title, open = false, body, children }: { className: string; icon: LucideIcon; title: string; open?: boolean; body?: string; children: ReactNode }) {
+/**
+ * A line that opens to what's under it: a checklist's steps, what a compacted chat was, an agent's report. Its words first, no
+ * icon before them; `end`, how it ended, after them, its caret last.
+ */
+export function Fold({ className, title, end, open = false, body, children }: { className: string; title: string; end?: string | undefined; open?: boolean; body?: string; children: ReactNode }) {
   return (
     <Collapsible.Root className={className} defaultOpen={open}>
       <Collapsible.Trigger className="tool-call-head">
-        <Icon size={13} />
         <span className="tool-call-title">{title}</span>
+        {end && <span className="tool-call-end">{end}</span>}
         {chevron}
       </Collapsible.Trigger>
       <Collapsible.Content className={body}>{children}</Collapsible.Content>
     </Collapsible.Root>
   );
-}
-
-/** Commands and reviews have their own icons. Agent reports use sparkles. */
-function iconOf(line: string): LucideIcon {
-  if (line.startsWith("Background command")) return SquareTerminal;
-  return /^Review(?:ers| bots) finished$/.test(line) ? Search : Sparkles;
 }
 
 /** A report's name as shown: "Review bots" for an earlier version's "Reviewers" too (the user's call, Dec 17: never "Reviewer"). */
@@ -42,15 +39,14 @@ const shownName = (name: string) => (name === "Reviewers" ? "Review bots" : name
 export function AgentReport({ line, body }: { line: string; body: string }) {
   const { name, ended } = reportedAs(line);
   const address = /^- (?:Chat: .*?\]\(([^)\s]+)\)|Id: (\S+))$/m.exec(body);
-  const icon = iconOf(line);
-  if (address?.index === 0 && icon === Sparkles) {
-    const id = address[2] ?? linkedChat(address[1] ?? "");
-    if (id) return <AgentLine id={id} name={name} ended={ended} text={reportBody(body)} icon={icon} />;
-  }
   const command = /^Background command "(.+)" (.+)$/.exec(line);
-  const title = command?.[1] ? `${commandPreview(command[1])} ${command[2]}` : `${shownName(name)} ${ended}`.trim();
+  if (address?.index === 0 && !command && !REVIEWS.test(name)) {
+    const id = address[2] ?? linkedChat(address[1] ?? "");
+    if (id) return <AgentLine id={id} name={name} ended={ended} text={reportBody(body)} />;
+  }
+  const { title, end } = reportWords(line, name, ended);
   return (
-    <Fold className="agent-report" icon={icon} title={title} body="agent-report-body">
+    <Fold className="agent-report" title={title} end={end} body="agent-report-body">
       {command && <pre className="tool-call-output">{command[1]}</pre>}
       <Markdown text={body} />
     </Fold>
@@ -75,29 +71,67 @@ function AgentName({ id, name }: Pick<AgentLineProps, "id" | "name">) {
   // A chat here by its name as it is now (a tab's, its session's: never its place).
   if (local) return <ChatButton chat={id} cut>{local.title}</ChatButton>;
   const work = chat ? state?.work[chat]?.find((w) => w.kind === "agent" && w.id === id) : undefined;
-  if (work && links) return <button type="button" className="chat-link link label" onClick={() => links.open(id)}>{work.title}</button>;
+  if (work && links) {
+    return (
+      <button type="button" className="chat-link link cut" onClick={() => links.open(id)}>
+        <span className="label">{work.title}</span>
+        <ArrowUpRight size={12} className="away" aria-hidden />
+      </button>
+    );
+  }
   return <bdi className="label">{agentLabel(name)}</bdi>;
 }
 
-function delivery(part: Part | undefined, ended: string) {
-  if (!part) return { busy: false, failed: false, action: ended };
+/** The review bots' report's name, an earlier version's too. */
+const REVIEWS = /^Review(?:ers| bots)$/;
+
+/**
+ * How an agent's turn ended other than by finishing, at its line's end, a word or two (the user's calls, Dec 22: a line starts
+ * with what happened, "Received a message from Agent 1"; how it ended at the row's end: "failed", "stopped").
+ */
+const ENDS: Partial<Record<string, string>> = {
+  [ENDED.failed]: "failed", [ENDED.waiting]: "waiting on you", [ENDED.working]: "working",
+  [CUT.user]: "stopped", [CUT.archived]: "archived", [CUT.deleted]: "deleted", [CUT.quit]: "cut off",
+};
+
+/**
+ * A report with no chat to link, what happened first (the user's call, Dec 22: "dont start with a link or number or icon;
+ * instead start with an action word"): a command's, "Ran npm test in the background", how it ended after it ("stopped", "exit
+ * code 1"); the review bots', "Received reviews from the review bots"; an agent's, "Received the result from Fix the tests" and
+ * how its turn ended.
+ */
+function reportWords(line: string, name: string, ended: string): { title: string; end?: string | undefined } {
+  const [, command, how = ""] = /^Background command "([\s\S]+)" (.+)$/.exec(line) ?? [];
+  if (command) {
+    const end = how.replace(/^finished(?: \(exit code 0\))?$/, "").replace(/^was /, "").replace(/^finished \((exit code \d+)\)$/, "$1").replace(/^failed \((exit code \d+)\)$/, "failed, $1");
+    return { title: `Ran ${commandPreview(command)} in the background`, end: end || undefined };
+  }
+  if (REVIEWS.test(name)) return { title: "Received reviews from the review bots" };
+  const did = ended === SAYS ? "Received a message from" : "Received the result from";
+  return { title: `${did} ${shownName(name).replace(/^Background agent /, "")}`, end: ENDS[ended] };
+}
+
+/** What happened, first: a message received ("says"), or the result of an agent's turn; sent, as it went. */
+function delivery(part: Part | undefined, ended: string): { busy: boolean; failed: boolean; action: string; end?: string | undefined } {
+  if (!part) return { busy: false, failed: false, action: ended === SAYS ? "Received a message from" : "Received the result from", end: ENDS[ended] };
   if (running(part)) return { busy: true, failed: false, action: "Messaging" };
   const failed = part.state !== "output-available";
   return { busy: false, failed, action: failed ? "Couldn’t message" : "Messaged" };
 }
 
-/** One disclosure in both directions. The name alone opens the other chat or its Background card. */
-export function AgentLine({ id, name, text, ended = "says", open = false, part, icon = Sparkles }: AgentLineProps) {
+/** One disclosure in both directions: what happened, then who. The name alone opens the other chat or its Background card. */
+export function AgentLine({ id, name, text, ended = SAYS, open = false, part, icon = Sparkles }: AgentLineProps) {
   const [expanded, setExpanded] = useState(open);
   const label = useId();
-  const { busy, failed, action } = delivery(part, ended);
+  const { busy, failed, action, end } = delivery(part, ended);
   const toggle = text ? <button type="button" className="chat-message-toggle label" aria-labelledby={label} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{action}</button> : <span>{action}</span>;
   const link = <AgentName id={id} name={name} />;
   const row = (
     <div className={part ? "tool-call agent-message" : "agent-report"}>
       <div className="tool-call-head chat-message-head">
-        <CallIcon icon={icon} failed={failed} busy={busy && icon !== Sparkles} />
-        <span className="tool-call-title chat-message-route" id={label}>{part ? <>{toggle} {link}</> : <>{link} {toggle}</>}</span>
+        <span className="tool-call-title chat-message-route" id={label}>{toggle} {link}</span>
+        <CallState failed={failed} busy={busy && icon !== Sparkles} />
+        {end && <span className="tool-call-end">{end}</span>}
         {text && <Caret open={expanded} />}
       </div>
       {expanded && text && <div className="chat-message-details agent-message-body"><Markdown text={text} /></div>}
@@ -137,7 +171,7 @@ export function TerminalRan({ text }: { text: string }) {
   const command = /^Ran (.+) in the terminal/.exec(line)?.[1];
   const title = line.replace(/ \(exit code 0\)$/, "");
   return (
-    <Fold className="terminal-ran" icon={SquareTerminal} title={command ? title.replace(command, () => commandPreview(command)) : title} body="terminal-ran-body">
+    <Fold className="terminal-ran" title={command ? title.replace(command, () => commandPreview(command)) : title} body="terminal-ran-body">
       {command && <pre className="tool-call-output">{command}</pre>}
       <Markdown text={rest.join("\n").trim()} />
     </Fold>
@@ -151,14 +185,14 @@ export function Compacted({ data, compacting = false }: { data?: unknown; compac
     return (
       <div className={compacting ? "compacted" : "tool-call compacted"}>
         <div className="tool-call-head">
-          {compacting ? <LoaderCircle size={13} className="spin" /> : <FoldVertical size={13} />}
           <span className="tool-call-title">{compacting ? "Compacting" : "Compacted"}</span>
+          {compacting && <LoaderCircle size={13} className="spin" />}
         </div>
       </div>
     );
   }
   return (
-    <Fold className="tool-call compacted" icon={FoldVertical} title="Compacted" body="compacted-summary">
+    <Fold className="tool-call compacted" title="Compacted" body="compacted-summary">
       <Markdown text={summary} />
     </Fold>
   );

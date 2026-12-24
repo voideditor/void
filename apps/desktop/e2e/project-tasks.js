@@ -224,6 +224,10 @@ const launch = async () => {
     "again: the rest of mine (Done, Canceled and Todo too), none archived, and no See more",
     all.slice(18),
   );
+  // Clicked, See more keeps its hover and the rows around it take no pointer till the pointer moves (holdHover; the user's
+  // call, Dec 23: "when u clcik see more in places, it shoud carry the hover over to the see less so its clear"): moved
+  // away, as a person's is, before a row's pointed at.
+  await page.mouse.move(700, 400);
 
   // The sidebar menu starts with View on board, then its board row's: Mark as unread, Rename, Group, Archive and Delete.
   // On the board, no Priority or Status (the user's call, Dec 21), nor a Status button on its row.
@@ -258,6 +262,19 @@ const launch = async () => {
       side: [...document.querySelectorAll(".project-tasks .row")].find((r) => r.querySelector(".label")?.textContent === t)?.querySelector(".activity-dot")?.dataset.activity ?? null,
       board: document.querySelector(`.kanban .task-row[data-title="${t}"] .activity-dot`)?.dataset.activity ?? null,
     }), title);
+  // Its board row's dot each frame meanwhile (docs/design.md, State icon): its opacity, and what its place draws fading out
+  // (data-icon-was, its ::before's opacity).
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.evaluate(() => {
+    const frames = (window.__dotFrames = []);
+    const tick = () => {
+      const slot = document.querySelector('.kanban .task-row[data-title="Started one"] .task-state');
+      const dot = slot?.querySelector(".activity-dot");
+      frames.push({ dot: dot ? Number(getComputedStyle(dot).opacity) : null, was: slot?.dataset.iconWas ?? null, ghost: slot ? Number(getComputedStyle(slot, "::before").opacity) : null });
+      if (frames.length < 1200 && !window.__dotDone) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
   await sideMenu("Started one");
   await page.locator(".menu .menu-item", { hasText: "Mark as unread" }).click();
   const unread = await until(async () => {
@@ -271,6 +288,14 @@ const launch = async () => {
     return got.side === null && got.board === null ? got : null;
   }, 3000);
   check(!!unread && again.labels[1] === "Mark as read" && !!read, "Mark as unread: its blue dot in the sidebar and on its board; its menu then Mark as read, which takes it off", { unread, again: again.labels, read: read ?? (await dots("Started one")) });
+  // Faint its first frame, then more; gone, still drawn fading out (its place's ::before), then let go: never a pop either way.
+  await sleep(500);
+  const dotFrames = await page.evaluate(() => ((window.__dotDone = true), window.__dotFrames));
+  const lit = dotFrames.filter((f) => f.dot !== null);
+  const unlit = dotFrames.slice(dotFrames.findLastIndex((f) => f.dot !== null) + 1);
+  const fadedIn = lit.length > 0 && lit[0].dot < 0.5 && lit.some((f) => f.dot > 0.05 && f.dot < 0.95);
+  const fadedOut = unlit[0]?.was === "new" && unlit[0].ghost > 0.5 && unlit.some((f) => f.was === "new" && f.ghost > 0.05 && f.ghost < 0.95);
+  check(fadedIn && fadedOut && unlit.at(-1)?.was === null, "its dot fades in as it's marked unread and out as it's read, never popping; its place let go once faded", { first: lit[0], unlit: unlit.slice(0, 3), last: unlit.at(-1), frames: dotFrames.length });
 
   // ---- A Repeats row too (the user's call, Dec 20: "repeats should be able to have a status (read/unread, orange) which
   // showsup in middle as a dot if present overlayed over status symbol"): Mark as unread in its board menu, its blue dot over
@@ -358,7 +383,8 @@ const launch = async () => {
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban").waitFor();
   // The board shows ten of mine at first too, then fifty more each See more: pressed till the row's drawn, waiting each time
-  // for the rows it adds.
+  // for the rows it adds, then the pointer moved off it, as the sidebar's (holdHover: the rows around it take no pointer till
+  // then).
   const rowOnBoard = async (title) => {
     const row = page.locator(`.kanban .task-row[data-title="${title}"]`);
     const rows = '.kanban-group[data-group="sessions"] .task-row';
@@ -367,6 +393,7 @@ const launch = async () => {
       const drawn = await page.locator(rows).count();
       await more.click();
       await page.waitForFunction(([selector, n]) => document.querySelectorAll(selector).length > n, [rows, drawn]);
+      await page.mouse.move(2, 400);
     }
     return row;
   };
@@ -544,13 +571,13 @@ const launch = async () => {
     await window.api.reply(chat);
   }, id);
   const running = page.locator(':is(.project-tasks, .kanban) .activity-dot[data-activity="running"]');
-  // Both of a dot's animations (its hue's flow, its glow) from the timeline's origin, every dot on the same frame.
+  // A dot's breathing from the timeline's origin, every dot on the same frame.
   const synced = () => until(() => running.evaluateAll((dots) => {
     if (dots.length !== 4) return false;
-    const frame = getComputedStyle(dots[0]).backgroundPosition;
+    const frame = getComputedStyle(dots[0]).opacity;
     return dots.every((dot) => {
-      const own = dot.getAnimations().filter((a) => a.animationName === "running-flow" || a.animationName === "running-glow");
-      return own.length === 2 && own.every((a) => a.startTime === 0) && getComputedStyle(dot).backgroundPosition === frame;
+      const own = dot.getAnimations().filter((a) => a.animationName === "running-pulse");
+      return own.length === 1 && own.every((a) => a.startTime === 0) && getComputedStyle(dot).opacity === frame;
     });
   }));
   await run(one);
@@ -558,7 +585,7 @@ const launch = async () => {
   await project().locator(":scope > .row .row-main").click();
   await page.locator(".kanban").waitFor();
   await run(two);
-  check(firstRunning && await synced(), "board and sidebar Beacons show the same frame even when sessions start at different times");
+  check(firstRunning && await synced(), "board and sidebar at-work dots breathe on the same frame even when sessions start at different times");
   await page.emulateMedia({ reducedMotion: "reduce" });
   const still = await until(() => running.evaluateAll((dots) => dots.length === 4 && dots.every((dot) => !dot.getAnimations().length)));
   check(still, "reduced motion keeps all running dots still");

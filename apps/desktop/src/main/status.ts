@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { realpath, rm, stat } from "node:fs/promises";
+import { constants } from "node:fs";
+import { lstat, realpath, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { ChangesScope, CommitSummary, PullRequestSummary, Worktree, WorktreeStatus } from "../shared/types";
@@ -81,7 +82,10 @@ export async function projectStatus(project: StoredProject, shown: Worktree[], f
   const current = new Map(listed.map((w) => [w.path, w]));
   const worktrees = shown.map((w) => {
     const latest = current.get(w.path);
-    return latest && latest.branch !== w.branch ? { ...w, branch: latest.branch } : w;
+    if (!latest || latest.branch === w.branch) return w;
+    // Switched since `shown` was read (a task going on past its merge, taskLife.ts): the branch it was on is still its own.
+    const left = w.branch && w.branch !== defaultBranch ? [w.branch] : [];
+    return { ...w, branch: latest.branch, past: [...(w.past ?? []), ...left] };
   });
   // A review's worktree's branch, at the commit it reviews, or a background agent's own, off a chat's: not another branch that
   // has a task's commits.
@@ -157,12 +161,22 @@ async function linesSince(dir: string, since: string, loose: Promise<number>): P
   return { added: added + (await loose), removed };
 }
 
+/**
+ * An untracked file opened for its lines as it is: never through a link (an untracked one can lead anywhere: onto another
+ * computer, which Windows sends the user's login to and a Mac mounts), nor waited on (a pipe). Windows has no O_NOFOLLOW:
+ * there, a link is looked at first, and passed over.
+ */
+const AS_IT_IS = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
+const WINDOWS = process.platform === "win32";
+
 async function untrackedLines(dir: string): Promise<number> {
   let added = 0;
   let budget = 8 * 1024 * 1024;
   for (const file of await untracked(dir, statusGit)) {
     if (budget <= 0) break;
-    const text = (await readStart(path.join(dir, file), Math.min(budget, 1024 * 1024)).catch(() => Buffer.alloc(0))).toString("latin1");
+    const full = path.join(dir, file);
+    if (WINDOWS && (await lstat(full).catch(() => null))?.isSymbolicLink() !== false) continue;
+    const text = (await readStart(full, Math.min(budget, 1024 * 1024), AS_IT_IS).catch(() => Buffer.alloc(0))).toString("latin1");
     budget -= text.length;
     if (text && !text.includes("\0")) added += text.split("\n").length - (text.endsWith("\n") ? 1 : 0);
   }

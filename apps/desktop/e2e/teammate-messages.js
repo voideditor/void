@@ -195,7 +195,8 @@ async function declined(page, request) {
   await item.getByRole("status").filter({ hasText: "Declined" }).waitFor();
   assert.equal(await item.locator('.message-sender[aria-label="Priya Shah"]').innerText(), "PS");
   assert.equal(await item.locator('.activity-dot[data-activity="asking"]').count(), 0);
-  assert.equal(await item.getByRole("button", { name: /^(Accept|Decline|Revoke|Edit|Delete)$/ }).count(), 0);
+  // (Reset to here: a sent message's, where its Edit was.)
+  assert.equal(await item.getByRole("button", { name: /^(Accept|Decline|Revoke|Edit|Reset to here|Delete)$/ }).count(), 0);
   return item;
 }
 
@@ -219,19 +220,29 @@ async function linkedChat(item, title) {
   return link;
 }
 
+// Its words in a box under its line, as what any line opens to is, never along a rule (the user's call, Dec 22: "for dropdown
+// subitems never use quote lines |"): the box as tall as its words and its own room, nothing more.
 async function checkPermissionBody(item) {
   assert.equal(await item.getByRole("button", { name: "Copy", exact: true }).count(), 0);
-  const details = await item.locator(".chat-message-details").boundingBox();
-  const body = await item.locator(".chat-message-body").boundingBox();
-  assert.equal(details.height, body.height, "no blank line or copy row below the request text");
+  const extra = await item.locator(".chat-message-details").evaluate((box) => {
+    const style = getComputedStyle(box);
+    const room = ["paddingTop", "paddingBottom", "borderTopWidth", "borderBottomWidth"].reduce((sum, side) => sum + parseFloat(style[side]), 0);
+    return box.getBoundingClientRect().height - box.querySelector(".chat-message-body").getBoundingClientRect().height - room;
+  });
+  assert.ok(Math.abs(extra) < 1, "no blank line or copy row below the request text");
 }
 
+// Its line: the agent's initials, then its words, the caret last; no arrow before them, as no line has an icon before its words
+// (the user's call, Dec 22: "Remove the icon to the left of Edited... etc those colapsible lines").
 async function checkAgentAvatar(item) {
-  const head = item.locator(".chat-message-head");
-  const arrow = await head.locator(":scope > svg").first().boundingBox();
-  const avatar = await head.locator(".message-sender").boundingBox();
-  const label = await head.locator(".chat-message-route").boundingBox();
-  assert.ok(arrow.x + arrow.width <= avatar.x && avatar.x + avatar.width <= label.x, "agent avatar between arrow and name");
+  const line = await item.locator(".chat-message-head").evaluate((head) => {
+    const [avatar, words] = [".message-sender", ".chat-message-route"].map((part) => head.querySelector(`:scope > ${part}`)?.getBoundingClientRect());
+    return {
+      order: [...head.children].map((el) => (el.matches(".message-sender") ? "avatar" : el.matches(".chat-message-route") ? "words" : el.matches(".caret") ? "caret" : el.localName)),
+      apart: !!avatar && !!words && avatar.right <= words.left,
+    };
+  });
+  assert.deepEqual(line, { order: ["avatar", "words", "caret"], apart: true }, "agent avatar first, then its name, the caret last: no icon before them");
 }
 
 async function checkReceipt(outgoing, status) {
@@ -275,16 +286,29 @@ async function caller(cloud, page, who) {
       assert.equal(await ask.locator(".chat-message-route").textContent(), "Send a message to Sam Rivera’s agent Review totals");
       assert.equal(await ask.locator(".chat-message-toggle").getAttribute("aria-expanded"), "true");
       assert.equal(await ask.locator(".chat-message-body:visible").innerText(), message);
-      // Its status, then Approve and Reject on the line under it: at the row's left, as every ask's buttons are, the main one first.
-      const actions = await ask.locator(".chat-request-actions > *").evaluateAll((els) => els.map((el) => {
-        const box = el.getBoundingClientRect();
-        return { text: el.textContent.trim(), left: box.left, top: box.top, bottom: box.bottom };
-      }));
-      const [status, approve, reject] = actions;
-      assert.deepEqual(actions.map((a) => a.text), ["Message permission", "Approve", "Reject"]);
-      assert.ok(approve.top >= status.bottom && approve.top === reject.top && Math.abs(approve.left - status.left) < 1 && approve.left < reject.left, "status, then Approve and Reject under it, at the row's left");
+      // In the one box for what waits on the user, as every ask is (docs/design.md, Asks): over it, on nothing, the orange dot and
+      // Message permission; in its last row, at its right, Reject then Approve, the main one last, filled (the user's calls, Dec 22:
+      // "needs an answer should not be part of that box but floating above it freely", "the <n of N> should go in last row,
+      // skip/select on right in that row").
+      const shown = await ask.evaluate((el) => {
+        const box = el.querySelector(".asks-box").getBoundingClientRect();
+        const head = el.querySelector(".asks-head");
+        const over = head?.getBoundingClientRect();
+        const buttons = [...el.querySelectorAll(".asks-foot button")];
+        const [first, last] = [buttons[0], buttons.at(-1)].map((b) => b?.getBoundingClientRect());
+        return {
+          head: head?.textContent,
+          dot: !!head?.querySelector('.activity-dot[data-activity="asking"]'),
+          over: !!over && over.bottom <= box.top && Math.abs(over.left - box.left) < 1,
+          buttons: buttons.map((b) => b.textContent + (b.classList.contains("primary") ? " (filled)" : "")),
+          atRight: !!first && !!last && first.right <= last.left && last.left - first.right < 8 && box.right - last.right < 20,
+        };
+      });
+      assert.deepEqual(shown, { head: "Message permission", dot: true, over: true, buttons: ["Reject", "Approve (filled)"], atRight: true }, JSON.stringify(shown));
       assert.equal(await outgoingRows.count(), next + 1, "one approval card, no extra Waiting for you call");
-      assert.equal(await thread.locator('.asks:visible, [role="radio"]:visible').count(), 0);
+      // Alone in the box: no "‹ 1 of 3 ›", no options to pick.
+      assert.equal(await thread.locator(".asks:visible").count(), 1);
+      assert.equal(await thread.locator('.asks:visible .asks-place, [role="radio"]:visible').count(), 0);
       assert.equal(await thread.getByRole("button", { name: "Submit", exact: true }).count(), 0);
       assert.equal(attempts(), sent, "nothing sent before approval");
       await beforeAnswer?.(link, ask);
@@ -331,7 +355,8 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   assert.deepEqual(await preferences(host), ["ask", "immediate"], "both settings persist after restart");
   await host.evaluate(() => window.api.setTeammateMessages("ask"));
   const call = await caller(cloud, viewer, sender);
-  assert.deepEqual(await preferences(viewer), ["ask", "ask"]);
+  assert.deepEqual(await preferences(viewer), ["immediate", "ask"]);
+  await viewer.evaluate(() => window.api.setTeammateMessages("ask", "outgoing"));
   const destination = { id: agent, title: "Review totals" };
   const before = db.chat_inbox.length;
   const canceled = await call("Do not send this.", "Reject", async (link, ask) => {
@@ -841,12 +866,10 @@ async function exercise(cloud) {
     if (shot) await capture(host, shot);
     await host.getByRole("option", { name: next, exact: true }).click();
   };
-  await checkSettings("Ask", "Ask");
-  await choose(outgoingLabel, "Allow", "choices");
   await checkSettings("Allow", "Ask");
+  await choose(outgoingLabel, "Ask", "choices");
+  await checkSettings("Ask", "Ask");
   await choose(incomingLabel, "Allow");
-  await checkSettings("Allow", "Allow");
-  await choose(outgoingLabel, "Ask");
   await checkSettings("Ask", "Allow");
   await host.mouse.move(0, 0);
   await capture(host, "setting");
@@ -911,7 +934,7 @@ async function exercise(cloud) {
   try {
     const profile = cloud.db.profiles.find((p) => p.id === sender);
     assert.equal(profile.teammate_messages, "ask", "New teammates start on Ask for incoming messages");
-    assert.equal(profile.outgoing_agent_messages, "ask", "New teammates start on Ask for outgoing AI messages");
+    assert.equal(profile.outgoing_agent_messages, "immediate", "New teammates start on Allow for outgoing AI messages");
     await exercise(cloud);
   } catch (error) {
     for (const app of apps.values()) console.error((await app.windows()[0]?.locator("body").innerText().catch(() => ""))?.slice(0, 1000));

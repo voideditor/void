@@ -61,6 +61,12 @@ fs.writeFileSync(path.join(FEATURE, ".github/workflows/release.yaml"), "on: push
 fs.writeFileSync(path.join(FEATURE, ".gitlab-ci.yml"), "test:\n  script: echo\n");
 git(FEATURE, "add", ".");
 git(FEATURE, "commit", "-qm", "ci");
+// A link a cloned repository could have, to workflows outside the worktree: the CI tab never reads through it (one into
+// /net/<host> would be mounted), so its list below has none of Gitea's. Git ignores it, so it's no change of the worktree's.
+fs.mkdirSync(path.join(WORK, "away", "workflows"), { recursive: true });
+fs.writeFileSync(path.join(WORK, "away", "workflows", "away.yml"), "name: Away\non: push\njobs: {}\n");
+fs.symlinkSync(path.join(WORK, "away"), path.join(FEATURE, ".gitea"));
+fs.appendFileSync(path.join(REPO, ".git", "info", "exclude"), ".gitea\n");
 fs.writeFileSync(path.join(FRESH, "notes.md"), "fresh work\n");
 git(FRESH, "add", ".");
 git(FRESH, "commit", "-qm", "fresh work");
@@ -294,11 +300,10 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
     "the sidebar's and the Kanban's rows have no pull requests button: a branch's are in its Changes tab",
   );
   /**
-   * Changes' picker of what shows, opened (Changes opened first, if it isn't: a branch with changes opens with them beside it,
-   * else its column's shown and Changes opened in it): its Pull requests, each one under that heading till the menu's end.
+   * Changes' picker of what shows, opened (Changes opened first, if it isn't: its column's shown and Changes opened in it): its
+   * Pull requests, each one under that heading till the menu's end.
    */
   const pastPrs = async () => {
-    await sleep(300);
     if ((await page.locator(".side .review").count()) === 0) {
       if ((await page.locator(".side-tabs").count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
       await page.locator(".side-tabs .side-tab", { hasText: "New tab" }).first().locator(".side-tab-main").click();
@@ -318,7 +323,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
     .waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Port from env" && !document.querySelector(".new-chat"), null, { timeout: 5000 })
     .then(() => true, () => false);
   check(featureShown, "the task's row on the Kanban opens its chat");
-  // Its column stays hidden: its branch's changes are committed, none since its latest commit (pastPrs opens Changes).
+  // Its column hidden, as every chat's starts: pastPrs opens Changes.
   await pastPrs();
   await until(async () => (await pastRows.count()) > 0);
   const prRows = await pastRows.evaluateAll((els) =>
@@ -576,7 +581,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
         { text: "release.yaml GitHub Actions · .github/workflows/release.yaml", href: "https://github.com/acme/demo/actions/workflows/release.yaml" },
         { text: ".gitlab-ci.yml GitLab CI · .gitlab-ci.yml", href: null },
       ]),
-    "it lists each CI file: a workflow by its name (or its file's), with a link to all its runs (not only this branch's); GitLab's has none, the repository being on GitHub",
+    "it lists each CI file: a workflow by its name (or its file's), with a link to all its runs (not only this branch's); GitLab's has none, the repository being on GitHub; none read through a link (.gitea)",
     ci,
   );
   const ciPlace = await page.evaluate(() => {

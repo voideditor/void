@@ -113,10 +113,10 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; projects:
         </RightClickMenu>
       </DndContext>
       <div className="sidebar-bottom">
+        <UpdateRow />
         {teammateRequests.length > 0 && (
-          <Row icon={<MessagesSquare size={14} />} label="Chat requests" end={<span className="count" role="status">{teammateRequests.length}</span>} onClick={actions.openChatRequests} />
+          <Row icon={<MessagesSquare size={14} />} label="Chat requests" end={<span className="row-end"><span className="count" role="status">{teammateRequests.length}</span></span>} onClick={actions.openChatRequests} />
         )}
-        <UpdateButton />
         <Row icon={<Settings size={14} />} label="Settings" onClick={actions.openSettings} onPointerEnter={() => void readSettings()} onFocus={() => void readSettings()} />
       </div>
     </nav>
@@ -228,9 +228,12 @@ function ProjectEntry(props: { board: AppState; project: Project; here: boolean;
 
 /**
  * A newer version, ready to put in at once: offered only once it's downloaded and (a Mac) prepared, so a click restarts
- * straight away, never waiting on a download (the user's call, Dec 22).
+ * straight away, never waiting on a download (the user's call, Dec 22). The first of the rows at the sidebar's bottom, a row
+ * of its own, "Download latest updates" and its round button at its right, all of it putting the update in (the user's call,
+ * Dec 22: "the download button outght to be above everything else that appears on bottom left ... it should be a box/row not
+ * a button Download latest updates and download button on right").
  */
-function UpdateButton() {
+function UpdateRow() {
   const update = useAppUpdate();
   const [updating, setUpdating] = useState(false);
   if (!update?.downloaded) return null;
@@ -242,8 +245,11 @@ function UpdateButton() {
   };
   return (
     <Tip label={label}>
-      <button type="button" className="update-button" aria-label={label} onClick={install}>
-        {updating ? <LoaderCircle size={12} className="spin" /> : <Download size={12} strokeWidth={2.5} />}
+      <button type="button" className="update-row" onClick={install}>
+        <span className="label">Download latest updates</span>
+        <span className="update-button" aria-hidden>
+          {updating ? <LoaderCircle size={12} className="spin" /> : <Download size={12} strokeWidth={2.5} />}
+        </span>
       </button>
     </Tip>
   );

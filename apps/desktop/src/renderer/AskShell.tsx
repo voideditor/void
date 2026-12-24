@@ -1,37 +1,35 @@
 import type { FormEvent, ReactNode } from "react";
+import { AskFoot, AskHead } from "./AskPager";
 
 interface ShellProps {
+  /** What it waits on the user for, over its box: Needs an answer, Permission, Key needed. */
+  what: string;
   about?: string | undefined;
   title: ReactNode;
-  count: string | null;
-  /** Enter in a field. For actions this sends only the typed reply. */
+  /** Enter in a field. */
   onSubmit?: () => void;
+  /** What answers it, in its last row: the main one last. */
   buttons?: ReactNode;
   children?: ReactNode;
 }
 
-/**
- * A step of an agent's asks (docs/design.md, Asks): what it's about, its question or line, what answers it; under it its
- * buttons at its left (its main one first), how far along at its right.
- */
-export function Shell({ about, title, count, onSubmit, buttons, children }: ShellProps) {
+/** A step: over its box what it waits for; in it, what it's about, its question or line, what answers it; then its last row. */
+export function Shell({ what, about, title, onSubmit, buttons, children }: ShellProps) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     onSubmit?.();
   };
   return (
-    <form className="asks-shown" onSubmit={submit}>
-      <div className="asks-body">
-        {about && <p className="asks-about">{about}</p>}
-        <p className="asks-title">{title}</p>
-        {children}
-      </div>
-      {(count || buttons) && (
-        <div className="asks-foot">
-          {buttons}
-          {count && <span className="asks-count">{count}</span>}
+    <form className="asks-shown" tabIndex={-1} onSubmit={submit}>
+      <AskHead what={what} />
+      <div className="asks-box">
+        <div className="asks-body">
+          {about && <p className="asks-about">{about}</p>}
+          <p className="asks-title">{title}</p>
+          {children}
         </div>
-      )}
+        <AskFoot>{buttons}</AskFoot>
+      </div>
     </form>
   );
 }

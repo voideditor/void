@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { createReadStream, existsSync } from "node:fs";
-import { mkdir, realpath, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, rm, stat, writeFile } from "node:fs/promises";
 import http from "node:http";
 import net from "node:net";
 import path from "node:path";
@@ -8,10 +8,12 @@ import { setTimeout as delay } from "node:timers/promises";
 import { previewLink } from "../shared/chatLinks";
 import type { Thread } from "../shared/types";
 import { projectEnv } from "./ai";
-import { closeTab, hasTab, navigate, openLoading, pageComing, tabUrl } from "./browser";
+import { closeTab, hasTab, openLoading, pageComing, showPage, tabUrl } from "./browser";
+import { TYPES } from "./browserFiles";
 import { dataFile, store } from "./data";
 import { redact } from "./envVars";
 import { emit, type Handlers } from "./ipc";
+import { inFolder, realIn } from "./agent/context";
 import { commandEnded } from "./agent/reports";
 import { commandTask, startTask, stopTaskById, type CommandEnded } from "./tasks";
 
@@ -31,6 +33,8 @@ export interface Preview {
   title: string;
   /** An HTML file, served as it is: the work's (with what's in its folder), or a page of its own (previews/<id>.html in the app's folder). */
   file?: string;
+  /** Its file's outside its chat's worktree, shown as the user allowed (agent/preview.ts): served alone, never what's beside it. */
+  alone?: boolean;
   /** Or a server's command, run with PORT set, and the page on it to open ("/settings"). */
   command?: string;
   path?: string;
@@ -38,7 +42,7 @@ export interface Preview {
 }
 
 /** What a preview shows, as its agent gives it. */
-export type PreviewSource = { html: string } | { file: string } | { command: string; path?: string | undefined };
+export type PreviewSource = { html: string } | { file: string; alone?: boolean } | { command: string; path?: string | undefined };
 
 export const PREVIEW_WAIT_S = 60;
 const POLL_MS = 250;
@@ -88,18 +92,10 @@ function listening(port: number): Promise<boolean> {
   return Promise.any([at("127.0.0.1"), at("::1")]).then(() => true, () => false);
 }
 
-/** Content types of what a page loads, by its extension; anything else as bytes. */
-const TYPES: Partial<Record<string, string>> = {
-  ".html": "text/html; charset=utf-8", ".htm": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
-  ".mjs": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".svg": "image/svg+xml",
-  ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".ico": "image/x-icon",
-  ".woff": "font/woff", ".woff2": "font/woff2", ".wasm": "application/wasm", ".mp4": "video/mp4", ".webm": "video/webm",
-};
-
 /**
  * The app's server for previews' pages, at /<a preview's id>/, started as the first is opened: only on IPv4's loopback, only
  * for requests to localhost (not a site's name pointed at it), and only a page of its own, or an HTML file of the work's and
- * what's in its folder (where links to them go), never what's outside it.
+ * what's in its folder (where links to them go), never what's outside it; a file outside the worktree, only itself.
  */
 let pages: Promise<number> | null = null;
 function pagesPort(): Promise<number> {
@@ -121,20 +117,31 @@ function pagesPort(): Promise<number> {
   return pages;
 }
 
-/** Whether `file` is in `folder`, as they are on disk (a link in it to elsewhere isn't). */
-async function within(folder: string, file: string): Promise<boolean> {
-  const [real, of] = await Promise.all([realpath(file).catch(() => null), realpath(folder).catch(() => null)]);
-  const relative = real && of ? path.relative(of, real) : "..";
-  return !relative.startsWith("..") && !path.isAbsolute(relative);
+/** Each preview's chat's worktree, looked up once (askedFile); null, its chat's gone. */
+const worktrees = new Map<string, Promise<string | null>>();
+function worktreeOf(preview: Preview): Promise<string | null> {
+  let known = worktrees.get(preview.id);
+  if (!known) {
+    known = store.info(preview.threadId).then((chat) => chat?.worktreePath ?? null, () => null);
+    worktrees.set(preview.id, known);
+  }
+  return known;
 }
 
-/** The file a request for a preview's page asks for, if it may have it: a page of its own, itself; the work's, what's in its folder. */
+/**
+ * The file a request for a preview's page asks for, if it may have it: a page of its own, or a file outside the worktree,
+ * itself; the work's, what's in its folder, so long as that's in its chat's worktree too (one saved before a file outside it
+ * was served alone, or led out of it by links, gives nothing).
+ */
 async function askedFile(preview: Preview | undefined, asked: string): Promise<string | null> {
   if (!preview?.file) return null;
   const folder = path.dirname(preview.file);
   const file = path.resolve(folder, decodeURIComponent(asked) || path.basename(preview.file));
-  const allowed = preview.file === ownPageFile(preview.id) ? file === preview.file : await within(folder, file);
-  return allowed ? file : null;
+  if (preview.alone === true || preview.file === ownPageFile(preview.id)) return file === preview.file ? file : null;
+  // As text first, so no path outside its folder is looked up on disk (on Windows, \\host\share\x would reach out to host).
+  if (!inFolder(folder, file)) return null;
+  const worktree = await worktreeOf(preview);
+  return worktree !== null && (await realIn(folder, file)) !== null && (await realIn(worktree, file)) !== null ? file : null;
 }
 
 async function servePage(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
@@ -285,9 +292,9 @@ export async function makePreview(threadId: string, title: string, source: Previ
 }
 
 /** What a preview shows, as it's saved: a page of its own as its file (`own`). */
-function shows(source: PreviewSource, own: string): Pick<Preview, "file" | "command" | "path"> {
+function shows(source: PreviewSource, own: string): Pick<Preview, "file" | "alone" | "command" | "path"> {
   if ("html" in source) return { file: own };
-  if ("file" in source) return { file: source.file };
+  if ("file" in source) return { file: source.file, ...(source.alone && { alone: true }) };
   return { command: source.command, ...(source.path && { path: pageOn(source.path) }) };
 }
 
@@ -304,10 +311,10 @@ const tabKey = (id: string, threadId: string) => `${id} ${threadId}`;
  */
 async function shown(threadId: string, id: string, url: string, waitMs: number): Promise<{ tab: string; loaded: boolean }> {
   const was = tabs.get(tabKey(id, threadId));
-  const tab = was && hasTab(was) ? was : openLoading(threadId);
+  const tab = was && hasTab(was) ? was : openLoading(threadId, "agent");
   tabs.set(tabKey(id, threadId), tab);
-  const loaded = await Promise.race([navigate(threadId, url, tab).then(() => true), delay(waitMs, false)]);
-  if (tab === was) emit("browser:opened", threadId, tab);
+  const loaded = await Promise.race([showPage(threadId, url, tab).then(() => true), delay(waitMs, false)]);
+  if (tab === was) emit("browser:opened", threadId, tab, "agent");
   return { tab, loaded };
 }
 
@@ -318,10 +325,10 @@ async function shown(threadId: string, id: string, url: string, waitMs: number):
 function front(preview: Preview, threadId: string): { tab: string; made: boolean } {
   const was = tabs.get(tabKey(preview.id, threadId));
   if (was && hasTab(was)) {
-    emit("browser:opened", threadId, was);
+    emit("browser:opened", threadId, was, "user");
     return { tab: was, made: false };
   }
-  const tab = openLoading(threadId);
+  const tab = openLoading(threadId, "user");
   tabs.set(tabKey(preview.id, threadId), tab);
   return { tab, made: true };
 }
@@ -343,7 +350,7 @@ export const previewHandlers = {
     const { tab, made } = front(preview, into);
     try {
       const url = await pageOf(preview, PREVIEW_WAIT_S * 1000, (coming) => pageComing(tab, coming));
-      if (made || siteOf(tabUrl(tab)) !== siteOf(url)) await navigate(into, url, tab);
+      if (made || siteOf(tabUrl(tab)) !== siteOf(url)) await showPage(into, url, tab);
       return { chat: into, url };
     } catch (err) {
       if (made) {

@@ -14,7 +14,9 @@ export type Going = Pick<AppState, "requests" | "teammateRequests" | "subagents"
 
 export function goingOf(state: AppState): Going {
   const reviewing = new Set(state.reviewRuns.filter((r) => r.review.state === "running").map((r) => r.task));
-  return { requests: state.requests, teammateRequests: state.teammateRequests, subagents: state.subagents, work: state.work, replying: new Set(state.replying), reviewing };
+  // A chat stopped is idle from the frame it's stopped, not once its agent's ended its turn (ThreadView).
+  const replying = new Set(state.replying.filter((id) => !state.stopping.includes(id)));
+  return { requests: state.requests, teammateRequests: state.teammateRequests, subagents: state.subagents, work: state.work, replying, reviewing };
 }
 
 /** A reply for you ended since it was last shown (one its agent owed the agent that asked it isn't: main/taskLife.ts finished). */

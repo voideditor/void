@@ -164,9 +164,9 @@ test("one activity line at the chat's end: Thinking, then the run's call by name
     await line.locator(".tool-group-head").click();
     await line.locator(".tool-call-head", { hasText: `Read c-${motion}.ts` }).waitFor();
 
-    // Prose follows: the run is its reply's, as Ran tools, still open; the line goes on below, Thinking.
+    // Prose follows: the run is its reply's, saying what it did, still open; the line goes on below, Thinking.
     await say(`Found it (${motion}). `);
-    const ran = log.locator(".messages-inner > .reply").last().locator(".tool-group", { hasText: "Ran tools" });
+    const ran = log.locator(".messages-inner > .reply").last().locator(".tool-group", { hasText: "Read 3 files" });
     await ran.waitFor();
     assert.equal(await ran.getAttribute("data-state"), "open");
     await lineSays("Thinking");

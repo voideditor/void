@@ -10,7 +10,7 @@
  * The menu's entry come to by the keys looks pointed at too. First here, so what's chosen, and a component's own states
  * (off, dragged), win over it.
  */
-.button:not(.primary, .danger):hover:not(:disabled, [aria-disabled="true"]),
+.button:not(.primary, .danger):is(:hover, [data-hover-held]):not(:disabled, [aria-disabled="true"]),
 .icon-button:hover,
 .option:hover,
 .pill:is(:hover, [data-state="open"]):not(:disabled),
@@ -18,19 +18,19 @@
 .facepile:is(:hover, [data-state="open"]),
 .tab:hover,
 .list-item:not(.task-row, .bot-row, .running-row, .kanban-more):is(:hover, :has([aria-haspopup][aria-expanded="true"])):not(:disabled),
-.list-item:is(.task-row, .bot-row, .running-row, .kanban-more):is(:hover, :focus-visible, [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
+.list-item:is(.task-row, .bot-row, .running-row, .kanban-more):is(:hover, :focus-visible, [data-hover-held], [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
 .menu-item[data-state="open"]:not([data-highlighted]),
 .menu-item[data-highlighted],
 .command [cmdk-item][data-selected="true"],
 .page-back:hover:not([aria-disabled="true"]),
 .sidebar-head:is(:hover, :has([aria-haspopup][aria-expanded="true"]))::before,
-.row:hover::before,
+.row:is(:hover, [data-hover-held])::before,
 .team-switcher[data-state="open"] .row::before,
 /* :where() keeps this weaker than .selected. */
 .row:where([data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
 .archived li:hover,
 .kanban-heading:hover::before,
-.kanban-group:has(> .new-bot:is(:hover, [aria-expanded="true"])) > .kanban-heading::before,
+.kanban-group:has(> .heading-add:is(:hover, [aria-expanded="true"])) > .kanban-heading::before,
 .send:hover:not(:disabled),
 .main-tab-item:hover,
 .side-tab:hover,
@@ -214,8 +214,21 @@
    over it, as Create PR's halves do: lighter on a dark fill, darker on a light one, so it shows on any. */
 .button:is(.primary, .danger):hover:not(:disabled, [aria-disabled="true"]),
 .split-button > .button[data-state="open"],
-.update-button:hover:not(:disabled) {
+.update-row:hover > .update-button {
   background-image: linear-gradient(color-mix(in srgb, currentColor 12%, transparent) 0 0);
+}
+
+/*
+ * A See more's hover, carried past its click (holdHover): it looks pointed at ([data-hover-held], with each pointed-at look
+ * above), and the rows around it take no pointer, so none looks pointed at in its place, till the pointer moves.
+ */
+[data-hover-holding] {
+  pointer-events: none;
+}
+
+/* It still takes a click where it is: See less pressed at once, the pointer still (a trackpad's second tap). */
+[data-hover-holding] > [data-hover-held] {
+  pointer-events: auto;
 }
 
 /* Icon buttons: 28 square (small: 24), the icon in --muted; pointed at, --hover; pressed or its menu open, --selected. */
@@ -753,7 +766,7 @@
 }
 
 /*
- * The board's task and bot rows share a grid: its box (to pick it) and status, its title, then its history, its label's dot
+ * The board's task and bot rows share a grid: its box (to pick it) and status, its title, then its history, its group's note
  * (where a priority was), who (a face, or Just me: "the justme move to the who or justme") and time, each a button's width
  * even when empty. The time ends 12px from the right.
  */
@@ -775,8 +788,8 @@
 }
 
 /*
- * Its status (a bot's robot), 14, 5 further from the title than the usual 8 (the user's call, Dec 19: "the status hoverable
- * thing is too close to the text it should be further left").
+ * Its status (a bot's robot), 14, the usual 8 from the title (the user's call, Dec 22: "too much space between leftmost icon and
+ * name of session can u reduce?"; it was 13 from Dec 19, "the status hoverable thing is too close to the text").
  */
 .task-state {
   grid-column: state;
@@ -787,7 +800,6 @@
   justify-self: end;
   width: 14px;
   height: var(--control-sm);
-  margin-right: calc((var(--control-sm) - 14px) / 2);
 }
 
 .task-state > * {
@@ -874,18 +886,34 @@
   place-items: center;
 }
 
-/* A label's dot (labels.tsx LabelDot): its color's, --dot across; hollow, a ring in --faint (No label, in its menus). */
-.label-dot {
+/* No group: an outline. Otherwise a sticky note with its bottom right corner turned up. */
+.label-note {
+  display: grid;
   flex: none;
-  width: var(--dot);
-  height: var(--dot);
-  border-radius: var(--radius-full);
-  background: var(--label-color, var(--label-gray));
+  color: var(--faint);
 }
 
-.label-dot[data-hollow] {
-  box-shadow: inset 0 0 0 1.5px var(--faint);
-  background: none;
+/* Lucide's StickyNote folds at the top; match the filled notes below. */
+.label-note > svg {
+  transform: scaleY(-1);
+}
+
+.label-note[data-color] {
+  --crease: calc(100% * 2 / 3);
+  position: relative;
+  width: var(--label-size);
+  height: var(--label-size);
+  border-radius: calc(100% / 6);
+  background: var(--label-color, var(--label-gray));
+  clip-path: polygon(0 0, 100% 0, 100% var(--crease), var(--crease) 100%, 0 100%);
+}
+
+.label-note[data-color]::after {
+  content: "";
+  position: absolute;
+  inset: var(--crease) 0 0 var(--crease);
+  border-top-left-radius: 25%;
+  background: var(--label-fold);
 }
 
 [data-color="red"] { --label-color: var(--label-red); }
@@ -895,7 +923,7 @@
 [data-color="purple"] { --label-color: var(--label-purple); }
 [data-color="pink"] { --label-color: var(--label-pink); }
 
-/* Yours, a button: its dot; with none, a ring only while its row's pointed at. */
+/* Yours, a button: its note; with none, an outline only while its row's pointed at. */
 .row-button.task-label-button {
   display: grid;
   place-items: center;
@@ -914,23 +942,14 @@
   visibility: visible;
 }
 
-.task-label-dot {
+.task-label-note {
   display: grid;
   place-items: center;
   width: var(--control-sm);
   height: var(--control-sm);
 }
 
-/* The board's box's label (LabelPicker), where its expander was: its dot, gray till one's picked. */
-.icon-button.composer-label {
-  margin-left: 1px;
-}
-
-.icon-button.composer-label[data-state="open"] {
-  background: var(--hover);
-}
-
-/* Its list: a search (or a name to make), then No label and each label by its dot, a pencil at its right while it's pointed at. */
+/* Its list: a search (or a name to make), then No group and each group by its note, a pencil at its right while it's pointed at. */
 .label-menu {
   width: 240px;
 }
@@ -942,9 +961,9 @@
   scrollbar-gutter: auto;
 }
 
-/* In a menu, a group's dot as wide as an icon (14), so its name lines up with New group's beside its +. */
-.menu-item > .label-dot {
-  margin: 0 3px;
+/* Give the filled note the same space as the 14px outline and New group's +. */
+.menu-item > .label-note[data-color] {
+  margin-inline: calc((14px - var(--label-size)) / 2);
 }
 
 .label-item > .label {
@@ -1009,16 +1028,24 @@
 }
 
 .label-swatch {
+  --label-size: 18px;
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-full);
-  background: var(--label-color, var(--label-gray));
+  border-radius: var(--radius-xs);
+  background: transparent;
   color: var(--bg);
   cursor: pointer;
+}
+
+/* Keep the check on top of the note, the selection ring outside its clipped corner. */
+.label-swatch > * {
+  grid-area: 1 / 1;
+}
+
+.label-swatch > svg {
+  z-index: 1;
 }
 
 .label-swatch:hover,
@@ -1388,7 +1415,8 @@
   color: var(--muted);
 }
 
-/* A chat's New line (newMark.ts), a .divider.middle: New centered in --new, its lines fading out to both edges. */
+/* A chat's New line (newMark.ts), a .divider.middle: New centered in --new, its lines solid --new to both edges (the user's
+   call, Dec 22: "it should not taper out on sides"). */
 .divider.new {
   height: var(--leading-sm);
   color: var(--new);
@@ -1396,12 +1424,9 @@
   line-height: var(--leading-sm);
 }
 
-.divider.new::before {
-  background: linear-gradient(to right, transparent, var(--new));
-}
-
+.divider.new::before,
 .divider.new::after {
-  background: linear-gradient(to left, transparent, var(--new));
+  background: var(--new);
 }
 
 /* A number (or a word) after a tab's or a row's words. */
@@ -1416,18 +1441,14 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Links: words in --accent, underlined in --faint 3px under them; the line in their color when pointed at. A link that acts
-   in place is a button, without a button's box. */
+/* Links: words in --link, underlined in their color 3px under them, the same pointed at or not (the user's call, Dec 22: "links
+   show up link colored and with underline"). A link that acts in place is a button, without a button's box. What opens beside
+   the chat (a file, a site) keeps the arrow cursor; a chat, the hand (Markdown.css). */
 .link {
-  color: var(--accent);
+  color: var(--link);
   text-decoration: underline;
-  text-decoration-color: var(--faint);
   text-underline-offset: 3px;
   cursor: pointer;
-}
-
-.link:hover {
-  text-decoration-color: currentColor;
 }
 
 /* Lit (docs/design.md): what a link sends the user to (a link into Settings, SettingsModal), in the middle of the page, a

@@ -153,7 +153,7 @@ const litIn = (page, selector) =>
   await page.waitForSelector(".page.settings .connect-list");
   const tabs = await page.locator(".settings-nav-item").allTextContents();
   check(
-    JSON.stringify(tabs) === JSON.stringify(["Account", "Team", "New projects", "Providers", "Plugins", "Toggles", "Internal prompts", "Closed chats", "Archived worktrees", "About"]),
+    JSON.stringify(tabs) === JSON.stringify(["Account", "Team", "New projects", "Providers", "Toggles", "Internal prompts", "Closed chats", "Archived worktrees", "Plugins", "About"]),
     "The Settings sidebar lists only app sections. Project settings open separately.",
     tabs,
   );
@@ -442,19 +442,32 @@ const litIn = (page, selector) =>
     efforts,
   );
 
-  // 4. Stop mid-reply: the partial reply stays and is saved.
+  // 4. Stop mid-reply, its turn's one message just sent: Stop resets the chat to it (the user's calls, Dec 23), its words back in
+  // the box, no Undo reset ("if stop button resets it it shouldn't say undo reset").
   await send(page, "Stop me");
   await page.waitForFunction(() => [...document.querySelectorAll(".messages-inner > .reply")].at(-1)?.textContent.includes("Stop me"));
   await page.press(".composer textarea", "Escape"); // as the Stop button does
+  await settled(page);
+  check(!!(await until(async () => (await page.locator(".composer textarea:visible").inputValue()) === "Stop me")) && (await page.locator(".messages:not([hidden]) .reset-undo").count()) === 0,
+    "stop (Esc), the turn's one message: reset to it, its words back in the box, no Undo reset");
+  await page.fill(".composer textarea", "");
+  // A turn of two messages (sent together): Stop stops it, the partial reply kept, saved as far as it got.
+  await page.evaluate(async () => {
+    const [chat] = (await window.api.getState()).threads;
+    await Promise.all([window.api.sendSteer(chat.id, "Now this", []), window.api.sendSteer(chat.id, "Stop me", [])]);
+  });
+  await page.waitForFunction(() => [...document.querySelectorAll(".messages-inner > .reply")].at(-1)?.textContent.includes("Stop me"));
+  await page.press(".composer textarea", "Escape");
   await settled(page);
   // Its last save made before the page hears it's ended (ai.ts's run): there now, as far as it got.
   await until(() => threads()[0].messages.at(-1)?.role === "assistant");
   msgs = threads()[0].messages;
   const partial = msgs[msgs.length - 1];
   check(partial.role === "assistant" && partial.text.length > 0 && !partial.text.includes("| Provider"), `stop (Esc): partial reply saved (${partial.text.length} chars)`);
-  const shown = await page.$$eval(".messages-inner > .reply", (els) => els.at(-1)?.textContent ?? "");
-  check(shown.includes("Stop me") && !shown.includes("Provider"), "stop: partial reply shown");
-  check((await page.$$eval(".markdown strong", (els) => els.at(-1)?.textContent)) === "Claude Haiku 5.5", "chat model: replies come from it");
+  const shown = () => page.$$eval(".messages:not([hidden]) .messages-inner > .reply", (els) => els.at(-1)?.textContent ?? "");
+  await until(async () => (await shown()).includes("Stop me"));
+  check((await shown()).includes("Stop me") && !(await shown()).includes("Provider"), "stop: partial reply shown");
+  check((await page.$$eval(".messages:not([hidden]) .markdown strong", (els) => els.at(-1)?.textContent)) === "Claude Haiku 5.5", "chat model: replies come from it");
 
   // 5. A failed request: a popup says the reply failed, and why, with Retry; nothing of it in the chat.
   await send(page, "fail");
@@ -622,23 +635,24 @@ const litIn = (page, selector) =>
   );
   await page.evaluate((id) => window.api.setChatSettings(id, { autoApprove: false }), chatId);
 
-  // While a message is edited, what sending it would take away is dimmed: everything after it; Cancel, none.
-  const footerRow = page.locator(".messages-inner > .user-message", { hasText: "Also add a footer" });
+  // Reset to a sent message, in place of editing it (the user's call, Dec 23): it and all after it out of the chat, its words and
+  // its file back in the box; Undo reset brings them back, the box emptied.
+  const footerRow = page.locator(".messages:not([hidden]) .messages-inner > .user-message", { hasText: "Also add a footer" });
   await footerRow.hover();
   // The last reply's activity line gone (.reply-left: fading out a moment after it ends).
   await page.locator(".messages:not([hidden]) .reply-left").waitFor({ state: "detached" });
-  await footerRow.locator('button[aria-label="Edit"]').click();
-  await shot(app, "5-editing.png");
-  const dimmed = await page.evaluate(() => {
-    const kids = [...document.querySelector(".messages:not([hidden]) .messages-inner").children];
-    const at = kids.findIndex((el) => el.querySelector(".message.editing"));
-    return { at, self: getComputedStyle(kids[at]).opacity, before: kids.slice(0, at).map((el) => getComputedStyle(el).opacity), after: kids.slice(at + 1).map((el) => getComputedStyle(el).opacity) };
-  });
-  await page.keyboard.press("Escape");
-  const undimmed = await page.evaluate(() => [...document.querySelector(".messages:not([hidden]) .messages-inner").children].map((el) => getComputedStyle(el).opacity));
+  const rows = () => page.$$eval(".messages:not([hidden]) .messages-inner > :is(.user-message, .reply)", (els) => els.length);
+  const before = await rows();
+  await footerRow.locator('button[aria-label="Reset to here"]').click();
+  const box = page.locator(".composer textarea:visible");
+  const reset = await until(async () => (await box.inputValue()) === "Also add a footer" && (await footerRow.count()) === 0);
+  const fileBack = await page.locator(".composer-files .file-card", { hasText: "outline.txt" }).count();
+  await shot(app, "5-reset.png");
+  await page.locator(".messages:not([hidden]) .reset-undo button").click();
+  const undone = await until(async () => (await footerRow.count()) === 1 && (await box.inputValue()) === "" && (await rows()) === before);
   check(
-    dimmed.at > 0 && dimmed.self === "1" && dimmed.before.every((o) => o === "1") && dimmed.after.length > 0 && dimmed.after.every((o) => o === "0.5") && undimmed.every((o) => o === "1"),
-    `editing a message dims everything after it (what sending takes away), nothing before; Cancel undims (${JSON.stringify({ at: dimmed.at, after: dimmed.after.length })})`,
+    !!reset && fileBack === 1 && !!undone && (await page.locator(".composer-files .file-card").count()) === 0,
+    `reset to a sent message: it and all after it out, its words and file back in the box; Undo reset brings them back, the box emptied (${JSON.stringify({ reset, fileBack, undone })})`,
   );
 
   // The thread now overflows; a growing reply keeps the view at the end (the list's 24px
@@ -728,6 +742,8 @@ const litIn = (page, selector) =>
       .then(() => true, () => false);
   const working = await statusIs("working", 5000);
   await shot(app, "7-in-progress.png");
+  // Its dot faded in, if it came while the board was shown (docs/design.md, State icon: over 250ms).
+  await until(() => taskRow.evaluate((row) => [...row.querySelectorAll(".task-state .activity-dot")].every((dot) => getComputedStyle(dot).opacity === "1")), 2000);
   const marks = await taskRow.evaluate((row) => {
     const title = [...row.querySelector(".task-title").children];
     const dot = row.querySelector(".task-state .activity-dot");
@@ -737,7 +753,7 @@ const litIn = (page, selector) =>
       group: row.closest(".kanban-group").dataset.group,
       first: row.firstElementChild.className,
       dot: dot?.dataset.activity ?? null,
-      beacon: !!style && style.backgroundImage !== "none" && style.opacity === "1" && (reduced ? style.animationName === "none" : style.animationName.startsWith("running-flow")),
+      beacon: !!style && style.backgroundColor !== "rgba(0, 0, 0, 0)" && (reduced ? style.animationName === "none" : style.animationName === "running-pulse"),
       // Before its name: nothing (its state's in its own column).
       before: title.slice(0, title.findIndex((el) => el.matches(".label"))).length,
       spinners: row.querySelectorAll(".spin, .activity").length,

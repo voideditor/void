@@ -5,7 +5,7 @@
   gap: 8px;
 }
 
-/* The leading icon and caret stay in the middle of the line, open or closed. */
+/* Its words first, no icon before them; what's after them and the caret stay in the middle of the line, open or closed. */
 .tool-call-head,
 .tool-group-head,
 .chat-message-head {
@@ -23,30 +23,25 @@ button:is(.tool-call-head, .tool-group-head),
 .chat-message-head:has(.chat-message-toggle) {
   position: relative;
   isolation: isolate;
-  cursor: pointer;
 }
 
 /*
- * Pointed at, --hover behind it, out past its words and icon so they stay where they are, in their own color (the user's
- * rule: hover adds a background, never recolors). A +N the same.
+ * A tool's line is the app's, not text (the user's call, Dec 22: "dont want the normal plain toolcalls to appear as
+ * selectable text ... cursor default"): the arrow over it, never the hand nor the text cursor, and a drag picks out none of
+ * its words. Its right-click menu copies its input and output. What it opens to (a command's output, a report) is text.
  */
-button:is(.tool-call-head, .tool-group-head):not(:disabled):hover::before,
-.chat-message-head:has(.chat-message-toggle:hover)::before {
-  position: absolute;
-  z-index: -1;
-  inset: -1px -6px;
-  border-radius: var(--radius-sm);
-  background: var(--hover);
-  content: "";
+.tool-call-head,
+.tool-group-head {
+  cursor: default;
+  user-select: none;
 }
 
-.tool-images-more:hover {
-  background: var(--hover);
-}
-
+/*
+ * Pointed at, a line that opens stays as it is, no background nor a new color: it's a line of the reply, not a button (the
+ * user's call, Dec 22: "dont like them feeling like buttons ... just normal with no bg"). Its caret says it opens.
+ */
 :is(.tool-call-head, .tool-group-head):focus-visible > :is(.tool-call-title, .tool-group-title),
-.chat-message-toggle:focus-visible,
-.tool-images-more:focus-visible {
+.chat-message-toggle:focus-visible {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -59,21 +54,23 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled):hover::before,
   margin-block: -1.5px 1.5px;
 }
 
-/* Keep the pointer on a disclosure, but let its words be dragged to copy just part of a line. */
-.tool-call-title,
-.tool-group-title,
-.chat-message-route,
-.chat-message-route button {
+.tool-call-body,
+.tool-call-error {
+  cursor: auto;
   user-select: text;
 }
 
-.tool-call-head:not(button, .chat-message-head),
-.tool-lines,
-.tool-call-body,
-.tool-call-error,
-.todo-list {
-  cursor: auto;
-  user-select: text;
+/* Its caret close after what's before it (the user's call, Dec 22: "> often has way too much space to its left"): 6 between
+   shut, 5 open, counting the room the chevron has in its own box (4 of its 12 at its left; turned down, 3). */
+:is(.tool-call-head, .tool-group-head, .chat-message-head) > :is(.tool-call-chevron, .caret) {
+  margin-left: -5px;
+}
+
+/* How a line's turn ended, after its words ("failed", "stopped"), as they are. */
+.tool-call-end {
+  flex: none;
+  margin-block: -1.5px 1.5px;
+  white-space: nowrap;
 }
 
 .tool-call-warning {
@@ -81,8 +78,8 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled):hover::before,
 }
 
 /*
- * Its counts right after its line (8 on), its pictures at the right, each below the label if need be, outside the fold
- * button.
+ * Its pictures outside the fold button, on a row of their own under its line, at the left (the user's call, Dec 23: "where
+ * images appear on right of collapsible thing instead put them on row below to left"); what it opens to under them.
  */
 .with-aside,
 .tool-aside {
@@ -92,15 +89,23 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled):hover::before,
   column-gap: 8px;
 }
 
-.tool-aside {
-  margin-left: auto;
-  justify-content: flex-end;
+.with-aside {
+  row-gap: 4px;
 }
 
-/* Its counts on its words' baseline, a pixel up, as a task row's are on its title's (styles.css). */
+.tool-aside {
+  flex-basis: 100%;
+  justify-content: flex-start;
+}
+
+/*
+ * Its counts in its line, 8 after its words, before its caret; on its words' baseline, a pixel up, as a task row's are on
+ * its title's (styles.css).
+ */
 .tool-lines {
   position: relative;
   top: -1px;
+  margin-left: 1px;
 }
 
 .with-aside > :is(.tool-group-body, .tool-call-body) {
@@ -108,20 +113,18 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled):hover::before,
   min-width: 0;
 }
 
+/* All of them, as many rows as they take. */
 .tool-images {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
 }
 
-.tool-thumbnail,
-.tool-images-more {
+.tool-thumbnail {
   height: var(--control-sm);
   border-radius: var(--radius-sm);
   cursor: zoom-in;
-}
-
-.tool-thumbnail {
   width: var(--control-sm);
   overflow: hidden;
   border: 1px solid var(--border);
@@ -139,27 +142,48 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled):hover::before,
   object-fit: cover;
 }
 
-.tool-images-more {
-  min-width: var(--control-sm);
-  padding: 0 4px;
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-
-/* An opened run of calls, a line each along a thin rule. */
+/*
+ * An opened run of calls in a box, never along a rule (the user's calls, Dec 22: "for dropdown subitems never use quote lines |;
+ * ... put it in sublte rounded box 0.5px", "suble thin outlines around collapsible boxes"): a row each, 4 in from its edge, one
+ * that opens filled across as it's pointed at ("rows to collapsible boxes ... should have bg hover effect"); what it opens to,
+ * under it, in as far as its words.
+ */
 .tool-group-body {
   display: flex;
   flex-direction: column;
-  gap: 4px;
   max-height: min(360px, 50vh);
   overflow-y: auto;
-  margin: 6px 0 2px 6px;
-  padding-left: 13px;
-  border-left: 1px solid var(--border);
+  margin: 4px 0 2px;
+  padding: 4px;
+  border: var(--hairline) solid var(--edge);
+  border-radius: var(--radius-lg);
 }
 
-.tool-group-body > .tool-call {
+/*
+ * Its rows alike, whatever draws one (a call's line, an earlier plan's, a report's, a message's) and however deep its line is
+ * in it (the user's call, Dec 23: "check all rows behave similarly ... do it in general"): what a row opens to in as far as its
+ * words, 4 under that before the next; its line across the whole row, all of it a click, filled as it's pointed at.
+ */
+.tool-group-body > * {
   flex: none;
+  padding-inline: 8px;
+}
+
+.tool-group-body > :has(:is(.tool-call-head, .chat-message-head) ~ *) {
+  padding-bottom: 4px;
+}
+
+.tool-group-body :is(.tool-call-head, .chat-message-head) {
+  width: calc(100% + 16px);
+  max-width: none;
+  min-height: var(--control-md);
+  margin-inline: -8px;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+}
+
+.tool-group-body :is(button.tool-call-head, .chat-message-head:has(.chat-message-toggle)):hover {
+  background: var(--hover);
 }
 
 /* Keep the exit note with its output and scroll the whole result together. */
@@ -188,7 +212,7 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled):hover::before,
 
 .tool-call-body {
   margin-top: 6px;
-  border: 1px solid var(--border);
+  border: var(--hairline) solid var(--edge);
   border-radius: var(--radius-md);
   font-size: var(--text-sm);
 }
@@ -211,10 +235,6 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled):hover::before,
   overflow-wrap: anywhere;
   cursor: auto;
   user-select: text;
-}
-
-.tool-call-output + .tool-call-note {
-  border-top: 1px solid var(--border);
 }
 
 /* A background agent's report (check_background's): its words as a message's. */
@@ -251,7 +271,7 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled):hover::before,
   gap: 4px;
   margin: 6px 0 2px;
   padding: 8px 12px;
-  border: 1px solid var(--border);
+  border: var(--hairline) solid var(--edge);
   border-radius: var(--radius-md);
   list-style: none;
   font-size: var(--text-md);
@@ -284,6 +304,12 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled):hover::before,
   color: var(--muted);
 }
 
+/* A done step's check, cut out of its disc in the page's color (StepDoneIcon). */
+.step-done-check {
+  stroke: var(--bg);
+  stroke-width: 2.5px;
+}
+
 .todo-step.cancelled > span {
   text-decoration: line-through;
 }
@@ -302,8 +328,11 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled):hover::before,
 }
 
 /* The current plan scrolls with the chat, all of a long checklist shown up to most of the window's height (the user's call,
-   Dec 20: "a very tall max height"); past that, it scrolls within its own box. */
+   Dec 20: "a very tall max height"); past that, it scrolls within its own box. As wide as its steps need, --ask-width at most,
+   as the question box and the answered one are. */
 .chat-plan .todo-list {
+  width: fit-content;
+  max-width: min(var(--ask-width), 100%);
   max-height: 70vh;
   overflow-y: auto;
   padding-right: calc(12px - var(--scrollbar-size));
@@ -316,7 +345,7 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled):hover::before,
 .terminal-ran-body {
   margin: 6px 0 2px;
   padding: 8px 12px;
-  border: 1px solid var(--border);
+  border: var(--hairline) solid var(--edge);
   border-radius: var(--radius-md);
   font-size: var(--text-md);
 }

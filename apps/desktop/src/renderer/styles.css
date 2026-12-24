@@ -61,6 +61,20 @@
   background-color: var(--scrollbar-hover);
 }
 
+/*
+ * A chat's own scrollbar, up and down: a standard one, its thumb there all the while there's more of the chat than fits, never
+ * faded in and out with its scrolling (the user's calls, Dec 22: "dont do this its buggy as is just use standard scrollbar",
+ * "i meant for the vertical scrolling behavior up down; the tab scrolling shouldnt change"); darker pointed at or dragged.
+ */
+.messages::-webkit-scrollbar-thumb:vertical {
+  background-color: var(--scrollbar);
+}
+
+.messages::-webkit-scrollbar-thumb:vertical:hover,
+.messages::-webkit-scrollbar-thumb:vertical:active {
+  background-color: var(--scrollbar-hover);
+}
+
 html,
 body,
 #root {
@@ -796,17 +810,44 @@ svg {
 }
 
 /*
- * A newer version of the app, ready: a small round button over Settings' row, in the words' color, that puts it in. At the
- * right, centered on the rows' ⋯ (24 wide, 4 in from their end), in a row's height.
+ * A newer version of the app, ready (UpdateRow): the first of the rows at the sidebar's bottom, a row's height, in a hairline box
+ * with a row's corners; "Download latest updates" in the words' color where the rows' icons start, and a small round button in
+ * the words' color at its right, centered on the rows' ⋯ (24 wide, 4 in from their end). All of it puts the update in, --hover
+ * behind it as it's pointed at.
  */
+.update-row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: calc(var(--row-height, 34px) - 2px);
+  margin: 1px 0;
+  padding: 0 calc((32px - var(--control-sm)) / 2 + 0.5px) 0 calc(11px - var(--hairline));
+  border: var(--hairline) solid var(--edge);
+  border-radius: 7px;
+  color: var(--text);
+  text-align: left;
+}
+
+.update-row:hover {
+  background: var(--hover);
+}
+
+.update-row:focus-visible > .label {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.update-row > .label {
+  flex: 1;
+}
+
 .update-button {
   display: grid;
   flex: none;
   place-items: center;
-  align-self: flex-end;
   width: 22px;
   height: 22px;
-  margin: 6px calc((32px - var(--control-sm)) / 2 + 1px);
   border-radius: var(--radius-full);
   background: var(--text);
   color: var(--bg);
@@ -1073,18 +1114,28 @@ svg {
 }
 
 /*
- * A heading's +, that adds to its group (Bots'): a small icon button over its right end, always shown, as far in from its
- * background's end as from its top and bottom (34 tall: 5), so it's over its rows' ⋯. Beside the heading's own button, not
- * in it: the heading's background stays while it's pointed at, as a row's does (ui.css).
+ * A heading's +, that adds to its group (Bots' a review bot, Sessions' a session): a small icon button over its right end, as
+ * far in from its background's end as from its top and bottom (34 tall: 5), so it's over its rows' ⋯. Shown only while its
+ * heading's row is pointed at, as a row's ⋯ is (the user's call, Dec 22: "bots and sessions should only have + button visible
+ * on hover over that row on projectboard"), its menu's open, it has the focus (an onboarding closed from the keyboard hands it
+ * back, with no ring), or an onboarding's drawn back into it
+ * (data-landing); hidden by its opacity, so it's there to be tabbed to and clicked where it is. Beside the heading's own
+ * button, not in it: the heading's background stays while it's pointed at, as a row's does (ui.css).
  */
-.kanban-group:has(> .new-bot) {
+.kanban-group:has(> .heading-add) {
   position: relative;
 }
 
-.kanban-group > .new-bot {
+.kanban-group > .heading-add {
   position: absolute;
   top: calc((36px - var(--control-sm)) / 2);
   right: calc((34px - var(--control-sm)) / 2);
+  opacity: 0;
+}
+
+.kanban-group:has(> .kanban-heading:hover) > .heading-add,
+.kanban-group > .heading-add:is(:hover, :focus, [aria-expanded="true"], [data-landing]) {
+  opacity: 1;
 }
 
 /*
@@ -1123,76 +1174,117 @@ svg {
   background: var(--muted);
 }
 
+/*
+ * A row's dot uses --busy for a question, --unread for a new result and --running, breathing, while at work. One fading out
+ * as its state changes is drawn the same, as its place's ::before (IconIn).
+ */
+.activity-dot,
+.status-none,
+:is([data-icon-was="running"], [data-icon-was="asking"], [data-icon-was="new"], [data-icon-was="none"])::before {
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: var(--radius-full);
+}
+
+/*
+ * No status (ActivityDot's none), where its dot would be, never a blank: the at-work dot's gray, still, at 15% (the user's
+ * calls, Dec 22: "a gray version of the in-progress thing", then "a dimmer version"): fainter than that one at its faintest
+ * (25%: running-pulse), so the two never look alike, even in a still picture. In its color, not its opacity: one fading out
+ * as its state changes is its place's ::before (IconIn), whose opacity is the fade's.
+ */
+.status-none,
+[data-icon-was="none"]::before {
+  background: color-mix(in srgb, var(--running) 15%, transparent);
+}
+
 /* A row's at work, asking or new to you: its dot over its group's icon (StateIcon's `activity`), as small as a ring's dot. */
-/* Over a Todo or Backlog row's icon, in its ring (StateIcon's activity): 6 across. A run's own (RunView's), a row's 8. */
-.state-icon[data-state] > .activity-dot {
+/*
+ * Over a row's icon (RowState's: Repeats' arrows), 6 across. A run's own (RunView's), a row's 8: told apart by where it is,
+ * not [data-state], which a run's has too, as a tooltip's trigger (Tip).
+ */
+:is(.task-state, .row-mark) > .state-icon > .activity-dot,
+:is(.task-state, .row-mark) > .state-icon:is([data-icon-was="running"], [data-icon-was="asking"], [data-icon-was="new"])::before {
   width: 6px;
   height: 6px;
 }
 
-/* A row's dot uses --busy for a question, --unread for a new result and Beacon over --running while at work. */
-.activity-dot {
-  width: var(--dot);
-  height: var(--dot);
-  border-radius: var(--radius-full);
-}
-
-/*
- * No status (ActivityDot's none), where its dot would be, never a blank: the at-work dot's quiet twin, its silver lit at its
- * top left but still, no glow, at 30% (the user's calls, Dec 22: "a gray version of the in-progress thing", Faded of its
- * options, then "a dimmer version of Faded", from 45%; a --faint ring till then).
- */
-.status-none {
-  flex: none;
-  width: var(--dot);
-  height: var(--dot);
-  border-radius: var(--radius-full);
-  background:
-    radial-gradient(circle at 30% 25%, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0) 55%),
-    linear-gradient(134deg, var(--running-from), var(--running-to));
-  opacity: 0.3;
-}
-
-.activity-dot[data-activity="asking"] {
+.activity-dot[data-activity="asking"],
+[data-icon-was="asking"]::before {
   background: var(--dot-asking);
 }
 
-.activity-dot[data-activity="new"] {
+.activity-dot[data-activity="new"],
+[data-icon-was="new"]::before {
   background: var(--dot-new);
 }
 
 /*
- * At work: silver in a hue shift that flows through it, lit at its top left, a faint glow of its own breathing out (the
- * user's call, Dec 21: "lit+glow for the in-progress"). Still, with reduced motion.
+ * At work: a calm gray (--running), breathing slowly, all the way from full to faint and back every 3s, so it's plain it's
+ * alive (the user's call, Dec 22: "the pulse animation thing color looks too prominent should be less prominent color, and
+ * pulse should be slow ... and more visible"; it was silver flowing through a hue shift, lit, its glow breathing, Dec 21).
+ * Full from its first frame. Still, and full, with reduced motion.
  */
-.activity-dot[data-activity="running"] {
-  box-shadow: 0 0 2px 0.5px var(--running-glow);
-  background:
-    radial-gradient(circle at 30% 25%, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0) 55%) 0 0 / 100% 100%,
-    linear-gradient(134deg, var(--running-from), var(--running-to), var(--running-from), var(--running-to)) 0 0 / 300% 300%;
+.activity-dot[data-activity="running"],
+[data-icon-was="running"]::before {
+  background: var(--running);
 }
 
+/* The dot leaving (its place's ::before) only fades (IconIn, below): a pulse would take its opacity over. */
 @media (prefers-reduced-motion: no-preference) {
   .activity-dot[data-activity="running"] {
-    animation: running-flow 2.4s linear infinite, running-glow 2.4s ease-in-out infinite;
+    animation: running-pulse 3s ease-in-out infinite;
   }
 }
 
-@keyframes running-flow {
-  to {
-    background-position: 0 0, 100% 100%;
-  }
-}
-
-/* Never gone: faint from its first frame (it took a second to show, from none), fullest halfway. */
-@keyframes running-glow {
+@keyframes running-pulse {
   0%,
   100% {
-    box-shadow: 0 0 2px 0.5px var(--running-glow);
+    opacity: 1;
   }
 
   50% {
-    box-shadow: 0 0 4px 1px var(--running-glow);
+    opacity: 0.25;
+  }
+}
+
+/*
+ * A state's icon changing in its place (IconIn: a row's, the dot over Repeats' arrows, a tab's, a run's; docs/design.md,
+ * State icon): the new fading in over the old in --name-fade, in its one cell; the old drawn alone, as its place's ::before
+ * (data-icon-was: its look, with the one it was, above), so nothing reads it as what's there now. Both add up to one where
+ * they overlap (plus-lighter, as a name's crossfade: NameIn), never dimmer midway.
+ */
+[data-icon-was] {
+  isolation: isolate;
+}
+
+[data-icon-was] > *,
+[data-icon-was]::before {
+  grid-area: 1 / 1;
+  mix-blend-mode: plus-lighter;
+  transition: opacity var(--name-fade) ease-in-out;
+}
+
+/* Drawn alone only as a dot or the triangle: a spinner, Repeats' arrows or a run's check or cross leaving go at once. */
+:is([data-icon-was="running"], [data-icon-was="asking"], [data-icon-was="new"], [data-icon-was="none"], [data-icon-was="interrupted"])::before {
+  content: "";
+  opacity: 0;
+}
+
+@starting-style {
+  [data-icon-was] > * {
+    opacity: 0;
+  }
+
+  [data-icon-was]::before {
+    opacity: 1;
+  }
+}
+
+/* Less motion asked for as one's fading: it's done. */
+@media (prefers-reduced-motion: reduce) {
+  [data-icon-was] > *,
+  [data-icon-was]::before {
+    transition: none;
   }
 }
 
@@ -1252,6 +1344,14 @@ svg {
 
 svg.interrupted-icon {
   color: var(--warning);
+}
+
+/* Fading out as its chat goes on (IconIn): lucide's TriangleAlert, drawn alone as it is (14, its strokes 2 of 24), in its color. */
+[data-icon-was="interrupted"]::before {
+  width: 14px;
+  height: 14px;
+  background: var(--warning);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3'/%3E%3Cpath d='M12 9v4'/%3E%3Cpath d='M12 17h.01'/%3E%3C/svg%3E") center / 14px 14px no-repeat;
 }
 
 /*
@@ -1599,6 +1699,12 @@ svg.interrupted-icon {
   margin: 0 auto;
 }
 
+/* A chat's words --bar-past in from its input box's sides however wide it is, the box a little wider than all that's over it:
+   the box is as wide as this column's room, --bar-width at most. A run's page, with no box, places them the same. */
+.thread .messages-inner {
+  max-width: calc(min(var(--bar-width), 100%) - 2 * var(--bar-past));
+}
+
 /*
  * A chat's messages and replies styled, laid out and drawn only near where it's scrolled, as a
  * diff's chunks are: shown, switched to, or laid out again at a new width, a chat of 500 costs what's in view. Till one's
@@ -1652,10 +1758,11 @@ svg.interrupted-icon {
   border-radius: inherit;
 }
 
-/* A task's first message's name, typed with it: its first line, bold (no bigger), as the task box had it atop the words. */
+/* A task's first message's name, typed with it: its first line, on a line of its own, never bold (the user's call, Dec 22: "user
+   messages should never have bold in them"). */
 .message-title {
   display: block;
-  font-weight: var(--weight-bold);
+  font-weight: inherit;
 }
 
 .message {
@@ -1803,11 +1910,7 @@ svg.interrupted-icon {
   color: var(--text);
 }
 
-.chat-message-toggle {
-  cursor: pointer;
-}
-
-/* Extend the hit area behind the words so a drag can still select them. */
+/* Its hit area the whole line, behind the words, so the arrow and caret open it too. */
 .chat-message-toggle::after {
   position: absolute;
   z-index: -1;
@@ -1831,11 +1934,12 @@ svg.interrupted-icon {
   align-self: center;
 }
 
-/* As in a run of calls, a rule under the icon and the words lined up with their heading. */
+/* Opened, its words in a box under its line, as a run of calls' are, never along a rule (the user's call, Dec 22). */
 .chat-message-details {
-  margin: 4px 0 4px 6px;
-  padding-left: 13px;
-  border-left: 1px solid var(--border);
+  margin: 6px 0 2px;
+  padding: 8px 12px;
+  border: var(--hairline) solid var(--edge);
+  border-radius: var(--radius-md);
 }
 
 .chat-message-body {
@@ -1906,6 +2010,28 @@ svg.interrupted-icon {
   margin-left: auto;
 }
 
+/* One after another wherever they are, sent or being sent (a queue's, sent, keeps its look: Dec 23, "when a stack of messages
+   in a queue sends it should appear ... with the same layout/spacing"), 2 apart. */
+.messages-inner > .user-message + .user-message,
+.steers > .user-message + .user-message,
+.messages-inner > .user-message + .steers:has(> .user-message:first-child) {
+  margin-top: calc(2px - var(--messages-gap));
+}
+
+/*
+ * A message the user sent has its Copy and Reset right under it (the row below, kept); one with the next of its stack 2 under
+ * it (above) has them at its left instead, shown as it's pointed at, as a queued message's are (the user's call, Dec 23:
+ * "buttons should normally go immediately below messages, except if in stack the non-bottommost ones should get it to the left").
+ */
+:is(.messages-inner, .steers) > .user-message:is(:has(+ .user-message), :has(+ .steers > .user-message:first-child)):not(.editing) > .message-row:not(.chat-request, .pending-request, .declined-request) {
+  grid-template: "undo copy edit message" auto / auto auto auto auto;
+  column-gap: 4px;
+}
+
+:is(.messages-inner, .steers) > .user-message:is(:has(+ .user-message), :has(+ .steers > .user-message:first-child)):not(.editing) > .message-row:not(.chat-request, .pending-request, .declined-request) > :is(.message-copy, .undo-edit) {
+  margin-inline: 0;
+}
+
 /* As wide as its words, however few (the user's call, Dec 19: "it should always fit to the message if its small"); being
    edited, at least as wide as it was (growing with the draft), with its actions inside at the lower right. */
 .message-row > .message {
@@ -1928,6 +2054,12 @@ svg.interrupted-icon {
 .message-row > .chat-message {
   grid-area: message;
   min-width: 0;
+}
+
+/* Undo reset, at the chat's end where a reset took its messages out (UndoReset): at the right, as the user's messages are. */
+.reset-undo {
+  align-self: flex-end;
+  font-size: var(--text-sm);
 }
 
 /* Undo stays visible in the same row as the hover buttons, without widening the bubble. */
@@ -2021,7 +2153,58 @@ svg.interrupted-icon {
 .steers {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--messages-gap);
+}
+
+/*
+ * The user's messages waiting to be sent (Steers.tsx useSteers; the user's calls, Dec 23): the send-now queue's, then the later
+ * one's, each its own bubble at the column's right, a queue's 2 apart, almost on top of each other. Pointed at, a message's edit
+ * and send show at its left; under each queue, always, its Edit all and Send all. Every queued bubble grayed: the send-now
+ * queue's a little (--dimmed-less), the later one's more (--dimmed).
+ */
+.steer-queue {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.queued-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.queued-row > .message {
+  align-self: auto;
+}
+
+.queued-actions {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  opacity: 0;
+}
+
+.queued-row:is(:hover, :focus-within) > .queued-actions {
+  opacity: 1;
+}
+
+/* Under each queue, its Edit all and Send all (Edit and Send with one): words, always shown. */
+.steer-queue-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+/* Every queued message grayed: the send-now queue's a little less than the later one's. */
+.steer-queue[data-queue="now"] .queued-row > :is(.message, .message-files) {
+  opacity: var(--dimmed-less);
+}
+
+.steer-queue[data-queue="later"] .queued-row > :is(.message, .message-files) {
+  opacity: var(--dimmed);
 }
 
 .steer .message-row > .message-files {

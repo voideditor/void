@@ -1,20 +1,24 @@
 import { getToolName, type DynamicToolUIPart, type FileUIPart, type ToolUIPart } from "ai";
 import clsx from "clsx";
-import { Blocks, BookOpen, Camera, Circle, CircleCheck, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
-import { Sparkles, MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, SquareTerminal, Timer, TriangleAlert, Type, Wrench, AppWindow, ArrowDownUp, ArrowUpRight, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X, type LucideIcon } from "lucide-react";
+import { Blocks, BookOpen, Camera, Circle, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
+import { Sparkles, MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, SquareTerminal, Timer, TriangleAlert, Type, AppWindow, ArrowDownUp, ArrowUpRight, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X, type LucideIcon } from "lucide-react";
 import { Collapsible } from "radix-ui";
-import { createContext, use, useContext, type ReactElement } from "react";
-import { reportBody, reportedAs } from "../shared/reports";
+import { createContext, use, useContext, type ReactNode } from "react";
+import { askedOf } from "../shared/messages";
+import { reportedAs } from "../shared/reports";
 import { saidNo } from "../shared/saidNo";
 import type { Approval, RequestAnswer, UserRequest, WorkItem } from "../shared/types";
 import { AgentLine, AgentReport, chevron, Compacted, Fold, SentToAgent } from "./AppLines";
-import { Markdown } from "./Markdown";
+import { useOpenFile } from "./fileLinks";
+import { useOpenChange } from "./TurnEdits";
 import { pluginCall, pluginProvider, proposalLabel } from "./plugins/toolName";
 import { isProposal, proposalLine } from "./proposalLines";
 import { MenuOn, type MenuEntry } from "./RightClickMenu";
-import { BotIcon, StepDotIcon } from "./stateIcons";
-import { imagesOf, ToolImages, type Pictures } from "./ToolImages";
+import { arrived, runWords, type Said } from "./runWords";
+import { BotIcon, StepDoneIcon, StepDotIcon } from "./stateIcons";
+import { imagesOf, ToolImages, ToolLines, type Pictures } from "./ToolImages";
 import { addedUp, callLines, type Lines } from "./toolLines";
+import { isRecord, isString, outputText, shownOutput, str } from "./ToolOutput";
 import { VoidBraille } from "./ui/VoidBraille";
 import { ActivityAtEnd, useRunOpen } from "./activity";
 import "./ToolCall.css";
@@ -25,9 +29,7 @@ export type GroupItem = Part | CompactionRow;
 type Input = Record<string, unknown>;
 export type OnAnswer = (id: string, answer: RequestAnswer) => void;
 
-export const isRecord = (value: unknown): value is Input => typeof value === "object" && value !== null;
-const isString = (value: unknown): value is string => typeof value === "string";
-const str = (value: unknown) => (isString(value) ? value : "");
+export { isRecord, outputText };
 export const inputOf = (part: Part): Input => (isRecord(part.input) ? part.input : {});
 export const running = (part: GroupItem) => part.type !== "compacted" && (part.state === "input-streaming" || part.state === "input-available");
 
@@ -57,9 +59,12 @@ function programOf(command: string): string {
   return short(command.trim().split(/[\s=]/, 1)[0] ?? "");
 }
 
-/** Each verb a call's line starts with, asked for: under way, and done. */
+/**
+ * Each verb a call's line starts with, asked for: under way, and done. A file's changed in it, Modify, never Edit (the user's call,
+ * Dec 23: "where Edited is used as an action word you should say Modified").
+ */
 const VERBS = {
-  Run: ["Running", "Ran"], Start: ["Starting", "Started"], Read: ["Reading", "Read"], Write: ["Writing", "Wrote"], Edit: ["Editing", "Edited"],
+  Run: ["Running", "Ran"], Start: ["Starting", "Started"], Read: ["Reading", "Read"], Write: ["Writing", "Wrote"], Modify: ["Modifying", "Modified"],
   Delete: ["Deleting", "Deleted"], "Search for": ["Searching for", "Searched for"], "Search the web": ["Searching the web", "Searched the web"],
   Search: ["Searching", "Searched"], "Scrape for": ["Scraping for", "Scraped for"],
   "Look for": ["Looking for", "Looked for"], List: ["Listing", "Listed"], Open: ["Opening", "Opened"], "Go to": ["Going to", "Went to"],
@@ -84,7 +89,7 @@ const field = (key: string) => (i: Input) => str(i[key]);
 const run = (verb: Verb) => on(SquareTerminal, verb, command, programOf);
 const read = on(FileText, "Read", file, baseName);
 const write = on(FilePen, "Write", file, baseName);
-const edit = on(FilePen, "Edit", file, baseName);
+const edit = on(FilePen, "Modify", file, baseName);
 const webSearch = (query: string) => step(Search, "Search the web", query && `for ${clip(query)}`, query && `for ${query}`);
 /** Where a browser tool acts: an element's ref, or a point in a screenshot ("to_" for where a drag ends). */
 const spot = (i: Input, to = "") => str(i[`${to}ref`]) || [i[`${to}x`], i[`${to}y`]].flatMap((v) => (typeof v === "number" ? [Math.round(v)] : [])).join(", ");
@@ -96,14 +101,21 @@ const waitedFor = (i: Input) => {
 const filesOf = (i: Input) => (Array.isArray(i.files) ? i.files.map(str) : []);
 const todosOf = (i: Input) => (Array.isArray(i.todos) ? i.todos : []).filter(isRecord)
   .map((t) => ({ content: str(t.content), status: str(t.status) })).filter((t) => t.content.trim());
+/**
+ * A plan's version in the reply that wrote it, what was done first (the user's call, Dec 23: "is there a better way to say
+ * this?" of "Plan · 4 of 7 done"): Made a plan, while none of its steps is done (a first one, or one begun again); then
+ * Updated the plan. How far it's got is in its steps, opened.
+ */
 const plan: Describe = (i) => {
   const todos = todosOf(i);
   if (!todos.length) return step(ListTodo, "Update", "the plan");
-  return named(ListTodo, `Plan · ${todos.filter((t) => t.status === "completed").length} of ${todos.length} done`);
+  // Whole lines, so the plan's line (TodoList, which shows `what`) starts with what was done, never "the plan" alone.
+  return named(ListTodo, todos.some((t) => t.status === "completed") ? "Updated the plan" : "Made a plan");
 };
+/** A question's line, whichever tool asked it: what it asked (the first of several). */
 const questions: Describe = (i) => {
   const all = Array.isArray(i.questions) ? i.questions.filter(isRecord) : [];
-  const first = str(all.at(0)?.question) || "Asked you something";
+  const first = str(all.at(0)?.question) || askedOf(i) || "Asked you something";
   return named(MessageCircleQuestion, all.length > 1 ? `${first} (+${all.length - 1} more)` : first);
 };
 /** Whose chats a call lists or searches, in words: everyone's (none said), the user's, the team's, or a teammate's. */
@@ -128,7 +140,7 @@ const commitChanges: Describe = (i) => {
 /** Codex's gives a patch; Cursor's, the file. */
 const patch: Describe = (i) => {
   const files = [...str(i.input).matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$/gm)].map((m) => str(m[1]));
-  return files.length ? step(FilePen, "Edit", clip(files.map(baseName).join(", ")), files.join(", ")) : edit(i);
+  return files.length ? step(FilePen, "Modify", clip(files.map(baseName).join(", ")), files.join(", ")) : edit(i);
 };
 
 /** What each tool's calls do: the app's, and Claude Code's, Codex's, OpenCode's and Cursor's (and earlier versions' names). */
@@ -157,8 +169,7 @@ const TOOLS: [string, Describe][] = [
   // An earlier version's follow-up to a background agent (message_agent's now).
   ["message_background_agent", (i) => step(Sparkles, "Message", "a background agent", `a background agent: ${str(i.message)}`)],
   ["todo_write TodoWrite todowrite", plan],
-  ["ask_user_options ask_user", questions],
-  ["ask_user_text wait_for_user", (i) => named(Hourglass, `Waiting for you: ${str(i.awaiting)}`)],
+  ["ask_user_options ask_user ask_user_text wait_for_user", questions],
   ["ask_user_env_var request_env_var", (i) => named(KeyRound, `Asked for ${str(i.name)}`)],
   ["use_plugin", (i) => {
     const provider = pluginProvider(str(i.name));
@@ -236,18 +247,35 @@ function otherCall(name: string, part: Part, view: View): Step {
   return view === "whole" ? named(Blocks, plugin.action) : step(Blocks, "Use", clip(plugin.provider));
 }
 
+/** The file a call reads, writes or edits, as its input names it; "" for any other (a patch's several, a deletion, a search). */
+function fileOf(part: Part): string {
+  const verb = stepOf(part, "whole").verb;
+  return verb === "Read" || verb === "Write" || verb === "Modify" ? file(inputOf(part)) : "";
+}
+
+/**
+ * What an approval shows in its call's input's place, as main gives it: the command the runner will receive (any co-author
+ * trailer too), and the files uploaded, as they are on disk (each link followed).
+ */
+const ASKED: Partial<Record<string, (summary: string) => Input>> = {
+  bash: (command) => ({ command }), run_in_terminal: (command) => ({ command }), start_preview: (command) => ({ command }),
+  browser_upload: (files) => ({ files: [files] }),
+};
+
+/** A call's step: from the table, else in the agent's own words (`title`), else the tool's name. */
+function stepOf(part: Part, view: View, approval?: Approval): Step {
+  const name = getToolName(part);
+  const asked = approval?.tool === name ? ASKED[name]?.(approval.summary) : undefined;
+  return tools.get(name)?.({ ...inputOf(part), ...asked }) ?? otherCall(name, part, view);
+}
+
 /**
  * A call's icon and line, as far as it's got: "Running npm", "Ran npm" ("Run npm" if it failed); from the table, else in the
  * agent's own words (`title`), else the tool's name. `whole`: all it asks to do ("Run npm test --watch"), for the user to allow.
  * `doing`: what it does as it's under way ("Running npm"), whether it still is or not (a reply's activity line, ActivityLine).
  */
 export function describeCall(part: Part, view: View = "short", approval?: Approval): [LucideIcon, string] {
-  const name = getToolName(part);
-  // Approvals show the command the runner will receive, including any co-author trailer.
-  const input = approval?.tool === name && ["bash", "run_in_terminal", "start_preview"].includes(name)
-    ? { ...inputOf(part), command: approval.summary }
-    : inputOf(part);
-  const { icon, verb, what, full } = tools.get(name)?.(input) ?? otherCall(name, part, view);
+  const { icon, verb, what, full } = stepOf(part, view, approval);
   if (!verb) return [icon, view === "whole" ? full : what];
   if (view === "whole") return [icon, `${verb} ${full}`.trim()];
   const [doing, done] = VERBS[verb];
@@ -260,7 +288,11 @@ export const failedCall = (part: Part) => part.state === "output-error" && !said
 
 /** A checklist an agent keeps; one it got wrong shows as a failed call instead. */
 export const isTodo = (part: Part) => tools.get(getToolName(part)) === plan && part.state !== "output-error";
-export const planDone = (part: Part) => todosOf(inputOf(part)).every((t) => t.status === "completed");
+/** Every step done. Its turn over (`ended`), the last counts as done if it's still going: its agent ended without checking it off. */
+export function planDone(part: Part, ended: boolean): boolean {
+  const todos = todosOf(inputOf(part));
+  return todos.every((t, i) => t.status === "completed" || (ended && t.status === "in_progress" && i === todos.length - 1));
+}
 
 export function showsToolCall(part: Part): boolean {
   // Don't show a partial checklist, even inline: the agent may still fail to write it.
@@ -294,20 +326,29 @@ export function useRows(calls: GroupItem[]) {
   return { rows, gallery, lines: addedUp(rows.map((row) => row.lines)), waiting, busy: !waiting && active };
 }
 
-/** A run of calls in a reply, as one line; opened, a line each. Done, a single call shows its own line. `id`: its first's. */
+/** What a finished run's calls did, for its line (runWords): each done, but plans, and what arrived (reports, compactions). */
+const doneOf = (calls: GroupItem[]): Said[] => calls.flatMap((part) => (part.type === "compacted" || arrived(part) || part.state !== "output-available" || isTodo(part)
+  ? []
+  : [{ ...stepOf(part, "short"), name: getToolName(part), words: describeCall(part)[1] }]));
+
+/**
+ * A run of calls in a reply, as one line, what they did ("Modified ToolCall.css, ran 2 commands"); opened, a line each. Done,
+ * a single call shows its own line. `id`: its first's.
+ */
 export function ToolGroup({ id, calls }: { id: string; calls: GroupItem[] }) {
   const [open, setOpen] = useRunOpen(id);
   const { rows, gallery, lines, waiting, busy } = useRows(calls);
   if (calls.length <= 1 && !busy) return rows[0] && groupLine(rows[0]);
-  const words = busy ? "Running tools" : "Ran tools";
+  const words = busy ? "Running tools" : runWords(doneOf(calls))[1];
   return (
-    <Collapsible.Root className={clsx("tool-group", (gallery.length > 0 || lines) && "with-aside")} open={open} onOpenChange={setOpen}>
+    <Collapsible.Root className={clsx("tool-group", gallery.length > 0 && "with-aside")} open={open} onOpenChange={setOpen}>
       <Collapsible.Trigger className="tool-group-head">
-        <CallIcon icon={waiting ? MessageCircleQuestion : Wrench} failed={false} busy={busy} waiting={waiting} />
         <span className="tool-group-title">{waiting ? "Waiting for you" : words}</span>
+        <CallState failed={false} busy={busy} waiting={waiting} />
+        <ToolLines lines={lines} />
         {chevron}
       </Collapsible.Trigger>
-      <ToolImages gallery={gallery} start={0} count={gallery.length} lines={lines} />
+      <ToolImages gallery={gallery} start={0} count={gallery.length} />
       {/* Closed, no body, rather than Radix's hidden one: a long chat has hundreds of groups. */}
       {open && <Collapsible.Content className="tool-group-body">{rows.map(groupLine)}</Collapsible.Content>}
     </Collapsible.Root>
@@ -360,43 +401,61 @@ function reportOf(part: Part) {
 }
 
 /**
- * A failed call keeps its usual text and replaces its icon with a warning. Busy, it's the cube, unless its chat ends with
- * its reply's activity line (ActivityAtEnd), which alone has it.
+ * How a call is, after its words, never an icon before them (the user's call, Dec 22: "Remove the icon to the left of Edited...
+ * etc those colapsible lines"): failed, a warning; going, the braille spinner, unless the reply's activity line says so
+ * (ActivityAtEnd), which alone has it; else nothing. Waiting on the user, nothing here: what waits says so (Asks).
  */
-export function CallIcon({ icon: Icon, failed, busy, waiting = false }: { icon: LucideIcon; failed: boolean; busy: boolean; waiting?: boolean }) {
+export function CallState({ failed, busy, waiting = false }: { failed: boolean; busy: boolean; waiting?: boolean }) {
   if (failed) return <TriangleAlert size={13} className="tool-call-warning" role="img" aria-label="Tool failed" />;
   if (busy && !waiting && !use(ActivityAtEnd)) return <VoidBraille small />;
-  return <Icon size={13} className={clsx(waiting && "tool-waiting")} />;
+  return null;
 }
 
 /** A call's line, as ToolCall says. */
 function CallLine({ part, pictures, lines, waiting }: CallRow) {
   const failed = failedCall(part);
-  const [icon, words] = describeCall(part, waiting ? "waiting" : "short");
+  const words = describeCall(part, waiting ? "waiting" : "short")[1];
   const no = part.state === "output-error" && saidNo(part.errorText);
   const body = part.state === "output-error" ? <p className={no ? "tool-call-note" : "tool-call-error"}>{no || part.errorText}</p> : part.state === "output-available" && shownOutput(part.output);
   const head = (
     <>
-      <CallIcon icon={icon} failed={failed} busy={false} waiting={waiting} />
       <span className="tool-call-title">{words}</span>
+      <CallState failed={failed} busy={false} waiting={waiting} />
+      <ToolLines lines={lines} />
       {body && chevron}
     </>
   );
   return (
     <MenuOn entries={() => menuOf(part)}>
-      <Collapsible.Root className={clsx("tool-call", failed && "failed", (pictures.count > 0 || lines) && "with-aside")}>
-        {body ? <Collapsible.Trigger className="tool-call-head">{head}</Collapsible.Trigger> : <div className="tool-call-head">{head}</div>}
-        <ToolImages {...pictures} lines={lines} />
+      <Collapsible.Root className={clsx("tool-call", failed && "failed", pictures.count > 0 && "with-aside")}>
+        {body ? <Collapsible.Trigger className="tool-call-head">{head}</Collapsible.Trigger> : <OpensFile part={part} changed={!!lines && lines.added + lines.removed > 0}>{head}</OpensFile>}
+        <ToolImages {...pictures} />
         {body && <Collapsible.Content className="tool-call-body">{body}</Collapsible.Content>}
       </Collapsible.Root>
     </MenuOn>
   );
 }
 
+/**
+ * A line with nothing under it: one that reads, writes or edits a file opens it beside the chat, clicked anywhere on it, as a
+ * reply's link to it does (the user's call, Dec 22: "the edited X files dropdown thing the rows don't appear clickable ... when I
+ * click one IT should open that file"); one that changed it, its lines added and removed after it (`changed`), on its change, in
+ * Changes (Dec 23: "when there's +- change it should take you to the diff thing not the raw file"). In an opened run of calls,
+ * filled across as it's pointed at. Else it's words.
+ */
+function OpensFile({ part, changed, children }: { part: Part; changed: boolean; children: ReactNode }) {
+  const openFile = useOpenFile();
+  const openChange = useOpenChange();
+  const open = changed && openChange ? openChange : openFile;
+  const path = fileOf(part);
+  if (!open || !path) return <div className="tool-call-head">{children}</div>;
+  return <button type="button" className="tool-call-head tool-call-opens" data-file={path} data-opens={open === openChange ? "change" : "file"} onClick={() => open(path)}>{children}</button>;
+}
+
 /** The same short command name in the conversation and the Background tab. */
 export const commandPreview = programOf;
 
-/** Detached work opens in Background. Its icon stays still even while the command or agent runs. */
+/** Detached work opens in Background, its arrow after its words. */
 function WorkLine({ part, work, onOpen }: { part: Part; work: WorkItem; onOpen: () => void }) {
   const failed = failedCall(part);
   const command = work.kind === "command";
@@ -406,8 +465,8 @@ function WorkLine({ part, work, onOpen }: { part: Part; work: WorkItem; onOpen: 
     <MenuOn entries={() => menuOf(part)}>
       <div className={clsx("tool-call", failed && "failed")} data-work={work.id}>
         <button type="button" className="tool-call-head tool-call-opens" onClick={onOpen}>
-          <CallIcon icon={command ? SquareTerminal : Sparkles} failed={failed} busy={false} />
           <span className="tool-call-title">{title}</span>
+          <CallState failed={failed} busy={false} />
           <ArrowUpRight size={12} className="tool-call-chevron" />
         </button>
       </div>
@@ -422,15 +481,30 @@ export function backgroundCall(request: Approval): { icon: LucideIcon; about: st
   return { icon, about: request.always ? "A background agent wants to use this:" : `A background agent wants to ${verb?.toLowerCase() ?? request.tool}:` };
 }
 
-/** A checklist an agent keeps: a line saying how far it's got, which opens to its steps. */
+/** A checklist an agent keeps, as a reply wrote it (an earlier version of the plan): a line saying how far it's got, which opens to its steps. */
 export type PlanState = "working" | "waiting" | "paused";
 export const TodoList = ({ part, open = false, state = "paused" }: { part: Part; open?: boolean; state?: PlanState }) => (
-  <Fold className="todo" icon={ListTodo} title={plan(inputOf(part)).what} open={open}><PlanSteps part={part} state={state} /></Fold>
+  <Fold className="todo" title={plan(inputOf(part)).what} open={open}><PlanSteps part={part} state={state} /></Fold>
 );
 
-const STEP_ICONS: Partial<Record<string, LucideIcon>> = { completed: CircleCheck, in_progress: StepDotIcon, cancelled: CircleX };
+/**
+ * The chat's current plan (ChatPlan): its line, Plan alone, never how far it's got (its steps say that), and its steps always
+ * shown under it, nothing to fold (the user's calls, Dec 22: "Plan 4 of 7 done shouldnt be collapsible", "dont say plan5 of 8
+ * done leave that off just say plan").
+ */
+export const PlanBox = ({ part, state = "paused" }: { part: Part; state?: PlanState }) => (
+  <div className="todo plan-box">
+    <div className="tool-call-head"><span className="tool-call-title">Plan</span></div>
+    <PlanSteps part={part} state={state} />
+  </div>
+);
 
-/** Its current step turns while its reply works; waiting on the user or stopped, it's a circled dot (StepDotIcon). */
+const STEP_ICONS: Partial<Record<string, LucideIcon>> = { completed: StepDoneIcon, in_progress: StepDotIcon, cancelled: CircleX };
+
+/**
+ * Its current step turns while its reply works; waiting on the user or stopped, it's a circled dot (StepDotIcon). One not
+ * started is a plain, solid ring (the user's call, Dec 22: "make them ... solid rings"; dashed till then).
+ */
 function PlanSteps({ part, state }: { part: Part; state: PlanState }) {
   return (
     <ul className="todo-list">
@@ -448,57 +522,3 @@ function PlanSteps({ part, state }: { part: Part; state: PlanState }) {
   );
 }
 
-/** Its text where it has one, else all of it. */
-export function outputText(output: unknown): string {
-  const o = isRecord(output) ? output : {};
-  return [output, o.output, o.content, o.screen, o.report, o.matches, o.transcript].find(isString) ?? JSON.stringify(output, null, 2);
-}
-
-const isLink = (value: unknown): value is { url: string; title?: unknown } => isRecord(value) && isString(value.url);
-
-/** What's said after a command's output: it timed out, or the code it exited with, where that isn't 0. */
-function exitNote(exitCode: unknown, timedOut: unknown): string | null {
-  if (timedOut === true) return "Timed out";
-  return typeof exitCode === "number" && exitCode !== 0 ? `Exit code ${exitCode}` : null;
-}
-
-/** A command's output as it printed it, its exit code after it where that isn't 0 (timed out, said so); nothing to show, null. */
-function commandOutput(printed: string, exitCode: unknown, timedOut: unknown): ReactElement | null {
-  const note = exitNote(exitCode, timedOut);
-  if (!printed.trim() && !note) return null;
-  return (
-    <>
-      {printed.trim() && <pre className="tool-call-output">{printed.trimEnd()}</pre>}
-      {note && <p className="tool-call-note">{note}</p>}
-    </>
-  );
-}
-
-/** What opens under the line. Images and screenshots open from their thumbnails alone. */
-function shownOutput(output: unknown): ReactElement | null {
-  if (!isRecord(output)) return null;
-  return wordsOutput(output) ?? mediaOutput(output);
-}
-
-/** A command's output, or a background agent's report: words, as it gave them. */
-function wordsOutput(output: Input): ReactElement | null {
-  if (isString(output.output) && "exitCode" in output) return commandOutput(output.output, output.exitCode, output.timedOut);
-  const body = isString(output.report) ? reportBody(output.report) : "";
-  return body.trim() ? <div className="tool-call-report"><Markdown text={body} /></div> : null;
-}
-
-/** A file other than an image, a search's links, answers. */
-function mediaOutput(output: Input): ReactElement | null {
-  const { data, mediaType, sources, answers } = output;
-  if (isString(data) && isString(mediaType) && !mediaType.startsWith("image/")) {
-    return <p className="tool-call-note">{`${str(output.path ?? output.url)} (${mediaType})`}</p>;
-  }
-  const links = [output, sources].find((value): value is unknown[] => Array.isArray(value)) ?? [];
-  if (links.length > 0 && links.every(isLink)) {
-    return <ul className="tool-call-links">{links.map((r, i) => <li key={i}><a className="link" href={r.url} target="_blank" rel="noreferrer">{str(r.title) || r.url}</a></li>)}</ul>;
-  }
-  if (isRecord(answers)) {
-    return <dl className="tool-call-answers">{Object.entries(answers).map(([question, answer]) => <div key={question}><dt>{question}</dt><dd>{str(answer)}</dd></div>)}</dl>;
-  }
-  return null;
-}

@@ -6,7 +6,7 @@ import type { AgentThread, Review } from "../shared/types";
 import { LineCounts } from "./LineCounts";
 import { dragFrom, tabBarTarget, useDropSpot, useDropTarget, type Dragged, type DropTarget } from "./sessionDrag";
 import type { ChatState } from "./sessionState";
-import { ActivityDot, InterruptedIcon } from "./stateIcons";
+import { ActivityDot, IconIn, markOf } from "./stateIcons";
 import { useShownTabInView, useTabScrollbar } from "./tabScrollbar";
 import { Tip } from "./Tip";
 import { Keys } from "./ui/Keys";
@@ -32,7 +32,7 @@ export interface AgentTab {
   onClose?: CloseAction;
   /** Its branch's lines since it left its base, committed or not (its Changes tab's All): at its end, while there are any. */
   lines?: Lines | undefined;
-  /** As it's reached (pointed at, or by the keyboard): what picking it shows read (its column's changes: whenChangesRead). */
+  /** As it's reached (pointed at, or by the keyboard): what picking it shows read (its chat's messages: readAhead). */
   read?: (() => void) | undefined;
   /**
    * Dragged (sessionDrag.tsx): along its bar, its place among its tabs; out to the sidebar, a session of its own; onto another
@@ -49,19 +49,14 @@ export const agentTabValue = (key: string) => `agent:${key}`;
  * A PR review's verdict (Running, a bot's Runs): a magnifier, checked once it passed the commit, crossed once it failed it,
  * slashed once it's canceled (a newer commit came); while it reviews, the at-work dot a session's row has, in an icon's room
  * (the user's call, Dec 22: "can we use the same pulsing loader for in-progress items that we use in the left sidebar").
+ * Its place (IconIn) says which, and its words: where its row stays as it ends (a bot's Runs), the dot fades out over it.
  */
 const VERDICTS: Record<Exclude<Review["state"], "running">, [LucideIcon, string?]> = { none: [Search], passed: [SearchCheck, "Passed"], failed: [SearchX, "Failed"], canceled: [SearchSlash, "Canceled"] };
 export function reviewerIcon(review: Review | undefined) {
   const verdict = review?.state ?? "none";
-  if (verdict === "running") {
-    return (
-      <span className="reviewer-icon state-icon" data-verdict={verdict}>
-        <ActivityDot activity="running" />
-      </span>
-    );
-  }
+  if (verdict === "running") return <IconIn className="reviewer-icon state-icon" data-verdict={verdict} shows={verdict} icon={<ActivityDot activity="running" />} />;
   const [Icon, label] = VERDICTS[verdict];
-  return <Icon size={14} className="reviewer-icon" data-verdict={verdict} aria-label={label} />;
+  return <IconIn className="reviewer-icon state-icon" data-verdict={verdict} role={label ? "img" : undefined} aria-label={label} shows={verdict} icon={<Icon size={14} aria-hidden />} />;
 }
 
 /**
@@ -86,7 +81,7 @@ export function MainTabs({ view, label, state, lines, read, onChange, onClose, a
   view: string;
   state?: AgentTab["state"];
   onChange: () => void;
-  /** The owner can replace the Main agent after confirming. */
+  /** The owner can archive the session after confirming. */
   onClose?: CloseAction;
   agents?: AgentTab[] | undefined;
   onAddAgent?: (() => void) | undefined;
@@ -104,7 +99,8 @@ export function MainTabs({ view, label, state, lines, read, onChange, onClose, a
     <Tabs.Root className="main-tabs" value={view} activationMode="manual" onValueChange={(value) => tabs.find((t) => t.value === value)?.onPick()} {...drop}>
       <Tabs.List ref={list} className="main-tab-list" aria-label="Task chats" {...scrollbar.events}>
         {tabs.map(({ key, value, label, state: doing, onPick, onClose, lines: counts, read: reach, drag: dragged }, i) => {
-          const icon = tabIcon(doing);
+          // Its status, as its row in the sidebar has it (the user's call, Dec 22: "the state should be reflected in the tab too").
+          const icon = <IconIn className="tab-mark" {...markOf(doing ?? null)} />;
           // Its place's name (the session's own, then 1 on), for the checks that pick a tab by its place: never shown.
           const place = i === 0 ? "Main agent" : `Agent ${i}`;
           return <TabItem key={key} value={value} label={label} icon={icon} selected={value === view} onPick={onPick} onClose={onClose} lines={counts} onPointerEnter={reach} onFocus={reach} data-place={place} data-insert={insertAt(spot, i, tabs.length)} {...dragFrom(dragged ? { ...dragged, icon } : null)} />;
@@ -140,20 +136,10 @@ function useTabBar(into: { session: string; projectId: string | null } | undefin
   );
 }
 
-/**
- * A tab's icon, before its words, for what its agent's doing (docs/design.md, A task): its status, as its row in the sidebar
- * has it (the user's call, Dec 22: "the state should be reflected in the tab too"): asking you, the orange dot
- * (`ActivityDot`); cut off by a quit, Interrupted; at work, Beacon; new to you, the blue dot; else Beacon still and faded in
- * its place, never a blank (the user's call, Dec 22: "no blank status"; a blank's room read as padding, none moved the tabs).
- */
-function tabIcon(state: AgentTab["state"]): ReactNode {
-  return state === "interrupted" ? <InterruptedIcon tab /> : <ActivityDot activity={state ?? null} tab />;
-}
-
 interface TabItemProps extends HTMLAttributes<HTMLDivElement> {
   value: string;
   label: string;
-  /** Before its words: an icon (`.tab-icon`). */
+  /** Before its words: an icon (MainTabs': its state's, `.tab-mark`). */
   icon?: ReactNode;
   selected: boolean;
   onPick: () => void;

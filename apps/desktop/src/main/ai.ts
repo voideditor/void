@@ -2,7 +2,7 @@ import type { UIMessageChunk } from "ai";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { PROVIDER_WANTED } from "../shared/settingsWords";
-import type { AiSettings, ConnectMethod, Effort, Message, ModelOption, Thread } from "../shared/types";
+import type { AiSettings, ConnectMethod, Effort, Message, ModelOption, OutsideUse, Thread } from "../shared/types";
 import { settingsOf } from "../shared/chatSettings";
 import { NAMING } from "../shared/internalPrompts";
 import { BOT_NAMING, modelChoices, systemPrompt, type ToolContext } from "./agent";
@@ -26,7 +26,7 @@ import { pluginHandlers, pluginTools } from "./plugins";
 import { PluginStore } from "./plugins/store";
 import { clearProjectKeys, keyHandlers, projectKeys } from "./projectKeys";
 import { Providers, type ProviderModel } from "./providers";
-import { askedOn, askPage, asking, checkPrompt, endedAsStopped, failed, going, isClosing, modelAsked, NotItsModel, onItsModel, outcomeOf, readReply, replies, saveStop, stopGoing, type Going, type ReplyOutcome } from "./replies";
+import { askedOn, askPage, asking, checkPrompt, endedAsStopped, endedByStop, failed, going, isClosing, modelAsked, NotItsModel, onItsModel, outcomeOf, readReply, replies, saveStop, stopGoing, type Going, type ReplyOutcome } from "./replies";
 import { ReplyDraft } from "./replyDrafts";
 import { mockModel } from "./providers/mock";
 import { answerRequest, ask, requestApproval, requestLabel } from "./requests";
@@ -104,7 +104,8 @@ const afterPendingWrites = () => serialized(() => Promise.resolve());
 async function settle(threadId: string, reply: Going, from: number): Promise<void> {
   if (reply.stopped && !reply.keepSteers) await saveStop(app().store, threadId).catch((err: unknown) => console.error("Couldn't save Stop:", err));
   await afterPendingWrites();
-  const steered = !reply.keepSteers && ((await takeSteers(threadId)).length > 0 || reply.undelivered);
+  // Interrupted for the send-now queue: it goes, the later one waits for the next turn's end.
+  const steered = !reply.keepSteers && ((await takeSteers(threadId, undefined, reply.interrupted ? "interrupted" : "all")).length > 0 || reply.undelivered);
   const thread = await app().store.thread(threadId).catch(() => null);
   const again = !!thread && !thread.archivedAt && !(await app().store.worktreeArchived(thread.worktreePath).catch(() => true))
     && needsFollowUp(thread, reply, from, steered);
@@ -322,10 +323,10 @@ async function startFailed(id: string, entry: Going, retry: string | null, err: 
   throw err;
 }
 
-/** Keep real failures retryable. A prompt returned to the composer leaves no failed reply or recovery draft. */
+/** Keep real failures retryable. A prompt returned to the composer leaves no failed reply or recovery draft; a Stop, no failure. */
 async function abandon(id: string, entry: Going, retry: string | null) {
   if (!entry.message || entry.withdrawn) await entry.draft?.discard();
-  if (!entry.withdrawn) failed.set(id, retry);
+  if (!entry.withdrawn && !endedByStop(entry)) failed.set(id, retry);
 }
 
 /** A project's environment variables, which its agents' commands get: a preview's server's too, started again from its link. */
@@ -350,7 +351,7 @@ function requestAddress(ctx: ToolContext, toolCallId: string) {
 /** Asks the user to allow a tool call (offering "always", for a plugin's), unless asking's off: its reply waits on them meanwhile (Going.asking). */
 const approval =
   (ctx: ToolContext, entry: Going, always: boolean) =>
-  async (toolCallId: string, tool: string, summary: string, plugin?: { action: string; input: string }): Promise<boolean | "always"> => {
+  async (toolCallId: string, tool: string, summary: string, plugin?: { action: string; input: string } | { outside: OutsideUse }): Promise<boolean | "always"> => {
     const chat = await app().store.info(ctx.requestTarget.threadId);
     if (autoApprovedIn(chat, await saved().catch(() => ({})))) return true;
     ctx.notify(`${requestLabel({ kind: "approval", tool })}: ${summary}`);
@@ -374,7 +375,7 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
     requestTarget,
     model: via ? agentOnly(option) : await providerModel(option, effort, fast),
     signal,
-    approve: async (toolCallId, tool, summary) => (await approval(ctx, entry, false)(toolCallId, tool, summary)) !== false,
+    approve: async (toolCallId, tool, summary, outside) => (await approval(ctx, entry, false)(toolCallId, tool, summary, outside && { outside })) !== false,
     ask: (toolCallId, request) => {
       notify(requestLabel(request));
       return asking(entry, ask({ ...requestAddress(ctx, toolCallId), ...request }, signal, onChange));
@@ -458,7 +459,8 @@ async function forward(chunks: Produced["chunks"], send: (chunk: UIMessageChunk)
  */
 async function run({ thread, option, ctx, entry, produce, start }: Turn & { start: TurnStart | null }, draft: ReplyDraft, retry: string | null): Promise<void> {
   const send = (chunk: UIMessageChunk | null) => {
-    if (!entry.withdrawn || !chunk) emit("ai:chunk", thread.id, chunk);
+    // A Stop's abort is no failure, however early it lands (its agent still starting): never shown as one.
+    if ((!entry.withdrawn || !chunk) && !(chunk?.type === "error" && endedByStop(entry))) emit("ai:chunk", thread.id, chunk);
   };
   const began = Date.now();
   let steps = 0;
@@ -485,7 +487,7 @@ async function run({ thread, option, ctx, entry, produce, start }: Turn & { star
     await reading;
     if (isClosing()) return;
     checkPrompt(entry);
-    const erred = seen.has("error");
+    const erred = seen.has("error") && !endedByStop(entry);
     const { finished, ranOut } = howItEnded(seen, finishReason, steps);
     const kept = await draft.finish({ finished, ranOut, usage: usage?.(), ...(await endTurn(start, seen)) });
     if (!kept || erred) failed.set(thread.id, kept ?? retry);

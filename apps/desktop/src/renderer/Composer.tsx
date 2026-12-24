@@ -49,8 +49,6 @@ export interface ComposerProps {
   allowWhileSaving?: boolean;
   /** While a reply's going: Stop, in place of Send. */
   onStop?: (() => void) | undefined;
-  /** That reply stopped and not ended yet: a spinner in Stop's place. */
-  stopping?: boolean | undefined;
   /** Only an explicit activation of the empty box's Resume button continues a stopped reply. */
   onResume?: (() => void) | undefined;
   /** Why what was sent (or dropped in) didn't go, until something's typed. */
@@ -90,8 +88,17 @@ function focusNearest(e: ReactMouseEvent) {
   const below = field instanceof HTMLTextAreaElement && e.clientY >= field.getBoundingClientRect().bottom - parseFloat(getComputedStyle(field).paddingBottom);
   if (control && !below) return;
   e.preventDefault();
-  if (below) focusEnd(field);
+  if (below) focusBelow(field);
   else field?.focus();
+}
+
+/**
+ * A click under the draft: the cursor at its end, where it's shown; a draft scrolled up from its end stays where it is, its cursor
+ * as it was (the user's call, Dec 22: "when i click the bottom the send box it scrolls me all the way down it shouldnt do this").
+ */
+function focusBelow(field: HTMLTextAreaElement) {
+  if (field.scrollHeight - field.clientHeight - field.scrollTop > 1) return field.focus({ preventScroll: true });
+  focusEnd(field);
 }
 
 function focusEnd(field: HTMLTextAreaElement) {
@@ -160,7 +167,6 @@ export function Composer(composer: ComposerProps) {
   const form = useStackedForm(text);
   useRestoredInput(input, composer.focusEnd);
   const dropping = useFileTarget(box, composer.draftId, onAttach, onError);
-  const readOnly = busy || voice.active;
   const filled = text.trim().length > 0 || files.length > 0;
   const ready = filled && canSend(composer);
   const empty = !filled && !voice.active;
@@ -181,7 +187,8 @@ export function Composer(composer: ComposerProps) {
       >
         {head && <label className="composer-head" onKeyDown={onEnter}>{head}</label>}
         <FileCards className="composer-files" files={files} onRemove={onRemoveFile} />
-        <AttachMenu box={box} disabled={readOnly} onAttach={onAttach} onError={onError} />
+        {/* The picker would take the focus, which ends dictation. */}
+        <AttachMenu box={box} disabled={busy || voice.active} takesFiles={!!onAttach} />
         {voice.meter}
         <textarea
           ref={input}
@@ -191,10 +198,13 @@ export function Composer(composer: ComposerProps) {
           placeholder={placeholder}
           // Not away from a name being typed in place (typingName): React focuses it only as it's made.
           autoFocus={autoFocus && !typingName()}
-          readOnly={readOnly}
+          readOnly={busy}
           onFocus={voice.focus}
           onBlur={voice.blur}
+          onCompositionStart={voice.compose}
+          onCompositionEnd={voice.compose}
           onChange={(e) => {
+            voice.edit(e);
             onTextChange(e.target.value);
             onClearError();
           }}
@@ -212,7 +222,7 @@ export function Composer(composer: ComposerProps) {
           {beside}
           {composer.kindPicker}
           {voice.button}
-          <SendButton ready={ready} busy={busy} stopping={composer.stopping} onStop={empty ? onStop : undefined} onResume={empty ? composer.onResume : undefined} />
+          <SendButton ready={ready} busy={busy} onStop={empty ? onStop : undefined} onResume={empty ? composer.onResume : undefined} />
         </div>
       </div>
       <div className="composer-footer">
@@ -225,19 +235,15 @@ export function Composer(composer: ComposerProps) {
 
 /**
  * While a reply goes, Stop; Send once something's typed (more can go meanwhile), and as it goes: neither the click that sent
- * it nor a double-click's second stops the reply. Stopped, a spinner till it's ended, as Send's while it sends.
+ * it nor a double-click's second stops the reply. Stopped, never a spinner (the user's call, Dec 23: "when I stop there's a
+ * loading symbol fuck that"): the chat's shown as the stop leaves it from the frame it's pressed (ThreadView). Stop's and
+ * Resume's clicks do nothing else: the button's drawn again as they're handled, Send by then if words are back in the box (a
+ * reset's), and the click mustn't send them.
  */
-function SendButton({ ready, busy, stopping, onStop, onResume }: Pick<ComposerProps, "busy" | "stopping" | "onStop" | "onResume"> & { ready: boolean }) {
-  if (onStop && !busy && stopping) {
-    return (
-      <button type="button" className="send" disabled aria-label="Stopping">
-        <LoaderCircle size={16} className="spin" />
-      </button>
-    );
-  }
+function SendButton({ ready, busy, onStop, onResume }: Pick<ComposerProps, "busy" | "onStop" | "onResume"> & { ready: boolean }) {
   if (onStop && !busy) {
     return (
-      <button type="button" className="send" aria-label="Stop" onClick={(e) => e.detail <= 1 && onStop()}>
+      <button type="button" className="send" aria-label="Stop" onClick={(e) => (e.preventDefault(), e.detail <= 1 && onStop())}>
         <Square size={12} fill="currentColor" strokeWidth={0} />
       </button>
     );
@@ -245,7 +251,7 @@ function SendButton({ ready, busy, stopping, onStop, onResume }: Pick<ComposerPr
   if (onResume && !busy) {
     return (
       <Tip label="Resume">
-        <button type="button" className="send" aria-label="Resume" onClick={(e) => e.detail <= 1 && onResume()}>
+        <button type="button" className="send" aria-label="Resume" onClick={(e) => (e.preventDefault(), e.detail <= 1 && onResume())}>
           <CirclePlay size={22} />
         </button>
       </Tip>

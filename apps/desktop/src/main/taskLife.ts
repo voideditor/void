@@ -3,9 +3,9 @@ import { isAside, type Thread, type ThreadHead, type ThreadInfo, type Worktree }
 import { store } from "./data";
 import { createWorktree, git, hasCommit, renameBranch, slowGit, worktreesOf } from "./git";
 import { forgetPullRequests, repoPullRequests } from "./github";
-import { branchName } from "./messages";
+import { branchName } from "../shared/newChat";
 import { serialized } from "./layout";
-import { liveProject, shownWorktrees } from "./state";
+import { editLayout, liveProject, shownWorktrees } from "./state";
 import { defaultBranchOf, fetchMergeBranch, worktreeChanged } from "./status";
 
 /**
@@ -18,12 +18,13 @@ import { defaultBranchOf, fetchMergeBranch, worktreeChanged } from "./status";
  */
 
 /** A task's own new branch, off the chosen branch's commit or the checkout's HEAD. Without either (a plain folder), the folder itself. */
-export async function newWorktree(repo: string, name: string, baseBranch?: string): Promise<Worktree> {
+export async function newWorktree(repo: string, name: string, baseBranch?: string, chatId?: string): Promise<Worktree> {
   const head = await hasCommit(repo);
   if (head || baseBranch !== undefined) {
     const start = baseBranch === undefined ? {} : { base: await fetchMergeBranch(repo, baseBranch, "new-task") };
     // The copy-on-write tool needs a source HEAD even when starting from another branch.
-    return createWorktree(repo, branchName(name), await store.worktreesFolder(), { ...start, mode: head ? await store.worktreeMode() : "git" });
+    // A new task's on the branch its chat's named from its first frame (`chatId`'s: shared/newChat.ts branchName).
+    return createWorktree(repo, branchName(name, chatId), await store.worktreesFolder(), { ...start, mode: head ? await store.worktreeMode() : "git" });
   }
   const worktree = (await worktreesOf(repo)).worktrees.find((w) => w.isMain);
   if (!worktree) throw new Error("Worktree not found.");
@@ -87,15 +88,17 @@ export async function goOnPastMerge(threadId: string): Promise<void> {
 }
 
 /**
- * A task's chat's reply ended: it may have opened or merged a pull request, so they're read again. None of its task's chats
- * at work now (`replying`), its task's pull request merged meanwhile (its Main agent merged it, or someone by hand), the
- * task goes on past it now, as it would as it's next written to.
+ * A task's chat's reply ended: it may have opened or merged a pull request (its own, or another task's), so they're read again
+ * wherever its project's rows show, its project the one shown or not. None of its task's chats at work now (`replying`), its
+ * task's pull request merged meanwhile (its Main agent merged it, or someone by hand), the task goes on past it now, as it
+ * would as it's next written to.
  */
 export async function turnEnded(threadId: string, replying: readonly string[]): Promise<void> {
   const thread = await store.thread(threadId);
   // A review runs in a temporary worktree. The Main agent handles the task's pull request.
   if (!thread || isAside(thread) || thread.reviewRun || thread.role === "reviewer" || thread.worktreePath === null) return;
   forgetPullRequests();
+  worktreeChanged(thread.worktreePath);
   const going = new Set(replying);
   if ((await taskChats(thread)).some((t) => going.has(t.id))) return;
   await pastMerged(thread).catch((err: unknown) => console.error("couldn't go on past a merged pull request:", err));
@@ -138,12 +141,12 @@ async function pastMerged(thread: Thread): Promise<void> {
   // Include the merge on origin, falling back to the locally known base when offline.
   await fetchMergeBranch(repo, base, "refresh").catch(() => null);
   const remote = await git(repo, "rev-parse", "--verify", "--quiet", `refs/remotes/origin/${base}`).then(() => true, () => false);
-  const layout = await store.layout();
   const moveOn = async (w: Worktree & { branch: string }, from: string) => {
     const name = await freeName(repo, w.branch);
+    // Kept as its own before it's left: read in between, its row would have neither its pushes nor its pull requests.
+    await editLayout((layout) => void (layout.pastBranches[w.path] = [...new Set([...(layout.pastBranches[w.path] ?? []), w.branch])]));
     // What's not committed goes along, as switching branches takes it.
     await slowGit(w.path, "switch", "--quiet", "-c", name, from);
-    layout.pastBranches[w.path] = [...(layout.pastBranches[w.path] ?? []), w.branch];
     worktreeChanged(w.path);
     return name;
   };
@@ -155,7 +158,6 @@ async function pastMerged(thread: Thread): Promise<void> {
     const clean = (await git(agent.path, "status", "--porcelain").catch(() => "?")).trim() === "";
     if (taken && clean) await moveOn({ ...agent, branch: agent.branch }, onto).catch(() => "");
   }
-  await store.saveLayout(layout);
   forgetPullRequests();
 }
 

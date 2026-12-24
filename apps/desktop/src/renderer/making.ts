@@ -1,10 +1,10 @@
 import { useSyncExternalStore } from "react";
 import type * as Chat from "./chat";
-import { chatFamily, chatTitle, givenOf, namedAfter, NEW_TAB, savedFiles, userMessage } from "../shared/newChat";
+import { branchName, chatFamily, chatTitle, givenOf, namedAfter, namesOf, NEW_TAB, savedFiles, userMessage } from "../shared/newChat";
 import { newSettings } from "../shared/chatSettings";
 import { sessionAt } from "../shared/sessions";
 import { listed } from "../shared/threadInfo";
-import { NO_PROJECT, type AiSettings, type AppState, type ChatMessages, type CreateThreadInput, type Thread, type ThreadHead, type ThreadInfo } from "../shared/types";
+import { NO_PROJECT, type AiSettings, type AppState, type ChatMessages, type CreateThreadInput, type Project, type Thread, type ThreadHead, type ThreadInfo } from "../shared/types";
 
 /**
  * The chats being made (a task sent, its worktree being made; an agent or a side chat added): each shown at once, whole, as
@@ -80,6 +80,15 @@ function madeOf(chat: Thread) {
 }
 
 /**
+ * A chat's messages as the page shows them (withMaking): the state's, or, while it's being made, those it's made with. What
+ * changes them at once (a reset, a send) changes those of a chat being made too.
+ */
+export function heldMessages(state: Pick<AppState, "messages">, id: string): ChatMessages | undefined {
+  const made = current.making.find((chat) => chat.id === id);
+  return state.messages?.[id] ?? (made && madeOf(made).messages);
+}
+
+/**
  * The state, with the chats being made that it doesn't have yet (their messages too, till the page holds those it's sent:
  * chatMessages.ts), and without the worktrees being deleted (or their chats). Its account, the one they're made by, as it'll
  * be (accountOf).
@@ -116,9 +125,21 @@ export const accountOf = (state: Pick<AppState, "accountId">, chats: readonly Pi
 type Origin = Pick<Thread, "creator" | "deviceId">;
 
 /**
+ * Where a task sent from a box is to work: the worktree picked, in a repository a tab of the session working there, if one
+ * does (shared/sessions.ts sessionAt); or a new one of its own, yet to be made, on the branch it'll be made on
+ * (shared/newChat.ts branchName, of this chat's ID), so its chat names it from its first frame (target.ts chatRepo).
+ */
+function placeBeingMade(state: AppState, input: CreateThreadInput & { id: string }, project: Project | undefined, named: string): Pick<Thread, "taskId" | "worktreePath" | "worktreeLabel"> {
+  const { worktreePath } = input;
+  if (worktreePath === null) return { worktreePath, worktreeLabel: project?.git && project.branch ? branchName(named, input.id) : "" };
+  const worktree = project?.worktrees.find((w) => w.path === worktreePath);
+  const joins = worktree && project?.git ? sessionAt(state.threads, worktree.path) : null;
+  return { ...(joins && { taskId: joins }), worktreePath, worktreeLabel: worktree?.label ?? "" };
+}
+
+/**
  * A task sent from a box, as the main process will save it (main/threads.ts saveChat), its message by the ID it's saved by,
- * its worktree, if it's to have one of its own, yet to be made; one picked in a repository, a tab of the session working
- * there (shared/sessions.ts sessionAt), if one does.
+ * where it's to work (placeBeingMade).
  */
 export function taskBeingMade(state: AppState, input: CreateThreadInput & { id: string; messageId: string }, origin: Origin | undefined): Thread {
   const files = savedFiles(input.files);
@@ -129,15 +150,11 @@ export function taskBeingMade(state: AppState, input: CreateThreadInput & { id: 
   const project = state.projects.find((p) => p.id === projectId);
   const { currentTeam } = state.cloud;
   const now = Date.now();
-  const worktree = project?.worktrees.find((w) => w.path === input.worktreePath);
-  const joins = worktree && project?.git ? sessionAt(state.threads, worktree.path) : null;
   const message = userMessage({ id: input.messageId, typed: text, files, createdAt: now });
   return {
     id: input.id,
     projectId,
-    ...(joins && { taskId: joins }),
-    worktreePath: input.worktreePath,
-    worktreeLabel: worktree?.label ?? "",
+    ...placeBeingMade(state, input, project, namesOf(input, text, files).branch),
     title: chatTitle(given, namedAfter(text, files)),
     createdAt: now,
     updatedAt: now,

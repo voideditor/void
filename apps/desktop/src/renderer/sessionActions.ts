@@ -3,7 +3,7 @@ import type { AppState, ThreadInfo } from "../shared/types";
 import { api } from "./api";
 import { startDeleting, whenMade } from "./making";
 import { closeQuestion } from "./MovePreview";
-import { queryClient, stateKey, statusQuery, updateState } from "./queries";
+import { putState, queryClient, stateKey, statusQuery, updateState } from "./queries";
 import { showing, type Shell } from "./shell";
 import { boardTarget } from "./target";
 import { showError } from "./ui/ErrorPopups";
@@ -103,7 +103,7 @@ export async function deleteSession(s: Shell, id: string, asked: boolean): Promi
   leave(s, chat);
   const done = [startDeleting({ chat: id }), startDeleting({ paths })];
   try {
-    queryClient.setQueryData(stateKey, await api.deleteSession(id));
+    putState(await api.deleteSession(id));
   } catch (err) {
     void queryClient.invalidateQueries({ queryKey: stateKey });
     showError(`Couldn’t delete “${chat.title}”`, err);

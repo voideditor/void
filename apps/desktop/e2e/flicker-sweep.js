@@ -369,16 +369,20 @@ const RECORDER = `(() => {
     return { visible, away, fixed };
   });
   check(scrolled.visible && scrolled.away && scrolled.fixed, "the question scrolls out of view with the chat while the input stays put", scrolled);
-  check(await question.getByRole("button", { name: "Submit" }).isEnabled(), "the answer is still selected on return");
+  // Still picked: its row darker, the box's one button Select, as it says once something's picked (Skip till then: the user's
+  // call, Dec 22, "Done -> select").
+  const select = question.getByRole("button", { name: "Select", exact: true });
+  check((await sqlite.getAttribute("data-state")) === "checked" && (await select.count()) === 1, "the answer is still selected on return");
   {
     const log = await watch(
       () => ({
         asked: !!document.querySelector(".messages:not([hidden]) .messages-inner > .asks"),
         line: [...document.querySelectorAll(".thread .tool-call .tool-call-title")].some((t) => t.textContent.includes("Which database")),
-        // Its answer, in a bubble of the user's under the question (docs/design.md, Asks).
-        answer: [...document.querySelectorAll(".thread .message-text")].some((t) => t.querySelector(".message-title")?.textContent === "Which database should we use?" && t.textContent.endsWith("SQLite")),
+        // Its answer, in a box of its own where it was asked, never the user's bubble (docs/design.md, Asks; the user's call,
+        // Dec 22: "we want to make this into a special looking component not a user message").
+        answer: [...document.querySelectorAll(".thread .answered-row")].some((row) => row.querySelector(".answered-question")?.textContent === "Which database should we use?" && row.querySelector(".answered-answer")?.textContent === "SQLite"),
       }),
-      () => question.getByRole("button", { name: "Submit" }).click(),
+      () => select.click(),
       2500,
     );
     const seen = values(log);
@@ -390,16 +394,9 @@ const RECORDER = `(() => {
   }
   await replied();
 
-  // ---- the column beside the chat: the changes colored, the files' tree drawn, files opened, from their first frame. Shown as
-  // the chat opens if it has changes. Otherwise open it on a new tab.
-  if (!(await page.locator(".side").count())) await page.click('button[aria-label="Side panel"]');
-  await page.locator(".side .side-tab").first().waitFor();
-  const changesTab = page.locator('.side .side-tab[data-side-tab="changes"]');
-  if ((await changesTab.count()) > 0) {
-    await changesTab.hover();
-    await changesTab.locator(".side-tab-close").click();
-    await page.click('button[aria-label="Side panel"]');
-  }
+  // ---- the column beside the chat: the changes colored, the files' tree drawn, files opened, from their first frame. Its
+  // button opens it on a new tab.
+  await page.click('button[aria-label="Side panel"]');
   await page.waitForFunction(() => document.querySelectorAll(".side .side-tab").length === 1 && !!document.querySelector(".side-body .side-new"));
   const sideView = () => {
     const code = [...document.querySelectorAll(".changes .diff-code")].find((c) => c.textContent.includes("export"));
@@ -414,9 +411,19 @@ const RECORDER = `(() => {
     const tab = page.locator(".side-tab").first();
     await tab.locator(".side-tab-main").click();
     await openByHand(page);
-    await page.locator('.side-new-option:has-text("Changes")').waitFor();
+    // Chosen once first, then closed (the column opened again on a new tab), so what it shows is read, as a pointer resting
+    // on it would have it read: a choice waits for its read only 150 ms (Panes.tsx), this click comes at once, and a first
+    // read on a loaded runner can take longer.
+    const changes = page.locator('.side-new-option:has-text("Changes")');
+    await changes.click();
+    await page.locator(".changes .diff-code").first().waitFor({ timeout: 15000 });
+    await page.locator('.side-tab[data-side-tab="changes"]').hover();
+    await page.locator('.side-tab[data-side-tab="changes"] .side-tab-close').click();
+    await page.locator(".side").waitFor({ state: "detached" });
+    await page.click('button[aria-label="Side panel"]');
+    await openByHand(page);
     const log = await watch(sideView, async () => {
-      await page.click('.side-new-option:has-text("Changes")');
+      await changes.click();
       await page.locator(".changes .diff-code").first().waitFor({ timeout: 15000 });
     });
     // The new tab's choices, then the changes, colored: nothing between.

@@ -217,7 +217,7 @@ function listTool(ctx: ToolContext, store: Store) {
   return tool({
     description:
       "See the user's chats, with the most recently active first. You get every chat on this computer, plus the sessions their team shares: their teammates', and their own from other computers. Use the filters to narrow it down, read_chat to read one, and search_chats to find something that was said or done in one.\n\n" +
-      "For each chat you get its id, its title, the title of the session it belongs to (task) if it isn't that session's main chat, what kind of chat it is, who made it, which computer it's on, its project, branch, status, group and pull request, when it was last active, and, for a session's main chat, what it was first asked to do. A group comes with its name and color, like \"Bugs (red)\", but the user only sees the color on their board, as a dot, so that may be what they call it.",
+      "For each chat you get its id, its title, the title of the session it belongs to (task) if it isn't that session's main chat, what kind of chat it is, who made it, which computer it's on, its project, branch, status, group and pull request, when it was last active, and, for a session's main chat, what it was first asked to do. A group comes with its name and color, like \"Bugs (red)\", but the user only sees the color on their board, as a sticky note, so that may be what they call it.",
     inputSchema: z.object({ ...filters, limit: z.number().int().min(1).max(MOST_LISTED).optional().describe(`The most chats to return (${LISTED} by default).`) }),
     execute: async ({ limit = LISTED, ...f }) => {
       const local = await localChats(ctx, store, f);

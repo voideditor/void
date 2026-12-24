@@ -8,9 +8,9 @@ import { SessionIcon } from "./stateIcons";
  * A new session an agent proposes under its own (propose_session), or another of the user's it proposes moving there
  * (propose_session_move), as a plugin's proposal is (docs/design.md, Asks): its icon and question, a line that names both
  * sessions (`--text-sm`, `--muted`; the user's words, Dec 23), the agent's reason, and a new session's first message as it'll
- * be sent (Code). Start or Move first, then Skip; no default submit: only a click on it starts or moves one.
+ * be sent (Code). Skip, then Start or Move, the main one last; no default submit: only a click on it starts or moves one.
  */
-export function ProposalStep({ ask, count, onDone }: { ask: AskOf<"session"> | AskOf<"merge">; count: string | null; onDone: () => void }) {
+export function ProposalStep({ ask, onDone }: { ask: AskOf<"session"> | AskOf<"merge">; onDone: () => void }) {
   const answer = (yes: boolean) => {
     ask.answer(yes || null);
     onDone();
@@ -19,8 +19,8 @@ export function ProposalStep({ ask, count, onDone }: { ask: AskOf<"session"> | A
   const verb = session ? "Start" : "Move";
   const buttons = (
     <>
-      <button type="button" className="button primary" onClick={() => answer(true)}>{verb}</button>
       <button type="button" className="button" onClick={() => answer(false)}>Skip</button>
+      <button type="button" className="button primary" onClick={() => answer(true)}>{verb}</button>
     </>
   );
   const title = (
@@ -31,7 +31,7 @@ export function ProposalStep({ ask, count, onDone }: { ask: AskOf<"session"> | A
   );
   const what = session ? `Start a new session “${ask.title}” under “${ask.into}”?` : movedUnder(ask, ask.chats - 1, { title: ask.into });
   return (
-    <Shell about={ask.about} title={title} count={count} buttons={buttons}>
+    <Shell what="Permission" about={ask.about} title={title} buttons={buttons}>
       <div className="asks-plugin">
         <span className="asks-plugin-source">{what}</span>
         <span>{ask.reason}</span>

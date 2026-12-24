@@ -6,9 +6,6 @@
 // (xterm's search) and a browser tab's page (Chromium's own, its bar in the toolbar).
 // Driven through the built app, hidden, --mock-ai, on lib/world.js's world.
 // Usage: node e2e/find.js
-const fs = require("node:fs");
-const path = require("node:path");
-const { pathToFileURL } = require("node:url");
 const { seed, launch } = require("./lib/world");
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -19,8 +16,8 @@ function check(ok, what, got) {
 }
 
 const world = seed("find");
-const PAGE = path.join(world.WORK, "page.html");
-fs.writeFileSync(PAGE, "<!doctype html><title>Find</title><p>Find me in the page.</p><p>And find me again.</p>");
+// Not a file's: a page from a file loads in a tab only once the user's typed it there (main/browserFiles.ts).
+const PAGE = `data:text/html,${encodeURIComponent("<!doctype html><title>Find</title><p>Find me in the page.</p><p>And find me again.</p>")}`;
 
 const MAIN = ".conversation";
 const SIDE = '[data-pane="side"] .side-body';
@@ -42,7 +39,7 @@ async function run(app, page) {
       const [current] = of("find-current");
       const rect = current?.getBoundingClientRect();
       const bar = document.querySelector(`${where} .find-bar`)?.getBoundingClientRect();
-      const scroller = current?.startContainer.parentElement?.closest(".messages, .changes");
+      const scroller = current?.startContainer.parentElement?.closest(".messages, .changes, .settings-page");
       const box = scroller?.getBoundingClientRect();
       const inSight = !!(rect && box && bar && rect.top >= bar.bottom && rect.bottom <= box.bottom && rect.top >= box.top);
       return { count: of("find").length + of("find-current").length, current: current?.toString() ?? null, inSight };
@@ -55,6 +52,9 @@ async function run(app, page) {
   await page.locator('.kanban .task-row[data-title="Add the checkout flow"]').click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Add the checkout flow" && !document.querySelector(".kanban"));
   await page.locator(`${MAIN} .messages .reply`).first().waitFor();
+  // Its Changes beside it: the column's button, then Changes in its new tab.
+  await page.click('.panel-toggles button[aria-label="Side panel"]');
+  await page.locator(`${SIDE} .side-new-option`, { hasText: "Changes" }).click();
   await page.locator(`${SIDE} .review .changes .changed-file`).first().waitFor();
 
   // ---- the main area: the chat's own find, at its top right, under its tabs
@@ -152,6 +152,41 @@ async function run(app, page) {
   await page.locator(`${MAIN} .find-bar`).waitFor({ timeout: 5000 });
   check((await count(MAIN)) === mainWas && (await count(SIDE)) === sideWas, "the task again: both finds as they were left", { main: await count(MAIN), side: await count(SIDE) });
 
+  // ---- Settings over the chat, then Project settings over Settings: only the page in front, not its nav or what's behind it
+  const settings = ".page.settings";
+  const project = ".page.project-settings";
+  await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
+  await page.locator(settings).waitFor();
+  await command("find");
+  await page.locator(`${settings} .find-input`).waitFor({ timeout: 5000 });
+  check(await focusedIn(settings), "⌘F in Settings: its field ready to type in");
+  await page.keyboard.insertText("Void version");
+  check(await countIs(settings, "1/1") && (await lit(settings)).inSight, "Settings: finds and scrolls to a setting in About");
+  await page.locator(`${settings} .settings-nav-item`, { hasText: "Team" }).click();
+  await page.getByRole("button", { name: "Open shop settings", exact: true }).click();
+  await page.locator(project).waitFor();
+  await command("find");
+  await page.locator(`${project} .find-input`).waitFor({ timeout: 5000 });
+  check(await focusedIn(project), "⌘F in Project settings: its own find");
+  await page.keyboard.insertText("memories");
+  check(await countIs(project, "1/3"), "the heading, setting and button, not the navigation", await count(project));
+  await command("find-next");
+  check(await countIs(project, "2/3"), "⌘G steps in the project");
+  await page.keyboard.press("Escape");
+  await page.locator(`${project} .find-bar`).waitFor({ state: "detached" });
+  check(await page.locator(project).isVisible(), "Escape in Find leaves Project settings open");
+  await page.keyboard.press("Escape");
+  await page.locator(project).waitFor({ state: "detached" });
+  check((await lit(settings)).current === "Void version", "Settings kept its own match");
+  await command("find");
+  await page.locator(`${settings} .find-input:focus`).waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator(`${settings} .find-bar`).waitFor({ state: "detached" });
+  check(await page.locator(settings).isVisible(), "Escape in Find leaves Settings open");
+  await page.keyboard.press("Escape");
+  await page.locator(settings).waitFor({ state: "detached" });
+  check((await count(MAIN)) === mainWas && (await count(SIDE)) === sideWas, "the chat and column still have their own finds");
+
   // ---- Escape closes it, its lights gone; the column's stays
   await page.locator(`${MAIN} .find-input`).click();
   await page.keyboard.press("Escape");
@@ -200,7 +235,7 @@ async function run(app, page) {
   await page.locator(`${SIDE} .side-new-option`, { hasText: "Browser" }).click();
   await page.locator(`${SIDE} .browser-address`).waitFor();
   // The world's address bar goes nowhere (lib/world.js stubs it): the page loaded in the tab from the main process.
-  await app.evaluate(({ BrowserWindow }, url) => BrowserWindow.getAllWindows()[0].contentView.children.at(-1).webContents.loadURL(url), pathToFileURL(PAGE).href);
+  await app.evaluate(({ BrowserWindow }, url) => BrowserWindow.getAllWindows()[0].contentView.children.at(-1).webContents.loadURL(url), PAGE);
   await page.locator(`${SIDE} .browser-viewport[data-page]`).waitFor({ timeout: 10000 });
   await command("find", true);
   await page.locator(`${SIDE} .browser-bar .find-bar`).waitFor({ timeout: 5000 });

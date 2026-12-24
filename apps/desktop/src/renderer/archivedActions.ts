@@ -1,6 +1,6 @@
 import { api } from "./api";
 import { lightDeleteOf } from "./ui/light";
-import { queryClient, stateKey } from "./queries";
+import { putState, queryClient } from "./queries";
 import { readSettings, whenSettingsRead } from "./SettingsModal";
 import { readProjectSettings } from "./settings/ProjectSettings";
 import { askToShare } from "./ShareTeamDialog";
@@ -20,14 +20,14 @@ export function archivedActions(s: Shell) {
       if (!threadIds.length) return;
       void (async () => {
         if (!(await asked("closed chat", threadIds.length, threadIds.length === 1 ? "its chat" : "their chats"))) return;
-        for (const id of threadIds) queryClient.setQueryData(stateKey, await api.deleteThread(id));
+        for (const id of threadIds) putState(await api.deleteThread(id));
       })().catch(report);
     },
     deleteWorktrees: (trees: { projectId: string; path: string }[]) => {
       if (!trees.length) return;
       void (async () => {
         if (!(await asked("archived worktree", trees.length, trees.length === 1 ? "its folder" : "their folders"))) return;
-        for (const { projectId, path } of trees) queryClient.setQueryData(stateKey, (await api.deleteWorktree(projectId, path)).state);
+        for (const { projectId, path } of trees) putState((await api.deleteWorktree(projectId, path)).state);
       })().catch(report);
     },
   };

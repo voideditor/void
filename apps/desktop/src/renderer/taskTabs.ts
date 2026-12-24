@@ -1,5 +1,4 @@
 import { ownsSession, type ThreadInfo, type WorktreeStatus } from "../shared/types";
-import { readChangesOf } from "./changesFirst";
 import { readAhead } from "./chatMessages";
 import type { AgentTab } from "./ChatTabs";
 import type { Dragged } from "./sessionDrag";
@@ -27,15 +26,9 @@ function ownWorktree(branch: string | undefined, chat: string | null, task: stri
   return chat && chat !== task ? chat : undefined;
 }
 
-/** As a chat's tab is reached (pointed at, or come to by the keyboard): its messages read, and the changes of where it works. */
-export function reachTab(chat: Pick<ThreadInfo, "id" | "projectId">, worktree: string | null): void {
-  readAhead(chat.id);
-  readChangesOf(chat.projectId, worktree);
-}
-
 /**
- * What a tab's agent is doing, by its tab's icon (ChatTabs): its chat's state (sessionState.ts), as its session's row has the
- * most pressing of its tabs'. Never new while it's shown: it's seen as it's shown (seen.ts useSeen).
+ * What a tab's agent is doing, by its tab's icon (ChatTabs): its own chat's state (sessionState.ts), as its row has it. Never
+ * new while it's shown: it's seen as it's shown (seen.ts useSeen).
  */
 export function tabState(shell: Pick<Shell, "state" | "thread" | "taskRoot">, chat: ThreadInfo | undefined, going = goingOf(shell.state)): ChatState | null {
   if (!chat) return null;
@@ -72,7 +65,7 @@ export const closeOf = ({ taskRoot, state }: Pick<Shell, "taskRoot" | "state">, 
   taskRoot && ownsSession(taskRoot, state.accountId) ? () => actions.closeTab(chat.id) : null;
 
 export function agentTabs(shell: Shell, actions: ShellActions, statuses: Record<string, WorktreeStatus> | undefined): AgentTab[] {
-  const { agentChats, task, pickThread } = shell;
+  const { agentChats, task, openThread } = shell;
   const going = goingOf(shell.state);
   const toTab = (agent: AgentChat, label: string): AgentTab => ({
     ...tabOf(agent, label),
@@ -83,8 +76,8 @@ export function agentTabs(shell: Shell, actions: ShellActions, statuses: Record<
     label,
     state: tabState(shell, chat, going),
     lines: linesOf(statuses?.[ownWorktree(branch?.path, chat.worktreePath, task?.worktreePath) ?? ""]),
-    read: () => reachTab(chat, branch?.path ?? chat.worktreePath),
-    onPick: () => pickThread(chat.id),
+    read: () => readAhead(chat.id),
+    onPick: () => openThread(chat.id),
     onClose: closeOf(shell, chat, actions),
   });
   // Each by its own name, as a session is (the user's call, Dec 22: "they all get the name of their session").

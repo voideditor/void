@@ -6,8 +6,9 @@ import { compactionShown } from "../shared/compacting";
 import { ActivityAtEnd, OpenRuns, useRunOpen } from "./activity";
 import { chevron } from "./AppLines";
 import { useShown } from "./kept";
+import { arrived } from "./runWords";
 import { describeCall, groupLine, running, useRows, type GroupItem, type Part } from "./ToolCall";
-import { ToolImages } from "./ToolImages";
+import { ToolImages, ToolLines } from "./ToolImages";
 import { VoidBraille } from "./ui/VoidBraille";
 import { useHeld, WordsIn } from "./ui/WordsIn";
 
@@ -18,8 +19,12 @@ const LINE_FADE = 400;
 /** Gone, how long its row takes to close once it's faded out (tokens.css: --line-fade, then --name-fade). */
 const CLOSE = 250;
 
-/** What the working reply's line shows: what it's doing, and the run of calls it's on, by its first call's ID. */
-export type Activity = { id: string | undefined; calls: GroupItem[]; words: string };
+/**
+ * What the working reply's line shows: what it's doing, and the run of calls it's on, by its first call's ID. `atOnce`, what the
+ * user's own doing made it (a message of theirs sent into the turn, by Enter or Stop): said at once, never held as the agent's
+ * changes are.
+ */
+export type Activity = { id: string | undefined; calls: GroupItem[]; words: string; atOnce?: boolean };
 
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -27,9 +32,10 @@ const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
  * A chat's messages (`children`), then those waiting to be taken in (`end`), then, while its reply works, its activity line
  * (`activity`): the one place the cube turns, so nothing else in the chat does (ActivityAtEnd). Once the reply's over or
  * waits on the user, the line it had fades out where it was (out of sight, or with reduced motion, it's just gone); should
- * the reply go on meanwhile, it's back at once.
+ * the reply go on meanwhile, it's back at once. `stopped`, its reply's stopped: gone at once, never a cube turning on as it
+ * fades (the user's call, Dec 23: "when I stop there's a loading symbol fuck that").
  */
-export function EndsWithActivity({ children, end, activity }: { children: ReactNode; end: ReactNode; activity: Activity | null }) {
+export function EndsWithActivity({ children, end, activity, stopped = false }: { children: ReactNode; end: ReactNode; activity: Activity | null; stopped?: boolean }) {
   const [runs] = useState(() => new Set<string>());
   const shown = useShown();
   // What it last said, and whether it's on: from the render before, as derived state (the words a string, so they settle).
@@ -40,7 +46,7 @@ export function EndsWithActivity({ children, end, activity }: { children: ReactN
   if (working !== (activity !== null)) {
     setWorking(activity !== null);
     // Its run, if it had one, is in its reply now: it leaves with its words alone.
-    setLeft(!activity && words && shown && !reducedMotion.matches ? { id: undefined, calls: [], words } : null);
+    setLeft(!activity && words && shown && !stopped && !reducedMotion.matches ? { id: undefined, calls: [], words } : null);
   }
   // Should its transition's end never come (the chat hidden as it fades), it goes anyway: once it's faded and closed.
   useEffect(() => {
@@ -48,7 +54,7 @@ export function EndsWithActivity({ children, end, activity }: { children: ReactN
     const timer = setTimeout(() => setLeft(null), LINE_FADE + CLOSE + 200);
     return () => clearTimeout(timer);
   }, [left]);
-  const line = activity ?? left;
+  const line = activity ?? (stopped ? null : left);
   return (
     <ActivityAtEnd.Provider value>
       <OpenRuns.Provider value={runs}>
@@ -66,10 +72,10 @@ export function EndsWithActivity({ children, end, activity }: { children: ReactN
  * calls it's on (`calls`) opens under it; once something follows them, they're in their reply, and the line goes on.
  * `leaving`: its reply's over, it fades out (.reply-left), then it's gone (`onLeft`).
  */
-export function ActivityLine({ id, calls, words, leaving = false, onLeft }: Activity & { leaving?: boolean; onLeft?: () => void }) {
+export function ActivityLine({ id, calls, words, atOnce = false, leaving = false, onLeft }: Activity & { leaving?: boolean; onLeft?: () => void }) {
   const [open, setOpen] = useRunOpen(id);
   const { rows, gallery, lines } = useRows(calls);
-  const held = useHeld({ words }, LINE_HOLD);
+  const held = useHeld({ words }, LINE_HOLD, !atOnce);
   const was = held.before && held.before.words !== held.now.words ? held.before.words : null;
   const opens = calls.length > 0;
   // Faded out, then its row closed (.reply-left): gone.
@@ -79,7 +85,7 @@ export function ActivityLine({ id, calls, words, leaving = false, onLeft }: Acti
   // One head throughout, its fold off while there's nothing to open: the cube on it never starts over, nor do its words.
   return (
     <Collapsible.Root
-      className={clsx(leaving ? "reply-left" : "reply-pending tool-group", (gallery.length > 0 || lines) && "with-aside")}
+      className={clsx(leaving ? "reply-left" : "reply-pending tool-group", gallery.length > 0 && "with-aside")}
       open={open && opens}
       onOpenChange={setOpen}
       disabled={!opens}
@@ -89,9 +95,10 @@ export function ActivityLine({ id, calls, words, leaving = false, onLeft }: Acti
       <Collapsible.Trigger className="tool-group-head">
         <VoidBraille small />
         <WordsIn key={held.at} words={held.now.words} before={was} at={held.at} fade={LINE_FADE} className="tool-group-title" onFaded={held.faded} />
+        <ToolLines lines={lines} />
         {opens && chevron}
       </Collapsible.Trigger>
-      <ToolImages gallery={gallery} start={0} count={gallery.length} lines={lines} />
+      <ToolImages gallery={gallery} start={0} count={gallery.length} />
       {open && opens && <Collapsible.Content className="tool-group-body">{rows.map(groupLine)}</Collapsible.Content>}
     </Collapsible.Root>
   );
@@ -108,12 +115,9 @@ export function activityWords(reply: UIMessage | null, run: GroupItem[]): string
   return call ? describeCall(call, "doing")[1] : "Thinking";
 }
 
-/** What came into a reply rather than its agent's own doing: a compaction, a report or message from another agent (groupReports). */
-const ARRIVED = new Set(["compacted", "tool-background_message", "tool-agent_report", "tool-background_agent_report"]);
-
 /** The call a run's line names: of the agent's own, its latest whose input's all in and still going, else its latest going, else its latest. */
 function callOf(run: GroupItem[]): Part | undefined {
-  const own = run.filter((item): item is Part => !ARRIVED.has(item.type)).reverse();
+  const own = run.filter((item): item is Part => !arrived(item)).reverse();
   return own.find((part) => part.state === "input-available") ?? own.find(running) ?? own[0];
 }
 
@@ -123,5 +127,5 @@ function callOf(run: GroupItem[]): Part | undefined {
  */
 export function runOf(calls: GroupItem[], planId: string | null): GroupItem[] {
   const visible = planId === null ? calls : calls.filter((part) => part.toolCallId !== planId);
-  return visible.some((part) => !ARRIVED.has(part.type)) ? visible : [];
+  return visible.some((part) => !arrived(part)) ? visible : [];
 }

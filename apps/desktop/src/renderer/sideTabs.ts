@@ -50,6 +50,8 @@ export interface Half {
  */
 export interface Panes extends Half {
   low?: Half;
+  /** Split, the half last changed: where the user is, if it was them (userAt.ts). */
+  at?: Place;
 }
 
 export type Place = "top" | "low";
@@ -84,8 +86,8 @@ function joined(top: Half, low?: Half): Panes {
 function inHalf(panes: Panes, at: string | null, change: (half: Half) => Half): Panes {
   const top: Half = { side: panes.side, shown: panes.shown };
   const place = at === "top" || at === "low" ? at : placeOf(panes, at);
-  if (place === "low") return joined(top, change(panes.low ?? { side: [], shown: null }));
-  return joined(change(top), panes.low);
+  const next = place === "low" ? joined(top, change(panes.low ?? { side: [], shown: null })) : joined(change(top), panes.low);
+  return next.low ? { ...next, at: place } : next;
 }
 
 /**
@@ -106,13 +108,6 @@ function show(panes: Panes, tab: SideTab): Panes {
 
 /** The tab `key` shown, in its half. */
 export const showKey = (panes: Panes, key: string): Panes => inHalf(panes, key, (half) => (half.shown === key ? half : { ...half, shown: key }));
-
-/** The tab of `kind` added at the end of the top half if there's none, behind the tab in front there (with none, in front). */
-export function addSide(panes: Panes, kind: SingleKind): Panes {
-  if (tabsOf(panes).some((t) => t.kind === kind)) return panes;
-  const tab = tabOf(kind);
-  return inHalf(panes, "top", (half) => ({ side: [...half.side, tab], shown: half.shown ?? tab.key }));
-}
 
 /** Shows the tab of `kind`, added at the end if there's none: for "pr", the one for `url` (with none, a new one to choose in). A new tab is always another. */
 export function openSide(panes: Panes, kind: SingleKind | "new" | "pr", url: string | null = null): Panes {
@@ -155,14 +150,17 @@ export const openBrowser = (panes: Panes, id: string): Panes => show(panes, { ki
  * The Changes tab (one to a column), shown, added at the end if there's none, on a commit's changes (its hash): a turn's
  * (openTurn). `at` tells it's asked for again, the same commit too (DiffView).
  */
-export function openCommit(panes: Panes, hash: string, of: { turn?: true; file?: string } = {}): Panes {
-  const tab: SideTab = { kind: "changes", key: "changes", commit: hash, at: Date.now(), ...of };
+export function openCommit(panes: Panes, hash: string | null, of: { turn?: true; file?: string } = {}): Panes {
+  const tab: SideTab = { kind: "changes", key: "changes", ...(hash && { commit: hash }), at: Date.now(), ...of };
   if (!tabsOf(panes).some((t) => t.key === tab.key)) return added(panes, tab);
   return inHalf(panes, tab.key, (half) => ({ side: half.side.map((t) => (t.key === tab.key ? tab : t)), shown: tab.key }));
 }
 
-/** Changes on a turn's (`to`, its edits' second checkpoint), from the card under its reply; gone to `file`, one of its files picked there. */
-export const openTurn = (panes: Panes, to: string, file?: string): Panes => openCommit(panes, to, { turn: true, ...(file && { file }) });
+/**
+ * Changes on a turn's (`to`, its edits' second checkpoint), from the card under its reply; gone to `file`, one of its files picked
+ * there, or a line's of a call that changed it. A turn still going (no `to`): on what's not committed, gone to `file`.
+ */
+export const openTurn = (panes: Panes, to: string | null, file?: string): Panes => openCommit(panes, to, { ...(to && { turn: true as const }), ...(file && { file }) });
 
 const RUNNING_KEY = "running";
 
@@ -265,7 +263,6 @@ export function moveTab(panes: Panes, key: string, to: Place, before: string | n
   };
   // Its own half's last tab dragged to the other half: the halves are one again, as they were.
   if (from !== to && (from === "top" ? panes.side : (panes.low?.side ?? [])).length === 1 && panes.low) return joined(into(from === "top" ? panes.low : { side: panes.side, shown: panes.shown }));
-  if (to === "low" && !out.low) return joined({ side: out.side, shown: out.shown }, into({ side: [], shown: null }));
   return inHalf(out, to, into);
 }
 
@@ -299,8 +296,6 @@ export interface Side {
   open: boolean;
   panes: Panes;
   size?: number;
-  /** Changed only while its chat wasn't shown (an agent's terminal or page opened in it): as it's first shown, it's fresh still (changesFirst). */
-  offScreen?: boolean;
 }
 /** A column till it's first changed: hidden, with no tabs (docs/design.md, The side column). */
 export const closedSide: Side = { open: false, panes: noPanes };

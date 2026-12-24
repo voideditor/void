@@ -6,7 +6,8 @@ type RowProps = {
   icon?: ReactNode;
   label: string;
   selected?: boolean;
-  onClick?: () => void;
+  /** Its click (the row's name's button's); `e`, that click, for what needs where it was (holdHover). */
+  onClick?: (e?: MouseEvent<HTMLElement>) => void;
   onDoubleClick?: () => void;
   /** dnd-kit's listeners and attributes. */
   dragProps?: object;
@@ -31,10 +32,10 @@ export function Row({ icon, label, selected = false, onClick, onDoubleClick, dra
     <div
       {...trigger}
       className={clsx("row", selected && "selected", className)}
-      onClick={(e) => onRow(e, "button") && onClick?.()}
+      onClick={(e) => onRow(e, "button") && onClick?.(e)}
       onDoubleClick={(e) => onRow(e, "button:not(.row-main)") && onDoubleClick?.()}
     >
-      <button type="button" className={clsx("row-main", after !== undefined && "fit")} aria-current={selected || undefined} {...dragProps} onClick={(e) => { if (!onDoubleClick || e.detail < 2) onClick?.(); }}>
+      <button type="button" className={clsx("row-main", after !== undefined && "fit")} aria-current={selected || undefined} {...dragProps} onClick={(e) => { if (!onDoubleClick || e.detail < 2) onClick?.(e); }}>
         {icon}
         <span className="label">{label}</span>
       </button>

@@ -7,8 +7,8 @@ import type { CloudState, MessagePermission, RemoteTask, TeammateRequest, Teamma
 import type { WorkItem } from "./work";
 import type { EnvRequest, KeyScope } from "./keys";
 export { canShareKey, type EnvRequest, type KeyScope, type TeamKeyInfo } from "./keys";
-import type { MergeProposal, QuestionRequest, SessionProposal, TextRequest } from "./questions";
-export { answersTaken, isActionQuestion, replyTaken, type MergeProposal, type Question, type QuestionRequest, type SessionProposal, type TextRequest } from "./questions";
+import type { MergeProposal, QuestionRequest, SessionProposal } from "./questions";
+export { answersTaken, isActionQuestion, type MergeProposal, type Question, type QuestionRequest, type SessionProposal } from "./questions";
 import type { TurnEdits } from "./turnEdits";
 import type { ChatMessages, ThreadInfo } from "./threadInfo";
 
@@ -162,8 +162,11 @@ export interface Message {
   sender?: { id: string; name: string };
   /** Sender within this task. The first message also tells the model its assignment context. */
   fromAgent?: { id: string; name: string; background?: true; assignment?: string };
-  /** Sent by another chat's agent (message_chat). Only local delivery keeps the source title. */
-  viaChat?: TeammateSource | { id: string; title: string };
+  /**
+   * Sent by another chat's agent (message_chat). Only local delivery keeps the source title, and marks an answer: sent to the
+   * chat whose message it answers, which can't answer it in turn (shared/messages.ts answerable).
+   */
+  viaChat?: TeammateSource | { id: string; title: string; answer?: true };
   /** A message delivered by this inbox entry. Its text and sender stay together. */
   inboxId?: string;
   /** Its text, without a reply's tool calls or the files sent with it. */
@@ -208,6 +211,17 @@ export interface Steer {
   files?: FileUIPart[];
   /** The app's words (Message.app), steered in as the user's are: its message is the app's too. */
   app?: true;
+  /**
+   * Which of the user's queues it waits in (the user's call, Dec 23): "now", sent 10 s after the newest of them came (never shown),
+   * the reply going interrupted for them; "later" (⌘↩), once the reply's turn has ended. None: another's (a teammate's, an
+   * agent's, the app's), taken in at the reply's next step.
+   */
+  queue?: "now" | "later";
+  /**
+   * Being sent (main/queues.ts flushNow): its queue's wait over, its send pressed, or written as the agent waited on the user's
+   * answer. Shown sent, the reply stopping for it, nothing to take back.
+   */
+  sending?: true;
   createdAt: number;
 }
 
@@ -225,14 +239,15 @@ export interface AppUpdate {
 /** A registry plugin the user can add from the chat. Only its outcome, never the values they give it, answers the call. */
 export type PluginRequest = { kind: "plugin"; server: RegistryServer; reason: string };
 
+/** A use of a file outside the chat's worktree, which the user allows each time: what's done ("Read"), and its full path. */
+export type OutsideUse = { verb: string; path: string };
+
 /**
  * A tool call waiting for the user to approve it, answer questions, add a plugin, provide a secret for project commands, or
- * start a new session or merge another into its own.
+ * start a new session or move another under its own.
  */
-export type UserRequest = { id: string; threadId: string; reviewer?: string } & (
-  | { kind: "approval"; tool: string; summary: string; always?: boolean; action?: string; input?: string }
-  | MessagePermission | QuestionRequest | TextRequest | EnvRequest | PluginRequest | SessionProposal | MergeProposal
-);
+export type UserRequest = { id: string; threadId: string; reviewer?: string } &
+  ({ kind: "approval"; tool: string; summary: string; always?: boolean; action?: string; input?: string; outside?: OutsideUse } | MessagePermission | QuestionRequest | EnvRequest | PluginRequest | SessionProposal | MergeProposal);
 
 /** A tool call waiting for the user to allow it. `id` is the tool call's. */
 export type Approval = Extract<UserRequest, { kind: "approval" }>;
@@ -424,6 +439,11 @@ export interface ThreadHead {
   waited?: true;
   /** Its conversation in the coding agent its replies last came from (Claude Code, Codex, an ACP agent), which the next goes on with. */
   agentSession?: { agent: string; id: string };
+  /**
+   * Its last reset (main/edits.ts resetChat): the messages it took out, from the one reset to on (`previous`), how many were left
+   * (`at`), and what went with them; Undo reset brings them back while nothing's been added since.
+   */
+  reset?: { previous: Message[]; at: number; agentSession?: Thread["agentSession"]; stopped?: Thread["stopped"] };
   /** What it is in its task (unset: a session's own chat, its main agent; or, linked to one, a tab a board's box made beside it). */
   role?: Role;
   /** A side chat's (role "side"): the chat it was made beside, whose column it's a tab of and whose worktree it works in. */
@@ -628,7 +648,7 @@ export type SortableKind = "project" | "worktree";
 export interface Suggestion { path: string; label: string }
 
 /** Its own settings as the task box shows them; not given, the latest new tasks start with. */
-export interface CreateThreadInput extends OwnSettings, Pick<ThreadHead, "labelId"> {
+export interface CreateThreadInput extends OwnSettings {
   /** The page's ID for it, which shows it at once, as it's made (renderer/making.ts); else a new one. */
   id?: string;
   /** The page's ID for its message, as it shows it: saved by it, it can be edited from the first (UserBubble); else a new one. */
@@ -803,10 +823,8 @@ export interface PluginTool {
  * its server turned it away without; or failed, and why.
  */
 export type PluginStatus =
-  | { state: "connecting" } | { state: "connected"; tools: PluginTool[] }
-  | { state: "sign-in" } | { state: "signing-in" }
-  | { state: "keys"; inputs: PluginInput[]; error?: string }
-  | { state: "failed"; error: string };
+  | { state: "connecting" } | { state: "connected"; tools: PluginTool[] } | { state: "sign-in" } | { state: "signing-in" }
+  | { state: "keys"; inputs: PluginInput[]; error?: string } | { state: "failed"; error: string };
 
 /** A plugin: an MCP server whose tools the agent uses. */
 export interface PluginInfo extends PluginIcons {

@@ -141,7 +141,8 @@ const NONE = "No project";
 let calls = 0;
 const call = (name, input, output) => ({ type: `tool-${name}`, toolCallId: `c${++calls}`, state: "output-available", input, output });
 const links = [{ url: "https://example.com/a", title: "Example A" }, { url: "https://example.com/b", title: "Example B" }];
-// A reply: text, three commands in a row (one line, "Ran tools"), a web search (whose results open), text.
+// A reply: text, three calls in a row (one line, "Ran npm, read app.ts, searched for total"), a web search (whose results
+// open), text.
 const reply = (i) => [
   { type: "step-start" },
   { type: "text", text: `Looking into part ${i}.` },
@@ -486,9 +487,10 @@ function installRecorder() {
     const at = frames.findIndex((f) => JSON.stringify(f) !== first);
     const after = at > 0 ? frames.slice(at) : [];
     const odd = after.filter((f) => strip(f) !== strip(frames.at(-1)));
-    // What the first odd frame has that the last hasn't, first, as `short` leaves some out.
-    const unlike = odd.length ? Object.keys(odd[0]).filter((k) => !changing.includes(k) && JSON.stringify(odd[0][k]) !== JSON.stringify(frames.at(-1)[k])).map((k) => `${k}: ${JSON.stringify(odd[0][k])} → ${JSON.stringify(frames.at(-1)[k])}`) : [];
-    check(after.length > 0 && odd.length === 0, `${what}: no frame in between`, [...unlike, ...short(odd.length ? [frames[0], ...odd, frames.at(-1)] : frames.slice(-1))]);
+    // Where the first odd frame isn't as the last: the short form leaves most of a frame out.
+    const last = frames.at(-1);
+    const differ = odd.length ? Object.keys(odd[0]).filter((k) => !changing.includes(k) && JSON.stringify(odd[0][k]) !== JSON.stringify(last[k])).map((k) => `${k}: ${JSON.stringify(odd[0][k])} → ${JSON.stringify(last[k])}`) : [];
+    check(after.length > 0 && odd.length === 0, `${what}: no frame in between`, odd.length ? [...differ, ...short([frames[0], ...odd, last])] : short(frames.slice(-1)));
     check(after.every((f) => f.gap === null || f.gap <= 1), `${what}: at its bottom in every frame`, short(after.filter((f) => f.gap > 1)));
     check(noBar(bars), `${what}: no scrollbar shows`, bars);
     return after;
@@ -699,9 +701,9 @@ function installRecorder() {
   };
 
   /**
-   * Each tab's column, and each chat's outside one, starts hidden (a task's with changes opens with them beside it, as they're
-   * read); a task's page has its board panel at the chat's right. The column opened on a lone new tab, or hidden, in each task's
-   * own chat the passes show, and in Alpha two; the other agents' kept hidden (theirs are their own).
+   * Each tab's column, and each chat's outside one, starts hidden, its changes or not; a task's page has its board panel at
+   * the chat's right. The column opened on a lone new tab, or hidden, in each task's own chat the passes show, and in Alpha
+   * two; the other agents' kept hidden (theirs are their own).
    */
   let othersClosed = false;
   const columns = async (opened) => {
@@ -709,27 +711,15 @@ function installRecorder() {
     const pressed = async () => (await button.getAttribute("aria-pressed")) === "true";
     for (const title of ["Alpha one", "Alpha two", "Beta chat", "Docs chat", "Heavy one", "Delta one", "Notes chat", "Notes two", "Loose chat"]) {
       await open(title);
-      // Shown by its button first, unless its changes have opened it already: once it's been changed, its changes don't open it
-      // after (changesFirst.ts), whenever they're read. Clicked again if they opened it just as it was clicked (hiding it).
-      for (let tries = 0; tries < 5 && !(await pressed()); tries++) {
-        await button.click();
-        await sleep(200);
-      }
-      await page.locator(".side .side-tab").first().waitFor();
-      // Close Changes if it opened with the chat, then reopen the column on a new tab.
-      const changes = page.locator('.side .side-tab[data-side-tab="changes"]');
-      if ((await changes.count()) > 0) {
-        await changes.hover();
-        await changes.locator(".side-tab-close").click();
-        await button.click();
-      }
+      // Shown by its button, on a new tab.
+      if (!(await pressed())) await button.click();
       await page.waitForFunction(() => document.querySelectorAll(".side .side-tab").length === 1 && !!document.querySelector(".side .side-tab.selected[data-side-tab=new]"));
       if (!opened) await button.click();
       await page.waitForFunction((opened) => (opened ? document.querySelectorAll(".side .side-tab").length === 1 && !!document.querySelector(".side .side-tab.selected[data-side-tab=new]") : !document.querySelector(".side .side-tab")), opened);
     }
     if (othersClosed) return;
     othersClosed = true;
-    // Their worktrees have no changes: their columns stay hidden as they start.
+    // Their columns stay hidden as they start.
     for (const title of ["Beta short", "Fix agent", "Heavy two", "Delta two", "Doomed 1", "Doomed 2", "Doomed 3"]) {
       await open(title);
       if (await pressed()) await button.click();
@@ -787,7 +777,8 @@ function installRecorder() {
     // More room while away: the new bottom is above the old one. That isn't the user scrolling up.
     await resize(1200);
     await page.waitForFunction(() => window.innerHeight === 800);
-    // The reply goes on meanwhile: its line, Running echo a second (ActivityLine's hold), may turn to Thinking as it's watched.
+    // Its reply's one line may change as the result streams in, naming each call as it goes at most once a second (the
+    // user's call, Dec 22), as the check above lets it: not the switch's doing.
     const stream = await arrive("⌃Tab back while the result streams above the plan", async () => {
       await shortcut("Tab", "control");
       await page.waitForFunction(...shown("Beta chat"));
@@ -1020,9 +1011,10 @@ function installRecorder() {
         answered("Make the first page"),
         [...streaming, "said", "buttons", "placeholder"],
       );
+      // Its box's words (the user's call, Dec 22): Send a message, and while it replies, that ⌘↩ queues one.
       check(
-        after.every((f) => f.placeholder === (f.buttons.split(",").includes("Stop") ? "Steer" : "Reply")),
-        "the new chat offers Steer while replying, then Reply, in step with the send button",
+        after.every((f) => f.placeholder === (f.buttons.split(",").includes("Stop") ? "Send a message, ⌘↩ adds to queue" : "Send a message")),
+        "the new chat says ⌘↩ queues while replying, then Send a message, in step with the send button",
         [...new Set(after.map((f) => `${f.buttons}: ${f.placeholder}`))],
       );
       const [first] = after;
@@ -1047,16 +1039,21 @@ function installRecorder() {
   const early = !saved().some((t) => t.title === "Make the second page");
   await page.fill(".chat-place .thread-composer textarea", "Add a footer");
   await page.press(".chat-place .thread-composer textarea", "Enter");
-  // Both sends precede the first reply. They now share one bubble, with exactly one newline between them.
-  const joined = "Make the second page\nAdd a footer";
-  await page.waitForFunction(...answered(joined));
+  // Both sends precede the first reply. Each is a message of its own, never joined (the user's call, Dec 23); the reply
+  // answers the last.
+  await page.waitForFunction(() => {
+    const chat = document.querySelector(".messages:not([hidden])");
+    const sent = [...(chat?.querySelectorAll(".user-message:not(.steer) .message-text") ?? [])].map((m) => m.textContent);
+    return sent.join("|") === "Make the second page|Add a footer" && [...chat.querySelectorAll(".reply .markdown")].at(-1)?.textContent.includes("Add a footer") &&
+      !document.querySelector('.chat-place button[aria-label="Stop"]');
+  });
   {
     const messages = saved().find((t) => t.title === "Make the second page")?.messages ?? [];
     const told = messages.filter((m) => m.role === "user").map((m) => m.text);
     const errors = await page.locator(".error-popup").allInnerTexts();
     check(
-      early && told.length === 1 && told[0] === joined && messages.some((m) => m.role === "assistant") && errors.length === 0,
-      "a message sent while making the chat joins its unanswered prompt and gets a reply, with no error",
+      early && told.join("|") === "Make the second page|Add a footer" && messages.some((m) => m.role === "assistant") && errors.length === 0,
+      "a message sent while making the chat is a message of its own after its prompt, never joined, and gets a reply, with no error",
       { sentBeforeSaved: early, told, errors },
     );
   }

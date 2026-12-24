@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { withCommitCredit } from "../commitCredit";
+import { changesPullRequests, forgetPullRequests } from "../github";
 import { commandShellName } from "../shellEnv";
 import { run, startTask, stopTask, taskOutput } from "../tasks";
 import { approve, tool, type ToolContext, type WorktreeContext } from "./context";
@@ -23,7 +24,8 @@ export function shellTools(ctx: WorktreeContext) {
         await approve(ctx, toolCallId, "bash", command);
         const vars = await envOf(ctx);
         ctx.signal.throwIfAborted();
-        if (!run_in_background) return run(command, ctx.cwd, timeout_seconds * 1000, ctx.signal, vars);
+        // The page reads the worktree's project again as the call ends (worktreeChanged): with the pull requests as they are now.
+        if (!run_in_background) return run(command, ctx.cwd, timeout_seconds * 1000, ctx.signal, vars).finally(() => changesPullRequests(command) && forgetPullRequests());
         const id = await startTask(command, ctx.cwd, ctx.threadId, { env: vars, toolCallId, ended: (ended) => commandEnded(ctx.threadId, ended) });
         return { id, note: "Running in the background: when it ends, its report comes to you, so go on, or end your turn. check_background shows its output meanwhile; stop_background stops it." };
       },

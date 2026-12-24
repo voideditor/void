@@ -709,18 +709,10 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     within("a group of tool calls, closed", d, SWITCH);
   }
 
-  // ---- the column beside the chat: a new tab, each kind of tab, switching between them. The task's column starts hidden (a
-  // chat with changes opens with them beside it).
+  // ---- the column beside the chat: a new tab, each kind of tab, switching between them. The task's column starts hidden,
+  // its changes or not: its button shows it on a new tab.
   await show(heavyC);
-  // Close Changes if it opened with the chat, then show the column on a new tab for the checks below.
-  await sleep(300);
-  const changesTab = page.locator('.side .side-tab[data-side-tab="changes"]');
-  if ((await changesTab.count()) > 0) {
-    await changesTab.hover();
-    await changesTab.locator(".side-tab-close").click();
-    await page.locator(".side").waitFor({ state: "detached" });
-  }
-  if ((await page.locator(".side").count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
+  await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.waitForFunction(() => document.querySelectorAll(".side .side-tab").length === 1 && !!document.querySelector(".side-body .side-new"));
   await idle();
   const sideTab = (kind) => page.locator(`.side-tab[data-side-tab="${kind}"] .side-tab-main`);
@@ -851,6 +843,15 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     within("a letter typed in its find: every match in the chat found, lit and counted", b, SWITCH);
     within("↩ in its find: the next match, scrolled to", c, SWITCH);
     within("Escape: its find shut, its lights out", d, SWITCH);
+    // ↩ can take the chat up from its bottom, to a match out of sight, where it's left (shown again, a chat's where it was
+    // left: docs/design.md, Space): back at its bottom, as it was, for what's timed beside it after (shown at its bottom).
+    await page.waitForFunction((where) => {
+      const messages = document.querySelector(`${where} .messages:not([hidden])`);
+      if (messages.scrollHeight - messages.clientHeight - messages.scrollTop <= 1) return true;
+      messages.scrollTop = messages.scrollHeight;
+      return false;
+    }, MAIN);
+    await idle();
     const bigTab = page.locator(".file-tab", { has: page.locator('.label:text-is("big.ts")') }).locator(".file-tab-main");
     const front = (name) => document.querySelector(".file-tab.selected .label")?.textContent === name && !!document.querySelector(".file-editor .cm-content .cm-line");
     await click(bigTab);

@@ -1,5 +1,7 @@
-// A no-folder chat in the built app, with messages sent while its reply goes: the user's own interrupt it (docs/design.md,
-// Interrupting a reply), and the next turn answers them; the app's, agents' and other chats' steer it, taken in as it goes.
+// A no-folder chat in the built app, with messages sent while its reply goes (docs/design.md, Sending while a reply goes):
+// the user's own wait in their queues, each its own, the send-now one interrupting the reply as its wait's over (no wait here,
+// --mock-ai, but where a check asks for one), the later one once the turn's ended, and the next turn answers them; the app's,
+// agents' and other chats' steer it, taken in as it goes.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { test } = require("node:test");
@@ -29,6 +31,14 @@ function withFiles(text, ...names) {
   return [...names.map((name) => `<attachment filename="${name}">\n${name}\n</attachment>`), text].join("\n\n");
 }
 
+/**
+ * A turn's prompt as the user's words, and what it was told of its last reply, cut off partway, as the user saw it (cli-agents/
+ * reply.ts cutOff): an agent's own record can lose that as it's stopped.
+ */
+const CUT_OFF = /^<your-reply-cut-off>\n[^\n]*\n([\s\S]*?)\n<\/your-reply-cut-off>(?:\n\n)?/;
+const asked = (prompt) => String(prompt).replace(CUT_OFF, "");
+const toldOf = (prompt) => CUT_OFF.exec(String(prompt))?.[1] ?? null;
+
 function savedChat(page, id) {
   return page.evaluate(async (id) => ({ ...(await window.api.getState()).threads.find((t) => t.id === id), ...(await window.api.readChat(id)) }), id);
 }
@@ -43,7 +53,7 @@ async function capture(app, page, suffix = "") {
   }
 }
 
-test("a message sent as the reply goes interrupts it: shown at once, on the same activity line, and the next turn answers it", async (t) => {
+test("a message sent as the reply goes waits in the send-now queue, then interrupts it: shown sent as it stops, on the same activity line, and the next turn answers it", async (t) => {
   const { app, page, errors } = await folderless(t, RETINA);
   // Stub the agent: each turn works till it's stopped, as a real one does. The store, MCP bridge, reports, streaming and
   // follow-up path are the app's own.
@@ -102,14 +112,16 @@ test("a message sent as the reply goes interrupts it: shown at once, on the same
   const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
   await control.evaluate((c, id) => c.running(id), id);
   await log.getByRole("button", { name: "1 background agent running" }).waitFor();
-  assert.equal(await page.locator(".composer textarea:visible").getAttribute("placeholder"), "Steer");
+  assert.equal(await page.locator(".composer textarea:visible").getAttribute("placeholder"), `Send a message, ${process.platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} adds to queue`, "while a reply goes: Send a message, and that ⌘↩ queues");
   // A background agent's report waits for the turn, out of sight; the user's message, sent, interrupts it.
   const cube = await log.locator(".reply-pending canvas.void-braille").elementHandle();
   const report = "[agent report] Background agent Helper says\n\n> Checked the totals";
   await control.evaluate((c, args) => c.deliver(...args), [id, report]);
   await send("Also check refunds");
   const sent = (text) => log.locator(".user-message", { hasText: text });
-  const first = sent("Also check refunds");
+  // In the send-now queue till it goes (at once here: no wait under --mock-ai), then shown sent, the reply stopping for it.
+  const going = (text) => log.locator(".user-message:not(.queued)", { hasText: text });
+  const first = going("Also check refunds");
   await first.waitFor();
   const look = (el) => {
     const bubble = el.querySelector(".message");
@@ -135,10 +147,15 @@ test("a message sent as the reply goes interrupts it: shown at once, on the same
   assert.equal(await log.locator(".steers").count(), 0);
   assert.equal(await sent("Also check refunds").count(), 1);
   assert.deepEqual(await log.locator(".user-message .message-text").allTextContents(), ["Review checkout", "Also check refunds"]);
-  assert.ok(await sent("Also check refunds").evaluate((node) => node.previousElementSibling?.matches(".chat-plan")), "the plan stays above the message sent after its reply");
-  // Stop as the reply stops for a message: the message stays, unanswered, and nothing follows it.
+  // The plan's its turn's (the user's call, Dec 23): the message sent began another, which hasn't touched it, so none's shown.
+  assert.equal(await log.locator(".chat-plan").count(), 0, "a message sent begins a turn: the earlier plan's not shown till it's updated");
+  // Stop as the reply stops for a message, the reply still winding down (held: once it's ended, the message is the next turn's
+  // one, which Stop resets to, the user's call, Dec 23): the message stays, unanswered, and nothing follows it.
+  await control.evaluate((c) => c.hold(2));
   await send("Check shipping too");
+  await going("Check shipping too").waitFor();
   await page.locator('.composer button[aria-label="Stop"]').click();
+  await control.evaluate((c) => c.held.get(2).resolve());
   await page.waitForFunction(async () => !(await window.api.getState()).replying.length);
   await log.locator(".reply-pending").waitFor({ state: "detached" });
   const saved = await savedChat(page, id);
@@ -255,7 +272,7 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
     return [css.opacity, css.outlineStyle, css.backgroundColor, css.color, css.padding, css.borderRadius, el.getAnimations().length, bubble.getAnimations().length];
   };
   assert.deepEqual(await sent("Second burst").evaluate(look), await sent("Review checkout").evaluate(look));
-  const helper = log.getByText("Background agent Helper says", { exact: true });
+  const helper = log.getByText("Received a message from Helper", { exact: true });
   assert.equal(await helper.count(), 0);
   await control.evaluate((c, id) => c.request(id), id);
   const card = log.locator(".messages-inner > .asks");
@@ -271,6 +288,7 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   await control.evaluate((c) => c.ready.resolve());
   await log.locator(".steer").first().waitFor({ state: "detached" });
   await helper.waitFor();
+  // Taken in as the reply goes, in its turn: its plan stays shown.
   assert.deepEqual(await log.locator(".chat-plan .todo-step:visible").allTextContents(), ["Check totals"], "the plan stays open after the report and steers are delivered");
   assert.deepEqual(await log.locator(".user-message .message-text").allTextContents(), ["Review checkout", burst]);
   assert.ok(await sent("Second burst").evaluate((node) => node.nextElementSibling?.matches(".reply-pending")),
@@ -282,14 +300,18 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   await log.getByText("Checking checkout").waitFor();
   assert.ok(await cube.isVisible(), "the same cube stays, Thinking, as text streams");
   await emit({ type: "tool-start", id: "read", server: null, name: "read_file", input: { path: "cart.ts" } });
-  // The run's on the reply's one activity line, with the same cube: nothing else turns one. The plan stays above the
-  // messages sent after the reply that wrote it, not following the reply under them, till the agent writes a new one.
+  // The run's on the reply's one activity line, with the same cube: nothing else turns one. The plan follows the chat's end,
+  // under the messages taken in as its reply went.
   const active = log.locator(".reply:has-text('Checking checkout') + .reply-pending .tool-group-head", { hasText: "Reading cart.ts" });
   await active.locator("canvas.void-braille").waitFor();
   assert.equal(await log.locator("canvas.void-braille").count(), 1, "one cube, on the activity line");
-  assert.ok(await sent("Second burst").evaluate((node) => node.previousElementSibling?.matches(".chat-plan")), "the plan stays above the message sent after its reply");
+  const planAfter = (text) => sent(text).evaluate((node) => {
+    const plan = node.closest(".messages")?.querySelector(".chat-plan");
+    return !!plan && !!(node.compareDocumentPosition(plan) & Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+  assert.ok(await planAfter("Second burst"), "the plan follows the chat's end, under the messages taken in as its reply went");
   await active.click();
-  await log.locator(".tool-call .tool-call-head", { hasText: "Reading cart.ts" }).locator(".lucide-file-text").waitFor();
+  await log.locator(".tool-call .tool-call-head", { hasText: "Reading cart.ts" }).waitFor();
   await active.click();
   await emit({ type: "tool-end", id: "read", output: "Done.", error: false });
   // The old plan and Helper's report stay together before the interruptions. After them, another run
@@ -312,7 +334,7 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   const group = log.locator(".tool-group").nth(1);
   const toggle = group.locator(".tool-group-head");
   assert.equal(await toggle.getAttribute("aria-expanded"), "false");
-  assert.equal(await log.getByText("Background agent Refunds says").count(), 0);
+  assert.equal(await log.getByText("Received a message from Refunds").count(), 0);
   await toggle.click();
   await group.locator(".tool-call-title").nth(updates.length).waitFor({ state: "attached" });
   assert.equal(await log.locator(".user-message", { hasText: "Background agent" }).count(), 0);
@@ -326,24 +348,28 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   await page.waitForTimeout(1200);
   await toggle.getByText("Reading totals.ts").waitFor();
   assert.equal(await log.locator(".reply-pending").count(), 1);
-  // Prose after it: the run's its reply's, as Ran tools, still open, and the line below says Thinking.
+  // Prose after it: the run's its reply's, saying what it did (its plan and reports not counted), still open, and the
+  // line below says Thinking.
   await emit({ type: "text", delta: "Checking fees" });
   await log.getByText("Checking fees").waitFor();
-  await toggle.getByText("Ran tools").waitFor();
+  await toggle.getByText("Read 2 files").waitFor();
   assert.equal(await toggle.getAttribute("aria-expanded"), "true");
   await log.locator(".reply-pending", { hasText: "Thinking" }).waitFor();
   await plan(4);
-  await log.locator(".chat-plan").getByText("Plan · 4 of 5 done").waitFor();
+  // The plan at the chat's end, its line Plan alone: 4 of its 5 steps done.
+  await log.locator(".chat-plan .todo-step.completed").nth(3).waitFor();
   await thinkingAfterPlan.waitFor();
-  const titles = ["Read cart.ts", "Plan · 3 of 5 done", ...updates.map((s) => s.split("\n")[0].slice("[agent report] ".length)), "Read totals.ts"];
+  // Each line what happened first: the plan's earlier version, "Updated the plan"; a report, what was received and from whom.
+  const said = (who) => `Received a message from ${who}`;
+  const titles = ["Read cart.ts", "Updated the plan", "Received the result from Agent 1", said("Agent 4"), ...Array.from({ length: 14 }, (_, i) => said(i % 2 ? "Shipping" : "Refunds")), "Read totals.ts"];
   assert.deepEqual(await group.locator(".tool-call-title").allTextContents(), titles);
-  await group.getByText("Plan · 3 of 5 done").click();
+  await group.getByText("Updated the plan").click();
   assert.deepEqual(await group.locator(".todo-step.completed").allTextContents(), ["Totals", "Refunds", "Tax"]);
-  await group.getByText("Background agent Refunds says").first().click();
+  await group.getByText("Received a message from Refunds").first().click();
   await group.locator(".tool-call-report").getByText("Finding 0").waitFor();
   await toggle.click();
   assert.deepEqual(await log.locator(".user-message .message-text, .reply .tool-group-title").allTextContents(),
-    ["Review checkout", "Ran tools", burst, "Ran tools"]);
+    ["Review checkout", "Ran tools", burst, "Read 2 files"]);
   // The active plan leads the next group. When it rejoins the two reads, the group must not remount.
   for (const path of ["fees.ts", "rates.ts"]) {
     await emit({ type: "tool-start", id: path, server: null, name: "read_file", input: { path } });
@@ -355,10 +381,11 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   await rows.nth(1).waitFor();
   assert.deepEqual(await rows.allTextContents(), ["Read fees.ts", "Read rates.ts"]);
   await plan(5);
+  // Done, it's gone from the chat's end, its reply still going (the user's call, Dec 23), into the group its earlier version leads.
   await log.locator(".chat-plan").waitFor({ state: "detached" });
   assert.equal(await fees.locator(".tool-group-head").getAttribute("aria-expanded"), "true");
   await rows.nth(3).waitFor();
-  assert.deepEqual(await rows.allTextContents(), ["Plan · 4 of 5 done", "Read fees.ts", "Read rates.ts", "Plan · 5 of 5 done"]);
+  assert.deepEqual(await rows.allTextContents(), ["Updated the plan", "Read fees.ts", "Read rates.ts", "Updated the plan"]);
   await emit({ type: "compaction", state: "started" });
   await log.locator(".reply-pending").getByText("Compacting", { exact: true }).waitFor();
   assert.equal(await log.locator(".compacted:not(.tool-call)").count(), 0, "Compacting is the activity line's, not a line of its own");
@@ -367,7 +394,7 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   const shipping = sent("Check shipping too");
   await shipping.waitFor();
   await page.waitForFunction((id) => window.api.readChat(id).then((chat) => chat.messages.some((m) => m.text === "Check shipping too")), id);
-  await shipping.getByRole("button", { name: "Edit" }).waitFor();
+  await shipping.getByRole("button", { name: "Reset to here" }).waitFor();
   const before = await shipping.boundingBox();
   await control.evaluate((c) => c.accept.resolve());
   await control.evaluate((c, id) => c.deliver(id, "[agent report] Helper finished"), id);
@@ -386,7 +413,7 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   await log.locator(".reply-pending").waitFor({ state: "detached" });
   assert.equal(await log.locator(".chat-plan").count(), 0, "the completed plan stays in history on the next turn");
   const actual = await control.evaluate(({ prompts, received }) => ({ prompts, received }));
-  assert.deepEqual(actual.prompts, ["Review checkout", "Next turn"]);
+  assert.deepEqual(actual.prompts.map(asked), ["Review checkout", "Next turn"]);
   const fromChat = actual.received.find((r) => JSON.stringify(r).includes("The labels print"));
   assert.deepEqual(actual.received, [report, burst, ...updates, "Check shipping too", "[agent report] Helper finished", fromChat, "Next turn"]);
   const saved = await savedChat(page, id);
@@ -399,84 +426,117 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   assert.deepEqual(errors, []);
 });
 
-test("before the first output, another send restarts one combined prompt and Edit takes it back", { timeout: 30000 }, async (t) => {
+test("before the first output, another send is a message of its own: the reply interrupted for it, the next turn answering both", { timeout: 30000 }, async (t) => {
   const { app, page, errors } = await folderless(t);
   const agent = await app.evaluateHandle(({ app }) => {
     const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
-    const started = [Promise.withResolvers(), Promise.withResolvers()];
-    const seen = { prompts: [], sessions: [], steers: [], aborted: [] };
+    const started = Promise.withResolvers();
+    const seen = { prompts: [], aborted: [] };
     load("./cli-agents/codex").codex.run = async (_, turn) => {
       const say = (delta) => turn.emit({ type: "text", delta });
       if (turn.ephemeral) return say("Checkout");
       const i = seen.prompts.length;
       seen.prompts.push(turn.prompt);
-      seen.sessions.push(turn.session);
       turn.emit({ type: "session", id: "session-" + i });
-      if (i >= started.length) return say("Resent prompt answered");
-      // The CLI could take a steer. Instead the whole turn must be canceled, even after session setup.
-      turn.steerable(async (text) => {
-        seen.steers.push(text);
-        return true;
-      }, "immediate");
-      started[i].resolve();
+      if (i > 0) return say("Both answered");
+      started.resolve();
       if (!turn.signal.aborted) await new Promise((resolve) => turn.signal.addEventListener("abort", resolve, { once: true }));
       seen.aborted.push(i);
     };
     return { started, seen };
   });
   const log = page.locator(".messages:not([hidden])");
-  const bubbles = log.locator(".user-message .message-text");
-  const thinking = log.locator(".reply-pending");
+  const bubbles = log.locator(".user-message:not(.steer) .message-text");
   const first = "Review checkout";
-  const combined = first + "\nInclude refunds";
   await attach(page, "cart.txt");
   await enter(page, first);
-  await agent.evaluate((a) => a.started[0].promise);
-  await thinking.waitFor();
+  await agent.evaluate((a) => a.started.promise);
   const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
   await attach(page, "refunds.txt");
   await enter(page, "Include refunds");
-  await agent.evaluate((a) => a.started[1].promise);
-  await thinking.waitFor();
-  const files = ["cart.txt", "refunds.txt"];
-  const prompts = [withFiles(first, files[0]), withFiles(combined, ...files)];
-  assert.deepEqual(await agent.evaluate((a) => a.seen), { prompts, sessions: [null, null], steers: [], aborted: [0] });
-  assert.deepEqual(await bubbles.allTextContents(), [combined]);
-  assert.deepEqual(await log.locator(".file-card-name").allTextContents(), files);
-  const active = await savedChat(page, id);
-  assert.deepEqual(active.messages.map((m) => [m.role, m.text]), [["user", combined]]);
-  assert.equal(active.steers, undefined);
-
-  const input = page.locator(".thread-composer textarea:visible");
-  const restored = combined + "\nAlready typing";
-  await input.fill("Already typing");
-  await attach(page, "draft.txt");
-  await bubbles.hover();
-  await log.getByRole("button", { name: "Edit", exact: true }).click();
-  await thinking.waitFor({ state: "detached" });
-  await log.locator(".user-message").waitFor({ state: "detached" });
-  await page.waitForFunction((text) => document.activeElement?.matches(".thread-composer textarea:read-write") && document.activeElement.value === text, restored);
-  assert.deepEqual(await input.evaluate((el) => [el.selectionStart, el.selectionEnd]), [restored.length, restored.length]);
-  assert.deepEqual(await page.locator(".thread-composer .file-card-name").allTextContents(), [...files, "draft.txt"]);
-  assert.equal(await page.locator('.error-popup, .message-field, .thread-composer [aria-label="Resume"]').count(), 0);
-  assert.deepEqual(await page.evaluate(async () => (await window.api.getState()).replying), []);
-  const idle = await savedChat(page, id);
-  assert.deepEqual(idle.messages, []);
-  assert.equal(idle.stopped, undefined);
-  assert.equal(idle.steers, undefined);
-  assert.deepEqual(await agent.evaluate((a) => a.seen), { prompts, sessions: [null, null], steers: [], aborted: [0, 1] });
-
-  await page.keyboard.insertText(" too");
-  await page.keyboard.press("Enter");
-  await log.getByText("Resent prompt answered").waitFor();
+  await log.getByText("Both answered").waitFor();
   await page.waitForFunction(async () => !(await window.api.getState()).replying.length);
-  const edited = restored + " too";
-  assert.deepEqual(await bubbles.allTextContents(), [edited]);
-  assert.deepEqual((await savedChat(page, id)).messages.map((m) => m.text), [edited, "Resent prompt answered"]);
-  assert.deepEqual(await agent.evaluate((a) => a.seen), {
-    prompts: [...prompts, withFiles(edited, ...files, "draft.txt")], sessions: [null, null, null], steers: [], aborted: [0, 1],
+  // Never joined (the user's call, Dec 23: "messages should be indepedent and not concatenated"): a bubble each, its files its own.
+  assert.deepEqual(await bubbles.allTextContents(), [first, "Include refunds"]);
+  assert.deepEqual(await log.locator(".file-card-name").allTextContents(), ["cart.txt", "refunds.txt"]);
+  const saved = await savedChat(page, id);
+  assert.deepEqual(saved.messages.filter((m) => m.role === "user").map((m) => m.text), [first, "Include refunds"]);
+  assert.equal(saved.steers, undefined);
+  const { prompts, aborted } = await agent.evaluate((a) => a.seen);
+  assert.deepEqual(aborted, [0]);
+  assert.ok(prompts.at(-1).includes("Include refunds") && !prompts.at(-1).includes(`${first}\nInclude refunds`), "the next turn told the second as its own");
+  assert.deepEqual(errors, []);
+});
+
+test("while a reply goes, Enter's messages wait together then interrupt it, ⌘↩'s wait for its turn to end: each its own; Edit and × put them back above what's typed", { timeout: 60000 }, async (t) => {
+  const { app, page, errors } = await folderless(t, "--queue-wait=1500");
+  const agent = await app.evaluateHandle(({ app }) => {
+    const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
+    const seen = { prompts: [], aborted: [] };
+    const turns = [];
+    load("./cli-agents/codex").codex.run = async (_, turn) => {
+      const say = (delta) => turn.emit({ type: "text", delta });
+      if (turn.ephemeral) return say("Queues");
+      const i = seen.prompts.length;
+      seen.prompts.push(turn.prompt);
+      turn.emit({ type: "session", id: "session-" + i });
+      const done = Promise.withResolvers();
+      turns[i] = done;
+      const aborted = new Promise((resolve) => turn.signal.addEventListener("abort", () => resolve("aborted"), { once: true }));
+      if ((await Promise.race([done.promise.then(() => "done"), aborted])) === "aborted") return void seen.aborted.push(i);
+      say(`Answered ${i}`);
+    };
+    return { seen, finish: (i) => turns[i]?.resolve() };
   });
-  assert.equal(await page.locator(".error-popup").count(), 0);
+  const log = page.locator(".messages:not([hidden])");
+  const turns = () => agent.evaluate((a) => a.seen.prompts.length);
+  const until = async (fn, ms = 10000) => {
+    for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 50))) if (await fn()) return true;
+    return false;
+  };
+  const queued = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll(".messages:not([hidden]) .steer-queue")]
+    .map((q) => [q.dataset.queue, [...q.querySelectorAll(".queued .message-text")].map((m) => m.textContent)])));
+  const input = page.locator(".thread-composer textarea:visible");
+  await enter(page, "Start");
+  assert.ok(await until(async () => (await turns()) === 1));
+  const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
+  assert.equal(await input.getAttribute("placeholder"), `Send a message, ${process.platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} adds to queue`);
+  await enter(page, "Now one");
+  await enter(page, "Now two");
+  await input.fill("Later one");
+  await input.press(process.platform === "darwin" ? "Meta+Enter" : "Control+Enter");
+  assert.ok(await until(async () => JSON.stringify(await queued()) === JSON.stringify({ now: ["Now one", "Now two"], later: ["Later one"] }), 1200), "the send-now queue's two over the later one's, each a bubble");
+  // The send-now queue, its wait over: the reply interrupted for it, its messages the next turn's, the later one still waiting.
+  assert.ok(await until(async () => (await turns()) === 2), "the reply interrupted for the send-now queue");
+  assert.deepEqual(await agent.evaluate((a) => a.seen.aborted), [0]);
+  assert.deepEqual(await queued(), { later: ["Later one"] });
+  // That turn ended: the later queue goes, a turn of its own.
+  await agent.evaluate((a) => a.finish(1));
+  assert.ok(await until(async () => (await turns()) === 3), "the later queue sent once the turn ended");
+  assert.deepEqual(await queued(), {});
+  const users = (await savedChat(page, id)).messages.filter((m) => m.role === "user").map((m) => m.text);
+  assert.deepEqual(users, ["Start", "Now one", "Now two", "Later one"]);
+  // A message's × (Cancel) takes it back, the queue's Cancel above all that's above it: above what's typed, never over it.
+  const later = log.locator('.steer-queue[data-queue="later"]');
+  for (const text of ["Later A", "Later B", "Later C"]) {
+    await input.fill(text);
+    await input.press(process.platform === "darwin" ? "Meta+Enter" : "Control+Enter");
+  }
+  assert.ok(await until(async () => (await queued()).later?.length === 3));
+  await input.fill("typed already");
+  await later.locator(".queued-row").first().hover();
+  // A later message's own: its × and its send (the user's call, Dec 23: "instead of edit button should be x button").
+  assert.deepEqual(await later.locator(".queued-row").first().locator(".queued-actions button").evaluateAll((els) => els.map((b) => b.getAttribute("aria-label"))), ["Cancel", "Send now"]);
+  await later.locator(".queued-row").first().getByRole("button", { name: "Cancel" }).click();
+  assert.ok(await until(async () => (await input.inputValue()) === "Later A\ntyped already"), "×: back in the box, above what's typed");
+  await later.hover();
+  // Under the queue, always shown, words for all that's above (the user's call, Dec 23: "send/cancel above"); one, Cancel and Send.
+  assert.deepEqual(await later.locator(".steer-queue-actions button").allTextContents(), ["Cancel above", "Send above"]);
+  await later.locator(".steer-queue-actions").getByRole("button", { name: "Cancel above" }).click();
+  assert.ok(await until(async () => (await input.inputValue()) === "Later B\n\nLater C\nLater A\ntyped already"), "Cancel above: all of it back, above what's typed");
+  assert.deepEqual(await queued(), {});
+  assert.equal((await savedChat(page, id)).steers, undefined);
+  await agent.evaluate((a) => a.finish(2));
   assert.deepEqual(errors, []);
 });
 
@@ -515,7 +575,7 @@ test("an interrupted save restores the unsent messages and a last-second accepta
   await enter(page, "Held input");
   await enter(page, "Another correction");
   await log.getByText("Another correction").waitFor();
-  assert.deepEqual(await log.locator(".steer .message-text").allTextContents(), ["Held input\nAnother correction"]);
+  assert.deepEqual(await log.locator(".steer .message-text").allTextContents(), ["Held input", "Another correction"]);
   await input.fill("Still typing");
   await save.evaluate((held) => held.reject(new Error("Test write failed")));
   await page.locator(".error-popup", { hasText: "Test write failed" }).waitFor();
@@ -563,24 +623,24 @@ test("an agent without live steering gets one ordered follow-up, even for repeat
   await enter(page, "Adjust tax");
   await attach(page, files[1]);
   await enter(page, "Check totals");
-  const combined = "Adjust tax\nAdjust tax\nCheck totals";
-  await page.waitForFunction((id) => window.api.readChat(id).then((chat) => chat.steers?.at(-1)?.text.endsWith("Check totals")), id);
+  // Each a message of its own, never joined (the user's call, Dec 23), the repeated one too; one turn after takes them all in.
+  const each = ["Adjust tax", "Adjust tax", "Check totals"];
+  await page.waitForFunction((id) => window.api.readChat(id).then((chat) => chat.steers?.at(-1)?.text === "Check totals"), id);
   const { steers } = await savedChat(page, id);
-  assert.deepEqual(steers.map((s) => s.text), [combined]);
-  assert.deepEqual(steers[0].files.map((f) => f.filename), files);
+  assert.deepEqual(steers.map((s) => [s.text, (s.files ?? []).map((f) => f.filename)]), [[each[0], [files[0]]], [each[1], []], [each[2], [files[1]]]]);
   const bubbles = log.locator(".user-message .message-text");
-  assert.deepEqual(await bubbles.allTextContents(), ["Initial request", combined]);
+  assert.deepEqual(await bubbles.allTextContents(), ["Initial request", ...each]);
   assert.deepEqual(await log.locator(".steer .file-card-name").allTextContents(), files);
   assert.deepEqual(await agent.evaluate((a) => a.prompts), ["Initial request"]);
   await agent.evaluate((a) => a.end.resolve());
   await log.getByText("Answered together", { exact: true }).waitFor();
   await page.waitForFunction(async () => !(await window.api.getState()).replying.length);
   await log.locator(".reply-pending").waitFor({ state: "detached" });
-  assert.deepEqual(await agent.evaluate((a) => a.prompts), ["Initial request", withFiles(combined, ...files)]);
-  assert.deepEqual(await bubbles.allTextContents(), ["Initial request", combined]);
+  assert.deepEqual((await agent.evaluate((a) => a.prompts)).map(asked), ["Initial request", [withFiles(each[0], files[0]), each[1], withFiles(each[2], files[1])].join("\n\n")]);
+  assert.deepEqual(await bubbles.allTextContents(), ["Initial request", ...each]);
   const saved = await savedChat(page, id);
   assert.equal(saved.steers, undefined);
-  assert.deepEqual(saved.messages.filter((m) => m.steered).map((m) => m.text), [combined]);
+  assert.deepEqual(saved.messages.filter((m) => m.steered).map((m) => m.text), each);
   assert.deepEqual(errors, []);
 });
 
@@ -787,7 +847,9 @@ test("a reply stopping for the user's message shows as it's saved from the frame
       const chat = document.querySelector(".messages:not([hidden]) .messages-inner");
       const reply = chat?.querySelector(":scope > .reply");
       const going = [...(chat?.querySelectorAll(":scope > .reply .tool-group-title") ?? [])].some((el) => el.textContent === "Running tools");
-      const frame = { chat: chat?.innerText ?? "", reply: reply?.innerText ?? "", going };
+      // Waiting in its queue, the reply goes on (the user's call, Dec 23); it stops as the message goes.
+      const queued = [...(chat?.querySelectorAll(".steer-queue .message-text") ?? [])].some((el) => el.textContent === "Also check refunds");
+      const frame = { chat: chat?.innerText ?? "", reply: reply?.innerText ?? "", going, queued };
       if (JSON.stringify(frame) !== JSON.stringify(frames.at(-1))) frames.push(frame);
       if (window.__frames === frames) requestAnimationFrame(look);
     };
@@ -802,10 +864,10 @@ test("a reply stopping for the user's message shows as it's saved from the frame
     window.__frames = null;
     return kept;
   });
-  const sent = frames.filter((f) => f.chat.includes("Also check refunds"));
+  const sent = frames.filter((f) => f.chat.includes("Also check refunds") && !f.queued);
   assert.ok(sent.length > 0);
   assert.deepEqual(frames.filter((f) => !f.reply.includes("Checking turn 1")), [], "the reply never leaves the chat as it stops, its state behind");
-  assert.deepEqual(sent.filter((f) => f.going || !f.reply.includes("Run sleep")), [], "its call shows Stopped from the frame the message does");
+  assert.deepEqual(sent.filter((f) => f.going || !f.reply.includes("Run sleep")), [], "its call shows Stopped from the frame the message shows sent");
   assert.equal((await savedChat(page, id)).messages[1].parts.find((p) => p.toolCallId === "call-1")?.errorText, "The user stopped this.");
 
   // Interrupted, then an earlier message edited before it's stopped: the message waits for the edit's reply, which goes as any,
@@ -825,7 +887,9 @@ test("a reply stopping for the user's message shows as it's saved from the frame
   await control.evaluate((c) => c.release.resolve());
   await log.getByText("Answered turn 5").waitFor();
   const prompts = await control.evaluate((c) => c.prompts);
-  assert.deepEqual([prompts[1], prompts.at(-1)], ["Also check refunds", "And taxes"]);
+  assert.deepEqual([asked(prompts[1]), asked(prompts.at(-1))], ["Also check refunds", "And taxes"]);
+  // The turn its message cut off, told of as the user saw it, so its next knows what it had written (the user's call, Dec 23).
+  assert.match(toldOf(prompts[1]) ?? "", /Checking turn 1/);
   assert.ok(String(prompts[3]).includes("Review the cart"));
   assert.deepEqual(errors, []);
 });

@@ -99,7 +99,10 @@ async function check(page) {
   // Fail on the first turn, before any successful answer could have saved Cursor's session ID.
   await turn("Start work", [["Halfway." + closed]], { text: "Halfway.", failed: true });
   const continuation = await turn(null, [[closed], split], { failed: true });
-  assert.deepEqual(continuation, [{ type: "text", text: "Go on from where you stopped." }]);
+  // Told what the user saw of the reply cut off, as every agent going on after one is (cli-agents/reply.ts cutOff): its own
+  // record can lose it.
+  const told = "<your-reply-cut-off>\nYour last reply was cut off partway. What the user saw of it:\nHalfway.\n</your-reply-cut-off>\n\n";
+  assert.deepEqual(continuation, [{ type: "text", text: `${told}Go on from where you stopped.` }]);
   assert.deepEqual(await turn(null, [["Finished."]], { text: "Finished." }), continuation);
   console.log("ok  Partial work is not replayed and survives another failed Retry; a second click still works");
 

@@ -64,6 +64,8 @@ const REPLY = [
   "",
   "Not files: `missing/file.ts`, `npm test`, `true`, and [the site](https://example.com).",
   "",
+  "On another computer: `/net/void-e2e-host/share/a.txt`, `//void-e2e-host/share/a.txt`, `\\\\void-e2e-host\\share\\a.txt`, [its share](//void-e2e-host/share/b.txt) and ![a diagram](//void-e2e-host/share/c.png).",
+  "",
   "```ts",
   'const file = "src/app.ts";',
   "```",
@@ -100,6 +102,21 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
     globalThis.revealed = [];
     ipcMain.removeHandler("files:reveal");
     ipcMain.handle("files:reveal", (_event, file) => void globalThis.revealed.push(file));
+  });
+  // A look at a path on another computer (as the app has them: /net/<host> here, \\host\share on Windows) is noted, and
+  // fails as if nothing were there: never made.
+  await app.evaluate(({ app }) => {
+    const { isRemote } = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js")("./agent/context");
+    const io = process.getBuiltinModule("node:fs/promises");
+    globalThis.remoteLooks = [];
+    for (const name of ["access", "lstat", "open", "readFile", "readlink", "realpath", "stat"]) {
+      const look = io[name];
+      io[name] = (file, ...rest) => {
+        if (!(typeof file === "string" && isRemote(file))) return look(file, ...rest);
+        globalThis.remoteLooks.push(`${name} ${file}`);
+        return Promise.reject(Object.assign(new Error(`ENOENT: ${file}`), { code: "ENOENT" }));
+      };
+    }
   });
   const page = await app.firstWindow();
   const logs = [];
@@ -178,8 +195,26 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   check(["missing/file.ts", "npm test", "true"].every((c) => plainCode.includes(c)), "but not a path that isn't there, or other code", plainCode);
   check((await reply.locator('a[href="https://example.com"]').count()) === 1, "and a web link stays a web link");
   check((await reply.locator("pre .file-link").count()) === 0, "nor anything in a code block");
-  const looks = await links.first().evaluate((el) => ({ line: getComputedStyle(el).textDecorationLine, code: !!el.querySelector("code") }));
-  check(looks.line === "underline" && looks.code, "underlined, still looking like code", looks);
+  // A path on another computer isn't looked at for one (Windows would send it the user's login, a Mac would mount it); an
+  // image isn't loaded (from the app's file: page, //host is a file there): it's a link to it, by its words.
+  const remote = {
+    looks: await app.evaluate(() => globalThis.remoteLooks),
+    images: await reply.locator(".markdown img").count(),
+    diagram: await reply.locator("a.link", { hasText: "a diagram" }).getAttribute("href"),
+  };
+  check(remote.looks.length === 0 && plainCode.includes("/net/void-e2e-host/share/a.txt"), "a path on another computer it mentions is never looked at, so it's no link", remote);
+  check(remote.images === 0 && remote.diagram === "//void-e2e-host/share/c.png", "an image isn't loaded: it's a link to it, by its words", remote);
+  // As any link looks, in `code` or not (the user's call, Dec 23: "file links shoud look like blue links no?"): in --link,
+  // underlined, in the reply's font, without code's box.
+  const looks = await links.first().evaluate((el) => {
+    const probe = document.body.appendChild(Object.assign(document.createElement("span"), { style: "color: var(--link)" }));
+    const link = getComputedStyle(probe).color;
+    probe.remove();
+    const words = getComputedStyle(el.querySelector("code") ?? el);
+    const reply = getComputedStyle(el.closest(".markdown"));
+    return { line: getComputedStyle(el).textDecorationLine, color: words.color === link, box: words.backgroundColor, font: words.fontFamily === reply.fontFamily && words.fontSize === reply.fontSize };
+  });
+  check(looks.line === "underline" && looks.color && looks.box === "rgba(0, 0, 0, 0)" && looks.font, "underlined, in the link color and the reply's font, without code's box", looks);
   check((await tooltip(links.first())) === `${FEATURE}/src/app.ts`, "hovering shows its whole path", await tooltip(links.first()));
   await shot("links");
 
@@ -338,6 +373,46 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   await page.click('.side-body[data-place="top"] .side-new-option:has-text("CI")');
   await until(async () => (await shownSideTab()) === "CI");
   check(JSON.stringify(await sideTabs()) === JSON.stringify(["Files", "CI"]), "which becomes what's chosen where it is", await sideTabs());
+
+  // ---- ⌘W acts where the user is (docs/design.md, The side column): in the column once they open a tab in it, from the chat
+  // too, so that tab closes and the chat's × is never asked; back in the chat once they type there
+  const command = (name) => app.evaluate(({ BrowserWindow }, name) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", name, false), name);
+  const asked = () => page.locator(".alert").count();
+  const box = page.locator(".thread-composer textarea");
+  const sideButton = page.locator('.panel-toggles button[aria-label="Side panel"]');
+  await sideButton.click();
+  await page.locator(".side").waitFor({ state: "detached" });
+  await box.click();
+  await sideButton.click();
+  await page.locator(".side").waitFor();
+  await command("close-tab");
+  await until(async () => (await sideTabs()).length === 1, 3000);
+  check(JSON.stringify(await sideTabs()) === '["Files"]' && (await asked()) === 0, "the column opened by its button in the chat's header: ⌘W closes its tab in front, not the chat", { side: await sideTabs(), asked: await asked() });
+  // The link clicked keeps the focus, and is given it again as the window's come back to: no move of the user's.
+  await webLink.click();
+  await until(async () => (await browsers()) === 1, 5000);
+  await webLink.evaluate((el) => el.dispatchEvent(new FocusEvent("focusin", { bubbles: true })));
+  await command("close-tab");
+  await until(async () => (await browsers()) === 0, 3000);
+  check((await browsers()) === 0 && (await asked()) === 0, "a web link clicked in the chat, the window left and come back to: ⌘W closes the link's tab", { side: await sideTabs(), asked: await asked() });
+  const filesOpen = (await fileTabs()).length;
+  await menuOn(page.locator('.file-node[data-path="README.md"]'));
+  await choose("Copy path");
+  await command("close-tab");
+  await until(async () => (await fileTabs()).length === filesOpen - 1, 3000);
+  check((await fileTabs()).length === filesOpen - 1 && (await asked()) === 0, "a file's menu used there first: ⌘W still closes the file in front", { files: await fileTabs(), asked: await asked() });
+  // ⌥⌘B leaves the focus in the chat's box.
+  await box.click();
+  await command("toggle-side");
+  await page.locator(".side").waitFor({ state: "detached" });
+  await command("toggle-side");
+  await page.locator(".side").waitFor();
+  await page.keyboard.type("x");
+  await command("close-tab");
+  const question = await page.locator(".alert-title").textContent({ timeout: 5000 }).catch(() => null);
+  check(question === "Archive “Where is the port”?" && JSON.stringify(await sideTabs()) === '["Files"]', "opened by ⌥⌘B, then typed on in the chat's box: ⌘W asks about the chat", { question, side: await sideTabs() });
+  await page.keyboard.press("Escape");
+  await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 });
 
   // ---- the agent is told to write files so
   await page.fill(".thread-composer textarea", "/system");

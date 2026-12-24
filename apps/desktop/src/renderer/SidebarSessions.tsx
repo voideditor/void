@@ -7,7 +7,7 @@ import { readAhead } from "./chatMessages";
 import { useOpenIn } from "./fileMenu";
 import { toggleSession, useFoldedSessions } from "./foldedSessions";
 import { rowsOf, type BoardActions, type MenuContext, type Statuses } from "./Kanban";
-import { LabelDot } from "./labels";
+import { LabelNote } from "./labels";
 import { NameInput } from "./NameInput";
 import { ownsRow } from "./openProjects";
 import { renameThread, statusQuery } from "./queries";
@@ -17,8 +17,9 @@ import { seenBeside } from "./seen";
 import { dragFrom, rowTarget, useDropTarget, type Dragged } from "./sessionDrag";
 import { chatState, goingOf, type Going } from "./sessionState";
 import { RenameRow, Row } from "./SidebarRow";
-import { ActivityDot, InterruptedIcon } from "./stateIcons";
+import { IconIn, markOf } from "./stateIcons";
 import { reachRow, RowState, useTeammatePrs, type Row as TaskRowData } from "./TaskRow";
+import { holdHover } from "./ui/holdHover";
 
 /** How many of a project's tasks show at a time; See more shows as many again. */
 const PAGE = 10;
@@ -101,7 +102,7 @@ export function ProjectTasks({ board, project, rows, statuses, current, shown, a
           </SessionRows>
         );
       })}
-      {rows.length > pages * PAGE && <Row label="See more" className="see-more" onClick={() => setPages(pages + 1)} />}
+      {rows.length > pages * PAGE && <Row label="See more" className="see-more" onClick={(e) => { if (e) holdHover({ ...e, currentTarget: e.currentTarget.closest(".row") }); setPages(pages + 1); }} />}
     </div>
   );
 }
@@ -132,7 +133,7 @@ function SessionRows({ row, children }: { row: TaskRowData; children: ReactNode 
 function SubItem({ chat, session, selected, going, context }: { chat: ThreadInfo; session: ThreadInfo; selected: boolean; going: Going; context: MenuContext }) {
   const own = ownsSession(session, context.state.accountId) && !session.unassigned;
   const state = chatState(chat, going, session.doneAt !== undefined || !!session.canceledAt);
-  const mark = <span className="row-mark">{state === "interrupted" ? <InterruptedIcon /> : <ActivityDot activity={state} />}</span>;
+  const mark = <IconIn className="row-mark" {...markOf(state)} />;
   const dragged: Dragged | null = own ? { kind: "tab", id: chat.id, session: session.id, projectId: chat.projectId, label: chat.title, icon: mark } : null;
   return (
     <Row
@@ -164,11 +165,7 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; tabs: { open: bo
   // (sessionDrag.tsx); what's dropped on its own is SessionRows'.
   const own = row.kind === "local" && !row.chat.unassigned ? row.chat : null;
   // Where its status goes, as its board row's (RowState).
-  const mark = (
-    <span className="row-mark">
-      <RowState row={row} />
-    </span>
-  );
+  const mark = <RowState row={row} className="row-mark" />;
   if (renaming && onRename) {
     return (
       <RenameRow end={<span className="row-end" />}>
@@ -181,12 +178,12 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; tabs: { open: bo
   const { lines, history } = rowDetails(row, context);
   // One that repeats stays a session of its own.
   const dragged: Dragged | null = own && !row.repeats ? { kind: "session", id: own.id, session: own.id, projectId: own.projectId, label: row.title, icon: mark } : null;
-  // Its label's dot where its ⋯ is, while the ⋯ isn't shown.
+  // Its group's sticky note where its ⋯ is, while the ⋯ isn't shown.
   const end = (
     <span className="row-end">
       {row.label && (
         <span className="row-mark">
-          <LabelDot color={row.label.color} />
+          <LabelNote color={row.label.color} />
         </span>
       )}
       <span className="row-buttons">

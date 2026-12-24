@@ -11,7 +11,6 @@ import { draftKey, moveDraft, setDraft, useDraftOf } from "./composerDrafts";
 import { setIncognito, useIncognito } from "./incognito";
 import { ModelPicker } from "./ModelPicker";
 import { useNewProjectMenu, type NewProjectAsk } from "./newProject";
-import { ComposerLabel, labelsOf } from "./labels";
 import { RepeatsIcon, SessionIcon } from "./stateIcons";
 import { PermissionPicker } from "./PermissionPicker";
 import { Picker, SearchPicker } from "./Picker";
@@ -23,18 +22,6 @@ import type { FilesAt, ShellActions } from "./shellActions";
 import { boardTarget, projectTarget, rememberBoardTarget, type Target } from "./target";
 
 const NEW_WORKTREE = "__new_worktree__";
-
-/** Each board's box's label, by its draft's key, while the app runs: kept for its next session, its board left and back. */
-const pickedLabels = new Map<string, string | null>();
-
-function usePickedLabel(key: string): [string | null, (id: string | null) => void] {
-  const [, redraw] = useState(0);
-  const pick = (id: string | null) => {
-    pickedLabels.set(key, id);
-    redraw((n) => n + 1);
-  };
-  return [pickedLabels.get(key) ?? null, pick];
-}
 
 /**
  * What the box makes: a Session or Repeats (a session on a schedule), those two alone (the user's calls, Dec 17: no Backlog;
@@ -95,7 +82,7 @@ const HINT: Record<Kind, string> = {
 };
 
 /** What the box sends: what it makes, its name (blank, the model names it), its label and who sees it. */
-export type NewTask = { title: string; labelId?: string; visibility: Visibility } & ({ kind: "run" } | { kind: "recurring"; schedule: Schedule });
+export type NewTask = { title: string; visibility: Visibility } & ({ kind: "run" } | { kind: "recurring"; schedule: Schedule });
 
 type Fields = { kind: Kind };
 const NO_FIELDS: Fields = { kind: "run" };
@@ -131,7 +118,11 @@ function useEditor(target: Target, onMoved: () => void) {
   };
 }
 
-/** The task type stays inside the box beside dictation and Send; its label's dot at its bottom left. */
+/**
+ * The task type stays inside the box beside dictation and Send. No group picker under it: a session's group is picked on its
+ * row, in the board's group column (the user's call, Dec 22: "remove the group picker thing under the chatbar it shoundt be
+ * there only in columns").
+ */
 export function NewChat({ shell: { state, view, justMeFor }, box: here, actions }: { shell: Shell; box: Box; actions: ShellActions }) {
   const { target } = here;
   const [busy, setBusy] = useState(false);
@@ -142,10 +133,6 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
   const [picked, setSchedule] = useState<Schedule | null>(null);
   const schedule = picked ?? newSchedule();
   const box = useEditor(target, () => setError(null));
-  // Its label (the dot at its bottom left): the last one picked stays picked for the next session, till another is.
-  const [labelId, setLabelId] = usePickedLabel(draftKey(target));
-  const labels = labelsOf(state);
-  const label = labels.some((l) => l.id === labelId) ? labelId : null;
   const making = isKind(box.fields.kind) ? box.fields.kind : NO_FIELDS.kind;
   const justMe = useJustMe(justMeFor);
   // Picking a project opens its board. Picking a worktree keeps the board. Both take the draft with them.
@@ -166,7 +153,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
     // with its box emptied), and its files after, as it takes none.
     const shut = () => box.write("", how === "run" ? [] : files);
     if (how === "run") shut();
-    const task = { title: "", visibility: justMe.on ? "private" : "shared", ...(label && { labelId: label }) } as const;
+    const task = { title: "", visibility: justMe.on ? "private" : "shared" } as const;
     const made: NewTask = how === "recurring" ? { ...task, kind: how, schedule } : { ...task, kind: how };
     try {
       await actions.makeTask(here, { text: typed, files, task: made, stay });
@@ -210,7 +197,6 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
           onSubmit={submit(making)}
           onSubmitAlt={submit(making, true)}
         >
-          <ComposerLabel labels={labels} value={label} onChange={setLabelId} />
           <WorktreePicker target={target} project={project} session={making === "run"} onPick={(to) => move(to, "worktree")} />
           {(view.kind === "all" || onNoProject) && <ProjectPicker projects={state.projects.filter((p) => !p.remote)} target={target} onPick={(id) => move(boardTarget(state.projects, id), "project")} onAsk={(what) => actions.askNewProject(what, here)} />}
         </Composer>

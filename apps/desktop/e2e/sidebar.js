@@ -586,16 +586,16 @@ const savedThreads = () => savedChats(DATA);
     "No project's row opens its Kanban: each chat saved in none a task, newest first, nothing marked (nothing's shared from it); its header as every board's, its filters and ⋯; its row the selected one",
     noProject,
   );
-  // The same group dot and task kinds on No project's box as on a project board's (no status or priority: the user's call,
-  // Dec 21).
-  const noProjectBox = { group: await page.locator(".kanban .new-chat .composer-label").count() };
+  // The same task kinds on No project's box as on a project board's, and no group picker in it, as in none (no status or
+  // priority: the user's call, Dec 21; no group picker: Dec 22).
+  const noProjectBox = { group: await page.locator('.kanban .new-chat button[aria-label^="Group"]').count() };
   await page.locator('.kanban .pill[aria-label="Makes"]').click();
   noProjectBox.makes = await page.locator(".select-menu .menu-item .label").allInnerTexts();
   await page.keyboard.press("Escape");
   await page.locator(".select-menu").waitFor({ state: "detached" });
   check(
-    same(noProjectBox, { group: 1, makes: ["Session", "Repeats"] }),
-    "No project's box has the same group and task kinds as a project board's",
+    same(noProjectBox, { group: 0, makes: ["Session", "Repeats"] }),
+    "No project's box has the same task kinds as a project board's, and no group picker",
     noProjectBox,
   );
   await shot("no-project.png", { x: 0, y: 0, width: 1200, height: 780 });
@@ -687,18 +687,21 @@ const savedThreads = () => savedChats(DATA);
     { title: await page.locator(".page-title .bar-title").textContent().catch(() => null), selected: await selected() },
   );
 
-  // ---- a row clicked opens its task: its chat, and (its branch has changes) them beside it, Changes in front
+  // ---- a row clicked opens its task: its chat alone, its column hidden though its branch has changes (its tab says them)
   await openKanban("shop", { done: true });
   await longRow.click();
   await titleIs(DOCS_TASK);
-  await page.locator('.side-tabs .side-tab.selected[data-side-tab="changes"]').waitFor({ timeout: 5000 });
+  await page.locator(".main-tab-item .main-tab-lines").first().waitFor({ timeout: 5000 });
   check(
-    (await shows(DOCS_TASK)) && (await page.locator('.side-tabs .side-tab.selected[data-side-tab="changes"]').count()) === 1,
-    "clicking a task's row opens it: its chat, its changes beside it",
-    { title: await page.locator(".page-title .bar-title").textContent().catch(() => null), changes: await page.locator('.side-tabs [data-side-tab="changes"]').count() },
+    (await shows(DOCS_TASK)) && (await page.locator(".side").count()) === 0,
+    "clicking a task's row opens it: its chat, nothing beside it, though its branch has changes",
+    { title: await page.locator(".page-title .bar-title").textContent().catch(() => null), side: await page.locator(".side-tabs .side-tab").allInnerTexts() },
   );
 
-  // ---- its Changes tab beside its chat: each changed file, and its lines.
+  // ---- its Changes tab, opened beside its chat (its column's button, then Changes in its new tab): each changed file, and its lines.
+  await page.click('.panel-toggles button[aria-label="Side panel"]');
+  await openByHand(page);
+  await page.locator(".side-new-option", { hasText: "Changes" }).click();
   await page.locator(".side .changed-file").nth(1).waitFor({ timeout: 10000 });
   const changesPane = () =>
     page.evaluate(() => ({

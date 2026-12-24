@@ -1,13 +1,14 @@
 // Tasks: a worktree's chat starts agents (start_agent), each on a branch off it, a worktree of its own where it works, one
 // of the task's agents (a tab on its page, no row on its Kanban), with chats of its own. The task's agent follows them
 // (list_agents) and messages them (message_agent); each turn of an agent's that it began ends with its report in the task's
-// chat ("[agent report] …", a line of the app's: how it ended, its final message), which starts its turn: none for
-// one the user began in the agent's tab. A commit on the agent's branch adds no action to the task's menu or either chat.
+// chat ("[agent report] …", a line of the app's: "Received the result from" its agent, its final message), which starts
+// its turn: none for one the user began in the agent's tab. A commit on the agent's branch adds no action to the task's menu
+// or either chat.
 // The column beside a task with changes starts on them alone. Closing its last tab hides the column. A chat proposes sessions
-// on a card: a new one (propose_session, Main's alone), skipped or started; another merged into its own
+// on a card: a new one (propose_session, Main's alone), skipped or started; another moved under its own
 // (propose_session_move), its chats (another made in its worktree too) then tabs there, its row gone, its work lighting the
 // task's row and its tab. Sessions are their chats' links, never their folders: moves change links alone, one in the
-// repository's own checkout merges too.
+// repository's own checkout moves too.
 // The mock model calls a tool for "/tool <name> <json>" and answers "/system" with its system prompt.
 // Usage: node e2e/tasks.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
@@ -203,7 +204,10 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const fold = page.locator(".messages:not([hidden]) .agent-report");
   await fold.first().waitFor({ timeout: 5000 }).catch(() => {});
   const foldLines = await fold.locator(".tool-call-title").allTextContents();
-  check(JSON.stringify(foldLines) === JSON.stringify(["Add the page finished"]) && (await page.locator(".messages:not([hidden]) .message", { hasText: "agent report" }).count()) === 0, "in the task's chat, a line of the app's (its agent named as its tab is: its session's name, how its turn ended), not a message of the user's", foldLines);
+  // What happened first, then its agent (the user's call, Dec 22: "dont start with a link or number or icon; instead start
+  // with an action word"); finished, nothing after it: only a turn that ended otherwise says how at its end ("failed").
+  const foldEnd = await fold.locator(".tool-call-end").count();
+  check(JSON.stringify(foldLines) === JSON.stringify(["Received the result from Add the page"]) && foldEnd === 0 && (await page.locator(".messages:not([hidden]) .message", { hasText: "agent report" }).count()) === 0, "in the task's chat, a line of the app's (what happened, then its agent named as its tab is: its session's name; finished, nothing after it), not a message of the user's", { foldLines, foldEnd });
   await fold.locator(".chat-message-toggle").click();
   const unfolded = await fold.locator(".agent-message-body").innerText();
   check(unfolded.includes("Write the page") && !/Chat:|Branch:|Its final message:/.test(unfolded) && (await fold.locator(".chat-link").allTextContents()).join() === "Add the page", "the name links to its chat once, and the disclosure shows only the answer", unfolded);
@@ -323,8 +327,8 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   await chatLink.click();
   const opened = await until(async () => (await shownTab()) === "Agent 1", 5000);
   check(
-    linked.text === "Add the page" && !linked.icon && !linked.away && linked.link && linked.web && opened === true,
-    "a reply's link to the branch's chat shows as a link by its words, Add the page, no icon, no arrow (its own task's) (a web link beside it as ever); clicked, it opens that chat",
+    linked.text === "Add the page" && !linked.icon && linked.away && linked.link && linked.web && opened === true,
+    "a reply's link to the branch's chat shows as a link by its words, Add the page, no icon before it, the arrow after it every link to a chat has (a web link beside it as ever); clicked, it opens that chat",
     { linked, shown: await shownTab() },
   );
   await showChat("Plan the work");

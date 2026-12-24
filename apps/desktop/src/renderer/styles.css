@@ -1224,11 +1224,21 @@ svg {
   background: var(--muted);
 }
 
-/* A row's dot uses --busy for a question, --unread for a new result and --running, breathing, while at work. */
-.activity-dot {
+/* A row's dot uses --busy for a question, --unread for a new result and --running, breathing, while at work; a tab's quiet twin (.status-none), with none of those, too. */
+.activity-dot,
+.status-none {
   width: var(--dot);
   height: var(--dot);
   border-radius: var(--radius-full);
+}
+
+/*
+ * A tab's no status (ActivityDot's `quiet`), where its dot would be, never a blank: the at-work dot's gray, still, at 15%
+ * (Andrew's calls, Dec 22: "a gray version of the in-progress thing", then "a dimmer version"): fainter than that one at its
+ * faintest (half: running-pulse), so the two never look alike, even in a still picture. A row's stays blank (ActivityDot).
+ */
+.status-none {
+  background: color-mix(in srgb, var(--running) 15%, transparent);
 }
 
 /* A row's at work, asking or new to you: its dot over its group's icon (StateIcon's `activity`), as small as a ring's dot. */

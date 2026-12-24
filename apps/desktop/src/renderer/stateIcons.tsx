@@ -150,11 +150,14 @@ function syncBeacon(dot: HTMLSpanElement | null) {
 /**
  * A row's or a tab's dot, Claude's size (8 across), only while there's something to see: its agents at work (a calm gray,
  * breathing, every dot in step), asking you (orange; it wins over at work), or done since you last looked (blue). Nothing once
- * you've seen it: its place blank, on a tab, a sidebar row and a board row alike (the user's call, Dec 17, after a faint dot
- * there: "no longer put a dot if it should be blank").
+ * you've seen it: a row's place blank, on the board and in the sidebar (the user's call, Dec 17, after a faint dot there: "no
+ * longer put a dot if it should be blank"); a tab's (`quiet`), the at-work dot's quiet twin, still and fainter than that one ever
+ * gets (styles.css .status-none), so a tab never changes width as a reply begins and ends (Andrew's call, Dec 22: "on tabs ... no
+ * blank status"; tabs had no status till then).
  */
-export function ActivityDot({ activity }: { activity: Activity | null }) {
-  return activity && (
+export function ActivityDot({ activity, quiet = false }: { activity: Activity | null; quiet?: boolean }) {
+  if (!activity) return quiet ? <span className="status-none" aria-hidden /> : null;
+  return (
     <span
       ref={activity === "running" ? syncBeacon : undefined}
       onAnimationStart={(e) => syncBeacon(e.currentTarget)}
@@ -170,5 +173,5 @@ export function InterruptedIcon() {
   return <TriangleAlert size={14} className="interrupted-icon" role="img" aria-label="Interrupted" />;
 }
 
-/** A chat's state's icon (sessionState.ts), on its row and its tab alike, and what it shows (IconIn's `shows`): with none, nothing (""). */
-export const markOf = (state: Activity | "interrupted" | null) => ({ shows: state ?? "", icon: state === "interrupted" ? <InterruptedIcon /> : <ActivityDot activity={state} /> });
+/** A chat's state's icon (sessionState.ts), on its row and its tab alike (`quiet`, a tab's: ActivityDot), and what it shows (IconIn's `shows`): with none, nothing (""). */
+export const markOf = (state: Activity | "interrupted" | null, quiet = false) => ({ shows: state ?? "", icon: state === "interrupted" ? <InterruptedIcon /> : <ActivityDot activity={state} quiet={quiet} /> });

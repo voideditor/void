@@ -552,7 +552,7 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   overflow: hidden;
 }
 
-.tab-mark:has(> .activity-dot) {
+.tab-mark:has(> :is(.activity-dot, .status-none)) {
   width: calc(var(--dot) + 6px);
 }
 

@@ -397,9 +397,9 @@ const look = (atom) => atom.replace(/^([A-Z])\|[^|]*\|/, "$1||");
 const animatedLook = (a) => a.how === "*" || a.how === "out" || a.how === "in";
 /**
  * A frame's atoms with each one an animation's on (somewhere, ~, or looking some way, *) as the one before or after it is,
- * where there's one that it is.
+ * where there's one that it is; where it could be either (`coming`), the one that comes.
  */
-function resolve(atoms, pool) {
+function resolve(atoms, pool, coming = false) {
   let out = atoms;
   for (const [atom, n] of atoms) {
     if (pool.atoms.has(atom)) continue;
@@ -408,7 +408,8 @@ function resolve(atoms, pool) {
     // One that's free: not drawn as itself in the frame already (a switch's thumb sliding is that switch's, not one beside it
     // that looks the same).
     const free = (c) => (pool.atoms.get(c.atom) ?? 0) - (out.get(c.atom) ?? 0) >= n;
-    const match = (pool.byWhat.get(`${a.kind}|${a.what}`) ?? []).find((c) => (a.where === "~" || (c.where === a.where && c.turn === a.turn)) && (animatedLook(a) || c.how === a.how) && free(c));
+    const fits = (pool.byWhat.get(`${a.kind}|${a.what}`) ?? []).filter((c) => (a.where === "~" || (c.where === a.where && c.turn === a.turn)) && (animatedLook(a) || c.how === a.how) && free(c));
+    const match = (coming && fits.find((c) => c.gone < 0)) || fits[0];
     // Fading in, unseen yet: the one it'll be, or nothing.
     if (!match && a.how !== "in") continue;
     if (out === atoms) out = new Map(atoms);
@@ -461,7 +462,12 @@ function analyze({ first, firstHover, log }, { stops = 0, minStop = 50, hoverLag
   }
   const after = frames.length ? frames.at(-1).atoms : before;
   const pool = poolOf(before, after);
-  for (const f of frames) f.atoms = resolve(f.atoms, pool);
+  for (const f of frames) {
+    // One fading in where another was (a state's dot over the one it was: IconIn) could be either, by its place alone: the one
+    // that comes, if the frame's the one after then. Else as ever: one put there a frame late still leaves its frame odd.
+    const come = resolve(f.atoms, pool, true);
+    f.atoms = same(come, after) ? come : resolve(f.atoms, pool);
+  }
   // A stop on the way, where one's allowed (a submenu opening a moment after its item's pointed at): a frame that's neither
   // before nor after, kept at least `minStop` ms, whole. And one shown while the page said it was busy (what's typed, its
   // answer not in yet), where that was waited on, besides.
@@ -658,6 +664,8 @@ async function selfTest(page) {
     });
   // A button of its own, over the box's corner (nothing moves for it), not there to see yet: opacity 0, fading 150ms.
   const FADE_IN = "const x = document.createElement('div'); x.id = 'ft-x'; x.style.cssText = 'position:absolute;right:4px;top:4px;width:9px;height:9px;background:#345678;opacity:0;transition:opacity 150ms ease';";
+  // The box `c` gone, another as large in its place, of another color, fading in over 150ms.
+  const INSTEAD = "const x = c.cloneNode(); x.id = 'ft-x'; x.style.background = '#345678'; x.style.opacity = '0'; x.style.transition = 'opacity 150ms ease'; c.replaceWith(x); getComputedStyle(x).opacity; x.style.opacity = '1';";
   // Something asked for (its words shown at once), the page busy, kept so ten steps: long enough for a stop.
   const ASKED = "next(() => { a.textContent = 'asked'; box.setAttribute('aria-busy', 'true'); }); for (let i = 0; i < 10; i++) next(() => {});";
   const cases = [
@@ -674,6 +682,9 @@ async function selfTest(page) {
     ["a button starts fading a frame late", "c.style.transition = 'opacity 120ms linear'; next(() => { a.textContent = 'new'; }); next(() => { c.style.opacity = '0'; });", ["late"]],
     ["a button fading in from nothing as words show at once", `next(() => { a.textContent = 'new'; ${FADE_IN} box.append(x); getComputedStyle(x).opacity; x.style.opacity = '1'; });`, []],
     ["a button starts fading in a frame late", `next(() => { a.textContent = 'new'; ${FADE_IN} box.append(x); }); next(() => { box.querySelector('#ft-x').style.opacity = '1'; });`, ["late"]],
+    // One in another's place, as a row's or a tab's dot is (stateIcons.tsx IconIn): the same box, another color.
+    ["a dot fading in where another was as words show at once", `next(() => { a.textContent = 'new'; ${INSTEAD} });`, []],
+    ["a dot fading in where another was a frame late", `next(() => { a.textContent = 'new'; }); next(() => { ${INSTEAD} });`, ["late"]],
     ["a button starts fading in, then goes before it's seen", `next(() => { a.textContent = 'new'; ${FADE_IN} box.append(x); getComputedStyle(x).opacity; x.style.opacity = '1'; x.remove(); });`, []],
     ["words change under a fading button", "b.style.transition = 'opacity 120ms linear'; next(() => { b.style.opacity = '0'; b.textContent = 'wrong'; });", ["flash"]],
     // A sliding mask leaves the box's paint unchanged. Stopping mid-transition would leave a wildcard in the final frame.

@@ -187,7 +187,7 @@ const short = (sha) => sha.slice(0, 7);
 
   // ---- three tasks of demo's: feature (its pull request open), solo and idle (none). Feature's commit, made an hour before
   // the project and its reviewers were: reviewed by each once there's a chat on its branch
-  await page.evaluate(
+  const [feature] = await page.evaluate(
     ({ projectId, TASK, SOLO, IDLE }) =>
       Promise.all([
         window.api.createThread({ projectId, worktreePath: TASK, text: "Write the notes" }),
@@ -296,7 +296,8 @@ const short = (sha) => sha.slice(0, 7);
 
   // ---- an agent of feature's (+), on a branch of its own: its commit is reviewed by all four, as a run on feature's task;
   // merged into feature's branch, it's not reviewed again, nor is the merge
-  const { threadId: agentId } = await page.evaluate((task) => window.api.createAgent(task), TASK);
+  // Asked by the session's own chat (its tab's link: shared/sessions.ts), never by its worktree.
+  const { threadId: agentId } = await page.evaluate((session) => window.api.createAgent(session), feature.threadId);
   const AGENT = await until(() => thread(agentId)?.worktreePath, 15000);
   check(!!AGENT && AGENT !== TASK && fs.existsSync(AGENT), "the agent works in a worktree of its own", AGENT);
   const side = commit(AGENT, "side.md", "From the side\n", "Add a side note");
@@ -335,7 +336,7 @@ const short = (sha) => sha.slice(0, 7);
 
   // ---- the task's reviews, in its side column's Background tab (no tab of their own): under Past, newest first, a card each
   // (its verdict, its bot's robot and name, Reviewer its tooltip, the commit and when)
-  const tabs = () => page.locator(".main-header .main-tab .label").allInnerTexts();
+  const tabs = () => page.locator(`.main-header .main-tab-item`).evaluateAll((els) => els.map((el) => el.dataset.place));
   const board = async () => {
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
     await page.locator(".kanban .board-title", { hasText: "demo" }).waitFor({ timeout: 10000 });

@@ -40,10 +40,18 @@ export interface Layout {
   agentTabs: Record<string, boolean>;
   /** By the path they go back to: their folders moved into .archived beside it (or not, if archived before that moved them). */
   archivedWorktrees: string[];
-  /** Branches tasks started: each one's worktree path -> its task's. */
+  /**
+   * Worktrees the app made off another (a tab's branch, an agent's: agent/agentTools.ts branchOf): each one's path -> the path
+   * of the one it was made off, what its work's compared with (Worktree.from). Never which session a chat's in: that's its
+   * link (shared/sessions.ts).
+   */
   branches: Record<string, string>;
   /** Worktree path -> the branches it was on before its own, oldest first (Worktree.past). */
   pastBranches: Record<string, string[]>;
+  /** Each tab seen on its own since (taskLife.ts seenByTab): its agents' chats seen as far as their sessions were then. */
+  seenByTab?: true;
+  /** Each chat linked to its session since (linkTabs.ts), its session's chats no longer found by where they work. */
+  linkedTabs?: true;
 }
 
 /** A thread file as older versions wrote it. */
@@ -420,21 +428,19 @@ export class Store {
   }
 
   async layout(): Promise<Layout> {
-    const saved = await readJson<Partial<Layout>>(this.file("sidebar.json"));
+    const saved = (await readJson<Partial<Layout>>(this.file("sidebar.json"))) ?? {};
+    const { projects = [], worktrees = {}, agentTabs = {}, archivedWorktrees = [], branches = {}, pastBranches = {}, seenByTab, linkedTabs } = saved;
     // Only what's known: anything older versions saved is dropped.
-    return { projects: saved?.projects ?? [], worktrees: saved?.worktrees ?? {}, agentTabs: saved?.agentTabs ?? {}, archivedWorktrees: saved?.archivedWorktrees ?? [], branches: saved?.branches ?? {}, pastBranches: saved?.pastBranches ?? {} };
+    return { projects, worktrees, agentTabs, archivedWorktrees, branches, pastBranches, ...(seenByTab && { seenByTab }), ...(linkedTabs && { linkedTabs }) };
   }
 
   saveLayout(layout: Layout): Promise<void> {
     return writeJson(this.file("sidebar.json"), layout);
   }
 
-  /** Archiving a worktree leaves its chats open at their original paths. A task's branches go with it. */
+  /** Whether a chat's folder is archived (moved into .archived, or marked so): its chats wait for it to come back. */
   async worktreeArchived(folder: string | null): Promise<boolean> {
-    if (!folder) return false;
-    const { archivedWorktrees, branches } = await this.layout();
-    const task = branches[folder];
-    return archivedWorktrees.includes(folder) || (task !== undefined && archivedWorktrees.includes(task));
+    return !!folder && (await this.layout()).archivedWorktrees.includes(folder);
   }
 
   /** Where new worktrees go: the folder chosen in Settings, else ~/.void/worktrees. */

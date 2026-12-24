@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import { flushSync } from "react-dom";
+import { lookup, sessionIdOf, tabsIn } from "../shared/sessions";
 import { isSideChat, type AgentThread, type AiSettings, type AppState, type NewProjectKind, type Project, type RepoReviewer, type ThreadInfo, type Worktree } from "../shared/types";
 import { api } from "./api";
 import { agentKey, NEW_TAB } from "./ChatTabs";
@@ -56,29 +57,19 @@ export function botPage(bot: RepoReviewer, tab: BotTab = botTabs.get(bot.id) ?? 
   return { kind: "bot", projectId: bot.projectId, botId: bot.id, tab };
 }
 
-/** A task (docs/design.md, A task): its worktree, and the branches its agents work on. */
+/** A session's place in a repository (docs/design.md, A task): its project, and where its own chat works. */
 interface Task {
   projectId: string;
   worktreePath: string;
-  branches: Worktree[];
-}
-
-/** The task a place is in: for a task's branch, its task. */
-function taskAt(project: Project | undefined, place: Target | null): Task | null {
-  const worktreePath = place && (project?.worktrees.find((w) => w.path === place.worktreePath)?.task ?? place.worktreePath);
-  return project && worktreePath ? { projectId: project.id, worktreePath, branches: project.worktrees.filter((w) => w.task === worktreePath) } : null;
 }
 
 /**
- * A chat's task's own chat: an agent's of a task with no worktree, the one it links to; in a repository, its main agent
- * (its first with no role).
+ * A chat's session's own chat, by its link (shared/sessions.ts: a tab's session's, a side chat's chat's), wherever it works;
+ * a session's own chat, itself.
  */
 export function taskRootOf(state: AppState, chat: ThreadInfo): ThreadInfo {
-  const linked = chat.taskId ? state.threads.find((t) => t.id === chat.taskId) : undefined;
-  if (linked) return linked;
-  const project = state.projects.find((p) => p.id === chat.projectId);
-  const task = project?.git ? taskAt(project, chat) : null;
-  return (task && chatsIn(state.threads, task.worktreePath).find((t) => !t.role)) || chat;
+  const byId = lookup(state.threads);
+  return byId(sessionIdOf(chat, byId)) ?? chat;
 }
 
 function placeOf(state: AppState, view: View): Target | null {
@@ -103,11 +94,13 @@ function placeOf(state: AppState, view: View): Target | null {
   }
 }
 
-/** Whether `view` is in the project, and at `worktreePath` (or in its task) if it's given (a bot's page, at none). */
+/** Whether `view` is in the project, and at `worktreePath` (or its session's own chat is) if it's given (a bot's page, at none). */
 export function showing(state: AppState, view: View | null, projectId: string, worktreePath?: string) {
   const where = view && ["new", "thread", "agent", "bot"].includes(view.kind) ? placeOf(state, view) : null;
   if (where?.projectId !== projectId) return false;
-  return worktreePath === undefined || where.worktreePath === worktreePath || taskAt(state.projects.find((p) => p.id === projectId), where)?.worktreePath === worktreePath;
+  if (worktreePath === undefined || where.worktreePath === worktreePath) return true;
+  const shown = view?.kind === "thread" ? state.threads.find((t) => t.id === view.threadId) : undefined;
+  return !!shown && taskRootOf(state, shown).worktreePath === worktreePath;
 }
 
 export interface AgentChat {
@@ -117,31 +110,29 @@ export interface AgentChat {
 }
 
 /**
- * A task's agents, as its header's tabs have them, oldest first; every task's (so any can have more): in its worktree, its
- * chats but its own, and on each of its branches, the first; those linked to its own chat (a task with no worktree's, `task`
- * none).
+ * A session's tabs, as its header has them, in their order (byTabOrder): its chats linked to its own (shared/sessions.ts),
+ * wherever each works, open ones. One alone on a branch the app made for it (a worktree of the app's, not its session's own
+ * chat's, no other open chat there) is keyed by that branch, which its × takes too. The same chats as its row's (Kanban rowsOf).
  */
-function agentsOf(threads: ThreadInfo[], task: Task | null, root: ThreadInfo): AgentChat[] {
-  const linked = threads.filter((t) => t.taskId === root.id && !t.archivedAt).map((chat) => ({ key: chat.id, branch: null, chat }));
-  const inWorktree = task
-    ? [
-        ...chatsIn(threads, task.worktreePath).filter((t) => t.id !== root.id).map((chat) => ({ key: chat.id, branch: null, chat })),
-        ...task.branches.flatMap((branch) => chatsIn(threads, branch.path).slice(0, 1).map((chat) => ({ key: branch.path, branch, chat }))),
-      ]
-    : [];
-  return [...inWorktree, ...linked].sort((a, b) => a.chat.createdAt - b.chat.createdAt);
+function agentsOf(threads: ThreadInfo[], project: Project | undefined, root: ThreadInfo): AgentChat[] {
+  const open = threads.filter((t) => !t.archivedAt);
+  const branchOf = (chat: ThreadInfo) => {
+    const worktree = project?.worktrees.find((w) => w.path === chat.worktreePath);
+    const alone = worktree && worktree.own && !worktree.isMain && worktree.path !== root.worktreePath && chatsIn(open, worktree.path).every((t) => t.id === chat.id);
+    return alone ? worktree : null;
+  };
+  return tabsIn(open, root.id).map((chat) => {
+    const branch = branchOf(chat);
+    return { key: branch?.path ?? chat.id, branch, chat };
+  });
 }
 
-/** A task's agents' tabs' names (docs/design.md, A task), by their chats: Agent 1, 2… by age. */
-export const tabNames = (agents: AgentChat[]): Map<string, string> => new Map(agents.map((a, i) => [a.chat.id, `Agent ${i + 1}`]));
-
-/** A chat's tab's name on its task's page, as its tab has it (Agent 1, 2…): none for a task's own chat, or one in no task. */
-export function tabNameOf(state: AppState, chatId: string): string | null {
-  const chat = state.threads.find((t) => t.id === chatId);
-  const root = chat && taskRootOf(state, chat);
-  if (!chat || !root || root.id === chat.id) return null;
-  const project = state.projects.find((p) => p.id === chat.projectId);
-  return tabNames(agentsOf(state.threads, project?.git ? taskAt(project, chat) : null, root)).get(chat.id) ?? null;
+/**
+ * A session's tabs but its own (docs/design.md, A task), in their order: each its chat, named as a session is, by its
+ * title (the user's call, Dec 22: "they all get the name of their session"), never by its place.
+ */
+export function sessionTabsOf(state: AppState, root: ThreadInfo): AgentChat[] {
+  return agentsOf(state.threads, state.projects.find((p) => p.id === root.projectId), root);
 }
 
 /** A box's board: its project's (with a worktree picked in the box, that's the box's); with none, every project's. */
@@ -171,29 +162,34 @@ export function boxOf(state: AppState, view: View): Box | null {
   return { target: lastProject(state) };
 }
 
+/** In a repository, where a page's session's own chat works (another coding agent's chat's, or a box's, where it is). */
+function taskOf(project: Project | undefined, root: ThreadInfo | undefined, at: Target | null): Task | null {
+  const where = root ? root.worktreePath : at?.worktreePath;
+  return project?.git && where ? { projectId: project.id, worktreePath: where } : null;
+}
+
 /** A task's PR reviewers' reviews of its commits, newest first (its column's Background tab lists them). */
 function reviewsOf(state: AppState, task: Task | null) {
   return { reviewRuns: task ? state.reviewRuns.filter((r) => r.task === task.worktreePath).reverse() : [] };
 }
 
 /**
- * What a page shows, and where: its chat, its place and its task (docs/design.md, A task), the task's agents (null outside
- * a task's chats); its board and box (and the project its Just me is for), and the board it goes back to.
+ * What a page shows, and where: its chat, its place and its session's (docs/design.md, A task), the session's tabs (null
+ * outside a session's chats); its board and box (and the project its Just me is for), and the board it goes back to.
  */
 function locate(state: AppState, view: View) {
   const at = placeOf(state, view);
   const project = state.projects.find((p) => p.id === at?.projectId);
-  // A worktree's task, in a repository; any other's, its own chat's (taskRoot).
-  const task = project?.git ? taskAt(project, at) : null;
   const thread = view.kind === "thread" ? state.threads.find((t) => t.id === view.threadId) : undefined;
   const taskRoot = thread && taskRootOf(state, thread);
+  const task = taskOf(project, taskRoot, at);
   const board = boardOf(view, project);
   // Where the page is, for the sidebar: its board, or the project of the task (or chat) it shows.
   const here: Scope | null = board ?? (project ? { kind: "project", project } : null);
   const box = boxOf(state, view);
   return {
     thread, at, task, taskRoot, board, here, box, justMeFor: board?.kind === "project" ? board.project.id : board?.kind ?? null, back: view.kind === "new" ? null : project,
-    agentChats: taskRoot ? agentsOf(state.threads, task, taskRoot) : null,
+    agentChats: taskRoot ? agentsOf(state.threads, project, taskRoot) : null,
     ...reviewsOf(state, task),
     // A bot's page is in its project, at no place with chats: ⌃Tab goes from it to its board's box, not into a chat there.
     atPlace: view.kind === "new" ? isPlace(view.target, state.projects) : view.kind !== "bot",
@@ -498,18 +494,17 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
 }
 
 /**
- * Any task's +: by its worktree (a task with none, by its own chat), its tab and chat at once, as they'll be saved
- * (making.ts), in the task's worktree till its own branch is made. If it can't be made, its task's own chat again.
+ * Any session's +: by its own chat, its tab and chat at once, as they'll be saved (making.ts), linked to it, where it works
+ * till its own branch is made. If it can't be made, its session's own chat again.
  */
 function addAgent(s: ShellState, openThread: (threadId: string) => void) {
-  const of = s.task?.worktreePath ?? s.taskRoot?.id;
-  const manager = s.taskRoot ?? (s.task ? chatsIn(s.state.threads, s.task.worktreePath).find((t) => !t.role) : undefined);
-  if (!of || !manager) return;
+  const manager = s.taskRoot;
+  if (!manager) return;
   const ai = queryClient.getQueryData<AiSettings>(aiSettingsKey);
   const agent = agentBeingMade(s.state, manager, crypto.randomUUID(), { origin: queryClient.getQueryData(chatOriginQuery.queryKey), ai });
   const done = startMaking(agent);
   openThread(agent.id);
-  api.createAgent(of, agent.id).then(
+  api.createAgent(manager.id, agent.id).then(
     ({ state: next }) => {
       putState(next);
       done(true);

@@ -535,7 +535,7 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     return (
       !document.querySelector(".new-chat") &&
       document.querySelector(".page-title .bar-title")?.textContent === task &&
-      document.querySelector(".main-header .main-tab-item.selected .label")?.textContent === tab &&
+      document.querySelector(`.main-header .main-tab-item.selected`)?.dataset.place === tab &&
       [...document.querySelectorAll(".messages:not([hidden]) .messages-inner .message")].at(-1)?.textContent === last &&
       !!messages &&
       messages.scrollHeight - messages.clientHeight - messages.scrollTop <= 1
@@ -555,7 +555,7 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
   };
   const whole = (thread) => [thread.title, lastSaid(thread), thread.messages.filter((m) => m.role === "user").length];
   /** What shows the chat: its task's row on its project's Kanban (shown); an agent's, its tab over its task's chat (shown). */
-  const opener = (thread) => (AGENTS.has(thread) ? page.locator(".main-header .main-tab", { hasText: where(thread)[1] }) : row(thread.title));
+  const opener = (thread) => (AGENTS.has(thread) ? page.locator(`.main-header .main-tab-item[data-place="${where(thread)[1]}"] .main-tab`) : row(thread.title));
   const opening = (thread, target = opener(thread)) => [() => clickOn(target), chatShown, [...where(thread), lastSaid(thread)]];
   /**
    * The Kanban of the project `name` (titled "Project" and its name), or of the chats in no project (its title their name), its
@@ -575,7 +575,7 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
    */
   const show = async (thread, target) => {
     const agent = !target && AGENTS.get(thread);
-    const onTask = ([task, tab]) => document.querySelector(".page-title .bar-title")?.textContent === task && [...document.querySelectorAll(".main-header .main-tab .label")].some((l) => l.textContent === tab);
+    const onTask = ([task, tab]) => document.querySelector(".page-title .bar-title")?.textContent === task && [...document.querySelectorAll(".main-header .main-tab-item")].some((l) => l instanceof HTMLElement && l.dataset.place === tab);
     if (agent && !(await page.evaluate(onTask, agent))) {
       await toKanban(projectOf(thread));
       await click(row(agent[0]));
@@ -615,7 +615,7 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     within("a chat of 500 messages, shown the first time", first, LONG_FIRST);
     // In the same task: its own tab (Main agent), or its agent's.
     await show(heavyB);
-    const [c, d] = await rounds(4, [opening(heavyA, page.locator(".main-header .main-tab", { hasText: where(heavyA)[1] })), opening(heavyB)]);
+    const [c, d] = await rounds(4, [opening(heavyA, page.locator(`.main-header .main-tab-item[data-place="${where(heavyA)[1]}"] .main-tab`)), opening(heavyB)]);
     within("a chat of 500 messages, in the same task: its own tab, or its agent's", [...c, ...d], LONG);
     // Another worktree's task: Back to the Kanban, then its row there.
     const [e, f, g, h] = await rounds(4, [back("proj0"), opening(named("proj0 t2 c0")), back("proj0"), opening(named("proj0 t3 c0"))]);
@@ -660,7 +660,7 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
         !document.querySelector(".new-chat") &&
         !(gone && document.querySelector(`.main-header .main-tab[data-view="${gone}"]`)) &&
         document.querySelector(".page-title .bar-title")?.textContent === task &&
-        document.querySelector(".main-header .main-tab-item.selected .label")?.textContent === tab &&
+        document.querySelector(`.main-header .main-tab-item.selected`)?.dataset.place === tab &&
         [...document.querySelectorAll(".messages:not([hidden]) .messages-inner .message")].at(-1)?.textContent === last &&
         !!messages &&
         messages.scrollHeight - messages.clientHeight - messages.scrollTop <= 1
@@ -679,14 +679,14 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     const deleted = [];
     for (const gone of doomed) {
       await show(gone);
-      // An agent's: its tab's ×, which deletes it, once asked.
-      await click(page.locator(`.main-header button[aria-label="Close ${where(gone)[1]}"]`));
-      const sure = page.locator('.alert button:has-text("Delete")');
+      // An agent's: its tab's ×, which archives it, once asked.
+      await click(page.locator(`.main-header .main-tab-item[data-place="${where(gone)[1]}"] .main-tab-close`));
+      const sure = page.locator('.alert button:has-text("Archive")');
       await sure.waitFor();
       deleted.push(await timed(await clickOn(sure), shownFor, [...where(base), lastSaid(base), `agent:${gone.id}`]));
       await idle();
     }
-    within("an agent's tab's ×, deleting the chat shown: the one shown before it", deleted, SWITCH);
+    within("an agent's tab's ×, archiving the chat shown: the one shown before it", deleted, SWITCH);
     // Light A, an agent's tab over a repository's task: its crumb, its project's Kanban.
     const returned = [];
     for (let i = 0; i < 3; i++) {
@@ -1098,10 +1098,10 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     // A task's tabs, its own (Main agent) and its agent's, both chats of 500 messages; the pointer over its other agents' tabs.
     const TABS = ".main-header .main-tab-item";
     await show(heavyA);
-    const tabs = [await middle(page.locator(TABS, { hasText: "Agent 2" })), await middle(page.locator(TABS, { hasText: "Agent 3" }))];
+    const tabs = [await middle(page.locator(`${TABS}[data-place="Agent 2"]`)), await middle(page.locator(`${TABS}[data-place="Agent 3"]`))];
     const tabbed = [];
     for (const thread of [heavyB, heavyA, heavyB, heavyA]) {
-      const tab = page.locator(".main-header .main-tab", { hasText: where(thread)[1] });
+      const tab = page.locator(`.main-header .main-tab-item[data-place="${where(thread)[1]}"] .main-tab`);
       tabbed.push(await pointing(() => clickOn(tab), TABS, tabs, chatShown, [...where(thread), lastSaid(thread)]));
     }
     within("a task's tab (a chat of 500 messages), the pointer moved over its tabs at once: the longest wait", tabbed, POINT);
@@ -1255,7 +1255,7 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
           key("Enter"),
           ([task, text]) =>
             document.querySelector(".page-title .bar-title")?.textContent === task &&
-            /^Agent \d+$/.test(document.querySelector(".main-header .main-tab-item.selected .label")?.textContent ?? "") &&
+            /^Agent \d+$/.test(document.querySelector(`.main-header .main-tab-item.selected`)?.dataset.place ?? "") &&
             [...document.querySelectorAll(".messages:not([hidden]) .message")].at(-1)?.textContent === text,
           [heavyA.title, text],
         ),

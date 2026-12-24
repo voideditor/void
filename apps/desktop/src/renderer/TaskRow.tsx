@@ -16,7 +16,8 @@ import { OpeningRemote, readRemote } from "./remoteReads";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { Tip } from "./Tip";
 import { RowPerson } from "./RowPeople";
-import { ActivityDot, IconIn, InterruptedIcon, StateIcon, type Activity } from "./stateIcons";
+import type { ChatState } from "./sessionState";
+import { IconIn, markOf, StateIcon, type Activity } from "./stateIcons";
 import { useNow } from "./clock";
 import { NameIn } from "./ui/NameIn";
 
@@ -32,20 +33,21 @@ const prAt = (pr: Pick<PullRequestSummary, "state" | "createdAt" | "mergedAt" | 
 /**
  * A local task opens its main chat unless a chat needs attention or was interrupted. A remote task opens the shared view.
  * `status`, its own; `group`, where it shows (boardGroupOf). `shared` null: a task never shared.
- * `unread`: its agents finished since it was last shown. `history`: its pushes and pull requests, newest first. `at`: when
- * you last sent it a message (a teammate's, when it last changed), what the board's ordered by, newest first.
+ * `unread`: its own chat is new to you. `history`: its pushes and pull requests, newest first. `at`: when you last sent
+ * it a message (a teammate's, when it last changed), what the board's ordered by, newest first. A local one's `state`: its
+ * own chat's (sessionState.ts), its dot's; each of its tabs has its own.
  */
 export type Row = { key: string; title: string; group: BoardGroup; status: TaskStatus; repeats: Recurring | null; at: number; since: number; shared: boolean | null; label: Label | undefined; place: string | null; unread: boolean; history: RowEvent[] } & (
-  | { kind: "local"; chat: ThreadInfo; worktreePath: string | null; attentionId: string | undefined; interruptedId: string | undefined }
+  /** `worktreePath`, where its own chat works; `folders`, where its chats do, its own chat's first, each once. */
+  | { kind: "local"; chat: ThreadInfo; worktreePath: string | null; folders: string[]; state: ChatState | null }
   | { kind: "remote"; task: RemoteTask }
 );
 
 /**
- * A task's pushes and pull requests, including its agents' and earlier branches, newest first.
- * Each pull request appears once, when it was merged or closed, otherwise when it was opened.
+ * A session's pushes and pull requests, over the folders its chats work in (`folders`: its tabs' branches' too, and their
+ * earlier branches), newest first. Each pull request appears once, when it was merged or closed, otherwise when it was opened.
  */
-export function historyOf(projects: Project[], statuses: Statuses, task: string): RowEvent[] {
-  const paths = [task, ...projects.flatMap((p) => p.worktrees).filter((w) => w.task === task).map((w) => w.path)];
+export function historyOf(statuses: Statuses, paths: readonly string[]): RowEvent[] {
   const pushes = paths.flatMap((path) => (statuses[path]?.pushes ?? []).map((at): RowEvent => ({ kind: "push", at })));
   const all = paths.flatMap((path) => statuses[path]?.prs ?? []);
   const prs = all.filter((pr, i) => all.findIndex((other) => other.url === pr.url) === i).map((pr): RowEvent => ({ kind: "pr", at: prAt(pr), pr }));
@@ -77,18 +79,16 @@ export function useTeammatePrs(state: AppState, projects: Project[], every: numb
 }
 
 /**
- * A started task's lines (+N −M), each worktree's as its tab counts them (what it hasn't committed yet): the Main agent's,
- * or its agents' added up, whichever's more.
+ * A started session's lines (+N −M), each folder's as its tab counts them (what it hasn't committed yet): its own chat's, or
+ * those its tabs work in added up, whichever's more.
  */
-export function linesOfRow(row: Row, projects: Project[], statuses: Statuses): ReactNode {
+export function linesOfRow(row: Row, statuses: Statuses): ReactNode {
   if (row.kind !== "local" || !row.worktreePath) return null;
-  const task = row.worktreePath;
-  const own = linesOf(statuses[task]);
-  const agents = projects
-    .flatMap((p) => p.worktrees)
-    .filter((w) => w.task === task)
-    .reduce((all, w) => {
-      const lines = linesOf(statuses[w.path]);
+  const own = linesOf(statuses[row.worktreePath]);
+  const agents = row.folders
+    .filter((path) => path !== row.worktreePath)
+    .reduce((all, path) => {
+      const lines = linesOf(statuses[path]);
       return { added: all.added + lines.added, removed: all.removed + lines.removed };
     }, { added: 0, removed: 0 });
   return <LineCounts lines={agents.added + agents.removed > own.added + own.removed ? agents : own} />;
@@ -122,7 +122,7 @@ interface TaskRowProps {
 /** What a task's row opens, read as it's reached (pointed at, or come to by the keyboard): its chat; a teammate's, theirs. */
 export function reachRow(row: Row): void {
   if (row.kind === "remote") return readRemote(row.task);
-  readAhead(row.attentionId ?? row.interruptedId ?? row.chat.id);
+  readAhead(row.chat.id);
 }
 
 /**
@@ -177,8 +177,8 @@ export function TaskRow({ row, person, menu, renaming, selected, onRenamed, onOp
 
 /**
  * What a session's doing, on its board row and its sidebar row alike, in its place there (`className`), changing in place
- * (IconIn): its dot alone (its agents at work, one asking you, or done since you last looked); Repeats, its icon with the dot
- * over it only while it's for you (overOf).
+ * (IconIn): its dot alone, its own chat's (asking you, cut off by a quit, at work, or new to you: sessionState.ts; none of
+ * those, its quiet twin: markOf); Repeats, its icon with the dot over it only while it's for you (overOf).
  */
 export function RowState({ row, className }: { row: Row; className: string }) {
   return <IconIn className={className} {...stateOf(row, useContext(OpeningRemote) === row.key && row.kind === "remote")} />;
@@ -187,13 +187,10 @@ export function RowState({ row, className }: { row: Row; className: string }) {
 /** A row's state's icon, and what it shows (IconIn's `shows`). */
 function stateOf(row: Row, opening: boolean): { shows: string; icon: ReactNode } {
   if (opening) return { shows: "opening", icon: <LoaderCircle className="spin" size={14} aria-label="Opening session" /> };
-  if (row.kind === "local" && row.interruptedId && !row.attentionId) return { shows: "interrupted", icon: <InterruptedIcon /> };
+  const state = row.kind === "local" ? row.state : remoteState(row);
   // No statuses (the user's call, Dec 21): every session's its dot alone, what its agents are doing; Repeats', its icon.
-  if (row.group !== "recurring") {
-    const activity = activityOf(row);
-    return { shows: activity ?? "", icon: <ActivityDot activity={activity} /> };
-  }
-  return { shows: "recurring", icon: <StateIcon state={row.group} activity={overOf(row)} /> };
+  if (row.group !== "recurring" || state === "interrupted") return markOf(state);
+  return { shows: "recurring", icon: <StateIcon state={row.group} activity={overOf(row, state)} /> };
 }
 
 /**
@@ -201,16 +198,15 @@ function stateOf(row: Row, opening: boolean): { shows: string; icon: ReactNode }
  * user's call, Dec 20: "repeats should be able to have a status (read/unread, orange) which showsup in middle as a dot if
  * present overlayed over status symbol").
  */
-function overOf(row: Row): Activity | null {
-  if (row.status === "needs_you") return "asking";
+function overOf(row: Row, state: Activity | null): Activity | null {
+  if (state === "asking") return "asking";
   return row.unread ? "new" : null;
 }
 
-/** A task's activity, by its dot (In progress's, or over Todo's and Backlog's icon): its agents at work, one asking you, or done since you last looked. */
-function activityOf(row: Row): Activity | null {
+/** A teammate's session's, as the team's cloud has its status: one asking them, or at work. */
+function remoteState(row: Row): Activity | null {
   if (row.status === "working") return "running";
-  if (row.status === "needs_you") return "asking";
-  return row.unread ? "new" : null;
+  return row.status === "needs_you" ? "asking" : null;
 }
 
 /** When it last changed ("now", "5m"), drawn again as the clock ticks: it never stays "now" while nothing else changes. */

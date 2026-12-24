@@ -768,7 +768,8 @@ its sides: their face (32; Avatar, large), 10 on their name (500) over how many 
 `--faint`, each cut short. A bot's has one mark at its right end (`.card-state`), a session's (Task row), for all of its, the
 most pressing first: one asking you, one a quit cut off, one done since you last looked, one at work; nothing with none. It's
 how you see from the board that a bot waits on your answer; its ⋯ takes the mark's place while the card's pointed at. A
-person's has none (his call, Dec 24: "remoev the status indicators from people cards"). A person with no sessions has no card. Three to a row, 8 apart, fewer where each would be under 190 wide; one alone is as wide as a third of the
+person's has none (his call, Dec 24: "remoev the status indicators from people cards"). A person with no sessions has no card. Three to a row, 4 apart, as from their heading (his
+call, Dec 24, of 8: "fix the spacing by making it smaller between the cards"), fewer where each would be under 190 wide; one alone is as wide as a third of the
 board.
 
 ### State icon — `RowState`, `.task-state`
@@ -1885,29 +1886,32 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   close"; at once with less motion asked for), and has the keyboard's focus back, come to with Tab (no ring, as no
   modal closed leaves one: Keyboard focus);
   finished (a bot to start from picked), the same, then that's done ("if u pick an option the same fadeout should appear
-  with the onboarding modal"). It's a dialog of three pages, the one the user picked of four tried (C: "obviously make it light mode
-  in light mode dark mode in dark mode"), centered on whole pixels as every dialog is, 640 wide, one height on all three pages (its last's, the tallest, 462),
+  with the onboarding modal"). It's a dialog of four pages, the one the user picked of four tried (C: "obviously make it light mode
+  in light mode dark mode in dark mode"), centered on whole pixels as every dialog is, 640 wide, one height on all its pages (its last's, the tallest, 462),
   its Next in the same place on each (the user's call, Dec 19: "the Next button in this flow ought to be in the same
-  vertical place on page 1 and 2 and 3"), the room left on the first two their picture's, drawn bigger to fill it (at
+  vertical place on page 1 and 2 and 3"), the room left on the others their picture's, drawn bigger to fill it (at
   least 160 tall), not left empty under it ("instead of having a ton of whitespace ... make ur animation thing bigger
   instead"), on the app's own colors,
-  lit a little from its top (5% of `--text` into `--bg`), its words centered over its picture, "1 of 3" over them
+  lit a little from its top (5% of `--text` into `--bg`), its words centered over its picture, "1 of 4" over them
   (`--faint`), × at its top right. Its own marks, drawn for it (`botOnboardArt.tsx`: a 24 grid, 1.6 wide, each on a tile
-  lit from above, as Cursor's and Devin's are: "not generic icons"). Page 1, the bot's mark, "Bots review changes before
-  the code is merged" (nothing under it for now: the user's call, Dec 18, "try leaving out the 'Runs when sessions
+  lit from above, as Cursor's and Devin's are: "not generic icons"). Page 1 (his call, Dec 24: "add 1 new card"), a message with a clock's hands in it, "Bots can receive Slack
+  messages and run on a schedule" (his words; Slack is still to come: Triggers), and its picture: a Slack message (Slack's logo, in its own colors; Ana's "@Bot checkout is down") and a schedule (a
+  clock; "Weekdays at 9:00 AM", "Summarize what shipped"), a card each, side by side over the bot, a line down to it from each. In turn, the message first, then the clock, its hands come round to nine, each is sent
+  down its line, the bot ringing as it gets there, then checked at its card's corner (`--added`), both by the 5s the page is read for (6.5s, again and again). Page 2, the bot's mark, "Bots can review changes before
+  merging" (his words, Dec 24; nothing under it for now: Dec 18, "try leaving out the 'Runs when sessions
   finish...' desc"), and its picture:
   a session's branch off main, its commits in turn, each taken to its bot and checked (`--added`), then
   merged (6.5s, again and again; the user's call, Dec 18: "i liked the line animation as we originally had it more"; its timing is never
-  changed: "just keep what you orihinall had"). Page 2, a graduation hat, "Bots continuously improve using context from" (the user's call, Dec 19: "using your context" was tried and taken back), then Sessions, Git history,
+  changed: "just keep what you orihinall had"). Page 3, a graduation hat, "Bots continuously improve using context from" (the user's call, Dec 19: "using your context" was tried and taken back), then Sessions, Git history,
   Teammate sessions and Memories, two by two, each its mark, rising in turn; its picture, each flowing into the bot in
-  turn, a ring round it filling. Each of the two is read before its Next can be pressed ("forces you to read each page
+  turn, a ring round it filling. Each of the three is read before its Next can be pressed ("forces you to read each page
   before clicking next ... cannot goto next page until the button loads, the next button bg slowly fills left to right"):
   Next (220 wide) fills from its left in `--accent` over 5s, its words turning `--on-accent` as the fill passes, and a
   press meanwhile does nothing (never dimmed: it's waiting, not off); full, it goes on (→ too, ← back); a page once read
   is ready at once when gone back to; its words rise in as it's shown, never with a scrollbar ("a scrollbar appears and
   then disappers ... just dont show scrollbar in that modal ever": it still scrolls, unseen, on a short window). Once its
-  first two pages have been read (Pick a starter bot reached), ever, on this computer, it opens on Pick a starter bot,
-  every page ready ("remember if the user has seen the onboarding before, ever"). Page 3, "Pick a starter bot" (the user's words, Dec 20), no picture: Build
+  first three pages have been read (Pick a starter bot reached), ever, on this computer, it opens on Pick a starter bot,
+  every page ready ("remember if the user has seen the onboarding before, ever"). Page 4, "Pick a starter bot" (the user's words, Dec 20), no picture: Build
   for me first (its sparkle, "Recommended", "Builds it with you in a session, from what you've written", ↗; picked at
   first: its button says Start session), then "Or start from", centered between two
   `--border` hairlines ("Or start from should be h centered no?"), and the eight bots to start from, two by two, each its

@@ -199,8 +199,8 @@ const shooter = (app, page) => async (name) => {
 /**
  * A team's board and what's opened from it, on the demo's sample data (demo.js): the board (board-people); every project's
  * (board-all); a person's page (person); a bot's page (bot), its schedule's menu (bot-schedule, then monthly), one that's
- * started agents (bot-agents), and its session, on the tab of the one waiting on you (bot-session); a new bot's onboarding, a page each (new-bot-1, new-bot-2,
- * new-bot-3), the page of one started with Write my own, its triggers to add (new-bot).
+ * started agents (bot-agents), and its session, on the tab of the one waiting on you (bot-session); a new bot's onboarding, a page each (new-bot-1 to
+ * new-bot-4), the page of one started with Write my own, its triggers to add (new-bot).
  */
 async function boardScreens() {
   const demo = require("./demo");
@@ -247,12 +247,12 @@ async function boardScreens() {
   await page.locator('.kanban-group[data-group="bots"] > .kanban-heading').hover();
   await page.locator(".new-bot").click();
   await page.locator(".onboard").waitFor();
-  for (const n of [1, 2, 3]) {
+  for (const n of [1, 2, 3, 4]) {
     // Its Next full, the page read: as its picture plays, then.
     await page.locator(".onboard-next[data-ready]").waitFor({ timeout: 10_000 });
     await rest();
     await shot(`new-bot-${n}`);
-    await page.locator(n < 3 ? ".onboard-next" : ".onboard-own").click();
+    await page.locator(n < 4 ? ".onboard-next" : ".onboard-own").click();
   }
   await page.locator(".bot-page:visible .bot-instructions-box:focus").waitFor();
   await page.locator(".bot-page:visible .add-trigger").click();

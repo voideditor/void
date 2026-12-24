@@ -5,6 +5,8 @@ declare module "react" {
     /** Onboard me's pictures and pages: how far a commit goes to its bot, and an item's place in its turn. */
     "--dx"?: string;
     "--i"?: number;
+    /** How far round a clock's hand goes to come to its time. */
+    "--turns"?: string;
     /** How long its Next takes to fill. */
     "--read"?: string;
   }
@@ -22,6 +24,12 @@ const GLYPHS = {
       <path d="M12 8V5.2" />
       <circle cx="12" cy="4.2" r="1.1" />
       <path d="M9.6 12.8v1.1M14.4 12.8v1.1M2.8 12.6v2.6M21.2 12.6v2.6" />
+    </>
+  ),
+  triggers: (
+    <>
+      <path d="M9 18.9A8 8 0 1 0 5.1 15L4 20z" />
+      <path d="M12.4 7.4v4.4l2.9 1.7" />
     </>
   ),
   hat: (
@@ -168,11 +176,89 @@ function Glyph({ mark, size }: { mark: Mark; size: number }) {
   );
 }
 
+/** Slack's logo, on a 24 grid, in its own colors on light and dark alike, as Slack has it. */
+const SLACK = [
+  ["#e01e5a", "M5.042 15.165a2.528 2.528 0 0 1-2.52 2.523A2.528 2.528 0 0 1 0 15.165a2.527 2.527 0 0 1 2.522-2.52h2.52zm1.271 0a2.527 2.527 0 0 1 2.521-2.52 2.527 2.527 0 0 1 2.521 2.52v6.313A2.528 2.528 0 0 1 8.834 24a2.528 2.528 0 0 1-2.521-2.522z"],
+  ["#36c5f0", "M8.834 5.042a2.528 2.528 0 0 1-2.521-2.52A2.528 2.528 0 0 1 8.834 0a2.528 2.528 0 0 1 2.521 2.522v2.52zm0 1.271a2.528 2.528 0 0 1 2.521 2.521 2.528 2.528 0 0 1-2.521 2.521H2.522A2.528 2.528 0 0 1 0 8.834a2.528 2.528 0 0 1 2.522-2.521z"],
+  ["#2eb67d", "M18.956 8.834a2.528 2.528 0 0 1 2.522-2.521A2.528 2.528 0 0 1 24 8.834a2.528 2.528 0 0 1-2.522 2.521h-2.522zm-1.268 0a2.528 2.528 0 0 1-2.523 2.521 2.527 2.527 0 0 1-2.52-2.521V2.522A2.527 2.527 0 0 1 15.165 0a2.528 2.528 0 0 1 2.523 2.522z"],
+  ["#ecb22e", "M15.165 18.956a2.528 2.528 0 0 1 2.523 2.522A2.528 2.528 0 0 1 15.165 24a2.527 2.527 0 0 1-2.52-2.522v-2.522zm0-1.268a2.527 2.527 0 0 1-2.52-2.523 2.526 2.526 0 0 1 2.52-2.52h6.313A2.527 2.527 0 0 1 24 15.165a2.528 2.528 0 0 1-2.522 2.523z"],
+] as const;
+
+/** What sets the bot off, on a card: its picture 18 in, its two lines beside it, checked at its corner once it's done. */
+function Asks({ turn, x, line, children }: { turn: "slack" | "clock"; x: number; line: string; children: ReactNode }) {
+  return (
+    <g className={turn}>
+      <path className="ln" d={line} />
+      <path className="sent" d={line} pathLength={1} />
+      <g transform={`translate(${x} 0)`}>
+        <rect className="tl" x=".5" y="4.5" width="227" height="67" rx="15" fill="url(#onboard-light-0)" />
+        {children}
+        <g transform="translate(219 9)">
+          <g className="okin">
+            <circle r="10" />
+            <path d="M-4.2 .4l2.8 2.8 5.7-5.9" />
+          </g>
+        </g>
+      </g>
+    </g>
+  );
+}
+
+/**
+ * Page 1's picture, drawn at its own size: a Slack message, then its schedule, the clock come round to its time, each sent
+ * down its line and in under the bot, which rings, then checked (6.5s, again and again, the schedule's turn 2.1s after the
+ * message's: both checked by 5s, the page read).
+ */
+export function TriggersArt() {
+  return (
+    <svg className="onboard-art" viewBox="0 0 598 208" aria-hidden>
+      <TileLight id="onboard-light-0" />
+      <Asks turn="slack" x={0} line="M114 72C114 136 176 168 265 168H299">
+        <g transform="translate(18 25) scale(1.0833)">
+          {SLACK.map(([fill, d]) => (
+            <path key={fill} fill={fill} d={d} />
+          ))}
+        </g>
+        <g className="said">
+          <text className="who" x="56" y="34">
+            Ana
+          </text>
+          <text className="lbl" x="56" y="54">
+            <tspan className="at">@Bot</tspan> checkout is down
+          </text>
+        </g>
+      </Asks>
+      <Asks turn="clock" x={370} line="M484 72C484 136 422 168 333 168H299">
+        <g className="gl" transform="translate(31 38)">
+          <circle r="12.5" />
+          <path className="hand" style={{ "--turns": "1turn" }} d="M0 0h-5.5" />
+          <path className="hand" style={{ "--turns": "3turn" }} d="M0 0v-8.5" />
+        </g>
+        <text className="who" x="56" y="34">
+          Weekdays at 9:00 AM
+        </text>
+        <text className="lbl" x="56" y="54">
+          Summarize what shipped
+        </text>
+      </Asks>
+      <g transform="translate(299 168)">
+        {["slack", "clock"].map((turn) => (
+          <g key={turn} className={turn}>
+            <rect className="ring" x="-33.5" y="-33.5" width="67" height="67" rx="19" />
+          </g>
+        ))}
+        <rect className="tl" x="-33.5" y="-33.5" width="67" height="67" rx="19" fill="url(#onboard-light-0)" />
+        <Glyph mark="bot" size={36} />
+      </g>
+    </svg>
+  );
+}
+
 const COMMITS = [156, 194, 232];
 const dx = (x: number): CSSProperties => ({ "--dx": `${262 - x}px` });
 
 /**
- * Page 1's picture: a session's branch off main, its commits in turn, each taken to its bot and checked, then merged into
+ * Page 2's picture: a session's branch off main, its commits in turn, each taken to its bot and checked, then merged into
  * main (6.5s, again and again).
  */
 export function ReviewArt() {
@@ -216,7 +302,7 @@ export function ReviewArt() {
 
 const SOURCE_YS = [34, 87, 140, 193];
 
-/** Page 2's picture: what it learns from, each flowing into the bot in turn, a ring round it filling as it does. */
+/** Page 3's picture: what it learns from, each flowing into the bot in turn, a ring round it filling as it does. */
 export function ContextArt({ marks }: { marks: Mark[] }) {
   return (
     <svg className="onboard-art" viewBox="18 4 346 222" aria-hidden>

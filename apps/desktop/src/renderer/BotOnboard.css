@@ -15,9 +15,9 @@
   z-index: 51;
   display: grid;
   /*
-   * Its words, its picture, its Next: one height for all three pages, its last's (the tallest), so its Next is in one place
+   * Its words, its picture, its Next: one height for all its pages, its last's (the tallest), so its Next is in one place
    * on each (the user's call, Dec 19: "the Next button in this flow ought to be in the same vertical place on page 1 and 2
-   * and 3"); the room left on the first two its picture's, drawn bigger to fill it, not left empty ("instead of having a
+   * and 3"); the room left on the others its picture's, drawn bigger to fill it, not left empty ("instead of having a
    * ton of whitespace ... make ur animation thing bigger instead").
    */
   grid-template-rows: auto minmax(160px, 1fr) auto;
@@ -35,7 +35,7 @@
 }
 
 /* Its last page, choices and no picture: its words filling what's over its Next. */
-.onboard[data-page="2"] {
+.onboard[data-page="3"] {
   grid-template-rows: minmax(0, 1fr) auto;
 }
 
@@ -132,7 +132,7 @@
   flex: none;
 }
 
-/* Page 2: what it learns from, two by two, each with its mark, in turn. */
+/* Page 3: what it learns from, two by two, each with its mark, in turn. */
 .onboard-sources {
   display: grid;
   grid-template-columns: repeat(2, auto);
@@ -152,7 +152,7 @@
   animation-delay: calc(250ms + var(--i) * 120ms);
 }
 
-/* Page 3: Build for me first, then the bots to start from, two by two. */
+/* Page 4: Build for me first, then the bots to start from, two by two. */
 .onboard-build {
   display: flex;
   align-items: center;
@@ -317,7 +317,109 @@
   stop-color: var(--onboard-light-bottom);
 }
 
-/* Page 1: the session's commits in, each to the bot and checked, then merged into main (6.5s, again and again). */
+/*
+ * Page 1: what sets the bot off, a Slack message and then its schedule's time, each in its turn (6.5s, again and again): sent
+ * down its line, the bot ringing as it gets there, then checked, all timed as a commit is on page 2.
+ */
+.onboard-art .who {
+  fill: var(--text);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-medium);
+}
+
+.onboard-art .who ~ .lbl {
+  fill: var(--muted);
+  font-size: var(--text-md);
+}
+
+.onboard-art .at {
+  fill: var(--text);
+  font-weight: var(--weight-medium);
+}
+
+.onboard-art .slack :is(.said, .sent, .ring, .okin) {
+  animation-delay: 200ms;
+}
+
+.onboard-art .clock :is(.sent, .ring, .okin) {
+  animation-delay: 2300ms;
+}
+
+.onboard-art .said {
+  animation: onboard-said 6.5s infinite both;
+}
+
+@keyframes onboard-said {
+  0%,
+  3% {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+
+  10%,
+  88% {
+    opacity: 1;
+    transform: none;
+  }
+
+  95%,
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+
+/* The clock's hands, come round to nine by the time its turn's sent: half a day gone by. */
+.onboard-art .hand {
+  animation: onboard-hand 6.5s 1800ms infinite both;
+}
+
+@keyframes onboard-hand {
+  0% {
+    animation-timing-function: cubic-bezier(0.5, 0, 0.2, 1);
+  }
+
+  20%,
+  100% {
+    transform: rotate(var(--turns));
+  }
+}
+
+.onboard-art .sent {
+  fill: none;
+  stroke: var(--text);
+  stroke-dasharray: 0.09 1;
+  stroke-dashoffset: 0.09;
+  stroke-linecap: round;
+  stroke-width: 2.5;
+  animation: onboard-sent 6.5s infinite both;
+}
+
+@keyframes onboard-sent {
+  0%,
+  13% {
+    opacity: 0;
+    stroke-dashoffset: 0.09;
+    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  }
+
+  15% {
+    opacity: 1;
+  }
+
+  29% {
+    opacity: 1;
+    stroke-dashoffset: -0.91;
+  }
+
+  30%,
+  100% {
+    opacity: 0;
+    stroke-dashoffset: -0.91;
+  }
+}
+
+/* Page 2: the session's commits in, each to the bot and checked, then merged into main (6.5s, again and again). */
 .onboard-art .c {
   fill: var(--bg);
   stroke: var(--text);
@@ -537,7 +639,7 @@
   }
 }
 
-/* Page 2: each of what it learns from flowing into the bot in turn, its ring filling. */
+/* Page 3: each of what it learns from flowing into the bot in turn, its ring filling. */
 .onboard-art .src {
   animation: onboard-rise 500ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   animation-delay: calc(150ms + var(--i) * 100ms);
@@ -729,7 +831,7 @@
     stroke-dashoffset: 0;
   }
 
-  .onboard-art :is(.pk, .ring, .beat, .flow) {
+  .onboard-art :is(.sent, .pk, .ring, .beat, .flow) {
     opacity: 0;
   }
 }

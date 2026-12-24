@@ -5,7 +5,7 @@ import type { Bot } from "../shared/types";
 import { api } from "./api";
 import { botPage, makeBot } from "./botActions";
 import { BOT_EXAMPLES, startedFrom, type BotExample } from "./botExamples";
-import { ContextArt, MarkIcon, ReviewArt, Tile, type Mark } from "./botOnboardArt";
+import { ContextArt, MarkIcon, ReviewArt, Tile, TriggersArt, type Mark } from "./botOnboardArt";
 import { makeTask } from "./boxTasks";
 import { isIncognito } from "./incognito";
 import { flash } from "./moved";
@@ -16,9 +16,9 @@ import { DialogClose } from "./ui/DialogClose";
 import { report, showError } from "./ui/ErrorPopups";
 import "./BotOnboard.css";
 
-/** How long each of its first two pages is to be read before Next can be pressed (it fills as it's read). */
+/** How long each of its pages but the last is to be read before Next can be pressed (it fills as it's read). */
 const READ_MS = 5000;
-const PAGES = 3;
+const PAGES = 4;
 const SOURCES: [Mark, string][] = [
   ["sessions", "Sessions"],
   ["git", "Git history"],
@@ -44,7 +44,7 @@ const STARTERS: [Mark, BotExample][] = (
 const BUILD = "build";
 /** What it's started with: a session that builds the bot with you, one of the examples, or (a new bot's) your own words. */
 type Start = typeof BUILD | "own" | BotExample;
-/** Kept on this computer once its first two pages have been read (Pick a starter bot reached): from then on it opens there. */
+/** Kept on this computer once the pages before its last have been read (Pick a starter bot reached): from then on it opens there. */
 const SEEN = "bot-onboarding-seen";
 
 function seenBefore(): boolean {
@@ -171,10 +171,10 @@ async function drawInto(content: HTMLElement | null, overlay: HTMLElement | null
 }
 
 /**
- * The onboarding, a dialog of three pages, as the user picked it (Dec 18, of four tried: "C", "obviously make it light mode
- * in light mode dark mode in dark mode"): centered, its page's words over its picture; each of its first two read before
+ * The onboarding, a dialog of four pages, as the user picked it (Dec 18, of four tried: "C", "obviously make it light mode
+ * in light mode dark mode in dark mode"): centered, its page's words over its picture; each of its first three read before
  * its Next can be pressed ("forces you to read each page before clicking next ... the next button bg slowly fills left to
- * right"), a page once read not again; once its first two have been read, ever, on this computer, it opens on its last
+ * right"), a page once read not again; once its first three have been read, ever, on this computer, it opens on its last
  * ("remember if the user has seen the onboarding before, ever, and if thats the case just bring them to pick a starting
  * bot page"). Then a bot to start from: Build for me (a session that builds it with you, from
  * what's written: an ordinary session, only its first message written for you), or one of the examples, its words added
@@ -186,7 +186,7 @@ function Onboarding({ fresh = false, back, onStart, onClose }: { fresh?: boolean
   // Seen before (ever, on this computer: the user's call, Dec 18): open on Pick a starter bot, every page ready.
   const [seen] = useState(seenBefore);
   const [page, setPage] = useState(seen ? PAGES - 1 : 0);
-  const [read, setRead] = useState(seen ? [true, true, true] : [false, false, true]);
+  const [read, setRead] = useState(() => Array.from({ length: PAGES }, (_, i) => seen || i === PAGES - 1));
   useEffect(() => {
     if (page === PAGES - 1) markSeen();
   }, [page]);
@@ -240,7 +240,7 @@ function Onboarding({ fresh = false, back, onStart, onClose }: { fresh?: boolean
             </div>
             <PageWords page={page} fresh={fresh} pick={pick} onPick={setPick} />
           </div>
-          {page < PAGES - 1 && <div className="onboard-stage">{page === 0 ? <ReviewArt /> : <ContextArt marks={SOURCES.map(([mark]) => mark)} />}</div>}
+          <PagePicture page={page} />
           <div className="onboard-nav">
             {page > 0 && (
               <button type="button" className="onboard-back" onClick={() => setPage(page - 1)}>
@@ -269,16 +269,37 @@ function labelOf(page: number, pick: string): string {
   return pick === BUILD ? "Start session" : `Start with ${pick}`;
 }
 
+const PICTURES = [TriggersArt, ReviewArt, () => <ContextArt marks={SOURCES.map(([mark]) => mark)} />];
+
+/** A page's picture, under its words; its last has none. */
+function PagePicture({ page }: { page: number }) {
+  const Picture = PICTURES[page];
+  return (
+    Picture && (
+      <div className="onboard-stage">
+        <Picture />
+      </div>
+    )
+  );
+}
+
 /** A page's words: its mark, its title, and what it says, lists or offers. */
 function PageWords({ page, fresh, pick, onPick }: { page: number; fresh: boolean; pick: string; onPick: (pick: string) => void }) {
   if (page === 0)
     return (
       <>
-        <Tile mark="bot" size="badge" />
-        <Dialog.Title className="onboard-title">Bots review changes before the code is merged</Dialog.Title>
+        <Tile mark="triggers" size="badge" />
+        <Dialog.Title className="onboard-title">Bots can receive Slack messages and run on a schedule</Dialog.Title>
       </>
     );
   if (page === 1)
+    return (
+      <>
+        <Tile mark="bot" size="badge" />
+        <Dialog.Title className="onboard-title">Bots can review changes before merging</Dialog.Title>
+      </>
+    );
+  if (page === 2)
     return (
       <>
         <Tile mark="hat" size="badge" />
@@ -301,7 +322,7 @@ function PageWords({ page, fresh, pick, onPick }: { page: number; fresh: boolean
   );
 }
 
-/** Page 3's choices: Build for me (recommended, picked at first), or a bot to start from. A new bot has nothing written to build from. */
+/** Page 4's choices: Build for me (recommended, picked at first), or a bot to start from. A new bot has nothing written to build from. */
 function Starters({ fresh, pick, onPick }: { fresh: boolean; pick: string; onPick: (pick: string) => void }) {
   return (
     <>

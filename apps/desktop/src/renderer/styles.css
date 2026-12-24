@@ -980,11 +980,11 @@ svg {
   text-align: left;
 }
 
-/* A board's cards (BoardCards.tsx; docs/design.md, Card), its people's and its bots': three to a row, fewer where each would be under 190 wide. */
+/* A board's cards (BoardCards.tsx; docs/design.md, Card), its people's and its bots': three to a row, fewer where each would be under 190 wide; as far apart as from their heading. */
 .card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(max(min(190px, 100%), (100% - 2 * 8px) / 3), 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(max(min(190px, 100%), (100% - 2 * 4px) / 3), 1fr));
+  gap: 4px;
   padding: 4px 0 12px;
 }
 

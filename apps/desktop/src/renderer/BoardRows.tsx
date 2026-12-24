@@ -125,5 +125,5 @@ interface BotRowProps extends Shared {
 
 export function BotRow({ bot, renaming, onRenamed, ...shared }: BotRowProps) {
   const name = renaming ? <NameInput className="row-input" label="Name" value={bot.name} onDone={onRenamed} /> : <NameIn id={bot.id} className="label" text={bot.name} />;
-  return <WhoseRow {...shared} id={bot.id} label={bot.name} name={name} about={triggersText(bot.triggers)} mark={shared.opened ? null : markOf(shared.rows)} />;
+  return <WhoseRow {...shared} id={bot.id} label={bot.name} name={name} about={!renaming && triggersText(bot.triggers)} mark={shared.opened ? null : markOf(shared.rows)} />;
 }

@@ -766,7 +766,7 @@
   justify-self: end;
 }
 
-/* Its status (its dot; Repeats' icon), 14, at its right end. */
+/* Its status (its dot), 14, at its right end. */
 .task-state {
   grid-column: state;
 }

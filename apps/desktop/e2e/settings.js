@@ -3,7 +3,7 @@
 // scrolls (and at its end, the last), and one chosen there scrolled to and kept
 // chosen, then shown again as Settings opens again. About shows the Void version and Check for updates
 // (Update once one's known). Internal prompts'
-// read-only System prompt, the app's own part of each agent's. The lists of closed chats and archived worktrees naming
+// read-only System prompt, the app's own part of each agent's. The lists of closed chats and archived sessions naming
 // their projects only when there's more than one. Each setting a click changes shown changed by the click itself, not a
 // task later or once it's saved. And no system prompt atop a chat: Settings has it; the model still gets the
 // whole of it.
@@ -61,8 +61,8 @@ const repo = (name, files) => {
   for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "init"]]) execFileSync("git", args, { cwd: dir, env });
   return dir;
 };
-const worktree = (dir, name) => {
-  const at = path.join(WORK, "worktrees", name);
+const worktree = (dir, name, parent = path.join(WORK, "worktrees")) => {
+  const at = path.join(parent, name);
   execFileSync("git", ["worktree", "add", "-qb", name, at], { cwd: dir, env });
   return at;
 };
@@ -97,8 +97,18 @@ thread("aaaaaaaa-0000-4000-8000-000000000002", "Talk", "p-shop", SHOP, "main", [
   { id: "c-2", role: "assistant", text: "Hello.", parts: [{ type: "text", text: "Hello." }], createdAt: at + 1, finished: true },
 ], { createdAt: at + 1 });
 thread("aaaaaaaa-0000-4000-8000-000000000003", "Posts", "p-blog", BLOG, "main", conversation("b"));
-thread("aaaaaaaa-0000-4000-8000-000000000004", "Old idea", "p-shop", SHOP_WT[0], "storefront", [], { archivedAt: at + 10 });
-thread("aaaaaaaa-0000-4000-8000-000000000005", "Older idea", "p-shop", SHOP, "main", [], { archivedAt: at + 5 });
+const side = { role: "side", sideOf: "aaaaaaaa-0000-4000-8000-000000000001" };
+thread("aaaaaaaa-0000-4000-8000-000000000004", "Old idea", "p-shop", SHOP, "main", [], { ...side, archivedAt: at + 10 });
+thread("aaaaaaaa-0000-4000-8000-000000000005", "Older idea", "p-shop", SHOP, "main", [], { ...side, archivedAt: at + 5 });
+// Its tab, previously closed side chat and background agent all go with this session.
+const checkout = "aaaaaaaa-0000-4000-8000-000000000007";
+const notes = "aaaaaaaa-0000-4000-8000-000000000009";
+const helper = "aaaaaaaa-0000-4000-8000-000000000010";
+const helperTree = worktree(SHOP, "helper", path.join(DATA, "background-worktrees", helper));
+thread(checkout, "Improve checkout", "p-shop", SHOP_WT[1], "checkout", []);
+thread("aaaaaaaa-0000-4000-8000-000000000008", "Find a product", "p-shop", SHOP_WT[2], "search", [], { role: "agent", taskId: checkout, parentId: checkout });
+thread(notes, "Checkout notes", "p-shop", SHOP_WT[1], "checkout", [], { role: "side", sideOf: checkout, archivedAt: at + 2 });
+thread(helper, "Checkout helper", "p-shop", helperTree, "helper", [], { role: "background", parentId: notes, archivedAt: at + 1 });
 // The blog's drafts worktree's chat: a task on the blog's Kanban, whose menu archives the worktree.
 thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, "drafts", []);
 
@@ -196,7 +206,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await page.locator(".page.settings .settings-nav-item", { hasText: /^Account$/ }).click();
   let got = (await atTop("account", "Account")) || (await layout());
   check(
-    same(got.sections.map((s) => s.id), ["account", "share", "projects", "providers", "configurations", "internal-prompts", "archived", "worktrees", "plugins", "about"]),
+    same(got.sections.map((s) => s.id), ["account", "share", "projects", "providers", "configurations", "internal-prompts", "sessions", "archived", "plugins", "about"]),
     "Team contains the project links and is followed by New projects and Providers; Plugins is last, right above About",
     got.sections.map((s) => s.id),
   );
@@ -319,16 +329,20 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   shownVersion = await version();
   check(shownVersion.value === `${VERSION} · Up to date` && same(shownVersion.buttons, ["Check for updates"]), "Check for updates: none newer (run from source, there's none to find), so Up to date", shownVersion);
   // On its way: how much has downloaded, then (a Mac) preparing it. Update's offered, here and in the sidebar, only once it's
-  // ready, a click then restarting at once (the user's call, Dec 22): till then Check for updates, waiting.
-  const updateRow = page.locator(".sidebar-bottom .update-row");
+  // ready, a click then restarting at once (the user's call, Dec 22): till then Check for updates, waiting, never dimmed, a
+  // click doing nothing more (no Checking…).
+  const updateRow = page.locator(".sidebar-bottom .update-card");
   const checkButton = versionRow.getByRole("button", { name: "Check for updates" });
   for (const [update, words] of [[{ progress: 42 }, "Downloading 9.9.9… 42%"], [{ preparing: true }, "Preparing 9.9.9…"]]) {
     await app.evaluate(({ BrowserWindow }, update) => BrowserWindow.getAllWindows()[0].webContents.send("update:changed", { version: "9.9.9", downloaded: false, ...update }), update);
     await versionRow.locator(".setting-value", { hasText: words }).waitFor({ timeout: 5000 }).catch(() => {});
+    const live = !(await checkButton.isDisabled());
+    await checkButton.click();
+    const checking = await versionRow.locator(".setting-value", { hasText: "Checking" }).waitFor({ timeout: 500 }).then(() => true, () => false);
     shownVersion = await version();
     check(
-      shownVersion.value === `${VERSION} · ${words}` && same(shownVersion.buttons, ["Check for updates"]) && (await checkButton.isDisabled()) && (await updateRow.count()) === 0,
-      `a newer version on its way: ${words}, no Update here or in the sidebar yet, Check for updates waiting`,
+      shownVersion.value === `${VERSION} · ${words}` && same(shownVersion.buttons, ["Check for updates"]) && live && !checking && (await updateRow.count()) === 0,
+      `a newer version on its way: ${words}, no Update here or in the sidebar yet, Check for updates waiting (never dimmed, a click doing nothing more)`,
       shownVersion,
     );
   }
@@ -336,12 +350,12 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await versionRow.getByRole("button", { name: "Update", exact: true }).waitFor({ timeout: 5000 }).catch(() => {});
   shownVersion = await version();
   check(shownVersion.value === `${VERSION} · 9.9.9 is ready` && same(shownVersion.buttons, ["Update"]), "a newer version known, downloaded: it's ready, Update in Check for updates' place", shownVersion);
-  // In the sidebar, a row of its own, the first of its bottom rows: Download latest updates, its round button at its right, its
-  // version in its tooltip (the user's call, Dec 22: "it sohuld be a box/row not a button Download latest updates and download
-  // button on right"). Under Settings here, so read where it is; pointed at once Settings closes, below.
+  // In the sidebar, a notification card, the first at its bottom: Download latest updates over its version, its round button at its
+  // right (the user's calls, Dec 22: "Download latest updates and download button on right"; Dec 23: "more of a nofitication
+  // tab"). Under Settings here, so read where it is; pointed at once Settings closes, below.
   await updateRow.waitFor({ timeout: 5000 }).catch(() => {});
   const offered = await updateRow.evaluate((row) => {
-    const label = row.querySelector(":scope > .label");
+    const label = row.querySelector(".label");
     const [box, name, button] = [row, label, row.querySelector(":scope > .update-button")].map((el) => el?.getBoundingClientRect());
     return { first: row.parentElement.firstElementChild === row, words: label?.textContent, atRight: !!name && !!button && name.right <= button.left && box.right - button.right < 8 };
   }, null, { timeout: 5000 }).catch(() => null);
@@ -373,16 +387,17 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   // ---- shown again as it opens again
   await page.keyboard.press("Escape");
   await modal.waitFor({ state: "detached" });
-  // (On the way, Settings closed, the update row pointed at: its version in its tooltip.)
+  // (On the way, Settings closed, the update card pointed at: its version on it, under its words, no tooltip saying it again.)
   await updateRow.hover({ timeout: 5000 }).catch(() => {});
-  const updateTip = await page.getByRole("tooltip", { name: "Update to 9.9.9" }).waitFor({ timeout: 5000 }).then(() => true, () => false);
-  check(updateTip, "and pointed at, its version in its tooltip: Update to 9.9.9", await page.locator(".tooltip").allInnerTexts());
+  const shownOn = await updateRow.locator(".update-version").innerText({ timeout: 5000 }).catch(() => null);
+  const tips = await page.locator(".tooltip").count();
+  check(shownOn === "Update to 9.9.9" && tips === 0, "and pointed at, its version on the card itself (Update to 9.9.9), no tooltip", { shownOn, tips });
   await page.locator(".sidebar .row-main", { hasText: /^Settings$/ }).click();
   await modal.waitFor();
   check(!!(await atTop("configurations", "Toggles")), "opened again, it's at the section last in view", await layout());
 
   // ---- at the page's end: the last chosen, though it can't reach the page's top; one of the last few chosen there stays so.
-  // A window a little taller here: the last internal prompt's in view at the page's end, over the last few sections (Closed chats on).
+  // A window a little taller here: the last internal prompt's in view at the page's end, over the last few sections (Archived sessions on).
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 1040));
   await sleep(300);
   await page.evaluate(() => {
@@ -393,10 +408,10 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   // (Providers: far enough up the page that its top can be the page's.)
   await page.locator(".page.settings .settings-nav-item", { hasText: /^Providers$/ }).click();
   check(!!(await atTop("providers", "Providers")), "chosen in the sidebar again, back up the page");
-  await page.locator(".page.settings .settings-nav-item", { hasText: /^Closed chats$/ }).click();
+  await page.locator(".page.settings .settings-nav-item", { hasText: /^Archived sidebar items$/ }).click();
   await sleep(500);
   got = await layout();
-  check(got.end && inView(got, "archived") && same(got.chosen, ["Closed chats"]), "one of the last few chosen: scrolled to as far as the page goes, at its end, and it's chosen, not the last", got);
+  check(got.end && inView(got, "archived") && same(got.chosen, ["Archived sidebar items"]), "one of the last few chosen: scrolled to as far as the page goes, at its end, and it's chosen, not the last", got);
   // something done in the page then, an internal prompt opened over it: nothing moves but the prompt
   const prompted = page.locator('.page.settings .internal-prompt[data-prompt="system-prompt"]');
   const was = (await prompted.locator(".internal-prompt-trigger").boundingBox()).y;
@@ -404,7 +419,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await prompted.locator("textarea").waitFor({ timeout: 5000 });
   await sleep(400);
   const now = (await prompted.locator(".internal-prompt-trigger").boundingBox()).y;
-  check(Math.abs(now - was) < 1 && same((await layout()).chosen, ["Closed chats"]), "an internal prompt opened over it there: it stays where it was, not scrolled away to Closed chats, which stays chosen", { was, now, chosen: (await layout()).chosen });
+  check(Math.abs(now - was) < 1 && same((await layout()).chosen, ["Archived sidebar items"]), "an internal prompt opened over it there: it stays where it was, not scrolled away to Archived sidebar items, which stays chosen", { was, now, chosen: (await layout()).chosen });
   await prompted.locator(".internal-prompt-trigger").click();
   await until(async () => (await prompted.locator("textarea").count()) === 0, 3000);
   await scrollTo("providers", -0.9);
@@ -420,14 +435,14 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await field.waitFor({ timeout: 5000 });
   const prompt = await field.inputValue();
   check(
-    prompt.includes("You are a coding agent in Void") && prompt.includes("You work in the git worktree at <worktree> (<branch>).") && prompt.trimEnd().endsWith("Be concise."),
+    prompt.includes("You're a coding agent in Void") && prompt.includes("Yours is at <worktree> (<branch>).") && prompt.trimEnd().endsWith("If you find nothing, don't mention it."),
     "Internal prompts has the System prompt: the app's own part, its worktree as placeholders",
     prompt.slice(0, 300),
   );
   // Check for overlap in it, in a team or not (the user's call, Dec 19: "check for overlap should just go in the system
   // prompt always, dont multiplex if user is in a team or not"), its project a placeholder; no team's part out of one.
   check(
-    prompt.includes("check that no teammate is already on it: list_chats with who others, kind task and project <project>") && !prompt.includes("read them with the user's own"),
+    prompt.includes('check that no teammate is already on it. Use list_chats with who "others", kind "task" and project "<project>"') && !prompt.includes("The user is in a team on Void"),
     "and Check for overlap, out of a team all the same (no team's part)",
     prompt.slice(-900),
   );
@@ -439,12 +454,17 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await field.evaluate((el) => el.closest(".internal-prompt").scrollIntoView());
   await shot("system-prompt");
 
-  // ---- closed chats and archived worktrees: no project named while they're all one project's
+  // ---- closed chats and archived sessions: no project named while they're all one project's
   const where = (section) => page.locator(`.page.settings [data-section="${section}"] .archived li`).evaluateAll((lis) => lis.map((li) => [li.querySelector(".label").textContent, li.querySelector(".where")?.textContent ?? null]));
-  check(same(await where("archived"), [["Old idea", "storefront"], ["Older idea", "main"]]), "closed chats, all one project's: each with its worktree only", await where("archived"));
-  check(same(await where("worktrees"), [["checkout", null], ["search", null]]), "archived worktrees, all one project's: their names only", await where("worktrees"));
-  await page.locator(".page.settings .settings-nav-item", { hasText: /^Closed chats$/ }).click();
-  const oldIdea = page.locator('.page.settings [data-section="archived"] .archived li', { hasText: "Old idea" });
+  check(same(await where("archived"), [["Old idea", "main"], ["Older idea", "main"]]), "only independently closed chats, with their worktrees", await where("archived"));
+  const sessions = page.locator('.page.settings [data-section="sessions"]');
+  check(same(await where("sessions"), [["Improve checkout", "checkout"], ["Find a product", "search"]]) && (await sessions.locator(".archived button").count()) === 2 && (await sessions.locator("li > svg").count()) === 1, "one archived session: title, worktree, its nested tab and just one pair of actions", await where("sessions"));
+  await page.locator(".page.settings .settings-nav-item", { hasText: /^Archived sidebar items$/ }).click();
+  const sidebarItems = page.locator('.page.settings [data-section="archived"] .archived');
+  const oldIdea = sidebarItems.locator("li", { hasText: "Old idea" });
+  await oldIdea.getByRole("img", { name: "Side chat" }).hover();
+  await page.getByRole("tooltip").filter({ hasText: /^Side chat$/ }).waitFor();
+  check((await sidebarItems.locator("li > .label + .lucide-message-square").count()) === 2, "each side chat title is followed by a speech bubble with a Side chat tooltip");
   await settingsAction(page, oldIdea, "Delete");
   const deleteChat = page.getByRole("alertdialog");
   check((await deleteChat.locator(".alert-title").textContent()) === "Delete “Old idea”?", "More → Delete confirms the selected closed chat");
@@ -462,9 +482,22 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await until(async () => (await drafts.count()) === 0, 5000);
   await page.locator(".sidebar .row-main", { hasText: /^Settings$/ }).click();
   await modal.waitFor();
-  await page.locator(".page.settings .settings-nav-item", { hasText: /^Archived worktrees$/ }).click();
-  await until(async () => (await where("worktrees")).length === 3, 5000);
-  check(same(await where("worktrees"), [["checkout", "shop"], ["search", "shop"], ["drafts", "blog"]]), "one of another project's archived too: each with its project", await where("worktrees"));
+  await page.locator(".page.settings .settings-nav-item", { hasText: /^Archived sessions$/ }).click();
+  await sessions.getByRole("button", { name: "Restore Draft posts" }).waitFor();
+  check(same(await where("sessions"), [["Draft posts", "blogdrafts"], ["Improve checkout", "shopcheckout"], ["Find a product", "shopsearch"]]), "two projects: newest session first, project and worktree shown", await where("sessions"));
+  await settingsAction(page, sessions.locator(".archived li", { hasText: "Improve checkout" }), "Delete");
+  const detail = await deleteChat.textContent();
+  check(detail.includes("4 chats (including 1 side chat and 1 background agent)") && detail.includes("3 worktrees"), "the session's confirmation counts closed children and the agent's dedicated worktree", detail);
+  await deleteChat.getByRole("button", { name: "Cancel" }).click();
+  await deleteChat.waitFor({ state: "detached" });
+  await sessions.getByRole("button", { name: "Delete all" }).click();
+  check((await deleteChat.locator(".alert-title").textContent()) === "Delete 2 archived sessions?", "Delete all counts sessions, not tabs or folders");
+  await deleteChat.getByRole("button", { name: "Delete all" }).click();
+  await sessions.getByText("No archived sessions").waitFor();
+  const files = fs.readdirSync(path.join(DATA, "threads"));
+  check([DRAFTS, ...SHOP_WT.slice(1)].every((dir) => !fs.existsSync(dir)) && fs.existsSync(SHOP_WT[0]) && files.length === 5 && (await where("archived")).length === 2, "Delete all removes both sessions, their tabs and worktrees, but not independent chats or worktrees", files);
+  const helperGone = await until(() => !fs.existsSync(helperTree) && !execFileSync("git", ["branch", "--list", "helper"], { cwd: SHOP, env, encoding: "utf8" }).trim());
+  check(!files.includes(`${notes}.json`) && !files.includes(`${helper}.json`) && helperGone, "also deletes a previously closed side chat, its archived background agent, that agent’s own worktree and local branch", files);
 
   // ---- each setting a click changes (in Toggles, Team and New projects): shown changed by the click itself, not a task later
   // or once it's saved (read as soon as the click's done, nothing waited for), then put back the same way
@@ -525,7 +558,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await page.locator(".messages:not([hidden]) .message-text", { hasText: "Plan the store" }).waitFor();
   check((await page.locator(".messages:not([hidden]) :is(.instructions, .system-prompt-card)").count()) === 0, "atop a task: no system prompt, no instruction files");
   await shot("chat");
-  await page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click();
+  await page.locator(`.main-header .main-tab-item[data-place="Agent 1"] .main-tab`).click();
   await page.locator(".messages:not([hidden]) .message-text", { hasText: "Hi" }).waitFor();
   check((await page.locator(".messages:not([hidden]) :is(.instructions, .system-prompt-card)").count()) === 0, "atop an agent's chat: none either");
   // (Its branch's pill, under the box at its left, switches no mode: ChatBranch.)

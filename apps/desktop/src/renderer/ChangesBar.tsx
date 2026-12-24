@@ -39,8 +39,8 @@ const counts = (added: number, removed: number) => (
 );
 
 /**
- * What shows: those not committed yet (at first), all its branch's changes, a turn's (always listed, so it's there to come
- * back to; off till there's one), or a commit's; its pull requests (over its commits), each opened beside.
+ * What shows: all its worktree's changes since it was made (at first), those not committed yet, a turn's (always listed, so
+ * it's there to come back to; off till there's one), or a commit's; its pull requests (over its commits), each opened beside.
  */
 function scopeMenu({ scope, turn, commits, prs, onShow, onRead, onOpenPr, onReadPr }: BarProps, entry: ReturnType<typeof useReadMenu>["entry"]): MenuEntry[] {
   const pulls: MenuEntry[] = prs.length
@@ -48,8 +48,8 @@ function scopeMenu({ scope, turn, commits, prs, onShow, onRead, onOpenPr, onRead
     : [{ empty: "No pull requests" }];
   const scoped = (to: ChangesScope) => ({ checked: scope === to, ...entry(to, () => onRead(to), () => onShow(to)) });
   return [
-    { label: "Uncommitted", ...scoped("uncommitted") },
     { label: "All changes", ...scoped("all") },
+    { label: "Uncommitted", ...scoped("uncommitted") },
     { label: "This turn", ...(turn ? scoped(turn) : { disabled: true, run: () => {} }) },
     "separator",
     { heading: "Pull requests" },
@@ -66,6 +66,12 @@ function scopeName({ scope, turn, commits }: BarProps): string {
   return commits.find((c) => c.hash === scope)?.subject ?? "A commit";
 }
 
+/** How many files changed: not said till they're read. */
+function countOf(files: ListedFile[] | undefined): string {
+  if (!files) return "Files";
+  return files.length === 1 ? "1 file" : `${files.length} files`;
+}
+
 /**
  * Over Changes, in one bar, all a list beside them had (docs/design.md, The side column): which changes show (its branch's
  * all told, those not committed, a turn's, or one commit's; its pull requests, each one picked opening as a PR tab), its files
@@ -76,7 +82,8 @@ export function ChangesBar(props: BarProps) {
   const { files, onGoTo } = props;
   const { menu, entry, loading } = useReadMenu();
   const listed = files ?? [];
-  const fileMenu: MenuEntry[] = listed.length
+  // Made as it opens: a turn can have hundreds, and this is drawn again with each change to them.
+  const fileMenu = (): MenuEntry[] => listed.length
     ? listed.map((f) => ({ id: f.key, label: f.name, icon: <FileIcon name={f.name} size={14} />, detail: <>{f.folder && <span className="review-bar-folder"><bdi>{f.folder}</bdi></span>}<span className="review-bar-lines">{counts(f.added, f.removed)}</span></>, run: () => onGoTo(f.key) }))
     : [{ empty: "No changed files" }];
   const added = listed.reduce((n, f) => n + f.added, 0);
@@ -84,7 +91,7 @@ export function ChangesBar(props: BarProps) {
   return (
     <div className="review-bar">
       <PillMenu label="Changes shown" icon={loading ? <LoaderCircle size={14} className="spin" aria-label="Loading" /> : <GitCommitHorizontal size={14} />} text={scopeName(props)} entries={scopeMenu(props, entry)} {...menu} />
-      <PillMenu label="Files" icon={<FileDiff size={14} />} text={listed.length === 1 ? "1 file" : `${listed.length} files`} entries={fileMenu} />
+      <PillMenu label="Files" icon={<FileDiff size={14} />} text={countOf(files)} disabled={!files} entries={fileMenu} />
       <span className="review-totals" role="img" aria-label={files ? `${added} lines added, ${removed} removed` : "Reading the changes"}>
         {files && counts(added, removed)}
       </span>

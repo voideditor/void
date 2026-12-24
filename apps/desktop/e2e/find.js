@@ -3,7 +3,7 @@
 // scrolled to; ↩ and ⇧↩ on and back, round the ends; ⌘G too. Each tab's kept as it was left: another tab and back, the agent's
 // chat and back, the board and back: open, what's typed, the match picked. Escape closes it and its lights go. In the column:
 // Changes' words (its bar under Changes' own), Files' open file (CodeMirror's, all its text, not what's drawn), the terminal
-// (xterm's search) and a browser tab's page (Chromium's own, its bar in the toolbar).
+// (xterm's search) and a browser tab's page (Chromium's own, its bar between the toolbar and the page).
 // Driven through the built app, hidden, --mock-ai, on lib/world.js's world.
 // Usage: node e2e/find.js
 const { seed, launch } = require("./lib/world");
@@ -118,9 +118,15 @@ async function run(app, page) {
     return { under: Math.round(bar.top - own.bottom), right: Math.round(body.right - bar.right) };
   }, SIDE);
   check(sideGeometry.under === 6 && sideGeometry.right === 16, "at the column's top right, under Changes' bar", sideGeometry);
-  // Paste at once: no partial query to bring receipt.ts past long.ts into view and draw its lines first.
-  await page.keyboard.insertText("receipt");
-  check(await countIs(SIDE, "1/2"), "the split filename found as one word, then its line counted as it comes into view", await count(SIDE));
+  // In all of the diff, not what's drawn of it: one of long.ts's last lines, far under the view (near.tsx), drawn as it's gone to.
+  check((await page.locator(`${SIDE} .changes tr.diff-line`, { hasText: "value118" }).count()) === 0, "long.ts's last lines aren't drawn yet");
+  await page.keyboard.insertText("value118");
+  check(await countIs(SIDE, "1/1"), "a line far down, not drawn, is found all the same", await count(SIDE));
+  await page.waitForFunction((w) => [...(CSS.highlights.get("find-current") ?? [])].some((r) => r.startContainer.parentElement?.closest(w) && r.toString() === "value118"), SIDE, { timeout: 5000 }).catch(() => {});
+  const farLine = await lit(SIDE);
+  check(farLine.current === "value118" && farLine.inSight, "and scrolled to, drawn and lit", farLine);
+  await page.locator(`${SIDE} .find-input`).fill("receipt");
+  check(await countIs(SIDE, "1/2"), "the split filename found as one word, and its line", await count(SIDE));
   await page.keyboard.press("Enter");
   const sideWas = "2/2";
   check(await countIs(SIDE, sideWas), "↩: from the filename to its matching line", await count(SIDE));
@@ -138,10 +144,10 @@ async function run(app, page) {
   check((await page.locator(`${SIDE} .find-input`).inputValue()) === "receipt" && (await count(SIDE)) === sideWas, "Changes again: its find as it was left", { value: await page.locator(`${SIDE} .find-input`).inputValue(), count: await count(SIDE) });
 
   // ---- the agent's chat and back; the board and back
-  await page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click();
-  await page.locator(".main-header .main-tab-item.selected", { hasText: "Agent 1" }).waitFor();
+  await page.locator(`.main-header .main-tab-item[data-place="Agent 1"] .main-tab`).click();
+  await page.locator(`.main-header .main-tab-item.selected[data-place="Agent 1"]`).waitFor();
   check(!(await page.locator(`${MAIN} .find-bar`).count()), "the agent's chat: its own find, shut");
-  await page.locator(".main-header .main-tab", { hasText: "Main agent" }).click();
+  await page.locator(`.main-header .main-tab-item[data-place="Main agent"] .main-tab`).click();
   await page.locator(`${MAIN} .find-bar`).waitFor({ timeout: 5000 });
   check((await page.locator(`${MAIN} .find-input`).inputValue()) === "Looking into part" && (await count(MAIN)) === mainWas, "the Main agent's again: as it was left, on the match it was on", { count: await count(MAIN), was: mainWas });
   check(!(await focusedIn(MAIN)), "shown again, it doesn't take the focus");
@@ -230,7 +236,7 @@ async function run(app, page) {
   await page.keyboard.type("found-42");
   check(await countIs(SIDE, "1/1"), "the terminal: what it printed (not what was typed)", await count(SIDE));
 
-  // ---- a browser tab: its page, by Chromium's own find; its bar in its toolbar
+  // ---- a browser tab: its page, by Chromium's own find; its bar between its toolbar and its page
   await page.click('.side-tabs button[aria-label="New tab"]');
   await page.locator(`${SIDE} .side-new-option`, { hasText: "Browser" }).click();
   await page.locator(`${SIDE} .browser-address`).waitFor();
@@ -238,10 +244,17 @@ async function run(app, page) {
   await app.evaluate(({ BrowserWindow }, url) => BrowserWindow.getAllWindows()[0].contentView.children.at(-1).webContents.loadURL(url), PAGE);
   await page.locator(`${SIDE} .browser-viewport[data-page]`).waitFor({ timeout: 10000 });
   await command("find", true);
-  await page.locator(`${SIDE} .browser-bar .find-bar`).waitFor({ timeout: 5000 });
-  check(await focusedIn(SIDE), "⌘F in a browser tab's page: its find bar in its toolbar, ready to type in");
+  await page.locator(`${SIDE} .find-bar`).waitFor({ timeout: 5000 });
+  check(await focusedIn(SIDE), "⌘F in a browser tab's page: its find bar, ready to type in");
   await page.keyboard.type("find me");
   check(await countIs(SIDE, "1/2"), "its page's matches, Chromium's count", await count(SIDE));
+  // The page is drawn over the window, so it'd cover the bar if it hadn't moved down (told to before it was asked to find).
+  const rows = await page.evaluate((w) => {
+    const at = (el) => document.querySelector(`${w} ${el}`).getBoundingClientRect();
+    return { toolbar: at(".browser-bar").bottom, top: at(".find-bar").top, bottom: at(".find-bar").bottom };
+  }, SIDE);
+  rows.page = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].contentView.children.at(-1).getBounds().y);
+  check(rows.toolbar <= rows.top && rows.bottom <= rows.page, "its bar between its toolbar and its page", rows);
   await page.keyboard.press("Enter");
   check(await countIs(SIDE, "2/2"), "↩: on to the next in the page", await count(SIDE));
 }

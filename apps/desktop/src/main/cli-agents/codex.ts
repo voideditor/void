@@ -6,8 +6,8 @@ import { app } from "electron";
 import { z } from "zod";
 import { SAID_NO } from "../../shared/saidNo";
 import { exec } from "../children";
-import { asText } from "../json";
 import { isProgram, pathDirs } from "../which";
+import { Command, commandOutcome, McpCall, mcpOutcome, webCall, webOutcome, WebSearch } from "./codex-calls";
 import { codexEnv, CodexHome, initialize } from "./codex-home";
 import { CodexMessages } from "./codex-messages";
 import { ARGS, developer, NOT_ASKED, threadConfig } from "./codex-tools";
@@ -16,8 +16,8 @@ import { Calls, messageOf, notHere, notSignedIn, promptParts, saidBy, signInAgai
 
 /**
  * Codex on the user's ChatGPT plan: OpenAI's own `codex app-server` (`codex app-server generate-ts` has its protocol), one
- * per turn, in the chat's worktree. Its base instructions are the app's system prompt and its own tools are turned off
- * (codex-tools.ts): it works with the app's tools, an MCP server of its thread's, offered to its model as its own would be.
+ * per turn, in the chat's worktree. Its base instructions are the app's system prompt and its own tools are turned off, but its
+ * web search (codex-tools.ts): it works with the app's tools, an MCP server of its thread's, offered to its model as its own would be.
  * Anything of its own left that would change the machine asks the user first.
  */
 
@@ -51,20 +51,20 @@ const FileUpdate = z.object({ path: z.string(), kind: z.unknown().optional(), di
 type FileUpdate = z.infer<typeof FileUpdate>;
 const TurnError = z.object({ message: z.string(), codexErrorInfo: z.unknown().optional() });
 type TurnError = z.infer<typeof TurnError>;
-const McpResult = z.object({ content: z.array(z.object({ type: z.string(), text: z.string().optional() })).default([]), structuredContent: z.unknown().optional(), isError: z.boolean().optional() });
-/** What a turn does: its words, its commands, its edits, its MCP tool calls, and its other tool calls (a web search, a subagent, an image), shown by their type. */
+/** What a turn does: its words, its commands, its edits, its MCP tool calls, its web searches, and its other tool calls (a subagent, an image), shown by their type. */
 const Item = z.union([
   z.discriminatedUnion("type", [
     z.object({ type: z.literal("userMessage"), id: z.string(), clientId: z.string().nullish() }),
     // `questions`: its own question's (request_user_input_async), said as its words.
     z.object({ type: z.literal("agentMessage"), id: z.string(), text: z.string(), questions: z.array(z.unknown()).nullish() }),
     z.object({ type: z.literal("contextCompaction"), id: z.string() }),
-    z.object({ type: z.literal("commandExecution"), id: z.string(), command: z.string(), status: z.string(), aggregatedOutput: z.string().nullish(), exitCode: z.number().nullish() }),
+    Command,
     z.object({ type: z.literal("fileChange"), id: z.string(), status: z.string(), changes: z.array(FileUpdate).default([]) }),
-    z.object({ type: z.literal("mcpToolCall"), id: z.string(), server: z.string(), tool: z.string(), status: z.string(), arguments: z.unknown().optional(), result: McpResult.nullish(), error: z.object({ message: z.string() }).nullish() }),
+    McpCall,
+    WebSearch,
   ]),
   z
-    .object({ type: z.enum(["dynamicToolCall", "webSearch", "collabAgentToolCall", "imageView", "imageGeneration"]), id: z.string(), status: z.string().optional() })
+    .object({ type: z.enum(["dynamicToolCall", "collabAgentToolCall", "imageView", "imageGeneration"]), id: z.string(), status: z.string().optional() })
     .transform(({ type, ...item }) => ({ ...item, type: "other" as const, tool: type })),
 ]);
 type Item = z.infer<typeof Item>;
@@ -122,20 +122,6 @@ function turnError(error: TurnError | null): Error {
 const unwrapShell = (command: string) => /^(?:\S*\/)?(?:ba|z|da)?sh\s+-l?c\s+(['"])([\s\S]*)\1$/.exec(command.trim())?.[2] ?? command;
 const shortPath = (cwd: string, file: string) => (path.relative(cwd, file).startsWith("..") ? file : path.relative(cwd, file));
 const decision = (allowed: boolean) => ({ decision: allowed ? "accept" : "decline" });
-
-function commandOutcome(item: Extract<Item, { type: "commandExecution" }>): { output: string; error: boolean } {
-  if (item.status === "declined") return { output: SAID_NO.commandNotAllowed, error: true };
-  return { output: item.aggregatedOutput ?? "", error: item.status !== "completed" || (item.exitCode ?? 0) !== 0 };
-}
-
-/** What an MCP tool call gave back: its error, its structured content, or its text. */
-function mcpOutcome(item: Extract<Item, { type: "mcpToolCall" }>): { output: string; error: boolean } {
-  if (item.error) return { output: item.error.message, error: true };
-  const result = item.result;
-  const structured = result?.structuredContent ?? null;
-  const output = structured === null ? (result?.content ?? []).map((c) => c.text ?? "").join("\n") : asText(structured);
-  return { output, error: item.status === "failed" || result?.isError === true };
-}
 
 /** Initial and mid-turn input have the same text and inline image format. */
 const inputOf = (prompt: AgentTurn["prompt"]) => promptParts(prompt).map((part) => part.type === "text"
@@ -261,6 +247,8 @@ class CodexTurn {
         return this.startEdit(item.id, item.changes);
       case "mcpToolCall":
         return start(item.tool, item.arguments ?? {}, item.server);
+      case "webSearch":
+        return void this.calls.start(item.id, webCall(item));
       case "other":
         return start(item.tool, {});
     }
@@ -291,6 +279,9 @@ class CodexTurn {
       }
       case "mcpToolCall":
         return this.calls.end(item.id, mcpOutcome(item));
+      case "webSearch":
+        this.calls.known(item.id, webCall(item));
+        return this.calls.end(item.id, webOutcome(item));
       case "other":
         return this.calls.end(item.id, { output: item.status === "failed" ? "Failed." : "Done.", error: item.status === "failed" });
     }

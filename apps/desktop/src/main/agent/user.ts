@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { SAID_NO } from "../../shared/saidNo";
-import { isActionQuestion, type EnvRequest, type PluginStatus, type QuestionRequest } from "../../shared/types";
+import type { EnvRequest, PluginStatus, QuestionRequest } from "../../shared/types";
 import { ENV_NAME } from "../envVars";
 import { pluginState } from "../plugins";
 import { pluginProposal } from "../plugins/registry";
@@ -11,12 +11,13 @@ import { tool, type ToolContext } from "./context";
 export const ASK_TEXT_TOOL = "ask_user_text";
 
 /** What it says, the user having written since without seeing it: what they wrote comes next, in this turn or the next. */
-const NOT_ASKED = "Not shown: the user sent you a message while you were working, before seeing this. It comes next. Answer it, then ask again only if you still need to.";
+export const NOT_ASKED = "Not shown: the user sent you a message while you were working, before seeing this. It comes next. Answer it, then ask again only if you still need to.";
 
 /** What it says, skipped by the user writing in the chat instead of answering it: what they wrote is no answer to it. */
-const WROTE_INSTEAD = "The user skipped this and wrote to you in the chat instead. Their message comes next.";
+export const WROTE_INSTEAD = "The user skipped this and wrote to you in the chat instead. Their message comes next.";
 
-const ACTIONS = "Use actions for one decision with two short, distinct, single-line labels, primary first. Put context in the question. Omit descriptions and multi-select.";
+/** In each tool that waits for the user's answer (the user's words, Dec 24). */
+const EXPLAIN_FIRST = "Explain the situation to the user before calling this if relevant, because this tool waits for the user.";
 
 /**
  * A question for the user as it's taken, whichever tool asks it: the whole of it, ending with a question mark (the user's call,
@@ -36,14 +37,14 @@ export function userTools(ctx: ToolContext) {
     ...(!ctx.review && !ctx.requestTarget.reviewer && { propose_plugin: proposePlugin(ctx) }),
     show_widget: tool({
       description:
-        "Show the user a visual in the chat, when a picture says it better than words: a diagram, a chart, a mockup, options side by side. It's HTML or SVG, drawn in a sandboxed frame as tall as it is, where the call is.",
+        "Show the user a picture in the chat when it explains something better than words would, like a diagram, a chart, a mockup or a few options side by side. You write it as HTML or SVG, and it appears in your reply right where you call this. For a whole page, or something they'll want to come back to, use start_preview.",
       inputSchema: z.object({
         html: z
           .string()
           .min(1)
           .max(500_000)
           .describe(
-            "HTML (a fragment: no <html>, <head> or <body>) or an <svg>. Use the app's colors and font, as CSS variables, so it fits light and dark: --text, --muted, --faint, --bg, --sidebar, --bubble, --border, --accent and --on-accent, --busy, --added, --removed, --danger, and --ui-font. Its background is the chat's. Scripts run; libraries load only from cdnjs.cloudflare.com, cdn.jsdelivr.net, unpkg.com or esm.sh, and nothing else can be fetched. Links open beside the chat",
+            "Some HTML (without <html>, <head> or <body>) or an <svg>. It sits on the chat's own background, so use the app's colors and font and it will fit light and dark mode: --text, --muted, --faint, --bg, --sidebar, --bubble, --border, --accent and --on-accent, --busy, --added, --removed, --danger, and --ui-font. Scripts run. Libraries can only come from cdnjs.cloudflare.com, cdn.jsdelivr.net, unpkg.com or esm.sh, and nothing else can be fetched. Links open beside the chat.",
           ),
       }),
       execute: async () => "Shown to the user.",
@@ -69,42 +70,42 @@ function askTools(ctx: ToolContext) {
   return {
     [ASK_TEXT_TOOL]: tool({
       description:
-        "Ask the user a question they answer in their own words, when you can't go on without them (the app marks the chat in its sidebar until they answer): for an answer, a review, a decision, or something only they can do. Say what you need in your reply first. It shows the question in the chat, waits for their answer and returns it. Not for questions with options to pick: those are ask_user_options. If they write to you in the chat instead, it's skipped, and their message comes next.",
+        `Ask the user a question they answer in their own words, and wait for the answer. Only use it when you can't go on without them, like when you need a file, a review, or something only they can do. ${EXPLAIN_FIRST} Their sidebar marks this chat until they answer. If you can offer choices, use ask_user_options. If they write in the chat instead, the question is skipped and their message comes next.`,
       inputSchema: z.object({
-        question: z.string().max(500).describe('The whole question, ending with a question mark, e.g. "Can you send the mockup?"'),
+        question: z.string().max(500).describe('The whole question, ending with a question mark, like "Can you send me the mockup?"'),
       }),
       // Asked as any question is, with no options to pick: answered in their own words.
       execute: (input, { toolCallId }) => put(ctx, toolCallId, { kind: "questions", questions: [{ question: asked(input.question), header: "", options: [] }] }),
     }),
     todo_write: tool({
       description:
-        "Keep a checklist of a task's steps, which the user sees in the chat: use it for work with several steps. Send the whole list each time it changes, each step pending, in_progress (one at a time) or completed; mark a step completed as soon as it's done.",
+        "Keep a checklist that the user can see in the chat. Use it when the work has several steps. Each time something changes, send the whole list again. Mark a step in_progress when you start it, one at a time, and completed as soon as it's done.",
       inputSchema: z.object({
-        todos: z.array(z.object({ content: z.string().describe('The step, in the imperative, e.g. "Add the settings page"'), status: z.enum(["pending", "in_progress", "completed"]) })).min(1).max(30),
+        todos: z.array(z.object({ content: z.string().describe('What to do, like "Add the settings page".'), status: z.enum(["pending", "in_progress", "completed"]).describe("How far along it is.") })).min(1).max(30).describe("The whole list, in order."),
       }),
       execute: async ({ todos }) => ({ done: todos.filter((t) => t.status === "completed").length, of: todos.length }),
     }),
     ask_user_options: tool({
       description:
-        'Ask the user 1 to 4 questions with 2 to 4 options each when the choice changes what you do. Say what they need to know in your reply first. It waits for their answers and returns them. They can type an answer or skip individual questions: if they answer only some, skippedQuestions lists the others. If they write to you in the chat instead, the questions are skipped, and their message comes next. For a simple decision, layout "actions" offers two buttons that answer immediately and a text reply, with no Skip or Submit. Answers never authorize commands.',
+        `Ask the user to choose between options, and wait for their answer. Use it for a decision that's really theirs, once you've done everything that doesn't depend on it. ${EXPLAIN_FIRST}\n\nYou can ask up to 4 questions at once, with 2 to 4 options each. They can also type their own answer or skip a question, and the ones they skip are listed in skippedQuestions. If they write in the chat instead, your questions are skipped and their message comes next. Whatever they choose, it isn't permission to run a command.`,
       inputSchema: z.object({
-        layout: z.enum(["actions"]).optional().describe(ACTIONS),
         questions: z
           .array(
             z.object({
-              question: z.string().describe("The whole question, ending with a question mark"),
-              header: z.string().max(16).describe('A label of a word or two, e.g. "Auth method"'),
-              options: z.array(z.object({ label: z.string().describe("1 to 5 words"), description: z.string().optional().describe("What choosing it means") })).min(2).max(4),
-              multiSelect: z.boolean().optional().describe("Whether they can pick more than one"),
+              question: z.string().describe("The whole question, ending with a question mark."),
+              header: z.string().max(16).describe('A label for it, in a word or two, like "Auth method".'),
+              options: z.array(z.object({ label: z.string().describe("The choice, in 1 to 5 words."), description: z.string().optional().describe("What choosing it would mean, if that isn't obvious.") })).min(2).max(4).describe("What they can choose from."),
+              multiSelect: z.boolean().optional().describe("Set this to let them pick more than one."),
             }),
           )
           .min(1)
-          .max(4),
-      }).refine((input) => !input.layout || isActionQuestion(input), ACTIONS),
+          .max(4)
+          .describe("Your questions."),
+      }),
       execute: (input, { toolCallId }) => {
         const questions = input.questions.map((q) => ({ ...q, question: asked(q.question) }));
         if (new Set(questions.map((q) => q.question)).size < questions.length) throw new Error("Each question must be different.");
-        return put(ctx, toolCallId, { kind: "questions", questions, ...(input.layout && { layout: input.layout }) });
+        return put(ctx, toolCallId, { kind: "questions", questions });
       },
     }),
   };
@@ -113,10 +114,10 @@ function askTools(ctx: ToolContext) {
 /** The card uses Plugins' own Add flow. Neither Full access nor an answer to this call can install anything. */
 function proposePlugin(ctx: ToolContext) {
   return tool({
-    description: "Offer a plugin from Void’s catalog when it would help with the user’s task. Waits for the user to add it and connect or skip. Never ask for credentials: Void handles setup. Don’t repeat a skipped proposal.",
+    description: "Suggest a plugin from Void's catalog when it would help with what the user asked for. They see a card with your reason, and you wait while they connect it or skip it. Void handles the setup, so don't ask for passwords or keys yourself. If they skip it, don't suggest it again.",
     inputSchema: z.strictObject({
-      name: z.string().trim().min(1).max(255).describe('Exact curated title (e.g. "Linear") or MCP registry ID (e.g. "app.linear/linear"). Never a URL or command.'),
-      reason: z.string().trim().min(1).max(500).describe("How this plugin helps with the task, in a sentence the user sees. No secrets."),
+      name: z.string().trim().min(1).max(255).describe('Its exact name in the catalog, like "Linear", or its MCP registry id, like "app.linear/linear". Not a web address or a command.'),
+      reason: z.string().trim().min(1).max(500).describe("How it would help, in one sentence. The user reads this, so leave out anything secret."),
     }),
     execute: async ({ name, reason }, { toolCallId }) => {
       const proposal = await pluginProposal(name).catch(() => null);
@@ -153,12 +154,12 @@ function envTool(ctx: ToolContext) {
   if (!env || ctx.cwd === null) return {};
   return {
     ask_user_env_var: tool({
-      description: "Ask for a secret your project's commands need, like an API key. The user enters it in a hidden field and chooses where to save it. It waits for them to save or skip it, and returns only its status. Commands get the environment variable. Never ask for secrets in chat or print their values.",
+      description: `Ask the user for a key or another secret that this project's commands need. ${EXPLAIN_FIRST} They type it into a hidden field and choose where to save it, and your commands then have it as an environment variable. You're only told whether they saved it, never what it is. Don't ask for a secret any other way, and never print one.`,
       inputSchema: z.object({
-        name: z.string().regex(ENV_NAME).describe("e.g. STRIPE_SECRET_KEY"),
-        reason: z.string().describe("What it's for, in a sentence the user sees"),
-        scope: z.enum(["local", "shared"]).optional().describe("Suggest local for personal keys or when unsure (default). Suggest shared only for a project key meant for every team member. The user decides."),
-        replace: z.boolean().optional().describe("Ask again though it's set, e.g. when the value they gave was wrong"),
+        name: z.string().regex(ENV_NAME).describe("The variable's name, like STRIPE_SECRET_KEY."),
+        reason: z.string().describe("What you need it for, in one sentence. The user reads this."),
+        scope: z.enum(["local", "shared"]).optional().describe('Who you think should have it: "local" for just this user (the default, and the right one if you\'re not sure) or "shared" for a key everyone on the team should use. The user decides.'),
+        replace: z.boolean().optional().describe("Set this to ask again for one that's already saved, for example because it was wrong."),
       }),
       execute: async ({ name, reason, scope, replace }, { toolCallId }) => {
         const prompt = await env.request(name, scope ?? "local", replace === true);

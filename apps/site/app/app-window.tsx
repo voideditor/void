@@ -7,30 +7,26 @@ import {
   LuChevronDown,
   LuChevronRight,
   LuChevronsUpDown,
-  LuCircle,
-  LuCircleAlert,
   LuCircleCheck,
+  LuEllipsis,
   LuGitBranch,
-  LuGitPullRequestArrow,
+  LuGitMerge,
+  LuGitPullRequest,
   LuListChecks,
   LuLoaderCircle,
-  LuMaximize2,
-  LuMerge,
   LuMessageSquare,
   LuMousePointer2,
   LuPlus,
   LuRotateCcw,
   LuSettings,
   LuSquare,
-  LuSquarePen,
-  LuTimer,
   LuX,
 } from "react-icons/lu";
 
 /*
  * The app's window, drawn in HTML as Void draws it (apps/desktop: its dark tokens, its sidebar, a board's and a task's
- * bars, a board's groups and rows, the input boxes), for the walkthroughs of it (spec-demo.tsx, tasks-demo.tsx). Styled
- * in app-window.css.
+ * bars, a board's sections, rows and cards, the input boxes), for the walkthroughs of it (spec-demo.tsx, board-demo.tsx).
+ * Styled in app-window.css.
  */
 
 /** The team the walkthroughs are in, and who's in it: you, and a teammate your tasks are shared with. */
@@ -50,7 +46,7 @@ function Lights() {
 }
 
 /**
- * The sidebar, as the app's: the team picked, New task, then Projects (its + shown while it's pointed at) over a row per
+ * The sidebar, as the app's: the team picked, New, then Projects (its + shown while it's pointed at) over a row per
  * project, the one whose board shows picked out (none in a task: its title bar says which); Settings at its foot.
  */
 export function Sidebar({ projects, board }: { projects: string[]; board: string | null }) {
@@ -63,16 +59,17 @@ export function Sidebar({ projects, board }: { projects: string[]; board: string
         <LuChevronsUpDown className="aw-dim" />
       </div>
       <div className="aw-row">
-        <LuSquarePen className="aw-row-icon" />
-        <span className="aw-row-label">New task</span>
+        <LuPlus className="aw-row-icon" />
+        <span className="aw-row-label">New</span>
       </div>
       <div className="aw-section">
         <span>Projects</span>
         <LuPlus />
       </div>
       {projects.map((name) => (
-        <div key={name} className={`aw-row${name === board ? " selected" : ""}`}>
-          <span className="aw-row-label">{name}</span>
+        <div key={name} className={`aw-row aw-project${name === board ? " selected" : ""}`}>
+          <span>{name}</span>
+          <LuChevronRight />
         </div>
       ))}
       <div className="aw-grow" />
@@ -84,7 +81,7 @@ export function Sidebar({ projects, board }: { projects: string[]; board: string
   );
 }
 
-/** A page's title bar: a board's, its project's name; a task's, its project › its title. */
+/** A page's title bar: a board's, its project's name, and its ⋯; a task's, its project › its title. */
 export function TitleBar({ project, title }: { project: string; title?: string }) {
   return (
     <div className="aw-title">
@@ -95,6 +92,7 @@ export function TitleBar({ project, title }: { project: string; title?: string }
           <span className="aw-title-text">{title}</span>
         </span>
       )}
+      {!title && <LuEllipsis className="aw-title-more" />}
     </div>
   );
 }
@@ -124,16 +122,11 @@ export function Spinner({ className }: { className?: string }) {
   return <LuLoaderCircle className={`aw-spin${className ? ` ${className}` : ""}`} />;
 }
 
-export type Status = "working" | "needs_you" | "ready";
+/** A PR reviewer's color, as the app gave each its own: the first three's. */
+export type ReviewerColor = "blue" | "purple" | "teal";
 
-/** A bot's color, as the app gives a project's PR reviewers theirs by their place among them: its first three's. */
-export type BotColor = "blue" | "purple" | "teal";
-
-/**
- * A bot's robot, as the app draws every bot (its own, not lucide's: stateIcons.tsx BotIcon); in its color with `aw-bot` and
- * `data-color` (app-window.css).
- */
-export const BotRobot: IconType = GenIcon({
+/** A PR reviewer as an earlier app drew it, a robot in its color (`aw-reviewer` and `data-color`, app-window.css): in a blog post's walkthrough, and on the stars' ships. */
+export const ReviewerRobot: IconType = GenIcon({
   tag: "svg",
   attr: { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round" },
   child: [
@@ -144,24 +137,34 @@ export const BotRobot: IconType = GenIcon({
   ],
 });
 
-const ICON: Record<Status, IconType> = { working: LuTimer, needs_you: LuCircleAlert, ready: LuCircleCheck };
+/** A bot's robot, the app's own (stateIcons.tsx BotIcon). */
+const BotRobot: IconType = GenIcon({
+  tag: "svg",
+  attr: { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "1.75", strokeLinecap: "round", strokeLinejoin: "round" },
+  child: [
+    { tag: "path", attr: { d: "M20.5 12.5C20.5 17.5 18.8 18.75 12 18.75C5.2 18.75 3.5 17.5 3.5 12.5C3.5 7.5 5.2 6.25 12 6.25C18.8 6.25 20.5 7.5 20.5 12.5Z" }, child: [] },
+    { tag: "path", attr: { d: "M12 6.25V3.95" }, child: [] },
+    { tag: "circle", attr: { cx: "12", cy: "2.1", r: "1.85", fill: "currentColor", stroke: "none" }, child: [] },
+    { tag: "path", attr: { d: "M9.25 11.75v1.5M14.75 11.75v1.5" }, child: [] },
+  ],
+});
 
-export function StatusIcon({ status, className }: { status: Status; className?: string }) {
-  const Icon = ICON[status];
-  return <Icon className={`aw-status ${status}${className ? ` ${className}` : ""}`} />;
-}
-
-/** A group's heading: its caret (open), its icon, its name and how many are in it. */
-export function GroupHeading({ count }: { count: number }) {
+/** A board's section: its heading (its caret, open, its name, how many are in it), over what's in it. */
+export function Section({ name, count, children }: { name: string; count: number; children: ReactNode }) {
   return (
-    <div className="aw-heading">
-      <LuChevronDown className="aw-caret" />
-      <LuCircle className="aw-status in_progress" />
-      <span>Sessions</span>
-      <span className="aw-count">{count}</span>
-    </div>
+    <section className="aw-group">
+      <div className="aw-heading">
+        <LuChevronDown className="aw-caret" />
+        <span>{name}</span>
+        <span className="aw-count">{count}</span>
+      </div>
+      {children}
+    </section>
   );
 }
+
+/** What a session's doing, by its dot: at work (gray, breathing), asking someone (orange), or done and not looked at yet (blue). */
+export type Doing = "running" | "asking" | "new";
 
 /** Lines added and removed, in their colors, each only if there are any. */
 export function Counts({ counts: [added, removed] }: { counts: [number, number] }) {
@@ -173,36 +176,58 @@ export function Counts({ counts: [added, removed] }: { counts: [number, number] 
   );
 }
 
-/** What a done task (its work committed) is ready for: a pull request, or a merge (its agents' branches into it). */
-export type Ready = "pr" | "merge";
-
-/** Its sign, only to say so: Ready to PR, a pull request's arrow, green; Ready to Merge, purple. */
-function ReadySign({ ready }: { ready: Ready }) {
-  return ready === "pr" ? (
-    <span className="aw-ready pr">
-      <LuGitPullRequestArrow />
-    </span>
-  ) : (
-    <span className="aw-ready merge">
-      <LuMerge />
-    </span>
+/** A PR reviewer's row: its name, then its latest review at the right: at it, or passed, and which pull request. */
+export function ReviewerRow({ name, review: { title, number, passed }, time }: { name: string; review: { title: string; number: number; passed: boolean }; time: string }) {
+  return (
+    <div className="aw-reviewer-row">
+      <LuGitPullRequest className="aw-dim" />
+      <span>{name}</span>
+      <span key={number} className="aw-review">
+        {passed ? <LuCircleCheck className="aw-passed" /> : <i className="aw-doing running" />}
+        <span className="aw-cut">{title}</span>
+        <span>#{number}</span>
+      </span>
+      <span className="aw-time">{time}</span>
+    </div>
   );
 }
 
-/** The task's changes give way to the PR or merge action once its work is committed. */
-export function TaskRow({ title, person, time, status, pop, counts, ready, className, ...rest }: { title: string; person: string; time: string; status: Status; pop?: boolean; counts?: [number, number]; ready?: Ready; className?: string; style?: CSSProperties; "data-key"?: string }) {
+/** One of a card's sessions, a line of it: a live one bright with its dot, the rest quiet with when it last changed; its pull request before that. */
+export interface SessionLine {
+  key: string;
+  title: string;
+  doing?: Doing;
+  pr?: "open" | "merged";
+  time: string;
+}
+
+/** How many of its latest sessions a card shows. */
+export const LINES = 3;
+
+/**
+ * Someone on the board, as the app draws them (BoardCards.tsx): a person, by their initial, or a bot, by its robot, in a color
+ * (`hue`); how many sessions they have, or what triggers it; then their latest three. The one just pushed off its end fades out
+ * under them. `lit`: a session that just came in.
+ */
+export function Card({ name, about, hue, bot, extra, sessions, lit }: { name: string; about: string; hue: number; bot?: boolean; extra?: boolean; sessions: SessionLine[]; lit?: string | null }) {
   return (
-    <div className={`aw-task${className ? ` ${className}` : ""}`} {...rest}>
-      <span className="aw-task-title">
-        <StatusIcon key={status} status={status} className={pop ? "pop" : undefined} />
-        <span className="aw-task-label">{title}</span>
-      </span>
-      <span className="aw-task-step">
-        {counts ? <Counts counts={counts} /> : ready && <ReadySign ready={ready} />}
-      </span>
-      <span className="aw-task-priority" />
-      <Avatar name={person} />
-      <span className="aw-time">{time}</span>
+    <div className={`aw-card${extra ? " extra" : ""}`}>
+      <div className="aw-card-head">
+        <span className={`aw-face${bot ? " bot" : ""}`} style={{ "--hue": hue } as CSSProperties}>
+          {bot ? <BotRobot /> : <span>{name.charAt(0)}</span>}
+        </span>
+        <span className="aw-card-who">
+          <span className="aw-cut">{name}</span>
+          <span className="aw-cut">{about}</span>
+        </span>
+      </div>
+      {sessions.slice(0, LINES + 1).map(({ key, title, doing, pr, time }, i) => (
+        <div key={key} className={`aw-session${key === lit ? " lit" : ""}`} data-key={key} data-live={doing ? "" : undefined} data-out={i === LINES || undefined}>
+          <span className="aw-session-title aw-cut">{title}</span>
+          {pr && <span key={pr} className={`aw-pr ${pr}`}>{pr === "open" ? <LuGitPullRequest /> : <LuGitMerge />}</span>}
+          <span className="aw-session-end">{doing ? <i key={doing} className={`aw-doing ${doing}`} /> : <span className="aw-time">{time}</span>}</span>
+        </div>
+      ))}
     </div>
   );
 }
@@ -233,22 +258,22 @@ function Typed({ typed, placeholder, typedRef }: { typed: string; placeholder: s
   );
 }
 
-/** Sending from the board starts the task immediately. */
-export function TaskBox({ typed, pressed, typedRef }: { typed: string; pressed: boolean; typedRef?: React.Ref<HTMLSpanElement> }) {
+/** The board's box: sent, it starts a session at once. */
+export function BoardBox({ typed, pressed, typedRef }: { typed: string; pressed: boolean; typedRef?: React.Ref<HTMLSpanElement> }) {
   return (
-    <div className="aw-taskbox">
+    <div className="aw-boardbox">
       <div className="aw-input">
-        <Typed typed={typed} placeholder="↩ to run" typedRef={typedRef} />
+        <LuPlus className="aw-attach" />
+        <Typed typed={typed} placeholder="What should we work on?" typedRef={typedRef} />
         <Send ready={!!typed} pressed={pressed} />
       </div>
       <div className="aw-pills">
-        <LuMaximize2 className="aw-dim" />
         <span>
-          <LuGitBranch /> New worktree
+          <LuGitBranch /> main
         </span>
         <span className="aw-grow" />
         <span>Claude Opus 5.5</span>
-        <span>Full</span>
+        <span>Full access</span>
       </div>
     </div>
   );

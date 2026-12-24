@@ -1,6 +1,6 @@
 import { Chat } from "@ai-sdk/react";
 import type { ChatStatus, ChatTransport, UIMessage, UIMessageChunk } from "ai";
-import { savedLog } from "../shared/messages";
+import { awaitsReply, savedLog } from "../shared/messages";
 import type { AppState, Thread } from "../shared/types";
 import { api, errorMessage, held, on } from "./api";
 import { chatIn, letGo, readChat } from "./chatMessages";
@@ -125,24 +125,31 @@ async function savedNow(threadId: string): Promise<Thread | null> {
 }
 
 /**
- * A chat saved with a message to reply to (a task's branch's first, or one the task sent it): its reply starts, as saved, its
- * messages held while it goes (chatMessages.ts), whether it's drawn or not.
+ * A chat saved with a message to reply to (a task's branch's first, or one the task sent it), or a reply to go on from (one the
+ * connection cut off, that's back: main/backOnline.ts): its reply starts, as saved, its messages held while it goes
+ * (chatMessages.ts), whether it's drawn or not.
  */
 export async function replyToSaved(threadId: string): Promise<void> {
   // The last reply may still be closing: this one waits for it.
   for (let waited = 0; replyGoing(threadId) && waited < 10_000; waited += 50) await new Promise((r) => setTimeout(r, 50));
   const saved = (await readChat(threadId, "reply")) ? await savedNow(threadId) : null;
   const to = saved?.messages.at(-1);
-  if (!saved || to?.role !== "user") return sweep(threadId);
+  if (!saved || !to || !awaitsReply(saved)) return sweep(threadId);
   // Once the page's state has what it's to (and has it going: AppState.replying), so it starts in the frame that shows it,
   // never its Working first: this read can be ahead of the page's.
   await inState(threadId, to.id);
   // Another send may have replaced this prompt (or Edit withdrawn it) while the previous stream closed.
   const latest = held.get(threadId);
   if (latest && !latest.messages.some((m) => m.id === to.id)) return sweep(threadId);
-  const chat = asSaved(saved);
-  if (chat) void chat.regenerate({ metadata: "chat:reply" });
+  const chat = asSaved(newest(saved));
+  if (chat) void chat.sendMessage(undefined, { metadata: "chat:reply" });
   else sweep(threadId);
+}
+
+/** `saved`, its messages as the page has them by now, its last there: a reset can have taken some out since it was read (main/edits.ts). */
+function newest(saved: Thread): Thread {
+  const messages = held.get(saved.id)?.messages;
+  return messages?.some((m) => m.id === saved.messages.at(-1)?.id) ? { ...saved, messages } : saved;
 }
 
 /** Once the page's state has the message `id` in the chat `threadId`; or 2s on, so one that never comes holds nothing up. */
@@ -175,7 +182,7 @@ export async function showSaved(threadId: string): Promise<void> {
   // an interrupted reply stopped for), which the chat reads as taken back, showing the state's older log, without the reply.
   const last = saved?.messages.at(-1);
   if (last) await inState(threadId, last.id);
-  if (saved) asSaved(saved);
+  if (saved) asSaved(newest(saved));
 }
 
 /** Asks again for the reply that failed: to the user's message; or, cut off partway, going on from what of it was saved. */

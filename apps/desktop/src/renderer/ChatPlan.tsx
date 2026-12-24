@@ -1,6 +1,6 @@
 import { isToolUIPart, type UIMessage } from "ai";
 import { fieldsOf } from "../shared/messages";
-import { isTodo, PlanBox, planDone, showsToolCall, type Part, type PlanState } from "./ToolCall";
+import { isTodo, lastStepDone, PlanBox, showsToolCall, type Part, type PlanState } from "./ToolCall";
 
 /** The current plan (latestPlan), and its active step's state: working, waiting on the user, or paused (its reply's over). */
 export interface ShownPlan {
@@ -34,20 +34,24 @@ function aTurnBegins(m: UIMessage): boolean {
 
 /**
  * The turn's checklist (the user's call, Dec 23): the latest its replies wrote since the last message a
- * person sent; none if they haven't written one, an earlier turn's left behind (its agent still has it, its own
- * calls: cli-agents/reply.ts agentPrompt quotes it when a conversation starts afresh). None either once every step's done
- * (planDone; `ended`, its turn's over), never an older one brought back: it's in the reply that wrote it (Andrew's call, Dec 23,
- * for now; not settled with Mathew, whose change kept it till the next message: docs/design.md, Tool activity).
+ * person sent, done or not; none if they haven't written one, an earlier turn's left behind (its agent still has it, its own
+ * calls: cli-agents/reply.ts agentPrompt quotes it when a conversation starts afresh).
  */
-export function latestPlan(messages: UIMessage[], ended = false): Part | null {
+export function latestPlan(messages: UIMessage[]): Part | null {
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i];
     if (!m || aTurnBegins(m)) return null;
     const plan = planOf(m);
-    if (plan) return planDone(plan, ended) ? null : plan;
+    if (plan) return plan;
   }
   return null;
 }
+
+/**
+ * Checked off as its turn ends (`ended`: over; a stopped turn shows no plan): every step done but the last, still going,
+ * that one's done too.
+ */
+export const checkedOff = (plan: Part | null, ended: boolean): Part | null => (plan && ended ? lastStepDone(plan) : plan);
 
 export function ChatPlan({ part, state = "paused" }: { part: Part | null; state?: PlanState }) {
   return part && <div className="chat-plan"><PlanBox part={part} state={state} /></div>;

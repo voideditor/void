@@ -34,6 +34,8 @@ interface Task {
   endedAt: number | null;
   /** Stopped (stop_background, the user's Stop, its chat archived, its background agent's turn over, the app quitting), not ended by itself. */
   stopped: boolean;
+  /** Something the app waits on itself (startWait), no command. */
+  wait?: true;
 }
 
 type Proc = Pick<Task, "output" | "exitCode" | "done" | "stop"> & {
@@ -165,6 +167,33 @@ export async function startTask(command: string, cwd: string, threadId: string, 
   return id;
 }
 
+/**
+ * Something the app waits on for a chat itself, with no process of its own (CI: agent/checks.ts), which the chat has as it has a
+ * command run in the background: listed, read and waited for (check_background), and stopped (`stopped` is told). It's given what
+ * it's to say so far, then its end. The app quitting leaves it: there's nothing to stop, and it's waited on again next time.
+ */
+export function startWait(title: string, { threadId, toolCallId, stopped }: { threadId: string; toolCallId: string; stopped: () => void }) {
+  const id = `bg-${++count}`;
+  let over = () => {};
+  const done = new Promise<void>((resolve) => (over = resolve));
+  const end = (exitCode: number) => {
+    if (task.exitCode !== null) return;
+    Object.assign(task, { exitCode, endedAt: Date.now() });
+    over();
+    changed();
+  };
+  const stop = () => {
+    if (task.exitCode !== null) return;
+    task.stopped = true;
+    end(1);
+    stopped();
+  };
+  const task: Task = { threadId, title, toolCallId, output: "", secrets: null, exitCode: null, done, stop, startedAt: Date.now(), endedAt: null, stopped: false, wait: true };
+  tasks.set(id, task);
+  changed();
+  return { id, say: (output: string) => void (task.output = output), end };
+}
+
 const status = (id: string, task: Task) => ({ id, command: task.title, running: task.exitCode === null, exitCode: task.exitCode, output: clip(visibleOutput(task)) });
 
 function taskIn(id: string, threadId: string): Task {
@@ -204,8 +233,9 @@ export function stopTasksOf(threadId: string): void {
   for (const task of tasks.values()) if (task.threadId === threadId) task.stop();
 }
 
+/** The app's quitting: its commands stopped. What it waits on itself is left (startWait). */
 export function stopAllTasks(): void {
-  for (const task of tasks.values()) task.stop();
+  for (const task of tasks.values()) if (!task.wait) task.stop();
 }
 
 const itemOf = (id: string, task: Task, toolCallId: string): WorkItem => ({

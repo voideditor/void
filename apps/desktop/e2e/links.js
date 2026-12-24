@@ -187,10 +187,12 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   await until(async () => (await links.count()) === 4);
   const linked = await links.allInnerTexts();
   check(
-    JSON.stringify(linked) === JSON.stringify(["src/app.ts:250", "readme", `${FEATURE}/docs/guide.md#L3`, "assets/logo.png"]),
-    "files a reply mentions are links: a path with its line, a link to one, an absolute path",
+    JSON.stringify(linked) === JSON.stringify(["app.ts:250", "readme", "guide.md#L3", "logo.png"]),
+    "files a reply mentions are links, by their names (the user's call, Dec 23: \"jst say the filename\"): a path with its line, a link to one, an absolute path",
     linked,
   );
+  // Laid out as words: an `a`, never a box a line could break beside (the user's call, Dec 23: "linewrap from ( to the g").
+  check((await links.evaluateAll((els) => els.every((el) => el.tagName === "A" && getComputedStyle(el).display === "inline"))), "each an inline link, laid out as the words around it");
   const plainCode = await reply.locator("code:not(.file-link code)").evaluateAll((els) => els.map((el) => el.textContent));
   check(["missing/file.ts", "npm test", "true"].every((c) => plainCode.includes(c)), "but not a path that isn't there, or other code", plainCode);
   check((await reply.locator('a[href="https://example.com"]').count()) === 1, "and a web link stays a web link");
@@ -212,9 +214,9 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
     probe.remove();
     const words = getComputedStyle(el.querySelector("code") ?? el);
     const reply = getComputedStyle(el.closest(".markdown"));
-    return { line: getComputedStyle(el).textDecorationLine, color: words.color === link, box: words.backgroundColor, font: words.fontFamily === reply.fontFamily && words.fontSize === reply.fontSize };
+    return { line: getComputedStyle(el).textDecorationLine, color: words.color === link, box: words.backgroundColor, font: words.fontFamily === reply.fontFamily && words.fontSize === reply.fontSize, cursor: words.cursor };
   });
-  check(looks.line === "underline" && looks.color && looks.box === "rgba(0, 0, 0, 0)" && looks.font, "underlined, in the link color and the reply's font, without code's box", looks);
+  check(looks.line === "underline" && looks.color && looks.box === "rgba(0, 0, 0, 0)" && looks.font && looks.cursor === "pointer", "underlined, in the link color and the reply's font, without code's box, the hand over it", looks);
   check((await tooltip(links.first())) === `${FEATURE}/src/app.ts`, "hovering shows its whole path", await tooltip(links.first()));
   await shot("links");
 
@@ -265,7 +267,10 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   await links.nth(3).click();
   await until(async () => (await fileTabs()).includes("logo.png *"));
   check((await page.locator(".file-editor-pane .empty-state p").innerText()) === "Binary file", "a binary file says so");
-  // The tab follows the file as it changes.
+  // The tab follows the file as it changes. (The pointer off the link it clicked first, its tooltip shut: over the line above
+  // it, as a link's tooltip is, it can cover another link there.)
+  await page.mouse.move(700, 800);
+  await until(async () => (await page.locator(".tooltip").count()) === 0, 2000);
   await links.nth(1).click();
   fs.appendFileSync(path.join(FEATURE, "README.md"), "Added since.\n");
   check(!!(await until(async () => (await page.locator(".code-editor .cm-line", { hasText: "Added since." }).count()) === 1, 9000)), "a file's tab shows it as it changes");
@@ -279,26 +284,35 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   const webLink = reply.locator('a[href="https://example.com"]');
   await webLink.click();
   await until(async () => (await browsers()) === 1, 5000);
-  const inBrowser = { browsers: await browsers(), shown: await page.locator('.side-tabs[data-place="top"] .side-tab.selected').getAttribute("data-side-tab"), outside: await app.evaluate(() => globalThis.__opened) };
+  const lit = await page.locator("[data-linked]").count();
+  const inBrowser = { browsers: await browsers(), shown: await page.locator('.side-tabs[data-place="top"] .side-tab.selected').getAttribute("data-side-tab"), outside: await app.evaluate(() => globalThis.__opened), lit };
   await webLink.click({ modifiers: ["Meta"] });
   await until(async () => (await app.evaluate(() => globalThis.__opened)).length === 1, 5000);
   const outside = { browsers: await browsers(), opened: await app.evaluate(() => globalThis.__opened) };
   check(
-    inBrowser.browsers === 1 && inBrowser.shown === "browser" && inBrowser.outside.length === 0 && outside.browsers === 1 && JSON.stringify(outside.opened) === '["https://example.com"]',
-    "a web link, clicked, opens in a browser tab beside the chat, in front; ⌘-clicked, in the system's browser, and no tab",
+    inBrowser.browsers === 1 && inBrowser.shown === "browser" && inBrowser.outside.length === 0 && lit === 0 && outside.browsers === 1 && JSON.stringify(outside.opened) === '["https://example.com"]',
+    "a web link, clicked, opens in a browser tab beside the chat, in front, not lit; ⌘-clicked, in the system's browser, and no tab",
     { inBrowser, outside },
   );
-  // Clicked again (another tab in front meanwhile), and double-clicked: it opens once, as in a browser; its tab comes to the front.
+  // Clicked again (another tab in front meanwhile), and double-clicked: it opens once, as in a browser; its tab comes to the
+  // front, lit as what a link into Settings goes to is (docs/design.md, Lit), the ring inside it: watched for from before the click.
   const shownTab = () => page.locator('.side-tabs[data-place="top"] .side-tab.selected').getAttribute("data-side-tab");
   await page.locator('.side-tabs[data-place="top"] .side-tab:not([data-side-tab="browser"]) .side-tab-main').first().click();
   await until(async () => (await shownTab()) !== "browser", 3000);
   const before = await shownTab();
+  const ringed = page
+    .waitForFunction(() => {
+      const el = document.querySelector("[data-linked]");
+      return el && `${el.dataset.sideTab}: ${getComputedStyle(el).animationName}`;
+    }, null, { timeout: 5000 })
+    .then((handle) => handle.jsonValue(), () => null);
   await webLink.click();
   await until(async () => (await shownTab()) === "browser", 3000);
+  const ring = await ringed;
   await webLink.dblclick();
   await sleep(1000);
-  const again = { before, browsers: await browsers(), shown: await shownTab() };
-  check(again.before !== "browser" && again.browsers === 1 && again.shown === "browser", "clicked again, or double-clicked, a web link opens once: its tab comes to the front, and no other opens", again);
+  const again = { before, browsers: await browsers(), shown: await shownTab(), ring };
+  check(again.before !== "browser" && again.browsers === 1 && again.shown === "browser" && ring === "browser: linked-in", "clicked again, or double-clicked, a web link opens once: its tab comes to the front, lit, and no other opens", again);
   await page.locator('.side-tabs .side-tab[data-side-tab="browser"]').hover();
   await page.locator('.side-tabs .side-tab[data-side-tab="browser"] .side-tab-close').click();
   // A file link ⌘-clicked: in the app the system opens it with (macOS's open, noted here), not beside the chat.
@@ -410,7 +424,7 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   await page.keyboard.type("x");
   await command("close-tab");
   const question = await page.locator(".alert-title").textContent({ timeout: 5000 }).catch(() => null);
-  check(question === "Close Main agent?" && JSON.stringify(await sideTabs()) === '["Files"]', "opened by ⌥⌘B, then typed on in the chat's box: ⌘W asks about the chat", { question, side: await sideTabs() });
+  check(question === "Archive “Where is the port”?" && JSON.stringify(await sideTabs()) === '["Files"]', "opened by ⌥⌘B, then typed on in the chat's box: ⌘W asks about the chat", { question, side: await sideTabs() });
   await page.keyboard.press("Escape");
   await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 });
 
@@ -424,7 +438,7 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
     const reply = asked >= 0 ? messages[asked + 1] : undefined;
     return reply?.role === "assistant" && reply.text;
   }, 15000);
-  check(String(system).includes("give its path from the worktree in backticks, with :line for a line"), "the agent is asked to write files' paths so they link", String(system).slice(-400));
+  check(String(system).includes("put its path from the worktree in backticks, with a line number if that helps"), "the agent is asked to write files' paths so they link", String(system).slice(-400));
 
   check(logs.length === 0, "no errors or warnings in the page", logs);
   await app.close();

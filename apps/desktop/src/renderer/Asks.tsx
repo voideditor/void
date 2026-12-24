@@ -2,15 +2,17 @@ import type { UIMessage } from "ai";
 import clsx from "clsx";
 import { UserRound, UsersRound } from "lucide-react";
 import { RadioGroup } from "radix-ui";
-import { Suspense, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Suspense, useContext, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { waitingFor } from "../shared/messages";
-import type { EnvRequest, KeyScope, MessagePermission, OutsideUse, PluginRequest, QuestionRequest, RequestAnswer, UserRequest } from "../shared/types";
+import type { EnvRequest, KeyScope, MergeProposal, MessagePermission, OutsideUse, PluginRequest, QuestionRequest, RequestAnswer, SessionProposal, UserRequest } from "../shared/types";
 import { platform } from "./api";
 import { OTHER, Options, useAskKeys } from "./AskOptions";
-import { AskFoot, AskHead, AskPlace, usePage, type Page } from "./AskPager";
+import { AskPlace, usePage, type Page } from "./AskPager";
+import { Shell } from "./AskShell";
 import { SendMessage } from "./ChatMessage";
+import { ProposalStep } from "./ProposalStep";
 import { Tip } from "./Tip";
 import { backgroundCall, describeCall, inputText, type OnAnswer, type Part } from "./ToolCall";
 import "./Asks.css";
@@ -21,7 +23,7 @@ requestIdleCallback(() => void PluginStep.preload());
 
 /** What an agent asked the user and waits on them for (docs/design.md, Asks), and what answers it; `about`, what it's about, where nothing around it says. */
 export type Ask = { key: string; about?: string | undefined } & (
-  | ((QuestionRequest | MessagePermission | PluginRequest) & { answer: (answer: RequestAnswer) => void })
+  | ((QuestionRequest | MessagePermission | PluginRequest | SessionProposal | MergeProposal) & { answer: (answer: RequestAnswer) => void })
   | { kind: "approval"; title: string; input?: string | undefined; always: boolean; outside?: OutsideUse | undefined; answer: (answer: RequestAnswer) => void }
   | (Omit<EnvRequest, "kind"> & { kind: "secret"; answer: (answer: RequestAnswer) => void })
   | { kind: "text"; what: string }
@@ -95,44 +97,14 @@ function Shown({ ask, question, onShow, onDone }: ShownProps) {
       return <ApprovalStep ask={ask} onDone={onDone} />;
     case "plugin":
       return <Suspense fallback={null}><PluginStep ask={ask} onDone={onDone} /></Suspense>;
+    case "session":
+    case "merge":
+      return <ProposalStep ask={ask} onDone={onDone} />;
     case "secret":
       return <SecretStep ask={ask} onDone={onDone} />;
     case "text":
       return <TextStep ask={ask} />;
   }
-}
-
-interface ShellProps {
-  /** What it waits on the user for, over its box: Needs an answer, Permission, Key needed. */
-  what: string;
-  about?: string | undefined;
-  title: ReactNode;
-  /** Enter in a field. */
-  onSubmit?: () => void;
-  /** What answers it, in its last row: the main one last. */
-  buttons?: ReactNode;
-  children?: ReactNode;
-}
-
-/** A step: over its box what it waits for; in it, what it's about, its question or line, what answers it; then its last row. */
-export function Shell({ what, about, title, onSubmit, buttons, children }: ShellProps) {
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    onSubmit?.();
-  };
-  return (
-    <form className="asks-shown" tabIndex={-1} onSubmit={submit}>
-      <AskHead what={what} />
-      <div className="asks-box">
-        <div className="asks-body">
-          {about && <p className="asks-about">{about}</p>}
-          <p className="asks-title">{title}</p>
-          {children}
-        </div>
-        <AskFoot>{buttons}</AskFoot>
-      </div>
-    </form>
-  );
 }
 
 /** A question's answer as it's given: the options picked, and what's typed in Something else. */
@@ -169,6 +141,7 @@ interface QuestionsProps {
  * going round to the first, and with none left sends all that's answered. Skip passes the one shown over.
  */
 function Questions({ ask, at, onShow, onDone }: QuestionsProps) {
+  const place = useContext(AskPlace);
   const [given, setGiven] = useState<Given[]>(() => ask.questions.map(() => NOTHING));
   const [skipped, setSkipped] = useState<ReadonlySet<number>>(() => new Set());
   const question = ask.questions[at];
@@ -187,10 +160,14 @@ function Questions({ ask, at, onShow, onDone }: QuestionsProps) {
   // Answered in their own words alone (no options), it's sent.
   const done = question.options.length ? "Select" : "Send";
   const button = <button type="button" className={clsx("button asks-done", answered && "primary")} onClick={() => settle(!answered)}>{answered ? done : "Skip"}</button>;
+  // A row's all it is (words alone, nothing else asked with it: no ‹ 1 of 3 ›): its button at that row's right, not a row of its
+  // own (the user's call, Dec 23: "if its a 1 row thing skip/submit button should go at the riht of the row in that case, not a
+  // new row").
+  const inline = question.options.length === 0 && !place;
   // Enter in Something else: Select. With nothing given, nothing: only Skip skips.
   return (
-    <Shell what="Needs an answer" about={ask.about} title={question.question} onSubmit={() => answered && settle(false)} buttons={button}>
-      <Options key={at} question={question} chosen={mine.picked} pick={(to) => change((was) => ({ ...was, picked: to(was.picked) }))} typed={mine.typed} type={(typed) => change((was) => ({ ...was, typed }))} />
+    <Shell what="Needs an answer" about={ask.about} title={question.question} onSubmit={() => answered && settle(false)} buttons={inline ? undefined : button}>
+      <Options key={at} question={question} chosen={mine.picked} pick={(to) => change((was) => ({ ...was, picked: to(was.picked) }))} typed={mine.typed} type={(typed) => change((was) => ({ ...was, typed }))} end={inline ? button : undefined} />
     </Shell>
   );
 }
@@ -287,6 +264,8 @@ export function requestAsk(request: UserRequest, part: Part | undefined, onAnswe
     case "message":
     case "plugin":
     case "questions":
+    case "session":
+    case "merge":
       return { ...request, key, about: request.reviewer, answer };
     case "env":
       return { ...request, kind: "secret", key, about: request.reviewer, answer };

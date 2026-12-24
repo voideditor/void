@@ -62,7 +62,7 @@ export class RpcProcess {
         // Node names the executable even when the working folder disappeared.
         const missingFolder = "code" in error && error.code === "ENOENT" && !existsSync(start.cwd);
         const message = missingFolder
-          ? `Couldn't start ${start.name}. Restore the missing working folder “${start.cwd}” and retry. For an archived worktree, use Settings › Archived worktrees.`
+          ? `Couldn't start ${start.name}. Restore the missing working folder “${start.cwd}” and retry. For an archived session, use Settings › Archived sessions.`
           : `Couldn't start ${start.name} (${start.file}): ${error.message}`;
         this.fail(new Error(message));
         resolve();

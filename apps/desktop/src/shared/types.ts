@@ -1,5 +1,6 @@
 import type { FileUIPart, UIMessage } from "ai";
 import type { OwnSettings } from "./chatSettings";
+import type { CutOff } from "./cutOff";
 import type { WorkState } from "./kanban";
 import type { LabelsState } from "./labels";
 import type { Review, ReviewRun } from "./reviewRuns";
@@ -7,10 +8,11 @@ import type { CloudState, MessagePermission, RemoteTask, TeammateRequest, Teamma
 import type { WorkItem } from "./work";
 import type { EnvRequest, KeyScope } from "./keys";
 export { canShareKey, type EnvRequest, type KeyScope, type TeamKeyInfo } from "./keys";
-import type { QuestionRequest } from "./questions";
-export { answersTaken, isActionQuestion, type Question, type QuestionRequest } from "./questions";
+import type { MergeProposal, QuestionRequest, SessionProposal } from "./questions";
+export { answersTaken, type MergeProposal, type Question, type QuestionRequest, type SessionProposal } from "./questions";
 import type { TurnEdits } from "./turnEdits";
 import type { ChatMessages, ThreadInfo } from "./threadInfo";
+import type { Worktree } from "./worktrees";
 
 /** The calls the page makes, the events it hears, the bridge between, and what a page holds and is sent (shared/api.ts). */
 export type { Api, Bridge, Events, Holding, PageCall, StateDelta } from "./api";
@@ -20,27 +22,10 @@ export type { ChatMessages, ThreadInfo } from "./threadInfo";
 export type { Review, ReviewRun } from "./reviewRuns";
 /** A chat's background agents and commands, and what one did (shared/work.ts). */
 export type { WorkItem, WorkLog } from "./work";
+/** A project's worktrees, and where each one's work starts (shared/worktrees.ts). */
+export type { Fork, Worktree } from "./worktrees";
 /** The account's teams, their members, and the one picked (shared/teams.ts). */
 export type { CloudState, MemoryScope, MessagePermission, OutgoingMessage, ProjectMemory, RemoteChat, RemoteTask, Team, TeamMember, TeammateMessages, TeammateRequest } from "./teams";
-
-export interface Worktree {
-  path: string;
-  /** Branch name, or the folder name for a detached HEAD. */
-  label: string;
-  /** null for a detached HEAD (or a worktree git no longer knows). */
-  branch: string | null;
-  /** The repository's own checkout, which the app doesn't show: it shows only the worktrees. */
-  isMain: boolean;
-  /** A branch a task started: the task's worktree path. A task (any other worktree) has none. */
-  task?: string;
-  /** Made by Void: in a folder it makes worktrees in. Only these can be archived; other apps' are theirs to put away. */
-  own?: boolean;
-  /**
-   * The branches it was on before this one, oldest first: a task written to again after its pull request merged goes on
-   * on a branch of its own off the default branch (main/taskLife.ts), its earlier pull requests those branches'.
-   */
-  past?: string[];
-}
 
 /** A worktree's merge state and pull requests (shared/pullRequests.ts). */
 export type { DiffSide, MergeState, PendingComment, PullRequestComment, PullRequestDetails, PullRequestState, PullRequestSummary, ReviewComment, WorktreeStatus } from "./pullRequests";
@@ -239,10 +224,12 @@ export type PluginRequest = { kind: "plugin"; server: RegistryServer; reason: st
 /** A use of a file outside the chat's worktree, which the user allows each time: what's done ("Read"), and its full path. */
 export type OutsideUse = { verb: string; path: string };
 
-/** A tool call waiting for the user to approve it, answer questions, add a plugin or provide a secret for project commands. */
-export type UserRequest = { id: string; threadId: string; reviewer?: string } & (
-  | { kind: "approval"; tool: string; summary: string; always?: boolean; action?: string; input?: string; outside?: OutsideUse }
-  | MessagePermission | QuestionRequest | EnvRequest | PluginRequest);
+/**
+ * A tool call waiting for the user to approve it, answer questions, add a plugin, provide a secret for project commands, or
+ * start a new session or move another under its own.
+ */
+export type UserRequest = { id: string; threadId: string; reviewer?: string } &
+  ({ kind: "approval"; tool: string; summary: string; always?: boolean; action?: string; input?: string; outside?: OutsideUse } | MessagePermission | QuestionRequest | EnvRequest | PluginRequest | SessionProposal | MergeProposal);
 
 /** A tool call waiting for the user to allow it. `id` is the tool call's. */
 export type Approval = Extract<UserRequest, { kind: "approval" }>;
@@ -330,9 +317,9 @@ export type Editor = { id: string; name: string };
 export type AppCommand = "next-chat" | "previous-chat" | "toggle-terminal" | "toggle-side" | "close-pane" | "close-tab" | "new-task" | "new-agent" | "find" | "find-next" | "find-previous" | "search-chats";
 
 /** A chat's own fields, without its messages and steers: what a chat listed (ThreadInfo) and a chat read whole (Thread) share. */
-export interface ThreadHead {
+export interface ThreadHead extends CutOff {
   id: string;
-  /** A replacement Main agent keeps the chat's id. A queued prompt belongs to just one conversation. */
+  /** One whose Main agent was replaced, in a version that kept the chat's id (none does now). A queued prompt belongs to just one conversation. */
   conversationId?: string;
   /** null: not in a project. */
   projectId: string | null;
@@ -372,9 +359,12 @@ export interface ThreadHead {
   doneAt?: number;
   /** When it was marked canceled (the Kanban's Canceled, Linear's: closed, not done): only ever yours to mark (its Status). */
   canceledAt?: number;
-  /** When its agent last finished a reply: a task's newer than when it was last seen has its row's blue dot. */
+  /**
+   * When its agent last finished a reply for you (not one it owed the agent that asked it: main/taskLife.ts finished): newer
+   * than `seenAt`, it's new to you, its tab's dot blue, so its session's row's (renderer/sessionState.ts).
+   */
   finishedAt?: number;
-  /** When it was last shown (any chat of its task's, on this computer): its task's agents finishing after that are new to you. */
+  /** When it was last shown, on this computer (its tab picked, or it alone): what it finishes after that is new to you. */
   seenAt?: number;
   /** How far it was read as it was last left (the chat put away, or the window): shown again, what's come since has a New line over it. */
   seenUpTo?: SeenUpTo;
@@ -382,7 +372,7 @@ export interface ThreadHead {
   startedAt?: number;
   /** How soon it's wanted; unset, no priority. */
   priority?: Priority;
-  /** Its label (Label's id): its color's dot on its rows; unset, or a label since deleted, none. */
+  /** Its label (Label's id): its group's look (a tag or a status symbol) before its title on its rows; unset, or a label since deleted, none. */
   labelId?: string;
   /** A recurring task (its id): asked its words again every hour, day or week; on the board, in Recurring. */
   recurringId?: string;
@@ -403,7 +393,11 @@ export interface ThreadHead {
   teamId?: string;
   /** Human sends awaiting the team's usage check. Only IDs leave a private chat. Cleared after acknowledgment. */
   pendingTeamSends?: { id: string; at: number; reserved?: true }[];
-  /** An agent of a task with no worktree: that task's own chat's ID (one with a worktree, its worktree says whose it is). */
+  /**
+   * A tab's session: its own chat's ID (shared/sessions.ts), wherever each works (the user's call, Dec 22: where they work
+   * "should be completely independent and unrelated"). None: a session's own chat, a side chat or a background agent (in the
+   * session of the chat it's beside or helping).
+   */
   taskId?: string;
   /**
    * The chat that started it (docs/design.md, Agents): the Main agent, for an agent it started (start_agent) or one + made;
@@ -412,8 +406,11 @@ export interface ThreadHead {
   parentId?: string;
   /** A delegated turn still owes its result to the parent (kept so a restart can say it was cut off). */
   owed?: true;
-  /** Its last turn was stopped, and none has started since: when, and by whom (you, its parent, or the app quitting). */
-  stopped?: { at: number; by: StopBy };
+  /**
+   * Its tab's place among its session's (byTabOrder), the session's own always first: where the user dragged it (its place in
+   * the bar, from 0), or when it joined from elsewhere (main/sessions.ts: after those there then); none, by when it was made.
+   */
+  tabOrder?: number;
   /** A background agent's: it only reads and searches (start_background_agent's read_only). */
   readOnly?: true;
   /** A background agent's: the call that started it, whose line in its parent's reply opens its page. */
@@ -426,8 +423,8 @@ export interface ThreadHead {
    * Its last reset (main/edits.ts resetChat): the messages it took out, from the one reset to on (`previous`), how many were left
    * (`at`), and what went with them; Undo reset brings them back while nothing's been added since.
    */
-  reset?: { previous: Message[]; at: number; agentSession?: Thread["agentSession"]; stopped?: Thread["stopped"] };
-  /** What it is in its task (unset: the task's own chat, its main agent, or a chat of its own). */
+  reset?: { previous: Message[]; at: number; agentSession?: Thread["agentSession"] } & CutOff;
+  /** What it is in its task (unset: a session's own chat, its main agent; or, linked to one, a tab a board's box made beside it). */
   role?: Role;
   /** A side chat's (role "side"): the chat it was made beside, whose column it's a tab of and whose worktree it works in. */
   sideOf?: string;
@@ -485,23 +482,21 @@ export interface Recurring extends Schedule {
 }
 
 /**
- * A chat's part in its task (Thread.role): an agent (a plain chat, on a branch of the task's); a side chat (a plain chat in
+ * A chat's part in its task (Thread.role): an agent (a tab: a plain chat linked to its session, `taskId`, on a branch of its
+ * own as a rule); a side chat (a plain chat in
  * the column beside another, `sideOf`, in its worktree: no agent, no tab or row of its own); a background agent (a chat with
  * no tab, its parent's helper: its card in its parent's Background tab, never among the state's chats; closed on its own, in
- * Settings' Closed chats, ClosedBackgroundAgent); a reviewer, a task's reviewer agent from while tasks had those (its
+ * Settings' Archived sidebar items, ClosedBackgroundAgent); a reviewer, a task's reviewer agent from while tasks had those (its
  * project's PR reviewers are its reviewers now), kept as it was but never shown (isHiddenChat).
  */
 export type Role = "agent" | "reviewer" | "side" | "background";
 
 /**
- * A background agent closed on its own (its parent's kill_agent), its parent open: Settings' Closed chats lists it with the
+ * A background agent closed on its own (its parent's kill_agent), its parent open: Settings' Archived sidebar items lists it with the
  * chats closed, to restore (its card back in its parent's Background tab) or delete. One closed with its parent (its task
  * archived) isn't listed: it comes back with its parent.
  */
 export type ClosedBackgroundAgent = Pick<Thread, "id" | "title" | "projectId" | "worktreeLabel"> & { archivedAt: number };
-
-/** Who stopped an agent's turn: you (its Stop, its card's), its parent (interrupt_agent, kill_agent), or the app quitting. */
-export type StopBy = "you" | "parent" | "quit";
 
 /** Kept out of the state's chats: a PR review's (its task's Past Reviews shows it), or a reviewer agent's from before (Role). */
 export const isHiddenChat = (thread: Pick<Thread, "reviewRun" | "role">): boolean => !!thread.reviewRun || thread.role === "reviewer";
@@ -572,7 +567,7 @@ export interface AppState extends LabelsState {
   projects: Project[];
   /** Oldest first, without their messages (ThreadInfo). */
   threads: ThreadInfo[];
-  /** The team shown's background agents closed on their own, never among `threads` (Settings' Closed chats lists them). */
+  /** The team shown's background agents closed on their own, never among `threads` (Settings' Archived sidebar items lists them). */
   closedBackgroundAgents: ClosedBackgroundAgent[];
   /**
    * The messages of the chats the page has open (shown, kept drawn, read ahead as they're reached), by chat: sent as it asks
@@ -588,6 +583,11 @@ export interface AppState extends LabelsState {
   replying: string[];
   /** Those of them whose reply's been stopped and hasn't ended yet: Stop's a spinner meanwhile. */
   stopping: string[];
+  /**
+   * Those of them whose agent takes the user's messages as it goes (its loop's next step, a tool's result, or at once): what's
+   * sent goes into it, never stopping it (main/queues.ts flushNow).
+   */
+  steering: string[];
   /** When each of those replies began (ms since the epoch), by chat. */
   replyingSince: Record<string, number>;
   /** Subagents working in the background (start_background_agent's run_in_background), by chat. */
@@ -783,11 +783,8 @@ export type RegistryServer = {
   listing?: string;
 } & PluginIcons & ({ add: "remote" } | { add: "package"; command: string });
 
-export interface RegistryPage {
-  servers: RegistryServer[];
-  /** Where the next page starts; null at the last. */
-  next: string | null;
-}
+/** `next`: where the next page starts; null at the last. */
+export interface RegistryPage { servers: RegistryServer[]; next: string | null }
 
 /** Whether a plugin's tool runs without asking ("allow"), or asks the user each time. */
 export type ToolPermission = "allow" | "ask";

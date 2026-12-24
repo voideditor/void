@@ -2,18 +2,21 @@ import type { FileUIPart, UIMessageChunk } from "ai";
 import type { SettingsChange } from "./chatSettings";
 import type { DictationUpdate } from "./dictation";
 import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMessages, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, SignInWay, ProjectSkill, SkillDraft, SortableKind, Suggestion, TeamMember, Theme, Thread, ThreadInfo, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
+import type { LinkedPreview } from "./chatLinks";
 import type { ChatHit } from "./chatSearch";
 import type { ComposerDraft } from "./composerDrafts";
 import type { Found } from "./find";
+import type { PageFreeze } from "./freezes";
 import type { WorkState } from "./kanban";
 import type { Label } from "./labels";
 import type { BillingTeam, MessageDirection, MessageReceipt, TeamLimit } from "./teams";
 import type { WorktreeMode } from "./worktreeMode";
+import type { MovePlan } from "./moves";
 import type { OutgoingMessage, PickedAttachment, ProjectDestination, SeenUpTo, ProjectSetup, Steer, TeamKeyInfo, TeamProjectLink, TeamProjectScope, TeammateMessages } from "./types";
 
 /**
  * The ID of the message the page is already showing, and whether the chat's branch was merged. `queue`, a steer's (Steer.queue):
- * "now" (Enter), sent 10 s after the newest of its queue, the reply interrupted for them; "later" (⌘↩), once the turn's ended.
+ * "now" (Enter), sent 10 s after the newest of its queue, into the reply going; "later" (⌘↩), once the turn's ended.
  */
 type SendOptions = { id?: string | undefined; pastMerge?: boolean; appendTo?: string | undefined; queue?: "now" | "later" | undefined };
 
@@ -55,10 +58,17 @@ export interface Api {
   setUpProject: (projectId: string, how: ProjectSetup, path?: string, confirmed?: ProjectDestination) => Promise<{ state: AppState; projectId: string | null; error?: string }>;
   /** The project's folder: the repository `path` is in, a folder asked for with none, or (null) none. */
   setProjectFolder: (projectId: string, path?: string | null) => Promise<{ state: AppState; error?: string }>;
-  /** Deletes the worktree's folder and branch, then its chats once the folder's gone (`deleted`). */
+  /**
+   * Deletes the worktree's folder and branch, then, once the folder's gone (`deleted`), its chats, each with what goes with it,
+   * and the folders the app made that they worked in and no chat left works in (main/sessionLife.ts).
+   */
   deleteWorktree: (projectId: string, worktreePath: string) => Promise<{ state: AppState; deleted: boolean }>;
   /** What deleting the worktree would delete, to ask about first. */
   worktreeDeletion: (projectId: string, worktreePath: string) => Promise<{ label: string; detail: string }>;
+  /** What deleting a session (by its own chat) would delete, to ask about first: in words, and the folders that'd go. */
+  sessionDeletion: (threadId: string) => Promise<{ detail: string; paths: string[] }>;
+  /** A session deleted (its row's Delete…): its chats, each with what goes with it, then every folder of theirs no other chat works in. */
+  deleteSession: (threadId: string) => Promise<AppState>;
   createThread: (input: CreateThreadInput) => Promise<{ state: AppState; threadId: string }>;
   /** Who a chat made now is made by, and on which computer (main/origin.ts): the page shows one being made as it'll be saved. */
   chatOrigin: () => Promise<Pick<Thread, "creator" | "deviceId">>;
@@ -66,7 +76,7 @@ export interface Api {
   startThread: (threadId: string) => Promise<AppState>;
   setThreadVisibility: (threadId: string, visibility: Visibility) => Promise<AppState>;
   setPriority: (threadId: string, priority: Priority | null) => Promise<AppState>;
-  /** The labels, all of them, as they now are: made, renamed, recolored or deleted (its sessions then under none). */
+  /** The labels, all of them, as they now are: made, renamed, given another look or deleted (its sessions then under none). */
   setLabels: (labels: Label[]) => Promise<AppState>;
   /** Puts these sessions under a label (null: none). */
   setThreadLabel: (threadIds: string[], labelId: string | null) => Promise<AppState>;
@@ -91,8 +101,8 @@ export interface Api {
    * run), in Recurring; one that repeats already, its schedule changed.
    */
   repeatTask: (threadId: string, schedule: Schedule) => Promise<AppState>;
-  /** A new agent for the task at `task` (its worktree): a plain chat there; `id`, the page's for it, which shows it at once. */
-  createAgent: (task: string, id?: string) => Promise<{ state: AppState; threadId: string }>;
+  /** A new tab of the session `session` (any chat of its): a plain chat linked to it; `id`, the page's for it, which shows it at once. */
+  createAgent: (session: string, id?: string) => Promise<{ state: AppState; threadId: string }>;
   /** A side chat beside the chat `beside` (docs/design.md, A side chat): a plain chat in its worktree; `id`, the page's, which shows it at once. */
   createSideChat: (beside: string, id?: string) => Promise<{ state: AppState; threadId: string }>;
   refreshTeams: () => Promise<void>;
@@ -159,6 +169,19 @@ export interface Api {
   sendMessage: (threadId: string, text: string, files?: FileUIPart[], options?: SendOptions) => Promise<AppState>;
   renameThread: (threadId: string, title: string) => Promise<AppState>;
   archiveThread: (threadId: string, archived: boolean) => Promise<AppState>;
+  /** A session with subsessions archived (its tab's ×), `next`, one of them, in its place: the session's own chat, over the others. */
+  archiveLeader: (threadId: string, next: string) => Promise<AppState>;
+  /**
+   * A session dragged onto another (docs/design.md, Moving sessions): what it'd do, its dialog's (`planJoin`); then done,
+   * `from`'s chats `into`'s tabs, as Move on propose_session_move's card makes them, each told by a line.
+   */
+  planJoin: (from: string, into: string) => Promise<MovePlan>;
+  joinSession: (from: string, into: string) => Promise<AppState>;
+  /** A tab dragged out of its session: a session of its own (`into` null), or another session's tab; asked first (`planMove`). */
+  planMove: (chat: string, into: string | null) => Promise<MovePlan>;
+  moveTab: (chat: string, into: string | null) => Promise<AppState>;
+  /** A session's tabs, but its own (always first), dragged into this order along its tab bar. */
+  orderTabs: (session: string, tabs: string[]) => Promise<AppState>;
   /**
    * ⌘K's search, of `chats` (the window's: those on the team shown's boards): those with every word in what the user typed or
    * the AI said, each by its message that has them.
@@ -198,8 +221,6 @@ export interface Api {
    */
   setChatSettings: (threadId: string, change: SettingsChange) => Promise<AppState>;
   deleteThread: (threadId: string) => Promise<AppState>;
-  /** A task's Main agent (`managerId`, its own chat) replaced: by the agent picked (its conversation moved in, its chat deleted), or, null, a new one. */
-  replaceManager: (managerId: string, agentId: string | null) => Promise<AppState>;
   /** Git state of each of a project's worktrees, by path. */
   /** With `focus` (the worktrees a task's page shows), the others' as read in the last 30 s, unless a commit's moved since. */
   getStatus: (projectId: string, focus?: string[]) => Promise<Record<string, WorktreeStatus>>;
@@ -269,7 +290,7 @@ export interface Api {
   setFast: (model: string, on: boolean) => Promise<AiSettings>;
   /** Queue a steer for a running reply or start a reply if it ended in the meantime. */
   sendSteer: (threadId: string, text: string, files: FileUIPart[], options?: SendOptions) => Promise<AppState>;
-  /** Takes the user's own queued messages (`ids`) out of a chat's queues, as they were typed, for its input box (edit, ×). */
+  /** Takes the user's own queued messages (`ids`, in that order) out of a chat's queues, as they were typed, for its input box (Edit). */
   unqueue: (threadId: string, ids: string[]) => Promise<Steer[]>;
   /** Sends the user's own queued messages (`ids`) at once: the reply going interrupted for them, if one is (send). */
   sendQueued: (threadId: string, ids: string[]) => Promise<void>;
@@ -377,8 +398,11 @@ export interface Api {
   /**
    * A preview's page (main/previews.ts), its server started again first if it stopped, in front in the column of `chat`, the
    * chat its link's in, where the user is (none, or gone: the chat whose agent made it): that chat, and the page's address.
+   * In `tab`, if it was picked in an empty browser tab there (linkedPreviews).
    */
-  previewOpen: (id: string, chat: string | null) => Promise<{ chat: string; url: string }>;
+  previewOpen: (id: string, chat: string | null, tab?: string) => Promise<{ chat: string; url: string }>;
+  /** The previews `chat`'s replies link that still open, the last linked first: what an empty browser tab beside it offers. */
+  linkedPreviews: (chat: string) => Promise<LinkedPreview[]>;
   getTheme: () => Promise<Theme>;
   setTheme: (theme: Theme) => Promise<Theme>;
   getSearchEngine: () => Promise<SearchEngine>;
@@ -386,6 +410,8 @@ export interface Api {
   /** Sharing's off: the app sends no usage data at all. */
   getPrivacyMode: () => Promise<boolean>;
   setPrivacyMode: (on: boolean) => Promise<boolean>;
+  /** The page was held long enough to feel: noted on this computer (main/freezes.ts). */
+  noteFreeze: (freeze: PageFreeze) => Promise<void>;
   trackPane: (pane: Pane) => Promise<void>;
   trackComposerExpanded: () => Promise<void>;
   trackComposerStatus: (from: WorkState, to: WorkState) => Promise<void>;
@@ -430,6 +456,8 @@ export interface Events {
   "dictation:update": [id: string, update: DictationUpdate];
   /** The state changed (a reply started or ended, say): fetch it again. */
   "state:changed": [];
+  /** Signed out of Void, by the user or the server: getting started shows in place of the app. */
+  "account:signed-out": [];
   /** null once the reply's ended and been saved. */
   "ai:chunk": [threadId: string, chunk: UIMessageChunk | null];
   /** A chat's agent changed files in a worktree. */
@@ -479,6 +507,8 @@ export interface Events {
   "window:drag-pressed": [];
   /** The window got the focus, or lost it (to another app's): its browser pane's page having it, it has it still. */
   "window:focus": [focused: boolean];
+  /** The window went full screen, or came back from it: a Mac's has no buttons of its own there. */
+  "window:full-screen": [full: boolean];
 }
 
 /**

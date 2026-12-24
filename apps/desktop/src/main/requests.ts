@@ -1,5 +1,5 @@
 import { PUT_AWAY_BY_A_MESSAGE } from "../shared/newChat";
-import { answersTaken, type Approval, type EnvRequest, type KeyScope, type MessagePermission, type PluginRequest, type QuestionRequest, type RequestAnswer, type UserRequest } from "../shared/types";
+import { answersTaken, type Approval, type EnvRequest, type KeyScope, type MergeProposal, type MessagePermission, type PluginRequest, type QuestionRequest, type RequestAnswer, type SessionProposal, type UserRequest } from "../shared/types";
 
 const pending = new Map<string, { request: UserRequest; resolve: (answer: RequestAnswer) => void }>();
 
@@ -22,7 +22,7 @@ const ALLOW: Record<string, string> = {
 };
 
 /** A request in a few words, as its notification says it: one question, what it asks, whichever tool asked it. */
-export function requestLabel(request: { kind: "approval"; tool: string } | MessagePermission | PluginRequest | QuestionRequest | { kind: "env"; name: string }): string {
+export function requestLabel(request: { kind: "approval"; tool: string } | MessagePermission | PluginRequest | QuestionRequest | SessionProposal | MergeProposal | { kind: "env"; name: string }): string {
   switch (request.kind) {
     case "approval":
       return ALLOW[request.tool] ?? "Allow a tool";
@@ -34,6 +34,10 @@ export function requestLabel(request: { kind: "approval"; tool: string } | Messa
       return `Connect ${request.server.title}?`;
     case "questions":
       return request.questions.length === 1 ? (request.questions[0]?.question ?? "Answer a question") : "Answer questions";
+    case "session":
+      return `Start “${request.title}” under this session?`;
+    case "merge":
+      return `Move “${request.title}” under this session?`;
   }
 }
 
@@ -78,6 +82,10 @@ function taken(request: UserRequest, answer: RequestAnswer): RequestAnswer {
     case "plugin":
     case "message":
       return answer === true;
+    // Skip's null, as a question's, apart from a message written in the chat instead (questionsAtSend's false).
+    case "session":
+    case "merge":
+      return answer === true || null;
     case "questions":
       return answersTaken(request.questions, answer);
   }
@@ -89,9 +97,9 @@ export function answerRequest(id: string, answer: RequestAnswer): void {
 }
 
 /**
- * Capture questions, message drafts and plugin proposals waiting when the user sent a chat message (`asked`, whether any were).
- * Release them once that message is saved (`skip`): skipped, but with false (Skip's is null), so an agent that asked is told
- * they wrote instead.
+ * Capture questions, message drafts and proposals (a plugin, a session, a move) waiting when the user sent a chat message
+ * (`asked`, whether any were). Release them once that message is saved (`skip`): skipped, but with false (Skip's is null), so
+ * an agent that asked is told they wrote instead.
  */
 export function questionsAtSend(threadId: string): { asked: boolean; skip: () => void } {
   const questions = [...pending.values()].filter(({ request }) => request.threadId === threadId && PUT_AWAY_BY_A_MESSAGE.has(request.kind));

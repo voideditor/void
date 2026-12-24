@@ -1,21 +1,19 @@
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
-import type { View } from "./shell";
 import { scrollQuietly, stopFollowing } from "./scroll";
 
 /**
- * Back to a board: the board where it was left scrolled (useBoardScroll), the page's row revealed there, scrolled to only if
- * it's out of sight (the user's call, Dec 22). A task's agent tabs lead back to the same row as its Main tab.
+ * Back to a board: the board where it was left scrolled (useBoardScroll), the `row` of the page left revealed there (none, if it's
+ * not on it), scrolled to only if it's out of sight (the user's call, Dec 22).
  */
-export function returnToBoard(view: View, task: string | undefined, open: () => void) {
+export function returnToBoard(row: string | null, open: () => void) {
   returnedAt = performance.now();
-  if (view.kind === "remote") return revealOnBoard(view.taskId, open);
-  if (view.kind === "bot") return revealOnBoard(view.botId, open);
-  return task ? revealOnBoard(task, open) : open();
+  if (row) revealOnBoard(row, open);
+  else open();
 }
 
 /**
- * How long a moved row's watched for its new place (the change made at once, then as it's saved), and how long it flashes:
- * slowly, its blue held a moment, then fading over the rest.
+ * How long a moved row's watched for its new place (the change made at once, then as it's saved), and how long it's ringed:
+ * slowly, its ring held a moment, then fading over the rest.
  */
 const WATCH = 2000;
 const FLASH = 3200;
@@ -35,21 +33,24 @@ function rowOf(key: string): { el: HTMLElement; group: string | null } | null {
 const flashedAt = new WeakMap<HTMLElement, number>();
 
 /**
- * It there now: the view scrolled to it at once if it's out of it, and a film of --flash over it that fades away: a row's or
- * a message's on its ::before, behind its words, where its --hover is; a button with no fill of its own (a bot's Onboard me)
- * on `itself`. Null if it flashed just now.
+ * It there now: the view scrolled to it at once if it's out of it, and a ring round it, 2 of --accent (white in the dark),
+ * that fades slowly away, as what a link points at has (Lit, [data-linked]; the user's call, Dec 23: "universally remove the
+ * blue fadeout thing it should just be a white ring type thing that slowly fades instead"): a row's or a message's inside its
+ * ::before, where its --hover is, which its box would clip outside; a button's round it (`itself`, a bot's Onboard me). Its
+ * fill, words and outline as they were. Null if it rang just now.
  */
 export function flash(el: HTMLElement, on: "::before" | "itself" = "::before"): Animation | null {
   const now = performance.now();
   if (now - (flashedAt.get(el) ?? -Infinity) < 300) return null;
   flashedAt.set(el, now);
   el.scrollIntoView({ block: "nearest", behavior: "instant" });
-  const color = getComputedStyle(el).getPropertyValue("--flash").trim();
+  const color = getComputedStyle(el).getPropertyValue("--accent").trim();
+  const ring = (c: string) => `${on === "itself" ? "" : "inset "}0 0 0 2px ${c}`;
   return el.animate(
     [
-      { backgroundColor: color, offset: 0 },
-      { backgroundColor: color, offset: 0.2 },
-      { backgroundColor: "transparent", offset: 1 },
+      { boxShadow: ring(color), offset: 0 },
+      { boxShadow: ring(color), offset: 0.2 },
+      { boxShadow: ring("transparent"), offset: 1 },
     ],
     { duration: FLASH, easing: "ease-out", pseudoElement: on === "itself" ? null : on },
   );
@@ -77,19 +78,22 @@ export function watchMove(key: string): void {
   requestAnimationFrame(look);
 }
 
-/**
- * A row (`selector`) as it's drawn and in sight, a list's other than a board's (a run's in a column's Background, Jump to
- * session clicked atop its Transcript: the user's call, Dec 18): scrolled to and flashing, as a moved row does.
- */
-export function revealRow(selector: string): void {
+/** `show` what `selector` names, as soon as it's drawn and in sight: what it's in may only be opening. */
+export function whenDrawn(selector: string, show: (el: HTMLElement) => void): void {
   const until = performance.now() + WATCH;
   const look = () => {
-    const el = [...document.querySelectorAll<HTMLElement>(selector)].find((row) => row.getClientRects().length > 0);
-    if (el) return void flash(el);
+    const el = [...document.querySelectorAll<HTMLElement>(selector)].find((e) => e.getClientRects().length > 0);
+    if (el) return show(el);
     if (performance.now() < until) requestAnimationFrame(look);
   };
   requestAnimationFrame(look);
 }
+
+/**
+ * A row (`selector`) as it's drawn and in sight, a list's other than a board's (a run's in a column's Background, Jump to
+ * session clicked atop its Transcript: the user's call, Dec 18): scrolled to and flashing, as a moved row does.
+ */
+export const revealRow = (selector: string): void => whenDrawn(selector, flash);
 
 /** How far under its chat's top a message gone to that's too tall for the middle is put, as far as a fade's clear of (styles.css). */
 const CLEAR = 24;
@@ -97,7 +101,7 @@ const CLEAR = 24;
 /**
  * A chat's message ⌘K found (docs/design.md, Search chats), once its chat's shown and it's drawn (a long chat's far up are
  * drawn just after the rest): its chat no longer kept at its bottom, the message in the chat's middle (taller than half of it,
- * its top CLEAR under the chat's), at once, and a film of --flash over it that fades, as over a moved row: a user's, over its
+ * its top CLEAR under the chat's), at once, and a ring round it that fades slowly, as round a moved row: a user's, round its
  * bubble.
  */
 export function revealMessage(id: string): void {

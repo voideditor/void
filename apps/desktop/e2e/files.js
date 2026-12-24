@@ -432,12 +432,14 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   check((await shownSideTab()) === "Files" && (await marked.innerText()).includes("changed by the agent"), "which opens it in Files, at that line", await marked.innerText().catch(() => null));
   await shot("edit-from-changes");
 
-  // ---- Changes' bar, over them, all of the column's width theirs (no list beside them): which changes show (Uncommitted,
-  // at first, All changes, a commit's), its files (one picked, it's gone to), and the lines all told at its right
+  // ---- Changes' bar, over them, all of the column's width theirs (no list beside them): which changes show (All changes,
+  // its worktree's since it was made, at first; Uncommitted; a commit's), its files (one picked, it's gone to), and the lines
+  // all told at its right
   fs.writeFileSync(path.join(FEATURE, "big.txt"), `${Array.from({ length: 300 }, (_, i) => `line ${i + 1}`).join("\n")}\n`);
   await page.locator(".side-tabs .side-tab", { hasText: "Changes" }).locator(".side-tab-main").click();
-  await until(async () => (await page.locator(".changes .changed-file").count()) === 4, 8000);
-  const listed = () => page.locator(".changes .changed-file-name").allTextContents();
+  // Each file has its place there, drawn or not (only those near the view are: near.tsx).
+  const listed = () => page.locator(".changes [data-path]").evaluateAll((els) => els.map((el) => el.dataset.path.split("/").pop()));
+  await until(async () => (await listed()).length === 4, 8000);
   /** A picker in Changes' bar opened: its entries ("name *" picked, "(off)", "· detail"), "[heading]", "—"; shut again. */
   const menuOf = async (label) => {
     await page.locator(`.side .review-bar button[aria-label="${label}"]`).click();
@@ -464,8 +466,8 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
     wide: Math.round(document.querySelector(".side .changes").getBoundingClientRect().width) === Math.round(document.querySelector(".side .review").getBoundingClientRect().width),
   }));
   check(
-    same(bar.pickers, ["Uncommitted", "4 files"]) && /^\+\d+ −\d+$/.test(bar.totals ?? "") && bar.beside === 0 && bar.wide,
-    "Changes: a bar over them (Uncommitted, 4 files, the lines all told at its right), nothing beside them, their width the column's",
+    same(bar.pickers, ["All changes", "4 files"]) && /^\+\d+ −\d+$/.test(bar.totals ?? "") && bar.beside === 0 && bar.wide,
+    "Changes: a bar over them (All changes, 4 files, the lines all told at its right), nothing beside them, their width the column's",
     bar,
   );
   const files = await menuOf("Files");
@@ -511,7 +513,7 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
     "a file deep in folders: the files' picker never scrolls sideways, nothing in it wider than it; its folder cut short at its start (the folder it's in shows), its name and lines whole",
     deepEntry,
   );
-  check(same(await scopes(), ["Uncommitted *", "All changes", "This turn (off)"]), "which changes show: those not committed (since the latest commit) at first, or all of them; This turn off, none having changed files; no commits yet", await scopes());
+  check(same(await scopes(), ["All changes *", "Uncommitted", "This turn (off)"]), "which changes show: all since it was made at first, or those not committed (since the latest commit); This turn off, none having changed files; no commits yet", await scopes());
   // Picking a file goes to its lines, opening them (the last can only go as far as the end).
   const bigRow = page.locator(".changes .changed-file", { has: page.locator(".changed-file-name", { hasText: /^big\.txt$/ }) });
   await bigRow.locator(".changed-file-toggle").click();
@@ -528,17 +530,34 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
     3000,
   );
   check(placed, "picking one in the files' picker goes to it, at the top, and opens it");
-  // Its 300 lines, past 200, in two tables of them, each laid out only near the view: read as one, in order, their columns lined up.
-  const pieces = await bigRow.evaluate((el) => {
-    const tables = [...el.querySelectorAll(".diff-chunk > table.diff")];
-    const lefts = tables.map((table) => [...table.querySelector("tr.diff-line").children].map((td) => Math.round(td.getBoundingClientRect().left)));
-    return { tables: tables.length, codes: [...el.querySelectorAll("tr.diff-line td.diff-code")].map((td) => td.textContent), lefts, decorations: el.querySelectorAll(".diff-decoration").length };
+  // Its 300 lines, in tables of 50, drawn as they come near the view: scrolled through, every line's there, in order, none
+  // twice, the tables' columns lined up, and the view never blank.
+  const pieces = await bigRow.evaluate(async (el) => {
+    const scroller = document.querySelector(".changes");
+    const lines = new Map();
+    const lefts = new Set();
+    let [most, blank] = [0, 0];
+    for (let y = 0; y <= el.offsetHeight; y += 400) {
+      scroller.scrollTop = el.offsetTop + y;
+      await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+      const view = scroller.getBoundingClientRect();
+      const tables = [...el.querySelectorAll("table.diff")];
+      most = Math.max(most, ...tables.map((table) => table.querySelectorAll("tr.diff-line").length));
+      for (const table of tables) lefts.add([...table.querySelector("tr.diff-line").children].map((td) => Math.round(td.getBoundingClientRect().left)).join());
+      for (const row of el.querySelectorAll("tr.diff-line")) lines.set(row.children[1].textContent, row.querySelector(".diff-code").textContent);
+      for (const room of el.querySelectorAll("[data-room]")) {
+        const at = room.getBoundingClientRect();
+        if (Math.min(at.bottom, view.bottom) - Math.max(at.top, view.top) > 1) blank++;
+      }
+    }
+    return { most, blank, lefts: lefts.size, decorations: el.querySelectorAll(".diff-decoration").length, lines: [...lines].sort(([a], [b]) => a - b).map(([, text]) => text) };
   });
   check(
-    pieces.tables === 2 && same(pieces.codes, Array.from({ length: 300 }, (_, i) => `line ${i + 1}`)) && same(pieces.lefts[0], pieces.lefts[1]) && pieces.decorations === 0,
-    "a long file's lines, in tables of 200, read as one: in order, their columns lined up, no @@ line between them",
-    { ...pieces, codes: pieces.codes.length },
+    pieces.most === 50 && pieces.blank === 0 && pieces.lefts === 1 && pieces.decorations === 0 && same(pieces.lines, Array.from({ length: 300 }, (_, i) => `line ${i + 1}`)),
+    "a long file's lines, scrolled through, in tables of 50: every one, in order, their columns lined up, no @@ line between them, the view never blank",
+    { ...pieces, lines: pieces.lines.length },
   );
+  await pick("Files", "big.txt");
   // Folded with its header stuck at the top (its lines scrolled past under it): the view stays on it, its header where it
   // was, not left as far down as it was, in some file after it.
   await page.locator(".changes").evaluate((el) => (el.scrollTop += 1500));
@@ -563,23 +582,23 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   const lingering = await bigRow.locator(".changed-file-header .row-button").evaluateAll((els) => els.map((el) => getComputedStyle(el).opacity));
   check(lingering.length > 0 && lingering.every((o) => o === "0"), "a file's row clicked, then pointed away from: its ↗ and ⋯ don't stay", lingering);
   await shot("changes-list");
-  // A commit: listed; those not committed (shown), only what's left; all the changes still since main.
+  // A commit: listed; all the changes (shown) still since main, its too; those not committed, only what's left.
   git(FEATURE, "add", "src/app.ts", ".gitkeep");
   git(FEATURE, "commit", "-qm", "Port from the editor");
   await until(async () => (await scopes()).includes("Port from the editor"), 8000);
   const scopeEntries = await menuOf("Changes shown");
   check(
-    same(await scopes(), ["Uncommitted *", "All changes", "This turn (off)", "Port from the editor"]) && scopeEntries.includes("[Commits]") && scopeEntries.indexOf("[Pull requests]") < scopeEntries.indexOf("[Commits]"),
+    same(await scopes(), ["All changes *", "Uncommitted", "This turn (off)", "Port from the editor"]) && scopeEntries.includes("[Commits]") && scopeEntries.indexOf("[Pull requests]") < scopeEntries.indexOf("[Commits]"),
     "the branch's commit is listed, under Commits, after its pull requests (they're on top)",
     scopeEntries,
   );
   const commitDetail = scopeEntries.find((e) => e.startsWith("Port from the editor"))?.replace(/^.* · (?=[0-9a-f]{7})/, "");
   check(/^[0-9a-f]{7} · (just now|\dm ago)$/.test(commitDetail ?? ""), "with its short hash and when (not its author: the branch's are the user's own)", commitDetail);
-  await until(async () => same(await listed(), ["big.txt", "notes.txt"]), 5000);
-  check(same(await listed(), ["big.txt", "notes.txt"]), "Uncommitted, as shown: only what's not committed since", await listed());
-  await pick("Changes shown", "All changes");
   await until(async () => same(await listed(), [".gitkeep", "app.ts", "big.txt", "notes.txt"]), 5000);
-  check(same(await listed(), [".gitkeep", "app.ts", "big.txt", "notes.txt"]) && same(await scopes(), ["Uncommitted", "All changes *", "This turn (off)", "Port from the editor"]), "All changes: still those since main", await listed());
+  check(same(await listed(), [".gitkeep", "app.ts", "big.txt", "notes.txt"]), "All changes, as shown: still those since main, the commit's too", await listed());
+  await pick("Changes shown", "Uncommitted");
+  await until(async () => same(await listed(), ["big.txt", "notes.txt"]), 5000);
+  check(same(await listed(), ["big.txt", "notes.txt"]) && same(await scopes(), ["All changes", "Uncommitted *", "This turn (off)", "Port from the editor"]), "Uncommitted: only what's not committed since", await listed());
   await pick("Changes shown", "Port from the editor");
   await until(async () => same(await listed(), [".gitkeep", "app.ts"]), 5000);
   check(same(await listed(), [".gitkeep", "app.ts"]) && (await page.locator('.side .review-bar button[aria-label="Changes shown"] .pill-label').textContent()) === "Port from the editor", "a commit: only its own changes, its subject on the picker", await listed());

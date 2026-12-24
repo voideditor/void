@@ -187,7 +187,7 @@ const short = (sha) => sha.slice(0, 7);
 
   // ---- three tasks of demo's: feature (its pull request open), solo and idle (none). Feature's commit, made an hour before
   // the project and its reviewers were: reviewed by each once there's a chat on its branch
-  await page.evaluate(
+  const [feature] = await page.evaluate(
     ({ projectId, TASK, SOLO, IDLE }) =>
       Promise.all([
         window.api.createThread({ projectId, worktreePath: TASK, text: "Write the notes" }),
@@ -296,7 +296,8 @@ const short = (sha) => sha.slice(0, 7);
 
   // ---- an agent of feature's (+), on a branch of its own: its commit is reviewed by all four, as a run on feature's task;
   // merged into feature's branch, it's not reviewed again, nor is the merge
-  const { threadId: agentId } = await page.evaluate((task) => window.api.createAgent(task), TASK);
+  // Asked by the session's own chat (its tab's link: shared/sessions.ts), never by its worktree.
+  const { threadId: agentId } = await page.evaluate((session) => window.api.createAgent(session), feature.threadId);
   const AGENT = await until(() => thread(agentId)?.worktreePath, 15000);
   check(!!AGENT && AGENT !== TASK && fs.existsSync(AGENT), "the agent works in a worktree of its own", AGENT);
   const side = commit(AGENT, "side.md", "From the side\n", "Add a side note");
@@ -335,7 +336,7 @@ const short = (sha) => sha.slice(0, 7);
 
   // ---- the task's reviews, in its side column's Background tab (no tab of their own): under Past, newest first, a card each
   // (its verdict, its bot's robot and name, Reviewer its tooltip, the commit and when)
-  const tabs = () => page.locator(".main-header .main-tab .label").allInnerTexts();
+  const tabs = () => page.locator(`.main-header .main-tab-item`).evaluateAll((els) => els.map((el) => el.dataset.place));
   const board = async () => {
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
     await page.locator(".kanban .board-title", { hasText: "demo" }).waitFor({ timeout: 10000 });
@@ -546,13 +547,13 @@ const short = (sha) => sha.slice(0, 7);
   const verdictIcon = `.bot-page .running-row[data-running="run:${heldRun?.id}"] .reviewer-icon`;
   const shownRunning = await page.locator(`${verdictIcon}[data-verdict="running"]`).waitFor({ timeout: 5000 }).then(() => true, () => false);
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  // Its icon each frame: its verdict, the icon's opacity, and what its place draws fading out (data-icon-was, its ::before).
+  // Its icon each frame: its verdict, the icon's opacity, and how many its place draws (one: nothing fading out beside it).
   await page.evaluate((selector) => {
     const frames = (window.__verdictFrames = []);
     const tick = () => {
       const slot = document.querySelector(selector);
       const icon = slot?.firstElementChild;
-      frames.push({ verdict: slot?.dataset.verdict ?? null, was: slot?.dataset.iconWas ?? null, icon: icon ? Number(getComputedStyle(icon).opacity) : null, ghost: slot ? Number(getComputedStyle(slot, "::before").opacity) : null });
+      frames.push({ verdict: slot?.dataset.verdict ?? null, drawn: slot ? slot.childElementCount : null, icon: icon ? Number(getComputedStyle(icon).opacity) : null, before: slot ? getComputedStyle(slot, "::before").content : null });
       if (frames.length < 2400 && !window.__verdictDone) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -560,14 +561,17 @@ const short = (sha) => sha.slice(0, 7);
   if (heldAsk) await page.evaluate((id) => window.api.answerRequest(id, true), heldAsk.id);
   const settled = await until(() => page.evaluate((selector) => {
     const slot = document.querySelector(selector);
-    return !!slot && slot.dataset.verdict !== "running" && !slot.dataset.iconWas;
+    return !!slot && slot.dataset.verdict !== "running";
   }, verdictIcon), 20000);
-  const verdictFrames = await page.evaluate(() => ((window.__verdictDone = true), window.__verdictFrames));
+  // Read in the next frame, after the recorder's own: settled between two frames, it's in none it has yet.
+  const verdictFrames = await page.evaluate(() => new Promise((read) => requestAnimationFrame(() => read(((window.__verdictDone = true), window.__verdictFrames)))));
   const ended = verdictFrames.slice(Math.max(0, verdictFrames.findIndex((f) => f.verdict !== null && f.verdict !== "running")));
-  const fadedOut = ended[0]?.was === "running" && ended[0].ghost > 0.5 && ended[0].icon < 0.5 && ended.some((f) => f.was === "running" && f.ghost > 0.05 && f.ghost < 0.95);
+  // Its verdict there at once, full from its first frame, its at-work dot gone with nothing fading (the user's call, Dec 23: "the
+  // fadein and out effect of the status dot things is stupid it should immediately appear").
+  const atOnce = ended.length > 0 && ended.every((f) => f.icon === 1 && f.drawn === 1 && (f.before === "none" || f.before === "normal"));
   check(
-    !!heldAsk && shownRunning && !!settled && fadedOut && ended.at(-1)?.was === null && ended.at(-1)?.icon === 1,
-    "its verdict coming in on its bot's Runs, where its row stays: its at-work dot fades out over its verdict, never popping; its place let go once faded",
+    !!heldAsk && shownRunning && !!settled && atOnce,
+    "its verdict coming in on its bot's Runs, where its row stays: there at once in its at-work dot's place, nothing fading",
     { held: !!heldAsk, shownRunning, settled, first: ended[0], last: ended.at(-1), frames: verdictFrames.length },
   );
   await until(async () => !(await state()).replying.includes(manager));

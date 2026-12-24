@@ -95,7 +95,7 @@ export function useErrorPopup(error: unknown, title: string, retry?: () => void,
  * Why it failed, its words that send the user to a place in Settings a link there ("Sign in again in Settings › Providers.":
  * the agent's Sign in), as any link into Settings goes (docs/design.md, Lit). The popup stays, for Retry once that's done.
  */
-function Said({ message }: { message: string }) {
+export function Said({ message }: { message: string }) {
   const to = settingsWordsIn(message);
   if (!to) return message;
   return (

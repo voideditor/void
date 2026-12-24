@@ -188,12 +188,13 @@ export function UpdateSettings() {
   const status = (update && updateStatus(update)) || (check.isPending && "Checking…") || (latest && "Up to date");
   // Its row from the first frame, the version once it's read: nothing under it moves as it comes. Update only once it's
   // ready, a click restarting at once; till then (downloading, preparing) Check for updates, waiting, so the row keeps its height.
+  // Never dimmed (docs/design.md, Buttons): busy, a click on either does nothing more, the status saying what's under way.
   return (
     <Setting label="Void version" value={<span role="status" className="update-status">{[version, status].filter(Boolean).join(" · ")}</span>}>
       {update?.downloaded ? (
-        <button type="button" className="button" disabled={install.isPending} onClick={() => install.mutate()}>Update</button>
+        <button type="button" className="button" onClick={() => !install.isPending && install.mutate()}>Update</button>
       ) : (
-        <button type="button" className="button" disabled={check.isPending || !!update} onClick={() => check.mutate()}>Check for updates</button>
+        <button type="button" className="button" onClick={() => !check.isPending && !update && check.mutate()}>Check for updates</button>
       )}
     </Setting>
   );

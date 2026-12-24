@@ -1,7 +1,7 @@
 import type { FileUIPart } from "ai";
 import { randomUUID } from "node:crypto";
 import { appOutput } from "../shared/messages";
-import { queueSteer, userMessage } from "../shared/newChat";
+import { queueSteer, sendingAtOnce, userMessage } from "../shared/newChat";
 import type { Message, Steer, Thread } from "../shared/types";
 import { store } from "./data";
 import { emit } from "./ipc";
@@ -11,8 +11,8 @@ import { noteTeamSend } from "./teamSync";
 
 /**
  * Steering a reply (docs/design.md, Steering a reply): what the user sends a chat while its reply goes waits, in order, as its
- * steers (Thread.steers), each a message of its own, never joined: the user's in their queues (Steer.queue), sent as their
- * queue goes; another's taken in at the reply's next step (takeSteers). What's left as the reply ends is sent then (ai.ts).
+ * steers (Thread.steers), each a message of its own, never joined: the user's in their queues (Steer.queue) till their queue
+ * goes, then, as another's is, taken in at the reply's next step (takeSteers). What's left as the reply ends is sent then (ai.ts).
  */
 
 /** A steer of what was typed, and its files (as data URLs only). */
@@ -48,8 +48,8 @@ export function acceptTeammate(thread: Thread, { text, inboxId, sender, viaChat,
 export function acceptIncoming(thread: Thread, { text, ...by }: Pick<Steer, "text" | "id" | "inboxId" | "sender" | "viaChat">, reply?: Going): Incoming {
   const source = { ...by, createdAt: Date.now() };
   thread.updatedAt = source.createdAt;
-  // Another chat cannot undo Stop. Its message waits in the transcript for the next turn.
-  const paused = source.viaChat && (thread.stopped || reply?.stopped);
+  // Another chat cannot undo Stop. Its message waits in the transcript for the next turn, as it does for a lost connection's.
+  const paused = source.viaChat && (thread.stopped || thread.failed?.offline || reply?.stopped);
   // Let settlement drain any older user input. Saving a paused message mustn't suppress that follow-up.
   if (reply && (paused ? !!thread.steers?.length : !reply.over)) {
     thread.steers = [...(thread.steers ?? []), { ...source, text }];
@@ -86,8 +86,12 @@ export async function addSteer(threadId: string, steer: Steer): Promise<boolean>
  */
 export type Take = "all" | "mid" | "interrupted";
 
+/**
+ * Which steers go (`take`): all; or mid-turn, another's and the user's send-now queue once it's sent (Steer.sending: it goes into
+ * the reply, as another's does); or, a reply stopped for that queue, all but the later queue.
+ */
 function taking(steers: Steer[], take: Take): Steer[] {
-  const picked = steers.filter((s) => take === "all" || (take === "mid" ? !s.queue : s.queue !== "later"));
+  const picked = steers.filter((s) => take === "all" || (take === "mid" ? !s.queue || (s.queue === "now" && !!s.sending) : s.queue !== "later"));
   return [...picked.filter((s) => s.queue !== "later"), ...picked.filter((s) => s.queue === "later")];
 }
 
@@ -124,12 +128,11 @@ export function waitToSendNow(threadId: string, go: (threadId: string) => void):
 /** The user's own, typed in this chat's box: not a teammate's, an agent's or the app's. */
 const own = (s: Steer) => !s.app && !s.inboxId && !s.viaChat && !s.fromAgent;
 
-/** The user's own queued messages (`ids`) out of the queues, as they were typed, for the input box (the page's edit and ×). */
+/** The user's own queued messages (`ids`, in that order) out of the queues, as they were typed, for the input box (the page's Edit). */
 export async function takeBack(threadId: string, ids: string[]): Promise<Steer[]> {
-  const wanted = new Set(ids);
   const back = await store.update(threadId, (thread) => {
     const all = thread.steers ?? [];
-    const mine = all.filter((s) => wanted.has(s.id) && own(s));
+    const mine = ids.flatMap((id) => all.find((s) => s.id === id && own(s)) ?? []);
     const rest = all.filter((s) => !mine.includes(s));
     if (rest.length > 0) thread.steers = rest;
     else delete thread.steers;
@@ -143,7 +146,7 @@ export async function takeBack(threadId: string, ids: string[]): Promise<Steer[]
 export async function sendNext(threadId: string, ids: string[]): Promise<void> {
   const wanted = new Set(ids);
   await store.update(threadId, (thread) => {
-    if (thread.steers) thread.steers = thread.steers.map((s) => (wanted.has(s.id) && own(s) ? { ...s, queue: "now", sending: true } : s));
+    if (thread.steers) thread.steers = sendingAtOnce(thread.steers, wanted);
   }).catch(() => {});
 }
 
@@ -178,8 +181,12 @@ export function unanswered(thread: Thread, from: number): boolean {
   return after.some((m) => m.role === "user" && (m.fromAgent || !m.app || appOutput(m)));
 }
 
-/** Stop leaves incoming chat messages for the next turn. A user steer or explicit follow-up still goes. */
+/**
+ * Stop leaves incoming chat messages for the next turn. A user steer or explicit follow-up still goes. With the connection lost,
+ * nothing does: the reply answers it all as it goes on (backOnline.ts).
+ */
 export function needsFollowUp(thread: Thread, reply: Going, from: number, steered: boolean): boolean {
+  if (reply.offline) return false;
   if (reply.more) return true;
   if (!reply.stopped) return steered || unanswered(thread, from);
   if (!steered) return false;

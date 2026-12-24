@@ -124,8 +124,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   const box = ".kanban .composer textarea";
   const row = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
   const groupOf = (title) => row(title).evaluate((el) => el.closest(".kanban-group")?.getAttribute("data-group")).catch(() => null);
-  const tabs = () => page.locator(".main-header .main-tab .label").allInnerTexts();
-  const shownTab = () => page.locator(".main-header .main-tab-item.selected .label").innerText().catch(() => null);
+  const tabs = () => page.locator(`.main-header .main-tab-item`).evaluateAll((els) => els.map((el) => el.dataset.place));
+  const shownTab = () => page.locator(`.main-header .main-tab-item.selected`).getAttribute("data-place").catch(() => null);
   const mod = process.platform === "darwin" ? "Meta" : "Control";
 
   // ---- the board, the project's home: its name and ⋯, no tabs, no column, the box at the bottom with its keys under it, no
@@ -246,7 +246,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   const docsShare = await sharing("Write the docs");
   check(
     choreShare.justMe && choreShare.inWho && choreShare.description === null && docsShare.unmarked && docsShare.description === "Shared with team" &&
-      choreShare.timeX === docsShare.timeX && [choreShare, docsShare].every((slot) => slot.gap === 8 && slot.timeWidth === 24 && slot.timeInset === 12),
+      // The time, then its status (14) at the row's right end, 8 past it, 12 in.
+      choreShare.timeX === docsShare.timeX && [choreShare, docsShare].every((slot) => slot.gap === 8 && slot.timeWidth === 24 && slot.timeInset === 34),
     "Just me in the who column, where a face would be. Shared tasks announce sharing on the row. Both place the time right after the who column",
     { choreShare, docsShare },
   );
@@ -272,7 +273,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await closeSettingsAfterProject(page);
   await row("Write the docs").waitFor();
 
-  // ---- a row's state, title with line counts and Just me, history, group, creator and time.
+  // ---- a row's group, title with line counts and Just me, history, creator, time and state (its group's tag before its title,
+  // its state at its right end: the user's call, Dec 23).
   // An older unstarted task, in Sessions: no icon where its state goes (no statuses: its dot alone, and nothing's new on
   // it); ⋯ only on hover, no Run.
   await page.mouse.move(2, 400);
@@ -294,9 +296,10 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     };
   });
   check(
-    JSON.stringify(rowLook.columns) === JSON.stringify(["task-state", "task-title", "task-history", "task-label", "task-person", "task-time", "row-buttons task-more"]) &&
-      // Its rows a level in (the user's call, Dec 17): the title 22 past the heading's name, 52 into the row.
-      rowLook.under === 22 && rowLook.inset === 52 &&
+    JSON.stringify(rowLook.columns) === JSON.stringify(["task-lead", "task-title", "task-history", "task-person", "task-time", "row-buttons task-more", "task-state"]) &&
+      // Its rows not a level in (the user's call, Dec 23: "do not tab it out in the projectboard"): the title under the heading's
+      // name, 30 into the row (8, the arrow's room, 14, and 8).
+      rowLook.under === 0 && rowLook.inset === 30 &&
       rowLook.icon === null &&
       rowLook.headingIcons === 0 &&
       rowLook.avatar === null &&
@@ -308,32 +311,35 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     "an unstarted row in Sessions: no icon where its state goes, ⋯ hidden until hover, no Run",
     rowLook,
   );
-  // A row of yours with no group: its group's ring only while the row's pointed at, as something to point at (the user's
-  // call, Dec 21: "make it only on hover and not on active").
-  const ring = () => row(T.title).evaluate((r) => getComputedStyle(r.querySelector(".task-label-button[data-empty]")).visibility);
+  // A row of yours with no group: the blank tag where its group's goes, only while the row's pointed at, as something to point
+  // at (the user's call, Dec 21: "make it only on hover and not on active"; Dec 23, the dashed tag).
+  const ring = () => row(T.title).evaluate((r) => getComputedStyle(r.querySelector(".task-lead > .group-button[data-empty]")).visibility);
   let ringAway = null;
   let ringOn = null;
   await until(async () => (ringAway = await ring()) === "hidden", 3000);
   await row(T.title).locator(".task-title > .label").hover();
   await until(async () => (ringOn = await ring()) === "visible", 3000);
   await page.mouse.move(2, 400);
-  check(ringAway === "hidden" && ringOn === "visible", "a row with no group: its group's ring only while it's pointed at", { ringAway, ringOn });
+  check(ringAway === "hidden" && ringOn === "visible", "a row with no group: its blank tag only while it's pointed at", { ringAway, ringOn });
   await row("Private chore").hover();
   const privateHover = await rowFill("Private chore");
   const hover = await row("Private chore").evaluate((r) => {
     const share = r.querySelector(".task-share-icon");
     const more = r.querySelector(".task-more button");
     const time = r.querySelector(".task-time");
+    const state = r.querySelector(".task-state");
     const visible = (el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true });
+    const [dots, slot] = [more.querySelector("svg").getBoundingClientRect(), state.getBoundingClientRect()];
     return {
-      visible: visible(share) && visible(more) && !visible(time),
+      visible: visible(share) && visible(more) && visible(time) && !visible(state),
       inset: r.querySelector(".task-title").getBoundingClientRect().left - r.getBoundingClientRect().left,
       x: share.getBoundingClientRect().left,
-      clear: share.getBoundingClientRect().right < more.getBoundingClientRect().left,
-      aligned: more.querySelector("svg").getBoundingClientRect().right === time.getBoundingClientRect().right,
+      clear: time.getBoundingClientRect().right < more.getBoundingClientRect().left,
+      aligned: Math.abs(dots.left + dots.width / 2 - (slot.left + slot.width / 2)) <= 0.5,
     };
   });
-  check(hover.visible && hover.x === choreShare.x && hover.clear && hover.aligned && hover.inset === rowLook.inset, "on hover ⋯ replaces the time and keeps the title and Just me in place", hover);
+  // Its ⋯ at its right end, over its status (the user's call, Dec 23: "the ... should go in rightmost column"), as the sidebar's.
+  check(hover.visible && hover.x === choreShare.x && hover.clear && hover.aligned && hover.inset === rowLook.inset, "on hover ⋯ takes its status's place at the row's right end, and keeps the title, Just me and the time in place", hover);
   await row("Write the docs").hover();
   check(privateHover === (await rowFill("Write the docs")), "private and shared tasks use the same hover background");
 
@@ -402,17 +408,16 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   check(!!savedTitled("Write the docs")?.messages.some((m) => m.role === "assistant"), "its agent replies to the original message");
 
   // ---- Enter: a task started and opened, as a task: its project › its title, Main agent, +
-  // Where the board has its icon and its name, to the pixel, and the name's font: its page's crumb has the same (its name
-  // never moves, nor changes).
+  // Where the board has its name, to the pixel, and its font: its page's crumb has the same (its name never moves, nor
+  // changes).
   const looks = () => {
-    window.__titleLook = (mark, text) => {
+    window.__titleLook = (text) => {
       const range = document.createRange();
       range.selectNodeContents(text);
-      const [box, icon] = [range.getBoundingClientRect(), mark.getBoundingClientRect()];
+      const box = range.getBoundingClientRect();
       const font = getComputedStyle(text.parentElement);
       const r = (n) => Math.round(n * 100) / 100;
       return {
-        icon: [r(icon.left), r(icon.top), r(icon.width), r(icon.height)],
         name: [r(box.left), r(box.top), r(box.height)],
         font: [font.fontSize, font.fontWeight, font.fontFamily, font.letterSpacing, font.lineHeight],
       };
@@ -420,12 +425,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   };
   await page.evaluate(looks);
   const boardLook = await page.evaluate(() => {
-    const title = document.querySelector(".kanban .board-title");
-    return window.__titleLook(document.querySelector(".kanban .title-mark"), title.firstChild);
+    return window.__titleLook(document.querySelector(".kanban .board-title").firstChild);
   });
-  // The board's home icon not drawn, its room kept (its name where a task's page has its project's, after Back's arrow).
-  const markShown = await page.evaluate(() => getComputedStyle(document.querySelector(".kanban .title-mark")).visibility);
-  check(markShown === "hidden", "a board's title: no home icon, its room kept", markShown);
   await page.fill(box, "Add a footer");
   await page.press(box, "Enter");
   await page.locator(".page-title .crumb").waitFor({ timeout: 10000 });
@@ -439,20 +440,20 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     "and opens it: its project › its title, Main agent (shown), +",
     { tabs: await tabs(), shown: await shownTab() },
   );
-  // Back's arrow in its first crumb, where its board has its icon, so its name's where the board has it; none under it (opened
-  // from its own board: its project's name alone, no All projects).
+  // Its project's name where the board has it; no Back under it (opened from its own board: its project's name alone, no All
+  // projects).
   await page.evaluate(looks);
   const back = await page.evaluate(() => {
     const crumb = document.querySelector(".page-title > .crumb");
     return {
       backs: document.querySelectorAll(".main-header .bar-back").length,
-      look: window.__titleLook(crumb.querySelector(".crumb-arrow"), [...crumb.childNodes].find((n) => n.nodeType === Node.TEXT_NODE)),
+      look: window.__titleLook([...crumb.childNodes].find((n) => n.nodeType === Node.TEXT_NODE)),
       crumbs: [...document.querySelectorAll(".page-title .crumb")].map((c) => c.textContent),
     };
   });
   check(
     back.backs === 0 && JSON.stringify(back.look) === JSON.stringify(boardLook) && JSON.stringify(back.crumbs) === JSON.stringify(["demo"]),
-    "← demo: Back's arrow in its first crumb, the board's icon's box exactly; the name where the board has it, as big, in its font; none under it",
+    "demo, its project's name: exactly where the board has it, as big, in its font; no Back under it",
     { back, boardLook },
   );
   // Its place was set as it was made: its own box has none to switch it.
@@ -527,7 +528,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   // ⌘W's command, as its shortcut sends it (the main process takes the keys before the page; a check's keys don't reach it):
   // its tab's ×, asking first (Escape: nothing closed, still on the task).
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.send("app:command", "close-tab", false)));
-  const viaClose = (await page.locator(".alert-title").textContent({ timeout: 5000 }).catch(() => null)) === "Close Main agent?";
+  const viaClose = (await page.locator(".alert-title").textContent({ timeout: 5000 }).catch(() => null)) === "Archive “Plan the work”?";
   await page.keyboard.press("Escape");
   await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
   const stayed = (await page.locator(".page-title .bar-title").textContent().catch(() => null)) === "Plan the work";
@@ -565,26 +566,27 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await until(async () => (await shownTab()) === "Agent 1", 1000);
   const took = Date.now() - clicked;
   check((await tabs()).includes("Agent 1") && (await shownTab()) === "Agent 1" && took < 400, "its tab, Agent 1, shows at once", { tabs: await tabs(), shown: await shownTab(), took });
-  const agent = await until(() => savedThreads().find((t) => t.title === "Agent 1"), 10000);
+  // Named New session till its first message names it (main/chatNames.ts NEW_TAB).
+  const agent = await until(() => savedThreads().find((t) => t.role === "agent" && t.title === "New session"), 10000);
   check(
-    !!agent && agent.worktreePath !== TASK && layout().branches[agent.worktreePath] === TASK && fs.existsSync(agent.worktreePath) && agent.role === "agent",
-    "+ makes an agent with a branch and worktree of its own under the task",
-    agent && { worktreePath: agent.worktreePath, task: layout().branches[agent.worktreePath], role: agent.role },
+    !!agent && agent.worktreePath !== TASK && layout().branches[agent.worktreePath] === TASK && fs.existsSync(agent.worktreePath) && agent.role === "agent" && agent.taskId === T.id,
+    "+ makes an agent with a branch and worktree of its own off the task's, linked to the task's own chat",
+    agent && { worktreePath: agent.worktreePath, task: layout().branches[agent.worktreePath], role: agent.role, taskId: agent.taskId },
   );
   await until(async () => (await shownTab()) === "Agent 1");
   check(JSON.stringify(await tabs()) === JSON.stringify(["Main agent", "Agent 1"]) && (await shownTab()) === "Agent 1", "its tab, Agent 1, shows, after Main agent", { tabs: await tabs(), shown: await shownTab() });
-  await page.locator(".main-tab", { hasText: "Main agent" }).click();
+  await page.locator(`.main-tab-item[data-place="Main agent"] .main-tab`).click();
   await until(async () => (await shownTab()) === "Main agent");
   check((await shownTab()) === "Main agent", "Main agent shows the task's chat again");
   // Each tab's column its own (docs/design.md, The side column): opened over the Main agent, the agent's is its own,
   // hidden (as it starts); back on the Main agent, its own open as it was left.
   await page.locator('button[aria-label="Side panel"]').click();
   await until(async () => (await side()).shown);
-  await page.locator(".main-tab", { hasText: "Agent 1" }).click();
+  await page.locator(`.main-tab-item[data-place="Agent 1"] .main-tab`).click();
   await until(async () => (await shownTab()) === "Agent 1");
   await page.waitForTimeout(200);
   const agentColumn = await side();
-  await page.locator(".main-tab", { hasText: "Main agent" }).click();
+  await page.locator(`.main-tab-item[data-place="Main agent"] .main-tab`).click();
   await until(async () => (await shownTab()) === "Main agent");
   await page.waitForTimeout(200);
   const managerColumn = await side();
@@ -595,15 +597,13 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     "each tab's column its own: opened over the Main agent, the agent's hidden (as it starts); back on the Main agent, its own open as it was left",
     { agentColumn, managerColumn },
   );
-  await page.locator(".main-tab", { hasText: "Agent 1" }).click();
+  await page.locator(`.main-tab-item[data-place="Agent 1"] .main-tab`).click();
   await until(async () => (await shownTab()) === "Agent 1");
-  await page.locator('.main-header button[aria-label="Close Agent 1"]').click();
+  await page.locator('.main-header .main-tab-item[data-place="Agent 1"] .main-tab-close').click();
   await page.locator(".alert").waitFor();
-  await page.locator(".alert").getByRole("button", { name: "Delete" }).click();
-  const gone = await until(() => !savedThreads().some((t) => t.id === agent.id), 10000);
-  // Its mark in the layout goes after its chat (main/projects.ts, forget).
-  await until(() => !(agent.worktreePath in layout().branches), 5000);
-  check(gone && fs.existsSync(TASK) && !fs.existsSync(agent.worktreePath) && !(agent.worktreePath in layout().branches), "× deletes its chat and its branch, once asked; the task's worktree stays", { task: fs.existsSync(TASK), branch: fs.existsSync(agent.worktreePath) });
+  await page.locator(".alert").getByRole("button", { name: "Archive" }).click();
+  const gone = await until(() => !!savedThreads().find((t) => t.id === agent.id)?.archivedAt && !fs.existsSync(agent.worktreePath), 10000);
+  check(gone && fs.existsSync(TASK) && agent.worktreePath in layout().branches, "× archives it, once asked, its worktree put away; the task's worktree stays", { task: fs.existsSync(TASK), branch: fs.existsSync(agent.worktreePath) });
   await until(async () => (await shownTab()) === "Main agent");
   check(JSON.stringify(await tabs()) === JSON.stringify(["Main agent"]) && (await shownTab()) === "Main agent", "and the task's Main agent shows", { tabs: await tabs(), shown: await shownTab() });
 

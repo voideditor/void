@@ -1,7 +1,6 @@
 import { Circle, CircleCheck, CircleDashed, CircleX, createLucideIcon, TriangleAlert, type LucideIcon } from "lucide-react";
-import { Fragment, useCallback, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { Fragment, type ComponentProps, type ReactNode } from "react";
 import { boardGroupName, type BoardGroup } from "../shared/kanban";
-import { useShown } from "./kept";
 
 /**
  * The board's states, each one icon, drawn the same wherever it's shown: on a row where its status goes and by its name in a
@@ -116,47 +115,18 @@ export function StateIcon({ state, activity = null }: { state: BoardState; activ
   );
 }
 
-const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-
 /**
  * Where a state's icon goes (`className`, one grid cell: a row's, a tab's, a run's), showing `icon`, which `shows` names: an
- * Activity or "interrupted" (the looks its ::before draws, styles.css), or another. Changed while it's seen, the new fades
- * in over the old in --name-fade, as a name does (NameIn), the old drawn alone, as its ::before (`data-icon-was`,
- * as a line's old words are: WordsIn), so a check or a screen reader reads only what it shows now; both faded, it's let go,
- * and it's just its place again. `children`: what's there whatever it shows (Repeats' arrows, under its dot). Out of sight,
- * or with reduced motion, at once.
+ * Activity, "interrupted", or another. Changed, the new one's there at once and the old gone, nothing fading (the user's call,
+ * Dec 23: "the fadein and out effect of the status dot things is stupid it should immediately appear eg if i click mark as read,
+ * blue dot should immeidately appear"; a crossfade from Dec 22). `children`: what's there whatever it shows (Repeats' arrows,
+ * under its dot).
  */
-export function IconIn({ ref, shows, icon, children, ...props }: ComponentProps<"span"> & { shows: string; icon: ReactNode }) {
-  const fades = useShown() && !reducedMotion.matches;
-  const [state, setState] = useState<{ shows: string; was: string | null }>({ shows, was: null });
-  // Fading out, what it showed; or, if that was nothing, what still was (a dot gone a moment as the next comes).
-  if (state.shows !== shows) setState({ shows, was: fades ? state.shows || (state.was ?? "") : null });
-  else if (!fades && state.was !== null) setState({ shows, was: null });
-  const slot = useRef<HTMLSpanElement | null>(null);
-  // Its own, and the one it's given (a tooltip's, on a run's: Tip).
-  const refs = useCallback((el: HTMLSpanElement | null) => {
-    slot.current = el;
-    if (typeof ref === "function") ref(el);
-    else if (ref) ref.current = el;
-  }, [ref]);
-  useLayoutEffect(() => {
-    const el = slot.current;
-    if (!el || state.was === null) return;
-    const all = el.getAnimations({ subtree: true });
-    // The old one's own (the running dot's flow and glow) in step with every dot's from its first frame (syncIconAnimation).
-    for (const a of all) if (a instanceof CSSAnimation && a.effect instanceof KeyframeEffect && a.effect.pseudoElement === "::before") a.startTime = 0;
-    // Once the old's faded out and the new in (or either's cut short: the view gone, less motion asked for).
-    let mounted = true;
-    const fading = all.filter((a) => a instanceof CSSTransition && a.transitionProperty === "opacity").map((a) => a.finished);
-    void Promise.allSettled(fading).then(() => mounted && setState((s) => ({ ...s, was: null })));
-    return () => {
-      mounted = false;
-    };
-  }, [state]);
+export function IconIn({ shows, icon, children, ...props }: ComponentProps<"span"> & { shows: string; icon: ReactNode }) {
   return (
-    <span {...props} ref={refs} data-icon-was={state.was ?? undefined}>
+    <span {...props}>
       {children}
-      {/* Drawn anew as what it shows changes, so it fades in (@starting-style). */}
+      {/* Drawn anew as what it shows changes (a running dot's breathing joins every dot's from its first frame: ActivityDot). */}
       <Fragment key={shows}>{icon}</Fragment>
     </span>
   );
@@ -169,7 +139,7 @@ export function syncIconAnimation(icon: Element, name: string) {
   }
 }
 
-/** The at-work dot's animation (styles.css): its breathing, a 3s cycle. */
+/** The at-work dot's animation (styles.css): its breathing, a 2s cycle. One renamed or added there goes here too, or the dots drift apart. */
 const RUNNING = ["running-pulse"];
 
 // The ref aligns the first paint. animationstart covers CSS restarting on the same dot (e.g. reduced motion turned off).
@@ -178,13 +148,16 @@ function syncBeacon(dot: HTMLSpanElement | null) {
 }
 
 /**
- * A row's dot, Claude's size (8 across), only while there's something to see: its agents at work (a calm gray, breathing
- * slowly, every dot in step), asking you (orange; it wins over at work), or done since you last looked
- * (blue). Nothing once you've seen it: its place blank (the user's call, Dec 17, after a faint dot there: "no longer put a
- * dot if it should be blank").
+ * A row's or a tab's dot, Claude's size (8 across), only while there's something to see: its agents at work (a calm gray,
+ * breathing, every dot in step), asking you (orange; it wins over at work), or done since you last looked (blue). Nothing once
+ * you've seen it: a row's place blank, on the board and in the sidebar (the user's call, Dec 17, after a faint dot there: "no
+ * longer put a dot if it should be blank"); a tab's (`quiet`), the at-work dot's quiet twin, still and fainter than that one ever
+ * gets (styles.css .status-none), so a tab never changes width as a reply begins and ends (Andrew's call, Dec 22: "on tabs ... no
+ * blank status"; tabs had no status till then).
  */
-export function ActivityDot({ activity }: { activity: Activity | null }) {
-  return activity && (
+export function ActivityDot({ activity, quiet = false }: { activity: Activity | null; quiet?: boolean }) {
+  if (!activity) return quiet ? <span className="status-none" aria-hidden /> : null;
+  return (
     <span
       ref={activity === "running" ? syncBeacon : undefined}
       onAnimationStart={(e) => syncBeacon(e.currentTarget)}
@@ -199,3 +172,6 @@ export function ActivityDot({ activity }: { activity: Activity | null }) {
 export function InterruptedIcon() {
   return <TriangleAlert size={14} className="interrupted-icon" role="img" aria-label="Interrupted" />;
 }
+
+/** A chat's state's icon (sessionState.ts), on its row and its tab alike (`quiet`, a tab's: ActivityDot), and what it shows (IconIn's `shows`): with none, nothing (""). */
+export const markOf = (state: Activity | "interrupted" | null, quiet = false) => ({ shows: state ?? "", icon: state === "interrupted" ? <InterruptedIcon /> : <ActivityDot activity={state} quiet={quiet} /> });

@@ -421,6 +421,17 @@
   width: min(240px, 100%);
 }
 
+/* An empty browser tab's previews (docs/design.md, A preview): as wide as the longest needs, its chat's name cut short before its own. */
+.side-new-group.linked-previews {
+  width: calc-size(max-content, round(up, size, 2px));
+  min-width: min(240px, 100%);
+  max-width: min(360px, 100%);
+}
+
+.linked-previews .list-detail {
+  flex: 1;
+}
+
 .ci {
   flex: 1;
   min-height: 0;
@@ -526,9 +537,10 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   padding-left: 6px;
 }
 
+/* Its right end at the side panel button's over it: as far in as any bar's last thing. */
 .browser-address {
   flex: 1;
-  margin: 0 4px;
+  margin-left: 4px;
 }
 
 /*
@@ -542,8 +554,7 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
 
 /*
  * A chat tab's state (MainTabs: an agent asking you, its dot; interrupted, the triangle), before its words: its room its
- * icon and the 6 after it, gliding open and shut as one comes and goes (IconIn; docs/design.md, State icon), so its words
- * slide, never jump; what's past its edge as it shuts cut off.
+ * icon and the 6 after it, there at once as one comes and gone as it goes, as the icon is (IconIn; docs/design.md, State icon).
  */
 .tab-mark {
   display: grid;
@@ -551,21 +562,14 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   place-items: center start;
   width: 0;
   overflow: hidden;
-  transition: width var(--name-fade) ease-in-out;
 }
 
-.tab-mark:has(> .activity-dot) {
+.tab-mark:has(> :is(.activity-dot, .status-none)) {
   width: calc(var(--dot) + 6px);
 }
 
 .tab-mark:has(> .interrupted-icon) {
   width: calc(14px + 6px);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tab-mark {
-    transition: none;
-  }
 }
 
 .reviewer-icon[data-verdict="passed"] {

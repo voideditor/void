@@ -39,13 +39,14 @@
 }
 
 /* Over its box, on nothing, 6 above it, its start the box's (the user's call, Dec 22: "needs an answer should not be part of that
-   box but floating above it freely"). */
+   box but floating above it freely"); its words --text, not faded: they say what waits on you (the user's call, Dec 23: "organdot
+   then chat request row text looks faded it should looj like nromal text for this type of thing"). */
 .asks-head {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-bottom: 6px;
-  color: var(--muted);
+  color: var(--text);
   white-space: nowrap;
   user-select: none;
 }
@@ -75,9 +76,14 @@
 }
 
 .asks-about,
-.asks-title,
-.asks .question-option-text {
+.asks-title {
   cursor: auto;
+  user-select: text;
+}
+
+/* An option's words, selectable, are pointed at as the option is: the arrow, as a click picks it. Only what's typed in shows
+   the text cursor (Something else's row). */
+.asks .question-option-text {
   user-select: text;
 }
 
@@ -169,8 +175,12 @@
   margin-left: auto;
 }
 
-.asks .button:not(.primary) {
+/* What answers an ask, or a teammate's request (.chat-request-actions): the main one filled, the rest words alone in --muted, every
+   one alike, so the main one's the one that stands out (the user's call, Dec 23: "this skip button should be less prominent bro
+   consisntent"): Skip, Deny, Decline, Reject. */
+:is(.asks, .chat-request-actions) .button:not(.primary) {
   border-color: transparent;
+  color: var(--muted);
 }
 
 /*
@@ -249,6 +259,13 @@
 /* The whole row is Something else's words', its number and the room around it too: what's typed where an option's words are. */
 .question-option-other {
   cursor: text;
+}
+
+/* Its button at its right, a row's all it is (Asks' `inline`): at its last line, as tall as the row has room for. */
+.question-option-other > .asks-buttons {
+  align-self: flex-end;
+  margin-block: -2px;
+  cursor: default;
 }
 
 .question-option-other > :focus {
@@ -342,4 +359,10 @@
 /* A message in it (one to send): its line, and its words opened under it, in their box. */
 .asks .chat-message-details {
   margin-bottom: 0;
+}
+
+/* A proposed session's or merge's icon, where a plugin's logo is: --muted, as every icon beside words is. */
+.asks-proposal-icon {
+  flex: none;
+  color: var(--muted);
 }

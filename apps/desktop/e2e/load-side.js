@@ -34,8 +34,6 @@ function check(ok, what, got) {
 /** A tab drawn the first time (its data read, parsed, drawn), and shown again: at its median, and its slowest. */
 const FIRST = { median: 600, worst: 1200 };
 const AGAIN = { median: 250, worst: 500 };
-/** Changes shown again: 2000 files' boxes laid out again, the lines of those in view drawn. */
-const CHANGES_AGAIN = { median: 400, worst: 800 };
 /** A tab chosen or a task opened: its box there, what it shows read meanwhile. */
 const SHOWN = { median: 250, worst: 500 };
 /** The longest the main process's loop, or the page's main thread, may be held while a tab's shown, polling what it shows. */
@@ -122,8 +120,8 @@ else if (cmd === "pr" && (sub === "view" || sub === "diff")) {
   if (!found) fail("GraphQL: Could not resolve to a PullRequest with the number of " + args[2] + ".");
   else if (sub === "diff") process.stdout.write(found.diff);
   else process.stdout.write(JSON.stringify(flag("--json") === "url" ? { url: found.view.url } : found.view));
-} else if (cmd === "api" && /pulls\\/(\\d+)\\/comments/.test(args.join(" "))) {
-  const number = /pulls\\/(\\d+)\\/comments/.exec(args.join(" "))[1];
+} else if (cmd === "api" && args.includes("graphql")) {
+  const number = args.find((a) => a.startsWith("number=")).slice("number=".length);
   process.stdout.write(data.prs[number].lines.map((l) => JSON.stringify(l)).join("\\n"));
 } else fail("unknown command: " + args.join(" "));
 `,
@@ -229,8 +227,10 @@ for (let b = 0; b < 12; b++) {
   noted("processes started opening it", reading);
   // A git command or so a worktree for its status; a few for its changes, however many files are new (500: a command each, before).
   check(reading.count <= 40, `opening it: ${reading.count} processes started (at most 40)`, reading);
-  const listed = await page.locator(".side-body .changed-file").count();
-  check(listed >= 1500, `its changes listed: ${listed} files`, listed);
+  // All of them told, those near the view drawn (near.tsx): a few, however many there are.
+  const listed = parseInt(await page.locator('.side-body .review-bar button[aria-label="Files"] .pill-label').textContent(), 10);
+  const drawnFiles = await page.locator(".side-body .changed-file").count();
+  check(listed >= 1500 && drawnFiles > 0 && drawnFiles < 100, `its changes listed: ${listed} files, ${drawnFiles} of them drawn`, { listed, drawnFiles });
   await idle();
   // Polled every 5s: the diff read again (and the project's status), nothing having changed.
   await meanwhile("Changes shown", 11000, { spawnedAtMost: 60 });
@@ -322,7 +322,7 @@ for (let b = 0; b < 12; b++) {
       await idle();
     }
   }
-  for (const kind of kinds) if (again[kind].length) within(`the ${kind} tab shown again`, again[kind], kind === "changes" ? CHANGES_AGAIN : AGAIN);
+  for (const kind of kinds) if (again[kind].length) within(`the ${kind} tab shown again`, again[kind], AGAIN);
 
   const end = await memory();
   noted("memory at the end (MB): all, main heap, page heap", `${end.total}, ${end.mainHeap}, ${end.pageHeap}`);

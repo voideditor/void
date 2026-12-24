@@ -20,6 +20,9 @@ const OPENAI_LIKE = [
   { id: "vllm", name: "vLLM", baseURL: "http://127.0.0.1:8000/v1" },
 ];
 
+/** Whether a model runs on this computer, by its ID: a runtime's here, or one an agent runs on it (OpenCode's `opencode-cli/ollama/…`). Its replies need no internet. */
+export const isLocal = (model: string): boolean => model.split("/").some((part) => part === "ollama" || OPENAI_LIKE.some((runtime) => runtime.id === part));
+
 async function json<T>(url: string, schema: z.ZodType<T>, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { ...init, signal: AbortSignal.timeout(1500) });
   if (!response.ok) throw new Error(`${url} answered ${response.status}`);

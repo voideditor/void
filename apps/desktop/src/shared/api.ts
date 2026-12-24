@@ -15,7 +15,7 @@ import type { OutgoingMessage, PickedAttachment, ProjectDestination, SeenUpTo, P
 
 /**
  * The ID of the message the page is already showing, and whether the chat's branch was merged. `queue`, a steer's (Steer.queue):
- * "now" (Enter), sent 10 s after the newest of its queue, the reply interrupted for them; "later" (⌘↩), once the turn's ended.
+ * "now" (Enter), sent 10 s after the newest of its queue, into the reply going; "later" (⌘↩), once the turn's ended.
  */
 type SendOptions = { id?: string | undefined; pastMerge?: boolean; appendTo?: string | undefined; queue?: "now" | "later" | undefined };
 
@@ -75,7 +75,7 @@ export interface Api {
   startThread: (threadId: string) => Promise<AppState>;
   setThreadVisibility: (threadId: string, visibility: Visibility) => Promise<AppState>;
   setPriority: (threadId: string, priority: Priority | null) => Promise<AppState>;
-  /** The labels, all of them, as they now are: made, renamed, recolored or deleted (its sessions then under none). */
+  /** The labels, all of them, as they now are: made, renamed, given another look or deleted (its sessions then under none). */
   setLabels: (labels: Label[]) => Promise<AppState>;
   /** Puts these sessions under a label (null: none). */
   setThreadLabel: (threadIds: string[], labelId: string | null) => Promise<AppState>;

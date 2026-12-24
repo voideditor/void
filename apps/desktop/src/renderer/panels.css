@@ -542,8 +542,7 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
 
 /*
  * A chat tab's state (MainTabs: an agent asking you, its dot; interrupted, the triangle), before its words: its room its
- * icon and the 6 after it, gliding open and shut as one comes and goes (IconIn; docs/design.md, State icon), so its words
- * slide, never jump; what's past its edge as it shuts cut off.
+ * icon and the 6 after it, there at once as one comes and gone as it goes, as the icon is (IconIn; docs/design.md, State icon).
  */
 .tab-mark {
   display: grid;
@@ -551,7 +550,6 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   place-items: center start;
   width: 0;
   overflow: hidden;
-  transition: width var(--name-fade) ease-in-out;
 }
 
 .tab-mark:has(> :is(.activity-dot, .status-none)) {
@@ -560,12 +558,6 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
 
 .tab-mark:has(> .interrupted-icon) {
   width: calc(14px + 6px);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tab-mark {
-    transition: none;
-  }
 }
 
 .reviewer-icon[data-verdict="passed"] {

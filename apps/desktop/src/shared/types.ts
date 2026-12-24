@@ -12,6 +12,7 @@ import type { MergeProposal, QuestionRequest, SessionProposal } from "./question
 export { answersTaken, isActionQuestion, type MergeProposal, type Question, type QuestionRequest, type SessionProposal } from "./questions";
 import type { TurnEdits } from "./turnEdits";
 import type { ChatMessages, ThreadInfo } from "./threadInfo";
+import type { Worktree } from "./worktrees";
 
 /** The calls the page makes, the events it hears, the bridge between, and what a page holds and is sent (shared/api.ts). */
 export type { Api, Bridge, Events, Holding, PageCall, StateDelta } from "./api";
@@ -21,30 +22,10 @@ export type { ChatMessages, ThreadInfo } from "./threadInfo";
 export type { Review, ReviewRun } from "./reviewRuns";
 /** A chat's background agents and commands, and what one did (shared/work.ts). */
 export type { WorkItem, WorkLog } from "./work";
+/** A project's worktrees, and where each one's work starts (shared/worktrees.ts). */
+export type { Fork, Worktree } from "./worktrees";
 /** The account's teams, their members, and the one picked (shared/teams.ts). */
 export type { CloudState, MemoryScope, MessagePermission, OutgoingMessage, ProjectMemory, RemoteChat, RemoteTask, Team, TeamMember, TeammateMessages, TeammateRequest } from "./teams";
-
-export interface Worktree {
-  path: string;
-  /** Branch name, or the folder name for a detached HEAD. */
-  label: string;
-  /** null for a detached HEAD (or a worktree git no longer knows). */
-  branch: string | null;
-  /** The repository's own checkout, which the app doesn't show: it shows only the worktrees. */
-  isMain: boolean;
-  /**
-   * Made by the app off another of the project's worktrees (a tab's branch, an agent's: main's `layout.branches`): that one's
-   * path, what its work's compared with. Never whose session a chat working in it is: each chat says that (shared/sessions.ts).
-   */
-  from?: string;
-  /** Made by Void: in a folder it makes worktrees in. Only these can be archived; other apps' are theirs to put away. */
-  own?: boolean;
-  /**
-   * The branches it was on before this one, oldest first: a task written to again after its pull request merged goes on
-   * on a branch of its own off the default branch (main/taskLife.ts), its earlier pull requests those branches'.
-   */
-  past?: string[];
-}
 
 /** A worktree's merge state and pull requests (shared/pullRequests.ts). */
 export type { DiffSide, MergeState, PendingComment, PullRequestComment, PullRequestDetails, PullRequestState, PullRequestSummary, ReviewComment, WorktreeStatus } from "./pullRequests";
@@ -391,7 +372,7 @@ export interface ThreadHead extends CutOff {
   startedAt?: number;
   /** How soon it's wanted; unset, no priority. */
   priority?: Priority;
-  /** Its label (Label's id): its color's dot on its rows; unset, or a label since deleted, none. */
+  /** Its label (Label's id): its group's look (a tag or a status symbol) before its title on its rows; unset, or a label since deleted, none. */
   labelId?: string;
   /** A recurring task (its id): asked its words again every hour, day or week; on the board, in Recurring. */
   recurringId?: string;
@@ -602,6 +583,11 @@ export interface AppState extends LabelsState {
   replying: string[];
   /** Those of them whose reply's been stopped and hasn't ended yet: Stop's a spinner meanwhile. */
   stopping: string[];
+  /**
+   * Those of them whose agent takes the user's messages as it goes (its loop's next step, a tool's result, or at once): what's
+   * sent goes into it, never stopping it (main/queues.ts flushNow).
+   */
+  steering: string[];
   /** When each of those replies began (ms since the epoch), by chat. */
   replyingSince: Record<string, number>;
   /** Subagents working in the background (start_background_agent's run_in_background), by chat. */
@@ -797,11 +783,8 @@ export type RegistryServer = {
   listing?: string;
 } & PluginIcons & ({ add: "remote" } | { add: "package"; command: string });
 
-export interface RegistryPage {
-  servers: RegistryServer[];
-  /** Where the next page starts; null at the last. */
-  next: string | null;
-}
+/** `next`: where the next page starts; null at the last. */
+export interface RegistryPage { servers: RegistryServer[]; next: string | null }
 
 /** Whether a plugin's tool runs without asking ("allow"), or asks the user each time. */
 export type ToolPermission = "allow" | "ask";

@@ -185,6 +185,15 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
     return { after: Math.round(button.getBoundingClientRect().left - title.right), open: button.getAttribute("aria-expanded"), turned: getComputedStyle(button.querySelector("svg")).rotate };
   });
   check(arrowAt.after >= 0 && arrowAt.after <= 4 && arrowAt.open === "true" && arrowAt.turned === "90deg", "its arrow right after its words, pointing down, its files shown", arrowAt);
+  // Pointed at, a row's fill only where a click does the row's thing (the user's call, Dec 23: "pair the bg hover effect to the
+  // action that hapens with it"): its words', the head's fill; its arrow's, which only folds, none.
+  const headFill = () => block(0).locator(".turn-edits-head").evaluate((el) => getComputedStyle(el).backgroundColor);
+  await block(0).locator(".turn-edits-title").hover();
+  const onWords = await headFill();
+  await arrow.hover();
+  const onArrow = await headFill();
+  check(onWords !== "rgba(0, 0, 0, 0)" && onArrow === "rgba(0, 0, 0, 0)", "pointed at its words, its head's filled; at its arrow, not", { onWords, onArrow });
+  await page.mouse.move(0, 0);
   const changesShown = () => page.evaluate(() => !!document.querySelector('.side .review-bar button[aria-label="Changes shown"]'));
   const shownBefore = await changesShown();
   await arrow.click();

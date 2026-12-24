@@ -51,7 +51,7 @@ export interface ChatEntry {
   project: string;
   branch?: string;
   status?: TaskStatus;
-  /** The group the user put its task in, `Bugs (red)` (agent/groups.ts): only this computer's chats have one. */
+  /** The group the user put its task in, `Bugs (red tag)` (agent/groups.ts): only this computer's chats have one. */
   group?: string;
   pullRequest?: string;
   active: string;

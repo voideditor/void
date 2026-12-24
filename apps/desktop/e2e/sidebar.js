@@ -453,22 +453,22 @@ const savedThreads = () => savedChats(DATA);
   check(!fitted.scrolls && fitted.start === "0px" && fitted.end === "0px", "made tall enough to fit while scrolled to its end, it's sharp at both edges, its top no longer faded", fitted);
 
   // ---- a project's row has no state dot, its place before its name kept empty, whatever its chats' state: that's on its Kanban,
-  // each task under its state's group (waiting on the user, Needs you, its row saying why; a reply in progress, Working), with
-  // nothing at its row's left
+  // each task under its state's group (waiting on the user, Needs you, its row saying why; a reply in progress, Working), its dot
+  // at its row's right end (the user's call, Dec 23)
   /** Each sidebar row's dot's place: what's in it. */
   const dots = () => page.evaluate(() => [...document.querySelectorAll(".tree .row:not(.project-tasks .row)")].map((r) => r.querySelectorAll(".row-main > :not(.mark, .label)").length));
-  /** A task's state on the Kanban shown, by its name: its group, why it waits on you (if it does), and its row's first column. */
+  /** A task's state on the Kanban shown, by its name: its group, why it waits on you (if it does), and its row's last column. */
   const stateOf = (title) =>
-    taskRow(title).evaluate((r) => ({ group: r.closest(".kanban-group")?.dataset.group, status: r.dataset.status ?? null, why: r.querySelector(".task-why")?.textContent ?? null, first: r.firstElementChild?.className, dot: r.querySelector(".activity-dot")?.dataset.activity ?? null }));
+    taskRow(title).evaluate((r) => ({ group: r.closest(".kanban-group")?.dataset.group, status: r.dataset.status ?? null, why: r.querySelector(".task-why")?.textContent ?? null, last: r.lastElementChild?.className, dot: r.querySelector(".activity-dot")?.dataset.activity ?? null }));
   check(same(await dots(), [0, 0, 0, 0]), "no project's row has a state dot: its place, before its name, stays empty (blog's chat waits on you)", await dots());
   await openKanban("blog");
   const blogState = await stateOf("Blog chat");
   await openKanban("notes");
   const notesStates = { draft: await stateOf("Draft a post"), jot: await stateOf("Jot down ideas") };
-  const ready = { group: "sessions", status: "ready", why: null, first: "task-state", dot: null };
+  const ready = { group: "sessions", status: "ready", why: null, last: "task-state", dot: null };
   check(
-    same(blogState, { group: "sessions", status: "needs_you", why: null, first: "task-state", dot: "asking" }) && same(notesStates, { draft: ready, jot: ready }),
-    "their tasks say it on their Kanbans by the dot at their left, all in Sessions: blog's chat waits on you (orange; no words after its title); notes' are Ready (none: nothing new)",
+    same(blogState, { group: "sessions", status: "needs_you", why: null, last: "task-state", dot: "asking" }) && same(notesStates, { draft: ready, jot: ready }),
+    "their tasks say it on their Kanbans by the dot at their right end, all in Sessions: blog's chat waits on you (orange; no words after its title); notes' are Ready (none: nothing new)",
     { blogState, notesStates },
   );
   await openTask("Refactor the DB");
@@ -525,16 +525,16 @@ const savedThreads = () => savedChats(DATA);
   const titleField = page.getByRole("textbox", { name: "Session name", exact: true });
   const header = page.locator(".page-title .session-title");
   const planSaved = (title) => savedSoon(() => savedThreads().some((t) => t.id === ids["Plan the shop"] && t.title === title));
-  await header.click();
   check(
-    !(await titleField.count()) && (await header.evaluate((el) => getComputedStyle(el).webkitAppRegion === "no-drag" && getComputedStyle(el.parentElement).webkitAppRegion === "drag")),
-    "one click leaves the title alone; the surrounding bar, not the title, drags the window",
+    !(await titleField.count()) && (await header.evaluate((el) => getComputedStyle(el).webkitAppRegion === "no-drag" && getComputedStyle(el.parentElement).webkitAppRegion === "drag" && getComputedStyle(el).cursor === "text")),
+    "the title, under the text cursor, is the session's name till it's clicked; the surrounding bar, not the title, drags the window",
   );
-  await header.dblclick();
+  // One click edits it (the user's call, Dec 23: "sessnin name should be editable").
+  await header.click();
   await page.waitForFunction(() => document.activeElement.matches(".page-title input"), null, { timeout: 5000 });
   check(
     await titleField.evaluate((el) => el.value === "Plan the shop" && el.selectionStart === 0 && el.selectionEnd === el.value.length && getComputedStyle(el).webkitAppRegion === "no-drag"),
-    "double-clicking the title in an agent tab selects the whole session name for editing",
+    "clicking the title in an agent tab selects the whole session name for editing",
   );
   const longName = "Planning the shop from the landing page through checkout";
   await titleField.fill(longName);
@@ -648,7 +648,7 @@ const savedThreads = () => savedChats(DATA);
     { names: await projectNames(), ...emptied },
   );
 
-  // ---- on the board, a task's ⋯ over the time
+  // ---- on the board, a task's ⋯ at its right end, over its status (the user's call, Dec 23: "the ... should go in rightmost column")
   await openKanban("shop", { done: true });
   await longRow.waitFor();
   const rows = { project: shopRow, task: dbRow, long: longRow };
@@ -658,10 +658,10 @@ const savedThreads = () => savedChats(DATA);
   const centers = {};
   for (const [name, row] of Object.entries({ task: dbRow, long: longRow, login: loginRow })) {
     const more = await box(row.locator(".task-more > button svg"));
-    const time = await box(row.locator(".task-time"));
-    centers[name] = { more: Math.round(more.right), time: Math.round(time.right) };
+    const state = await box(row.locator(".task-state"));
+    centers[name] = { more: Math.round((more.left + more.right) / 2), state: Math.round((state.left + state.right) / 2) };
   }
-  check(new Set(Object.values(centers).map((c) => c.more)).size === 1 && Object.values(centers).every((c) => c.time === c.more), "each task's ⋯ icon lines up with the end of its time", centers);
+  check(new Set(Object.values(centers).map((c) => c.more)).size === 1 && Object.values(centers).every((c) => c.state === c.more), "each task's ⋯ icon in its status's middle, at its row's right end", centers);
   const projectRights = [];
   for (const name of ["shop", "blog", "notes"]) projectRights.push(Math.round((await box(projectRow(name).locator(".row-buttons > button").last())).right));
   const rowRight = Math.round((await box(shopRow)).right);
@@ -784,7 +784,8 @@ const savedThreads = () => savedChats(DATA);
     // The box's hint draws ↩ to run.
     enter: [...document.querySelectorAll(".lucide-corner-down-left")].filter((icon) => !icon.closest(".composer-hint-keys")).length,
   }));
-  check(sendIcon.send?.includes("lucide-circle-arrow-up") && sendIcon.enter === 0, "Send is a circled up arrow, with no enter icons anywhere but its hint's keys", sendIcon);
+  // An arrow alone, no ring round it (the user's call, Dec 23: "the send button should just be a arrow no ... RING AROUND IT").
+  check(/\blucide-arrow-up\b/.test(sendIcon.send ?? "") && sendIcon.enter === 0, "Send is an up arrow alone, with no enter icons anywhere but its hint's keys", sendIcon);
   await shot("preview-kanban-worktree.png", { x: 0, y: 0, width: 1200, height: 780 });
   // ⌃Tab on a board (no tabs): nothing. In the task, a box having been on its worktree, its tabs still go around, never out to
   // the board's box: ⌃⇧Tab from its first, its last; ⌃Tab from its last, its first.
@@ -995,8 +996,8 @@ const savedThreads = () => savedChats(DATA);
   await page.locator(".side-new-option", { hasText: "Changes" }).click();
   await page.locator(".side .empty-state").waitFor({ timeout: 10000 }).catch(() => {});
   check(
-    (await page.locator(".side .empty-state p").textContent().catch(() => null)) === "No uncommitted changes" && (await page.locator(".side .changed-file").count()) === 0,
-    "with nothing changed since its latest commit, the Changes tab says so, with no empty file in it",
+    (await page.locator(".side .empty-state p").textContent().catch(() => null)) === "No changes" && (await page.locator(".side .changed-file").count()) === 0,
+    "with nothing changed since it was made that main hasn't (its commit's there), the Changes tab says so, with no empty file in it",
   );
   await shortcut("B", "meta", "alt");
   await page.locator(".side").waitFor({ state: "detached" });

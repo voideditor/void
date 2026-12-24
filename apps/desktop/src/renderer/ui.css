@@ -989,14 +989,16 @@ svg.group-icon {
  * Its title: a row of its own, as tall as a look's (24), 4 under them, so its words are as far from the symbols as a row of
  * looks is from the next (the user's call, Dec 23: "theres too much space between last row and tagname"); never outlined, typed
  * in or not (Dec 23: "the box initially (when unfocused etc) shouldnt have an outline/border just the hover effect", "never show
- * a focus outline thing around it actually"), its border kept, unseen, so its words stay where the looks start. Pointed at,
- * --hover behind its words (Dec 23: "on hover the name of the tag shoud have bg effect"), as anything you'd click is; None's
- * (readonly), nothing to type in: the arrow over it, nothing to pick out, no hover.
+ * a focus outline thing around it actually"), its border kept, unseen; its words at its right, ending where the last tag's
+ * icon does (the user's call, Dec 23: "can we try putting the text on right instead of lef"). Pointed at, --hover behind its
+ * words (Dec 23: "on hover the name of the tag shoud have bg effect"), as anything you'd click is; None's (readonly), nothing to
+ * type in: the arrow over it, nothing to pick out, no hover.
  */
 .group-picker > .input {
   height: var(--control-sm);
   border-color: transparent;
   outline: none;
+  text-align: right;
 }
 
 .group-picker > .input:hover:not(:focus, [readonly]) {

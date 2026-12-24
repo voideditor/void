@@ -789,7 +789,8 @@ in, no tag to name, Dec 23: "for notag it shouldnt ket me select/type in a title
 but just not let u select it"), as tall as a look (24), 4 under them, so its words are as far from the symbols as one row of
 looks is from the next (Dec 23: "theres too much space between last row and tagname"), never outlined, typed in or not (Dec 23:
 "the box initially (when unfocused etc) shouldnt have an outline/border just the hover effect", "never show a focus outline
-thing around it actually"), `--hover` behind it while it's pointed at and not typed in
+thing around it actually"), its words at its right, ending where the last tag's icon does (Dec 23: "can we try putting the
+text on right instead of lef"), `--hover` behind it while it's pointed at and not typed in
 (Dec 23: "on hover the name of the tag shoud have bg effect"). A look clicked is picked at once (its group made, its first
 time, titled with its look's own name, its color's or its status's: "Red", "Backlog"), the picker open, its title in the field
 there to change (the user's call, Dec 23: "the default names of the tags should appear in title ... dont start it

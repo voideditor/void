@@ -373,12 +373,13 @@ test("Stop shows the chat as it leaves it from the frame it's pressed, however s
   assert.deepEqual(errors, []);
 });
 
-test("Stop as a chat's first reply starts, its agent throwing as it's stopped: reset to its message, never a failure", async (t) => {
+test("Stop as a chat's first reply starts, its agent throwing as it's stopped: reset to its message, never a failure, a report that waited for it kept", async (t) => {
   const { app, page, errors } = await folderless(t);
+  const report = '[agent report] Background command "pnpm test" finished (exit code 0)';
   // Slow to start, and stopped meanwhile it throws, as a real agent's runtime does ("This operation was aborted").
   const live = await app.evaluateHandle(({ app }) => {
     const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
-    const control = { asked: Promise.withResolvers() };
+    const control = { asked: Promise.withResolvers(), report: (id, text) => load("./agent/reports").report(id, "tests", Date.now(), text) };
     load("./cli-agents/codex").codex.run = async (_, turn) => {
       if (turn.ephemeral) return turn.emit({ type: "text", delta: "Review checkout totals" });
       control.asked.resolve();
@@ -391,6 +392,8 @@ test("Stop as a chat's first reply starts, its agent throwing as it's stopped: r
   await initial.fill(question);
   await initial.press("Enter");
   await live.evaluate((c) => c.asked.promise);
+  const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
+  await live.evaluate((c, args) => c.report(...args), [id, report]);
   // Within 5 s of its send, Stop resets to it (the user's call, Dec 23): its words back in the box, no Undo reset.
   await page.locator('.thread-composer .send[aria-label="Stop"]').click();
   await page.waitForFunction((words) => document.querySelector(".thread-composer textarea")?.value === words, question);
@@ -399,6 +402,7 @@ test("Stop as a chat's first reply starts, its agent throwing as it's stopped: r
   assert.equal(await page.locator(".messages:not([hidden]) .user-message").count(), 0);
   assert.equal(await page.locator(".messages:not([hidden]) .reset-undo").count(), 0, "no Undo reset");
   assert.equal(await page.locator(".error-popup").count(), 0, "a Stop's never shown as a failure");
+  assert.deepEqual((await page.evaluate((id) => window.api.readChat(id), id)).messages.map((m) => m.text), [report], "sent as the reply ended, it's left for the next turn");
   assert.deepEqual(errors, []);
 });
 

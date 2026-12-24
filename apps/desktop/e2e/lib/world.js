@@ -252,7 +252,8 @@ async function launch(world, { width = 1280, height = 800, registryUrl = null, e
   await app.evaluate(({ ipcMain, shell, dialog, clipboard }, stubs) => {
     for (const method of stubs) {
       ipcMain.removeHandler(method);
-      ipcMain.handle(method, async () => null);
+      // A check for updates stays out, as a real one does a while: answered at once, its Checking… shows for a frame or none.
+      ipcMain.handle(method, () => (method === "checkForUpdate" ? new Promise(() => {}) : null));
     }
     shell.openExternal = async () => {};
     shell.openPath = async () => "";

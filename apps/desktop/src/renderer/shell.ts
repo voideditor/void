@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import { flushSync } from "react-dom";
-import { isSideChat, type AgentThread, type AiSettings, type AppState, type Bot, type NewProjectKind, type Project, type ThreadInfo, type Worktree } from "../shared/types";
+import { isSideChat, type AgentThread, type AiSettings, type AppState, type NewProjectKind, type Project, type ThreadInfo, type Worktree } from "../shared/types";
 import { api } from "./api";
 import { ME } from "./BoardSections";
+import type { BotTab } from "./botActions";
 import { agentKey, NEW_TAB } from "./ChatTabs";
 import { useChoose, useConfirm } from "./ConfirmDialog";
 import { useConnectGitHub } from "./ConnectGitHub";
 import type { Scope } from "./Kanban";
 import { draftKey } from "./composerDrafts";
 import { agentBeingMade, startMaking } from "./making";
-import { returnToBoard } from "./moved";
+import { returnToBoard, whenDrawn } from "./moved";
 import { askBox } from "./NewChat";
 import { sidebarProjects } from "./openProjects";
 import { useRemoteNavigation } from "./remoteReads";
@@ -20,6 +21,7 @@ import { useReadFirst, type Nav } from "./readFirst";
 import { closedSide, closeSide, noPanes, openChat, sideChatsOf, tabsOf, withChats, withFirstTab, withoutBoard, withoutFolder, withPanes, type Panes } from "./sideTabs";
 import { boardTarget, chatsIn, isPlace, projectTarget, type Target } from "./target";
 import { report } from "./ui/ErrorPopups";
+import { lightTab } from "./ui/light";
 import { userInChat, userWent } from "./userAt";
 
 /** The board's task destination. What's typed and attached in its box is its draft, by that place (composerDrafts.ts). */
@@ -45,18 +47,6 @@ export type View =
   | { kind: "all"; pick?: Target };
 
 export const boxAt = (target: Target): View => ({ kind: "new", target });
-
-/** A bot's page's tabs: its sessions (a PR reviewer's reviews); what it does, and what triggers it. */
-export type BotTab = "sessions" | "setup";
-
-/** Each bot's page's tab as it was last on: opened again (its card), it's on that one (docs/design.md, As it was left). */
-const botTabs = new Map<string, BotTab>();
-
-/** A bot's page, on `tab`: at first, its sessions; after, the tab it was last on. */
-export function botPage(bot: Bot, tab: BotTab = botTabs.get(bot.id) ?? "sessions"): View {
-  botTabs.set(bot.id, tab);
-  return { kind: "bot", projectId: bot.projectId, botId: bot.id, tab };
-}
 
 /** A page that lists sessions, a person's or a bot's: one opened from it goes back to it. */
 const listsSessions = (view: View): boolean => view.kind === "person" || view.kind === "bot";
@@ -389,6 +379,17 @@ function sideColumn(s: ShellState) {
   /** A column as the user changes it, not an agent: in the one shown, they're in the half they change from then on (userAt.ts). */
   const byUser = (change: (panes: Panes) => Panes, key = s.sideKey) => (key === s.sideKey ? (panes: Panes) => userWent(panes, change(panes)) : change);
   const openBeside = (change: (panes: Panes) => Panes, key = s.sideKey) => updatePanes(byUser(change, key), key, true);
+  /**
+   * What a link clicked opens beside a chat, in front (docs/design.md, Link). Its tab there already is lit, as what a link into
+   * Settings goes to is (Lit), so the click shows where it went even if that was in front; one it's just made isn't.
+   */
+  const openLinked = (change: (panes: Panes) => Panes, key = s.sideKey) => {
+    const was = (s.sides[key] ?? closedSide).panes;
+    const next = change(was);
+    const tab = (next.at === "low" ? next.low : next)?.shown;
+    openBeside(change, key);
+    if (tab && tabsOf(was).some((t) => t.key === tab)) whenDrawn(`.side-tab[data-key="${CSS.escape(tab)}"]`, lightTab);
+  };
   const hideSide = () => {
     userInChat();
     updatePanes((p) => p, s.sideKey, false);
@@ -407,7 +408,7 @@ function sideColumn(s: ShellState) {
       const was = all[s.sideKey] ?? closedSide;
       return was.size === size ? all : { ...all, [s.sideKey]: { ...was, size } };
     });
-  return { updatePanes, byUser, openBeside, hideSide, toggleSide, closeSideTab, sizeSide };
+  return { updatePanes, byUser, openBeside, openLinked, hideSide, toggleSide, closeSideTab, sizeSide };
 }
 
 function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sideColumn>) {

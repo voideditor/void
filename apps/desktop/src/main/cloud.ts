@@ -7,6 +7,7 @@ import type { CloudState, RemoteTask, Team } from "../shared/types";
 import { cloudClient, currentAccount, ok, onAccountChange, registerDevice, type Cloud, type TaskRow } from "./account";
 import { followInbox, registerInbox } from "./chatInbox";
 import { installId } from "./analytics";
+import { boardFound, boardKnownWhen } from "./boardKnown";
 import { forgetSent, gitHubProjects, isSent, sendShared, sentRanks, why, type Deps, type Session } from "./cloudSync";
 import { followBoard, readBoard, type Shared } from "./remoteBoard";
 import { keptFile, readKept, type Kept } from "./cloudKept";
@@ -49,10 +50,6 @@ const teamsWork = (work: () => Promise<void>, version = accountVersion) => seria
 
 let kept: Kept | null = null;
 let keeping: ReturnType<typeof setTimeout> | undefined;
-
-/** Before the window reads its first state. Without a saved board, ofTeam would hide every team chat until the team is known. */
-let opening = Promise.resolve();
-export const firstBoard = () => opening;
 
 const savedTeam = () => path.join(store.dir, "team.json");
 const keptPath = () => keptFile(store.dir);
@@ -152,8 +149,10 @@ function forgetBoard() {
 }
 
 /** Stop using the old account synchronously. A switch or login already queued may be
- * waiting for a slow response, and the old account may no longer be reachable. */
-function accountChanged() {
+ * waiting for a slow response, and the old account may no longer be reachable. The same account
+ * in again (as the app starts, offline too) is no change: its board stays, reached as it was. */
+function accountChanged(account?: string | null) {
+  if (account && account === (session?.me.id ?? kept?.account)) return;
   const version = ++accountVersion;
   session = null;
   forgetSent(true);
@@ -181,8 +180,8 @@ async function startAgain(version = accountVersion): Promise<void> {
     (opened) => ({ opened }),
     (err: unknown) => {
       if (version !== accountVersion) return null;
-      const delay = rateDelay(err);
-      retryOpening = setTimeout(() => void restart(), delay ?? 30_000);
+      // Nothing kept to show meanwhile, the window's loading till it's reached: again soon.
+      retryOpening = setTimeout(() => void restart(), rateDelay(err) ?? (kept ? 30_000 : 3000));
       console.error("couldn't read the account's teams:", why(err));
       return null;
     },
@@ -194,6 +193,7 @@ async function startAgain(version = accountVersion): Promise<void> {
     await stampTeam(session.current, version);
     await watching(updateWatch);
   } else if (reached) forgetBoard();
+  boardFound();
   followInbox(session);
   // A retry on focus with no previous or new session leaves the local board unchanged.
   if (previous || session) changed();
@@ -201,11 +201,11 @@ async function startAgain(version = accountVersion): Promise<void> {
 
 /**
  * Chats with no team (made before each took the team it was made in, or signed out): the team shown now's, so each board
- * shows a team's tasks alone.
+ * shows a team's tasks alone. One that can't be (deleted meanwhile) never holds the board up.
  */
 async function stampTeam(team: string, version: number): Promise<void> {
   const teamless = (await store.threads()).filter((t) => !t.teamId);
-  for (const t of teamless) if (version === accountVersion) await store.update(t.id, (thread) => void (thread.teamId ??= team));
+  for (const t of teamless) if (version === accountVersion) await store.update(t.id, (thread) => void (thread.teamId ??= team)).catch((err: unknown) => console.error("couldn't put a chat in its team:", why(err)));
   if (teamless.length > 0) emit("state:changed");
 }
 
@@ -413,9 +413,9 @@ export function registerCloud(deps: Deps) {
   keepTeamProjects(kept?.teamProjects ?? []);
   for (const row of kept?.others ?? []) if (row.org_id === kept?.current) board.others.set(row.id, row);
   onAccountChange(accountChanged);
-  const started = restart().catch((err: unknown) => console.error("couldn't open the team's board:", why(err)));
-  // A saved board is ready now. Otherwise wait only for the first attempt, bounded as in the window's readFirst, not retries.
-  if (!kept) opening = Promise.race([started, new Promise<void>((resolve) => setTimeout(resolve, 4000))]);
+  // Signed out, it isn't: the window has getting started, not a board, till someone's in. The checks have no cloud to wait for.
+  boardKnownWhen(() => !!session || !!kept || !cloudClient());
+  void restart().catch((err: unknown) => console.error("couldn't open the team's board:", why(err)));
   setInterval(() => void sendShared(session, deps), EVERY);
   app.on("browser-window-focus", () => void refreshTeams("focus").catch((err: unknown) => console.error("couldn't read the account's teams:", why(err))));
   return {

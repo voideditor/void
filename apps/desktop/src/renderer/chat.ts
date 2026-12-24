@@ -140,9 +140,15 @@ export async function replyToSaved(threadId: string): Promise<void> {
   // Another send may have replaced this prompt (or Edit withdrawn it) while the previous stream closed.
   const latest = held.get(threadId);
   if (latest && !latest.messages.some((m) => m.id === to.id)) return sweep(threadId);
-  const chat = asSaved(saved);
+  const chat = asSaved(newest(saved));
   if (chat) void chat.regenerate({ metadata: "chat:reply" });
   else sweep(threadId);
+}
+
+/** `saved`, its messages as the page has them by now, its last there: a reset can have taken some out since it was read (main/edits.ts). */
+function newest(saved: Thread): Thread {
+  const messages = held.get(saved.id)?.messages;
+  return messages?.some((m) => m.id === saved.messages.at(-1)?.id) ? { ...saved, messages } : saved;
 }
 
 /** Once the page's state has the message `id` in the chat `threadId`; or 2s on, so one that never comes holds nothing up. */
@@ -175,7 +181,7 @@ export async function showSaved(threadId: string): Promise<void> {
   // an interrupted reply stopped for), which the chat reads as taken back, showing the state's older log, without the reply.
   const last = saved?.messages.at(-1);
   if (last) await inState(threadId, last.id);
-  if (saved) asSaved(saved);
+  if (saved) asSaved(newest(saved));
 }
 
 /** Asks again for the reply that failed: to the user's message; or, cut off partway, going on from what of it was saved. */

@@ -117,8 +117,8 @@ interface QueuesProps {
 /**
  * The user's queues, one stack, and under it one pair of icons for all of it, none on a message of its own (the user's call,
  * Dec 23: "just have 1 pair of buttons that appears after all the queued messages saying Edit or Send", "icons with tooltips
- * instead of the words", "apply to all of the stacked messages, no individuality options for sending"). Always shown ("not
- * just on hover").
+ * instead of the words", "apply to all of the stacked messages, no individuality options for sending"; Dec 24: "change Send
+ * tooltip to say Send now"). Always shown ("not just on hover").
  */
 function Queues({ now, later, onEdit, onSend, onFirstPoint }: QueuesProps) {
   const first = now[0]?.id;
@@ -135,7 +135,7 @@ function Queues({ now, later, onEdit, onSend, onFirstPoint }: QueuesProps) {
       {later.length > 0 && <Queue queue="later" steers={later} />}
       <div className="steer-queue-actions">
         <QueueButton label="Edit" onClick={onEdit}><Pencil size={14} /></QueueButton>
-        <QueueButton label="Send" onClick={onSend}><ArrowUp size={14} /></QueueButton>
+        <QueueButton label="Send now" onClick={onSend}><ArrowUp size={14} /></QueueButton>
       </div>
     </div>
   );

@@ -6,6 +6,7 @@ import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdat
 import type { ChatHit } from "./chatSearch";
 import type { ComposerDraft } from "./composerDrafts";
 import type { Found } from "./find";
+import type { PageFreeze } from "./freezes";
 import type { WorkState } from "./kanban";
 import type { Label } from "./labels";
 import type { BillingTeam, MessageDirection, MessageReceipt, TeamLimit } from "./teams";
@@ -360,6 +361,8 @@ export interface Api {
   /** Sharing's off: the app sends no usage data at all. */
   getPrivacyMode: () => Promise<boolean>;
   setPrivacyMode: (on: boolean) => Promise<boolean>;
+  /** The page was held long enough to feel: noted on this computer (main/freezes.ts). */
+  noteFreeze: (freeze: PageFreeze) => Promise<void>;
   trackPane: (pane: Pane) => Promise<void>;
   trackComposerExpanded: () => Promise<void>;
   trackComposerStatus: (from: WorkState, to: WorkState) => Promise<void>;
@@ -404,6 +407,8 @@ export interface Events {
   "dictation:update": [id: string, update: DictationUpdate];
   /** The state changed (a reply started or ended, say): fetch it again. */
   "state:changed": [];
+  /** Signed out of Void, by the user or the server: getting started shows in place of the app. */
+  "account:signed-out": [];
   /** null once the reply's ended and been saved. */
   "ai:chunk": [threadId: string, chunk: UIMessageChunk | null];
   /** A chat's agent changed files in a worktree. */

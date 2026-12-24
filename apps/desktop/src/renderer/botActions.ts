@@ -4,7 +4,7 @@ import type { Bot } from "../shared/types";
 import { api } from "./api";
 import { startBotSession } from "./boxTasks";
 import { updateState } from "./queries";
-import { botPage, type BotTab, type Shell } from "./shell";
+import type { Shell, View } from "./shell";
 import { report, showError } from "./ui/ErrorPopups";
 
 /** `name`, or with the next number free, one none of `taken` is. */
@@ -12,6 +12,18 @@ function freeName(name: string, taken: ReadonlySet<string>): string {
   let free = name;
   for (let n = 2; taken.has(free); n++) free = `${name} ${n}`;
   return free;
+}
+
+/** A bot's page's tabs: its sessions (a PR reviewer's reviews); what it does, and what triggers it. */
+export type BotTab = "sessions" | "setup";
+
+/** Each bot's page's tab as it was last on: opened again (its card), it's on that one (docs/design.md, As it was left). */
+const botTabs = new Map<string, BotTab>();
+
+/** A bot's page, on `tab`: at first, its sessions; after, the tab it was last on. */
+export function botPage(bot: Bot, tab: BotTab = botTabs.get(bot.id) ?? "sessions"): View {
+  botTabs.set(bot.id, tab);
+  return { kind: "bot", projectId: bot.projectId, botId: bot.id, tab };
 }
 
 /** What the board's cards do, and its bots' and PR reviewers' pages (docs/design.md, A bot). */

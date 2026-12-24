@@ -451,6 +451,8 @@ const litIn = (page, selector) =>
   check(!!(await until(async () => (await page.locator(".composer textarea:visible").inputValue()) === "Stop me")) && (await page.locator(".messages:not([hidden]) .reset-undo").count()) === 0,
     "stop (Esc), the turn's one message: reset to it, its words back in the box, no Undo reset");
   await page.fill(".composer textarea", "");
+  // The page shows the reset before the app's made it. The box waits for that; what's sent past the box, as here, must too.
+  await until(() => !threads()[0].messages.some((m) => m.text === "Stop me"));
   // A turn of two messages (sent together): Stop stops it, the partial reply kept, saved as far as it got.
   await page.evaluate(async () => {
     const [chat] = (await window.api.getState()).threads;

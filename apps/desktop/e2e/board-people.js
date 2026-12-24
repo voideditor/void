@@ -1,5 +1,7 @@
 // The board's sections (docs/design.md, The board): PR Reviewers, then a card for each person, yours first, then teammates A–Z,
 // each with their five latest sessions and See all, which opens the rest; then Bots, then what's pinned.
+// The board first drawn with its team, as the app opens and as it's signed in to again: never every project here and no
+// sessions meanwhile, the window loading till the team's read (the user's call, Dec 23: "it shows as blank and with 2 void projects").
 const { _electron: electron } = require("playwright-core");
 const assert = require("node:assert/strict");
 const { randomUUID: uuid } = require("node:crypto");
@@ -107,8 +109,34 @@ async function exercise(page, release) {
   console.log("ok   the sidebar stays personal; View on board shows an older session on your card");
 }
 
+/** Signed out in Settings, then in again, the team read held till `release`: the loader till then, then the team's board. */
+async function signInAgain(page, release) {
+  // Each frame drawn: the app without its team, which has every project here and no sessions.
+  await page.evaluate(() => {
+    window.teamless = 0;
+    (function look() {
+      if (document.querySelector(".sidebar") && !document.querySelector(".team-switcher")) window.teamless++;
+      requestAnimationFrame(look);
+    })();
+  });
+  await page.locator(".sidebar .row-main", { hasText: /^Settings$/ }).click();
+  await page.locator('.page.settings [data-section="account"]').getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Sign out" }).click();
+  const welcome = page.locator(".welcome");
+  await welcome.getByRole("button", { name: "Log in", exact: true }).click();
+  await welcome.getByPlaceholder("Email").fill("sam@example.org");
+  await welcome.getByPlaceholder("Password").fill("a-good-password");
+  await welcome.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.locator(".loading").waitFor();
+  assert.equal(await page.locator(".sidebar").count(), 0, "loading, not the app, till the team is read");
+  release();
+  await page.locator('.kanban .task-row[data-title="Local"]').waitFor();
+  assert.deepEqual([await page.locator(".team-switcher .label").textContent(), await page.evaluate(() => window.teamless)], ["Studio", 0]);
+  console.log("ok   signed out and in again: the loader till the team's read, then its board; never the app without its team");
+}
+
 (async () => {
-  const board = Promise.withResolvers();
+  let board = Promise.withResolvers();
   const cloud = await fakeCloud(seed, { beforeRead: (url) => url.pathname.endsWith("/tasks") && board.promise });
   let app;
   try {
@@ -135,7 +163,10 @@ async function exercise(page, release) {
       env: { ...process.env, HOME: data, VOID_DATA_DIR: data, VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key", VOID_PROVIDER_ENV: JSON.stringify({ ANTHROPIC_API_KEY: "sk-ant-e2e-fake-key" }) },
     });
     const page = await app.firstWindow();
-    await exercise(page, board.resolve).catch(async (error) => { console.error(await page.locator("body").innerText()); throw error; });
+    const said = async (error) => { console.error(await page.locator("body").innerText()); throw error; };
+    await exercise(page, board.resolve).catch(said);
+    board = Promise.withResolvers();
+    await signInAgain(page, board.resolve).catch(said);
   } finally {
     board.resolve();
     await app?.close();

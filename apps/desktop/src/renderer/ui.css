@@ -1556,6 +1556,11 @@
   animation-name: linked-in;
 }
 
+/* A tab beside the chat lit (a link's, there already): inside it too, as its bar would clip one outside, and in its corners. */
+.side-tab[data-linked] {
+  animation-name: linked-in;
+}
+
 @keyframes linked {
   from,
   83.33% {
@@ -1888,6 +1893,11 @@
   max-height: min(420px, var(--radix-dropdown-menu-content-available-height, var(--radix-context-menu-content-available-height, 100vh)));
   overflow-x: hidden;
   overflow-y: auto;
+}
+
+/* One of a great many entries (RightClickMenu's LONG), only those near its view drawn: as wide as a menu gets, whichever they are. */
+.menu.long-menu {
+  width: 360px;
 }
 
 /* A pill's list, or a menu lined up with the right edge of what opens it, as wide as it is rounded up to a whole pixel, so
@@ -2713,7 +2723,8 @@ body[style*="pointer-events: none"]::before {
 
 /*
  * Loading (main.tsx's Boot): while the app reads what it first shows, if that takes a moment, the window, empty, and the
- * Braille cube in its middle, in --muted, fading in; then, the app drawn under it, all of it fading out to that.
+ * Braille cube in its middle, in --muted, fading in; then, the app drawn under it, all of it fading out to that. All of it
+ * moves the window, as nothing else there does: it stays as long as reading takes.
  */
 .loading {
   position: fixed;
@@ -2723,6 +2734,7 @@ body[style*="pointer-events: none"]::before {
   background: var(--bg);
   color: var(--muted);
   transition: opacity 0.2s ease-in;
+  -webkit-app-region: drag;
 }
 
 .loading-main {
@@ -2734,11 +2746,23 @@ body[style*="pointer-events: none"]::before {
 .loading.going {
   opacity: 0;
   pointer-events: none;
+  -webkit-app-region: no-drag;
 }
 
 .loading-mark {
+  position: relative;
   display: flex;
   animation: loading-in 0.3s ease-out both;
+}
+
+/* Under the cube, which stays in the middle, once it's taken 8s: only the network takes that long (main/boardKnown.ts). */
+.loading-words {
+  position: absolute;
+  top: calc(100% + 16px);
+  left: 50%;
+  translate: -50%;
+  white-space: nowrap;
+  animation: loading-in 0.3s ease-out 8s both;
 }
 
 @keyframes loading-in {
@@ -2757,6 +2781,11 @@ body[style*="pointer-events: none"]::before {
   place-items: center;
   color: var(--faint);
   animation: loading-in 0.3s ease-out 0.4s both;
+}
+
+/* In place of what was shown while it took that moment. */
+.page-loading[data-late] {
+  animation-delay: 0s;
 }
 
 /*
@@ -2795,6 +2824,11 @@ body[style*="pointer-events: none"]::before {
   .page-loading {
     transition: none;
     animation: none;
+  }
+
+  /* No fade, but still only once it's taken a while. */
+  .loading-words {
+    animation-duration: 0s;
   }
 }
 

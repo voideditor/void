@@ -4,7 +4,8 @@ import { isLocal } from "./providers/local";
 /**
  * Whether there's internet, found out by the app itself, the same way whatever a chat's agent or provider (the user's call, Dec
  * 24: "were you planning on making cursor, codex, api keys etc work too?"). Each says a lost connection in its own words and
- * codes, and some don't say it at all (Cursor's "Internal error").
+ * codes, and some don't say it at all. With none, tried Dec 24: Cursor fails at once, "Internal error"; an API key's model after
+ * 3 tries, 6 s; Claude Code after 10, 3 minutes; Codex never does, waiting for the network and going on by itself.
  */
 
 /** Sites the app uses anyway, its updates' and its models': either answering, whatever it says, there's internet. The checks' (--mock-ai), a stand-in's, or none. */

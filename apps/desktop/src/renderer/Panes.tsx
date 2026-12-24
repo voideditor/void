@@ -82,7 +82,7 @@ export function SidePanel({ panes, toggles, chats, ...props }: SidePanelProps) {
 function SideHalf({ place, panes, chats, toggles, ...props }: Omit<SidePanelProps, "toggles"> & { place: Place; toggles?: ReactNode }) {
   const half = place === "low" && panes.low ? panes.low : panes;
   const tab = half.side.find((t) => t.key === half.shown);
-  // ⌘F here: its tab's own find (docs/design.md, Find); a browser tab's in its page, its bar in its toolbar.
+  // ⌘F here: its tab's own find (docs/design.md, Find); a browser tab's in its page, its bar under its toolbar.
   const find = useFind(`side:${props.at.column}\n${tab?.key ?? ""}`, tab?.kind === "browser" ? tab.id : undefined);
   return (
     <>
@@ -159,7 +159,7 @@ export function KeptTabViews({ kept: { kept, boxes, shown, tabOf }, at }: { kept
 
 /**
  * A browser tab's page: hidden while a tab's dragged, or it'd take the pointer from the drag (it's drawn over the app). Its
- * find's bar (`find`) in its toolbar.
+ * find's bar (`find`) under its toolbar.
  */
 function SideBrowser({ id, find }: { id: string; find: ReactNode }) {
   const dragging = useDragging();

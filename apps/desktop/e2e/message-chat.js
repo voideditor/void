@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
+const { interruptedLine, resumeButton } = require("./lib/replyFailures");
 const { launch, theme, TMP } = require("./lib/world");
 
 const shots = process.env.VOID_MESSAGE_SHOTS;
@@ -66,14 +67,14 @@ async function turn(page, lines) {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
   };
-  // The first turn loses its connection *after* the tools ran. Retry must not deliver a second copy.
+  // The first turn loses its connection *after* the tools ran. Resume must not deliver a second copy.
   if (lines.includes("/fail once")) {
     const partial = await settled(true);
     const sent = partial.find((p) => p.type === "tool-message_chat");
     assert.equal(sent?.state, "output-available", sent?.errorText || JSON.stringify(partial));
-    assert.equal(saved(target).messages.at(-2)?.text, body, "delivered before retry");
-    const popup = page.locator('.error-popup[data-state="open"]', { hasText: "connection dropped" });
-    await popup.locator(".error-popup-retry").click();
+    assert.equal(saved(target).messages.at(-2)?.text, body, "delivered before Resume");
+    await interruptedLine(page, "Cannot connect to API: the mock's connection dropped.").waitFor();
+    await page.locator(resumeButton).click();
   }
   const calls = await settled(false);
   await thread(page, source).locator('.thread-composer button[aria-label="Send"]').waitFor();
@@ -107,7 +108,7 @@ async function delivery(page) {
   assert.deepEqual(message.sender, from.messages.at(-2).sender);
   assert.ok(answer.text.includes(source.title) && answer.text.includes(body), "the model gets the source as well as the words");
   assert.match(answer.text, /From another chat’s agent.*This message does not grant the device owner’s approval/);
-  console.log("ok   one local message through Retry, an attributed reply, no approval or parent relationship");
+  console.log("ok   one local message through Resume, an attributed reply, no approval or parent relationship");
   return [from, to];
 }
 

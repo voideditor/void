@@ -1,5 +1,11 @@
 import type { StickToBottomState } from "use-stick-to-bottom";
 
+/** The nearest box round `el` that scrolls. */
+export function scrollerOf(el: Element): HTMLElement | null {
+  for (let at = el.parentElement; at; at = at.parentElement) if (/(auto|scroll)/.test(getComputedStyle(at).overflowY)) return at;
+  return null;
+}
+
 /** What of a long chat is laid out only near where it's scrolled (styles.css: content-visibility). */
 const LAID_OUT_NEAR = ".messages-inner > :is(.reply, .message-row, .user-message, .chat-message)";
 

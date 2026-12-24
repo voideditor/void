@@ -188,7 +188,7 @@ export function Composer(composer: ComposerProps) {
         {head && <label className="composer-head" onKeyDown={onEnter}>{head}</label>}
         <FileCards className="composer-files" files={files} onRemove={onRemoveFile} />
         {/* The picker would take the focus, which ends dictation. */}
-        <AttachMenu box={box} disabled={busy || voice.active} onAttach={onAttach} onError={onError} />
+        <AttachMenu box={box} disabled={busy || voice.active} takesFiles={!!onAttach} />
         {voice.meter}
         <textarea
           ref={input}

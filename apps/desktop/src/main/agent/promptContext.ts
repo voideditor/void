@@ -1,3 +1,4 @@
+import { isSessionRoot } from "../../shared/sessions";
 import type { Thread } from "../../shared/types";
 import { leadOf } from "../lead";
 import { botsOf } from "../reviewAsks";
@@ -8,19 +9,20 @@ import type { Capabilities, PromptContext } from "./context";
 import { groupOf } from "./groups";
 import { memoryPrompt } from "./memories";
 import { skillsPrompt } from "./skills";
-import { taskProject, teamPrompt } from "./team";
+import { projectNamed, taskProject, teamPrompt } from "./team";
 
 /** Project context for the shared prompt, plus capabilities for this reply's tools. */
 export async function promptContext(store: Store, thread: Thread, { model }: { model: string }): Promise<PromptContext & Capabilities> {
   const review = thread.reviewRun ? await reviewRuns.access(thread) : null;
   if (review) {
     const [instructions, skills] = await Promise.all([instructionsIn(review.cwd), skillsPrompt(thread, store)]);
-    return { cwd: review.cwd, worktreeLabel: thread.worktreeLabel, instructions, lead: null, branch: false, background: null, review, team: null, skills };
+    return { cwd: review.cwd, worktreeLabel: thread.worktreeLabel, instructions, main: false, lead: null, branch: false, background: null, review, team: null, skills };
   }
   const cwd = thread.worktreePath;
   const leading = leadOf(store, thread, model);
-  const [team, memories, instructions, lead, skills, bots, group] = await Promise.all([
+  const [team, project, memories, instructions, lead, skills, bots, group] = await Promise.all([
     taskProject(thread, store).then(teamPrompt),
+    projectNamed(thread, store),
     memoryPrompt(thread, store),
     cwd ? instructionsIn(cwd) : null,
     leading,
@@ -30,5 +32,5 @@ export async function promptContext(store: Store, thread: Thread, { model }: { m
     groupOf(store, thread).catch(() => null),
   ]);
   const background = thread.role === "background" ? { readOnly: !!thread.readOnly } : null;
-  return { cwd, worktreeLabel: thread.worktreeLabel, instructions, review: null, team, memories, skills, bots, group, lead, branch: thread.role === "agent", background };
+  return { cwd, worktreeLabel: thread.worktreeLabel, project, instructions, review: null, team, memories, skills, bots, group, main: isSessionRoot(thread), lead, branch: thread.role === "agent", background };
 }

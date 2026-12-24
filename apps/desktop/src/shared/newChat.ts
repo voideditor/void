@@ -18,13 +18,22 @@ export function putBackOf(message: Message, steers: Steer[] = []): { text: strin
 }
 
 /** A chat's requests a message the user sends puts away, skipped (main/requests.ts questionsAtSend): the agent was waiting on them. */
-export const PUT_AWAY_BY_A_MESSAGE: ReadonlySet<UserRequest["kind"]> = new Set(["questions", "message", "plugin"]);
+export const PUT_AWAY_BY_A_MESSAGE: ReadonlySet<UserRequest["kind"]> = new Set(["questions", "message", "plugin", "session", "merge"]);
 
 export const joinedText = (first: string, next: string) => [first, next].filter(Boolean).join("\n");
 
 /** Each message waits as a steer of its own, never joined to the one before it (the user's call, Dec 23: "messages should be indepedent and not concatenated"). */
 export function queueSteer(queue: Steer[], next: Steer): Steer[] {
   return [...queue, next];
+}
+
+/**
+ * The user's own queued messages (`ids`) being sent, all at once (Steer.sending): as the window shows them from the frame it's
+ * asked, and as they're saved. In the order they're shown waiting, the send-now queue's before the later one's.
+ */
+export function sendingAtOnce(steers: Steer[], ids: ReadonlySet<string>): Steer[] {
+  const asShown = [...steers.filter((s) => s.queue !== "later"), ...steers.filter((s) => s.queue === "later")];
+  return asShown.map((s) => (ids.has(s.id) && localInput(s) ? { ...s, queue: "now", sending: true } : s));
 }
 
 /** A prompt is still replaceable during Thinking, but never once the model has spoken, called a tool or taken more input. */
@@ -44,12 +53,26 @@ export function extendPrompt(first: Message, next: Steer): Message {
 
 /** What goes with an archived or deleted chat: agents linked to its task, its child agents (including
  * background agents) and theirs, and their side chats. The window hides the same chats that main removes. */
-export function chatFamily(threads: ThreadHead[], threadId: string): string[] {
+export function chatFamily(threads: readonly ThreadHead[], threadId: string): string[] {
   const ids = new Set([threadId, ...threads.filter((t) => t.taskId === threadId).map((t) => t.id)]);
   // Iteration also reaches children added along the way, including agents called from a side chat.
   for (const id of ids) for (const t of threads) if (t.parentId === id || t.sideOf === id) ids.add(t.id);
   return [...ids];
 }
+
+/**
+ * A new tab's name till its first message names it (main/threads.ts saveAgent, as the page draws it at once: renderer/making.ts;
+ * the user's call, Dec 22: tabs "all get the name of their session", never Agent 1), as a session has its first line till
+ * the model names it.
+ */
+export const NEW_TAB = "New session";
+
+/**
+ * A session's tabs' order after its own, the main process's and the page's alike (`tabOrder`): where the user dragged each
+ * (its place, 0 on), one that joined from elsewhere when it joined, any other when it was made; those level, by age.
+ */
+export const byTabOrder = (a: Pick<ThreadHead, "createdAt" | "tabOrder">, b: Pick<ThreadHead, "createdAt" | "tabOrder">): number =>
+  (a.tabOrder ?? a.createdAt) - (b.tabOrder ?? b.createdAt) || a.createdAt - b.createdAt;
 
 /** A file's name without its folder or extension: "notes" for "docs/notes.md". */
 function fileStem(filename: string): string {

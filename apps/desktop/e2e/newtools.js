@@ -212,13 +212,13 @@ const server = http.createServer((req, res) => {
   /** The title of the task whose page shows (its first chat's). */
   const taskShown = () => page.evaluate(() => document.querySelector(".page-title .bar-title")?.textContent ?? null);
   /** The shown task's tab over its chat: its own chat's (Main agent), or an agent's. */
-  const shownTab = () => page.locator(".main-header .main-tab-item.selected .label").innerText({ timeout: 2000 }).catch(() => null);
+  const shownTab = () => page.locator(`.main-header .main-tab-item.selected`).getAttribute("data-place", { timeout: 2000 }).catch(() => null);
   const open = async (label, title) => {
     const tab = AGENTS[title] ?? "Main agent";
     await projectRow.locator(".row-main").click();
     await page.locator(`.kanban .task-row[data-title="${NAMES[label]}"]`).click();
     await page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t, NAMES[label]);
-    if (tab !== "Main agent") await page.locator(".main-header .main-tab", { hasText: tab }).click();
+    if (tab !== "Main agent") await page.locator(`.main-header .main-tab-item[data-place="${tab}"] .main-tab`).click();
     await until(async () => (await shownTab()) === tab);
   };
   const replying = (t) => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), t.id);

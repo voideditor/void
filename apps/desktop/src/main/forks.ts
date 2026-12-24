@@ -14,15 +14,16 @@ import { serialized } from "./layout";
 export const branchAt = (dir: string): Promise<string | null> => git(dir, "symbolic-ref", "--quiet", "--short", "HEAD").then((out) => out.trim() || null, () => null);
 
 /**
- * A worktree just made, off `from`: where its work starts, at its HEAD; `files`, an agent's, its files as they are too (a
- * commit on its HEAD if some aren't committed, kept by a ref of its own, refs/void/forks/<commit>, so git keeps it). Null if
- * git can't say: its counts are then from where its branch left the one it was made off, as git tells it.
+ * A worktree just made, off `branch`: where its work starts, at its HEAD; `files`, one made off another worktree (copied
+ * with its uncommitted changes), its files as they are too (a commit on its HEAD if some aren't committed, kept by a ref of
+ * its own, refs/void/forks/<commit>, so git keeps it). Null if git can't say: its counts are then from where its branch left
+ * the one it was made off, as git tells it.
  */
-export async function forkOf(worktree: string, from: string | null, files = false): Promise<Fork | null> {
+export async function forkOf(worktree: string, branch: string | null, files = false): Promise<Fork | null> {
   try {
     const at = (await git(worktree, "rev-parse", "--verify", "HEAD^{commit}")).trim();
     const copy = files ? await filesAt(worktree, at) : null;
-    return { from, at, ...(copy && { files: copy }) };
+    return { branch, at, ...(copy && { files: copy }) };
   } catch {
     return null;
   }

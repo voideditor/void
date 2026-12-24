@@ -52,7 +52,7 @@ export function BotPage({ shell, view, crumb }: { shell: Shell; view: Extract<Vi
   const picked = open === null ? undefined : runs.find(({ run }) => run.id === open);
   // Its task's page (⌘← comes back here), with this beside its chat, in its column.
   const besideTask = (threadId: string, change: (panes: Panes) => Panes) => {
-    shell.openFrom({ kind: "thread", threadId });
+    shell.setView({ kind: "thread", threadId });
     shell.openBeside(change, threadId);
   };
   return (
@@ -257,13 +257,13 @@ function BotTabs({ tab, onPick }: { tab: BotTab; onPick: (tab: BotTab) => void }
 }
 
 /**
- * A bot's runs, newest first, each with its task: its own chat (its first with no role: its Main agent), looked for once
- * a task, and its title; with none, its worktree's name.
+ * A bot's runs, newest first, each with its task: the session's own chat working in its worktree (its Main agent: no role, no
+ * link to another's), looked for once a task, and its title; with none, its worktree's name.
  */
 function runsOf(reviewRuns: ReviewRun[], threads: ThreadInfo[], botId: string) {
   const chats = new Map<string, ThreadInfo | undefined>();
   const chatOf = (task: string) => {
-    if (!chats.has(task)) chats.set(task, chatsIn(threads, task).find((t) => !t.role));
+    if (!chats.has(task)) chats.set(task, chatsIn(threads, task).find((t) => !t.role && !t.taskId));
     return chats.get(task);
   };
   return reviewRuns

@@ -108,7 +108,7 @@ const saved = (t) => JSON.parse(threadFile(t));
   /** A task's row on the project's Kanban, by its first chat's title; clicked, it opens that chat. */
   const taskRow = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
   /** The shown task's tab over its chat: its own chat's (Main agent), or an agent's (Agent 1…). */
-  const shownTab = () => page.locator(".main-header .main-tab-item.selected .label").innerText({ timeout: 2000 }).catch(() => null);
+  const shownTab = () => page.locator(`.main-header .main-tab-item.selected`).getAttribute("data-place", { timeout: 2000 }).catch(() => null);
   // Its other chats, its agents, have no rows: they're its tabs (Fix the tests, Plan the API's agent).
   const AGENTS = { "Fix the tests": ["Plan the API", "Agent 1"] };
   const open = async (title) => {
@@ -116,7 +116,7 @@ const saved = (t) => JSON.parse(threadFile(t));
     await projectRow.locator(".row-main").click();
     await taskRow(task).click();
     await page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t, task);
-    if (tab !== "Main agent") await page.locator(".main-header .main-tab", { hasText: tab }).click();
+    if (tab !== "Main agent") await page.locator(`.main-header .main-tab-item[data-place="${tab}"] .main-tab`).click();
     await until(async () => (await shownTab()) === tab);
   };
   const send = async (text) => {
@@ -608,9 +608,14 @@ const saved = (t) => JSON.parse(threadFile(t));
   const closeAsked = await page.locator(".alert").waitFor({ timeout: 5000 }).then(() => true, () => false);
   await page.keyboard.press("Escape");
   await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
-  // Back (no button: ⌘← with nothing focused).
-  await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
-  await page.keyboard.press("Meta+ArrowLeft");
+  // Back (⌘← with nothing focused), twice: its session's own tab, opened before it, then its board.
+  const goBack = async () => {
+    await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+    await page.keyboard.press("Meta+ArrowLeft");
+  };
+  await goBack();
+  await until(async () => (await shownTab()) === "Main agent");
+  await goBack();
   const kanbanBack = await page.waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "demo", null, { timeout: 5000 }).then(() => true, () => false);
   await sleep(300);
   const back = await taskRow("Plan the API").evaluate((el) => el.querySelector(".task-title > .task-why")?.textContent ?? null).catch(() => null);

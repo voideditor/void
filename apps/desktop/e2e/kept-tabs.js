@@ -2,13 +2,15 @@
 // tab on Files changed (a file folded, a comment half written, scrolled down): its Conversation and back, another tab and
 // back, the board and back, another task and back, the column hidden and shown: each time as it was, drawn whole from the
 // frame it shows (lib/frames.js); left on Conversation, it's on Conversation again. Changes scrolled and a file folded, the
-// same. Files: a folder open, a file scrolled, another opened, then the first's tab again; an edit undone after another
-// file's tab and back (its editor kept). The Background tab: Past unfolded, a run's page opened and Back, another tab and
-// back. Both halves of a split column, with a slow CI read finishing behind another tab. A bot's page:
-// Runs with a run's Transcript open, Instructions and back, the board and back (its row again): on
-// Runs, the Transcript open.
+// same, dragged to the column's bottom half too; at its top, at its top still as a file over its first changes. Files: a
+// folder open, a file scrolled, another opened, then the first's tab again; an edit undone after another file's tab and back
+// (its editor kept). The Background tab: Past unfolded, a run's page opened and Back, another tab and back. Both halves of a
+// split column, with a slow CI read finishing behind another tab. A bot's page: Runs with a run's Transcript open,
+// Instructions and back, the board and back (its row again): on Runs, the Transcript open. A long chat left partway up, more
+// chats shown since than are kept: at the same message.
 // Driven through the built app, hidden, --mock-ai, on lib/world.js's world (a stand-in gh).
 // Usage: node e2e/kept-tabs.js
+const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { seed, launch } = require("./lib/world");
@@ -26,6 +28,11 @@ const world = seed("kept-tabs");
 // Its pull request's files long enough to scroll: three, forty lines of each changed.
 const changed = (name) => `diff --git a/${name} b/${name}\n--- a/${name}\n+++ b/${name}\n@@ -1,40 +1,40 @@\n${Array.from({ length: 40 }, (_, i) => `-export const was${i} = ${i};\n+export const now${i} = ${i};`).join("\n")}\n`;
 fs.writeFileSync(path.join(world.WORK, "pr.diff"), ["src/cart.ts", "src/checkout.ts", "src/tax.ts"].map(changed).join(""));
+// A long chat, its replies a line to a screen tall.
+const said = (i) => Array.from({ length: [1, 9, 24][i % 3] }, (_, k) => `Line ${k} of reply ${i}, with some words in it to read.`).join("\n\n");
+const talk = randomUUID();
+const messages = Array.from({ length: 60 }, (_, i) => ({ id: randomUUID(), role: i % 2 ? "assistant" : "user", text: i % 2 ? said((i - 1) / 2) : `Question ${i / 2}?`, createdAt: 1000 + i }));
+fs.writeFileSync(path.join(world.DATA, "threads", `${talk}.json`), JSON.stringify({ id: talk, projectId: "p-shop", worktreePath: null, worktreeLabel: "", title: "Long talk", createdAt: 1000, updatedAt: 2000, readAt: Date.now(), messages }));
 
 async function run(page, app) {
   const shop = page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') });
@@ -60,6 +67,12 @@ async function run(page, app) {
   await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.locator(".side-body .side-new-option", { hasText: "Changes" }).click();
   await page.locator(".side-body .review .changes .changed-file").first().waitFor();
+  // At its top as a file over the first changes: at its top still, that file in view.
+  fs.writeFileSync(path.join(world.CHECKOUT, "README.md"), "# Shop, open\n");
+  await page.locator('.side-body .changes [data-path="README.md"]').waitFor({ timeout: 15000 });
+  check((await page.locator(".side-body .changes").evaluate((el) => el.scrollTop)) === 0, "Changes at its top, a file over the first changed: at its top still");
+  // Far down, it's drawn as it's scrolled to (near.tsx).
+  await page.locator('.side-body .changes [data-path="src/receipt.ts"]').evaluate((el) => el.scrollIntoView());
   await page.locator(".side-body .changed-file-toggle", { hasText: "receipt.ts" }).click();
   await page.locator(".side-body .changes").evaluate((el) => (el.scrollTop = 240));
   const changesPlace = () =>
@@ -74,7 +87,9 @@ async function run(page, app) {
   await newTab("PR");
   await page.locator(".pr-list-item", { hasText: "#12" }).click();
   await page.locator(".pr-files .changed-file").first().waitFor();
+  await page.locator('.pr-files [data-path="src/tax.ts"]').evaluate((el) => el.scrollIntoView());
   await page.locator(".pr-files .changed-file-toggle", { hasText: "tax.ts" }).click();
+  await page.locator(".pr-tab-content[data-state=active]").evaluate((el) => (el.scrollTop = 0));
   await page.locator(".pr-files tr.diff-line", { hasText: "now2 = 2" }).locator("td.diff-gutter").nth(1).click();
   await page.fill(".pr-comment-editor textarea", "Half a thought");
   await page.locator(".pr-tab-content[data-state=active]").evaluate((el) => (el.scrollTop = 900));
@@ -230,6 +245,24 @@ async function run(page, app) {
   check(switchAway.ok && switchAway.changed && switchAway.settled && same(shown, ["files", "pr"]), "a late CI answer never takes over either half", { shown, frames: describe(switchAway) });
   await back("CI when chosen again", sideTab("CI"), halves, ["files", "ci"]);
 
+  // ⌘W closes the tab where the user is (The side column), in whichever half: one below opened by its link in the chat; one
+  // dragged there.
+  const lowTabs = () => page.locator('.side-tabs[data-place="low"] .side-tab .label').allInnerTexts();
+  const closeTab = async (label) => {
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", "close-tab", false));
+    await sideTab(label).waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+    return { low: await lowTabs(), halves: await halves() };
+  };
+  await page.locator(".conversation .thread-composer textarea").click();
+  await page.evaluate((url) => window.dispatchEvent(new CustomEvent("void:open-link", { detail: { url, outside: false } })), "https://github.com/acme/shop/pull/12");
+  await page.locator('.side-tabs[data-place="low"] .side-tab.selected', { hasText: "PR 12" }).waitFor();
+  const linked = await closeTab("PR 12");
+  check(same(linked, { low: ["Background", "CI"], halves: ["files", "ci"] }), "a tab in the bottom half opened from the chat: ⌘W closes it, not the top half's", linked);
+  await below("Changes");
+  check((await changesPlace())?.top === changesWas.top, "Changes dragged to the bottom half: scrolled as it was", await changesPlace());
+  const moved = await closeTab("Changes");
+  check(same(moved, { low: ["Background", "CI"], halves: ["files", "ci"] }), "a tab dragged to the bottom half: ⌘W closes it, not the top half's", moved);
+
   // ---- a bot's page: Runs, a run's Transcript open; Instructions and back; the board and back
   await showBoard();
   await page.locator('.kanban .bot-row[data-bot="Code quality"]').click();
@@ -251,6 +284,28 @@ async function run(page, app) {
   await back("its Instructions, then Runs again", botTab("Runs"), botPlace, botWas);
   await showBoard();
   await back("the board, then its row again", page.locator('.kanban .bot-row[data-bot="Code quality"]'), botPlace, botWas);
+
+  // ---- a chat left partway up, then more chats shown than are kept (KeptChats.tsx): drawn anew, at the message it was left at
+  await openTask("Long talk");
+  const chat = page.locator(".chat-place .messages:not([hidden])");
+  const chatPlace = () =>
+    chat.evaluate((el) => {
+      const { top } = el.getBoundingClientRect();
+      const first = [...el.querySelectorAll(".messages-inner > [data-message]")].find((m) => m.getBoundingClientRect().bottom > top);
+      return { kept: el.matches("[data-was]"), message: first.dataset.message, down: Math.round(first.getBoundingClientRect().top - top) };
+    });
+  const under = await chat.evaluate(async (el) => {
+    el.scrollTop = 1200;
+    // What's near there is laid out as it comes near.
+    for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+    return el.scrollHeight - el.clientHeight - el.scrollTop;
+  });
+  const chatWas = await chatPlace();
+  check(under > 1000, "a long chat partway up", { under, ...chatWas });
+  await chat.evaluate((el) => (el.dataset.was = ""));
+  for (const title of ["Fix totals", "Add a receipt page", "Write the docs", "Set up the repo", "Add the checkout flow"]) await openTask(title);
+  await showBoard();
+  await back("more chats shown since than are kept, then it again", page.locator('.kanban .task-row[data-title="Long talk"]'), chatPlace, chatWas);
 }
 
 (async () => {

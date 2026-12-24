@@ -126,7 +126,6 @@ export async function checkpointed(thread: Thread): Promise<string | null> {
 
 /** A chat's checkpoints' refs, in the repository `place` is in (an error, if it's in none, or gone). */
 const refsOf = async (place: string, chat: string) => (await git(place, ["for-each-ref", "--format=%(refname)", `${PREFIX}${chat}/`])).split("\n").filter(Boolean);
-const commitOf = (ref: string) => ref.slice(ref.lastIndexOf("/") + 1);
 
 /** Refs changed in one go (update-ref --stdin): each line a command, "delete <ref>" or "update <ref> <commit>". */
 function updateRefs(place: string, lines: string[]): Promise<void> {
@@ -148,17 +147,4 @@ export async function forget(chat: string, places: (string | null | undefined)[]
     const refs = place ? await refsOf(place, chat).catch(() => null) : null;
     if (place && refs) return updateRefs(place, refs.map((ref) => `delete ${ref}`)).catch(() => {});
   }
-}
-
-/**
- * A task's own chat taking on an agent's conversation (threads.ts replaceManager): its own checkpoints gone, as its messages
- * are, and the agent's its own, with the messages that name them, before the agent's chat is deleted; none taken on, its own
- * gone alone.
- */
-export async function handOver(manager: Thread, agent: Thread | null): Promise<void> {
-  const place = manager.worktreePath;
-  if (!place) return;
-  await forget(manager.id, [place]);
-  const refs = agent ? await refsOf(place, agent.id).catch(() => []) : [];
-  await updateRefs(place, refs.flatMap((ref) => [`update ${PREFIX}${manager.id}/${commitOf(ref)} ${commitOf(ref)}`, `delete ${ref}`])).catch(() => {});
 }

@@ -1,7 +1,8 @@
 // A task's swarm (docs/design.md, A task): its Main agent's tab, and + for an agent, a plain chat on a branch of its own
 // off the task's (a worktree of its own), its tab there at once, no page swapped in meanwhile and nothing frozen,
-// nothing over its input box and its × taking its branch away; no reviewer agents (start_reviewer is no tool of the Main agent's), nothing on an
-// agent's tab makes it one. Saved unstarted tasks can have agents linked to their chat. Deleting the task deletes
+// nothing over its input box and its × putting it away, its branch kept; no reviewer agents (start_reviewer is no tool of the Main agent's), nothing on an
+// agent's tab makes it one. Saved unstarted tasks can have agents linked to their chat, as a plain folder's tasks' agents
+// are (a tab each, no row of their own; at work, their tab and their task's row say so). Deleting the task deletes
 // its agents. Run gives the task its own worktree and each agent a separate branch. The sidebar's Projects: every
 // project's tasks on one board. A board's name typed in place: no box, picked out to type over. No project: a project as
 // any other, its own repository, a task sent there in a worktree, with +.
@@ -14,6 +15,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
+const { dragTo } = require("./lib/drag");
 const MODES = ["cow", "git"];
 const mode = process.argv[2] ?? process.env.WORKTREE_MODE ?? "cow";
 if (mode === "--parts") {
@@ -26,6 +28,7 @@ const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
 const REPO = path.join(WORK, "demo");
 const OTHER = path.join(WORK, "site");
+const NOTES = path.join(WORK, "notes"); // a plain folder, no repository's
 const HOME = path.join(WORK, "home");
 const TASK = path.join(HOME, ".void", "worktrees", "demo", "checkout");
 
@@ -38,7 +41,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 fs.rmSync(WORK, { recursive: true, force: true });
-for (const dir of [DATA, path.join(DATA, "threads"), REPO, OTHER, BIN, HOME]) fs.mkdirSync(dir, { recursive: true });
+for (const dir of [DATA, path.join(DATA, "threads"), REPO, OTHER, NOTES, BIN, HOME]) fs.mkdirSync(dir, { recursive: true });
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
 const env = { ...process.env, HOME, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
 for (const repo of [REPO, OTHER]) {
@@ -53,7 +56,7 @@ execFileSync("git", ["worktree", "add", "-qb", "checkout", TASK], { cwd: REPO, e
 const README = "# Demo\n\nThe checkout page, under way.\n";
 fs.writeFileSync(path.join(TASK, "README.md"), README);
 fs.writeFileSync(path.join(TASK, "checkout.md"), "Not committed yet.\n");
-fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }, { id: "p-site", name: "site", path: OTHER }]));
+fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }, { id: "p-site", name: "site", path: OTHER }, { id: "p-notes", name: "notes", path: NOTES }]));
 if (mode === "git") fs.writeFileSync(path.join(DATA, "worktree-mode.json"), JSON.stringify({ mode }));
 const at = Date.now() - 3_600_000;
 const chat = (n, title, extra) => ({
@@ -74,7 +77,9 @@ const RECEIPT = chat(1, "Show a receipt on the checkout page", { unassigned: tru
 const POLICY = chat(2, "Write the privacy policy", { unassigned: true });
 const SITE = chat(4, "Redo the landing", { projectId: "p-site", unassigned: true });
 const NOTE = chat(5, "Draft the release note", { unassigned: true });
-for (const t of [MANAGER, RECEIPT, POLICY, SITE, NOTE]) fs.writeFileSync(path.join(DATA, "threads", `${t.id}.json`), JSON.stringify(t));
+// A session in a folder that isn't a repository's.
+const WRITE = chat(6, "Write the notes", { projectId: "p-notes", worktreePath: NOTES, worktreeLabel: "notes", messages: [{ id: "m-6", role: "user", text: "Write the notes", createdAt: at }, { id: "r-6", role: "assistant", text: "Written.", createdAt: at }] });
+for (const t of [MANAGER, RECEIPT, POLICY, SITE, NOTE, WRITE]) fs.writeFileSync(path.join(DATA, "threads", `${t.id}.json`), JSON.stringify(t));
 /** The chats saved, each read as it is: one deleted (or being written) between its listing and its reading isn't. */
 const saved = () =>
   fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json")).flatMap((f) => {
@@ -85,7 +90,7 @@ const saved = () =>
     }
   });
 const byId = (id) => saved().find((t) => t.id === id);
-/** The task each branch is (`layout.branches`: a branch's worktree, its task's), and a worktree's last commit. */
+/** What each branch the app made was made off (`layout.branches`: a branch's worktree, that one's), and a worktree's last commit. */
 const branches = () => {
   const file = path.join(DATA, "sidebar.json");
   return (fs.existsSync(file) && JSON.parse(fs.readFileSync(file, "utf8")).branches) || {};
@@ -105,7 +110,7 @@ dir=\${0%/*}
 if [ -f "$dir/hold" ]; then
   case " $* " in
     *" worktree add "*) gate=add ;;
-    *" branch -D agent-"*) gate=drop ;;
+    *" branch -D new-session-"*) gate=drop ;;
   esac
   if [ -n "$gate" ]; then
     echo "$*" >> "$dir/$gate"
@@ -137,8 +142,8 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
     return got;
   };
   const row = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
-  const tabs = () => page.locator(".main-header .main-tab .label").allInnerTexts();
-  const shownTab = () => page.locator(".main-header .main-tab-item.selected .label").innerText().catch(() => null);
+  const tabs = () => page.locator(`.main-header .main-tab-item`).evaluateAll((els) => els.map((el) => el.dataset.place));
+  const shownTab = () => page.locator(`.main-header .main-tab-item.selected`).getAttribute("data-place").catch(() => null);
   // What the page did meanwhile: a loading page shown, and work that held the page up (50ms or more at a time).
   await page.evaluate(() => {
     window.__seen = { loading: 0, long: [] };
@@ -182,8 +187,8 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   check(made.loading === 0 && made.long.every((ms) => ms < 200), "nothing swapped in meanwhile (no loading page), nothing held the page up", made);
   const agent = await until(() => saved().find((t) => t.role === "agent"), 15000);
   check(
-    !!agent?.worktreePath && agent.worktreePath !== TASK && fs.existsSync(agent.worktreePath) && branches()[agent.worktreePath] === TASK && head(agent.worktreePath) === head(TASK) && /^agent-1-/.test(agent.worktreeLabel),
-    "its worktree its own: a branch of the task's, off its last commit, named after it (agent-1-…)",
+    !!agent?.worktreePath && agent.worktreePath !== TASK && fs.existsSync(agent.worktreePath) && branches()[agent.worktreePath] === TASK && head(agent.worktreePath) === head(TASK) && /^new-session-/.test(agent.worktreeLabel),
+    "its worktree its own: a branch of the task's, off its last commit, named after it (New session till its first message names it: new-session-…)",
     agent && { worktreePath: agent.worktreePath, worktreeLabel: agent.worktreeLabel, task: branches()[agent.worktreePath] },
   );
   const read = (file) => agent && fs.existsSync(path.join(agent.worktreePath, file)) && fs.readFileSync(path.join(agent.worktreePath, file), "utf8");
@@ -200,38 +205,41 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   const floatSeen = await page.evaluate(() => (window.__floatWatch.disconnect(), window.__floatSeen));
   check(!!agentStatus && floatSeen.commits > 0 && floatSeen.floating === 0, "nothing over its input box throughout, till its branch's status is read", { read: !!agentStatus, ...floatSeen });
   await sleep(500);
-  const tabCounts = await page.locator(".main-header .main-tab-item", { hasText: "Agent 1" }).locator(".main-tab-lines").count();
+  const tabCounts = await page.locator('.main-header .main-tab-item[data-place="Agent 1"]').locator(".main-tab-lines").count();
   check(
-    fork?.from === "checkout" && fork.at === head(TASK) && !!fork.files && same(agentStatus?.total, { added: 0, removed: 0 }) && tabCounts === 0,
+    fork?.branch === "checkout" && fork.at === head(TASK) && !!fork.files && same(agentStatus?.total, { added: 0, removed: 0 }) && tabCounts === 0,
     "a new agent's work starts where it was made: off the task's branch, at its commit, with its files as copied; no lines on its tab",
     { fork, total: agentStatus?.total, tabCounts },
   );
   await page.locator(".messages:not([hidden])").waitFor();
   check(agent?.messages.length === 0, "an agent added with + starts with an empty conversation");
 
-  // ---- its ×, asked first: gone at once, nothing held up
-  await page.locator('.main-header button[aria-label="Close Agent 1"]').click();
+  // ---- its ×, asked first: archived, gone at once, nothing held up
+  await page.locator('.main-header .main-tab-item[data-place="Agent 1"] .main-tab-close').click();
   await page.locator(".alert").waitFor();
   await seen();
   const asked = Date.now();
-  await page.locator(".alert").getByRole("button", { name: "Delete" }).click();
+  await page.locator(".alert").getByRole("button", { name: "Archive" }).click();
   await until(async () => !(await tabs()).includes("Agent 1"), 3000);
   const gone = { took: Date.now() - asked, ...(await seen()) };
-  check(!(await tabs()).includes("Agent 1") && gone.took < 400 && gone.long.every((ms) => ms < 200), "×, Delete: its tab gone at once, nothing held up", gone);
+  check(!(await tabs()).includes("Agent 1") && gone.took < 400 && gone.long.every((ms) => ms < 200), "×, Archive: its tab gone at once, nothing held up", gone);
   check((await shownTab()) === "Main agent", "and its task's Main agent shows");
   const kept = () => execFileSync("git", ["branch", "--list", agent.worktreeLabel], { cwd: REPO, env, encoding: "utf8" }).trim();
-  const swept = await until(() => !byId(agent.id) && !fs.existsSync(agent.worktreePath) && !kept() && !(agent.worktreePath in branches()), 10000);
-  check(!!swept, "and its chat and its branch deleted meanwhile: its worktree's folder, its branch and its mark", { chat: !!byId(agent.id), folder: fs.existsSync(agent.worktreePath), kept: kept() });
+  const put = await until(() => !!byId(agent.id)?.archivedAt && !fs.existsSync(agent.worktreePath), 10000);
+  check(!!put && !!kept() && branches()[agent.worktreePath] === TASK, "and its chat archived, its worktree's folder put away with it, its branch kept", { chat: byId(agent.id)?.archivedAt, folder: fs.existsSync(agent.worktreePath), kept: kept() });
+  await page.evaluate((where) => window.api.deleteWorktree("p-demo", where), agent.worktreePath);
+  const swept = await until(() => !byId(agent.id) && !kept() && !(agent.worktreePath in branches()), 10000);
+  check(!!swept, "deleted then, by its folder: its chat, its branch and its mark", { chat: !!byId(agent.id), kept: kept() });
   console.log(`  + took ${took}ms, × ${gone.took}ms (as Playwright sees it, its own few ms in it)`);
 
-  // ---- + and its × at once. Hold Git at both ends: the tab must go before its branch exists, and stay
-  // gone as the saved agent arrives and its worktree is cleaned up. Just waiting for zero branches can
-  // pass before the work even starts. Both worktree modes call git worktree add (sometimes with -c).
+  // ---- + and its × at once. Hold Git as its branch is made: the tab must go before it exists, and stay gone as the
+  // saved agent arrives and is archived. Both worktree modes call git worktree add (sometimes with -c).
   fs.writeFileSync(marker("hold"), "");
-  const agentBranches = () => execFileSync("git", ["branch", "--list", "agent-*"], { cwd: REPO, env, encoding: "utf8" }).trim();
+  // A new tab's branch, named New session till its first message names it (main/chatNames.ts).
+  const agentBranches = () => execFileSync("git", ["branch", "--list", "new-session-*"], { cwd: REPO, env, encoding: "utf8" }).trim();
   await page.locator('.main-header button[aria-label="New agent"]').click();
   const pendingId = (await page.locator(".main-tab-item.selected .main-tab").getAttribute("data-view")).slice("agent:".length);
-  await page.locator('.main-header button[aria-label="Close Agent 1"]').click();
+  await page.locator('.main-header .main-tab-item[data-place="Agent 1"] .main-tab-close').click();
   await page.locator(".alert").waitFor();
   await page.evaluate((manager) => {
     const seen = window.__closing = { frames: 0, wrong: 0 };
@@ -244,31 +252,34 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
     };
     frame();
   }, MANAGER.id);
-  await page.locator(".alert").getByRole("button", { name: "Delete" }).click();
+  await page.locator(".alert").getByRole("button", { name: "Archive" }).click();
   await page.waitForFunction(() => window.__closing.frames > 0);
   check(same(await tabs(), ["Main agent"]) && (await shownTab()) === "Main agent", "confirmed before creation: the very next view is Main agent", await tabs());
   check(await until(() => fs.existsSync(marker("add")), 15000), "creation reached Git while the tab was closed");
   fs.writeFileSync(marker("add.go"), "");
+  const branch = await until(() => {
+    const { archivedAt, worktreePath } = byId(pendingId) ?? {};
+    return archivedAt && !fs.existsSync(worktreePath) && worktreePath;
+  }, 30000);
+  const closing = await page.evaluate(() => (cancelAnimationFrame(window.__closing.raf), window.__closing));
+  check(!!branch && branches()[branch] === TASK && same(await tabs(), ["Main agent"]) && !closing.wrong, "+ and its × at once: made, it's archived, its folder put away; its tab never returns", { at: byId(pendingId), closing });
+
+  // ---- deleted twice at once, by its chat and by its folder: another arriving
+  // while Git is still busy joins the first, never removing the same tree twice
+  const repeat = () => page.evaluate(([id, where]) => Promise.all([window.api.deleteWorktree("p-demo", where), window.api.deleteThread(id)]).then(() => null, (err) => err.message), [pendingId, branch]);
+  const first = repeat();
   const deleting = await until(() => fs.existsSync(marker("drop")), 30000);
   check(deleting, "the agent's own branch reached deletion");
-  // Another delete arriving while Git is still busy must join the first, not try to remove the same tree twice.
-  const branch = Object.entries(branches()).find(([, task]) => task === TASK)?.[0];
-  const repeat = () => page.evaluate(([id, where]) => {
-    const repeated = [window.api.deleteThread(id)];
-    if (where) repeated.push(window.api.deleteWorktree("p-demo", where));
-    return Promise.all(repeated).then(() => null, (err) => err.message);
-  }, [pendingId, branch]);
   const concurrent = repeat();
   await page.evaluate(() => window.api.getState());
   fs.writeFileSync(marker("drop.go"), "");
-  const again = await concurrent;
+  const again = (await first) ?? (await concurrent);
   const left = () => ({ agents: saved().filter((t) => t.role === "agent").length, marked: Object.values(branches()).filter((task) => task === TASK).length, git: agentBranches() });
   const clean = await until(() => same(left(), { agents: 0, marked: 0, git: "" }), 15000);
   const later = await repeat();
   check(!later, "a delete arriving after cleanup is harmless too", later);
   fs.unlinkSync(marker("hold"));
-  const closing = await page.evaluate(() => (cancelAnimationFrame(window.__closing.raf), window.__closing));
-  check(!!clean && (await shownTab()) === "Main agent" && !closing.wrong && branch && !fs.existsSync(branch), "+ and its × at once: the tab never returns and nothing is left behind", { ...left(), closing });
+  check(!!clean && (await shownTab()) === "Main agent", "and nothing of it is left behind", left());
   check(!again && branch && deleting && fs.readFileSync(marker("drop"), "utf8").trim().split("\n").length === 1 && !(await page.locator(".error-popup").count()), "repeated chat and worktree deletion: one Git removal and no error", again);
   check(!!byId(MANAGER.id) && status(TASK) === " M README.md\n?? checkout.md\n", "the task and its uncommitted changes are untouched");
 
@@ -321,8 +332,8 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   check(!!receipt && !receipt.role && !!receipt.worktreePath && receipt.worktreePath !== TASK, "Run gives the receipt task a separate worktree from the checkout", receipt && { role: receipt.role, worktreePath: receipt.worktreePath });
   const went = await until(() => !!receipt && branches()[byId(receiptAgent?.id)?.worktreePath] === receipt.worktreePath && byId(receiptAgent.id), 15000);
   check(
-    !!went && !went.taskId && went.worktreePath !== receipt.worktreePath && fs.existsSync(went.worktreePath),
-    "the agent added before the task started gets its own branch off the task's worktree",
+    !!went && went.taskId === RECEIPT.id && went.worktreePath !== receipt.worktreePath && fs.existsSync(went.worktreePath),
+    "the agent added before the task started gets its own branch off the task's worktree, still the task's tab by its link",
     went && { worktreePath: went.worktreePath, taskId: went.taskId },
   );
   await start(POLICY.id);
@@ -346,25 +357,58 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   await page.locator('.main-header button[aria-label="New agent"]').click();
   await until(async () => (await shownTab()) === "Agent 1", 3000);
   await page.locator(".messages:not([hidden])").waitFor();
-  await page.locator(".main-tab-item", { hasText: "Agent 1" }).click({ button: "right" });
+  await page.locator(`.main-tab-item[data-place="Agent 1"]`).click({ button: "right" });
   const agentMenu = await page.locator(".menu").waitFor({ timeout: 1000 }).then(() => true, () => false);
   if (agentMenu) await page.keyboard.press("Escape");
   check(same(await tabs(), ["Main agent", "Agent 1"]) && (await page.locator(".make-reviewer").count()) === 0 && !agentMenu, "a new agent: no line in its chat to make it a reviewer, no menu on its tab", { tabs: await tabs(), agentMenu });
 
   // ---- its tabs, each picked: that one shown, and its chat; then quickly, one after another: the last one's
   const showing = () => page.evaluate(() => document.querySelector(".chat-place .thread")?.getAttribute("data-chat") ?? null);
-  const policyAgent = await until(() => saved().find((t) => t.role === "agent" && t.title === "Agent 1" && branches()[t.worktreePath] === byId(POLICY.id)?.worktreePath), 15000);
+  const policyAgent = await until(() => saved().find((t) => t.role === "agent" && t.title === "New session" && branches()[t.worktreePath] === byId(POLICY.id)?.worktreePath), 15000);
   const ids = { "Main agent": POLICY.id, "Agent 1": policyAgent?.id };
   const picked = [];
   for (const label of ["Main agent", "Agent 1", "Main agent"]) {
-    await page.locator(".main-header .main-tab", { hasText: label }).click();
+    await page.locator(`.main-header .main-tab-item[data-place="${label}"] .main-tab`).click();
     await until(async () => (await shownTab()) === label && (await showing()) === ids[label], 3000);
     picked.push([label, (await shownTab()) === label && (await showing()) === ids[label]]);
   }
-  for (const label of ["Agent 1", "Main agent", "Agent 1", "Main agent", "Agent 1"]) await page.locator(".main-header .main-tab", { hasText: label }).click();
+  for (const label of ["Agent 1", "Main agent", "Agent 1", "Main agent", "Agent 1"]) await page.locator(`.main-header .main-tab-item[data-place="${label}"] .main-tab`).click();
   await until(async () => (await showing()) === ids["Agent 1"], 3000);
   check(picked.every(([, ok]) => ok) && (await shownTab()) === "Agent 1" && (await showing()) === ids["Agent 1"], "each tab picked shows, and its chat; picked quickly, the last one", { picked, shown: await shownTab() });
   await page.locator(".page-title .crumb").click();
+
+  // ---- + in a folder that isn't a repository's: its agent there, linked to the session's chat (taskId), a tab, never a row of
+  // its own; at work, its tab and the session's row say so
+  await page.locator(".tree .row-main").filter({ has: page.locator(".label", { hasText: /^notes$/ }) }).click();
+  await addAgent(WRITE.title);
+  const noter = await until(() => saved().find((t) => t.role === "agent" && t.projectId === "p-notes"), 15000);
+  check(noter?.taskId === WRITE.id && noter.worktreePath === NOTES && same(await tabs(), ["Main agent", "Agent 1"]), "+ in a plain folder: its agent there, linked to the session's chat, its tab", noter && { taskId: noter.taskId, worktreePath: noter.worktreePath, tabs: await tabs() });
+  await page.fill(`.thread[data-chat="${noter?.id}"] .thread-composer textarea`, "/tool@3000 list_agents {}");
+  await page.press(`.thread[data-chat="${noter?.id}"] .thread-composer textarea`, "Enter");
+  const tabLit = await until(() => page.locator('.main-header .main-tab-item[data-place="Agent 1"] .activity-dot[data-activity="running"]').count(), 3000);
+  // Named by its first message now (main/chatNames.ts), as a session is.
+  const noterNow = () => saved().find((t) => t.id === noter?.id);
+  const subLit = await until(() => page.locator(`.project-tasks .row.sub[data-title="${noterNow()?.title}"] .activity-dot[data-activity="running"]`).count(), 3000);
+  await page.locator(".page-title .crumb").click();
+  check(!!tabLit && !!subLit && (await row(noterNow()?.title ?? "").count()) === 0, "at work: its tab's dot, and its row under the session's in the sidebar; on the board, the session's row alone", { tabLit, subLit });
+  await until(async () => !(await page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), noter?.id)), 15000);
+  // Its tab dragged onto its project in the sidebar, asked first (Move): a session of its own, linked to none; its row dragged
+  // onto the session's, asked first (Move): its tab again, linked to it (sessionDrag.tsx).
+  await row(WRITE.title).click();
+  const sideRow = (title) => page.locator(`.project-tasks .row:not(.sub)[data-title="${title}"]`);
+  const answer = async (action) => {
+    const dialog = page.getByRole("alertdialog");
+    await dialog.getByRole("button", { name: action, exact: true }).click({ timeout: 10000 });
+    await dialog.waitFor({ state: "detached" });
+  };
+  await dragTo(page, page.locator(`.main-header .main-tab-item[data-place="Agent 1"]`), page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("notes")') }));
+  await answer("Move");
+  const ownSession = await until(() => !noterNow()?.role && !noterNow()?.taskId && !noterNow()?.parentId, 5000);
+  await sideRow(noterNow()?.title ?? "").waitFor({ timeout: 5000 });
+  await dragTo(page, sideRow(noterNow()?.title ?? ""), sideRow(WRITE.title));
+  await answer("Move");
+  const tabAgain = await until(() => noterNow()?.role === "agent" && noterNow()?.taskId === WRITE.id && noterNow()?.parentId === WRITE.id, 5000);
+  check(!!ownSession && !!tabAgain, "in a plain folder, dragged out: a session of its own, linked to none; dragged back: its tab again, linked to the session", noterNow());
 
   // ---- the sidebar's Projects: every project's tasks, each with its project's name
   await page.locator(".sidebar-head-label").click();

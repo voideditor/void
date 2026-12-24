@@ -143,7 +143,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     await page.locator(".bot-page .page-title .bar-title", { hasText: name }).waitFor({ timeout: 5000 });
   };
   const tab = (label) => page.locator(".bot-page .main-header .main-tab", { hasText: label });
-  /** Back, with no button for it: ⌘← with nothing focused (backKeys.ts). */
+  /** Back, by its keys: ⌘← with nothing focused (backKeys.ts). */
   const goBack = async () => {
     await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
     await page.keyboard.press("Meta+ArrowLeft");
@@ -236,7 +236,6 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       // Nothing at its right (its model's at its Instructions' foot).
       facts: [...bot.querySelectorAll(".page-title .pill")].map((p) => p.getAttribute("aria-label")),
       backs: bot.querySelectorAll(".main-header .bar-back").length,
-      arrows: bot.querySelectorAll(".page-title > .crumb .crumb-arrow").length,
       tabs: tabs.map((t) => t.querySelector(".label")?.textContent),
       icons: tabs.map((t) => [...t.querySelectorAll("svg")].map((s) => [...s.classList].find((c) => c.startsWith("lucide-")) ?? null)),
       picked: bot.querySelector(".main-header .main-tab-item.selected .label")?.textContent ?? null,
@@ -247,8 +246,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     };
   });
   check(
-    same(opened, { crumb: "demo", title: "Bot: Tests", facts: [], backs: 0, arrows: 1, tabs: ["Instructions", "Runs"], icons: [[], []], picked: "Runs", adds: 0, settings: 0, composer: 0 }),
-    "a bot clicked: its page (not its project's settings): ← demo › Bot: Tests (Back's arrow in its crumb), nothing at its right, no Back under it, Instructions then Runs (picked); no text box",
+    same(opened, { crumb: "demo", title: "Bot: Tests", facts: [], backs: 0, tabs: ["Instructions", "Runs"], icons: [[], []], picked: "Runs", adds: 0, settings: 0, composer: 0 }),
+    "a bot clicked: its page (not its project's settings): demo › Bot: Tests, nothing at its right, no Back under it, Instructions then Runs (picked); no text box",
     opened,
   );
   check(same(await pickedOut(), ["demo"]), "a bot's page highlights its project in the sidebar", await pickedOut());
@@ -629,7 +628,6 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     return { words: bar?.querySelector(":scope > .crumb-sep + .bot-icon + .bar-title")?.textContent ?? null, buttons: [...(bar?.querySelectorAll("button, a") ?? [])].map((b) => b.textContent) };
   });
   check(same(runBar, { words: "Bot: Tests", buttons: ["Background"] }), "on the run's page there, its bot's robot and name, words alone: no link to the bot's page", runBar);
-  // No Back button (the crumbs and ⌘←): ⌘← with nothing focused goes back.
   await goBack();
   await page.locator(".bot-page .bot-transcript .run-view .message").first().waitFor({ timeout: 5000 });
   const returned = await page.evaluate(() => ({ page: document.querySelector(".bot-page .page-title .bar-title")?.textContent ?? null, picked: [...document.querySelectorAll(".bot-page .running-row.selected")].map((c) => c.dataset.running) }));
@@ -639,6 +637,12 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await page.locator('.bot-page .bot-transcript button[aria-label="Close Transcript"]').click();
   const again = await until(async () => (await page.locator(".bot-page .bot-transcript").count()) === 0 && (await page.locator(pastCards).count()) === 2 && (await page.locator(".bot-page .running-row.selected").count()) === 0, 3000);
   check(!!again, "its ×: the Transcript closed, the list as it was, nothing picked out");
+  // ⌘W too, with the user in it: the Transcript closes, not the page (docs/design.md, The side column).
+  await page.locator('.bot-page .running-row[data-running="run:run-totals"]').click();
+  await page.locator(".bot-page .bot-transcript .side-tab-main").click();
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", "close-tab", false));
+  const byKey = await until(async () => (await page.locator(".bot-page .bot-transcript").count()) === 0, 3000);
+  check(!!byKey && (await page.locator(".bot-page .page-title").isVisible()), "⌘W, clicked in it: the Transcript closed, the bot's page still there");
 
   // ---- its bars as a task's: its project's name and its first tab where a task's are, its robot where a task's title
   // starts and its name after it (a task's page, from its board, with no column beside it, as the bot's page has none; its

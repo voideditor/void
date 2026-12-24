@@ -175,14 +175,6 @@
   text-align: inherit;
 }
 
-/* What opens beside the chat (a file, a site): the arrow cursor; a chat, the hand and an arrow after its words (the user's
-   calls, Dec 22: "links to things that open in the sidebar (files, sites) should have regular cursor", "links to other
-   sessions/agents should be cursor and have link indicator icon simple arrow thing"). */
-.file-link,
-.preview-link {
-  cursor: default;
-}
-
 /* A file in `code` looks as any link does (the user's call, Dec 23: "file links shoud look like blue links no?"): its words in
    --link, underlined, in the reply's font, without code's box. */
 .file-link > code {

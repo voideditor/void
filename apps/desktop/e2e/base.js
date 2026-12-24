@@ -155,7 +155,7 @@ fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo
     return got?.total.added === 2 ? got : null;
   }, 10000);
   check(
-    fork?.from === "side" && fork.at === git(REPO, "rev-parse", "side") && same(start?.total, { added: 0, removed: 0 }) && same(after?.total, { added: 2, removed: 0 }),
+    fork?.branch === "side" && fork.at === git(REPO, "rev-parse", "side") && same(start?.total, { added: 0, removed: 0 }) && same(after?.total, { added: 2, removed: 0 }),
     "a task made off another branch: its work starts where it was made (kept), none at first, then its own alone (+2), not that branch's commit (+4)",
     { made, fork, start: start?.total, after: after?.total },
   );

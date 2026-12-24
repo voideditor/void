@@ -118,6 +118,13 @@
 .image[class~="w-full"] { width: 100%; }
 .image[class~="max-w-[380px]"] { max-width: min(100%, 380px); }
 
+/* Give the app window room for its sidebars beyond the text column, keeping the page inset. */
+.walkthrough {
+  display: flex;
+  justify-content: center;
+  margin: calc(var(--blog-space) * 8) calc(50% - 50vw + var(--blog-inset));
+}
+
 .figure {
   margin: calc(var(--blog-space) * 8) 0;
 }

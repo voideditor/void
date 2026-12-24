@@ -613,23 +613,7 @@
   padding: 1px 6px 0;
 }
 
-/*
- * A title bar's leading mark, one slot on every page so its name never moves between them (the user's call, Dec 17): a
- * board's room for it (.title-mark, Kanban's BoardTitle: its home icon there, unseen, the user's call, Dec 17, "dont put
- * the home icon ... but keep ... the space there as if it were there"), or on a page under it Back's arrow, in its first
- * crumb (.crumb-arrow), 16 wide where its words would start, its words 6 after it; --muted, a pixel up as the words are. A
- * run's page in the Background tab has it too, in its bar's Background crumb (RunningTab).
- */
-.bar.page-title > .title-mark {
-  position: relative;
-  top: -1px;
-  flex: none;
-  /* 6 in, where a crumb's arrow is; its name 6 after it, as the crumb's after its arrow (the bar's 4 gap, then its own 4 in). */
-  margin: 0 -2px 0 6px;
-  color: var(--muted);
-  visibility: hidden;
-}
-
+/* Back's arrow in a run's page's first crumb in the Background tab (RunningTab): 16 wide, its words 6 after it. */
 .crumb-arrow {
   flex: none;
   margin-right: 6px;
@@ -668,9 +652,9 @@
 }
 
 /*
- * The arrow and project name share a 32px hover background, inset 4px from the bar's top, bottom and left.
- * Transparent borders extend the hit area to the full bar height. Discount the 2px side border beside a chevron
- * so spacing starts at the visible edge of the button.
+ * A board's name has a 32px hover background, inset 4px from the bar's top, bottom and left. Its words start 12 in, as the
+ * first tab's dot or words do under them. Transparent borders extend the hit area to the full bar height. Discount the 2px side border
+ * beside a chevron so spacing starts at the visible edge of the button.
  */
 .bar.page-title > .crumb {
   top: 0;
@@ -692,9 +676,9 @@
 /*
  * A page's title bar: its words on its middle, the room over them as much as the room under them to its line, not a pixel
  * up as words beside icons elsewhere are (the user's call, Dec 17: "that whole row has a few pixels of space below it"):
- * its crumbs', its title's, its mark's and its facts' alike, a board's as a task's, so nothing moves between them.
+ * its crumbs', its title's and its facts' alike, a board's as a task's, so nothing moves between them.
  */
-.bar.page-title > :is(.bar-title, .title-mark, .board-title),
+.bar.page-title > :is(.bar-title, .board-title),
 .bar.page-title .pill .pill-label {
   top: 0;
 }
@@ -728,6 +712,11 @@
 .bar.page-title > .crumb-sep + .crumb {
   margin-left: -2px;
   padding-left: 6px;
+}
+
+/* A name with no crumb before it (a board's, typed over too) starts where a crumb's words do, so it never moves between pages. */
+.bar.page-title > :is(.bar-title, .board-rename):first-child {
+  margin-left: 2px;
 }
 
 /*
@@ -1375,8 +1364,8 @@ svg.group-icon {
 }
 
 /* Links: words in --link, underlined in their color 3px under them, the same pointed at or not (the user's call, Dec 22: "links
-   show up link colored and with underline"). A link that acts in place is a button, without a button's box. What opens beside
-   the chat (a file, a site) keeps the arrow cursor; a chat, the hand (Markdown.css). */
+   show up link colored and with underline"). A link that acts in place is a button, without a button's box. The hand over every
+   one, whatever it opens (the user's call, Dec 23: "links should appear cursor-pointer instead of default"). */
 .link {
   color: var(--link);
   text-decoration: underline;
@@ -1398,6 +1387,11 @@ svg.group-icon {
    square, rounded like the row is"). */
 :is(.team-project-row, .settings-card .setting, .team-settings > .setting, .share-member)[data-linked] {
   border-radius: var(--radius-md);
+  animation-name: linked-in;
+}
+
+/* A tab beside the chat lit (a link's, there already): inside it too, as its bar would clip one outside, and in its corners. */
+.side-tab[data-linked] {
   animation-name: linked-in;
 }
 
@@ -1765,6 +1759,11 @@ svg.group-icon {
   padding-block: 4px;
 }
 
+/* One of a great many entries (RightClickMenu's LONG), only those near its view drawn: as wide as a menu gets, whichever they are. */
+.menu.long-menu {
+  width: 360px;
+}
+
 /* A pill's list, as wide as it is rounded up to a whole pixel, so one lined up with its pill's right edge has its entries
    on whole pixels too. */
 .select-menu,
@@ -2111,7 +2110,7 @@ svg.group-icon {
  * Find (docs/design.md, Find): ⌘F's bar, a field (28 tall, outlined in --border typed in or not, as a list's search) that
  * floats at its place's top right (FindPlace: an anchor under the place's bar, as tall as nothing, moved under a tab's own
  * bars), 6 under it and 16 in from its right: what's typed, which of how many, Previous, Next and ×, 2 apart, the × 2 in
- * from its end as from its top and bottom. A browser tab's in its toolbar, after its address, not floating.
+ * from its end as from its top and bottom. A browser tab's in a bar of its own under its toolbar, not floating.
  */
 .find-place {
   position: relative;
@@ -2150,8 +2149,10 @@ svg.group-icon {
   box-shadow: var(--shadow-md);
 }
 
-.browser-bar > .find-bar {
-  max-width: 50%;
+/* Ending where the address over it does. */
+.browser-find > .find-bar {
+  max-width: calc(100% - 4px);
+  margin: 0 4px 0 auto;
 }
 
 /* Its words 8 in, as a field's (its outline's pixel and 7). */
@@ -2585,7 +2586,8 @@ body[style*="pointer-events: none"]::before {
 
 /*
  * Loading (main.tsx's Boot): while the app reads what it first shows, if that takes a moment, the window, empty, and the
- * Braille cube in its middle, in --muted, fading in; then, the app drawn under it, all of it fading out to that.
+ * Braille cube in its middle, in --muted, fading in; then, the app drawn under it, all of it fading out to that. All of it
+ * moves the window, as nothing else there does: it stays as long as reading takes.
  */
 .loading {
   position: fixed;
@@ -2595,6 +2597,7 @@ body[style*="pointer-events: none"]::before {
   background: var(--bg);
   color: var(--muted);
   transition: opacity 0.2s ease-in;
+  -webkit-app-region: drag;
 }
 
 .loading-main {
@@ -2606,11 +2609,23 @@ body[style*="pointer-events: none"]::before {
 .loading.going {
   opacity: 0;
   pointer-events: none;
+  -webkit-app-region: no-drag;
 }
 
 .loading-mark {
+  position: relative;
   display: flex;
   animation: loading-in 0.3s ease-out both;
+}
+
+/* Under the cube, which stays in the middle, once it's taken 8s: only the network takes that long (main/boardKnown.ts). */
+.loading-words {
+  position: absolute;
+  top: calc(100% + 16px);
+  left: 50%;
+  translate: -50%;
+  white-space: nowrap;
+  animation: loading-in 0.3s ease-out 8s both;
 }
 
 @keyframes loading-in {
@@ -2629,6 +2644,11 @@ body[style*="pointer-events: none"]::before {
   place-items: center;
   color: var(--faint);
   animation: loading-in 0.3s ease-out 0.4s both;
+}
+
+/* In place of what was shown while it took that moment. */
+.page-loading[data-late] {
+  animation-delay: 0s;
 }
 
 /*
@@ -2667,6 +2687,11 @@ body[style*="pointer-events: none"]::before {
   .page-loading {
     transition: none;
     animation: none;
+  }
+
+  /* No fade, but still only once it's taken a while. */
+  .loading-words {
+    animation-duration: 0s;
   }
 }
 

@@ -360,3 +360,9 @@
 .asks .chat-message-details {
   margin-bottom: 0;
 }
+
+/* A proposed session's or merge's icon, where a plugin's logo is: --muted, as every icon beside words is. */
+.asks-proposal-icon {
+  flex: none;
+  color: var(--muted);
+}

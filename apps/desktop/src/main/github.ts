@@ -24,6 +24,9 @@ async function ghBinary(): Promise<string> {
   if (found === "gh") binary = null;
   return found;
 }
+/** GitHub's answer once the account's requests for the hour are spent, said plainly: its own is an ID for its support and its terms of service. */
+const SPENT = /API rate limit (?:already )?exceeded/;
+const LIMIT_SPENT = "GitHub’s hourly request limit for your account is used up. Your agents’ commands count toward it. It resets within the hour.";
 const missing = (err: unknown) => err instanceof Error && "code" in err && err.code === "ENOENT";
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 const quiet = () => ({ ...process.env, GH_NO_UPDATE_NOTIFIER: "1", NO_COLOR: "1" });
@@ -34,6 +37,7 @@ async function gh(args: string[], { cwd, input, timeout = 30_000 }: { cwd?: stri
     const child = execFile(file, args, { cwd, timeout, env: { ...quiet(), GH_PROMPT_DISABLED: "1" }, maxBuffer: 64 * 1024 * 1024, windowsHide: true }, (err, stdout, stderr) => {
       release(child.pid);
       if (!err) resolve(stdout);
+      else if (SPENT.test(stderr)) reject(new Error(LIMIT_SPENT));
       else reject(new Error(missing(err) ? NOT_INSTALLED : stderr.trim() || err.message));
     });
     adopt(child.pid, false);
@@ -213,27 +217,56 @@ const LineComment = z.object({
   in_reply_to_id: z.number().nullable(),
   user: z.string().nullable(),
 });
+/**
+ * The comments on its lines, by GraphQL as the rest of its page is, not REST's pulls/N/comments: that counts toward the limit
+ * agents spend reading CI, and once they had, no pull request's page would open.
+ */
+const LINE_COMMENTS = `query($owner: String!, $repo: String!, $number: Int!, $endCursor: String) {
+  repository(owner: $owner, name: $repo) { pullRequest(number: $number) { reviewThreads(first: 100, after: $endCursor) {
+    pageInfo { hasNextPage endCursor }
+    nodes { path line diffSide comments(first: 100) { nodes { fullDatabaseId state body createdAt author { login } replyTo { fullDatabaseId } } } }
+  } } }
+}`;
+// One a line, as LineComment has them; not those of a review the user hasn't submitted yet on GitHub.
+const EACH_COMMENT = `.data.repository.pullRequest.reviewThreads.nodes[] | {path, line, side: .diffSide} + (.comments.nodes[] | select(.state != "PENDING")
+  | {id: (.fullDatabaseId | tonumber), body, created_at: .createdAt, in_reply_to_id: (.replyTo.fullDatabaseId | if . then tonumber else . end), user: .author.login})`;
 const Verdict = z.enum(["APPROVED", "CHANGES_REQUESTED", "COMMENTED", "DISMISSED"]) satisfies z.ZodType<PullRequestComment["review"]>;
 
 const listed = new Map<string, { at: number; prs: Promise<PullRequestSummary[]> }>();
+/** Each repository's as GitHub last gave them, for when it can't be reached: its rows would lose their pull requests till it was. */
+const lastListed = new Map<string, PullRequestSummary[]>();
 
-/** Newest first, not forks' (their branch names aren't this repository's); cached for a minute; [] for none on GitHub, or signed out. */
+/** Newest first, not forks' (their branch names aren't this repository's); cached for a minute; [] for none on GitHub, or never signed in. */
 export function repoPullRequests(repo: string): Promise<PullRequestSummary[]> {
   const cached = listed.get(repo);
   if (cached && Date.now() - cached.at < 60_000) return cached.prs;
   const fields = "number,title,url,state,isDraft,author,headRefName,createdAt,mergedAt,closedAt,isCrossRepository";
   const prs = json(Listed, ["pr", "list", "--state", "all", "--limit", "200", "--json", fields], { cwd: repo, timeout: 15_000 }).then(
-    (all) => all.flatMap(({ isCrossRepository, ...pr }) => (isCrossRepository ? [] : [pr])).sort((a, b) => b.createdAt - a.createdAt),
-    () => [],
+    (all) => {
+      const ours = all.flatMap(({ isCrossRepository, ...pr }) => (isCrossRepository ? [] : [pr])).sort((a, b) => b.createdAt - a.createdAt);
+      lastListed.set(repo, ours);
+      return ours;
+    },
+    () => lastListed.get(repo) ?? [],
   );
   listed.set(repo, { at: Date.now(), prs });
   return prs;
 }
 
-/** One may have been opened or merged, say by an agent. */
+/**
+ * One may have been opened or merged, say by an agent. Whatever may change one calls this, then worktreeChanged (status.ts):
+ * the sidebar's rows aren't read again by themselves but in the project shown, so they'd go on saying Pushed. Reading every
+ * project's instead costs too much (3 s of git for 94 worktrees).
+ */
 export function forgetPullRequests(): void {
   listed.clear();
 }
+
+/**
+ * A command that may open, merge or close one: a push (GitHub merges one whose commits are all pushed to its base), or the
+ * GitHub CLI's, not one that only reads (gh pr checks: agents run those most, and each list read counts toward GitHub's limit).
+ */
+export const changesPullRequests = (command: string): boolean => /\bpush\b|\bgh\b[^]*\b(new|create|merge|close|reopen|ready|edit|mutation|PUT|PATCH|POST)\b/.test(command);
 
 interface PullRequestRef {
   host: string;
@@ -254,7 +287,6 @@ export function parsePullRequestUrl(url: string): PullRequestRef | null {
 }
 
 const repoArg = (ref: PullRequestRef) => `${ref.host}/${ref.owner}/${ref.repo}`;
-const apiPath = (ref: PullRequestRef, rest: string) => `repos/${ref.owner}/${ref.repo}/pulls/${ref.number}/${rest}`;
 
 /** Its URL, "owner/repo#number", or its number in the repository at `cwd`. */
 async function resolvePullRequest(input: string, cwd: string | null): Promise<PullRequestRef> {
@@ -280,7 +312,7 @@ export async function pullRequest(input: string, cwd: string | null): Promise<Pu
       (diff) => ({ diff }),
       (err: unknown) => ({ diff: "", diffError: message(err) }),
     ),
-    gh(["api", "--hostname", ref.host, "--paginate", apiPath(ref, "comments?per_page=100"), "--jq", ".[] | {id, path, line, side, body, created_at, in_reply_to_id, user: .user.login}"]).then(
+    gh(["api", "--hostname", ref.host, "graphql", "--paginate", "-f", `owner=${ref.owner}`, "-f", `repo=${ref.repo}`, "-F", `number=${number}`, "-f", `query=${LINE_COMMENTS}`, "--jq", EACH_COMMENT]).then(
       (out) => out.split("\n").filter(Boolean).map((line) => LineComment.parse(JSON.parse(line))),
     ),
   ]);
@@ -310,5 +342,5 @@ export async function postReview(url: string, comments: PendingComment[]): Promi
   const ref = parsePullRequestUrl(url);
   if (!ref) throw new Error("That isn’t a pull request’s URL.");
   const review = { event: "COMMENT", comments: comments.map(({ path, line, side, body }) => ({ path, line, side, body })) };
-  await gh(["api", "--hostname", ref.host, "--method", "POST", apiPath(ref, "reviews"), "--input", "-"], { input: JSON.stringify(review) });
+  await gh(["api", "--hostname", ref.host, "--method", "POST", `repos/${ref.owner}/${ref.repo}/pulls/${ref.number}/reviews`, "--input", "-"], { input: JSON.stringify(review) });
 }

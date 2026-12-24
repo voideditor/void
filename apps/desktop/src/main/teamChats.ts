@@ -1,4 +1,5 @@
 import type { TaskStatus } from "../shared/kanban";
+import { lookup, sessionIdOf } from "../shared/sessions";
 import type { Message, ThreadInfo } from "../shared/types";
 import { ok } from "./account";
 import { cloudSession } from "./cloud";
@@ -116,14 +117,12 @@ export function timeOf(when: string): number {
 }
 const iso = (when: string) => new Date(timeOf(when)).toISOString();
 
-/** This chat's task's first chat: its task's team is the current one's. */
+/** This chat's session's own chat (by its link: shared/sessions.ts): its session's team is the current one's. */
 async function rootOf(threadId: string): Promise<ThreadInfo | null> {
-  const [threads, { branches }] = await Promise.all([store.threads(), store.layout()]);
-  const thread = threads.find((t) => t.id === threadId);
-  const worktree = thread?.worktreePath;
-  if (!worktree) return thread ?? null;
-  const task = Object.hasOwn(branches, worktree) ? branches[worktree] : worktree;
-  return threads.filter((t) => t.worktreePath === task && !t.archivedAt).sort((a, b) => a.createdAt - b.createdAt).at(0) ?? thread;
+  const threads = await store.threads();
+  const byId = lookup(threads);
+  const thread = byId(threadId);
+  return thread ? (byId(sessionIdOf(thread, byId)) ?? thread) : null;
 }
 
 /** Signed in to a team: the teams to read (`teams`), their people and projects. Null when not signed in to one. */

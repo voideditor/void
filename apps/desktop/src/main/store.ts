@@ -9,6 +9,8 @@ import { listed } from "../shared/threadInfo";
 import { NO_PROJECT, type ChatMessages, type FolderSetting, type Fork, type Holding, type Thread, type ThreadInfo } from "../shared/types";
 import { labelsFrom, type Label } from "../shared/labels";
 import { defaultWorktreeMode, type WorktreeMode } from "../shared/worktreeMode";
+import { light } from "./chatImages";
+import { doing } from "./doing";
 import { migrateMessages } from "./migrateMessages";
 import { oneAtATime, serialized } from "./layout";
 
@@ -39,12 +41,20 @@ export interface Layout {
   agentTabs: Record<string, boolean>;
   /** By the path they go back to: their folders moved into .archived beside it (or not, if archived before that moved them). */
   archivedWorktrees: string[];
-  /** Branches tasks started: each one's worktree path -> its task's. */
+  /**
+   * Worktrees the app made off another (a tab's branch, an agent's: agent/agentTools.ts branchOf): each one's path -> the path
+   * of the one it was made off, what its work's compared with (Worktree.from). Never which session a chat's in: that's its
+   * link (shared/sessions.ts).
+   */
   branches: Record<string, string>;
   /** Worktree path -> the branches it was on before its own, oldest first (Worktree.past). */
   pastBranches: Record<string, string[]>;
   /** Worktree path -> where its work starts (Worktree.fork). */
   forks: Record<string, Fork>;
+  /** Each tab seen on its own since (taskLife.ts seenByTab): its agents' chats seen as far as their sessions were then. */
+  seenByTab?: true;
+  /** Each chat linked to its session since (linkTabs.ts), its session's chats no longer found by where they work. */
+  linkedTabs?: true;
 }
 
 /** A thread file as older versions wrote it. */
@@ -106,6 +116,10 @@ function atMost(n: number) {
 /** How many chats read whole are kept, those last used, besides those a page holds (`holding`); and how much of them, at most. */
 const WHOLE_KEPT = 8;
 const WHOLE_BYTES = 64e6;
+/** A chat's file past this, in bytes, is long to read: the page never waits on it (ThreadInfo.long). */
+const LONG = 2e6;
+/** A chat as it's listed, its file `size` long. */
+const listedAt = (thread: Thread, size: number): ThreadInfo => ({ ...listed(thread), ...(size > LONG && { long: true as const }) });
 /** Thread files read (parsed whole, for their info) at once: a folder of them never all in memory together. */
 const READ_AT_ONCE = 4;
 
@@ -255,7 +269,7 @@ export class Store {
   async messagesOf(id: string): Promise<ChatMessages | null> {
     const thread = await this.whole(id);
     if (!thread) return null;
-    return this.messagesNow(id) ?? { version: 0, messages: thread.messages, ...(thread.steers && { steers: thread.steers }) };
+    return this.messagesNow(id) ?? { version: 0, messages: light(id, thread.messages), ...(thread.steers && { steers: thread.steers }) };
   }
 
   /**
@@ -280,13 +294,13 @@ export class Store {
     return this.messagesNow(id);
   }
 
-  /** A chat's messages as kept whole now, at its version now; null if it isn't (`hold` reads it). */
+  /** A chat's messages as kept whole now, at its version now, their pictures by address (chatImages.ts); null if it isn't (`hold` reads it). */
   messagesNow(id: string): ChatMessages | null {
     const name = `${id}.json`;
     const whole = this.wholes.get(name);
     const kept = this.kept.get(name);
     if (!whole || !kept || whole.version !== kept.version) return null;
-    return { version: whole.version, messages: whole.thread.messages, ...(whole.thread.steers && { steers: whole.thread.steers }) };
+    return { version: whole.version, messages: light(id, whole.thread.messages), ...(whole.thread.steers && { steers: whole.thread.steers }) };
   }
 
   /** Saves the thread, which is then kept as it is: not to be changed after. */
@@ -295,7 +309,8 @@ export class Store {
     return this.writing(name, async () => {
       const file = this.file("threads", name);
       await writeJson(file, { ...thread, format: 1 });
-      const version = this.keep(name, listed(thread), await stat(file));
+      const stats = await stat(file);
+      const version = this.keep(name, listedAt(thread, stats.size), stats);
       this.keepWhole(name, thread, version);
     });
   }
@@ -387,7 +402,7 @@ export class Store {
       const whole = this.wholes.get(name);
       return { info: now.info, thread: whole?.version === now.version ? whole.thread : thread };
     }
-    const info = listed(thread);
+    const info = listedAt(thread, stats.size);
     const version = this.keep(name, info, stats);
     if (keep || this.wholes.has(name)) this.keepWhole(name, thread, version);
     else this.wholes.delete(name);
@@ -421,21 +436,19 @@ export class Store {
   }
 
   async layout(): Promise<Layout> {
-    const saved = await readJson<Partial<Layout>>(this.file("sidebar.json"));
+    const saved = (await readJson<Partial<Layout>>(this.file("sidebar.json"))) ?? {};
+    const { projects = [], worktrees = {}, agentTabs = {}, archivedWorktrees = [], branches = {}, pastBranches = {}, forks = {}, seenByTab, linkedTabs } = saved;
     // Only what's known: anything older versions saved is dropped.
-    return { projects: saved?.projects ?? [], worktrees: saved?.worktrees ?? {}, agentTabs: saved?.agentTabs ?? {}, archivedWorktrees: saved?.archivedWorktrees ?? [], branches: saved?.branches ?? {}, pastBranches: saved?.pastBranches ?? {}, forks: saved?.forks ?? {} };
+    return { projects, worktrees, agentTabs, archivedWorktrees, branches, pastBranches, forks, ...(seenByTab && { seenByTab }), ...(linkedTabs && { linkedTabs }) };
   }
 
   saveLayout(layout: Layout): Promise<void> {
     return writeJson(this.file("sidebar.json"), layout);
   }
 
-  /** Archiving a worktree leaves its chats open at their original paths. A task's branches go with it. */
+  /** Whether a chat's folder is archived (moved into .archived, or marked so): its chats wait for it to come back. */
   async worktreeArchived(folder: string | null): Promise<boolean> {
-    if (!folder) return false;
-    const { archivedWorktrees, branches } = await this.layout();
-    const task = branches[folder];
-    return archivedWorktrees.includes(folder) || (task !== undefined && archivedWorktrees.includes(task));
+    return !!folder && (await this.layout()).archivedWorktrees.includes(folder);
   }
 
   /** Where new worktrees go: the folder chosen in Settings, else ~/.void/worktrees. */
@@ -485,11 +498,17 @@ export class Store {
 
 const defaultWorktreesFolder = () => path.join(homedir(), ".void", "worktrees");
 
+/** A big file read or written, noted by its kind (a chat, or its own name) and size: a freeze then is likely its (doing.ts). */
+function noted(did: "read" | "wrote", file: string, text: string): string {
+  if (text.length > 1e6) doing(`${did} ${path.basename(path.dirname(file)) === "threads" ? "a chat" : path.basename(file)}, ${(text.length / 1e6).toFixed(1)} MB`);
+  return text;
+}
+
 /** A JSON file the app wrote, as `T` (unchecked); null if there's none. */
 export async function readJson<T>(file: string): Promise<T | null> {
   try {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the app's own files, as it wrote them
-    return JSON.parse(await readFile(file, "utf8")) as T;
+    return JSON.parse(noted("read", file, await readFile(file, "utf8"))) as T;
   } catch (err) {
     return orNone(null)(err);
   }
@@ -499,7 +518,7 @@ export async function readJson<T>(file: string): Promise<T | null> {
 export async function writeJson(file: string, data: unknown): Promise<void> {
   await mkdir(path.dirname(file), { recursive: true });
   const tmp = `${file}.${randomUUID()}.tmp`;
-  await writeFile(tmp, JSON.stringify(data, null, 2));
+  await writeFile(tmp, noted("wrote", file, JSON.stringify(data, null, 2)));
   await rename(tmp, file);
 }
 

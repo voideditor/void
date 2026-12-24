@@ -6,7 +6,7 @@ import { WIDGET_SCHEME } from "../shared/widget";
 import { firstRun, registerAccount, registerSetup } from "./account";
 import { afterRestart, agentTurnEnded, backgroundLog, stopBackground } from "./agent/agents";
 import { terminalRan } from "./agent/reports";
-import { liveReply, onReplyEnded, registerAiIpc, replyingThreads } from "./ai";
+import { liveReply, onReplyEnded, registerAiIpc, replyingThreads, type ReplyOutcome } from "./ai";
 import { flushAnalytics, newInstall, registerAnalytics, track } from "./analytics";
 import { appearance, windowBackground } from "./appearance";
 import { forgetBackgroundWorktrees } from "./backgroundWorktrees";
@@ -25,14 +25,17 @@ import { openStore, store } from "./data";
 import { blockPageMicrophone, dictationHandlers, dictationWindow } from "./dictation";
 import { editorHandlers } from "./editors";
 import { createWorktree } from "./git";
-import { gitHubHandlers } from "./github";
+import { freezeHandlers, watchFreezes } from "./freezes";
+import { forgetPullRequests, gitHubHandlers } from "./github";
 import { appWindow, emit, serve, type Handlers } from "./ipc";
+import { linkTabs } from "./linkTabs";
 import { pickAttachments, registerAttachmentLinks } from "./pickAttachments";
 import { previewHandlers } from "./previews";
 import { onVerdict, prReviewEnded, prReviewHandlers, startPrReviews } from "./prReviews";
 import { look as lookAtReviewAsks, watchAsks } from "./reviewAsks";
 import { flushReplies, recoverReplies } from "./replyDrafts";
 import { resumableOnQuit, stopRepliesOnQuit } from "./replies";
+import { goOnOnceOnline } from "./backOnline";
 import { rememberCutOff, resumeCutOff, takeCutOff } from "./resumeAfterQuit";
 import { ensureNoProject, projectHandlers, projectWorktreeStatus } from "./projects";
 import * as recurring from "./recurring";
@@ -41,20 +44,21 @@ import { reviewRunHandlers } from "./reviewRuns";
 import { reviewHandlers } from "./reviews";
 import { stopLeftovers } from "./runaway";
 import { saveImage } from "./saveImage";
-import { takeScreenshot } from "./screenshot";
 import { handleShortcuts } from "./shortcuts";
 import { liveProject, stateChanged } from "./state";
 import { clearStatusCache } from "./status";
 import { onTasksChange, run, stopAllTasks, stopWork, workLog } from "./tasks";
 import { closeTerminals, onCommandRan, smokeShell, terminalHandlers } from "./terminal";
-import { finished, turnEnded } from "./taskLife";
+import { finished, seenByTab, turnEnded } from "./taskLife";
 import { labelHandlers } from "./labels";
+import { sessionHandlers } from "./sessionMoves";
 import { makeRecurring, threadHandlers } from "./threads";
 import { queueHandlers } from "./queues";
 import { editHandlers } from "./edits";
 import { searchHandlers } from "./chatSearch";
 import { sendLeftOver } from "./steering";
 import { confirmUpdateOnQuit, disarmUpdatesOnQuit, keepUpdated, prepareUpdateOnQuit, updateHandlers, updateReady } from "./updates";
+import { chatImageScheme, serveChatImages } from "./chatImages";
 import { serveWidgets, widgetScheme } from "./widget";
 
 // Before anything's started: what stops whatever the app starts if it's killed outright.
@@ -94,10 +98,11 @@ app.on("open-url", (event, url) => {
   openBillingSettings();
 });
 if (hidden) quitWithParent();
-// The app's own schemes, both at once (Electron takes them once, before it's ready): agents' visuals, and browser tabs' files.
-protocol.registerSchemesAsPrivileged([widgetScheme, filesScheme]);
+// The app's own schemes, all at once (Electron takes them once, before it's ready): agents' visuals, browser tabs' files, and chats' pictures.
+protocol.registerSchemesAsPrivileged([widgetScheme, filesScheme, chatImageScheme]);
 if (process.platform === "darwin") app.on("session-created", blockPageMicrophone);
 openStore();
+watchFreezes();
 
 /**
  * Hidden (the checks), the app goes once what started it has, however it went: a check killed outright (a timeout's SIGKILL)
@@ -126,9 +131,24 @@ function quitWithParent(): void {
  */
 const NAME = "Void";
 
+/** A chat's reply ended: said in its row, and what waited for its end goes. */
+function replyEnded(threadId: string, outcome: ReplyOutcome): void {
+  void finished(threadId).then(stateChanged);
+  void prReviewEnded(threadId).catch((err: unknown) => console.error("A PR review failed:", err));
+  // A task's chat may have opened or merged a pull request; its task's chats all done, one merged, it goes on past it (taskLife.ts).
+  void turnEnded(threadId, replyingThreads()).then(stateChanged, () => {});
+  // The agents' reports held for it as it replied, and its own to its parent, if it has one (agent/reports.ts, agent/agents.ts).
+  void agentTurnEnded(threadId, outcome).catch((err: unknown) => console.error("An agent's report failed:", err));
+  // Cut off by a lost connection: it goes on once that's back.
+  if (outcome === "offline") goOnOnceOnline(store);
+}
+
 /** Every call the page makes, by name (shared/types.ts Api). */
 async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>): Promise<Handlers> {
   await recoverReplies(store);
+  // Once each: every chat linked to its session first, as what's read of sessions from here on goes by those links; then each
+  // tab seen as its session was, which goes by them too. One that fails is tried again at the next start.
+  await linkTabs(store).then(seenByTab).catch((err: unknown) => console.error("Couldn't link each chat to its session:", err));
   // The chats the last quit cut off: they go on by themselves once the window's drawn (resumeAfterQuit.ts).
   const cutOff = await takeCutOff(store).catch((err: unknown) => {
     console.error("Couldn't read the chats the last quit cut off:", err);
@@ -144,14 +164,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
   const ai = await registerAiIpc(store, changed);
   // Its background agents' chats known, and turns a quit cut off told of (agent/agents.ts), before any reply starts.
   await afterRestart(store, cutOff).catch((err: unknown) => console.error("Agents cut off by the last quit couldn't be told of:", err));
-  onReplyEnded((threadId, outcome) => {
-    void finished(threadId).then(stateChanged);
-    void prReviewEnded(threadId).catch((err: unknown) => console.error("A PR review failed:", err));
-    // A task's chat may have opened or merged a pull request; its task's chats all done, one merged, it goes on past it (taskLife.ts).
-    void turnEnded(threadId, replyingThreads()).then(stateChanged, () => {});
-    // The agents' reports held for it as it replied, and its own to its parent, if it has one (agent/reports.ts, agent/agents.ts).
-    void agentTurnEnded(threadId, outcome).catch((err: unknown) => console.error("An agent's report failed:", err));
-  });
+  onReplyEnded(replyEnded);
   startPrReviews();
   // A project reviewer's verdict: the reviews a Main agent asked may all be in.
   onVerdict(() => void lookAtReviewAsks());
@@ -176,6 +189,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...(await browserHandlers(store.dir)),
     ...previewHandlers,
     ...editorHandlers,
+    ...freezeHandlers,
     ...updateHandlers,
     ...analytics,
     ...(await appearance(store.dir)),
@@ -183,6 +197,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...(await registerSetup(store.dir)),
     ...projectHandlers,
     ...threadHandlers,
+    ...sessionHandlers,
     ...queueHandlers,
     ...labelHandlers,
     ...editHandlers,
@@ -195,7 +210,6 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...(await caffeinateHandlers()),
     pickAttachments,
     saveImage,
-    takeScreenshot,
     // What's in each input box and not sent, kept across restarts (composerDrafts.ts).
     ...composerDraftHandlers(store),
     // A chat's background agents and commands, for their tabs (docs/design.md, A run): what they've done, and the user's Stop.
@@ -210,13 +224,15 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
       settingsReady = ready;
       if (ready && pendingBilling) openBillingSettings();
     },
-    // The page has drawn what it first shows (main.tsx): the window shows, and the chats the last quit cut off go on in it.
+    // The page has drawn what it first shows (main.tsx): the window shows, and the chats the last quit cut off go on in it, those
+    // waiting for the connection once it's back.
     windowDrawn: () => {
       const win = appWindow();
       if (win && !hidden && !win.isVisible()) win.show();
       drawn = true;
       if (pendingBilling) openBillingSettings();
       void resumeCutOff(store);
+      goOnOnceOnline(store);
     },
   };
 }
@@ -239,9 +255,11 @@ function setMenu(): void {
       unpinch();
     },
   };
+  // Hidden in the packaged app, where only the browser pane's pages have them (createWindow): its shortcut still works there.
+  const devTools: MenuItemConstructorOptions = { role: "toggleDevTools", visible: !app.isPackaged };
   const viewMenu: MenuItemConstructorOptions = {
     label: "View",
-    submenu: [{ role: "reload" }, { role: "forceReload" }, { role: "toggleDevTools" }, separator, actualSize, { role: "zoomIn" }, { role: "zoomOut" }, separator, { role: "togglefullscreen" }],
+    submenu: [{ role: "reload" }, { role: "forceReload" }, devTools, separator, actualSize, { role: "zoomIn" }, { role: "zoomOut" }, separator, { role: "togglefullscreen" }],
   };
   const appMenu: MenuItemConstructorOptions = {
     label: NAME,
@@ -279,7 +297,8 @@ function createWindow(): BrowserWindow {
     enableLargerThanScreen: hidden,
     backgroundColor: windowBackground(),
     ...(process.platform === "darwin" ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 16, y: 14 } } : {}),
-    webPreferences: { preload: path.join(__dirname, "..", "preload", "preload.js"), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: !hidden, additionalArguments: dictationWindow.args() },
+    // Developer tools open on the app's own page only when it's run from source.
+    webPreferences: { preload: path.join(__dirname, "..", "preload", "preload.js"), contextIsolation: true, sandbox: true, nodeIntegration: false, devTools: !app.isPackaged, backgroundThrottling: !hidden, additionalArguments: dictationWindow.args() },
   });
   // Closing the last window quits on Windows and Linux. Keep it open until the user decides.
   if (process.platform !== "darwin") win.on("close", (event) => {
@@ -305,6 +324,11 @@ function createWindow(): BrowserWindow {
   // Where the user is: a chat left with the window (renderer/newMark.ts) has what comes meanwhile under a New line.
   win.on("focus", () => emit("window:focus", true));
   win.on("blur", () => emit("window:focus", false));
+  // Said again as the page loads: it may be reloaded there.
+  const full = () => emit("window:full-screen", win.isFullScreen());
+  win.on("enter-full-screen", full);
+  win.on("leave-full-screen", full);
+  win.webContents.on("did-finish-load", full);
   handleShortcuts(win.webContents, false);
   registerAttachmentLinks(win);
   dictationWindow.watch(win);
@@ -380,7 +404,11 @@ if (process.platform === "win32") app.setAppUserModelId("com.void.desktop");
 // still: previews are all localhost's, and each had a renderer of its own, 80 MB or more (e2e/load.js: 28 previews took
 // 2.4 GB, 325 MB in one). The app's own page is a site of its own.
 app.commandLine.appendSwitch("process-per-site");
-app.on("browser-window-focus", clearStatusCache);
+// Back from elsewhere: a worktree may have been edited there, a pull request merged.
+app.on("browser-window-focus", () => {
+  clearStatusCache();
+  forgetPullRequests();
+});
 
 void app.whenReady().then(async () => {
   // Let the download run alongside account setup and the first window's load.
@@ -394,6 +422,7 @@ void app.whenReady().then(async () => {
   await registerAccount(store.dir);
   track("app_opened", { first_open: newInstall() && (await firstRun(store.dir)) });
   serveWidgets();
+  serveChatImages((id) => store.whole(id));
   // No project, a project as any other, there before the window asks for any.
   await ensureNoProject().catch((err: unknown) => console.error("couldn't make No project:", err));
   // Earlier versions' default PR reviewers, still as they made them: gone (a new project starts with none).

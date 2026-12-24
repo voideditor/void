@@ -17,7 +17,7 @@ test("a missing working folder points to the folder and how to restore it", asyn
   const cwd = path.join(TMP, randomUUID());
   const message = await failure(process.execPath, cwd);
   assert.ok(message.includes(cwd));
-  assert.match(message, /Settings › Archived worktrees/);
+  assert.match(message, /Settings › Archived sessions/);
   assert.ok(!message.includes(process.execPath));
 });
 

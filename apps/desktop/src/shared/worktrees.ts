@@ -7,8 +7,11 @@ export interface Worktree {
   branch: string | null;
   /** The repository's own checkout, which the app doesn't show: it shows only the worktrees. */
   isMain: boolean;
-  /** A branch a task started: the task's worktree path. A task (any other worktree) has none. */
-  task?: string;
+  /**
+   * Made by the app off another of the project's worktrees (a tab's branch, an agent's: main's `layout.branches`): that one's
+   * path, what its work's compared with. Never whose session a chat working in it is: each chat says that (shared/sessions.ts).
+   */
+  from?: string;
   /** Made by Void: in a folder it makes worktrees in. Only these can be archived; other apps' are theirs to put away. */
   own?: boolean;
   /**
@@ -22,11 +25,11 @@ export interface Worktree {
 
 /**
  * Where a worktree's work starts, kept as Void makes it (docs/design.md, Line counts): what it's done since is what its every
- * count says. The branch it was made off (null: a detached HEAD), the commit it was made at, and an agent's files as it was
- * made, its task's uncommitted changes in them, a commit on that one (none: they were all committed).
+ * count says. The branch it was made off (null: a detached HEAD), the commit it was made at, and the files of one made off
+ * another worktree as they were copied (its uncommitted changes in them), a commit on that one (none: all were committed).
  */
 export interface Fork {
-  from: string | null;
+  branch: string | null;
   at: string;
   files?: string;
 }

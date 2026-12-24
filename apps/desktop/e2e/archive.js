@@ -60,6 +60,8 @@ const chat = (id, worktreePath, title) =>
   );
 chat("aaaaaaaa-0000-4000-8000-000000000001", T, "The task");
 chat("aaaaaaaa-0000-4000-8000-000000000002", B1, "Branch one");
+const other = "aaaaaaaa-0000-4000-8000-000000000003";
+chat(other, X, "Another session");
 
 const away = (dir) => path.join(path.dirname(dir), ".archived", path.basename(dir));
 const listed = () => git(repo, "worktree", "list", "--porcelain").split("\n").filter((l) => l.startsWith("worktree ")).map((l) => l.slice(9));
@@ -93,6 +95,17 @@ const at = (dir, archived) => {
   check(at(T, false) && at(B1, false) && at(B2, false) && !fs.existsSync(path.join(WT, ".archived")), "restoring a branch of an archived task brings back the task, and its branches", listed());
   check(same(got.archived, [W]) && same(got.shown, ["b-1", "b-2", "task-1", "x"]), "all shown again", got);
 
+  // Settings works by session ID, not by folder: the chat, its tab, their worktrees and the unused branch together.
+  const task = "aaaaaaaa-0000-4000-8000-000000000001";
+  const closed = await call("archiveThread", task, true);
+  check(closed.threads.every((t) => !!t.archivedAt === (t.id !== other)) && [T, B1, B2].every((dir) => at(dir, true)), "archived by session, its chats and branches put away", listed());
+  git(repo, "worktree", "add", "-q", "-b", "replacement", B1);
+  const blocked = await call("archiveThread", task, false);
+  check(blocked.error?.includes(`There’s already a folder at ${B1}.`) && (await call("getState")).threads.every((t) => !!t.archivedAt === (t.id !== other)), "even a tab's place taken keeps the session archived", blocked.error);
+  git(repo, "worktree", "remove", B1);
+  const back = await call("archiveThread", task, false);
+  check(back.threads.every((t) => !t.archivedAt) && [T, B1, B2].every((dir) => at(dir, false)), "restored by session, its chats and branches back", listed());
+
   // A branch on its own, then its task: restoring the task brings back both.
   got = lists(await call("archiveWorktree", "p", B2, true));
   check(at(B2, true) && at(T, false) && at(B1, false) && same(got.archived, [W, B2].sort()), "a branch archived on its own: only it moves", got);
@@ -125,10 +138,12 @@ const at = (dir, archived) => {
   got = lists(await call("getState"));
   check(got.archived.includes(away(X)) && got.shown.includes("x-again"), "meanwhile, the new one shows, the archived one listed apart", got);
 
-  // Deleting the archived one: the new one stays shown.
-  const gone = await call("deleteWorktree", "p", away(X));
+  // Settings only knows the session ID, not where Git moved its worktree. The replacement must survive.
+  const plan = await call("sessionDeletion", other);
+  check(plan.detail.includes("local branch x,") && !plan.detail.includes("x-again"), "confirmation names the archived branch, not its replacement", plan);
+  const gone = await call("deleteSession", other);
   got = lists(gone);
-  check(gone.deleted && !fs.existsSync(away(X)) && got.shown.includes("x-again") && !got.archived.includes(X) && !got.archived.includes(away(X)), "deleting the archived one leaves the new one shown", got);
+  check(!gone.threads.some((t) => t.id === other) && !fs.existsSync(away(X)) && got.shown.includes("x-again") && !got.archived.includes(X) && !got.archived.includes(away(X)), "deleting the archived session leaves the new worktree shown", got);
 
   check(errors.filter((e) => !e.includes("There’s already a folder at")).length === 0, "no errors but the one it said", errors);
   await app.close();

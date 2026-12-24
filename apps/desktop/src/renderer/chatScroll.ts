@@ -5,19 +5,34 @@ import { scrolledQuietly, scrollQuietly, stopsWith } from "./scroll";
 
 /**
  * Where a chat was left (`end`: at its bottom). Only an idle chat left at its end tracks that end through layout changes. A
- * live reply can grow within one row.
+ * live reply can grow within one row. `at`: the message at the top of its view, and how far under that it began (over it: less
+ * than 0). None: at its first.
  */
-export interface ChatPosition { top: number; rows?: number | undefined; end?: boolean }
+export interface ChatPosition { top: number; rows?: number | undefined; end?: boolean; at?: { id: string; down: number } | undefined }
 export const InitialChatTop = createContext<ChatPosition | undefined>(undefined);
+
+/** How far under the top of its view `el` is. */
+const downOf = (scroll: HTMLElement, el: Element) => el.getBoundingClientRect().top - scroll.getBoundingClientRect().top;
+
+/** The message at the top of a chat's view now (ChatPosition.at): the first not all over it, else its last. */
+export function messageAt(scroll: HTMLElement): ChatPosition["at"] {
+  const messages = [...scroll.querySelectorAll<HTMLElement>(".messages-inner > [data-message]")];
+  const { top } = scroll.getBoundingClientRect();
+  const el = messages.find((m) => m.getBoundingClientRect().bottom > top) ?? messages.at(-1);
+  return el?.dataset["message"] === undefined ? undefined : { id: el.dataset["message"], down: downOf(scroll, el) };
+}
 
 export function readingTop(scroll: HTMLElement, saved?: ChatPosition): number | undefined {
   if (!saved || (saved.rows !== undefined && saved.rows === scroll.querySelector(".messages-inner")?.childElementCount)) return undefined;
+  // By the message it was left at: drawn anew, those over it are as tall as one not laid out till they're near (farReplies.ts).
+  const { at } = saved;
+  const message = at && scroll.querySelector(`.messages-inner > [data-message="${CSS.escape(at.id)}"]`);
+  const top = at && message ? scroll.scrollTop + downOf(scroll, message) - at.down : saved.top;
   // Left at its bottom, with a New line now (set as it was put away, newMark.tsx): back at its bottom still, but not past the
   // line, which stays in sight. Else where it was left.
   const line = saved.end ? scroll.querySelector<HTMLElement>(".divider.new") : null;
-  if (!line) return saved.top;
-  const lineTop = line.getBoundingClientRect().top - scroll.getBoundingClientRect().top + scroll.scrollTop;
-  return Math.max(saved.top, Math.min(scroll.scrollHeight - scroll.clientHeight, lineTop));
+  if (!line) return top;
+  return Math.max(top, Math.min(scroll.scrollHeight - scroll.clientHeight, scroll.scrollTop + downOf(scroll, line)));
 }
 
 /**

@@ -15,6 +15,22 @@
   line-height: var(--leading-md);
 }
 
+/* Some of a great many files' rows (near.tsx), in the box's columns; and those columns' widest numbers, taking no height. */
+.turn-edits-run,
+.turn-edits-widest {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-content: start;
+}
+
+.turn-edits-widest {
+  height: 0;
+  padding: 0 10px;
+  overflow: hidden;
+  visibility: hidden;
+}
+
 .turn-edits-head,
 .turn-edits-file,
 .turn-edits-more {
@@ -90,13 +106,13 @@
   display: contents;
 }
 
-.turn-edits-lines > .added {
+:is(.turn-edits-lines, .turn-edits-widest) > .added {
   grid-column: 2;
   padding-left: 12px;
   text-align: right;
 }
 
-.turn-edits-lines > .removed {
+:is(.turn-edits-lines, .turn-edits-widest) > .removed {
   grid-column: 3;
   padding-left: 6px;
   text-align: right;

@@ -16,6 +16,12 @@ export async function taskProject(thread: Thread, store: Store): Promise<string 
   return repo?.replace(/^github\.com\//, "") ?? project.name;
 }
 
+/** Any chat's project, as the sidebar names it (a tab's and a background agent's too), for its system prompt; null for one in none. */
+export async function projectNamed(thread: Thread, store: Store): Promise<string | null> {
+  const project = (await store.projects()).find((p) => p.id === thread.projectId);
+  return project && !project.removedAt ? project.name : null;
+}
+
 /**
  * What the system prompt says of the user's team, while they're signed in to one; and, in a task's own chat (`project`),
  * always, team or not, its Check for overlap (internalPrompts.ts).

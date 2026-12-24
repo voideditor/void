@@ -77,7 +77,8 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOTE.id}.json`), JSON.stringify(N
   const header = () =>
     page.evaluate(() =>
       [...document.querySelectorAll(".main-header .main-tab-item")].map(
-        (t) => t.querySelector(".main-tab").textContent + (t.querySelector('.main-tab[data-state="active"]') ? "*" : "") + (t.querySelector(".main-tab-close") ? "×" : ""),
+        // By its place (Main agent, Agent 1…: ChatTabs data-place), as each's named after its session now.
+        (t) => (t instanceof HTMLElement ? (t.dataset.place ?? "") : "") + (t.querySelector('.main-tab[data-state="active"]') ? "*" : "") + (t.querySelector(".main-tab-close") ? "×" : ""),
       ),
     );
   const headerIs = (tabs) => until(async () => same(await header(), tabs));
@@ -113,7 +114,7 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOTE.id}.json`), JSON.stringify(N
     const tab = box(document.querySelector(".main-header .main-tab-item"));
     const add = box(document.querySelector('.main-header button[aria-label="New agent"]'));
     return {
-      // Its project's name (Back's arrow before it, in it), a chevron, its title, its facts; no Back under it: its tabs first there.
+      // Its project's name, a chevron, its title, its facts; no Back under it: its tabs first there.
       title: [...titleBar.children].map((el) => (el.matches(".bar-back") ? "back" : el.matches(".crumb") ? `project ${el.textContent}` : el.matches(".crumb-sep") ? "›" : el.matches(".bar-title") ? "title" : el.className)),
       backs: document.querySelectorAll(".main-header .bar-back").length,
       tabIn: Math.round(tab.left - header.left),
@@ -133,7 +134,7 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOTE.id}.json`), JSON.stringify(N
   });
   check(
     JSON.stringify(placed.title) === JSON.stringify(["project demo", "›", "title", "task-facts"]) && placed.backs === 0 && placed.tabIn === 2 && placed.tabsApart === "2px" && placed.addAfterTab === 2 && placed.spaceAfter > 200 && placed.betweenIs === "tab" && placed.beforeAddIs === "add",
-    "the title bar: ← its project's name, ›, its title, its facts; under it, no Back: Main agent first (2 in), then +, the very last, 2 apart; the room between them pointed at, the nearer of the two (halfway each)",
+    "the title bar: its project's name, ›, its title, its facts; under it, no Back: Main agent first (2 in), then +, the very last, 2 apart; the room between them pointed at, the nearer of the two (halfway each)",
     placed,
   );
 
@@ -143,7 +144,7 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOTE.id}.json`), JSON.stringify(N
   const elsewhere = await page.locator(".menu .menu-item").count();
   await page.keyboard.press("Escape");
   check(elsewhere === 0, "right-clicking the header's space: no menu", { elsewhere });
-  const main = page.getByRole("tab", { name: "Main agent", exact: true });
+  const main = page.locator(`.main-tab-item[data-place="Main agent"] .main-tab`);
   // Not its branch's pill (ChatBranch), under the box at its left: it switches no view.
   const switchView = page.locator(".thread-composer .composer-options > .pill:visible:not([aria-label='Branch'])");
   const transcript = page.locator(".messages:not([hidden]) .messages-inner > .user-message");

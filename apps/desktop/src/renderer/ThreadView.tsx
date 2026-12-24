@@ -1,7 +1,7 @@
 import { useChat } from "@ai-sdk/react";
 import { getToolName, isToolUIPart, type FileUIPart, type UIMessage } from "ai";
 import { Archive } from "lucide-react";
-import { Fragment, memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, memo, useCallback, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { compactionShown, discardedText } from "../shared/compacting";
 import { answeredAs, chatAsk, logOf, questionResult, savedLog, textPrompt, unasked, weave, withAnswers, withStopped, type Fields } from "../shared/messages";
 import type { SettingsChange } from "../shared/chatSettings";
@@ -21,6 +21,7 @@ import { OutgoingMessage } from "./ChatMessage";
 import { ChatBranch, ChatPickers } from "./ChatPickers";
 import { Composer } from "./Composer";
 import { GitHubWanted, TRY_AGAIN } from "./GitHubWanted";
+import { useFarReplies } from "./farReplies";
 import { FileLinks } from "./fileLinks";
 import { ChatOf, Markdown } from "./Markdown";
 import { useStableCallbacks } from "./queries";
@@ -85,8 +86,6 @@ interface ThreadViewProps {
   /** Its own settings changed by its pickers (ChatPickers). */
   onSettingsChange: (change: SettingsChange) => void;
   onOpenSettings: () => void;
-  /** On the Main chat only, the number of its task's agents replying in their own tabs. */
-  runningAgents?: number;
   /** On the Main chat only, the number of its task's bots reviewing (its Background tab's Bots going). */
   runningBots?: number;
   /** What it has running beside its replies (docs/design.md, Running): its background agents and commands. */
@@ -105,7 +104,7 @@ interface ThreadViewProps {
   repo?: ChatRepo | null;
 }
 
-export function ThreadView({ thread: saved, requests, pendingMessages, onSend, onSteer, onAnswer, onRun, onOpenFile, onOpenEdits, onSettingsChange, onOpenSettings, runningAgents, runningBots, work, onOpenWork, onOpenRunning, going, stopping, steering, autoFocus = true, restore, repo }: ThreadViewProps) {
+export function ThreadView({ thread: saved, requests, pendingMessages, onSend, onSteer, onAnswer, onRun, onOpenFile, onOpenEdits, onSettingsChange, onOpenSettings, runningBots, work, onOpenWork, onOpenRunning, going, stopping, steering, autoFocus = true, restore, repo }: ThreadViewProps) {
   const { messages: received, status, error: replyError, sendMessage, setMessages } = useChat({ chat: chatFor(saved), throttle: 50 });
   // Its Chat kept while it's drawn (chat.ts), let go once it isn't and no reply's going in it.
   useLayoutEffect(() => drawChat(saved.id), [saved.id]);
@@ -170,7 +169,7 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
               {pendingMessages}
               {undoReset && <UndoReset onUndo={undoReset} />}
             </ChatLog>
-            <Running agents={runningAgents} bots={runningBots} work={work} onOpen={onOpenRunning} />
+            <Running bots={runningBots} work={work} onOpen={onOpenRunning} />
             <Interruption thread={thread} replying={replying} />
           </ChatPane>
           <div className="thread-composer">
@@ -335,25 +334,12 @@ interface ItemProps {
    * compaction being written, are on that line instead (activityLine).
    */
   live?: boolean | undefined;
-  /** A reply drawn a moment later (useDrawnFrom): till then, its box alone. */
-  later?: boolean | undefined;
+  /** Not near where the chat's read as it's first shown, so drawn a moment after (useFarReplies): `later`, its box alone. */
+  far?: "far" | "later" | null;
   /** What its turn changed, if it's the reply they're kept on (Message.edits): after all it shows (A turn's edits). */
   edits?: TurnEdits | undefined;
   /** The New line goes over this part of it (0: over it all): what's come since the chat was left (useNewMark). */
   newFrom?: number | undefined;
-}
-
-/** Draw more messages than can fit in the viewport on first paint. */
-const FIRST_DRAWN = 60;
-
-/** Start with the latest messages, then fill in older replies in the background. */
-function useDrawnFrom(count: number): number {
-  const [from, setFrom] = useState<number | null>(null);
-  if (from === null && count > 0) setFrom(Math.max(0, count - FIRST_DRAWN));
-  useEffect(() => {
-    if (from) startTransition(() => setFrom(0));
-  }, [from]);
-  return from ?? 0;
 }
 
 interface ListProps extends Omit<Partial<ItemProps>, "message" | "edits" | "live" | "newFrom" | "workingPlan"> {
@@ -383,14 +369,14 @@ interface ListProps extends Omit<Partial<ItemProps>, "message" | "edits" | "live
 export function MessageList({ messages, incoming, edits, saved, working, interrupting = false, stopping = false, end, mark, children, planId = null, plan = null, going = false, ...props }: ListProps) {
   const edited = useMemo(() => new Set(edits?.keys()), [edits]);
   const { shown, previous, editsOf } = useMemo(() => groupReports(messages.flatMap((m) => steered(m, incoming)), edited), [messages, incoming, edited]);
-  const from = useDrawnFrom(shown.length);
+  const farOf = useFarReplies(shown);
   const line = useNewLine(shown, mark, going);
   const lastAt = shown.length - 1;
   const { inReply, card } = placePlan(shown, plan);
   // Only messages with a checklist need the current plan ID. Only the last needs to know if the reply is still going.
   const rows = shown.map((m, i) => (
     <MessageItem key={m.id} message={m} previous={previous.get(m)} workingPlan={i === lastAt ? inReply : null}
-      planId={planOf(m) ? planId : null} going={going && i === lastAt} live={!!working && !interrupting && i === lastAt} later={i < from} edits={edits?.get(editsOf.get(m.id) ?? m.id)} newFrom={line?.at === i ? line.part : undefined} {...props} />
+      planId={planOf(m) ? planId : null} going={going && i === lastAt} live={!!working && !interrupting && i === lastAt} far={farOf(m.id)} edits={edits?.get(editsOf.get(m.id) ?? m.id)} newFrom={line?.at === i ? line.part : undefined} {...props} />
   ));
   const ending = <Fragment key="activity">{card}{children}</Fragment>;
   const listed = saved ? withActivity(rows, { shown, messages, saved }, ending) : [...rows, ending];
@@ -500,7 +486,7 @@ function collect(calls: GroupItem[], part: UIMessage["parts"][number], i: number
 const runningCall = (part: UIMessage["parts"][number]) => isToolUIPart(part) && running(part);
 
 const MessageItem = memo(function MessageItem(props: ItemProps) {
-  const { message: m, previous, workingPlan, planId, going, live, later, edits, newFrom } = props;
+  const { message: m, previous, workingPlan, planId, going, live, far, edits, newFrom } = props;
   if (m.role === "user") return newAbove(newFrom, <UserMessage message={m} previous={previous} />);
   const shown: ReactNode[] = [];
   const afterPlan: ReactNode[] = [];
@@ -531,6 +517,6 @@ const MessageItem = memo(function MessageItem(props: ItemProps) {
   // Nothing to show yet (a reply just begun): no box, whose gap would move what's under it. One drawn later, its box alone,
   // as tall as it'll be out of sight (styles.css), so nothing moves as it's drawn.
   // Its turn, for its calls' lines that changed a file to open it in (TurnEdits.tsx useOpenChange).
-  const reply = shown.length > 0 ? <div className="reply" data-message={m.id}>{later ? null : <ReplyTurn.Provider value={edits?.to ?? null}>{shown}</ReplyTurn.Provider>}</div> : null;
+  const reply = shown.length > 0 ? <div className="reply" data-message={m.id} data-far={far && ""}>{far === "later" ? null : <ReplyTurn.Provider value={edits?.to ?? null}>{shown}</ReplyTurn.Provider>}</div> : null;
   return newAbove(newFrom, reply);
 });

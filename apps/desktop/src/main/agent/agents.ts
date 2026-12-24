@@ -1,8 +1,11 @@
 import { chatLink } from "../../shared/chatLinks";
+import { byTabOrder } from "../../shared/newChat";
 import { CUT, ENDED } from "../../shared/reports";
+import { lookup, sessionIdOf, tabsIn } from "../../shared/sessions";
 import { savedLog } from "../../shared/messages";
-import type { Message, StopBy, Thread, ThreadHead, ThreadInfo, WorkItem, WorkLog } from "../../shared/types";
-import { interrupt, isBusy, liveReply, replyFailed, type ReplyOutcome } from "../ai";
+import type { StopBy } from "../../shared/cutOff";
+import type { Message, Thread, ThreadHead, ThreadInfo, WorkItem, WorkLog } from "../../shared/types";
+import { interrupt, isBusy, liveReply, type ReplyOutcome } from "../ai";
 import { forgetBackgroundChat, knowBackgroundChats, runningSubagents } from "../backgroundChats";
 import { isBackgroundWorktree } from "../backgroundWorktrees";
 import { exec, GIT_MS } from "../children";
@@ -28,15 +31,19 @@ const waiting = new Map<string, (report: string) => void>();
 /** Each parent's reports so far, held till none of the turns it began goes on. */
 const batches = new Map<string, { of: string; at: number; text: string }[]>();
 
-/** Where a child is (list_agents, its report). */
-export type AgentState = "working" | "waiting" | "stopped" | "failed" | "done";
+/** Where a child is (list_agents, its report); `offline`, cut off by a lost connection, to go on by itself once that's back. */
+export type AgentState = "working" | "waiting" | "offline" | "stopped" | "failed" | "done";
 
 export function stateOf(chat: ThreadHead): AgentState {
   if (pendingRequests().some((r) => r.threadId === chat.id)) return "waiting";
   if (isBusy(chat.id) || (runningSubagents()[chat.id] ?? 0) > 0) return "working";
   if (chat.stopped) return "stopped";
-  return replyFailed(chat.id) ? "failed" : "done";
+  if (chat.failed) return chat.failed.offline ? "offline" : "failed";
+  return "done";
 }
+
+/** Its turn isn't over: it's at it, or goes on once the connection's back (backOnline.ts), still owing its parent its report. */
+const goesOn = (chat: ThreadHead) => ["working", "offline"].includes(stateOf(chat));
 
 /** A stopped child's status line doesn't start a new turn. Don't look past any other input. */
 function statusLine(m: Message): boolean {
@@ -57,28 +64,29 @@ function finalAnswer(last: Message | undefined, state: AgentState): string {
 }
 
 /**
- * A chat's children, oldest first: those it started (`parentId`); a task's own chat's, its task's agents from before agents had
- * parents too (on its branches, or linked to it).
+ * A chat's children, in their tabs' order (oldest first; one merged in from a session of its own, as it joined: byTabOrder):
+ * those it started or took in (`parentId`); a session's own chat's, its tabs' agents from before agents had parents too
+ * (linked to it).
  */
-async function childrenIn(store: Store) {
-  const [{ branches }, threads] = await Promise.all([store.layout(), store.threads()]);
-  const agents = threads.filter((t) => !t.archivedAt && (t.role === "agent" || t.role === "background")).sort((a, b) => a.createdAt - b.createdAt);
+function childrenIn(threads: readonly ThreadInfo[]) {
+  const agents = threads.filter((t) => !t.archivedAt && (t.role === "agent" || t.role === "background")).sort(byTabOrder);
   return (chat: ThreadHead) => {
-    const ofTask = (t: ThreadInfo) => !chat.role && t.role === "agent" && (t.taskId === chat.id || (!!t.worktreePath && !!chat.worktreePath && branches[t.worktreePath] === chat.worktreePath));
+    const ofTask = (t: ThreadInfo) => !chat.role && t.role === "agent" && t.taskId === chat.id;
     return agents.filter((t) => t.projectId === chat.projectId && (t.parentId ? t.parentId === chat.id : ofTask(t)));
   };
 }
 
 export async function childrenOf(store: Store, chat: ThreadHead): Promise<ThreadInfo[]> {
-  return (await childrenIn(store))(chat);
+  return childrenIn(await store.threads())(chat);
 }
 
-/** Its agents' tabs' names (Agent 1, 2…, oldest first, as its task's tabs have them). */
-export const tabNamesOf = (children: ThreadHead[]): Map<string, string> => new Map(children.filter((c) => c.role === "agent").map((c, i) => [c.id, `Agent ${i + 1}`]));
-
+/**
+ * One of a task's: by `tab` its session's own chat alone (Main); every other by its name, its chat's title, as its tab has it
+ * (the user's call, Dec 22: tabs "all get the name of their session"), never by its place, which the user reorders.
+ */
 type Member = { chat: ThreadHead; tab?: string | undefined; relation: string; parentId?: string | undefined };
 
-/** Resolve within the supplied scope only. An exact id or tab wins over a title. */
+/** Resolve within the supplied scope only. An exact id, or Main, wins over a title. */
 export function namedAgent(members: Member[], name: string): Member {
   const exact = members.find((m) => m.chat.id === name) ?? members.find((m) => m.tab === name);
   if (exact) return exact;
@@ -91,43 +99,40 @@ export function namedAgent(members: Member[], name: string): Member {
 
 /** Control is restricted to children, even though messages can cross the tree. */
 export async function findChild(store: Store, chat: ThreadHead, name: string): Promise<ThreadHead> {
-  const children = await childrenOf(store, chat);
-  const tabs = tabNamesOf(children);
-  return namedAgent(children.map((c) => ({ chat: c, tab: tabs.get(c.id), relation: "your child" })), name).chat;
+  return namedAgent((await childrenOf(store, chat)).map((c) => ({ chat: c, relation: "your child" })), name).chat;
 }
 
-/** The same addresses from every chat in the task. Include the sender when numbering tabs. */
+/**
+ * The same addresses from every chat in the session: its own chat (Main), its tabs by their links (shared/sessions.ts), and
+ * under each, its background agents. A side chat's family is its own: it and its background agents.
+ */
 export async function familyOf(store: Store, me: ThreadHead): Promise<Member[]> {
-  const up: ThreadHead[] = [];
-  let root = me;
-  for (let parent = await parentOf(store, root); parent; parent = await parentOf(store, root)) {
-    if (parent.archivedAt || parent.projectId !== me.projectId || up.some((p) => p.id === parent.id)) throw new Error("Agent task unavailable.");
-    up.push(parent);
-    root = parent;
-  }
-  const family: Member[] = [{ chat: root, tab: "Main", relation: ["you", "your parent", "your parent's parent"][up.length] ?? "your ancestor" }];
-  if (root.archivedAt || root.parentId) throw new Error("Agent task unavailable.");
-  const childrenFor = await childrenIn(store);
+  const threads = await store.threads();
+  const byId = lookup<ThreadHead>(threads);
+  const root = familyRoot(me, byId);
+  if (!root || root.archivedAt || root.projectId !== me.projectId) throw new Error("Agent task unavailable.");
+  const family: Member[] = [{ chat: root, tab: "Main", relation: relationOf(root, me, byId) }];
+  const open = threads.filter((t) => !t.archivedAt && t.projectId === root.projectId);
   const seen = new Set([root.id]);
   for (const { chat: parent } of family) {
     if (parent.role === "background") continue;
-    const children = childrenFor(parent);
-    const tabs = tabNamesOf(children);
-    for (const chat of children) {
+    const helpers = open.filter((t) => t.role === "background" && t.parentId === parent.id);
+    for (const chat of parent === root && root.role !== "side" ? [...tabsIn(open, root.id), ...helpers].sort(byTabOrder) : helpers) {
       if (seen.has(chat.id)) continue;
       seen.add(chat.id);
-      const relation = relationship(chat.id, parent.id, me.id, up[0]?.id);
-      family.push({ chat, tab: tabs.get(chat.id), relation, parentId: parent.id });
+      // Who its turns are owed to, messaged: who started it (an agent from before agents had parents, its session's own chat).
+      family.push({ chat, relation: relationOf(chat, me, byId), parentId: chat.parentId ?? (chat.role === "agent" ? root.id : undefined) });
     }
   }
   return family;
 }
 
-function relationship(id: string, parent: string, me: string, above: string | undefined) {
-  if (id === me) return "you";
-  if (id === above) return "your parent";
-  if (parent === me) return "your child";
-  return parent === above ? "your sibling" : "in your family";
+function relationOf(chat: ThreadHead, me: ThreadHead, byId: (id: string) => ThreadHead | undefined) {
+  if (chat.id === me.id) return "you";
+  if (chat.id === me.parentId) return "your parent";
+  if (chat.parentId === me.id) return "your child";
+  if (me.parentId !== undefined && chat.parentId === me.parentId) return "your sibling";
+  return me.parentId !== undefined && chat.id === byId(me.parentId)?.parentId ? "your parent's parent" : "in your family";
 }
 
 /**
@@ -203,13 +208,27 @@ function reportOf(chat: ThreadHead, d: Described): string {
   ].join("\n");
 }
 
-/** The chat that started it: its `parentId`'s; an agent's from before agents had parents, its task's own chat. */
-export async function parentOf(store: Store, chat: ThreadHead): Promise<ThreadHead | null> {
-  if (chat.parentId) return store.info(chat.parentId);
-  if (chat.role !== "agent") return null;
-  if (chat.taskId) return store.info(chat.taskId);
-  const task = chat.worktreePath ? (await store.layout()).branches[chat.worktreePath] : undefined;
-  return (task && (await store.threads()).find((t) => t.worktreePath === task && !t.role && !t.archivedAt)) || null;
+/**
+ * Whose family a chat's in (familyOf): up a background agent's parents, to the chat it helps; that one's session's own chat
+ * (its link: shared/sessions.ts), or a side chat itself. Null if a parent's gone.
+ */
+function familyRoot(chat: ThreadHead, byId: (id: string) => ThreadHead | undefined): ThreadHead | null {
+  const seen = new Set([chat.id]);
+  let at = chat;
+  while (at.role === "background" && at.parentId) {
+    const parent = byId(at.parentId);
+    if (!parent || seen.has(parent.id)) return null;
+    seen.add(parent.id);
+    at = parent;
+  }
+  return at.role === "side" ? at : (byId(sessionIdOf(at, byId)) ?? at);
+}
+
+/** Its family's own chat (familyRoot): its session's, but a side chat's (or its background agents'), the side chat. */
+export async function rootOf(store: Store, chat: ThreadHead): Promise<ThreadHead> {
+  const root = familyRoot(chat, lookup<ThreadHead>(await store.threads()));
+  if (!root) throw new Error("This agent’s parent is no longer available.");
+  return root;
 }
 
 /** A line for its parent, which wakes nothing: it was stopped by you, archived, deleted, or cut off as the app quit. */
@@ -238,7 +257,7 @@ const clearOwed = (store: Store, id: string) =>
 async function settleOwed(store: Store, id: string, by: StopBy | null, at: number): Promise<void> {
   const chat = await store.thread(id);
   if (!chat?.owed || !chat.parentId) return;
-  if (!by && stateOf(chat) === "working") return;
+  if (!by && goesOn(chat)) return;
   // Recheck inside the write queue. A parent can send another instruction after the read above.
   if (!(await claimReport(store, chat, by))) return;
   const heard = waiting.get(id);
@@ -247,7 +266,7 @@ async function settleOwed(store: Store, id: string, by: StopBy | null, at: numbe
   else await sendResult(store, chat, chat.parentId, { at, heard });
   await sendBatch(store, chat.parentId);
   const parent = await store.thread(chat.parentId);
-  if (parent?.owed && !isBusy(parent.id) && stateOf(parent) !== "working") await settleOwed(store, parent.id, null, Date.now());
+  if (parent?.owed && !isBusy(parent.id) && !goesOn(parent)) await settleOwed(store, parent.id, null, Date.now());
 }
 
 /** A wait gets exactly one tool result. Other completions arrive together. */
@@ -263,7 +282,7 @@ function claimReport(store: Store, chat: Thread, by: StopBy | null) {
   return store.update(chat.id, (now) => {
     if (!now.owed || now.archivedAt || now.parentId !== chat.parentId) return false;
     if (isBusy(now.id) || now.messages.at(-1)?.id !== last || now.steers?.some((s) => s.app)) return false;
-    if (!by && stateOf(now) === "working") return false;
+    if (!by && goesOn(now)) return false;
     delete now.owed;
     return true;
   });
@@ -278,7 +297,7 @@ async function stoppedTurn(chat: ThreadHead, parent: string, o: { by: StopBy; at
 /**
  * A chat's reply ended (main.ts): the reports held for it as it replied (agent/reports.ts), and its children's, if none goes on;
  * then, a background agent's, its commands stop with its turn; a turn its parent began,
- * its report or line.
+ * its report or line. One the connection cut off isn't over: it goes on by itself (backOnline.ts).
  */
 export async function agentTurnEnded(threadId: string, outcome: ReplyOutcome): Promise<void> {
   const at = Date.now();
@@ -290,6 +309,7 @@ export async function agentTurnEnded(threadId: string, outcome: ReplyOutcome): P
   if (!chat) return;
   // Its children's reports, held while it was busy, if none of them goes on (stopped, they wake nothing).
   await sendBatch(store, threadId);
+  if (outcome === "offline") return;
   if (chat.role === "background" && !isBusy(threadId)) stopCommandsOf(threadId);
   if (chat.owed) await settleOwed(store, threadId, outcome === "stopped" ? by : null, at);
 }
@@ -364,13 +384,14 @@ export async function cutOff(chat: ThreadHead, how: "archived" | "deleted"): Pro
 
 /**
  * The app started (main.ts): its background agents' chats known; a turn a parent began that a quit cut off, stopped so, and
- * a line for its parent. One that goes on by itself (`resuming`, resumeAfterQuit.ts) still owes its parent its turn's report.
+ * a line for its parent. One that goes on by itself (`resuming`, resumeAfterQuit.ts; or waiting for the connection,
+ * backOnline.ts) still owes its parent its turn's report.
  */
 export async function afterRestart(store: Store, resuming: ReadonlySet<string> = new Set()): Promise<void> {
   const threads = await store.threads();
   knowBackgroundChats(threads);
   const at = Date.now();
-  for (const chat of threads.filter((t) => t.owed && !t.archivedAt)) {
+  for (const chat of threads.filter((t) => t.owed && !t.archivedAt && !t.failed?.offline)) {
     if (!resuming.has(chat.id)) await cutOffByQuit(store, chat, at);
     else await store.update(chat.id, (t) => void (t.stopped = { at, by: "quit" }));
   }
@@ -397,8 +418,8 @@ function itemOf(chat: ThreadHead, lastAt: number | null): WorkItem {
   const busy = isBusy(chat.id);
   const ended = busy ? null : (lastAt ?? chat.updatedAt);
   let exitCode: number | null = null;
-  if (!busy) exitCode = replyFailed(chat.id) || chat.stopped ? 1 : 0;
-  return { id: chat.id, kind: "agent", title: chat.title, toolCallId: chat.startCall ?? chat.id, background: !chat.waited, startedAt: chat.createdAt, endedAt: ended, exitCode, stopped: !busy && !!chat.stopped, interrupted: !busy && chat.stopped?.by === "quit" };
+  if (!busy) exitCode = chat.failed || chat.stopped ? 1 : 0;
+  return { id: chat.id, kind: "agent", title: chat.title, toolCallId: chat.startCall ?? chat.id, background: !chat.waited, startedAt: chat.createdAt, endedAt: ended, exitCode, stopped: !busy && !!chat.stopped, interrupted: !busy && (chat.stopped?.by === "quit" || !!chat.failed?.offline) };
 }
 
 /** Each chat's background agents, as its Background tab lists them (AppState.work, beside its commands). */

@@ -16,8 +16,10 @@ function installTimer() {
   const look = () => {
     if (watch) watch.dones.forEach((done, i) => !watch.seen[i] && done() && (watch.seen[i] = true));
   };
-  new MutationObserver(look).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+  new MutationObserver(() => window.timer.atFrames || look()).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
   window.timer = {
+    /** Checked at each frame alone: what `dones` measure would have the page laid out in the middle of its work, over and over (freeze.js, which times that work). */
+    atFrames: false,
     watch(dones, given) {
       if (dones.some((done) => done())) throw new Error("It shows already.");
       const w = (watch = { dones, given, start: null, seen: dones.map(() => false), ends: dones.map(() => null) });

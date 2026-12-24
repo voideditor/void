@@ -437,8 +437,9 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   // all told at its right
   fs.writeFileSync(path.join(FEATURE, "big.txt"), `${Array.from({ length: 300 }, (_, i) => `line ${i + 1}`).join("\n")}\n`);
   await page.locator(".side-tabs .side-tab", { hasText: "Changes" }).locator(".side-tab-main").click();
-  await until(async () => (await page.locator(".changes .changed-file").count()) === 4, 8000);
-  const listed = () => page.locator(".changes .changed-file-name").allTextContents();
+  // Each file has its place there, drawn or not (only those near the view are: near.tsx).
+  const listed = () => page.locator(".changes [data-path]").evaluateAll((els) => els.map((el) => el.dataset.path.split("/").pop()));
+  await until(async () => (await listed()).length === 4, 8000);
   /** A picker in Changes' bar opened: its entries ("name *" picked, "(off)", "· detail"), "[heading]", "—"; shut again. */
   const menuOf = async (label) => {
     await page.locator(`.side .review-bar button[aria-label="${label}"]`).click();
@@ -529,17 +530,34 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
     3000,
   );
   check(placed, "picking one in the files' picker goes to it, at the top, and opens it");
-  // Its 300 lines, past 200, in two tables of them, each laid out only near the view: read as one, in order, their columns lined up.
-  const pieces = await bigRow.evaluate((el) => {
-    const tables = [...el.querySelectorAll(".diff-chunk > table.diff")];
-    const lefts = tables.map((table) => [...table.querySelector("tr.diff-line").children].map((td) => Math.round(td.getBoundingClientRect().left)));
-    return { tables: tables.length, codes: [...el.querySelectorAll("tr.diff-line td.diff-code")].map((td) => td.textContent), lefts, decorations: el.querySelectorAll(".diff-decoration").length };
+  // Its 300 lines, in tables of 50, drawn as they come near the view: scrolled through, every line's there, in order, none
+  // twice, the tables' columns lined up, and the view never blank.
+  const pieces = await bigRow.evaluate(async (el) => {
+    const scroller = document.querySelector(".changes");
+    const lines = new Map();
+    const lefts = new Set();
+    let [most, blank] = [0, 0];
+    for (let y = 0; y <= el.offsetHeight; y += 400) {
+      scroller.scrollTop = el.offsetTop + y;
+      await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+      const view = scroller.getBoundingClientRect();
+      const tables = [...el.querySelectorAll("table.diff")];
+      most = Math.max(most, ...tables.map((table) => table.querySelectorAll("tr.diff-line").length));
+      for (const table of tables) lefts.add([...table.querySelector("tr.diff-line").children].map((td) => Math.round(td.getBoundingClientRect().left)).join());
+      for (const row of el.querySelectorAll("tr.diff-line")) lines.set(row.children[1].textContent, row.querySelector(".diff-code").textContent);
+      for (const room of el.querySelectorAll("[data-room]")) {
+        const at = room.getBoundingClientRect();
+        if (Math.min(at.bottom, view.bottom) - Math.max(at.top, view.top) > 1) blank++;
+      }
+    }
+    return { most, blank, lefts: lefts.size, decorations: el.querySelectorAll(".diff-decoration").length, lines: [...lines].sort(([a], [b]) => a - b).map(([, text]) => text) };
   });
   check(
-    pieces.tables === 2 && same(pieces.codes, Array.from({ length: 300 }, (_, i) => `line ${i + 1}`)) && same(pieces.lefts[0], pieces.lefts[1]) && pieces.decorations === 0,
-    "a long file's lines, in tables of 200, read as one: in order, their columns lined up, no @@ line between them",
-    { ...pieces, codes: pieces.codes.length },
+    pieces.most === 50 && pieces.blank === 0 && pieces.lefts === 1 && pieces.decorations === 0 && same(pieces.lines, Array.from({ length: 300 }, (_, i) => `line ${i + 1}`)),
+    "a long file's lines, scrolled through, in tables of 50: every one, in order, their columns lined up, no @@ line between them, the view never blank",
+    { ...pieces, lines: pieces.lines.length },
   );
+  await pick("Files", "big.txt");
   // Folded with its header stuck at the top (its lines scrolled past under it): the view stays on it, its header where it
   // was, not left as far down as it was, in some file after it.
   await page.locator(".changes").evaluate((el) => (el.scrollTop += 1500));

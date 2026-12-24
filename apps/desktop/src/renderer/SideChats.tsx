@@ -7,7 +7,7 @@ import { restoreOf } from "./boardStatus";
 import { useKept } from "./kept";
 import { latestTurn } from "./changesScope";
 import { chatIn } from "./chatMessages";
-import { KeptChats, type useKeptChats } from "./KeptChats";
+import { KeptChats, ReadingChat, type useKeptChats } from "./KeptChats";
 import { sideChatBeingMade, startMaking } from "./making";
 import { answer, changeSettings, chatOriginQuery, goingOn, putState, queryClient, updateState } from "./queries";
 import type { Shell } from "./shell";
@@ -124,7 +124,7 @@ export function KeptSideChats({ shell, actions, kept }: { shell: Shell; actions:
       <KeptChats {...kept}>
         {(id) => {
           const chat = chatIn(shell.state, id);
-          return chat && <SideChat chat={chat} state={shell.state} actions={actions} />;
+          return chat ? <SideChat chat={chat} state={shell.state} actions={actions} /> : <ReadingChat />;
         }}
       </KeptChats>
     </OpenAttachment.Provider>

@@ -1442,8 +1442,8 @@
 }
 
 /* Links: words in --link, underlined in their color 3px under them, the same pointed at or not (the user's call, Dec 22: "links
-   show up link colored and with underline"). A link that acts in place is a button, without a button's box. What opens beside
-   the chat (a file, a site) keeps the arrow cursor; a chat, the hand (Markdown.css). */
+   show up link colored and with underline"). A link that acts in place is a button, without a button's box. The hand over every
+   one, whatever it opens (the user's call, Dec 23: "links should appear cursor-pointer instead of default"). */
 .link {
   color: var(--link);
   text-decoration: underline;
@@ -1466,6 +1466,11 @@
    square, rounded like the row is"). */
 :is(.team-project-row, .settings-card .setting, .team-settings > .setting, .share-member)[data-linked] {
   border-radius: var(--radius-md);
+  animation-name: linked-in;
+}
+
+/* A tab beside the chat lit (a link's, there already): inside it too, as its bar would clip one outside, and in its corners. */
+.side-tab[data-linked] {
   animation-name: linked-in;
 }
 
@@ -1833,6 +1838,11 @@
   padding-block: 4px;
 }
 
+/* One of a great many entries (RightClickMenu's LONG), only those near its view drawn: as wide as a menu gets, whichever they are. */
+.menu.long-menu {
+  width: 360px;
+}
+
 /* A pill's list, as wide as it is rounded up to a whole pixel, so one lined up with its pill's right edge has its entries
    on whole pixels too. */
 .select-menu,
@@ -2179,7 +2189,7 @@
  * Find (docs/design.md, Find): ⌘F's bar, a field (28 tall, outlined in --border typed in or not, as a list's search) that
  * floats at its place's top right (FindPlace: an anchor under the place's bar, as tall as nothing, moved under a tab's own
  * bars), 6 under it and 16 in from its right: what's typed, which of how many, Previous, Next and ×, 2 apart, the × 2 in
- * from its end as from its top and bottom. A browser tab's in its toolbar, after its address, not floating.
+ * from its end as from its top and bottom. A browser tab's in a bar of its own under its toolbar, not floating.
  */
 .find-place {
   position: relative;
@@ -2218,8 +2228,10 @@
   box-shadow: var(--shadow-md);
 }
 
-.browser-bar > .find-bar {
-  max-width: 50%;
+/* Ending where the address over it does. */
+.browser-find > .find-bar {
+  max-width: calc(100% - 4px);
+  margin: 0 4px 0 auto;
 }
 
 /* Its words 8 in, as a field's (its outline's pixel and 7). */
@@ -2653,7 +2665,8 @@ body[style*="pointer-events: none"]::before {
 
 /*
  * Loading (main.tsx's Boot): while the app reads what it first shows, if that takes a moment, the window, empty, and the
- * Braille cube in its middle, in --muted, fading in; then, the app drawn under it, all of it fading out to that.
+ * Braille cube in its middle, in --muted, fading in; then, the app drawn under it, all of it fading out to that. All of it
+ * moves the window, as nothing else there does: it stays as long as reading takes.
  */
 .loading {
   position: fixed;
@@ -2663,6 +2676,7 @@ body[style*="pointer-events: none"]::before {
   background: var(--bg);
   color: var(--muted);
   transition: opacity 0.2s ease-in;
+  -webkit-app-region: drag;
 }
 
 .loading-main {
@@ -2674,11 +2688,23 @@ body[style*="pointer-events: none"]::before {
 .loading.going {
   opacity: 0;
   pointer-events: none;
+  -webkit-app-region: no-drag;
 }
 
 .loading-mark {
+  position: relative;
   display: flex;
   animation: loading-in 0.3s ease-out both;
+}
+
+/* Under the cube, which stays in the middle, once it's taken 8s: only the network takes that long (main/boardKnown.ts). */
+.loading-words {
+  position: absolute;
+  top: calc(100% + 16px);
+  left: 50%;
+  translate: -50%;
+  white-space: nowrap;
+  animation: loading-in 0.3s ease-out 8s both;
 }
 
 @keyframes loading-in {
@@ -2697,6 +2723,11 @@ body[style*="pointer-events: none"]::before {
   place-items: center;
   color: var(--faint);
   animation: loading-in 0.3s ease-out 0.4s both;
+}
+
+/* In place of what was shown while it took that moment. */
+.page-loading[data-late] {
+  animation-delay: 0s;
 }
 
 /*
@@ -2735,6 +2766,11 @@ body[style*="pointer-events: none"]::before {
   .page-loading {
     transition: none;
     animation: none;
+  }
+
+  /* No fade, but still only once it's taken a while. */
+  .loading-words {
+    animation-duration: 0s;
   }
 }
 

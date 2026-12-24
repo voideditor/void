@@ -1,14 +1,15 @@
 import type { FileUIPart } from "ai";
+import { CHAT_IMAGE } from "../shared/chatImages";
 import { viewFrom } from "./FileCards";
 import { imageMenu } from "./imageMenu";
 import { LineCounts } from "./LineCounts";
 import type { Lines } from "./toolLines";
 import { MenuOn } from "./RightClickMenu";
 
-/** Only use bytes the tool returned. A path or web address alone may no longer show what the agent saw. */
+/** Only use bytes the tool returned (or where a saved chat's are: main/chatImages.ts). A path or web address alone may no longer show what the agent saw. */
 function image(data: unknown, mediaType: unknown, filename: string): FileUIPart[] {
   if (typeof data !== "string" || !data || typeof mediaType !== "string" || !mediaType.startsWith("image/")) return [];
-  return [{ type: "file", filename, mediaType, url: `data:${mediaType};base64,${data}` }];
+  return [{ type: "file", filename, mediaType, url: data.startsWith(`${CHAT_IMAGE}:`) ? data : `data:${mediaType};base64,${data}` }];
 }
 
 /** A plugin can return several images interleaved with text. */

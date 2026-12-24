@@ -1,12 +1,15 @@
 import type { UIMessage, UIMessageChunk } from "ai";
+import type { StopBy } from "../shared/cutOff";
+import { awaitsReply } from "../shared/messages";
 import { SAID_NO } from "../shared/saidNo";
-import type { StopBy, Thread } from "../shared/types";
+import type { Thread } from "../shared/types";
 import type { Steered } from "./agent/loop";
+import { messageOf } from "./cli-agents/types";
 import { emit } from "./ipc";
 import type { ReplyDraft } from "./replyDrafts";
 import type { Store } from "./store";
 
-// The chats' replies (ai.ts): each asked of its page or being made, and the chats whose last reply failed.
+// The chats' replies (ai.ts): each asked of its page or being made, and how it ended.
 
 /** A chat's reply: asked of the page (its AI SDK Chat calls `reply`), or being made: set up, then streaming (`since`). */
 export type Reply = { state: "asked"; model?: string } | Going;
@@ -34,6 +37,10 @@ export interface Going extends Steered {
   halted?: boolean;
   /** Calls it had going were ended as it was stopped (endedAsStopped). */
   cut?: boolean;
+  /** It failed: why, in its agent's or provider's words, saved with its chat as it's over (saveFailure). */
+  failure?: string | undefined;
+  /** The connection was lost as it ended: it goes on by itself once that's back (backOnline.ts). */
+  offline?: boolean;
   /** Its calls waiting on the user: an approval, an answer, a key (requests.ts), wherever they're shown. */
   asking?: number;
 }
@@ -169,17 +176,54 @@ export async function* readReply(chunks: ReadableStream<UIMessageChunk>, resumed
   }
 }
 
+/** Whether a reply was cut off, not by a Stop: it failed, or the connection was lost. */
+export const wasCut = (reply: Going): boolean => !!reply.offline || reply.failure !== undefined;
+
+/** Forward a reply's chunks and record how its turn ended: `failure`, why it failed, which its chat says once it's over. A thrown stream still has a partial reply to save. */
+export async function forward(chunks: ReadableStream<UIMessageChunk>, send: (chunk: UIMessageChunk) => void) {
+  const seen = new Set<string>();
+  let steps = 0;
+  let finishReason: string | undefined;
+  let failure: string | undefined;
+  try {
+    for await (const chunk of chunks) {
+      seen.add(chunk.type);
+      if (chunk.type === "start-step") steps++;
+      if (chunk.type === "finish") finishReason = chunk.finishReason;
+      if (chunk.type === "error") failure = chunk.errorText;
+      else send(chunk);
+    }
+  } catch (err) {
+    seen.add("error");
+    failure = messageOf(err);
+  }
+  return { seen, steps, finishReason, failure };
+}
+
 /** Save the stop before publishing an idle chat. A later reply can then clear it without racing the old turn's reports. */
 export function saveStop(store: Store, id: string) {
   const stopped = { at: Date.now(), by: stopping.get(id) ?? "you" };
   return store.update(id, (t) => void (t.stopped = stopped));
 }
 
-/** How a reply ended: as the agent ended it (or out of steps), stopped by the user, or failed. */
-export type ReplyOutcome = "done" | "stopped" | "error";
-export const outcomeOf = (threadId: string, entry: Going): ReplyOutcome => {
+/** Saves why a reply failed, or that the connection cut it off, with its chat, which says so till its next reply starts. */
+export function saveFailure(store: Store, id: string, { failure: why = "", offline }: Pick<Going, "failure" | "offline">) {
+  const failed = { at: Date.now(), why, ...(offline && { offline: true as const }) };
+  return store.update(id, (t) => void (t.failed = failed));
+}
+
+/** How a reply ended, saved with its chat before that's shown idle: stopped (not by an edit, whose own reply follows), or why it was cut off. */
+export async function saveEnd(store: Store, id: string, reply: Going): Promise<void> {
+  if (reply.stopped ? reply.keepSteers : !wasCut(reply)) return;
+  await (reply.stopped ? saveStop(store, id) : saveFailure(store, id, reply)).catch((err: unknown) => console.error("Couldn't save how a reply ended:", err));
+}
+
+/** How a reply ended: as the agent ended it (or out of steps), stopped by the user, cut off by a lost connection (it isn't over: it goes on), or failed. */
+export type ReplyOutcome = "done" | "stopped" | "offline" | "error";
+export const outcomeOf = (entry: Going): ReplyOutcome => {
   if (entry.stopped) return "stopped";
-  return failed.has(threadId) ? "error" : "done";
+  if (entry.offline) return "offline";
+  return entry.failure === undefined ? "done" : "error";
 };
 
 /** Once quit is confirmed, stop work without starting follow-ups or treating cancellation as a
@@ -192,7 +236,7 @@ export function stopRepliesOnQuit(): void {
 }
 
 /** A renderer can still be closing the previous stream or reloading. Only retry the original request,
- * and only while the saved conversation still ends with a prompt that the renderer can answer. */
+ * and only while the saved conversation still has something for the renderer to reply to. */
 export function askPage(threadId: string, read: () => Promise<Thread | null>, ask: () => void, changed: () => void): void {
   const request: Reply = { state: "asked" };
   replies.set(threadId, request);
@@ -200,7 +244,7 @@ export function askPage(threadId: string, read: () => Promise<Thread | null>, as
     if (replies.get(threadId) !== request) return;
     const thread = await read().catch(() => {});
     if (replies.get(threadId) !== request) return;
-    if (thread !== undefined && (!thread || thread.archivedAt || thread.messages.at(-1)?.role !== "user")) {
+    if (thread !== undefined && (!thread || thread.archivedAt || !awaitsReply(thread))) {
       replies.delete(threadId);
       changed();
       return;
@@ -218,9 +262,6 @@ export const going = (threadId: string) => {
   const reply = replies.get(threadId);
   return reply?.state === "going" ? reply : undefined;
 };
-/** Chats whose last reply failed: the message it was saved as far as (which a retry goes on from), or null. */
-export const failed = new Map<string, string | null>();
-
 export const liveReply = (threadId: string): UIMessage | null => going(threadId)?.message ?? null;
 const streaming = () => [...replies].flatMap(([id, reply]): [string, number][] => (reply.state === "going" && reply.since !== null ? [[id, reply.since]] : []));
 /** Chats replying: one asked of its page, being set up, or streaming (a reply that ended stays till its next is asked for). */
@@ -232,7 +273,6 @@ export const replyingThreads = (): string[] => [...replies.keys()];
 export const stoppingThreads = (): string[] =>
   [...replies].flatMap(([id, reply]) => (reply.state === "going" && reply.stopped && (!reply.interrupted || reply.halted) ? [id] : []));
 export const replyStarts = (): Record<string, number> => Object.fromEntries(streaming());
-export const replyFailed = (threadId: string): boolean => failed.has(threadId);
 
 /** Whether a reply's going in the chat: being set up, or streaming. */
 export const isGoing = (threadId: string): boolean => !!going(threadId);

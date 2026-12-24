@@ -1,13 +1,14 @@
 name: speed
 
-# Time desktop interactions (speed.js), a hundred chats and 28 previews (load.js), and large side tabs (load-side.js).
+# Time desktop interactions (speed.js), a hundred chats and 28 previews (load.js), and large side tabs (load-side.js);
+# and check that nothing freezes (freeze.js: how long each action holds the page, on a turn of 549 files, and where its time went).
 # Each gets a Mac to itself, calibrates its timing limits on that runner, and posts times in the run summary. These
 # checks are excluded from the sharded e2e suite. Run on every pull request (the required speed check must report
 # even for docs-only changes), pushes to main that touch the app or the tests, and manual dispatch.
 on:
   push:
     branches: [main]
-    paths: [apps/desktop/src/**, apps/desktop/package.json, apps/desktop/e2e/speed.js, apps/desktop/e2e/load.js, apps/desktop/e2e/load-side.js, apps/desktop/e2e/lib/**, pnpm-lock.yaml, .github/workflows/speed.yml]
+    paths: [apps/desktop/src/**, apps/desktop/package.json, apps/desktop/e2e/speed.js, apps/desktop/e2e/load.js, apps/desktop/e2e/load-side.js, apps/desktop/e2e/freeze.js, apps/desktop/e2e/lib/**, pnpm-lock.yaml, .github/workflows/speed.yml]
   pull_request:
   workflow_dispatch:
 
@@ -82,7 +83,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        check: [load, load-side]
+        check: [load, load-side, freeze]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -103,6 +104,9 @@ jobs:
           node apps/desktop/scripts/fix-node-pty.mjs
 
       - name: Build
+        # freeze.js names the functions its time went to by the page's source maps, made beside its chunks.
+        env:
+          VOID_SOURCEMAP: ${{ matrix.check == 'freeze' && '1' || '' }}
         run: pnpm --filter @void/desktop build
 
       # A runner just started is busy for its first minutes: Spotlight indexing its disk (the checkout and node_modules among
@@ -124,6 +128,7 @@ jobs:
         # Failed, it's run once more, whole: a timing fails only if it's slow both times.
         env:
           CHECK: ${{ matrix.check }}
+          VOID_E2E_TMP: ${{ runner.temp }}/e2e
         run: |
           set +e
           node "e2e/$CHECK.js" 2>&1 | tee "$RUNNER_TEMP/$CHECK.log"
@@ -135,3 +140,18 @@ jobs:
           fi
           { echo '```'; cat "$RUNNER_TEMP/$CHECK.log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
+
+      # freeze.js's CPU profiles (open them in Chrome's DevTools, Performance), its numbers (freeze.json), and a screenshot of
+      # any action that didn't get where it was going.
+      - name: Profiles
+        if: always() && matrix.check == 'freeze'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: freeze-profiles
+          path: |
+            ${{ runner.temp }}/e2e/freeze/profiles/*.cpuprofile
+            ${{ runner.temp }}/e2e/freeze/profiles/*.png
+            ${{ runner.temp }}/e2e/freeze/freeze.json
+          if-no-files-found: ignore
+          retention-days: 14
+          overwrite: true

@@ -9,6 +9,7 @@ import { currentAccount } from "./account";
 import { interrupt, replyingThreads, replyStarts, replyTo, stoppingThreads } from "./ai";
 import { runningSubagents } from "./backgroundChats";
 import { isBackgroundWorktree } from "./backgroundWorktrees";
+import { firstBoard } from "./boardKnown";
 import { cloudState, projectByRepo, remoteTasks } from "./cloud";
 import { teammateRequests } from "./chatInbox";
 import { projectRepo, repoOf } from "./cloudSync";
@@ -56,8 +57,8 @@ const NO_FOLDER: Folder = { git: false, worktrees: [], there: false };
 /**
  * A project's worktrees in the sidebar: git's (not the repo's own checkout, unless chats are in it, nor a PR review's or a
  * background agent's own), and
- * any a chat still points at after git forgot them (not a review chat's, gone once it's done). Archived: marked so (or its
- * task is), or its folder moved into .archived beside where it was (the path it goes back to), unless another's there now.
+ * any a chat still points at after git forgot them (not a review chat's, gone once it's done). Archived: marked so, or its
+ * folder moved into .archived beside where it was (the path it goes back to), unless another's there now.
  */
 function projectWorktrees(project: StoredProject, threads: ThreadInfo[], layout: Layout, found: Folder) {
   const { git } = found;
@@ -76,12 +77,11 @@ function projectWorktrees(project: StoredProject, threads: ThreadInfo[], layout:
     if (t.worktreePath !== null && !worktrees.some((w) => w.path === t.worktreePath)) worktrees.push({ path: t.worktreePath, label: t.worktreeLabel, branch: null, isMain: false });
   }
   const marked = new Set(layout.archivedWorktrees);
-  for (const [branch, task] of Object.entries(layout.branches)) if (marked.has(task)) marked.add(branch);
   const listed = worktrees.filter((w) => !w.isMain || chats.some((t) => t.worktreePath === w.path));
-  // Each branch a task started marked as that task's, while the task's among them.
+  // Each one the app made off another marked as made off it, while that one's among them.
   for (const w of listed) {
-    const task = layout.branches[w.path];
-    if (task && listed.some((t) => t.path === task)) w.task = task;
+    const from = layout.branches[w.path];
+    if (from && listed.some((t) => t.path === from)) w.from = from;
     const past = layout.pastBranches[w.path];
     if (past?.length) w.past = past;
   }
@@ -193,7 +193,7 @@ const readState = shareNext((): Promise<AppState> =>
     layout.projects = inPlaces(placed.filter((id) => known.has(id)), ordered.order);
     const own = await ownWorktrees();
     // A PR review's chat shows only on its run's page (Background, a bot's Runs); a background agent's, on its card's page (its
-    // parent's Background tab), and closed on its own, in Settings' Closed chats (closedAlone); a reviewer agent's from before,
+    // parent's Background tab), and closed on its own, in Settings' Archived sidebar items (closedAlone); a reviewer agent's from before,
     // nowhere.
     const cutoffs = new Map(listed.map((l) => [l.project.id, l.deletedBefore]));
     const inView = (t: ThreadInfo) => {
@@ -239,10 +239,12 @@ const readState = shareNext((): Promise<AppState> =>
 
 /**
  * The app's state, asked for at every change in it. Asked for while it's being read, it's read once more after, for everyone who
- * asked: chats are saved in the same queue, so each save waited for every read before it. (A function, as the modules this one
- * loads with take it before `readState` is made.)
+ * asked: chats are saved in the same queue, so each save waited for every read before it. Never one without its team: it waits
+ * till that's known (boardKnown.ts), outside that queue, as opening the team can itself save projects in it. (A function, as
+ * the modules this one loads with take it before `readState` is made.)
  */
-export function loadState(): Promise<AppState> {
+export async function loadState(): Promise<AppState> {
+  await firstBoard();
   return readState();
 }
 

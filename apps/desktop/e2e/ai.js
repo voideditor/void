@@ -11,6 +11,7 @@ const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
 const { removeProvider } = require("./lib/settingsMenu");
 const { quiet } = require("./lib/quiet");
+const { interruptedLine, refusingReplies, resumeButton, whyFailed } = require("./lib/replyFailures");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "ai");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
@@ -91,21 +92,6 @@ function popups(page) {
   );
 }
 
-/** The popup saying the reply failed, once it shows (with why starting `words`, if given). */
-async function replyFailed(page, words) {
-  await page
-    .waitForFunction(
-      (words) =>
-        [...document.querySelectorAll('.error-popup[data-state="open"]')].some(
-          (el) => el.querySelector(".error-popup-title")?.textContent === "Couldn’t finish the reply" && (!words || el.querySelector(".error-popup-message")?.textContent.startsWith(words)),
-        ),
-      words,
-      { timeout: 10000 },
-    )
-    .catch(() => {});
-  return (await popups(page)).find((p) => p.title === "Couldn’t finish the reply") ?? null;
-}
-
 /** The error popups placed: none easing in or out (an open one's slide in, a closed one's fade before it's gone). */
 const popupsStill = (page) =>
   page
@@ -139,11 +125,11 @@ const litIn = (page, selector) =>
 
   let { app, page } = await launch();
 
-  // 1. A new chat with no provider: the message is saved and the reply fails: a popup says why.
+  // 1. A new chat with no provider: the message is saved and the reply fails: the chat says why.
   await pickWorktree(page);
   await send(page, "Hello there");
-  const noProvider = await replyFailed(page);
-  check(noProvider?.message === "Add a provider in Settings to get replies.", "no provider: a popup says the reply failed, and why", noProvider);
+  const noProvider = await whyFailed(page);
+  check(noProvider === "Add a provider in Settings to get replies.", "no provider: the chat says the reply failed, and why", noProvider);
   await shot(app, "1-no-key.png");
   check(threads().length === 1 && threads()[0].messages.length === 1, "no provider: user message saved, no reply");
   check(await page.isVisible('.composer button.pill:has-text("Add provider")'), "no provider: the reply box offers to connect one");
@@ -153,7 +139,7 @@ const litIn = (page, selector) =>
   await page.waitForSelector(".page.settings .connect-list");
   const tabs = await page.locator(".settings-nav-item").allTextContents();
   check(
-    JSON.stringify(tabs) === JSON.stringify(["Account", "Team", "New projects", "Providers", "Toggles", "Internal prompts", "Closed chats", "Archived worktrees", "Plugins", "About"]),
+    JSON.stringify(tabs) === JSON.stringify(["Account", "Team", "New projects", "Providers", "Toggles", "Internal prompts", "Archived sessions", "Archived sidebar items", "Plugins", "About"]),
     "The Settings sidebar lists only app sections. Project settings open separately.",
     tabs,
   );
@@ -334,7 +320,7 @@ const litIn = (page, selector) =>
   check(await page.isVisible(".markdown pre code"), "markdown: code block");
   check((await page.$$(".markdown li")).length === 2, "markdown: list");
   check((await page.textContent(".markdown strong")) === "Claude Sonnet 5.5", "reply from the picked model");
-  check((await popups(page)).length === 0, "the earlier failure's popup is gone", await popups(page));
+  check((await interruptedLine(page).count()) === 0, "the earlier failure isn't said any more");
   await shot(app, "4-reply.png");
   let msgs = threads()[0].messages;
   check(msgs.length === 3 && msgs[2].role === "assistant" && msgs[2].text.includes("| Provider | Model |"), "reply saved as assistant");
@@ -451,6 +437,8 @@ const litIn = (page, selector) =>
   check(!!(await until(async () => (await page.locator(".composer textarea:visible").inputValue()) === "Stop me")) && (await page.locator(".messages:not([hidden]) .reset-undo").count()) === 0,
     "stop (Esc), the turn's one message: reset to it, its words back in the box, no Undo reset");
   await page.fill(".composer textarea", "");
+  // The page shows the reset before the app's made it. The box waits for that; what's sent past the box, as here, must too.
+  await until(() => !threads()[0].messages.some((m) => m.text === "Stop me"));
   // A turn of two messages (sent together): Stop stops it, the partial reply kept, saved as far as it got.
   await page.evaluate(async () => {
     const [chat] = (await window.api.getState()).threads;
@@ -469,17 +457,42 @@ const litIn = (page, selector) =>
   check((await shown()).includes("Stop me") && !(await shown()).includes("Provider"), "stop: partial reply shown");
   check((await page.$$eval(".messages:not([hidden]) .markdown strong", (els) => els.at(-1)?.textContent)) === "Claude Haiku 5.5", "chat model: replies come from it");
 
-  // 5. A failed request: a popup says the reply failed, and why, with Retry; nothing of it in the chat.
+  // 5. A failed request: the chat's Interrupted, saying why, with Resume in its empty box and the ⚠ on its row; no popup.
   await send(page, "fail");
-  const failed = await replyFailed(page, "The mock request failed.");
-  check(failed?.message === "The mock request failed.", "failed request: a popup says the reply failed, and why", failed);
-  await popupsStill(page);
+  check((await whyFailed(page, "The mock")) === "The mock request failed.", "failed request: the chat's Interrupted, and says why", await whyFailed(page));
+  await page.locator(resumeButton).waitFor({ timeout: 5000 });
+  check((await popups(page)).length === 0 && (await page.locator(".project-tasks .interrupted-icon").count()) === 1, "failed request: Resume offered, the ⚠ on its row too, no popup", await popups(page));
+  check(threads()[0].failed?.why === "The mock request failed." && !threads()[0].failed.offline, "failed request: why kept with the chat", threads()[0].failed);
   await shot(app, "5-error.png");
-  // At the window's top right, 16 in and 8 under its two bars (the title bar, --title-bar, and the tab bar, --bar, each with its
-  // line): an ⚠, Retry under what failed and why, × at its top right.
+  // A long one, with a long word in it (an unreachable API's host): wrapped inside the chat's column, all of it there, its ⚠ on
+  // its first line, and its words can be selected, to copy.
+  const long = `Failed after 3 attempts. Last error: Cannot connect to API: getaddrinfo ENOTFOUND ${"bedrock-runtime.us-east-1.amazonaws.com/".repeat(6)}`;
+  await send(page, "fail long");
+  await whyFailed(page, "Failed after 3 attempts.");
+  const line = await interruptedLine(page).evaluate((words) => {
+    const box = words.getBoundingClientRect();
+    const column = words.closest(".messages-inner").getBoundingClientRect();
+    const icon = words.previousElementSibling.getBoundingClientRect();
+    const tall = parseFloat(getComputedStyle(words).lineHeight);
+    getSelection().selectAllChildren(words);
+    const selected = getSelection().toString();
+    getSelection().removeAllRanges();
+    return { inside: box.right <= column.right + 0.5 && words.scrollWidth <= words.clientWidth, lines: Math.round(box.height / tall), icon: Math.abs(icon.top + icon.height / 2 - (box.top + tall / 2)) < 2.5, selected };
+  });
+  check(line.inside && line.lines > 1 && line.icon && line.selected === `Interrupted: ${long}`, "a long failure, a long word in it, wraps inside the chat, its ⚠ on its first line, all its words there to copy", line);
+
+  // An error popup, for what no chat can say: here a reply refused before it's begun. At the window's top right, 16 in and 8 under
+  // its two bars (the title bar, --title-bar, and the tab bar, --bar, each with its line): an ⚠, Retry under what failed and why,
+  // × at its top right.
+  await refusingReplies(app, long, async () => {
+    await send(page, "Refused");
+    await page.locator('.error-popup[data-state="open"]').waitFor({ timeout: 10000 });
+  });
+  await popupsStill(page);
   const look = await page.locator('.error-popup[data-state="open"]').evaluate((el) => {
     const box = el.getBoundingClientRect();
     return {
+      title: el.querySelector(".error-popup-title")?.textContent,
       icon: !!el.querySelector(":scope > .error-popup-icon"),
       retry: el.querySelector(".error-popup-retry")?.textContent,
       close: el.querySelector(".error-popup-close")?.getAttribute("aria-label"),
@@ -487,18 +500,14 @@ const litIn = (page, selector) =>
         Math.round(box.top) ===
           ["--title-bar", "--bar"].reduce((sum, bar) => sum + parseFloat(getComputedStyle(document.documentElement).getPropertyValue(bar)) + 1, 0) + 8 &&
         Math.round(window.innerWidth - box.right) === 16,
-      inChat: document.querySelector(".messages:not([hidden])").textContent.includes("The mock request failed."),
     };
   });
   check(
-    JSON.stringify(look) === JSON.stringify({ icon: true, retry: "Retry", close: "Close", topRight: true, inChat: false }),
-    "failed request: a popup at the window's top right, an ⚠, Retry, ×; nothing of it in the chat",
+    JSON.stringify(look) === JSON.stringify({ title: "Couldn’t finish the reply", icon: true, retry: "Retry", close: "Close", topRight: true }),
+    "an error popup: at the window's top right, an ⚠, what failed, Retry, ×",
     look,
   );
-  // A long one, with a long word in it (an unreachable API's host): it wraps inside its popup, not past it.
-  await send(page, "fail long");
-  await replyFailed(page, "Failed after 3 attempts.");
-  await popupsStill(page);
+  // Its long word wraps inside it, not past it.
   const fits = await page.evaluate(() => {
     const popup = document.querySelector('.error-popup[data-state="open"]');
     const words = popup.querySelector(".error-popup-message");
@@ -553,43 +562,44 @@ const litIn = (page, selector) =>
   );
   await page.mouse.move(700, 600);
   await page.locator(".messages:not([hidden])").waitFor();
-  // Retry asks again: the first try's connection dropped, the second goes.
+  await page.locator('.error-popup[data-state="open"] .error-popup-close').click();
+  // Resume asks again: the first try's connection dropped, the second goes.
   const savedOnce = async (holds) => {
     await until(() => holds(threads()[0].messages), 10000);
     return threads()[0].messages;
   };
-  const retry = page.locator('.error-popup[data-state="open"] .error-popup-retry');
+  const resume = page.locator(resumeButton);
   await send(page, "/fail once");
-  await replyFailed(page, "Cannot connect to API: the mock's connection dropped.");
-  await retry.click();
+  await whyFailed(page, "Cannot connect to API: the mock's connection dropped.");
+  await resume.click();
   await settled(page);
   msgs = await savedOnce((m) => m.at(-1).role === "assistant");
   check(
-    (await popups(page)).length === 0 && msgs.at(-1).text.includes("(mock) got") && /^\/fail once$/.test(msgs.at(-2).text),
-    "Retry: the reply comes, once, after the message it failed on; the popup goes",
+    (await interruptedLine(page).count()) === 0 && !threads()[0].failed && msgs.at(-1).text.includes("(mock) got") && /^\/fail once$/.test(msgs.at(-2).text),
+    "Resume: the reply comes, once, after the message it failed on; Interrupted goes",
     msgs.slice(-2).map((m) => `${m.role}: ${m.text.slice(0, 40)}`),
   );
-  // Cut off partway, after a tool call: saved as far as it got; Retry goes on from there, the call not made again.
+  // Cut off partway, after a tool call: saved as far as it got; Resume goes on from there, the call not made again.
   await send(page, '/tool glob {"pattern":"*.md"}\n/fail once');
-  await replyFailed(page);
+  await whyFailed(page);
   const cutOff = await savedOnce((m) => m.at(-1).role === "assistant" && JSON.stringify(m.at(-1).parts).includes('"tool-glob"'));
   check(cutOff.at(-1).role === "assistant" && JSON.stringify(cutOff.at(-1).parts).includes('"tool-glob"'), "cut off partway: saved as far as it got");
   // Counted once the reply's over: till then its last run is on its activity line, not yet in it.
   await page.locator(".messages:not([hidden]) .reply-pending").waitFor({ state: "detached" });
   const repliesBefore = await page.locator(".messages-inner > .reply").count();
-  await retry.click();
+  await resume.click();
   await settled(page);
   msgs = await savedOnce((m) => m.at(-1).text.includes("Tool result"));
   const globs = (m) => m.parts.filter((part) => part.type === "tool-glob").length;
   check(
     msgs.length === cutOff.length && msgs.at(-1).id === cutOff.at(-1).id && globs(msgs.at(-1)) === 1 && msgs.at(-1).text.includes("Tool result"),
-    "Retry after a cut-off: it goes on in the same reply, its tool call not made again",
+    "Resume after a cut-off: it goes on in the same reply, its tool call not made again",
     { before: cutOff.length, after: msgs.length, globs: globs(msgs.at(-1)), text: msgs.at(-1).text.slice(0, 60) },
   );
   const lastReply = page.locator(".messages-inner > .reply").last();
   check(
-    (await popups(page)).length === 0 && (await lastReply.textContent()).includes("Tool result") && (await page.locator(".messages-inner > .reply").count()) === repliesBefore,
-    "Retry after a cut-off: shown as the one reply, going on",
+    (await interruptedLine(page).count()) === 0 && (await lastReply.textContent()).includes("Tool result") && (await page.locator(".messages-inner > .reply").count()) === repliesBefore,
+    "Resume after a cut-off: shown as the one reply, going on",
     { repliesBefore, replies: await page.locator(".messages-inner > .reply").count() },
   );
 
@@ -722,7 +732,7 @@ const litIn = (page, selector) =>
   await page.waitForSelector('.thread-composer button[aria-label="Send"]');
   check(!(await page.isVisible('button[aria-label="Stop"]')), "other chat isn't replying");
   // Back by its tab over the task's chat: it's the task's agent.
-  await page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click();
+  await page.locator(`.main-header .main-tab-item[data-place="Agent 1"] .main-tab`).click();
   check(await page.isVisible('button[aria-label="Stop"]'), "back: still streaming");
   await settled(page);
   check((await page.$$eval(".messages-inner > .reply", (els) => els.at(-1)?.textContent ?? "")).includes("Keep going while I look away"), "back: reply finished");
@@ -760,14 +770,16 @@ const litIn = (page, selector) =>
     };
   });
   check(
-    working && JSON.stringify(marks) === JSON.stringify({ group: "sessions", first: "task-state", dot: "running", beacon: true, before: 0, spinners: 0 }),
-    `status: while the reply streams, its session's first column shows its at-work dot, breathing, nothing before its title, no spinner (${JSON.stringify(marks)})`,
+    // Its dot its own chat's alone (the user's call, Dec 22: "just give each one its own state"): the reply streams in its
+    // agent's tab, so not on its row; its status's still Working.
+    working && JSON.stringify(marks) === JSON.stringify({ group: "sessions", first: "task-state", dot: null, beacon: false, before: 0, spinners: 0 }),
+    `status: while its agent's reply streams, its session's Working, its row's dot its own chat's (none), nothing before its title, no spinner (${JSON.stringify(marks)})`,
   );
   check((await projectRow.locator(".row-main > :not(.label)").count()) === 0, "status: the project's row in the sidebar has none: its name alone");
   const finished = await statusIs("ready", 20000);
   await shot(app, "8-finished.png");
   const newDot = await taskRow.locator(".task-state .activity-dot").getAttribute("data-activity").catch(() => null);
-  check(finished && newDot === "new" && (await projectRow.locator(".row-main > :not(.mark, .label)").count()) === 0, "status: once it's done, its task's Ready (still in Sessions), its dot blue (done while it wasn't shown), the project's row still with nothing", newDot);
+  check(finished && newDot === null && (await projectRow.locator(".row-main > :not(.mark, .label)").count()) === 0, "status: once it's done, its task's Ready (still in Sessions), its row's dot still its own chat's (the agent's reply new on its own tab), the project's row still with nothing", newDot);
 
   await app.close();
 

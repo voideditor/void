@@ -499,7 +499,8 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
 
   check(errors.length === 0, "no errors", errors);
 
-  // ---- started again, Void's servers not reached: Acme's list as it was kept, not every project here
+  // ---- started again over an hour later (its sign-in's token run out), Void's servers not reached: Acme's list as it was
+  // kept, not every project here, from the start, not once renewing the token's been given up on (25 s with no window, before)
   const cache = path.join(DATA, "cloud.json");
   const cached = () => JSON.parse(fs.readFileSync(cache, "utf8"));
   check(await within(() => {
@@ -516,16 +517,20 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
     userId: ME, defaults: { mergeInto: "main" }, picks: { mode: "personal", push: "ask", prs: true, mergeInto: "stale" },
   };
   fs.writeFileSync(cache, JSON.stringify(kept));
+  cloud.signIn(DATA, ME, { sharing: false, expired: true });
   const again = await electron.launch({
     executablePath: ELECTRON,
     args: [APP, "--hidden", "--mock-ai"],
     env: { ...env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key" },
     timeout: 30000,
   });
+  let said = "";
+  quiet(again.process().stderr).on("data", (d) => (said += d));
   const offline = await again.firstWindow();
   await offline.waitForSelector(".tree .row", { timeout: 20000 });
   const first = await offline.locator(".tree .row .label").allTextContents();
-  check(same(first, ["notes", "both", "scratch", "demo"]), "started again offline: Acme's list as it was kept, from the first", first);
+  check(same(first, ["notes", "both", "scratch", "demo"]) && !said.includes("couldn't read the account's teams"),
+    "started again offline: Acme's list as it was kept, from the first, before the servers are given up on", { first, said });
   const restored = await offline.evaluate(() => window.api.getState().then((s) => s.projects.find((p) => p.id === "p-both")));
   check(restored.teamScope?.projectId === acmeBoth && restored.mergeInto === "release" && !Object.hasOwn(restored, "gitPermissions"),
     "Offline startup keeps the team association and local branch and ignores legacy Git settings", restored);

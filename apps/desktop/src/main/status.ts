@@ -102,10 +102,10 @@ export async function projectStatus(project: StoredProject, shown: Worktree[], f
       const own = prs.filter((pr) => pr.headRefName === branch);
       const mine = new Set([branch, ...(w.past ?? [])]);
       const since = folder.birthtimeMs || 0;
-      // A task's branches started off it, so they have its commits: they don't count as having taken them in.
-      const taskBranches = worktrees.flatMap((b) => (b.task === w.path && b.branch ? [b.branch] : []));
-      // Its branch's base: its task's branch, for an agent's; else the default one.
-      const baseBranch = (w.task && worktrees.find((t) => t.path === w.task)?.branch) || defaultBranch;
+      // The branches the app made off it have its commits: they don't count as having taken them in.
+      const taskBranches = worktrees.flatMap((b) => (b.from === w.path && b.branch ? [b.branch] : []));
+      // Its branch's base: the one's it was made off, for a tab's; else the default one.
+      const baseBranch = (w.from && worktrees.find((t) => t.path === w.from)?.branch) || defaultBranch;
       const head = w.branch ? refs.get(`refs/heads/${w.branch}`) : undefined;
       const at = JSON.stringify([head, refs.get(`refs/heads/${defaultBranch}`), refs.get(`refs/remotes/origin/${branch}`), own[0]?.state]);
       const ownPrs = prs.filter((pr) => mine.has(pr.headRefName) && pr.createdAt >= since);
@@ -183,9 +183,11 @@ async function untrackedLines(dir: string): Promise<number> {
   return added;
 }
 
-/** A unified diff, plain whatever the user's git config says (colors, external diff tools, prefixes), its paths as they are. */
-const patch = (cwd: string, command: "diff" | "show", ...args: string[]) =>
-  git(cwd, "-c", "core.quotePath=false", command, "--no-color", "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/", ...args);
+/** How a diff's written, whatever the user's git config says: no colors, external diff tools, prefixes or submodules' logs of their own. */
+const PLAIN = ["--no-color", "--no-ext-diff", "--no-textconv", "--submodule=short", "--src-prefix=a/", "--dst-prefix=b/"];
+
+/** A unified diff, plain, its paths as they are. */
+const patch = (cwd: string, command: "diff" | "show", ...args: string[]) => git(cwd, "-c", "core.quotePath=false", command, ...PLAIN, ...args);
 
 /** The changes since a commit, committed or not: tracked files against it, then untracked files, as new. An error if git's stuck, rather than none. */
 export async function diffSince(dir: string, since: string): Promise<string> {
@@ -210,8 +212,7 @@ async function untrackedDiff(dir: string, files: string[]): Promise<string> {
   try {
     // Literal: a file named like pathspec magic (":(glob)…") is that file.
     for (let i = 0; i < files.length; i += PATHS_AT_ONCE) await exec("git", ["--literal-pathspecs", "add", "--intent-to-add", "--", ...files.slice(i, i + PATHS_AT_ONCE)], options);
-    const args = ["-c", "core.quotePath=false", "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/"];
-    return (await exec("git", args, { ...options, maxBuffer: 256 * 1024 * 1024 })).stdout;
+    return (await exec("git", ["-c", "core.quotePath=false", "diff", ...PLAIN], { ...options, maxBuffer: 256 * 1024 * 1024 })).stdout;
   } finally {
     await rm(index, { force: true });
   }

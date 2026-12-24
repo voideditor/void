@@ -219,13 +219,17 @@ export class ClaudeTurn {
   }
 
   private assistant(message: Extract<SDKMessage, { type: "assistant" }>): void {
+    // Why it failed, which Claude Code gives as if the model had said it: the reply's failure, never its words.
+    if (message.error) {
+      this.failure ??= message.message.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("\n") || message.error;
+      return;
+    }
     message.message.content.forEach((block) => {
       if (block.type === "tool_use" && message.parent_tool_use_id) this.inner.add(block.id);
       else if (block.type === "tool_use") this.turn.emit({ type: "tool-start", id: block.id, ...splitName(block.name), input: block.input });
       // Text that didn't come streamed.
       else if (block.type === "text" && !message.parent_tool_use_id && !(this.streamed.get(message.message.id) ?? "").includes(block.text)) this.turn.emit({ type: "text", delta: block.text });
     });
-    if (message.error) this.failure ??= message.error;
   }
 
   private results(message: SDKUserMessage): void {

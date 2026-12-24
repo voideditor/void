@@ -1,10 +1,11 @@
 import { ChevronRight } from "lucide-react";
-import { createContext, memo, useContext, useMemo, useState, type MouseEvent } from "react";
+import { createContext, memo, useContext, useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import type { TurnEdits, TurnFile } from "../shared/turnEdits";
-import { diffQuery } from "./DiffView";
+import { readChange } from "./DiffView";
 import { FileIcon } from "./FileIcon";
 import { compact } from "./LineCounts";
-import { queryClient, useStableCallbacks } from "./queries";
+import { NearRows, NearView, runsOf } from "./near";
+import { useStableCallbacks } from "./queries";
 import { holdHover } from "./ui/holdHover";
 import "./TurnEdits.css";
 
@@ -58,6 +59,10 @@ const filesWord = (n: number) => (n === 1 ? "1 file" : `${n} files`);
 
 /** The files shown till See more: the first four. */
 const FIRST = 4;
+/** Past this many (a merge's hundreds), only those near the view are drawn (near.tsx): all at once would hold the page. */
+const MANY = 60;
+/** A file's row's height. */
+const ROW = 30;
 
 /** A turn's edits, under its reply; nothing outside a chat with a worktree. */
 export const TurnEditsBlock = memo(function TurnEditsBlock({ edits }: { edits: TurnEdits }) {
@@ -66,15 +71,16 @@ export const TurnEditsBlock = memo(function TurnEditsBlock({ edits }: { edits: T
   const [shut, setShut] = useState(false);
   if (!actions) return null;
   // Read as it's pointed at: picked, Changes shows the turn's diff in that frame.
-  const read = () => void queryClient.prefetchQuery(diffQuery(actions.cwd, edits.to)).catch(() => {});
+  const read = (file?: string) => void readChange(actions.cwd, edits.to, file).catch(() => {});
   const open = (file?: string) => actions.open(edits.to, file);
   const files = all ? edits.files : edits.files.slice(0, FIRST);
+  const row = (file: TurnFile) => <EditedFile key={file.path} file={file} onRead={() => read(file.path)} onOpen={() => open(file.path)} />;
   return (
     <div className="turn-edits" role="group" aria-label={`Modified ${filesWord(edits.count)}`}>
       {/* What was done first (the user's calls: Dec 22, "Changed 2 files"; Dec 23, "Changed X files -> Modified X files"); all its lines at its end. */}
-      <div className="turn-edits-head" onPointerEnter={read} onClick={(e) => onRest(e) && open()}>
+      <div className="turn-edits-head" onPointerEnter={() => read()} onClick={(e) => onRest(e) && open()}>
         <span className="turn-edits-head-main">
-          <button type="button" className="turn-edits-open" onFocus={read} onClick={() => open()}>
+          <button type="button" className="turn-edits-open" onFocus={() => read()} onClick={() => open()}>
             <span className="turn-edits-title">{`Modified ${filesWord(edits.count)}`}</span>
           </button>
           <button type="button" className="row-expand" aria-label="Files" aria-expanded={!shut} onClick={() => setShut(!shut)}>
@@ -83,7 +89,7 @@ export const TurnEditsBlock = memo(function TurnEditsBlock({ edits }: { edits: T
         </span>
         <Counts added={edits.added} removed={edits.removed} />
       </div>
-      {!shut && files.map((file) => <EditedFile key={file.path} file={file} onRead={read} onOpen={() => open(file.path)} />)}
+      {!shut && (files.length > MANY ? <ManyFiles files={files}>{row}</ManyFiles> : files.map(row))}
       {!shut && edits.files.length > FIRST && (
         <button type="button" className="turn-edits-more" aria-expanded={all} onClick={(e) => { holdHover(e); setAll(!all); }}>
           <span>{all ? "See less" : "See more"}</span>
@@ -92,6 +98,22 @@ export const TurnEditsBlock = memo(function TurnEditsBlock({ edits }: { edits: T
     </div>
   );
 });
+
+/** A great many files' rows, those near the view alone; and, unseen, their longest numbers, so the columns are as wide whichever they are. */
+function ManyFiles({ files, children }: { files: readonly TurnFile[]; children: (file: TurnFile) => ReactNode }) {
+  const [near] = useState(() => new NearView());
+  const runs = useMemo(() => runsOf(files), [files]);
+  const widest = (count: (file: TurnFile) => number) => files.map((file) => compact.format(count(file))).reduce((most, said) => (said.length > most.length ? said : most), "");
+  return (
+    <>
+      <span className="turn-edits-widest" aria-hidden>
+        <span className="added">+{widest((file) => file.added)}</span>
+        <span className="removed">−{widest((file) => file.removed)}</span>
+      </span>
+      <NearRows view={near} runs={runs} height={ROW} wordsOf={(file) => nameOf(file.path)} className="turn-edits-run">{children}</NearRows>
+    </>
+  );
+}
 
 /** A row's lines added and removed, a column each; none of a kind, not shown (as Changes' rows have them). */
 function Counts({ added, removed }: { added: number; removed: number }) {

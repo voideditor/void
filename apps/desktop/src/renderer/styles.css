@@ -358,6 +358,96 @@ svg {
   box-shadow: var(--shadow-sm);
 }
 
+/*
+ * Sessions dragged together (sessionDrag.tsx; docs/design.md): what's dragged follows the pointer just below and right of
+ * it, as VS Code's drag image does, on a lifted card (as a dragged board task's was: --input, --shadow-md, no outline), its
+ * icon and name as its row or tab has them, as tall as what was pressed and no wider. Over a cover the window's size, which
+ * has the pointer the whole drag (grabbing), so nothing under it looks pointed at.
+ */
+.drag-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  cursor: grabbing;
+}
+
+.drag-look {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  width: max-content;
+  border-radius: var(--radius-md);
+  background: var(--input);
+  box-shadow: var(--shadow-md);
+}
+
+.drag-look > :is(.row-main, .main-tab) {
+  min-width: 0;
+  cursor: grabbing;
+}
+
+/*
+ * Where it'd go, lit while it's over it, as a side tab's half is (panels.css .side-drop): a session's rows, its own and its
+ * tabs' under it, as one (what's dragged goes under that session), a project (a tab leaves for a session of its own there),
+ * the tab bar shown (a session joins it). --accent at 10% over it, outlined in it at 40%.
+ */
+.sidebar :is(.group, .session-rows)[data-lit],
+.main-tabs[data-lit] {
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+/*
+ * Where a tab dragged along its bar would go (sessionDrag.tsx): a line between the tabs there, 2 wide in the 2 between them,
+ * --accent, as tall as a tab's words; never before the session's own tab, the first.
+ */
+.main-tab-item[data-insert]::before {
+  content: "";
+  position: absolute;
+  top: calc((var(--control-md) - var(--control-sm)) / 2);
+  bottom: calc((var(--control-md) - var(--control-sm)) / 2);
+  width: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+
+.main-tab-item[data-insert="before"]::before {
+  left: -2px;
+}
+
+.main-tab-item[data-insert="after"]::before {
+  right: -2px;
+}
+
+/*
+ * A session's tabs under its row in the sidebar (Sidebar.tsx SubItem), a level in: their marks where its title starts (its
+ * mark's 14 and its gap's 8 past its own), as its row is a level past its project's.
+ */
+.project-tasks .row.sub > .row-main {
+  padding-left: calc(8px + 14px + 8px);
+}
+
+/* A session's arrow (its tabs under it shown or folded) right after its name, as a project's is: no room kept for buttons after it. */
+.project-tasks .row > .row-fill {
+  min-width: 0;
+}
+
+/*
+ * A tab named as its session is: as wide as its name, between a side tab's least and most (64, 220), its name cut short past
+ * that and filling it, so a short name's middle is never under the × laid over its end (panels.css .main-tab-end).
+ */
+.main-tab-item {
+  min-width: 64px;
+  max-width: 220px;
+}
+
+.main-tab-item > .main-tab {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 /* A sidebar row: 34 tall, its background 32. */
 .row {
   --row-bg: 32px;
@@ -418,6 +508,14 @@ svg {
   flex: 1;
   text-overflow: clip;
   mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
+}
+
+/* Its arrow right after it, a title's only as wide as its words: its end faded only while there's more past it (fade-end, above). */
+.project-tasks .row > .row-main.fit > .label {
+  mask-image: linear-gradient(to right, #000 calc(100% - min(16px, var(--fade-end))), transparent);
+  animation: fade-end linear both;
+  animation-timeline: scroll(self inline);
+  animation-range: calc(100% - 24px) 100%;
 }
 
 /*
@@ -1081,10 +1179,21 @@ svg {
  * as its state changes is drawn the same, as its place's ::before (IconIn).
  */
 .activity-dot,
+.status-none,
 :is([data-icon-was="running"], [data-icon-was="asking"], [data-icon-was="new"])::before {
   width: var(--dot);
   height: var(--dot);
   border-radius: var(--radius-full);
+}
+
+/*
+ * No status (ActivityDot's none), where its dot would be, never a blank: the at-work dot's gray, still, at 15% (the user's
+ * calls, Dec 22: "a gray version of the in-progress thing", then "a dimmer version"): fainter than that one at its faintest
+ * (25%: running-pulse), so the two never look alike, even in a still picture. In its color, not its opacity, which is its
+ * fade in's, as what it was goes (IconIn).
+ */
+.status-none {
+  background: color-mix(in srgb, var(--running) 15%, transparent);
 }
 
 /* A row's at work, asking or new to you: its dot over its group's icon (StateIcon's `activity`), as small as a ring's dot. */
@@ -1600,10 +1709,10 @@ svg.interrupted-icon {
  * diff's chunks are: shown, switched to, or laid out again at a new width, a chat of 500 costs what's in view. Till one's
  * drawn, it's as tall as it was last drawn, or less than any is (a line, a message's bubble), so those drawn first, near its
  * bottom, are all it needs once they're as tall as they are: it's whole from that frame, nothing more drawn the next. Not its
- * last 50 (all of a shorter chat), where what's new comes in: those are always laid out as they are. Nothing of one is drawn
- * past its box, so a reply's box goes 1 out above and below its words and 6 out at their sides, as far as a line's --hover
- * does (ToolCall.css), its words where they were. A reply not drawn yet (MessageList's, far up a chat just shown) is its empty
- * box, as tall as one not laid out, till it is.
+ * last 50 (all of a shorter chat), where what's new comes in: those are always laid out as they are, but for replies too far
+ * to be near as it's first shown (data-far: farReplies.ts). Nothing of one is drawn past its box, so a reply's box goes 1 out
+ * above and below its words and 6 out at their sides, as far as a line's --hover does (ToolCall.css), its words where they
+ * were. A reply not drawn yet (one of those, in a chat just shown) is its empty box, as tall as one not laid out, till it is.
  */
 .messages-inner > :is(.message-row, .user-message) {
   contain-intrinsic-block-size: auto 60px;
@@ -1615,7 +1724,8 @@ svg.interrupted-icon {
   padding: 1px 6px;
 }
 
-.messages-inner > :is(.reply, .message-row, .user-message, .chat-message):nth-last-child(n + 51) {
+.messages-inner > :is(.reply, .message-row, .user-message, .chat-message):nth-last-child(n + 51),
+.messages-inner > .reply[data-far] {
   content-visibility: auto;
 }
 
@@ -1888,7 +1998,7 @@ svg.interrupted-icon {
 
 /*
  * The user's message sits at the column's right, at most 85% of the column.
- * Reserve the row below it for Copy and Edit (a steer's × in place of Edit), even when hidden.
+ * Reserve the row below it for Copy and Edit, even when hidden.
  */
 .message-row {
   display: grid;
@@ -1910,8 +2020,8 @@ svg.interrupted-icon {
 
 /*
  * A message the user sent has its Copy and Reset right under it (the row below, kept); one with the next of its stack 2 under
- * it (above) has them at its left instead, shown as it's pointed at, as a queued message's are (the user's call, Dec 23:
- * "buttons should normally go immediately below messages, except if in stack the non-bottommost ones should get it to the left").
+ * it (above) has them at its left instead, shown as it's pointed at (the user's call, Dec 23: "buttons should normally go
+ * immediately below messages, except if in stack the non-bottommost ones should get it to the left").
  */
 :is(.messages-inner, .steers) > .user-message:is(:has(+ .user-message), :has(+ .steers > .user-message:first-child)):not(.editing) > .message-row:not(.chat-request, .pending-request, .declined-request) {
   grid-template: "undo copy edit message" auto / auto auto auto auto;
@@ -2048,53 +2158,35 @@ svg.interrupted-icon {
 
 /*
  * The user's messages waiting to be sent (Steers.tsx useSteers; the user's calls, Dec 23): the send-now queue's, then the later
- * one's, each its own bubble at the column's right, a queue's 2 apart, almost on top of each other. Pointed at, a message's edit
- * and send show at its left; under each queue, always, its Edit all and Send all. Every queued bubble grayed: the send-now
- * queue's a little (--dimmed-less), the later one's more (--dimmed).
+ * one's, each its own bubble at the column's right, all 2 apart, almost on top of each other: one stack, one Edit and one Send
+ * under all of it. Every queued bubble grayed: the send-now queue's a little (--dimmed-less), the later one's more (--dimmed).
  */
+.steer-stack,
 .steer-queue {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
-.queued-row {
+.steer-queue[data-queue="now"] {
+  opacity: var(--dimmed-less);
+}
+
+.steer-queue[data-queue="later"] {
+  opacity: var(--dimmed);
+}
+
+.queued {
   display: flex;
-  align-items: center;
   justify-content: flex-end;
-  gap: 4px;
 }
 
-.queued-row > .message {
-  align-self: auto;
-}
-
-.queued-actions {
-  display: flex;
-  flex: none;
-  gap: 2px;
-  opacity: 0;
-}
-
-.queued-row:is(:hover, :focus-within) > .queued-actions {
-  opacity: 1;
-}
-
-/* Under each queue, its Edit all and Send all (Edit and Send with one): words, always shown. */
+/* Where a sent message's Copy and Reset are (4 under it, 4 apart), so nothing moves as the stack's sent. Always shown. */
 .steer-queue-actions {
   display: flex;
   justify-content: flex-end;
   gap: 4px;
-  margin-top: 4px;
-}
-
-/* Every queued message grayed: the send-now queue's a little less than the later one's. */
-.steer-queue[data-queue="now"] .queued-row > :is(.message, .message-files) {
-  opacity: var(--dimmed-less);
-}
-
-.steer-queue[data-queue="later"] .queued-row > :is(.message, .message-files) {
-  opacity: var(--dimmed);
+  margin-top: 2px;
 }
 
 .steer .message-row > .message-files {

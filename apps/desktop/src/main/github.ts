@@ -236,7 +236,11 @@ export function repoPullRequests(repo: string): Promise<PullRequestSummary[]> {
   return prs;
 }
 
-/** One may have been opened or merged, say by an agent. */
+/**
+ * One may have been opened or merged, say by an agent. Whatever may change one calls this, then worktreeChanged (status.ts):
+ * the sidebar's rows aren't read again by themselves but in the project shown, so they'd go on saying Pushed. Reading every
+ * project's instead costs too much (3 s of git for 94 worktrees).
+ */
 export function forgetPullRequests(): void {
   listed.clear();
 }

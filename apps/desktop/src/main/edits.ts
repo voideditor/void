@@ -1,13 +1,15 @@
 import type { FileUIPart } from "ai";
 import { randomUUID } from "node:crypto";
+import { cutOffOf } from "../shared/cutOff";
 import { extendPrompt, putBackOf, savedFiles, unansweredPrompt } from "../shared/newChat";
 import type { Message, Steer, Thread } from "../shared/types";
 import { interrupt, replyTo, sendSteers } from "./ai";
+import { goOnOnceOnline } from "./backOnline";
 import { noteTeamSend } from "./teamSync";
 import { store } from "./data";
 import { emit, type Handlers } from "./ipc";
 import { currentSender } from "./origin";
-import { failed, isBusy, replies, withdrawPrompt } from "./replies";
+import { isBusy, replies, withdrawPrompt } from "./replies";
 import { pendingRequests } from "./requests";
 import { loadState, stateChanged } from "./state";
 
@@ -18,7 +20,7 @@ import { loadState, stateChanged } from "./state";
  */
 
 /** The user's own, typed in the chat's box: what a reset takes back to the box with its message, still queued. */
-const own = (s: Steer) => !s.app && !s.inboxId && !s.viaChat && !s.fromAgent;
+const own = (s: Steer | Message) => !s.app && !s.inboxId && !s.viaChat && !s.fromAgent;
 
 /** Where the user's message `id` is in the chat; an error, if it's gone. */
 function placeOf(thread: Thread, id: string): number {
@@ -66,6 +68,7 @@ export async function revisePrompt(threadId: string, id: string, next?: Steer): 
     // The CLI may have remembered the withdrawn prompt even though no answer arrived.
     delete saved.agentSession;
     saved.messages.pop();
+    delete saved.failed;
     if (next) {
       const combined = extendPrompt(last, next);
       saved.messages.push(combined);
@@ -75,7 +78,6 @@ export async function revisePrompt(threadId: string, id: string, next?: Steer): 
     return true;
   });
   if (changed) {
-    failed.delete(threadId);
     if (next) replyTo(threadId);
     else emit("chat:saved", threadId);
   } else await sendSteers(threadId);
@@ -87,7 +89,9 @@ export const editHandlers: Pick<Handlers, "editMessage" | "undoEdit" | "recallMe
   // The user's call, Dec 23: "removes everything below Message you reset, puts the message you reset in the main box ... and has
   // undo reset button somewhere"; "should not affect files just messages".
   resetChat: async (threadId, messageId, undoable = true) => {
-    messageAt(await store.need(threadId), messageId);
+    const asked = await store.need(threadId);
+    messageAt(asked, messageId);
+    const before = new Set(asked.messages.map((m) => m.id));
     // A reply going stopped first, as Stop would; what's queued kept here, the user's own going back to the box below. Undo
     // reset brings its turn back as Stop would have left it, stopped by the user (Resume there).
     const stopping = replies.has(threadId);
@@ -98,20 +102,24 @@ export const editHandlers: Pick<Handlers, "editMessage" | "undoEdit" | "recallMe
       if (!message) throw new Error("That message is gone.");
       const steers = saved.steers ?? [];
       const queued = steers.filter(own);
+      // What someone else sent since stays: a report that waited for the reply to end (agent/reports.ts), another chat's or a
+      // teammate's message. The user's own never comes then: their box waits for the reset (renderer/chatDraft.ts inTurn).
+      const since = saved.messages.slice(at).filter((m) => m.role === "user" && !own(m) && !before.has(m.id));
+      const previous = saved.messages.slice(at).filter((m) => !since.includes(m));
       const stopped = saved.stopped ?? (stopping ? { at: Date.now(), by: "you" as const } : undefined);
       // Stop's has no Undo reset (the user's call, Dec 23: "if stop button resets it it shouldn't say undo reset").
-      if (undoable) saved.reset = { previous: saved.messages.slice(at), at, ...(saved.agentSession && { agentSession: saved.agentSession }), ...(stopped && { stopped }) };
+      if (undoable) saved.reset = { previous, at, ...(saved.agentSession && { agentSession: saved.agentSession }), ...cutOffOf({ ...saved, ...(stopped && { stopped }) }) };
       else delete saved.reset;
-      saved.messages = saved.messages.slice(0, at);
+      saved.messages = [...saved.messages.slice(0, at), ...since];
       if (queued.length < steers.length) saved.steers = steers.filter((s) => !own(s));
       else delete saved.steers;
       // Its agent's conversation has what's taken out: the next turn starts one afresh, the chat so far quoted (cli-agents/reply.ts).
       delete saved.agentSession;
       delete saved.stopped;
+      delete saved.failed;
       saved.updatedAt = Date.now();
       return { message, queued };
     });
-    failed.delete(threadId);
     emit("chat:saved", threadId);
     stateChanged();
     return { state: await loadState(), ...putBackOf(taken.message, taken.queued) };
@@ -123,11 +131,11 @@ export const editHandlers: Pick<Handlers, "editMessage" | "undoEdit" | "recallMe
       if (!made || saved.messages.length !== made.at) throw new Error("There's no reset to undo: the chat's gone on since.");
       saved.messages = [...saved.messages, ...made.previous];
       if (made.agentSession) saved.agentSession = made.agentSession;
-      if (made.stopped) saved.stopped = made.stopped;
+      Object.assign(saved, cutOffOf(made));
       delete saved.reset;
       saved.updatedAt = Date.now();
     });
-    failed.delete(threadId);
+    goOnOnceOnline(store);
     emit("chat:saved", threadId);
     stateChanged();
     return loadState();
@@ -161,6 +169,7 @@ export const editHandlers: Pick<Handlers, "editMessage" | "undoEdit" | "recallMe
     if (!made) throw new Error("There's no edit to undo.");
     await store.update(threadId, (saved) => {
       saved.messages = [...saved.messages.slice(0, placeOf(saved, messageId)), ...made.previous];
+      delete saved.failed;
     });
     emit("chat:saved", threadId);
     // What was sent as the stopped reply went, after the chat brought back: sent now, as Stop would have.

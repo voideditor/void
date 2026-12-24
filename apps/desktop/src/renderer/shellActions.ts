@@ -1,10 +1,9 @@
 import type { FileUIPart } from "ai";
 import { useEffect, useState } from "react";
-import { isSideChat, type AgentThread, type AppCommand, type BrowserState, type Project, type ProjectSetup, type RepoReviewer, type TeamProjectLink, type ThreadInfo } from "../shared/types";
+import type { AgentThread, AppCommand, BrowserState, ProjectSetup, RepoReviewer, TeamProjectLink, ThreadInfo } from "../shared/types";
 import { api, on, platform } from "./api";
 import { attachmentKey } from "./attachmentFiles";
 import { useBackKeys } from "./backKeys";
-import { showSaved } from "./chat";
 import { openChatRequest } from "./ChatRequests";
 import { archivedActions, inviteActions, projectDeleteActions } from "./archivedActions";
 import { makeTask } from "./boxTasks";
@@ -14,12 +13,13 @@ import { dictationShortcut } from "./Dictation";
 import { whenSettingsRead } from "./SettingsModal";
 import { closeFileTab } from "./fileDrafts";
 import { findCommand } from "./find/state";
-import { startDeleting, whenMade } from "./making";
+import { startDeleting } from "./making";
 import type { NewTask } from "./NewChat";
 import { addFolder, created, makeProject } from "./projectMaking";
+import { archiveSession, closeTab, deleteSession } from "./sessionActions";
 import type { NewProjectAsk } from "./newProject";
-import { aiSettingsKey, chatOriginQuery, editThread, openWhenRead, putState, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, setUpProject, settingsProject, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
-import { botPage, boxAt, boxOf, showing, tabNames, type Box, type Shell, type View } from "./shell";
+import { aiSettingsKey, chatOriginQuery, editThread, openWhenRead, putState, queryClient, refreshWorktree, renameProject, setProjectFolder, setUpProject, settingsProject, stateKey, unarchive, updateState, useStableCallbacks } from "./queries";
+import { botPage, boxAt, boxOf, showing, type Box, type Shell, type View } from "./shell";
 import { focusSideChat, newSideChat } from "./SideChats";
 import { chooseBrowser, closedSide, closeFile, closeSide, openBrowser, openFile, openSide, showKey, tabsOf, withPanes, type Panes, type SideTab } from "./sideTabs";
 import { boardTarget, type Target } from "./target";
@@ -98,27 +98,6 @@ function removeOnce(key: string, run: () => Promise<void>) {
   void run().catch(report).finally(() => removing.delete(key));
 }
 
-/** Delete a task and its branches, or one agent's branch (`name`), after confirming what goes with it (unless `asked` already). */
-async function removeWorktree(s: Shell, projectId: string, path: string, { name, asked = false }: { name?: string; asked?: boolean } = {}) {
-  const { label, detail } = await api.worktreeDeletion(projectId, path);
-  const title = s.state.threads.filter((t) => t.worktreePath === path && !isSideChat(t)).sort((a, b) => a.createdAt - b.createdAt)[0]?.title;
-  if (!asked && !(await s.confirm({ title: `Delete ${name ?? `“${title ?? label}”`}?`, description: detail, action: "Delete", danger: true }))) return;
-  const branches = s.state.projects.find((p) => p.id === projectId)?.worktrees.filter((w) => w.task === path).map((w) => w.path) ?? [];
-  if (!name) s.setView((current) => showing(s.state, current, projectId, path) ? boxAt(boardTarget(s.state.projects, projectId, path)) : current);
-  else if (s.thread?.worktreePath === path && s.taskRoot) s.openThread(s.taskRoot.id);
-  const done = startDeleting({ paths: [path, ...branches] });
-  try {
-    const { state } = await api.deleteWorktree(projectId, path);
-    putState(state);
-  } catch (err) {
-    void queryClient.invalidateQueries({ queryKey: stateKey });
-    showError(`Couldn’t delete “${label}”`, err);
-  } finally {
-    done();
-    void queryClient.invalidateQueries({ queryKey: ["status", projectId] });
-  }
-}
-
 function projectActions(s: Shell) {
   return {
     openKanban: (projectId: string | null) => s.startNew(boardTarget(s.state.projects, projectId)),
@@ -194,55 +173,22 @@ function projectActions(s: Shell) {
     openBilling: () => s.settingsAt({ to: "team-billing" }),
     newTask: s.newTask,
     newTaskIn: s.newTaskIn,
-    // Settings' (its Closed chats, Worktrees and Projects).
-    renameProject, setProjectFolder, restoreWorktree, unarchive,
+    // Settings' (its Archived sessions, Archived sidebar items and Projects).
+    renameProject, setProjectFolder, unarchive,
   };
 }
 
-/**
- * A task's Main agent's × (its own chat's tab), asked first as a tab's × is: with agents, its red button a menu of them,
- * opening as it's pointed at, the one picked taking over (its conversation the Main agent's, its own chat and tab gone);
- * with none, Start new, a new Main agent there. Either way the old one's chat goes; the task stays as it was.
- */
-function closeManager(s: Shell) {
-  void (async () => {
-    const root = s.taskRoot;
-    if (!root) return;
-    const names = tabNames(s.agentChats ?? []);
-    const agents = s.agentChats ?? [];
-    let picked: string | null;
-    if (agents.length > 0) {
-      const choices = agents.map((a) => ({ value: a.chat.id, label: names.get(a.chat.id) ?? a.chat.title }));
-      picked = await s.choose({ title: "Close Main agent?", description: "Deletes its chat. The agent you pick takes over.", action: "Replace", danger: true, choices });
-    } else {
-      picked = (await s.confirm({ title: "Close Main agent?", description: "Deletes the chat and starts a new one. Can't be undone.", action: "Start new", danger: true })) ? "" : null;
-    }
-    if (picked === null) return;
-    await updateState(() => api.replaceManager(root.id, picked || null), (st) => ({ ...st, threads: st.threads.filter((t) => t.id !== picked) }));
-    // Its conversation as now saved: the one picked's, or none.
-    void showSaved(root.id);
-  })().catch(report);
-}
-
-/** When a task's agent disappears, return to its Main tab without waiting for the branch to be deleted. */
-function leaveDeleted(s: Shell, id: string, chat?: ThreadInfo) {
-  if (s.thread?.id === id && s.taskRoot && s.taskRoot.id !== id && (chat?.making || chat?.taskId)) s.openThread(s.taskRoot.id);
-  else s.leaveChat(id);
-}
-
-/** Confirm against the chat we clicked, even if its branch arrives while the question is open. */
-async function removeChat(s: Shell, id: string, name?: string, asked = false) {
+/** A closed chat's Delete (Settings), asked first: gone at once. */
+async function removeChat(s: Shell, id: string) {
   const chat = s.state.threads.find((t) => t.id === id);
   const gone = chat ?? s.state.closedBackgroundAgents.find((t) => t.id === id);
   if (!gone) return;
-  const description = chat?.making && chat.role === "agent" && chat.worktreePath ? "Deletes its chat and unused branch. Can’t be undone." : "Deletes the chat. Can’t be undone.";
-  if (!asked && !(await s.confirm({ title: `Delete ${name ?? `“${gone.title}”`}?`, description, action: "Delete", danger: true }))) return;
-  leaveDeleted(s, id, chat);
+  const description = chat ? "Deletes the chat. Can’t be undone." : "Deletes this background agent’s chat and any worktree and local branch created for it. Can’t be undone.";
+  if (!(await s.confirm({ title: `Delete “${gone.title}”?`, description, action: "Delete", danger: true }))) return;
+  s.leaveChat(id);
   const done = startDeleting({ chat: id });
   try {
-    // Creation publishes its own snapshot. Keep the ID hidden through that write, then delete the saved
-    // chat (main checks whether its branch is unused). Failed creation already reported its error.
-    if (await whenMade(id)) putState(await api.deleteThread(id));
+    putState(await api.deleteThread(id));
   } catch (err) {
     void queryClient.invalidateQueries({ queryKey: stateKey });
     throw err;
@@ -253,31 +199,23 @@ async function removeChat(s: Shell, id: string, name?: string, asked = false) {
 
 function taskActions(s: Shell) {
   return {
-    archiveWorktree: (projectId: string, worktreePath: string) =>
-      void (async () => {
-        const worktree = s.state.projects.find((p) => p.id === projectId)?.worktrees.find((w) => w.path === worktreePath);
-        if (!worktree) return;
-        // With uncommitted changes, ask first (they stay in its folder either way), as the window has them: reading them
-        // again here would leave its row a frame after its menu's gone.
-        const status = queryClient.getQueryData(statusQuery(projectId).queryKey)?.[worktreePath];
-        const description = `This will archive the chat, but the +${status?.added} -${status?.removed} changes will stay in the folder.`;
-        if (status && status.added + status.removed > 0 && !(await s.confirm({ title: `Archive “${worktree.label}”?`, description, action: "Archive" }))) return;
-        if (showing(s.state, s.view, projectId, worktreePath)) s.startNew(boardTarget(s.state.projects, projectId, worktreePath));
-        const archive = (p: Project) => ({ ...p, worktrees: p.worktrees.filter((w) => w.path !== worktreePath), archived: [...p.archived, worktree] });
-        await updateState(() => api.archiveWorktree(projectId, worktreePath, true), (st) => ({ ...st, projects: st.projects.map((p) => (p.id === projectId ? archive(p) : p)) }));
-      })().catch(report),
-    deleteWorktree: (projectId: string, path: string, asked = false) => removeOnce(path, () => removeWorktree(s, projectId, path, { asked })),
-    removeAgent: (id: string, projectId: string, branch: string, name: string) => removeOnce(id, () => removeWorktree(s, projectId, branch, { name })),
+    archiveSession: (id: string) => void archiveSession(s, id).catch(report),
+    deleteSession: (id: string, asked = false) => removeOnce(id, () => deleteSession(s, id, asked)),
+    /** A tab's ×, any session's (sessionActions.ts). */
+    closeTab: (id: string) => removeOnce(id, () => closeTab(s, id)),
     /** A chat opened; `alongside`, what else opening it changes, then too. */
     openChat: (threadId: string, alongside?: () => void) => {
       const chat = s.state.threads.find((t) => t.id === threadId);
       if (!chat) return;
+      // A chat closed reopens as it's opened; one whose worktree's archived (its session's, archived with it) opens only to
+      // read, its Archived notice's Restore bringing them back (boardStatus.tsx restoreOf).
+      const away = chat.worktreePath !== null && s.state.projects.some((p) => p.id === chat.projectId && p.archived.some((w) => w.path === chat.worktreePath));
       s.openThread(threadId, () => {
-        if (chat.archivedAt) editThread(chat.id, () => api.archiveThread(chat.id, false), reopened);
+        if (chat.archivedAt && !away) editThread(chat.id, () => api.archiveThread(chat.id, false), reopened);
         alongside?.();
       });
     },
-    remove: (id: string, name?: string, asked = false) => removeOnce(id, () => removeChat(s, id, name, asked)),
+    remove: (id: string) => removeOnce(id, () => removeChat(s, id)),
   };
 }
 
@@ -296,7 +234,7 @@ function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
     },
     /** A pull request in a PR tab beside the chat shown, any other page in a browser tab of its own; either way in front. */
     openUrl: (url: string) => {
-      if (PR_URL.test(url)) return s.openBeside((p) => openSide(p, "pr", url));
+      if (PR_URL.test(url)) return s.openLinked((p) => openSide(p, "pr", url));
       const owner = s.sideKey;
       const link = `${owner}\n${address(url)}`;
       const made = linkTabs.get(link);
@@ -305,7 +243,7 @@ function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
       const tabs = tabsOf((s.sides[owner] ?? closedSide).panes).flatMap((t) => (t.kind === "browser" ? [t] : []));
       const open = tabs.find((t) => t.id === made?.id) ?? tabs.find((t) => address(queryClient.getQueryData<BrowserState>(["browser", t.id])?.url ?? "") === address(url));
       if (made?.id === null) return;
-      if (open) return s.openBeside((p) => showKey(p, open.key), owner);
+      if (open) return s.openLinked((p) => showKey(p, open.key), owner);
       const tab: { id: string | null } = { id: null };
       linkTabs.set(link, tab);
       void api.browserOpen(s.shownKey).then(
@@ -322,11 +260,12 @@ function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
       );
     },
     openAttachment: (file: FileUIPart) => s.openBeside((p) => openFile(p, attachmentKey(file), null)),
-    /** A tab opened beside a chat, in its own column (a side chat's, its chat's): by the user; or by its agent, wherever the user is, who stays there. */
-    openBesideChat: (threadId: string, change: (panes: Panes) => Panes, by: "user" | "agent" = "user") => {
+    /** A tab opened beside a chat, in its own column (a side chat's, its chat's): by the user, or a link they clicked; or by its agent, wherever the user is, who stays there. */
+    openBesideChat: (threadId: string, change: (panes: Panes) => Panes, by: "user" | "link" | "agent" = "user") => {
       const key = s.state.threads.find((t) => t.id === threadId)?.sideOf ?? threadId;
-      if (by === "user") s.openBeside(change, key);
-      else s.updatePanes(change, key, true);
+      if (by === "agent") s.updatePanes(change, key, true);
+      else if (by === "link") s.openLinked(change, key);
+      else s.openBeside(change, key);
     },
     /** Another agent's chat, continued: its board's box shown, the chat attached to its draft. */
     continueChat: (file: FileUIPart) => {
@@ -381,8 +320,8 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
       if (front && !covered()) s.closeSideTab(front.key);
     },
     // The tab in front where the user is: beside the chat, its tab (in Files, the file in front), or beside a bot's page, its
-    // Transcript; over a task, the tab shown, as its × does (asking first: an agent and its branch, or the Main agent, go);
-    // elsewhere (or on a tab with no ×) a page goes back, as its Back does.
+    // Transcript; over a task, the tab shown, as its × does (asking first: its session's archived); elsewhere (or on a tab
+    // with no ×) a page goes back, as its Back does.
     "close-tab": (inBrowser) => {
       if (covered()) return;
       const front = tabToClose(s, inBrowser);
@@ -432,7 +371,7 @@ export function useShellActions(s: Shell) {
   // The tab each link opened beside each chat (by the chat's key and the link's address; its page's id, null while it's
   // made): clicked again, the link brings that tab to the front, as a browser goes to a page that's open.
   const [linkTabs] = useState(() => new Map<string, { id: string | null }>());
-  const actions = useStableCallbacks({ ...projectActions(s), ...taskActions(s), ...archivedActions(s), ...projectDeleteActions(s), ...besideActions(s, linkTabs), ...boxActions(s), closeBrowser: (id: string) => withoutBrowser(s, id), closeManager: () => closeManager(s) });
+  const actions = useStableCallbacks({ ...projectActions(s), ...taskActions(s), ...archivedActions(s), ...projectDeleteActions(s), ...besideActions(s, linkTabs), ...boxActions(s), closeBrowser: (id: string) => withoutBrowser(s, id) });
   // ⌘← and ⌘→: back and forward, wherever the keys aren't a field's or a menu's.
   useBackKeys(s);
   const sideActions = useStableCallbacks({
@@ -464,7 +403,8 @@ export function useShellActions(s: Shell) {
       on("worktree:changed", (worktree) => refreshWorktree(queryClient, worktree)),
       on("browser:state", (id, browser) => queryClient.setQueryData(["browser", id], browser)),
       on("panel:show", (_panel, threadId) => actions.openBesideChat(threadId, (p) => openSide(p, "terminal"), "agent")),
-      on("browser:opened", (threadId, id, by) => actions.openBesideChat(threadId, (p) => openBrowser(p, id), by)),
+      // By the user: a preview's link, clicked.
+      on("browser:opened", (threadId, id, by) => actions.openBesideChat(threadId, (p) => openBrowser(p, id), by === "user" ? "link" : by)),
       on("browser:closed", (id) => actions.closeBrowser(id)),
       on("chat:open", (threadId) => actions.openChat(threadId)),
       on("chat:review", (id) => actions.reviewRequest(id)),

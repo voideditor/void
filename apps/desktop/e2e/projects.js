@@ -151,8 +151,8 @@ const threads = () =>
   const projectPicker = page.locator('.new-chat button[aria-label="Project"]');
   /** Sends a message from the composer and waits for the reply to finish, saying `expect`. */
   const send = async (text, expect = "Provider") => {
-    await page.fill(".composer textarea", text);
-    await page.press(".composer textarea", "Enter");
+    await page.fill(".composer [role=textbox]", text);
+    await page.press(".composer [role=textbox]", "Enter");
     // Chats are named after the message's first line, cut at 80 characters: its page's title.
     await titled(text.split("\n")[0].trim().slice(0, 80));
     await page.waitForFunction((e) => [...document.querySelectorAll(".messages-inner > .reply")].at(-1)?.textContent.includes(e), expect, { timeout: 20000 });
@@ -348,12 +348,12 @@ const threads = () =>
   check(same((await kanbanTasks()).sort(), ["hello plain", OLD].sort()) && (await selected("No project")), "Back: No project's board, each of its tasks there", await kanbanTasks());
   // Its project picker: demo picked, demo's board shows in its place (picked out in the sidebar), what's typed going with it,
   // and sent there, it's demo's.
-  await page.fill(".kanban .composer textarea", "hello from no project");
+  await page.fill(".kanban .composer [role=textbox]", "hello from no project");
   await projectPicker.click();
   await page.locator(".menu .menu-item", { hasText: /^demo$/ }).click();
   await page.locator(".menu").waitFor({ state: "detached" });
   await kanbanOf("demo");
-  const pickedDemo = { picker: await projectPicker.count(), selected: await selected("demo"), typed: await page.locator(".kanban .composer textarea").inputValue() };
+  const pickedDemo = { picker: await projectPicker.count(), selected: await selected("demo"), typed: await page.locator(".kanban .composer [role=textbox]").textContent() };
   // Sent as it was typed (the same words).
   await send("hello from no project");
   const sentToDemo = threads().find((t) => t.title === "hello from no project");
@@ -634,12 +634,12 @@ const threads = () =>
   // ---- its folder gone: a new task says so (its page shows at once; then it's back where it was started, saying why)
   fs.rmSync(EMPTY, { recursive: true, force: true });
   await newWorktree();
-  await page.fill(".composer textarea", "still there?");
+  await page.fill(".composer [role=textbox]", "still there?");
   const logged = logs.length;
-  await page.press(".composer textarea", "Enter");
+  await page.press(".composer [role=textbox]", "Enter");
   const said = page.locator('.error-popup[data-state="open"]', { has: page.locator(".error-popup-title", { hasText: "Couldn’t do that" }) });
   const gone = await said.locator(".error-popup-message").textContent({ timeout: 10000 }).catch(() => null);
-  const back = { page: await page.locator(".kanban .new-chat").count(), typed: await page.locator(".new-chat .composer textarea").inputValue().catch(() => null) };
+  const back = { page: await page.locator(".kanban .new-chat").count(), typed: await page.locator(".new-chat .composer [role=textbox]").textContent().catch(() => null) };
   check(gone === `${EMPTY} isn’t there any more.` && back.page === 1, "a new task in a project whose folder is gone says so, in a popup, back on its Kanban", { gone, back });
   if (gone !== null) await said.locator(".error-popup-close").click();
   await projectSettings("sketches");
@@ -664,7 +664,7 @@ const threads = () =>
     );
   await page.locator(".sidebar-head-label").click();
   await kanbanOf("All projects");
-  await page.fill(".kanban .composer textarea", "Tidy the readme");
+  await page.fill(".kanban .composer [role=textbox]", "Tidy the readme");
   await page.locator(".kanban .composer").evaluate((box) => {
     const dataTransfer = new DataTransfer();
     dataTransfer.items.add(new File(["# Notes"], "notes.md", { type: "text/plain" }));
@@ -692,7 +692,7 @@ const threads = () =>
   await alert.getByRole("button", { name: "Cancel" }).click();
   await kanbanOf("All projects");
   check(
-    (await projectRow("other-repo").count()) === 0 && (await page.locator(".kanban .composer textarea").inputValue()) === "Tidy the readme" && (await attachment.count()) === 1,
+    (await projectRow("other-repo").count()) === 0 && (await page.locator(".kanban .composer [role=textbox]").textContent()) === "Tidy the readme" && (await attachment.count()) === 1,
     "canceling a suggestion leaves the board, draft and attached file in place",
   );
   await projectPicker.click();
@@ -702,7 +702,7 @@ const threads = () =>
   const picked = {
     picker: await projectPicker.count(),
     selected: await selected("other-repo"),
-    typed: await page.locator(".kanban .composer textarea").inputValue(),
+    typed: await page.locator(".kanban .composer [role=textbox]").textContent(),
     attachments: await attachment.count(),
     menus: await page.locator(".menu").count(),
   };
@@ -736,7 +736,7 @@ const threads = () =>
   // name over it, quiet, then its board, what was typed in No project's box going with it
   await projectRow("No project").locator(".row-main").click();
   await kanbanOf("No project");
-  await page.fill(".kanban .composer textarea", "Draw the logo");
+  await page.fill(".kanban .composer [role=textbox]", "Draw the logo");
   await projectPicker.click();
   await page.getByRole("menuitem", { name: "New project" }).hover();
   await page.getByRole("menuitem", { name: "New folder" }).click();
@@ -745,10 +745,10 @@ const threads = () =>
   await naming.fill("Logo");
   const madeAtOnce = await pageAtOnce("Logo", () => naming.press("Enter"));
   await kanbanOf("Logo");
-  const madeFrom = { typed: await page.locator(".kanban .composer textarea").inputValue(), selected: await selected("Logo") };
+  const madeFrom = { typed: await page.locator(".kanban .composer [role=textbox]").textContent(), selected: await selected("Logo") };
   await projectRow("No project").locator(".row-main").click();
   await kanbanOf("No project");
-  const leftThere = await page.locator(".kanban .composer textarea").inputValue();
+  const leftThere = await page.locator(".kanban .composer [role=textbox]").textContent();
   check(
     madeAtOnce && same(madeFrom, { typed: "Draw the logo", selected: true }) && leftThere === "",
     "a project made from No project's box: its page at once, then its board, what was typed going with it (No project's box empty)",

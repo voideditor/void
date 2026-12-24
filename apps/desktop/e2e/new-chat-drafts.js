@@ -67,8 +67,8 @@ fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo
   await page.reload();
   await page.waitForSelector(".sidebar .row");
 
-  const box = page.locator(".new-chat .composer textarea");
-  const typed = () => box.inputValue();
+  const box = page.locator(".new-chat .composer [role=textbox]");
+  const typed = () => box.textContent();
   const project = page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') });
   /** The Kanban's box is for `label`'s place (a worktree, or main: a new worktree off it), as its Worktree picker says. */
   const showing = (label) =>
@@ -137,7 +137,7 @@ fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo
   const search = page.getByPlaceholder("Search branches");
   const options = page.getByRole("option");
   await box.focus();
-  await box.evaluate((el) => el.setSelectionRange(3, 3));
+  await box.evaluate((el) => getSelection().collapse(el.querySelector(".cm-line").firstChild, 3));
   await picker.click();
   await page.waitForFunction(() => document.activeElement?.placeholder === "Search branches");
   await page.getByRole("option", { name: "local-only", exact: true }).waitFor();
@@ -154,8 +154,8 @@ fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo
   check((await options.count()) === 1, "a case-insensitive substring matches only beta, ignoring surrounding spaces");
   await search.press("Escape");
   await search.waitFor({ state: "detached" });
-  await page.waitForFunction(() => document.activeElement?.matches(".new-chat textarea"));
-  check((await picker.textContent()) === "alpha" && (await typed()) === "alpha's task" && (await box.evaluate((el) => el.selectionStart === 3)), "Escape cancels the search and restores the draft and caret");
+  await page.waitForFunction(() => document.activeElement?.matches(".new-chat [role=textbox]"));
+  check((await picker.textContent()) === "alpha" && (await typed()) === "alpha's task" && (await page.evaluate(() => getSelection().isCollapsed && getSelection().anchorOffset === 3)), "Escape cancels the search and restores the draft and caret");
 
   // ---- picking by keyboard takes what's typed along, not leaving it where it was
   await picker.click();

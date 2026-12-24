@@ -16,7 +16,7 @@ async function preview(t) {
     const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
     load("./cli-agents/codex").codex.run = async (_, turn) => turn.emit({ type: "text", delta: turn.ephemeral ? "Preview" : "Ready" });
   });
-  const input = page.locator(".new-chat textarea");
+  const input = page.locator(".new-chat [role=textbox]");
   await input.fill("Check the preview");
   await page.locator('.new-chat button[aria-label="Send"]:enabled').waitFor();
   await input.press("Enter");

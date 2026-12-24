@@ -312,8 +312,8 @@ async function launch(providerEnv) {
   check((await page.locator(".model-menu").isVisible()) && (await noEffort.evaluate((el) => el.hasAttribute("data-disabled"))), "a model the catalog gives no efforts has none to set: Effort, disabled");
   await page.keyboard.press("Escape");
   await page.locator(".model-menu").waitFor({ state: "detached", timeout: 2000 });
-  await page.fill(".new-chat textarea", "hello bedrock");
-  await page.press(".new-chat textarea", "Enter");
+  await page.fill(".new-chat [role=textbox]", "hello bedrock");
+  await page.press(".new-chat [role=textbox]", "Enter");
   const reply = await until(() => threads().find((t) => t.messages.length === 2)?.messages[1], 15000);
   check(
     reply?.text.includes("| amazon-bedrock | `amazon-bedrock/global.anthropic.claude-opus-5-5` |"),
@@ -402,8 +402,8 @@ async function launch(providerEnv) {
   await page.locator(".model-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => page.keyboard.press("Escape"));
   await until(async () => (await page.locator('.composer button[aria-label="Model"]').innerText()).trim() === "DeepSeek V4 High", 3000);
   const before = threads()[0].messages.length;
-  await page.fill(".composer textarea", "/options");
-  await page.press(".composer textarea", "Enter");
+  await page.fill(".composer [role=textbox]", "/options");
+  await page.press(".composer [role=textbox]", "Enter");
   const options = await until(() => threads()[0].messages.length >= before + 2 && threads()[0].messages.at(-1).text, 15000);
   check(options === JSON.stringify({ deepseek: { reasoningEffort: "high" } }), "sent as the OpenAI-compatible API's reasoning effort", options);
 

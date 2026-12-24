@@ -474,7 +474,7 @@ async function teamScreens() {
     return false;
   };
   const send = async (id, text) => {
-    const reply = page.getByTestId("conversation").locator(".thread-composer textarea");
+    const reply = page.getByTestId("conversation").locator(".thread-composer [role=textbox]");
     await reply.fill(text);
     await reply.press("Enter");
     await until(() => replying(id), 4000);
@@ -580,8 +580,8 @@ async function teamScreens() {
   }
   // The box with a draft of two lines: no group picker in it (the user's call, Dec 22), its worktree first under its words.
   if (!ONLY.length || ["kanban-box", "kanban-makes"].some((name) => ONLY.includes(name))) {
-    await page.fill(".kanban .composer textarea", "Add a receipt page");
-    await page.press(".kanban .composer textarea", "Shift+Enter");
+    await page.fill(".kanban .composer [role=textbox]", "Add a receipt page");
+    await page.press(".kanban .composer [role=textbox]", "Shift+Enter");
     await page.keyboard.type("Show what was bought and the total.");
     await page.mouse.move(0, 400);
     await sleep(300);
@@ -592,7 +592,7 @@ async function teamScreens() {
     await sleep(300);
     await shot("kanban-makes");
     await page.locator("[role=option]", { hasText: "Session" }).click();
-    await page.fill(".kanban .composer textarea", "");
+    await page.fill(".kanban .composer [role=textbox]", "");
   }
   // A worktree picked in the Kanban's box: the Kanban still, its box for a chat in that worktree.
   await page.click('.kanban .new-chat button[aria-label="Worktree"]');
@@ -675,7 +675,7 @@ async function teamScreens() {
   }
 
   await openTask("Add the checkout flow");
-  await page.locator(".thread-composer textarea").waitFor();
+  await page.locator(".thread-composer [role=textbox]").waitFor();
   await send(CHAT, '/tool read_file {"path":"src/cart.ts"}\n/tool bash {"command":"git status --short"}');
   await send(CHAT, "Add a checkout page that shows the cart's total, and a receipt after paying.");
   await shot("chat");
@@ -701,7 +701,7 @@ async function teamScreens() {
     await shot("chat-reset-undo");
     await page.locator(".messages:not([hidden]) .reset-undo button").click();
     await page.locator(".messages:not([hidden]) .reset-undo").waitFor({ state: "detached" });
-    await page.fill(".thread-composer textarea", "");
+    await page.fill(".thread-composer [role=textbox]", "");
   }
   // The lines a call changed, beside it (Tool activity): an edit and a new file's write, their run's added up, opened to each's.
   if (!ONLY.length || ONLY.includes("chat-tool-lines")) {
@@ -849,7 +849,7 @@ async function teamScreens() {
     await sleep(600);
     await shot("board-page");
     await page.locator('.kanban .task-row[data-title="Add the checkout flow"]').click();
-    await page.locator(".thread-composer textarea").waitFor();
+    await page.locator(".thread-composer [role=textbox]").waitFor();
   }
   // Its column, shown by its button (hidden as a task opens, its changes or not): a new tab; its bottom half shut, and +.
   if ((await page.locator('.panel-toggles button[aria-label="Side panel"][aria-pressed="true"]').count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
@@ -903,8 +903,8 @@ async function teamScreens() {
   if (!ONLY.length || ONLY.includes("side-chat")) {
     await open("Side Chat");
     const side = await page.evaluate(() => document.querySelector('[data-pane="side"] .thread')?.dataset.chat);
-    await page.fill('[data-pane="side"] .thread-composer textarea', "What does checkout() return for an empty cart?");
-    await page.press('[data-pane="side"] .thread-composer textarea', "Enter");
+    await page.fill('[data-pane="side"] .thread-composer [role=textbox]', "What does checkout() return for an empty cart?");
+    await page.press('[data-pane="side"] .thread-composer [role=textbox]', "Enter");
     await until(() => replying(side), 4000);
     await until(async () => !(await replying(side)), 30000);
     await sleep(400);
@@ -931,13 +931,13 @@ async function teamScreens() {
   // Two questions at the end of the chat, the first shown.
   if (!ONLY.length || ONLY.includes("chat-asks")) {
     await openTask("Add the checkout flow");
-    await page.locator(".thread-composer textarea").waitFor();
+    await page.locator(".thread-composer [role=textbox]").waitFor();
     const questions = [
       { question: "Where should the receipt go?", header: "Receipt", options: [{ label: "Email", description: "Sent once paid" }, { label: "On the page", description: "Shown after checkout" }] },
       { question: "Which payments should checkout take?", header: "Payments", multiSelect: true, options: [{ label: "Cards" }, { label: "Apple Pay" }, { label: "PayPal" }] },
     ];
-    await page.fill(".thread-composer textarea", `/tool ask_user_options ${JSON.stringify({ questions })}`);
-    await page.press(".thread-composer textarea", "Enter");
+    await page.fill(".thread-composer [role=textbox]", `/tool ask_user_options ${JSON.stringify({ questions })}`);
+    await page.press(".thread-composer [role=textbox]", "Enter");
     const chatAsks = page.locator(".messages:not([hidden]) .messages-inner > .asks:last-child:visible");
     await chatAsks.locator(".question-option").first().waitFor();
     await shot("chat-asks");
@@ -964,9 +964,9 @@ async function teamScreens() {
   // Stopped.
   if (!ONLY.length || ONLY.includes("chat-stopped")) {
     await openTask("Add the checkout flow");
-    await page.locator(".thread-composer textarea").waitFor();
-    await page.fill(".thread-composer textarea", '/tool bash {"command":"sleep 30"}');
-    await page.press(".thread-composer textarea", "Enter");
+    await page.locator(".thread-composer [role=textbox]").waitFor();
+    await page.fill(".thread-composer [role=textbox]", '/tool bash {"command":"sleep 30"}');
+    await page.press(".thread-composer [role=textbox]", "Enter");
     const sentAt = Date.now();
     await page.locator(".messages:not([hidden]) .tool-group-head", { hasText: "Running sleep" }).locator("canvas.void-braille").waitFor();
     // The reply's activity line names the call it's on (the user's call, Dec 22), not Running tools.
@@ -990,10 +990,10 @@ async function teamScreens() {
   // the connection cut off partway, the ⚠ on its board row too, and gone on once it's back.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("chat-interrupted"))) {
     await openTask("Add the checkout flow");
-    await page.locator(".thread-composer textarea").waitFor();
+    await page.locator(".thread-composer [role=textbox]").waitFor();
     const failing = async (name, text, why) => {
-      await page.fill(".thread-composer textarea", text);
-      await page.press(".thread-composer textarea", "Enter");
+      await page.fill(".thread-composer [role=textbox]", text);
+      await page.press(".thread-composer [role=textbox]", "Enter");
       await page.locator(".messages:not([hidden]) .interrupted-why", { hasText: why }).waitFor();
       await page.locator(".messages:not([hidden]) .reply-left").waitFor({ state: "detached" }).catch(() => {});
       await page.locator(".messages:not([hidden])").evaluate((m) => (m.scrollTop = m.scrollHeight));
@@ -1020,9 +1020,9 @@ async function teamScreens() {
   // response; the input box under it steers, which skips it.
   if (!ONLY.length || ONLY.includes("chat-text-ask")) {
     await openTask("Add the checkout flow");
-    await page.locator(".thread-composer textarea").waitFor();
-    await page.fill(".thread-composer textarea", '/tool ask_user_text {"question":"Can you review the plan?"}');
-    await page.press(".thread-composer textarea", "Enter");
+    await page.locator(".thread-composer [role=textbox]").waitFor();
+    await page.fill(".thread-composer [role=textbox]", '/tool ask_user_text {"question":"Can you review the plan?"}');
+    await page.press(".thread-composer [role=textbox]", "Enter");
     const textAsk = page.locator(".messages:not([hidden]) .messages-inner > .asks:last-child:visible");
     await textAsk.locator(".question-other").waitFor();
     await shot("chat-text-ask");
@@ -1035,15 +1035,15 @@ async function teamScreens() {
   // Start. Then another of the user's moved under this one (propose_session_move), Fix totals: its chats nested here. Skipped.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("chat-proposal"))) {
     await openTask("Add the checkout flow");
-    await page.locator(".thread-composer textarea").waitFor();
+    await page.locator(".thread-composer [role=textbox]").waitFor();
     const card = page.locator(".messages:not([hidden]) .messages-inner > .asks:last-child:visible");
     const proposals = [
       ["chat-proposal", "propose_session", { title: "Fix the flaky login test", prompt: "The login test fails one run in five. Find why and fix it, then run it ten times.", reason: "It's apart from the checkout work." }],
       ["chat-proposal-move", "propose_session_move", { session: TOTALS, reason: "Both change how totals round, so they should land together." }],
     ];
     for (const [name, tool, input] of proposals) {
-      await page.fill(".thread-composer textarea", `/tool ${tool} ${JSON.stringify(input)}`);
-      await page.press(".thread-composer textarea", "Enter");
+      await page.fill(".thread-composer [role=textbox]", `/tool ${tool} ${JSON.stringify(input)}`);
+      await page.press(".thread-composer [role=textbox]", "Enter");
       await card.getByRole("button", { name: "Skip", exact: true }).waitFor();
       await shot(name);
       await card.getByRole("button", { name: "Skip", exact: true }).click();
@@ -1056,10 +1056,10 @@ async function teamScreens() {
   if (!ONLY.length || ONLY.includes("chat-outside-ask")) {
     await page.evaluate(([id, on]) => window.api.setChatSettings(id, { autoApprove: on }), [CHAT, false]);
     await openTask("Add the checkout flow");
-    await page.locator(".thread-composer textarea").waitFor();
+    await page.locator(".thread-composer [role=textbox]").waitFor();
     const away = path.join(WORK, "Library", "LaunchAgents", "com.example.updater.helper.with.a.name.long.enough.to.take.the.whole.line.plist");
-    await page.fill(".thread-composer textarea", `/tool str_replace_based_edit_tool ${JSON.stringify({ command: "create", path: away, file_text: "<plist/>\n" })}`);
-    await page.press(".thread-composer textarea", "Enter");
+    await page.fill(".thread-composer [role=textbox]", `/tool str_replace_based_edit_tool ${JSON.stringify({ command: "create", path: away, file_text: "<plist/>\n" })}`);
+    await page.press(".thread-composer [role=textbox]", "Enter");
     const outsideAsk = page.locator(".messages:not([hidden]) .messages-inner > .asks:last-child:visible");
     await outsideAsk.locator(".asks-outside").waitFor();
     // The reply's activity line gone, so the card's settled where it stays.
@@ -1073,7 +1073,7 @@ async function teamScreens() {
   }
 
   await openTask("Fix totals");
-  await page.locator(".thread-composer textarea").waitFor();
+  await page.locator(".thread-composer [role=textbox]").waitFor();
   await page.locator(".messages:not([hidden]) .chat-plan .todo-step.in_progress").waitFor();
   await shot("chat-plan-paused");
   if (!ONLY.length || ONLY.includes("chat-disclosures")) {
@@ -1098,7 +1098,7 @@ async function teamScreens() {
   if (!ONLY.length || ONLY.includes("task-tab-running")) {
     const tab = (name) => page.locator(`.main-header .main-tab-item[data-place="${name}"] .main-tab`);
     await tab("Agent 1").click();
-    const composer = page.getByTestId("conversation").locator(".thread-composer textarea");
+    const composer = page.getByTestId("conversation").locator(".thread-composer [role=textbox]");
     await composer.fill('/tool bash {"command":"sleep 5"}');
     await composer.press("Enter");
     await tab("Main agent").click();
@@ -1216,9 +1216,9 @@ async function teamScreens() {
   await page.locator(".page.settings").waitFor({ state: "detached" });
   await page.evaluate(([id, on]) => window.api.setChatSettings(id, { autoApprove: on }), [CHAT, false]);
   await openTask("Add the checkout flow");
-  await page.locator(".thread-composer textarea").waitFor();
-  await page.fill(".thread-composer textarea", '/tool mcp__notes__delete_note {"id":2}');
-  await page.press(".thread-composer textarea", "Enter");
+  await page.locator(".thread-composer [role=textbox]").waitFor();
+  await page.fill(".thread-composer [role=textbox]", '/tool mcp__notes__delete_note {"id":2}');
+  await page.press(".thread-composer [role=textbox]", "Enter");
   // The approval card in the visible chat.
   const asks = page.locator(".messages:not([hidden]) .messages-inner > .asks:visible");
   await asks.getByRole("button", { name: "Allow", exact: true }).waitFor();
@@ -1314,8 +1314,8 @@ async function teamScreens() {
   await page.locator(".page.settings").waitFor({ state: "detached" });
   const signedOut = page.locator('.error-popup[data-state="open"]', { hasText: "isn't signed in" });
   await refusingReplies(app, "Claude Code isn't signed in. Sign in again in Settings › Providers. (Not logged in · Please run /login)", async () => {
-    await page.fill(".thread-composer textarea", "Round the totals too");
-    await page.press(".thread-composer textarea", "Enter");
+    await page.fill(".thread-composer [role=textbox]", "Round the totals too");
+    await page.press(".thread-composer [role=textbox]", "Enter");
     await signedOut.waitFor();
   });
   await sleep(400);
@@ -1425,10 +1425,10 @@ async function teamScreens() {
   if (!ONLY.length || ONLY.includes("error")) {
     await openTask("Add the checkout flow");
     // The chat's own box (a side chat beside it has one too).
-    await page.locator(".conversation .thread-composer textarea").waitFor();
+    await page.locator(".conversation .thread-composer [role=textbox]").waitFor();
     await refusingReplies(app, `Failed after 3 attempts. Last error: Cannot connect to API: getaddrinfo ENOTFOUND ${"bedrock-runtime.us-east-1.amazonaws.com/".repeat(3)}`, async () => {
-      await page.locator(".conversation .thread-composer textarea").fill("Round the totals too");
-      await page.locator(".conversation .thread-composer textarea").press("Enter");
+      await page.locator(".conversation .thread-composer [role=textbox]").fill("Round the totals too");
+      await page.locator(".conversation .thread-composer [role=textbox]").press("Enter");
       await page.locator('.error-popup[data-state="open"]').waitFor();
     });
     await page.mouse.move(0, 0);

@@ -68,8 +68,8 @@ const listed = () => git(MAIN, "worktree", "list", "--porcelain").split("\n").fl
   await page.waitForSelector(".sidebar");
   const replying = (id) => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), id);
   const send = async (text) => {
-    await page.fill(".composer textarea", text);
-    await page.press(".composer textarea", "Enter");
+    await page.fill(".composer [role=textbox]", text);
+    await page.press(".composer [role=textbox]", "Enter");
   };
 
   // ---- the task, in the "work" worktree

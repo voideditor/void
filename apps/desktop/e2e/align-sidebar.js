@@ -424,12 +424,12 @@ function tooltips() {
 function newChat() {
   const { box, text } = window.__align;
   const list = document.querySelector(".new-chat-agents");
-  const textarea = document.querySelector(".new-chat .composer textarea");
+  const words = document.querySelector(".new-chat .composer [role=textbox]");
   return (
     list && {
       head: text(list.querySelector(".new-chat-agents-head")),
       items: [...list.querySelectorAll(".new-chat-agent")].map((b) => ({ box: box(b), icon: box(b.querySelector(".agent-icon")), label: text(b.querySelector(".label")) })),
-      textLeft: textarea.getBoundingClientRect().left + parseFloat(getComputedStyle(textarea).paddingLeft),
+      textLeft: words.getBoundingClientRect().left,
       // The box's + (AddFiles), first on its words' line, and its icon: the top of a column of icons down the box's left.
       plus: box(document.querySelector(".new-chat .composer-add")),
       plusIcon: box(document.querySelector(".new-chat .composer-add svg")),
@@ -953,8 +953,8 @@ function checkSettings(theme, page, s) {
   // both on its row on the Kanban: its spinner.
   for (const t of [T.tests, T.api]) {
     await show(t);
-    await page.fill(".thread-composer textarea", "lorem ".repeat(6000));
-    await page.press(".thread-composer textarea", "Enter");
+    await page.fill(".thread-composer [role=textbox]", "lorem ".repeat(6000));
+    await page.press(".thread-composer [role=textbox]", "Enter");
     await page.waitForSelector('button[aria-label="Stop"]');
   }
   // A newer version of the app, ready: the update button, over Settings.

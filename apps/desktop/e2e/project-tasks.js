@@ -371,7 +371,7 @@ const launch = async () => {
   // ---- both projects closed: send from the empty project's board, close it again, then send in the same session
   await empty.locator(".row-main").click();
   for (const [i, text] of ["First message", "Follow-up"].entries()) {
-    const box = page.locator(i ? ".thread-composer textarea:visible" : ".kanban .new-chat textarea");
+    const box = page.locator(i ? ".thread-composer [role=textbox]:visible" : ".kanban .new-chat [role=textbox]");
     await box.fill(`${text} (quiet)`);
     check((await toggle.getAttribute("aria-expanded")) === "false", `${text}: typing leaves the project closed`);
     await box.press("Enter");
@@ -499,7 +499,7 @@ const launch = async () => {
   await project().locator(':scope > .row .row-buttons button[aria-label="More"]').click();
   const projectMenu = await page.locator(".menu .menu-item > .label").allTextContents();
   await page.locator(".menu .menu-item", { hasText: "New session" }).click();
-  const session = await until(() => page.evaluate(() => (document.activeElement?.matches(".kanban .new-chat textarea") ? document.querySelector(".kanban .board-title")?.textContent : null)), 3000);
+  const session = await until(() => page.evaluate(() => (document.activeElement?.matches(".kanban .new-chat [role=textbox]") ? document.querySelector(".kanban .board-title")?.textContent : null)), 3000);
   check(projectMenu[0] === "New session" && session === "demo", "a project's ⋯: New session first, which opens its board, its box focused", { projectMenu, session });
 
   // ---- a project's New review bot (under New session): its onboarding, over whatever page is shown (a task's here), as its
@@ -532,7 +532,7 @@ const launch = async () => {
       page.evaluate(() => {
         const kanban = document.querySelector(".kanban");
         const makes = kanban?.querySelector('.composer button[aria-label="Makes"] .pill-label')?.textContent ?? null;
-        const focused = !!document.activeElement?.matches(".kanban .new-chat textarea");
+        const focused = !!document.activeElement?.matches(".kanban .new-chat [role=textbox]");
         return makes === "Session" && focused ? { makes, board: kanban.querySelector(".board-title")?.textContent ?? null } : null;
       }),
     3000,
@@ -540,7 +540,7 @@ const launch = async () => {
   check(!!sessionAgain && sessionAgain.board === "demo", "New session from All projects, its box left on Repeats: its board's box making a Session again, focused", sessionAgain);
   // + New: the current project's board, its box focused (Andrew's).
   await page.locator('.sidebar-top .row-main .label:text-is("New")').click();
-  const fromNew = await until(() => page.evaluate(() => (document.activeElement?.matches(".kanban .new-chat textarea") ? document.querySelector(".kanban .board-title")?.textContent : null)), 3000);
+  const fromNew = await until(() => page.evaluate(() => (document.activeElement?.matches(".kanban .new-chat [role=textbox]") ? document.querySelector(".kanban .board-title")?.textContent : null)), 3000);
   check(fromNew === "demo", "+ New opens the current project's board with the composer focused", fromNew);
 
   // ---- a task double-clicked in the sidebar: its name in place to type over, as its ⋯'s Rename (its page opened by the

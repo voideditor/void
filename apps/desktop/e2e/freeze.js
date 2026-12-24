@@ -199,7 +199,7 @@ const far = (turnEdits, share) => {
 
   // ---- where it all is
   const projectRow = page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') });
-  const boardShown = () => document.querySelector(".kanban .board-title")?.textContent === "shop" && !!document.querySelector(".kanban .new-chat .composer textarea");
+  const boardShown = () => document.querySelector(".kanban .board-title")?.textContent === "shop" && !!document.querySelector(".kanban .new-chat .composer [role=textbox]");
   const row = page.locator(`.kanban .task-row[data-title="${TITLE}"]`);
   const chatShown = (title) => document.querySelector(".page-title .bar-title")?.textContent === title && !!document.querySelector(".messages:not([hidden]) .turn-edits");
   /** The Changes beside the chat on `file`: its lines drawn, its start in view (at the top, gone to; or below, pushed down). */
@@ -353,7 +353,7 @@ const far = (turnEdits, share) => {
   }, NEVER);
 
   // ---- the chat's box: typed in; then a message sent and replied to (the reply saves the whole chat)
-  const box = page.locator(".thread-composer textarea");
+  const box = page.locator(".thread-composer [role=textbox]");
   await box.click();
   const typed = "Measuring how long each key waits for its frame. ";
   await measure(`${typed.length} keys typed into the chat's box, 35 ms apart (the ${mb} MB chat and the turn's changes shown)`, () => page.keyboard.type(typed, { delay: 35 }));

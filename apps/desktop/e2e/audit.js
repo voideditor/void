@@ -104,8 +104,8 @@ const byId = (id) => saved().find((t) => t.id === id);
     await page.locator(".page-title .crumb").waitFor();
   };
   const runAndReturn = async (title, boardName = "demo") => {
-    await page.fill(".kanban .composer textarea", title);
-    await page.press(".kanban .composer textarea", "Enter");
+    await page.fill(".kanban .composer [role=textbox]", title);
+    await page.press(".kanban .composer [role=textbox]", "Enter");
     const back = page.locator(".page-title .crumb").first();
     await back.waitFor({ timeout: 20000 });
     const task = await until(() => saved().find((t) => t.title === title && (t.worktreePath || t.projectId === "no-project")), 20000);
@@ -340,8 +340,8 @@ const byId = (id) => saved().find((t) => t.id === id);
       });
     });
   });
-  await page.fill(".kanban .composer textarea", "Tidy the footer links\nAI title: Footer links tidy");
-  await page.press(".kanban .composer textarea", "Enter");
+  await page.fill(".kanban .composer [role=textbox]", "Tidy the footer links\nAI title: Footer links tidy");
+  await page.press(".kanban .composer [role=textbox]", "Enter");
   const tidied = await until(() => saved().find((t) => t.messages?.[0]?.text?.includes("Tidy the footer links")), 8000);
   const renamed = await until(() => byId(tidied?.id)?.title === "Footer links tidy" && byId(tidied.id), 15000);
   const label = page.locator(".page-title .bar-title");
@@ -473,14 +473,14 @@ const byId = (id) => saved().find((t) => t.id === id);
   const pills = await page.locator(".kanban .composer-options > [aria-label]").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
   const first = (await projectPill.textContent()).trim();
   const receipt = "Email the checkout page receipt again";
-  await page.fill(".kanban .composer textarea", receipt);
+  await page.fill(".kanban .composer [role=textbox]", receipt);
   await projectPill.click();
   const projectChoices = await menu();
   const projectText = await style(".pill-menu .menu-item .label", "color", "fontSize");
   const rowText = await style(".kanban .task-row .task-title .label", "color", "fontSize");
   await page.locator(".menu .menu-item", { hasText: "site" }).click();
   await page.locator(".kanban .board-title", { hasText: "site" }).waitFor();
-  const pickedSite = { draft: await page.inputValue(".kanban .composer textarea"), pill: await projectPill.count() };
+  const pickedSite = { draft: await page.textContent(".kanban .composer [role=textbox]"), pill: await projectPill.count() };
   const toSite = await runAndReturn(receipt, "site");
   check(
     pills.indexOf("Project") === pills.indexOf("Worktree") + 1 && first === "demo" && same(projectChoices, ["demo", "site", "No project", "New project"]) && same(projectText, rowText) && same(pickedSite, { draft: receipt, pill: 0 }) && toSite?.projectId === "p-site",

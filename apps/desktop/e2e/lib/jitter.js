@@ -305,7 +305,7 @@ async function sweep(part, names, only = []) {
   const working = async () => {
     await task("Add the checkout flow");
     await side(false);
-    const input = page.locator(".thread-composer textarea");
+    const input = page.locator(".thread-composer [role=textbox]");
     const todos = [{ content: "Read the cart", status: "completed" }, { content: "Check the totals", status: "in_progress" }];
     // As in flicker.js: once the plan shows, only the long-running command can still be active.
     await input.fill(`/tool bash {"command":"echo one"}\n/tool todo_write ${JSON.stringify({ todos })}\n/tool bash {"command":"sleep 120"}`);

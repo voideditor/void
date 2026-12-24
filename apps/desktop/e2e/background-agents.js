@@ -76,8 +76,8 @@ const firstLine = (m) => m.text.split("\n")[0];
   /** The task's background agents' cards (AppState.work), by title. */
   const cards = (chat) => state().then((s) => Object.fromEntries((s.work[chat] ?? []).filter((w) => w.kind === "agent").map((w) => [w.title, w])));
   const send = async (text) => {
-    await page.fill(".composer textarea", text);
-    await page.press(".composer textarea", "Enter");
+    await page.fill(".composer [role=textbox]", text);
+    await page.press(".composer [role=textbox]", "Enter");
   };
 
   // ---- the task, in the "work" worktree, whose agent starts two background agents in one turn, then ends it: a quick one,

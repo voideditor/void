@@ -566,8 +566,8 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   const TALK = "aaaaaaaa-0000-4000-8000-000000000002";
   const replying = () => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), TALK);
   const talk = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${TALK}.json`), "utf8"));
-  await page.fill(".thread-composer textarea", "/system");
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", "/system");
+  await page.press(".thread-composer [role=textbox]", "Enter");
   await until(replying, 3000);
   await until(async () => !(await replying()) && talk().messages.at(-1).role === "assistant", 20000);
   const modelGot = talk().messages.at(-1).text;

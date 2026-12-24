@@ -57,7 +57,7 @@ async function start(t) {
     };
     return seen;
   }, commands);
-  const input = page.locator(".new-chat textarea");
+  const input = page.locator(".new-chat [role=textbox]");
   await input.fill("Run the checkout commands.");
   await input.press("Enter");
   const card = page.locator(".messages:not([hidden]) .messages-inner > .asks");

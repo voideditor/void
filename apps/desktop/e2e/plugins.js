@@ -613,7 +613,7 @@ async function browse(url) {
   /** Sends `text`, handles its proposal and/or approval, and resolves to the saved reply. */
   async function ask(text, { during, answer } = {}) {
     const before = threadId ? threads().find((t) => t.id === threadId).messages.length : 0;
-    const input = page.locator(threadId ? `.thread[data-chat="${threadId}"]:not([data-replying]) .thread-composer textarea` : ".kanban .new-chat textarea");
+    const input = page.locator(threadId ? `.thread[data-chat="${threadId}"]:not([data-replying]) .thread-composer [role=textbox]` : ".kanban .new-chat [role=textbox]");
     await input.fill(text);
     await input.press("Enter");
     if (!threadId) threadId = (await until(() => threads().find((t) => t.messages[0]?.text === text), "the new chat")).id;

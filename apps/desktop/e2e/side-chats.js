@@ -175,11 +175,11 @@ function installRecorder() {
     page.evaluate(() => ({
       id: document.querySelector('[data-pane="side"] .thread')?.dataset.chat ?? null,
       tab: document.querySelector('.side-tab.selected[data-side-tab="chat"] .label')?.textContent ?? null,
-      focused: !!document.activeElement?.matches('[data-pane="side"] .thread-composer textarea'),
+      focused: !!document.activeElement?.matches('[data-pane="side"] .thread-composer [role=textbox]'),
     }));
   /** Sends `text` in the side chat in front, and waits for its reply, saved. */
   const sayInSide = async (id, text) => {
-    const box = page.locator('[data-pane="side"] .thread-composer textarea');
+    const box = page.locator('[data-pane="side"] .thread-composer [role=textbox]');
     await box.fill(text);
     await box.press("Enter");
     return until(() => byId(id)?.messages.some((m) => m.role === "assistant" && m.parts?.some((p) => p.type === "tool-bash" && p.state === "output-available")), 30000);
@@ -189,7 +189,7 @@ function installRecorder() {
   // ---- the Main agent's column: hidden, as every chat's starts, nothing beside the chat; opened on a new tab, a Terminal
   // in it (the task's worktree's)
   await openTask();
-  await page.locator(".thread-composer textarea").waitFor({ timeout: 5000 }).catch(() => {});
+  await page.locator(".thread-composer [role=textbox]").waitFor({ timeout: 5000 }).catch(() => {});
   check(
     same(await tabs(), ["Main agent"]) && !(await side()).shown && (await side()).pressed === "false" && (await page.locator(".board-pane").count()) === 0,
     "the task: its Main agent, its column hidden, nothing beside the chat",
@@ -281,8 +281,8 @@ function installRecorder() {
   // A plain chat, though it's in the task's own worktree: not its lead (no branches of its own to start).
   const replies = (id) => byId(id)?.messages.filter((m) => m.role === "assistant") ?? [];
   const asked = replies(chat1.id).length;
-  await page.locator('[data-pane="side"] .thread-composer textarea').fill("/system");
-  await page.locator('[data-pane="side"] .thread-composer textarea').press("Enter");
+  await page.locator('[data-pane="side"] .thread-composer [role=textbox]').fill("/system");
+  await page.locator('[data-pane="side"] .thread-composer [role=textbox]').press("Enter");
   await until(async () => replies(chat1.id).length > asked && !(await page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), chat1.id)), 20000);
   const prompt = replies(chat1.id).at(-1)?.text ?? "";
   check(/coding agent in Void/.test(prompt) && !/you lead it/.test(prompt), "a plain chat, not the task's lead: none of the Main agent's branches in its prompt", prompt.slice(0, 400));

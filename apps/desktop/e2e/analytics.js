@@ -172,7 +172,7 @@ const openToggles = async (page) => {
     // opens).
     await page.locator(".tree .row-main", { hasText: "secret-repo" }).click();
     await page.locator(".kanban .task-row").click();
-    await page.locator(".thread-composer textarea").waitFor();
+    await page.locator(".thread-composer [role=textbox]").waitFor();
     if ((await page.locator('.panel-toggles button[aria-label="Side panel"][aria-pressed="true"]').count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
     await openByHand(page);
     await page.locator(".side-new-option", { hasText: "Changes" }).click();
@@ -180,7 +180,7 @@ const openToggles = async (page) => {
 
     // A session from the board's box (it has no name to give one), ⌘↩: the board stays.
     await page.locator(".page-title .crumb").click();
-    const box = page.locator(".kanban .composer textarea");
+    const box = page.locator(".kanban .composer [role=textbox]");
     await box.fill(SECOND);
     await box.press("Meta+Enter");
     const boxed = await until(() => page.evaluate(async (first) => (await window.api.getState()).threads.find((t) => t.id !== first)?.id, threadId), 20000);

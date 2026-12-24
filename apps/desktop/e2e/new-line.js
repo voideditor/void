@@ -104,8 +104,8 @@ async function run(page, app) {
   // Left while a reply's words still stream (the mock quotes the message, a word each 40 ms): that paragraph's new, all of it,
   // not read as far as it had come.
   const long = Array.from({ length: 150 }, (_, i) => `word${i}`).join(" ");
-  await page.locator(".chat-place .thread-composer textarea").fill(long);
-  await page.locator(".chat-place .thread-composer textarea").press("Enter");
+  await page.locator(".chat-place .thread-composer [role=textbox]").fill(long);
+  await page.locator(".chat-place .thread-composer [role=textbox]").press("Enter");
   await page.waitForFunction(() => [...document.querySelectorAll(".chat-place .reply")].at(-1)?.textContent.includes("word20"));
   await openTask("Fix totals");
   const reply = await savedUpTo("checkout", (u) => u && u.message !== last.id);
@@ -133,8 +133,8 @@ async function run(page, app) {
   );
 
   // Sending something keeps it: it goes only as the chat's left and come back to.
-  await page.locator(".chat-place .thread-composer textarea").fill("One more thing");
-  await page.locator(".chat-place .thread-composer textarea").press("Enter");
+  await page.locator(".chat-place .thread-composer [role=textbox]").fill("One more thing");
+  await page.locator(".chat-place .thread-composer [role=textbox]").press("Enter");
   await page.waitForFunction(() => document.querySelector(".chat-place .messages")?.textContent.includes("One more thing"));
   check((await lines(page)).length === 1, "a message sent: the New line stays");
 }

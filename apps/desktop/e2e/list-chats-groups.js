@@ -66,13 +66,13 @@ const textOf = (message) => (message?.parts ?? []).filter((p) => p.type === "tex
   const open = async (title) => {
     await board();
     await page.locator(`.kanban .task-row[data-title="${title}"]`).click();
-    await page.locator(".thread-composer textarea:visible").waitFor();
+    await page.locator(".thread-composer [role=textbox]:visible").waitFor();
   };
   /** `text` sent in the open chat (`chat`): the mock model's reply, its last message. */
   const send = async (chat, text) => {
     const before = saved(chat).messages.length;
-    await page.fill(".thread-composer textarea:visible", text);
-    await page.press(".thread-composer textarea:visible", "Enter");
+    await page.fill(".thread-composer [role=textbox]:visible", text);
+    await page.press(".thread-composer [role=textbox]:visible", "Enter");
     const reply = await until(() => {
       const t = saved(chat);
       return t.messages.length >= before + 2 && t.messages.at(-1).role === "assistant" && t.messages.at(-1);

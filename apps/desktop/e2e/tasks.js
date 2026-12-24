@@ -147,8 +147,8 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   /** Sends `text` in the open chat `t` and waits for its reply: the message saved, and its block. */
   const ask = async (t, text, ms = 20000) => {
     const before = saved(t).messages.length;
-    await page.fill(".thread-composer textarea", text);
-    await page.press(".thread-composer textarea", "Enter");
+    await page.fill(".thread-composer [role=textbox]", text);
+    await page.press(".thread-composer [role=textbox]", "Enter");
     const done = await until(async () => saved(t).messages.length >= before + 2 && saved(t).messages.at(-1).role === "assistant" && !(await replying(t.id)), ms);
     if (!done) throw new Error(`No reply to ${text.slice(0, 80)}`);
     const reply = saved(t).messages.at(-1);
@@ -260,7 +260,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   await shot("agent-row");
   // A new chat from here: the project's row opens its Kanban, whose Worktree picker puts it in the branch.
   await showKanban();
-  await page.locator(".kanban .new-chat textarea").waitFor();
+  await page.locator(".kanban .new-chat [role=textbox]").waitFor();
   check((await page.locator('button[aria-label="Worktree"]').innerText()).trim() === "main", "the project's row, from a branch: its Kanban, to start a task in a new worktree (off main)");
   await page.locator('button[aria-label="Worktree"]').click();
   const options = await page.getByRole("option").allInnerTexts();
@@ -271,8 +271,8 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
     (await page.locator('button[aria-label="Worktree"]').innerText()).trim() === branch && (await page.locator(".kanban").count()) === 1,
     "the branch picked there: the Kanban's box starts the new chat in the branch",
   );
-  await page.fill(".new-chat textarea", "A side question");
-  await page.press(".new-chat textarea", "Enter");
+  await page.fill(".new-chat [role=textbox]", "A side question");
+  await page.press(".new-chat [role=textbox]", "Enter");
   const side = await until(() => savedThreads().find((t) => t.messages[0]?.text === "A side question"));
   check(side?.worktreePath === BRANCH, "and saved there", side?.worktreePath);
   await until(async () => saved(side).messages.length === 2 && !(await replying(side.id)), 20000);
@@ -401,7 +401,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   await showKanban();
   await taskRow("Plan the work").click();
   await until(async () => (await shownChat()) === "Plan the work" && (await shownTab()) === "Main agent", 15000);
-  await page.locator(`.thread[data-chat="${T.id}"] .thread-composer textarea`).waitFor({ timeout: 15000 });
+  await page.locator(`.thread[data-chat="${T.id}"] .thread-composer [role=textbox]`).waitFor({ timeout: 15000 });
   await sleep(500);
   check((await shownChat()) === "Plan the work" && (await shownTab()) === "Main agent", "clicking it opens the task, as clicking its row does", { chat: await shownChat(), tab: await shownTab() });
   check(savedThreads().reduce((n, t) => n + t.messages.length, 0) === messagesBefore, "clicking it sends nothing");
@@ -416,7 +416,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   await shot("task-with-agent-changes");
   // Its branch's tab has nothing over its input box either.
   await openAgent();
-  await page.locator(`.thread[data-chat="${B.id}"] .thread-composer textarea`).waitFor({ timeout: 15000 });
+  await page.locator(`.thread[data-chat="${B.id}"] .thread-composer [role=textbox]`).waitFor({ timeout: 15000 });
   check((await floating()).length === 0, "in the branch, nothing over its input box either", await floating());
 
   // ---- the last tab's × closes the column, whether it's Changes or a new tab
@@ -504,8 +504,8 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   let card = [];
   const decide = async (t, text, button) => {
     const before = saved(t).messages.length;
-    await page.fill(".thread-composer textarea", text);
-    await page.press(".thread-composer textarea", "Enter");
+    await page.fill(".thread-composer [role=textbox]", text);
+    await page.press(".thread-composer [role=textbox]", "Enter");
     const answer = page.locator(".asks").getByRole("button", { name: button, exact: true });
     await answer.waitFor({ timeout: 15000 });
     card = await page.locator(".asks :is(.asks-plugin-title, .asks-plugin-source)").allInnerTexts();
@@ -584,9 +584,9 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   check(JSON.stringify(await page.locator(`.main-header .main-tab-item`).evaluateAll((els) => els.map((el) => el.dataset.place))) === JSON.stringify(["Main agent", "Agent 1", "Agent 2", "Agent 3"]), "their tabs here, after those there, both on its branch", await page.locator(`.main-header .main-tab-item`).evaluateAll((els) => els.map((el) => el.dataset.place)));
   // Its agent at work: its tab's dot, and its row under the session's in the sidebar; on the board, the session's row alone.
   await page.locator(`.main-header .main-tab-item[data-place="Agent 2"] .main-tab`).click();
-  await page.locator(`.thread[data-chat="${M.id}"] .thread-composer textarea`).waitFor();
-  await page.fill(`.thread[data-chat="${M.id}"] .thread-composer textarea`, '/tool@3000 list_agents {}');
-  await page.press(`.thread[data-chat="${M.id}"] .thread-composer textarea`, "Enter");
+  await page.locator(`.thread[data-chat="${M.id}"] .thread-composer [role=textbox]`).waitFor();
+  await page.fill(`.thread[data-chat="${M.id}"] .thread-composer [role=textbox]`, '/tool@3000 list_agents {}');
+  await page.press(`.thread[data-chat="${M.id}"] .thread-composer [role=textbox]`, "Enter");
   check(await until(async () => (await dots()).includes("Agent 2:running"), 5000), "its agent at work: its tab's dot", await dots());
   const subLit = await until(async () => (await subRow("Fix the login page").locator('.activity-dot[data-activity="running"]').count()) === 1, 3000);
   check(subLit, "and its row under the session's in the sidebar", await page.locator(".project-tasks").innerHTML());
@@ -621,7 +621,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
     "a branch's tab dragged onto its project in the sidebar: lit, asked first; a session of its own, linked to none, its folder as it was; each told",
     { litOn, asked, role: saved(P).role, parent: saved(P).parentId, taskId: saved(P).taskId, at: saved(P).worktreePath },
   );
-  const own = `.thread[data-chat="${P.id}"] .thread-composer textarea`;
+  const own = `.thread[data-chat="${P.id}"] .thread-composer [role=textbox]`;
   await page.fill(own, tool("start_agent", { title: "Time the login test", prompt: "Time the login test's runs" }));
   await page.press(own, "Enter");
   const K = { id: await until(() => savedThreads().find((t) => t.title === "Time the login test")?.id, 20000) };

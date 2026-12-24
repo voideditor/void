@@ -296,7 +296,7 @@ const RECORDER = `(() => {
   // activity line staying put until text arrives, then below it as it streams, till the reply's done
   await page.click(".kanban .composer-footer .pill[aria-label=Worktree]");
   await page.locator('[role=option]:has-text("feature")').click();
-  await page.fill(".new-chat .composer textarea", "Make the first page");
+  await page.fill(".new-chat .composer [role=textbox]", "Make the first page");
   {
     const log = await watch(
       () => {
@@ -310,7 +310,7 @@ const RECORDER = `(() => {
           text: !!document.querySelector(".thread .reply .markdown"),
         };
       },
-      () => page.press(".new-chat .composer textarea", "Enter"),
+      () => page.press(".new-chat .composer [role=textbox]", "Enter"),
       2500,
     );
     const shown = values(log).filter((v) => v.thread);
@@ -335,8 +335,8 @@ const RECORDER = `(() => {
       window.__late = new ResizeObserver(() => window.__gaps.push(Math.round(scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop)));
       window.__late.observe(document.querySelector(".thread .messages-inner"));
     });
-    await page.fill(".thread-composer textarea", "And the second page, a longer one");
-    await page.press(".thread-composer textarea", "Enter");
+    await page.fill(".thread-composer [role=textbox]", "And the second page, a longer one");
+    await page.press(".thread-composer [role=textbox]", "Enter");
     await page.locator('.thread-composer button[aria-label="Stop"]').waitFor();
     await replied();
     const gaps = await page.evaluate(() => {
@@ -349,8 +349,8 @@ const RECORDER = `(() => {
 
   // ---- a question answered: its card goes straight to its line
   const questions = { questions: [{ question: "Which database should we use?", header: "Database", options: [{ label: "Postgres" }, { label: "SQLite" }] }] };
-  await page.fill(".thread-composer textarea", `/tool ask_user_options ${JSON.stringify(questions)}`);
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", `/tool ask_user_options ${JSON.stringify(questions)}`);
+  await page.press(".thread-composer [role=textbox]", "Enter");
   const question = page.locator(".messages:not([hidden]) .messages-inner > .asks:last-child");
   const sqlite = question.locator(".question-option", { hasText: "SQLite" });
   await sqlite.waitFor({ timeout: 15000 });

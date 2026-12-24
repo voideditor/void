@@ -91,7 +91,7 @@ async function launch(extra = {}) {
   page.setDefaultTimeout(15000);
   await page.waitForSelector(".sidebar .row");
   await page.locator('.kanban .task-row[data-title="Work"]').click();
-  await page.locator(".thread-composer textarea").waitFor();
+  await page.locator(".thread-composer [role=textbox]").waitFor();
   return { app, page };
 }
 
@@ -104,8 +104,8 @@ async function launch(extra = {}) {
   let sentAt = 0;
   /** Sends `text`, its reply left going. */
   const send = async (text) => {
-    await page.fill(".thread-composer textarea", text);
-    await page.press(".thread-composer textarea", "Enter");
+    await page.fill(".thread-composer [role=textbox]", text);
+    await page.press(".thread-composer [role=textbox]", "Enter");
     sentAt = Date.now();
   };
   /** Sends `text` and waits for its reply to end. */

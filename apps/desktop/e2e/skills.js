@@ -164,7 +164,7 @@ const own = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${OWN}.
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
     await page.locator(".kanban").waitFor();
     await page.locator(`.kanban .task-row[data-title="Write the notes"]`).click();
-    const box = ".thread:not([hidden]) .composer textarea";
+    const box = ".thread:not([hidden]) .composer [role=textbox]";
     await page.locator(box).waitFor();
     const reply = async (words) => {
       const before = own().messages.length;
@@ -189,8 +189,13 @@ const own = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${OWN}.
     await menu.waitFor();
     const offered = await menu.getByRole("option").allTextContents();
     await page.press(box, "Enter");
-    const filled = await page.inputValue(box);
-    check(same(offered, ["/ui-reviewReviewing a change to the app's UI"]) && filled === "/ui-review " && (await menu.count()) === 0, "/ in a chat's box offers the team's skills; ↩ puts the one lit in the box", { offered, filled });
+    const filled = await page.locator(`${box} .skill-chip`).textContent();
+    check(same(offered, ["/ui-reviewReviewing a change to the app's UI"]) && filled === "ui-review" && (await menu.count()) === 0, "/ in a chat's box offers the team's skills; ↩ puts the one lit in the box, one thing among its words", { offered, filled });
+    await page.press(box, "Backspace");
+    const without = await page.locator(box).textContent();
+    await page.press(box, "Meta+z");
+    const again = await page.locator(`${box} .skill-chip`).count();
+    check(without === "" && again === 1, "⌫ takes all of it out at once, ⌘Z puts it back", { without, again });
     const answered = JSON.stringify(await reply("/ui-review the login page"));
     check(own().messages.at(-2).text === "/ui-review the login page" && answered.includes("Sam's way: every screen, both themes."), "sent: kept as typed, its agent told what the skill says", answered.slice(0, 600));
 

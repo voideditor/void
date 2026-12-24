@@ -66,13 +66,13 @@ async function run(page) {
   // ---- a task sent with no name, from its project's board: its first line, then the model's swapped in for it
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
   await page.waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "shop");
-  await page.locator(".kanban .new-chat textarea").waitFor();
+  await page.locator(".kanban .new-chat [role=textbox]").waitFor();
   // The models read (the box's picker names the default), so there's one to name the task.
   await page.waitForFunction(() => /Claude/.test(document.querySelector('.kanban .new-chat button[aria-label="Model"]')?.textContent ?? ""), null, { timeout: 15000 });
   await watchSwaps(page, PLACES);
   // Measure naming without also timing the mock's streamed Markdown and code blocks.
-  await page.fill(".kanban .new-chat textarea", `${FIRST}\nAI title: ${NAMED}\n(quiet)`);
-  await page.press(".kanban .new-chat textarea", "Enter");
+  await page.fill(".kanban .new-chat [role=textbox]", `${FIRST}\nAI title: ${NAMED}\n(quiet)`);
+  await page.press(".kanban .new-chat [role=textbox]", "Enter");
   // Named once it's made (its worktree first, slow on a busy computer), and the model's had its moment.
   await named(PLACES.title.name, NAMED, 90000);
   const sent = await stopSwaps(page);
@@ -173,7 +173,7 @@ async function run(page) {
   });
   await long.locator(".row-main").dblclick();
   await named(TITLE.name, LONG);
-  await page.locator(".thread-composer textarea:visible").waitFor();
+  await page.locator(".thread-composer [role=textbox]:visible").waitFor();
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   const frames = await page.evaluate(() => {
     cancelAnimationFrame(window.__namingFrame);

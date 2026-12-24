@@ -7,16 +7,16 @@ import { ModelPicker } from "./ModelPicker";
 import { changeBot, updateState, useAiSettings } from "./queries";
 import { report, showError } from "./ui/ErrorPopups";
 
-/** How long typing rests before what's typed in its instructions is saved (as it is when the box is left). */
+/** How long typing rests before what's typed in its first message is saved (as it is when the box is left). */
 const SAVE_AFTER = 500;
 
 /**
- * What a bot does, typed on its page itself (no box), as tall as it is (docs/design.md, A bot). What's typed is shown as typed
- * (what's saved is trimmed: a line just begun would go as it saves), saved once typing rests, the box is left, or the page is;
- * left, the bot's own again, so a change made elsewhere shows. Its page left, one still called New bot is named by it
- * (main/botHandlers.ts).
+ * What a bot does, its session's first message, written on its page till that starts (docs/design.md, A bot): on the page
+ * itself (no box), as tall as it is. What's typed is shown as typed (what's saved is trimmed: a line just begun would go as it
+ * saves), saved once typing rests, the box is left, or the page is; left, the bot's own again, so a change made elsewhere shows.
+ * Its page left, or its session started, one still called New bot is named by it (main/botHandlers.ts).
  */
-export function BotInstructions({ bot: { id, instructions: saved } }: { bot: Bot }) {
+export function FirstMessage({ bot: { id, instructions: saved } }: { bot: Bot }) {
   const box = useRef<HTMLTextAreaElement>(null);
   const [typed, setTyped] = useState<string | null>(null);
   const pending = useRef<string | null>(null);
@@ -43,7 +43,12 @@ export function BotInstructions({ bot: { id, instructions: saved } }: { bot: Bot
     timer.current = window.setTimeout(() => void save(), SAVE_AFTER);
   };
   const leave = () => (pending.current === null ? setTyped(null) : void save());
-  return <textarea ref={box} className="bot-instructions-box" aria-label="Instructions" placeholder="What should it do each time it’s triggered?" value={typed ?? saved} spellCheck={false} onChange={(e) => type(e.target.value)} onBlur={leave} />;
+  return (
+    <section aria-label="First message">
+      <h2 className="setup-head">First message</h2>
+      <textarea ref={box} className="first-message" aria-label="First message" placeholder="What should it do?" value={typed ?? saved} spellCheck={false} onChange={(e) => type(e.target.value)} onBlur={leave} />
+    </section>
+  );
 }
 
 /** Its model (with that model's effort and fast mode), as every box has it: its own. */

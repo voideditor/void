@@ -702,53 +702,36 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
 }
 
 /*
- * A bot's page (BotPage.tsx; docs/design.md, A bot), in the column a person's sessions have: what it does and what triggers it,
- * their words and icons where its sessions' rows have theirs, ending where the rows' times do; then the rows; at the page's very
- * bottom its model, its Permissions and its Onboard me.
+ * A bot's page (BotPage.tsx; docs/design.md, A bot), in the column a person's sessions have: its parts one under another, 24
+ * apart, each under its name: its first message till it has started, what triggers it, then its session's row; what's under them
+ * starts where the row's dot does and ends where its time does. At the page's very bottom, till it has started, its model, its
+ * Permissions and its Onboard me.
  */
+.bot-page .session-list > section:not(:first-child) {
+  margin-top: 24px;
+}
 
-/* Typed in place: fields that look as the words do, no border, background or outline. */
-.bot-instructions-box,
-.trigger-field {
-  padding: 0;
+.setup-head {
+  margin: 0 0 4px var(--inset-row);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+}
+
+/* What it'll start with, typed on the page itself (the user's call, Dec 19: "redo the instructions page in a minimalistic descriptions and ui way"): no border, background or outline, as tall as it is. */
+.first-message {
+  display: block;
+  width: 100%;
+  min-height: var(--leading-lg);
+  padding: 4px 12px 4px var(--inset-row);
   border: 0;
   outline: none;
   background: none;
   color: var(--text);
   font: inherit;
-  user-select: text;
-}
-
-/* What it does, on the page itself (the user's call, Dec 19: "redo the instructions page in a minimalistic descriptions and ui way"), as tall as it is. */
-.bot-instructions-box {
-  display: block;
-  width: 100%;
-  min-height: var(--leading-lg);
-  margin-top: 16px;
-  padding: 0 12px 0 var(--inset-row);
-  font-size: var(--text-lg);
   line-height: var(--leading-lg);
   field-sizing: content;
   resize: none;
-}
-
-.triggers {
-  container: triggers / inline-size;
-  margin: 24px 12px 0 var(--inset-row);
-}
-
-.setup-head {
-  margin: 0 0 4px;
-  font-size: var(--text-md);
-  font-weight: var(--weight-medium);
-}
-
-.triggers + section {
-  margin-top: 24px;
-}
-
-.triggers + section > .setup-head {
-  margin-left: var(--inset-row);
+  user-select: text;
 }
 
 /* A line, not a list's item: nothing to click but what's in it, so nothing lights as it's pointed at. */
@@ -758,6 +741,7 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   align-items: center;
   gap: 8px;
   height: 36px;
+  margin: 0 12px 0 var(--inset-row);
 }
 
 .trigger > svg {
@@ -771,13 +755,6 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   top: -1px;
   flex: none;
   margin-left: auto;
-}
-
-/* A schedule's message comes before when it's next due, where there's no room for both. */
-@container triggers (width < 480px) {
-  .trigger > .list-detail {
-    display: none;
-  }
 }
 
 /* Its dots where those words end. */
@@ -800,21 +777,8 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   color: var(--text);
 }
 
-/* Typed on the row, level with its other words (a pixel up, as words beside icons are). */
-.trigger-field {
-  position: relative;
-  top: -1px;
-  flex: 1;
-  min-width: 80px;
-  color: var(--muted);
-}
-
-.add-trigger {
-  margin-left: calc(-1 * var(--inset-row));
-}
-
 /* Its model, its Permissions and its Onboard me, as a box's model sits under what's typed in it (the user's call, Dec 19: "either on top or very bottom"). */
-.bot-instructions-foot {
+.bot-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

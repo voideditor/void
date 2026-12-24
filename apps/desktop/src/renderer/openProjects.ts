@@ -20,28 +20,33 @@ export function sidebarProjects(state: AppState): Project[] {
   return active ? state.projects : state.projects.filter((p) => p.id !== NO_PROJECT);
 }
 
-/** Which projects are expanded in the sidebar (docs/design.md, The sidebar). Kept as they're left on this computer. */
-const KEY = "sidebar-opened-projects";
-const listeners = new Set<() => void>();
-
-function saved(): ReadonlySet<string> {
+/** What's opened out in a list, by ID, kept on this computer as it's left (`key`). */
+export function keptOpen(key: string): ReadonlySet<string> {
   try {
-    const kept: unknown = JSON.parse(localStorage.getItem(KEY) ?? "[]");
+    const kept: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
     return new Set(Array.isArray(kept) ? kept.filter((id): id is string => typeof id === "string") : []);
   } catch {
     return new Set();
   }
 }
 
-let opened = saved();
-
-function change(next: ReadonlySet<string>): void {
-  opened = next;
+export function keepOpen(key: string, opened: ReadonlySet<string>): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify([...next]));
+    localStorage.setItem(key, JSON.stringify([...opened]));
   } catch {
     // Not kept: closed next time.
   }
+}
+
+/** Which projects are expanded in the sidebar (docs/design.md, The sidebar). */
+const KEY = "sidebar-opened-projects";
+const listeners = new Set<() => void>();
+
+let opened = keptOpen(KEY);
+
+function change(next: ReadonlySet<string>): void {
+  opened = next;
+  keepOpen(KEY, next);
   for (const changed of listeners) changed();
 }
 

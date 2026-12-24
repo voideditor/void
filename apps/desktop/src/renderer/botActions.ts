@@ -1,6 +1,6 @@
 import { NEW_BOT, sessionOf } from "../shared/bots";
 import { newSettings } from "../shared/chatSettings";
-import type { Bot } from "../shared/types";
+import type { AppState, Bot } from "../shared/types";
 import { api } from "./api";
 import { updateState } from "./queries";
 import type { Shell } from "./shell";
@@ -9,6 +9,9 @@ import { report, showError } from "./ui/ErrorPopups";
 /** A bot's page (docs/design.md, A bot). */
 export type BotView = { kind: "bot"; projectId: string; botId: string };
 export const botPage = ({ id, projectId }: Bot): BotView => ({ kind: "bot", projectId, botId: id });
+
+/** Whether it has something to run: its session, or a first message to start one with. */
+export const canRun = ({ threads }: AppState, { id, instructions }: Bot): boolean => instructions !== "" || sessionOf(threads, id) !== undefined;
 
 /** `name`, or with the next number free, one none of `taken` is: a project's bots are told apart by name (main/agent/bots.ts). */
 function freeName(name: string, taken: string[]): string {
@@ -27,22 +30,22 @@ export function makeBot(s: Shell, projectId: string, { name = NEW_BOT, instructi
   return bot;
 }
 
-/** What the board's cards do, and a bot's page (docs/design.md, A bot). */
+/** What the board's people and bots do, and a bot's page (docs/design.md, A bot). */
 export function botActions(s: Shell) {
   return {
-    /** A person's card: their sessions, in the board's project or every one's (docs/design.md, A person). */
+    /** A person's row: their sessions, in the board's project or every one's (docs/design.md, A person). */
     openPerson: (personId: string, projectId: string | null) => s.setView({ kind: "person", personId, projectId }),
-    /** A bot's card: its page. */
+    /** A bot's row: its page. */
     openBot: (bot: Bot) => s.setView(botPage(bot)),
     /** A new bot in a project: its onboarding, over the page shown, which makes it (BotOnboard's NewBotOnboard). */
     newBot: (projectId: string) => s.setNewBotFor(projectId),
-    /** Run now: its session sent what its first schedule sends, as if it were due (made for it, if it has none). Its card and its page show it at work. */
+    /** Run now: as if a schedule of its were due. Its row and its page show it at work. */
     runBot: ({ id }: Bot) => updateState(() => api.runBot(id)).catch((err: unknown) => showError("Couldn’t run the bot", err)),
     /** A bot deleted, asked first: its session stays, as yours. */
     removeBot: ({ id, name }: Bot) =>
       void (async () => {
-        const kept = sessionOf(s.state.threads, id) ? " Its session stays, as yours." : "";
-        const description = `This deletes its instructions and triggers.${kept} It can’t be undone.`;
+        const started = sessionOf(s.state.threads, id) !== undefined;
+        const description = started ? "This deletes its triggers. Its session stays, as yours. It can’t be undone." : "This deletes its first message and triggers. It can’t be undone.";
         if (!(await s.confirm({ title: `Delete “${name}”?`, description, action: "Delete", danger: true }))) return;
         await updateState(() => api.removeBot(id), (st) => ({ ...st, bots: st.bots.filter((b) => b.id !== id) }));
       })().catch(report),

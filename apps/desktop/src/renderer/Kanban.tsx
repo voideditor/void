@@ -13,11 +13,12 @@ import { useBackScroll } from "./moved";
 import { NameInput } from "./NameInput";
 import { renameProject, STATUS_EVERY, statusQuery } from "./queries";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
+import { useSessionRows } from "./SessionRows";
 import { reachLink } from "./settingsLinks";
 import type { ShellActions } from "./shellActions";
 import { chatsIn } from "./target";
 import { historyOf, remoteHistory, useTeammatePrs, type Row } from "./TaskRow";
-import { Avatar, BotAvatar } from "./ui/Avatar";
+import { Avatar } from "./ui/Avatar";
 
 export type Scope = { kind: "project"; project: Project } | { kind: "all" };
 
@@ -118,7 +119,6 @@ export function TaskFacts({ state, task, onBot }: { state: AppState; task: Threa
     <span className="task-facts">
       {bot && (
         <button type="button" className="pill" aria-label="Bot" onClick={() => onBot(bot)}>
-          <BotAvatar id={bot.id} />
           <span className="pill-label">{bot.name}</span>
         </button>
       )}
@@ -175,13 +175,14 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
   const { statuses, prs } = useBoardStatuses(state, projects, project ? STATUS_EVERY : false);
   const { menu, incognito } = useBoardMenu(project, justMeFor, actions);
   const rows = useMemo(() => rowsOf(state, scope.kind, projects, { statuses, prs }), [state, scope.kind, projects, statuses, prs]);
-  const board = { state, scope: scope.kind, scopeKey, projects, rows, actions };
+  const { drawer, letGo } = useSessionRows({ state, projects, statuses, actions, from: scope.kind });
+  const board = { state, scope: scope.kind, scopeKey, projects, rows, actions, drawer };
   return (
     <div className={clsx("kanban", incognito && "incognito")}>
       <BoardHead project={project} menu={menu} />
       <Find id={`board:${scopeKey}`} region="main" />
       <RightClickMenu entries={project?.needsSetup ? menu : [{ label: "New", submenu: newEntries(projects, actions) }, "separator", ...menu]}>
-        <div ref={scroll.ref} className="kanban-scroll" onScroll={scroll.onScroll}>
+        <div ref={scroll.ref} className="kanban-scroll" onScroll={scroll.onScroll} onClick={(e) => e.target === e.currentTarget && letGo()}>
           <div className="kanban-tasks">
             <BoardContent {...board} />
             {suggestions}

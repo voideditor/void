@@ -3,7 +3,7 @@ import { ownsSession, type AppState, type Project } from "../shared/types";
 import { useSelection } from "./boardSelection";
 import { useConfirm } from "./ConfirmDialog";
 import { useOpenIn } from "./fileMenu";
-import type { BoardActions, MenuContext, Statuses } from "./Kanban";
+import type { BoardActions, MenuContext, Scope, Statuses } from "./Kanban";
 import { labelsOf, setLabel } from "./labels";
 import { goingBack, useBackScroll } from "./moved";
 import { renameThread } from "./queries";
@@ -16,16 +16,16 @@ interface Listed {
   projects: Project[];
   statuses: Statuses;
   actions: BoardActions;
-  /** On a person's page in a project, or of every project's (`all`). */
-  from: "all" | "page";
+  /** On a project's board, or a person's page in it; or of every project's (`all`). */
+  from: Scope["kind"];
 }
 
 /**
- * A person's sessions as rows (docs/design.md, Task row). Clicked, one opens; ⌘ and ⇧ clicks pick several (no boxes: the
- * user's call, Dec 21), and right-clicking one of those picked acts on them all (manyMenuOf). `drawer`, told every row drawn,
- * top to bottom (what ⇧ picks along), draws them.
+ * Sessions as rows (docs/design.md, Task row), on a board and on a person's page alike. Clicked, one opens; ⌘ and ⇧ clicks pick
+ * several (no boxes: the user's call, Dec 21), and right-clicking one of those picked acts on them all (manyMenuOf). `drawer`,
+ * told every row drawn, top to bottom (what ⇧ picks along), draws them.
  */
-function useSessionRows({ state, projects, statuses, actions, from }: Listed) {
+export function useSessionRows({ state, projects, statuses, actions, from }: Listed) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const selection = useSelection();
   const confirm = useConfirm();

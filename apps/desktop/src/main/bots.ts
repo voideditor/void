@@ -4,8 +4,8 @@ import { dataFile } from "./data";
 import { isThreadId } from "./store";
 
 /**
- * The projects' bots (bots.json; docs/design.md, A bot). A bot's schedules send its session their messages (botRuns.ts) while the
- * app's open (one due while it was closed, once, within a minute of it opening).
+ * The projects' bots (bots.json; docs/design.md, A bot). A bot's schedules run it (botRuns.ts) while the app's open (one due while
+ * it was closed, once, within a minute of it opening).
  */
 export const botsFile = dataFile<Bot[]>("bots.json", () => []);
 
@@ -48,28 +48,31 @@ export async function renameIf(id: string, was: string, name: string): Promise<b
   return named;
 }
 
-type Run = (bot: Bot, trigger: Trigger) => Promise<unknown>;
+type Run = (bot: Bot) => Promise<unknown>;
 
-/** Schedules due now, each next as it has it; then each run, one at a time, not under the file's lock (its session takes the store's). */
+/**
+ * Bots with a schedule due now, each of those next as it has it; then each bot's run, once though several of its were due, one at
+ * a time, not under the file's lock (its session takes the store's).
+ */
 async function runDue(run: Run): Promise<void> {
-  const due: [Bot, Trigger][] = [];
+  const due: Bot[] = [];
   const now = Date.now();
   const isDue = (t: Trigger) => t.nextAt <= now;
   if (!(await botsFile.read()).some((b) => b.triggers.some(isDue))) return;
   await botsFile.change((all) =>
     all.map((b) => {
       if (!b.triggers.some(isDue)) return b;
-      for (const t of b.triggers) if (isDue(t)) due.push([b, t]);
+      due.push(b);
       return { ...b, triggers: b.triggers.map((t) => (isDue(t) ? { ...t, nextAt: nextRun(t.schedule, now) } : t)) };
     }),
   );
-  for (const [bot, trigger] of due) await run(bot, trigger).catch((err: unknown) => console.error(`“${bot.name}” didn’t run:`, err));
+  for (const bot of due) await run(bot).catch((err: unknown) => console.error(`“${bot.name}” didn’t run:`, err));
 }
 
 /** How often schedules are looked at; sooner in the checks. */
 const EVERY = (process.argv.includes("--mock-ai") && Number(process.env.VOID_BOTS_EVERY_MS)) || 60_000;
 
-/** From now on, each schedule's run by `run` when it's due. */
+/** From now on, bots are run by `run` when a schedule of theirs is due. */
 export function startBots(run: Run): void {
   setInterval(() => void runDue(run).catch((err: unknown) => console.error("Couldn't look at the bots' schedules:", err)), EVERY);
 }

@@ -65,13 +65,13 @@ function markSeen() {
 
 /** The bots its onboarding has made, since the app opened: their pages, come to, don't open on it again. */
 const onboarded = new Set<string>();
-/** The one just made to be written in, till its page is drawn: its instructions take the caret then. */
+/** The one just made to be written in, till its page is drawn: its first message takes the caret then. */
 let toWrite: string | null = null;
 
 /**
  * A bot's page's Onboard me (docs/design.md, A bot): one text button, the last of the line at its very bottom (the user's
- * call, Dec 19, version C: no "(recommended)"; "this row shouldnt go between title and instructions"), always there, still
- * (panels.css; "the onboard me shouldnt fade in and out it should just permanently be there"), opening its onboarding. A bot
+ * call, Dec 19, version C: no "(recommended)"; "this row shouldnt go between title and instructions"), there till the bot
+ * starts, still (panels.css; "the onboard me shouldnt fade in and out it should just permanently be there"), opening its onboarding. A bot
  * with next to nothing written (under 5 words) opens on it as its page is come to (Dec 18: "if the user gets to the
  * instructions page and there's very little text like <5 words, just open the onboarding to begin with").
  */
@@ -397,9 +397,9 @@ async function startFrom(bot: Bot, example: BotExample): Promise<void> {
 /** What `selector` finds on the page as it's seen, not in a tab or a page kept behind another. */
 const shown = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].find((el) => el.getClientRects().length > 0) ?? null;
 
-/** The bot's instructions, shown, typed in at once, the caret at their end. */
+/** The bot's first message, shown, typed in at once, the caret at its end. */
 function caretAtEnd() {
-  const box = shown(".bot-page .bot-instructions-box");
+  const box = shown(".bot-page .first-message");
   if (!(box instanceof HTMLTextAreaElement)) return;
   box.focus();
   box.setSelectionRange(box.value.length, box.value.length);

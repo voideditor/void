@@ -24,7 +24,7 @@ async function run(id: string): Promise<void> {
 /** What the pages ask of the projects' bots (shared/api.ts). */
 export const botHandlers = {
   addBot: (bot) => stated(addBot(bot)),
-  changeBot: (id, change) => stated(changeBot(id, change).then(() => matchSession(id, change))),
+  changeBot: (id, change) => stated(changeBot(id, change).then(() => matchSession(id))),
   runBot: (id) => stated(run(id)),
   nameBot,
   removeBot: (id) => stated(removeBot(id)),

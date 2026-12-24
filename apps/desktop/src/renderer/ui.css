@@ -16,9 +16,8 @@
 .pill:is(:hover, [data-state="open"]):not(:disabled),
 .bar:is(.page-title, .sub-bar) > .crumb:hover,
 .tab:hover,
-.list-item:not(.task-row, .running-row, .kanban-more):is(:hover, :has([aria-haspopup][aria-expanded="true"])):not(:disabled),
-.list-item:is(.task-row, .running-row, .kanban-more):is(:hover, :focus-visible, [data-hover-held], [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
-.card:is(:hover, :focus-visible, [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
+.list-item:not(.task-row, .bot-row, .running-row, .kanban-more):is(:hover, :has([aria-haspopup][aria-expanded="true"])):not(:disabled),
+.list-item:is(.task-row, .bot-row, .running-row, .kanban-more):is(:hover, :focus-visible, [data-hover-held], [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
 .menu-item[data-state="open"]:not([data-highlighted]),
 .menu-item[data-highlighted],
 .command [cmdk-item][data-selected="true"],
@@ -92,7 +91,7 @@
 .label,
 .task-place,
 .pill-label,
-.bar:is(.page-title, .sub-bar) > :is(.crumb-sep, .avatar) + .bar-title,
+.bar:is(.page-title, .sub-bar) > .crumb-sep + .bar-title,
 .list-detail,
 .archived .where,
 .bar.board-bar > .board-title,
@@ -324,8 +323,7 @@
 .setting input::placeholder,
 .secret-input::placeholder,
 .pr-comment-editor textarea::placeholder,
-.bot-instructions-box::placeholder,
-.trigger-field::placeholder,
+.first-message::placeholder,
 .pr-choose-input::placeholder {
   color: var(--faint);
 }
@@ -722,29 +720,11 @@
   padding-left: 10px;
 }
 
-/* A person's or a bot's, their face before their name: both where their page's title has them, so opening a session from there moves neither. */
-.bar.page-title > .crumb-sep + .crumb:has(> .avatar) {
-  margin-left: -8px;
-  padding-left: 6px;
-}
-
-.bar.page-title > .crumb > .avatar {
-  margin-right: 8px;
-}
-
-/*
- * The title after it: cut short with an ellipsis, the project's name kept whole. A bot's or a person's, their face before it,
- * 8 apart.
- */
-.bar:is(.page-title, .sub-bar) > :is(.crumb-sep, .avatar) + .bar-title {
+/* The title after it: cut short with an ellipsis, the project's name kept whole. */
+.bar:is(.page-title, .sub-bar) > .crumb-sep + .bar-title {
   min-width: 0;
   flex: 0 1 auto;
   padding-left: 0;
-}
-
-/* 8 before its name, with the bar's gap (4). */
-.bar.page-title > .avatar {
-  margin-right: 4px;
 }
 
 /*
@@ -752,7 +732,7 @@
  * Just me: "the justme move to the who or justme") and time, each a button's width even when empty. The time ends 12px from
  * the right.
  */
-.list-item.task-row {
+.list-item:is(.task-row, .bot-row) {
   --row-bg: 34px;
   display: grid;
   grid-template-columns:
@@ -765,7 +745,7 @@
   border-radius: var(--radius-md);
 }
 
-.list-item.task-row > * {
+.list-item:is(.task-row, .bot-row) > * {
   grid-row: 1;
 }
 
@@ -816,7 +796,7 @@
 }
 
 /* Its dots end where the time's words end. */
-.list-item.task-row > .task-more {
+.list-item:is(.task-row, .bot-row) > .task-more {
   justify-self: end;
   margin-right: calc((14px - var(--control-sm)) / 2);
 }
@@ -866,78 +846,6 @@
 .task-person {
   display: grid;
   place-items: center;
-}
-
-/*
- * Someone on the board (BoardCards.tsx; docs/design.md, Card): a block in the page, every one as tall. Their face (32), beside it
- * their name over how many sessions they have; a bot's, what triggers it, and at its right end what its sessions are up to, in
- * one mark. All of it one button: --hover over all of it, on its ::before.
- */
-.card {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  height: 56px;
-  padding: 0 14px;
-  border-radius: var(--radius-lg);
-  background: var(--bubble);
-}
-
-.card::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-}
-
-/* A bot's ⋯, over its mark while the card's pointed at: its dots' middle on the mark's. */
-.card > .card-more {
-  position: absolute;
-  right: 6px;
-  margin: 0;
-}
-
-.card:is(:hover, :has(.row-button[aria-expanded="true"])) > .card-state:has(+ .card-more) {
-  visibility: hidden;
-}
-
-.card-who {
-  display: grid;
-  flex: 1;
-  min-width: 0;
-}
-
-.card-who > :is(.label, .row-input) {
-  height: 18px;
-  padding: 0;
-  font-weight: var(--weight-medium);
-  line-height: 18px;
-}
-
-.card-about {
-  overflow: hidden;
-  color: var(--faint);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* What their sessions are up to: a dot, as a row's, or its triangle; its room kept with none. */
-.card-state {
-  display: grid;
-  flex: none;
-  place-items: center end;
-  width: 14px;
-  height: 14px;
-}
-
-.card-state > * {
-  grid-area: 1 / 1;
 }
 
 /* No group: an outline. Otherwise a sticky note with its bottom right corner turned up. */
@@ -1187,7 +1095,7 @@
   opacity: var(--tab-close-opacity, 0);
 }
 
-/* A person: their initials, in white, on a circle 20 across, in a hue their name picks, shifting as the group notes' do; a team's mark as big. */
+/* A person: their initials, in white, on a circle in a color their name picks, 20 across; a team's mark as big. */
 .avatar,
 .mark {
   display: grid;
@@ -1200,26 +1108,9 @@
 
 .avatar {
   border-radius: var(--radius-full);
-  background: linear-gradient(134deg, oklch(0.74 0.12 var(--hue)), oklch(0.6 0.15 calc(var(--hue) + 22)));
   color: #ffffff;
   font-size: var(--text-2xs);
   font-weight: var(--weight-bold);
-}
-
-/* A bot's face: its robot, in white, on a rounded square where a person's is a circle, so the two are told apart at a glance. */
-.avatar.bot {
-  border-radius: var(--radius-sm);
-}
-
-/* On a card. */
-.avatar.large {
-  width: 32px;
-  height: 32px;
-  font-size: var(--text-md);
-}
-
-.avatar.bot.large {
-  border-radius: 9px;
 }
 
 /* Tabs: words in --text, pointed at or shown alike; --hover behind one pointed at, --selected behind the one shown, as rows

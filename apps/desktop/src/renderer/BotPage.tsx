@@ -2,7 +2,8 @@ import { useMemo, useState, type ReactNode } from "react";
 import { sessionOf } from "../shared/bots";
 import type { AppState, Bot, ThreadInfo } from "../shared/types";
 import { BotOnboard } from "./BotOnboard";
-import { BotInstructions, BotModel } from "./BotSetup";
+import { canRun } from "./botActions";
+import { BotModel, FirstMessage } from "./BotSetup";
 import { useOpenIn } from "./fileMenu";
 import { Find } from "./find/FindBar";
 import { KeptPlace, KeptViews, useKept } from "./kept";
@@ -17,7 +18,6 @@ import type { Shell } from "./shell";
 import type { ShellActions } from "./shellActions";
 import { TaskRow } from "./TaskRow";
 import { Triggers } from "./Triggers";
-import { BotAvatar } from "./ui/Avatar";
 
 type Page = { shell: Shell; actions: ShellActions; bot: Bot };
 
@@ -38,48 +38,50 @@ export function KeptBots({ shell, actions, crumb }: Omit<Page, "bot"> & { crumb:
 }
 
 /**
- * A bot's page (docs/design.md, A bot): its face and name (double-clicked, typed over), and Run now; what it does and what
- * triggers it, then its session, a row as on a person's page (the user's call, Dec 24: "bots shouldnt show their chat they
- * should show the triggers and then the session like sessions appear in the peoples' pages"); at its foot its model,
- * Permissions and Onboard me.
+ * A bot's page (docs/design.md, A bot): its name (double-clicked, typed over), and Run now; what triggers it, then its session,
+ * a row as on a person's page (the user's call, Dec 24: "bots shouldnt show their chat they should show the triggers and then
+ * the session like sessions appear in the peoples' pages"). Till that starts, over them what it'll start with, its first
+ * message, and at the page's foot its model, Permissions and Onboard me: from then on it's a session as any other, those its own.
  */
 function BotPage({ shell, actions, bot, crumb }: Page & { crumb: ReactNode }) {
+  const started = sessionOf(shell.state.threads, bot.id) !== undefined;
   return (
     <div className="bot-page" data-bot={bot.id}>
       <header className="bar page-title">
         {crumb}
-        <BotAvatar id={bot.id} />
         <EditableTitle id={bot.id} text={bot.name} label="Bot name" onRename={(name) => changeBot(bot.id, { name })} />
         <span className="task-facts">
-          <RunNow bot={bot} onRun={actions.runBot} />
+          <RunNow bot={bot} ready={canRun(shell.state, bot)} onRun={actions.runBot} />
         </span>
       </header>
       <Find id={`bot:${bot.id}`} region="main" />
       <div className="kanban-scroll">
         <div className="kanban-tasks session-list">
-          <BotInstructions bot={bot} />
+          {!started && <FirstMessage bot={bot} />}
           <Triggers bot={bot} />
           <Session shell={shell} actions={actions} bot={bot} />
         </div>
-        <div className="bot-instructions-foot">
-          <BotModel bot={bot} onOpenSettings={actions.openApiKeys} />
-          <PermissionPicker value={bot.autoApprove} onChange={(autoApprove) => changeBot(bot.id, { autoApprove })} />
-          <BotOnboard bot={bot} shell={shell} />
-        </div>
+        {!started && (
+          <div className="bot-foot">
+            <BotModel bot={bot} onOpenSettings={actions.openApiKeys} />
+            <PermissionPicker value={bot.autoApprove} onChange={(autoApprove) => changeBot(bot.id, { autoApprove })} />
+            <BotOnboard bot={bot} shell={shell} />
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
 /** A run, asked for once at a time: its session's row says it's at work, from when it has it. */
-function RunNow({ bot, onRun }: { bot: Bot; onRun: ShellActions["runBot"] }) {
+function RunNow({ bot, ready, onRun }: { bot: Bot; ready: boolean; onRun: ShellActions["runBot"] }) {
   const [asked, setAsked] = useState(false);
   const run = () => {
     setAsked(true);
     void onRun(bot).finally(() => setAsked(false));
   };
   return (
-    <button type="button" className="button small" disabled={!bot.instructions || asked} onClick={run}>
+    <button type="button" className="button small" disabled={!ready || asked} onClick={run}>
       Run now
     </button>
   );
@@ -108,7 +110,7 @@ function Session({ shell: { state }, actions, bot }: Page) {
       <TaskRow
         key={row.key}
         row={row}
-        menu={menuOf(row, context, "page")}
+        menu={menuOf(row, context, "project")}
         renaming={renaming}
         selected={false}
         onRenamed={(title) => {

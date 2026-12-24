@@ -5,7 +5,6 @@ import { ME } from "./BoardSections";
 import { NameInput } from "./NameInput";
 import { renameThread } from "./queries";
 import type { Shell } from "./shell";
-import { Avatar, BotAvatar } from "./ui/Avatar";
 import { CrumbSeparator } from "./ui/CrumbSeparator";
 import { NameIn } from "./ui/NameIn";
 
@@ -64,7 +63,6 @@ export function Crumb({ shell }: { shell: Shell }) {
       {from && (
         <>
           <button type="button" className="crumb" onClick={() => goBack()}>
-            {from.page.kind === "person" ? <Avatar name={from.name} /> : <BotAvatar id={from.page.botId} />}
             {from.name}
           </button>
           <CrumbSeparator />

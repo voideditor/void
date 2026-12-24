@@ -2,7 +2,7 @@ import { ArrowUpRight, UsersRound } from "lucide-react";
 import { ownsSession, type ThreadInfo, type Worktree } from "../shared/types";
 import { api } from "./api";
 import { botOf } from "./BoardSections";
-import type { BoardActions, LocalRow, MenuContext } from "./Kanban";
+import type { BoardActions, LocalRow, MenuContext, Scope } from "./Kanban";
 import { labelMenu, labelsOf } from "./labels";
 import { revealOnBoard } from "./moved";
 import { openProject, ownsRow } from "./openProjects";
@@ -112,11 +112,11 @@ function removalOf({ chat, worktreePath }: LocalRow, { projects }: MenuContext):
   return { kind: "worktree", projectId: where.id, path: worktree.path };
 }
 
-/** A session's row's menu, `from` where it's listed: the sidebar, a person's page, or their page of every project's (`all`). */
-export function menuOf(row: Row, context: MenuContext, from: "all" | "sidebar" | "page"): MenuEntry[] {
+/** A session's row's menu, `from` where it's listed: the sidebar, or a board or a person's page, a project's or every one's (`all`). */
+export function menuOf(row: Row, context: MenuContext, from: Scope["kind"] | "sidebar"): MenuEntry[] {
   if (row.kind === "remote") {
     const { prUrl, own } = row.task;
-    const entries: MenuEntry[] = from === "page" ? [] : [viewOnBoard(row, context.actions)];
+    const entries: MenuEntry[] = from === "project" ? [] : [viewOnBoard(row, context.actions)];
     if (prUrl) entries.push({ label: "Open pull request", key: "p", run: () => openPr(row, prUrl, context.actions) });
     if (entries.length > 0) return entries;
     // An empty menu still belongs to the row. A session on another device may be your own.
@@ -127,8 +127,10 @@ export function menuOf(row: Row, context: MenuContext, from: "all" | "sidebar" |
   const worktree = where?.worktrees.find((w) => w.path === row.worktreePath);
   const group = ownsSession(chat, context.state.accountId) ? [labelMenu(labelsOf(context.state), [chat])] : [];
   // Group › under Rename (the user's call, Dec 22: "put group below rename"). Archive where it can be, and Delete… on every
-  // one of yours, in Delete's part (the user's call, Dec 19).
-  return parts(readOf(row, context), worktree ? worktreeMenu(worktree, context) : [], [...renameMenu(chat, context), ...group], awayOf(row, context));
+  // one of yours, in Delete's part (the user's call, Dec 19). A bot's is there as long as the bot is, by its name: renamed and
+  // deleted as the bot is, on the bot's row.
+  const bots = botOf(context.state, row) !== undefined;
+  return parts(readOf(row, context), worktree ? worktreeMenu(worktree, context) : [], [...(bots ? [] : renameMenu(chat, context)), ...group], bots ? [] : awayOf(row, context));
 }
 
 /**
@@ -142,12 +144,14 @@ export function manyMenuOf(rows: Row[], context: MenuContext, confirm: Confirm):
   const finished = local.filter((r) => taskChats(context.state, r.chat).some((t) => t.finishedAt));
   const unmark: MenuEntry[] = finished.length > 0 ? [{ label: "Mark as unread", key: "u", run: () => markUnread(finished.flatMap((r) => taskChats(context.state, r.chat).map((t) => t.id))) }] : [];
   const read: MenuEntry[] = unread.length > 0 ? [{ label: "Mark as read", key: "u", run: () => unread.forEach((r) => markRead(r.chat.id)) }] : unmark;
-  const archives = local.flatMap((r) => archiveOf(r, context) ?? []);
-  const deletions = local.map((r) => removalOf(r, context));
+  // None of a bot's: each is there as long as its bot is.
+  const goes = local.filter((r) => !botOf(context.state, r));
+  const archives = goes.flatMap((r) => archiveOf(r, context) ?? []);
+  const deletions = goes.map((r) => removalOf(r, context));
   // Group › in its own part, where a single session's (under Rename, which several have none of) is.
   return parts(read, [labelMenu(labelsOf(context.state), local.map((r) => r.chat))], [
     ...(archives.length > 0 ? [{ label: `Archive ${archives.length}`, key: "a", run: () => archives.forEach((archive) => archive()) }] : []),
-    { label: `Delete ${local.length}…`, key: "d", danger: true, run: () => void deleteAll(deletions, context.actions, confirm) },
+    ...(deletions.length > 0 ? [{ label: `Delete ${deletions.length}…`, key: "d", danger: true, run: () => void deleteAll(deletions, context.actions, confirm) }] : []),
   ]);
 }
 

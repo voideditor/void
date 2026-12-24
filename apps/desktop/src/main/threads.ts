@@ -50,7 +50,7 @@ function newId(given: string | undefined, of = "chat"): string {
 }
 
 /** A new chat saved (in a project with a folder, a task in a new worktree, made first), with what it was made of. */
-async function saveChat(id: string, input: CreateThreadInput, automatic: boolean) {
+async function saveChat(id: string, input: CreateThreadInput) {
   const { text, files } = messageInput(input.text, input.files);
   const messageId = newId(input.messageId, "message");
   const names = namesOf(input, text, files);
@@ -59,12 +59,11 @@ async function saveChat(id: string, input: CreateThreadInput, automatic: boolean
   const projectId = input.projectId ?? (await noProject());
   const project = await liveProject(projectId);
   const fresh = input.worktreePath === null;
-  const source = automatic ? { app: true as const } : who.creator && { sender: who.creator };
   const worktree = await worktreeFor(project, input, names.branch, id);
   // A bot's session has its bot's name, which may have come as its worktree was made (botHandlers.ts nameBot).
   const bot = input.botId ? await findBot(input.botId) : undefined;
   const now = Date.now();
-  const first = userMessage({ id: messageId, typed: text, files, createdAt: now, ...source });
+  const first = userMessage({ id: messageId, typed: text, files, createdAt: now, ...(who.creator && { sender: who.creator }) });
   const thread: Thread = {
     id,
     projectId,
@@ -79,14 +78,14 @@ async function saveChat(id: string, input: CreateThreadInput, automatic: boolean
     // By the ID the page shows it by, so it's the message it edits (UserBubble).
     messages: [{ ...first, ...(names.given !== "" && { title: names.given }) }],
   };
-  if (!automatic) noteTeamSend(thread, first);
+  noteTeamSend(thread, first);
   await store.saveThread(thread);
   return { thread, worktree, given: names.given, text, files, fresh };
 }
 
-/** Save a new chat and return its ID. The caller starts its first reply. `automatic`: its message is the app's (a bot's schedule's), not the user's. */
-export async function createThread(input: CreateThreadInput, automatic = false): Promise<string> {
-  const saving = saveChat(newId(input.id), input, automatic);
+/** Save a new chat and return its ID. The caller starts its first reply. */
+export async function createThread(input: CreateThreadInput): Promise<string> {
+  const saving = saveChat(newId(input.id), input);
   // Till it's saved, what's asked of it waits: the page shows it at once, and may ask.
   if (input.id !== undefined) store.makes(input.id, saving);
   const { thread, worktree, given, text, files, fresh } = await saving;
@@ -94,8 +93,7 @@ export async function createThread(input: CreateThreadInput, automatic = false):
   // worktree's branch too, unless it was given a name of its own.
   const branch = worktree?.isMain === false && !input.worktreeName?.trim() ? worktree : null;
   if (fresh && given === "" && text && !input.botId) void nameByModel(thread.id, thread.title, text, branch);
-  // A bot's session has the bot's name, over its first message when it ran: the app's, not typed.
-  track("chat_created", { new_worktree: fresh && worktree?.isMain === false, with_files: files.length > 0, has_custom_title: given !== "" && !input.botId });
+  track("chat_created", { new_worktree: fresh && worktree?.isMain === false, with_files: files.length > 0, has_custom_title: given !== "" });
   return thread.id;
 }
 

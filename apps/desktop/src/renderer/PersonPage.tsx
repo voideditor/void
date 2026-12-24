@@ -6,7 +6,6 @@ import { boardState, rowsOf, useBoardStatuses, type BoardActions } from "./Kanba
 import { STATUS_EVERY } from "./queries";
 import { SessionList } from "./SessionRows";
 import type { View } from "./shell";
-import { Avatar } from "./ui/Avatar";
 import { EmptyState } from "./ui/EmptyState";
 
 /** The rows of `projects`' sessions, and what's read for them, as their board has them. */
@@ -18,7 +17,7 @@ function usePageRows(state: AppState, projects: Project[]) {
 }
 
 /**
- * A person's page (docs/design.md, A person): what their card on the board opens, all their sessions there, newest written to
+ * A person's page (docs/design.md, A person): what their row on the board opens, all their sessions there, newest written to
  * first, each with every column a session's row has; in the board's project, or, from All projects, in every one.
  */
 export function PersonPage({ view, state, actions, crumb }: { view: Extract<View, { kind: "person" }>; state: AppState; actions: BoardActions; crumb: ReactNode }) {
@@ -31,11 +30,10 @@ export function PersonPage({ view, state, actions, crumb }: { view: Extract<View
     <div className="person-page" data-person={personId}>
       <header className="bar page-title">
         {crumb}
-        {name && <Avatar name={name} />}
         <span className="bar-title">{name ?? "Sessions"}</span>
       </header>
       <Find id={`person:${projectId}:${personId}`} region="main" />
-      <SessionList page={`person ${projectId} ${personId}`} state={board} projects={projects} statuses={statuses} actions={actions} from={projectId === null ? "all" : "page"} rows={person?.rows ?? []} empty={<EmptyState>No sessions</EmptyState>} />
+      <SessionList page={`person ${projectId} ${personId}`} state={board} projects={projects} statuses={statuses} actions={actions} from={projectId === null ? "all" : "project"} rows={person?.rows ?? []} empty={<EmptyState>No sessions</EmptyState>} />
     </div>
   );
 }

@@ -9,7 +9,7 @@ const { TMP } = require("./lib/scratch");
 function bridge() {
   const failure = sessionStorage.recovered ? null : new URLSearchParams(location.search).get("fail");
   const cloud = { available: false, currentTeam: null, me: null, teams: [] };
-  const state = { projects: [], threads: [], cloud, closedBackgroundAgents: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], stopping: [], replyingSince: {}, subagents: {}, work: {}, requests: [], recurring: [], repoReviewers: [], reviewRuns: [] };
+  const state = { projects: [], threads: [], cloud, closedBackgroundAgents: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], stopping: [], steering: [], replyingSince: {}, subagents: {}, work: {}, requests: [], recurring: [], repoReviewers: [], reviewRuns: [] };
   window.calls = [];
   window.bridge = {
     platform: "darwin", home: "/tmp", on: () => () => {},
@@ -89,7 +89,7 @@ async function check(page, out) {
 
   url.searchParams.set("fail", "sidebar");
   await page.goto(url.href);
-  // The update a row of its own, its words "Download latest updates", the version its tooltip (the user's call, Dec 22).
+  // The update a card of its own, its words "Download latest updates" over its version (the user's calls, Dec 22 and 23).
   const install = page.locator(".sidebar").getByRole("button", { name: "Download latest updates" });
   await install.click();
   await install.locator(".spin").waitFor();

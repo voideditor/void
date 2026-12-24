@@ -201,7 +201,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await openBoard();
   const names = await page.locator(".kanban .bot-row").evaluateAll((all) => all.map((r) => r.dataset.bot));
   check(same(names, ["Tests", "Docs"]), "the board's Bots: Tests and Docs", names);
-  // Each its robot (Bot icon), in its own color, where a task's status icon is, its name where a task's title is.
+  // Each its robot (Bot icon), in its own color, where a task's group's tag is, its name where a task's title is.
   const robots = await page.evaluate(() => {
     const left = (el) => (el ? Math.round(el.getBoundingClientRect().left) : null);
     const task = document.querySelector(".kanban .task-row");
@@ -220,12 +220,12 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   });
   check(
     robots.bots.length === 2 && robots.bots.every((b) => b.icon === robots.task.icon && b.name === robots.task.name && b.color === robots.muted),
-    "each bot's row: its robot where a task's status icon is, in --muted as every icon is, its name where a task's title is",
+    "each bot's row: its robot where a task's group's tag is, in --muted as every icon is, its name where a task's title is",
     robots,
   );
   // Nothing on it says where it runs (it always runs here): nothing between its name and its ⋯.
   const botColumns = await botRow("Tests").evaluate((r) => [...r.children].map((c) => c.className));
-  check(same(botColumns, ["task-state", "task-title", "task-time", "row-buttons task-more"]), "nothing on a bot's row says where it runs: nothing between its name and its ⋯", botColumns);
+  check(same(botColumns, ["task-lead", "task-title", "task-time", "row-buttons task-more"]), "nothing on a bot's row says where it runs: nothing between its name and its ⋯", botColumns);
   await openBot("Tests");
   const opened = await page.evaluate(() => {
     const bot = document.querySelector(".bot-page");
@@ -246,8 +246,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     };
   });
   check(
-    same(opened, { crumb: "demo", title: "Bot: Tests", facts: [], backs: 0, tabs: ["Runs", "Instructions"], icons: [[], []], picked: "Runs", adds: 0, settings: 0, composer: 0 }),
-    "a bot clicked: its page (not its project's settings): demo › Bot: Tests, nothing at its right, no Back under it, Runs (picked) and Instructions; no text box",
+    same(opened, { crumb: "demo", title: "Bot: Tests", facts: [], backs: 0, tabs: ["Instructions", "Runs"], icons: [[], []], picked: "Runs", adds: 0, settings: 0, composer: 0 }),
+    "a bot clicked: its page (not its project's settings): demo › Bot: Tests, nothing at its right, no Back under it, Instructions then Runs (picked); no text box",
     opened,
   );
   check(same(await pickedOut(), ["demo"]), "a bot's page highlights its project in the sidebar", await pickedOut());

@@ -71,16 +71,26 @@ export function useFileLinks(text: string): { target: FileLinkTarget; found: Rec
   return useMemo(() => (target && data ? { target, found: data } : null), [target, data]);
 }
 
-/** A file a reply mentions: clicking it opens it beside the chat (at its line); right-clicking it opens it elsewhere, or copies its path. */
+/**
+ * A file a reply mentions: clicking it opens it beside the chat (at its line); right-clicking it opens it elsewhere, or copies its
+ * path. A link (an `a`), laid out as the words around it are, as a web address in a reply is: a line breaks next to it only where
+ * it would between its words and theirs, never after a "(" before it (a button is laid out as a box, which a line may break on
+ * either side of: the user's call, Dec 23, "(github.ts:226) ... there is linewrap from ( to the g"). The window's never sent to
+ * its address: what it opens is the app's.
+ */
 export function FileLink({ file, line, target, children }: { file: FoundFile; line: number | null; target: FileLinkTarget; children: ReactNode }) {
   const fileMenu = useFileMenu();
   // ⌘-clicked (Ctrl, off a Mac), in the app the system opens it with.
-  const open = (event: MouseEvent) => ((platform === "darwin" ? event.metaKey : event.ctrlKey) ? void api.openInEditor("system", file.path).catch(() => {}) : target.open(file.path, line));
+  const open = (event: MouseEvent) => {
+    event.preventDefault();
+    if (platform === "darwin" ? event.metaKey : event.ctrlKey) void api.openInEditor("system", file.path).catch(() => {});
+    else target.open(file.path, line);
+  };
   return (
     <MenuOn entries={() => fileMenu(file.path, file.relative)}>
       <span className="file-link-wrap">
         <Tip label={file.path}>
-          <button type="button" className="file-link link" onClick={open}>{children}</button>
+          <a className="file-link link" href={`file://${encodeURI(file.path)}`} draggable={false} onClick={open} onAuxClick={(e) => e.preventDefault()}>{children}</a>
         </Tip>
       </span>
     </MenuOn>

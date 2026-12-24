@@ -246,7 +246,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   const docsShare = await sharing("Write the docs");
   check(
     choreShare.justMe && choreShare.inWho && choreShare.description === null && docsShare.unmarked && docsShare.description === "Shared with team" &&
-      choreShare.timeX === docsShare.timeX && [choreShare, docsShare].every((slot) => slot.gap === 8 && slot.timeWidth === 24 && slot.timeInset === 12),
+      // The time, then its status (14) at the row's right end, 8 past it, 12 in.
+      choreShare.timeX === docsShare.timeX && [choreShare, docsShare].every((slot) => slot.gap === 8 && slot.timeWidth === 24 && slot.timeInset === 34),
     "Just me in the who column, where a face would be. Shared tasks announce sharing on the row. Both place the time right after the who column",
     { choreShare, docsShare },
   );
@@ -272,7 +273,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await closeSettingsAfterProject(page);
   await row("Write the docs").waitFor();
 
-  // ---- a row's state, title with line counts and Just me, history, group, creator and time.
+  // ---- a row's group, title with line counts and Just me, history, creator, time and state (its group's tag before its title,
+  // its state at its right end: the user's call, Dec 23).
   // An older unstarted task, in Sessions: no icon where its state goes (no statuses: its dot alone, and nothing's new on
   // it); ⋯ only on hover, no Run.
   await page.mouse.move(2, 400);
@@ -294,9 +296,10 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     };
   });
   check(
-    JSON.stringify(rowLook.columns) === JSON.stringify(["task-state", "task-title", "task-history", "task-label", "task-person", "task-time", "row-buttons task-more"]) &&
-      // Its rows a level in (the user's call, Dec 17): the title 22 past the heading's name, 52 into the row.
-      rowLook.under === 22 && rowLook.inset === 52 &&
+    JSON.stringify(rowLook.columns) === JSON.stringify(["task-lead", "task-title", "task-history", "task-person", "task-time", "row-buttons task-more", "task-state"]) &&
+      // Its rows not a level in (the user's call, Dec 23: "do not tab it out in the projectboard"): the title under the heading's
+      // name, 30 into the row (8, the arrow's room, 14, and 8).
+      rowLook.under === 0 && rowLook.inset === 30 &&
       rowLook.icon === null &&
       rowLook.headingIcons === 0 &&
       rowLook.avatar === null &&
@@ -308,32 +311,35 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     "an unstarted row in Sessions: no icon where its state goes, ⋯ hidden until hover, no Run",
     rowLook,
   );
-  // A row of yours with no group: its group's ring only while the row's pointed at, as something to point at (the user's
-  // call, Dec 21: "make it only on hover and not on active").
-  const ring = () => row(T.title).evaluate((r) => getComputedStyle(r.querySelector(".task-label-button[data-empty]")).visibility);
+  // A row of yours with no group: the blank tag where its group's goes, only while the row's pointed at, as something to point
+  // at (the user's call, Dec 21: "make it only on hover and not on active"; Dec 23, the dashed tag).
+  const ring = () => row(T.title).evaluate((r) => getComputedStyle(r.querySelector(".task-lead > .group-button[data-empty]")).visibility);
   let ringAway = null;
   let ringOn = null;
   await until(async () => (ringAway = await ring()) === "hidden", 3000);
   await row(T.title).locator(".task-title > .label").hover();
   await until(async () => (ringOn = await ring()) === "visible", 3000);
   await page.mouse.move(2, 400);
-  check(ringAway === "hidden" && ringOn === "visible", "a row with no group: its group's ring only while it's pointed at", { ringAway, ringOn });
+  check(ringAway === "hidden" && ringOn === "visible", "a row with no group: its blank tag only while it's pointed at", { ringAway, ringOn });
   await row("Private chore").hover();
   const privateHover = await rowFill("Private chore");
   const hover = await row("Private chore").evaluate((r) => {
     const share = r.querySelector(".task-share-icon");
     const more = r.querySelector(".task-more button");
     const time = r.querySelector(".task-time");
+    const state = r.querySelector(".task-state");
     const visible = (el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true });
+    const [dots, slot] = [more.querySelector("svg").getBoundingClientRect(), state.getBoundingClientRect()];
     return {
-      visible: visible(share) && visible(more) && !visible(time),
+      visible: visible(share) && visible(more) && visible(time) && !visible(state),
       inset: r.querySelector(".task-title").getBoundingClientRect().left - r.getBoundingClientRect().left,
       x: share.getBoundingClientRect().left,
-      clear: share.getBoundingClientRect().right < more.getBoundingClientRect().left,
-      aligned: more.querySelector("svg").getBoundingClientRect().right === time.getBoundingClientRect().right,
+      clear: time.getBoundingClientRect().right < more.getBoundingClientRect().left,
+      aligned: Math.abs(dots.left + dots.width / 2 - (slot.left + slot.width / 2)) <= 0.5,
     };
   });
-  check(hover.visible && hover.x === choreShare.x && hover.clear && hover.aligned && hover.inset === rowLook.inset, "on hover ⋯ replaces the time and keeps the title and Just me in place", hover);
+  // Its ⋯ at its right end, over its status (the user's call, Dec 23: "the ... should go in rightmost column"), as the sidebar's.
+  check(hover.visible && hover.x === choreShare.x && hover.clear && hover.aligned && hover.inset === rowLook.inset, "on hover ⋯ takes its status's place at the row's right end, and keeps the title, Just me and the time in place", hover);
   await row("Write the docs").hover();
   check(privateHover === (await rowFill("Write the docs")), "private and shared tasks use the same hover background");
 

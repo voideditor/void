@@ -100,18 +100,18 @@ async function litAt(page, what, { text, section, chosen }) {
   await page.waitForFunction((t) => [...document.querySelectorAll("[data-linked]")].some((el) => (el.textContent || el.getAttribute("placeholder") || "").trim() === t), text, { timeout: 5000 }).catch(() => {});
   const at = await page.evaluate(litNow);
   check(at.count === 1 && at.text === text && at.section === section && at.chosen === chosen, `${what}: Settings on ${chosen}, its ${text} lit, nothing else`, at);
-  check(at.times === 1 && at.each === 900 && at.changes.length > 0 && at.changes.every((k) => k.startsWith("outline")), `${what}: a ring, flashing once, 0.9 s in all; nothing else of it changed (not its background)`, at);
+  check(at.times === 1 && at.each === 3200 && at.changes.length > 0 && at.changes.every((k) => k.startsWith("outline")), `${what}: a ring, once, fading slowly, 3.2 s in all; nothing else of it changed (not its background)`, at);
   check(centered(at), `${what}: in the middle of the page, as near as it scrolls`, at);
   return at;
 }
 
-/** Its ring on from the start, once, then out (0.9 s), its background its own throughout. */
+/** Its ring on from the start, once, then slowly out (3.2 s), its background its own throughout. */
 async function litFor(page, what) {
   // Leave the pointer where it clicked: a hover change during the watch would paint a third frame.
   const times = await page.evaluate(lightTimes);
   check(
-    !!times && times.flashes === 1 && times.first <= 50 && times.out >= 800 && times.out <= 1900 && times.backgrounds.length === 1,
-    `${what}: its ring on from the start, once, then it's out (0.9 s), its background its own throughout`,
+    !!times && times.flashes === 1 && times.first <= 50 && times.out >= 3100 && times.out <= 4200 && times.backgrounds.length === 1,
+    `${what}: its ring on from the start, once, then it's slowly out (3.2 s), its background its own throughout`,
     times,
   );
 }

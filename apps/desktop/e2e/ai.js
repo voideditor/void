@@ -620,15 +620,16 @@ const litIn = (page, selector) =>
     }, name);
     await page.locator(".composer-files .file-card-name", { hasText: name }).waitFor();
   };
-  // Sent while a command runs, a message interrupts the reply (docs/design.md, Interrupting a reply): it shows at once, full
-  // contrast, with nothing to take back; the command ends Stopped, and the message goes as the next turn, with its file.
+  // Sent while a command runs, a message goes into the reply (docs/design.md, Sending while a reply goes; the user's call, Dec
+  // 23: "it should operate like a stanard cjhat"): it shows at once, full contrast, with nothing to take back; the command runs
+  // to its end, nothing stopped, and the reply takes the message in, with its file, and answers it.
   const beforeInterrupt = msgs.length;
   // Sent once the command runs (its marker made): before the reply's first output, a send would extend its prompt instead.
-  await runTool("touch ../interrupt-started; sleep 30");
+  await runTool("touch ../interrupt-started; sleep 3");
   await until(() => fs.existsSync(path.join(WORK, "interrupt-started")), 10000);
   await attach("outline.txt");
   await send(page, "Also add a footer");
-  const sentRow = page.locator(".messages-inner > .user-message", { hasText: "Also add a footer" });
+  const sentRow = page.locator(".messages:not([hidden]) .user-message:not(.queued)", { hasText: "Also add a footer" });
   await sentRow.waitFor({ timeout: 5000 });
   const bubble = await sentRow.evaluate((el) => ({ opacity: getComputedStyle(el.querySelector(".message")).opacity, remove: !!el.querySelector('button[aria-label="Remove"]') }));
   check(bubble.opacity === "1" && !bubble.remove && (await input.inputValue()) === "" && (await page.locator(".thread .queued").count()) === 0,
@@ -638,10 +639,10 @@ const litIn = (page, selector) =>
   const turn = msgs.slice(beforeInterrupt);
   const sent = turn.at(-2);
   check(
-    turn.some((m) => m.parts?.some((p) => p.type === "tool-bash" && p.state === "output-error")) && sent?.role === "user" && sent.text === "Also add a footer" &&
+    turn.some((m) => m.parts?.some((p) => p.type === "tool-bash" && p.state === "output-available")) && sent?.role === "user" && sent.text === "Also add a footer" &&
       sent.parts?.filter((p) => p.type === "file").map((f) => f.filename).join() === "outline.txt" &&
       (await page.locator(".messages .message", { hasText: "Also add a footer" }).count()) === 1,
-    `the reply stops, its command ending Stopped, and the message goes as the next turn with its file, answered (${JSON.stringify(turn.map((m) => `${m.role}: ${m.text.slice(0, 40)}`))})`,
+    `the reply goes on, its command run to its end, and takes the message in with its file, answering it (${JSON.stringify(turn.map((m) => `${m.role}: ${m.text.slice(0, 40)}`))})`,
   );
   await page.evaluate((id) => window.api.setChatSettings(id, { autoApprove: false }), chatId);
 
@@ -761,7 +762,7 @@ const litIn = (page, selector) =>
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     return {
       group: row.closest(".kanban-group").dataset.group,
-      first: row.firstElementChild.className,
+      last: row.lastElementChild.className,
       dot: dot?.dataset.activity ?? null,
       beacon: !!style && style.backgroundColor !== "rgba(0, 0, 0, 0)" && (reduced ? style.animationName === "none" : style.animationName === "running-pulse"),
       // Before its name: nothing (its state's in its own column).
@@ -772,8 +773,8 @@ const litIn = (page, selector) =>
   check(
     // Its dot its own chat's alone (the user's call, Dec 22: "just give each one its own state"): the reply streams in its
     // agent's tab, so not on its row; its status's still Working.
-    working && JSON.stringify(marks) === JSON.stringify({ group: "sessions", first: "task-state", dot: null, beacon: false, before: 0, spinners: 0 }),
-    `status: while its agent's reply streams, its session's Working, its row's dot its own chat's (none), nothing before its title, no spinner (${JSON.stringify(marks)})`,
+    working && JSON.stringify(marks) === JSON.stringify({ group: "sessions", last: "task-state", dot: null, beacon: false, before: 0, spinners: 0 }),
+    `status: while its agent's reply streams, its session's Working, its row's dot at its right end its own chat's (none), nothing before its title, no spinner (${JSON.stringify(marks)})`,
   );
   check((await projectRow.locator(".row-main > :not(.label)").count()) === 0, "status: the project's row in the sidebar has none: its name alone");
   const finished = await statusIs("ready", 20000);

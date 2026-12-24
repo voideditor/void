@@ -74,10 +74,8 @@ write(WT, ".void/tests.json", JSON.stringify({
 write(WT, ".void/test-state.json", JSON.stringify({ "unit/cart": { state: "passed" }, "unit/checkout": { state: "failed", message: "Expected checkout([]) to throw 'empty'\n  at test/checkout.test.js:4:3" }, lint: { state: "passed" } }));
 
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-shop", name: "shop", path: MAIN }, { id: "p-blog", name: "blog" }]));
-// Two groups, their notes on the board, in the sidebar and in the group picker. Leave Round to cents ungrouped.
-const checkout = randomUUID();
-const bugs = randomUUID();
-fs.writeFileSync(path.join(DATA, "labels.json"), JSON.stringify([{ id: checkout, name: "Checkout", color: "purple" }, { id: bugs, name: "Bugs", color: "red" }]));
+// No groups saved: everyone's first ones (shared/labels.ts DEFAULT_LABELS), Fix totals in In progress (its row's symbol, before
+// its title), the checkout's in none (its blank tag while it's pointed at: kanban-hover).
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true }));
 // Anthropic's models as models.dev has them, so Opus has its effort levels and its fast mode in the model menu.
@@ -92,7 +90,7 @@ const thread = (id, worktreePath, worktreeLabel, title, extra = {}) =>
   );
 const CHAT = randomUUID();
 // Its agent done since it was last shown: new to you, its row's blue dot.
-thread(CHAT, WT, "checkout-flow", "Add the checkout flow", { labelId: checkout, finishedAt: at + 60_000, seenAt: at, model: "claude-opus-5-5" });
+thread(CHAT, WT, "checkout-flow", "Add the checkout flow", { finishedAt: at + 60_000, seenAt: at, model: "claude-opus-5-5" });
 // An unfinished checklist, paused between steps.
 const todos = [
   { content: "Round totals to cents", status: "completed" },
@@ -101,7 +99,7 @@ const todos = [
 ];
 const TOTALS = randomUUID();
 thread(TOTALS, WT2, "fix-totals", "Fix totals", {
-  labelId: bugs,
+  labelId: "in-progress",
   messages: [
     { id: randomUUID(), role: "user", text: "Totals should round to cents, half up.", createdAt: at },
     { id: randomUUID(), role: "assistant", text: "Totals round half up to cents now: **$10.005** is **$10.01**.", createdAt: at + 1, finished: true },
@@ -503,23 +501,24 @@ async function teamScreens() {
   await sleep(800);
   // The project's home, its Kanban: its tasks, and the input box to start another.
   await shot("kanban");
-  // A task's row pointed at: its ⋯ at its right end (no Run on a row); then two picked (⌘-clicked), to act on together.
+  // A task's row pointed at: its ⋯ at its right end (no Run on a row), its group's blank tag before its title (it's in none);
+  // then two picked (⌘-clicked), to act on together.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("kanban-"))) {
-    await page.locator(".kanban .task-row").first().hover();
+    await page.locator(".kanban .task-row:has(.group-button[data-empty])").first().hover();
     await sleep(300);
     await shot("kanban-hover");
-    // Its group's note clicked: the picker; New group…, its page: its name and its colors (seven: no orange or blue, the
-    // user's call, Dec 22).
-    await page.locator(".kanban .task-row").first().locator(".task-label-button").click();
-    await page.locator(".label-menu").waitFor();
+    // A group's tag clicked: its picker, every look at once (the blank tag, none, and a tag in each color; the status symbols),
+    // a look pointed at, no tooltip; then its own look clicked, its title under them there to change (the field unfocused).
+    await page.locator(".kanban .task-row .group-button:not([data-empty])").first().click();
+    await page.locator(".group-picker").waitFor();
+    await page.locator('.group-picker .group-look[aria-label="Save for later"]').hover();
     await sleep(200);
     await shot("kanban-group-picker");
-    await page.locator(".label-menu .menu-item", { hasText: "New group" }).click();
-    await page.locator(".label-menu .label-swatches").waitFor();
+    await page.locator('.group-picker .group-look[aria-pressed="true"]').click();
     await sleep(200);
-    await shot("kanban-group-new");
-    for (let i = 0; i < 3 && (await page.locator(".label-menu").count()); i++) await page.keyboard.press("Escape");
-    await page.locator(".label-menu").waitFor({ state: "detached" });
+    await shot("kanban-group-title");
+    await page.keyboard.press("Escape");
+    await page.locator(".group-picker").waitFor({ state: "detached" });
     const mod = process.platform === "darwin" ? "Meta" : "Control";
     for (const row of await page.locator(".kanban .task-row:not(.sub)").all().then((rows) => rows.slice(0, 2))) await row.click({ modifiers: [mod] });
     await page.mouse.move(0, 400);
@@ -1285,7 +1284,7 @@ async function teamScreens() {
     await page.getByRole("tooltip").waitFor({ state: "hidden" });
   }
 
-  // A newer version, downloaded: its row, first at the sidebar's bottom, Download latest updates and its round button.
+  // A newer version, downloaded: its card, first at the sidebar's bottom, Download latest updates and its round button.
   await page.keyboard.press("Escape");
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("update:changed", { version: "9.9.9", downloaded: true }));
   await page.locator(".update-button").waitFor();

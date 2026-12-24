@@ -278,6 +278,8 @@ async function caller(cloud, page, who) {
     const outgoingRows = thread.locator(".messages:visible .chat-message.outgoing");
     const next = await outgoingRows.count();
     const text = "/tool message_chat " + JSON.stringify({ id: agent, message });
+    // How long its chat is before: the same message sent again, its result's the new one's, never the last one's.
+    const before = (await page.evaluate((chat) => window.api.readChat(chat), id)).messages.length;
     await box.fill(text);
     await thread.locator(send + ":enabled").waitFor();
     await box.press("Enter");
@@ -318,7 +320,7 @@ async function caller(cloud, page, who) {
     const call = await until(async () => {
       const [state, { messages: log }] = await page.evaluate((chat) => Promise.all([window.api.getState(), window.api.readChat(chat)]), id);
       if (!answer) assert.equal(state.requests.length, 0, "no sender prompt for an allowed send or one's own chat");
-      if (!state.replying.length && log.at(-2)?.text === text && log.at(-1).finished) {
+      if (!state.replying.length && log.length >= before + 2 && log.at(-2)?.text === text && log.at(-1).finished) {
         return log.at(-1).parts.find((p) => p.type === "tool-message_chat");
       }
     }, "message_chat result");

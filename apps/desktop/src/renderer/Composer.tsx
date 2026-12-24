@@ -1,6 +1,6 @@
 import type { FileUIPart } from "ai";
 import clsx from "clsx";
-import { CircleArrowUp, CirclePlay, LoaderCircle, Square } from "lucide-react";
+import { ArrowUp, LoaderCircle, Play, Square } from "lucide-react";
 import { useLayoutEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { AttachMenu } from "./AttachMenu";
 import { useStacked } from "./boxStack";
@@ -240,6 +240,8 @@ export function Composer(composer: ComposerProps) {
  * Resume's clicks do nothing else: the button's drawn again as they're handled, Send by then if words are back in the box (a
  * reset's), and the click mustn't send them.
  */
+/* Its marks bare, no ring round them, a play mark filled (the user's call, Dec 23: "the send button should just be a arrow no
+   ... RING AROUND IT", "whenever u use a play button make it filled in not unfilled"). */
 function SendButton({ ready, busy, onStop, onResume }: Pick<ComposerProps, "busy" | "onStop" | "onResume"> & { ready: boolean }) {
   if (onStop && !busy) {
     return (
@@ -252,14 +254,14 @@ function SendButton({ ready, busy, onStop, onResume }: Pick<ComposerProps, "busy
     return (
       <Tip label="Resume">
         <button type="button" className="send" aria-label="Resume" onClick={(e) => (e.preventDefault(), e.detail <= 1 && onResume())}>
-          <CirclePlay size={22} />
+          <Play size={16} fill="currentColor" />
         </button>
       </Tip>
     );
   }
   return (
     <button type="submit" className="send" disabled={!ready} aria-label="Send" onClick={(e) => e.detail > 1 && e.preventDefault()}>
-      {busy ? <LoaderCircle size={16} className="spin" /> : <CircleArrowUp size={22} />}
+      {busy ? <LoaderCircle size={16} className="spin" /> : <ArrowUp size={20} />}
     </button>
   );
 }

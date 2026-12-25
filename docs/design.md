@@ -434,11 +434,16 @@ instead of just plaintext", "a ltitle inline thing that can be deleted all at on
 typed and ended with a space (`skillChip.ts`): its icon as in Project settings (`BookOpen`, 12, `--muted`) and its name,
 no / before it, at the words' own size, on `--selected`, `--radius-sm`, as tall as a line (21), 6 in at each side, 2
 more between it and the spaces around it; wider than the box, its name's cut short. The caret goes past it in one, never
-in it. ⌫ after it, or ⌦ before it, takes all of it out, and ⌘Z puts it back. A comma or a full stop typed after it goes
-right against it, in place of its space. Selected in part, it's selected whole, in one color with the words beside it
-(`--selection`). In the text it's still `/ui-review`: in a draft kept, copied, and sent. Only a skill's name that starts
-a word: `/tmp is full`, `src/ui-review`, `/ui-review.md` and a web address are as typed; while the caret's in a name
-being put right, it's text.
+in it. ⌫ right after it turns it back to text, `/ui-review` with its menu open, as while it was typed ("if user
+backspaces it can we turn it back to text"), to be changed or deleted a letter at a time; a space typed after it, or the
+caret gone from it, and it's a thing again. ⌥⌫, or ⌦ before it, takes all of it out; ⌘Z puts it back.
+
+Words typed, pasted or dictated right beside it leave it a thing ("if user types a char before it it becomes not a
+"tihng" anymore can u fix"): a space goes between them, and out again as they're deleted. A comma or a full stop typed
+after it goes right against it, in place of its space. Selected in part, it's selected whole, in one color with the
+words beside it (`--selection`). In the text it's still `/ui-review`: in a draft kept, copied, and sent. Only a skill's
+name that starts a word: `/tmp is full`, `src/ui-review`, `/ui-review.md` and a web address are as typed; while the
+caret's in a name being put right, it's text.
 
 The message stays as typed, in the chat and in Repeats. Its agent, any of them, gets what each skill it calls says
 before it (`shared/skillCall.ts` withSkills), as it is at that reply, with what it's called with (what's typed after it,

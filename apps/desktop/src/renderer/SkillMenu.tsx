@@ -6,7 +6,7 @@ import type { AppState, MemoryScope, ProjectSkill } from "../shared/types";
 import { usePopupBounds } from "./popups";
 import { queryClient, stateKey } from "./queries";
 import { knowledgeScope, localScope, skillsQuery } from "./settings/ProjectSettings";
-import { isTyping, skillChip, skillNames } from "./skillChip";
+import { isThing, isTyping, skillChip, skillNames } from "./skillChip";
 
 /** Whose skills a project's are, as the app has it now: none for No project, or one out of reach. */
 function scopeOf(projectId: string | null | undefined): MemoryScope | null {
@@ -34,12 +34,13 @@ function useSkills({ text, projectId }: Words) {
   return { skills: scope ? data : undefined, reading: isLoading };
 }
 
-/** What's typed of a skill's name, from the / before it (at `from`) to the caret; null where the caret's in none. */
+/** What's typed of a skill's name, from the / before it (at `from`) to the caret; null where the caret's in none, or after one that's a thing. */
 function typedIn({ state }: EditorView): { from: number; name: string } | null {
   const caret = state.selection.main.from;
   const line = state.doc.lineAt(caret);
   const found = NAMED.exec(line.text.slice(0, caret - line.from));
-  return found && { from: line.from + found.index, name: (found[1] ?? "").toLowerCase() };
+  if (!found || isThing(state, line.from + found.index)) return null;
+  return { from: line.from + found.index, name: (found[1] ?? "").toLowerCase() };
 }
 
 /** Those with what's typed in their names, the ones that start with it first. */
@@ -147,8 +148,11 @@ export function useSkillMenu(input: RefObject<EditorView | null>, box: RefObject
     const found = transactions.some(isTyping) ? typedIn(view) : null;
     setOpen(found && { typed: found.name, at: 0 });
   };
-  /** Its caret moved, out of the name perhaps. */
-  const moved = (view: EditorView) => open && typedIn(view) === null && shut();
+  /** Its caret moved: out of the name perhaps, or, by ⌫, into one that's text again. */
+  const moved = (update: ViewUpdate) => {
+    if (update.transactions.some(isTyping)) typed(update);
+    else if (open && typedIn(update.view) === null) shut();
+  };
   const names = useMemo(() => (reading ? null : new Set(skills?.map((s) => s.name))), [skills, reading]);
   /** The option lit, for a screen reader, told of it on the field. */
   const lit = found.length > 0 ? `${id}-${at}` : null;

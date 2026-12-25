@@ -14,6 +14,7 @@ const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
+const { fadesOver } = require("./lib/fades");
 const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "turn-edits");
 const DATA = path.join(WORK, "data");
@@ -278,7 +279,10 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
     }),
   1500);
   check(waiting, "its diff slow to read: Changes says it's reading, no files counted, none of another turn's shown", await page.locator(".side-body .review").innerText());
+  await until(() => page.locator(".side-body .page-loading").evaluate((el) => getComputedStyle(el).opacity === "1"));
+  const fades = fadesOver(page, ".side-body .changed-file");
   fs.rmSync(SLOW);
+  check(await fades, "read, that fades out over them");
   const spaced = await until(() =>
     page.evaluate(() => {
       const changes = document.querySelector(".side-body .changes");

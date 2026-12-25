@@ -249,9 +249,9 @@ export function readFile(client: QueryClient, file: string, cwd: string | null =
 }
 
 // Shown once it's read (readFile), drawn at once (CodeMirror makes its view in an effect, which a sync render runs before the
-// frame): no blank frame, no plain text turning colored, no tree coming in after.
+// frame): no blank frame, no plain text turning colored, no tree coming in after. Not read in 150 ms, it shows saying it's reading.
 export function openWhenRead(client: QueryClient, file: string, open: () => void, cwd: string | null = null): void {
-  void readFile(client, file, cwd).finally(() => flushSync(open));
+  void Promise.race([readFile(client, file, cwd), new Promise((wait) => setTimeout(wait, 150))]).finally(() => flushSync(open));
 }
 
 export const accountQuery = queryOptions({ queryKey: ["github-account"], queryFn: () => api.gitHubAccount() });
@@ -511,7 +511,7 @@ export async function settingsProject(cloud: AppState["cloud"], teamId: string |
   return project;
 }
 
-export const switchTeam = (teamId: string) => void api.switchTeam(teamId).then(() => queryClient.invalidateQueries({ queryKey: stateKey }), report);
+export const switchTeam = (teamId: string) => api.switchTeam(teamId).then(() => queryClient.invalidateQueries({ queryKey: stateKey }), report);
 
 /** A new checkout can have different worktrees and agent histories, even when the project id stays the same. */
 function folderChanged(projectId: string) {

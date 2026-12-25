@@ -382,7 +382,7 @@ export interface Api {
   /** A new, empty browser tab beside the chat whose tab's key is `owner`: its id. */
   browserOpen: (owner: string | null) => Promise<string>;
   browserClose: (id: string) => Promise<void>;
-  /** Where a browser tab shows its page, in window coordinates; null hides it. One shows at a time. */
+  /** Where a browser tab shows its page, in window coordinates (one still loading, once it's painted); null hides it. One shows at a time. */
   browserBounds: (id: string, rect: { x: number; y: number; width: number; height: number } | null) => Promise<void>;
   /** A still of the page for the window to draw under a dialog. */
   browserFrame: (id: string) => Promise<string | null>;

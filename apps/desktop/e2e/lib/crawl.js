@@ -238,7 +238,8 @@ function sideways() {
  * Placed wrong and left so, they never move, so no frame's odd: the watch sees them only if they're put right a moment after.
  */
 function numbersOff() {
-  const editor = [...document.querySelectorAll(".cm-editor")].find((el) => el.checkVisibility());
+  // The message box is CodeMirror's too, with no numbers.
+  const editor = [...document.querySelectorAll(".file-editor .cm-editor")].find((el) => el.checkVisibility());
   if (!editor) return null;
   const top = (el) => el.getBoundingClientRect().top;
   // The first isn't a line's: it's hidden, and keeps them as wide as the widest.

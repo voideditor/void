@@ -1,5 +1,4 @@
 import clsx from "clsx";
-import { LoaderCircle } from "lucide-react";
 import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { Group, Panel, Separator, useDefaultLayout, useGroupRef, type Layout } from "react-resizable-panels";
@@ -42,6 +41,7 @@ import { Sidebar } from "./Sidebar";
 import { chatRepo } from "./target";
 import { ChatTitle, Crumb } from "./ChatTitle";
 import { EmptyState } from "./ui/EmptyState";
+import { PageLoading } from "./ui/PageLoading";
 import "./panels.css";
 import { pastMerge, useSeen } from "./seen";
 import { DragLook } from "./sessionDrag";
@@ -201,9 +201,7 @@ function PendingPage({ shell, view }: PageProps & { view: Extract<View, { kind: 
       <header className="bar page-title">
         <span className="bar-title">{shell.makingProjects.find((p) => p.key === view.key)?.name ?? ""}</span>
       </header>
-      <div className="page-loading" role="status" aria-label="Making it">
-        <LoaderCircle size={14} className="spin" />
-      </div>
+      <PageLoading label="Making it" whole />
     </div>
   );
 }

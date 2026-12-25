@@ -35,7 +35,9 @@ async function preview(t) {
       const view = await app.evaluate(({ BrowserWindow }) => {
         const win = BrowserWindow.getAllWindows()[0];
         const child = win.contentView.children[0];
-        return { id: child.webContents.id, visible: child.getVisible(), bounds: child.getBounds(), zoom: win.webContents.getZoomFactor() };
+        const bounds = child.getBounds();
+        // Seen, that is: one still to paint waits outside the window (main/browserPaint.ts).
+        return { id: child.webContents.id, visible: child.getVisible() && bounds.x >= 0, bounds, zoom: win.webContents.getZoomFactor() };
       });
       if (view.visible === visible) return view;
     }

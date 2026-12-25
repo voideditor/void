@@ -44,7 +44,7 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
 - **Nothing waits to show.** What's made (a chat, a task, an agent, a side chat, a project) shows at once, as it will be:
   its row, its tab, its page. A chat (a task sent, an agent or a side chat added) is whole from
   its first frame, as it'll be saved (`renderer/making.ts`): its title, its tabs and +, its message, its reply started, its input box, while
-  its worktree's made; a project (made, or a folder added), its page with its name, quiet (`.page-loading`) until it's made. A task started moves
+  its worktree's made; a project (made, or a folder added), its page with its name, quiet (Page loading) until it's made. A task started moves
   on the Kanban at once. Nothing on a page comes in after it, a frame late or once something's read, but what would hold the
   frame (Nothing freezes): checks compare every frame. What a click shows is read as what's clicked is reached (pointed at, or by the keyboard), and shown once it's
   read, 150ms at most. If a remote session needs a longer read, keep the current chat usable and show
@@ -674,8 +674,8 @@ middle-clicked as on its words, right of its × too (the user's calls, Dec 17); 
 The first is 2 in from the bar's left (a side column's, 4); more than fit scroll sideways in their bar (the page never scrolls for them), out to
 its edges: scrolled, they run right to the bar's edge (or to the buttons after them), never cut off short of it over a
 strip of the bar, the insets inside what scrolls. Their scrollbar VS Code's (the list's own hidden): a thumb 3 high,
-`--scrollbar`, floating over the bar's bottom edge, taking no room, fading in quickly as they're pointed at or scrolled,
-and out as soon as the pointer leaves them (scrolled while not pointed at, a moment after); a wheel turned up or down scrolls them sideways. The tab shown is kept in sight, whole (its × and its lines too),
+`--scrollbar`, floating over the bar's bottom edge, taking no room, fading in quickly as they're pointed at or scrolled by the
+user, and out as soon as the pointer leaves them (scrolled while not pointed at, a moment after); a wheel turned up or down scrolls them sideways. The tab shown is kept in sight, whole (its × and its lines too),
 with a generous 64 of what's before it and 32 of what's after (the + after the last) in sight with it: picked, or as the
 bar narrows (the column beside the chat opening as it's clicked), it's scrolled no further than that needs, at once, only
 its bar scrolling. The tabs' bar is as wide as its tabs and their +, no wider (narrowing, as more than fit, to scroll).
@@ -963,14 +963,23 @@ then "+N" (`--text-sm`) for the rest: a button, `--hover` when pointed at or ope
 one, scrolling past 420), the one picked by its background; while none's picked, Everyone's Avatar (E) alone, so it's never
 taken for your own face; while one's picked, their face first, the others faded (0.35).
 
-### Page loading — `.page-loading`
+### Page loading — `PageLoading`
 
 A page whose content is on its way, quietly: in its middle, `LoaderCircle` (14, spinning) in `--faint`, shown only once it's
-taken 0.4s (most don't), fading in over 0.3s; no words, and nothing else on the page or its tab says it's loading. Changes
-slow to read (a huge repository) has it under its bar, which is there at once, its files not counted till they're read, never
-“0 files”; a turn's asked for while others show, those stay for the 0.4s, then it takes their place.
+taken 0.4s (most don't), fading in over 0.3s; no words, and nothing else on the page or its tab says it's loading. It fades
+out as the opening screen's does (the user's call, Dec 24: "can we make the loader fade out instead of abruptly popping, and
+do that in general"): over 0.2s, where it was, over what it waited for, all of that there from the fade's first frame. Its page
+left for another meanwhile, it goes with that, at once.
+What's slow to read never leaves its place blank (the user's call, Dec 24: "any other places where we should do a loader like
+this?"): the PR tab's list (under its field), the Files tab's tree, a file opened (its tab there, whatever opened it), the CI
+tab and Settings' plugins (at the list's top) have it, as a pull request, a run and a long chat do.
+Changes slow to read (a huge repository) has it under its bar, which is there at once, its files not counted till they're
+read, never “0 files”; a turn's asked for while others show, those stay for the 0.4s, then it takes their place.
 A pull request typed by its number, in the PR tab, has it in its field instead, after as long: 14, `--muted`, at its right,
-as a search's.
+as a search's. A browser tab's page, its Reload turning from the start, has the large Braille cube in its box besides (the
+user's call, Dec 24: "can we show a void cube loader there"), after as long: its server starting, its address answering, or an
+app drawing itself. Nothing of the app's can be drawn over the page itself, so the cube fades over a picture of it, in whose
+place the page then comes. With reduced motion there's no fade, but it's still only after as long.
 
 ### Skeleton — `.skeleton`
 
@@ -1558,10 +1567,10 @@ it look to dive, and settling back, 3.2s a loop), drawn as round dots, each cell
 around it, as far as its dots reach; still, as the icon, for reduced motion. It rests on the dots: its middle on a dot's
 middle and its top and bottom corners inside dots (3/4 and 1/4 down their rows), never on the lines between them, where
 the slightest turn rounded them the other way and its tips popped on as it landed. Large, on the opening screen
-(Loading, below): 5⅞ cells tall, its dots 3 apart, 63 by 75 (`assets/void-braille.json`). Small (`<VoidBraille small />`),
-where an agent's at work: 2⅜, its dots 1.5 apart, 13.5 by 16.5 (`assets/void-braille-small.json`). Both made by
-`make-spinner.mjs` there (`--size 2.5`, the small one; each drawn at the most under the size asked for that sits on the
-dots). Lucide's `LoaderCircle` spins everywhere else.
+(Loading, below) and in a browser tab whose page is on its way (Page loading): 5⅞ cells tall, its dots 3 apart, 63 by 75
+(`assets/void-braille.json`). Small (`<VoidBraille small />`), where an agent's at work: 2⅜, its dots 1.5 apart, 13.5 by 16.5
+(`assets/void-braille-small.json`). Both made by `make-spinner.mjs` there (`--size 2.5`, the small one; each drawn at the
+most under the size asked for that sits on the dots). Lucide's `LoaderCircle` spins everywhere else.
 
 ### Waiting for a reply — `VoidBraille`
 
@@ -2487,7 +2496,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   column, ⌘W closes its tab in front (in Files, the file in front; beside a bot's page, its Transcript), never the chat's; under
   Settings or a dialog, nothing.
   A browser page stays visible behind a dialog, including the image viewer, or a menu or tooltip that overlaps it.
-  Its last frame fills its box until the overlay closes, then the same live tab takes over.
+  Its last frame fills its box until the overlay closes, then the same live tab takes over. One still to come has none (it'd be
+  blank, white): its box stays as it was.
+  A page still loading comes into its box once it's painted (`main/browserPaint.ts`), the box the app's till then, with the cube
+  in it if that takes a moment (Page loading): Chromium draws one slow to draw itself (a dev server's app) blank first, white, a
+  flash over the dark theme. One that's loaded is there at once. A page on its way has its address from the start, and one let go
+  while out of sight, loading again, its tab's name too.
   Changes has nothing beside its changes, at any width, so they're never squeezed: over them one bar, 36 tall, its line
   under it (`ChangesBar`): at its left two pickers, pills as the task box's are: which changes show (All changes,
   the worktree's since it was made (Line counts), at first; Uncommitted, what's changed since the latest commit; This turn,
@@ -3078,7 +3092,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **The team switcher**: once there's an account, at the sidebar's top, a row with the team picked's letter (`.mark`) and
   name, and `ChevronsUpDown` (14, `--muted`: as All projects' +, on the same line, 9 in from the row's end, as from its background's top and bottom) at its right; it opens a menu under it, its right edge at the row's, as wide as what's in it (200 at least, not the row's width) of the account's teams (Owner, `--faint`, beside
   those they own; the one picked by its background) and, after a separator, Invite people…, which opens its dialog
-  (Invite people). The team picked is whose shared tasks the Kanban shows, where tasks shared from then on go, and the one its
+  (Invite people). Another picked, the one before it stays, its board too, till that one's is read; after 0.4s, `LoaderCircle`
+  (14, spinning) is in the arrows' place till then. The team picked is whose shared tasks the Kanban shows, where tasks shared from then on go, and the one its
   invite link joins. Without the server (offline, or it down), however long, the account stays signed in and its teams are
   shown as they were last kept, till it's reached again: only signing out, or the server refusing the sign-in, takes them
   away (the user's call, Dec 23: "why doesnt it say the team in topleft anymore", after an hour without it).

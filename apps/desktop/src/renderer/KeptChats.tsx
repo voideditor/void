@@ -1,10 +1,10 @@
-import { LoaderCircle } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { KeptViews, useKept } from "./kept";
 import { InitialChatTop, messageAt, readingTop, type ChatPosition } from "./chatScroll";
 import { WORDS } from "./MessageField";
 import { typingName } from "./NameInput";
 import { keepHeights, scrollQuietly } from "./scroll";
+import { PageLoading } from "./ui/PageLoading";
 
 /** How many chats stay drawn once shown: shown again, one is put back as it was, not drawn again. */
 const KEPT_CHATS = 4;
@@ -40,11 +40,7 @@ export function KeptChats({ children, tops, ...views }: Chats & { children: (id:
 }
 
 /** A long chat's place while it's read (readFirst.ts), its page there already. */
-export const ReadingChat = () => (
-  <div className="page-loading" role="status" aria-label="Reading the chat">
-    <LoaderCircle size={14} className="spin" />
-  </div>
-);
+export const ReadingChat = () => <PageLoading label="Reading the chat" />;
 
 const scrollerOf = (box: HTMLElement) => box.querySelector<HTMLElement>(".messages:not([hidden])");
 

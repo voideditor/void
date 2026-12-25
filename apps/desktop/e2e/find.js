@@ -253,7 +253,10 @@ async function run(app, page) {
     const at = (el) => document.querySelector(`${w} ${el}`).getBoundingClientRect();
     return { toolbar: at(".browser-bar").bottom, top: at(".find-bar").top, bottom: at(".find-bar").bottom };
   }, SIDE);
-  rows.page = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].contentView.children.at(-1).getBounds().y);
+  // In the window once it's painted (main/browserPaint.ts).
+  const pageTop = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].contentView.children.at(-1).getBounds().y);
+  rows.page = await pageTop();
+  for (const end = Date.now() + 5000; rows.page < 0 && Date.now() < end; ) rows.page = await pageTop();
   check(rows.toolbar <= rows.top && rows.bottom <= rows.page, "its bar between its toolbar and its page", rows);
   await page.keyboard.press("Enter");
   check(await countIs(SIDE, "2/2"), "↩: on to the next in the page", await count(SIDE));

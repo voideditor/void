@@ -1,5 +1,5 @@
 import { keepPreviousData, queryOptions, useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, LoaderCircle } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import type { ChangesScope } from "../shared/types";
@@ -19,6 +19,7 @@ import { Tip } from "./Tip";
 import "./tokens.css";
 import { EmptyState } from "./ui/EmptyState";
 import { useErrorPopup } from "./ui/ErrorPopups";
+import { PageLoading } from "./ui/PageLoading";
 import { useLate } from "./ui/useLate";
 
 /** How long a diff no view shows is kept, in ms: a big turn's is megabytes, and each one pointed at in a chat is read. */
@@ -111,7 +112,7 @@ export function DiffView({ cwd, projectId, asked, latest, onEdit, onOpenPr }: { 
         onGoTo={(key) => goTo(files?.find((file) => file.key === key))}
         onOpenPr={onOpenPr} onReadPr={(url) => readPr(url, projectId)}
       />
-      {reading && <div className="page-loading" role="status" aria-label="Reading the changes" data-late={others || undefined}><LoaderCircle size={14} className="spin" /></div>}
+      {reading && <PageLoading label="Reading the changes" late={others} />}
       {files?.length === 0 && <EmptyState>{scope === "uncommitted" ? "No uncommitted changes" : "No changes"}</EmptyState>}
       {!!files?.length && (
         <div className="changes">

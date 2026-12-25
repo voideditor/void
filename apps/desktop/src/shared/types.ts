@@ -249,6 +249,10 @@ export interface BrowserState {
   url: string;
   title: string;
   loading: boolean;
+  /** Its page is on its way, or still to paint: it isn't over its box yet (main/browserPaint.ts). */
+  waiting: boolean;
+  /** A picture of its page, about to be over its box. */
+  still?: string;
   canGoBack: boolean;
   canGoForward: boolean;
 }

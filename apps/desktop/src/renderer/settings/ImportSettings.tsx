@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { isEmptyScan } from "../../shared/imports";
 import { api } from "../api";
 import { afterImport, importScanQuery, ProjectRows, scanAgain, SettingRows, useImportProgress, usePicks } from "../imports/ImportList";
@@ -8,17 +8,16 @@ import { showError } from "../ui/ErrorPopups";
 import "./Settings.css";
 
 /**
- * Settings › Import (docs/design.md, Your work): what's in the user's other apps that isn't here yet, looked for again as it's
- * shown, each row checked as getting started's are; Import, at its title's right, brings what's checked over, its sessions
- * behind the app (how many have come, there meanwhile). Nothing new: a line saying so.
+ * Settings › Import (docs/design.md, Your work): what's in the user's other apps that isn't here yet, as looked for as Settings
+ * was reached (read again once it's a minute old: never as Settings opens, which would hold up what's clicked first), each row
+ * checked as getting started's are; Import, at its title's right, brings what's checked over, its sessions behind the app (how
+ * many have come, there meanwhile). Nothing new: a line saying so.
  */
 export function ImportSettings() {
   const scan = useQuery(importScanQuery);
   const picks = usePicks(scan.data);
   const progress = useImportProgress();
   const [going, setGoing] = useState(false);
-  // Looked for again as it's shown: another app used since, its work's offered.
-  useEffect(() => void scanAgain().catch(() => {}), []);
   const bring = () => {
     setGoing(true);
     api.importWork(picks.pick).then(

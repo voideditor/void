@@ -122,7 +122,8 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const projectRow = page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') });
   const projectSelected = () => projectRow.evaluate((el) => el.classList.contains("selected"));
   const taskRow = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
-  const kanbanTitles = () => page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => r.dataset.title));
+  // The sessions' own rows; their agents' are under them (`.sub`).
+  const kanbanTitles = () => page.locator(".kanban .task-row:not(.sub)").evaluateAll((rows) => rows.map((r) => r.dataset.title));
   /** The project's Kanban: its row in the sidebar, clicked. */
   const showKanban = async () => {
     await projectRow.locator(".row-main").click();
@@ -215,18 +216,15 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const s = await state();
   check(s.projects[0].worktrees.find((w) => w.path === BRANCH)?.from === TASK, "the state marks the worktree made off the task's");
 
-  // ---- the branch: no row of its own on the Kanban, its agent being its task's; the task's row stands for its chat, and
-  // there are no tabs
+  // ---- the branch: its agent's row under its task's on the Kanban, a level in, not a task of its own; the task's row stands
+  // for its chat, and there are no tabs
   await page.reload();
   await page.waitForSelector(".sidebar");
   await showKanban();
-  const rows = await page.locator(".kanban .task-row").evaluateAll((els) =>
-    // By name, with its state, the group it's under (its chats', the agent's on its branch too).
-    els.map((el) => `${el.dataset.title}: ${el.closest(".kanban-group")?.dataset.group}`).sort(),
-  );
+  const rows = await page.locator(".kanban .task-row").evaluateAll((els) => els.map((el) => (el.matches(".sub") ? `${el.previousElementSibling?.dataset.title} › ${el.dataset.title}` : el.dataset.title)).sort());
   check(
-    rows.length === 2 && rows[0].startsWith("Other work: ") && rows[1].startsWith("Plan the work: "),
-    "the Kanban: each task named for its chat; the task's agent, on its branch, has no row: its state is the task's",
+    JSON.stringify(rows) === JSON.stringify(["Other work", "Plan the work", `Plan the work › ${saved(branchChat).title}`]),
+    "the Kanban: each task named for its chat; the task's agent, on its branch, a row under the task's",
     rows,
   );
   await shot("branch-row");
@@ -276,12 +274,12 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const side = await until(() => savedThreads().find((t) => t.messages[0]?.text === "A side question"));
   check(side?.worktreePath === BRANCH, "and saved there", side?.worktreePath);
   await until(async () => saved(side).messages.length === 2 && !(await replying(side.id)), 20000);
-  // Another chat on the agent's branch: the task's, its page the task's, no row of its own on the Kanban, as its agents have
-  // none; closed, so the task messages its branch's own chat.
+  // Another chat on the agent's branch: the task's, its page the task's, its row under the task's on the Kanban, as its agents'
+  // are; closed, so the task messages its branch's own chat.
   await until(async () => (await shownChat()) === "Plan the work");
   check((await shownChat()) === "Plan the work", "another chat on the agent's branch is the task's: its page is the task's", await shownChat());
   await showKanban();
-  check((await taskRow("A side question").count()) === 0 && (await taskRow("Plan the work").count()) === 1, "and it has no row of its own on the Kanban", await kanbanTitles());
+  check(!(await kanbanTitles()).includes("A side question") && (await taskRow("A side question").count()) === 1 && (await taskRow("Plan the work").count()) === 1, "and on the Kanban it's under the task's row, not a task of its own", await kanbanTitles());
   await page.evaluate((id) => window.api.archiveThread(id, true), side.id);
   await until(() => !!saved(side).archivedAt);
   await showChat("Plan the work");
@@ -605,14 +603,14 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   await page.locator(`.thread[data-chat="${M.id}"] .thread-composer [role=textbox]`).waitFor();
   const kept = await until(async () => JSON.stringify(await places()) === JSON.stringify(["Main agent", "Agent 1", "Agent 2"]) && (await shownTab()) === "Agent 2" && JSON.stringify(await crumbs()) === JSON.stringify(["demo", "Other work"]), 5000);
   check(kept, "its tab picked on the session's bar: shown there, the bar as it was", { places: await places(), shown: await shownTab(), crumbs: await crumbs() });
-  // Its agent at work: its tab's dot, and its row under the session's in the sidebar; on the board, the session's row alone.
+  // Its agent at work: its tab's dot, and its row under the session's in the sidebar; on the board, under the session's too.
   await page.fill(`.thread[data-chat="${M.id}"] .thread-composer [role=textbox]`, '/tool@3000 list_agents {}');
   await page.press(`.thread[data-chat="${M.id}"] .thread-composer [role=textbox]`, "Enter");
   check(await until(async () => (await dots()).includes("Agent 2:running"), 5000), "its agent at work: its tab's dot", await dots());
   const subLit = await until(async () => (await subRow("Fix the login page").locator('.activity-dot[data-activity="running"]').count()) === 1, 3000);
   check(subLit, "and its row under the session's in the sidebar", await page.locator(".project-tasks").innerHTML());
   await showKanban();
-  check(JSON.stringify(await kanbanTitles()) === JSON.stringify(["Other work"]), "on the board, one row: the merged session's gone", await kanbanTitles());
+  check(JSON.stringify(await kanbanTitles()) === JSON.stringify(["Other work"]) && (await taskRow("Fix the login page").evaluate((r) => r.matches(".sub"))), "on the board, one session: the merged one's row under its", await kanbanTitles());
   await until(async () => !(await replying(M.id)), 20000);
 
   // ---- moving sessions (docs/design.md): a branch's tab dragged onto its project in the sidebar, asked first (Move: out of

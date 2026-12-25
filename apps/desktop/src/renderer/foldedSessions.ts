@@ -1,9 +1,10 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * Chats whose agents are folded away in the sidebar (docs/design.md, The sidebar: the agents under each chat under its row, a
- * level in, at any depth; the user's call, Dec 22: "you don't have to look at all the subsessions ... you can expand and
- * collapse"). Open unless folded, kept as they're left on this computer, as its open projects are (openProjects.ts).
+ * Chats whose agents are folded away, in the sidebar and on the board at once (docs/design.md, The sidebar: the agents under
+ * each chat under its row, a level in, at any depth; the user's call, Dec 22: "you don't have to look at all the subsessions ...
+ * you can expand and collapse"). Open unless folded, kept as they're left on this computer, as its open projects are
+ * (openProjects.ts).
  */
 const KEY = "sidebar-folded-sessions";
 const listeners = new Set<() => void>();

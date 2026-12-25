@@ -818,9 +818,12 @@ then, last, its status, 12 in from the row's end. Its
 buttons (its group's tag, See history, its ⋯) show the pointing hand and the row the arrow, so a click on one reads apart
 from a click on the row, which opens the task; its heading's + too (New session, New review bot), as a sidebar project row's +
 has it (the user's call, Dec 23: "why ... is the new session thing not cursor pointer then the other thing is"). A bot's row (Bots)
-has the same columns, empty where it has nothing. Every row is a task of its own: none is ever under another's, nor has a
-branch to it. Its background (`--hover`, `--radius-md`) is 1 in from its top and
-bottom, the rows touching. In Sessions and in Repeats, keep each person's sessions together: yours first (including your
+has the same columns, empty where it has nothing. Under a session's row, those of the agents under it, just as in the sidebar
+(`nested`; the user's call, Dec 25: "in the board, nested sessions should appear basically exactly the way they do in the
+sidebar"; till then a session had one row, its agents none): each a level in for each level down, at any depth, in their bar's
+order, its tag and title moved in (22 a level) and every other column where it is; a row with agents under it has the sidebar's
+arrow right after its name, folding them away in both at once (`foldedSessions.ts`); no branch drawn to them. Its background
+(`--hover`, `--radius-md`) is 1 in from its top and bottom, the rows touching. In Sessions and in Repeats, keep each person's sessions together: yours first (including your
 other computers), then teammates A–Z by name. No person headings or extra indent. One line separates yours from your
 teammates' (`.kanban-divider`, the user's call, Dec 22): 1px `--border`, 4 over and under it as a menu's separator, from
 where the rows' icons start to where their dots end; none between one teammate and the next, nor in a section with only
@@ -830,20 +833,20 @@ more (the user's call, Dec 22: "see more on the project board should show 50 mor
 more). Your See more comes before the line, your teammates' after their last row shown; theirs counts every teammate's
 together, A–Z, so a teammate past those has none shown. See more opens as far as a row that must show: one View on board
 or Back goes to, or one come into its section from another (out of Repeats); a new one needs none, the newest, first. The
-heading's count is all of them. Within each person's rows, newest written to first: by when you last sent it a message (its
+heading's count is all the sessions, and See more's tens are sessions too, each with its agents' rows. Within each person's rows, newest written to first: by when you last sent it a message (its
 own chats', not its agents'), else when it was started or made (the user's call, Dec 21: "ordered by the time the user last
 sent a message, and not be draggable or reorderable"). A row keeps its place as its agents work, ask or finish (only its
 dot, its pull requests, its +N −M and its time tell) and rises to the top as you write to it; nothing's dragged into an
 order. In the sidebar, a session's row dragged onto another's moves it under that one, asked first (Moving sessions); a
-click opens its own chat, as its dot is its own chat's (its tabs each have a row of their own under it there).
+click opens its own chat, as its dot is its own chat's (its tabs each have a row of their own under it).
 
-⌘-click picks a session (or takes it back); ⇧-click, the rows drawn from the last picked to it, in place of what was
-picked (as Finder's and Linear's lists); `--selected` behind them, no boxes to tick (the user's call, Dec 21: "remove the
+⌘-click picks a session (or takes it back), an agent's row as any; ⇧-click, the rows drawn from the last picked to it, in
+place of what was picked (as Finder's and Linear's lists); `--selected` behind them, no boxes to tick (the user's call, Dec 21: "remove the
 little cube indicator things"). Esc, or a click on the board's empty room, lets them go. With nothing picked, the next
 ⇧-click starts a new range with that row alone. Right-clicking one of those picked keeps them all `--selected` and gives
 what's done to all of yours among them at once (`manyMenuOf`): Mark as read or unread, Group ›, Archive N (those that can
-be), Delete N… (asked once: "Delete N sessions?"); with only a teammate's among them, a note that they're someone else's. A
-click with neither opens the task; right-clicking it, or its ⋯, gives its menu: Repeats (only for a task with a schedule),
+be), Delete N… (asked once: "Delete N sessions?"), one picked under another going with that one; with only a teammate's among
+them, a note that they're someone else's. A click with neither opens the task; right-clicking it, or its ⋯, gives its menu: Repeats (only for a task with a schedule),
 Mark as unread (U; one whose own chat finished something: new to you again, its blue dot back; while it's unread, Mark as
 read; its own chat alone, each tab its own state; none on one with nothing finished yet; a Repeats one's too,
 its row showing it since the user's later call, Dec 20), Merge branches (while its agents' branches have work it hasn't),
@@ -1912,7 +1915,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   it's left on this computer (`foldedSessions.ts`). Folded, its row is picked out for any chat under it shown.
   Both local and remote sidebar menus start with View on board (`ArrowUpRight`, V). It opens the project board,
   opens its folded section, clears a filter hiding the task, shows it past See more, scrolls to the row and flashes it
-  ringed (Moved rows; an agent's, its session's row). Then a local chat's menu is its board row's (Task row): Repeats if
+  ringed (Moved rows; an agent's, its own, under its session's). Then a local chat's menu is its board row's (Task row): Repeats if
   scheduled, Mark as read or unread, Open in, Copy worktree name, Rename, Group ›, Archive where available and Delete… (an
   agent's, it and the agents under it). A remote session also offers
   Open pull request (P) when available.

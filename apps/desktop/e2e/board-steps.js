@@ -14,6 +14,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
+const { flashOf } = require("./lib/flash");
 const WORK = path.join(TMP, "board-steps");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -124,7 +125,7 @@ const TASKS = [
   chat(4, "Tidy the logs", { createdAt: at - 60 * 60_000, startedAt: started, updatedAt: started, readAt: started }),
   chat(6, "Ship the login", { worktreePath: MERGED, worktreeLabel: "merged" }),
 ];
-// Fix the totals' agent, on its branch (as the sidebar's layout has it): no row of its own.
+// Fix the totals' agent, on its branch (as the sidebar's layout has it): its row's under its session's.
 const AGENT = chat(5, "Agent 1", { worktreePath: IN_PR_AGENT, worktreeLabel: "in-pr-agent", role: "agent" });
 const SIDE = chat(7, "Side Chat 1", { worktreePath: READY, worktreeLabel: "ready", role: "side", sideOf: TASKS[0].id });
 for (const t of [...TASKS, AGENT, SIDE]) fs.writeFileSync(path.join(DATA, "threads", `${t.id}.json`), JSON.stringify(t));
@@ -180,8 +181,8 @@ const reviewers = () => {
   // started or last changed.
   const order = { titles: await page.locator('.kanban-group[data-group="sessions"] .task-row').evaluateAll((rows) => rows.map((r) => r.dataset.title)), time: await row("Add the receipt").locator(".task-time").innerText() };
   check(
-    same(order.titles, ["Ship the login", "Tidy the logs", "Fix the totals", "Add the receipt", "Write the docs"]) && ["30m", "31m"].includes(order.time),
-    "Sessions, newest written to first (Tidy the logs made first and started last, by its message): Add the receipt, changed a minute ago, keeps its place, its row saying when it was written to",
+    same(order.titles, ["Ship the login", "Tidy the logs", "Fix the totals", "Agent 1", "Add the receipt", "Write the docs"]) && ["30m", "31m"].includes(order.time),
+    "Sessions, newest written to first, each one's agents under it (Tidy the logs made first and started last, by its message): Add the receipt, changed a minute ago, keeps its place, its row saying when it was written to",
     order,
   );
 
@@ -321,6 +322,36 @@ const reviewers = () => {
   await page.keyboard.press("Escape");
   await page.locator(".menu").waitFor({ state: "detached" });
   check(same(sideHistory, listed) && await row("Fix the totals").isVisible(), "sidebar history lists the same pushes and pull requests without navigating away from the board", sideHistory);
+
+  // ---- nested on the board as in the sidebar (the user's call, Dec 25: "in the board, nested sessions should appear basically
+  // exactly the way they do in the sidebar"): the agent's row right under its session's, as far in, its arrow as far from its
+  // name, the agent's lines and dot its own; its arrow, clicked on either, folds the agent's row away on both
+  const nesting = () =>
+    page.evaluate(() => {
+      const look = (rows, words) => {
+        const [own, agent] = ["Fix the totals", "Agent 1"].map((title) => document.querySelector(`${rows}[data-title="${title}"]`));
+        const [name, arrow] = [own.querySelector(words), own.querySelector(".row-expand")].map((el) => el.getBoundingClientRect());
+        return {
+          open: own.querySelector(".row-expand").getAttribute("aria-expanded"),
+          arrow: Math.round(arrow.left - name.right),
+          agent: agent && { in: Math.round(agent.querySelector(words).getBoundingClientRect().left - name.left), counts: agent.querySelector(".line-counts")?.textContent ?? null, idle: !!agent.querySelector(".status-none"), arrow: !!agent.querySelector(".row-expand") },
+        };
+      };
+      return { sidebar: look(".project-tasks .row", ".row-main > .label"), board: look(".kanban .task-row", ".task-title > .label") };
+    });
+  const [openLook, foldedLook] = [{ open: "true", arrow: 0, agent: { in: 22, counts: "+7−0", idle: true, arrow: false } }, { open: "false", arrow: 0, agent: null }];
+  const nestedLook = await nesting();
+  check(same(nestedLook, { sidebar: openLook, board: openLook }), "on the board, a session's agent is under it just as in the sidebar", nestedLook);
+  await row("Fix the totals").locator(".row-expand").click();
+  const foldedOnBoard = await nesting();
+  await session.locator(".row-expand").click();
+  const openedInSidebar = await nesting();
+  check(same(foldedOnBoard, { sidebar: foldedLook, board: foldedLook }) && same(openedInSidebar, nestedLook) && (await page.locator(".kanban").count()) === 1, "its arrow on the board folds it away in both, the sidebar's shows it again in both; neither opens the session", { foldedOnBoard, openedInSidebar });
+  // View on board, on the agent's row in the sidebar: its own row lit there, not its session's.
+  await page.locator('.project-tasks .row.sub[data-title="Agent 1"]').click({ button: "right" });
+  await page.getByRole("menuitem", { name: "View on board" }).click();
+  const lit = await flashOf(page, '.kanban .task-row.sub[data-title="Agent 1"]').catch(() => null);
+  check(lit?.on === "::before", "View on board on an agent's row lights its own row on the board", lit);
 
   // ---- a pull request picked in See history: its page opened, its pull request in a tab beside its chat
   await row("Ship the login").locator(".row-pr").click();

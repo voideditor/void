@@ -1,10 +1,12 @@
 import { useQueries } from "@tanstack/react-query";
-import { GitBranch, LoaderCircle } from "lucide-react";
+import clsx from "clsx";
+import { ChevronRight, GitBranch, LoaderCircle } from "lucide-react";
 import { useContext, type MouseEvent, type ReactNode } from "react";
 import type { BoardGroup, TaskStatus } from "../shared/kanban";
 import type { Label } from "../shared/labels";
 import type { AppState, Project, PullRequestSummary, Recurring, RemoteTask, ThreadInfo } from "../shared/types";
 import { readAhead } from "./chatMessages";
+import { toggleSession } from "./foldedSessions";
 import type { Statuses } from "./Kanban";
 import { LineCounts } from "./LineCounts";
 import { linesOf } from "./taskTabs";
@@ -39,11 +41,41 @@ const prAt = (pr: Pick<PullRequestSummary, "state" | "createdAt" | "mergedAt" | 
 export type Row = { key: string; title: string; group: BoardGroup; status: TaskStatus; repeats: Recurring | null; at: number; since: number; shared: boolean | null; label: Label | undefined; place: string | null; unread: boolean; history: RowEvent[] } & (
   /**
    * `worktreePath`, where its own chat works; `overPath`, where the chat over it does (an agent's); `agents`, the rows of the
-   * agents directly under it, in their bar's order (the sidebar's, under it a level in).
+   * agents directly under it, in their bar's order, a level in (Nested).
    */
   | { kind: "local"; chat: ThreadInfo; worktreePath: string | null; overPath: string | null; state: ChatState | null; agents: Row[] }
   | { kind: "remote"; task: RemoteTask }
 );
+
+export const agentsOf = (row: Row): Row[] => (row.kind === "local" ? row.agents : []);
+
+/** Whether `chat` is one of `rows`' or under one, at any depth. */
+export const holds = (rows: readonly Row[], chat: string): boolean => rows.some((row) => row.key === chat || holds(agentsOf(row), chat));
+
+/** A row where it's drawn: `depth`, how many levels in; `open`, whether the agents' under it show there too (none under it, null). */
+export type Nested = { row: Row; depth: number; open: boolean | null };
+
+/**
+ * `rows` as the board draws them, top to bottom, nested as in the sidebar (SidebarSessions.tsx RowTree; the user's call, Dec 25:
+ * "in the board, nested sessions should appear basically exactly the way they do in the sidebar"): each followed by its agents',
+ * a level in for each level down, at any depth, unless they're folded away (`folded`: foldedSessions.ts).
+ */
+export function nested(rows: readonly Row[], folded: ReadonlySet<string>, depth = 0): Nested[] {
+  return rows.flatMap((row) => {
+    const agents = agentsOf(row);
+    const open = agents.length > 0 ? !folded.has(row.key) : null;
+    return [{ row, depth, open }, ...(open ? nested(agents, folded, depth + 1) : [])];
+  });
+}
+
+/** Its arrow, right after its name, in the sidebar and on the board alike: its agents' rows under it folded away, or shown again. */
+export function RowFold({ row, open }: Pick<Nested, "row"> & { open: boolean }) {
+  return (
+    <button type="button" className="row-expand" aria-label="Tabs" aria-description={row.title} aria-expanded={open} onClick={() => toggleSession(row.key)}>
+      <ChevronRight size={10} />
+    </button>
+  );
+}
 
 /**
  * A session's pushes and pull requests, over the folders its chats work in (`folders`: its tabs' branches' too, and their
@@ -92,8 +124,7 @@ export function since(at: number, now = Date.now()): string {
   return "now";
 }
 
-interface TaskRowProps {
-  row: Row;
+interface TaskRowProps extends Nested {
   person: string | null;
   menu: MenuEntry[];
   renaming: boolean;
@@ -117,15 +148,17 @@ export function reachRow(row: Row): void {
 }
 
 /**
- * A task's group's tag where its heading's name starts, its title past it, then its uncommitted lines. Line counts
- * end at the same edge with or without history. Then its pull requests, who made it (or Just me), when you last wrote to it,
- * and at its right end its dot (the user's call, Dec 23). The ⋯ covers the time on hover. No Run (the user's call, Dec 18).
+ * A task's group's tag where its heading's name starts, its title past it (an agent's, a level in for each level down), its
+ * arrow with agents under it, then its lines. Line counts end at the same edge with or without history. Then its pull
+ * requests, who made it (or Just me), when you last wrote to it, and at its right end its dot (the user's call, Dec 23). The ⋯
+ * covers the time on hover. No Run (the user's call, Dec 18).
  */
-export function TaskRow({ row, person, menu, renaming, selected, onRenamed, onOpen, history, lines, relabel }: TaskRowProps) {
+export function TaskRow({ row, depth, open, person, menu, renaming, selected, onRenamed, onOpen, history, lines, relabel }: TaskRowProps) {
   const read = () => reachRow(row);
   const line = (
     <div
-      className="list-item task-row"
+      className={clsx("list-item task-row", depth > 0 && "sub")}
+      style={depth > 0 ? { "--depth": depth } : undefined}
       role="button"
       aria-description={row.shared ? "Shared with team" : undefined}
       tabIndex={0}
@@ -150,6 +183,7 @@ export function TaskRow({ row, person, menu, renaming, selected, onRenamed, onOp
       <RowGroup label={row.label} relabel={relabel} className="task-lead" />
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
+        {open !== null && !renaming && <RowFold row={row} open={open} />}
         {lines}
         {/* On every project's board, its project's name, at its column's right end, so every row's line up there. */}
         {row.place && <span className="task-place">{row.place}</span>}

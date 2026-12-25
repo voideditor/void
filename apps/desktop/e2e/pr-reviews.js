@@ -362,7 +362,7 @@ const short = (sha) => sha.slice(0, 7);
     );
   await board();
   const rows = await until(async () => {
-    const titles = await page.locator(".kanban .task-row").evaluateAll((all) => all.map((r) => r.dataset.title));
+    const titles = await page.locator(".kanban .task-row:not(.sub)").evaluateAll((all) => all.map((r) => r.dataset.title));
     return titles.length === 3 && titles;
   }, 10000);
   check(same([...(rows || [])].sort(), ["Plan quietly", "Tidy alone", "Write the notes"]), "the board: the three tasks, no review (nor agent) as a task of its own", rows);

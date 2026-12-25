@@ -14,6 +14,7 @@ import { BoardSection, byCreator, drawnOf, sectionOf, sectionsOf, SessionParts, 
 import { Find } from "./find/FindBar";
 import { useOpenAdded } from "./boardStatus";
 import { useSelection } from "./boardSelection";
+import { useFoldedSessions } from "./foldedSessions";
 import { useOpenIn } from "./fileMenu";
 import { setIncognito, useIncognito } from "./incognito";
 import { labelOf, labelsOf, setLabel } from "./labels";
@@ -26,7 +27,7 @@ import { chatState, goingOf, isNew, type Going } from "./sessionState";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { reachLink } from "./settingsLinks";
 import type { ShellActions } from "./shellActions";
-import { historyOf, remoteHistory, TaskRow, useTeammatePrs, type Row } from "./TaskRow";
+import { historyOf, nested, remoteHistory, TaskRow, useTeammatePrs, type Row } from "./TaskRow";
 import { Tip } from "./Tip";
 import { Avatar, EveryoneAvatar } from "./ui/Avatar";
 
@@ -84,7 +85,7 @@ export function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[
   // A project's board, its tasks; every project's, all of them.
   const going = goingOf(state);
   const tasks = projects.flatMap((p) => tasksOf(state, p, statuses, going));
-  // Every chat's row, its agents' rows under it (the sidebar's), then the sessions' own: the board's.
+  // Every chat's row, its agents' rows under it, then the sessions' own.
   const rows = new Map<string, LocalRow>();
   for (const { chat, worktreePath, overPath, folders, status, state: doing, at, since, unread } of tasks) {
     const repeats = (chat.recurringId && schedules.get(chat.recurringId)) || null;
@@ -207,14 +208,13 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
   const rows = useMemo(() => rowsOf(state, scope.kind, projects, { statuses, prs }), [state, scope.kind, projects, statuses, prs]);
   const selection = useSelection();
   const confirm = useConfirm();
-  const unfold = (id: Fold) => setFolded((was) => new Set([...was].filter((g) => g !== id)));
   const creators = useMemo(() => byCreator(state, rows), [state, rows]);
   const groups = sectionsOf(creators, person);
   const { pages, more, show } = usePages(scopeKey, groups);
-  useRevealed(creators, { folded, person, unfold, unfilter: () => onFilter(null), show });
-  // The rows as drawn, top to bottom (none past a See more): what ⇧ picks along.
-  const shown = groups.flatMap((g) => (folded.has(g.id) ? [] : drawnOf(g, pages)));
-  const keys = shown.map((r) => r.key);
+  useRevealed(creators, { folded, person, unfold: (id) => setFolded((was) => new Set([...was].filter((g) => g !== id))), unfilter: () => onFilter(null), show });
+  // The rows as drawn, top to bottom (none past a See more, nor folded away under another): what ⇧ picks along.
+  const under = useFoldedSessions();
+  const shown = groups.flatMap((g) => (folded.has(g.id) ? [] : nested(drawnOf(g, pages), under).map(({ row }) => row)));
   const picked = shown.filter((r) => selection.selected.has(r.key));
   const fold = (id: Fold) => () => setFolded((was) => new Set(was.has(id) ? [...was].filter((g) => g !== id) : [...was, id]));
   const placeOf = (projectId: string) => (scope.kind === "all" ? (projects.find((p) => p.id === projectId)?.name ?? null) : null);
@@ -230,10 +230,11 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
   // A person's list, its first `count` (its part's See more has the rest).
   const list = ({ rows: inGroup, shown: count, person: creator, own }: ShownList) => (
     <div key={creator?.id ?? "local"} className="kanban-rows">
-      {inGroup.slice(0, count).map((row) => (
+      {nested(inGroup.slice(0, count), under).map(({ row, ...level }) => (
         <TaskRow
           key={row.key}
           row={row}
+          {...level}
           person={own ? null : creator?.name ?? null}
           // One of several picked: what's done to them all; else its own.
           menu={many && selection.selected.has(row.key) ? many : menuOf(row, context, scope.kind)}
@@ -244,7 +245,7 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
             renameThread(row.key, title);
           }}
           onOpen={(e) => {
-            if (e && selection.pick(keys, row.key, e)) return;
+            if (e && selection.pick(shown.map((r) => r.key), row.key, e)) return;
             openRow(row, context);
           }}
           {...rowDetails(row, context)}

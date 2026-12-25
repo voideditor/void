@@ -2,8 +2,8 @@
 // off the task's (a worktree of its own), its tab there at once, no page swapped in meanwhile and nothing frozen,
 // nothing over its input box and its × putting it away, its branch kept; no reviewer agents (start_reviewer is no tool of the Main agent's), nothing on an
 // agent's tab makes it one. Saved unstarted tasks can have agents linked to their chat, as a plain folder's tasks' agents
-// are (a tab each, no row of their own; at work, their tab and their task's row say so). Deleting the task deletes
-// its agents. Run gives the task its own worktree and each agent a separate branch. The sidebar's Projects: every
+// are (a tab each, and a row under their task's, on the board as in the sidebar; at work, their tab and their row say so).
+// Deleting the task deletes its agents, picked with it or not. Run gives the task its own worktree and each agent a separate branch. The sidebar's Projects: every
 // project's tasks on one board. A board's name typed in place: no box, picked out to type over. No project: a project as
 // any other, its own repository, a task sent there in a worktree, with +.
 // Usage: node e2e/swarm.js [cow|git]; --parts lists both (e2e/run.js runs each apart).
@@ -142,6 +142,13 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
     return got;
   };
   const row = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
+  /** On the board, by name, the rows of the agents under `title`'s: right after it, each a level in, as in the sidebar. */
+  const nestedUnder = (title) =>
+    row(title).evaluate((r) => {
+      const names = [];
+      for (let at = r.nextElementSibling; at?.matches(".task-row.sub"); at = at.nextElementSibling) names.push(at.dataset.title);
+      return names;
+    });
   const tabs = () => page.locator(`.main-header .main-tab-item`).evaluateAll((els) => els.map((el) => el.dataset.place));
   const shownTab = () => page.locator(`.main-header .main-tab-item.selected`).getAttribute("data-place").catch(() => null);
   // What the page did meanwhile: a loading page shown, and work that held the page up (50ms or more at a time).
@@ -295,7 +302,8 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   await sleep(500);
   check(!!answered && !saved().some((t) => t.role === "reviewer") && same(await tabs(), ["Main agent"]), "start_reviewer, asked for: no such tool, no reviewer agent made, no tab", { tabs: await tabs(), last: JSON.stringify(byId(MANAGER.id)?.messages.at(-1) ?? "").slice(0, 300) });
 
-  // + links an agent to an unstarted task's chat. The board keeps one row and Delete removes both.
+  // + links an agent to an unstarted task's chat, its row under the task's on the board. The two picked, Delete 2… asks once
+  // and removes both: the task's takes its agent's with it.
   const plus = page.locator('.main-header button[aria-label="New agent"]');
   /** On the board: `title`'s row opened, and its +. */
   const addAgent = async (title) => {
@@ -314,19 +322,24 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   );
   await page.locator(".page-title .crumb").click();
   await row(NOTE.title).waitFor();
-  check((await row(NOTE.title).count()) === 1 && (await row("Agent 1").count()) === 0, "on the board, still one row: its agent's in it, not a task of its own");
-  await row(NOTE.title).hover();
-  await row(NOTE.title).getByRole("button", { name: "More" }).click();
-  await page.getByRole("menuitem", { name: "Delete…" }).click();
+  check(same(await nestedUnder(NOTE.title), ["New session"]), "on the board, its agent's row under its own, a level in, not a task of its own", await nestedUnder(NOTE.title));
+  const mod = process.platform === "darwin" ? "Meta" : "Control";
+  await row(NOTE.title).click({ modifiers: [mod] });
+  await row("New session").click({ modifiers: [mod] });
+  await row(NOTE.title).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Delete 2…" }).click();
+  const both = await page.locator(".alert .alert-title").textContent();
   await page.locator(".alert").getByRole("button", { name: "Delete" }).click();
-  check(!!(await until(() => !byId(NOTE.id) && !byId(noted?.id))), "Delete…, on its row: the task and its agent, both gone", { task: !!byId(NOTE.id), agent: !!byId(noted?.id) });
+  const bothGone = await until(() => !byId(NOTE.id) && !byId(noted?.id));
+  await sleep(300);
+  check(both === "Delete 2 sessions?" && !!bothGone && (await page.locator(".error-popup").count()) === 0, "the task and its agent picked, Delete 2…: asked once, both gone, no error", { both, task: !!byId(NOTE.id), agent: !!byId(noted?.id), popups: await page.locator(".error-popup").allInnerTexts() });
   // Give the receipt task an agent before running it.
   await addAgent(RECEIPT.title);
   const receiptAgent = await until(() => saved().find((t) => t.parentId === RECEIPT.id && !t.role));
 
   // ---- Started (its Status In progress, as main has it: no status button on a row now, the user's call, Dec 21; no Run on a
   // row, Dec 18), the window told: a task of its own, its own worktree, even one like the checkout's (no subtasks: nothing's
-  // put in another's swarm, nor shown under another's row)
+  // put in another's swarm, nor shown under another's row: only its agents are under its own)
   const start = async (id) => {
     await page.evaluate((thread) => window.api.setStatus(thread, "in_progress"), id);
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
@@ -344,8 +357,9 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   await start(POLICY.id);
   const own = await until(() => !byId(POLICY.id)?.unassigned && byId(POLICY.id), 15000);
   check(!!own && !own.role && own.worktreePath && own.worktreePath !== TASK, "and one like no other: a task of its own too", own && { role: own.role, worktreePath: own.worktreePath });
-  const rowsLook = await page.evaluate(() => ({ subs: document.querySelectorAll(".kanban .task-row.sub").length, branches: [...document.querySelectorAll(".kanban .task-row")].filter((r) => getComputedStyle(r, "::after").content !== "none").length }));
-  check(rowsLook.subs === 0 && rowsLook.branches === 0, "on the board, each a row of its own: none under another's, no branch", rowsLook);
+  const branched = await page.evaluate(() => [...document.querySelectorAll(".kanban .task-row")].filter((r) => getComputedStyle(r, "::after").content !== "none").length);
+  const rowsLook = { receipt: await nestedUnder(RECEIPT.title), policy: await nestedUnder(POLICY.title), checkout: await nestedUnder(MANAGER.title), branched };
+  check(same(rowsLook, { receipt: [byId(receiptAgent?.id)?.title], policy: [], checkout: [], branched: 0 }), "on the board, each a row of its own, the receipt's agent's alone under its own, no branch drawn to it", rowsLook);
   // The checkout's own tabs: its Main agent alone, nothing of the receipt's.
   await row("Build the checkout page").click();
   await plus.waitFor({ timeout: 10000 });
@@ -382,8 +396,8 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   check(picked.every(([, ok]) => ok) && (await shownTab()) === "Agent 1" && (await showing()) === ids["Agent 1"], "each tab picked shows, and its chat; picked quickly, the last one", { picked, shown: await shownTab() });
   await page.locator(".page-title .crumb").click();
 
-  // ---- + in a folder that isn't a repository's: its agent there, under the session's chat (parentId), a tab, never a row of
-  // its own on the board; at work, its tab and its row under the session's in the sidebar say so
+  // ---- + in a folder that isn't a repository's: its agent there, under the session's chat (parentId), a tab, and a row under
+  // the session's in the sidebar and on the board; at work, its tab and its row say so
   await page.locator(".tree .row-main").filter({ has: page.locator(".label", { hasText: /^notes$/ }) }).click();
   await addAgent(WRITE.title);
   const noter = await until(() => saved().find((t) => (!!t.parentId && !t.role) && t.projectId === "p-notes"), 15000);
@@ -395,7 +409,8 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   const noterNow = () => saved().find((t) => t.id === noter?.id);
   const subLit = await until(() => page.locator(`.project-tasks .row.sub[data-title="${noterNow()?.title}"] .activity-dot[data-activity="running"]`).count(), 3000);
   await page.locator(".page-title .crumb").click();
-  check(!!tabLit && !!subLit && (await row(noterNow()?.title ?? "").count()) === 0, "at work: its tab's dot, and its row under the session's in the sidebar; on the board, the session's row alone", { tabLit, subLit });
+  await row(WRITE.title).waitFor({ timeout: 5000 });
+  check(!!tabLit && !!subLit && same(await nestedUnder(WRITE.title), [noterNow()?.title]), "at work: its tab's dot, and its row under the session's in the sidebar; on the board, its row under the session's too", { tabLit, subLit, board: await nestedUnder(WRITE.title) });
   await until(async () => !(await page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), noter?.id)), 15000);
   // Its tab dragged onto its project in the sidebar, asked first (Move): a session of its own, linked to none; its row dragged
   // onto the session's, asked first (Move): its tab again, linked to it (sessionDrag.tsx).

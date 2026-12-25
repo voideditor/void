@@ -3069,8 +3069,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **An update, ready**: a notification over everything else at the sidebar's bottom, above Chat requests and Settings, 8 over
   them (the user's call, Dec 23: "make the download button more of a nofitication tab that goes above all the other things on
   the bottom left"), an error popup's card (1px `--border`, `--input`, `--shadow-md`, `--radius-md`): "Download latest
-  updates" (`--text-md`, 500) over "Update to 0.2.75" (`--muted`, `--text-sm`), where the rows' icons start, and a small round
-  button at its right (centered on the project rows' +), in `--text` with the page's color for its icon; all of it puts the
+  updates" (`--text-md`, 500) over "Update to 0.2.75" (`--muted`, `--text-sm`), and a small round
+  button at its right, in `--text` with the page's color for its icon, 13 in from its sides, the room its words look to have over
+  and under them (the user's call, Dec 25: "add proper px ... make it match its py"); all of it puts the
   update in, a film of `--hover` over it pointed at (Dec 22: "the download button outght to be above everything else that
   appears on bottom left like chat requests etc also it sohuld be a box/row not a button Download latest updates and download
   button on right").

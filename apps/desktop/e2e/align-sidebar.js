@@ -1,7 +1,7 @@
 // Alignment to the pixel, in light and dark. In the sidebar's rows (Plugins, the projects, the No project row, New
 // project, Settings) icons sit on the middle of their name's lowercase letters, every name at one edge and every icon (a
-// project's dot's place, kept empty) at another, and the buttons at a row's end are one size; the update row, first at the
-// sidebar's bottom, a row's height, has its round button on the projects' + column, at their right. On the Kanban's task rows, a table's,
+// project's dot's place, kept empty) at another, and the buttons at a row's end are one size; the update card, first at the
+// sidebar's bottom, has as much room left of its words as right of its round button. On the Kanban's task rows, a table's,
 // where each is (a cloud or a laptop), next steps, who made it and its buttons sit on their name's lowercase letters too,
 // its smaller words (why it waits, PR numbers, when) and line counts on its baseline, every row's columns at the same
 // edges; each list's heading's caret on its name's, as tall and wide as its rows, which are a level in from its name, their
@@ -281,7 +281,7 @@ function sidebarRows() {
     rows,
     head: text(document.querySelector(".sidebar-head-label")),
     heading: heading && { row: box(heading), plus: box(plus), plusIcon: box(plus?.querySelector("svg")) },
-    update: update && { box: box(update), svg: box(update.querySelector("svg")), row: box(updateRow), first: bottom.firstElementChild === updateRow, top },
+    update: update && { box: box(update), svg: box(update.querySelector("svg")), words: box(updateRow.querySelector(".label")), row: box(updateRow), first: bottom.firstElementChild === updateRow, top },
   };
 }
 
@@ -580,16 +580,16 @@ function checkSidebar(theme, { rows, head, heading, update }) {
     columns,
   );
   // The update card, first at the sidebar's bottom (a notification over its rows: the user's call, Dec 23), 8 over the row under
-  // it; its round button in the same column as the projects' +.
+  // it; 13 at its sides, about what its words have over and under them (Dec 25: "make it match its py").
   const first = rows.find((r) => r.where === "bottom");
-  const plus = projects.flatMap((r) => r.buttons.filter((b) => b.label === "New session"));
-  const off = update && plus.length > 0
+  const off = update
     ? [
         ...(update.first ? [] : ["the update card isn't the first at the sidebar's bottom"]),
         ...offPixels([["the update button", update.box], ["its icon", update.svg]]),
         ...offBy(
           [
-            ...plus.map((b) => ["its button's middle − a row's +, across", update.box.cx, b.box.cx]),
+            ["its words' left − its card's (13)", update.words.x - update.row.x, 13],
+            ["its card's right − its button's (13)", update.row.r - update.box.r, 13],
             ["its icon's middle − its button's, across", update.svg.cx, update.box.cx],
             ["its icon's middle − its button's", update.svg.cy, update.box.cy],
             ["its button's middle − its row's", update.box.cy, update.row.cy],
@@ -598,8 +598,8 @@ function checkSidebar(theme, { rows, head, heading, update }) {
           0.51,
         ),
       ]
-    : [update ? "no project's +" : "no update card"];
-  check(off.length === 0, at("the update card, first at the sidebar's bottom, 8 over the rows; its round button lines up with the projects' +"), off);
+    : ["no update card"];
+  check(off.length === 0, at("the update card, first at the sidebar's bottom, 8 over the rows; as far in from its left as its round button from its right"), off);
 }
 
 /**

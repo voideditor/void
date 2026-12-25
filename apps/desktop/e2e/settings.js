@@ -357,7 +357,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   const offered = await updateRow.evaluate((row) => {
     const label = row.querySelector(".label");
     const [box, name, button] = [row, label, row.querySelector(":scope > .update-button")].map((el) => el?.getBoundingClientRect());
-    return { first: row.parentElement.firstElementChild === row, words: label?.textContent, atRight: !!name && !!button && name.right <= button.left && box.right - button.right < 8 };
+    return { first: row.parentElement.firstElementChild === row, words: label?.textContent, atRight: !!name && !!button && name.right <= button.left && box.right - button.right < 16 };
   }, null, { timeout: 5000 }).catch(() => null);
   check(same(offered, { first: true, words: "Download latest updates", atRight: true }), "ready, the sidebar offers it: its first row at the bottom, Download latest updates, its round button at its right", offered);
   await shot("version");

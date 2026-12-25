@@ -865,9 +865,10 @@ svg {
  * A newer version of the app, ready (UpdateRow): a notification over the rest of the sidebar's bottom, 8 over its rows (the
  * user's call, Dec 23: "make the download button more of a nofitication tab that goes above all the other things on the bottom
  * left"), an error popup's card (its border, --input, --shadow-md, --radius-md); "Download latest updates" (--text-md, 500) over
- * the version it puts in (--muted, --text-sm), where the rows' icons start, and a small round button in the words' color at its
- * right, centered on the rows' ⋯ (24 wide, --end-in from their end). All of it puts the update in, a film of --hover over it as it's
- * pointed at.
+ * the version it puts in (--muted, --text-sm), and a small round button in the words' color at its right. As much room at its sides
+ * as its words look to have over and under them (13: their line's own, past the 8; the user's call, Dec 25: "add proper px ... make
+ * it match its py"; lined up with the rows under it till then, 11 and 6). All of it puts the update in, a film of --hover over it
+ * as it's pointed at.
  */
 .update-card {
   display: flex;
@@ -875,7 +876,7 @@ svg {
   align-items: center;
   gap: 8px;
   margin-bottom: 8px;
-  padding: 8px calc(var(--end-in) + 0.5px - 1px + var(--hairline)) 8px calc(11px - 1px);
+  padding: 8px 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--input);

@@ -165,7 +165,7 @@ async function exercise(page, world) {
   await gone(dialog);
   await row("Code quality").click({ button: "right" });
   await menu.getByText("Rename").click();
-  await page.keyboard.type("Simple code");
+  await list.locator(".row-input:focus").fill("Simple code");
   await page.keyboard.press("Enter");
   await until("both renamed", () => idOf("Simple code") && sessionOf(idOf("Simple code")).title === "Simple code");
   const removed = sessionOf(idOf("Simple code")).id;

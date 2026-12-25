@@ -127,9 +127,10 @@ const pressed = (open: () => void) => (e: KeyboardEvent) => {
 };
 
 /**
- * A row, as a board's is (36 tall, touching the next): nothing in its heading's caret's room, its state's icon where its
- * heading's name starts, then its kind's (named by its tooltip), then its words; how long it's been at it (or how long ago it
- * ended), and Stop while it goes; the one open beside the list (a bot's Runs' Transcript) picked out.
+ * A row, as a board's is (36 tall, touching the next): nothing in its heading's caret's room, its kind's icon where its
+ * heading's name starts (named by its tooltip), then its words; how long it's been at it (or how long ago it ended), Stop while
+ * it goes, and its state at its right end, 12 in, as a board row's; the one open beside the list (a bot's Runs' Transcript)
+ * picked out.
  */
 function Row({ entry, picked, onOpen }: { entry: Entry; picked: boolean; onOpen: () => void }) {
   const { stop, read } = entry;
@@ -138,7 +139,6 @@ function Row({ entry, picked, onOpen }: { entry: Entry; picked: boolean; onOpen:
   const open = () => (read ? void Promise.race([read().catch(() => {}), new Promise((wait) => setTimeout(wait, 150))]).finally(() => flushSync(onOpen)) : onOpen());
   return (
     <div className={clsx("list-item running-row", picked && "selected")} role="button" tabIndex={0} data-running={entry.key} onPointerEnter={reach} onFocus={reach} onClick={open} onKeyDown={pressed(open)}>
-      {entry.state}
       <Tip label={entry.kindName}>
         <span className="running-kind">{entry.kind}</span>
       </Tip>
@@ -165,6 +165,9 @@ function Row({ entry, picked, onOpen }: { entry: Entry; picked: boolean; onOpen:
           </button>
         </Tip>
       )}
+      {/* Its state rightmost, as every status is (the user's call, Dec 24: "status indicator dot everywhere should ALWAYS be on
+          rhs rightmost part"). */}
+      {entry.state}
     </div>
   );
 }
@@ -174,17 +177,18 @@ type Group = { id: string; label: string; entries: Entry[]; open: boolean };
 type PartProps = { group: Group; picked: string | undefined; onFold: (open: boolean) => void; onPick: (pick: Pick) => void };
 
 /**
- * A part of the list, as a board's group is (Kanban): its heading a row as tall as its rows, its caret where an icon would
- * be (no icon, the user's call, Dec 17), its name and how many (`.kanban-count`, no bubble), its caret over its rows' first
- * icons; clicked, it folds or opens, none in it too (pointed at and clicked as any: the user's call, Dec 17).
+ * A part of the list, as a board's group is (Kanban): its heading a row as tall as its rows, its name and how many
+ * (`.kanban-count`, no bubble), then its caret (no icon, the user's call, Dec 17; its caret after them, Dec 24: "for
+ * sessions/bots it right arrow should go on right not left"); clicked, it folds or opens, none in it too (pointed at and
+ * clicked as any: the user's call, Dec 17).
  */
 function Part({ group: { label, entries, open }, picked, onFold, onPick }: PartProps) {
   return (
     <section className="kanban-group running-part" data-part={label}>
       <button type="button" className="kanban-heading" aria-expanded={open} onClick={() => onFold(!open)}>
-        <Caret open={open} />
         <span className="label">{label}</span>
         <span className="kanban-count">{entries.length}</span>
+        <Caret open={open} />
       </button>
       {open && entries.length > 0 && (
         <div className="kanban-rows running-rows">

@@ -69,13 +69,13 @@ function runState(item: WorkItem): { shows: string; icon: ReactNode } {
   return { shows: "failed", icon: <CircleX size={14} className="run-state" data-ok="false" aria-hidden /> };
 }
 
-/** Under the crumb: its state and how long (Stop is on its row, in the Background tab's list). */
+/** Under the crumb: how long, then its state, rightmost as every status is (Stop is on its row, in the Background tab's list). */
 function WorkHead({ item }: { item: WorkItem }) {
   const going = item.endedAt === null;
   return (
     <>
-      <StateIcon item={item} />
       {going ? <Stopwatch since={item.startedAt} className="list-time" /> : <span className="list-time">{elapsed((item.endedAt ?? item.startedAt) - item.startedAt)}</span>}
+      <StateIcon item={item} />
     </>
   );
 }

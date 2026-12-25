@@ -188,10 +188,10 @@ test("siblings can address each other, not control each other or reach another t
   const store = data.store;
   const page = randomUUID(), api = randomUUID(), tests = randomUUID(), other = randomUUID();
   let createdAt = 0;
-  // Tabs linked to their session's own chat (taskId: shared/sessions.ts), another session's to its own.
+  // Agents under their session's own chat (parentId, their one link: shared/sessions.ts), another session's under its own.
   const elsewhere = randomUUID();
-  for (const [key, title, parentId, role, taskId] of [[page, "Page", id, "agent", id], [api, "API", id, "agent", id], [randomUUID(), "Tests", page, "background"], [tests, "Tests", api, "background"], [other, "Another", elsewhere, "agent", elsewhere]]) {
-    await store.saveThread({ id: key, title, parentId, role, ...(taskId && { taskId }), createdAt: ++createdAt, messages: [] });
+  for (const [key, title, parentId, role] of [[page, "Page", id], [api, "API", id], [randomUUID(), "Tests", page, "background"], [tests, "Tests", api, "background"], [other, "Another", elsewhere]]) {
+    await store.saveThread({ id: key, title, parentId, ...(role && { role }), createdAt: ++createdAt, messages: [] });
   }
   const a = await store.need(page);
   const family = await familyOf(store, a);

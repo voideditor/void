@@ -20,16 +20,14 @@ const sideChat = { icon: MessageSquare, label: "Side chat" };
 const backgroundAgent = { icon: Sparkles, label: "Background agent" };
 const newest = (a: Chat, b: Chat) => (b.archivedAt ?? 0) - (a.archivedAt ?? 0);
 
-/** The archived sessions, newest first. Tabs go under the chat that started them (or the one they moved under),
- * in tab order. A tab archived on its own still names its parent, and has its own Restore and Delete. */
+/** The archived sessions, newest first. Agents go under the chat they report to (the one that started them, or the one
+ * they moved under), in tab order. An agent archived on its own still names its parent, and has its own Restore and Delete. */
 function sessionRows(threads: ThreadInfo[], byId: (id: string) => ThreadInfo | undefined): Row[] {
   const children = new Map<string, ThreadInfo[]>();
   const roots: ThreadInfo[] = [];
   const parentOf = (t: ThreadInfo) => {
     const parent = t.parentId && byId(t.parentId);
-    if (parent && !isAside(parent)) return parent;
-    const session = t.taskId && byId(t.taskId);
-    return session && !isAside(session) ? session : undefined;
+    return parent && !isAside(parent) ? parent : undefined;
   };
   for (const t of threads) {
     if (!t.archivedAt || isAside(t)) continue;

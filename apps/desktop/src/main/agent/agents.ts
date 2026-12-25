@@ -1,7 +1,7 @@
 import { chatLink } from "../../shared/chatLinks";
 import { byTabOrder } from "../../shared/newChat";
 import { CUT, ENDED } from "../../shared/reports";
-import { lookup, sessionIdOf, tabsIn } from "../../shared/sessions";
+import { isAgent, lookup, sessionIdOf, subtreeOf } from "../../shared/sessions";
 import { savedLog } from "../../shared/messages";
 import type { StopBy } from "../../shared/cutOff";
 import type { Message, Thread, ThreadHead, ThreadInfo, WorkItem, WorkLog } from "../../shared/types";
@@ -64,16 +64,12 @@ function finalAnswer(last: Message | undefined, state: AgentState): string {
 }
 
 /**
- * A chat's children, in their tabs' order (oldest first; one merged in from a session of its own, as it joined: byTabOrder):
- * those it started or took in (`parentId`); a session's own chat's, its tabs' agents from before agents had parents too
- * (linked to it).
+ * A chat's children, in their tabs' order (oldest first; one moved in, as it joined: byTabOrder): those it started or took in
+ * (`parentId`), its agents and its background agents.
  */
 function childrenIn(threads: readonly ThreadInfo[]) {
-  const agents = threads.filter((t) => !t.archivedAt && (t.role === "agent" || t.role === "background")).sort(byTabOrder);
-  return (chat: ThreadHead) => {
-    const ofTask = (t: ThreadInfo) => !chat.role && t.role === "agent" && t.taskId === chat.id;
-    return agents.filter((t) => t.projectId === chat.projectId && (t.parentId ? t.parentId === chat.id : ofTask(t)));
-  };
+  const children = threads.filter((t) => !t.archivedAt && t.parentId !== undefined && (isAgent(t) || t.role === "background")).sort(byTabOrder);
+  return (chat: ThreadHead) => children.filter((t) => t.projectId === chat.projectId && t.parentId === chat.id);
 }
 
 export async function childrenOf(store: Store, chat: ThreadHead): Promise<ThreadInfo[]> {
@@ -90,7 +86,7 @@ type Member = { chat: ThreadHead; tab?: string | undefined; relation: string; pa
 export function namedAgent(members: Member[], name: string): Member {
   const exact = members.find((m) => m.chat.id === name) ?? members.find((m) => m.tab === name);
   if (exact) return exact;
-  const found = members.filter(({ chat }) => chat.title === name || (chat.role === "agent" && chat.worktreeLabel === name));
+  const found = members.filter(({ chat }) => chat.title === name || (isAgent(chat) && chat.worktreeLabel === name));
   if (found.length > 1) throw new Error(`More than one agent is called ${name}: use its id from list_agents.`);
   const [member] = found;
   if (!member) throw new Error("No available agent with that name or id here. Check list_agents.");
@@ -103,8 +99,8 @@ export async function findChild(store: Store, chat: ThreadHead, name: string): P
 }
 
 /**
- * The same addresses from every chat in the session: its own chat (Main), its tabs by their links (shared/sessions.ts), and
- * under each, its background agents. A side chat's family is its own: it and its background agents.
+ * The same addresses from every chat in the session: its own chat (Main), the agents under it at any depth (shared/sessions.ts),
+ * and under each, its background agents. A side chat's family is its own: it and its background agents.
  */
 export async function familyOf(store: Store, me: ThreadHead): Promise<Member[]> {
   const threads = await store.threads();
@@ -117,11 +113,11 @@ export async function familyOf(store: Store, me: ThreadHead): Promise<Member[]> 
   for (const { chat: parent } of family) {
     if (parent.role === "background") continue;
     const helpers = open.filter((t) => t.role === "background" && t.parentId === parent.id);
-    for (const chat of parent === root && root.role !== "side" ? [...tabsIn(open, root.id), ...helpers].sort(byTabOrder) : helpers) {
+    for (const chat of parent === root && root.role !== "side" ? [...subtreeOf(open, root.id), ...helpers] : helpers) {
       if (seen.has(chat.id)) continue;
       seen.add(chat.id);
-      // Who its turns are owed to, messaged: who started it (an agent from before agents had parents, its session's own chat).
-      family.push({ chat, relation: relationOf(chat, me, byId), parentId: chat.parentId ?? (chat.role === "agent" ? root.id : undefined) });
+      // Who its turns are owed to, messaged: who started it.
+      family.push({ chat, relation: relationOf(chat, me, byId), parentId: chat.parentId });
     }
   }
   return family;
@@ -141,7 +137,7 @@ function relationOf(chat: ThreadHead, me: ThreadHead, byId: (id: string) => Thre
  */
 async function ownBranch(store: Store, chat: ThreadHead, parent: ThreadHead | null) {
   const worktree = chat.worktreePath;
-  const base = chat.role === "agent" ? ((await store.layout()).branches[worktree ?? ""] ?? parent?.worktreePath) : parent?.worktreePath;
+  const base = isAgent(chat) ? ((await store.layout()).branches[worktree ?? ""] ?? parent?.worktreePath) : parent?.worktreePath;
   if (!worktree || !base || worktree === base || (chat.role === "background" && !isBackgroundWorktree(worktree))) return {};
   const branch = chat.worktreeLabel;
   const [ahead, status] = await Promise.all([git(base, "rev-list", "--count", `HEAD..${branch}`).catch(() => "0"), git(worktree, "status", "--porcelain").catch(() => "")]);

@@ -780,6 +780,12 @@
   background: none;
 }
 
+/* A box with an icon alone (Disconnect folder, beside its folder's picker): as tall as wide, its icon in its middle. */
+.settings-page .button.icon-box {
+  width: var(--control-sm);
+  padding: 0;
+}
+
 /* Beside a box, at its left: 4 from it, its icon 9 (the user's call, Dec 20: "reset link should have less space to the link"). */
 .settings-page .setting > .setting-action:not(:last-child) {
   margin-right: -8px;

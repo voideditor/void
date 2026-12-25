@@ -101,8 +101,8 @@ export interface Api {
    * run), in Recurring; one that repeats already, its schedule changed.
    */
   repeatTask: (threadId: string, schedule: Schedule) => Promise<AppState>;
-  /** A new tab of the session `session` (any chat of its): a plain chat linked to it; `id`, the page's for it, which shows it at once. */
-  createAgent: (session: string, id?: string) => Promise<{ state: AppState; threadId: string }>;
+  /** A new agent under `under` (its tab bar's +): a plain chat reporting to it; `id`, the page's for it, which shows it at once. */
+  createAgent: (under: string, id?: string) => Promise<{ state: AppState; threadId: string }>;
   /** A side chat beside the chat `beside` (docs/design.md, A side chat): a plain chat in its worktree; `id`, the page's, which shows it at once. */
   createSideChat: (beside: string, id?: string) => Promise<{ state: AppState; threadId: string }>;
   refreshTeams: () => Promise<void>;
@@ -169,19 +169,16 @@ export interface Api {
   sendMessage: (threadId: string, text: string, files?: FileUIPart[], options?: SendOptions) => Promise<AppState>;
   renameThread: (threadId: string, title: string) => Promise<AppState>;
   archiveThread: (threadId: string, archived: boolean) => Promise<AppState>;
-  /** A session with subsessions archived (its tab's ×), `next`, one of them, in its place: the session's own chat, over the others. */
+  /** A chat with agents under it archived (its tab's ×, its row's Archive), `next`, one of them, in its place, over the others. */
   archiveLeader: (threadId: string, next: string) => Promise<AppState>;
   /**
-   * A session dragged onto another (docs/design.md, Moving sessions): what it'd do, its dialog's (`planJoin`); then done,
-   * `from`'s chats `into`'s tabs, as Move on propose_session_move's card makes them, each told by a line.
+   * A chat dragged (docs/design.md, Moving sessions): under another (`into`), or out, a session of its own (null), the agents
+   * under it with it; what it'd do, its dialog's (`planMove`), then done, as Move on propose_session_move's card does it, each told by a line.
    */
-  planJoin: (from: string, into: string) => Promise<MovePlan>;
-  joinSession: (from: string, into: string) => Promise<AppState>;
-  /** A tab dragged out of its session: a session of its own (`into` null), or another session's tab; asked first (`planMove`). */
   planMove: (chat: string, into: string | null) => Promise<MovePlan>;
-  moveTab: (chat: string, into: string | null) => Promise<AppState>;
-  /** A session's tabs, but its own (always first), dragged into this order along its tab bar. */
-  orderTabs: (session: string, tabs: string[]) => Promise<AppState>;
+  moveChat: (chat: string, into: string | null) => Promise<AppState>;
+  /** The agents under a chat (`over`), but its own tab (always first), dragged into this order along its tab bar. */
+  orderTabs: (over: string, tabs: string[]) => Promise<AppState>;
   /**
    * ⌘K's search, of `chats` (the window's: those on the team shown's boards): those with every word in what the user typed or
    * the AI said, each by its message that has them.

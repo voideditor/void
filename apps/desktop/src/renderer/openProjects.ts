@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
-import { isSideChat, NO_PROJECT, ownsSession, type AppState, type Project } from "../shared/types";
+import { isSessionRoot } from "../shared/sessions";
+import { NO_PROJECT, ownsSession, type AppState, type Project } from "../shared/types";
 import type { Row } from "./TaskRow";
 
 /** My sessions, including those on my other computers. Check the task's own chat, not its agents. */
@@ -12,10 +13,10 @@ export function sidebarProjects(state: AppState): Project[] {
   const project = state.projects.find((p) => p.id === NO_PROJECT);
   if (!project) return state.projects;
   if (state.remoteTasks.some((task) => task.projectId === project.id && task.own)) return state.projects;
-  // A session's own chat (a tab's is its session's), its folder not archived: one archived by its path is absent from
+  // A session's own chat (an agent's is its session's), its folder not archived: one archived by its path is absent from
   // worktrees even when its chats don't have an archivedAt.
   const active = state.threads.some((t) => {
-    if (t.projectId !== project.id || t.archivedAt || t.taskId || isSideChat(t) || !ownsSession(t, state.accountId)) return false;
+    if (t.projectId !== project.id || t.archivedAt || !isSessionRoot(t) || !ownsSession(t, state.accountId)) return false;
     return !project.path || !project.git || t.worktreePath === null || project.worktrees.some((w) => w.path === t.worktreePath);
   });
   return active ? state.projects : state.projects.filter((p) => p.id !== NO_PROJECT);

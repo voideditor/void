@@ -90,11 +90,7 @@
   cursor: pointer;
 }
 
-.main-tab:has(+ .main-tab-end > .main-tab-lines) {
-  padding-right: 8px;
-}
-
-/* When present, counts set the width. The × shares their grid cell. */
+/* Its × over its end, the tab's width as it was (no room kept for it: the user's call, Dec 23). */
 .main-tab-end {
   position: relative;
   display: grid;
@@ -111,12 +107,10 @@
   justify-self: end;
 }
 
-.main-tab-end > .main-tab-lines {
-  --tab-clear: 18px;
-  /* With the end's 4px margin, match the 10px before the tab name. */
-  padding-right: 6px;
+/* Its lines 8 after its words, then its state (.tab-mark), at its end. */
+.main-tab > .main-tab-lines {
+  margin-left: 8px;
   gap: 4px;
-  pointer-events: none;
   font-size: var(--text-xs);
   white-space: nowrap;
 }
@@ -127,16 +121,20 @@
   right: 0;
 }
 
+/* Its × shown (pointed at, or its × come to from the keys), over its state, which makes way for it as a row's does for its ⋯. */
+.main-tab-item:is(:hover, :has(.main-tab-close:focus-visible)):has(> .main-tab-end) > .main-tab > .tab-mark {
+  visibility: hidden;
+}
+
 .side-tab-close,
 .file-tab-close {
   position: absolute;
   right: 4px;
 }
 
-/* The × starts 22px from the edge. Labels end 10px in, counts 4px in, and the file trigger
+/* The × starts 22px from the edge. Labels end 10px in (a chat tab's state ends it, under the ×), and the file trigger
    includes its padding and unsaved dot. Clear only the overlap, with a 12px fade before it. */
-.main-tab:has(+ .main-tab-end > .main-tab-close:only-child) > .label,
-.main-tab-lines:has(+ .main-tab-close),
+.main-tab:not(:has(> .tab-mark)):has(+ .main-tab-end > .main-tab-close:only-child) > :last-child,
 .side-tab-main:has(+ .side-tab-close) > .label,
 .file-tab-main {
   --tab-fade-end: calc(var(--tab-clear, 12px) + 12px);
@@ -553,23 +551,23 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
 }
 
 /*
- * A chat tab's state (MainTabs: an agent asking you, its dot; interrupted, the triangle), before its words: its room its
- * icon and the 6 after it, there at once as one comes and gone as it goes, as the icon is (IconIn; docs/design.md, State icon).
+ * A chat tab's state (MainTabs: its dot; interrupted, the triangle), at its end, after its words and lines: the ×'s room, kept
+ * with or without one (the user's call, Dec 24: "tab dot/x button should be same size, so we have placeholder for status
+ * dot/xbutton, but never replace what should be "blank" with "darkish dot""), its icon in its middle as the × is in its own,
+ * which takes its place as the tab's pointed at; 2 after its words, 4 from the tab's end (the ×'s: .main-tab-end). So a tab
+ * never changes width as its state comes and goes, and its words are never under its ×.
  */
 .tab-mark {
   display: grid;
   flex: none;
-  place-items: center start;
-  width: 0;
-  overflow: hidden;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-left: 2px;
 }
 
-.tab-mark:has(> :is(.activity-dot, .status-none)) {
-  width: calc(var(--dot) + 6px);
-}
-
-.tab-mark:has(> .interrupted-icon) {
-  width: calc(14px + 6px);
+.main-tab:has(> .tab-mark) {
+  padding-right: 4px;
 }
 
 .reviewer-icon[data-verdict="passed"] {
@@ -598,11 +596,11 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
 
 /*
  * The column's Background tab (docs/design.md, Running), as a board is (Kanban): Running now, then Past, each a group, its
- * heading a row (.kanban-heading: caret, name, count) and its rows under it, every row 36 tall, touching (the user's
+ * heading a row (.kanban-heading: name, count, caret) and its rows under it, every row 36 tall, touching (the user's
  * call, Dec 17: no cards, no gaps, no bubble on a count). A row a level in from its heading, as a board's is (the user's
- * call, Dec 17: "these runs should be tabbed out"): its state's icon where its heading's name starts (past the arrow's
- * room, 14, and its gap, 8), then its kind's, then its words; a command's preview in --font-mono, how long or how long ago,
- * and Stop while it goes.
+ * call, Dec 17: "these runs should be tabbed out"): its kind's icon where its heading's name starts (past the room before
+ * it, 14 and 8), then its words; a command's preview in --font-mono, how long or how long ago, Stop while it goes, then its
+ * state at its end.
  * One clicked: its page, under a bar of its own (Background › its name).
  */
 .running-page > .messages-inner {
@@ -614,7 +612,8 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   margin: 0 0 8px var(--inset-row);
 }
 
-/* The arrow over it, as over a board's row (the user's call, Dec 17); its Stop, a button in it, the hand, as a board row's buttons have it. */
+/* The arrow over it, as over a board's row (the user's call, Dec 17); its Stop, a button in it, the hand, as a board row's buttons
+   have it. Its kind's icon where its heading's name starts (its state's at its end). */
 .list-item.running-row {
   height: 36px;
   padding-left: calc(var(--inset-row) + 14px + 8px);
@@ -685,9 +684,14 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   text-align: right;
 }
 
-/* Its Stop: at its right, as far in as from its top and bottom (36: 5, its line's 1 and 4). */
+/* Its Stop, then its state at its right end, --inset-row in, as a board row's status is (every status dot rightmost: the
+   user's call, Dec 24). */
 .running-row > .running-stop {
   margin-right: -4px;
+}
+
+.running-row > .state-icon:last-child {
+  margin-left: 4px;
 }
 
 /* Picked out (its page open beside the list), as a board's row is: behind it (::before, ui.css), not on it. */
@@ -829,6 +833,12 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
  * filling the tab, --text-lg on --leading-lg as a page's words are; at the tab's very bottom one line of what it is
  * (.bot-instructions-foot).
  */
+/* Learnings (BotPage), nothing in it yet: the tab's room, blank. */
+.bot-learnings {
+  flex: 1;
+  min-height: 0;
+}
+
 .bot-instructions {
   display: flex;
   flex: 1;

@@ -1,7 +1,7 @@
 import type { UIMessage } from "ai";
 import { existsSync } from "node:fs";
 import { taskStatus } from "../shared/kanban";
-import { lookup, sessionIdOf, tabsIn } from "../shared/sessions";
+import { agentsIndex, lookup, sessionIdOf, subtreeOf } from "../shared/sessions";
 import { isAside, isHiddenChat, type Team, type Thread, type ThreadHead, type ThreadInfo, type WorktreeStatus } from "../shared/types";
 import { ok, type Cloud } from "./account";
 import { installId } from "./analytics";
@@ -119,9 +119,10 @@ export async function sharedTasks(threads: ThreadInfo[]) {
     // Nor an archived task's: archived tasks stay off the team (docs/design.md, Team limits), so it's taken down as it's
     // archived, and sent again as it's restored (the user's call, Dec 21, on one stuck on another copy's board).
     const open = threads.filter((t) => t.projectId === project.id && !t.archivedAt && !inArchivedWorktree(t, layout) && !isAside(t) && !isHiddenChat(t));
-    // A session's own chat, and its tabs, by their links, wherever each works.
+    // A session's own chat, and the agents under it at any depth, by their links, wherever each works.
     const roots = open.filter((t) => t.visibility === "shared" && sessionIdOf(t, byId) === t.id);
-    return roots.map((root) => ({ root, project, repo, layout, agents: tabsIn(open, root.id) }));
+    const under = agentsIndex(open);
+    return roots.map((root) => ({ root, project, repo, layout, agents: subtreeOf(open, root.id, under) }));
   });
 }
 

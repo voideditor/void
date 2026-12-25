@@ -423,6 +423,8 @@ const threads = () =>
   await projectSettings("Launch");
   const launch = () => readJson("projects.json").find((p) => p.id === saved.id);
   await settingsAction(page, projectFolderRow, "Disconnect folder");
+  // Asked first, as Delete is (the user's call, Dec 24).
+  await page.locator(".alert").getByRole("button", { name: "Disconnect", exact: true }).click();
   await add.waitFor();
   const mergeInto = projectPage.getByText("Merge into", { exact: true });
   check(!(await mergeInto.count()), "disconnecting the checkout doesn't add a merge target row");
@@ -461,6 +463,8 @@ const threads = () =>
   await cdp.detach();
   check(launch().path === OTHER && !(await mergeInto.count()), "dropping a repository saves the folder without adding a merge target row");
   await settingsAction(page, projectFolderRow, "Disconnect folder");
+  // Asked first, as Delete is (the user's call, Dec 24).
+  await page.locator(".alert").getByRole("button", { name: "Disconnect", exact: true }).click();
   await add.waitFor();
   await closeProjectPage();
   check(!("path" in launch()), "× took its folder away");
@@ -483,6 +487,8 @@ const threads = () =>
   // ---- deleting a project without a folder asks first too
   await projectSettings("Launch");
   await settingsAction(page, projectFolderRow, "Disconnect folder");
+  // Asked first, as Delete is (the user's call, Dec 24).
+  await page.locator(".alert").getByRole("button", { name: "Disconnect", exact: true }).click();
   await add.waitFor();
   await projectPage.locator(".page-back").click();
   await projectPage.waitFor({ state: "detached" });

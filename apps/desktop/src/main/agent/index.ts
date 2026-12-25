@@ -99,7 +99,7 @@ function allTools(ctx: ToolContext, store: Store): ToolSet {
     ...(ctx.review && reviewerTools(ctx.review)),
   };
   if (ctx.background) return { ...tools, ...family };
-  // Proposing sessions is the user's chats' alone (a new one, Main's): not a review's, nor a hidden chat asking in its task's.
+  // Proposing sessions is the user's chats' alone: not a review's, nor a hidden chat asking in its task's.
   const sessions = !ctx.review && !ctx.requestTarget.reviewer && sessionTools(ctx, store);
   return { ...tools, ...userTools(ctx), ...sessions, ...(ctx.lead && leadTools(ctx, store, ctx.lead)), ...backgroundTools(ctx, store), ...parentTools(ctx, store), ...family };
 }

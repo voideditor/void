@@ -1,4 +1,4 @@
-import { lookup, sessionIdOf } from "../shared/sessions";
+import { isAgent, lookup, sessionIdOf } from "../shared/sessions";
 import { isAside, type Thread, type ThreadHead, type ThreadInfo, type Worktree } from "../shared/types";
 import { store } from "./data";
 import { createWorktree, git, hasCommit, renameBranch, slowGit, worktreesOf } from "./git";
@@ -75,7 +75,7 @@ export async function seenByTab(): Promise<void> {
   };
   for (const agent of threads) {
     const finished = agent.finishedAt ?? 0;
-    if (agent.role !== "agent" || finished <= (agent.seenAt ?? 0)) continue;
+    if (!isAgent(agent) || finished <= (agent.seenAt ?? 0)) continue;
     const upTo = Math.max(0, ...sessionOf(agent).map((t) => t.seenAt ?? 0));
     if (finished <= upTo) await store.update(agent.id, (t) => void (t.seenAt = upTo)).catch(() => {});
   }

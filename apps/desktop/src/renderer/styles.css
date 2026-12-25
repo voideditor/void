@@ -294,7 +294,7 @@ svg {
  */
 .sidebar-head,
 .row,
-.list-item:is(.task-row, .whose-row, .running-row, .kanban-more),
+.list-item:is(.task-row, .person-row, .running-row, .kanban-more),
 .kanban-heading {
   position: relative;
   isolation: isolate;
@@ -302,7 +302,7 @@ svg {
 
 .sidebar-head::before,
 .row::before,
-.list-item:is(.task-row, .whose-row, .running-row, .kanban-more)::before,
+.list-item:is(.task-row, .person-row, .running-row, .kanban-more)::before,
 .kanban-heading::before {
   content: "";
   position: absolute;
@@ -311,7 +311,7 @@ svg {
   border-radius: 7px;
 }
 
-.list-item:is(.task-row, .whose-row, .running-row, .kanban-more)::before,
+.list-item:is(.task-row, .person-row, .running-row, .kanban-more)::before,
 .kanban-heading::before {
   border-radius: var(--radius-md);
 }
@@ -499,9 +499,8 @@ svg {
 }
 
 /*
- * In the sidebar, a row's icon (New's +, Settings' gear; a session's room for its group's tag) 3 in, its name 6 past its box (the
- * user's call, Dec 17: "too much space between + and New"; it was a project's letter's 20 wide room, then 9): New's and
- * Settings' names at one edge.
+ * In the sidebar, a row's icon (New's +, Settings' gear; a session's dot) 3 in, its name 6 past its box (the user's call, Dec 17:
+ * "too much space between + and New"; it was a project's letter's 20 wide room, then 9): New's and Settings' names at one edge.
  */
 .sidebar .row-main > svg,
 :is(.row-main, .row-edit) > .row-mark {
@@ -572,7 +571,7 @@ svg {
 .internal-prompt-trigger > .internal-prompt-name,
 .skill-trigger > .skill-name,
 .block-head > .label,
-.task-title > :is(.task-place, .line-counts, .whose-about),
+.task-title > :is(.task-place, .line-counts, .task-about),
 .project-tasks .row > .line-counts,
 .task-time,
 .modal-title,
@@ -642,9 +641,9 @@ svg {
 .row:hover .row-buttons,
 .row[data-state="open"] .row-buttons,
 .row:has(.row-button[aria-expanded="true"]) .row-buttons,
-:is(.task-row, .whose-row):hover .row-buttons,
-:is(.task-row, .whose-row)[data-state="open"] .row-buttons,
-:is(.task-row, .whose-row):has(.row-button[aria-expanded="true"]) .row-buttons {
+.task-row:hover .row-buttons,
+.task-row[data-state="open"] .row-buttons,
+.task-row:has(.row-button[aria-expanded="true"]) .row-buttons {
   visibility: visible;
 }
 
@@ -719,7 +718,7 @@ svg {
   margin-right: 0;
 }
 
-.row:is(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])) .row-end:has(.row-buttons) > .row-mark:not(:has(> .spin)) {
+.row:is(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])) .row-end:has(.row-buttons) > .row-group {
   visibility: hidden;
 }
 
@@ -1229,18 +1228,11 @@ svg {
 }
 
 /*
- * Pointed at (or a menu of its open), a row's ⋯ at its rightmost, over its status, which hides under it: exactly while the ⋯
- * shows (.row-buttons), so a button of its focused once its menu's shut (its history's) never leaves the status hidden with
- * nothing over it. Its time stays shown.
+ * Pointed at (or a menu of its open), a row's ⋯ over its time, which hides under it: exactly while the ⋯ shows (.row-buttons), so
+ * a button of its focused once its menu's shut (its history's) never leaves the time hidden with nothing over it. :where() lets
+ * the board's [data-dragging] rule keep the time visible.
  */
-:is(.task-row, .whose-row):where(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])):has(> .task-more) > .task-state:not(:has(> .spin)) {
-  visibility: hidden;
-}
-
-/* Its session still opening (RowState's spinner), on the board or in the sidebar: the pointer's on the row it was just clicked on,
-   so the spinner keeps the place, and the ⋯ has it once the session's open. */
-.row-end:has(> .row-mark > .spin) > .row-buttons,
-.task-row:has(> .task-state > .spin) > .row-buttons {
+.task-row:where(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])) > .task-time {
   visibility: hidden;
 }
 
@@ -1248,7 +1240,7 @@ svg {
    click on one of them reads apart from a click on the row, which opens the task. A bot's row's (its priority, its ⋯) alike,
    and a heading's + over them (New session, New review bot), as the sidebar's project rows' + (the user's call, Dec 23: "why
    ... is the new session thing not cursor pointer then the other thing is"). */
-:is(.task-row, .whose-row) .row-button,
+:is(.task-row, .person-row) .row-button,
 .kanban-group > .heading-add {
   cursor: pointer;
 }

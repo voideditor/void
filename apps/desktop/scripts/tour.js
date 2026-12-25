@@ -210,7 +210,7 @@ const shooter = (app, page) => async (name) => {
 };
 
 /**
- * A team's board and what's opened from it, on the demo's sample data (demo.js): the board (board-people), a person and a bot
+ * A team's board and what's opened from it, on the demo's sample data (demo.js): the board (board-people), a person
  * opened out on it (board-open); every project's (board-all); a person's page (person); a bot's page (bot), its schedule's menu (bot-schedule, then monthly), one that's
  * started agents (bot-agents), and its session, on the tab of the one waiting on you (bot-session); a new bot's onboarding, a page each (new-bot-1 to
  * new-bot-4), the page of one started with Write my own, its triggers to add (new-bot).
@@ -225,16 +225,16 @@ async function boardScreens() {
   await rest();
   await sleep(500);
   await shot("board-people");
-  for (const name of ["Andrew", "Bug triage"]) await page.locator(`.kanban .whose-row[data-title="${name}"]`).click();
+  await page.locator('.kanban .person-row[data-title="Andrew"]').click();
   await rest();
   await sleep(300);
   await shot("board-open");
-  await page.locator('.kanban .whose-row[data-title="Ana Lopez"] .whose-open').click();
+  await page.locator('.kanban .person-row[data-title="Ana Lopez"] .person-open').click();
   await page.locator(".person-page .task-row").first().waitFor();
   await rest();
   await shot("person");
   await board("shop");
-  await page.locator('.kanban .whose-row[data-title="Morning summary"] .whose-open').click();
+  await page.locator('.kanban .task-row[data-title="Morning summary"]').click();
   await page.locator(".bot-page:visible .task-row").first().waitFor();
   await rest();
   await sleep(500);
@@ -250,7 +250,7 @@ async function boardScreens() {
   await shot("bot-schedule-monthly");
   await page.keyboard.press("Escape");
   await board("shop");
-  await page.locator('.kanban .whose-row[data-title="Bug triage"] .whose-open').click();
+  await page.locator('.kanban .task-row[data-title="Bug triage"]').click();
   await page.locator('.bot-page:visible .task-row[data-title="Bug triage"] [data-activity="asking"]').waitFor();
   await rest();
   await sleep(500);
@@ -432,7 +432,7 @@ async function teamScreens() {
   /** Your page in shop, from your row on its Kanban: your tasks, a row each. */
   const openMine = async () => {
     await openShop();
-    await page.locator('.kanban .whose-row[data-key="me"] .whose-open').click();
+    await page.locator('.kanban .person-row[data-key="me"] .person-open').click();
     await page.locator(".person-page .task-row").first().waitFor();
   };
   // A task, from your page: its row clicked, or right-clicked.
@@ -444,7 +444,7 @@ async function teamScreens() {
   await sleep(800);
   // The project's home, its Kanban: who's on it, and the input box to start a task.
   await shot("kanban");
-  // Your page: a task's row pointed at, its ⋯ at its right end, its group's blank tag before its title (it's in none); then two
+  // Your page: a task's row pointed at, its ⋯ over its time, its group's blank tag toward its right end (it's in none); then two
   // picked (⌘-clicked), to act on together.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("rows-"))) {
     await openMine();
@@ -476,7 +476,7 @@ async function teamScreens() {
     await page.keyboard.press("Escape");
     await page.mouse.move(0, 400);
     await openShop();
-    await page.locator(".kanban .whose-row").first().waitFor();
+    await page.locator(".kanban .person-row").first().waitFor();
   }
   // The empty board right-clicked: its menu, New's choices beside it.
   if (!ONLY.length || ONLY.includes("kanban-new")) {
@@ -604,7 +604,7 @@ async function teamScreens() {
       if ((await arrow.getAttribute("aria-expanded")) !== "true") await arrow.click();
       await page.locator('.project-tasks .row.selected [data-activity="running"]').waitFor();
       await openShop();
-      await page.locator('.kanban .whose-row[data-key="me"] .whose-open').click();
+      await page.locator('.kanban .person-row[data-key="me"] .person-open').click();
       await page.locator('.person-page .task-row [data-activity="running"]').first().waitFor();
       await page.mouse.move(0, 0);
       await shot("running-board");
@@ -684,7 +684,7 @@ async function teamScreens() {
   // Its project's board: its filter and ⋯ at its title bar's right, no bar under it.
   if (!ONLY.length || ONLY.includes("board-page")) {
     await page.locator(".page-title .crumb").first().click();
-    await page.locator(".kanban .whose-row").first().waitFor();
+    await page.locator(".kanban .person-row").first().waitFor();
     await page.mouse.move(700, 400);
     await sleep(600);
     await shot("board-page");
@@ -847,7 +847,7 @@ async function teamScreens() {
     await new Promise((resolve) => internet.close(resolve));
     await failing("chat-interrupted-offline", '/tool bash {"command":"git status --short"}\n/fail once', "connection lost");
     await openShop();
-    const mine = page.locator('.kanban .whose-row[data-key="me"]');
+    const mine = page.locator('.kanban .person-row[data-key="me"]');
     if ((await mine.getAttribute("aria-expanded")) !== "true") await mine.click();
     await page.locator('.kanban .task-row[data-title="Add the checkout flow"] .interrupted-icon').waitFor();
     await page.mouse.move(0, 0);
@@ -966,7 +966,7 @@ async function teamScreens() {
 
   // No project's Kanban: the chats in none, each a task of yours.
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("No project")') }).click();
-  await page.locator('.kanban .whose-row[data-key="me"]').waitFor();
+  await page.locator('.kanban .person-row[data-key="me"]').waitFor();
   await sleep(300);
   await shot("no-project");
   const shotFind = async (place, name, query) => {
@@ -999,7 +999,7 @@ async function teamScreens() {
   // A Git project's General settings include a local merge branch picker.
   if (!ONLY.length || ONLY.includes("project-settings-git") || ONLY.includes("project-settings-find")) {
     await openShop();
-    await page.locator(".kanban .whose-row").first().waitFor();
+    await page.locator(".kanban .person-row").first().waitFor();
     await openProjectSettings();
     await projectSettings.locator('[data-section="general"] .project-folder-row').waitFor();
     await shot("project-settings-git");
@@ -1007,7 +1007,7 @@ async function teamScreens() {
     await projectSettings.locator(".page-back").click();
     await returnToBoard();
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("No project")') }).click();
-    await page.locator('.kanban .whose-row[data-key="me"]').waitFor();
+    await page.locator('.kanban .person-row[data-key="me"]').waitFor();
   }
 
   // New project's menu, then Existing GitHub Repo's repositories in its place: only when some are suggested, as with none it opens

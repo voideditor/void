@@ -16,8 +16,8 @@
 .pill:is(:hover, [data-state="open"]):not(:disabled),
 .bar:is(.page-title, .sub-bar) > .crumb:hover,
 .tab:hover,
-.list-item:not(.task-row, .whose-row, .running-row, .kanban-more):is(:hover, :has([aria-haspopup][aria-expanded="true"])):not(:disabled),
-.list-item:is(.task-row, .whose-row, .running-row, .kanban-more):is(:hover, :focus-visible, [data-hover-held], [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
+.list-item:not(.task-row, .person-row, .running-row, .kanban-more):is(:hover, :has([aria-haspopup][aria-expanded="true"])):not(:disabled),
+.list-item:is(.task-row, .person-row, .running-row, .kanban-more):is(:hover, :focus-visible, [data-hover-held], [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
 .menu-item[data-state="open"]:not([data-highlighted]),
 .menu-item[data-highlighted],
 .command [cmdk-item][data-selected="true"],
@@ -725,17 +725,17 @@
 }
 
 /*
- * The board's rows share a grid, a session's and those of whose they are (a person's, a bot's: BoardRows.tsx): its group's tag
- * (theirs, the arrow that opens them out), its title, then its history, who (Just me: "the justme move to the who or justme")
- * and time, each a button's width even when empty, and at its right end its status (the user's call, Dec 23: the tag "on the
- * left of its title", the dot "at the row's rightmost side"), 12 from it.
+ * The board's rows share a grid, a session's, a bot's and a person's (BoardRows.tsx): its status (a person's, the arrow that
+ * opens them out), its title, then its history, its group's tag, who (Just me: "the justme move to the who or justme") and time,
+ * each a button's width even when empty. The time ends 12 from the right. (The tag before the title and the status at the right
+ * end, Dec 23, was put back as it was: the user's call, Dec 24, "swtiched in place again".)
  */
-.list-item:is(.task-row, .whose-row) {
+.list-item:is(.task-row, .person-row) {
   --row-bg: 34px;
   display: grid;
   grid-template-columns:
-    [lead] calc(var(--title-in, 52px) - var(--inset-row) - 8px) [title] minmax(0, 1fr)
-    [history] var(--control-sm) [person] var(--control-sm) [time] var(--control-sm) [state] 14px;
+    [state] calc(var(--title-in, 52px) - var(--inset-row) - 8px) [title] minmax(0, 1fr)
+    [history] var(--control-sm) [group] var(--control-sm) [person] var(--control-sm) [time] var(--control-sm);
   gap: 8px;
   height: auto;
   min-height: 36px;
@@ -743,32 +743,23 @@
   border-radius: var(--radius-md);
 }
 
-.list-item:is(.task-row, .whose-row) > * {
+.list-item:is(.task-row, .person-row) > * {
   grid-row: 1;
 }
 
 /*
- * Its group's tag or status symbol, 14, the usual 8 from the title (the user's call, Dec 22: "too much space between
- * leftmost icon and name of session can u reduce?"; it was 13 from Dec 19, "the status hoverable thing is too close to the
- * text"); its button's track (24) centered on its 14 both ways, so the icon stays where it is, button or not.
+ * Its status (its dot; a person's arrow), 14, the usual 8 from the title (the user's call, Dec 22: "too much space between
+ * leftmost icon and name of session can u reduce?"; it was 13 from Dec 19, "the status hoverable thing is too close to the text").
  */
-.task-lead,
-.task-state {
+.task-state,
+.person-caret {
+  grid-column: state;
   display: grid;
   place-content: center;
   place-items: center;
+  justify-self: end;
   width: 14px;
   height: var(--control-sm);
-}
-
-.task-lead {
-  grid-column: lead;
-  justify-self: end;
-}
-
-/* Its status (its dot), 14, at its right end. */
-.task-state {
-  grid-column: state;
 }
 
 .task-state > * {
@@ -789,20 +780,24 @@
   grid-column: history;
 }
 
+.task-group {
+  grid-column: group;
+}
+
 .task-person {
   grid-column: person;
 }
 
-.task-time {
+.task-time,
+.task-more,
+.person-open {
   grid-column: time;
 }
 
-/* Its ⋯ at its rightmost, its middle dot on its status's place, which it hides as it shows (the user's call, Dec 23: "the ...
-   should go in rightmost column"). */
-.list-item:is(.task-row, .whose-row) > .task-more {
-  grid-column: state;
-  justify-self: center;
-  margin-inline: calc((14px - var(--control-sm)) / 2);
+/* Its ⋯ (a person's →) ends where the time's words end. */
+.list-item:is(.task-row, .person-row) > :is(.task-more, .person-open) {
+  justify-self: end;
+  margin-right: calc((14px - var(--control-sm)) / 2);
 }
 
 .task-title {
@@ -846,39 +841,28 @@
 }
 
 .task-history,
+.task-group,
 .task-person {
   display: grid;
   place-items: center;
 }
 
 /*
- * Someone's row on the board (BoardRows.tsx; docs/design.md, People and bots), a level in from its heading, its arrow where a
- * session's tag is, and their sessions further in under it (the user's call, Dec 24: "items need to acftually look indented").
- * After its name, how many sessions they have, or what triggers a bot, as a heading's count is. At its right end, where a
- * session's dot is, → to their page; before it, where a session's time is, a bot's dot, or its ⋯ while it's pointed at.
+ * A board's people and bots (BoardRows.tsx; docs/design.md, People and bots), a level in from their heading, a person's sessions
+ * further in under them (the user's call, Dec 24: "items need to acftually look indented").
  */
-.whose-row {
+.kanban .kanban-group {
   --title-in: calc(var(--inset-row) + 2 * (14px + 8px));
 }
 
-.whose-sessions {
+.person-sessions {
   --title-in: calc(var(--inset-row) + 2 * (14px + 8px) + 32px);
 }
 
-.list-item.whose-row > :is(.task-state, .task-more) {
-  grid-column: time;
-  justify-self: center;
-  margin: 0;
-}
-
-.whose-open {
-  grid-column: state;
-  justify-self: center;
-  margin-inline: calc((14px - var(--control-sm)) / 2);
-}
-
-.whose-about {
-  flex: 0 100 auto;
+/* After its name, how many sessions a person has, or what triggers a bot, as a heading's count is: it alone cut short till
+   there's none of it left, its share of what's to lose so far over the name's that the name keeps its every pixel. */
+.task-about {
+  flex: 0 99999 auto;
   min-width: 0;
   overflow: hidden;
   margin-left: -2px;
@@ -928,20 +912,8 @@ svg.group-icon {
   visibility: hidden;
 }
 
-:is(.task-row, .row):hover .group-button[data-empty] {
+.task-row:hover .group-button[data-empty] {
   visibility: visible;
-}
-
-/*
- * A sidebar session's, over the room its row keeps for an icon where its words start (.row-mark: 3 in, 14 across), its button's
- * middle on that room's.
- */
-.row-lead {
-  position: absolute;
-  top: 50%;
-  left: calc(var(--inset-row) + 3px + 7px - var(--control-sm) / 2);
-  z-index: 1;
-  translate: 0 -50%;
 }
 
 /*

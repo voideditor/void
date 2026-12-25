@@ -1,6 +1,6 @@
 import { useQueries } from "@tanstack/react-query";
 import { GitBranch, LoaderCircle, User } from "lucide-react";
-import { useContext, type MouseEvent, type ReactNode } from "react";
+import { useContext, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 import type { BoardGroup, TaskStatus } from "../shared/kanban";
 import type { Label } from "../shared/labels";
 import type { AppState, Project, PullRequestSummary, RemoteTask, ThreadInfo } from "../shared/types";
@@ -100,8 +100,8 @@ export function since(at: number, now = Date.now()): string {
   return "now";
 }
 
-interface TaskRowProps {
-  row: Row;
+/** What's done with a row: its menu, its name typed over, its click. */
+interface Handled {
   menu: MenuEntry[];
   renaming: boolean;
   /** Picked (⌘ or ⇧ clicked), to act on with the others picked. */
@@ -109,6 +109,11 @@ interface TaskRowProps {
   onRenamed: (title: string | null) => void;
   /** Clicked (`e`, maybe with ⌘ or ⇧), or Enter. */
   onOpen: (e?: MouseEvent) => void;
+}
+
+/** What a row says of a session. */
+export interface Told {
+  row: Row;
   /** Its pushes and pull requests, if any. */
   history: ReactNode;
   /** Its lines not committed (+N −M), its agents' branches' too. */
@@ -123,54 +128,84 @@ export function reachRow(row: Row): void {
   readAhead(row.chat.id);
 }
 
+export interface LineProps extends Handled, Omit<ComponentProps<"div">, "id" | "title"> {
+  /** What it's found by (moved.ts). */
+  id: string;
+  title: string;
+  /** After its title, faint: when a bot runs. */
+  about?: string;
+  /** On every project's board, its project's name. */
+  place: string | null;
+  /** The session it tells of: none, for a bot that hasn't started one. */
+  told?: Told | undefined;
+}
+
 /**
- * A session's group's tag, its title past it, then its uncommitted lines. Line counts end at the same edge with or without
- * history. Then its pull requests, Just me on a private one, when you last wrote to it, and at its right end its dot (the
- * user's call, Dec 23). The ⋯ covers the dot on hover. No Run (the user's call, Dec 18).
+ * A session's dot, its title past it, then its uncommitted lines. Line counts end at the same edge with or without history.
+ * Then its pull requests, its group's tag, Just me on a private one, and when you last wrote to it. The ⋯ covers the time on
+ * hover. No Run (the user's call, Dec 18). A bot's row is its session's, by its own name (BoardRows.tsx).
  */
-export function TaskRow({ row, menu, renaming, selected, onRenamed, onOpen, history, lines, relabel }: TaskRowProps) {
-  const read = () => reachRow(row);
+export function RowLine({ id, title, about, place, told, menu, renaming, selected, onRenamed, onOpen, ...rest }: LineProps) {
   const line = (
     <div
+      {...rest}
       className="list-item task-row"
       role="button"
-      aria-description={row.shared ? "Shared with team" : undefined}
       tabIndex={0}
-      data-title={row.title}
-      data-key={row.key}
-      // Its state, as a check reads it (its group's, or in progress its own): not said on it.
-      data-status={row.group === "in_progress" ? row.status : row.group}
-      data-remote={row.kind === "remote" ? "" : undefined}
+      data-title={title}
+      data-key={id}
       data-selected={selected || undefined}
       // Anywhere on it but its buttons opens it (React passes its menus' clicks up to it, though they're not in it).
       onClick={(e) => !renaming && e.target instanceof Element && e.currentTarget.contains(e.target) && !e.target.closest("button") && onOpen(e)}
-      onPointerEnter={read}
-      onFocus={read}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
         e.preventDefault();
         onOpen();
       }}
     >
-      {/* Its group, where a sidebar row's is (RowGroup). */}
-      <RowGroup label={row.label} relabel={relabel} className="task-lead" />
+      {/* Where its status goes, as a sidebar row's (RowState). */}
+      {told && <RowState row={told.row} className="task-state" />}
       <span className="task-title">
-        {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
-        {lines}
-        {/* On every project's board, its project's name, at its column's right end, so every row's line up there. */}
-        {row.place && <span className="task-place">{row.place}</span>}
+        {renaming ? <NameInput className="row-input" label="Name" value={title} onDone={onRenamed} /> : <NameIn id={id} className="label" text={title} />}
+        {about && !renaming && <span className="task-about">{about}</span>}
+        {told?.lines}
+        {/* At its column's right end, so every row's line up there. */}
+        {place && <span className="task-place">{place}</span>}
       </span>
-      <span className="task-history">{history}</span>
-      <span className="task-person">{row.shared === false && <JustMe />}</span>
-      <RowTime at={row.at} />
+      {told && (
+        <>
+          <span className="task-history">{told.history}</span>
+          <RowGroup label={told.row.label} relabel={told.relabel} className="task-group" />
+          <span className="task-person">{told.row.shared === false && <JustMe />}</span>
+          <RowTime at={told.row.at} />
+        </>
+      )}
       <span className="row-buttons task-more">
         <MoreMenu entries={menu} align="end" />
       </span>
-      {/* Where its status goes, as a sidebar row's (RowState). */}
-      <RowState row={row} className="task-state" />
     </div>
   );
   return <RightClickMenu entries={menu}>{line}</RightClickMenu>;
+}
+
+/** A session's row, wherever it's listed (docs/design.md, Task row). */
+export function TaskRow({ row, history, lines, relabel, ...handled }: Handled & Told) {
+  const read = () => reachRow(row);
+  return (
+    <RowLine
+      {...handled}
+      id={row.key}
+      title={row.title}
+      place={row.place}
+      told={{ row, history, lines, relabel }}
+      aria-description={row.shared ? "Shared with team" : undefined}
+      // Its state, as a check reads it (its group's, or in progress its own): not said on it.
+      data-status={row.group === "in_progress" ? row.status : row.group}
+      data-remote={row.kind === "remote" ? "" : undefined}
+      onPointerEnter={read}
+      onFocus={read}
+    />
+  );
 }
 
 /** A private session's mark, in its row's who column: its icon, named Just me. */
@@ -194,7 +229,7 @@ export function RowState({ row, className }: { row: Row; className: string }) {
 }
 
 /** A row's state's icon, and what it shows (IconIn's `shows`), nothing with no state. */
-export function stateOf(row: Row, opening: boolean): { shows: string; icon: ReactNode } {
+function stateOf(row: Row, opening: boolean): { shows: string; icon: ReactNode } {
   if (opening) return { shows: "opening", icon: <LoaderCircle className="spin" size={14} aria-label="Opening session" /> };
   // No statuses (the user's call, Dec 21): every session's its dot alone, what its agents are doing.
   return markOf(row.kind === "local" ? row.state : remoteState(row));

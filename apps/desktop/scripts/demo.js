@@ -260,7 +260,7 @@ async function launch(world, { hidden = false } = {}) {
     // Its pull requests aren't on GitHub.
     shell.openExternal = async () => {};
   });
-  await page.locator('.kanban .whose-row[data-key="me"]').waitFor({ timeout: 20_000 });
+  await page.locator('.kanban .person-row[data-key="me"]').waitFor({ timeout: 20_000 });
   const working = ["Add gift cards", "Checkout spins on Safari"].map((title) => world.threads[title]);
   await page.evaluate((chats) => Promise.all(chats.map((chat) => window.api.sendSteer(chat, '/tool bash {"command":"sleep 900"}', [], {}))), working);
   return { app, page };

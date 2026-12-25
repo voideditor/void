@@ -1,8 +1,9 @@
 import { ArrowUpRight, UsersRound } from "lucide-react";
 import { tabsIn } from "../shared/sessions";
-import { ownsSession, type AppState, type ThreadInfo, type Worktree } from "../shared/types";
+import { ownsSession, type AppState, type Bot, type ThreadInfo, type Worktree } from "../shared/types";
 import { api } from "./api";
 import { botOf } from "./BoardSections";
+import { canRun } from "./botActions";
 import type { BoardActions, LocalRow, MenuContext, Scope } from "./Kanban";
 import { labelMenu } from "./GroupMenu";
 import { labelsOf } from "./labels";
@@ -113,6 +114,27 @@ function removeOf(row: LocalRow, context: MenuContext): () => void {
   return () => context.actions.deleteSession(row.chat.id);
 }
 
+/** What a session of yours is, over and beside its name in its row's menu: read or not, and where it works; its group. */
+function ownMenu(row: LocalRow, context: MenuContext): { over: MenuEntry[][]; group: MenuEntry[] } {
+  const where = context.projects.find((p) => p.id === row.chat.projectId);
+  const worktree = where?.worktrees.find((w) => w.path === row.worktreePath);
+  return {
+    over: [readOf(row, context), worktree ? worktreeMenu(worktree, context) : []],
+    group: ownsSession(row.chat, context.state.accountId) ? [labelMenu(labelsOf(context.state), [row.chat])] : [],
+  };
+}
+
+/** A bot's row's menu (docs/design.md, The board): Run now, then its session's (`row`, once it has one), its name and its Delete… the bot's. */
+export function botMenuOf(bot: Bot, row: Row | undefined, context: MenuContext): MenuEntry[] {
+  const { over, group } = row?.kind === "local" ? ownMenu(row, context) : { over: [], group: [] };
+  return parts(
+    [{ label: "Run now", key: "n", disabled: !canRun(context.state, bot), run: () => void context.actions.runBot(bot) }],
+    ...over,
+    [{ label: "Rename", key: "r", run: () => context.rename(bot.id) }, ...group],
+    [{ label: "Delete…", key: "d", danger: true, run: () => context.actions.removeBot(bot) }],
+  );
+}
+
 /** A session's row's menu, `from` where it's listed: the sidebar, or a board or a person's page, a project's or every one's (`all`). */
 export function menuOf(row: Row, context: MenuContext, from: Scope["kind"] | "sidebar"): MenuEntry[] {
   if (row.kind === "remote") {
@@ -123,15 +145,12 @@ export function menuOf(row: Row, context: MenuContext, from: Scope["kind"] | "si
     // An empty menu still belongs to the row. A session on another device may be your own.
     return own ? [viewOnBoard(row, context.actions)] : [{ note: "This is someone else's session", icon: <UsersRound size={14} aria-hidden /> }];
   }
-  const { chat } = row;
-  const where = context.projects.find((p) => p.id === chat.projectId);
-  const worktree = where?.worktrees.find((w) => w.path === row.worktreePath);
-  const group = ownsSession(chat, context.state.accountId) ? [labelMenu(labelsOf(context.state), [chat])] : [];
+  const { over, group } = ownMenu(row, context);
   // Group › under Rename (the user's call, Dec 22: "put group below rename"). Archive where it can be, and Delete… on every
   // one of yours, in Delete's part (the user's call, Dec 19). A bot's is there as long as the bot is, by its name: renamed and
   // deleted as the bot is, on the bot's row.
   const bots = botOf(context.state, row) !== undefined;
-  return parts(readOf(row, context), worktree ? worktreeMenu(worktree, context) : [], [...(bots ? [] : renameMenu(chat, context)), ...group], bots ? [] : awayOf(row, context));
+  return parts(...over, [...(bots ? [] : renameMenu(row.chat, context)), ...group], bots ? [] : awayOf(row, context));
 }
 
 /**

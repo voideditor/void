@@ -180,7 +180,7 @@ const launch = async () => {
         aligned: [...row.parentElement.querySelectorAll(".row-main > .label")].every((label) => r(label).left === title.left),
         // Its end's icon (its status's 14, its ⋯'s) as far in from the row's end as its group's room is from its start (the
         // user's call, Dec 25: "tag shuld have same amount ot its right/left that the ... has on its right/left"): 0 apart.
-        end: Math.round(r(row).right - r(end).right - (r(end).width - 14) / 2) - Math.round(r(lead).left - r(row).left),
+        end: Math.round(r(row).right - r(end).right + (r(end).width - 14) / 2) - Math.round(r(lead).left - r(row).left),
         status: getComputedStyle(status).visibility,
         more: getComputedStyle(more).visibility,
         separate: r(lead).width === 14 && r(lead).right < title.left && title.right <= r(end).left && r(end).width === 24,

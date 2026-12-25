@@ -28,6 +28,7 @@ import { revealMessage } from "./moved";
 import { openProject } from "./openProjects";
 // After RemoteTask, as the stylesheets go: the chat's before Settings'.
 import { InviteDialog } from "./InviteDialog";
+import { useLinkedPreviews } from "./LinkedPreviews";
 import { ProjectSettingsPage, SettingsModal } from "./SettingsModal";
 import { SetUp } from "./SetUp";
 import { useTeamsRead } from "./settings/ShareSettings";
@@ -233,6 +234,8 @@ function ChatPage(props: PageProps & ChatProps) {
  */
 function ChatRow({ shell, actions, sideActions, kept, sideKept, tabsKept, chatPane, onChatPane }: PageProps & ChatProps) {
   const { thread, agentThread, sideShown } = shell;
+  // Read as its chat's shown, for what a new tab beside it says of them.
+  useLinkedPreviews(thread?.id ?? null);
   const toggles = <PanelToggles side={{ shown: sideShown, onToggle: shell.toggleSide }} />;
   const split = useGroupRef();
   // The panels the row's laid out for: as they change, it's laid out anew for them (the library's), then as they're kept.

@@ -284,7 +284,9 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   });
   await full.getByRole("button", { name: "Copy" }).click();
   check((await page.evaluate(() => window.copied)) === script, "Copy copies the whole script");
+  // Copy's tooltip gone first, or Escape closes that alone: so soon after the filter's, it shows at once, even as it's clicked.
   await page.mouse.move(0, 0);
+  await page.locator(".tooltip").first().waitFor({ state: "detached" });
   await page.keyboard.press("Escape");
   await full.waitFor({ state: "hidden" });
   check((await crumb.getAttribute("aria-expanded")) === "false" && await page.locator(terminal).isVisible(), "Escape dismisses just the command");

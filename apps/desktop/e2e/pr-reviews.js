@@ -362,7 +362,7 @@ const short = (sha) => sha.slice(0, 7);
     );
   await board();
   const rows = await until(async () => {
-    const titles = await page.locator(".kanban .task-row").evaluateAll((all) => all.map((r) => r.dataset.title));
+    const titles = await page.locator(".kanban .task-row:not(.sub)").evaluateAll((all) => all.map((r) => r.dataset.title));
     return titles.length === 3 && titles;
   }, 10000);
   check(same([...(rows || [])].sort(), ["Plan quietly", "Tidy alone", "Write the notes"]), "the board: the three tasks, no review (nor agent) as a task of its own", rows);
@@ -547,13 +547,13 @@ const short = (sha) => sha.slice(0, 7);
   const verdictIcon = `.bot-page .running-row[data-running="run:${heldRun?.id}"] .reviewer-icon`;
   const shownRunning = await page.locator(`${verdictIcon}[data-verdict="running"]`).waitFor({ timeout: 5000 }).then(() => true, () => false);
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  // Its icon each frame: its verdict, the icon's opacity, and how many its place draws (one: nothing fading out beside it).
+  // Its icon each frame: its verdict, the icon's opacity, and what its place draws fading out (data-icon-was, its ::before).
   await page.evaluate((selector) => {
     const frames = (window.__verdictFrames = []);
     const tick = () => {
       const slot = document.querySelector(selector);
       const icon = slot?.firstElementChild;
-      frames.push({ verdict: slot?.dataset.verdict ?? null, drawn: slot ? slot.childElementCount : null, icon: icon ? Number(getComputedStyle(icon).opacity) : null, before: slot ? getComputedStyle(slot, "::before").content : null });
+      frames.push({ verdict: slot?.dataset.verdict ?? null, was: slot?.dataset.iconWas ?? null, icon: icon ? Number(getComputedStyle(icon).opacity) : null, ghost: slot ? Number(getComputedStyle(slot, "::before").opacity) : null });
       if (frames.length < 2400 && !window.__verdictDone) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -561,17 +561,15 @@ const short = (sha) => sha.slice(0, 7);
   if (heldAsk) await page.evaluate((id) => window.api.answerRequest(id, true), heldAsk.id);
   const settled = await until(() => page.evaluate((selector) => {
     const slot = document.querySelector(selector);
-    return !!slot && slot.dataset.verdict !== "running";
+    return !!slot && slot.dataset.verdict !== "running" && !slot.dataset.iconWas;
   }, verdictIcon), 20000);
   // Read in the next frame, after the recorder's own: settled between two frames, it's in none it has yet.
   const verdictFrames = await page.evaluate(() => new Promise((read) => requestAnimationFrame(() => read(((window.__verdictDone = true), window.__verdictFrames)))));
   const ended = verdictFrames.slice(Math.max(0, verdictFrames.findIndex((f) => f.verdict !== null && f.verdict !== "running")));
-  // Its verdict there at once, full from its first frame, its at-work dot gone with nothing fading (the user's call, Dec 23: "the
-  // fadein and out effect of the status dot things is stupid it should immediately appear").
-  const atOnce = ended.length > 0 && ended.every((f) => f.icon === 1 && f.drawn === 1 && (f.before === "none" || f.before === "normal"));
+  const fadedOut = ended[0]?.was === "running" && ended[0].ghost > 0.5 && ended[0].icon < 0.5 && ended.some((f) => f.was === "running" && f.ghost > 0.05 && f.ghost < 0.95);
   check(
-    !!heldAsk && shownRunning && !!settled && atOnce,
-    "its verdict coming in on its bot's Runs, where its row stays: there at once in its at-work dot's place, nothing fading",
+    !!heldAsk && shownRunning && !!settled && fadedOut && ended.at(-1)?.was === null && ended.at(-1)?.icon === 1,
+    "its verdict coming in on its bot's Runs, where its row stays: its at-work dot fades out over its verdict, never popping; its place let go once faded",
     { held: !!heldAsk, shownRunning, settled, first: ended[0], last: ended.at(-1), frames: verdictFrames.length },
   );
   await until(async () => !(await state()).replying.includes(manager));

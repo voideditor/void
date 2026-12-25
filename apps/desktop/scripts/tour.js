@@ -715,7 +715,7 @@ async function teamScreens() {
     await page.mouse.move(0, 0);
     await shot("chat-tool-lines");
   }
-  // A turn's edits: four of six files, See more for the rest, then See less; This turn opened beside the chat from its head.
+  // A turn's edits: four of six files, then how many more; This turn opened beside the chat from its head.
   // The Changes tab closed after, the column hidden, as the screens after it start.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("turn-edits"))) {
     const command = "printf 'export const tax = (cents: number) => Math.round(cents * 0.08);\\n' > src/tax.ts && perl -pi -e 's/qty/quantity/g' src/cart.ts && printf '// totals, with quantities\\n' > test/cart.test.js";
@@ -724,12 +724,6 @@ async function teamScreens() {
     await edits.locator(".turn-edits-more").waitFor();
     await page.mouse.move(0, 0);
     await shot("turn-edits");
-    await edits.locator(".turn-edits-more").click();
-    await page.mouse.move(0, 0);
-    await shot("turn-edits-all");
-    await edits.locator(".turn-edits-more").click();
-    // The pointer moved off See less (its hover held till it does: holdHover), to the head.
-    await page.mouse.move(0, 0);
     await edits.locator(".turn-edits-head").click();
     await page.waitForFunction(() => document.querySelector('.side .review-bar button[aria-label="Changes shown"]')?.textContent.includes("This turn"));
     await sleep(400);

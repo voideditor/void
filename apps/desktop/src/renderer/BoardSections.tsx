@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import type { AppState, ThreadInfo } from "../shared/types";
 import { useRevealing } from "./moved";
 import { ownsRow } from "./openProjects";
-import type { Row } from "./TaskRow";
+import { holds, type Row } from "./TaskRow";
 import { Caret } from "./ui/Caret";
 import { holdHover } from "./ui/holdHover";
 
@@ -147,16 +147,16 @@ export function SessionParts({ group, lists, pages, onMore, list }: { group: Sec
 
 type Revealed = { folded: ReadonlySet<SectionId | "bots">; person: Person | null; unfold: (id: SectionId) => void; unfilter: () => void; show: (keys: ReadonlySet<string>) => void };
 
-/** View on board opens the task's section and reveals its row even when filtered out or past its part's See more. */
+/** View on board opens the task's section and reveals its row (an agent's, under its session's) even when filtered out or past its part's See more. */
 export function useRevealed(creators: SessionGroup[], board: Revealed) {
   const revealing = useRevealing();
   if (!revealing) return;
   for (const { person, rows } of creators) {
-    const shown = rows.find((r) => r.key === revealing);
+    const shown = rows.find((r) => holds([r], revealing));
     if (!shown) continue;
     if (board.folded.has(sectionOf(shown))) board.unfold(sectionOf(shown));
     if (board.person && person?.id !== board.person.id) board.unfilter();
-    board.show(new Set([revealing]));
+    board.show(new Set([shown.key]));
     return;
   }
 }

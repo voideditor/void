@@ -500,6 +500,8 @@ const saved = (t) => JSON.parse(threadFile(t));
   check(!(await transcript.locator(".tool-call-title", { hasText: REVIEW }).count()), "only the box shows the question: no line of it in the reply yet");
   const waiting = await asks.evaluate((el) => ({
     head: el.querySelector(".asks-head")?.textContent,
+    // Its orange dot before its words (Andrew's call, Dec 25: "i want to keep left"; at the box's right edge for a day).
+    dot: !!el.querySelector('.asks-head > .activity-dot[data-activity="asking"]:first-child'),
     about: el.querySelector(".asks-about")?.textContent ?? null,
     title: el.querySelector(".asks-title")?.textContent,
     numbers: el.querySelectorAll(".question-place").length,
@@ -507,8 +509,8 @@ const saved = (t) => JSON.parse(threadFile(t));
     buttons: [...el.querySelectorAll(".asks-buttons button")].map((b) => b.textContent),
   }));
   check(
-    JSON.stringify(waiting) === JSON.stringify({ head: "Needs an answer", about: null, title: REVIEW, numbers: 0, field: "Enter your response", buttons: ["Skip"] }) && await asks.evaluate(atEnd),
-    "the chat ends with it as any question: Needs an answer over it, the question, a line to answer on (no number), Skip till something's typed",
+    JSON.stringify(waiting) === JSON.stringify({ head: "Needs an answer", dot: true, about: null, title: REVIEW, numbers: 0, field: "Enter your response", buttons: ["Skip"] }) && await asks.evaluate(atEnd),
+    "the chat ends with it as any question: its orange dot and Needs an answer over it, the question, a line to answer on (no number), Skip till something's typed",
     waiting,
   );
   check((await transcript.locator(".reply-pending").count()) === 0, "a text question waiting has no live activity");

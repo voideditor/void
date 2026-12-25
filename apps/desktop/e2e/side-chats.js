@@ -318,7 +318,7 @@ function installRecorder() {
   const back = await switched("Main agent", () => page.locator(`.main-header .main-tab-item[data-place="Main agent"] .main-tab`).click());
   check(back.between.length === 0 && back.last.sideChat === chat2.id && back.last.tabs === "Terminal Changes Side Chat 1 Side Chat 2*", "the Main agent's column again, its Side Chat 2 in front as it was left", back);
 
-  // ---- not an agent: + makes Agent 2, after Agent 1; the board has the task's row alone
+  // ---- not an agent: + makes Agent 2, after Agent 1; the board has the task's row, its agents' under it, and none for them
   await page.locator('.main-header button[aria-label="New agent"]').click();
   await until(async () => (await shownTab()) === "Agent 2");
   const agent2 = await until(() => saved().find((t) => (!!t.parentId && !t.role) && t.id !== agent.id), 15000);
@@ -326,7 +326,7 @@ function installRecorder() {
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban").waitFor();
   const rows = await page.locator(".kanban .task-row").evaluateAll((all) => all.map((r) => r.dataset.title));
-  check(same(rows, [MANAGER.title]), "the board: the task's row alone, no side chat's", rows);
+  check(rows.length === 3 && rows[0] === MANAGER.title && (await page.locator(".kanban .task-row.sub").count()) === 2 && !rows.some((title) => title.startsWith("Side Chat")), "the board: the task's row, its two agents' under it, no side chat's", rows);
   await openTask();
   await until(async () => (await sideChat()).id === chat2.id);
   check((await sideChat()).id === chat2.id, "back on the task, the Main agent's column as it was left", await sideChat());

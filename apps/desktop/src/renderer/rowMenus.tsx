@@ -11,7 +11,7 @@ import { repeatMenu } from "./repeatMenu";
 import type { MenuEntry } from "./RightClickMenu";
 import type { Confirm } from "./ConfirmDialog";
 import { openSide } from "./sideTabs";
-import { linesOfRow, RowHistory, type Row } from "./TaskRow";
+import { agentsOf, holds, linesOfRow, RowHistory, type Row } from "./TaskRow";
 import { report } from "./ui/ErrorPopups";
 
 /* A session's row's menus and what clicking it opens, on the board and in the sidebar alike (Kanban.tsx, Sidebar.tsx). */
@@ -30,9 +30,9 @@ const parts = (...groups: MenuEntry[][]): MenuEntry[] => groups.filter((g) => g.
 
 const projectOf = (row: Row) => row.kind === "remote" ? row.task.projectId : row.chat.projectId;
 
-/** Reveal the session on its own project's board from the sidebar or All projects: an agent's, by its session's row (`session`). */
-export function viewOnBoard(row: Row, actions: BoardActions, session = row.key): MenuEntry {
-  return { label: "View on board", key: "v", icon: <ArrowUpRight size={14} />, run: () => revealOnBoard(session, () => actions.openKanban(projectOf(row))) };
+/** Reveal the session's row (an agent's, its own) on its project's board from the sidebar or All projects. */
+export function viewOnBoard(row: Row, actions: BoardActions): MenuEntry {
+  return { label: "View on board", key: "v", icon: <ArrowUpRight size={14} />, run: () => revealOnBoard(row.key, () => actions.openKanban(projectOf(row))) };
 }
 
 /** Clicking a row opens the session itself; its project opened out in the sidebar as its page shows, in one frame. */
@@ -123,6 +123,9 @@ export function menuOf(row: Row, context: MenuContext, from: Scope["kind"] | "si
   return parts([...repeats, ...readOf(row)], worktree ? worktreeMenu(worktree, context) : [], [...renameMenu(chat, context), ...group], awayOf(row, context));
 }
 
+/** Those of `rows` under none of the others: archived or deleted, one takes the agents under it with it. */
+const topmost = (rows: LocalRow[]) => rows.filter((row) => !rows.some((other) => holds(agentsOf(other), row.key)));
+
 /**
  * Right-clicking one of several sessions picked: what its own menu has (but Open in, Rename and what's a worktree's alone),
  * done to all of them: Mark as read or unread, Group ›, Archive, Delete… (asked about once).
@@ -134,16 +137,16 @@ export function manyMenuOf(rows: Row[], context: MenuContext, confirm: Confirm):
   const unread = local.filter((r) => r.unread).map((r) => r.chat.id);
   const unmark: MenuEntry[] = finished.length > 0 ? [{ label: "Mark as unread", key: "u", run: () => markUnread(finished) }] : [];
   const read: MenuEntry[] = unread.length > 0 ? [{ label: "Mark as read", key: "u", run: () => markRead(unread) }] : unmark;
-  const archives = local.flatMap((r) => archiveOf(r, context) ?? []);
+  const archived = local.filter((r) => archiveOf(r, context) !== null);
   // Group › in its own part, where a single session's (under Rename, which several have none of) is.
   return parts(read, [labelMenu(labelsOf(context.state), local.map((r) => r.chat))], [
-    ...(archives.length > 0 ? [{ label: `Archive ${archives.length}`, key: "a", run: () => archives.forEach((archive) => archive()) }] : []),
-    { label: `Delete ${local.length}…`, key: "d", danger: true, run: () => void deleteAll(local.map((r) => r.chat.id), context.actions, confirm) },
+    ...(archived.length > 0 ? [{ label: `Archive ${archived.length}`, key: "a", run: () => topmost(archived).forEach((r) => archiveOf(r, context)?.()) }] : []),
+    { label: `Delete ${local.length}…`, key: "d", danger: true, run: () => void deleteAll(local, context.actions, confirm) },
   ]);
 }
 
 /** Several sessions deleted, asked about once: each then deleted as its own Delete… does, not asked again. */
-async function deleteAll(sessions: string[], actions: MenuContext["actions"], confirm: Confirm) {
+async function deleteAll(sessions: LocalRow[], actions: MenuContext["actions"], confirm: Confirm) {
   if (!(await confirm({ title: `Delete ${sessions.length} sessions?`, description: "Deletes their chats and worktrees. Can’t be undone.", action: "Delete", danger: true }))) return;
-  for (const id of sessions) actions.deleteSession(id, true);
+  for (const { chat } of topmost(sessions)) actions.deleteSession(chat.id, true);
 }

@@ -27,13 +27,13 @@ import { TabClose } from "./ui/TabClose";
 import { revealRow } from "./moved";
 
 /**
- * Instructions first, then Runs (the user's call, Dec 23: "instructions should come before runs tab"; Dec 22's was the other
- * way), then Learnings, nothing in it yet (the user's call, Dec 24: "add a tab called Learnings dont have nyting yet in it").
- * It opens on Runs still (Dec 22: Runs "the first (default) tab"), or on whichever was shown last.
+ * Runs first, then Instructions (Andrew's call, Dec 22: "make Runs appear as the first (default) tab and instructions second";
+ * the other way round for two days, from Dec 23), then Learnings, nothing in it yet (the user's call, Dec 24: "add a tab called
+ * Learnings dont have nyting yet in it"). It opens on Runs, or on whichever was shown last.
  */
 const TABS: { value: BotTab; label: string; icon?: ReactNode }[] = [
-  { value: "instructions", label: "Instructions" },
   { value: "runs", label: "Runs" },
+  { value: "instructions", label: "Instructions" },
   { value: "learnings", label: "Learnings" },
 ];
 
@@ -235,7 +235,7 @@ export function KeptBots({ shell, crumb }: { shell: Shell; crumb: ReactNode }) {
   );
 }
 
-/** Its tabs, as a task's are (MainTabs): Instructions, Runs, then Learnings. */
+/** Its tabs, as a task's are (MainTabs): Runs, Instructions, then Learnings. */
 function BotTabs({ tab, onPick }: { tab: BotTab; onPick: (tab: BotTab) => void }) {
   const list = useRef<HTMLDivElement>(null);
   const scrollbar = useTabScrollbar(list);
@@ -246,7 +246,7 @@ function BotTabs({ tab, onPick }: { tab: BotTab; onPick: (tab: BotTab) => void }
   };
   return (
     <Tabs.Root className="main-tabs" value={tab} activationMode="manual" onValueChange={picked}>
-      <Tabs.List ref={list} className="main-tab-list" aria-label="The bot's instructions, runs and learnings" {...scrollbar.events}>
+      <Tabs.List ref={list} className="main-tab-list" aria-label="The bot's runs, instructions and learnings" {...scrollbar.events}>
         {TABS.map(({ value, label, icon }) => (
           <TabItem key={value} value={value} label={label} icon={icon} selected={value === tab} onPick={() => onPick(value)} />
         ))}

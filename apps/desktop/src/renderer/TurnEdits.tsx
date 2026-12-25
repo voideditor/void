@@ -1,21 +1,19 @@
 import { ChevronRight } from "lucide-react";
-import { createContext, memo, useContext, useMemo, useState, type MouseEvent, type ReactNode } from "react";
+import { createContext, memo, useContext, useMemo, useState, type MouseEvent } from "react";
 import type { TurnEdits, TurnFile } from "../shared/turnEdits";
 import { readChange } from "./DiffView";
 import { FileIcon } from "./FileIcon";
 import { compact } from "./LineCounts";
-import { NearRows, NearView, runsOf } from "./near";
 import { useStableCallbacks } from "./queries";
-import { holdHover } from "./ui/holdHover";
 import "./TurnEdits.css";
 
 /**
  * A turn's edits (docs/design.md, A turn's edits), under its reply once it's ended: the files it changed in its chat's worktree,
- * in a box, open from the start and never shut, but for See more and See less (the user's calls, Dec 22: "should start
- * autoexpanded and shoulkd not be collapsible except for show more/showless and should have next to Chaged X files a button that
- * says See changes", "no dividder line"; then, Dec 23, no See changes, "why is the see changes still ... present and that row
- * isnt hoverable anymore"). Every row does something: its head opens Changes beside the chat on the turn's diff; a file's row,
- * that diff gone to it; See more, the rest of its files under them, and See less, its first four again. Its head's arrow, right
+ * in a box, open from the start (the user's calls, Dec 22: "should start autoexpanded", "no dividder line"; then, Dec 23, no See
+ * changes, "why is the see changes still ... present and that row isnt hoverable anymore"). Every row does something: its head
+ * opens Changes beside the chat on the turn's diff; a file's row, that diff gone to it; "2 more files", past its first four, the
+ * whole of it, the card keeping its four (Andrew's call, Dec 22: "when it says {n} more files, it should just open the Changes
+ * tab instad of expandign everything"; See more and See less in the card for two days, Mathew's). Its head's arrow, right
  * after its words, folds all under it away and back (the user's call, Dec 23: "a little dropdown arrow to the immediate right of
  * modified N files text and clicking just that arrow should collapse/expand everything below it. No bg hover effect for it use
  * same arrow we use type styles in sidebar"): the sidebar's project arrow, `.row-expand`.
@@ -53,28 +51,24 @@ export function useTurnEditsActions(cwd: string | null, open: ((to: string | nul
 }
 
 const nameOf = (file: string) => file.slice(file.lastIndexOf("/") + 1);
+const folderOf = (file: string) => file.slice(0, Math.max(file.lastIndexOf("/"), 0));
 /** Anywhere on the head but its buttons is a click on it (as on a sidebar row: Sidebar.tsx onRow). */
 const onRest = (e: MouseEvent<HTMLElement>) => e.target instanceof Element && !e.target.closest("button");
 const filesWord = (n: number) => (n === 1 ? "1 file" : `${n} files`);
 
-/** The files shown till See more: the first four. */
+/** How many files it lists; the rest, picked, in Changes. */
 const FIRST = 4;
-/** Past this many (a merge's hundreds), only those near the view are drawn (near.tsx): all at once would hold the page. */
-const MANY = 60;
-/** A file's row's height. */
-const ROW = 30;
 
 /** A turn's edits, under its reply; nothing outside a chat with a worktree. */
 export const TurnEditsBlock = memo(function TurnEditsBlock({ edits }: { edits: TurnEdits }) {
   const actions = useContext(TurnEditsOf);
-  const [all, setAll] = useState(false);
   const [shut, setShut] = useState(false);
   if (!actions) return null;
   // Read as it's pointed at: picked, Changes shows the turn's diff in that frame.
   const read = (file?: string) => void readChange(actions.cwd, edits.to, file).catch(() => {});
   const open = (file?: string) => actions.open(edits.to, file);
-  const files = all ? edits.files : edits.files.slice(0, FIRST);
-  const row = (file: TurnFile) => <EditedFile key={file.path} file={file} onRead={() => read(file.path)} onOpen={() => open(file.path)} />;
+  const files = edits.files.slice(0, FIRST);
+  const more = edits.count - files.length;
   return (
     <div className="turn-edits" role="group" aria-label={`Modified ${filesWord(edits.count)}`}>
       {/* What was done first (the user's calls: Dec 22, "Changed 2 files"; Dec 23, "Changed X files -> Modified X files"); all its lines at its end. */}
@@ -89,31 +83,15 @@ export const TurnEditsBlock = memo(function TurnEditsBlock({ edits }: { edits: T
         </span>
         <Counts added={edits.added} removed={edits.removed} />
       </div>
-      {!shut && (files.length > MANY ? <ManyFiles files={files}>{row}</ManyFiles> : files.map(row))}
-      {!shut && edits.files.length > FIRST && (
-        <button type="button" className="turn-edits-more" aria-expanded={all} onClick={(e) => { holdHover(e); setAll(!all); }}>
-          <span>{all ? "See less" : "See more"}</span>
+      {!shut && files.map((file) => <EditedFile key={file.path} file={file} onRead={() => read(file.path)} onOpen={() => open(file.path)} />)}
+      {!shut && more > 0 && (
+        <button type="button" className="turn-edits-more" onPointerEnter={() => read()} onFocus={() => read()} onClick={() => open()}>
+          <span>{`${more} more ${more === 1 ? "file" : "files"}`}</span>
         </button>
       )}
     </div>
   );
 });
-
-/** A great many files' rows, those near the view alone; and, unseen, their longest numbers, so the columns are as wide whichever they are. */
-function ManyFiles({ files, children }: { files: readonly TurnFile[]; children: (file: TurnFile) => ReactNode }) {
-  const [near] = useState(() => new NearView());
-  const runs = useMemo(() => runsOf(files), [files]);
-  const widest = (count: (file: TurnFile) => number) => files.map((file) => compact.format(count(file))).reduce((most, said) => (said.length > most.length ? said : most), "");
-  return (
-    <>
-      <span className="turn-edits-widest" aria-hidden>
-        <span className="added">+{widest((file) => file.added)}</span>
-        <span className="removed">−{widest((file) => file.removed)}</span>
-      </span>
-      <NearRows view={near} runs={runs} height={ROW} wordsOf={(file) => nameOf(file.path)} className="turn-edits-run">{children}</NearRows>
-    </>
-  );
-}
 
 /** A row's lines added and removed, a column each; none of a kind, not shown (as Changes' rows have them). */
 function Counts({ added, removed }: { added: number; removed: number }) {
@@ -127,15 +105,17 @@ function Counts({ added, removed }: { added: number; removed: number }) {
 }
 
 /**
- * A file the turn changed: its icon, its name and its lines; never its folder (the user's call, Dec 23: "the lists of files
- * shouldn't have the file path desc next to the file names"), nor New or Deleted by it (Dec 22).
+ * A file the turn changed: its icon, its name, its folder and its lines. Never New or Deleted by it (Andrew's call, Dec 22:
+ * "don't write 'New' or 'Deleted' or whatever just put the file name and location"; no folder for two days, Mathew's).
  */
 function EditedFile({ file, onRead, onOpen }: { file: TurnFile; onRead: () => void; onOpen: () => void }) {
+  const folder = folderOf(file.path);
   return (
     <button type="button" className="turn-edits-file" data-path={file.path} onPointerEnter={onRead} onFocus={onRead} onClick={onOpen}>
       <span className="turn-edits-file-main">
         <FileIcon name={nameOf(file.path)} size={14} />
         <span className="turn-edits-name">{nameOf(file.path)}</span>
+        {folder && <span className="turn-edits-folder"><bdi>{folder}</bdi></span>}
       </span>
       <Counts added={file.added} removed={file.removed} />
     </button>

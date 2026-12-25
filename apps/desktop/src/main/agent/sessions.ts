@@ -1,8 +1,7 @@
 import { z } from "zod";
 import { chatLink } from "../../shared/chatLinks";
-import { subtreeOf } from "../../shared/sessions";
 import { isAside, type RequestAnswer } from "../../shared/types";
-import { moveChat } from "../sessionMoves";
+import { moveChat, moveOf } from "../sessionMoves";
 import { sessionOf, startSession } from "../sessions";
 import { stateChanged } from "../state";
 import type { Store } from "../store";
@@ -21,10 +20,9 @@ async function overOf(ctx: ToolContext, store: Store) {
 }
 
 /**
- * Sessions proposed to the user (docs/design.md, Agents; main/sessions.ts), by any chat but a background agent or a review's,
- * a session's own or an agent alike (the user's call, Dec 24: "nothing special about swarm manager except for the fact that it
- * owns agents"): a new one, a tab under this chat, made only as they start it; and another of their sessions, to move under
- * this chat, the agents under it with it.
+ * Sessions proposed to the user (docs/design.md, Agents; main/sessions.ts): a new one, a tab under this chat, made only as they
+ * start it, Main's alone to propose (Andrew's call, Dec 23: "propose session should be runnable only by main"); and, by any chat
+ * but a background agent or a review's, another of their sessions, to move under this chat, the agents under it with it.
  */
 export function sessionTools(ctx: ToolContext, store: Store) {
   const propose_session = tool({
@@ -47,11 +45,11 @@ export function sessionTools(ctx: ToolContext, store: Store) {
     },
   });
   return {
-    propose_session,
+    ...(ctx.main && { propose_session }),
     propose_session_move: tool({
       description:
         "Suggest moving another of the user's sessions under this chat, when they're both about the same thing. The user sees a card with your reason, and nothing moves unless they click Move.\n\n" +
-        "If they do, that session reports to you from then on, a tab here, with any sessions under it still under it. Only the grouping changes: each one keeps its chat and carries on working exactly where it was. It has to be one of the user's own sessions, in the same project as this one. To find it, use list_chats with kind task.",
+        "If they do, that session becomes a tab under this chat, with any sessions under it still under it. Only the grouping changes: each one keeps its chat and carries on working exactly where it was, and answers whoever asks it, so message it by name with message_agent if you want something from it. It has to be one of the user's own sessions, in the same project as this one. To find it, use list_chats with kind task.",
       inputSchema: z.strictObject({
         session: z.string().trim().min(1).describe("The id of the session to move, from list_chats or search_chats."),
         reason: REASON,
@@ -62,15 +60,16 @@ export function sessionTools(ctx: ToolContext, store: Store) {
         if (!other) throw new Error("No session on this computer has that id. Check list_chats.");
         const from = await sessionOf(store, other);
         if (from.id === (await sessionOf(store, into)).id) throw new Error("That's this session. Choose another from list_chats.");
-        const under = subtreeOf((await store.threads()).filter((t) => !t.archivedAt), from.id);
+        // One that can't be moved says why at once, never asked about first.
+        const { children } = await moveOf(store, from.id, into.id);
         if (ctx.signal.aborted || (await ctx.unread?.())) return { session: from.title, shown: false, note: NOT_ASKED };
-        const answer = await ctx.ask(toolCallId, { kind: "merge", title: from.title, into: into.title, chats: 1 + under.length, reason });
+        const answer = await ctx.ask(toolCallId, { kind: "merge", title: from.title, into: into.title, chats: 1 + children.length, reason });
         if (answer !== true) return { session: from.title, ...skipped(answer) };
         // Told as a drag tells them (the user's call, Dec 22): but this chat, which this answer tells.
         const moved = await moveChat(store, from.id, into.id, ctx.threadId);
         stateChanged();
         const tabs = [moved.chat, ...moved.children].map((t) => ({ id: t.id, title: t.title }));
-        return { moved: true, session: from.title, tabs, note: "It reports to this chat now, a tab here, the sessions under it still under it, each working where it did: reach them with message_agent by name." };
+        return { moved: true, session: from.title, tabs, note: "It's a tab under this chat now, the sessions under it still under it, each working where it did: reach them with message_agent by name." };
       },
     }),
   };

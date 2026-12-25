@@ -57,6 +57,8 @@ export interface TeamPrompt {
 
 /** Roles constrain tools, not the shared system prompt. */
 export interface Capabilities {
+  /** It's its session's own chat (Main), in a repository or not: who proposes new sessions (agent/sessions.ts) and runs the project's review bots (agentTools.ts reviewerTools). */
+  main: boolean;
   lead: TaskLead | null;
   background: { readOnly: boolean } | null;
 }

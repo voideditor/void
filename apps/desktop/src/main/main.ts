@@ -29,7 +29,7 @@ import { createWorktree } from "./git";
 import { freezeHandlers, watchFreezes } from "./freezes";
 import { forgetPullRequests, gitHubHandlers } from "./github";
 import { appWindow, emit, serve, type Handlers } from "./ipc";
-import { linkTabs } from "./linkTabs";
+import { liftFromClosed, linkTabs } from "./linkTabs";
 import { pickAttachments, registerAttachmentLinks } from "./pickAttachments";
 import { previewHandlers } from "./previews";
 import { onVerdict, prReviewEnded, prReviewHandlers, startPrReviews } from "./prReviews";
@@ -148,8 +148,9 @@ function replyEnded(threadId: string, outcome: ReplyOutcome): void {
 async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>): Promise<Handlers> {
   await recoverReplies(store);
   // Once each: every chat linked to its session first, as what's read of sessions from here on goes by those links; then each
-  // tab seen as its session was, which goes by them too. One that fails is tried again at the next start.
-  await linkTabs(store).then(seenByTab).catch((err: unknown) => console.error("Couldn't link each chat to its session:", err));
+  // tab seen as its session was, which goes by them too. One that fails is tried again at the next start. Then, each start, no
+  // open chat left under a closed one.
+  await linkTabs(store).then(seenByTab).then(() => liftFromClosed(store)).catch((err: unknown) => console.error("Couldn't link each chat to its session:", err));
   // The chats the last quit cut off: they go on by themselves once the window's drawn (resumeAfterQuit.ts).
   const cutOff = await takeCutOff(store).catch((err: unknown) => {
     console.error("Couldn't read the chats the last quit cut off:", err);

@@ -93,8 +93,7 @@ const ICONS: Record<Exclude<BoardState, "in_progress">, LucideIcon> = {
 
 /**
  * A board state's icon: on a row where its status goes (a task's not in progress: its group's; a bot's, Bots'), as the
- * sidebar's rows have it, under its heading's arrow, and in a Status menu; never on a heading (the user's calls, Dec 17:
- * its arrow in the icon's place). A Todo or Backlog row's at work, asking or new to you: its dot over it (`activity`, in its
+ * sidebar's rows have it, and in a Status menu; never on a heading (the user's calls, Dec 17). A Todo or Backlog row's at work, asking or new to you: its dot over it (`activity`, in its
  * ring; RowState: the user's call, Dec 19, "todo/backlog should show the dot overlayed on the status symbol keep that").
  */
 export function StateIcon({ state, activity = null }: { state: BoardState; activity?: Activity | null }) {

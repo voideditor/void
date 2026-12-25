@@ -783,9 +783,10 @@
 
 /*
  * The board's task and bot rows share a grid: its status (a bot's robot), its title, then its history, its group's tag, who (a
- * face, or Just me: "the justme move to the who or justme") and time, each a button's width even when empty. The time ends 12
- * from the right. (The tag before the title and the status at the right end, from Dec 23, was put back as it was: Andrew's
- * call, Dec 24, "swtiched in place again".)
+ * face, or Just me: "the justme move to the who or justme") and time, each a button's width even when empty; its ⋯ over the time,
+ * its icon as far in from the row's end as its status is from its start (the user's call, Dec 25: the same room at both ends;
+ * it was 12). (The tag before the title and the status at the right end, from Dec 23, put back as they were: Andrew's call, Dec
+ * 25, "i want to keep left".)
  */
 .list-item:is(.task-row, .bot-row) {
   --row-bg: 34px;
@@ -796,7 +797,7 @@
   gap: 8px;
   height: auto;
   min-height: 36px;
-  padding: 0 calc(var(--inset-row) + 4px) 0 var(--inset-row);
+  padding: 0 var(--inset-row);
   border-radius: var(--radius-md);
 }
 

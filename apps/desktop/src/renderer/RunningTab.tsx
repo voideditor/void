@@ -127,9 +127,9 @@ const pressed = (open: () => void) => (e: KeyboardEvent) => {
 };
 
 /**
- * A row, as a board's is (36 tall, touching the next): nothing in its heading's caret's room, its state's icon where its
- * heading's name starts, then its kind's (named by its tooltip), then its words; how long it's been at it (or how long ago it
- * ended), and Stop while it goes; the one open beside the list (a bot's Runs' Transcript) picked out.
+ * A row, as a board's is (36 tall, touching the next): a level in from its heading, its state's icon 22 past its heading's
+ * name, then its kind's (named by its tooltip), then its words; how long it's been at it (or how long ago it ended), and Stop
+ * while it goes; the one open beside the list (a bot's Runs' Transcript) picked out.
  */
 function Row({ entry, picked, onOpen }: { entry: Entry; picked: boolean; onOpen: () => void }) {
   const { stop, read } = entry;

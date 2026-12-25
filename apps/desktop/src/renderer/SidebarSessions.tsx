@@ -51,11 +51,12 @@ type Tree = { context: MenuContext; folded: ReadonlySet<string>; marked: string 
 /**
  * A project's sessions (useSessions), under its row while it's opened out, each with the agents under it, a level in for each
  * level down, at any depth (the user's call, Dec 24: "should allow nesting infinitely deep, not just shallow"), unless they're
- * folded away (its arrow: foldedSessions.ts). PAGE sessions at a time, See more for the next. The chat shown marked (`shown`,
- * in the session shown, `current`): its own row, or, folded away, the nearest one over it that's drawn; a chat with no row
- * (a side chat), its session's. In view: the list goes as far as it, and is scrolled to it as it's shown.
+ * folded away (its arrow: foldedSessions.ts). PAGE sessions at a time, See more for the next. The chat whose tab bar is shown
+ * marked (`page`, in the session shown, `current`), whichever of its tabs is picked (the user's call, Dec 24: "when I click a
+ * children tab the sidebar tab active should not change"): its own row, or, folded away, the nearest one over it that's drawn;
+ * one with no row, its session's. In view: the list goes as far as it, and is scrolled to it as it's shown.
  */
-export function ProjectTasks({ board, project, rows, statuses, current, shown, actions }: { board: AppState; project: Project; rows: TaskRowData[]; statuses: Statuses; current: string | null; shown: string | null; actions: BoardActions }) {
+export function ProjectTasks({ board, project, rows, statuses, current, page, actions }: { board: AppState; project: Project; rows: TaskRowData[]; statuses: Statuses; current: string | null; page: string | null; actions: BoardActions }) {
   const [pages, setPages] = useState(1);
   const at = rows.findIndex((row) => row.key === current);
   if (at >= pages * PAGE) setPages(Math.floor(at / PAGE) + 1);
@@ -63,10 +64,10 @@ export function ProjectTasks({ board, project, rows, statuses, current, shown, a
   const context: MenuContext = { state: board, projects: [project], statuses, actions, openIn: useOpenIn(), rename: setRenaming };
   const list = useRef<HTMLDivElement>(null);
   const folded = useFoldedSessions();
-  const marked = shown !== null && holds(rows, shown) ? shown : current;
+  const marked = page !== null && holds(rows, page) ? page : current;
   useLayoutEffect(() => {
     if (current) list.current?.querySelector(".row.selected")?.scrollIntoView({ block: "nearest" });
-  }, [current, shown]);
+  }, [current, page]);
   const tree: Tree = { context, folded, marked, renaming, setRenaming };
   return (
     <div ref={list} className="project-tasks">

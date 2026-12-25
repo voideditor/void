@@ -267,6 +267,13 @@ svg {
 }
 
 .sidebar {
+  /*
+   * Where its rows' last buttons end (a session's ⋯, a project's +, All projects' +; Chat requests' count, the team switcher's
+   * chevron and the update's button on their middle): their icon as far in from the row's end as a session's tag is from its
+   * start, the row's 8 and 3 (the user's call, Dec 25: "the ... button on rhs has more space to its right than the tag does to the left; namely tag shuld have same amount ot its right/left that the ... has on its right/left"; it was 9, 4 for the 24 box: as far in as from the background's
+   * top and bottom). The 24 box, 6 in.
+   */
+  --end-in: calc(var(--inset-row) + 3px - (var(--control-sm) - 14px) / 2);
   height: 100%;
   background: var(--sidebar);
 }
@@ -329,8 +336,8 @@ svg {
   align-items: center;
   height: 34px;
   margin-top: 10px;
-  /* Its + as far in from its end as from its background's top and bottom (32 tall: 4). */
-  padding-right: calc((32px - var(--control-sm)) / 2);
+  /* Its + where the rows' last buttons end (--end-in). */
+  padding-right: var(--end-in);
 }
 
 /*
@@ -635,7 +642,8 @@ svg {
  * Hover buttons: a project's ⋯, a task's. Their box keeps its space while hidden, so the label and
  * indicators never move, and right-aligned they line up across rows. As far in from the row's end as
  * from its background's top and bottom (docs/design.md, Hover buttons): (--row-bg − 24) / 2, a list's
- * row's background 28 unless its row says otherwise (a sidebar row's 32: 4; a task's 34: 5).
+ * row's background 28 unless its row says otherwise; the sidebar's and the board's, as far in as their tags (--end-in; a task
+ * row's padding).
  */
 .row-buttons {
   display: flex;
@@ -664,7 +672,7 @@ svg {
   padding-right: 0;
 }
 
-/* Room for the ⋯ and + even after a long name (2 apart, 4 in), so both stay clickable and nothing of the name's under them. */
+/* Room for the ⋯ and + even after a long name (2 apart, 6 in: --end-in), so both stay clickable and nothing of the name's under them. */
 .row-fill {
   flex: 1;
   align-self: stretch;
@@ -719,7 +727,7 @@ svg {
 }
 
 .row-end {
-  margin-right: calc((var(--row-bg) - var(--control-sm)) / 2);
+  margin-right: var(--end-in);
 }
 
 .row-end > * {
@@ -747,7 +755,7 @@ svg {
 .sidebar .row > .row-buttons {
   position: absolute;
   top: 50%;
-  right: calc((var(--row-bg) - var(--control-sm)) / 2);
+  right: var(--end-in);
   margin-right: 0;
   translate: 0 -50%;
 }
@@ -827,12 +835,12 @@ svg {
 }
 
 /*
- * As big and as dark as All projects' +; as far in from its row's end as from its background's top and bottom (32
- * tall, it 14: 9), over the +'s and ⋯'s middles.
+ * As big and as dark as All projects' +; over the +'s and ⋯'s middles, as far in from its row's end as their icons (--end-in:
+ * a session's tag's room, 11).
  */
 .team-switcher-chevron {
   flex: none;
-  margin-right: calc((var(--row-bg) - 14px) / 2);
+  margin-right: calc(var(--end-in) + (var(--control-sm) - 14px) / 2);
   color: var(--muted);
 }
 
@@ -841,7 +849,7 @@ svg {
  * user's call, Dec 23: "make the download button more of a nofitication tab that goes above all the other things on the bottom
  * left"), an error popup's card (its border, --input, --shadow-md, --radius-md); "Download latest updates" (--text-md, 500) over
  * the version it puts in (--muted, --text-sm), where the rows' icons start, and a small round button in the words' color at its
- * right, centered on the rows' ⋯ (24 wide, 4 in from their end). All of it puts the update in, a film of --hover over it as it's
+ * right, centered on the rows' ⋯ (24 wide, --end-in from their end). All of it puts the update in, a film of --hover over it as it's
  * pointed at.
  */
 .update-card {
@@ -850,7 +858,7 @@ svg {
   align-items: center;
   gap: 8px;
   margin-bottom: 8px;
-  padding: 8px calc((32px - var(--control-sm)) / 2 + 0.5px - 1px + var(--hairline)) 8px calc(11px - 1px);
+  padding: 8px calc(var(--end-in) + 0.5px - 1px + var(--hairline)) 8px calc(11px - 1px);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--input);
@@ -1070,8 +1078,8 @@ svg {
 }
 
 /* Its rows not a level in from their headings (the user's call, Dec 23: "besides the natural left tabbing from the icon, do not
-   tab it out in the projectboard ; text should naturally align from dropdown container to subitems"; a level in from Dec 17):
-   their icons where their headings' arrows are (8 in, an icon's room, 14), their titles where their headings' names start. */
+   tab it out in the projectboard"; a level in from Dec 17): their icons where their headings' names start (8 in: Dec 24, "drop
+   down text isn't supposed to be tabbed out tho"), their titles past them (an icon's room, 14, and 8). */
 .kanban-tasks,
 .drag-stack {
   --title-in: calc(var(--inset-row) + 14px + 8px);
@@ -1082,7 +1090,7 @@ svg {
   display: flex;
   align-items: center;
   height: 36px;
-  padding-left: calc(var(--inset-row) + 14px + 8px);
+  padding-left: var(--inset-row);
 }
 
 .kanban-group {
@@ -1098,7 +1106,7 @@ svg {
 .kanban-divider {
   flex: none;
   height: 1px;
-  margin: 4px calc(var(--inset-row) + 4px) 4px var(--inset-row);
+  margin: 4px var(--inset-row);
   border: 0;
   background: var(--border);
 }
@@ -1151,8 +1159,8 @@ svg {
 
 /*
  * A group's heading is as wide and tall as its rows. Its name and count, then its caret (the user's call, Dec 24: "for
- * sessions/bots it right arrow should go on right not left"), the name where its rows' titles start (past their icons' 14
- * and its 8: Dec 23, "text should naturally align from dropdown container to subitems"). No room over or under it:
+ * sessions/bots it right arrow should go on right not left"), the name at its left, 8 in, where its rows' icons are, not a
+ * level in (the user's call, Dec 24: "drop down text isn't supposed to be tabbed out tho"). No room over or under it:
  * headings and rows all 36 tall, touching, every line as far from the next (the user's call, Dec 17). Click to fold or open.
  */
 .kanban-heading {
@@ -1161,14 +1169,14 @@ svg {
   align-items: center;
   gap: 8px;
   height: 36px;
-  padding: 0 var(--inset-row) 0 calc(var(--inset-row) + 14px + 8px);
+  padding: 0 var(--inset-row);
   font-weight: var(--weight-medium);
   text-align: left;
 }
 
 /*
- * A heading's +, that adds to its group (Bots' a review bot, Sessions' a session): a small icon button over its right end, as
- * far in from its background's end as from its top and bottom (34 tall: 5), so it's over its rows' ⋯. Shown only while its
+ * A heading's +, that adds to its group (Bots' a review bot, Sessions' a session): a small icon button over its right end, over
+ * its rows' ⋯, its icon as far in from its end as their tags from their start (8: its 24 box 3 in). Shown only while its
  * heading's row is pointed at, as a row's ⋯ is (the user's call, Dec 22: "bots and sessions should only have + button visible
  * on hover over that row on projectboard"), its menu's open, it has the focus (an onboarding closed from the keyboard hands it
  * back, with no ring), or an onboarding's drawn back into it
@@ -1182,7 +1190,7 @@ svg {
 .kanban-group > .heading-add {
   position: absolute;
   top: calc((36px - var(--control-sm)) / 2);
-  right: calc((34px - var(--control-sm)) / 2);
+  right: calc(var(--inset-row) - (var(--control-sm) - 14px) / 2);
   opacity: 0;
 }
 

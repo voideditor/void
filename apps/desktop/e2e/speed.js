@@ -1252,14 +1252,15 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
       const text = `/tool bash {"command":"echo new ${i}"}`;
       await page.fill(".new-chat .composer [role=textbox]", text);
       await sleep(100);
-      // As new chats start: the message last. Beside task0's chats, it's the task's agent:
-      // its page the task's, and its tab over the chat an agent's.
+      // As new chats start: the message last. Beside task0's chats, it's the task's agent, opened on its own bar (the user's call,
+      // Dec 24: "the selected thing should mean that it's viewing that selected agent as first tab"): its tab first, the task's
+      // chat a crumb over it.
       created.push(
         await timed(
           key("Enter"),
           ([task, text]) =>
-            document.querySelector(".page-title .bar-title")?.textContent === task &&
-            /^Agent \d+$/.test(document.querySelector(`.main-header .main-tab-item.selected`)?.dataset.place ?? "") &&
+            [...document.querySelectorAll(".page-title .crumb")].some((crumb) => crumb.textContent === task) &&
+            document.querySelector(".main-header .main-tab-item.selected")?.dataset.place === "Main agent" &&
             [...document.querySelectorAll(".messages:not([hidden]) .message")].at(-1)?.textContent === text,
           [heavyA.title, text],
         ),

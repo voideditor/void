@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { agentsUnder, isAgent, lookup, sessionIdOf } from "../shared/sessions";
-import { isSideChat, type AgentThread, type AiSettings, type AppState, type NewProjectKind, type Project, type RepoReviewer, type ThreadInfo, type Worktree } from "../shared/types";
+import { isSideChat, type AgentThread, type AiSettings, type AppState, type NewProjectKind, type Project, type RepoReviewer, type ThreadInfo } from "../shared/types";
 import { api } from "./api";
 import { agentKey, NEW_TAB } from "./ChatTabs";
 import { useChoose, useConfirm } from "./ConfirmDialog";
@@ -109,7 +109,6 @@ export function showing(state: AppState, view: View | null, projectId: string, w
 
 export interface AgentChat {
   key: string;
-  branch: Worktree | null;
   chat: ThreadInfo;
 }
 
@@ -155,10 +154,7 @@ function agentsOf(threads: ThreadInfo[], project: Project | undefined, page: Thr
     const alone = worktree && worktree.own && !worktree.isMain && worktree.path !== page.worktreePath && chatsIn(open, worktree.path).every((t) => t.id === chat.id);
     return alone ? worktree : null;
   };
-  return agentsUnder(open, page.id).map((chat) => {
-    const branch = branchOf(chat);
-    return { key: branch?.path ?? chat.id, branch, chat };
-  });
+  return agentsUnder(open, page.id).map((chat) => ({ key: branchOf(chat)?.path ?? chat.id, chat }));
 }
 
 /** A box's board: its project's (with a worktree picked in the box, that's the box's); with none, every project's. */

@@ -292,8 +292,8 @@ export interface Api {
   sendSteer: (threadId: string, text: string, files: FileUIPart[], options?: SendOptions) => Promise<AppState>;
   /** Takes the user's own queued messages (`ids`, in that order) out of a chat's queues, as they were typed, for its input box (Edit). */
   unqueue: (threadId: string, ids: string[]) => Promise<Steer[]>;
-  /** Sends the user's own queued messages (`ids`) at once: the reply going interrupted for them, if one is (send). */
-  sendQueued: (threadId: string, ids: string[]) => Promise<void>;
+  /** Sends the user's own queued messages (`ids`) at once, into the reply going (send); `stop`, Stop's: it's stopped, they're the next turn. */
+  sendQueued: (threadId: string, ids: string[], stop?: boolean) => Promise<void>;
   /** Begins a chat's send-now queue's 10 s wait again, if it has one waiting (the queue first pointed at). */
   waitAgain: (threadId: string) => Promise<void>;
   /** Answers a tool call waiting (`AppState.requests`); null skips it. */

@@ -99,7 +99,7 @@ export async function branchOf(store: Store, repo: string, task: string, title: 
   return worktree;
 }
 
-/** A task's Main agent's: its agents (each on a branch of its own: a worktree of the task's as it was then, uncommitted changes too), and its reviewers. */
+/** Any chat's that leads agents (lead.ts): its agents (each on a branch of its own: a worktree of where it works as it was then, uncommitted changes too); and a session's own chat's (Main), its project's reviewers. */
 export function leadTools(ctx: ToolContext, store: Store, lead: TaskLead) {
   const { repo, task } = lead;
   return {
@@ -135,7 +135,8 @@ export function leadTools(ctx: ToolContext, store: Store, lead: TaskLead) {
         return { agent: name, id: thread.id, branch: worktree.label, worktree: worktree.path, link: chatLink(thread.title, thread.id) };
       },
     }),
-    ...reviewerTools(ctx, lead),
+    // They review the session's work, its agents' branches too: Main's to run, before it merges.
+    ...(ctx.main && reviewerTools(ctx, lead)),
   };
 }
 

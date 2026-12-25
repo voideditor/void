@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { isAgent, lookup } from "../shared/sessions";
 import { isAside, isHiddenChat, type ThreadInfo } from "../shared/types";
 import { serialized } from "./layout";
 import type { Layout, Store } from "./store";
@@ -47,12 +48,44 @@ function archivedWith({ archivedWorktrees, branches }: Layout): Set<string> {
   return archived;
 }
 
-/** What a chat's to be: under `parentId` (one reporting to none, in another's session by those rules), archived (`closed`); or nothing to change. */
-function changeOf(chat: ThreadInfo, sessionOf: Old, archived: ReadonlySet<string>) {
-  const session = isAside(chat) || isHiddenChat(chat) || chat.parentId ? null : sessionOf(chat);
+/** What a chat's to be: under `parentId` (one reporting to none, or to one that's gone, in another's session by those rules), archived (`closed`); or nothing to change. */
+function changeOf(chat: ThreadInfo, sessionOf: Old, archived: ReadonlySet<string>, there: ReadonlySet<string>) {
+  const linked = chat.parentId !== undefined && there.has(chat.parentId);
+  const session = isAside(chat) || isHiddenChat(chat) || linked ? null : sessionOf(chat);
   const parentId = session && session.id !== chat.id ? session.id : undefined;
   const closed = !chat.archivedAt && chat.worktreePath !== null && archived.has(chat.worktreePath);
   return parentId === undefined && !closed ? null : { parentId, closed };
+}
+
+/**
+ * Each open agent under a closed chat, or one that's gone, put under the nearest open one over it, or, with none, made a session
+ * of its own: only what's under an open chat has a row (Kanban.tsx rowsOf) and is reached by message_agent. Till Dec 24 a tab
+ * was its session's whatever became of the one that started it, so it could be left so; looked at as the app starts, each time.
+ */
+export async function liftFromClosed(store: Store): Promise<void> {
+  const threads = await store.threads();
+  const byId = lookup(threads);
+  const openOver = (chat: ThreadInfo): string | undefined => {
+    const seen = new Set([chat.id]);
+    let up = chat.parentId;
+    while (up !== undefined && !seen.has(up)) {
+      const over = byId(up);
+      if (over && !over.archivedAt) return up;
+      seen.add(up);
+      up = over?.parentId;
+    }
+    return undefined;
+  };
+  for (const chat of threads.filter((t) => !t.archivedAt && isAgent(t))) {
+    const over = openOver(chat);
+    if (over === chat.parentId) continue;
+    await store.update(chat.id, (t) => {
+      delete t.owed;
+      delete t.tabOrder;
+      if (over === undefined) delete t.parentId;
+      else t.parentId = over;
+    });
+  }
 }
 
 export async function linkTabs(store: Store): Promise<void> {
@@ -64,9 +97,10 @@ export async function linkTabs(store: Store): Promise<void> {
     const repos = new Set(projects.flatMap((p) => (p.path && existsSync(path.join(p.path, ".git")) ? [p.id] : [])));
     const sessionOf = oldSessions(threads, layout.branches, (t) => t.projectId !== null && repos.has(t.projectId));
     const archived = archivedWith(layout);
+    const there = new Set(threads.map((t) => t.id));
     const now = Date.now();
     for (const chat of threads) {
-      const change = changeOf(chat, sessionOf, archived);
+      const change = changeOf(chat, sessionOf, archived, there);
       const thread = change && (await store.thread(chat.id));
       if (!change || !thread) continue;
       if (change.parentId) thread.parentId = change.parentId;

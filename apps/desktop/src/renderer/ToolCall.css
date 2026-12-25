@@ -38,10 +38,16 @@ button:is(.tool-call-head, .tool-group-head),
 
 /*
  * Pointed at, a line that opens stays as it is, no background nor a new color: it's a line of the reply, not a button (the
- * user's call, Dec 22: "dont like them feeling like buttons ... just normal with no bg"). Its caret says it opens.
+ * user's call, Dec 22: "dont like them feeling like buttons ... just normal with no bg"). Its caret says it opens. A
+ * picture's +N, a button among the thumbnails, has --hover behind it.
  */
+.tool-images-more:hover {
+  background: var(--hover);
+}
+
 :is(.tool-call-head, .tool-group-head):focus-visible > :is(.tool-call-title, .tool-group-title),
-.chat-message-toggle:focus-visible {
+.chat-message-toggle:focus-visible,
+.tool-images-more:focus-visible {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -101,8 +107,8 @@ button:is(.tool-call-head, .tool-group-head),
 }
 
 /*
- * Its pictures outside the fold button, on a row of their own under its line, at the left (the user's call, Dec 23: "where
- * images appear on right of collapsible thing instead put them on row below to left"); what it opens to under them.
+ * Its pictures at the right of its line, outside the fold button, under it only when there's no room (Andrew's call, Dec 24, over
+ * a day on a row of their own under it: "its bad to show images on the next line"); what it opens to under them.
  */
 .with-aside,
 .tool-aside {
@@ -117,8 +123,8 @@ button:is(.tool-call-head, .tool-group-head),
 }
 
 .tool-aside {
-  flex-basis: 100%;
-  justify-content: flex-start;
+  margin-left: auto;
+  justify-content: flex-end;
 }
 
 /*
@@ -136,19 +142,21 @@ button:is(.tool-call-head, .tool-group-head),
   min-width: 0;
 }
 
-/* All of them, as many rows as they take. */
 .tool-images {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
 }
 
-.tool-thumbnail {
-  height: var(--thumbnail);
-  border-radius: var(--radius-md);
+.tool-thumbnail,
+.tool-images-more {
+  height: var(--control-sm);
+  border-radius: var(--radius-sm);
   cursor: zoom-in;
-  width: var(--thumbnail);
+}
+
+.tool-thumbnail {
+  width: var(--control-sm);
   overflow: hidden;
   border: 1px solid var(--border);
   background: var(--bubble);
@@ -165,11 +173,17 @@ button:is(.tool-call-head, .tool-group-head),
   object-fit: cover;
 }
 
+.tool-images-more {
+  min-width: var(--control-sm);
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
 /*
  * An opened run of calls in a box, never along a rule (the user's calls, Dec 22: "for dropdown subitems never use quote lines |;
- * ... put it in sublte rounded box 0.5px", "suble thin outlines around collapsible boxes"): a row each, 4 in from its edge, one
- * that opens filled across as it's pointed at ("rows to collapsible boxes ... should have bg hover effect"); what it opens to,
- * under it, in as far as its words.
+ * ... put it in sublte rounded box 0.5px", "suble thin outlines around collapsible boxes"): a row each, 4 in from its edge; what
+ * one opens to, under it, in as far as its words.
  */
 .tool-group-body {
   display: flex;
@@ -185,14 +199,16 @@ button:is(.tool-call-head, .tool-group-head),
 /*
  * Its rows alike, whatever draws one (a call's line, an earlier plan's, a report's, a message's) and however deep its line is
  * in it (the user's call, Dec 23: "check all rows behave similarly ... do it in general"): what a row opens to in as far as its
- * words, 4 under that before the next; its line across the whole row, all of it a click, filled as it's pointed at.
+ * words, 4 under that before the next; its line across the whole row, all of it a click, nothing behind it pointed at, as the
+ * line it opened from has nothing (Andrew's call, Dec 22: "dont like them feeling like buttons ... just normal with no bg";
+ * filled for two days, Mathew's).
  */
 .tool-group-body > * {
   flex: none;
   padding-inline: 8px;
 }
 
-.tool-group-body > :has(:is(.tool-call-head, .chat-message-head) ~ *) {
+.tool-group-body > :has(:is(.tool-call-head, .chat-message-head) ~ :not(.tool-images)) {
   padding-bottom: 4px;
 }
 
@@ -205,8 +221,11 @@ button:is(.tool-call-head, .tool-group-head),
   border-radius: var(--radius-sm);
 }
 
-.tool-group-body :is(button.tool-call-head, .chat-message-head:has(.chat-message-toggle)):hover {
-  background: var(--hover);
+/* One with pictures: the rest of the row its line's, they at its right, as outside a run (under it only when there's no room). */
+.tool-group-body > .with-aside > .tool-call-head {
+  flex: 1 1 auto;
+  width: auto;
+  margin-right: 0;
 }
 
 /* Keep the exit note with its output and scroll the whole result together. */

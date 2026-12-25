@@ -347,7 +347,8 @@ const savedThreads = () => savedChats(DATA);
       count: h.querySelector(".kanban-count")?.textContent ?? null,
       caret: !!h.querySelector(":scope > .kanban-count + .caret:last-child"),
       icon: !!h.querySelector(".state-icon"),
-      rows: String(h.closest(".kanban-group").querySelectorAll(".task-row, .bot-row").length),
+      // Its sessions, not their agents under them.
+      rows: String(h.closest(".kanban-group").querySelectorAll(".task-row:not(.sub), .bot-row").length),
     })),
   );
   check(
@@ -454,21 +455,21 @@ const savedThreads = () => savedChats(DATA);
 
   // ---- a project's row has no state dot, its place before its name kept empty, whatever its chats' state: that's on its Kanban,
   // each task under its state's group (waiting on the user, Needs you, its row saying why; a reply in progress, Working), its dot
-  // at its row's right end (the user's call, Dec 23)
+  // where its row starts (Andrew's call, Dec 25: "i want to keep left"; at its right end for two days), faint while it's idle
   /** Each sidebar row's dot's place: what's in it. */
   const dots = () => page.evaluate(() => [...document.querySelectorAll(".tree .row:not(.project-tasks .row)")].map((r) => r.querySelectorAll(".row-main > :not(.mark, .label)").length));
-  /** A task's state on the Kanban shown, by its name: its group, why it waits on you (if it does), and its row's last column. */
+  /** A task's state on the Kanban shown, by its name: its group, why it waits on you (if it does), and its row's first column. */
   const stateOf = (title) =>
-    taskRow(title).evaluate((r) => ({ group: r.closest(".kanban-group")?.dataset.group, status: r.dataset.status ?? null, why: r.querySelector(".task-why")?.textContent ?? null, last: r.lastElementChild?.className, dot: r.querySelector(".activity-dot")?.dataset.activity ?? null }));
+    taskRow(title).evaluate((r) => ({ group: r.closest(".kanban-group")?.dataset.group, status: r.dataset.status ?? null, why: r.querySelector(".task-why")?.textContent ?? null, first: r.firstElementChild?.className, dot: r.querySelector(".task-state > .activity-dot")?.dataset.activity ?? null, idle: !!r.querySelector(".task-state > .status-none") }));
   check(same(await dots(), [0, 0, 0, 0]), "no project's row has a state dot: its place, before its name, stays empty (blog's chat waits on you)", await dots());
   await openKanban("blog");
   const blogState = await stateOf("Blog chat");
   await openKanban("notes");
   const notesStates = { draft: await stateOf("Draft a post"), jot: await stateOf("Jot down ideas") };
-  const ready = { group: "sessions", status: "ready", why: null, last: "task-state", dot: null };
+  const ready = { group: "sessions", status: "ready", why: null, first: "task-state", dot: null, idle: true };
   check(
-    same(blogState, { group: "sessions", status: "needs_you", why: null, last: "task-state", dot: "asking" }) && same(notesStates, { draft: ready, jot: ready }),
-    "their tasks say it on their Kanbans by the dot at their right end, all in Sessions: blog's chat waits on you (orange; no words after its title); notes' are Ready (none: nothing new)",
+    same(blogState, { group: "sessions", status: "needs_you", why: null, first: "task-state", dot: "asking", idle: false }) && same(notesStates, { draft: ready, jot: ready }),
+    "their tasks say it on their Kanbans by the dot at their left, all in Sessions: blog's chat waits on you (orange; no words after its title); notes' are Ready (the faint idle dot: nothing new)",
     { blogState, notesStates },
   );
   await openTask("Refactor the DB");
@@ -507,11 +508,11 @@ const savedThreads = () => savedChats(DATA);
   const picked = await fills();
   await shopRow.hover();
   const pointedAt = await fills();
-  // Pointed at, the row shown darkens: --hover over its --selected (the user's call, Dec 24: "hovering over active element
-  // should dakren it not dim it").
+  // Pointed at, the row shown is as it was: no lighter (the user's call, Dec 24: "hovering over active element should dakren it not
+  // dim it"), and no darker (Andrew's, #1096; darker for a day).
   check(
-    picked.row !== "rgba(0, 0, 0, 0)" && picked.name === "rgba(0, 0, 0, 0)" && picked.over === "none" && pointedAt.row === picked.row && pointedAt.over.startsWith("linear-gradient") && pointedAt.name === picked.name,
-    "the whole project row is highlighted, darker pointed at (its hover over its fill), never lighter",
+    picked.row !== "rgba(0, 0, 0, 0)" && picked.name === "rgba(0, 0, 0, 0)" && picked.over === "none" && same(pointedAt, picked),
+    "the whole project row is highlighted, as dark pointed at as not",
     { picked, pointedAt },
   );
   const expanded = () => blogRow.locator(".row-expand").getAttribute("aria-expanded");
@@ -666,7 +667,7 @@ const savedThreads = () => savedChats(DATA);
     { names: await projectNames(), ...emptied },
   );
 
-  // ---- on the board, a task's ⋯ at its right end, over its status (the user's call, Dec 23: "the ... should go in rightmost column")
+  // ---- on the board, a task's ⋯ at its right end, over its time (the user's call, Dec 23: "the ... should go in rightmost column")
   await openKanban("shop", { done: true });
   await longRow.waitFor();
   const rows = { project: shopRow, task: dbRow, long: longRow };
@@ -676,14 +677,14 @@ const savedThreads = () => savedChats(DATA);
   const centers = {};
   for (const [name, row] of Object.entries({ task: dbRow, long: longRow, login: loginRow })) {
     const more = await box(row.locator(".task-more > button svg"));
-    const state = await box(row.locator(".task-state"));
-    centers[name] = { more: Math.round((more.left + more.right) / 2), state: Math.round((state.left + state.right) / 2) };
+    const time = await box(row.locator(".task-time"));
+    centers[name] = { more: Math.round(more.right), time: Math.round(time.right) };
   }
-  check(new Set(Object.values(centers).map((c) => c.more)).size === 1 && Object.values(centers).every((c) => c.state === c.more), "each task's ⋯ icon in its status's middle, at its row's right end", centers);
+  check(new Set(Object.values(centers).map((c) => c.more)).size === 1 && Object.values(centers).every((c) => c.time === c.more), "each task's ⋯ icon lines up with the end of its time, at its row's right end", centers);
   const projectRights = [];
   for (const name of ["shop", "blog", "notes"]) projectRights.push(Math.round((await box(projectRow(name).locator(".row-buttons > button").last())).right));
   const rowRight = Math.round((await box(shopRow)).right);
-  // 6 in (--end-in: its icon as far in from the end as a session's tag from its start).
+  // 6 in (--end-in: its icon as far in from the end as a session's dot's room from its start).
   check(new Set(projectRights).size === 1 && rowRight - projectRights[0] <= 6, "project + buttons line up at the right edge of the sidebar rows", { projectRights, rowRight });
   check((await page.locator('[aria-label$="purple dot"], .dot').count()) === 0, "no purple dots or their buttons anywhere");
   await away();
@@ -748,13 +749,13 @@ const savedThreads = () => savedChats(DATA);
   await page.locator(".side").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
   check((await page.locator(".side").count()) === 0, "closing Changes hides the column");
 
-  // ---- a task's row on its Kanban is its first chat's; its agents (its other chats) have no rows: they're its page's tabs
+  // ---- a task's row on its Kanban is its first chat's; its agents' (its other chats') are under it, in its page's tabs' order
   await openKanban("shop");
   const planRows = (await kanbanTasks()).filter((t) => ["Plan the shop", "Pick a theme", "Set up payments"].includes(t));
   await taskRow("Plan the shop").click();
   check(
-    same(planRows, ["Plan the shop"]) && (await shows("Plan the shop")) && (await tabsAre(["Plan the shop *", "Pick a theme", "Set up payments"])),
-    "a task's row opens its first chat, its other chats with no rows of their own: they're its page's tabs",
+    same(planRows, ["Plan the shop", "Pick a theme", "Set up payments"]) && (await shows("Plan the shop")) && (await tabsAre(["Plan the shop *", "Pick a theme", "Set up payments"])),
+    "a task's row opens its first chat, its other chats' rows under it as its page's tabs are",
     { planRows, tabs: await chatTabs() },
   );
   check((await page.locator(".main-header .chat-tab").count()) === 0, "no tabs over the chat");

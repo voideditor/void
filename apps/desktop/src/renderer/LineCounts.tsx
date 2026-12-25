@@ -8,8 +8,8 @@ export const compact = { format: (n: number) => shortened.format(n).toLowerCase(
 type Lines = { added: number; removed: number };
 
 /**
- * Lines added and removed (+N −M): a task's (Kanban: the Main agent's, or its agents' branches' added up, whichever's
- * more), or a branch's (its agent tab and New tab's Changes), while there are any: each worktree's since it was made.
+ * Lines added and removed (+N −M), while there are any: a session's, the same on its tab and its row (taskTabs.ts linesOf), or
+ * New tab's Changes', each a worktree's since it was made; or a tool call's (ToolLines).
  */
 export function LineCounts({ lines, className }: { lines: Lines; className?: string }) {
   if (lines.added + lines.removed === 0) return null;

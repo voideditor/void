@@ -109,32 +109,34 @@ export async function toldOf(ids: readonly string[], how: "archived" | "deleted"
   }
 }
 
-/** The highest archived chat over `chat` up its links, with none archived between (`chat` itself, if the one it's under is open). */
-function closedOver<T extends ThreadInfo>(chat: T, byId: (id: string) => T | undefined): T {
+/** `chat`, then the archived chats over it up its links, as far as an open one: the last, the highest. */
+function closedOver<T extends ThreadInfo>(chat: T, byId: (id: string) => T | undefined): [T, ...T[]] {
+  const over: [T, ...T[]] = [chat];
   const seen = new Set([chat.id]);
-  let from = chat;
-  for (let up = upOf(from); up !== undefined && !seen.has(up); up = upOf(from)) {
+  for (let up = upOf(chat); up !== undefined && !seen.has(up); ) {
     const next = byId(up);
     if (!next?.archivedAt) break;
     seen.add(up);
-    from = next;
+    over.push(next);
+    up = upOf(next);
   }
-  return from;
+  return over;
 }
 
 /**
  * What archiving a chat takes, or bringing it back: it, with what goes with it. Back, a chat under one that's archived (an
- * agent, a side chat) brings the archived ones over it back, the highest first, so it's never under a closed one; those
- * archived with it come back (not one closed before it), and the one asked for.
+ * agent, a side chat) brings the archived ones over it back, every one, however long ago each was archived, so it's never under
+ * a closed one (it'd have no row); those archived with the highest of them come back too (not one closed before it).
  */
 function archivingOf(threads: readonly ThreadInfo[], threadId: string, archived: boolean): ThreadInfo[] {
   const byId = lookup(threads);
   const asked = byId(threadId);
   if (!asked) throw new Error("Chat not found.");
-  const from = archived ? asked : closedOver(asked, byId);
+  const over = archived ? [asked] : closedOver(asked, byId);
+  const from = over.at(-1) ?? asked;
   const since = from.archivedAt ?? 0;
   const family = chatFamily(threads, from.id).flatMap((id) => byId(id) ?? []);
-  return archived ? family : family.filter((t) => t.id === from.id || t.id === asked.id || (t.archivedAt ?? 0) >= since);
+  return archived ? family : family.filter((t) => over.includes(t) || (t.archivedAt ?? 0) >= since);
 }
 
 /**

@@ -136,7 +136,7 @@ export function stopOrReset(thread: Thread, messages: UIMessage[], resetting: Re
   if (lone && resetting) void resetting.reset(lone.id, false).catch(() => stopReply(thread.id));
   // With the user's messages queued, and none being sent (the reply already stopping for them, which Stop halts): they all go
   // now, as their queues' sends would, the reply stopping for them, answered next; never its Stop then their send.
-  else if (queued.length > 0 && !steers.some((s) => s.sending)) void sendQueued(thread.id, queued).catch(() => stopReply(thread.id));
+  else if (queued.length > 0 && !steers.some((s) => s.sending)) void sendQueued(thread.id, queued, true).catch(() => stopReply(thread.id));
   else stopReply(thread.id);
 }
 

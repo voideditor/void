@@ -4,8 +4,6 @@ import type { ComponentProps, MouseEvent, ReactNode } from "react";
 /** A Radix trigger's props (`asChild`) go on the row's box. */
 type RowProps = {
   icon?: ReactNode;
-  /** Over its icon's room, a button of its own (a session's group's tag): beside its name's button, never in it. */
-  lead?: ReactNode;
   label: string;
   selected?: boolean;
   /** Its click (the row's name's button's); `e`, that click, for what needs where it was (holdHover). */
@@ -29,7 +27,7 @@ type RowProps = {
 const onRow = (e: MouseEvent<HTMLElement>, skip: string) => e.target instanceof Element && e.currentTarget.contains(e.target) && !e.target.closest(skip);
 
 /** A sidebar row (docs/design.md, The sidebar): its icon and name, a button; what's after it; its buttons at its end. */
-export function Row({ icon, lead, label, selected = false, onClick, onDoubleClick, dragProps, after, fill, end, buttons, className, ...trigger }: RowProps) {
+export function Row({ icon, label, selected = false, onClick, onDoubleClick, dragProps, after, fill, end, buttons, className, ...trigger }: RowProps) {
   return (
     <div
       {...trigger}
@@ -37,7 +35,6 @@ export function Row({ icon, lead, label, selected = false, onClick, onDoubleClic
       onClick={(e) => onRow(e, "button") && onClick?.(e)}
       onDoubleClick={(e) => onRow(e, "button:not(.row-main)") && onDoubleClick?.()}
     >
-      {lead}
       <button type="button" className={clsx("row-main", after !== undefined && "fit")} aria-current={selected || undefined} {...dragProps} onClick={(e) => { if (!onDoubleClick || e.detail < 2) onClick?.(e); }}>
         {icon}
         <span className="label">{label}</span>

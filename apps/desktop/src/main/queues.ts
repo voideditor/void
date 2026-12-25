@@ -20,7 +20,7 @@ export function interruptFor(threadId: string): void {
   if (!reply) return;
   // A message after a Stop (ai.ts interrupt) is answered all the same.
   reply.halted = false;
-  if (reply.over) return;
+  if (reply.over || reply.interrupted) return;
   reply.interrupted = true;
   void stopGoing(threadId, reply, false);
 }
@@ -48,7 +48,9 @@ export const sendNowAtOnce = (threadId: string) => flushNow(threadId);
 
 export const queueHandlers = {
   unqueue: (threadId, ids) => takeBack(threadId, ids),
-  sendQueued: async (threadId, ids) => {
+  sendQueued: async (threadId, ids, stop) => {
+    // Stop's: the reply's stopped first, so it takes none of them in; its end sends them, the next turn (ai.ts settle).
+    if (stop) interruptFor(threadId);
     await sendNext(threadId, ids);
     await flushNow(threadId);
   },

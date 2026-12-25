@@ -494,8 +494,8 @@ const server = http.createServer((req, res) => {
     "open, with each step and whether it's done",
     steps,
   );
-  const pending = await currentPlan.locator(".todo-step.pending").evaluate((el) => ({ ring: !!el.querySelector(":scope > svg.lucide-circle"), select: getComputedStyle(el).userSelect, cursor: getComputedStyle(el).cursor }));
-  check(pending.ring && pending.select === "none" && pending.cursor === "default", "a step not started is a solid ring; steps are the app's, not text to select", pending);
+  const pending = await currentPlan.locator(".todo-step.pending").evaluate((el) => ({ dashed: !!el.querySelector(":scope > svg.lucide-circle-dashed"), select: getComputedStyle(el).userSelect, cursor: getComputedStyle(el).cursor }));
+  check(pending.dashed && pending.select === "none" && pending.cursor === "default", "a step not started is a dashed circle; steps are the app's, not text to select", pending);
   const position = () => currentPlan.evaluate((plan) => {
     const scroll = plan.closest(".messages");
     const box = scroll.closest(".thread").querySelector(".thread-composer");
@@ -552,16 +552,20 @@ const server = http.createServer((req, res) => {
   );
   // That reply, by its message (the last reply moves on).
   const withRefused = page.locator(`.messages:visible .reply[data-message="${message.id}"]`);
-  await ask(A, tool("todo_write", plan(["completed", "completed", "completed"])));
-  // Done, it's still the turn's (the user's call, Dec 23: the latest a reply wrote since the last message sent, done or not): at
-  // the chat's end, every step checked; the earlier ones stay folded into their replies, none brought back. The one written
-  // with the refused call is back in that reply's run of calls, one group as every run is, there once it's opened.
+  ({ reply } = await ask(A, tool("todo_write", plan(["completed", "completed", "completed"]))));
+  // Done, it's not at the chat's end (the user's call, Dec 23: "a 100% finished plan doesnt get glued to the bottom"): it's folded
+  // into its reply, as the earlier ones are, none brought back. The one written with the refused call is back in that reply's
+  // run of calls, one group as every run is, there once it's opened.
   await withRefused.locator(".tool-group-head").click();
+  const chatPlans = page.locator(".messages:visible .chat-plan");
   check(
-    (await planAtEnd(3)) && (await inline.count()) === 3 && (await inline.locator(".tool-call-title").allTextContents()).every((title) => title === "Updated the plan"),
-    "a completed plan stays at the chat's end, its turn's, every step done, without bringing back an older plan",
+    !(await chatPlans.count()) && (await inline.count()) === 4 && (await reply.locator('.todo[data-state="closed"]', { hasText: "Updated the plan" }).isVisible()),
+    "a completed plan folds into its own reply, without bringing back an older plan at the chat's end",
     await inline.locator(".tool-call-title").allTextContents(),
   );
+  // So does one whose last step was never checked off, once its turn's over.
+  await ask(A, tool("todo_write", plan(["completed", "completed", "in_progress"])));
+  check(!(await chatPlans.count()) && (await inline.count()) === 5, "and so does one left with its last step going as its turn ended");
 
   // ---- notifications: when a chat waits on the user and they're in another app
   const outsideRead = { title: "GPT chat", body: `Allow reading a file: Read ${away}, outside this worktree` };

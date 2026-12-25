@@ -29,6 +29,7 @@ const ctx = {
   cwd: "/tmp/project",
   worktreeLabel: "main",
   requestTarget: { threadId: "main" },
+  main: true,
   lead: { repo: "/tmp/project", task: "/tmp/project", projectId: "project", model: "model" },
   background: null,
   parent: null,
@@ -198,9 +199,11 @@ test("only successful question answers and known skips replace tool lines", () =
 });
 
 test("one prompt, the same messaging tools, and role limits enforced by tool availability", () => {
-  const child = { ...ctx, lead: null, parent: "parent" };
+  const child = { ...ctx, main: false, lead: null, parent: "parent" };
+  // An agent in a repository leads agents of its own.
+  const agent = { ...child, lead: ctx.lead };
   const backgrounds = [false, true].map((readOnly) => ({ ...child, background: { readOnly, branch: null } }));
-  for (const context of [ctx, child, ...backgrounds]) {
+  for (const context of [ctx, child, agent, ...backgrounds]) {
     const tools = createTools(context, {});
     assert.equal(systemPrompt(context), systemPrompt(ctx));
     assert.doesNotMatch(systemPrompt(context), /wrap_up|message_parent|you lead it|by default, not to you/);
@@ -213,9 +216,9 @@ test("one prompt, the same messaging tools, and role limits enforced by tool ava
     assert.equal(!!tools.start_agent, !!context.lead);
     // It's told of start_agent, for work that deserves a session, only where it has it.
     if (tools.start_background_agent) assert.equal(tools.start_background_agent.description.includes("start_agent"), !!context.lead);
-    // Any chat but a background agent proposes a new session, a session's own and an agent alike (the user's call, Dec 24:
-    // "nothing special about swarm manager except for the fact that it owns agents").
-    assert.equal(!!tools.propose_session, !context.background);
+    // Main's alone: a new session to propose (Andrew's call, Dec 23: "propose session should be runnable only by main"), and the
+    // project's review bots, which review the session's work, its agents' too.
+    for (const name of ["propose_session", "run_reviewers", "list_reviewers", "set_reviewer_instructions"]) assert.equal(!!tools[name], context.main, name);
     for (const name of ["propose_session_move", "start_background_agent", "interrupt_agent", "kill_agent", "ask_user_options"]) assert.equal(!!tools[name], !context.background);
     if (context.background?.readOnly) assert.equal(tools.message_chat, undefined);
   }

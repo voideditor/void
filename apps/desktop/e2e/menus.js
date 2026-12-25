@@ -477,9 +477,9 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
     const popup = page.locator(".menu").first();
     await popup.waitFor();
     const m = await popup.boundingBox();
-    // A group picker's first look (the blank tag).
-    const looks = popup.locator(".group-look");
-    const look = (await looks.count()) ? await looks.first().boundingBox() : null;
+    // A group picker's last look in its first row.
+    const looks = popup.locator(".group-looks-row").first().locator(".group-look");
+    const look = (await looks.count()) ? await looks.last().boundingBox() : null;
     await page.keyboard.press("Escape");
     await popup.waitFor({ state: "detached" });
     if (look && Math.abs(b.x - look.x) <= 1) return "under";
@@ -510,10 +510,10 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
       "a project's ⋯": "end",
       "the board's ⋯": "end",
       "the board's filter": "end",
-      // At the row's right end, over its status.
+      // At the row's right end, over its time.
       "a task's ⋯": "end",
-      // At the row's start, before its title (the user's call, Dec 23), its picker's first look (the blank tag) right under it
-      // (the user's call, Dec 23: "the none tag is fully haligned with the tag buton").
+      // Toward the row's right end, its picker opening leftward, its last look right under it (its first, the blank tag, while the
+      // tag was at the row's start: the user's call, Dec 23, "the none tag is fully haligned with the tag buton").
       "a task's group on its row": "under",
       // At its right end too, as a task's.
       "a bot's ⋯": "end",
@@ -521,7 +521,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
       "the box's worktree": "start",
       "what the box makes, by Send": "end",
     }),
-    "every menu lines up with its button: its right edge for one at the right of what it's in, its left for one at the left (a group picker's first look under its tag)",
+    "every menu lines up with its button: its right edge for one at the right of what it's in, its left for one at the left (a group picker's last look under its tag)",
     edges,
   );
 

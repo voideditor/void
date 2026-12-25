@@ -17,6 +17,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { RETINA } = require("./lib/retina");
 const { flashOf } = require("./lib/flash");
+const { reach } = require("./lib/reach");
 const WORK = path.join(TMP, "project-tasks");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -134,6 +135,10 @@ const launch = async () => {
     { looks, hovered },
   );
   check(looks.arrow === "pointer" && looks.more === "pointer" && looks.plus === "pointer", "the pointing hand over a project's arrow and ⋯, and over Projects' +", looks);
+  // As big to click as its ⋯ (there while its row's pointed at), past its box (the user's call, Dec 25: "way too small (not int
+  // terms of how it looks, but in terms of the padding and clickable region)").
+  const clickable = { arrow: await reach(arrow()), more: await reach(project().locator('.row-buttons button[aria-label="More"]').first()) };
+  check(same(clickable, { arrow: [12, 12, 12, 12], more: [12, 12, 12, 12] }), "a project's arrow as big to click as its ⋯: 24 by 24, its chevron in the middle", clickable);
 
   // ---- opening the project shows my first ten tasks and See more
   const sessions = await page.locator('.kanban-group[data-group="sessions"] .task-row').evaluateAll((rows) => rows.map((r) => r.dataset.title));

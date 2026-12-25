@@ -20,6 +20,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
 const { dragTo } = require("./lib/drag");
+const { reach } = require("./lib/reach");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "tasks");
 const DATA = path.join(WORK, "data");
@@ -663,6 +664,17 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
     "its own tab dragged out again: its child goes with it, still its, told so",
     { asked, parent: saved(P).parentId, child: saved(K).parentId },
   );
+  // Its name too long for its row, so its arrow's right before its ⋯: each 24 by 24 to click, neither over the other (the
+  // user's call, Dec 25: the arrow as big to click as ⋯).
+  const LONG = "Fix the login test that fails about one run in every five";
+  await page.evaluate(([id, title]) => window.api.renameThread(id, title), [P.id, LONG]);
+  await sideRow(LONG).hover();
+  const crowded = {
+    cut: await sideRow(LONG).locator(".row-main > .label").evaluate((label) => label.scrollWidth > label.clientWidth),
+    arrow: await reach(sideRow(LONG).locator(".row-expand")),
+    more: await reach(sideRow(LONG).locator('.row-buttons button[aria-label="More"]')),
+  };
+  check(JSON.stringify(crowded) === JSON.stringify({ cut: true, arrow: [12, 12, 12, 12], more: [12, 12, 12, 12] }), "a session's arrow as big to click as the ⋯ right after it, its name cut short", crowded);
 
   // ---- a session in the repository's own checkout merged into another (refused while sessions were their folders): its chat
   // that one's tab, still working in the checkout (the user's call, Dec 22: where they work is "completely independent")

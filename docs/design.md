@@ -2461,7 +2461,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   500 such (a page can push more): past that, a file's address from its bar loads nothing. An agent uses its own chat's tabs only,
   and is refused another's before the user's asked anything. A tab's page may copy to the clipboard, go full screen and keep
   the pointer; nothing else it asks for (camera, microphone, the clipboard's text, notifications, an app outside opened for
-  it, as `smb://` would be). An upload's card shows its files as they are on disk, and it uploads those.
+  it, as `smb://` would be). Nor does it move the window, whatever it says of its own header (`app-region: drag`, as a desktop
+  app's page does: `preload/browser.ts`). An upload's card shows its files as they are on disk, and it uploads those.
 - **A run** (`RunView.tsx`): a read-only page in the Background tab (Running). Its bar shows ← Background › the run's
   name. For a background agent (even one the parent's turn waited on), show what it's for. For a review, the bot's
   robot and name, not a link. A command's breadcrumb shows the same program name as in the

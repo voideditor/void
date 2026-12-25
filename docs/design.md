@@ -1131,9 +1131,9 @@ as the chat's left and come back to (moving on, if more came meanwhile); sending
 
 ### Count — `.count`
 
-A number, or a word, after words (a tab's; a menu choice's tag, as Providers' Recommended), right after them: plain words,
-`--text-sm` in `--faint`, its figures all one width, never a bubble, which reads as a button (the redesign's, Dec 20; an 18
-tall `--bubble` pill till then).
+A number, or a word, after words (a tab's; a new tab's Browser, how many previews it offers; a menu choice's tag, as
+Providers' Recommended), right after them, on their baseline: plain words, `--text-sm` in `--faint`, its figures all one
+width, never a bubble, which reads as a button (the redesign's, Dec 20; an 18 tall `--bubble` pill till then).
 
 ### Line counts — `LineCounts`, `.line-counts` (`startOf`, main/status.ts)
 
@@ -2530,7 +2530,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **The New tab**: its choices as large list items, 240 wide, 2 apart, all of them at once (nothing folded), together in
   the pane's middle, its groups 12 apart: Side Chat (`MessageSquare`, beside a chat with a worktree) and Background
   (`Layers`, beside a chat; one open already shows, and the new tab goes); then in pairs Changes (with its worktree's lines since it was made at its right, +N −M, as its task's tabs count them) and
-  Files, Terminal and Browser, PR and CI (without a folder, Browser and PR alone). In the middle when there's room, else
+  Files, Terminal and Browser (with how many previews it offers, empty, right after its word: Count; none, nothing; the user's
+  call, Dec 24), PR and CI (without a folder, Browser and PR alone). In the middle when there's room, else
   from the top, scrolled (a short half).
 - **A side chat** (Side Chat, from the New tab; `Thread.role` "side", `Thread.sideOf` the chat it's beside): a chat in the column, its
   tab in the New tab's place, named Side Chat 1, Side Chat 2… (numbered among its column's side chats, oldest first), `MessageSquare`

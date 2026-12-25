@@ -9,6 +9,17 @@ const UNITS = [
   ["minute", 60],
 ] as const;
 
+const timeOf = new Intl.DateTimeFormat("en", { hour: "numeric", minute: "2-digit" });
+const dayOf = new Intl.DateTimeFormat("en", { weekday: "short" });
+const dateOf = new Intl.DateTimeFormat("en", { month: "short", day: "numeric" });
+
+/** When something's to come: "3:10 PM" today, "Sat 6:00 AM" in the next six days, else "Jan 3". */
+export function comingAt(ms: number): string {
+  const today = new Date();
+  if (new Date(ms).toDateString() === today.toDateString()) return timeOf.format(ms);
+  return ms - today.getTime() < 6 * 86400_000 ? `${dayOf.format(ms)} ${timeOf.format(ms)}` : dateOf.format(ms);
+}
+
 /** How long ago: "3 days ago", or where there's little room, "3d ago". */
 export function ago(ms: number, short = false): string {
   const seconds = (ms - Date.now()) / 1000;

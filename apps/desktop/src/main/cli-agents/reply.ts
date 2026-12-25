@@ -271,13 +271,14 @@ export async function agentAnswer({ agent, found, model }: AgentModelOf, ask: { 
 /**
  * A chat's reply from a coding agent: one of its turns, with the chat's system prompt and tools (its background agents chats of
  * their own, agent/agents.ts); its conversation's kept with the chat (`keep`), and the next goes on with it. After a reply that
- * failed partway, it goes on in that one (`resumed`), as an API key's model does (agent/loop.ts).
+ * failed partway, it goes on in that one (`resumed`), as an API key's model does (agent/loop.ts). `failed` hears why one did.
  */
-export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; store: Store; via: AgentModelOf & Pick<AgentTurn, "effort" | "fast">; steers: Steered; learned: (levels: Levels) => void; keep: (session: string) => Promise<unknown> }): Promise<Produced> {
-  const { thread, ctx, store, via, steers, learned, keep } = turn;
+export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; store: Store; via: AgentModelOf & Pick<AgentTurn, "effort" | "fast">; steers: Steered; learned: (levels: Levels) => void; keep: (session: string) => Promise<unknown>; failed: (why: string) => void }): Promise<Produced> {
+  const { thread, ctx, store, via, steers, learned, keep, failed } = turn;
   const chat: ChatAgent = { ...via, learned, env: await shellEnv() };
   const tools = createTools(ctx, store);
-  const session = thread.agentSession?.agent === via.agent.id ? thread.agentSession.id : null;
+  // An account's conversations are its own, in its folder: put on another, the chat starts one there, told what's been said.
+  const session = thread.agentSession?.agent === via.provider ? thread.agentSession.id : null;
   const resumed = savedLog(thread.messages.slice(-1)).find((m) => m.role === "assistant");
   const chunks = new ReadableStream<UIMessageChunk>({
     start: async (controller) => {
@@ -310,6 +311,7 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
         if (done.session) await keep(done.session);
         write({ type: "finish", finishReason: ctx.signal.aborted ? "other" : "stop" });
       } catch (error) {
+        failed(messageOf(error));
         write({ type: "error", errorText: messageOf(error) });
       }
       controller.close();

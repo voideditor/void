@@ -1,8 +1,13 @@
+import type { ProviderStatus } from "./providers";
+
 /**
  * What an error says to do in Settings, in the words the app says it in: shown in an error popup, the words that say where
  * are a link there (docs/design.md, Error popup; Lit). The main process says them; the page reads them back (signedOut,
  * providerWanted).
  */
+
+/** A sign-in stopped (Cancel, or another begun for the same agent): not a failure to say. */
+export const SIGN_IN_STOPPED = "Signing in was stopped.";
 
 /** A coding agent signed out, found as a reply's run: where to sign in again, its Sign in. */
 export const signInAgain = (name: string) => `${name} isn't signed in. Sign in again in Settings › Providers.`;
@@ -14,6 +19,16 @@ export const PROVIDER_WANTED = {
   keyUnread: "Couldn't read a saved key. Connect the provider again in Settings.",
   notConnected: "Its provider isn't connected. Connect it in Settings.",
 };
+
+/** Its program isn't on this computer: there's nothing to sign in with. */
+export const notInstalled = (name: string) => `${name} isn't on this computer. Install it, then sign in.`;
+
+/** Why a chat's provider, connected once, can't reply now (`off`), and what to do about it. */
+export function lostWords({ name, agent, off }: ProviderStatus): string {
+  if (off === "missing") return notInstalled(name);
+  if (off === "not-running") return `${name} isn't running on this computer. Start it, then try again.`;
+  return agent ? signInAgain(name) : PROVIDER_WANTED.notConnected;
+}
 
 /** The coding agent an error says is signed out (signInAgain's words), by its name; null if it doesn't say so. */
 export const signedOut = (error: string): string | null => /^(.+?) isn't signed in\. Sign in again in Settings › Providers\./.exec(error)?.[1] ?? null;

@@ -1,7 +1,7 @@
 import { hashKey, notifyManager, QueryClient, queryOptions, replaceEqualDeep, skipToken, useMutation, useQuery, type QueryKey } from "@tanstack/react-query";
 import { useCallback, useInsertionEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { changedSettings, withSettings, type SettingsChange } from "../shared/chatSettings";
+import { changedSettings, firstModel, onAnotherAccount, withSettings, type SettingsChange } from "../shared/chatSettings";
 import { sendingAtOnce } from "../shared/newChat";
 import { shareNext } from "../shared/shareNext";
 import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, Effort, PendingComment, ProjectDestination, ProjectSetup, RequestAnswer, Suggestion, TeamProjectLink, ThreadInfo, WorktreeStatus } from "../shared/types";
@@ -126,8 +126,8 @@ export const setAutoApprove = aiSetting(api.setAutoApprove, (s, autoApprove: boo
  */
 export const removeProvider = aiSetting(api.disconnectProvider, (s, id: string) => {
   const models = s.models.filter((m) => m.provider !== id);
-  const offered = (model: string | null) => (models.some((m) => m.id === model) ? model : null);
-  const first = models.at(0)?.id ?? null;
+  const offered = (model: string | null) => (models.find((m) => m.id === model) ?? onAnotherAccount(models, model))?.id ?? null;
+  const first = firstModel(models)?.id ?? null;
   const model = offered(s.model) ?? first;
   return { ...s, providers: s.providers.filter((p) => p.id !== id), models, model, side: { ...s.side, model: offered(s.side.model) ?? model }, before: { ...s.before, model: offered(s.before.model) ?? first } };
 });

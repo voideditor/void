@@ -467,6 +467,11 @@ svg {
   min-width: 0;
 }
 
+/* Rounded up to whole pixels, as a board's row's are (ui.css), so its tag and arrow, between them, are on whole pixels. */
+.project-tasks .row > :is(.row-main.fit, .line-counts) {
+  width: calc-size(max-content, round(up, size, 1px));
+}
+
 /*
  * A tab named as its session is: as wide as its words, at most as a side tab is (220), its name cut short past that. One with an
  * × is a side tab's least (64) too, its name filling it, so a short name's middle is never under the × laid over its end
@@ -736,9 +741,17 @@ svg {
   margin-right: 0;
 }
 
-/* Its group's tag, which makes way for its ⋯. */
-.row:is(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])) .row-end:has(.row-buttons) > .row-group {
-  visibility: hidden;
+/* A session's row's own background, in the same states (ui.css): what its blank tag is drawn on, over a long title's end (ui.css). */
+.project-tasks .row {
+  --row-tint: transparent;
+}
+
+.project-tasks .row:where(:hover, [data-hover-held], [data-state="open"], :has(.row-button[aria-expanded="true"])) {
+  --row-tint: var(--hover);
+}
+
+.project-tasks .row.selected {
+  --row-tint: var(--selected);
 }
 
 /* Changes and history take only the space they need, ahead of the fixed menu slot. */

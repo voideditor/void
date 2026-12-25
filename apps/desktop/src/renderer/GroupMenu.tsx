@@ -2,15 +2,13 @@ import clsx from "clsx";
 import { Popover } from "radix-ui";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactElement } from "react";
 import { LABEL_COLORS, lookName, LOOKS, sameLook, titleOf, type Label, type Look } from "../shared/labels";
-import type { ThreadInfo } from "../shared/types";
-import { groupOf, labelFor, renameLabel, setLabel } from "./labels";
+import { groupOf, labelFor, renameLabel } from "./labels";
 import { MENU_INSET, usePopupBounds } from "./popups";
-import type { MenuEntry } from "./RightClickMenu";
 import { Tip } from "./Tip";
 import { BlankTagIcon, GroupIcon } from "./ui/GroupIcon";
 
 /**
- * The group picker (docs/design.md, Group tag), a row's tag's and its menu's Group ›'s alike: every look a group can have, at
+ * The group picker (docs/design.md, Group tag), a row's tag's: every look a group can have, at
  * once, a group each (the user's call, Dec 23: "not be a dropdown row-like menu but instead just shw all of the icon colors that
  * you can ever pick (linear, colors) in 1-2 rows and you can give each one a particular title"), and the picked one's title.
  */
@@ -18,15 +16,8 @@ import { BlankTagIcon, GroupIcon } from "./ui/GroupIcon";
 /** A row's group changed from its tag: all the groups, and what picking one does (to a picked row's, every one picked). */
 export type Relabel = { labels: Label[]; onChange: (id: string | null) => void };
 
-/**
- * What a picker changes: the groups; the one its sessions are all in (`picked`), or whether they're all in none (`none`); what
- * picking one does; `close`, it shut (`from`, what's in it). `focus`: the picked look focused as it opens (a popover's; a
- * submenu opened from the keys has it so too).
- */
-type Picking = { labels: Label[]; picked: Label | null; none: boolean; onPick: (id: string | null) => void; close: (from: Element) => void; focus?: boolean };
-
-/** Shuts the menu `el`'s in, as Escape does (Radix's, on the document). */
-const shut = (el: Element) => el.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+/** What a picker changes: the groups; the one its session's in (`picked`), if any; what picking one does; `close`, it shut. `focus`: the picked look focused as it opens, from the keys. */
+type Picking = { labels: Label[]; picked: Label | null; onPick: (id: string | null) => void; close: () => void; focus: boolean };
 
 /**
  * Every choice, as the picker shows them: none (the blank tag) and the tags, a row; under them, the status symbols. A choice's
@@ -50,7 +41,7 @@ const choiceOf = (el: EventTarget | null) => (el instanceof HTMLElement ? el.dat
 /** Where an arrow key takes the focus from a look (`at`, its place): to the one beside it, or above or below it. */
 const moves = (at: number): Partial<Record<string, number>> => ({ ArrowLeft: at - 1, ArrowRight: at + 1, ArrowUp: at - ROW, ArrowDown: at + ROW });
 
-function GroupPicker({ labels, picked, none, onPick, close, focus = false }: Picking) {
+function GroupPicker({ labels, picked, onPick, close, focus }: Picking) {
   const root = useRef<HTMLDivElement>(null);
   /** `choice` picked: a look's group (made, its first time, titled with its look's own name), or none. */
   const choose = (choice: string) => {
@@ -58,17 +49,16 @@ function GroupPicker({ labels, picked, none, onPick, close, focus = false }: Pic
     onPick(look ? groupOf(look).id : null);
   };
   const buttons = () => [...(root.current?.querySelectorAll<HTMLButtonElement>("button[data-look]") ?? [])];
-  // Open from the keys (a popover, or a submenu G opened, its focus on it), the picked one focused, the arrows then going round.
+  // Open from the keys, the picked one focused, the arrows then going round.
   useEffect(() => {
+    if (!focus) return;
     const frame = requestAnimationFrame(() => {
-      const menu = root.current?.closest('[role="menu"]');
-      if (!focus && !(menu && document.activeElement === menu)) return;
       const at = root.current;
       (at?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]') ?? at?.querySelector<HTMLButtonElement>("button[data-look]"))?.focus();
     });
     return () => cancelAnimationFrame(frame);
   }, [focus]);
-  /** Its own keys, not its menu's (finding an entry by its words, Tab kept out): the arrows, a look's number, Enter. Escape shuts it. */
+  /** Its keys, not its row's (React passes them up to it): the arrows, a look's number, Enter. Escape shuts it. */
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === "Escape") return;
     e.stopPropagation();
@@ -81,7 +71,7 @@ function GroupPicker({ labels, picked, none, onPick, close, focus = false }: Pic
     if (to !== undefined) all[Math.max(0, Math.min(all.length - 1, to))]?.focus();
     else if (keyed !== undefined) {
       choose(keyed);
-      close(e.currentTarget);
+      close();
     } else if (e.key === "Enter" || e.key === " ") choose(choice);
     else return;
     e.preventDefault();
@@ -93,7 +83,7 @@ function GroupPicker({ labels, picked, none, onPick, close, focus = false }: Pic
    */
   const option = (l: Look | null, at: number) => {
     const choice = l ? String(at - 1) : "none";
-    const on = l ? !!picked && sameLook(picked, l) : none;
+    const on = l ? !!picked && sameLook(picked, l) : !picked;
     return (
       <button
         key={choice}
@@ -105,10 +95,9 @@ function GroupPicker({ labels, picked, none, onPick, close, focus = false }: Pic
         data-key={at < ROW ? String(at) : undefined}
         // Pressed, it takes the focus, as a button does: a title being typed is kept and left, the next one's shown, not focused
         // (the user's call, Dec 23: "when i click other tags it shouldnt kepe them focused if i was editing anothe tag").
-        // A look's number, pressed in its menu (Group's G, then 1): picked and shut, as an entry's key does; clicked, picked, the picker
-        // open, its title under it there to change, the focus left where it is (the user's call, Dec 23: "it shouldnt autofocus the
-        // title of the tag oly when the user does sohuld that happen").
-        onClick={(e) => (e.detail === 0 ? (choose(choice), close(e.currentTarget)) : choose(choice))}
+        // Picked, the picker open, its title under it there to change, the focus left where it is (the user's call, Dec 23: "it
+        // shouldnt autofocus the title of the tag oly when the user does sohuld that happen").
+        onClick={() => choose(choice)}
       >
         {l ? <GroupIcon look={l} /> : <BlankTagIcon />}
       </button>
@@ -194,28 +183,15 @@ function TitleField({ label }: { label: Label }) {
 }
 
 /**
- * A menu's Group › for sessions (`chats`, one or many picked): its look picked while all of them are in one group, None while
- * none of them is in one. G opens it, and a look's number (1 to 9, the tags in order) picks it: right-click, G, 1, the first,
- * the menu shut (the user's call, Dec 22).
- */
-export function labelMenu(labels: Label[], chats: ThreadInfo[]): MenuEntry {
-  const ids = chats.map((c) => c.id);
-  const groups = chats.map((c) => labels.find((l) => l.id === c.labelId) ?? null);
-  const [first = null] = groups;
-  const picked = groups.every((g) => g === first) ? first : null;
-  const none = groups.length > 0 && groups.every((g) => g === null);
-  return { label: "Group", key: "g", submenu: [{ id: "groups", panel: <GroupPicker labels={labels} picked={picked} none={none} onPick={(id) => setLabel(ids, id)} close={shut} /> }] };
-}
-
-/**
  * How far in a picker's looks are from its menu's edge (its border and padding, MENU_INSET; its row's, 4: ui.css): the menu that
- * far out from its tag, so they line up with it (the user's call, Dec 23: "the none tag is fully haligned with the tag buton").
+ * far out from its tag, so its first, the blank tag, is right under it (the user's call, Dec 23: "the none tag is fully haligned
+ * with the tag buton").
  */
 const LOOK_IN = MENU_INSET + 4;
 
 /**
- * The group picker from `trigger` (a row's tag), its last look right under it (LOOK_IN), as a menu from a button at a row's right
- * end opens leftward from it. Modal, as a menu is: a click outside only shuts it, nothing under it clicked (the
+ * The group picker from `trigger` (a row's tag), its first look right under it (LOOK_IN), opening rightward, as the tag's near its
+ * row's start. Modal, as a menu is: a click outside only shuts it, nothing under it clicked (the
  * user's call, Dec 23: "clicking outside of it closes it but doesnt immeditately clcik on the thing u clicked on"). Opened from
  * the keys, its picked look's focused; clicked open, the focus stays.
  */
@@ -230,8 +206,8 @@ export function LabelPicker({ labels, value, onChange, trigger }: { labels: Labe
         {trigger}
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content className="menu group-picker-menu" align="end" alignOffset={-LOOK_IN} side="bottom" sideOffset={4} {...bounds} onOpenAutoFocus={(e) => e.preventDefault()}>
-          <GroupPicker labels={labels} picked={picked} none={!picked} onPick={onChange} close={() => setOpen(false)} focus={byKeys} />
+        <Popover.Content className="menu group-picker-menu" align="start" alignOffset={-LOOK_IN} side="bottom" sideOffset={4} {...bounds} onOpenAutoFocus={(e) => e.preventDefault()}>
+          <GroupPicker labels={labels} picked={picked} onPick={onChange} close={() => setOpen(false)} focus={byKeys} />
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
@@ -239,34 +215,36 @@ export function LabelPicker({ labels, value, onChange, trigger }: { labels: Labe
 }
 
 /**
- * A session's group toward its row's right end (`className`, its place there): yours, a button, its tag or status symbol (with
- * none, the blank tag, only while the row's pointed at or its picker's open), whose picker changes it (`relabel`); a teammate's,
- * and any in the sidebar, its look alone, its title its tooltip.
+ * A session's group right after its title, on the board and in the sidebar (the user's call, Dec 25: "make tags go to the right of
+ * the session's text and be configurable by clicking on it"): yours, a button, its tag or status symbol (with none, the blank
+ * tag, only while the row's pointed at or its picker's open), whose picker changes it (`relabel`); another's, or one whose
+ * title's being typed over, its look alone, its title its tooltip. Never cut short with its title, however long that is.
  */
-export function RowGroup({ label, relabel, className }: { label: Label | undefined; relabel?: Relabel | undefined; className: string }) {
+export function RowGroup({ label, relabel }: { label: Label | undefined; relabel?: Relabel | undefined }) {
+  if (!label && !relabel) return null;
   const title = label && titleOf(label);
   const name = title ? `Group: ${title}` : "Group";
-  if (relabel) {
-    const button = (
-      <button type="button" className="row-button group-button" aria-label={name} data-empty={label ? undefined : ""}>
-        {label ? <GroupIcon look={label} /> : <BlankTagIcon />}
-      </button>
-    );
+  if (!relabel) {
     return (
-      <span className={className}>
-        <LabelPicker labels={relabel.labels} value={label?.id ?? null} onChange={relabel.onChange} trigger={button} />
+      <span className="row-group">
+        {label && (
+          <Tip label={title}>
+            <span className="group-mark" role="img" aria-label={name}>
+              <GroupIcon look={label} />
+            </span>
+          </Tip>
+        )}
       </span>
     );
   }
+  const button = (
+    <button type="button" className="row-button group-button" aria-label={name} data-empty={label ? undefined : ""}>
+      {label ? <GroupIcon look={label} /> : <BlankTagIcon />}
+    </button>
+  );
   return (
-    <span className={className}>
-      {label && (
-        <Tip label={title}>
-          <span className="group-mark" role="img" aria-label={name}>
-            <GroupIcon look={label} />
-          </span>
-        </Tip>
-      )}
+    <span className="row-group" data-empty={label ? undefined : ""}>
+      <LabelPicker labels={relabel.labels} value={label?.id ?? null} onChange={relabel.onChange} trigger={button} />
     </span>
   );
 }

@@ -5,6 +5,7 @@ import { useOpenIn } from "./fileMenu";
 import { useFoldedSessions } from "./foldedSessions";
 import { rowsOf, type BoardActions, type MenuContext, type Statuses } from "./Kanban";
 import { RowGroup } from "./GroupMenu";
+import { labelsOf, setLabel } from "./labels";
 import { botOf } from "./BoardSections";
 import { NameInput } from "./NameInput";
 import { ownsRow } from "./openProjects";
@@ -114,7 +115,7 @@ function SessionRows({ row, children }: { row: TaskRowData; children: ReactNode 
   );
 }
 
-/** View on board, then everything its board row's menu has (Group, Open in, its worktree's name…). */
+/** View on board, then everything its board row's menu has (Open in, its worktree's name, Rename…). */
 function menuIn(row: TaskRowData, context: MenuContext): MenuEntry[] {
   if (row.kind === "remote") return menuOf(row, context, "sidebar");
   return [viewOnBoard(row, context.actions), "separator", ...menuOf(row, context, "sidebar")];
@@ -124,11 +125,10 @@ type ItemProps = Nested & { selected: boolean; context: MenuContext; renaming: b
 
 /**
  * A chat's row, a session's own or an agent's alike, a level in for each level down (`depth`): its status, its title (with
- * agents under it, its arrow right after it, as a project's: `open`, they're shown under it or folded), changes and history,
- * then its group's tag in the fixed slot for ⋯, while that's hidden (Andrew's calls, Dec 22: "i liked it more the original
- * way"; Dec 25, a session's dot at its right and its agents' at their left for a day: "i want to keep left"). Every agent has a
- * tag as a session has (Dec 24), and the same ⋯ menu ("same ... menu for agents"). Double-click one of yours to rename it in
- * place.
+ * agents under it, its arrow right after it, as a project's: `open`, they're shown under it or folded), its group's tag right
+ * after that, there however long the title is (Andrew's calls, Dec 25: "i want to keep left", of the status; "instead of hiding
+ * tags behind ... when hover"), changes and history, then the ⋯ in a slot of its own. Every agent has a tag as a session has (Dec
+ * 24), and the same ⋯ menu ("same ... menu for agents"). Double-click one of yours to rename it in place.
  */
 function TaskItem({ row, depth, open, selected, context, renaming, onRenamed, onRename }: ItemProps) {
   // One of yours here, under way: dragged onto another chat's rows (or the tab bar shown), it moves under that one
@@ -136,14 +136,13 @@ function TaskItem({ row, depth, open, selected, context, renaming, onRenamed, on
   const own = row.kind === "local" && !row.chat.unassigned ? row.chat : null;
   // Where its status goes, as its board row's (RowState).
   const mark = <RowState row={row} className="row-mark" />;
-  // Its group's, changed from its menu: pointed at, the ⋯ is over it.
-  const group = <RowGroup label={row.label} className="row-group" />;
   const level = depth > 0 ? { className: "sub", style: { "--depth": depth } } : {};
   if (renaming && onRename) {
     return (
-      <RenameRow end={<span className="row-end">{group}</span>} {...level}>
+      <RenameRow {...level}>
         {mark}
         <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} />
+        <RowGroup label={row.label} />
       </RenameRow>
     );
   }
@@ -163,13 +162,19 @@ function TaskItem({ row, depth, open, selected, context, renaming, onRenamed, on
         onFocus={() => reachRow(row)}
         {...(onRename && { onDoubleClick: onRename })}
         {...dragFrom(dragged)}
-        {...(open !== null && { after: <RowFold row={row} open={open} /> })}
+        {...(row.kind === "local" && {
+          after: (
+            <>
+              {open !== null && <RowFold row={row} open={open} />}
+              <RowGroup label={row.label} relabel={{ labels: labelsOf(context.state), onChange: (id) => setLabel([row.chat.id], id) }} />
+            </>
+          ),
+        })}
         end={
           <>
             {lines}
             {history}
             <span className="row-end">
-              {group}
               <span className="row-buttons">
                 <MoreMenu entries={menu} />
               </span>

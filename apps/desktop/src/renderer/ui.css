@@ -743,19 +743,18 @@
 }
 
 /*
- * The board's sessions' and bots' rows share a grid: its status (a bot's robot), its title, then its history, its group's tag,
- * who (a face, or Just me: "the justme move to the who or justme") and time, each a button's width even when empty; its ⋯ over
- * the time, its icon as far in from the row's end as a heading's name is from its start (the user's call, Dec 25: the same room at
- * both ends; it was 12). An agent's status and title are a level in for each level down (`--depth`), as in the sidebar
- * (styles.css), its columns the others'. (The tag before the title and the status at the right end, from Dec 23, put back as they
- * were: Andrew's call, Dec 25, "i want to keep left".)
+ * The board's sessions' and bots' rows share a grid: its status (a bot's robot), its title, with its group's tag right after it,
+ * then its history, who (a face, or Just me: "the justme move to the who or justme") and time, each a button's width even when
+ * empty; its ⋯ over the time, its icon as far in from the row's end as a heading's name is from its start (the user's call, Dec
+ * 25: the same room at both ends; it was 12). An agent's status and title are a level in for each level down (`--depth`), as in
+ * the sidebar (styles.css), its columns the others'.
  */
 .list-item:is(.task-row, .bot-row) {
   --row-bg: 34px;
   display: grid;
   grid-template-columns:
     [state] calc(var(--title-in, 52px) - var(--inset-row) - 8px + var(--depth, 0) * (14px + 8px)) [title] minmax(0, 1fr)
-    [history] var(--control-sm) [group] var(--control-sm) [person] var(--control-sm) [time] var(--control-sm);
+    [history] var(--control-sm) [person] var(--control-sm) [time] var(--control-sm);
   gap: 8px;
   height: auto;
   min-height: 36px;
@@ -798,10 +797,6 @@
 
 .task-history {
   grid-column: history;
-}
-
-.task-group {
-  grid-column: group;
 }
 
 .task-person {
@@ -867,10 +862,16 @@
 }
 
 .task-history,
-.task-group,
 .task-person {
   display: grid;
   place-items: center;
+}
+
+/* Typed over, a title's field is as wide as its words, so what's after it stays right after them. */
+.task-title > .row-input,
+.project-tasks .row-edit > .row-input {
+  flex: 0 1 auto;
+  field-sizing: content;
 }
 
 /* A bot's row (BoardBots.tsx), in a session's columns: its robot where a session's dot is, in --muted; its session's dot after its name. */
@@ -908,7 +909,45 @@ svg.group-icon {
 [data-color="pink"] { --label-color: var(--label-pink); }
 [data-color="gray"] { --label-color: var(--label-gray); }
 
-/* A row's group (GroupMenu.tsx RowGroup), yours: a row button, its look; a teammate's, its look alone, as big. */
+/*
+ * A session's group right after its title (GroupMenu.tsx RowGroup), on the board and in the sidebar, there whole however far its
+ * title's cut short (the user's call, Dec 25: "make it always appear even if the title text of the session overflows"). Its look 8
+ * past the title's words on the board, 6 in the sidebar, as its dot is before them; its button, 24, over the room round it.
+ */
+.row-group {
+  flex: none;
+}
+
+.task-title > .row-group {
+  margin: 0 -5px;
+}
+
+.row > .row-group {
+  margin-left: 1px;
+}
+
+/*
+ * After its arrow, as far past that (1 less: the arrow's icon has room of its own round it): its button over the room at the
+ * arrow's own end, the arrow over it there, so a click just past the arrow still folds.
+ */
+.row-expand:has(+ .row-group) {
+  position: relative;
+  z-index: 1;
+}
+
+.row > .row-expand + .row-group {
+  margin-left: -3px;
+}
+
+.task-title > .row-expand + .row-group {
+  margin-left: -9px;
+}
+
+.row-edit > .row-group {
+  margin-left: -8px;
+}
+
+/* Yours, a row button, its look; another's, its look alone, as big. */
 .group-button,
 .group-mark {
   display: grid;
@@ -918,16 +957,52 @@ svg.group-icon {
 }
 
 /*
- * With none, the blank tag only while its row's pointed at or its menu's open. Hidden, not see-through: an opacity changing with
- * the row's :hover held the row's other hover looks (its ⋯'s background, once its menu shut) a frame behind (the boards' jitter
- * sweep); focus leaves it hidden (it keeps the focus once its menu's shut, None picked).
+ * With none, the blank tag, as its row's ⋯ shows: only while the row's pointed at or a menu of its is open; and come to by the keys.
+ * Hidden, not see-through: an opacity changing with the row's :hover held the row's other hover looks (its ⋯'s background, once
+ * its menu shut) a frame behind (the boards' jitter sweep). On the board its room's always kept, so a title never moves for it.
  */
-.group-button[data-empty]:not([aria-expanded="true"]) {
+.row-group[data-empty] {
   visibility: hidden;
 }
 
-.task-row:hover .group-button[data-empty] {
+:is(.task-row, .row):is(:hover, [data-state="open"]) .row-group,
+:is(.task-row, .row):has(.row-button[aria-expanded="true"]) .row-group,
+:root[data-tabbing] :is(.task-row, .row):focus-within .row-group {
   visibility: visible;
+}
+
+/*
+ * In the sidebar, where a title has little room, it takes none of it: in the room after the title, or, where a long one leaves none,
+ * over its end, on the row's own background, the words fading out under it. Picked, its tag's there in the same place. After an
+ * arrow, which it'd be over, its room's kept.
+ */
+.row > .row-group[data-empty] {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  height: var(--control-sm);
+}
+
+.row > .row-expand + .row-group[data-empty] {
+  min-width: var(--control-sm);
+}
+
+.row > .row-group[data-empty] + .row-fill {
+  flex: none;
+}
+
+.row > .row-group[data-empty]::before,
+.row > .row-group[data-empty] > .group-button {
+  position: absolute;
+  left: min(0px, 100% - var(--control-sm));
+}
+
+.row > .row-group[data-empty]::before {
+  width: var(--control-sm);
+  height: 100%;
+  background: linear-gradient(var(--row-tint), var(--row-tint)), var(--sidebar);
+  mask-image: linear-gradient(to right, transparent, #000 5px);
+  content: "";
 }
 
 /*
@@ -1921,7 +1996,7 @@ svg.group-icon {
   display: contents;
 }
 
-/* Before a submenu's chevron, what's picked in it, or its key (Group's G): the chevron right after it. */
+/* Before a submenu's chevron, what's picked in it, or its key: the chevron right after it. */
 :is(.menu-value, .menu-key) + .menu-sub-chevron {
   margin-left: 0;
   padding-left: 6px;

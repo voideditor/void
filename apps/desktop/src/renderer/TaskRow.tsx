@@ -151,10 +151,10 @@ export function reachRow(row: Row): void {
 
 /**
  * A task's status where its row starts, its title past it (an agent's, both a level in for each level down), its arrow with
- * agents under it, then its lines, which end at the same edge with or without history. Then its pull requests, its group's
- * tag, who made it (or Just me) and when you last wrote to it (Andrew's calls, Dec 22: "i liked it more the original way"; Dec
- * 25, the tags and the dots the other way round for a day: "i want to keep left"). The ⋯ covers the time on hover. No Run (the
- * user's call, Dec 18).
+ * agents under it, its group's tag right after that, then its lines, which end at the same edge with or without history. Then its
+ * pull requests, who made it (or Just me) and when you last wrote to it (Andrew's calls, Dec 22: "i liked it more the original
+ * way"; Dec 25: "i want to keep left"; the tag: GroupMenu.tsx RowGroup). The ⋯ covers the time on hover. No Run (the user's call,
+ * Dec 18).
  */
 export function TaskRow({ row, depth, open, person, menu, renaming, selected, onRenamed, onOpen, history, lines, relabel }: TaskRowProps) {
   const read = () => reachRow(row);
@@ -186,12 +186,12 @@ export function TaskRow({ row, depth, open, person, menu, renaming, selected, on
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
         {open !== null && !renaming && <RowFold row={row} open={open} />}
+        <RowGroup label={row.label} relabel={renaming ? undefined : relabel} />
         {lines}
         {/* On every project's board, its project's name, at its column's right end, so every row's line up there. */}
         {row.place && <span className="task-place">{row.place}</span>}
       </span>
       <span className="task-history">{history}</span>
-      <RowGroup label={row.label} relabel={relabel} className="task-group" />
       <RowPerson person={person} shared={row.shared} />
       <RowTime at={row.at} />
       <span className="row-buttons task-more">

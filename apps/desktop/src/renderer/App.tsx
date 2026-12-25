@@ -245,12 +245,16 @@ function ChatRow({ shell, actions, sideActions, kept, sideKept, tabsKept, chatPa
   // chat and the column sharing the row, as they grow into it.
   const share = shell.sideSize ?? SIDE_WIDTH;
   const first = useMemo(() => (sideShown ? { chat: 100 - share, side: share } : { chat: 100 }), [sideShown, share]);
+  // With the column in it, another row to the library (its id), so the column's its own width from the start. Joining a row the
+  // library had, it'd be a sliver till the next render (1 to the chat's 100), and what's in it is measured before then: a file
+  // opened with the column had its lines numbered for a narrower editor, each number rows below its line, and they stayed so.
+  const row = sideShown ? "chat-and-side" : "chat-alone";
   // Dragged: the column's width its tab's own (its share of the room the chat and it have).
   const dragged = (layout: Layout) => {
     if (layout.side !== undefined) shell.sizeSide((100 * layout.side) / (layout.side + (layout.chat ?? 0)));
   };
   return (
-    <Group orientation="horizontal" className="main-split" groupRef={split} defaultLayout={first} onLayoutChange={(layout) => setPanels(Object.keys(layout).join())} onLayoutChanged={(layout, { isUserInteraction }) => isUserInteraction && dragged(layout)}>
+    <Group id={row} orientation="horizontal" className="main-split" groupRef={split} defaultLayout={first} onLayoutChange={(layout) => setPanels(Object.keys(layout).join())} onLayoutChanged={(layout, { isUserInteraction }) => isUserInteraction && dragged(layout)}>
       {/* Menus and tooltips opened in the chat's pane stay in it while the browser's beside it (popupBoundaryOf). */}
       <Panel id="chat" minSize="360px" className="main-pane" elementRef={onChatPane}>
         <PopupBoundary.Provider value={popupBoundaryOf(shell, chatPane)}>

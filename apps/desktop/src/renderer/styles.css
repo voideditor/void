@@ -756,7 +756,13 @@ svg {
 
 /* Changes and history take only the space they need, ahead of the fixed menu slot. */
 .project-tasks .row > .line-counts {
-  margin-right: 4px;
+  margin: 0 4px 0 8px;
+}
+
+/* After a tag, or the room kept for one past an arrow, whose look is 5 in from its end. */
+.project-tasks .row > .row-group:not([data-empty]) ~ .line-counts,
+.project-tasks .row > .row-expand ~ .line-counts {
+  margin-left: 3px;
 }
 
 .project-tasks .row > .row-pr {

@@ -390,10 +390,10 @@ export function useShellActions(s: Shell) {
     /** The column shown changed; or the one `key` (a tab kept drawn's, which may be shown elsewhere by the time it's changed). */
     update: (change: (panes: Panes) => Panes, key?: string) => s.updatePanes(s.byUser(change, key), key),
     close: s.closeSideTab,
-    /** The new tab `key` a browser tab, its page made and what it offers read (`ready`) first, for the tab shown now, wherever the user is by then. */
-    openBrowser: (key: string, ready?: Promise<unknown>) => {
+    /** The new tab `key` a browser tab, its page made first, for the tab shown now, wherever the user is by then. */
+    openBrowser: (key: string) => {
       const owner = s.sideKey;
-      void Promise.all([api.browserOpen(s.shownKey), ready?.catch(() => {})]).then(([id]) => {
+      void api.browserOpen(s.shownKey).then((id) => {
         tabMade(id, false);
         s.updatePanes((p) => chooseBrowser(p, key, id), owner);
       }, report);
@@ -404,7 +404,10 @@ export function useShellActions(s: Shell) {
     const offs = [
       // A reply started or ended, or a tool call started or stopped waiting: the state's read again; now too, for what
       // changed while the window read what it first shows.
-      on("state:changed", () => void queryClient.invalidateQueries({ queryKey: stateKey })),
+      on("state:changed", () => {
+        void queryClient.invalidateQueries({ queryKey: stateKey });
+        void queryClient.invalidateQueries({ queryKey: ["linked-previews"] });
+      }),
       on("saved-keys:changed", () => {
         void queryClient.invalidateQueries({ queryKey: ["saved-keys"] });
         void queryClient.invalidateQueries({ queryKey: ["env-vars"] });

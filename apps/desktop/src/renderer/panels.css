@@ -400,7 +400,7 @@
 
 /*
  * A new tab: what it can become, its choices in the middle of the column. Changes says its worktree's lines (+N −M) right
- * after its word, as a row's indicators follow its words.
+ * after its word, as a row's indicators follow its words; Browser, how many previews it offers.
  */
 .side-new {
   display: flex;

@@ -433,7 +433,6 @@
 .linked-previews .preview-by {
   flex-shrink: 100000;
   min-width: calc-size(max-content, min(size, 64px));
-  color: var(--muted);
 }
 
 /* 8 on each side of the ›, the row's gap counted. */

@@ -2487,11 +2487,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   tells the user of it (a branch with nothing to see, its chat); a branch's agent ends with its preview's link, as its last reply is its report.
   An empty browser tab offers the previews its chat's replies link (`LinkedPreviews`; the user's call, Dec 24), the last linked
   first, in its middle as a new tab has its choices: each a large list item, `AppWindow` 16, its own title (never the link's
-  words, which are a sentence's: "view it in both themes"); one another chat made, that chat's name, in `--muted`, › its title,
-  as its link says it ("Checkout flow › Checkout prototype"; the user's call, Dec 24), the chat's name cut short first; all as
-  wide as the longest needs, 240 to 480. They're there from the tab's first frame, and never in one opened for a page. One
-  that wouldn't open (its file, or its server's worktree, gone) isn't offered. One picked opens in that tab, even if it's open
-  in another; if it can't, why (Error popup), and the list again. With none, "No page open" (Empty).
+  words, which are a sentence's: "view it in both themes"); one another chat made, that chat's name › its title, as its
+  link says it ("Checkout flow › Checkout prototype"; the user's call, Dec 24), both in the row's color, the chat's name cut
+  short first; all as wide as the longest needs, 240 to 480. They're there from the tab's first frame, and never in one
+  opened for a page. One that wouldn't open (its file, or its server's worktree, gone) isn't offered. One picked opens in
+  that tab, even if it's open in another; if it can't, why (Error popup), and the list again. With none, "No page open"
+  (Empty).
 - **A browser tab's files** (`main/browserFiles.ts`): a page at a `file:` address reads any file it asks for, its workers too
   (Electron's GrantFileProtocolExtraPrivileges, which the app's own window, loaded from `file://`, needs on), and an agent
   drives a tab's page. So no tab loads a `file:` address: a file's page is served at `void-file://<key>/<its path>`, the key

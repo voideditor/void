@@ -458,6 +458,11 @@ svg {
   min-width: 0;
 }
 
+/* Rounded up to whole pixels, as a board's row's are (ui.css), so its tag and arrow, between them, are on whole pixels. */
+.project-tasks .row > :is(.row-main.fit, .line-counts) {
+  width: calc-size(max-content, round(up, size, 1px));
+}
+
 /*
  * A tab named as its session is: as wide as its name, between a side tab's least and most (64, 220), its name cut short past
  * that and filling it, so a short name's middle is never under the × laid over its end (panels.css .main-tab-end).
@@ -716,10 +721,6 @@ svg {
 
 .row-end > .row-buttons {
   margin-right: 0;
-}
-
-.row:is(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])) .row-end:has(.row-buttons) > .row-group {
-  visibility: hidden;
 }
 
 /* The hover buttons sit on the row's own background, in the same states (ui.css). Only project rows let them cover the name. */

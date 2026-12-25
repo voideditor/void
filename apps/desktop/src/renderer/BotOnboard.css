@@ -232,6 +232,11 @@
   content: "";
 }
 
+/* Gray, as in the picture he picked, not a link's blue (his call, Dec 25: "it needs to appear gray like you showed me before"): a step darker than the words before it. */
+.onboard-or .onboard-own {
+  color: var(--muted);
+}
+
 .onboard-starters {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

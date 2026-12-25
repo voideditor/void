@@ -126,9 +126,9 @@ export function reachRow(row: Row): void {
 }
 
 /**
- * A session's dot, its title past it, then its uncommitted lines. Line counts end at the same edge with or without history.
- * Then its pull requests, its group's tag, who made it (or Just me), and when you last wrote to it. The ⋯ covers the time on
- * hover. No Run (the user's call, Dec 18).
+ * A session's dot, its title past it, its group's tag right after that, then its uncommitted lines. Line counts end at the same
+ * edge with or without history. Then its pull requests, who made it (or Just me), and when you last wrote to it. The ⋯ covers the
+ * time on hover. No Run (the user's call, Dec 18).
  */
 export function TaskRow({ row, person, menu, renaming, selected, onRenamed, onOpen, history, lines, relabel }: TaskRowProps) {
   const read = () => reachRow(row);
@@ -158,12 +158,12 @@ export function TaskRow({ row, person, menu, renaming, selected, onRenamed, onOp
       <RowState row={row} className="task-state" />
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
+        <RowGroup label={row.label} relabel={renaming ? undefined : relabel} />
         {lines}
         {/* On every project's board, its project's name, at its column's right end, so every row's line up there. */}
         {row.place && <span className="task-place">{row.place}</span>}
       </span>
       <span className="task-history">{history}</span>
-      <RowGroup label={row.label} relabel={relabel} className="task-group" />
       <RowPerson person={person} shared={row.shared} />
       <RowTime at={row.at} />
       <span className="row-buttons task-more">

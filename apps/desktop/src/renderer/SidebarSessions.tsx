@@ -91,9 +91,9 @@ export function ProjectTasks({ board, project, rows, statuses, current, page, ac
 }
 
 /**
- * A chat's row and the rows of the agents under it while they're shown (each its own RowTree, a level in), as the board's are (TaskRow.tsx nested).
- * Drawn again only as it changes, or what the project's rows share does (`tree`): a sidebar has a hundred or more, each with three
- * menus of its own, and the app's state changes many times a reply.
+ * A chat's row and the rows of the agents under it while they're shown (each its own RowTree, a level in), as the board's are
+ * (TaskRow.tsx nested). Drawn again only as it changes, or what the project's rows share does (`tree`): a sidebar has a hundred
+ * or more, each with two menus of its own, and the app's state changes many times a reply.
  */
 const RowTree = memo(function RowTree({ row, depth, tree }: { row: TaskRowData; depth: number; tree: Tree }) {
   const agents = agentsOf(row);

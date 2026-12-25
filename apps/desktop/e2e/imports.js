@@ -237,8 +237,11 @@ const rowsOf = (page) => page.evaluate(() => [...document.querySelectorAll(".imp
     await shot(app, "settings-import");
     await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
     await dialog.waitFor({ state: "detached" });
-    const typed = await page.locator('.page.settings [data-section="instructions"] textarea').inputValue();
-    check(typed === INSTRUCTIONS, "Settings › Instructions: them", typed);
+    const instructions = page.locator('.page.settings [data-section="instructions"]');
+    const first = await instructions.locator(".skill-description").innerText();
+    await instructions.locator(".skill-trigger").click();
+    const typed = await instructions.locator("textarea").inputValue();
+    check(first === "Use pnpm, never npm." && typed === INSTRUCTIONS, "Settings › Instructions: their first line after its name; opened, them", { first, typed });
     check(logs.length === 0, "no errors or warnings in the console", logs);
     await app.close();
   }

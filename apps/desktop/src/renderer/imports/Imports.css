@@ -37,19 +37,3 @@
 .import-dialog-body .plugin-imports {
   --import-height: var(--control-md);
 }
-
-/* Settings › Instructions: what it's for, then the words, in a row of its card. */
-.instructions-setting {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-block: 12px;
-}
-
-.instructions-setting > .setting-about {
-  margin: 0;
-}
-
-.instructions-text {
-  min-height: 120px;
-}

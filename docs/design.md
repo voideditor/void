@@ -2706,8 +2706,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   "Nothing new in your other apps." and Done. Brought over or left (Void's own chats, run through Claude Code here), a chat's
   never offered again.
 - **Instructions** (`InstructionsSettings`; `main/personalInstructions.ts`): Settings › Instructions, after Providers, what
-  every agent's told in every project, before its worktree's AGENTS.md and CLAUDE.md: a line saying so (`.setting-about`),
-  then the words in a field as a skill's are, saved as it's left. On this computer only.
+  every agent's told in every project, before its worktree's AGENTS.md and CLAUDE.md: a row as Internal prompts' are, For
+  every project, their first line after it (`--muted`, cut short; None yet); opened, a line saying what they're for, then
+  the words in a field as a skill's are, saved as it's left. The field's there only while it's open: one always there held
+  up every click in Settings a frame or more. On this computer only.
 - **Setting explanations** are a line under the setting's name, `--text-sm` in `--muted` (`.setting-about`), the same way
   on every setting, never an icon to point at (the user's call, Dec 20: "nonuniform way of doing text and descriptions"; an
   `Info` (i) beside its name till then).

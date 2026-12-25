@@ -46,15 +46,15 @@ export function PluginStep({ ask, onDone }: { ask: AskOf<"plugin">; onDone: () =
     if (connected) finish();
   }, [connected]);
   if (connected) return null;
-  // The main one last, filled; Skip does nothing while a plugin's being added.
+  // The main one first, filled; Skip does nothing while a plugin's being added.
   const buttons = (
     <>
+      {action(server, plugin, adding)}
       {plugin?.status.state === "signing-in" ? (
         <button type="button" className="button" onClick={() => void api.cancelPluginSignIn(plugin.id)}>Cancel</button>
       ) : (
         <button type="button" className="button" onClick={() => adding.busy.length === 0 && answer(false)}>Skip</button>
       )}
-      {action(server, plugin, adding)}
     </>
   );
   const question = `${verb(server, plugin)} ${server.title}?`;

@@ -1,9 +1,11 @@
 import { queryOptions, useMutation, type QueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { ChevronRight, Folder, FolderMinus, FolderPlus, Settings, UserRound, UsersRound } from "lucide-react";
+import { ChevronRight, Folder, FolderPlus, Settings, UserRound, UsersRound } from "lucide-react";
 import { useRef, useState, type DragEvent, type ReactNode } from "react";
 import { NO_PROJECT, type CloudState, type MemoryScope, type Project, type TeamProjectLink } from "../../shared/types";
 import { api, pathOf } from "../api";
+import { useConfirm } from "../ConfirmDialog";
+import { DiscardIcon } from "../stateIcons";
 import { useOwnEscape } from "../NameInput";
 import { useReadChoice } from "../queries";
 import { Tip } from "../Tip";
@@ -242,6 +244,7 @@ export function FolderPicker({ path, choose, disabled = false }: { path?: string
 }
 
 export function ProjectGeneralSettings({ project, onRename, onSetFolder }: ProjectSettingsProps) {
+  const confirm = useConfirm();
   const scope = project.teamScope || project.remote ? "shared" : "local";
   // A folder moved or deleted on disk still has its saved path, but no longer has a checkout or folder label.
   const folder = project.branch === null ? null : project.path;
@@ -250,13 +253,28 @@ export function ProjectGeneralSettings({ project, onRename, onSetFolder }: Proje
       (why) => why && showError("Couldn’t use that folder", why),
       (err: unknown) => showError("Couldn’t use that folder", err),
     );
+  // Asked first, as Delete is (the user's call, Dec 24: "should have modal that asks are you sure like with delete").
+  const disconnect = (path: string) =>
+    void confirm({
+      title: `Disconnect “${folderName(path)}”?`,
+      description: `${project.name} stops using this folder. Its files stay where they are, and you can add it again later.`,
+      action: "Disconnect",
+      danger: true,
+    }).then((yes) => yes && setFolder(null));
   return (
     <>
       <NameSetting key={project.name} label="Project name" scope={scope} name={project.name} onRename={onRename} />
       {/* Its path under its name; at its right, its picker rightmost (another folder chosen or dropped on it), Disconnect folder
-          at its left. */}
+          at its left: a box as the picker is, on the page's color (black in the dark), the reset icon a folder's Reset has (the
+          user's call, Dec 24: "disconnect folder should have black bg and be different icon like reseticon"). */}
       <Setting label="Folder" scope="local" className="project-folder-row" tip={folder ? <FolderPath path={folder} /> : "Or drop a folder here"}>
-        {folder && <IconAction label="Disconnect folder" onClick={() => setFolder(null)}><FolderMinus size={14} /></IconAction>}
+        {folder && (
+          <Tip label="Disconnect folder">
+            <button type="button" className="button setting-action icon-box" aria-label="Disconnect folder" onClick={() => disconnect(folder)}>
+              <DiscardIcon size={14} />
+            </button>
+          </Tip>
+        )}
         <FolderPicker path={folder ?? undefined} choose={setFolder} />
       </Setting>
     </>

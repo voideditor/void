@@ -1,7 +1,8 @@
 import { useEffect, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { MovePlan } from "../shared/moves";
-import type { AppState } from "../shared/types";
+import { subtreeOf } from "../shared/sessions";
+import type { AppState, ThreadInfo } from "../shared/types";
 import { api } from "./api";
 import { useConfirm, type Confirm } from "./ConfirmDialog";
 import { moveQuestion } from "./MovePreview";
@@ -10,26 +11,35 @@ import { DRAG, dropClick } from "./sortableTabs";
 import { showError } from "./ui/ErrorPopups";
 
 /**
- * Moving sessions (docs/design.md, Moving sessions; the user's calls, Dec 22): every session and tab dragged by the pointer (a
- * few pixels first: a click's a click), what's dragged following beside it (DragLook), where it'd go lit (`data-lit`). A
- * session (its row in the sidebar, or its own tab, the first) onto another's rows (its own and its tabs' under it, lit as
- * one), or onto the tab bar shown, merged into that one; a tab (in its bar, or its row under its session's in the sidebar)
- * onto the sidebar, a session of its own, or onto another session's rows or the tab bar shown, that one's tab; along its own
- * bar, its place among its tabs. Each but that last asks first, by what it'd do (MovePreview). Let go anywhere else, or after
- * Escape, and nothing changes. Not the browser's own drag: a tab's press is kept from picking it (it's picked as it's
- * clicked), which would keep that from starting.
+ * Moving sessions (docs/design.md, Moving sessions; the user's calls, Dec 22): every chat of yours, its row in the sidebar or its
+ * tab, dragged by the pointer (a few pixels first: a click's a click), what's dragged following beside it (DragLook), where
+ * it'd go lit (`data-lit`): onto another chat's rows (its own and those under it, lit as one), or onto the tab bar shown, under
+ * that one, at any depth (the user's call, Dec 24: "should allow nesting infinitely deep"); onto the sidebar, a session of
+ * its own; along its own bar, its place among the tabs there. Never under itself or an agent under it. Each but that last asks
+ * first, by what it'd do (MovePreview). Let go anywhere else, or after Escape, and nothing changes. Not the browser's own
+ * drag: a tab's press is kept from picking it (it's picked as it's clicked), which would keep that from starting.
  */
 export type Dragged = {
-  kind: "session" | "tab";
-  /** A session's own chat; a tab's chat. */
+  /** Where it's dragged from, which its look as it follows the pointer is (DragLook). */
+  from: "row" | "tab";
+  /** Its chat: a session's own, or an agent's at any depth. */
   id: string;
-  /** Its session's own chat. */
-  session: string;
+  /** The chat it reports to (none: a session's own). */
+  over: string | null;
+  /** It and the agents under it, at any depth: where it can't go (read as it's first asked). */
+  within: () => ReadonlySet<string>;
   projectId: string | null;
   /** As its row or tab has them. */
   label: string;
   icon?: ReactNode;
 };
+
+/** `chat`'s drag (Dragged), its agents among `threads` read as they're first asked of. */
+export function draggedChat(chat: Pick<Dragged, "from" | "id" | "label" | "icon"> & { parentId?: string | undefined; projectId: string | null }, threads: readonly ThreadInfo[]): Dragged {
+  let within: ReadonlySet<string> | null = null;
+  const { parentId, ...rest } = chat;
+  return { ...rest, over: parentId ?? null, within: () => (within ??= new Set([chat.id, ...subtreeOf(threads, chat.id).map((t) => t.id)])) };
+}
 
 /**
  * Where a drag can end: whether what's dragged goes there (true), or to another place (its key: the sidebar's own room is its
@@ -172,7 +182,7 @@ export function DragLook() {
   return createPortal(
     <div className="drag-cover" aria-hidden>
       <div className="drag-look" style={style}>
-        <span className={dragged.kind === "tab" ? "main-tab" : "row-main"}>
+        <span className={dragged.from === "tab" ? "main-tab" : "row-main"}>
           {dragged.icon}
           <span className="label">{dragged.label}</span>
         </span>
@@ -210,34 +220,34 @@ async function asked(plan: () => Promise<MovePlan>, done: () => Promise<AppState
   if (what && (await ask(moveQuestion(what)))) regroup(done, failed, shown);
 }
 
-/** A session dropped on another (its rows in the sidebar, or its tab bar): merged into it, its chats that one's tabs. */
-const joinSession = (d: Dragged, into: string) => void asked(() => api.planJoin(d.session, into), () => api.joinSession(d.session, into), "Couldn’t move that session", d.session);
+/** A chat dropped under another (its rows in the sidebar, or its tab bar), or on the sidebar (`into` null), a session of its own. */
+const moveChat = (d: Dragged, into: string | null) => void asked(() => api.planMove(d.id, into), () => api.moveChat(d.id, into), "Couldn’t move that chat", d.id);
 
-/** A tab dropped on the sidebar, a session of its own (`into` null); on another session (its rows, its tab bar), that one's tab. */
-const moveTab = (d: Dragged, into: string | null) => void asked(() => api.planMove(d.id, into), () => api.moveTab(d.id, into), "Couldn’t move that tab", d.id);
-
-/** A session's tabs (their chats) in a new order: shown so at once (each its place, `tabOrder`), then saved. */
-function orderTabs(session: string, ids: string[]): void {
+/** The agents under a chat (their chats) in a new order along its bar: shown so at once (each its place, `tabOrder`), then saved. */
+function orderTabs(over: string, ids: string[]): void {
   const placed = (s: AppState): AppState => ({ ...s, threads: s.threads.map((t) => (ids.includes(t.id) ? { ...t, tabOrder: ids.indexOf(t.id) } : t)) });
-  void updateState(() => api.orderTabs(session, ids), placed).catch((err: unknown) => showError("Couldn’t move that tab", err));
+  void updateState(() => api.orderTabs(over, ids), placed).catch((err: unknown) => showError("Couldn’t move that tab", err));
 }
 
-/** Dropped on a session's rows, its own and its tabs' under it (`session`, its own chat): another session of its project merges into it; another's tab joins it. */
-export const rowTarget = (session: string, projectId: string | null): DropTarget => ({
-  accepts: (d) => d.projectId === projectId && d.session !== session,
-  drop: (d) => (d.kind === "session" ? joinSession(d, session) : moveTab(d, session)),
+/** Whether `d` can go under `chat` (one of its project's, not it nor under it, not the one it's under already). */
+const goesUnder = (d: Dragged, chat: string, projectId: string | null) => d.projectId === projectId && d.over !== chat && !d.within().has(chat);
+
+/** Dropped on a chat's rows (its own and those under it), `chat`: another chat of its project goes under it. */
+export const rowTarget = (chat: string, projectId: string | null): DropTarget => ({
+  accepts: (d) => goesUnder(d, chat, projectId),
+  drop: (d) => moveChat(d, chat),
 });
 
-/** A project in the sidebar, its row and the room among its sessions: a tab of one of them dropped there, a session of its own. */
+/** A project in the sidebar, its row and the room among its sessions: an agent of one of them dropped there, a session of its own. */
 export const projectTarget = (projectId: string): DropTarget => ({
-  accepts: (d) => d.kind === "tab" && d.projectId === projectId,
-  drop: (d) => moveTab(d, null),
+  accepts: (d) => d.over !== null && d.projectId === projectId,
+  drop: (d) => moveChat(d, null),
 });
 
-/** The sidebar's own room, round its projects: a tab's project's. */
-export const SIDEBAR: DropTarget = { accepts: (d) => d.kind === "tab" && `project:${d.projectId}`, drop: (d) => moveTab(d, null) };
+/** The sidebar's own room, round its projects: an agent's project's. */
+export const SIDEBAR: DropTarget = { accepts: (d) => d.over !== null && `project:${d.projectId}`, drop: (d) => moveChat(d, null) };
 
-/** Where along a bar's tabs (the session's own first) the point x is: before the first whose middle's past it; never before the own one. */
+/** Where along a bar's tabs (its own chat's first) the point x is: before the first whose middle's past it; never before the own one. */
 function placeAt(tabs: readonly Element[], x: number): number {
   const i = tabs.findIndex((t) => {
     const box = t.getBoundingClientRect();
@@ -246,7 +256,7 @@ function placeAt(tabs: readonly Element[], x: number): number {
   return Math.max(1, i === -1 ? tabs.length : i);
 }
 
-/** `order` (a session's tabs but its own) with `id` put at `spot` (1 on: the own tab's 0). */
+/** `order` (a bar's tabs but its own) with `id` put at `spot` (1 on: the own tab's 0). */
 function reordered(order: readonly string[], id: string, spot: number): string[] {
   const from = order.indexOf(id);
   const to = spot - 1 - (from >= 0 && from < spot - 1 ? 1 : 0);
@@ -256,18 +266,17 @@ function reordered(order: readonly string[], id: string, spot: number): string[]
 }
 
 /**
- * The tab bar of the session shown (`session`, its own chat; `order`, its other tabs' chats, in their order; `tabs`, the bar's
- * tabs as drawn): another session of its project merges into it, another's tab joins it; one of its own tabs goes where it's
- * let go among them, never before its own, the first.
+ * The tab bar shown (`over`, its own chat's; `order`, the agents under it, in their order; `tabs`, the bar's tabs as drawn):
+ * another chat of its project goes under it; one of its own tabs goes where it's let go among them, never before its own, the first.
  */
-export function tabBarTarget(session: string, projectId: string | null, bar: { order: readonly string[]; tabs: () => readonly Element[] }): DropTarget {
+export function tabBarTarget(over: string, projectId: string | null, bar: { order: readonly string[]; tabs: () => readonly Element[] }): DropTarget {
   return {
-    accepts: (d) => d.projectId === projectId && (d.session !== session || (d.kind === "tab" && bar.order.includes(d.id))),
-    spot: (d, x) => (d.session === session ? placeAt(bar.tabs(), x) : null),
+    accepts: (d) => bar.order.includes(d.id) || goesUnder(d, over, projectId),
+    spot: (d, x) => (bar.order.includes(d.id) ? placeAt(bar.tabs(), x) : null),
     drop: (d, spot) => {
-      if (d.session !== session) return d.kind === "session" ? joinSession(d, session) : moveTab(d, session);
+      if (!bar.order.includes(d.id)) return moveChat(d, over);
       const next = spot === null ? null : reordered(bar.order, d.id, spot);
-      if (next?.some((id, i) => id !== bar.order[i])) orderTabs(session, next);
+      if (next?.some((id, i) => id !== bar.order[i])) orderTabs(over, next);
     },
   };
 }

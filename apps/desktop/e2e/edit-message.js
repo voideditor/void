@@ -196,6 +196,10 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
   await until(() => same(texts(), before), 5000);
   check(same(texts(), before) && (await until(async () => (await box()) === "Typed already", 3000)), "Undo reset: the chat as it was, its words out of the box, what was typed left", { texts: texts(), box: await box() });
   check(same(files(), kept), "and the files as they are", files());
+  // And the chat at its very bottom with it (the user's call, Dec 24: "when u clcik undo reset it should scroll u down to very
+  // boottom").
+  const bottom = await shown().evaluate((s) => Math.round(s.scrollHeight - s.scrollTop - s.clientHeight));
+  check(bottom <= 1, "Undo reset: the chat at its very bottom", bottom);
   check(await until(async () => (await shown().locator(".reset-undo").count()) === 0, 3000), "no Undo reset once it's undone");
 
   // ---- reset again, then sent from the box: a new turn, its Undo reset gone

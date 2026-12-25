@@ -367,7 +367,7 @@ function kanbanRows() {
       // Its edges and height, its rows' too.
       edges: { x: b.x, r: b.r, h: b.h },
       caret: box(caret),
-      // No icon of its own: its arrow in the icon's place.
+      // No icon of its own; its arrow after its count.
       icons: heading.querySelectorAll(":scope > .state-icon").length,
       label: words(heading.querySelector(":scope > .label")),
       count: words(heading.querySelector(":scope > .kanban-count")),
@@ -703,10 +703,10 @@ function checkKanban(theme, { rows, headings }) {
       ),
       // Its rows not a level in (the user's call, Dec 23: "do not tab it out in the projectboard ; text should naturally align
       // from dropdown container to subitems"; a level in from Dec 17): their titles where its name starts, their group's tag
-      // under its arrow, its 14 the usual 8 before their titles (the user's call, Dec 22: "too much space between leftmost icon
-      // and name of session can u reduce?"); their status at their right end, a Repeats icon filling its 14, a dot (8 across) by
-      // its middle 7 in.
-      ...offBy(under.filter((r) => r.lead).map((r) => [`${h.group}'s arrow over ${named(r)}'s group's tag`, h.caret.cx, r.lead.cx])),
+      // the usual 8 before their titles (the user's call, Dec 22: "too much space between leftmost icon and name of session can
+      // u reduce?"); their status at their right end, a Repeats icon filling its 14, a dot (8 across) by its middle 7 in. Its
+      // arrow 4 after its count (the user's call, Dec 24: "for sessions/bots it right arrow should go on right not left").
+      ...(h.count ? offBy([[`${h.group}'s arrow off 4 after its count`, h.caret.x - h.count.box.r, 4]]) : []),
       ...offBy(under.filter((r) => r.icon).map((r) => [`${named(r)}'s icon in its status's place`, r.state.x, r.icon.x])),
       ...offBy(under.filter((r) => r.dot).map((r) => [`${named(r)}'s dot in its status's middle`, r.state.cx, r.dot.cx])),
       ...offBy(under.map((r) => [`${named(r)}'s title under ${h.group}'s name`, h.label.left, r.label?.left ?? 0])),
@@ -714,7 +714,7 @@ function checkKanban(theme, { rows, headings }) {
       ...(h.count ? offBy([[`${h.group}'s count off its name's baseline`, h.count.baseline, h.label.baseline]]) : [`${h.group}'s count missing`]),
     ];
   });
-  check(shown.length > 0 && heads.length === 0, at("each group's heading: no icon, its caret (in the icon's place) on its name's capitals' middle, its count on its name's baseline, in its middle; as tall and wide as its rows; its rows a level in: their titles past its name, their groups' tags where it starts, their icons and dots at their end"), heads);
+  check(shown.length > 0 && heads.length === 0, at("each group's heading: no icon, its name, its count on its name's baseline, then its caret 4 after it on its name's capitals' middle, in its middle; as tall and wide as its rows; their titles under its name, their icons and dots at their end"), heads);
 }
 
 /**

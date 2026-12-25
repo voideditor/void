@@ -1,5 +1,5 @@
 import type { FileUIPart, UIMessage } from "ai";
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import { cutOffOf, type CutOff } from "../shared/cutOff";
 import { RESUME_WORDS, savedLog, withStopped } from "../shared/messages";
 import { localInput, putBackOf } from "../shared/newChat";
@@ -80,8 +80,8 @@ const asStopped = (messages: Message[]): Message[] => messages.map((m, i) => {
  * and all after it taken out, its words and files back in the input box above what's typed, the worktree's files as they are.
  * An older edit's Undo edit as it was. None for one only to read (archived).
  */
-export function useChatReset(thread: Thread, readOnly: boolean, draft: ReturnType<typeof useDraft>) {
-  return { resetting: useResetting(thread, readOnly, draft), undoReset: useUndoReset(thread, readOnly, draft) };
+export function useChatReset(thread: Thread, readOnly: boolean, draft: ReturnType<typeof useDraft>, end: { shown: number; toEnd: () => void }) {
+  return { resetting: useResetting(thread, readOnly, draft), undoReset: useUndoAtEnd(useUndoReset(thread, readOnly, draft), end.shown, end.toEnd) };
 }
 
 function useResetting(thread: Thread, readOnly: boolean, draft: ReturnType<typeof useDraft>): Resetting | null {
@@ -173,3 +173,30 @@ function useUndoReset(thread: Thread, readOnly: boolean, draft: ReturnType<typeo
   const stable = useStableCallbacks({ undo });
   return !readOnly && thread.reset && thread.messages.length === thread.reset.at ? stable.undo : null;
 }
+
+/**
+ * Undo reset (`undo`), its messages back at the chat's end, and the chat at its very bottom with them (`toEnd`), wherever it was
+ * scrolled, in the frame they're drawn: once there are more than the `shown` there were as it was clicked (the user's call,
+ * Dec 24: "when u clcik undo reset it should scroll u down to very boottom").
+ */
+function useUndoAtEnd(undo: (() => Promise<void>) | null, shown: number, toEnd: () => void): (() => Promise<void>) | null {
+  const asked = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (asked.current === null || shown <= asked.current) return;
+    asked.current = null;
+    toEnd();
+  }, [shown, toEnd]);
+  return useMemo(
+    () =>
+      undo &&
+      (() => {
+        asked.current = shown;
+        return undo().catch((err: unknown) => {
+          asked.current = null;
+          throw err;
+        });
+      }),
+    [undo, shown],
+  );
+}
+

@@ -3,7 +3,7 @@ import { copyFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { inheritedSettings } from "../shared/chatSettings";
-import { lookup, sessionAt } from "../shared/sessions";
+import { isSessionRoot, lookup, sessionAt } from "../shared/sessions";
 import type { RepoReviewer, Review, ReviewRun, Thread, Worktree } from "../shared/types";
 import { killTree } from "./agent/agents";
 import { aiSettings, interrupt, reply } from "./ai";
@@ -303,7 +303,7 @@ async function begin(repo: string, run: ReviewRun, reviewer: RepoReviewer): Prom
     // Its bot's model (with its effort and fast mode); one made before bots had their own, your default chat model, as its
     // page's picker shows (the user's call, Dec 18); otherwise its task's settings (its asks show there).
     const model = reviewer.model ?? (await aiSettings()).model ?? undefined;
-    const manager = (await store.threads()).find((t) => t.worktreePath === run.task && !t.role && !t.taskId && !t.reviewRun && !t.archivedAt);
+    const manager = (await store.threads()).find((t) => t.worktreePath === run.task && isSessionRoot(t) && !t.archivedAt);
     if (!manager) throw new Error("The session's chat is no longer available.");
     const now = Date.now();
     const chat: Thread = { id: run.chat, projectId: run.projectId, worktreePath: worktree.path, worktreeLabel: worktree.label, title: `${run.reviewer} · ${short}`, createdAt: now, updatedAt: now, reviewRun: run.id, reviewFor: manager.id, ...inheritedSettings(manager, model), ...(reviewer.model && reviewer.effort && { effort: reviewer.effort }), ...(reviewer.model && reviewer.fast && { fast: true }), messages: [appMessage(text, [], now)] };

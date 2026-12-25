@@ -121,12 +121,13 @@ function Verdict({ review }: { review: Review }) {
   const said = review.state === "passed" || review.state === "failed" ? review.summary : "Canceled due to a newer commit";
   return (
     <section className="review-verdict" data-verdict={review.state} aria-label="Verdict">
-      {/* "Verdict:", then how it came out: its icon and word together, as a status is everywhere (the user's call, Dec 18). */}
+      {/* "Verdict:", then how it came out: its word and icon together, as a status is everywhere (the user's call, Dec 18), its
+          icon after it, rightmost (Dec 24: "status indicator dot everywhere should ALWAYS be on rhs rightmost part"). */}
       <div className="review-verdict-head">
         <span className="review-verdict-label">Verdict:</span>
         <span className="review-verdict-outcome">
-          {reviewerIcon(review)}
           {outcome}
+          {reviewerIcon(review)}
         </span>
       </div>
       {said && <p className="review-verdict-said">{said}</p>}

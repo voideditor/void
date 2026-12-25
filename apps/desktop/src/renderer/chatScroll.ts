@@ -149,7 +149,13 @@ export function useChatScroll(ready: boolean, fromTop = false) {
       scrollQuietly(scroll, top);
     } else scrollQuietly(scroll, state);
   }, [ready, scrollRef, state, hidden, fromTop, stopScroll]);
-  return { scrollRef, contentRef, scrollToBottom };
+  // At its very bottom at once, wherever it was, in the frame it's asked (the library's own comes a frame later), and kept there
+  // as it grows: what a click brings back at its end (Undo reset) shown with it, never a frame of the chat where it was.
+  const toEnd = useCallback(() => {
+    void scrollToBottom("instant");
+    if (scrollRef.current) scrollQuietly(scrollRef.current, state);
+  }, [scrollRef, scrollToBottom, state]);
+  return { scrollRef, contentRef, scrollToBottom, toEnd };
 }
 
 /** Chromium also clicks after dragging across a button's text. Keep the selection, not a toggle or an answer. */

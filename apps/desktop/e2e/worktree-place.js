@@ -130,7 +130,7 @@ const saved = () => (fs.existsSync(path.join(DATA, "worktrees.json")) ? readJson
     await page.locator(`.main-header .main-tab-item[data-place="Main agent"] .main-tab`).click();
     await page.fill(".thread-composer textarea", `/tool start_agent ${JSON.stringify({ title, prompt: "Wait for the user." })}`);
     await page.press(".thread-composer textarea", "Enter");
-    const made = () => threads().find((t) => t.role === "agent" && t.title === title && t.worktreePath);
+    const made = () => threads().find((t) => (!!t.parentId && !t.role) && t.title === title && t.worktreePath);
     for (let i = 0; i < 150 && !made(); i++) await sleep(100);
     return made();
   };

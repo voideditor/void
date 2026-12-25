@@ -115,10 +115,13 @@ export async function projectStatus(project: StoredProject, shown: Worktree[], f
       // Both comparisons count the same untracked lines. When the base is HEAD, the entire diff is the same.
       const loose = untrackedLines(w.path);
       const uncommitted = linesSince(w.path, "HEAD", loose);
+      // How its branch began, read once for both that may ask: where its work starts, and whether it's merged.
+      let began: Promise<Began | null> | undefined;
+      const first = () => (began ??= w.branch ? beganAt(w.path, w.branch, statusGit) : Promise.resolve(null));
       const [lines, total, merge, committedAt, pushes] = await Promise.all([
         uncommitted,
-        startOf(w.path, { fork: w.fork, off, branch: w.branch }, { refs, head }).then((start) => linesOwn(w.path, start, { head, loose, uncommitted })),
-        mergeState(repo, branch, { pr: own[0], others: [...taskBranches, ...reviewing], head, defaultBranch, refs }),
+        startOf(w.path, { fork: w.fork, off, branch: w.branch }, { refs, head, first }).then((start) => linesOwn(w.path, start, { head, loose, uncommitted })),
+        mergeState(repo, branch, { pr: own[0], others: [...taskBranches, ...reviewing], head, defaultBranch, refs, first }),
         committed(w.path, head),
         pushesOf(w.path, [...mine].filter((b): b is string => !!b && refs.has(`refs/remotes/origin/${b}`)), since),
       ]);
@@ -263,10 +266,11 @@ interface MergeInfo {
   head: string | undefined;
   defaultBranch: string | null;
   refs: Map<string, string>;
+  first: () => Promise<Began | null>;
 }
 
 /** A PR takes precedence. Otherwise check for commits outside the other branches, excluding child worktrees. */
-async function mergeState(repo: string, branch: string | null, { pr, others, head, defaultBranch, refs }: MergeInfo): Promise<Pick<WorktreeStatus, "merge" | "pr">> {
+async function mergeState(repo: string, branch: string | null, { pr, others, head, defaultBranch, refs, first }: MergeInfo): Promise<Pick<WorktreeStatus, "merge" | "pr">> {
   if (!branch) return { merge: "none" };
   if (pr?.state === "MERGED" || pr?.state === "OPEN") return { merge: pr.state === "MERGED" ? "merged" : "pr-open", pr: { number: pr.number, url: pr.url } };
   const ref = `refs/heads/${branch}`;
@@ -276,12 +280,11 @@ async function mergeState(repo: string, branch: string | null, { pr, others, hea
   const [unique, created] = await Promise.all([
     // Commits no other local or remote branch has (its own upstream aside).
     shared ? 0 : statusGit(repo, "rev-list", "--count", ref, "--not", ...mine.map((b) => `--exclude=${b}`), "--branches", ...mine.map((b) => `--exclude=*/${b}`), "--remotes").then(Number, () => 0),
-    // Its oldest reflog entry is where it was created.
-    statusGit(repo, "reflog", "show", "--format=%H", ref, "--").then((out) => out.trim().split("\n").pop() || null, () => null),
+    first(),
   ]);
   if (unique > 0) return { merge: "unmerged" };
   // Everything's in some other branch: merged, unless it never had commits of its own.
-  return { merge: created && created === head ? "none" : "merged" };
+  return { merge: created && created.commit === head ? "none" : "merged" };
 }
 
 /** The repository's own default branch: origin's HEAD, else the branch of its own checkout. */
@@ -379,6 +382,7 @@ async function projectAt(dir: string): Promise<StoredProject | undefined> {
 interface StatusBranch {
   refs: Map<string, string>;
   head: string | undefined;
+  first: () => Promise<Began | null>;
 }
 
 /** Where a worktree's work starts (startOf): a commit; an agent's, its files as it was made too, while it's there. */
@@ -413,13 +417,23 @@ export async function startOf(worktree: string, { fork, off, branch }: Made, kno
   return fork?.files && base === fork.at ? { commit: base, files: fork.files } : { commit: base };
 }
 
+/** The oldest entry in git's log of a branch: a commit, and how the branch came to be at it. */
+interface Began {
+  commit: string;
+  how: string;
+}
+
+async function beganAt(worktree: string, branch: string, run = git): Promise<Began | null> {
+  const log = await run(worktree, "reflog", "show", "--format=%H %gs", `refs/heads/${branch}`, "--").catch(() => "");
+  const [commit = "", ...how] = log.trim().split("\n").at(-1)?.split(" ") ?? [];
+  return commit ? { commit, how: how.join(" ") } : null;
+}
+
 /** The commit its branch was created at, as git's log of it says; none once that's gone from it (90 days on, by default). */
 async function createdAt(worktree: string, branch: string | null, known?: StatusBranch): Promise<string | null> {
   if (!branch) return null;
-  const run = known ? statusGit : git;
-  const log = await run(worktree, "reflog", "show", "--format=%H %gs", `refs/heads/${branch}`, "--").catch(() => "");
-  const [commit = "", ...said] = log.trim().split("\n").at(-1)?.split(" ") ?? [];
-  return said.join(" ").startsWith("branch: Created from ") ? commit : null;
+  const began = await (known ? known.first() : beganAt(worktree, branch));
+  return began?.how.startsWith("branch: Created from ") ? began.commit : null;
 }
 
 /** The newest commit of its history's that's one of `also` or that `branch` has too, here or on origin. */

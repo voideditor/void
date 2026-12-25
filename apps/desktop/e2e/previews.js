@@ -3,7 +3,8 @@
 // user's files; nothing outside the file's folder is served); a dev server the app runs on a free port (PORT), asked first, opened beside the chat;
 // a reply's link to it, with the preview's icon, opening it beside the chat; its server stopped, then started again by its link
 // (on whatever port is free then), also after the app restarts; made again under its title, the same link; a server that never
-// serves on PORT, or stops, told to the agent; a link to a preview this computer doesn't have; the Main agent told to start
+// serves on PORT, or stops, told to the agent; a link to a preview this computer doesn't have; an empty browser tab beside the
+// chat offering the previews its replies linked, one picked opening in it; the Main agent told to start
 // agents wherever it can and link their previews, which list_agents and their reports give; its chat archived, its server stopped.
 // Usage: node e2e/previews.js
 const { _electron: electron } = require("playwright-core");
@@ -127,7 +128,7 @@ const saved = (id) => threads().find((t) => t.id === id);
   // ---- preview guidance doesn't require delegating the work
   let { reply } = await ask("/system");
   check(!reply.text.includes("start them wherever you can") && reply.text.includes("start_preview"), "the Main agent can share a preview without delegating first");
-  check(reply.text.includes("When your work has something the user can look at") && !reply.text.includes("You're one of a task's agents"), "any agent starts a preview of what there is to see; the Main agent isn't told it's a branch's agent");
+  check(reply.text.includes("When there's something to look at") && !reply.text.includes("You're one of a task's agents"), "any agent starts a preview of what there is to see; the Main agent isn't told it's a branch's agent");
 
   // ---- a page of its own: kept in the app's folder, served over http (a file:// page could read any file), opened beside the chat
   const titleOf = (tab) => page.evaluate((tab) => window.api.browserState(tab).then((s) => s.title), tab);
@@ -240,6 +241,17 @@ const saved = (id) => threads().find((t) => t.id === id);
   check(popup.includes("Couldn’t open the preview"), "a link to a preview this computer doesn't have says so", popup);
   await page.keyboard.press("Escape");
 
+  // ---- an empty browser tab beside it: the previews its replies linked (the mock's quote each call's), one picked in that tab
+  await page.click('.side-tabs button[aria-label="New tab"]');
+  await page.locator(".side-new-option", { hasText: "Browser" }).click();
+  await page.locator(".side .browser-view .linked-previews").waitFor({ timeout: 8000 });
+  const offered = await page.locator(".linked-previews .list-item").allTextContents();
+  check(JSON.stringify(offered) === JSON.stringify(["Demo app", "Pricing cards", "Outside notes", "Work page", "Peek"]), "an empty browser tab offers the previews its chat's replies linked: each once, the last linked first, none this computer doesn't have", offered);
+  const tabCount = await page.locator(".side .side-tab").count();
+  await page.locator(".linked-previews .list-item", { hasText: "Pricing cards" }).click();
+  await until(async () => (await shownAddress()).includes(`/${cards}/`), "the preview picked", 8000);
+  check((await page.locator(".side .side-tab").count()) === tabCount && (await page.locator(".linked-previews").count()) === 0, "one picked opens in that tab, not another");
+
   // ---- a task's agent's preview: list_agents gives its link, beside its chat's. Each turn of the agent's that the Main agent
   // began reports back, which the test waits for before going on.
   const outputOf = (message, name) => message.parts.findLast((p) => p.type === `tool-${name}`)?.output;
@@ -286,7 +298,7 @@ const saved = (id) => threads().find((t) => t.id === id);
   await page.evaluate((id) => window.api.stopReply(id), threadId);
   await until(async () => !(await page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), threadId)), "the Main agent's reply stopped");
   const told = saved(branchChat?.id)?.messages.at(-1)?.text ?? "";
-  check(told.includes("start a preview of it with start_preview") && !/wrap_up|start_agent|message_parent/.test(told), "agents get the same preview guidance without a reporting protocol", told.slice(-600));
+  check(told.includes("start a preview with start_preview") && !/wrap_up|start_agent|message_parent/.test(told), "agents get the same preview guidance without a reporting protocol", told.slice(-600));
 
   // ---- the Main agent reads its agent's chat, as Claude's agents read their other sessions: the newest messages, each the
   // words and the tool calls, a line each, paged back; and finds it by what was run in it

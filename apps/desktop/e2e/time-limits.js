@@ -49,7 +49,7 @@ mock("data", {
 mock("shellEnv", { shellEnv: async () => process.env, commandLine: (script) => ["/bin/sh", ["-c", script]] });
 mock("browser", {
   normalizeUrl: (url) => url, openPage: never, navigate: never, showPage: never, openLoading: () => "b1", ownTab: () => {},
-  agentTab: () => ({ cdp: {}, view: { webContents: { executeJavaScript: never } } }), capture: never,
+  agentTab: () => ({ cdp: {}, view: { webContents: { executeJavaScript: never } } }), capture: never, drawn: never,
 });
 const { browserTools } = require("../dist/main/agent/browser");
 const { historyTools } = require("../dist/main/agent/history");

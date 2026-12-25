@@ -424,20 +424,21 @@ const byId = (id) => saved().find((t) => t.id === id);
   const headRow = await page.evaluate(() => {
     const head = document.querySelector(".sidebar-head");
     const box = (el) => el.getBoundingClientRect();
+    const look = (el) => { const s = getComputedStyle(el); return [s.fontSize, s.fontWeight, s.color, s.textTransform].join(" "); };
     return {
       row: Math.round(box(head).width),
       button: Math.round(box(head.querySelector(".sidebar-head-label")).width),
       plus: Math.round(box(head.querySelector('button[aria-label="New project"]')).width),
       height: Math.round(box(head).height),
       picked: getComputedStyle(head, "::before").backgroundColor,
-      // A section label in the same color as the rows, in no capitals.
-      words: getComputedStyle(head.querySelector(".sidebar-head-label")).color === getComputedStyle(document.querySelector(".sidebar-top .row .label")).color,
-      capitals: getComputedStyle(head.querySelector(".sidebar-head-label")).textTransform,
+      name: head.querySelector(".sidebar-head-label").textContent,
+      words: look(head.querySelector(".sidebar-head-label")),
+      projects: look(document.querySelector(".tree .group > .row .label")),
     };
   });
   check(
-    headRow.button >= headRow.row - headRow.plus - 8 && headRow.height === 34 && headRow.picked !== "rgba(0, 0, 0, 0)" && headRow.words && headRow.capitals === "none",
-    "40. The Projects heading's a row, as a project's: all of it clicks but its +; all of it picked out while every project's tasks show, its word as dark as the rows', no capitals",
+    headRow.button >= headRow.row - headRow.plus - 8 && headRow.height === 34 && headRow.picked !== "rgba(0, 0, 0, 0)" && headRow.name === "All projects" && headRow.words === headRow.projects,
+    "40. All projects is a line as a project's: all of it clicks but its +; all of it picked out while every project's tasks show, its words as a project's name",
     headRow,
   );
   // Every project's board has the box too: a task sent there goes in the project its picker has, at first the one a message

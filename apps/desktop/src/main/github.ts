@@ -9,6 +9,7 @@ import { CO_AUTHOR, commitCreditHandlers } from "./commitCredit";
 import { dataFile } from "./data";
 import { emit, type Handlers } from "./ipc";
 import { shellEnv } from "./shellEnv";
+import { timeLimited } from "./timeLimit";
 import { onPath } from "./which";
 
 const NOT_INSTALLED = "The GitHub CLI (gh) isn’t installed.";
@@ -31,12 +32,13 @@ const missing = (err: unknown) => err instanceof Error && "code" in err && err.c
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 const quiet = () => ({ ...process.env, GH_NO_UPDATE_NOTIFIER: "1", NO_COLOR: "1" });
 
-async function gh(args: string[], { cwd, input, timeout = 30_000 }: { cwd?: string; input?: string; timeout?: number } = {}): Promise<string> {
+/** `partly`: what GraphQL could answer is an answer, though part of it failed, which gh calls a failure. */
+async function gh(args: string[], { cwd, input, timeout = 30_000, partly = false }: { cwd?: string; input?: string; timeout?: number; partly?: boolean } = {}): Promise<string> {
   const file = await ghBinary();
   return new Promise((resolve, reject) => {
     const child = execFile(file, args, { cwd, timeout, env: { ...quiet(), GH_PROMPT_DISABLED: "1" }, maxBuffer: 64 * 1024 * 1024, windowsHide: true }, (err, stdout, stderr) => {
       release(child.pid);
-      if (!err) resolve(stdout);
+      if (!err || (partly && stdout.startsWith('{"data":{'))) resolve(stdout);
       else if (SPENT.test(stderr)) reject(new Error(LIMIT_SPENT));
       else reject(new Error(missing(err) ? NOT_INSTALLED : stderr.trim() || err.message));
     });
@@ -45,6 +47,14 @@ async function gh(args: string[], { cwd, input, timeout = 30_000 }: { cwd?: stri
   });
 }
 const json = async <T>(schema: z.ZodType<T>, args: string[], options?: Parameters<typeof gh>[1]) => schema.parse(JSON.parse(await gh(args, options)));
+/**
+ * What GitHub answers a GraphQL query, by its fields' names: one that isn't there (a pull request, say) is null, the rest as asked.
+ * Given up on past `ms`, however gh hangs.
+ */
+export async function askGitHub(host: string, query: string, ms: number): Promise<Record<string, unknown>> {
+  const ask = () => json(z.object({ data: z.record(z.string(), z.unknown()) }), ["api", "--hostname", host, "graphql", "-f", `query=${query}`], { timeout: ms + 1000, partly: true });
+  return (await timeLimited(ms, "GitHub took too long to answer. Try again in a minute.", ask)).data;
+}
 /** A GitHub login: letters, digits and single hyphens, 39 at most; anything else the CLI says isn't one. */
 const loginOf = (said: string) => (/^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/.test(said) ? said : null);
 const ghUser = () => gh(["config", "get", "user", "--host", "github.com"]).then((out) => loginOf(out.trim()), () => null);

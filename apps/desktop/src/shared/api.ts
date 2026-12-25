@@ -2,6 +2,7 @@ import type { FileUIPart, UIMessageChunk } from "ai";
 import type { SettingsChange } from "./chatSettings";
 import type { DictationUpdate } from "./dictation";
 import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMessages, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, SignInWay, ProjectSkill, SkillDraft, SortableKind, Suggestion, TeamMember, Theme, Thread, ThreadInfo, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
+import type { LinkedPreview } from "./chatLinks";
 import type { ChatHit } from "./chatSearch";
 import type { ComposerDraft } from "./composerDrafts";
 import type { Found } from "./find";
@@ -394,8 +395,11 @@ export interface Api {
   /**
    * A preview's page (main/previews.ts), its server started again first if it stopped, in front in the column of `chat`, the
    * chat its link's in, where the user is (none, or gone: the chat whose agent made it): that chat, and the page's address.
+   * In `tab`, if it was picked in an empty browser tab there (linkedPreviews).
    */
-  previewOpen: (id: string, chat: string | null) => Promise<{ chat: string; url: string }>;
+  previewOpen: (id: string, chat: string | null, tab?: string) => Promise<{ chat: string; url: string }>;
+  /** The previews `chat`'s replies link that still open, the last linked first: what an empty browser tab beside it offers. */
+  linkedPreviews: (chat: string) => Promise<LinkedPreview[]>;
   getTheme: () => Promise<Theme>;
   setTheme: (theme: Theme) => Promise<Theme>;
   getSearchEngine: () => Promise<SearchEngine>;

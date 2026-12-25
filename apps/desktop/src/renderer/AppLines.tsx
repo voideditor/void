@@ -107,6 +107,8 @@ function reportWords(line: string, name: string, ended: string): { title: string
     return { title: `Ran ${commandPreview(command)} in the background`, end: end || undefined };
   }
   if (REVIEWS.test(name)) return { title: "Received reviews from the review bots" };
+  // CI an agent waited on (main/agent/checks.ts), its line whole: "Checks on #12 finished: 17 passed, 1 failed".
+  if (line.startsWith("Checks on ")) return { title: line };
   const did = ended === SAYS ? "Received a message from" : "Received the result from";
   return { title: `${did} ${shownName(name).replace(/^Background agent /, "")}`, end: ENDS[ended] };
 }

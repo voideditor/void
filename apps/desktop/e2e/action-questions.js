@@ -22,7 +22,7 @@ async function start(t, prompts) {
       if (turn.ephemeral) return say("Prepare launch");
       if (replies.length) return say("Answer received.");
       for (const prompt of prompts) {
-        const args = { layout: "actions", questions: [prompt] };
+        const args = { questions: [prompt] };
         const response = await fetch(turn.mcp.url, {
           method: "POST", headers: { authorization: "Bearer " + turn.mcp.token },
           body: JSON.stringify({ jsonrpc: "2.0", id: replies.length + 1, method: "tools/call", params: { name: "ask_user_options", arguments: args } }),
@@ -42,10 +42,10 @@ async function start(t, prompts) {
   const transcript = page.locator(".messages:not([hidden])");
   const card = transcript.locator(".messages-inner > .asks");
   const button = (name) => card.getByRole("button", { name, exact: true });
-  /** An action's row: a radio, its words its name. */
+  /** An option's row: a radio, its words its name. */
   const row = (name) => card.getByRole("radio", { name, exact: true });
   /**
-   * A take-an-action question, as any question is (the user's call, Dec 22: "typically 1 item per row"): its two a numbered row
+   * A question with two options, as any is (the user's call, Dec 22: "typically 1 item per row"): its two a numbered row
    * each, not buttons side by side, no control of their own drawn, nothing picked; Something else the last row; one button, Skip
    * till one's picked.
    */

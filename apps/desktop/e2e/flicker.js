@@ -682,8 +682,8 @@ function installRecorder() {
     await toggle(`${label}: a group of tool calls, in a chat`, ".tool-group-head", -1, "bottom");
     await show(`${label}: Back, the Kanban of Alpha's project`, await click(back), kanban());
 
-    // Back, on a task's page whichever tab shows: its project's Kanban (⌘W is its tab's ×, asking first). Archiving the chat shown,
-    // an agent's, by its tab's ×: the chat shown before it, in the frame it goes.
+    // Back, on a task's page whichever tab shows: its project's Kanban (⌘W is its tab's ×, asking first, if it has others).
+    // Archiving the chat shown, an agent's, by its tab's ×: the chat shown before it, in the frame it goes.
     /** The chat `shown` shows (its task's own), and the agent's tab `gone` (its key), if given, is no longer there. */
     const backTo = (shown, gone = null) => [([shown, gone]) => window.flicker.shows(shown) && !(gone && document.querySelector(`.main-header .main-tab[data-view="${gone}"]`)), [shown, gone]];
     await open("Notes chat");

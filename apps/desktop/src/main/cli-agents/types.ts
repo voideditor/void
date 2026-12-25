@@ -18,8 +18,12 @@ export type AgentEvent =
   | { type: "text"; delta: string }
   | { type: "text-end"; discard?: true }
   | { type: "tool-start"; id: string; name: string; server: string | null; input: unknown }
-  | { type: "tool-end"; id: string; output: string; error: boolean }
+  | ({ type: "tool-end"; id: string } & Outcome)
   | { type: "compaction"; state: "started" | "made" | "dropped"; summary?: string };
+
+/** How a tool call ended: what it gave back, in words, or a web search's links to what it found, as an API key's model's has them. */
+export type Outcome = { output: string | SearchLink[]; error: boolean };
+export type SearchLink = { title: string; url: string };
 
 /** A tool call as it starts: its tool, the tool's server, and its input. */
 export type Call = Omit<Extract<AgentEvent, { type: "tool-start" }>, "type" | "id">;
@@ -40,7 +44,13 @@ export class Calls<C extends Call = Call> {
     return call;
   }
 
-  end(id: string, outcome: { output: string; error: boolean }): void {
+  /** Says a call under way again, now that more of it's known: a web search's words, which come as it ends. */
+  known(id: string, call: C): void {
+    this.started.set(id, call);
+    this.emit({ type: "tool-start", id, ...call });
+  }
+
+  end(id: string, outcome: Outcome): void {
     if (!this.started.has(id) || this.ended.has(id)) return;
     this.ended.add(id);
     this.emit({ type: "tool-end", id, ...outcome });

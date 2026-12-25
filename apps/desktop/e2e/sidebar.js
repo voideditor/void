@@ -498,16 +498,21 @@ const savedThreads = () => savedChats(DATA);
     "on its Kanban, the project's row is the selected one",
     await selected(),
   );
-  await page.mouse.move(0, 0);
-  const picked = await shopRow.evaluate((row) => ({
+  const fills = () => shopRow.evaluate((row) => ({
     name: getComputedStyle(row.querySelector(".row-main")).backgroundColor,
     row: getComputedStyle(row, "::before").backgroundColor,
   }));
-  check(picked.row !== "rgba(0, 0, 0, 0)" && picked.name === "rgba(0, 0, 0, 0)", "the whole project row is highlighted", picked);
+  await page.mouse.move(0, 0);
+  const picked = await fills();
+  await shopRow.hover();
+  const pointedAt = await fills();
+  check(picked.row !== "rgba(0, 0, 0, 0)" && picked.name === "rgba(0, 0, 0, 0)" && same(pointedAt, picked), "the whole project row is highlighted, as dark pointed at as not", { picked, pointedAt });
   const expanded = () => blogRow.locator(".row-expand").getAttribute("aria-expanded");
   const wasOpen = await expanded();
   await blogRow.locator(".row-expand").click();
   check((await expanded()) !== wasOpen && (await titleIs("shop")), "the arrow toggles the project's sessions without changing boards");
+  const onArrow = await blogRow.evaluate((row) => ({ row: getComputedStyle(row, "::before").backgroundColor, buttons: getComputedStyle(row).getPropertyValue("--row-tint").trim() }));
+  check(same(onArrow, { row: "rgba(0, 0, 0, 0)", buttons: "transparent" }), "its arrow pointed at, nothing behind its row, nor behind its ⋯ and +", onArrow);
   await blogRow.locator(".row-expand").click();
   check((await expanded()) === wasOpen && (await titleIs("shop")), "clicking the arrow again restores its expansion");
   await blogRow.locator(".row-fill").click();
@@ -908,23 +913,18 @@ const savedThreads = () => savedChats(DATA);
   await renameInput.press("Enter");
   await outline.waitFor();
 
-  // ---- ⌘W on a chat's page is its tab's ×: it asks first, closing nothing till that's answered (Escape: nothing closed); Back to
-  // its Kanban; a chat closed (through the app's API) is in its place's history (its project's, here, with no folder); choosing
-  // it there brings it back
+  // ---- ⌘W on a session with no other tabs goes to its project's Kanban, nothing asked or closed; a chat closed (through the
+  // app's API) is in its place's history (its project's, here, with no folder); choosing it there brings it back
   await openTask("Outline a talk", "notes");
   await shortcut("W", "meta");
-  const closeAsked = await page.locator(".alert-title").textContent({ timeout: 5000 }).catch(() => null);
-  await page.keyboard.press("Escape");
-  await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
-  await page.locator(".page-title .crumb").last().click();
   const wentBack = await page
     .waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "notes", null, { timeout: 5000 })
     .then(() => true, () => false);
   await page.waitForTimeout(300);
   check(
-    closeAsked === "Archive “Outline a talk”?" && wentBack && JSON.parse(fs.readFileSync(threadFile("Outline a talk"), "utf8")).archivedAt === undefined && (await kanbanTasks()).includes("Outline a talk"),
-    "⌘W on a chat's page is its tab's ×: it asks first; let be, nothing's closed: Back, its row's still there",
-    { closeAsked, wentBack, tasks: await kanbanTasks() },
+    wentBack && (await page.locator(".alert").count()) === 0 && JSON.parse(fs.readFileSync(threadFile("Outline a talk"), "utf8")).archivedAt === undefined && (await kanbanTasks()).includes("Outline a talk"),
+    "⌘W on a session with no other tabs goes to its project's Kanban, nothing asked or closed: its row's still there",
+    { wentBack, tasks: await kanbanTasks() },
   );
   await shortcut("W", "meta");
   await page.waitForTimeout(300);

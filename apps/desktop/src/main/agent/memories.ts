@@ -83,10 +83,11 @@ export function memoryLines(ctx: PromptContext): string[] {
 
 /**
  * When to save one: seldom. Agents saved 106 in two days, most about what a feature does or how a piece of code works, which
- * other chats hardly read, and which pushed those they did read off the prompt's list (the user's call, Dec 24).
+ * other chats hardly read, and which pushed those they did read off the prompt's list (the user's call, Dec 24). Which to save is
+ * create_memory's to say, in the user's own words, and nowhere else.
  */
 const MEMORY_WRITES =
-  "Most sessions shouldn't save a memory. Save one with create_memory only when the user asks you to remember something or tells you how they want work done from now on, or when something about working in this project, like how to run, test or release it, cost you real time and would cost the next agent the same. Don't save what you changed, what a feature does or what was decided about it, how a piece of code works, or a flaky test. Those belong next to the code or in the project's docs. Look for a memory that already covers it first, and update that one instead. If you come across one that's wrong or out of date, fix it or delete it. Leave out secrets and anything private, because everyone on the team can read them once the project is shared.";
+  "Most sessions shouldn't save a memory, and create_memory says when to. If you come across one that's wrong or out of date, fix it or delete it. Leave out secrets and anything private, because everyone on the team can read them once the project is shared.";
 
 function summary({ id, name, author, mine, origin, version, updatedAt, sourceTaskId }: ProjectMemory) {
   return { id, name, author, mine, origin, version, updatedAt: new Date(updatedAt).toISOString(), sourceTaskId };
@@ -140,7 +141,7 @@ function writers(save: (change: MemoryWrite) => Promise<ProjectMemory>, remove: 
   return {
     create_memory: tool({
       description:
-        "Leave a note for every future agent in this project. Most sessions don't need to. Use it when the user asks you to remember something or tells you how they want work done from now on, or when something about running, testing or releasing this project cost you real time and would cost the next agent the same.\n\nDon't use it for what you just changed, what a feature does or what was decided about it, how a piece of code works, or a flaky test. Those belong next to the code or in the project's docs. Look in list_memories first, and if there's already a note about this, use update_memory. Everyone on the team can read it once the project is shared.",
+        'Leave a note for every future agent in this project. Most sessions don\'t need to. Use it in rare cases where the user gave you a fact you should remember about the project, or there\'s a principle that would be useful for other agents to remember. Not everything the user says about you "remembering" something should become a memory, as they might just be talking about your one session; use proper judgement or just ask.\n\nDon\'t use this tool for what you just changed, what a feature does or what was decided about it, how a piece of code works, or a flaky test. Look in list_memories first, and if there\'s already a note about this, use update_memory. Everyone on the team can read it once the project is shared.',
       inputSchema: z.strictObject({
         name: memoryName.describe("What it's about, in a few words, like \"Deploys go through staging\"."),
         content: memoryContent.describe("The note, in a sentence or two, with the reason if there is one."),

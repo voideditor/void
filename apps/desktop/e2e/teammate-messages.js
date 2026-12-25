@@ -175,7 +175,7 @@ async function checkRemoteMenus(page) {
   await check(withPr, true, ["Open pull request"]);
   await closeMenu();
   await page.locator(".sidebar-head-label").click();
-  await page.getByText("All projects", { exact: true }).first().waitFor();
+  await page.locator(".kanban .board-title", { hasText: "All projects" }).waitFor();
   await check(withPr, false, ["View on board", "Open pull request"]);
   await closeMenu();
   await check(board, true, ["View on board"]);
@@ -620,7 +620,9 @@ async function exercise(cloud) {
     await viewer.keyboard.press("Escape");
     await viewer.mouse.move(0, 0);
     await capture(viewer, title === "Review receipts" ? "folder-disconnected" : "folder-empty");
-    await row(viewer, "Demo").click();
+    // ⌘W, as its shortcut sends it: none of its tabs is ours to close, so its project's board.
+    await apps.get(sender).evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", "close-tab", false));
+    await viewer.locator(".kanban .board-title", { hasText: "Demo" }).waitFor();
   }
   await checkRemoteMenus(viewer);
   const box = viewer.locator(".remote-task .thread-composer textarea:visible");

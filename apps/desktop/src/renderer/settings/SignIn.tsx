@@ -19,44 +19,48 @@ export function useSignIn({ id, name, another = false, onDone }: { id: string; n
   const [going, setGoing] = useState<"checking" | SignInWay | null>(null);
   const [error, setError] = useState<string | null>(null);
   useErrorPopup(error, `Couldn’t connect ${name}`);
-  // One started here, not cancelled: what the main process says of it is this one's.
-  const live = useRef(false);
-  useEffect(
-    () =>
-      on("provider:sign-in", (agent, way) => {
-        if (agent === id && live.current) setGoing(way);
-      }),
-    [id],
-  );
+  // The one going, started here and not cancelled: what stops hearing how it goes on. Heard only meanwhile, as every provider's
+  // row has this.
+  const live = useRef<(() => void) | null>(null);
   useEffect(
     () => () => {
-      if (live.current) void api.cancelProviderSignIn(id);
+      if (!live.current) return;
+      live.current();
+      live.current = null;
+      void api.cancelProviderSignIn(id);
     },
     [id],
   );
   const start = () => {
-    live.current = true;
+    const stopHearing = on("provider:sign-in", (agent, way) => {
+      if (agent === id) setGoing(way);
+    });
+    live.current = stopHearing;
     setError(null);
     setGoing("checking");
+    /** It's over: whether it was still the one going, not cancelled meanwhile. */
+    const over = () => {
+      stopHearing();
+      if (live.current !== stopHearing) return false;
+      live.current = null;
+      setGoing(null);
+      return true;
+    };
     api.signInProvider(id, another).then(
       (settings) => {
-        live.current = false;
-        setGoing(null);
         showAiSettings(settings);
-        onDone?.();
+        if (over()) onDone?.();
       },
       (err: unknown) => {
         const why = errorMessage(err);
-        // Cancelled, or another begun for the same agent.
-        const stopped = !live.current || why === SIGN_IN_STOPPED;
-        live.current = false;
-        setGoing(null);
-        if (!stopped) setError(why);
+        // Another begun for the same agent stops it, which is nothing to say, as Cancel isn't.
+        if (over() && why !== SIGN_IN_STOPPED) setError(why);
       },
     );
   };
   const cancel = () => {
-    live.current = false;
+    live.current?.();
+    live.current = null;
     setGoing(null);
     void api.cancelProviderSignIn(id);
   };

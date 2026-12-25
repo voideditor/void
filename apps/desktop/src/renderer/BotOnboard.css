@@ -209,7 +209,11 @@
   font-size: var(--text-md);
 }
 
-/* Or start from: centered between two hairlines, as an "or" between a way and its others is (the user's call, Dec 18: "Or start from should be h centered no?"). */
+/*
+ * The line between Build for me and the bots to start from: its words centered between two hairlines, as an "or" between a way
+ * and its others is (the user's call, Dec 18: "Or start from should be h centered no?"), write my own a link in them (his pick,
+ * Dec 25, of three places: at the right of Start till then, "doesnt appear in the right place it makes it awkward").
+ */
 .onboard-or {
   display: flex;
   align-items: center;
@@ -715,19 +719,19 @@
   }
 }
 
-/* Its way on, centered: Back, then Next (and, last, Start), 220 wide. */
+/* Its way on: Next (and, last, Start), 220 wide, in the dialog's middle on every page, Back beside it. */
 .onboard-nav {
   /* The last row, whatever comes before it. */
   grid-row: -2 / -1;
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: center;
   gap: 8px;
   padding: 8px 20px 26px;
 }
 
-/* A quiet way at each side of its Next: Back, and a new bot's Write my own. */
-:is(.onboard-back, .onboard-own) {
+.onboard-back {
+  justify-self: end;
   height: 36px;
   padding: 0 14px;
   border-radius: 9px;
@@ -735,13 +739,14 @@
   cursor: pointer;
 }
 
-:is(.onboard-back, .onboard-own):hover {
+.onboard-back:hover {
   background: var(--hover);
 }
 
 /* Filling from its left as its page is read (--read), its words turning as the fill passes; full, it goes on. */
 .onboard-next {
   position: relative;
+  grid-column: 2;
   min-width: 220px;
   height: 36px;
   padding: 0 18px;

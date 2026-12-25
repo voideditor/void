@@ -138,7 +138,7 @@ async function drawInto(content: HTMLElement | null, overlay: HTMLElement | null
  * right"), a page once read not again; once its first three have been read, ever, on this computer, it opens on its last
  * ("remember if the user has seen the onboarding before, ever, and if thats the case just bring them to pick a starting
  * bot page"). Then a bot to start from: Build for me (a session that builds it with you: an ordinary session, only its first
- * message written for you), or one of the examples, its words the bot's (yours to change); Write my own too, right of its Start.
+ * message written for you), or one of the examples, its words the bot's (yours to change); or write my own, a link in the line between them.
  * `back`: the button it's drawn into as it's closed. `onStart`: told what was picked, once it has closed.
  */
 function Onboarding({ back, onStart, onClose }: { back: () => HTMLElement | null; onStart: (start: Start) => void; onClose: () => void }) {
@@ -198,7 +198,7 @@ function Onboarding({ back, onStart, onClose }: { back: () => HTMLElement | null
             <div className="onboard-step">
               {page + 1} of {PAGES}
             </div>
-            <PageWords page={page} pick={pick} onPick={setPick} />
+            <PageWords page={page} pick={pick} onPick={setPick} onOwn={() => start("own")} />
           </div>
           <PagePicture page={page} />
           <div className="onboard-nav">
@@ -208,11 +208,6 @@ function Onboarding({ back, onStart, onClose }: { back: () => HTMLElement | null
               </button>
             )}
             <NextButton key={page} ready={ready} label={label} onPress={forward} />
-            {page === PAGES - 1 && (
-              <button type="button" className="onboard-own" onClick={() => start("own")}>
-                Write my own
-              </button>
-            )}
           </div>
           <Dialog.Close asChild>
             <DialogClose />
@@ -243,8 +238,15 @@ function PagePicture({ page }: { page: number }) {
   );
 }
 
+interface StartersProps {
+  pick: string;
+  onPick: (pick: string) => void;
+  /** Write my own: started at once, nothing picked. */
+  onOwn: () => void;
+}
+
 /** A page's words: its mark, its title, and what it says, lists or offers. */
-function PageWords({ page, pick, onPick }: { page: number; pick: string; onPick: (pick: string) => void }) {
+function PageWords({ page, ...starters }: StartersProps & { page: number }) {
   if (page === 0)
     return (
       <>
@@ -277,13 +279,13 @@ function PageWords({ page, pick, onPick }: { page: number; pick: string; onPick:
   return (
     <>
       <Dialog.Title className="onboard-title">Pick a starter bot</Dialog.Title>
-      <Starters pick={pick} onPick={onPick} />
+      <Starters {...starters} />
     </>
   );
 }
 
-/** Page 4's choices: Build for me (recommended, picked at first), or a bot to start from. */
-function Starters({ pick, onPick }: { pick: string; onPick: (pick: string) => void }) {
+/** Page 4's choices: Build for me (recommended, picked at first), or a bot to start from; or, by the link in the line between, your own words. */
+function Starters({ pick, onPick, onOwn }: StartersProps) {
   return (
     <>
       <button type="button" className="onboard-build" data-picked={pick === BUILD || undefined} onClick={() => onPick(BUILD)}>
@@ -296,7 +298,14 @@ function Starters({ pick, onPick }: { pick: string; onPick: (pick: string) => vo
         </span>
         <MarkIcon mark="link" size={16} />
       </button>
-      <div className="onboard-or">Or start from</div>
+      <div className="onboard-or">
+        <span>
+          Start from one of these, or{" "}
+          <button type="button" className="link onboard-own" onClick={onOwn}>
+            write my own
+          </button>
+        </span>
+      </div>
       <div className="onboard-starters">
         {STARTERS.map(([mark, s]) => (
           <button key={s.name} type="button" className="onboard-starter" data-picked={pick === s.name || undefined} onClick={() => onPick(s.name)}>

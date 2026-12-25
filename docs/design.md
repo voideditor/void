@@ -762,8 +762,7 @@ session has its bot's row in place of one (Bot's row).
 picked (as Finder's and Linear's lists); `--selected` behind them, no boxes to tick (the user's call, Dec 21: "remove the
 little cube indicator things"). Esc, or a click on the board's empty room, lets them go. With nothing picked, the next
 ⇧-click starts a new range with that row alone. Right-clicking one of those picked keeps them all `--selected` and gives
-what's done to all of yours among them at once (`manyMenuOf`): Mark as read or unread, Group ›, Archive N (those that can
-be), Delete N… (asked once: "Delete N sessions?"); with only a teammate's among them, a note that they're someone else's. A
+what's done to all of yours among them at once (`manyMenuOf`): Mark as read or unread, Group ›, Archive N, Delete N… (asked once: "Delete N sessions?"); with only a teammate's among them, a note that they're someone else's. A
 click with neither opens the task; right-clicking it, or its ⋯, gives its menu:
 Mark as unread (U; one whose own chat finished something: new to you again, its blue dot back; while it's unread, Mark as
 read; its own chat alone, each tab its own state, but a bot's, all of them; none on one with nothing finished yet), Merge branches (while its agents' branches have work it hasn't),
@@ -771,15 +770,17 @@ Open in (the editors installed, then Finder, each by its number's key, 1, 2… i
 the system's default app), Copy worktree name, then Rename (its name typed in place), then Group › (yours alone; under
 Rename: the user's call, Dec 22, "put group below rename"; G, its groups by their numbers' keys, 1 to 9 in order, Group
 dot), then Archive, Delete…; a chat's with no worktree has Mark as unread, Rename, Group ›, Archive (its chat closed) and Delete…. No Priority or Status anywhere (the
-user's call, Dec 21). Every row of yours has Delete… (the user's call, Dec 19: "u should always have the ability to delete
+user's call, Dec 21). Every row of yours has Archive (his call, Dec 25: "add it back"; till then none on one working in the
+repository's own checkout, or in a worktree the app didn't make) and Delete… (the user's call, Dec 19: "u should always have the ability to delete
 a row if it belongs to you"): its chats (its own and its tabs, and theirs: side chats, background agents) and the folders
 the app made that they work in and no other chat does, asked first ("You're about to delete branch db-refactor and its
-chat."; `main/sessionLife.ts`); never the repository's own checkout, nor a worktree the app didn't make (one whose own chat
-works in either has no Archive here: neither is the app's to put away; its tab's × archives its chat, the folder left).
+chat."; `main/sessionLife.ts`); never the repository's own checkout, nor a worktree the app didn't make: archived or
+deleted, a session leaves either as it is, neither being the app's to put away.
 
 Stop ends a running reply and Archive takes a session off the board: its chats closed together (its own, its tabs, and
-theirs), the folders the app made that they work in moved into .archived once no open chat works in one; its chats and
-files kept. Restored (Settings › Archived sessions or its Archived notice), its chats come back together, those closed
+theirs), the folders the app made that they work in moved into .archived once no open chat works in one (asked first with
+uncommitted changes in its own); its chats and files kept. Its page, if that's what's shown, goes to its board; another
+session's stays, though it works in the same folder. Restored (Settings › Archived sessions or its Archived notice), its chats come back together, those closed
 before it staying closed, and their folders first.
 A tab's × archives that session alone, its side chats and background agents with it, its folder put away as above. With a new
 leader picked (Dialog), links alone change first (`main/sessionMoves.ts` `archiveLeader`; `relink`, the page's too, so it's at
@@ -1804,7 +1805,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Both local and remote sidebar menus start with View on board (`ArrowUpRight`, V). It opens the project board,
   clears what's in the row's way there, scrolls to it and rings it (Rows gone
   to). Then a local session's menu is its board row's (Task row): Mark as read or
-  unread, Open in, Copy worktree name, Rename, Group ›, Archive where available and Delete…. A remote session also offers
+  unread, Open in, Copy worktree name, Rename, Group ›, Archive and Delete…. A remote session also offers
   Open pull request (P) when available.
   All projects offers the same remote actions as the sidebar. On a project board, show Open pull request
   when available. Otherwise show the disabled note “This is someone else's session” (`UsersRound`) for a teammate,
@@ -2184,9 +2185,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   then disappers ... just dont show scrollbar in that modal ever": it still scrolls, unseen, on a short window). Once its
   first three pages have been read (Pick a starter bot reached), ever, on this computer, it opens on Pick a starter bot,
   every page ready ("remember if the user has seen the onboarding before, ever"). Page 4, "Pick a starter bot" (the user's words, Dec 20), no picture: Build
-  for me first (its sparkle, "Recommended", "Builds it with you in a session, from what you've written", ↗; picked at
-  first: its button says Start session), then "Or start from", centered between two
-  `--border` hairlines ("Or start from should be h centered no?"), and the eight bots to start from, two by two, each its
+  for me first (its sparkle, "Recommended", "Builds it with you in a session", ↗; picked at
+  first: its button says Start session), then "Start from one of these, or write my own", centered between two
+  `--border` hairlines ("Or start from should be h centered no?"), its last three words a link (his pick, Dec 25, of three places: at the right of Start till
+  then, "doesnt appear in the right place it makes it awkward"), and the eight bots to start from, two by two, each its
   mark (UI quality, Tests, Code quality, Security, Accessibility, Performance, Docs, No flashes; picked: Start with its
   name). Four to a row as tiles, each its mark over its name, was tried and taken out (the user's call, Dec 19: "the new
   version is so bad just keep it"). All eight review pull requests: each starts by saying to look at the open ones that have changed and comment on them (`startedFrom`), as nothing tells a bot of one yet (Triggers), so
@@ -2195,8 +2197,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   me.", then "Ask me what it should do, then write its instructions.": an ordinary session, as the board's box makes one (not shared, from a board in Just me), with no skill of its own (the
   user's call, Dec 18: "dont add this skill ... we will add skills and uversally give it to all sessiions in the
   future"). It saves what you agree on with `set_bot_instructions` (`main/agent/bots.ts`), a task's Main agent's: a bot of its project that hasn't run, by name, its instructions in full (one that has is told by a message to its session). In Ask it's allowed first, its card showing the words
-  to read (`wordsToAllow`), as a bot may have Full access where the chat writing them hasn't. A bot to start from makes one of its name and words, and Write my own, right of its Start (`.onboard-own`,
-  quiet as Back is), a New bot with none, each opening its settings over its board, its first message with the caret at its end.
+  to read (`wordsToAllow`), as a bot may have Full access where the chat writing them hasn't. A bot to start from makes one of its name and words, and write my own (`.onboard-own`),
+  at once, with nothing to pick, a New bot with none, each opening its settings over its board, its first message with the caret at its end.
   **Review bots** there were on this computer till Dec 24 are gone: nothing reviews a session's commits, and an agent has no tool to ask for it (`list_reviewers`, `run_reviewers` and `set_reviewer_instructions` till then). What earlier
   versions saved of them stays on disk, unread (`repo-reviewers.json`, `review-runs.json`, and their chats, hidden: `isHiddenChat`); an older chat still shows its lines about them. The team's server has tables for its own (`pr_bots`,
   `pr_bot_runs`), which earlier versions of the app and the runner (`apps/bots`) use.

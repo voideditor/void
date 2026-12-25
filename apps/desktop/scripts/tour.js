@@ -214,7 +214,7 @@ const shooter = (app, page) => async (name) => {
  * team's (board-lists); Team's filter open, two people picked (board-filter), then Sessions' on too, both shut (board-filtered);
  * every project's (board-all); a bot's settings (bot-settings), a schedule's menu there
  * (bot-schedule, then monthly); a bot's session that's started agents, on the tab of the one waiting on you (bot-session); a new
- * bot's onboarding, a page each (new-bot-1 to new-bot-4), the settings of one started with Write my own (new-bot), and its
+ * bot's onboarding, a page each (new-bot-1 to new-bot-4), the settings of one started with write my own (new-bot), and its
  * triggers to add (new-bot-triggers).
  */
 async function boardScreens() {

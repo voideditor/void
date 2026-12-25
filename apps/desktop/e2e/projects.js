@@ -596,8 +596,8 @@ const threads = () =>
   const folderMenu = await page.getByRole("menuitem").allInnerTexts();
   await page.keyboard.press("Escape");
   check(
-    !folderMenu.some((t) => /^Archive/.test(t)) && folderMenu.some((t) => /^Delete…/.test(t)) && folderMenu.some((t) => /^Rename/.test(t)),
-    "its menu can't archive the folder (it isn't Void's own); its Delete… deletes its chat, never the folder (the user's call, Dec 19); its Rename is its chat's, as its row's named",
+    ["Archive", "Delete…", "Rename"].every((entry) => folderMenu.some((t) => t.startsWith(entry))),
+    "its menu archives or deletes its chat, never the folder, which isn't Void's own (the user's calls, Dec 25 and 19); its Rename is its chat's, as its row's named",
     folderMenu,
   );
   await folderRow.click();

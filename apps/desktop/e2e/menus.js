@@ -323,11 +323,12 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   );
   check((await menu.locator(".menu-separator").count()) === 2, "with a line under Pin to board and one above Archive and Delete…");
   await closeMenu();
-  // A session in the repository's own checkout: Delete… too, as every row of yours has (the user's call, Dec 19: "u should
-  // always have the ability to delete a row if it belongs to you"); it deletes its chat and never the checkout.
+  // A session in the repository's own checkout: Archive and Delete… too, as every row of yours has (the user's calls, Dec 25:
+  // "add it back", and Dec 19: "u should always have the ability to delete a row if it belongs to you"); each does it to its
+  // chat and never the checkout.
   check(
-    same(await rightClickMenu(task("Tidy the readme")), ["Pin to board B", "Open in", "Copy worktree name W", "Rename R", "Group G", "Delete… D"]),
-    "a session in the repository's own checkout offers Delete… (no Archive: the checkout isn't the app's)",
+    same(await rightClickMenu(task("Tidy the readme")), ["Pin to board B", "Open in", "Copy worktree name W", "Rename R", "Group G", "Archive A", "Delete… D"]),
+    "a session in the repository's own checkout offers Archive and Delete…",
     await entries(),
   );
   await menu.getByRole("menuitem", { name: "Delete…" }).click();

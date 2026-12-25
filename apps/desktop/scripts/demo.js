@@ -191,8 +191,9 @@ async function seed(work) {
     fs.writeFileSync(path.join(data, "threads", `${chat}.json`), JSON.stringify(saved));
     return chat;
   };
+  // Where the app makes its own worktrees, so these are taken for its own: archived, a session's goes with it.
   const treeAt = (branch) => {
-    const tree = path.join(work, "worktrees", branch);
+    const tree = path.join(work, "home", ".void", "worktrees", "shop", branch);
     git(main, "worktree", "add", "-q", "-b", branch, tree);
     return { worktreePath: tree, worktreeLabel: branch };
   };
@@ -270,11 +271,14 @@ module.exports = { seed, launch };
 
 if (require.main === module) {
   void (async () => {
-    const world = await seed(path.join(TMP, "demo"));
+    // A folder of its own, so one opened beside another doesn't empty the other's.
+    const work = path.join(TMP, `demo-${process.pid}`);
+    const world = await seed(work);
     const { app } = await launch(world);
     console.log("The demo is open. Quit it to end this.");
     await new Promise((resolve) => app.on("close", resolve));
     world.cloud.close();
+    fs.rmSync(work, { recursive: true, force: true });
   })().catch((err) => {
     console.error(err);
     process.exit(1);

@@ -73,19 +73,6 @@ function openPr(row: Row, url: string, actions: BoardActions) {
 }
 
 /**
- * Its Archive: its chats closed together, its own and its tabs (and the folders they work in that the app made, once no open
- * chat works in one: main/sessionLife.ts), where its own chat works in a worktree the app made, or in no worktree, or in no
- * repository; one in a repository's own checkout, or in a worktree the app didn't make, can't be (null). Archived, it's off
- * the board: Settings has it, to restore.
- */
-function archiveOf({ chat, worktreePath }: LocalRow, { projects, actions }: MenuContext): (() => void) | null {
-  const where = projects.find((p) => p.id === chat.projectId);
-  const worktree = where?.worktrees.find((w) => w.path === worktreePath);
-  const loose = worktreePath === null || !where?.path || !where.git;
-  return worktree?.own || loose ? () => actions.archiveSession(chat.id) : null;
-}
-
-/**
  * Mark as unread, a session whose own chat finished something: new to you again, its blue dot back; while it's unread, Mark as
  * read. Its own chat alone: each of its tabs has its own state (the user's call, Dec 22). None on one with nothing finished yet.
  */
@@ -97,22 +84,16 @@ export function readOf({ chat, unread }: Pick<LocalRow, "chat" | "unread">, { st
 }
 
 /**
- * The sidebar's Archive and Delete… for a task: Archive wherever it can be archived (its worktree, the app's own, or its own
- * chat), and always Delete… (in a repository's own checkout, its chats; never the checkout), as its board row's menu has it.
+ * A session's Archive and Delete…, on every one of yours, wherever it works (the user's calls: Dec 19, "u should always have the
+ * ability to delete a row if it belongs to you"; Dec 25, of Archive, "add it back"). Its chats go together, its own and its tabs:
+ * archived, off the board, Settings having it to restore; deleted, for good. The folders they work in that the app made go with
+ * them, once no other chat works in one (main/sessionLife.ts); a repository's own checkout stays as it is, and so does a worktree
+ * the app didn't make.
  */
-export function awayOf(row: LocalRow, context: MenuContext): MenuEntry[] {
-  const archive = archiveOf(row, context);
-  return [...(archive ? [{ label: "Archive", key: "a", run: archive }] : []), { label: "Delete…", key: "d", run: removeOf(row, context), danger: true }];
-}
-
-/**
- * What a session's Delete… does: its chats deleted, its own and its tabs, and the folders they work in that the app made and
- * no other chat works in (main/sessionLife.ts); a repository's own checkout never, nor a worktree the app didn't make (the
- * user's call, Dec 19, "u should always have the ability to delete a row if it belongs to you").
- */
-function removeOf(row: LocalRow, context: MenuContext): () => void {
-  return () => context.actions.deleteSession(row.chat.id);
-}
+const awayOf = ({ chat }: LocalRow, { actions }: MenuContext): MenuEntry[] => [
+  { label: "Archive", key: "a", run: () => actions.archiveSession(chat.id) },
+  { label: "Delete…", key: "d", danger: true, run: () => actions.deleteSession(chat.id) },
+];
 
 /** A bot's row's menu (docs/design.md, The board): Run now and its settings, then what a session's row has of its session (once it has one); its name and its Delete… are the bot's. */
 export function botMenuOf(bot: Bot, session: Row | undefined, context: MenuContext): MenuEntry[] {
@@ -147,8 +128,7 @@ export function menuOf(row: Row, context: MenuContext, from: Scope["kind"] | "si
   }
   const { chat } = row;
   const group = ownsSession(chat, context.state.accountId) ? [labelMenu(labelsOf(context.state), [chat])] : [];
-  // Group › under Rename (the user's call, Dec 22: "put group below rename"). Archive where it can be, and Delete… on every
-  // one of yours, in Delete's part (the user's call, Dec 19).
+  // Group › under Rename (the user's call, Dec 22: "put group below rename").
   return parts(readOf(row, context), placeMenu(row, context), [...renameMenu(chat, context), ...group], awayOf(row, context));
 }
 
@@ -163,10 +143,9 @@ export function manyMenuOf(rows: Row[], context: MenuContext, confirm: Confirm):
   const unread = local.filter((r) => r.unread).map((r) => r.chat.id);
   const unmark: MenuEntry[] = finished.length > 0 ? [{ label: "Mark as unread", key: "u", run: () => markUnread(finished) }] : [];
   const read: MenuEntry[] = unread.length > 0 ? [{ label: "Mark as read", key: "u", run: () => markRead(unread) }] : unmark;
-  const archives = local.flatMap((r) => archiveOf(r, context) ?? []);
   // Group › in its own part, where a single session's (under Rename, which several have none of) is.
   return parts(read, [labelMenu(labelsOf(context.state), local.map((r) => r.chat))], [
-    ...(archives.length > 0 ? [{ label: `Archive ${archives.length}`, key: "a", run: () => archives.forEach((archive) => archive()) }] : []),
+    { label: `Archive ${local.length}`, key: "a", run: () => local.forEach((r) => context.actions.archiveSession(r.chat.id)) },
     { label: `Delete ${local.length}…`, key: "d", danger: true, run: () => void deleteAll(local.map((r) => r.chat.id), context.actions, confirm) },
   ]);
 }

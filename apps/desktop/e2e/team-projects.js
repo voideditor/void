@@ -365,6 +365,8 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   await projectRow("both").locator(".row-main").click();
   await openBoth();
   await settingsAction(page, projectSettings.locator(".project-folder-row"), "Disconnect folder");
+  // Asked first, as Delete is (the user's call, Dec 24).
+  await page.locator(".alert").getByRole("button", { name: "Disconnect", exact: true }).click();
   await projectSettings.getByRole("button", { name: "Add folder…" }).waitFor();
   await closeSettings();
   await setUp.waitFor({ timeout: 5000 });

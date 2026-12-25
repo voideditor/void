@@ -30,9 +30,9 @@ const parts = (...groups: MenuEntry[][]): MenuEntry[] => groups.filter((g) => g.
 
 const projectOf = (row: Row) => row.kind === "remote" ? row.task.projectId : row.chat.projectId;
 
-/** Reveal the session on its own project's board from the sidebar or All projects. */
-export function viewOnBoard(row: Row, actions: BoardActions): MenuEntry {
-  return { label: "View on board", key: "v", icon: <ArrowUpRight size={14} />, run: () => revealOnBoard(row.key, () => actions.openKanban(projectOf(row))) };
+/** Reveal the session on its own project's board from the sidebar or All projects: an agent's, by its session's row (`session`). */
+export function viewOnBoard(row: Row, actions: BoardActions, session = row.key): MenuEntry {
+  return { label: "View on board", key: "v", icon: <ArrowUpRight size={14} />, run: () => revealOnBoard(session, () => actions.openKanban(projectOf(row))) };
 }
 
 /** Clicking a row opens the session itself; its project opened out in the sidebar as its page shows, in one frame. */

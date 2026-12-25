@@ -185,7 +185,7 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   const made = await seen();
   check((await shownTab()) === "Agent 1" && took < 400, "+: its tab, Agent 1, shown at once", { took, tabs: await tabs() });
   check(made.loading === 0 && made.long.every((ms) => ms < 200), "nothing swapped in meanwhile (no loading page), nothing held the page up", made);
-  const agent = await until(() => saved().find((t) => t.role === "agent"), 15000);
+  const agent = await until(() => saved().find((t) => (!!t.parentId && !t.role)), 15000);
   check(
     !!agent?.worktreePath && agent.worktreePath !== TASK && fs.existsSync(agent.worktreePath) && branches()[agent.worktreePath] === TASK && head(agent.worktreePath) === head(TASK) && /^new-session-/.test(agent.worktreeLabel),
     "its worktree its own: a branch of the task's, off its last commit, named after it (New session till its first message names it: new-session-…)",
@@ -274,7 +274,7 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   await page.evaluate(() => window.api.getState());
   fs.writeFileSync(marker("drop.go"), "");
   const again = (await first) ?? (await concurrent);
-  const left = () => ({ agents: saved().filter((t) => t.role === "agent").length, marked: Object.values(branches()).filter((task) => task === TASK).length, git: agentBranches() });
+  const left = () => ({ agents: saved().filter((t) => (!!t.parentId && !t.role)).length, marked: Object.values(branches()).filter((task) => task === TASK).length, git: agentBranches() });
   const clean = await until(() => same(left(), { agents: 0, marked: 0, git: "" }), 15000);
   const later = await repeat();
   check(!later, "a delete arriving after cleanup is harmless too", later);
@@ -301,9 +301,9 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   };
   await page.locator(".page-title .crumb").click();
   await addAgent(NOTE.title);
-  const noted = await until(() => saved().find((t) => t.taskId === NOTE.id));
+  const noted = await until(() => saved().find((t) => t.parentId === NOTE.id && !t.role));
   check(
-    !!noted && noted.role === "agent" && noted.worktreePath === null && noted.projectId === "p-demo" && same(await tabs(), ["Main agent", "Agent 1"]),
+    !!noted && (!!noted.parentId && !noted.role) && noted.worktreePath === null && noted.projectId === "p-demo" && same(await tabs(), ["Main agent", "Agent 1"]),
     "adding an agent to a saved unstarted task links it to the task's chat and opens Agent 1",
     { noted: noted && { role: noted.role, worktreePath: noted.worktreePath }, tabs: await tabs() },
   );
@@ -317,7 +317,7 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   check(!!(await until(() => !byId(NOTE.id) && !byId(noted?.id))), "Delete…, on its row: the task and its agent, both gone", { task: !!byId(NOTE.id), agent: !!byId(noted?.id) });
   // Give the receipt task an agent before running it.
   await addAgent(RECEIPT.title);
-  const receiptAgent = await until(() => saved().find((t) => t.taskId === RECEIPT.id));
+  const receiptAgent = await until(() => saved().find((t) => t.parentId === RECEIPT.id && !t.role));
 
   // ---- Started (its Status In progress, as main has it: no status button on a row now, the user's call, Dec 21; no Run on a
   // row, Dec 18), the window told: a task of its own, its own worktree, even one like the checkout's (no subtasks: nothing's
@@ -332,9 +332,9 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   check(!!receipt && !receipt.role && !!receipt.worktreePath && receipt.worktreePath !== TASK, "Run gives the receipt task a separate worktree from the checkout", receipt && { role: receipt.role, worktreePath: receipt.worktreePath });
   const went = await until(() => !!receipt && branches()[byId(receiptAgent?.id)?.worktreePath] === receipt.worktreePath && byId(receiptAgent.id), 15000);
   check(
-    !!went && went.taskId === RECEIPT.id && went.worktreePath !== receipt.worktreePath && fs.existsSync(went.worktreePath),
+    !!went && went.parentId === RECEIPT.id && went.worktreePath !== receipt.worktreePath && fs.existsSync(went.worktreePath),
     "the agent added before the task started gets its own branch off the task's worktree, still the task's tab by its link",
-    went && { worktreePath: went.worktreePath, taskId: went.taskId },
+    went && { worktreePath: went.worktreePath, parentId: went.parentId },
   );
   await start(POLICY.id);
   const own = await until(() => !byId(POLICY.id)?.unassigned && byId(POLICY.id), 15000);
@@ -364,7 +364,7 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
 
   // ---- its tabs, each picked: that one shown, and its chat; then quickly, one after another: the last one's
   const showing = () => page.evaluate(() => document.querySelector(".chat-place .thread")?.getAttribute("data-chat") ?? null);
-  const policyAgent = await until(() => saved().find((t) => t.role === "agent" && t.title === "New session" && branches()[t.worktreePath] === byId(POLICY.id)?.worktreePath), 15000);
+  const policyAgent = await until(() => saved().find((t) => (!!t.parentId && !t.role) && t.title === "New session" && branches()[t.worktreePath] === byId(POLICY.id)?.worktreePath), 15000);
   const ids = { "Main agent": POLICY.id, "Agent 1": policyAgent?.id };
   const picked = [];
   for (const label of ["Main agent", "Agent 1", "Main agent"]) {
@@ -377,12 +377,12 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   check(picked.every(([, ok]) => ok) && (await shownTab()) === "Agent 1" && (await showing()) === ids["Agent 1"], "each tab picked shows, and its chat; picked quickly, the last one", { picked, shown: await shownTab() });
   await page.locator(".page-title .crumb").click();
 
-  // ---- + in a folder that isn't a repository's: its agent there, linked to the session's chat (taskId), a tab, never a row of
-  // its own; at work, its tab and the session's row say so
+  // ---- + in a folder that isn't a repository's: its agent there, under the session's chat (parentId), a tab, never a row of
+  // its own on the board; at work, its tab and its row under the session's in the sidebar say so
   await page.locator(".tree .row-main").filter({ has: page.locator(".label", { hasText: /^notes$/ }) }).click();
   await addAgent(WRITE.title);
-  const noter = await until(() => saved().find((t) => t.role === "agent" && t.projectId === "p-notes"), 15000);
-  check(noter?.taskId === WRITE.id && noter.worktreePath === NOTES && same(await tabs(), ["Main agent", "Agent 1"]), "+ in a plain folder: its agent there, linked to the session's chat, its tab", noter && { taskId: noter.taskId, worktreePath: noter.worktreePath, tabs: await tabs() });
+  const noter = await until(() => saved().find((t) => (!!t.parentId && !t.role) && t.projectId === "p-notes"), 15000);
+  check(noter?.parentId === WRITE.id && noter.worktreePath === NOTES && same(await tabs(), ["Main agent", "Agent 1"]), "+ in a plain folder: its agent there, under the session's chat, its tab", noter && { parentId: noter.parentId, worktreePath: noter.worktreePath, tabs: await tabs() });
   await page.fill(`.thread[data-chat="${noter?.id}"] .thread-composer [role=textbox]`, "/tool@3000 list_agents {}");
   await page.press(`.thread[data-chat="${noter?.id}"] .thread-composer [role=textbox]`, "Enter");
   const tabLit = await until(() => page.locator('.main-header .main-tab-item[data-place="Agent 1"] .activity-dot[data-activity="running"]').count(), 3000);
@@ -403,11 +403,11 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   };
   await dragTo(page, page.locator(`.main-header .main-tab-item[data-place="Agent 1"]`), page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("notes")') }));
   await answer("Move");
-  const ownSession = await until(() => !noterNow()?.role && !noterNow()?.taskId && !noterNow()?.parentId, 5000);
+  const ownSession = await until(() => !noterNow()?.role && !noterNow()?.parentId, 5000);
   await sideRow(noterNow()?.title ?? "").waitFor({ timeout: 5000 });
   await dragTo(page, sideRow(noterNow()?.title ?? ""), sideRow(WRITE.title));
   await answer("Move");
-  const tabAgain = await until(() => noterNow()?.role === "agent" && noterNow()?.taskId === WRITE.id && noterNow()?.parentId === WRITE.id, 5000);
+  const tabAgain = await until(() => !noterNow()?.role && noterNow()?.parentId === WRITE.id, 5000);
   check(!!ownSession && !!tabAgain, "in a plain folder, dragged out: a session of its own, linked to none; dragged back: its tab again, linked to the session", noterNow());
 
   // ---- the sidebar's Projects: every project's tasks, each with its project's name
@@ -456,7 +456,7 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
     await plus.waitFor({ timeout: 10000 });
     await plus.click();
     await until(async () => (await shownTab()) === "Agent 1", 3000);
-    const helper = await until(() => saved().find((t) => t.role === "agent" && t.projectId === "no-project"), 15000);
+    const helper = await until(() => saved().find((t) => (!!t.parentId && !t.role) && t.projectId === "no-project"), 15000);
     check(!!helper && helper.worktreePath !== tidy.worktreePath && branches()[helper.worktreePath] === tidy.worktreePath, "its +: an agent on a branch of its own, as any task's", helper && { worktreePath: helper.worktreePath });
 
     // ---- Delete…, on its row: the task, and its agent's branch with it (asked, the branch counted), no task of its own left

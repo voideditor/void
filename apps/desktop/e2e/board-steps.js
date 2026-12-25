@@ -401,40 +401,44 @@ const reviewers = () => {
   const tabLines = await page.locator(".main-tab-item").evaluateAll((tabs) =>
     tabs.map((t) => [t instanceof HTMLElement ? t.dataset.place : null, t.querySelector(".main-tab-lines .added")?.textContent ?? null, t.querySelector(".main-tab-lines .removed")?.textContent ?? null]),
   );
-  // The counts sit 8px after the label and end 10px from the tab edge.
+  // The counts sit 8px after the label, then the tab's state's slot at its end, 2 after them: the ×'s room (18), 4 from the tab
+  // edge, blank or its dot (the user's calls, Dec 24: "the status indicator dot should go on right side of tabs"; "tab dot/x
+  // button should be same size, so we have placeholder for status dot/xbutton").
   const sideBySide = await page.locator(".main-tab-item .main-tab-lines").evaluateAll((all) =>
     all.every((lines) => {
       const said = [...lines.children].map((el) => ({ text: el.textContent, top: el.getBoundingClientRect().top }));
       const tab = lines.closest(".main-tab-item");
-      const [box, words, edge] = [lines.getBoundingClientRect(), tab.querySelector(".label").getBoundingClientRect(), tab.getBoundingClientRect()];
+      const [box, words, edge, mark] = [lines.getBoundingClientRect(), tab.querySelector(".label").getBoundingClientRect(), tab.getBoundingClientRect(), tab.querySelector(".tab-mark").getBoundingClientRect()];
       const style = getComputedStyle(lines);
       const end = lines.querySelector(".removed").getBoundingClientRect().right;
       return style.fontSize === "11px" && style.transform === "none" && said.every((s) => Math.abs(s.top - said[0].top) < 1) &&
-        Math.abs(box.left - words.right - 8) <= 1 && Math.abs(edge.right - end - 10) <= 1;
+        Math.abs(box.left - words.right - 8) <= 1 && Math.abs(mark.left - end - 2) <= 1 && Math.abs(mark.width - 18) <= 0.5 && Math.abs(edge.right - mark.right - 4) <= 1;
     }),
   );
   const restWidth = (await agentTab.boundingBox()).width;
   await agentTab.hover();
+  // Pointed at, its × over its state's slot, exactly, which makes way for it; its counts as they were, clear of it.
   const hovered = await until(() => agentTab.evaluate((t) => {
     const lines = t.querySelector(".main-tab-lines");
     const close = t.querySelector(".main-tab-close");
-    const style = getComputedStyle(lines);
-    return style.maskImage.includes("gradient") && style.maskPosition.startsWith("100%") && getComputedStyle(close).opacity === "1" &&
-      close.getBoundingClientRect().right === lines.getBoundingClientRect().right;
+    const mark = t.querySelector(".tab-mark");
+    const [x, counts, dot] = [close.getBoundingClientRect(), lines.getBoundingClientRect(), mark.getBoundingClientRect()];
+    return getComputedStyle(close).opacity === "1" && getComputedStyle(mark).visibility === "hidden" && !getComputedStyle(lines).maskImage.includes("gradient") &&
+      Math.abs(x.left - dot.left) <= 0.5 && Math.abs(x.right - dot.right) <= 0.5 && counts.right <= x.left;
   }), 2000);
   const hoverWidth = (await agentTab.boundingBox()).width;
   await page.mouse.move(0, 0);
   check(
     same(tabLines, [["Main agent", "+4", "−0"], ["Agent 1", "+2", "−0"]]) && sideBySide && hovered && Math.abs(hoverWidth - restWidth) < 0.5,
-    "each tab shows its lines since it was made at 11px and fades their end under the × without changing width",
+    "each tab shows its lines since it was made at 11px, its state after them; pointed at, its × over its state, without changing width",
     { tabLines, sideBySide, hovered, restWidth, hoverWidth },
   );
-  // The part of the counts clear of the × picks the tab, as its words do.
+  // Its counts pick the tab, as its words do.
   await agentTab.locator(".main-tab").click();
   await until(async () => (await page.locator(`.main-tab-item.selected`).getAttribute("data-place")) === "Agent 1", 3000);
-  await page.locator(`.main-tab-item[data-place="Main agent"]`).locator(".main-tab-end").click({ position: { x: 2, y: 10 } });
+  await page.locator(`.main-tab-item[data-place="Main agent"]`).locator(".main-tab-lines").click();
   const pickedByCounts = await until(async () => (await page.locator(`.main-tab-item.selected`).getAttribute("data-place")) === "Main agent", 3000);
-  check(!!pickedByCounts, "clicking the counts beside the × picks the tab", await page.locator(`.main-tab-item.selected`).getAttribute("data-place"));
+  check(!!pickedByCounts, "clicking the counts picks the tab", await page.locator(`.main-tab-item.selected`).getAttribute("data-place"));
   // The session's own tab's ×: asked first as a tab's × is, its button a menu of its other tabs, for which leads next; Cancel keeps it.
   await page.locator(`.main-tab-item[data-place="Main agent"]`).hover();
   await page.locator(`.main-tab-item[data-place="Main agent"]`).locator(".main-tab-close").click();

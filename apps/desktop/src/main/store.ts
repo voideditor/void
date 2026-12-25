@@ -62,8 +62,10 @@ type Earlier = Omit<Thread, "role"> & {
   /** Versioned files store the user's literal text, including any leading brackets. */
   format?: number;
   mode?: string;
-  /** Subtasks were taken out: one's an agent of its task's now. */
-  role?: Thread["role"] | "subtask";
+  /** Subtasks were taken out: one's an agent of its task's now. Agents had a role of their own till Dec 24 (Role). */
+  role?: Thread["role"] | "subtask" | "agent";
+  /** A tab's session's own chat (Dec 22-24), before each chat had one link: whom it reports to, if it names no other. */
+  taskId?: string;
   /** Older versions saved pending requests separately. */
   spec?: { id: string; text: string; files?: FileUIPart[]; createdAt: number; started?: boolean }[];
   /** Teams were orgs. */
@@ -72,8 +74,16 @@ type Earlier = Omit<Thread, "role"> & {
   reviewer?: boolean;
 };
 
+/** Its part (Role), as older versions said it: a reviewer flagged, a subtask or an agent none now (shared/sessions.ts), whom it reports to (`taskId`, a tab's session's own chat) unless it names another. */
+function parted(now: Thread, { reviewer, role, taskId }: { reviewer: Earlier["reviewer"]; role: Earlier["role"]; taskId: Earlier["taskId"] }): void {
+  const part = reviewer ? "reviewer" : role;
+  if (part === "agent" || part === "subtask" || !part) {
+    if (taskId !== undefined) now.parentId ??= taskId;
+  } else now.role = part;
+}
+
 function current(thread: Earlier): Thread {
-  const { format, spec, orgId, reviewer, role, mode, ...rest } = thread;
+  const { format, spec, orgId, reviewer, role, mode, taskId, ...rest } = thread;
   const now: Thread = rest;
   if (!format && mode !== "chat") migrateMessages(now, mode === "spec" || !!spec?.length);
   for (const item of spec ?? []) {
@@ -82,8 +92,7 @@ function current(thread: Earlier): Thread {
   if (orgId) now.teamId ??= orgId;
   // Before No project was a project: a chat in none is in it.
   now.projectId ??= NO_PROJECT;
-  const part = reviewer ? "reviewer" : role;
-  if (part) now.role = part === "subtask" ? "agent" : part;
+  parted(now, { reviewer, role, taskId });
   return now;
 }
 

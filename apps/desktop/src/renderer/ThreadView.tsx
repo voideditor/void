@@ -157,7 +157,7 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
   // Run from this chat's replies: what it printed comes back to it.
   const run = useMemo(() => onRun && ((command: string) => onRun(command, thread.id)), [onRun, thread.id]);
   const links = useWorkLinks(work, onOpenWork);
-  const { resetting, undoReset } = useChatReset(thread, !!restore, draft);
+  const { resetting, undoReset } = useChatReset(thread, !!restore, draft, { shown: messages.length, toEnd: chatScroll.toEnd });
   return (
     <WorkLinks.Provider value={links}>
       <ResettingContext.Provider value={resetting}>

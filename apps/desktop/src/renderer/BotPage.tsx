@@ -3,6 +3,7 @@ import { Tabs } from "radix-ui";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { asTyped } from "../shared/instructions";
+import { isSessionRoot } from "../shared/sessions";
 import type { RepoReviewer, Review, ReviewRun, ThreadInfo } from "../shared/types";
 import { api } from "./api";
 import { BotModel, BotTiming } from "./BotModel";
@@ -27,12 +28,21 @@ import { revealRow } from "./moved";
 
 /**
  * Instructions first, then Runs (the user's call, Dec 23: "instructions should come before runs tab"; Dec 22's was the other
- * way). It opens on Runs still (Dec 22: Runs "the first (default) tab"), or on whichever was shown last.
+ * way), then Learnings, nothing in it yet (the user's call, Dec 24: "add a tab called Learnings dont have nyting yet in it").
+ * It opens on Runs still (Dec 22: Runs "the first (default) tab"), or on whichever was shown last.
  */
 const TABS: { value: BotTab; label: string; icon?: ReactNode }[] = [
   { value: "instructions", label: "Instructions" },
   { value: "runs", label: "Runs" },
+  { value: "learnings", label: "Learnings" },
 ];
+
+/** Each tab's page (`tab`, a kept one's: BotTab): Runs, the tasks it reviewed; Learnings, empty for now; Instructions, what it checks. */
+function TabPage({ tab, bot, shell, runs, picked, onPick }: { tab: string; bot: RepoReviewer; shell: Shell; runs: ReturnType<typeof runsOf>; picked: string | undefined; onPick: (run: string | null) => void }) {
+  if (tab === "runs") return <Runs runs={runs} bots={shell.state.repoReviewers} picked={picked} onPick={onPick} />;
+  if (tab === "learnings") return <div className="bot-learnings" />;
+  return <Instructions key={bot.id} bot={bot} shell={shell} onOpenSettings={() => shell.settingsAt({ to: "add-provider" })} />;
+}
 
 /**
  * A bot's page (docs/design.md, A bot), as a task's is: its crumbs › its name; under it, its tabs: Runs, the tasks it reviewed,
@@ -71,17 +81,7 @@ export function BotPage({ shell, view, crumb }: { shell: Shell; view: Extract<Vi
           </header>
           <Find id={`bot:${bot.id}:${view.tab}`} region="main" />
           {/* Each tab kept as it was left while the other's shown: its runs folded, where each is scrolled, its instructions being changed. */}
-          <Kept
-            ids={tabs}
-            shown={view.tab}
-            view={(tab) =>
-              tab === "runs" ? (
-                <Runs runs={runs} bots={state.repoReviewers} picked={picked?.run.id} onPick={setOpen} />
-              ) : (
-                <Instructions key={bot.id} bot={bot} shell={shell} onOpenSettings={() => shell.settingsAt({ to: "add-provider" })} />
-              )
-            }
-          />
+          <Kept ids={tabs} shown={view.tab} view={(tab) => <TabPage tab={tab} bot={bot} shell={shell} runs={runs} picked={picked?.run.id} onPick={setOpen} />} />
         </Panel>
         {picked && (
           <Transcript
@@ -235,7 +235,7 @@ export function KeptBots({ shell, crumb }: { shell: Shell; crumb: ReactNode }) {
   );
 }
 
-/** Its tabs, as a task's are (MainTabs): Instructions, then Runs. */
+/** Its tabs, as a task's are (MainTabs): Instructions, Runs, then Learnings. */
 function BotTabs({ tab, onPick }: { tab: BotTab; onPick: (tab: BotTab) => void }) {
   const list = useRef<HTMLDivElement>(null);
   const scrollbar = useTabScrollbar(list);
@@ -246,7 +246,7 @@ function BotTabs({ tab, onPick }: { tab: BotTab; onPick: (tab: BotTab) => void }
   };
   return (
     <Tabs.Root className="main-tabs" value={tab} activationMode="manual" onValueChange={picked}>
-      <Tabs.List ref={list} className="main-tab-list" aria-label="The bot's runs, or its instructions" {...scrollbar.events}>
+      <Tabs.List ref={list} className="main-tab-list" aria-label="The bot's instructions, runs and learnings" {...scrollbar.events}>
         {TABS.map(({ value, label, icon }) => (
           <TabItem key={value} value={value} label={label} icon={icon} selected={value === tab} onPick={() => onPick(value)} />
         ))}
@@ -263,7 +263,7 @@ function BotTabs({ tab, onPick }: { tab: BotTab; onPick: (tab: BotTab) => void }
 function runsOf(reviewRuns: ReviewRun[], threads: ThreadInfo[], botId: string) {
   const chats = new Map<string, ThreadInfo | undefined>();
   const chatOf = (task: string) => {
-    if (!chats.has(task)) chats.set(task, chatsIn(threads, task).find((t) => !t.role && !t.taskId));
+    if (!chats.has(task)) chats.set(task, chatsIn(threads, task).find(isSessionRoot));
     return chats.get(task);
   };
   return reviewRuns

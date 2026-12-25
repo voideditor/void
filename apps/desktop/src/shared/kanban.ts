@@ -23,8 +23,8 @@ export function taskStatus(
   if (chats[0]?.unassigned) return "unassigned";
   if (chats.some((t) => requests.some((r) => r.threadId === t.id) || (!t.archivedAt && t.awaiting))) return "needs_you";
   if (chats.some((t) => replying.has(t.id) || background?.has(t.id) || (subagents[t.id] ?? 0) > 0)) return "working";
-  // Marked on its own chat (its Main agent's: its first with no role), as its row is.
-  if ((chats.find((t) => !t.role) ?? chats[0])?.doneAt !== undefined) return "done";
+  // Marked on its own chat (the row's: its first), as its row is.
+  if (chats[0]?.doneAt !== undefined) return "done";
   return merge === "pr-open" ? "in_pr" : "ready";
 }
 

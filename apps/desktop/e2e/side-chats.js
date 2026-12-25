@@ -203,7 +203,7 @@ function installRecorder() {
   // ---- +: an agent on a branch of its own, its column its own: hidden, no tabs
   await page.locator('.main-header button[aria-label="New agent"]').click();
   await until(async () => (await shownTab()) === "Agent 1");
-  const agent = await until(() => saved().find((t) => t.role === "agent" && t.worktreePath && t.worktreePath !== TASK), 15000);
+  const agent = await until(() => saved().find((t) => (!!t.parentId && !t.role) && t.worktreePath && t.worktreePath !== TASK), 15000);
   await page.waitForTimeout(300);
   const agentSide = await side();
   check(!!agent && !agentSide.shown && agentSide.pressed === "false", "+ makes Agent 1 on a branch of its own; its column is its own, hidden though the Main agent's is shown", { agent: agent?.worktreePath, agentSide });
@@ -321,7 +321,7 @@ function installRecorder() {
   // ---- not an agent: + makes Agent 2, after Agent 1; the board has the task's row alone
   await page.locator('.main-header button[aria-label="New agent"]').click();
   await until(async () => (await shownTab()) === "Agent 2");
-  const agent2 = await until(() => saved().find((t) => t.role === "agent" && t.id !== agent.id), 15000);
+  const agent2 = await until(() => saved().find((t) => (!!t.parentId && !t.role) && t.id !== agent.id), 15000);
   check(agent2?.title === "New session" && same(await tabs(), ["Main agent", "Agent 1", "Agent 2"]), "+ again: another tab, New session till its first message (side chats aren't agents)", { title: agent2?.title, tabs: await tabs() });
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban").waitFor();

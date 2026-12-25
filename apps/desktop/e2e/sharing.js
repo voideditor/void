@@ -3,9 +3,10 @@
 // cloud that's no longer here (a reply cut off as the app quit, a message since gone, those after it a place on, an agent's
 // chat no longer the task's, more than a page of rows) is taken down as the task's first sent, so the rest take their places;
 // read once, not on every round. Killed while a reply's coming, the app sends what's said after it starts again all the
-// same. A chat the cloud won't take is said once, not on every round (each 1.5 s), and sent once it will. Archived (its
-// worktree), the task's taken down, as archived tasks stay off the team; restored, it's sent again. Drives the built app,
-// hidden, with --mock-ai and scratch data.
+// same. A chat the cloud won't take is said once, not on every round (each 1.5 s), and sent once it will. Its agents at any
+// depth are sent with it; one moved out of it is taken down, back, sent again. Archived (its worktree), the task's taken
+// down, as archived tasks stay off the team; restored, it's sent again. Drives the built app, hidden, with --mock-ai and
+// scratch data.
 // Usage: node e2e/sharing.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -180,6 +181,20 @@ const here = () => JSON.parse(fs.readFileSync(ownFile, "utf8")).messages;
   check(same(shareErrors(), ["couldn't share a task: The cloud is full."]), "the cloud refusing it on every round, it's said once", shareErrors());
   delete cloud.refusing.messages;
   check(await within(sent), "sent once the cloud takes it", { cloud: inCloud(OWN), here: shown() });
+  check(shareErrors().length === 1, "and nothing more said", shareErrors());
+
+  // ---- its agents at any depth (the user's call, Dec 24: "should allow nesting infinitely deep"): one under the task's own
+  // chat, one under that, both sent with the task, each after the one it reports to; the one under the agent moved out (a
+  // session of its own, kept here: never shared), taken down from the task; moved back under it, sent with it again
+  const chatsUp = () => cloud.db.task_chats.filter((c) => c.task_id === OWN).sort((a, b) => a.ordinal - b.ordinal).map((c) => c.id);
+  const agentUnder = async (under) => (await page.evaluate((id) => window.api.createAgent(id), under)).threadId;
+  const agent = await agentUnder(OWN);
+  const nested = await agentUnder(agent);
+  check(await within(() => same(chatsUp(), [OWN, agent, nested])), "an agent under the task's own chat, and one under that: both sent with the task, in order", chatsUp());
+  await page.evaluate((id) => window.api.moveChat(id, null), nested);
+  check(await within(() => same(chatsUp(), [OWN, agent]) && !cloud.db.tasks.some((t) => t.id === nested)), "the one under the agent moved out, a session of its own kept here: taken down from the task, never sent as its own", { chats: chatsUp(), tasks: cloud.db.tasks.map((t) => t.id) });
+  await page.evaluate(([id, under]) => window.api.moveChat(id, under), [nested, agent]);
+  check(await within(() => same(chatsUp(), [OWN, agent, nested])), "moved back under the agent: sent with the task again", chatsUp());
   check(shareErrors().length === 1, "and nothing more said", shareErrors());
 
   // ---- archived (its row's Archive, its worktree put away): taken down, as archived tasks stay off the team; restored (its

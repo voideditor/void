@@ -543,7 +543,7 @@ test("the task warning leads to the interrupted agent and clears when it resumes
     createdAt: at, updatedAt: at, model: "codex/test", autoApprove: false, messages: [],
   };
   const child = {
-    ...task, id: randomUUID(), title: "Check refunds", taskId: task.id, role: "agent", createdAt: at + 1,
+    ...task, id: randomUUID(), title: "Check refunds", parentId: task.id, createdAt: at + 1,
     stopped: { at, by: "quit" }, messages: [{ id: randomUUID(), role: "user", text: question, createdAt: at }],
   };
   const canceled = { ...task, id: randomUUID(), title: "Canceled task", canceledAt: at };
@@ -563,6 +563,8 @@ test("the task warning leads to the interrupted agent and clears when it resumes
   await page.locator('.project-tasks .row.sub[data-title="Check refunds"] .interrupted-icon').waitFor({ state: "attached" });
   await tab.locator(".main-tab").click();
   await page.locator(`.thread[data-chat="${child.id}"]`).waitFor();
+  // Pointed at, a tab's × takes its state's place (docs/design.md, Tabs): looked at with the pointer away.
+  await page.mouse.move(0, 400);
   await page.locator('.main-tab[aria-selected="true"] .interrupted-icon').waitFor();
   const resume = page.locator(resumeButton);
   await resume.hover();

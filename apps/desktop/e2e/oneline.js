@@ -218,6 +218,8 @@ fs.writeFileSync(
   await page.evaluate(() => window.api.setTheme("light"));
 
   await settingsAction(page, active.locator(".project-folder-row"), "Disconnect folder");
+  // Asked first, as Delete is (the user's call, Dec 24).
+  await page.locator(".alert").getByRole("button", { name: "Disconnect", exact: true }).click();
   await active.getByRole("button", { name: "Add folder…" }).waitFor();
   check(!(await active.getByText(BRANCH, { exact: true }).count()), "unlinking the folder doesn't reveal the saved merge target");
   check((await active.locator('[data-setting="Environment variables"] .setting-list-name').textContent()) === VAR, "the project's environment variable stays visible");

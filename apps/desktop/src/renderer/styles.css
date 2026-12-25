@@ -229,19 +229,16 @@ svg {
 }
 
 /*
- * The sidebar's, as tall on every platform, has Back and Forward (PageNav), level with the title bar's words beside it: 8
- * after a Mac's window buttons, which end 76 in (main.ts: 16 in, each 14 wide, 9 apart); with none (another platform, full
- * screen), as far in as the rows under it.
+ * The sidebar's, as tall on every platform, has Back and Forward (PageNav) at its right end, level with the title bar's words
+ * beside it (the user's call, Dec 24: "back and forward buttons should go on rhs of top leftsidebar bar"), as far in from its
+ * edge as the rows under it are; a Mac's window buttons at its left.
  */
 .sidebar > .titlebar {
   display: flex;
   align-items: flex-start;
+  justify-content: flex-end;
   height: 48px;
   padding: calc(1px + (var(--title-bar) - var(--control-md)) / 2) 8px 0;
-}
-
-[data-platform="darwin"]:not([data-full-screen]) .sidebar > .titlebar {
-  padding-left: 84px;
 }
 
 .title-nav {
@@ -448,11 +445,12 @@ svg {
 }
 
 /*
- * A session's tabs under its row in the sidebar (Sidebar.tsx SubItem), a level in: their marks where its title starts (its
- * mark's 14 and its gap's 8 past its own), as its row is a level past its project's.
+ * The agents under a chat's row in the sidebar (SidebarSessions.tsx), a level in for each level down, at any depth (`--depth`):
+ * each one's mark (its tag's room) where the title of the row over it starts (that one's mark's 14 and its gap's 8 past its
+ * own), as a session's row is a level past its project's. Typed over, its name's where it was.
  */
-.project-tasks .row.sub > .row-main {
-  padding-left: calc(8px + 14px + 8px);
+.project-tasks .row > :is(.row-main, .row-edit) {
+  padding-left: calc(8px + var(--depth, 0) * (14px + 8px));
 }
 
 /* A session's arrow (its tabs under it shown or folded) right after its name, as a project's is: no room kept for buttons after it. */
@@ -461,11 +459,11 @@ svg {
 }
 
 /*
- * A tab named as its session is: as wide as its name, between a side tab's least and most (64, 220), its name cut short past
- * that and filling it, so a short name's middle is never under the × laid over its end (panels.css .main-tab-end).
+ * A tab named as its session is: as wide as its words, at most as a side tab is (220), its name cut short past that; no room
+ * kept after a short one (the user's call, Dec 24: "why does the runs tab have room to its right? remove"): its × has a room
+ * of its own (panels.css .tab-mark), never over its words.
  */
 .main-tab-item {
-  min-width: 64px;
   max-width: 220px;
 }
 
@@ -565,9 +563,10 @@ svg {
 /*
  * Words beside icons, a pixel up: centered in their line, their capitals are, so their lowercase
  * letters' middle is a pixel under the icons'. Up a pixel, it's on it, and the icons stay in the
- * middle of the row's or item's background. A task's other words with it, on its title's baseline;
- * a dialog's title, on its close button's middle. Not a board's group's heading: its name's capitals
- * (Needs you, Ready) are what the eye centers its caret and icon on, as their line has them.
+ * middle of the row's or item's background. A task's other words with it, on its title's baseline,
+ * and a new tab's counts, on their choices'; a dialog's title, on its close button's middle. Not a
+ * board's group's heading: its name's capitals (Needs you, Ready) are what the eye centers its caret
+ * and icon on, as their line has them.
  */
 :is(.row-main, .menu-item, .settings-nav-item, .page-back, .new-chat-agent, .archived li) > :is(.label, .menu-key, .menu-value, .where),
 :is(.list-item, .task-title, .run-head, .plugin-open) > :is(.label, .list-detail, .list-time),
@@ -576,6 +575,7 @@ svg {
 .block-head > .label,
 .task-title > :is(.task-place, .line-counts),
 .project-tasks .row > .line-counts,
+.side-new-option > :is(.count, .line-counts),
 .task-time,
 .modal-title,
 .main-tab > .label,
@@ -634,7 +634,7 @@ svg {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 1px;
+  gap: 2px;
   margin-right: calc((var(--row-bg, var(--control-md)) - var(--control-sm)) / 2);
   visibility: hidden;
 }
@@ -657,7 +657,7 @@ svg {
   padding-right: 0;
 }
 
-/* Room for the ⋯ even after a long name, so both buttons stay clickable. */
+/* Room for the ⋯ and + even after a long name (2 apart, 4 in), so both stay clickable and nothing of the name's under them. */
 .row-fill {
   flex: 1;
   align-self: stretch;
@@ -668,8 +668,9 @@ svg {
  * A project's arrow: very small (10, the user's call, Dec 17: "arrow should be very small even smaller"), 24 to click,
  * --muted; pointed at, no background of its own, the arrow a little brighter, a third of the way to --text (the user's
  * calls, Dec 17: "just make it so u can click the downarrow and it changes textcolor on hover", then "the hover effect
- * should also be subtler and not as strong color on hover"), and its row's fill off meanwhile, as the arrow only folds
- * (Dec 23: "pair the bg hover effect to the action that hapens with it, it shouldnt be present if clicking wouldnt do it").
+ * should also be subtler and not as strong color on hover"), its row's fill as when its row is pointed at, nothing else
+ * changing (Dec 24: "hovering down arrow shouldnt change the default behavior should treat it a if you're hoveing over the
+ * row it lives on"; from Dec 23, the fill went off over it).
  * Never pressed: open is its arrow pointing down.
  */
 .row-expand {
@@ -726,19 +727,6 @@ svg {
   visibility: hidden;
 }
 
-/* The hover buttons sit on the row's own background, in the same states (ui.css). Only project rows let them cover the name. */
-.sidebar .row {
-  --row-tint: transparent;
-}
-
-.sidebar .row:where(:hover:not(:has(.row-expand:hover)), [data-state="open"], :has(.row-button[aria-expanded="true"])) {
-  --row-tint: var(--hover);
-}
-
-.sidebar .row.selected {
-  --row-tint: var(--selected);
-}
-
 /* Changes and history take only the space they need, ahead of the fixed menu slot. */
 .project-tasks .row > .line-counts {
   margin-right: 4px;
@@ -756,10 +744,6 @@ svg {
   translate: 0 -50%;
 }
 
-.sidebar .row > .row-buttons {
-  background: linear-gradient(var(--row-tint), var(--row-tint)), var(--sidebar);
-}
-
 .see-more .label {
   color: var(--muted);
 }
@@ -771,12 +755,18 @@ svg {
   cursor: pointer;
 }
 
+/*
+ * A row's own buttons (a project's ⋯ and +, a session's ⋯, history): each its own, nothing behind them till one's pointed at,
+ * which has its own fill, its corners an icon button's (the user's call, Dec 24: "the ... and + appear wih a bg before i even
+ * hovered over them ... the buttons are in a group when they should be their own buttons ... not have such sharp rounding";
+ * a project row's pair sat on a box of its row's color till then). A long name keeps clear of them (.row-fill).
+ */
 .row-button {
   display: grid;
   place-items: center;
   width: var(--control-sm);
   height: var(--control-sm);
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius-sm);
   color: var(--muted);
 }
 
@@ -1152,9 +1142,10 @@ svg {
 }
 
 /*
- * A group's heading is as wide and tall as its rows. Its caret, state icon, name and count start 8px in, with the name
- * aligned to the task titles. No room over or under it: headings and rows all 36 tall, touching, every line as far from
- * the next (the user's call, Dec 17). Click to fold or open.
+ * A group's heading is as wide and tall as its rows. Its name and count, then its caret (the user's call, Dec 24: "for
+ * sessions/bots it right arrow should go on right not left"), the name where its rows' titles start (past their icons' 14
+ * and its 8: Dec 23, "text should naturally align from dropdown container to subitems"). No room over or under it:
+ * headings and rows all 36 tall, touching, every line as far from the next (the user's call, Dec 17). Click to fold or open.
  */
 .kanban-heading {
   display: flex;
@@ -1162,7 +1153,7 @@ svg {
   align-items: center;
   gap: 8px;
   height: 36px;
-  padding: 0 var(--inset-row);
+  padding: 0 var(--inset-row) 0 calc(var(--inset-row) + 14px + 8px);
   font-weight: var(--weight-medium);
   text-align: left;
 }
@@ -1211,9 +1202,9 @@ svg {
   grid-area: 1 / 1;
 }
 
-/* A heading's arrow (12) in the middle of an icon's room (14), over its rows' icons. */
+/* A heading's arrow (12), 4 after its count, as a project's is right after its name in the sidebar. */
 .kanban-heading > .caret {
-  margin: 0 1px;
+  margin-left: -4px;
 }
 
 .state-icon[data-state="done"] {
@@ -1228,21 +1219,11 @@ svg {
   background: var(--muted);
 }
 
-/* A row's dot uses --busy for a question, --unread for a new result and --running, breathing, while at work; a tab's quiet twin (.status-none), with none of those, too. */
-.activity-dot,
-.status-none {
+/* A row's dot uses --busy for a question, --unread for a new result and --running, breathing, while at work. With none of those, nothing (ActivityDot). */
+.activity-dot {
   width: var(--dot);
   height: var(--dot);
   border-radius: var(--radius-full);
-}
-
-/*
- * A tab's no status (ActivityDot's `quiet`), where its dot would be, never a blank: the at-work dot's gray, still, at 15%
- * (Andrew's calls, Dec 22: "a gray version of the in-progress thing", then "a dimmer version"): fainter than that one at its
- * faintest (half: running-pulse), so the two never look alike, even in a still picture. A row's stays blank (ActivityDot).
- */
-.status-none {
-  background: color-mix(in srgb, var(--running) 15%, transparent);
 }
 
 /* A row's at work, asking or new to you: its dot over its group's icon (StateIcon's `activity`), as small as a ring's dot. */

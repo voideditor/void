@@ -15,6 +15,7 @@
 .option:hover,
 .pill:is(:hover, [data-state="open"]):not(:disabled),
 .bar:is(.page-title, .sub-bar) > .crumb:hover,
+.bar.page-title.board-bar > .board-title[data-renames]:hover,
 .facepile:is(:hover, [data-state="open"]),
 .tab:hover,
 .list-item:not(.task-row, .bot-row, .running-row, .kanban-more):is(:hover, :has([aria-haspopup][aria-expanded="true"])):not(:disabled),
@@ -25,8 +26,9 @@
 .page-back:hover:not([aria-disabled="true"]),
 .sidebar-head:is(:hover, :has([aria-haspopup][aria-expanded="true"]))::before,
 .team-switcher[data-state="open"] .row::before,
-/* :where() keeps this weaker than .selected: the row shown stays as dark pointed at. */
-.row:where(:hover:not(:has(.row-expand:hover)), [data-hover-held], [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
+/* :where() keeps this weaker than .selected, whose own rule darkens it pointed at; its arrow pointed at is its row pointed at
+   (the user's call, Dec 24: "hovering down arrow shouldnt change the default behavior"). */
+.row:where(:hover, [data-hover-held], [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
 .archived li:hover,
 .kanban-heading:hover::before,
 .kanban-group:has(> .heading-add:is(:hover, [aria-expanded="true"])) > .kanban-heading::before,
@@ -78,6 +80,15 @@
 .schedule-option[data-state="active"],
 .schedule-day[data-state="on"] {
   background: var(--selected);
+}
+
+/*
+ * A sidebar row chosen, pointed at too (or its menu open, as pointed at): darker still, --hover over its --selected, never
+ * the lighter --hover alone, which reads as letting it go (the user's call, Dec 24: "hovering over active element should
+ * dakren it not dim it").
+ */
+.row.selected:is(:hover, [data-hover-held], [data-state="open"], :has(.row-button[aria-expanded="true"]))::before {
+  background: linear-gradient(var(--hover), var(--hover)), var(--selected);
 }
 
 /* A row's history (its pushes and pull requests, the newest one's icon) in the board's history column: never a background,
@@ -668,7 +679,25 @@
 }
 
 /* Pointed at, its --hover inside that clear border too (the shared rule's `background` would spread it under the border). */
-.bar.page-title > .crumb:hover {
+.bar.page-title > .crumb:hover,
+.bar.page-title.board-bar > .board-title[data-renames]:hover {
+  background-clip: padding-box;
+}
+
+/*
+ * A project's name on its own board, renamed with a click (Kanban.tsx BoardTitle): a crumb's box, its --hover behind it as
+ * it's pointed at, as its name has as a session page's crumb (the user's call, Dec 24: "the projectname in the breadcrumbs
+ * should have the standard bg hover same as the projectname does"); its words where a crumb's are, where they were.
+ */
+.bar.page-title.board-bar > .board-title[data-renames] {
+  display: flex;
+  align-items: center;
+  height: var(--title-bar);
+  margin-left: -4px;
+  padding: 0 6px 0 8px;
+  border: solid transparent;
+  border-width: 4px 2px;
+  border-radius: calc(var(--radius-sm) + 2px) / calc(var(--radius-sm) + 4px);
   background-clip: padding-box;
 }
 
@@ -850,8 +879,9 @@
   min-width: 0;
 }
 
-/* As wide as it is rounded up to a whole pixel, so what follows it is on whole pixels. */
+/* As wide as it is rounded up to a whole pixel, so what follows it is on whole pixels (a heading's arrow after its name and count too). */
 .task-title > :is(.label, .line-counts),
+.kanban-heading > :is(.label, .kanban-count),
 .main-tab > .label {
   width: calc-size(max-content, round(up, size, 1px));
 }
@@ -933,13 +963,13 @@ svg.group-icon {
 }
 
 /*
- * A sidebar session's, over the room its row keeps for an icon where its words start (.row-mark: 3 in, 14 across), its button's
- * middle on that room's.
+ * A sidebar chat's, over the room its row keeps for an icon where its words start (.row-mark: 3 in, 14 across, a level in for
+ * each level down: styles.css), its button's middle on that room's.
  */
 .row-lead {
   position: absolute;
   top: 50%;
-  left: calc(var(--inset-row) + 3px + 7px - var(--control-sm) / 2);
+  left: calc(var(--inset-row) + var(--depth, 0) * (14px + 8px) + 3px + 7px - var(--control-sm) / 2);
   z-index: 1;
   translate: 0 -50%;
 }

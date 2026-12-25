@@ -133,7 +133,7 @@ const listed = () => git(MAIN, "worktree", "list", "--porcelain").split("\n").fl
 
   // ---- start_agent with a model: the agent's chat on it, replying with it
   r = await ask(tool("start_agent", { title: "On another model", prompt: "Say hi", model: other.id }), "start_agent");
-  const agent = await until(() => threads().find((t) => t.role === "agent" && t.title === "On another model"), "the agent's chat");
+  const agent = await until(() => threads().find((t) => (!!t.parentId && !t.role) && t.title === "On another model"), "the agent's chat");
   await until(async () => saved(agent.id).messages.at(-1)?.role === "assistant" && !(await replying(agent.id)), "its reply", 30000);
   check(saved(agent.id).model === other.id && saved(agent.id).messages.at(-1).text.startsWith(`**${other.label}** (mock)`), "start_agent's model: the agent's chat is on it, and replies with it", { model: saved(agent.id).model, reply: saved(agent.id).messages.at(-1).text.slice(0, 60) });
   await until(async () => saved(M).messages.some((m) => m.text.startsWith("[agent report] On another model finished")) && saved(M).messages.at(-1).role === "assistant" && !(await replying(M)), "the completed branch report to be answered", 30000);

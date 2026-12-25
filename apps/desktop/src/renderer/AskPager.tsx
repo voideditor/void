@@ -38,12 +38,13 @@ export function usePage(pages: Page[], front?: string): [Page | undefined, (page
 
 /**
  * Over the box, on nothing (the user's call, Dec 22: "needs an answer should not be part of that box but floating above it
- * freely"): the orange dot that says it waits on you, and what for.
+ * freely"): what it waits on you for, and at its right end the orange dot that says so, as every status dot is (the user's
+ * call, Dec 24: "status indicator dot everywhere should ALWAYS be on rhs rightmost part").
  */
 export const AskHead = ({ what }: { what: string }) => (
   <div className="asks-head">
-    <ActivityDot activity="asking" />
     <span>{what}</span>
+    <ActivityDot activity="asking" />
   </div>
 );
 

@@ -394,21 +394,20 @@ export interface ThreadHead extends CutOff {
   /** Human sends awaiting the team's usage check. Only IDs leave a private chat. Cleared after acknowledgment. */
   pendingTeamSends?: { id: string; at: number; reserved?: true }[];
   /**
-   * A tab's session: its own chat's ID (shared/sessions.ts), wherever each works (the user's call, Dec 22: where they work
-   * "should be completely independent and unrelated"). None: a session's own chat, a side chat or a background agent (in the
-   * session of the chat it's beside or helping).
-   */
-  taskId?: string;
-  /**
-   * The chat that started it (docs/design.md, Agents): the Main agent, for an agent it started (start_agent) or one + made;
-   * any chat, for a background agent (start_background_agent). Sending messages doesn't transfer ownership.
+   * Whom it reports to, its one link (shared/sessions.ts; docs/design.md, Agents): an agent's, the chat it's a tab under, any
+   * chat but a side chat or a background agent, at any depth (the user's call, Dec 24: "nothing special about swarm manager
+   * except for the fact that it owns agents which should report to it as a result of its hierarchy, and this may continue
+   * recursively"), set as it's started (start_agent, +) or moved there; a background agent's, the chat it helps. None: a
+   * session's own chat (or a side chat: `sideOf`). Never where it works (the user's call, Dec 22). Sending messages doesn't
+   * transfer it.
    */
   parentId?: string;
   /** A delegated turn still owes its result to the parent (kept so a restart can say it was cut off). */
   owed?: true;
   /**
-   * Its tab's place among its session's (byTabOrder), the session's own always first: where the user dragged it (its place in
-   * the bar, from 0), or when it joined from elsewhere (main/sessions.ts: after those there then); none, by when it was made.
+   * Its tab's place among those under the chat it reports to (byTabOrder), that one's own always first: where the user dragged
+   * it (its place in the bar, from 0), or when it moved there (main/sessionMoves.ts: after those there then); none, by when
+   * it was made.
    */
   tabOrder?: number;
   /** A background agent's: it only reads and searches (start_background_agent's read_only). */
@@ -482,14 +481,14 @@ export interface Recurring extends Schedule {
 }
 
 /**
- * A chat's part in its task (Thread.role): an agent (a tab: a plain chat linked to its session, `taskId`, on a branch of its
- * own as a rule); a side chat (a plain chat in
+ * A chat's part in its task (Thread.role), past what every chat is (a session's, or an agent under the chat it reports to,
+ * `parentId`: shared/sessions.ts): a side chat (a plain chat in
  * the column beside another, `sideOf`, in its worktree: no agent, no tab or row of its own); a background agent (a chat with
  * no tab, its parent's helper: its card in its parent's Background tab, never among the state's chats; closed on its own, in
  * Settings' Archived sidebar items, ClosedBackgroundAgent); a reviewer, a task's reviewer agent from while tasks had those (its
  * project's PR reviewers are its reviewers now), kept as it was but never shown (isHiddenChat).
  */
-export type Role = "agent" | "reviewer" | "side" | "background";
+export type Role = "reviewer" | "side" | "background";
 
 /**
  * A background agent closed on its own (its parent's kill_agent), its parent open: Settings' Archived sidebar items lists it with the

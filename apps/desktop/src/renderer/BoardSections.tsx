@@ -174,9 +174,9 @@ export function BoardSection({ group, name, count, folded, onFold, add, children
   return (
     <section className="kanban-group" data-group={group}>
       <button type="button" className="kanban-heading" aria-expanded={!folded} onClick={onFold}>
-        <Caret open={!folded} />
         <span className="label">{name}</span>
         <span className="kanban-count">{count}</span>
+        <Caret open={!folded} />
       </button>
       {add}
       {!folded && children}

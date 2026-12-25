@@ -240,7 +240,8 @@ async function seed(work) {
   const json = (name, value) => fs.writeFileSync(path.join(data, `${name}.json`), JSON.stringify(value));
   json("projects", [{ id: "shop", name: "shop", path: main, teams: [TEAM] }, { id: "mobile", name: "mobile", detachedRepo: "github.com/acme/mobile", teams: [TEAM] }]);
   json("team", { current: TEAM });
-  json("sidebar", { projects: ["shop", "mobile"], worktrees: {}, agentTabs: {}, archivedWorktrees: [], branches });
+  // As this version saves it: none of an older one's chats to link or to mark seen (main/linkTabs.ts).
+  json("sidebar", { projects: ["shop", "mobile"], worktrees: {}, agentTabs: {}, archivedWorktrees: [], branches, linkedTabs: true, seenByTab: true });
   json("labels", GROUPS);
   json("bots", BOTS);
   json("api-keys", { anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } });

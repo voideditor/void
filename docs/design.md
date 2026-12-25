@@ -1895,9 +1895,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   **No project** has a repository in the app's folder and holds unfiled sessions. It stays in the composer picker.
   Hide its sidebar row when you have no unarchived sessions there. On startup open the first visible project,
   or All projects when none are visible.
-  Right after a project's name, its arrow (`ChevronRight` 10, very small, in `--muted`, in a box 16 wide and 24 tall to
-  click, with no background of its own; pointed at, its arrow a little brighter, a third of the way to `--text`: the user's
-  calls, Dec 17; the chevron about 6 from the name's words, "too much space between projectname and downarrow") points down
+  Right after a project's name, its arrow (`ChevronRight` 10, very small, in `--muted`, in the middle of a box 24 by 24 to
+  click, as ⋯'s is, with no background of its own; pointed at, its arrow a little brighter, a third of the way to `--text`:
+  the user's calls, Dec 17; Dec 25, of a box 16 wide: "way too small (not int terms of how it looks, but in terms of the
+  padding and clickable region)", "the icon should be centered in the thing"; its box from where the name's words end, never
+  over them, so the chevron's about 10 from them: 6 till then, "too much space between projectname and downarrow") points down
   while the list is open. The sidebar lists all your sessions, including those on your other computers and Repeats, in
   board order: newest written to first (the user's call, Dec 21). Teammates’ sessions stay on the board. Archived sessions
   are in Settings. With none, nothing shows under it and nothing says so (the user's call, Dec 20: "just dont say these

@@ -1,10 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { replaceEqualDeep, useQuery } from "@tanstack/react-query";
+import { memo, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { AppState, Project, ThreadInfo } from "../shared/types";
 import { useOpenIn } from "./fileMenu";
 import { useFoldedSessions } from "./foldedSessions";
 import { rowsOf, type BoardActions, type MenuContext, type Statuses } from "./Kanban";
 import { RowGroup } from "./GroupMenu";
+import { labelsOf } from "./labels";
 import { NameInput } from "./NameInput";
 import { ownsRow } from "./openProjects";
 import { renameThread, statusQuery } from "./queries";
@@ -35,9 +36,24 @@ export function useSessions(board: AppState, project: Project, thread: ThreadInf
   const prs = useTeammatePrs(board, open ? [project] : [], false);
   // The task shown seen, its dot never blue for the frames till that's saved (as on its board).
   const seen = useMemo(() => (open ? seenBeside(board, thread) : null), [open, board, thread]);
-  const rows = useMemo(() => (seen ? rowsOf(seen, "project", [project], { statuses, prs }).filter((row) => ownsRow(row, seen)) : NO_ROWS), [seen, project, statuses, prs]);
-  return { rows, statuses, seen };
+  const rows = useMemo(() => (seen ? rowsOf(seen, "project", [project], { statuses, prs }).filter((row) => ownsRow(row, seen.accountId)) : NO_ROWS), [seen, project, statuses, prs]);
+  return { rows: useSameRows(rows), statuses, seen };
 }
+
+/**
+ * `rows`, made anew with each state, each the same object as it was while it says the same: a change elsewhere doesn't draw it
+ * again (RowTree).
+ */
+function useSameRows(rows: TaskRowData[]): TaskRowData[] {
+  const [last, setLast] = useState({ rows, same: rows });
+  if (last.rows === rows) return last.same;
+  const same = replaceEqualDeep(last.same, rows);
+  setLast({ rows, same });
+  return same;
+}
+
+/** The chats of the agents under a row, at any depth. */
+const chatsUnder = (row: TaskRowData): ThreadInfo[] => agentsOf(row).flatMap((agent) => (agent.kind === "local" ? [agent.chat, ...chatsUnder(agent)] : []));
 
 /** What a project's rows share, drawn at any depth: what their menus act with, which are folded, which is marked, which renamed. */
 type Tree = { context: MenuContext; folded: ReadonlySet<string>; marked: string | null; renaming: string | null; setRenaming: (key: string | null) => void };
@@ -55,14 +71,17 @@ export function ProjectTasks({ board, project, rows, statuses, current, page, ac
   const at = rows.findIndex((row) => row.key === current);
   if (at >= pages * PAGE) setPages(Math.floor(at / PAGE) + 1);
   const [renaming, setRenaming] = useState<string | null>(null);
-  const context: MenuContext = { state: board, projects: [project], statuses, actions, openIn: useOpenIn(), rename: setRenaming };
+  const { accountId } = board;
+  const labels = labelsOf(board);
+  const openIn = useOpenIn();
+  const context = useMemo((): MenuContext => ({ accountId, labels, projects: [project], statuses, actions, openIn, rename: setRenaming }), [accountId, labels, project, statuses, actions, openIn]);
   const list = useRef<HTMLDivElement>(null);
   const folded = useFoldedSessions();
   const marked = page !== null && holds(rows, page) ? page : current;
   useLayoutEffect(() => {
     if (current) list.current?.querySelector(".row.selected")?.scrollIntoView({ block: "nearest" });
   }, [current, page]);
-  const tree: Tree = { context, folded, marked, renaming, setRenaming };
+  const tree = useMemo((): Tree => ({ context, folded, marked, renaming, setRenaming }), [context, folded, marked, renaming]);
   return (
     <div ref={list} className="project-tasks">
       {rows.slice(0, pages * PAGE).map((row) => <RowTree key={row.key} row={row} depth={0} tree={tree} />)}
@@ -71,8 +90,12 @@ export function ProjectTasks({ board, project, rows, statuses, current, page, ac
   );
 }
 
-/** A chat's row and the rows of the agents under it while they're shown (each its own RowTree, a level in), as the board's are (TaskRow.tsx nested). */
-function RowTree({ row, depth, tree }: { row: TaskRowData; depth: number; tree: Tree }) {
+/**
+ * A chat's row and the rows of the agents under it while they're shown (each its own RowTree, a level in), as the board's are
+ * (TaskRow.tsx nested). Drawn again only as it changes, or what the project's rows share does (`tree`): a sidebar has a hundred
+ * or more, each with two menus of its own, and the app's state changes many times a reply.
+ */
+const RowTree = memo(function RowTree({ row, depth, tree }: { row: TaskRowData; depth: number; tree: Tree }) {
   const agents = agentsOf(row);
   const open = agents.length > 0 ? !tree.folded.has(row.key) : null;
   const selected = row.key === tree.marked || (!open && tree.marked !== null && holds(agents, tree.marked));
@@ -94,7 +117,7 @@ function RowTree({ row, depth, tree }: { row: TaskRowData; depth: number; tree: 
       {open && agents.map((agent) => <RowTree key={agent.key} row={agent} depth={depth + 1} tree={tree} />)}
     </SessionRows>
   );
-}
+});
 
 /**
  * A chat's row and the rows under it (while they're shown): where a drag can end (sessionDrag.tsx), one place, lit whole as
@@ -149,7 +172,7 @@ function TaskItem({ row, depth, open, selected, context, renaming, onRenamed, on
   const menu = menuIn(row, context);
   const { lines, history } = rowDetails(row, context);
   // One that repeats stays a session of its own.
-  const dragged: Dragged | null = own && !row.repeats ? draggedChat({ from: "row", id: own.id, label: row.title, icon: mark, parentId: own.parentId, projectId: own.projectId }, context.state.threads) : null;
+  const dragged: Dragged | null = own && !row.repeats ? draggedChat({ from: "row", id: own.id, label: row.title, icon: mark, parentId: own.parentId, projectId: own.projectId }, chatsUnder(row)) : null;
   return (
     <RightClickMenu entries={menu}>
       <Row

@@ -99,7 +99,8 @@ async function startAt(worktreePath: string): Promise<Start | null> {
     const worktrees = await shownWorktrees(project);
     const worktree = worktrees.find((w) => w.path === worktreePath);
     if (!worktree) continue;
-    return startOf(worktreePath, { fork: worktree.fork, off: madeOff(worktree, worktrees, await defaultBranchOf(project.path)), branch: worktree.branch });
+    const defaultBranch = await defaultBranchOf(project.path);
+    return startOf(worktreePath, { fork: worktree.fork, off: madeOff(worktree, worktrees, defaultBranch), defaultBranch, branch: worktree.branch });
   }
   return null;
 }

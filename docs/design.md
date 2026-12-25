@@ -632,8 +632,8 @@ bar narrows (the column beside the chat opening as it's clicked), it's scrolled 
 its bar scrolling. The tabs' bar is as wide as its tabs and their +, no wider (narrowing, as more than fit, to scroll).
 Agent, side panel and file tabs show their × while the pointer is over the tab, including when closing is disabled.
 Tabbing to the close button also reveals it, with a focus ring and a tooltip naming the action and the tab.
-The 18px square button sits 4px from the right edge, over the label, line counts or unsaved file dot.
-The content fades to transparent in the 12px before the ×. Both the mask and button appear and disappear
+The 18px square button sits 4px from the right edge, over an agent tab's state, or a side or file tab's label or unsaved
+dot. A side or file tab's content fades to transparent in the 12px before the ×. Both the mask and button appear and disappear
 in the same frame. The tab keeps its width. File tabs are at least 48px wide so a click in the center selects the file.
 A task tab has 10px of padding at each end, 8px from its name to the line counts, and 4px between the counts (Andrew's
 spacing, back at the user's call, Dec 23: "tab spaces should just be what Andrew had ... no space devoted to x").
@@ -2453,7 +2453,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   none till that worktree's status is read (one still being made has none, so a new agent never shows another's counts
   first). Both counts share one line at `--text-xs` (11), using tabular digits and the same compact numbers as the board
   (+132 −17, +1.2k −345). Their exact values are in the accessible label. The tab grows to fit the counts.
-  The × appears over their rightmost 18px. Clicking the counts clear of the × selects the tab.
+  The × appears after them, over the tab's state. Clicking the counts selects the tab.
   The bar is always there (its totals empty while they're read, its changes read as the column opens), and another scope
   picked keeps what was shown till its changes are read: nothing blanks or moves. Among a new tab's choices, Changes says
   its worktree's lines since it was made (+N −M, Line counts) right after its word, as a row's indicators follow its words. A changed file's row, pointed at, has `--hover` over its fill, its ↗ and ⋯

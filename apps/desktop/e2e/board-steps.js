@@ -187,9 +187,10 @@ const reviewers = () => {
 
   // ---- a started task's state: its dot alone (no group icon: the sidebar's rows' way), blue while its agents finished
   // since it was last shown (--dot-new, flat: the user's call, Dec 23, "colors shouldnt be gradient just simple color"), 8
-  // across (Claude's), at its row's right end (the user's call, Dec 23): in its status's middle, 12 from the row's end; its title
-  // under its heading's name (the user's call, Dec 23: "text should naturally align from dropdown container to subitems"); no
-  // state icon by the title
+  // across (Claude's), at its row's right end (the user's call, Dec 23): in its status's middle, 8 from the row's end (as its tag
+  // from its start: Dec 25, "tag shuld have same amount ot its right/left that the ... has on its right/left"); its title
+  // 22 past its heading's name, its tag under the name (the user's call, Dec 24: "drop down text isn't supposed to be tabbed out
+  // tho"); no state icon by the title
   const states = { receipt: await statusOf("Add the receipt"), totals: await statusOf("Fix the totals") };
   const under = await row("Add the receipt").evaluate((r) => {
     const mine = r.querySelector(".task-state .activity-dot");
@@ -212,8 +213,8 @@ const reviewers = () => {
     };
   });
   check(
-    states.receipt.dot === "new" && states.totals.dot === null && states.receipt.icons === 0 && states.totals.icons === 0 && same(under, { centered: true, end: 12, alone: true, size: 8, titleIn: 0, blue: true }),
-    "an unseen task has a flat blue dot 8 across at its row's right end (in its status's middle, 12 from the end), its title under the heading's name. A seen task has no activity dot. Neither has a state icon by its title",
+    states.receipt.dot === "new" && states.totals.dot === null && states.receipt.icons === 0 && states.totals.icons === 0 && same(under, { centered: true, end: 8, alone: true, size: 8, titleIn: 22, blue: true }),
+    "an unseen task has a flat blue dot 8 across at its row's right end (in its status's middle, 8 from the end), its title 22 past the heading's name. A seen task has no activity dot. Neither has a state icon by its title",
     { states, under },
   );
 

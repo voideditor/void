@@ -793,7 +793,8 @@
 /*
  * The board's task and bot rows share a grid: its group's tag (a bot's robot), its title, then its history, who (a face, or Just
  * me: "the justme move to the who or justme") and time, each a button's width even when empty, and at its right end its status
- * (the user's call, Dec 23: the tag "on the left of its title", the dot "at the row's rightmost side"), 12 from it.
+ * (the user's call, Dec 23: the tag "on the left of its title", the dot "at the row's rightmost side"), its ⋯ over it, as far in
+ * from its end as its tag is from its start (the user's call, Dec 25: "the ... button on rhs has more space to its right than the tag does to the left; namely tag shuld have same amount ot its right/left that the ... has on its right/left"; it was 12).
  */
 .list-item:is(.task-row, .bot-row) {
   --row-bg: 34px;
@@ -804,7 +805,7 @@
   gap: 8px;
   height: auto;
   min-height: 36px;
-  padding: 0 calc(var(--inset-row) + 4px) 0 var(--inset-row);
+  padding: 0 var(--inset-row);
   border-radius: var(--radius-md);
 }
 

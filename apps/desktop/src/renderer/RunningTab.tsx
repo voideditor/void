@@ -127,8 +127,8 @@ const pressed = (open: () => void) => (e: KeyboardEvent) => {
 };
 
 /**
- * A row, as a board's is (36 tall, touching the next): nothing in its heading's caret's room, its kind's icon where its
- * heading's name starts (named by its tooltip), then its words; how long it's been at it (or how long ago it ended), Stop while
+ * A row, as a board's is (36 tall, touching the next): a level in from its heading, its kind's icon 22 past its heading's
+ * name (named by its tooltip), then its words; how long it's been at it (or how long ago it ended), Stop while
  * it goes, and its state at its right end, 12 in, as a board row's; the one open beside the list (a bot's Runs' Transcript)
  * picked out.
  */

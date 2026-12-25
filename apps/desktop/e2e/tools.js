@@ -460,16 +460,23 @@ const mutedNow = (page) => page.evaluate(() => {
   check((await page.inputValue(".browser-address")) === `${site}/second`, "clicking a tab shows its page");
 
   // ---- the header, and closing each pane on its own
-  // The chat's beside the worktree's earlier one, so it's that task's agent: no row of its own, but its tab over the chat.
-  const placed = {
+  // The chat's beside the worktree's earlier one, so it's that task's agent: no board row of its own. Opened as it was made,
+  // on its own bar, its tab first (the user's call, Dec 24: "the selected thing should mean that it's viewing that selected
+  // agent as first tab"); its task's crumb, then its tab there (Agent 1): that bar's, the chat as it was.
+  const placedAt = async () => ({
     name: threads().find((t) => t.id === threadId)?.title,
     page: await page.locator(".page-title .bar-title").textContent(),
     tab: await page.locator(`.main-header .main-tab-item.selected`).getAttribute("data-place"),
-  };
+  });
+  const ownBar = await placedAt();
+  await page.locator(".page-title .crumb", { hasText: "Earlier work on the login page" }).click();
+  await page.locator(`.main-header .main-tab-item[data-place="Agent 1"] .main-tab`).click();
+  await page.waitForFunction(() => document.querySelector(".main-header .main-tab-item.selected")?.dataset.place === "Agent 1", null, { timeout: 5000 });
+  const placed = await placedAt();
   check(
-    placed.name === view("README.md") && placed.page === "Earlier work on the login page" && placed.tab === "Agent 1",
-    "the chat's named for its first message; the worktree's earlier chat's task's agent, it has no row: its page is the task's, and the chat's its tab, Agent 1",
-    placed,
+    ownBar.name === view("README.md") && ownBar.page === ownBar.name && ownBar.tab === "Main agent" && placed.page === "Earlier work on the login page" && placed.tab === "Agent 1",
+    "the chat's named for its first message; the worktree's earlier chat's task's agent, it has no row: made, its own bar, its tab first; its task's tab Agent 1 there",
+    { ownBar, placed },
   );
   // Snapped to whole device pixels, so not always exactly 1px.
   const divider = await page.locator(".main-header").evaluate((el) => ({ style: getComputedStyle(el).borderBottomStyle, width: parseFloat(getComputedStyle(el).borderBottomWidth) }));

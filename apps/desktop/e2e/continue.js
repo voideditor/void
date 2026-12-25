@@ -273,8 +273,9 @@ const dataText = (url) => Buffer.from(url.slice(url.indexOf(",") + 1), "base64")
   // ---- just the file: the chat is named after it
   await page.press(".composer textarea", "Enter");
   await until(() => threads().length === 2);
-  // The worktree's second chat of the app's: its task's (finish the refactor's) agent, shown on its tab.
-  await shows("finish the refactor", "Agent 1");
+  // The worktree's second chat of the app's: its task's (finish the refactor's) agent, shown as it was made, on its own bar, its
+  // tab first (the user's call, Dec 24: "the selected thing should mean that it's viewing that selected agent as first tab").
+  await shows("Refactor the API", "Main agent");
   await page.waitForFunction(() => document.querySelector(".messages-inner > .reply")?.textContent.includes("Provider"), null, { timeout: 20000 });
   const second = threads()[1];
   check(

@@ -132,6 +132,11 @@ const SESSIONS = [
     [hour(0), "Reviewed #41, Fix the sitemap. It passes."],
   ]],
 ];
+/** The agents Add gift cards has started, under it: [title, minutes ago, its branch, how it ended]. */
+const HELPERS = [
+  ["Add a balance page", 3, "gift-balance", "new"],
+  ["Write the gift card emails", 2, "gift-emails", null],
+];
 /** The agents Bug triage has started, under its session: [title, when, its branch, how it ended]. */
 const STARTED = [
   ["Checkout spins on Safari", hour(1) + 2 * MINUTE, "checkout-safari", "working"],
@@ -207,6 +212,13 @@ async function seed(work) {
     return thread(title, ago(minutes), how, { ...place, ...(GROUPS[group] && { labelId: GROUPS[group].id }) });
   });
   const branches = {};
+  const parent = JSON.parse(fs.readFileSync(path.join(data, "threads", `${threads["Add gift cards"]}.json`), "utf8"));
+  for (const [title, minutes, branch, ended] of HELPERS) {
+    const own = treeAt(branch);
+    branches[own.worktreePath] = parent.worktreePath;
+    write(own.worktreePath, `src/${branch}.ts`, `export const name = "${title}";\n${"// …\n".repeat(6 * minutes)}`);
+    thread(title, ago(minutes), ended, { parentId: parent.id, ...own });
+  }
   for (const [botId, branch, how, runs] of SESSIONS) {
     const place = treeAt(branch);
     if (botId === DEPS) write(place.worktreePath, "package.json", packages(2));

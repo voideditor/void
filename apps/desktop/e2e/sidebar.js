@@ -347,7 +347,8 @@ const savedThreads = () => savedChats(DATA);
       count: h.querySelector(".kanban-count")?.textContent ?? null,
       caret: !!h.querySelector(":scope > .kanban-count + .caret:last-child"),
       icon: !!h.querySelector(".state-icon"),
-      rows: String(h.closest(".kanban-group").querySelectorAll(".task-row, .bot-row").length),
+      // Its sessions, not their agents under them.
+      rows: String(h.closest(".kanban-group").querySelectorAll(".task-row:not(.sub), .bot-row").length),
     })),
   );
   check(
@@ -745,13 +746,13 @@ const savedThreads = () => savedChats(DATA);
   await page.locator(".side").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
   check((await page.locator(".side").count()) === 0, "closing Changes hides the column");
 
-  // ---- a task's row on its Kanban is its first chat's; its agents (its other chats) have no rows: they're its page's tabs
+  // ---- a task's row on its Kanban is its first chat's; its agents' (its other chats') are under it, in its page's tabs' order
   await openKanban("shop");
   const planRows = (await kanbanTasks()).filter((t) => ["Plan the shop", "Pick a theme", "Set up payments"].includes(t));
   await taskRow("Plan the shop").click();
   check(
-    same(planRows, ["Plan the shop"]) && (await shows("Plan the shop")) && (await tabsAre(["Plan the shop *", "Pick a theme", "Set up payments"])),
-    "a task's row opens its first chat, its other chats with no rows of their own: they're its page's tabs",
+    same(planRows, ["Plan the shop", "Pick a theme", "Set up payments"]) && (await shows("Plan the shop")) && (await tabsAre(["Plan the shop *", "Pick a theme", "Set up payments"])),
+    "a task's row opens its first chat, its other chats' rows under it as its page's tabs are",
     { planRows, tabs: await chatTabs() },
   );
   check((await page.locator(".main-header .chat-tab").count()) === 0, "no tabs over the chat");

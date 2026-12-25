@@ -326,12 +326,15 @@ function kanbanRows() {
   const rows = [...document.querySelectorAll(".kanban .task-row")].map((row) => {
     const title = row.querySelector(":scope > .task-title");
     const fill = getComputedStyle(row, "::before");
+    // How far in an agent's tag and title are, 22 for each level down, as in the sidebar; its other columns are where every row's are.
+    const inset = 22 * (Number(getComputedStyle(row).getPropertyValue("--depth")) || 0);
     return {
+      inset,
       name: row.dataset.title.slice(0, 30),
       group: row.closest(".kanban-group")?.dataset.group,
       row: box(row),
-      // Each column's left edge.
-      columns: [...row.children].map((el) => box(el).x),
+      // Each column's left edge, but for how far in it is.
+      columns: [...row.children].map((el) => box(el).x - (el.matches(".task-lead, .task-title") ? inset : 0)),
       // Just me, in its who column (the user's call, Dec 19: "the justme move to the who or justme").
       ghost: box(row.querySelector(":scope > .task-person > .task-share-icon svg")),
       background: [getComputedStyle(row).background, fill.background, fill.boxShadow].join(" "),
@@ -681,8 +684,8 @@ function checkKanban(theme, { rows, headings }) {
   const atEnd = rows.flatMap((r) => r.buttons.flatMap((b) => (r.state && Math.abs(b.svg.cx - r.state.cx) > 0.5 ? [[`${named(r)} ${b.label}`, b.svg.cx, r.state.cx]] : [])));
   check(rows.some((r) => r.buttons.length > 0) && atEnd.length === 0, at("each task's ⋯ icon in its status's middle, at its row's right end"), atEnd);
   const lefts = (pick) => [...new Set(rows.map(pick).filter((v) => v !== undefined && v !== null).map(r2))];
-  const columns = [lefts((r) => r.label?.left), ...rows[0].columns.map((_, i) => lefts((r) => r.columns[i]))].filter((l) => l.length > 1).map((l) => `not one edge: ${l}`);
-  check(rows.length > 1 && columns.length === 0, at("the task rows' names, and each of their columns, start at one edge"), { columns, rows: rows.map((r) => [r.name, r2(r.label?.left ?? 0), ...r.columns.map(r2)]) });
+  const columns = [lefts((r) => r.label && r.label.left - r.inset), ...rows[0].columns.map((_, i) => lefts((r) => r.columns[i]))].filter((l) => l.length > 1).map((l) => `not one edge: ${l}`);
+  check(rows.length > 1 && rows.some((r) => r.inset > 0) && columns.length === 0, at("the task rows' names, and each of their columns, start at one edge, an agent's tag and name 22 in for each level down"), { columns, rows: rows.map((r) => [r.name, r2(r.label?.left ?? 0), ...r.columns.map(r2)]) });
   // Each group's heading over its rows: its caret and icon on its name, in its middle; as tall and wide as they are; its
   // name over their names.
   const shown = headings.filter((h) => rows.some((r) => r.group === h.group));
@@ -709,7 +712,7 @@ function checkKanban(theme, { rows, headings }) {
       ...(h.count ? offBy([[`${h.group}'s arrow off 4 after its count`, h.caret.x - h.count.box.r, 4]]) : []),
       ...offBy(under.filter((r) => r.icon).map((r) => [`${named(r)}'s icon in its status's place`, r.state.x, r.icon.x])),
       ...offBy(under.filter((r) => r.dot).map((r) => [`${named(r)}'s dot in its status's middle`, r.state.cx, r.dot.cx])),
-      ...offBy(under.map((r) => [`${named(r)}'s title under ${h.group}'s name`, h.label.left, r.label?.left ?? 0])),
+      ...offBy(under.map((r) => [`${named(r)}'s title under ${h.group}'s name`, h.label.left, (r.label?.left ?? 0) - r.inset])),
       ...offPixels([[`${h.group}'s caret`, h.caret]]),
       ...(h.count ? offBy([[`${h.group}'s count off its name's baseline`, h.count.baseline, h.label.baseline]]) : [`${h.group}'s count missing`]),
     ];

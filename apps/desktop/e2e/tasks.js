@@ -384,7 +384,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   git(BRANCH, "commit", "-qm", "Add the page");
   // Refresh as the agent's tools would. The hidden window doesn't poll for changes.
   await app.evaluate(({ BrowserWindow }, worktree) => BrowserWindow.getAllWindows()[0].webContents.send("worktree:changed", worktree), BRANCH);
-  check((await taskRow("Add the page").count()) === 0, "the branch has no row, so no next step of its own: its work goes into its task's");
+  check((await taskRow("Add the page").count()) === 1 && (await page.locator('.kanban button[aria-label="Start"], .kanban .task-step, .kanban .pr-step').count()) === 0, "the branch's row, under its task's, has no next step of its own: its work goes into its task's");
   await taskRow("Plan the work").hover();
   const buttons = await taskRow("Plan the work").locator(".row-buttons > button").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
   check(JSON.stringify(buttons) === JSON.stringify(["More"]), "the row has no button that merges by itself", buttons);

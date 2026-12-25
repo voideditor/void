@@ -265,15 +265,15 @@ const launch = async () => {
       side: [...document.querySelectorAll(".project-tasks .row")].find((r) => r.querySelector(".label")?.textContent === t)?.querySelector(".activity-dot")?.dataset.activity ?? null,
       board: document.querySelector(`.kanban .task-row[data-title="${t}"] .activity-dot`)?.dataset.activity ?? null,
     }), title);
-  // Its board row's dot each frame meanwhile (docs/design.md, State icon): its opacity, and anything its place draws besides
-  // (none: nothing fades out).
+  // Its board row's dot each frame meanwhile (docs/design.md, State icon): its opacity, whether its idle one's there in its
+  // place, and anything its place draws besides (none: nothing fades out).
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.evaluate(() => {
     const frames = (window.__dotFrames = []);
     const tick = () => {
       const slot = document.querySelector('.kanban .task-row[data-title="Started one"] .task-state');
       const dot = slot?.querySelector(".activity-dot");
-      frames.push({ dot: dot ? Number(getComputedStyle(dot).opacity) : null, drawn: slot ? slot.childElementCount : null, before: slot ? getComputedStyle(slot, "::before").content : null });
+      frames.push({ dot: dot ? Number(getComputedStyle(dot).opacity) : null, idle: !!slot?.querySelector(".status-none"), drawn: slot ? slot.querySelectorAll(":scope > :not(.activity-dot, .status-none)").length : null, before: slot ? getComputedStyle(slot, "::before").content : null });
       if (frames.length < 1200 && !window.__dotDone) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -297,9 +297,9 @@ const launch = async () => {
   const dotFrames = await page.evaluate(() => ((window.__dotDone = true), window.__dotFrames));
   const lit = dotFrames.filter((f) => f.dot !== null);
   const unlit = dotFrames.slice(dotFrames.findLastIndex((f) => f.dot !== null) + 1);
-  const atOnce = lit.length > 0 && lit.every((f) => f.dot === 1);
-  const goneAtOnce = unlit.length > 0 && unlit.every((f) => f.drawn === 0 && (f.before === "none" || f.before === "normal"));
-  check(atOnce && goneAtOnce, "its dot there at once as it's marked unread, full from its first frame, and gone at once as it's read, nothing fading", { first: lit[0], unlit: unlit.slice(0, 3), frames: dotFrames.length });
+  const atOnce = lit.length > 0 && lit.every((f) => f.dot === 1 && !f.idle && f.drawn === 0);
+  const goneAtOnce = unlit.length > 0 && unlit.every((f) => f.idle && f.drawn === 0 && (f.before === "none" || f.before === "normal"));
+  check(atOnce && goneAtOnce, "its dot there at once as it's marked unread, full from its first frame, and its idle one in its place at once as it's read, nothing fading", { first: lit[0], unlit: unlit.slice(0, 3), frames: dotFrames.length });
 
   // ---- A Repeats row too (the user's call, Dec 20: "repeats should be able to have a status (read/unread, orange) which
   // showsup in middle as a dot if present overlayed over status symbol"): Mark as unread in its board menu, its blue dot over

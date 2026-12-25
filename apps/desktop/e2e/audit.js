@@ -251,7 +251,9 @@ const byId = (id) => saved().find((t) => t.id === id);
 
   // A button's tooltip shows while it's pointed at, or focused from the keyboard: not when focus comes back to it after a
   // click (as it does when a menu it opened closes).
-  await page.mouse.click(700, 300);
+  // (On the board's empty room, under its rows.)
+  const rowsBox = await page.locator(".kanban-tasks").boundingBox();
+  await page.mouse.click(700, rowsBox.y + rowsBox.height + 20);
   await page.locator(".board-filters .facepile").focus();
   // Focused, a tooltip opens then or not at all (Radix's, on focus, with no delay; Tip's onFocus stops it unless it's
   // :focus-visible): drawn by the next frames, if it does.

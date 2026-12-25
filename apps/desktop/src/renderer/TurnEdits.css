@@ -91,10 +91,6 @@
   cursor: default;
 }
 
-.turn-edits-head-main > .row-expand {
-  margin-left: 2px;
-}
-
 .turn-edits-lines {
   display: contents;
 }

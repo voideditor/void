@@ -104,7 +104,8 @@ const threads = () => savedChats(DATA);
   await page.fill(".thread-composer [role=textbox]", '/tool start_agent {"title":"Draft the intro","prompt":"Draft the intro."}');
   await page.press(".thread-composer [role=textbox]", "Enter");
   const agent = await until(() => threads().find((t) => (!!t.parentId && !t.role) && t.title === "Draft the intro" && t.messages.length));
-  check(agent?.messages[0].text === "Draft the intro." && !("mode" in agent), "start_agent saves its prompt verbatim", agent);
+  // After the line saying whose worktree its own was copied from (agentTools.ts forkLine).
+  check(agent?.messages[0].text.startsWith("[agent report] Main forked this chat's worktree") && agent.messages[1]?.text === "Draft the intro." && !("mode" in agent), "start_agent saves its prompt verbatim", agent);
 
   check(logs.length === 0, "no errors or warnings in the console", logs);
   await app.close();

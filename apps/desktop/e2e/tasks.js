@@ -178,13 +178,19 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   check(fs.existsSync(path.join(BRANCH, "deps/lib.js")), "with the task's ignored files (its dependencies) copied");
   check(layout().branches?.[BRANCH] === TASK, "the app remembers what its worktree was made off", layout().branches);
   const branchChat = savedThreads().find((t) => t.worktreePath === BRANCH);
-  check(branchChat?.title === "Add the page" && branchChat.messages[0]?.text === "Write the page", "its chat is named after the title, and starts with the prompt", branchChat);
+  const [forked, assigned] = branchChat?.messages ?? [];
+  check(branchChat?.title === "Add the page" && assigned?.text === "Write the page", "its chat is named after the title, and starts with the prompt", branchChat);
+  check(
+    !!forked?.app && forked.text.startsWith("[agent report] Main forked this chat's worktree\n\n- Chat: [") && forked.text.includes(`(void-desktop://chat/${T.id})`),
+    "after a line saying whose worktree its own was copied from, linked (agentTools.ts forkLine), which starts no turn of its own",
+    forked,
+  );
   check(branchChat?.parentId === T.id && !branchChat.role, "and it's a tab under the task's own chat by its link, wherever it works", branchChat && { parentId: branchChat.parentId, role: branchChat.role });
   check(started?.link === `[Add the page](void-desktop://chat/${branchChat?.id})`, "start_agent gives its chat's link, for what the agent tells the user of it", started);
   const B = { id: branchChat?.id };
   const answered = await until(() => {
-    const reply = saved(B).messages[1];
-    return reply?.role === "assistant" && reply.text.includes("> Write the page") && saved(B).messages.length === 2;
+    const reply = saved(B).messages[2];
+    return reply?.role === "assistant" && reply.text.includes("> Write the page") && saved(B).messages.length === 3;
   }, 20000);
   check(answered, "its agent replies to the prompt, once", saved(B).messages.map((m) => [m.role, m.text.slice(0, 60)]));
 
@@ -357,7 +363,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const unlit = await until(async () => (await dots()).split(",").includes("Agent 1:"), 3000);
   check(unlit && !saved(B).finishedAt, "after the agent finishes a turn it owed the Main agent, its tab's dot is gone, not blue", { tabs: await dots(), finishedAt: saved(B).finishedAt });
   const roles = saved(B).messages.map((m) => `${m.role}:${m.text.split("\n")[0].slice(0, 30)}`);
-  check(saved(B).messages.length === 4 && saved(B).messages[2].text === "Also add a footer" && saved(B).messages[3].role === "assistant", "the agent's chat has the message and its reply", roles);
+  check(saved(B).messages.length === 5 && saved(B).messages[3].text === "Also add a footer" && saved(B).messages[4].role === "assistant", "the agent's chat has the message and its reply", roles);
 
   // ---- an agent whose reply fails: its report says so; messaged again, it goes on
   count = reports().length;
@@ -375,7 +381,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   message = await ask(B, "/system");
   check(!message.text.includes("This chat is a task") && !message.text.includes("start_agent"), "an agent's chat isn't told of start_agent", message.text.slice(-400));
   check(
-    message.text.includes(BRANCH) && !/wrap_up|message_parent|started by Main/.test(message.text) && branchChat.messages[0].fromAgent?.assignment.includes("You are Add the page, started by Main"),
+    message.text.includes(BRANCH) && !/wrap_up|message_parent|started by Main/.test(message.text) && branchChat.messages[1].fromAgent?.assignment.includes("You are Add the page, started by Main"),
     "the branch is in the shared workspace context; identity belongs to the first message only",
     message.text.slice(-1400),
   );
@@ -529,16 +535,16 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const P = { id: made?.id };
   check(
     outputOf(message, "propose_session")?.started === true && !made?.role && made.parentId === O.id && !made.owed && layout().branches[made.worktreePath] === OTHER &&
-      made.messages[0]?.text === proposed.prompt && !made.messages[0]?.app && !made.messages[0]?.viaChat,
-    "propose_session, started: a new tab of this session (named as proposed, on a branch of its own), its agent the user's (owing no one a report), its first message the prompt, as the user's",
-    made && { output: outputOf(message, "propose_session"), role: made.role, parent: made.parentId, owed: made.owed, branch: layout().branches[made.worktreePath], first: made.messages[0] },
+      made.messages[0]?.text.includes(" forked this chat's worktree") && made.messages[1]?.text === proposed.prompt && !made.messages[1]?.app && !made.messages[1]?.viaChat,
+    "propose_session, started: a new tab of this session (named as proposed, on a branch of its own, told so by a line), its agent the user's (owing no one a report), its first message the prompt, as the user's",
+    made && { output: outputOf(message, "propose_session"), role: made.role, parent: made.parentId, owed: made.owed, branch: layout().branches[made.worktreePath], first: made.messages.slice(0, 2) },
   );
   const lines = () => page.locator(`.thread[data-chat="${O.id}"] .tool-call-title`).allInnerTexts();
   check((await lines()).includes(`Started “${proposed.title}”`), "its call's line says it started", await lines());
   // Its reply, the user's to read, over while the session's own tab is shown: its tab's dot blue, new to you, and its row's
   // under the session's in the sidebar; the session's own row not, each its own state (the user's call, Dec 22: "just give
   // each one its own state"); the tab shown, seen, both gone.
-  await until(async () => saved(P).messages.length >= 2 && !(await replying(P.id)), 20000);
+  await until(async () => saved(P).messages.length >= 3 && !(await replying(P.id)), 20000);
   const fresh = await until(async () => (await dots()).split(",").includes("Agent 1:new"), 5000);
   check(fresh && !!saved(P).finishedAt, "the new tab's reply over while another tab's shown: its dot blue, new to you", await dots());
   const subRow = (title) => page.locator(`.project-tasks .row.sub[data-title="${title}"]`);

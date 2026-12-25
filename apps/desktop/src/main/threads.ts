@@ -5,8 +5,9 @@ import { boardGroupOf, moveTo } from "../shared/kanban";
 import { chatTitle, givenOf, namesOf, userMessage } from "../shared/newChat";
 import { isAgent, lookup, sessionAt, sessionIdOf, subtreeOf } from "../shared/sessions";
 import { ownsSession, isAside, NO_PROJECT, type CreateThreadInput, type Message, type Recurring, type Thread, type Worktree } from "../shared/types";
-import { branchOf } from "./agent/agentTools";
+import { branchOf, forkLine } from "./agent/agentTools";
 import { incomingSaved } from "./agent/incoming";
+import { line } from "./agent/reports";
 import { aiSettings, replyTo } from "./ai";
 import { nameByModel, nameTab, NEW_TAB } from "./chatNames";
 import { track, trackStatusChange } from "./analytics";
@@ -16,9 +17,9 @@ import { setRanks } from "./cloud";
 import { noteTeamSend } from "./teamSync";
 import { store } from "./data";
 import { hasCommit, worktreesOf } from "./git";
-import type { Handlers } from "./ipc";
+import { emit, type Handlers } from "./ipc";
 import { oneAtATime, sharePending } from "./layout";
-import { messageInput } from "./messages";
+import { appMessage, messageInput } from "./messages";
 import { currentSender, origin } from "./origin";
 import { noProject } from "./projects";
 import * as recurring from "./recurring";
@@ -200,7 +201,8 @@ async function agentPlace(projectId: string | null, task: { worktreePath: string
  * A new agent saved, as `id`, under `under` (the + of the tab bar it's on: that bar's own chat's, a session's own or an agent
  * alike; a side chat's, its session's): a plain chat with the latest settings a task's chats start with, named `title` (New
  * session till its first message names it: nameTab), reporting to it (`parentId`), on a branch of its own named after it
- * (agentPlace); under one with no worktree yet (a backlog one's), in none till it has one (startThread).
+ * (agentPlace), told so by its first line (forkLine); under one with no worktree yet (a backlog one's), in none till it has
+ * one (startThread).
  */
 export function saveAgent(id: string, under: string, title = NEW_TAB): Promise<void> {
   return makingAgents(async () => {
@@ -212,8 +214,12 @@ export function saveAgent(id: string, under: string, title = NEW_TAB): Promise<v
     const { projectId, worktreePath, worktreeLabel } = over;
     const now = Date.now();
     const place = worktreePath === null ? { worktreePath, worktreeLabel } : await agentPlace(projectId, { worktreePath, worktreeLabel }, title);
-    const thread: Thread = { id, projectId, ...place, title, createdAt: now, updatedAt: now, ...newSettings(await aiSettings(), "main"), parentId: over.id, ...(await origin(over)), messages: [] };
+    const copied = place.worktreePath !== worktreePath;
+    const messages = copied ? [appMessage(forkLine(over), [], now)] : [];
+    const thread: Thread = { id, projectId, ...place, title, createdAt: now, updatedAt: now, ...newSettings(await aiSettings(), "main"), parentId: over.id, ...(await origin(over)), messages };
     await store.saveThread(thread);
+    // The page drew it as + was clicked, with nothing in it: its line shown, as a saved line of the app's is (reports.ts).
+    if (copied) emit("chat:saved", id);
   });
 }
 
@@ -268,6 +274,8 @@ async function start(threadId: string, to?: "in_progress") {
       // A branch that can't be made: the task's worktree, as Start's made, its agent no less there.
       const place: Place = worktree ? await agentPlace(thread.projectId, { worktreePath: worktree.path, worktreeLabel: worktree.label }, agent.title).catch(() => placeOf(worktree)) : placeOf(null);
       await store.update(agent.id, (t) => void Object.assign(t, place));
+      // Copied from the worktree Start made, its session's own chat's: told so, as a tab its + makes is (forkLine).
+      if (worktree && place.worktreePath !== worktree.path) await line(agent.id, `forked:${agent.id}`, Date.now(), forkLine(thread));
     }
   });
   // A backlog draft stays off the model until the user starts the task.

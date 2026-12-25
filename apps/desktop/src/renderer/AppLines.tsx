@@ -2,7 +2,7 @@ import { ArrowUpRight, ChevronRight, LoaderCircle, MessagesSquare, Sparkles, typ
 import { Collapsible } from "radix-ui";
 import { useContext, useId, useState, type ReactNode } from "react";
 import { linkedChat } from "../shared/chatLinks";
-import { CUT, ENDED, MOVED, reportBody, reportedAs, SAYS, THIS_CHAT } from "../shared/reports";
+import { CUT, ENDED, FORKED, MOVED, reportBody, reportedAs, SAYS, THIS_CHAT } from "../shared/reports";
 import { fieldsOf } from "../shared/messages";
 import { ChatButton, ChatOf, Markdown } from "./Markdown";
 import { MenuOn } from "./RightClickMenu";
@@ -117,9 +117,13 @@ function reportWords(line: string, name: string, ended: string): { title: string
 /** A chat that came under this one, or left it: its name, then that, a sentence ("Fix the login page joined"), never a result received. */
 const moved = (ended: string) => ended === MOVED.joined || ended === MOVED.left;
 
-/** What happened, first: a message received ("says"), or the result of an agent's turn; sent, as it went. */
+/**
+ * What happened, first: a message received ("says"), or the result of an agent's turn; sent, as it went. A new tab's first line,
+ * where its files came from (main/agent/agentTools.ts forkLine; the user's call, Dec 25: "Forked worktree from main agent").
+ */
 function delivery(part: Part | undefined, ended: string): { busy: boolean; failed: boolean; action: string; end?: string | undefined; whoFirst?: boolean } {
   if (!part && moved(ended)) return { busy: false, failed: false, action: ended, whoFirst: true };
+  if (!part && ended === FORKED) return { busy: false, failed: false, action: "Forked worktree from" };
   if (!part) return { busy: false, failed: false, action: ended === SAYS ? "Received a message from" : "Received the result from", end: ENDS[ended] };
   if (running(part)) return { busy: true, failed: false, action: "Messaging" };
   const failed = part.state !== "output-available";

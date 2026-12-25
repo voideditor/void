@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { chatLink } from "../../shared/chatLinks";
 import { inheritedSettings } from "../../shared/chatSettings";
+import { FORKED } from "../../shared/reports";
 import { isAgent } from "../../shared/sessions";
 import type { Message, Thread, ThreadHead, Worktree } from "../../shared/types";
 import { interrupt, isBusy, isGoing, replyTo } from "../ai";
@@ -52,17 +53,37 @@ function address(chat: ThreadHead, tab?: string) {
   return { id: chat.id, name: tab ?? chat.title, ...(chat.role === "background" && { background: true as const }) };
 }
 
-/** Keep the assignment with the message, not in the system prompt or a fork's inherited instructions. */
-export function firstMessages(parent: Thread, prompt: string, fork: boolean | undefined, who: { now: number; name: string; parent: string }): Message[] {
+/**
+ * Keep the assignment with the message, not in the system prompt or a fork's inherited instructions. `copied`: it works in a
+ * copy of its parent's worktree (start_agent's), told by a line before the assignment (forkLine).
+ */
+export function firstMessages(parent: Thread, prompt: string, fork: boolean | undefined, who: { now: number; name: string; parent: string; copied?: boolean }): Message[] {
   const history = fork ? forkMessages(parent.messages) : [];
   const message = appMessage(prompt, [], who.now);
   const assignment = `You are ${who.name}, started by ${who.parent}. Your final response goes to ${who.parent} automatically.`;
   message.fromAgent = { ...address(parent, who.parent), assignment };
-  return [...history, message];
+  return [...history, ...(who.copied ? [appMessage(forkLine(parent), [], who.now)] : []), message];
 }
 
 /** What the agents a chat starts call it: its title (an agent's, as its tab has it), or Main (its session's own, or a side chat's family's). */
-const starterName = (me: Thread) => (isAgent(me) ? me.title : "Main");
+const starterName = (me: ThreadHead) => (isAgent(me) ? me.title : "Main");
+
+/**
+ * A new tab's line of where its files came from (docs/design.md, Agents): the chat it was made under, whose worktree its own
+ * is a copy of (branchOf), named as its agents call it (Main) and linked as an agent's report is: on screen, “Forked worktree
+ * from” and that chat by its title, opening to what that means. It wakes nobody: the tab's agent reads it with its first message.
+ */
+export function forkLine(parent: ThreadHead): string {
+  const name = starterName(parent);
+  return [
+    `[agent report] ${name} ${FORKED}`,
+    "",
+    `- Chat: ${chatLink(parent.title, parent.id)}`,
+    "",
+    // Words for the user too, who sees that chat by its title over them, never as Main.
+    "This chat works in a copy of that chat's worktree, made with this chat: its files as they were then, uncommitted changes too, on a branch of its own. Those uncommitted changes were made there, not in this chat, and neither sees what the other changes after that.",
+  ].join("\n");
+}
 
 /** A child's title: its first line, cut short; refused if another of the parent's has it, so each can be named. */
 async function titleFor(store: Store, parent: Thread, title: string): Promise<string> {
@@ -123,7 +144,7 @@ export function leadTools(ctx: ToolContext, store: Store, lead: TaskLead) {
         const thread = await serialized(async () => {
           const now = Date.now();
           // Named as its tab is: its title (unique among its parent's: titleFor), never its place.
-          const messages = firstMessages(me, prompt, fork, { now, name, parent: starterName(me) });
+          const messages = firstMessages(me, prompt, fork, { now, name, parent: starterName(me), copied: true });
           // A tab under this chat, reporting to it, wherever it works (a session's own chat's, or an agent's: any depth).
           const made: Thread = { id: randomUUID(), projectId: lead.projectId, worktreePath: worktree.path, worktreeLabel: worktree.label, title: name, createdAt: now, updatedAt: now, ...inheritedSettings(me, on), parentId: me.id, owed: true, ...source, messages };
           await store.saveThread(made);

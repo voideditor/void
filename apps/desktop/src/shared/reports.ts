@@ -22,7 +22,9 @@ export const CUT = { user: "was stopped by the user", archived: "was archived", 
 export const MOVED = { joined: "joined", left: "left" } as const;
 /** How a line in the chat that moved itself starts (main/sessionMoves.ts), no agent's name before it: "[agent report] This chat joined “Fix totals”". */
 export const THIS_CHAT = "This chat ";
-const ENDINGS: readonly string[] = [...Object.values(ENDED), SAYS, ...Object.values(CUT), ...Object.values(MOVED)];
+/** A new tab's line, of the chat whose worktree its own was copied from (main/agent/agentTools.ts forkLine): "[agent report] Main forked this chat's worktree". */
+export const FORKED = "forked this chat's worktree";
+const ENDINGS: readonly string[] = [...Object.values(ENDED), SAYS, ...Object.values(CUT), ...Object.values(MOVED), FORKED];
 
 /** A report's first line (past its "[agent report]"): the agent's name, and how its turn ended (or that it says something). */
 export function reportedAs(line: string): { name: string; ended: string } {

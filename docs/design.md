@@ -2245,7 +2245,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   own once Start makes the session's worktree; a chat made from a board's box in a worktree a session works in, an agent of
   that session's own chat, as it's made (its tab and chat are there in the frame + is clicked, as they'll be saved, in that
   chat's worktree till its own is made, and what's typed in it waits till then), its tab shown, its chat ready to type in.
-  An agent any chat starts (start_agent) is a plain chat too, on a branch of its own. Messages to and from a tab's agent stay on their own lines (`AgentLine`), what happened first, then the agent, named
+  An agent any chat starts (start_agent) is a plain chat too, on a branch of its own. Either way, a chat on a branch copied
+  from another's worktree starts with a line saying so (`forkLine`; the user's call, Dec 25: "Forked worktree from main
+  agent"): “Forked worktree from Fix totals”, an `AgentLine` like those below, which opens to what that means: its files
+  as they were then, uncommitted changes too, those changes not its own work, neither seeing the other's after. It wakes nobody:
+  its agent reads it with its first message. One working where that chat works has none.
+  Messages to and from a tab's agent stay on their own lines (`AgentLine`), what happened first, then the agent, named
   as its tab is: “Messaged Fix totals”, “Received a message from Fix totals”. Its turn's end uses the same line (“Received
   the result from Fix totals”, how it ended other than by finishing after it: “stopped”).
   The name opens that chat or Background card when available; the rest of the line opens just the message, as Markdown.

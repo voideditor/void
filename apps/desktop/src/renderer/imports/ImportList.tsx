@@ -13,10 +13,9 @@ import "./Imports.css";
  * as the first run's plugins are (ConnectStep). Getting started's Your work and Settings › Import show them.
  */
 
-// Kept while the app's open (read again as Settings is reached, once it's a minute old): Settings opens with it, never a loader first.
-export const importScanQuery = queryOptions({ queryKey: ["import-scan"], queryFn: () => api.importScan(), staleTime: 60_000, gcTime: Infinity });
+export const importScanQuery = queryOptions({ queryKey: ["import-scan"], queryFn: () => api.importScan(), staleTime: 60_000 });
 
-/** Looked for again (after an import): what's left to bring over. */
+/** Looked for again, now (Settings › Import's dialog opened): what's left to bring over. */
 export const scanAgain = () => queryClient.fetchQuery({ ...importScanQuery, queryFn: () => api.importScan(true), staleTime: 0 });
 
 /** How the sessions coming over are doing, as the main process says (imports:progress). */

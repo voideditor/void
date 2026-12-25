@@ -7,7 +7,6 @@ import type { AppState, PluginIcons } from "../shared/types";
 import { light, takeDeleteLight } from "./ui/light";
 import { api } from "./api";
 import { Find } from "./find/FindBar";
-import { importScanQuery } from "./imports/ImportList";
 import { queryClient } from "./queries";
 import { AccountSettings } from "./settings/AccountSettings";
 import { archiveLists, type ArchiveActions } from "./settings/Archives";
@@ -57,8 +56,7 @@ export function readSettings() {
     PluginsPage.preload(),
     queryClient.fetchQuery({ queryKey: ["plugins"], queryFn: api.plugins }).then(readLogos),
     queryClient.prefetchQuery({ queryKey: ["plugins-importable"], queryFn: api.importableServers }),
-    // Your work in other apps, to bring over (Import), and your instructions for every project.
-    queryClient.prefetchQuery(importScanQuery),
+    // Your instructions for every project. (Import looks in other apps only as its dialog opens.)
     queryClient.prefetchQuery({ queryKey: ["instructions"], queryFn: () => api.getInstructions() }),
     queryClient
       .fetchInfiniteQuery({ queryKey: ["plugins-registry", ""], queryFn: ({ pageParam }: { pageParam: string | null }) => api.pluginRegistry("", pageParam), initialPageParam: null })
@@ -258,8 +256,8 @@ function sectionsOf(state: AppState, actions: SettingsActions, providers: ReactN
       </>
     ) },
     { id: "projects", label: "New projects", icon: FolderPlus, apart: true, content: <ProjectsSettings /> },
-    // Your work in other apps, to bring over (docs/design.md, Your work): its own cards, its Import at its title's right.
-    { id: "import", label: "Import", icon: Import, bare: true, content: <ImportSettings /> },
+    // Your work in other apps, to bring over (docs/design.md, Your work): a row, its Import… opening what's found.
+    { id: "import", label: "Import", icon: Import, content: <ImportSettings /> },
     { id: "providers", label: "Providers", icon: KeyRound, content: providers },
     { id: "instructions", label: "Instructions", icon: NotebookPen, content: <InstructionsSettings /> },
     { id: "configurations", label: "Toggles", icon: SlidersHorizontal, content: <><AppearanceSettings /><ChatSettings /><WorktreeModeSetting /><ReviewSettings /><CommitCreditSetting /><CaffeinateSettings /><BrowserSettings /><PrivacySettings /></> },

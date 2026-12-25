@@ -20,32 +20,22 @@
   white-space: nowrap;
 }
 
-/* Settings › Import: each a row of its card, 40 tall as every row is (Settings.css). */
-.settings-page .import-list > .import-row {
-  align-items: center;
-  height: 40px;
-  border-radius: 0;
-}
-
-.settings-page .import-list .checkbox {
-  margin-top: 0;
-}
-
-/* How the sessions coming over are doing, at the right of its title, as Archived's Delete all is. */
-.import-status {
-  color: var(--muted);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
-}
-
-.import-actions {
+/* Settings › Import's dialog: an alert over Settings, as wide as Invite people's, its parts scrolling within it, 24 apart. */
+.alert.import-dialog {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  width: min(560px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
 }
 
-.settings-page .import-list + .import-list {
-  margin-top: 12px;
+.import-dialog-body {
+  gap: 24px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.import-dialog-body .plugin-imports {
+  --import-height: var(--control-md);
 }
 
 /* Settings › Instructions: what it's for, then the words, in a row of its card. */

@@ -2699,11 +2699,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   access where Codex never asks or Claude Code bypasses its permissions. An imported session has no line counts or pull
   requests on its row or tab (its folder's aren't its work), isn't the session a worktree's new chats join, and goes on
   from its conversation in Claude Code (a copy of it, the original left as it was) or Codex where it ran in the folder it's
-  in here; else its agent's told what was said. Settings › Import (`Import`, after New projects) offers what's new since,
-  as looked for when Settings was reached (again once that's a minute old, never as it opens, which would hold up what's
-  clicked first): the same rows on their cards, 40 tall, Import at its title's right with how the sessions
-  coming over are doing beside it; nothing new, "Nothing new in your other apps". Brought over or left (Void's own chats, run
-  through Claude Code here), a chat's never offered again.
+  in here; else its agent's told what was said. Settings › Import (`Import`, after New projects) is one row, Your other
+  apps, what it does under its name (while sessions come over, "Bringing sessions over… 12 of 84"), and Import… at its
+  right: it looks only then (never as Settings opens, which would hold up what's clicked first) and shows what's new since in
+  an alert as wide as Invite people's, getting started's rows under Projects and Settings, Cancel and Import; nothing new,
+  "Nothing new in your other apps." and Done. Brought over or left (Void's own chats, run through Claude Code here), a chat's
+  never offered again.
 - **Instructions** (`InstructionsSettings`; `main/personalInstructions.ts`): Settings › Instructions, after Providers, what
   every agent's told in every project, before its worktree's AGENTS.md and CLAUDE.md: a line saying so (`.setting-about`),
   then the words in a field as a skill's are, saved as it's left. On this computer only.

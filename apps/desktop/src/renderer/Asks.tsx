@@ -172,7 +172,7 @@ function Questions({ ask, at, onShow, onDone }: QuestionsProps) {
   );
 }
 
-/** A tool call to allow: all of what it does (a plugin's, its input too); Deny, Always allow (a plugin's), and Allow. */
+/** A tool call to allow: all of what it does (a plugin's, its input too); Allow, Always allow (a plugin's), and Deny. */
 function ApprovalStep({ ask, onDone }: { ask: AskOf<"approval">; onDone: () => void }) {
   const answer = (value: RequestAnswer) => {
     ask.answer(value);
@@ -180,9 +180,9 @@ function ApprovalStep({ ask, onDone }: { ask: AskOf<"approval">; onDone: () => v
   };
   const buttons = (
     <>
-      <button type="button" className="button" onClick={() => answer(false)}>Deny</button>
-      {ask.always && <button type="button" className="button" onClick={() => answer("always")}>Always allow</button>}
       <button type="submit" className="button primary">Allow</button>
+      {ask.always && <button type="button" className="button" onClick={() => answer("always")}>Always allow</button>}
+      <button type="button" className="button" onClick={() => answer(false)}>Deny</button>
     </>
   );
   return (
@@ -231,8 +231,8 @@ function SecretStep({ ask, onDone }: { ask: AskOf<"secret">; onDone: () => void 
   const save = () => (value ? answer({ value, scope }) : field.current?.focus());
   const buttons = (
     <>
-      <button type="button" className="button" onClick={() => answer(null)}>Skip</button>
       {scope === "shared" ? <button type="button" className="button primary" onClick={save}>Share</button> : <button type="submit" className="button primary">Save</button>}
+      <button type="button" className="button" onClick={() => answer(null)}>Skip</button>
     </>
   );
   // Enter in the password field can save locally. Sharing requires activating Share.

@@ -539,9 +539,16 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const fresh = await until(async () => (await dots()).split(",").includes("Agent 1:new"), 5000);
   check(fresh && !!saved(P).finishedAt, "the new tab's reply over while another tab's shown: its dot blue, new to you", await dots());
   const subRow = (title) => page.locator(`.project-tasks .row.sub[data-title="${title}"]`);
-  const subNew = await until(async () => (await subRow(proposed.title).locator('.activity-dot[data-activity="new"]').count()) === 1, 3000);
+  const subNew = await until(async () => (await subRow(proposed.title).locator('.row-end > .row-mark .activity-dot[data-activity="new"]').count()) === 1, 3000);
   const ownNew = await page.locator('.project-tasks .row:not(.sub)[data-title="Other work"] .activity-dot[data-activity="new"]').count();
   check(subNew && ownNew === 0, "and its row under the session's in the sidebar blue too, a level in; the session's own row not: each its own state", { subNew, ownNew });
+  // At its right end, as its session's is, never before a name (the user's call, Dec 25: "the status needs to always appear on
+  // the right (even for subsesions ...)").
+  const statusAt = await page.locator(".project-tasks .row[data-title]").evaluateAll((rows) => rows.map((r) => {
+    const [row, slot] = [r, r.querySelector(".row-end > .row-mark")].map((el) => el?.getBoundingClientRect());
+    return { sub: r.classList.contains("sub"), fromEnd: slot ? Math.round(row.right - (slot.left + slot.right) / 2) : null, before: r.querySelectorAll(".row-main .row-mark > *").length };
+  }));
+  check(statusAt.some((s) => s.sub) && statusAt.every((s) => s.fromEnd === 16 && s.before === 0), "every row's status at its right end, a subsession's where its session's is, none before a name", statusAt);
   await page.locator(`.main-header .main-tab-item[data-place="Agent 1"] .main-tab`).click();
   const seen = await until(async () => (await dots()).split(",").includes("Agent 1:") && (saved(P).seenAt ?? 0) >= saved(P).finishedAt, 5000);
   check(seen, "the tab shown: seen, its dot gone", { tabs: await dots(), seenAt: saved(P).seenAt, finishedAt: saved(P).finishedAt });

@@ -168,9 +168,9 @@ const reviewers = () => {
   // ---- saved unassigned tasks appear alongside started tasks in Sessions
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban").waitFor({ timeout: 15000 });
-  // Its group, and RowState's dot and icons.
+  // Its group, and RowState's dot (`idle`, its faint one) and icons.
   const statusOf = (title) =>
-    row(title).evaluate((r) => ({ group: r.closest(".kanban-group").dataset.group, dot: r.querySelector(".task-state .activity-dot")?.dataset.activity ?? null, icons: r.querySelectorAll(".task-title .state-icon, .task-state > .state-icon").length }));
+    row(title).evaluate((r) => ({ group: r.closest(".kanban-group").dataset.group, dot: r.querySelector(".task-state .activity-dot")?.dataset.activity ?? null, idle: !!r.querySelector(".task-state > .status-none"), icons: r.querySelectorAll(".task-title .state-icon, .task-state > .state-icon").length }));
   // Its history's button: its name (no words: its icon alone) and its icon.
   const prsOf = (title) =>
     row(title).evaluate((r) => ({ label: r.querySelector(".row-pr")?.getAttribute("aria-label") ?? null, words: r.querySelector(".row-pr")?.textContent ?? null, icon: r.querySelector(".row-pr svg")?.getAttribute("class") ?? null }));
@@ -212,8 +212,8 @@ const reviewers = () => {
     };
   });
   check(
-    states.receipt.dot === "new" && states.totals.dot === null && states.receipt.icons === 0 && states.totals.icons === 0 && same(under, { centered: true, end: 12, alone: true, size: 8, titleIn: 0, blue: true }),
-    "an unseen task has a flat blue dot 8 across at its row's right end (in its status's middle, 12 from the end), its title under the heading's name. A seen task has no activity dot. Neither has a state icon by its title",
+    states.receipt.dot === "new" && !states.receipt.idle && states.totals.dot === null && states.totals.idle && states.receipt.icons === 0 && states.totals.icons === 0 && same(under, { centered: true, end: 12, alone: true, size: 8, titleIn: 0, blue: true }),
+    "an unseen task has a flat blue dot 8 across at its row's right end (in its status's middle, 12 from the end), its title under the heading's name. A seen task has the faint idle dot there. Neither has a state icon by its title",
     { states, under },
   );
 
@@ -437,6 +437,19 @@ const reviewers = () => {
     "each tab shows its lines since it was made at 11px, its state after them; pointed at, its × over its state, without changing width",
     { tabLines, sideBySide, hovered, restWidth, hoverWidth },
   );
+  // Idle, each has its dot still, faint, after its words: on its tab and its row in the sidebar alike, an agent's as its
+  // session's (Andrew's calls, Dec 22: "on tabs, left sidebar, and board - no blank status"; Dec 25: "keep my idle/finished dot").
+  const idle = await page.evaluate(() => {
+    const seen = (el, words) => {
+      const dot = el.querySelector(".status-none");
+      if (!dot) return "none";
+      const [at, before] = [dot, el.querySelector(words)].map((part) => part.getBoundingClientRect());
+      return `${at.left > before.right ? "right" : "left"} ${Math.round(at.width)} ${getComputedStyle(dot).backgroundColor === "rgba(0, 0, 0, 0)" ? "unseen" : "seen"}`;
+    };
+    const all = (selector, words) => [...document.querySelectorAll(selector)].map((el) => seen(el, words));
+    return { tabs: all(".main-tab-item", ".label"), rows: all('.project-tasks .row:is([data-title="Fix the totals"], [data-title="Agent 1"])', ".row-main > .label") };
+  });
+  check(same(idle, { tabs: ["right 8 seen", "right 8 seen"], rows: ["right 8 seen", "right 8 seen"] }), "idle, a session and its agent alike have a faint dot at the right end, on their tabs and their rows", idle);
   // Its counts pick the tab, as its words do.
   await agentTab.locator(".main-tab").click();
   await until(async () => (await page.locator(`.main-tab-item.selected`).getAttribute("data-place")) === "Agent 1", 3000);

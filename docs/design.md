@@ -757,14 +757,18 @@ group's heading, every row's columns the same, 8 apart, each cell in its own col
 status symbol (Group tag, below), where its heading's arrow is, then its title, where its heading's name starts (its rows not a
 level in); at its right end, 12
 in from it, its dot (the user's call, Dec 23: the tag "on the left of its title", the
-dot "at the row's rightmost side"), only while there's something
-to see (`ActivityDot`, `--dot`, 8 across, Claude's): its agents at work, a calm gray (`--running`), breathing from full to
+dot "at the row's rightmost side"; `ActivityDot`, `--dot`, 8 across,
+Claude's): its agents at work, a calm gray (`--running`), breathing from full to
 half and back every 2s, so it's plain it's alive and never near gone (the user's call, Dec 23: "the pulsihng dot is too slow
 and it becomes too invisible"; from Dec 22, to a quarter every 3s: "the pulse animation thing color looks too prominent should
 be less prominent color, and pulse should be slow ... and more visible"; till then silver flowing through a hue shift, a faint
 glow breathing). Every dot at work breathes in step across boards and the sidebar, a dot's first
 frame too. For reduced motion it stays still and full. Asking you, `--dot-asking` (it wins over at work); done since you
-last looked, `--dot-new`; none once you've seen it. One changing changes at once, nothing fading (State icon). A
+last looked, `--dot-new`; idle, none of those, the at-work dot's quiet twin (`.status-none`): its gray, still, at 15%, fainter
+than that one at its faintest, so the two never look alike, even in a still picture. Never a blank, on a tab, a sidebar row and
+a board row alike (Andrew's calls, Dec 22: "on tabs, left sidebar, and board - no blank status", then "a dimmer version"; Dec
+25: "keep my idle/finished dot"; blank for a day between, Mathew's call: "never replace what should be "blank" with "darkish
+dot""). One changing changes at once, nothing fading (State icon). A
 session's dot is its own chat's alone, never merged with its tabs' (the user's call, Dec 22: "just give each one its own
 state. Because the user is able to see each state in the sidebar individually"): each tab has its own state (`chatState`, A
 task), on its tab and on its row under the session's in the sidebar (The sidebar), so one tab at work lights its own tab and
@@ -946,8 +950,9 @@ right end (Task row; its group's status symbol, if it has one, is its group's lo
 Repeats' uses `RepeatsIcon` (a media player's repeat: two arrows round a rounded rectangle, solid heads, the gallery's 22:
 the user's pick, Dec 20; `RotateCw` till then), its arrows alone, no dot in them (the user's call, Dec 20: "the repeats
 shouldnt have a dot in it"), in `--muted`, there too. A question, approval or plan that needs a response shows `--busy`. A
-completed task the user has yet to see shows `--unread`. The slot stays empty once the user has seen it. Teammates' sessions
-show only working and waiting states. Bots use their robot icon, where a session's group's tag is.
+completed task the user has yet to see shows `--unread`; once they've seen it, the idle dot (`.status-none`, Task row): the slot
+is never empty. Teammates' sessions show only working and waiting states, else idle. Bots use their robot icon, where a
+session's group's tag is.
 
 A state's icon changes at once where it's seen, nothing fading (the user's call, Dec 23: "the fadein and out effect of the
 status dot things is stupid it should immediately appear eg if i click mark as read, blue dot should immeidately appear"; a
@@ -1898,7 +1903,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   sessions appear in the left side bar under the thing that controls them. And can be collapsed"; Dec 24: "should allow
   nesting infinitely deep, not just shallow"), in their bar's order, each a session's row in all (Dec 24: agents "should
   basiclly be treated as swarm manager"): its group's tag right before its title (Dec 24: "all agent should get a tag to
-  their immediate left of the text just like at root level"), its own state's dot at its end (each its own, never merged:
+  their immediate left of the text just like at root level"), its own state's dot at its right end as every row's (the user's
+  call, Dec 25: "the status needs to always appear on the right (even for subsesions ...)"; each its own, never merged:
   Task row), its own line counts, its history over it and the agents under it, the same ⋯ menu (Dec 24: "same ... menu for
   agents"); clicked, its page (its own while agents report to it, else its manager's on its tab: Tabs); picked out while
   it's shown; dragged, it moves (Moving sessions). A chat with agents under it has an arrow right after its name, as a
@@ -1951,8 +1957,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   naturally align from dropdown container to subitems"; a level in from Dec 17), their icons 8 before the title (the
   user's call, Dec 22: "too much space between leftmost icon and name of session can u reduce?"; from Dec 19, 13): a
   session's group's tag or status symbol (Group tag); a bot, its robot. At a row's right end, a session shows its dot (what
-  its agents are doing: at work, asking you, done since you last looked; seen, nothing, its place blank: the user's call, Dec
-  17, after a day with a faint dot there); one in Repeats, its icon. Their titles where its name starts. First its Bots, then Repeats, then Sessions (the user's call, Dec 19:
+  its agents are doing: at work, asking you, done since you last looked; else idle, faint, never a blank: Task row); one in
+  Repeats, its icon. Their titles where its name starts. First its Bots, then Repeats, then Sessions (the user's call, Dec 19:
   "bots and repeats should appear above all the session dropdowns"), what says there are no sessions under those.
   Sessions has every session not in Repeats, whatever it's doing (the user's call, Dec 21: "All sessions should just go in
   'Sessions', not in in progress | backlog | etc"), newest written to first (Task row), none dragged: no statuses to move
@@ -2213,10 +2219,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   its row in the sidebar has it, on every tab, however many (the user's call, Dec 22: "I'm just asking you to add the status
   indicator into the tab"): asking you, the orange dot (`ActivityDot`); cut off by a quit, Interrupted; at work (a reply,
   its background agents, commands or subagents, its bots reviewing), the breathing dot; new to you (a reply for you ended
-  since the tab was last shown; never the tab shown), `--dot-new`; else nothing, blank, as a row's place is (the user's calls,
-  Dec 17: "no longer put a dot if it should be blank"; Dec 24: "never replace what should be "blank" with "darkish dot"", over
-  the faint dot Andrew's call of Dec 22 put there). Its slot is the ×'s (18 across, the dot in its middle as the × is in its
-  own, 2 after its words and lines, 4 from the tab's end), kept with or without a state (the user's call, Dec 24: "tab dot/x
+  since the tab was last shown; never the tab shown), `--dot-new`; else idle, its quiet twin, never a blank, as its row has (Task
+  row). Its slot is the ×'s (18 across, the dot in its middle as the × is in its own, 2 after its words and lines, 4 from
+  the tab's end; the user's call, Dec 24: "tab dot/x
   button should be same size, so we have placeholder for status dot/xbutton"), so no tab changes width as a reply begins
   and ends, and its words are never under its ×; there at once as it changes (State icon). A turn an agent owed the agent that asked it
   (start_agent's, or one a message_agent began) is that agent's to read, its report going to it, so it's never new to you

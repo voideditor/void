@@ -35,6 +35,11 @@ interface AcpSpec {
   login?: string;
   /** Variables that'd sign it in some other way than its own login. */
   drop?: string[];
+  /**
+   * What has it start in a folder it hasn't been told to trust, where it otherwise won't (Cursor, since Dec 2026). Given only in the
+   * empty folder it's looked for in: whether to trust a project's is the user's to say, in the agent.
+   */
+  trust?: string[];
 }
 
 /** Other agents' variables: never passed on. */
@@ -144,9 +149,12 @@ function sessionSettings(turn: AgentTurn, capabilities: Capabilities): { setting
   return { inSystemPrompt, settings: { cwd: turn.cwd, mcpServers, _meta: inSystemPrompt ? { antigravity: { systemPrompt: { append: turn.system } } } : null } };
 }
 
+/** How an agent says it's signed out, whatever its words. */
+const SIGNED_OUT = /authenticat|not logged in|sign in|log in/i;
+
 function userError(spec: AcpSpec, cause: unknown): Error {
   const message = messageOf(cause);
-  if (/authenticat|not logged in|sign in|log in/i.test(message)) return new Error(`${signInAgain(spec.name)} (${message})`);
+  if (SIGNED_OUT.test(message)) return new Error(`${signInAgain(spec.name)} (${message})`);
   if (/quota|resource.?exhausted|rate.?limit|usage limit/i.test(message)) return new Error(`You've hit your plan's ${spec.name} limit: ${message}`);
   return new Error(saidBy(spec.name, message));
 }
@@ -295,6 +303,14 @@ class AcpTurn {
 
 /** What a new session offers the account: its models, its default first. Throws when the program isn't this agent's ACP server, or isn't signed in. */
 async function probe(spec: AcpSpec, found: Found, env: Record<string, string>): Promise<AgentModel[]> {
+  const { trust, ...rest } = spec;
+  return probeOnce(spec, found, env).catch((cause: unknown) => {
+    if (!trust || !/workspace trust/i.test(messageOf(cause))) throw cause;
+    return probeOnce({ ...rest, args: [...spec.args, ...trust] }, found, env);
+  });
+}
+
+async function probeOnce(spec: AcpSpec, found: Found, env: Record<string, string>): Promise<AgentModel[]> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `void-${spec.id}-`));
   const acp = server(spec, { found, cwd: dir, env });
   try {
@@ -393,28 +409,24 @@ async function signInTo(spec: AcpSpec, { env, signal, going, terminal }: SignIn)
 
 /** An ACP agent: found where its program is installed and a session can be started with the user's login. */
 function acpAgent(spec: AcpSpec): Agent {
-  const probed = new Map<string, Promise<AgentModel[]>>();
   return {
     id: spec.id,
     name: spec.name,
     signIn: (signIn) => signInTo(spec, signIn),
-    async find(env) {
-      for (const file of [...new Set(candidates(spec, env))].filter(isProgram)) {
+    async look(env) {
+      const files = [...new Set(candidates(spec, env))].filter(isProgram);
+      if (files.length === 0) return "missing";
+      const failures: unknown[] = [];
+      for (const file of files) {
         const found: Found = { path: file, how: spec.how };
-        const models = probe(spec, found, env);
-        // A program of the same name that isn't the agent, or one signed out: the next place, else not here.
-        if (await models.then(() => true, () => false)) {
-          probed.set(file, models);
-          return found;
-        }
+        // A program of the same name that isn't the agent, or one signed out: the next place.
+        const models = await probe(spec, found, env).catch((cause: unknown) => void failures.push(cause));
+        if (models) return { found, models };
       }
-      return null;
+      if (failures.some((cause) => SIGNED_OUT.test(messageOf(cause)))) return "signed-out";
+      throw new Error(messageOf(failures.at(-1)));
     },
-    async models(found, env) {
-      const kept = probed.get(found.path);
-      probed.delete(found.path);
-      return (kept ?? probe(spec, found, env)).catch(() => [{ id: "", label: "Default" }]);
-    },
+    fallback: [{ id: "", label: "Default" }],
     async run(found, turn) {
       turn.signal.throwIfAborted();
       await new AcpTurn(spec, found, turn).run();
@@ -437,7 +449,7 @@ const SPECS: AcpSpec[] = [
   },
   { id: "gemini-cli", name: "Gemini CLI", programs: ["gemini"], args: ["--acp"], how: "Gemini CLI's sign-in", login: "gemini" },
   { id: "copilot-cli", name: "GitHub Copilot", programs: ["copilot"], args: ["--acp"], how: "GitHub Copilot plan", login: "copilot" },
-  { id: "cursor-agent", name: "Cursor", programs: ["cursor-agent"], args: ["acp"], how: "Cursor plan", login: "cursor-agent login" },
+  { id: "cursor-agent", name: "Cursor", programs: ["cursor-agent"], args: ["acp"], how: "Cursor plan", login: "cursor-agent login", trust: ["--trust"] },
   { id: "opencode-cli", name: "OpenCode", programs: ["opencode"], args: ["acp"], places: () => conductorCopies("opencode", "opencode"), how: "OpenCode's providers", login: "opencode auth login" },
   { id: "muse-code", name: "Muse Code", programs: ["muse"], args: ["acp"], places: () => conductorCopies("muse", "muse"), how: "Meta account", login: "muse" },
   { id: "droid", name: "Factory Droid", programs: ["droid"], args: ["exec", "--output-format", "acp-daemon"], how: "Factory account", login: "droid" },

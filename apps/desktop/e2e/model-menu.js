@@ -634,6 +634,8 @@ const threads = () => savedChats(DATA);
       return settled && now;
     }, 3000);
   };
+  // As if the others had never been there: lost, they'd stay, disabled (e2e/providers.js).
+  fs.rmSync(path.join(DATA, "known-providers.json"));
   const one = await launch({ ANTHROPIC_API_KEY: KEYS.ANTHROPIC_API_KEY });
   await one.page.locator('.composer button[aria-label="Model"]').click();
   const alone = await still(one.page.locator(".model-menu"));

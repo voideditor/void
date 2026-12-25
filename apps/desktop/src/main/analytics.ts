@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { PostHog } from "posthog-node";
 import { BOARD_GROUPS, type BoardGroup, type WorkState } from "../shared/kanban";
+import { baseProvider, onFirstAccount } from "../shared/providers";
 import type { ConnectMethod, ModelOption, Pane } from "../shared/types";
 import type { Tokens } from "./agent/loop";
 import type { Handlers } from "./ipc";
@@ -66,10 +67,10 @@ let person: Person | null = null;
 let identified = "";
 const privacyListeners: ((on: boolean) => void)[] = [];
 
-/** The model too, if the app lists it: a custom provider's are the user's own. */
+/** The model too, if the app lists it: a custom provider's are the user's own. Whichever account it's on, never which. */
 export function modelOf(option: Pick<ModelOption, "id" | "provider">): { provider: string; model?: string } {
-  if (option.provider.startsWith("custom-")) return { provider: "custom" };
-  return LOCAL.has(option.provider) ? { provider: option.provider } : { provider: option.provider, model: option.id };
+  const provider = providerOf(option.provider);
+  return provider === "custom" || LOCAL.has(provider) ? { provider } : { provider, model: onFirstAccount(option.id) };
 }
 
 /** A reply's reply_finished: its model, how it ended, its steps and seconds, and (a provider's model's) its input tokens, of those read from its cache and written to it. */
@@ -80,7 +81,7 @@ export function trackReply(option: ModelOption, { outcome: how, steps, began, us
   track("reply_finished", { ...modelOf(option), outcome, steps, seconds: Math.round((Date.now() - began) / 1000), ...cache });
 }
 
-export const providerOf = (id: string): string => (id === "custom" || id.startsWith("custom-") ? "custom" : id);
+export const providerOf = (id: string): string => (id === "custom" || id.startsWith("custom-") ? "custom" : baseProvider(id));
 export const newInstall = (): boolean => made;
 export const installId = (): string => saved.id;
 export const privacyMode = (): boolean => saved.privacy;

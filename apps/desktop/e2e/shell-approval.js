@@ -63,9 +63,8 @@ async function start(t) {
   const card = page.locator(".messages:not([hidden]) .messages-inner > .asks");
   const approval = async (command) => {
     await card.getByText("Run " + command, { exact: true }).waitFor();
-    // What answers it at the box's right, its main one last (the user's call, Dec 22: "skip/select on right in that row"); one
-    // thing waiting, no ‹ 1 of N ›.
-    assert.deepEqual(await card.getByRole("button").allTextContents(), ["Deny", "Allow"]);
+    // What answers it, its main one first (Andrew's call, Dec 25: "go with B"); one thing waiting, no ‹ 1 of N ›.
+    assert.deepEqual(await card.getByRole("button").allTextContents(), ["Allow", "Deny"]);
     const { requests } = await page.evaluate(() => window.api.getState());
     assert.equal(requests.length, 1);
     const [request] = requests;

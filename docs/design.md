@@ -118,8 +118,9 @@ Groups' colors (`--label-red`, `--label-orange`, `--label-yellow`, `--label-gree
 (called a group on screen, never a label; Group tag), the same in light and dark; the status symbols are in `--muted`, but
 Done's in `--label-green` and Canceled's in `--label-red`. Flat, every one,
 never a gradient (the user's call, Dec 23: "colors shouldnt be gradient just simple color"; a hue shift till then), and so are
-a row's asking and new-to-you dots (`--dot-asking`, orange; `--dot-new`, blue): a group's tag is told from them by its shape and
-its place, before its row's title, not by its color. A group's name is only in menus and tooltips, never on a row.
+a row's asking and new-to-you dots (`--dot-asking`, orange; `--dot-new`, blue; Andrew's call, Dec 25: "its fine as solid"): a
+group's tag is told from them by its shape and its place, toward its row's right end, not by its color, so groups have orange and
+blue too (Andrew's call, Dec 25: "dont take orange and blue out"). A group's name is only in menus and tooltips, never on a row.
 
 ### Type
 
@@ -1162,10 +1163,10 @@ report.
 
 With **My AI can message teammates** on Ask, Void shows a single expanded message row before sending, even with
 Full access. “Send a message to” names the owner and destination above the literal text. An orange dot and
-“Message permission” come first, then Approve and Reject on the line under them, at the row's left as every ask's buttons
-are, the main one first (the user's calls, Dec 20: "put the buttons as Approve or Reject and put them on left side not right,
-like everything else", then "put Approve and reject below message permission"). Only Approve sends. Folding the text leaves
-both buttons visible.
+“Message permission” come first, over its box, then, under the message, Approve and Reject at the left of the box's last row,
+as every ask's buttons are, the main one first (Andrew's calls, Dec 20: "put the buttons as Approve or Reject and put them on
+left side not right, like everything else", then "put Approve and reject below message permission"; Dec 25: Asks). Only
+Approve sends. Folding the text leaves both buttons visible.
 Both agent permission cards omit Copy and its extra line below the message.
 Allow skips this step. The recipient’s **Teammates can message my AI** choice still applies. The user’s own chats
 need no approval, including on another computer. Only a source shared with the same team can supply a link.
@@ -1710,19 +1711,22 @@ it; Enter gives what's picked (Select), never a Skip or a call to allow. A secre
 (below). A free reply uses `ReplyField`, with Enter to send: a field on `--bg`, its edge a hairline. The context and prompt are
 selectable so the user can copy instructions, URLs or commands. A plugin tool shows its input as given (Code). A message to send
 shows its line (Messages between sessions) and its words opened under it. Its last row, on the box's own background, 14 in:
-with more than one thing waiting, "‹ 1 of 3 ›" at its left (`ChevronLeft` and `ChevronRight`, 14, small icon buttons, the first
-one's mark where the box's words and numbers start), going to the one before or after it, past the last the first; what answers
-the one shown at its right, the main one last, filled; the rest words alone in `--muted`, every one alike, no outline, filled
-only pointed at (the user's calls, Dec 22: "the <n of N> should go in last row, skip/select on right in that row", "forget your
-square gray bulky" buttons; Dec 23: "this skip button should be less prominent bro consisntent"). A row's all it is (a question
-answered in words alone, nothing else asked with it: no "‹ 1 of 3 ›"), its button's at that row's right, at its last line, and
-the box has no last row (Dec 23: "if its a 1 row thing skip/submit button should go at the riht of the row in that case, not a
-new row"). No control in it is ever off or dimmed: one with nothing to do yet does nothing (Save with no key takes you to its
-field). A question's one button says Skip till something's picked, then Select (never Done or Next): Select shows the next
-question neither answered nor skipped, going round to the first, and with none left sends all that's answered, naming those
-skipped; Skip passes over the one shown. A secret offers Skip and Save (or Share). Tool permissions offer Deny, Always allow
-(when available for a plugin) and Allow; a plugin, Skip and Connect (or Add); a session an agent proposes, Skip and Start, or
-Skip and Move; a message to send, Reject and Approve.
+what answers the one shown at its left, the main one first, its fill where the box's words and numbers start (Andrew's calls,
+Dec 20: "put them on left side not right, like everything else"; Dec 25, shown it at the left and at the right: "go with B", the
+left; at its right, the main one last, from Dec 22 till then), so it's in the one place however wide its box is; the rest words
+alone in `--muted`, every one alike, no outline, filled only pointed at (the user's calls, Dec 22: "forget your square gray
+bulky" buttons; Dec 23: "this skip button should be less prominent bro consisntent"). A question's Skip, alone there with no
+fill, is 10 out, as its options' rows are: its fill, pointed at, starts where theirs do. With more than one thing waiting, "‹ 1
+of 3 ›" at the row's right (`ChevronLeft` and `ChevronRight`, 14, small icon buttons, the last one's mark as far in as the
+words), going to the one before or after it, past the last the first (Dec 22: "the <n of N> should go in last row"). A row's all
+it is (a question answered in words alone, nothing else asked with it: no "‹ 1 of 3 ›"), its button's at that row's right, at its
+last line, and the box has no last row (Dec 23: "if its a 1 row thing skip/submit button should go at the riht of the row in
+that case, not a new row"). No control in it is ever off or dimmed: one with nothing to do yet does nothing (Save with no key
+takes you to its field). A question's one button says Skip till something's picked, then Select (never Done or Next): Select
+shows the next question neither answered nor skipped, going round to the first, and with none left sends all that's answered,
+naming those skipped; Skip passes over the one shown. A secret offers Save (or Share) and Skip. Tool permissions offer Allow,
+Always allow (when available for a plugin) and Deny; a plugin, Connect (or Add) and Skip; a session an agent proposes, Start and
+Skip, or Move and Skip; a message to send, Approve and Reject.
 An agent's tool never just refuses what the user could allow: it asks, and fails only if they say no or it can't be done (the
 user's call, Dec 22). A file outside the chat's worktree (read, written, edited, searched, shown, or opened
 in a browser tab), or a folder listed there (glob: its pattern's start, `../notes` of `../notes/*.md`, which is all it lists; it
@@ -3068,7 +3072,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
     everything") into the reply going, taken in at its next step as another's message is (its loop's next step, a tool's
     result, or at once: whenever its agent takes input as it goes, AppState.steering); nothing's stopped for it (the user's
     call, Dec 23: "it should operate like a stanard cjhat and not need some weird response shit": a reply stopped for it left
-    the agent's own record a reply it never wrote, "No response requested.", which it then apologized for). Its turn ending
+    the agent's own record a reply it never wrote, "No response requested.", which it then apologized for; Andrew's too, Dec 25:
+    "i dont want interrupt mode only now", over his "lets just do interrupt mode only for now" of Dec 22). Its turn ending
     before it's taken in, it goes as the next. An agent with no way in as it goes is stopped for it: it stops at once, as
     Stop stops it, its running calls ending Stopped, and the queue's messages go as the next turn. Its wait is never shown ("the 5 second counter tthing shouldnt be visible to
     user"); pointed at for the first time while it waits, the queue's wait begins again ("send now queue should reset timer

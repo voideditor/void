@@ -496,7 +496,7 @@ projects, All projects is the first button, followed by the project's own. Neith
 of its own, at the sidebar's top (Back and forward; it shared the first button till Dec 24). A board's name starts where a
 session page's project does, so it never moves between them: 12 in, as the first tab's dot or words are under it. Each
 breadcrumb has a 40px hit area with a 32px hover fill inset 4px from the bar’s edges. Use `CrumbSeparator` in every
-breadcrumb, including pane headers, preview links and closed chat locations. If either item has its own hover background, leave 14px on both sides
+breadcrumb, including pane headers, preview links, an empty browser tab's previews and closed chat locations. If either item has its own hover background, leave 14px on both sides
 of the visible chevron. Measure from the edge of the hover fill even at rest, and from the text or icon on
 a plain side. That keeps Project › title balanced. When neither item has its own background, leave 8px on
 both sides, as in a closed chat’s project › worktree or a single preview link. The preview’s 12px chevron
@@ -2487,8 +2487,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   tells the user of it (a branch with nothing to see, its chat); a branch's agent ends with its preview's link, as its last reply is its report.
   An empty browser tab offers the previews its chat's replies link (`LinkedPreviews`; the user's call, Dec 24), the last linked
   first, in its middle as a new tab has its choices: each a large list item, `AppWindow` 16, its own title (never the link's
-  words, which are a sentence's: "view it in both themes"), then, for one another chat made, that chat's name as its detail; all
-  as wide as the longest needs, 240 to 360. They're there from the tab's first frame, and never in one opened for a page. One
+  words, which are a sentence's: "view it in both themes"); one another chat made, that chat's name, in `--muted`, › its title,
+  as its link says it ("Checkout flow › Checkout prototype"; the user's call, Dec 24), the chat's name cut short first; all as
+  wide as the longest needs, 240 to 480. They're there from the tab's first frame, and never in one opened for a page. One
   that wouldn't open (its file, or its server's worktree, gone) isn't offered. One picked opens in that tab, even if it's open
   in another; if it can't, why (Error popup), and the list again. With none, "No page open" (Empty).
 - **A browser tab's files** (`main/browserFiles.ts`): a page at a `file:` address reads any file it asks for, its workers too

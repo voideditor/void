@@ -5,7 +5,7 @@
 // its turn: none for one the user began in the agent's tab. A commit on the agent's branch adds no action to the task's menu
 // or either chat.
 // The column beside a task with changes starts on them alone. Closing its last tab hides the column. A chat proposes sessions
-// on a card: a new one (propose_session, any chat's), skipped or started; another moved under it (propose_session_move), its
+// on a card: a new one (propose_session, Main's alone), skipped or started; another moved under it (propose_session_move), its
 // own chat a tab there, the one made in its worktree still under it, its row gone, its work lighting the task's row and its
 // tab. Sessions are their chats' links, never their folders: a move changes one link, one in the repository's own checkout
 // moves too.
@@ -560,10 +560,11 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   await page.locator(`.main-header .main-tab-item[data-place="Agent 1"] .main-tab`).click();
   const seen = await until(async () => (await dots()).split(",").includes("Agent 1:") && (saved(P).seenAt ?? 0) >= saved(P).finishedAt, 5000);
   check(seen, "the tab shown: seen, its dot gone", { tabs: await dots(), seenAt: saved(P).seenAt, finishedAt: saved(P).finishedAt });
-  // An agent has a session's tools (the user's call, Dec 24: "nothing special about swarm manager except for the fact that it
-  // owns agents"): it proposes sessions and moves, and starts agents of its own, under it.
+  // An agent starts agents of its own, under it, and proposes moves (the user's call, Dec 24: "nothing special about swarm
+  // manager except for the fact that it owns agents"); a new session to propose is Main's alone (Andrew's call, Dec 23: "propose
+  // session should be runnable only by main"), and so are the review bots, which review the whole session's work.
   const offered = (await ask(P, "/tools")).text.split(" ");
-  check(["propose_session", "propose_session_move", "start_agent"].every((name) => offered.includes(name)), "the tab itself is offered propose_session, propose_session_move and start_agent, as its session's own chat is", offered);
+  check(["propose_session_move", "start_agent"].every((name) => offered.includes(name)) && !["propose_session", "run_reviewers"].some((name) => offered.includes(name)), "the tab itself is offered propose_session_move and start_agent, never propose_session nor run_reviewers, its session's own chat's alone", offered);
   await page.locator(`.main-header .main-tab-item[data-place="Main agent"] .main-tab`).click();
   await until(async () => (await shownTab()) === "Main agent");
 
@@ -580,6 +581,12 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   // under it (on its own bar), its row gone from the board, each still working where it did
   message = await ask(O, tool("propose_session_move", { session: O.id, reason: "Same work." }));
   check(/That's this session/.test(message.parts?.find((p) => p.type === "tool-propose_session_move")?.errorText ?? ""), "propose_session_move with its own session: refused, nothing asked");
+  // Nor one that can't be moved: it says why at once, no card for the user to press Move on.
+  const put = await page.evaluate((worktreePath) => window.api.createThread({ projectId: "p-demo", worktreePath, text: "An old idea", title: "An old idea" }), REPO);
+  await page.evaluate((id) => window.api.archiveThread(id, true), put.threadId);
+  await until(() => !!saved({ id: put.threadId }).archivedAt);
+  message = await ask(O, tool("propose_session_move", { session: put.threadId, reason: "Same work." }));
+  check(/“An old idea” is archived/.test(message.parts?.find((p) => p.type === "tool-propose_session_move")?.errorText ?? ""), "propose_session_move with an archived one: refused, saying why, nothing asked", message.parts);
   const mergedFrom = saved(M).worktreePath;
   message = await decide(O, tool("propose_session_move", { session: M.id, reason: "The flaky test is in this work's code." }), "Move");
   check(
@@ -595,6 +602,13 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
     { output: outputOf(message, "propose_session_move"), roles: [joined.role, alongside.role], parents: [joined.parentId, alongside.parentId], places: [joined.worktreePath, alongside.worktreePath] },
   );
   check(JSON.stringify(outputOf(message, "propose_session_move")?.tabs?.map((t) => t.title)) === JSON.stringify(["Fix the login page", "Check the login page"]), "and their tabs by name, for message_agent");
+  // Each told where it is now, never where it was, and who's there: how its agent finds the others.
+  const here = [M, L].map((t) => saved(t).messages.find((m) => m.app && m.text.startsWith("[agent report] This chat "))?.text ?? null);
+  check(
+    /^\[agent report\] This chat joined “Other work”\n\nIt's in “Other work” now, beside its Main agent, .*“Check the login page”/.test(here[0]) && /^\[agent report\] This chat went with “Fix the login page” under “Other work”\n\nIt's in “Other work” now, beside its Main agent, .*“Fix the login page”/.test(here[1]),
+    "the session moved, and the one under it, each told it's in this session now, and who's beside it",
+    here,
+  );
   check((await lines()).includes("Moved “Fix the login page” under this session"), "its call's line says it moved it under this session", await lines());
   const places = () => page.locator(`.main-header .main-tab-item`).evaluateAll((els) => els.map((el) => el.dataset.place));
   await until(async () => (await places()).includes("Agent 2"), 5000);
@@ -658,6 +672,15 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
     "a branch's tab dragged onto its project in the sidebar: lit, asked first; a session of its own, linked to none, its folder as it was; each told",
     { litOn, asked, role: saved(P).role, parent: saved(P).parentId, at: saved(P).worktreePath },
   );
+  // On screen, each line as it's said, what moved first: a move, never "Received the result from" anyone.
+  const movesIn = (t) => page.locator(`.thread[data-chat="${t.id}"] .agent-report .tool-call-title`).allTextContents();
+  const ownWords = await until(async () => (await movesIn(P)).at(-1) === "This chat left “Other work”", 5000);
+  check(ownWords, "in the chat that moved, its line: This chat left “Other work”", await movesIn(P));
+  await showChat("Other work");
+  const itsWords = await until(async () => (await movesIn(O)).at(-1) === `${proposed.title} left`, 5000);
+  check(itsWords, "in the one it left, the chat's name, a link, then left", await movesIn(O));
+  await sideRow(proposed.title).locator(".row-main").click();
+  await page.locator(`.thread[data-chat="${P.id}"] .thread-composer [role=textbox]`).waitFor({ timeout: 10000 });
   const own = `.thread[data-chat="${P.id}"] .thread-composer [role=textbox]`;
   await page.fill(own, tool("start_agent", { title: "Time the login test", prompt: "Time the login test's runs" }));
   await page.press(own, "Enter");

@@ -1976,6 +1976,11 @@ svg.interrupted-icon {
   min-width: calc-size(max-content, min(size, 100% - var(--control-lg)));
 }
 
+/* A move's word after its name ("Fix the login page joined"): whole, the name cut short before it. */
+.chat-message-route > .chat-link + .label {
+  flex: none;
+}
+
 .chat-message-route > .label:not(.chat-link) bdi {
   color: var(--text);
 }

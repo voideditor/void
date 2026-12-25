@@ -1,6 +1,6 @@
 import { chatLink } from "../../shared/chatLinks";
 import { byTabOrder } from "../../shared/newChat";
-import { CUT, ENDED } from "../../shared/reports";
+import { CUT, ENDED, MOVED, THIS_CHAT } from "../../shared/reports";
 import { isAgent, lookup, sessionIdOf, subtreeOf } from "../../shared/sessions";
 import { savedLog } from "../../shared/messages";
 import type { StopBy } from "../../shared/cutOff";
@@ -45,11 +45,14 @@ export function stateOf(chat: ThreadHead): AgentState {
 /** Its turn isn't over: it's at it, or goes on once the connection's back (backOnline.ts), still owing its parent its report. */
 const goesOn = (chat: ThreadHead) => ["working", "offline"].includes(stateOf(chat));
 
-/** A stopped child's status line doesn't start a new turn. Don't look past any other input. */
+/** Whether a turn `parent` began still goes on (a background agent's, or an agent's under it, at any depth its own to wait on), but one its own turn waits on. */
+const awaits = async (store: Store, parent: string): Promise<boolean> => (await store.threads()).some((t) => t.parentId === parent && t.owed && !t.archivedAt && !waiting.has(t.id));
+
+/** A stopped child's status line doesn't start a new turn, nor does a move's (sessionMoves.ts), this chat's own or another's. Don't look past any other input. */
 function statusLine(m: Message): boolean {
   if (m.role !== "user" || !m.app || m.fromAgent || !m.text.startsWith("[agent report] ")) return false;
-  const [heading] = m.text.split("\n", 1);
-  return Object.values(CUT).some((ending) => heading?.endsWith(` ${ending}`));
+  const [heading = ""] = m.text.slice("[agent report] ".length).split("\n", 1);
+  return heading.startsWith(THIS_CHAT) || [...Object.values(CUT), ...Object.values(MOVED)].some((ending) => heading.endsWith(` ${ending}`));
 }
 
 /** Saved message text also contains progress before tool calls. Only the final answer goes to the parent. */
@@ -151,6 +154,8 @@ async function ownBranch(store: Store, chat: ThreadHead, parent: ThreadHead | nu
  */
 export async function describe(store: Store, chat: ThreadHead | Thread, more: { relation?: string | undefined; tab?: string | undefined } = {}) {
   const parent = chat.parentId ? await store.info(chat.parentId) : null;
+  // Its turn over but for the agents it started: at work still, what it said so far no answer.
+  const waits = !!chat.owed && (await awaits(store, chat.id));
   // Its final answer: read from its file, for one listed without its messages.
   const messages = "messages" in chat ? chat.messages : ((await store.whole(chat.id, { keep: false }))?.messages ?? []);
   return {
@@ -159,16 +164,17 @@ export async function describe(store: Store, chat: ThreadHead | Thread, more: { 
     ...(more.tab && { tab: more.tab }),
     kind: chat.role === "background" ? "background agent" : "agent",
     ...(more.relation && { relation: more.relation, startedBy: parent?.title ?? null }),
-    ...standing(chat, messages),
+    ...standing(chat, messages, waits),
     link: chat.role === "background" ? null : chatLink(chat.title, chat.id),
     previews: await previewsOf([chat.id]),
     ...(await ownBranch(store, chat, parent)),
   };
 }
 
-/** How a child stands: its state (who stopped it, if it's stopped), its background agents at work, its final answer (and whether it ran out of steps). */
-function standing(chat: ThreadHead, messages: Message[]) {
-  const state = stateOf(chat);
+/** How a child stands: its state (who stopped it, if it's stopped; `waits`, on agents of its own), its background agents at work, its final answer (and whether it ran out of steps). */
+function standing(chat: ThreadHead, messages: Message[], waits: boolean) {
+  const own = stateOf(chat);
+  const state = own === "done" && waits ? "working" : own;
   let i = messages.length - 1;
   let last = messages[i];
   while (last && statusLine(last)) last = messages[--i];
@@ -235,7 +241,7 @@ const lineOf = (chat: ThreadHead, how: string) => [`[agent report] ${nameOf(chat
  * start more meanwhile) and none of the turns it began goes on (but one its own turn waits on).
  */
 async function sendBatch(store: Store, parent: string): Promise<void> {
-  if (isBusy(parent) || (await store.threads()).some((t) => t.parentId === parent && t.owed && !t.archivedAt && !waiting.has(t.id))) return;
+  if (isBusy(parent) || (await awaits(store, parent))) return;
   const batch = batches.get(parent) ?? [];
   batches.delete(parent);
   if (batch.length > 0) await reportAll(parent, batch);
@@ -247,22 +253,31 @@ const clearOwed = (store: Store, id: string) =>
   });
 
 /**
+ * One fewer to wait on, a turn `parent` began over or no longer its (moved away, stopped, archived, deleted): the reports held
+ * for it sent (sendBatch), or, none held and its own turn over but for that one, its report to the one over it.
+ */
+export async function settleParent(store: Store, parent: string): Promise<void> {
+  await sendBatch(store, parent);
+  const chat = await store.thread(parent);
+  if (chat?.owed && !isBusy(parent) && !goesOn(chat)) await settleOwed(store, parent, null, Date.now());
+}
+
+/**
  * A turn of a child's its parent began ended (`at`; `by`, who stopped it, if it was stopped): its report (held with the
- * others', or its wait's result), its line, or nothing yet if it goes on; then its parent, if its own turn waited only on it.
+ * others', or its wait's result), its line, or nothing yet if it goes on, or an agent it started does (its answer's the one it
+ * gives once that's reported); then its parent, if its own turn waited only on it.
  */
 async function settleOwed(store: Store, id: string, by: StopBy | null, at: number): Promise<void> {
   const chat = await store.thread(id);
   if (!chat?.owed || !chat.parentId) return;
-  if (!by && goesOn(chat)) return;
+  if (!by && (goesOn(chat) || (await awaits(store, id)))) return;
   // Recheck inside the write queue. A parent can send another instruction after the read above.
   if (!(await claimReport(store, chat, by))) return;
   const heard = waiting.get(id);
   waiting.delete(id);
   if (by) await stoppedTurn(chat, chat.parentId, { by, at, heard });
   else await sendResult(store, chat, chat.parentId, { at, heard });
-  await sendBatch(store, chat.parentId);
-  const parent = await store.thread(chat.parentId);
-  if (parent?.owed && !isBusy(parent.id) && !goesOn(parent)) await settleOwed(store, parent.id, null, Date.now());
+  await settleParent(store, chat.parentId);
 }
 
 /** A wait gets exactly one tool result. Other completions arrive together. */
@@ -316,7 +331,7 @@ export async function stoppedEarly(store: Store, id: string): Promise<void> {
   if (!chat?.owed || isBusy(id) || !chat.parentId) return;
   stopping.delete(id);
   await clearOwed(store, id);
-  await sendBatch(store, chat.parentId);
+  await settleParent(store, chat.parentId);
 }
 
 /** Its parent's turn waits on it (start_background_agent's wait): its report, once its turn ends; that turn stopped, it's stopped too. */
@@ -362,7 +377,7 @@ export async function killTree(store: Store, child: ThreadHead): Promise<ThreadH
   }
   await Promise.all([...tree, ...sides].map((chat) => interrupt(chat.id)));
   for (const chat of [...tree, ...sides]) stopTasksOf(chat.id);
-  if (child.parentId) await sendBatch(store, child.parentId);
+  if (child.parentId) await settleParent(store, child.parentId);
   return tree;
 }
 
@@ -373,23 +388,30 @@ export async function cutOff(chat: ThreadHead, how: "archived" | "deleted"): Pro
   waiting.delete(chat.id);
   heard?.(`${nameOf(chat)} ${CUT[how]}.`);
   if (!chat.owed || !chat.parentId) return;
-  if (how === "archived") await clearOwed(data.store, chat.id);
+  // Before its parent's settled: one still on disk as it's deleted would be waited on.
+  await clearOwed(data.store, chat.id);
   await line(chat.parentId, chat.id, Date.now(), lineOf(chat, CUT[how]));
-  await sendBatch(data.store, chat.parentId);
+  await settleParent(data.store, chat.parentId);
 }
 
 /**
  * The app started (main.ts): its background agents' chats known; a turn a parent began that a quit cut off, stopped so, and
  * a line for its parent. One that goes on by itself (`resuming`, resumeAfterQuit.ts; or waiting for the connection,
- * backOnline.ts) still owes its parent its turn's report.
+ * backOnline.ts) still owes its parent its turn's report; so does one idle that waits on it, at any depth, not cut off at all.
  */
 export async function afterRestart(store: Store, resuming: ReadonlySet<string> = new Set()): Promise<void> {
   const threads = await store.threads();
   knowBackgroundChats(threads);
   const at = Date.now();
-  for (const chat of threads.filter((t) => t.owed && !t.archivedAt && !t.failed?.offline)) {
-    if (!resuming.has(chat.id)) await cutOffByQuit(store, chat, at);
-    else await store.update(chat.id, (t) => void (t.stopped = { at, by: "quit" }));
+  const byId = lookup<ThreadHead>(threads);
+  const owing = threads.filter((t) => t.owed && !t.archivedAt);
+  const waiters = new Set<string>();
+  for (const going of owing.filter((t) => resuming.has(t.id) || t.failed?.offline)) {
+    for (let up: ThreadHead | undefined = going; up?.owed && up.parentId && !waiters.has(up.parentId); up = byId(up.parentId)) waiters.add(up.parentId);
+  }
+  for (const chat of owing.filter((t) => !t.failed?.offline)) {
+    if (resuming.has(chat.id)) await store.update(chat.id, (t) => void (t.stopped = { at, by: "quit" }));
+    else if (!waiters.has(chat.id)) await cutOffByQuit(store, chat, at);
   }
 }
 
@@ -406,7 +428,7 @@ export async function notResumed(store: Store, id: string): Promise<void> {
   const chat = await store.info(id);
   if (!chat?.owed || chat.archivedAt) return;
   await cutOffByQuit(store, chat, Date.now());
-  if (chat.parentId) await sendBatch(store, chat.parentId);
+  if (chat.parentId) await settleParent(store, chat.parentId);
 }
 
 /** A background agent's card in its parent's Background tab: at work while it's busy; then done, stopped or failed. */

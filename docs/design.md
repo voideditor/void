@@ -2290,10 +2290,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   A delegated turn sends one final answer, not progress or a separate recap, to the original parent, even when another
   agent messaged it. Direct messages arrive independently. Completion reports start a single parent turn after the
   children finish. If the parent is busy, they wait for it to finish.
-  Agents propose sessions, the user deciding on a card (Asks): `propose_session`, any chat's but a background agent's or a
-  review's (Main's alone from Dec 23, the user's call "propose session should be runnable only by main", till Dec 24's
-  "nothing special about swarm manager"), a new one, a tab under the chat that proposed it (the user's call, Dec 22: "when
-  the ai proposes starting a session, it should start a new tab"), named in one to three words as any
+  Agents propose sessions, the user deciding on a card (Asks): `propose_session`, Main's alone (a session's own chat's;
+  Andrew's call, Dec 23: "propose session should be runnable only by main"; any chat's for a day, from Dec 24), a new one, a tab
+  under it (the user's call, Dec 22: "when the ai proposes starting a session, it should start a new tab"), named in one to three words as any
   session is, made as + makes one, its agent the user's (reporting to no one) and asked the prompt as the user's;
   `propose_session_move`, any chat's but a background agent's or a review's,
   another of the user's sessions in the project (by its chat's id, from list_chats) moved under this chat (a side chat's, its
@@ -2304,10 +2303,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   delete go over the folders its chats work in; its line counts are its own). Its side chats and background agents stay with
   the chats they're beside or helping. Only the user's own sessions on this computer, in the same project (and team), both under way,
   can be moved so, wherever each works (the repository's own checkout too), never one that repeats. The call returns the
-  tabs it gained, to reach with `message_agent`; the chats moved and the one they're under now are told by a line each, as a
+  tabs it gained, to reach with `message_agent` (they answer whoever asks them, never this chat unasked); one that can't be moved
+  says why at once, no card shown; the chats moved and the one they're under now are told by a line each, as a
   drag tells them (Moving sessions), but the chat that proposed it, which the call's answer tells.
-  A child with background agents at work isn't done till their reports are in and that turn's
-  over. One stopped by you, archived, deleted, or cut off as the app quit (`owed` kept, so a restart can tell) leaves its
+  A child with agents of its own at work, background or not, isn't done till their reports are in and that turn's
+  over: its answer is the one it gives then, never "I've started them". One moved away, archived or deleted holds it up no more;
+  a quit cuts off none that waits on one that goes on by itself. One stopped by you, archived, deleted, or cut off as the app quit (`owed` kept, so a restart can tell) leaves its
   parent a line instead ("[agent report] Add the page was stopped by the user"), which wakes nothing; one its parent stopped or
   killed, nothing. When stopped by you (`Thread.stopped`), reports and messages wait in its chat till you resume it. A background agent's commands left running stop as its turn
   ends. Deleting or archiving a chat takes its children and theirs with it, a background agent's own worktree and branch too.

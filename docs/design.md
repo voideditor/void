@@ -1899,11 +1899,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   nesting infinitely deep, not just shallow"), in their bar's order, each a session's row in all (Dec 24: agents "should
   basiclly be treated as swarm manager"): its group's tag right before its title (Dec 24: "all agent should get a tag to
   their immediate left of the text just like at root level"), its own state's dot at its end (each its own, never merged:
-  Task row), its own line counts (Line counts), its history over it and the agents under it, the same ⋯ menu (Dec 24:
-  "same ... menu for agents"); clicked, its page (its own while agents report to it, else its manager's on its tab: Tabs);
-  picked out while it's shown; dragged, it moves (Moving sessions). A chat with agents under it has an arrow right after its
-  name, as a project has, no room kept after it: clicked, they're folded away under it, or shown again; open unless folded,
-  kept as it's left on this computer (`foldedSessions.ts`). Folded, its row is picked out for any chat under it shown.
+  Task row), its own line counts, its history over it and the agents under it, the same ⋯ menu (Dec 24: "same ... menu for
+  agents"); clicked, its page (its own while agents report to it, else its manager's on its tab: Tabs); picked out while
+  it's shown; dragged, it moves (Moving sessions). A chat with agents under it has an arrow right after its name, as a
+  project has, no room kept after it: clicked, they're folded away under it, or shown again; open unless folded, kept as
+  it's left on this computer (`foldedSessions.ts`). Folded, its row is picked out for any chat under it shown.
   Both local and remote sidebar menus start with View on board (`ArrowUpRight`, V). It opens the project board,
   opens its folded section, clears a filter hiding the task, shows it past See more, scrolls to the row and flashes it
   ringed (Moved rows; an agent's, its session's row). Then a local chat's menu is its board row's (Task row): Repeats if

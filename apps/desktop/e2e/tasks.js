@@ -248,10 +248,12 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   // ---- the agent's tab (its branch's chat) opens its chat, with its reply; the page stays the task's
   await openAgent();
   await page.locator(".reply:visible", { hasText: "Write the page" }).first().waitFor({ timeout: 8000 });
+  // The sidebar's mark stays on its bar's own chat's row (the user's call, Dec 24: "when I click a children tab the sidebar
+  // tab active should not change").
   check(
-    (await shownChat()) === "Plan the work" && JSON.stringify(await marked()) === JSON.stringify(["Add the page"]),
-    "the agent's tab opens its chat, on its branch; the page stays the task's (in the sidebar, the tab's row under its session's picked out)",
-    await shownChat(),
+    (await shownChat()) === "Plan the work" && JSON.stringify(await marked()) === JSON.stringify(["Plan the work"]),
+    "the agent's tab opens its chat, on its branch; the page stays the task's, and in the sidebar the task's row stays the one picked out",
+    { page: await shownChat(), marked: await marked() },
   );
   check(
     (await page.locator(".main-header .chat-tab").count()) === 0 && (await page.locator('.main-header button[aria-label="New chat"]').count()) === 0,
@@ -276,10 +278,12 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const side = await until(() => savedThreads().find((t) => t.messages[0]?.text === "A side question"));
   check(side?.worktreePath === BRANCH, "and saved there", side?.worktreePath);
   await until(async () => saved(side).messages.length === 2 && !(await replying(side.id)), 20000);
-  // Another chat on the agent's branch: the task's, its page the task's, no row of its own on the Kanban, as its agents have
-  // none; closed, so the task messages its branch's own chat.
-  await until(async () => (await shownChat()) === "Plan the work");
-  check((await shownChat()) === "Plan the work", "another chat on the agent's branch is the task's: its page is the task's", await shownChat());
+  // Another chat on the agent's branch: the task's, opened as it's made on its own bar (the user's call, Dec 24: "the selected
+  // thing should mean that it's viewing that selected agent as first tab"), under the task in its crumbs; no row of its own on
+  // the Kanban, as its agents have none; closed, so the task messages its branch's own chat.
+  const over = () => page.locator(".page-title .crumb").allTextContents();
+  const sideShown = await until(async () => (await shownChat()) === "A side question" && (await shownTab()) === "Main agent" && (await over()).includes("Plan the work"), 5000);
+  check(sideShown, "another chat on the agent's branch is the task's: opened on its own bar, its tab first, under the task in its crumbs", { page: await shownChat(), tab: await shownTab(), crumbs: await over() });
   await showKanban();
   check((await taskRow("A side question").count()) === 0 && (await taskRow("Plan the work").count()) === 1, "and it has no row of its own on the Kanban", await kanbanTitles());
   await page.evaluate((id) => window.api.archiveThread(id, true), side.id);
@@ -325,11 +329,12 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   check((await chatLink.count()) === 1, "only the desktop link opens a chat, even when the original editor's link has the same id");
   const linked = await chatLink.evaluate((el) => ({ text: el.textContent, icon: el.querySelector("svg.lucide-sparkles") !== null, away: el.querySelector("svg.lucide-arrow-up-right") !== null, link: el.classList.contains("link"), web: el.closest(".reply").querySelector('a.link[href="https://example.com"]') !== null }));
   await chatLink.click();
-  const opened = await until(async () => (await shownTab()) === "Agent 1", 5000);
+  // Opened as anywhere but its bar's tabs, on its own bar, its tab first.
+  const opened = await until(async () => (await shownTab()) === "Main agent" && (await shownChat()) === "Add the page", 5000);
   check(
     linked.text === "Add the page" && !linked.icon && linked.away && linked.link && linked.web && opened === true,
-    "a reply's link to the branch's chat shows as a link by its words, Add the page, no icon before it, the arrow after it every link to a chat has (a web link beside it as ever); clicked, it opens that chat",
-    { linked, shown: await shownTab() },
+    "a reply's link to the branch's chat shows as a link by its words, Add the page, no icon before it, the arrow after it every link to a chat has (a web link beside it as ever); clicked, it opens that chat, on its own bar",
+    { linked, shown: await shownTab(), page: await shownChat() },
   );
   await showChat("Plan the work");
 

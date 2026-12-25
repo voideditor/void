@@ -6,6 +6,7 @@ import type { LinkedPreview } from "./chatLinks";
 import type { ChatHit } from "./chatSearch";
 import type { ComposerDraft } from "./composerDrafts";
 import type { Found } from "./find";
+import type { ImportPick, ImportProgress, ImportScan } from "./imports";
 import type { PageFreeze } from "./freezes";
 import type { WorkState } from "./kanban";
 import type { Label } from "./labels";
@@ -339,6 +340,8 @@ export interface Api {
   disconnectGitHub: () => Promise<void>;
   signOut: () => Promise<SetupState>;
   finishConnections: () => Promise<SetupState>;
+  /** Your work (welcome/ImportStep.tsx), brought over or skipped: not shown again. */
+  finishImports: () => Promise<SetupState>;
   finishSetup: () => Promise<SetupState>;
   /** Which of the paths a reply mentions are files, by each path as written. */
   findFiles: (worktreePath: string, paths: string[]) => Promise<Record<string, FoundFile>>;
@@ -449,6 +452,14 @@ export interface Api {
   importableServers: () => Promise<ImportableServer[]>;
   /** Brings those servers over (by key): resolves once each is connected (or not), unless `wait` is false. */
   importServers: (keys: string[], wait?: boolean) => Promise<PluginInfo[]>;
+  /** Work in other apps on this computer to bring over (main/imports): as looked for a moment ago, or (`fresh`) now. */
+  importScan: (fresh?: boolean) => Promise<ImportScan>;
+  /** Brings what's picked over: its projects, memories, instructions and settings at once; its sessions behind the app ("imports:progress"). */
+  importWork: (pick: ImportPick) => Promise<{ projects: number; sessions: number; memories: number }>;
+  importProgress: () => Promise<ImportProgress>;
+  /** The user's own instructions for every agent in every project (Settings › Instructions; main/personalInstructions.ts). */
+  getInstructions: () => Promise<string>;
+  setInstructions: (text: string) => Promise<string>;
 }
 
 /** What the main process tells the page unasked, by channel: each event's arguments. */
@@ -494,6 +505,8 @@ export interface Events {
   /** What the sign-in's terminal shows. */
   "provider:sign-in-data": [data: string];
   "plugins:changed": [];
+  /** Sessions being brought over from other apps (main/imports/sessions.ts): how it's going. */
+  "imports:progress": [progress: ImportProgress];
   "saved-keys:changed": [];
   /** The coding agents here changed (one signed in or out, a model's levels learned): the AI settings, read again. */
   "ai:changed": [];

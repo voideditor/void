@@ -20,7 +20,9 @@ import { exec, startReaper, stopChildren } from "./children";
 import { registerCloud } from "./cloud";
 import { commitCreditHandlers } from "./commitCredit";
 import { composerDraftHandlers } from "./composerDrafts";
+import { importHandlers } from "./imports";
 import { memoryHandlers } from "./memories";
+import { instructionHandlers } from "./personalInstructions";
 import { skillHandlers } from "./skills";
 import { openStore, store } from "./data";
 import { blockPageMicrophone, dictationHandlers, dictationWindow } from "./dictation";
@@ -185,6 +187,8 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...billingHandlers,
     ...memoryHandlers,
     ...skillHandlers,
+    ...importHandlers,
+    ...instructionHandlers,
     ...dictationHandlers,
     ...terminalHandlers,
     ...(await browserHandlers(store.dir)),

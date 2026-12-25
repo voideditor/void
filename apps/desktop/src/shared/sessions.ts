@@ -125,9 +125,10 @@ export function relink(t: ThreadHead, chat: ThreadHead, next: ThreadHead): boole
 
 /**
  * The session a chat made in `folder` from a board's box joins, in a repository: the session of the oldest open chat working
- * there, if one does (its own chat, or an agent of any session's); none, a session of its own.
+ * there, if one does (its own chat, or an agent of any session's); none, a session of its own. Not one brought over from another
+ * app (Thread.imported): many of those can have worked in one checkout, and a new chat there is none of theirs.
  */
-export function sessionAt(threads: readonly (Linked & Pick<ThreadHead, "createdAt" | "worktreePath" | "archivedAt">)[], folder: string): string | null {
-  const first = threads.filter((t) => t.worktreePath === folder && !t.archivedAt && !isAside(t) && !isHiddenChat(t)).sort((a, b) => a.createdAt - b.createdAt)[0];
+export function sessionAt(threads: readonly (Linked & Pick<ThreadHead, "createdAt" | "worktreePath" | "archivedAt" | "imported">)[], folder: string): string | null {
+  const first = threads.filter((t) => t.worktreePath === folder && !t.archivedAt && !t.imported && !isAside(t) && !isHiddenChat(t)).sort((a, b) => a.createdAt - b.createdAt)[0];
   return first ? sessionIdOf(first, lookup(threads)) : null;
 }

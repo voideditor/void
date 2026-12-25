@@ -1,4 +1,4 @@
-import { Archive, ArrowLeft, Blocks, BookOpen, Brain, FolderPlus, Info, KeyRound, PanelRight, ScrollText, Settings2, SlidersHorizontal, Trash2, UserRound, UsersRound, Variable, type LucideIcon } from "lucide-react";
+import { Archive, ArrowLeft, Blocks, BookOpen, Brain, FolderPlus, Import, Info, KeyRound, NotebookPen, PanelRight, ScrollText, Settings2, SlidersHorizontal, Trash2, UserRound, UsersRound, Variable, type LucideIcon } from "lucide-react";
 import { Dialog, VisuallyHidden } from "radix-ui";
 import { Suspense, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
@@ -7,6 +7,7 @@ import type { AppState, PluginIcons } from "../shared/types";
 import { light, takeDeleteLight } from "./ui/light";
 import { api } from "./api";
 import { Find } from "./find/FindBar";
+import { importScanQuery } from "./imports/ImportList";
 import { queryClient } from "./queries";
 import { AccountSettings } from "./settings/AccountSettings";
 import { archiveLists, type ArchiveActions } from "./settings/Archives";
@@ -17,6 +18,8 @@ import { ProjectSkills } from "./settings/ProjectSkills";
 import { ProjectsSettings } from "./settings/ProjectsSettings";
 import { ProjectKeys } from "./settings/SavedKeys";
 import { TeamsSettings } from "./settings/ShareSettings";
+import { ImportSettings } from "./settings/ImportSettings";
+import { InstructionsSettings } from "./settings/InstructionsSettings";
 import { InternalPromptsSettings } from "./settings/InternalPromptsSettings";
 import type { SettingsLink } from "./settingsLinks";
 import { Tip } from "./Tip";
@@ -54,6 +57,9 @@ export function readSettings() {
     PluginsPage.preload(),
     queryClient.fetchQuery({ queryKey: ["plugins"], queryFn: api.plugins }).then(readLogos),
     queryClient.prefetchQuery({ queryKey: ["plugins-importable"], queryFn: api.importableServers }),
+    // Your work in other apps, to bring over (Import), and your instructions for every project.
+    queryClient.prefetchQuery(importScanQuery),
+    queryClient.prefetchQuery({ queryKey: ["instructions"], queryFn: () => api.getInstructions() }),
     queryClient
       .fetchInfiniteQuery({ queryKey: ["plugins-registry", ""], queryFn: ({ pageParam }: { pageParam: string | null }) => api.pluginRegistry("", pageParam), initialPageParam: null })
       .then((list) => readLogos(list.pages.flatMap((page) => page.servers))),
@@ -66,7 +72,7 @@ export function whenSettingsRead(open: () => void, also?: Promise<unknown>): voi
 }
 
 /** Settings' sections (sectionsOf). */
-export type SettingsSection = "account" | "share" | "projects" | "providers" | "plugins" | "configurations" | "internal-prompts" | "archived" | "sessions" | "about";
+export type SettingsSection = "account" | "share" | "projects" | "import" | "providers" | "instructions" | "plugins" | "configurations" | "internal-prompts" | "archived" | "sessions" | "about";
 type ProjectSection = "general" | "env-vars" | "memories" | "skills" | "delete";
 
 /**
@@ -252,7 +258,10 @@ function sectionsOf(state: AppState, actions: SettingsActions, providers: ReactN
       </>
     ) },
     { id: "projects", label: "New projects", icon: FolderPlus, apart: true, content: <ProjectsSettings /> },
+    // Your work in other apps, to bring over (docs/design.md, Your work): its own cards, its Import at its title's right.
+    { id: "import", label: "Import", icon: Import, bare: true, content: <ImportSettings /> },
     { id: "providers", label: "Providers", icon: KeyRound, content: providers },
+    { id: "instructions", label: "Instructions", icon: NotebookPen, content: <InstructionsSettings /> },
     { id: "configurations", label: "Toggles", icon: SlidersHorizontal, content: <><AppearanceSettings /><ChatSettings /><WorktreeModeSetting /><ReviewSettings /><CommitCreditSetting /><CaffeinateSettings /><BrowserSettings /><PrivacySettings /></> },
     { id: "internal-prompts", label: "Internal prompts", icon: ScrollText, content: <InternalPromptsSettings /> },
     { id: "sessions", label: "Archived sessions", icon: Archive, apart: true, ...sessions },

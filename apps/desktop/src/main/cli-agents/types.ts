@@ -91,7 +91,11 @@ export interface AgentTurn {
   learned?: (levels: Levels) => void;
   /** A "session" event's ID to go on with; null starts a conversation. */
   session: string | null;
+  /** Going on with `session` as a copy of it, the one it's of left as it was: another app's, brought over (Thread.imported). */
+  fork?: boolean;
   prompt: AgentPrompt;
+  /** With a session the agent no longer has (its record gone), what starts the new one: the chat so far, then `prompt`'s. */
+  fresh?: () => AgentPrompt;
   system: string;
   /** None for a turn that only answers (a quick question). */
   mcp: McpServer | null;

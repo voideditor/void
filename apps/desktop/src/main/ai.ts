@@ -31,6 +31,7 @@ import { Providers, type ProviderModel } from "./providers";
 import { askedOn, askPage, asking, checkPrompt, endedAsStopped, endedByStop, forward, going, isClosing, modelAsked, NotItsModel, onItsModel, outcomeOf, readReply, replies, saveEnd, saveStop, stopGoing, wasCut, type Going, type ReplyOutcome } from "./replies";
 import { ReplyDraft } from "./replyDrafts";
 import { mockModel } from "./providers/mock";
+import { personalPrompt } from "./personalInstructions";
 import { answerRequest, ask, requestApproval, requestLabel } from "./requests";
 import { fakeEncryptor, safeStorageEncryptor, Secrets } from "./secrets";
 import { shellEnv } from "./shellEnv";
@@ -244,7 +245,7 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
     stopReply: interrupt,
     compactChat,
     ownSystemPrompt: async () =>
-      systemPrompt({ cwd: "<worktree>", worktreeLabel: "<branch>", project: "<project>", instructions: null, review: null, team: teamPrompt("<project>") }),
+      systemPrompt({ cwd: "<worktree>", worktreeLabel: "<branch>", project: "<project>", instructions: null, personal: await personalPrompt().catch(() => null), review: null, team: teamPrompt("<project>") }),
   } satisfies Partial<Handlers>;
 }
 

@@ -66,6 +66,30 @@ export async function saveLocalMemory(projectId: string, source: string, text: P
   return saved;
 }
 
+/**
+ * Notes brought over from another app (imports/memories.ts), as the project's own memories here, from no session of its: each but
+ * those whose name one has already. How many were added.
+ */
+export async function importLocalMemories(projectId: string, notes: Pick<LocalMemory, "name" | "content">[]): Promise<number> {
+  let added = 0;
+  await rewrite((all) => {
+    const list = [...(all[projectId] ?? [])];
+    const taken = new Set(list.map((m) => m.name.toLowerCase()));
+    const now = Date.now();
+    for (const note of notes) {
+      if (taken.has(note.name.toLowerCase())) continue;
+      taken.add(note.name.toLowerCase());
+      list.push({ id: `local-${randomUUID()}`, ...note, origin: "manual", sourceTaskId: null, version: 1, createdAt: now, updatedAt: now });
+      added++;
+    }
+    return added ? { ...all, [projectId]: list } : all;
+  });
+  return added;
+}
+
+/** The names of a project's memories kept here, lowercased: those a note brought over needn't come again. */
+export const localMemoryNames = async (projectId: string): Promise<Set<string>> => new Set((await localMemories(projectId)).map((m) => m.name.toLowerCase()));
+
 /** Removed by the agent or sent to the team. Keep any version edited while the request was in flight. */
 export async function dropLocalMemories(projectId: string, versions: ReadonlyMap<string, number>): Promise<boolean> {
   if (!versions.size) return false;

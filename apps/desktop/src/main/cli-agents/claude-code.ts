@@ -141,7 +141,8 @@ export function options(found: Found, turn: AgentTurn & { stderr: string[]; abor
     // before compacting, not the 400K Claude Code otherwise picks for a 1M model (compacting near 367K); and none of the notes it
     // keeps for itself about the project, which no other model has and nothing in the app shows (settingSources leaves those in).
     settings: { autoCompactWindow: WHOLE_WINDOW, autoMemoryEnabled: false, ...(turn.fast === FAST && { fastMode: true }) },
-    ...(turn.session ? { resume: turn.session } : {}),
+    // Another app's conversation, brought over: a copy of it goes on, the one in Claude Code left as it was.
+    ...(turn.session ? { resume: turn.session, ...(turn.fork && { forkSession: true }) } : {}),
     // The app's system prompt and tools in place of Claude Code's, but its web search, in a chat (none for a quick answer); none of
     // the user's Claude Code settings (their hooks, permissions or CLAUDE.md: the app's prompt has the worktree's instructions already).
     systemPrompt: turn.system,
@@ -434,9 +435,10 @@ export const claudeCode: Agent = {
     try {
       await runTurn(found, turn);
     } catch (error) {
-      // A conversation Claude Code no longer has (its first turn failed before it was saved): a new one.
+      // A conversation Claude Code no longer has (its first turn failed before it was saved, or its record's gone): a new one,
+      // told what's been said.
       if (!turn.session || turn.signal.aborted || !/No conversation found with session ID/i.test(messageOf(error))) throw error;
-      await runTurn(found, { ...turn, session: null });
+      await runTurn(found, { ...turn, session: null, prompt: turn.fresh?.() ?? turn.prompt });
     }
   },
 };

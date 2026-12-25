@@ -45,7 +45,34 @@ export const claude: AgentSource = {
     if (!file) throw gone();
     return readLog(file, Entry, add);
   },
+
+  // A folder of logs is one folder's sessions: its newest described till `perFolder` are found, the folder left as soon as one
+  // says it's to be skipped.
+  async everywhere({ since, skip, perFolder }) {
+    const found: { thread: AgentThread; start: Start | undefined }[] = [];
+    for (const dir of await list(projects())) {
+      let kept = 0;
+      for (const { file, info } of await recentLogs(path.join(projects(), dir), since)) {
+        if (kept >= perFolder) break;
+        const session = await describe(file, info);
+        if (!session) continue;
+        if (skip(session.cwd)) break;
+        const id = path.basename(file, ".jsonl");
+        logs.set(id, file);
+        found.push({ thread: { id, agent: "claude", worktreePath: session.cwd, title: session.title, createdAt: session.started || info.mtimeMs, updatedAt: info.mtimeMs }, start: await startOf(file) });
+        kept++;
+      }
+    }
+    return conversations(found);
+  },
 };
+
+/** A folder's logs written to since `since`, the newest first (subagents' aside). */
+async function recentLogs(dir: string, since: number): Promise<{ file: string; info: { size: number; mtimeMs: number } }[]> {
+  const names = (await list(dir)).filter((name) => name.endsWith(".jsonl") && !name.startsWith("agent-"));
+  const files = await Promise.all(names.map(async (name) => ({ file: path.join(dir, name), info: await stat(path.join(dir, name)).catch(() => null) })));
+  return files.flatMap(({ file, info }) => (info && info.mtimeMs >= since ? [{ file, info }] : [])).sort((a, b) => b.info.mtimeMs - a.info.mtimeMs);
+}
 
 async function logOf(file: string, worktrees: string[]): Promise<{ thread: AgentThread; start: Start | undefined } | null> {
   const info = await stat(file).catch(() => null);
@@ -60,12 +87,20 @@ async function logOf(file: string, worktrees: string[]): Promise<{ thread: Agent
 /**
  * The folder a session ran in, when it started and its title, from the start and end of its log: the name it was given,
  * else the title Claude wrote, else the first message. Sessions with neither a name nor a message from the user were never
- * used, and are left out.
+ * used, and are left out; so are Void's own, run through Claude Code here (its tools, named as its MCP server's, said at
+ * their start): they're its chats already.
  */
 async function describe(file: string, { size, mtimeMs }: { size: number; mtimeMs: number }): Promise<Session | null> {
   const cached = sessions.get(file);
   if (cached?.size === size && cached.mtimeMs === mtimeMs) return cached.session;
   const { head, tail } = await ends(file, size);
+  const session = head.includes('"mcp__void__') ? null : sessionIn(head, tail);
+  sessions.set(file, { size, mtimeMs, session });
+  return session;
+}
+
+/** A session as the start and end of its log have it (describe). */
+function sessionIn(head: string, tail: string): Session | null {
   let cwd: string | undefined;
   let prompt: string | undefined;
   let started = 0;
@@ -81,9 +116,7 @@ async function describe(file: string, { size, mtimeMs }: { size: number; mtimeMs
   }
   const title = oneLine(TITLES.map((type) => titles.get(type)).find((t) => t !== undefined) ?? prompt);
   // A name, or else a message typed: a long session's can both be past the parts read.
-  const session = cwd && title ? { cwd, title, started } : null;
-  sessions.set(file, { size, mtimeMs, session });
-  return session;
+  return cwd && title ? { cwd, title, started } : null;
 }
 
 /** The entries that title a session, the first of them its name. */

@@ -8,10 +8,23 @@ import { z } from "zod";
 import type { AgentThread, Message } from "../../shared/types";
 import { parseAs } from "../json";
 
-/** Where a coding agent keeps its chats: those in worktrees or their subfolders (each under the deepest worktree it's in), and one's messages. */
+/**
+ * Where a coding agent keeps its chats: those in worktrees or their subfolders (each under the deepest worktree it's in), and one's
+ * messages. And (`everywhere`, to bring them over: main/imports) every chat of its changed since `since`, anywhere but where `skip`
+ * says, each `worktreePath` the folder it ran in; at most `perFolder` of a folder's, its newest, where reading one costs much;
+ * `known`, the folders other apps were used in, for an agent whose records name a folder only by a hash of it (Gemini CLI's).
+ */
+export interface Everywhere {
+  since: number;
+  skip: (folder: string) => boolean;
+  perFolder: number;
+  known: string[];
+}
+
 export interface AgentSource {
   find: (worktrees: string[]) => Promise<AgentThread[]>;
   read: (id: string) => Promise<Message[]>;
+  everywhere: (look: Everywhere) => Promise<AgentThread[]>;
 }
 
 export const gone = () => new Error("This chat isn’t there anymore.");
@@ -226,7 +239,8 @@ export function editorUserDir(app: string): string {
 /** Each workspace storage folder's workspace folder (null for none, e.g. a multi-root workspace). */
 const workspaceFolders = new Map<string, string | null>();
 
-export async function workspacesIn(userDir: string, worktrees: string[]): Promise<{ storage: string; worktreePath: string }[]> {
+/** Those of its workspaces in `worktrees` (each under the one it's in); null, every one, each its own folder. */
+export async function workspacesIn(userDir: string, worktrees: string[] | null): Promise<{ storage: string; worktreePath: string }[]> {
   const root = path.join(userDir, "workspaceStorage");
   const found: { storage: string; worktreePath: string }[] = [];
   for (const name of await list(root)) {
@@ -239,7 +253,7 @@ export async function workspacesIn(userDir: string, worktrees: string[]): Promis
       folder = typeof uri === "string" && uri.startsWith("file:") ? fileURLToPath(uri) : null;
       workspaceFolders.set(storage, folder);
     }
-    const worktreePath = folder && owner(folder, worktrees);
+    const worktreePath = folder && (worktrees ? owner(folder, worktrees) : folder);
     if (worktreePath) found.push({ storage, worktreePath });
   }
   return found;

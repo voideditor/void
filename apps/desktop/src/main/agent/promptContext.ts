@@ -1,5 +1,6 @@
 import type { Thread } from "../../shared/types";
 import { leadOf } from "../lead";
+import { personalPrompt } from "../personalInstructions";
 import { botsOf } from "../reviewAsks";
 import * as reviewRuns from "../reviewRuns";
 import type { Store } from "../store";
@@ -19,7 +20,7 @@ export async function promptContext(store: Store, thread: Thread, { model }: { m
   }
   const cwd = thread.worktreePath;
   const leading = leadOf(store, thread, model);
-  const [team, project, memories, instructions, lead, skills, bots, group] = await Promise.all([
+  const [team, project, memories, instructions, lead, skills, bots, group, personal] = await Promise.all([
     taskProject(thread, store).then(teamPrompt),
     projectNamed(thread, store),
     memoryPrompt(thread, store),
@@ -29,7 +30,8 @@ export async function promptContext(store: Store, thread: Thread, { model }: { m
     leading.then((l) => (l ? botsOf(l) : null)).catch(() => null),
     // Not read, none said: a reply never fails for it.
     groupOf(store, thread).catch(() => null),
+    personalPrompt().catch(() => null),
   ]);
   const background = thread.role === "background" ? { readOnly: !!thread.readOnly } : null;
-  return { cwd, worktreeLabel: thread.worktreeLabel, project, instructions, review: null, team, memories, skills, bots, group, lead, background };
+  return { cwd, worktreeLabel: thread.worktreeLabel, project, instructions, personal, review: null, team, memories, skills, bots, group, lead, background };
 }

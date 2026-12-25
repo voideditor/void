@@ -74,7 +74,8 @@ export function agentTabs(shell: Shell, actions: ShellActions, statuses: Record<
     key,
     label,
     state: tabState(shell, chat, going),
-    lines: linesOf(statuses?.[ownWorktree(branch?.path, chat.worktreePath, page?.worktreePath ?? undefined) ?? ""]),
+    // One brought over from another app: its folder's lines aren't its work (Thread.imported).
+    lines: linesOf(chat.imported ? undefined : statuses?.[ownWorktree(branch?.path, chat.worktreePath, page?.worktreePath ?? undefined) ?? ""]),
     read: () => readAhead(chat.id),
     onPick: () => openTab(chat.id),
     onClose: closeOf(shell, chat, actions),

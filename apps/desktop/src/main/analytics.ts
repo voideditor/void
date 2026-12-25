@@ -18,7 +18,9 @@ interface Events {
   app_opened: { first_open: boolean };
   welcome_completed: Record<string, never>;
   provider_connected: { provider: string; method: ConnectMethod };
-  project_added: { how: "existing_folder" | "new_project" | "team_set_up" };
+  project_added: { how: "existing_folder" | "new_project" | "team_set_up" | "imported" };
+  /** Your work brought over (main/imports): how much, and from which apps (by the app's own name for them). */
+  work_imported: { projects: number; sessions: number; memories: number; instructions: boolean; settings: number; apps: string };
   composer_expanded: Record<string, never>;
   chat_created: { new_worktree: boolean; with_files: boolean; has_custom_title: boolean };
   board_status_changed: { source: "composer" | "board"; from_status: WorkState; to_status: WorkState };

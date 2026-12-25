@@ -2677,12 +2677,42 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   put Deselect all (Select all when empty) at the right of the label and the selected count in `--muted` 12px
   beside Continue. Keep Continue (primary, large) in view, 32 below the list at the left. In windows under 600px tall,
   keep the title on one line and use 16px before and after the list.
+- **Your work** (`ImportStep`, `ImportSettings`; `main/imports`): what the user did in their other apps, brought over, found
+  on this computer and offered, never taken unasked (the user's call, Dec 25: "import memories, sessions in onboarding from
+  codex/claude/ALL other providers extensively ... and also settings"). Looked for as getting started opens, it's the step
+  after the account's, before Your tools, laid out as that one is: its title ("Your work"), its words ("Bring over your
+  sessions, memories and settings."), then Projects and Settings, each a section label over rows of options (`.import-row`),
+  every one checked: a checkbox, a mark (`Folder`; `ScrollText`, `SunMoon`, `Sparkles`, `ShieldOff`), its name, what it
+  brings in `--muted` ("12 sessions · 3 memories"; "Light"), which gives way before the name does, and the apps it's from as
+  their marks at the right (Your tools' `.plugin-sources`). Projects caps at five rows and scrolls as Your tools' imports do,
+  Deselect all and the count beside Continue past five. Continue brings over what's checked and goes on at once; nothing
+  checked, it just goes on; nothing found, the step isn't shown. Each project is a folder worked in, as the project it's of
+  (a repository's own checkout, a worktree's or a subfolder's too; else the plain folder), never Void's own folders, the home
+  folder, a temporary one or a plain one in an app's hidden folder, nor one that's gone. It brings its sessions, its newest
+  30 of the last 90 days (300 at most in all; the rest stay in their apps), each a session of its own (Just me), seen, where
+  it ran; and its memories, the notes Claude Code keeps on it, each named as its MEMORY.md names it. Its sessions come over
+  behind the app, one at a time, each kept under 1 MB: its calls' input and output cut short, its oldest replies only their
+  words if it's long. Chats come from Claude Code, Codex (its newer history too), Cursor, Copilot, OpenCode and Gemini CLI;
+  instructions for every project from those and Windsurf, Cline, Roo Code, Kilo Code, Kiro, Amp, Goose and Qwen Code, the
+  same words in two once; settings, where they differ from Void's: the theme of the editor the user lives in (Cursor, VS
+  Code, Windsurf) or Claude Code's, the default model of the app used last with its effort (where Void has it), and Full
+  access where Codex never asks or Claude Code bypasses its permissions. An imported session has no line counts or pull
+  requests on its row or tab (its folder's aren't its work), isn't the session a worktree's new chats join, and goes on
+  from its conversation in Claude Code (a copy of it, the original left as it was) or Codex where it ran in the folder it's
+  in here; else its agent's told what was said. Settings › Import (`Import`, after New projects) offers what's new since,
+  looked for again as it's shown: the same rows on their cards, 40 tall, Import at its title's right with how the sessions
+  coming over are doing beside it; nothing new, "Nothing new in your other apps". Brought over or left (Void's own chats, run
+  through Claude Code here), a chat's never offered again.
+- **Instructions** (`InstructionsSettings`; `main/personalInstructions.ts`): Settings › Instructions, after Providers, what
+  every agent's told in every project, before its worktree's AGENTS.md and CLAUDE.md: a line saying so (`.setting-about`),
+  then the words in a field as a skill's are, saved as it's left. On this computer only.
 - **Setting explanations** are a line under the setting's name, `--text-sm` in `--muted` (`.setting-about`), the same way
   on every setting, never an icon to point at (the user's call, Dec 20: "nonuniform way of doing text and descriptions"; an
   `Info` (i) beside its name till then).
 - **Settings** uses sentence case for section titles and their matching navigation labels, keeping proper names and acronyms
   as written. Account comes first and About last. In the nav each section has its icon (14, as a
-  sidebar row's) and name, in groups a little apart (12): Account and Team; New projects to Internal prompts; Archived sessions
+  sidebar row's) and name, in groups a little apart (12): Account and Team; New projects, Import, Providers, Instructions,
+  Toggles and Internal prompts; Archived sessions
   and Archived sidebar items; Plugins (the user's call, Dec 23: "put Plugins as the very last thing right above about/update");
   About (the redesign's, Dec 20). New projects follows Team. Each team has one Team projects list in sidebar order, including local
   folders and a single No project link even when it has no sessions (Andrew's, 0.2.46); each link shows a settings gear,
@@ -3227,7 +3257,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   account (primary) side by side, all as wide as the column; and 16 under the form, in its middle, Already have an
   account? Log in (`--text-md` in `--muted`, Log in a link). Logging in is the same, its words saying so, its button
   Continue, Forgot password?, a link, in the middle 8 under them, and Don't have an account? Sign up under it. Its
-  code's step says "A code is on its way to" the email. Then AI connections; GitHub isn't a step: it's asked for where
+  code's step says "A code is on its way to" the email. Then Your work (what's in the user's other apps, to bring over),
+  then AI connections; GitHub isn't a step: it's asked for where
   it's used (Connect GitHub). A step that's a field and its button (a code emailed, a new password) has them side by
   side; one that's only buttons, its primary one first. What else a step can do (Send it again, Back) is ghost buttons 12 under it, the first one's words
   in line with the fields; Back, and Cancel while Google's open in the browser, go back to where they came from. An

@@ -141,6 +141,8 @@ export function systemPrompt(ctx: PromptContext): string {
     ...part("Review bots", botLines(ctx.bots)),
     ...part("This project's memories", memoryLines(ctx)),
     ...part("This project's skills", skillLines(ctx)),
+    // The user's own for every project, then the worktree's own, the more particular, last.
+    ...(ctx.personal ? [ctx.personal] : []),
     ...(ctx.instructions ? [ctx.instructions] : []),
   ].join("\n\n");
 }

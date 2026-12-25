@@ -179,6 +179,33 @@ async function connectFolder(project: StoredProject, location: ProjectLocation):
   return { state };
 }
 
+/**
+ * A folder's project (its repository's own checkout's, or the plain folder's): the one there, back if it was removed (its settings
+ * and chats kept), else one made; put in the team shown, as it was when this began (`confirmed`, as the page saw it).
+ */
+export async function projectFor(folder: string, how: "existing_folder" | "imported", confirmed?: ProjectDestination): Promise<string> {
+  const root = await projectRoot(folder);
+  const repo = await repoOf(root, true);
+  // Check after the folder lookup and keep the same team through the asynchronous save.
+  const { currentTeam } = projectDestination(confirmed);
+  const session = cloudSession();
+  const id = await serialized(async () => {
+    const projects = await store.projects();
+    let project = projects.find((p) => p.path === root) ?? (repo ? projects.find((p) => p.detachedRepo === repo) : undefined);
+    if (project?.path && !project.removedAt) return project.id;
+    // Reopening a disconnected repository through Add project also keeps its settings and chats.
+    if (project) {
+      delete project.removedAt;
+      attachFolder(project, root);
+    } else projects.push((project = { id: randomUUID(), name: path.basename(root), path: root }));
+    await store.saveProjects(projects);
+    track("project_added", { how });
+    return project.id;
+  });
+  await joinShown(id, currentTeam, session);
+  return id;
+}
+
 /** Folders of projects shown (the team shown's; signed out, all): another team's is suggested, to add to this one too. */
 async function shownFolders(): Promise<string[]> {
   const stored = (await store.projects()).filter((p) => !p.removedAt);
@@ -209,24 +236,8 @@ export const projectHandlers = {
   addProject: async (dir, confirmed) => {
     const folder = await folderFor(dir);
     if (!folder) return { state: await loadState(), projectId: null };
-    const root = await projectRoot(folder);
-    const projects = await store.projects();
-    const repo = await repoOf(root, true);
-    // Check after the folder lookup and keep the same team through the asynchronous save.
-    const { currentTeam } = projectDestination(confirmed);
-    const session = cloudSession();
-    let project = projects.find((p) => p.path === root) ?? (repo ? projects.find((p) => p.detachedRepo === repo) : undefined);
-    if (!project?.path || project.removedAt) {
-      // Reopening a disconnected repository through Add project also keeps its settings and chats.
-      if (project) {
-        delete project.removedAt;
-        attachFolder(project, root);
-      } else projects.push((project = { id: randomUUID(), name: path.basename(root), path: root }));
-      await store.saveProjects(projects);
-      track("project_added", { how: "existing_folder" });
-    }
-    await joinShown(project.id, currentTeam, session);
-    return { state: await loadState(), projectId: project.id };
+    const projectId = await projectFor(folder, "existing_folder", confirmed);
+    return { state: await loadState(), projectId };
   },
   // A folder of its name where new projects go, with a first commit; unless it's local, a private repository on GitHub.
   createProject: async (value, how) => {

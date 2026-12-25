@@ -87,7 +87,8 @@ export function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[
     const repeats = (chat.recurringId && schedules.get(chat.recurringId)) || null;
     // Only a project on GitHub has its tasks sent to its team (cloud.ts); any other's, just its maker's.
     const shared = projects.some((p) => p.id === chat.projectId && p.repo !== null) ? chat.visibility === "shared" : null;
-    const history = worktreePath ? historyOf(statuses, folders) : [];
+    // One brought over from another app worked in a folder whose lines and pull requests aren't its own (Thread.imported).
+    const history = worktreePath && !chat.imported ? historyOf(statuses, folders) : [];
     rows.set(chat.id, { kind: "local", chat, worktreePath, folders, state: doing, agents: [], repeats, at, since, status, group: boardGroupOf(status, chat, repeats !== null), key: chat.id, title: chat.title, shared, label: labelOf(state, chat), place: placeOf(chat.projectId), unread, history });
   }
   for (const { chat, agents } of tasks) {

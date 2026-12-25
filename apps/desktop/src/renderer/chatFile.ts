@@ -3,7 +3,7 @@ import type { AgentKind, AgentThread, Attachment, Message } from "../shared/type
 import { textDataUrl } from "./attachments";
 import { describeCall, failedCall, showsToolCall } from "./ToolCall";
 
-const AGENTS: Record<AgentKind, string> = { claude: "Claude Code", codex: "Codex", opencode: "OpenCode", cursor: "Cursor", copilot: "Copilot" };
+const AGENTS: Record<AgentKind, string> = { claude: "Claude Code", codex: "Codex", opencode: "OpenCode", cursor: "Cursor", copilot: "Copilot", gemini: "Gemini CLI" };
 
 /** After a call's line, how it ended where it didn't go through: failed, or what the user's no told the agent. */
 function ending(part: Parameters<typeof failedCall>[0]): string {

@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
+import type { AgentThread } from "../../shared/types";
 import { each, flag, hasTable, inWorktrees, oneLine, opt, outputText, owner, parseJson, str, Transcript, withDatabase, type AgentSource } from "./shared";
 
 /** A tool call as OpenCode keeps it, in either of its layouts: the older's result in `output` (or `error`), the newer's in `content`. */
@@ -19,30 +20,8 @@ const database = () => path.join(process.env.XDG_DATA_HOME ?? path.join(homedir(
 
 /** OpenCode: one SQLite database. Its newer layout (session_v2, session_message) has every session, older ones copied in; before it, sessions had messages made of parts. */
 export const opencode: AgentSource = {
-  async find(worktrees) {
-    if (!(await stat(database()).then((s) => s.isFile(), () => false))) return [];
-    return withDatabase(database(), (db) => {
-      const newer = hasTable(db, "session_v2");
-      const where = inWorktrees("directory", worktrees);
-      // Not archived, and not a subagent's (which has a parent).
-      const sql = `SELECT id, directory, title, time_created, time_updated FROM ${newer ? "session_v2" : "session"} WHERE parent_id IS NULL AND time_archived IS NULL AND ${where.sql}`;
-      // Untitled until OpenCode names it after the first message: that message, or left out if none.
-      const first = newer
-        ? db.prepare("SELECT json_extract(data, '$.text') AS text FROM session_message WHERE session_id = ? AND type = 'user' ORDER BY seq LIMIT 1")
-        : db.prepare(
-            `SELECT json_extract(p.data, '$.text') AS text FROM message m JOIN part p ON p.message_id = m.id
-             WHERE m.session_id = ? AND json_extract(m.data, '$.role') = 'user' AND json_extract(p.data, '$.type') = 'text'
-             ORDER BY m.time_created, p.id LIMIT 1`,
-          );
-      return each(SessionRow).parse(db.prepare(sql).all(...where.params)).flatMap((row) => {
-        const worktreePath = owner(row.directory, worktrees);
-        const asked = first.get(row.id)?.text;
-        const title = oneLine(row.title || (typeof asked === "string" ? asked : ""));
-        const updatedAt = row.time_updated;
-        return worktreePath && title ? [{ id: row.id, agent: "opencode" as const, worktreePath, title, createdAt: row.time_created || updatedAt, updatedAt }] : [];
-      });
-    });
-  },
+  find: (worktrees) => sessions(inWorktrees("directory", worktrees), (directory) => owner(directory, worktrees)),
+  everywhere: ({ since, skip }) => sessions({ sql: "time_updated >= ?", params: [String(since)] }, (directory) => (skip(directory) ? null : directory)),
 
   async read(id) {
     return withDatabase(database(), (db) => {
@@ -52,6 +31,31 @@ export const opencode: AgentSource = {
     });
   },
 };
+
+/** Its sessions `where` says, each in the folder `place` puts it in (none: left out). */
+async function sessions(where: { sql: string; params: string[] }, place: (directory: string) => string | null): Promise<AgentThread[]> {
+  if (!(await stat(database()).then((s) => s.isFile(), () => false))) return [];
+  return withDatabase(database(), (db) => {
+    const newer = hasTable(db, "session_v2");
+    // Not archived, and not a subagent's (which has a parent).
+    const sql = `SELECT id, directory, title, time_created, time_updated FROM ${newer ? "session_v2" : "session"} WHERE parent_id IS NULL AND time_archived IS NULL AND ${where.sql}`;
+    // Untitled until OpenCode names it after the first message: that message, or left out if none.
+    const first = newer
+      ? db.prepare("SELECT json_extract(data, '$.text') AS text FROM session_message WHERE session_id = ? AND type = 'user' ORDER BY seq LIMIT 1")
+      : db.prepare(
+          `SELECT json_extract(p.data, '$.text') AS text FROM message m JOIN part p ON p.message_id = m.id
+           WHERE m.session_id = ? AND json_extract(m.data, '$.role') = 'user' AND json_extract(p.data, '$.type') = 'text'
+           ORDER BY m.time_created, p.id LIMIT 1`,
+        );
+    return each(SessionRow).parse(db.prepare(sql).all(...where.params)).flatMap((row) => {
+      const worktreePath = place(row.directory);
+      const asked = first.get(row.id)?.text;
+      const title = oneLine(row.title || (typeof asked === "string" ? asked : ""));
+      const updatedAt = row.time_updated;
+      return worktreePath && title ? [{ id: row.id, agent: "opencode" as const, worktreePath, title, createdAt: row.time_created || updatedAt, updatedAt }] : [];
+    });
+  });
+}
 
 /** A session's messages in the newer layout; false with none there. */
 function readNewer(db: DatabaseSync, id: string, transcript: Transcript): boolean {

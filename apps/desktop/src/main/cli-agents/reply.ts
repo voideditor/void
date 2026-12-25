@@ -281,6 +281,8 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
   const tools = createTools(ctx, store);
   // An account's conversations are its own, in its folder: put on another, the chat starts one there, told what's been said.
   const session = thread.agentSession?.agent === via.provider ? thread.agentSession.id : null;
+  // Another app's, brought over: gone on with as a copy, its own left as it was there.
+  const fork = session !== null && thread.imported?.id === session;
   const resumed = savedLog(thread.messages.slice(-1)).find((m) => m.role === "assistant");
   const chunks = new ReadableStream<UIMessageChunk>({
     start: async (controller) => {
@@ -291,7 +293,9 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
         const done = await agentReply({
           ...chat,
           session,
+          ...(fork && { fork }),
           prompt: agentPrompt(thread, session !== null, ctx.skills?.list),
+          ...(session !== null && { fresh: () => agentPrompt(thread, false, ctx.skills?.list) }),
           system: systemPrompt(ctx),
           cwd: ctx.cwd ?? noFolder(),
           tools,

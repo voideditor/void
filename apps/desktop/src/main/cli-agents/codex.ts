@@ -74,16 +74,16 @@ type Asked = z.infer<typeof Asked>;
 type Params<M extends Asked["method"]> = Extract<Asked, { method: M }>["params"];
 const ERRORS = new Map([["unauthorized", SIGNED_OUT], ["modelNotFound", "Codex can't use this model."], ["usageLimitExceeded", "You've hit your ChatGPT plan's Codex limit."]]);
 
-/** The thread it goes on with: the session's, or (none, or one Codex doesn't have) a new one. */
-async function thread(codex: RpcProcess, turn: AgentTurn & { settings: Record<string, Json> }): Promise<string> {
+/** The thread it goes on with: the session's, or (none, or one Codex doesn't have) a new one; and whether it's the session's. */
+async function thread(codex: RpcProcess, turn: AgentTurn & { settings: Record<string, Json> }): Promise<{ id: string; resumed: boolean }> {
   if (turn.session) {
     try {
-      return (await codex.request({ method: "thread/resume", params: { threadId: turn.session, ...turn.settings }, schema: Started })).thread.id;
+      return { id: (await codex.request({ method: "thread/resume", params: { threadId: turn.session, ...turn.settings }, schema: Started })).thread.id, resumed: true };
     } catch (error) {
       if (codex.failure || turn.signal.aborted || !/no rollout found|invalid session id|not found/i.test(messageOf(error))) throw error;
     }
   }
-  return (await codex.request({ method: "thread/start", params: turn.settings, schema: Started })).thread.id;
+  return { id: (await codex.request({ method: "thread/start", params: turn.settings, schema: Started })).thread.id, resumed: false };
 }
 
 function codexError(cause: unknown): Error {
@@ -176,9 +176,11 @@ class CodexTurn {
         if (!answer.account && answer.requiresOpenaiAuth) this.fail(new Error(SIGNED_OUT));
       }, () => {});
     }
-    this.threadId = await thread(codex, { ...turn, session: this.home.session, settings });
+    const started = await thread(codex, { ...turn, session: this.home.session, settings });
+    this.threadId = started.id;
     turn.emit({ type: "session", id: this.home.sessionId(this.threadId) });
-    const input = inputOf(turn.prompt);
+    // A thread Codex no longer has: the new one's told what's been said.
+    const input = inputOf((turn.session && !started.resumed && turn.fresh?.()) || turn.prompt);
     // Its service tier as the user has it here, fast or (null) its usual speed, whatever Codex's own config says.
     const params = { threadId: this.threadId, input, model: turn.model || null, effort: turn.effort, serviceTier: turn.fast, summary: "detailed" };
     const begun = await codex.request({ method: "turn/start", params, schema: Begun });

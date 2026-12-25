@@ -1,8 +1,12 @@
+import { useQuery } from "@tanstack/react-query";
 import { LoaderCircle } from "lucide-react";
 import { useEffect, useState, type ComponentType, type FormEvent, type InputHTMLAttributes, type ReactNode } from "react";
+import { isEmptyScan, type ImportScan } from "../../shared/imports";
 import type { CodeKind, SetupState } from "../../shared/types";
 import { api, errorMessage } from "../api";
+import { importScanQuery } from "../imports/ImportList";
 import { useErrorPopup } from "../ui/ErrorPopups";
+import { ImportStep } from "./ImportStep";
 import { WelcomeFrame } from "./WelcomeFrame";
 
 type Connect = ComponentType<{ onDone: () => void }>;
@@ -10,16 +14,25 @@ type Connect = ComponentType<{ onDone: () => void }>;
 const connectStep = Object.values(import.meta.glob<{ ConnectStep: Connect }>("../plugins/ConnectStep.tsx")).at(0);
 
 /**
- * The first step not done; null while that's not known yet (step 3 loading). GitHub isn't one: it's asked for where it's used
- * (ConnectGitHub.tsx).
+ * The first step not done; null while that's not known yet (what's in other apps still being looked for, step 3 loading). Your
+ * work with nothing to bring over is done unasked. GitHub isn't one: it's asked for where it's used (ConnectGitHub.tsx).
  */
-function firstStep(state: SetupState, connect: Connect | null) {
+function firstStep(state: SetupState, connect: Connect | null, scan: ImportScan | null | undefined) {
   if (!state.email) return "account";
+  if (!state.importsDone) return scan ? "imports" : null;
   if (!connectStep || state.connectionsDone) return "done";
   return connect ? "connections" : null;
 }
 
-/** Getting started: a Void account, then AI connections; each step done skipped. */
+/** What's in other apps to bring over (Your work), looked for as getting started opens; null, nothing (or it couldn't look). */
+function useScan(done: boolean): ImportScan | null | undefined {
+  const scan = useQuery({ ...importScanQuery, enabled: !done });
+  if (scan.isError) return null;
+  if (!scan.data) return undefined;
+  return isEmptyScan(scan.data) ? null : scan.data;
+}
+
+/** Getting started: a Void account, then your work in other apps, then AI connections; each step done skipped. */
 export function Welcome({ state: first, onDone }: { state: SetupState; onDone: () => void }) {
   const [state, setState] = useState(first);
   const [Connect, setConnect] = useState<Connect | null>(null);
@@ -31,11 +44,18 @@ export function Welcome({ state: first, onDone }: { state: SetupState; onDone: (
       () => setState((now) => ({ ...now, connectionsDone: true })),
     );
   }, [first.connectionsDone]);
-  const step = firstStep(state, Connect);
+  const scan = useScan(first.importsDone);
+  const step = firstStep(state, Connect, scan);
   const [shown, setShown] = useState(step);
+  const finishImports = () => void api.finishImports().then(setState, () => setState({ ...state, importsDone: true }));
   useEffect(() => {
     if (step === "done") void api.finishSetup().finally(onDone);
   }, [step, onDone]);
+  // Nothing in other apps to bring over: Your work's done without showing.
+  const nothing = !!state.email && !state.importsDone && scan === null;
+  useEffect(() => {
+    if (nothing) void api.finishImports().then(setState, () => setState((now) => ({ ...now, importsDone: true })));
+  }, [nothing]);
   // From one screen to the next at once, as it's rendered: no transition, which drew the two over each other while it ran
   // (the user's call, Dec 21: "the previous and current page overlap in a buggy way"). Done, the last one stays.
   if (step !== "done" && step !== shown) setShown(step);
@@ -43,6 +63,11 @@ export function Welcome({ state: first, onDone }: { state: SetupState; onDone: (
   return (
     <WelcomeFrame className="welcome">
       {shown === "account" && <AccountStep suggestedEmail={state.suggestedEmail} onSignedIn={setState} />}
+      {shown === "imports" && scan && (
+        <div className="welcome-connections">
+          <ImportStep scan={scan} onDone={finishImports} />
+        </div>
+      )}
       {shown === "connections" && Connect && (
         <div className="welcome-connections">
           <Connect onDone={() => void api.finishConnections().then(setState, () => setState({ ...state, connectionsDone: true }))} />

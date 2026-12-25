@@ -21,25 +21,8 @@ function stored<T>(db: DatabaseSync, sql: string, key: string, schema: z.ZodType
 
 /** Cursor's editor: each workspace's database lists its chats ("composers"); the global one has each chat and, in newer versions, each of its messages on its own. */
 export const cursor: AgentSource = {
-  async find(worktrees) {
-    const found: AgentThread[] = [];
-    for (const { storage, worktreePath } of await workspacesIn(userDir(), worktrees)) {
-      try {
-        const heads = (await withDatabase(path.join(storage, "state.vscdb"), (db) => stored(db, "SELECT value FROM ItemTable WHERE key = ?", "composer.composerData", Composers)))?.allComposers ?? [];
-        for (const head of heads) {
-          // Untitled ones were never sent.
-          const title = oneLine(head.name);
-          if (!head.composerId || !title || head.isArchived || head.isDraft) continue;
-          const updatedAt = head.lastUpdatedAt ?? head.createdAt ?? 0;
-          found.push({ id: head.composerId, agent: "cursor", worktreePath, title, createdAt: head.createdAt ?? updatedAt, updatedAt });
-        }
-      } catch (err) {
-        // One workspace's database that can't be read leaves the others.
-        if (!/database is locked|SQLITE_BUSY|no such table/.test(String(err))) logOnce(`Cursor chats: ${String(err)}`);
-      }
-    }
-    return found;
-  },
+  find: (worktrees) => composers(worktrees),
+  everywhere: async ({ since, skip }) => (await composers(null)).filter((t) => t.updatedAt >= since && !skip(t.worktreePath)),
 
   async read(id) {
     return withDatabase(path.join(userDir(), "globalStorage", "state.vscdb"), (db) => {
@@ -55,6 +38,27 @@ export const cursor: AgentSource = {
     });
   },
 };
+
+/** The chats of the workspaces in `worktrees` (null: every workspace, each in its own folder). */
+async function composers(worktrees: string[] | null): Promise<AgentThread[]> {
+  const found: AgentThread[] = [];
+  for (const { storage, worktreePath } of await workspacesIn(userDir(), worktrees)) {
+    try {
+      const heads = (await withDatabase(path.join(storage, "state.vscdb"), (db) => stored(db, "SELECT value FROM ItemTable WHERE key = ?", "composer.composerData", Composers)))?.allComposers ?? [];
+      for (const head of heads) {
+        // Untitled ones were never sent.
+        const title = oneLine(head.name);
+        if (!head.composerId || !title || head.isArchived || head.isDraft) continue;
+        const updatedAt = head.lastUpdatedAt ?? head.createdAt ?? 0;
+        found.push({ id: head.composerId, agent: "cursor", worktreePath, title, createdAt: head.createdAt ?? updatedAt, updatedAt });
+      }
+    } catch (err) {
+      // One workspace's database that can't be read leaves the others.
+      if (!/database is locked|SQLITE_BUSY|no such table/.test(String(err))) logOnce(`Cursor chats: ${String(err)}`);
+    }
+  }
+  return found;
+}
 
 function addBubble(transcript: Transcript, bubble: z.infer<typeof Bubble>, { key, at }: { key: string; at: number }): void {
   const tool = bubble.toolFormerData;

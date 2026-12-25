@@ -308,6 +308,8 @@ export interface SetupState {
   email: string | null;
   /** Step 3, AI connections, is done on this computer (where the app has it: plugins/ConnectStep.tsx). */
   connectionsDone: boolean;
+  /** Step 2, Your work (welcome/ImportStep.tsx: what's brought over from other apps), is done on this computer: brought over or skipped. */
+  importsDone: boolean;
   /** It shows, rather than the app: signed out, or not gone through on this computer yet. */
   needed: boolean;
   /** The email given on the Welcome screen before there were accounts, to start the sign-in's field with. */
@@ -425,6 +427,13 @@ export interface ThreadHead extends CutOff {
   waited?: true;
   /** Its conversation in the coding agent its replies last came from (Claude Code, Codex, an ACP agent), which the next goes on with. */
   agentSession?: { agent: string; id: string };
+  /**
+   * Brought over from another app (main/imports: docs/design.md, Your work): which, its id there, and the folder it ran in. It
+   * isn't the session a worktree's new chats join (shared/sessions.ts sessionAt), and it's never brought over twice. Going on
+   * with it in Claude Code goes on from that conversation, a copy of it (`agentSession` its id from then on): the original stays
+   * as it was there.
+   */
+  imported?: { from: AgentKind; id: string; cwd: string };
   /**
    * Its last reset (main/edits.ts resetChat): the messages it took out, from the one reset to on (`previous`), how many were left
    * (`at`), and what went with them; Undo reset brings them back while nothing's been added since.
@@ -615,7 +624,7 @@ export interface AppState extends LabelsState {
 }
 
 /** A coding agent whose chats the app finds on disk: Claude Code, Codex, OpenCode, Cursor, or Copilot in VS Code. */
-export type AgentKind = "claude" | "codex" | "opencode" | "cursor" | "copilot";
+export type AgentKind = "claude" | "codex" | "opencode" | "cursor" | "copilot" | "gemini";
 
 /** A chat another coding agent had in a worktree, found in its files; the app only reads it. */
 export interface AgentThread {

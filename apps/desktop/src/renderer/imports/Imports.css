@@ -1,0 +1,65 @@
+/*
+ * Your work, to bring over (ImportList): rows of the first run's plugins (ConnectStep, Plugins.css), one a line: a checkbox, a
+ * mark, a name, what it brings (--muted), and the apps it's from at the right.
+ */
+.import-row > .label {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* What it brings gives way first, its name only once that's gone. */
+.import-row > .import-detail {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Settings › Import: each a row of its card, 40 tall as every row is (Settings.css). */
+.settings-page .import-list > .import-row {
+  align-items: center;
+  height: 40px;
+  border-radius: 0;
+}
+
+.settings-page .import-list .checkbox {
+  margin-top: 0;
+}
+
+/* How the sessions coming over are doing, at the right of its title, as Archived's Delete all is. */
+.import-status {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+.import-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-page .import-list + .import-list {
+  margin-top: 12px;
+}
+
+/* Settings › Instructions: what it's for, then the words, in a row of its card. */
+.instructions-setting {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-block: 12px;
+}
+
+.instructions-setting > .setting-about {
+  margin: 0;
+}
+
+.instructions-text {
+  min-height: 120px;
+}

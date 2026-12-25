@@ -16,6 +16,8 @@ export interface PromptContext {
   /** Its project's name, as the sidebar has it: what "this project" means in its tools. None, null. */
   project?: string | null;
   instructions: string | null;
+  /** The user's own instructions for every project (personalInstructions.ts), as the prompt has them. None, null. */
+  personal?: string | null;
   review: ReviewAccess | null;
   /** Its team, signed in to one (its shared tasks the agent's to read), and a task's own chat's Check for overlap. */
   team: TeamPrompt | null;

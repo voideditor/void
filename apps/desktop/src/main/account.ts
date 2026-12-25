@@ -1,4 +1,4 @@
-import { app, nativeTheme, shell } from "electron";
+import { app, shell } from "electron";
 import { randomUUID } from "node:crypto";
 import { readdir } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -8,6 +8,7 @@ import type { MessageDirection } from "../shared/teams";
 import type { Database, Device } from "./cloudRows";
 import { NO_PROJECT, type CodeKind, type SetupState, type TeammateMessages } from "../shared/types";
 import { identify, installId, onPrivacyChange, privacyMode, track, usageAsked } from "./analytics";
+import { holdDark } from "./appearance";
 import { gitHubHandlers, signOutOurCli } from "./github";
 import { appWindow, emit, type Handlers } from "./ipc";
 import { fakeEncryptor, safeStorageEncryptor, type Encryptor } from "./secrets";
@@ -408,18 +409,19 @@ export async function registerSetup(dir: string) {
   const suggestedEmail = await emailGiven(dir);
   // Each done once on this computer; it is where its old last step, usage data, was answered.
   const progress = path.join(dir, "getting-started.json");
-  const kept = await readJson<{ connections?: unknown; done?: unknown }>(progress).catch(() => null);
+  const kept = await readJson<{ connections?: unknown; imports?: unknown; done?: unknown }>(progress).catch(() => null);
   let connectionsDone = kept?.connections === true;
   let done = kept?.done === true || usageAsked();
-  const save = () => writeJson(progress, { connections: connectionsDone, done });
-  const theme = nativeTheme.themeSource;
+  let importsDone = kept?.imports === true;
+  const save = () => writeJson(progress, { connections: connectionsDone, imports: importsDone, done });
   let dark = false;
   const state = async (): Promise<SetupState> => {
     const account = await currentAccount();
     const needed = !account || !(done || seeded);
-    if (needed !== dark) nativeTheme.themeSource = needed ? "dark" : theme;
+    // Dark while it shows; the theme chosen (brought over meanwhile, say) once it's gone.
+    if (needed !== dark) holdDark(needed);
     dark = needed;
-    return { email: account?.email ?? null, connectionsDone, needed, suggestedEmail };
+    return { email: account?.email ?? null, connectionsDone, importsDone, needed, suggestedEmail };
   };
   const signedInState = async () => {
     await signedIn();
@@ -457,6 +459,12 @@ export async function registerSetup(dir: string) {
     },
     finishConnections: async () => {
       connectionsDone = true;
+      await save();
+      return state();
+    },
+    // Your work (welcome/ImportStep.tsx), brought over or skipped: not asked again.
+    finishImports: async () => {
+      importsDone = true;
       await save();
       return state();
     },

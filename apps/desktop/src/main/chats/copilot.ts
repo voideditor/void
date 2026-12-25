@@ -24,26 +24,8 @@ const files = new Map<string, string>();
 
 /** GitHub Copilot Chat in VS Code: a file per chat in each workspace's chatSessions folder. */
 export const copilot: AgentSource = {
-  async find(worktrees) {
-    const found: AgentThread[] = [];
-    for (const editor of EDITORS) {
-      for (const { storage, worktreePath } of await workspacesIn(editorUserDir(editor), worktrees)) {
-        const dir = path.join(storage, "chatSessions");
-        for (const name of (await list(dir)).filter((n) => /\.jsonl?$/.test(n))) {
-          const file = path.join(dir, name);
-          const loaded = await load(file);
-          const asked = loaded?.session.requests.find((r) => r.message?.text?.trim());
-          if (!loaded || !asked) continue; // never sent
-          const { session, mtimeMs } = loaded;
-          const id = session.sessionId ?? name.replace(/\.jsonl?$/, "");
-          files.set(id, file);
-          const updatedAt = Math.max(session.lastMessageDate ?? 0, mtimeMs);
-          found.push({ id, agent: "copilot", worktreePath, title: oneLine(session.customTitle || asked.message?.text), createdAt: session.creationDate ?? asked.timestamp ?? updatedAt, updatedAt });
-        }
-      }
-    }
-    return found;
-  },
+  find: (worktrees) => chats(worktrees),
+  everywhere: async ({ since, skip }) => (await chats(null, since)).filter((t) => !skip(t.worktreePath)),
 
   async read(id) {
     const file = files.get(id);
@@ -54,6 +36,33 @@ export const copilot: AgentSource = {
     return transcript.messages;
   },
 };
+
+/** The chats of the workspaces in `worktrees` (null: every one, in its own folder), their files changed since `since`. */
+async function chats(worktrees: string[] | null, since = 0): Promise<AgentThread[]> {
+  const found: AgentThread[] = [];
+  for (const editor of EDITORS) {
+    for (const { storage, worktreePath } of await workspacesIn(editorUserDir(editor), worktrees)) {
+      const dir = path.join(storage, "chatSessions");
+      for (const name of (await list(dir)).filter((n) => /\.jsonl?$/.test(n))) {
+        const chat = await chatOf(path.join(dir, name), worktreePath, since);
+        if (chat) found.push(chat);
+      }
+    }
+  }
+  return found;
+}
+
+/** A chat's file as the chat it is, in `worktreePath`: none if it was never sent, or (`since`) not written to since then. */
+async function chatOf(file: string, worktreePath: string, since: number): Promise<AgentThread | null> {
+  const loaded = since > 0 && (await stat(file).then((s) => s.mtimeMs, () => 0)) < since ? null : await load(file);
+  const asked = loaded?.session.requests.find((r) => r.message?.text?.trim());
+  if (!loaded || !asked) return null;
+  const { session, mtimeMs } = loaded;
+  const id = session.sessionId ?? path.basename(file).replace(/\.jsonl?$/, "");
+  files.set(id, file);
+  const updatedAt = Math.max(session.lastMessageDate ?? 0, mtimeMs);
+  return { id, agent: "copilot", worktreePath, title: oneLine(session.customTitle || asked.message?.text), createdAt: session.creationDate ?? asked.timestamp ?? updatedAt, updatedAt };
+}
 
 function addRequest(transcript: Transcript, request: Request, key: string): void {
   const at = request.timestamp ?? 0;

@@ -86,7 +86,8 @@ export function useTeammatePrs(state: AppState, projects: Project[], every: numb
  */
 export function linesOfRow(row: Row, statuses: Statuses): ReactNode {
   if (row.kind !== "local" || !row.worktreePath) return null;
-  const own = linesOf(statuses[row.worktreePath]);
+  // One brought over from another app: its folder's lines aren't its work (Thread.imported), only its agents' are.
+  const own = linesOf(row.chat.imported ? undefined : statuses[row.worktreePath]);
   const agents = row.folders
     .filter((path) => path !== row.worktreePath)
     .reduce((all, path) => {

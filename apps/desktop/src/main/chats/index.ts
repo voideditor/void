@@ -3,10 +3,11 @@ import { claude } from "./claude";
 import { codex } from "./codex";
 import { copilot } from "./copilot";
 import { cursor } from "./cursor";
+import { gemini } from "./gemini";
 import { opencode } from "./opencode";
-import { gone, logOnce, type AgentSource } from "./shared";
+import { gone, logOnce, type AgentSource, type Everywhere } from "./shared";
 
-const SOURCES: Record<AgentKind, AgentSource> = { claude, codex, opencode, cursor, copilot };
+const SOURCES: Record<AgentKind, AgentSource> = { claude, codex, opencode, cursor, copilot, gemini };
 
 const lastFound = new Map<string, AgentThread[]>();
 
@@ -24,6 +25,19 @@ export async function findAgentThreads(worktrees: string[]): Promise<AgentThread
         return lastFound.get(key) ?? [];
       }
     }),
+  );
+  return found.flat().sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+/** Every agent's chats, anywhere on this computer (AgentSource.everywhere), the newest first: one agent's that can't be read, none. */
+export async function everyAgentThread(look: Everywhere): Promise<AgentThread[]> {
+  const found = await Promise.all(
+    Object.entries(SOURCES).map(([agent, source]) =>
+      source.everywhere(look).catch((err: unknown) => {
+        if (!/database is locked|SQLITE_BUSY/.test(String(err))) logOnce(`${agent} chats, to bring over: ${String(err)}`);
+        return [];
+      }),
+    ),
   );
   return found.flat().sort((a, b) => b.updatedAt - a.updatedAt);
 }

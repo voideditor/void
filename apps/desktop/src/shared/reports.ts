@@ -18,8 +18,10 @@ export function reportBody(body: string): string {
 export const SAYS = "says";
 /** How an agent its parent set working ended other than by itself (a line, which wakes nothing): "[agent report] Add the page was stopped by the user". */
 export const CUT = { user: "was stopped by the user", archived: "was archived", deleted: "was deleted", quit: "was cut off as the app quit" } as const;
-/** A chat that became a session's tab, or stopped being one (main/sessions.ts; a line): "[agent report] Fix the login page joined". */
+/** A chat that came under another, or left it, in that one (main/sessionMoves.ts; a line): "[agent report] Fix the login page joined". */
 export const MOVED = { joined: "joined", left: "left" } as const;
+/** How a line in the chat that moved itself starts (main/sessionMoves.ts), no agent's name before it: "[agent report] This chat joined “Fix totals”". */
+export const THIS_CHAT = "This chat ";
 const ENDINGS: readonly string[] = [...Object.values(ENDED), SAYS, ...Object.values(CUT), ...Object.values(MOVED)];
 
 /** A report's first line (past its "[agent report]"): the agent's name, and how its turn ended (or that it says something). */

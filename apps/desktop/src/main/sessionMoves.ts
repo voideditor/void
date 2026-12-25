@@ -1,8 +1,9 @@
 import { chatLink } from "../shared/chatLinks";
 import type { MoveBrief, MovePlan } from "../shared/moves";
-import { MOVED } from "../shared/reports";
+import { MOVED, THIS_CHAT } from "../shared/reports";
 import { agentsUnder, isWithin, lookup, relink, sessionIdOf, subtreeOf } from "../shared/sessions";
 import { isAside, isHiddenChat, ownsSession, type Thread, type ThreadHead } from "../shared/types";
+import { settleParent } from "./agent/agents";
 import { line } from "./agent/reports";
 import { store as saved } from "./data";
 import type { Handlers } from "./ipc";
@@ -33,8 +34,8 @@ const brief = ({ id, title }: Pick<ThreadHead, "id" | "title">): MoveBrief => ({
  * its own). Its own `of`, so a report held for the chat's end isn't taken for it.
  */
 const movedLine = (chat: ThreadHead, how: string, text: string) => [`[agent report] ${chat.title} ${how}`, "", `- Chat: ${chatLink(chat.title, chat.id)}`, "", text].join("\n");
-/** The line in a chat that moved: what happened to it, and what that means. */
-const ownLine = (head: string, text: string) => `[agent report] ${head}\n\n${text}`;
+/** The line in a chat that moved, of itself: what it did ("joined “Fix totals”"), and what that means. */
+const ownLine = (did: string, text: string) => `[agent report] ${THIS_CHAT}${did}\n\n${text}`;
 const tell = (chat: string, of: string, text: string) => line(chat, `moved:${of}`, Date.now(), text);
 
 /** A move, as it'd be: the chat, the one it reports to now (none: a session's own) and the one it's to (none: a session of its own), and the open agents under it, which go with it. */
@@ -56,7 +57,7 @@ function checkInto(into: ThreadHead, chat: ThreadHead, byId: (id: string) => Thr
  * agents under it go with it, still its (the user's call, Dec 23: "move this session and its N children to all be nested
  * under …"); never one that repeats.
  */
-async function moveOf(store: Store, chatId: string, intoId: string | null): Promise<Move> {
+export async function moveOf(store: Store, chatId: string, intoId: string | null): Promise<Move> {
   const threads = await store.threads();
   const byId = lookup<ThreadHead>(threads);
   const chat = await store.need(chatId);
@@ -80,7 +81,8 @@ async function planMove(store: Store, chatId: string, intoId: string | null): Pr
 
 /**
  * A move done (moveOf's), its one link changed: under `into`, after those there, or a session's own chat, under none. It owes
- * the chat it left nothing. The chat told, the agents under it, and the chats it left and joined.
+ * the chat it left nothing, which goes on without it (settleParent). The chat told, the agents under it, and the chats it left
+ * and joined.
  */
 export async function moveChat(store: Store, chatId: string, intoId: string | null, except?: string): Promise<Move> {
   const m = await moveOf(store, chatId, intoId);
@@ -94,13 +96,15 @@ export async function moveChat(store: Store, chatId: string, intoId: string | nu
     await store.saveThread(chat);
   });
   await tellMoved(store, m, except);
+  if (m.from) await settleParent(store, m.from.id);
   return m;
 }
 
-/** The session `chat`'s in, by its own chat, and the names of the chats there it reaches by message_agent (but itself). */
-async function amongIn(store: Store, chat: ThreadHead): Promise<{ session: ThreadHead; among: string }> {
+/** The session chat `id`'s in now, its move done (never by a copy of it from before), by its own chat, and the names of the chats there it reaches by message_agent (but itself). */
+async function amongIn(store: Store, id: string): Promise<{ session: ThreadHead; among: string }> {
   const threads = (await store.threads()).filter((t) => !t.archivedAt);
   const byId = lookup<ThreadHead>(threads);
+  const chat = byId(id) ?? (await store.need(id));
   const session = byId(sessionIdOf(chat, byId)) ?? chat;
   const names = [session, ...subtreeOf(threads, session.id)].filter((t) => t.id !== chat.id).map((t) => (t.id === session.id ? "its Main agent" : named(t)));
   return { session, among: list(names) };
@@ -118,19 +122,19 @@ async function tellMoved(store: Store, { chat, from, into, children }: Move, exc
     await tell(from.id, chat.id, movedLine(chat, MOVED.left, `${where}: reach ${reach} with message_chat.`));
   }
   if (into && into.id !== except) {
-    await tell(into.id, chat.id, movedLine(chat, MOVED.joined, `${from ? `Under ${named(from)} till now` : "A session of its own till now"}, it reports to this chat now${kids}. Reach ${reach} with message_agent by name.`));
+    await tell(into.id, chat.id, movedLine(chat, MOVED.joined, `${from ? `Under ${named(from)} till now` : "A session of its own till now"}, it's under this chat now${kids}. Reach ${reach} with message_agent by name.`));
   }
   if (!into) {
     const was = from ?? chat;
     const left = named(was);
-    await tell(chat.id, was.id, ownLine(`This chat left ${left}`, `It's a session of its own now${kids}, with no one over it. Reach ${left}'s chats with message_chat.`));
-    for (const t of children) await tell(t.id, was.id, ownLine(`This chat left ${left}`, `It went with ${named(chat)}, a session of its own now. Reach ${left}'s chats with message_chat.`));
+    await tell(chat.id, was.id, ownLine(`left ${left}`, `It's a session of its own now${kids}, with no one over it. Reach ${left}'s chats with message_chat.`));
+    for (const t of children) await tell(t.id, was.id, ownLine(`left ${left}`, `It went with ${named(chat)}, a session of its own now: reach it with message_agent (Main). Reach ${left}'s chats with message_chat.`));
     return;
   }
   for (const t of [chat, ...children]) {
-    const { session, among } = await amongIn(store, t);
-    const head = t.id === chat.id ? `This chat joined ${named(into)}` : `This chat went with ${named(chat)} under ${named(into)}`;
-    await tell(t.id, into.id, ownLine(head, `It's in ${named(session)} now, beside ${among}: reach them with message_agent by name. Your answers still go to whoever asks you.`));
+    const { session, among } = await amongIn(store, t.id);
+    const did = t.id === chat.id ? `joined ${named(into)}` : `went with ${named(chat)} under ${named(into)}`;
+    await tell(t.id, into.id, ownLine(did, `It's in ${named(session)} now, beside ${among}: reach them with message_agent by name. Your answers still go to whoever asks you.`));
   }
 }
 
@@ -155,7 +159,7 @@ async function archiveLeader(store: Store, chatId: string, nextId: string): Prom
   });
   const under = agentsUnder((await store.threads()).filter((t) => !t.archivedAt && t.id !== chat.id), next.id).map((t) => named(t));
   const over = under.length ? ` It's over ${list(under)}: reach them with message_agent by name.` : "";
-  const leads = chat.parentId === undefined ? "This chat leads the session now" : `This chat took ${named(chat)}'s place`;
+  const leads = chat.parentId === undefined ? "leads the session now" : `took ${named(chat)}'s place`;
   await tell(next.id, chat.id, ownLine(leads, `${named(chat)} was archived, so this chat is in its place${chat.parentId === undefined ? ", the session's own chat (Main)" : ""}.${over}`));
   await archiveChat(chat.id, true);
 }

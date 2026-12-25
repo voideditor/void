@@ -128,11 +128,12 @@ const byId = (id) => saved().find((t) => t.id === id);
     const r = document.querySelector(".kanban .task-row");
     return {
       // A row with no group (these checks' tasks have none): nothing where its group's tag goes, its row not pointed at.
-      noGroup: r?.querySelector(".task-lead > .group-button[data-empty]")?.checkVisibility({ visibilityProperty: true }) === false,
-      // A task's state is its row's, in its last column, at its right end: its dot alone (none with nothing new), a Repeats one
-      // its icon. No icon by its title but Just me's, right after its change counts.
-      onRows: [...document.querySelectorAll(".kanban .task-row .task-title svg")].filter((icon) => !icon.closest(".task-share-icon")).length,
-      states: document.querySelectorAll(".kanban .task-row > .task-state").length,
+      noGroup: r?.querySelector(".task-group > .group-button[data-empty]")?.checkVisibility({ visibilityProperty: true }) === false,
+      // A task's state is its row's, in its first column (Andrew's call, Dec 25: "i want to keep left"; its last for two days):
+      // its dot alone (the faint idle one with nothing new), a Repeats one its icon. No icon by its title but Just me's, right
+      // after its change counts, and the arrow over its agents' rows.
+      onRows: [...document.querySelectorAll(".kanban .task-row .task-title svg")].filter((icon) => !icon.closest(".task-share-icon, .row-expand")).length,
+      states: document.querySelectorAll(".kanban .task-row > .task-state:first-child").length,
       rows: document.querySelectorAll(".kanban .task-row").length,
       onHeadings: [...document.querySelectorAll(".kanban-heading")].every((h) => !h.querySelector(".state-icon")),
       rowIcons: [...document.querySelectorAll(".kanban .task-row")].every((r) => (r.dataset.status === "recurring") === !!r.querySelector(".task-state > .state-icon")),
@@ -251,7 +252,12 @@ const byId = (id) => saved().find((t) => t.id === id);
 
   // A button's tooltip shows while it's pointed at, or focused from the keyboard: not when focus comes back to it after a
   // click (as it does when a menu it opened closes).
-  await page.mouse.click(700, 300);
+  const clickRoom = async () => {
+    // The board's empty room, under its rows, however many there are.
+    const rows = await page.locator(".kanban-tasks").boundingBox();
+    await page.mouse.click(700, rows.y + rows.height + 20);
+  };
+  await clickRoom();
   await page.locator(".board-filters .facepile").focus();
   // Focused, a tooltip opens then or not at all (Radix's, on focus, with no delay; Tip's onFocus stops it unless it's
   // :focus-visible): drawn by the next frames, if it does.
@@ -262,7 +268,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   await frames(2);
   const fromKeys = (await page.locator(".tooltip").count()) > 0;
   await page.keyboard.press("Escape");
-  await page.mouse.click(700, 300);
+  await clickRoom();
   check(afterClick === 0, "50. Focus coming back to a button after a click (a menu it opened closing) doesn't bring its tooltip back", { afterClick, fromKeys });
 
   // ---- The task box (it never opens out, the user's call, Dec 21)
@@ -367,10 +373,11 @@ const byId = (id) => saved().find((t) => t.id === id);
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
   const started = await until(() => !byId(UNSTARTED.id)?.unassigned && byId(UNSTARTED.id), 15000);
   const own = await until(async () => (await row("Show a receipt on the checkout page").count()) === 1 && (await row("Show a receipt on the checkout page").getAttribute("data-status")) !== "backlog", 5000);
-  const rowsLook = await page.evaluate(() => ({ subs: document.querySelectorAll(".kanban .task-row.sub").length, branches: [...document.querySelectorAll(".kanban .task-row")].filter((r) => getComputedStyle(r, "::after").content !== "none").length }));
+  const under = await row("Show a receipt on the checkout page").evaluate((r) => r.matches(".sub"));
+  const rowsLook = { under, branches: await page.evaluate(() => [...document.querySelectorAll(".kanban .task-row")].filter((r) => getComputedStyle(r, "::after").content !== "none").length) };
   check(
-    !!started && !started.role && !!started.worktreePath && started.worktreePath !== TASK && !!own && rowsLook.subs === 0 && rowsLook.branches === 0,
-    "15. Started: a task of its own (its own worktree, no role), its row a row of its own, backlog no more; no row under another, no branch",
+    !!started && !started.role && !!started.worktreePath && started.worktreePath !== TASK && !!own && !under && rowsLook.branches === 0,
+    "15. Started: a task of its own (its own worktree, no role), its row a row of its own, backlog no more; not under another, no branch",
     { role: started?.role ?? null, worktree: !!started?.worktreePath, ...rowsLook },
   );
 

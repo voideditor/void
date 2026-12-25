@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { agentsUnder, isAgent, lookup, sessionIdOf } from "../shared/sessions";
-import { isSideChat, type AgentThread, type AiSettings, type AppState, type NewProjectKind, type Project, type RepoReviewer, type ThreadInfo, type Worktree } from "../shared/types";
+import { isSideChat, type AgentThread, type AiSettings, type AppState, type NewProjectKind, type Project, type RepoReviewer, type ThreadInfo } from "../shared/types";
 import { api } from "./api";
 import { agentKey, NEW_TAB } from "./ChatTabs";
 import { useChoose, useConfirm } from "./ConfirmDialog";
@@ -109,23 +109,18 @@ export function showing(state: AppState, view: View | null, projectId: string, w
 
 export interface AgentChat {
   key: string;
-  branch: Worktree | null;
   chat: ThreadInfo;
 }
 
 /**
- * The chat whose tab bar `chat`'s shown in, its tab first (docs/design.md, A task; the user's call, Dec 24: "tabs should show
- * direct children results"): its own, while agents report to it (it leads them, as a session's own chat does), or it reports
- * to none; else the one it reports to's, beside the others there. A side chat's, its chat's.
+ * The chat whose tab bar `chat`'s shown on, opened anywhere but on a tab of the bar shown (which keeps that bar: View's `page`):
+ * its own, its tab first, the agents directly under it after it, its row the one marked in the sidebar (docs/design.md, A task;
+ * the user's calls, Dec 24: "tabs should show direct children results"; "the selected thing should mean that it's viewing that
+ * selected agent as first tab and other direct children agents as other tabs"). A side chat's, its chat's.
  */
 export function pageOf(state: AppState, chat: ThreadInfo): ThreadInfo {
-  const open = state.threads.filter((t) => !t.archivedAt);
-  const side = chat.role === "side";
-  const leads = !side && agentsUnder(open, chat.id).length > 0;
-  const up = side ? chat.sideOf : chat.parentId;
-  const over = leads || up === undefined ? undefined : open.find((t) => t.id === up);
-  if (!over) return chat;
-  return side ? pageOf(state, over) : over;
+  const over = chat.role === "side" ? state.threads.find((t) => t.id === chat.sideOf && !t.archivedAt) : undefined;
+  return over ? pageOf(state, over) : chat;
 }
 
 /** The chats over `chat`, each the one the next reports to, its session's own first: its title bar's crumbs, after its project's. */
@@ -159,10 +154,7 @@ function agentsOf(threads: ThreadInfo[], project: Project | undefined, page: Thr
     const alone = worktree && worktree.own && !worktree.isMain && worktree.path !== page.worktreePath && chatsIn(open, worktree.path).every((t) => t.id === chat.id);
     return alone ? worktree : null;
   };
-  return agentsUnder(open, page.id).map((chat) => {
-    const branch = branchOf(chat);
-    return { key: branch?.path ?? chat.id, branch, chat };
-  });
+  return agentsUnder(open, page.id).map((chat) => ({ key: branchOf(chat)?.path ?? chat.id, chat }));
 }
 
 /** A box's board: its project's (with a worktree picked in the box, that's the box's); with none, every project's. */

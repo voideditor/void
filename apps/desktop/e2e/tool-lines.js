@@ -163,6 +163,11 @@ async function check(page) {
   await calls.nth(expected.length - 1).waitFor();
   assert.deepEqual(await countsOf(calls), expected);
   await aligned(replies.locator(".tool-call"));
+  // A row of it that opens (the failed edit's), pointed at: nothing behind it, as its run's line has nothing (Andrew's call, Dec 22:
+  // "dont like them feeling like buttons ... just normal with no bg"; filled for two days).
+  const opens = calls.locator("button.tool-call-head").first();
+  await opens.hover();
+  assert.equal(await opens.evaluate((el) => getComputedStyle(el).backgroundColor), "rgba(0, 0, 0, 0)");
   await page.mouse.move(0, 0);
   await capture("opened");
 

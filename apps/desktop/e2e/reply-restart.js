@@ -245,8 +245,8 @@ for (const scenario of ["a normal quit", "an update", "a process kill"]) test(`r
   assert.equal(fs.existsSync(draft), false);
   const row = page.locator(".kanban .task-row");
   await row.getByRole("img", { name: "Interrupted" }).waitFor();
-  // The hover button has its own status icon. Only the interruption should show in the row itself.
-  assert.equal(await row.locator(".task-state > :is(.activity-dot, .state-icon)").count(), 0);
+  // The hover button has its own status icon. Only the interruption should show in the row itself, no dot by it (nor the idle one).
+  assert.equal(await row.locator(".task-state > :is(.activity-dot, .status-none, .state-icon)").count(), 0);
   await row.click();
   const resume = page.locator(resumeButton);
   const marker = log.getByText("Interrupted", { exact: true });
@@ -563,8 +563,6 @@ test("the task warning leads to the interrupted agent and clears when it resumes
   await page.locator('.project-tasks .row.sub[data-title="Check refunds"] .interrupted-icon').waitFor({ state: "attached" });
   await tab.locator(".main-tab").click();
   await page.locator(`.thread[data-chat="${child.id}"]`).waitFor();
-  // Pointed at, a tab's × takes its state's place (docs/design.md, Tabs): looked at with the pointer away.
-  await page.mouse.move(0, 400);
   await page.locator('.main-tab[aria-selected="true"] .interrupted-icon').waitFor();
   const resume = page.locator(resumeButton);
   await resume.hover();

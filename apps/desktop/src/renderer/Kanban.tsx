@@ -4,7 +4,7 @@ import { DropdownMenu } from "radix-ui";
 import { useMemo, useState, type ReactNode } from "react";
 import { boardGroupOf, taskStatus } from "../shared/kanban";
 import type { Label } from "../shared/labels";
-import { agentsIndex, isSessionRoot, subtreeOf } from "../shared/sessions";
+import { agentsIndex, isSessionRoot, lookup, subtreeOf } from "../shared/sessions";
 import { Plus } from "lucide-react";
 import { isSideChat, ownsSession, type AppState, type Project, type PullRequestSummary, type ThreadInfo, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
@@ -15,6 +15,7 @@ import { BoardSection, byCreator, drawnOf, sectionOf, sectionsOf, SessionParts, 
 import { Find } from "./find/FindBar";
 import { useOpenAdded } from "./boardStatus";
 import { useSelection } from "./boardSelection";
+import { useFoldedSessions } from "./foldedSessions";
 import { useOpenIn } from "./fileMenu";
 import { setIncognito, useIncognito } from "./incognito";
 import { labelOf, labelsOf, setLabel } from "./labels";
@@ -27,7 +28,7 @@ import { chatState, goingOf, isNew, type Going } from "./sessionState";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { reachLink } from "./settingsLinks";
 import type { ShellActions } from "./shellActions";
-import { historyOf, remoteHistory, TaskRow, useTeammatePrs, type Row } from "./TaskRow";
+import { historyOf, nested, remoteHistory, TaskRow, useTeammatePrs, type Row } from "./TaskRow";
 import { Tip } from "./Tip";
 import { Avatar, EveryoneAvatar } from "./ui/Avatar";
 
@@ -47,8 +48,9 @@ function tasksOf(state: AppState, project: Project, statuses: Statuses, going: G
   for (const t of open) {
     if ((t.worktreePath && reviewing.has(t.worktreePath)) || state.work[t.id]?.some((w) => w.background && w.endedAt === null)) background.add(t.id);
   }
-  // The agents under each, the chats gone through once for all of them.
+  // The agents under each, and the chat over it, the chats gone through once for all of them.
   const under = agentsIndex(open);
+  const byId = lookup(open);
   const groups = open.map((own) => ({ chats: [own, ...subtreeOf(open, own.id, under)] satisfies [ThreadInfo, ...ThreadInfo[]], worktreePath: own.worktreePath, agents: under(own.id).map((t) => t.id) }));
   return groups.map(({ chats, worktreePath, agents }) => {
     // Its own chat: the one it's a row of.
@@ -58,7 +60,9 @@ function tasksOf(state: AppState, project: Project, statuses: Statuses, going: G
     return {
       chat,
       worktreePath,
-      // Where its chats work, its own chat's first, each once: its lines and history add up over them.
+      // Where the chat over it works (an agent's): working there too, its lines are that one's (taskTabs.ts linesOf).
+      overPath: byId(chat.parentId ?? "")?.worktreePath ?? null,
+      // Where its chats work, its own chat's first, each once: its history goes over them.
       folders: [...new Set(chats.flatMap((t) => (t.worktreePath === null ? [] : [t.worktreePath])))],
       status: request ? "needs_you" as const : taskStatus(chats, activity),
       // Its dot: its own chat's state alone (sessionState.ts), as each of its tabs has its own, on its tab and on its row
@@ -82,14 +86,14 @@ export function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[
   // A project's board, its tasks; every project's, all of them.
   const going = goingOf(state);
   const tasks = projects.flatMap((p) => tasksOf(state, p, statuses, going));
-  // Every chat's row, its agents' rows under it (the sidebar's), then the sessions' own: the board's.
+  // Every chat's row, its agents' rows under it, then the sessions' own.
   const rows = new Map<string, LocalRow>();
-  for (const { chat, worktreePath, folders, status, state: doing, at, since, unread } of tasks) {
+  for (const { chat, worktreePath, overPath, folders, status, state: doing, at, since, unread } of tasks) {
     const repeats = (chat.recurringId && schedules.get(chat.recurringId)) || null;
     // Only a project on GitHub has its tasks sent to its team (cloud.ts); any other's, just its maker's.
     const shared = projects.some((p) => p.id === chat.projectId && p.repo !== null) ? chat.visibility === "shared" : null;
     const history = worktreePath ? historyOf(statuses, folders) : [];
-    rows.set(chat.id, { kind: "local", chat, worktreePath, folders, state: doing, agents: [], repeats, at, since, status, group: boardGroupOf(status, chat, repeats !== null), key: chat.id, title: chat.title, shared, label: labelOf(state, chat), place: placeOf(chat.projectId), unread, history });
+    rows.set(chat.id, { kind: "local", chat, worktreePath, overPath, state: doing, agents: [], repeats, at, since, status, group: boardGroupOf(status, chat, repeats !== null), key: chat.id, title: chat.title, shared, label: labelOf(state, chat), place: placeOf(chat.projectId), unread, history });
   }
   for (const { chat, agents } of tasks) {
     const row = rows.get(chat.id);
@@ -207,14 +211,13 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
   const rows = useMemo(() => rowsOf(state, scope.kind, projects, { statuses, prs }), [state, scope.kind, projects, statuses, prs]);
   const selection = useSelection();
   const confirm = useConfirm();
-  const unfold = (id: Fold) => setFolded((was) => new Set([...was].filter((g) => g !== id)));
   const creators = useMemo(() => byCreator(state, rows), [state, rows]);
   const groups = sectionsOf(creators, person);
   const { pages, more, show } = usePages(scopeKey, groups);
-  useRevealed(creators, { folded, person, unfold, unfilter: () => onFilter(null), show });
-  // The rows as drawn, top to bottom (none past a See more): what ⇧ picks along.
-  const shown = groups.flatMap((g) => (folded.has(g.id) ? [] : drawnOf(g, pages)));
-  const keys = shown.map((r) => r.key);
+  useRevealed(creators, { folded, person, unfold: (id) => setFolded((was) => new Set([...was].filter((g) => g !== id))), unfilter: () => onFilter(null), show });
+  // The rows as drawn, top to bottom (none past a See more, nor folded away under another): what ⇧ picks along.
+  const under = useFoldedSessions();
+  const shown = groups.flatMap((g) => (folded.has(g.id) ? [] : nested(drawnOf(g, pages), under).map(({ row }) => row)));
   const picked = shown.filter((r) => selection.selected.has(r.key));
   const fold = (id: Fold) => () => setFolded((was) => new Set(was.has(id) ? [...was].filter((g) => g !== id) : [...was, id]));
   const placeOf = (projectId: string) => (scope.kind === "all" ? (projects.find((p) => p.id === projectId)?.name ?? null) : null);
@@ -230,10 +233,11 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
   // A person's list, its first `count` (its part's See more has the rest).
   const list = ({ rows: inGroup, shown: count, person: creator, own }: ShownList) => (
     <div key={creator?.id ?? "local"} className="kanban-rows">
-      {inGroup.slice(0, count).map((row) => (
+      {nested(inGroup.slice(0, count), under).map(({ row, ...level }) => (
         <TaskRow
           key={row.key}
           row={row}
+          {...level}
           person={own ? null : creator?.name ?? null}
           // One of several picked: what's done to them all; else its own.
           menu={many && selection.selected.has(row.key) ? many : menuOf(row, context, scope.kind)}
@@ -244,7 +248,7 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
             renameThread(row.key, title);
           }}
           onOpen={(e) => {
-            if (e && selection.pick(keys, row.key, e)) return;
+            if (e && selection.pick(shown.map((r) => r.key), row.key, e)) return;
             openRow(row, context);
           }}
           {...rowDetails(row, context)}

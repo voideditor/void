@@ -1,5 +1,5 @@
 // The board's task box, filters, order and groups (docs/design.md, The board): every session in one Sessions list, newest
-// written to first; a row's group (its tag, before its title) changed from its tag or its menu's Group › (or its keys: G, 1);
+// written to first; a row's group (its tag, toward its right end) changed from its tag or its menu's Group › (or its keys: G, 1);
 // the creator filter. The box: no group picker, no Name, Status or Priority (the user's calls, Dec 21 and 22), the task
 // picker (Session, and Repeats, which runs a task now and again on its schedule).
 // Usage: node e2e/task-box.js
@@ -114,7 +114,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   // not a button (a group's picked on your own sessions alone)
   const order = await inGroup("sessions");
   const statusGroups = await page.locator('.kanban-group:not([data-group="sessions"], [data-group="bots"], [data-group="recurring"])').count();
-  const teammates = { tag: await row("Low thing").locator('.task-lead .group-mark .group-icon[data-color="red"]').count(), button: await row("Low thing").locator(".group-button").count() };
+  const teammates = { tag: await row("Low thing").locator('.task-group .group-mark .group-icon[data-color="red"]').count(), button: await row("Low thing").locator(".group-button").count() };
   check(
     same(order, ["Low thing", "Old shared task", "Private chore"]) && statusGroups === 0 && same(teammates, { tag: 1, button: 0 }),
     "every session in one Sessions list, Ann Lee's newest written to first, then Bo Park's; no status groups; a teammate's row in Bugs shows its red tag, not a button",
@@ -236,10 +236,10 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.keyboard.press("1");
   const keyed = await until(async () => (await page.locator(".menu").count()) === 0 && saved().some((t) => t.id === sent?.id && t.labelId === "l-bugs"), 3000);
   check(!!keyed, "its sidebar row right-clicked, then G, 1: in the first group (Bugs), the menu shut", { labelId: saved().find((t) => t.id === sent?.id)?.labelId ?? null, menus: await page.locator(".menu").count() });
-  // Its tag on the board, before its title, a button, red now; clicked, the group picker (every look at once), its look picked
+  // Its tag on the board, toward its row's right end, a button, red now; clicked, the group picker (every look at once), its look picked
   // out; None (the blank tag, its first look): saved, the picker open (its title None, not to type in) till Escape, the blank tag
   // in its place (shown only while the row's pointed at). Its menu: Group › under Rename, no Priority or Status.
-  await made.locator('.task-lead .group-button .group-icon[data-color="red"]').waitFor({ timeout: 3000 });
+  await made.locator('.task-group .group-button .group-icon[data-color="red"]').waitFor({ timeout: 3000 });
   await made.locator(".group-button").click();
   await page.locator(".group-picker").waitFor();
   const inIt = await page.locator('.group-picker button[aria-pressed="true"]').evaluateAll((all) => all.map((b) => b.getAttribute("aria-label")));
@@ -340,8 +340,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   // A bot on the board too; the window told, as nothing in it made it.
   await page.evaluate(() => window.api.addRepoReviewer({ projectId: "p-demo", name: "Code quality", instructions: "Check the code quality.", runs: "local" }));
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
-  // Repeats tasks in a group of their own, Repeats, each a task's row, Repeats' icon at its right end, where a session's status
-  // is (nothing says how often).
+  // Repeats tasks in a group of their own, Repeats, each a task's row, Repeats' icon at its left, where a session's status is
+  // (nothing says how often).
   const repeatingOf = () =>
     page.evaluate(() => {
       const rows = [...document.querySelectorAll(".kanban .task-row")].filter((r) => r.dataset.every);

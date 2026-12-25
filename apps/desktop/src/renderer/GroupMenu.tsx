@@ -208,24 +208,19 @@ export function labelMenu(labels: Label[], chats: ThreadInfo[]): MenuEntry {
 }
 
 /**
- * How far in a picker's first look is from its menu's edge (its border and padding, MENU_INSET; its row's, 4: ui.css): the menu
- * that far out from its tag, so its blank tag's right under it (the user's call, Dec 23: "the none tag is fully haligned with
- * the tag buton").
+ * How far in a picker's looks are from its menu's edge (its border and padding, MENU_INSET; its row's, 4: ui.css): the menu that
+ * far out from its tag, so they line up with it (the user's call, Dec 23: "the none tag is fully haligned with the tag buton").
  */
 const LOOK_IN = MENU_INSET + 4;
 
 /**
- * The group picker from `trigger` (a row's tag), its first look (the blank tag, none) right under it (LOOK_IN), as a menu from a
- * button at a row's start is lined up with it. Modal, as a menu is: a click outside only shuts it, nothing under it clicked (the
+ * The group picker from `trigger` (a row's tag), its last look right under it (LOOK_IN), as a menu from a button at a row's right
+ * end opens leftward from it. Modal, as a menu is: a click outside only shuts it, nothing under it clicked (the
  * user's call, Dec 23: "clicking outside of it closes it but doesnt immeditately clcik on the thing u clicked on"). Opened from
  * the keys, its picked look's focused; clicked open, the focus stays.
  */
 export function LabelPicker({ labels, value, onChange, trigger }: { labels: Label[]; value: string | null; onChange: (id: string | null) => void; trigger: ReactElement }) {
   const bounds = usePopupBounds();
-  // Its blank tag under its tag wherever that is: its left edge free to come nearer the window's than another menu's (a sidebar
-  // row's tag, 14 in, puts it 5 in).
-  const edge = bounds.collisionPadding;
-  const padding = { top: edge, right: edge, bottom: edge, left: 0 };
   const [open, setOpen] = useState(false);
   const [byKeys, setByKeys] = useState(false);
   const picked = labels.find((l) => l.id === value) ?? null;
@@ -235,7 +230,7 @@ export function LabelPicker({ labels, value, onChange, trigger }: { labels: Labe
         {trigger}
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content className="menu group-picker-menu" align="start" alignOffset={-LOOK_IN} side="bottom" sideOffset={4} {...bounds} collisionPadding={padding} onOpenAutoFocus={(e) => e.preventDefault()}>
+        <Popover.Content className="menu group-picker-menu" align="end" alignOffset={-LOOK_IN} side="bottom" sideOffset={4} {...bounds} onOpenAutoFocus={(e) => e.preventDefault()}>
           <GroupPicker labels={labels} picked={picked} none={!picked} onPick={onChange} close={() => setOpen(false)} focus={byKeys} />
         </Popover.Content>
       </Popover.Portal>
@@ -244,11 +239,11 @@ export function LabelPicker({ labels, value, onChange, trigger }: { labels: Labe
 }
 
 /**
- * A session's group where its row starts, before its title (`className`, its place there): yours, a button, its tag or status
- * symbol (with none, the blank tag, only while the row's pointed at or its picker's open), whose picker changes it (`relabel`); a
- * teammate's, its look alone, its title its tooltip.
+ * A session's group toward its row's right end (`className`, its place there): yours, a button, its tag or status symbol (with
+ * none, the blank tag, only while the row's pointed at or its picker's open), whose picker changes it (`relabel`); a teammate's,
+ * and any in the sidebar, its look alone, its title its tooltip.
  */
-export function RowGroup({ label, relabel, className }: { label: Label | undefined; relabel: Relabel | undefined; className: string }) {
+export function RowGroup({ label, relabel, className }: { label: Label | undefined; relabel?: Relabel | undefined; className: string }) {
   const title = label && titleOf(label);
   const name = title ? `Group: ${title}` : "Group";
   if (relabel) {

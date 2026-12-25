@@ -2,7 +2,7 @@ import { ArrowUpRight, ChevronRight, LoaderCircle, MessagesSquare, Sparkles, typ
 import { Collapsible } from "radix-ui";
 import { useContext, useId, useState, type ReactNode } from "react";
 import { linkedChat } from "../shared/chatLinks";
-import { CUT, ENDED, reportBody, reportedAs, SAYS } from "../shared/reports";
+import { CUT, ENDED, MOVED, reportBody, reportedAs, SAYS, THIS_CHAT } from "../shared/reports";
 import { fieldsOf } from "../shared/messages";
 import { ChatButton, ChatOf, Markdown } from "./Markdown";
 import { MenuOn } from "./RightClickMenu";
@@ -108,30 +108,39 @@ function reportWords(line: string, name: string, ended: string): { title: string
   }
   if (REVIEWS.test(name)) return { title: "Received reviews from the review bots" };
   // CI an agent waited on (main/agent/checks.ts), its line whole: "Checks on #12 finished: 17 passed, 1 failed".
-  if (line.startsWith("Checks on ")) return { title: line };
+  // A move of this chat's own (main/sessionMoves.ts), its line whole too: "This chat joined “Fix totals”".
+  if (line.startsWith("Checks on ") || line.startsWith(THIS_CHAT)) return { title: line };
   const did = ended === SAYS ? "Received a message from" : "Received the result from";
   return { title: `${did} ${shownName(name).replace(/^Background agent /, "")}`, end: ENDS[ended] };
 }
 
+/** A chat that came under this one, or left it: its name, then that, a sentence ("Fix the login page joined"), never a result received. */
+const moved = (ended: string) => ended === MOVED.joined || ended === MOVED.left;
+
 /** What happened, first: a message received ("says"), or the result of an agent's turn; sent, as it went. */
-function delivery(part: Part | undefined, ended: string): { busy: boolean; failed: boolean; action: string; end?: string | undefined } {
+function delivery(part: Part | undefined, ended: string): { busy: boolean; failed: boolean; action: string; end?: string | undefined; whoFirst?: boolean } {
+  if (!part && moved(ended)) return { busy: false, failed: false, action: ended, whoFirst: true };
   if (!part) return { busy: false, failed: false, action: ended === SAYS ? "Received a message from" : "Received the result from", end: ENDS[ended] };
   if (running(part)) return { busy: true, failed: false, action: "Messaging" };
   const failed = part.state !== "output-available";
   return { busy: false, failed, action: failed ? "Couldn’t message" : "Messaged" };
 }
 
+/** An agent's line's words: what happened, then who; a move, who, then what (`whoFirst`: "Fix the login page joined"). */
+const Route = ({ id, did, who, whoFirst }: { id: string; did: ReactNode; who: ReactNode; whoFirst: boolean | undefined }) => (
+  <span className="tool-call-title chat-message-route" id={id}>{whoFirst ? <>{who} {did}</> : <>{did} {who}</>}</span>
+);
+
 /** One disclosure in both directions: what happened, then who. The name alone opens the other chat or its Background card. */
 export function AgentLine({ id, name, text, ended = SAYS, open = false, part, icon = Sparkles }: AgentLineProps) {
   const [expanded, setExpanded] = useState(open);
   const label = useId();
-  const { busy, failed, action, end } = delivery(part, ended);
+  const { busy, failed, action, end, whoFirst } = delivery(part, ended);
   const toggle = text ? <button type="button" className="chat-message-toggle label" aria-labelledby={label} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{action}</button> : <span>{action}</span>;
-  const link = <AgentName id={id} name={name} />;
   const row = (
     <div className={part ? "tool-call agent-message" : "agent-report"}>
       <div className="tool-call-head chat-message-head">
-        <span className="tool-call-title chat-message-route" id={label}>{toggle} {link}</span>
+        <Route id={label} did={toggle} who={<AgentName id={id} name={name} />} whoFirst={whoFirst} />
         <CallState failed={failed} busy={busy && icon !== Sparkles} />
         {end && <span className="tool-call-end">{end}</span>}
         {text && <Caret open={expanded} />}

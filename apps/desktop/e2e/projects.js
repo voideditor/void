@@ -264,11 +264,20 @@ const threads = () =>
   await kanbanOf("Research");
   check(await selected("Research"), "Closing Settings preserves the original Research board");
   await projectRow("Research").hover();
-  const buttons = await projectRow("Research").evaluate((row) => ({
-    labels: [...row.querySelectorAll(".row-buttons button")].map((e) => e.getAttribute("aria-label")),
-    atRight: Math.round(row.getBoundingClientRect().right - row.querySelector('.row-buttons button[aria-label="New session"]').getBoundingClientRect().right),
-  }));
-  check(same(buttons.labels, ["More", "New session"]) && buttons.atRight === 4, "the project's + is at the right edge, after ⋯", buttons);
+  // Its + last, its icon as far in from the row's end as the rows' icons (New's +: a session's dot's room) from their start (the
+  // user's call, Dec 25, of its tag while that came first: "tag shuld have same amount ot its right/left that the ... has on its
+  // right/left").
+  const buttons = await projectRow("Research").evaluate((row) => {
+    const plus = row.querySelector('.row-buttons button[aria-label="New session"] svg').getBoundingClientRect();
+    const newRow = [...document.querySelectorAll(".sidebar .row")].find((r) => r.querySelector(":scope > .row-main > .label")?.textContent === "New");
+    const icon = newRow.querySelector(":scope > .row-main > svg").getBoundingClientRect();
+    return {
+      labels: [...row.querySelectorAll(".row-buttons button")].map((e) => e.getAttribute("aria-label")),
+      atRight: Math.round(row.getBoundingClientRect().right - plus.right),
+      iconIn: Math.round(icon.left - newRow.getBoundingClientRect().left),
+    };
+  });
+  check(same(buttons.labels, ["More", "New session"]) && buttons.atRight === buttons.iconIn, "the project's + is at the right edge, after ⋯, as far in as the rows' icons", buttons);
   await projectSettings("Research");
   check((await projectPage.locator(".project-settings-title").textContent()) === "Research", "Project settings shows the project name", await projectPage.locator(".project-settings-title").textContent());
   // Its name a field typed in where it is (no Edit: the user's call, Dec 20: "JUST LET ME EDIT IT"); with no folder, Add folder…

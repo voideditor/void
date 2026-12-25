@@ -225,16 +225,16 @@ async function boardScreens() {
   await rest();
   await sleep(500);
   await shot("board-people");
-  for (const name of ["Andrew", "Bug triage"]) await page.locator(`.kanban .whose-row[data-title="${name}"] .whose-expand`).click();
+  for (const name of ["Andrew", "Bug triage"]) await page.locator(`.kanban .whose-row[data-title="${name}"]`).click();
   await rest();
   await sleep(300);
   await shot("board-open");
-  await page.locator('.kanban .whose-row[data-title="Ana Lopez"]').click();
+  await page.locator('.kanban .whose-row[data-title="Ana Lopez"] .whose-open').click();
   await page.locator(".person-page .task-row").first().waitFor();
   await rest();
   await shot("person");
   await board("shop");
-  await page.locator('.kanban .whose-row[data-title="Morning summary"]').click();
+  await page.locator('.kanban .whose-row[data-title="Morning summary"] .whose-open').click();
   await page.locator(".bot-page:visible .task-row").first().waitFor();
   await rest();
   await sleep(500);
@@ -250,7 +250,7 @@ async function boardScreens() {
   await shot("bot-schedule-monthly");
   await page.keyboard.press("Escape");
   await board("shop");
-  await page.locator('.kanban .whose-row[data-title="Bug triage"]').click();
+  await page.locator('.kanban .whose-row[data-title="Bug triage"] .whose-open').click();
   await page.locator('.bot-page:visible .task-row[data-title="Bug triage"] [data-activity="asking"]').waitFor();
   await rest();
   await sleep(500);
@@ -432,7 +432,7 @@ async function teamScreens() {
   /** Your page in shop, from your row on its Kanban: your tasks, a row each. */
   const openMine = async () => {
     await openShop();
-    await page.locator('.kanban .whose-row[data-key="me"]').click();
+    await page.locator('.kanban .whose-row[data-key="me"] .whose-open').click();
     await page.locator(".person-page .task-row").first().waitFor();
   };
   // A task, from your page: its row clicked, or right-clicked.
@@ -604,7 +604,7 @@ async function teamScreens() {
       if ((await arrow.getAttribute("aria-expanded")) !== "true") await arrow.click();
       await page.locator('.project-tasks .row.selected [data-activity="running"]').waitFor();
       await openShop();
-      await page.locator('.kanban .whose-row[data-key="me"]').click();
+      await page.locator('.kanban .whose-row[data-key="me"] .whose-open').click();
       await page.locator('.person-page .task-row [data-activity="running"]').first().waitFor();
       await page.mouse.move(0, 0);
       await shot("running-board");
@@ -847,7 +847,7 @@ async function teamScreens() {
     await new Promise((resolve) => internet.close(resolve));
     await failing("chat-interrupted-offline", '/tool bash {"command":"git status --short"}\n/fail once', "connection lost");
     await openShop();
-    const mine = page.locator('.kanban .whose-row[data-key="me"] .whose-expand');
+    const mine = page.locator('.kanban .whose-row[data-key="me"]');
     if ((await mine.getAttribute("aria-expanded")) !== "true") await mine.click();
     await page.locator('.kanban .task-row[data-title="Add the checkout flow"] .interrupted-icon').waitFor();
     await page.mouse.move(0, 0);

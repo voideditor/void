@@ -1070,9 +1070,9 @@ svg {
 }
 
 /*
- * Under rows, for more of them: See more on a person's page (SessionRows.tsx), See all under someone's on the board
- * (BoardRows.tsx): a row as tall as theirs, its words in --muted where their titles start, as the sidebar's See more; pointed
- * at, a row's background.
+ * See more, under rows: on a person's page, for more of them there (SessionRows.tsx); under someone's on the board, to their
+ * page, an arrow after it (BoardRows.tsx). A row as tall as theirs, its words in --muted where their titles start, as the
+ * sidebar's See more; pointed at, a row's background.
  */
 .list-item.kanban-more {
   height: 36px;

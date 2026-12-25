@@ -1,3 +1,4 @@
+import { ArrowRight } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Bot, Trigger } from "../shared/types";
 import { personKey, personName, type PersonSessions } from "./BoardSections";
@@ -5,7 +6,8 @@ import { NameInput } from "./NameInput";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { scheduleText } from "./Schedule";
 import { IconIn } from "./stateIcons";
-import { RowTime, stateOf, type Row } from "./TaskRow";
+import { stateOf, type Row } from "./TaskRow";
+import { Tip } from "./Tip";
 import { Caret } from "./ui/Caret";
 import { NameIn } from "./ui/NameIn";
 
@@ -37,33 +39,38 @@ interface WhoseProps {
 }
 
 /**
- * Someone on the board (docs/design.md, The board): a person or a bot, a row as a session's is, their name and no face (the
- * user's calls, Dec 24: "the same kind of table that we had before", "no gradients or icons for people/bots"). Its arrow opens
- * it out to the last few of their sessions, a level in; anywhere else on it, their page.
+ * Someone on the board (docs/design.md, People and bots): a person or a bot, a row as a session's is, their name and no face
+ * (the user's calls, Dec 24: "the same kind of table that we had before", "no gradients or icons for people/bots"). Clicked, it
+ * opens out to the last few of their sessions, further in; → at its right end opens their page ("they need to expand instead of
+ * gonig to a page", "the right item should be a -> buton that goes to the page").
  */
 function WhoseRow({ id, label, name, about, place, menu, mark, rows, opened, onToggle, onOpen, draw, revealing }: WhoseProps) {
   const shown = opened ? rows.slice(0, OPENS_TO) : [];
   const held = revealing && !shown.some((r) => r.key === revealing) && rows.some((r) => r.key === revealing);
+  // A bot that has never run has nothing to open out to: its page, where what it'll start with is written.
+  const opens = rows.length > 0;
+  const press = opens ? onToggle : onOpen;
   const line = (
     <div
       className="list-item whose-row"
       role="button"
       tabIndex={0}
+      aria-expanded={opens ? opened : undefined}
       data-key={id}
       data-title={label}
       data-holds={held ? revealing : undefined}
-      // React passes its menu's clicks up to it, though it's not in it: any click on it, but on its arrow, its ⋯ or its name being typed, opens it.
-      onClick={(e) => e.target instanceof Element && e.currentTarget.contains(e.target) && !e.target.closest("button, input") && onOpen()}
+      // React passes its menu's clicks up to it, though it's not in it: any click on it, but on its buttons or its name being typed.
+      onClick={(e) => e.target instanceof Element && e.currentTarget.contains(e.target) && !e.target.closest("button, input") && press()}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
         e.preventDefault();
-        onOpen();
+        press();
       }}
     >
-      {rows.length > 0 && (
-        <button type="button" className="whose-expand" aria-label="Sessions" aria-description={label} aria-expanded={opened} onClick={onToggle}>
+      {opens && (
+        <span className="task-lead">
           <Caret open={opened} />
-        </button>
+        </span>
       )}
       <span className="task-title">
         {name}
@@ -71,12 +78,16 @@ function WhoseRow({ id, label, name, about, place, menu, mark, rows, opened, onT
         {place && <span className="task-place">{place}</span>}
       </span>
       {mark && <IconIn className="task-state" {...mark} />}
-      {rows[0] && <RowTime at={rows[0].at} />}
       {menu && (
         <span className="row-buttons task-more">
           <MoreMenu entries={menu} align="end" />
         </span>
       )}
+      <Tip label="Open page">
+        <button type="button" className="row-button whose-open" aria-label="Open page" aria-description={label} onClick={onOpen}>
+          <ArrowRight size={14} />
+        </button>
+      </Tip>
     </div>
   );
   return (
@@ -87,7 +98,8 @@ function WhoseRow({ id, label, name, about, place, menu, mark, rows, opened, onT
           {shown.map(draw)}
           {rows.length > shown.length && (
             <button type="button" className="list-item kanban-more" onClick={onOpen}>
-              <span className="label">See all {rows.length}</span>
+              <span className="label">See more</span>
+              <ArrowRight size={14} />
             </button>
           )}
         </div>

@@ -852,30 +852,29 @@
 }
 
 /*
- * Someone's row on the board (BoardRows.tsx; docs/design.md, The board): the arrow that opens it out where a session's tag is,
- * clicked anywhere from the row's left edge to the name; after the name, how many sessions they have, or what triggers a bot,
- * as a heading's count is. Its name under its heading's, as any row's is (the user's call, Dec 23: "text should naturally align
- * from dropdown container to subitems"); its sessions a level in from it, theirs under a tag's room where its name starts.
+ * Someone's row on the board (BoardRows.tsx; docs/design.md, People and bots), a level in from its heading, its arrow where a
+ * session's tag is, and their sessions further in under it (the user's call, Dec 24: "items need to acftually look indented").
+ * After its name, how many sessions they have, or what triggers a bot, as a heading's count is. At its right end, where a
+ * session's dot is, → to their page; before it, where a session's time is, a bot's dot, or its ⋯ while it's pointed at.
  */
-.whose-expand {
-  position: relative;
-  display: grid;
-  grid-column: lead;
-  place-items: center;
-  justify-self: end;
-  width: 14px;
-  height: var(--control-sm);
-  cursor: pointer;
+.whose-row {
+  --title-in: calc(var(--inset-row) + 2 * (14px + 8px));
 }
 
-.whose-expand::after {
-  content: "";
-  position: absolute;
-  inset: calc((var(--control-sm) - 36px) / 2) -4px calc((var(--control-sm) - 36px) / 2) calc(22px - var(--title-in));
+.whose-sessions {
+  --title-in: calc(var(--inset-row) + 2 * (14px + 8px) + 32px);
 }
 
-.whose-expand:hover > .caret {
-  color: var(--text);
+.list-item.whose-row > :is(.task-state, .task-more) {
+  grid-column: time;
+  justify-self: center;
+  margin: 0;
+}
+
+.whose-open {
+  grid-column: state;
+  justify-self: center;
+  margin-inline: calc((14px - var(--control-sm)) / 2);
 }
 
 .whose-about {
@@ -886,10 +885,6 @@
   color: var(--faint);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.whose-sessions {
-  --title-in: calc(var(--inset-row) + 2 * (14px + 8px));
 }
 
 /*

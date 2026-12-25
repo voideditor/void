@@ -207,7 +207,7 @@ function remoteState(row: Row): Activity | null {
 }
 
 /** When it last changed ("now", "5m"), drawn again as the clock ticks: it never stays "now" while nothing else changes. */
-export function RowTime({ at }: { at: number }) {
+function RowTime({ at }: { at: number }) {
   const now = useNow();
   return <span className="task-time">{since(at, now)}</span>;
 }

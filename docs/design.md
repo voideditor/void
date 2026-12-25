@@ -864,19 +864,24 @@ as a session's is, in the same columns, their sessions nested under it (his call
 before but where we have 2 sections - people and bots - and each person row is a nested thing and same for bots"; a card each,
 with a face, was tried that day). No face, color or icon: "no gradients or icons for people/bots".
 
-First its arrow (Caret), under its heading's: it opens the row out to their last five sessions ("expanded up to 5 items"), a
-level in (22), then, with more than five, See all 8 (`.kanban-more`), which opens their page. Anywhere from the row's left edge
-to the name is the arrow's; it's `--text` while it's pointed at. Then their name, under its heading's; after it, as a heading's
-count is, `--faint`: how many sessions a person has, or what triggers a bot (`triggersText`: "Weekdays at 9:00 AM", "No
-triggers"), which is cut short first where there's no room; on All projects a bot's project's name, where a session's is. Then
-when they last wrote, or it last ran, where a session's time is. Anywhere else on the row opens their page ("or clicked to go
-to thier page"; A person, A bot), `--hover` over all of it, a bot's menu right-clicked anywhere on it.
+Clicked anywhere, the row opens out to their last five sessions ("expanded up to 5 items"), and clicked again it shuts, never
+leaving the board (his call, Dec 24: "they need to expand instead of gonig to a page"; its name opened their page, and only its
+arrow did this, earlier that day). `--hover` is over all of it; a bot's menu is right-clicked anywhere on it. At its right end,
+where a session's dot is, → (`.whose-open`, `ArrowRight`, 14, a row's button, always there, "Open page") opens their page (A
+person, A bot): "the right item should be a -> buton that goes to the page". With more than five, the last row under them is See
+more → (`.kanban-more`), to that page too.
+
+It's a level in from its heading (22), its sessions further in from it (32): "items need to acftually look indented". First its
+arrow (Caret), where a session's tag is; then their name, and after it, as a heading's count is, `--faint`: how many sessions a
+person has, or what triggers a bot (`triggersText`: "Weekdays at 9:00 AM", "No triggers"), which is cut short first where
+there's no room; on All projects a bot's project's name, where a session's is.
 
 Shut at first; opened out, it stays so on this computer, on every board alike (`useOpened`). It opens by itself as a session's
 added to it, yours or a bot's (The board). A person's row says nothing of what their sessions are up to (his call, Dec 24:
-"remoev the status indicators from people cards"). A bot's has its session's dot at its right end while that isn't shown under
-it: how you see from the board that it waits on your answer. Its ⋯ takes the dot's place while the row's pointed at. A bot
-that has never run has no arrow. Its session says Session under it, as its breadcrumbs do: its name is the bot's, just over it.
+"remoev the status indicators from people cards"). A bot's has its session's dot before its →, where a session's time is, while
+that isn't shown under it: how you see from the board that it waits on your answer. Its ⋯ takes the dot's place while the row's
+pointed at. A bot that has never run has no arrow and nothing to open out to: a click goes to its page, where what it'll start
+with is written. Its session says Session under it, as its breadcrumbs do: its name is the bot's, just over it.
 
 ### State icon — `RowState`, `.task-state`
 
@@ -1814,10 +1819,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   projectboard looks different location from agent slightly fix"), its sections from the top, each with a heading as wide as its rows and 36px tall. The heading is transparent at
   rest. On hover, it shows `--hover` inset 1px from the top and bottom. Headings and rows are all 36 tall, touching, every line as far from the next (the user's call, Dec 17). Each heading is a button that folds or opens its section, nothing of it out in the
   column's margin: 8 in, its caret (Caret: right while it's folded, down while open) in an icon's room (14), no icon (the
-  user's calls, Dec 17: the arrow in the icon's place), its name (500) and its count (`--faint`); its rows not a level in (the
-  user's call, Dec 23: "besides the natural left tabbing from the icon, do not tab it out in the projectboard ; text should
-  naturally align from dropdown container to subitems"; a level in from Dec 17), their arrows under its arrow, their names where its name
-  starts.
+  user's calls, Dec 17: the arrow in the icon's place), its name (500) and its count (`--faint`); its rows a level in,
+  their arrows where its name starts, and what's under them further in (the user's call, Dec 24: "items need to acftually look
+  indented"; flush with it for a day, from Dec 23: "text should naturally align from dropdown container to subitems").
   Its sections are who's working, not what state the work is in (the user's spec, Dec 24; Sessions, with everyone's in one list, and a filter of whose, till then), a row for each, their sessions nested under it (People and bots):
   - **People**: you first, then teammates A–Z. A teammate on several computers has one row. Their sessions and their page (A person) are the board's project's, on All projects
     every project's. Teammates with no sessions there have no row.

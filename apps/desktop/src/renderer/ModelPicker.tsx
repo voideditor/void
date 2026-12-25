@@ -162,7 +162,7 @@ export function ModelPicker({ value, chat, onChange, onOpenSettings }: ModelPick
       setShowAll(localStorage.getItem(PROVIDER_FILTER) === "");
       setLost(null);
       void queryClient.invalidateQueries({ queryKey: aiSettingsKey });
-      void api.readUsage();
+      void api.readUsage().catch(() => {});
     }
     setOpen(next);
   };

@@ -46,10 +46,11 @@ const readLogos = (all: PluginIcons[]) =>
  * user's other apps; the curated ones; their logos), read as Settings is reached (its row pointed at), so it opens whole
  * (whenSettingsRead).
  */
-export const readSettings = () =>
-  Promise.allSettled([
-    // Each account's plan's use, read again: shown as last read meanwhile, its numbers changing where they are.
-    api.readUsage(),
+export function readSettings() {
+  // Each account's plan's use, read again: shown as last read meanwhile, its numbers changing where they are. Never waited on:
+  // even asking takes a frame or two, which Settings would open late by.
+  void api.readUsage().catch(() => {});
+  return Promise.allSettled([
     PluginsPage.preload(),
     queryClient.fetchQuery({ queryKey: ["plugins"], queryFn: api.plugins }).then(readLogos),
     queryClient.prefetchQuery({ queryKey: ["plugins-importable"], queryFn: api.importableServers }),
@@ -57,6 +58,7 @@ export const readSettings = () =>
       .fetchInfiniteQuery({ queryKey: ["plugins-registry", ""], queryFn: ({ pageParam }: { pageParam: string | null }) => api.pluginRegistry("", pageParam), initialPageParam: null })
       .then((list) => readLogos(list.pages.flatMap((page) => page.servers))),
   ]);
+}
 
 /** `open` (Settings shown) once it's read (as it mostly is by then: readSettings, and `also`); not waiting long for a slow read. */
 export function whenSettingsRead(open: () => void, also?: Promise<unknown>): void {

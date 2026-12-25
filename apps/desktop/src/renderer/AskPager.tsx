@@ -48,16 +48,18 @@ export const AskHead = ({ what }: { what: string }) => (
 );
 
 /**
- * The box's last row (the user's calls, Dec 22: "the <n of N> should go in last row, skip/select on right in that row"): with more
- * than one thing asked, "‹ 1 of 3 ›" at its left to go between them ("should have <n of N> to slide between them", no strip of
- * them along its top); what answers the one shown at its right, its main one last. Past the last is the first, so neither arrow's
- * ever off.
+ * The box's last row: what answers the one shown at its left, its main one first (Andrew's calls, Dec 20: "put them on left side
+ * not right, like everything else"; Dec 25, shown both: "go with B"; at its right, the main one last, from Dec 22 till then); with
+ * more than one thing asked, "‹ 1 of 3 ›" at its right to go between them (the user's calls, Dec 22: "the <n of N> should go in last
+ * row", "should have <n of N> to slide between them", no strip of them along its top). Past the last is the first, so neither
+ * arrow's ever off.
  */
 export function AskFoot({ children }: { children?: ReactNode }) {
   const place = useContext(AskPlace);
   if (!place && !children) return null;
   return (
     <div className="asks-foot">
+      {children && <span className="asks-buttons">{children}</span>}
       {place && (
         <span className="asks-place" role="group" aria-label="What’s asked">
           <button type="button" className="icon-button small" data-go={-1} aria-label="Previous" onClick={() => place.go(-1)}><ChevronLeft size={14} aria-hidden /></button>
@@ -65,7 +67,6 @@ export function AskFoot({ children }: { children?: ReactNode }) {
           <button type="button" className="icon-button small" data-go={1} aria-label="Next" onClick={() => place.go(1)}><ChevronRight size={14} aria-hidden /></button>
         </span>
       )}
-      {children && <span className="asks-buttons">{children}</span>}
     </div>
   );
 }

@@ -1,10 +1,8 @@
 // Going back and forward through the pages viewed (docs/design.md, Back and forward), by the buttons at the sidebar's top, by
 // the window's own (and where those are, in full screen), and by ⌘←: one session after another, an agent's too, a page at a
-// time. A page a link on another page opened (a file a bot's run names, from its Runs: its task's page) goes back to that page,
-// on the tab it had, then to its board; ⌘← goes back with its input box empty too; its crumbs start with All projects only when
-// it was opened from there; opened from All projects, back there in the end; a page gone since is passed over. Bots and runs
-// are seeded (review-runs.json); its tasks have no commits of their own, so nothing's reviewed meanwhile. Driven through the
-// built app, hidden, --mock-ai.
+// time. A session a link in another's reply opened goes back to that one, then to its board; ⌘← goes back with its input box
+// empty too; its crumbs start with All projects only when it was opened from there; opened from All projects, back there in the
+// end; a page gone since is passed over. Driven through the built app, hidden, --mock-ai.
 // Usage: node e2e/back.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -36,7 +34,7 @@ fs.writeFileSync(path.join(REPO, "README.md"), "# Demo\n");
 git(REPO, "init", "-qb", "main");
 git(REPO, "add", ".");
 git(REPO, "commit", "-qm", "init");
-// Two tasks' branches, with no commits of their own: nothing for the bot to review while the test runs.
+// Two tasks' branches, with no commits of their own.
 for (const [dir, branch] of [[RECEIPT, "receipt"], [TOTALS, "totals"]]) git(REPO, "worktree", "add", "-qb", branch, dir);
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
@@ -48,23 +46,12 @@ const thread = (id, worktreePath, title, extra = {}) =>
   );
 thread("aaaaaaaa-0000-4000-8000-000000000001", RECEIPT, "Add the receipt");
 thread("aaaaaaaa-0000-4000-8000-000000000002", TOTALS, "Fix the totals");
-// A bot of demo's, Tests, with two runs: the receipt's commit passed, then the totals' failed (its review chat, to open).
-fs.writeFileSync(path.join(DATA, "repo-reviewers.json"), JSON.stringify([{ id: "b-tests", projectId: "p-demo", name: "Tests", instructions: "Ensure every change has a test.", runs: { kind: "local" } }]));
-const SHA = { receipt: "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678", totals: "f0e1d2c3b4a5968778695a4b3c2d1e0f12345678" };
-const CHATS = { "run-receipt": "bbbbbbbb-0000-4000-8000-000000000001", "run-totals": "bbbbbbbb-0000-4000-8000-000000000003" };
-const run = (id, task, commit, review, minutes) => ({ id, reviewerId: "b-tests", reviewer: "Tests", projectId: "p-demo", task, commit, review, at: at + minutes * 60_000, chat: CHATS[id] });
-fs.writeFileSync(
-  path.join(DATA, "review-runs.json"),
-  JSON.stringify([
-    run("run-receipt", RECEIPT, { sha: SHA.receipt, subject: "Add the receipt page" }, { state: "passed", summary: "Its page has a test" }, 10),
-    run("run-totals", TOTALS, { sha: SHA.totals, subject: "Round totals to cents" }, { state: "failed", summary: "Nothing tests the rounding", critique: "Add a test for half-cent totals." }, 30),
-  ]),
-);
-thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-f0e1d2c"), "Tests · f0e1d2c", {
-  reviewRun: "run-totals",
+// A session whose reply links the totals'.
+const PLAN = "aaaaaaaa-0000-4000-8000-000000000003";
+thread(PLAN, null, "Plan the release", {
   messages: [
-    { id: "m-review", role: "user", text: "Review commit f0e1d2c (“Round totals to cents”) against your instructions.", createdAt: at },
-    { id: "r-review", role: "assistant", text: "It fails: nothing tests the rounding (`README.md` says nothing of it).", createdAt: at + 1 },
+    { id: "m-plan", role: "user", text: "What's left before the release?", createdAt: at },
+    { id: "r-plan", role: "assistant", text: "One thing: [Fix the totals](void-desktop://chat/aaaaaaaa-0000-4000-8000-000000000002).", createdAt: at + 1 },
   ],
 });
 
@@ -86,13 +73,12 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
     }
     return got;
   };
-  /** What shows: a board (its title), a bot's page (its name and tab), or a task's (its title, tab and the run it shows); and its crumbs. */
+  /** What shows: a board (its title), or a task's page (its title and tab); and its crumbs. */
   const where = () =>
     page.evaluate(() => {
       const seen = (selector) => [...document.querySelectorAll(selector)].find((el) => el.checkVisibility());
       const text = (selector) => seen(selector)?.textContent ?? null;
       const back = [...document.querySelectorAll(".page-title .crumb")].filter((el) => el.checkVisibility()).map((el) => el.textContent).join(" › ");
-      if (seen(".bot-page")) return { at: `bot ${text(".bot-page .page-title .bar-title")} / ${text(".bot-page .main-tab-item.selected .label")}`, back };
       if (seen(".kanban .board-title")) return { at: `board ${text(".kanban .board-title")}`, back };
       // Its tab by its place (Main agent, Agent 1…: ChatTabs data-place), as each's named after its session now.
       const tab = seen(".main-header .main-tab-item.selected") instanceof HTMLElement ? seen(".main-header .main-tab-item.selected").dataset.place : null;
@@ -117,98 +103,101 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
     return shows("board demo");
   };
-  const BOT_RUNS = "bot Bot: Tests / Runs";
-  const RUN = "task Fix the totals / Main agent";
-  /** The bot's page from the board shown: on Runs, its first tab. */
-  const openRuns = async () => {
-    await page.locator('.kanban .bot-row[data-bot="Tests"]').click();
-    return shows(BOT_RUNS);
+  const LINKS = "task Plan the release / Main agent";
+  const LINKED = "task Fix the totals / Main agent";
+  /** The session whose reply links the other, from the board shown. */
+  const openLinks = async () => {
+    await page.locator('.kanban .task-row[data-title="Plan the release"]').click();
+    return shows(LINKS);
   };
-  /** The totals' run, from the bot's Runs (its Transcript beside them), then the file it names: its task's page, the file beside its chat. */
-  const openRun = async () => {
-    await page.locator('.bot-page .running-row[data-running="run:run-totals"]').click();
-    await page.locator(".bot-page .bot-transcript .file-link").first().click();
-    return shows(RUN);
+  /** The one it links, from its reply. */
+  const openLinked = async () => {
+    await page.locator(".messages .chat-link", { hasText: "Fix the totals" }).locator("visible=true").click();
+    return shows(LINKED);
   };
 
-  // ---- a file a run names, from its bot's Runs: its task's page (demo › its title); back goes to the bot's page, on Runs;
-  // back from there, as a page its board opened, to its board
+  // ---- a session another's reply links: its page (demo › its title); back goes to the one that linked it; back from there, as a
+  // page its board opened, to its board
   await openBoard();
-  await openRuns();
-  const atRun = await openRun();
+  await openLinks();
+  const atLinked = await openLinked();
   await back();
-  const atBot = await shows(BOT_RUNS);
+  const atLinks = await shows(LINKS);
   await back();
   const atBoard = await shows("board demo");
   check(
-    atRun.ok && atRun.back === "demo" && atBot.ok && atBot.back === "demo" && atBoard.ok,
-    "a file a run names, from its bot's Runs: its task's page (demo › its title), ⌘← to the bot's page, on Runs; then ⌘← to its board",
-    { atRun, atBot, atBoard },
+    atLinked.ok && atLinked.back === "demo" && atLinks.ok && atLinks.back === "demo" && atBoard.ok,
+    "a session another's reply links: its page (demo › its title), ⌘← to the one that linked it; then ⌘← to its board",
+    { atLinked, atLinks, atBoard },
   );
 
-  // ---- the task's page changed meanwhile changes nothing: the file beside it closed, its tab picked again, then back: still the
-  // bot's page
-  await openRuns();
-  await openRun();
-  await page.locator('button[aria-label="Side panel"]').first().click();
-  await page.locator(".side-body").waitFor({ state: "detached", timeout: 3000 });
-  const list = await shows(RUN);
+  // ---- its page changed meanwhile changes nothing: its side column opened and closed, its tab picked again, then back: still the
+  // one that linked it
+  await openLinks();
+  await openLinked();
+  const column = page.locator('button[aria-label="Side panel"]').locator("visible=true").first();
+  await column.click();
+  await page.locator(".side-body").locator("visible=true").first().waitFor({ timeout: 3000 });
+  await column.click();
+  await page.locator(".side-body").locator("visible=true").waitFor({ state: "detached", timeout: 3000 });
+  const list = await shows(LINKED);
   await page.locator(`.main-header .main-tab-item[data-place="Main agent"] .main-tab`).locator("visible=true").click();
-  const manager = await shows(RUN);
+  const manager = await shows(LINKED);
   await back();
-  const afterTabs = await shows(BOT_RUNS);
+  const afterTabs = await shows(LINKS);
   check(
     list.ok && manager.ok && afterTabs.ok,
-    "its page changed meanwhile (the file beside it closed, its tab picked again): ⌘← still goes back to the bot's page, on Runs",
+    "its page changed meanwhile (its side column opened and closed, its tab picked again): ⌘← still goes back to the one that linked it",
     { list, manager, afterTabs },
   );
 
-  // ---- ⌘W on it, with no other tabs: its project's board, nothing asked, not the bot's page that opened it; ⌘← in its input
-  // box with nothing in it: back as ⌘← goes with nothing focused
-  await openRun();
+  // ---- ⌘W on it, with no other tabs: its project's board, nothing asked, not the page that opened it; ⌘← in its input box with
+  // nothing in it: back as ⌘← goes with nothing focused
+  await openLinked();
   await command("close-tab");
   const closed = await shows("board demo");
   const asked = await page.locator(".alert").count();
-  await openRuns();
-  await openRun();
+  await openLinks();
+  await openLinked();
   const box = page.locator(".conversation .composer [role=textbox]").locator("visible=true");
   await box.click();
   await box.press("Meta+ArrowLeft");
-  const viaKeys = await shows(BOT_RUNS);
+  const viaKeys = await shows(LINKS);
   check(
     closed.ok && asked === 0 && viaKeys.ok,
-    "⌘W on a session with no other tabs goes to its project's board, nothing asked; ⌘← with its input box empty goes back: the bot's page, on Runs",
+    "⌘W on a session with no other tabs goes to its project's board, nothing asked; ⌘← with its input box empty goes back: the one that linked it",
     { closed, asked, viaKeys },
   );
 
-  // ---- a board is a page as any: the run's page, its project's name (its board), the task from there: back goes to the board
-  await openRun();
+  // ---- a board is a page as any: the linked session's page, its project's name (its board), the task from there: back goes to
+  // the board
+  await openLinked();
   await page.locator(".page-title .crumb").locator("visible=true").click();
   const crumbBoard = await shows("board demo");
   await page.locator('.kanban .task-row[data-title="Fix the totals"]').click();
-  const fromBoard = await shows("task Fix the totals / Main agent");
+  const fromBoard = await shows(LINKED);
   await back();
   const boardAgain = await shows("board demo");
   check(
     crumbBoard.ok && fromBoard.ok && fromBoard.back === "demo" && boardAgain.ok,
-    "a board is a page as any: the task opened from its board after a run's page (demo › its title) goes back to the board",
+    "a board is a page as any: the task opened from its board after a link opened it (demo › its title) goes back to the board",
     { crumbBoard, fromBoard, boardAgain },
   );
 
-  // ---- from All projects: the bot's page from its board there, a run (All projects › demo › its title); back to the bot,
+  // ---- from All projects: a session from its board there, the one it links (All projects › demo › its title); back to the first,
   // then back to All projects
   await page.locator(".sidebar-head-label").click();
   await shows("board All projects");
-  await openRuns();
-  const allRun = await openRun();
+  await openLinks();
+  const allLinked = await openLinked();
   await back();
-  const allBot = await shows(BOT_RUNS);
+  const allLinks = await shows(LINKS);
   await back();
   const allBoard = await shows("board All projects");
   check(
-    allRun.ok && allRun.back === "All projects › demo" && allBot.ok && allBot.back === "All projects › demo" && allBoard.ok,
-    "opened from All projects: its crumbs All projects › demo; a run's ⌘← goes to its bot's page, and its ⌘← to All projects",
-    { allRun, allBot, allBoard },
+    allLinked.ok && allLinked.back === "All projects › demo" && allLinks.ok && allLinks.back === "All projects › demo" && allBoard.ok,
+    "opened from All projects: its crumbs All projects › demo; the linked one's ⌘← goes to the one that linked it, and its ⌘← to All projects",
+    { allLinked, allLinks, allBoard },
   );
 
   // ---- one session after another, by the sidebar's Back and Forward, a page at a time: a session, its new agent (a session
@@ -221,11 +210,11 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
   await page.locator('.main-header button[aria-label="New agent"]').click();
   const agent = await shows("task Add the receipt / Agent 1");
   await sideRow("Fix the totals").click();
-  const other = await shows(RUN);
+  const other = await shows(LINKED);
   await nav("Back").click();
   const backToAgent = await shows("task Add the receipt / Agent 1");
   await nav("Forward").click();
-  const forward = await shows(RUN);
+  const forward = await shows(LINKED);
   const nothingAhead = await nav("Forward").isDisabled();
   await nav("Back").evaluate((button) => [1, 2].forEach(() => button.click()));
   const twice = await shows("task Add the receipt / Main agent");
@@ -253,20 +242,20 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
   }
   check(places.every((at) => at.level && at.left === at.wanted && at.apart === 2), "Back and Forward right after the window's buttons, 2 apart, level with the title; in full screen, as far in as the sidebar's rows, then back", places);
 
-  // Remove the bot externally so the run stays open. Back should skip the missing bot and return to the board.
+  // The one that linked it archived elsewhere, so the linked one stays open: Back passes over it, to the board.
   await openBoard();
-  await openRuns();
-  await openRun();
-  await page.evaluate(() => window.api.deleteRepoReviewer("b-tests"));
+  await openLinks();
+  await openLinked();
+  await page.evaluate((id) => window.api.archiveThread(id, true), PLAN);
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
   const gone = await until(async () => {
     const now = await where();
     const state = await page.evaluate(() => window.api.getState());
-    return !state.repoReviewers.some((bot) => bot.id === "b-tests") && now.back === "demo" ? now : null;
+    return state.threads.some((t) => t.id === PLAN && t.archivedAt) && now.back === "demo" ? now : null;
   }, 5000);
   await back();
   const goneBack = await shows("board demo");
-  check(!!gone && gone.at === RUN && goneBack.ok, "its bot removed while a run's page shows: ⌘← passes over its page and goes to the board", { gone, goneBack });
+  check(!!gone && gone.at === LINKED && goneBack.ok, "the one that linked it archived while its page shows: ⌘← passes over that and goes to the board", { gone, goneBack });
 
   check(logs.length === 0, "no errors", logs);
   await app.close();

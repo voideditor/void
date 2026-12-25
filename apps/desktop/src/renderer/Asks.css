@@ -137,10 +137,11 @@
 }
 
 /*
- * Its last row (the user's calls, Dec 22: "the <n of N> should go in last row, skip/select on right in that row"): with more than
- * one thing asked, "‹ 1 of 3 ›" at its left, its first arrow's mark where the box's words and numbers start; what answers the one
- * shown at its right, as far in as the words, the main one last. Words with no fill but the main one, a fill as they're pointed
- * at.
+ * Its last row: what answers the one shown at its left, the main one first, its fill where the box's words and numbers start
+ * (Andrew's calls, Dec 20: "put them on left side not right, like everything else"; Dec 25, shown both: "go with B"; at its right,
+ * the main one last, from Dec 22 till then); with more than one thing asked, "‹ 1 of 3 ›" at its right, its last arrow's mark as
+ * far in as the words (the user's call, Dec 22: "the <n of N> should go in last row"). Words with no fill but the main one, a fill
+ * as they're pointed at.
  */
 .asks-foot {
   display: flex;
@@ -155,7 +156,8 @@
   flex: none;
   align-items: center;
   gap: 2px;
-  margin-left: -10px;
+  margin-right: -10px;
+  margin-left: auto;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -170,9 +172,13 @@
 .asks-buttons {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
   gap: 4px;
-  margin-left: auto;
+}
+
+/* Skip alone (a question's, nothing picked), with no fill to line up: 10 out, as the options' rows are, so its fill as it's pointed
+   at starts where theirs do, its word about where their numbers do. Something picked, Select's fill is where the words start. */
+.asks-foot > .asks-buttons > .button:only-child:not(.primary) {
+  margin-left: -10px;
 }
 
 /* What answers an ask, or a teammate's request (.chat-request-actions): the main one filled, the rest words alone in --muted, every

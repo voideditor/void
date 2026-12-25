@@ -197,20 +197,20 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   const capped = await page.evaluate(() => ((m) => m && { max: getComputedStyle(m).maxHeight, scroll: getComputedStyle(m).overflowY })(document.querySelector(".menu")));
   check(capped?.max === "420px" && capped.scroll === "auto", "a menu's at most 420 tall, scrolled inside past that", capped);
   check(
-    same(frontMore, ["Open in", "Copy worktree name W", "Rename R", "Group G", "Archive A", "Delete… D"]) && same(frontMore, frontRight),
-    "⋯ and right-click show the same menu (no Status or Priority: Group › under Rename)",
+    same(frontMore, ["Open in", "Copy worktree name W", "Rename R", "Archive A", "Delete… D"]) && same(frontMore, frontRight),
+    "⋯ and right-click show the same menu (no Status or Priority, nor Group: its tag's clicked to change it)",
     { frontMore, frontRight },
   );
   const sections = await menu.evaluate((el) => [...el.children].map((c) => (c.classList.contains("menu-separator") ? "—" : c.querySelector(".label")?.textContent)));
   check(
-    same(sections, ["Open in", "Copy worktree name", "—", "Rename", "Group", "—", "Archive", "Delete…"]),
-    "worktree actions have the first section, followed by Rename and Group, then Archive and Delete",
+    same(sections, ["Open in", "Copy worktree name", "—", "Rename", "—", "Archive", "Delete…"]),
+    "worktree actions have the first section, followed by Rename, then Archive and Delete",
     sections,
   );
   // Its entries light as the pointer reaches them, however fast: none kept dark for an open submenu but by a pointer heading
-  // across to it (docs/design.md, Menus). Stopped on the entry above one whose submenu's open, it lights in a moment; down the
-  // menu past one, the next lights as it's passed; heading across to Group's submenu, the entry crossed (Archive, past the line
-  // under Group) stays dark, it open.
+  // across to it (docs/design.md, Menus). Stopped on the entry under one whose submenu's open, it lights in a moment; down the
+  // menu past one, the next lights as it's passed; heading across to a submenu (the board's New ›), the entry crossed stays
+  // dark, it open.
   const entryAt = async (label) => {
     const b = await menu.first().locator(":scope > .menu-item", { has: page.locator(`.label:text-is("${label}")`) }).boundingBox();
     return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
@@ -228,18 +228,16 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
     });
   const litSince = (t0) => page.evaluate((t) => window.__lit.map(([at, label]) => ({ ms: Math.round(at - t), label })), t0);
   const menus = () => page.getByRole("menu").count();
-  const [group, openIn, rename] = [await entryAt("Group"), await entryAt("Open in"), await entryAt("Rename")];
+  const [openIn, copyName, rename] = [await entryAt("Open in"), await entryAt("Copy worktree name"), await entryAt("Rename")];
   /** Open in's submenu open (its editors, then Finder, always there). */
   const openInShown = () => page.waitForFunction(() => document.querySelectorAll('[role="menu"]').length === 2 && document.querySelectorAll('[role="menu"]')[1].textContent.includes("Finder"));
-  /** Group's submenu open (its picker, always there). */
-  const groupShown = () => page.waitForFunction(() => document.querySelectorAll('[role="menu"]').length === 2 && !!document.querySelectorAll('[role="menu"]')[1].querySelector(".group-picker"));
-  await page.mouse.move(group.x, group.y);
-  await groupShown();
+  await page.mouse.move(openIn.x, openIn.y);
+  await openInShown();
   let t0 = await watchLit();
-  await page.mouse.move(rename.x, rename.y, { steps: 3 });
-  await page.waitForFunction(() => document.querySelector('[role="menuitem"][data-highlighted] > .label')?.textContent === "Rename", null, { timeout: 2000 }).catch(() => {});
-  const stopped = (await litSince(t0)).find((l) => l.label === "Rename");
-  check(!!stopped && stopped.ms <= 200, "up from Group, its submenu open, to Rename, and stopped: Rename lights at once (not 300ms on)", { stopped, lit: await litSince(t0) });
+  await page.mouse.move(copyName.x, copyName.y, { steps: 3 });
+  await page.waitForFunction(() => document.querySelector('[role="menuitem"][data-highlighted] > .label')?.textContent === "Copy worktree name", null, { timeout: 2000 }).catch(() => {});
+  const stopped = (await litSince(t0)).find((l) => l.label === "Copy worktree name");
+  check(!!stopped && stopped.ms <= 200, "down from Open in, its submenu open, to Copy worktree name, and stopped: it lights at once (not 300ms on)", { stopped, lit: await litSince(t0) });
   await page.mouse.move(openIn.x, openIn.y, { steps: 4 });
   await openInShown();
   t0 = await watchLit();
@@ -247,18 +245,6 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await sleep(150);
   const passed = (await litSince(t0)).map((l) => l.label);
   check(passed.includes("Copy worktree name") && passed.at(-1) === "Rename", "down from Open in, its submenu open, to Rename: the entry passed lights as it's passed", passed);
-  await page.mouse.move(group.x, group.y, { steps: 4 });
-  await groupShown();
-  const groupMenu = await page.getByRole("menu").nth(1).boundingBox();
-  const right = groupMenu.x > group.x;
-  // 40 down: over Archive on the way, then in the submenu (None, the groups, then New).
-  const into = { x: right ? groupMenu.x + 24 : groupMenu.x + groupMenu.width - 24, y: group.y + 40 };
-  t0 = await watchLit();
-  await page.mouse.move(into.x, into.y, { steps: 10 });
-  await sleep(150);
-  const across = (await litSince(t0)).map((l) => l.label);
-  const still = await page.getByRole("menu").nth(1).locator(".group-picker").count().catch(() => 0);
-  check(!across.includes("Archive") && (await menus()) === 2 && still === 1, "heading across to Group's submenu over Archive: Archive stays dark, the submenu open, the pointer in it", { across, still });
   await page.mouse.move(rename.x, rename.y, { steps: 4 });
   await page.waitForFunction(() => document.querySelectorAll('[role="menu"]').length === 1);
   await page.mouse.move(700, 400);
@@ -273,18 +259,31 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   check(kept.buttons === "visible" && kept.background === kept.hover, "while it's open, the row keeps its ⋯ and hover look", kept);
   await shot("worktree-menu");
   await closeMenu();
-  // Its submenus, as Effort's (model-menu.js): Open in reached off the menu's other submenu's entry, Group, from either side,
-  // up across to it as a hand goes (Group's submenu open as the pointer leaves it), opens (at once, or, come to rest on it
-  // while the way to Group's was still being made, once that's over: never a wiggle or a click); then, on to its submenu's
-  // first entry, it stays open all the way there, the entry reached lit, whichever side it opens at (right-clicked near the
-  // board's right edge, the menu's there, and its submenus open at its left).
+  // Heading across to a submenu: the board's New, to its last entry, over the entry under New.
+  await boardMenu();
+  const fresh = await entryAt("New");
+  await page.mouse.move(fresh.x, fresh.y);
+  await page.waitForFunction(() => document.querySelectorAll('[role="menu"]').length === 2);
+  const newMenu = await page.getByRole("menu").nth(1).boundingBox();
+  const into = { x: newMenu.x > fresh.x ? newMenu.x + 24 : newMenu.x + newMenu.width - 24, y: newMenu.y + newMenu.height - 8 };
+  t0 = await watchLit();
+  await page.mouse.move(into.x, into.y, { steps: 10 });
+  await sleep(150);
+  const across = (await litSince(t0)).map((l) => l.label);
+  check(!across.includes("Project settings") && across.at(-1) === "Bot" && (await menus()) === 2, "heading across to New's submenu over Project settings: that stays dark, the submenu open, the pointer in it", across);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await menu.first().waitFor({ state: "detached" });
+  // A row's submenu, as Effort's (model-menu.js): Open in reached from under it, from either side, as a hand goes, opens at once
+  // (never a wiggle or a click); then, on to its submenu's first entry, it stays open all the way there, the entry reached lit,
+  // whichever side it opens at (right-clicked near the board's right edge, the menu's there, and its submenu opens at its left).
   const reachOpenIn = async (at, from) => {
     await task("Plan the store").click({ button: "right", position: at });
     await menu.first().waitFor();
     const trigger = page.getByRole("menuitem", { name: "Open in" });
-    const [root, openIn, group] = [await menu.first().boundingBox(), await trigger.boundingBox(), await page.getByRole("menuitem", { name: "Group", exact: true }).boundingBox()];
-    // On Group, at the menu's side.
-    await page.mouse.move(from === "left" ? root.x + 14 : root.x + root.width - 14, group.y + group.height / 2, { steps: 4 });
+    const [root, openIn, under] = [await menu.first().boundingBox(), await trigger.boundingBox(), await page.getByRole("menuitem", { name: "Rename" }).boundingBox()];
+    // On Rename, at the menu's side.
+    await page.mouse.move(from === "left" ? root.x + 14 : root.x + root.width - 14, under.y + under.height / 2, { steps: 4 });
     await page.mouse.move(from === "left" ? openIn.x + openIn.width * 0.7 : openIn.x + openIn.width * 0.3, openIn.y + openIn.height / 2, { steps: 10 });
     // Its own submenu, once it's open: the one its entry controls.
     for (let i = 0; i < 40 && (await trigger.getAttribute("aria-expanded")) !== "true"; i++) await sleep(25);
@@ -307,11 +306,11 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   for (const [where, at] of [["left", { x: 20, y: rowBox.height / 2 }], ["right", { x: rowBox.width - 20, y: rowBox.height / 2 }]])
     for (const from of ["left", "right"]) {
       const got = await reachOpenIn(at, from);
-      check(got.open === 1 && !!got.first && same(got.lit, [got.first]), `a row's Open in, its menu opened at the row's ${where}, reached off Group from its ${from}: its own submenu opens (at its ${got.side}) and stays open all the way to its first entry, which lights`, got);
+      check(got.open === 1 && !!got.first && same(got.lit, [got.first]), `a row's Open in, its menu opened at the row's ${where}, reached off Rename from its ${from}: its own submenu opens (at its ${got.side}) and stays open all the way to its first entry, which lights`, got);
     }
   check(
-    same(await rightClickMenu(task("Jot it down")), ["Rename R", "Group G", "Archive A", "Delete… D"]),
-    "a chat without a worktree offers Rename, Group, Archive and Delete (no Status or Priority)",
+    same(await rightClickMenu(task("Jot it down")), ["Rename R", "Archive A", "Delete… D"]),
+    "a chat without a worktree offers Rename, Archive and Delete (no Status, Priority or Group)",
     await entries(),
   );
   check((await menu.locator(".menu-separator").count()) === 1, "with a line above Archive and Delete…");
@@ -320,7 +319,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   // "add it back", and Dec 19: "u should always have the ability to delete a row if it belongs to you"); each does it to its
   // chat and never the checkout.
   check(
-    same(await rightClickMenu(task("Tidy the readme")), ["Open in", "Copy worktree name W", "Rename R", "Group G", "Archive A", "Delete… D"]),
+    same(await rightClickMenu(task("Tidy the readme")), ["Open in", "Copy worktree name W", "Rename R", "Archive A", "Delete… D"]),
     "a session in the repository's own checkout offers Archive and Delete…",
     await entries(),
   );
@@ -478,9 +477,9 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
     const popup = page.locator(".menu").first();
     await popup.waitFor();
     const m = await popup.boundingBox();
-    // A group picker's last look in its first row.
+    // A group picker's first look, the blank tag.
     const looks = popup.locator(".group-looks-row").first().locator(".group-look");
-    const look = (await looks.count()) ? await looks.last().boundingBox() : null;
+    const look = (await looks.count()) ? await looks.first().boundingBox() : null;
     await page.keyboard.press("Escape");
     await popup.waitFor({ state: "detached" });
     if (look && Math.abs(b.x - look.x) <= 1) return "under";
@@ -512,15 +511,15 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
       "Sessions' filter": "end",
       // At the row's right end, over its time.
       "a task's ⋯": "end",
-      // Toward the row's right end, its picker opening leftward, its last look right under it (its first, the blank tag, while the
-      // tag was at the row's start: the user's call, Dec 23, "the none tag is fully haligned with the tag buton").
+      // Right after the row's title, its picker opening rightward, its first look, the blank tag, right under it (the user's
+      // call, Dec 23, "the none tag is fully haligned with the tag buton").
       "a task's group on its row": "under",
       // At its right end too, as a task's.
       "a bot's ⋯": "end",
       // At the box's left.
       "the box's worktree": "start",
     }),
-    "every menu lines up with its button: its right edge for one at the right of what it's in, its left for one at the left (a group picker's last look under its tag)",
+    "every menu lines up with its button: its right edge for one at the right of what it's in, its left for one at the left (a group picker's first look, the blank tag, under its tag)",
     edges,
   );
 

@@ -141,13 +141,12 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
       toggles: document.querySelectorAll(".panel-toggles").length,
       boxAtBottom: !!composer && window.innerHeight - composer.bottom < 80,
       under: [...(kanban?.querySelectorAll(".composer-footer .composer-options > :is(button, .pill)") ?? [])].map((el) => el.getAttribute("aria-label") ?? el.textContent),
-      makes: kanban?.querySelector('.composer-box .composer-actions > .pill[aria-label="Makes"]')?.textContent,
       eye: kanban?.querySelectorAll(".composer-eye").length,
     };
   });
   check(
-    home.title === "demo" && home.more === 1 && home.tabs === 0 && home.toggles === 0 && home.boxAtBottom && JSON.stringify(home.under) === JSON.stringify(["Worktree"]) && home.makes === "Session" && home.eye === 0,
-    "the board shows the project name and ⋯ without tabs or a side column, with Session inside the box and Worktree below it, no group picker (the user's call, Dec 22)",
+    home.title === "demo" && home.more === 1 && home.tabs === 0 && home.toggles === 0 && home.boxAtBottom && JSON.stringify(home.under) === JSON.stringify(["Worktree"]) && home.eye === 0,
+    "the board shows the project name and ⋯ without tabs or a side column, the box at its bottom with Worktree below it, no group picker (the user's call, Dec 22)",
     home,
   );
   const stateOf = (title) => row(title).evaluate((el) => el.dataset.status ?? null).catch(() => null);
@@ -273,9 +272,9 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await closeSettingsAfterProject(page);
   await row("Write the docs").waitFor();
 
-  // ---- a row's state, title with line counts, history, group, creator and time (its state first, its group's tag toward its right
-  // end: Andrew's calls, Dec 24, "can we make it so that the labels and status symbols are swtiched in place again"; Dec 25, "i
-  // want to keep left"; the two the other way round for two days).
+  // ---- a row's state, title with its group's tag and line counts, history, creator and time (its state first: Andrew's calls, Dec
+  // 24, "can we make it so that the labels and status symbols are swtiched in place again"; Dec 25, "i want to keep left"; its tag
+  // right after its title: "make tags go to the right of the session's text").
   // An older unstarted task, in Sessions: no icon where its state goes (no statuses: its dot alone, the faint idle one, as
   // nothing's new on it); ⋯ only on hover, no Run.
   await page.mouse.move(2, 400);
@@ -298,11 +297,10 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     };
   });
   check(
-    JSON.stringify(rowLook.columns) === JSON.stringify(["task-state", "task-title", "task-history", "task-group", "task-person", "task-time", "row-buttons task-more"]) &&
-      // Its rows not a level in (the user's call, Dec 23: "do not tab it out in the projectboard"), nor its heading's name (Dec
-      // 24: "drop down text isn't supposed to be tabbed out tho"): the title 22 past the heading's name, 30 into the row (8, its
-      // state's room, 14, and 8).
-      rowLook.under === 22 && rowLook.inset === 30 &&
+    JSON.stringify(rowLook.columns) === JSON.stringify(["task-state", "task-title", "task-history", "task-person", "task-time", "row-buttons task-more"]) &&
+      // Its rows a level in from their heading (Andrew's call, Dec 24: "items need to acftually look indented"): the title 44 past
+      // the heading's name, 52 into the row (8, a level's 22, its state's room, 14, and 8).
+      rowLook.under === 44 && rowLook.inset === 52 &&
       rowLook.icon === null && rowLook.idle &&
       rowLook.headingIcons === 0 &&
       rowLook.avatar === null &&
@@ -314,9 +312,9 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     "an unstarted row in Sessions: no icon where its state goes, only the faint idle dot, ⋯ hidden until hover, no Run",
     rowLook,
   );
-  // A row of yours with no group: the blank tag where its group's goes, only while the row's pointed at, as something to point
+  // A row of yours with no group: the blank tag right after its title, where its group's goes, only while the row's pointed at, as something to point
   // at (the user's call, Dec 21: "make it only on hover and not on active"; Dec 23, the dashed tag).
-  const ring = () => row(T.title).evaluate((r) => getComputedStyle(r.querySelector(".task-group > .group-button[data-empty]")).visibility);
+  const ring = () => row(T.title).evaluate((r) => getComputedStyle(r.querySelector(".task-title > .row-group > .group-button[data-empty]")).visibility);
   let ringAway = null;
   let ringOn = null;
   await until(async () => (ringAway = await ring()) === "hidden", 3000);
@@ -623,12 +621,12 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.locator(".kanban").waitFor({ timeout: 5000 });
   check((await page.locator(".kanban .board-title").innerText()) === "demo", "the project's row, clicked from a task, opens its Kanban");
 
-  // ---- few tasks: from the top all the same, just under its filter, which is under its title bar; no PR Reviewers
+  // ---- few tasks: from the top all the same, just under its title bar; no PR Reviewers
   const apart = await page.evaluate(() => {
     const box = (q) => document.querySelector(q).getBoundingClientRect();
-    return { over: Math.round(box(".kanban-tasks").top - box(".board-filter-bar").bottom), bar: document.querySelectorAll(".kanban .board-tabs").length, inTitle: !!document.querySelector(".kanban > .board-bar .board-tools"), bots: document.querySelectorAll(".kanban-bots").length };
+    return { over: Math.round(box(".kanban-tasks").top - box(".kanban > .board-bar").bottom), bar: document.querySelectorAll(".kanban .board-tabs").length, inTitle: !!document.querySelector(".kanban > .board-bar .board-tools"), bots: document.querySelectorAll(".kanban-bots").length };
   });
-  check(apart.over >= 0 && apart.over < 16 && apart.bar === 0 && apart.inTitle && apart.bots === 0, "few, the tasks are from the top all the same, just under its filter (its ⋯ in its title bar); no PR Reviewers", apart);
+  check(apart.over >= 0 && apart.over < 16 && apart.bar === 0 && apart.inTitle && apart.bots === 0, "few, the tasks are from the top all the same, just under its title bar, its ⋯ in that; no PR Reviewers", apart);
 
   // ---- New project: how it's made first; New folder, named, there at once (its row, its page), then made, with no GitHub remote
   await page.locator('.sidebar-head button[aria-label="New project"]').click();

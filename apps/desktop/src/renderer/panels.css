@@ -132,9 +132,8 @@
   right: 4px;
 }
 
-/* The × starts 22px from the edge. Labels end 10px in (a chat tab's state ends it, under the ×), and the file trigger
-   includes its padding and unsaved dot. Clear only the overlap, with a 12px fade before it. */
-.main-tab:not(:has(> .tab-mark)):has(+ .main-tab-end > .main-tab-close:only-child) > :last-child,
+/* The × starts 22px from the edge. A side tab's label ends 10px in, and the file trigger includes its padding and unsaved
+   dot. Clear only the overlap, with a 12px fade before it. A chat tab fades nothing: its state ends it, under the ×. */
 .side-tab-main:has(+ .side-tab-close) > .label,
 .file-tab-main {
   --tab-fade-end: calc(var(--tab-clear, 12px) + 12px);

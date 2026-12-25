@@ -14,7 +14,7 @@ import { Shell } from "./AskShell";
 import { SendMessage } from "./ChatMessage";
 import { ProposalStep } from "./ProposalStep";
 import { Tip } from "./Tip";
-import { backgroundCall, describeCall, inputText, type OnAnswer, type Part } from "./ToolCall";
+import { backgroundCall, describeCall, inputText, wordsToAllow, type OnAnswer, type Part } from "./ToolCall";
 import "./Asks.css";
 
 // Keep Plugins and its logos off the chat's loading path, as in SettingsModal.
@@ -266,15 +266,15 @@ export function requestAsk(request: UserRequest, part: Part | undefined, onAnswe
     case "questions":
     case "session":
     case "merge":
-      return { ...request, key, about: request.reviewer, answer };
+      return { ...request, key, answer };
     case "env":
-      return { ...request, kind: "secret", key, about: request.reviewer, answer };
+      return { ...request, kind: "secret", key, answer };
     case "approval": {
       const always = request.always === true;
       const { outside } = request;
       if (!part) return { kind: "approval", key, about: backgroundCall(request).about, title: request.action ?? request.summary, input: request.input, always, outside, answer };
       const [, title] = describeCall(part, "whole", request);
-      const input = request.input ?? (always ? inputText(part) : undefined);
+      const input = request.input ?? (always ? inputText(part) : wordsToAllow(part));
       return { kind: "approval", key, title: request.action ?? title, input, always, outside, answer };
     }
   }

@@ -15,24 +15,27 @@ import { showError } from "./ui/ErrorPopups";
  * its own, never whose it is. And a tab's ×, which archives that tab's chat alone, one under it taking its place.
  */
 
-/** Its page, or a board's box on where its own chat works, left for its board as it goes. */
+/** The folder its own chat works in, if it's one the app made: it goes with it (main/sessionLife.ts). Any other stays as it is. */
+const folderOf = (s: Shell, { projectId, worktreePath }: ThreadInfo) => s.state.projects.find((p) => p.id === projectId)?.worktrees.find((w) => w.path === worktreePath && w.own);
+
+/** Its page left for its board, as it goes, and so is a board's box set on the folder that goes with it. Another session's page stays shown, though it works in the same folder. */
 function leave(s: Shell, chat: ThreadInfo): void {
-  const { projectId, worktreePath } = chat;
-  const here = s.taskRoot?.id === chat.id || (!!projectId && !!worktreePath && showing(s.state, s.view, projectId, worktreePath));
-  if (here) s.startNew(boardTarget(s.state.projects, projectId, worktreePath ?? undefined));
+  const folder = folderOf(s, chat);
+  const onFolder = !!folder && !!chat.projectId && s.view.kind !== "thread" && showing(s.state, s.view, chat.projectId, folder.path);
+  if (s.taskRoot?.id === chat.id || onFolder) s.startNew(boardTarget(s.state.projects, chat.projectId, folder?.path));
 }
 
 /**
- * With uncommitted changes where its own chat works, asked first (they stay in its folder either way), as the window has
- * them: reading them again here would leave its row a frame after its menu's gone.
+ * With uncommitted changes where its own chat works, asked first: that folder's put away with it, them still in it. Not about
+ * one that stays where it is (a repository's own checkout, a worktree the app didn't make). As the window has them: reading them
+ * again here would leave its row a frame after its menu's gone.
  */
 async function archiveAsked(s: Shell, chat: ThreadInfo): Promise<boolean> {
-  const { projectId, worktreePath } = chat;
-  const worktree = s.state.projects.find((p) => p.id === projectId)?.worktrees.find((w) => w.path === worktreePath);
-  const status = projectId && worktree ? queryClient.getQueryData(statusQuery(projectId).queryKey)?.[worktree.path] : undefined;
-  if (!worktree || !status || status.added + status.removed === 0) return true;
+  const folder = folderOf(s, chat);
+  const status = chat.projectId && folder ? queryClient.getQueryData(statusQuery(chat.projectId).queryKey)?.[folder.path] : undefined;
+  if (!folder || !status || status.added + status.removed === 0) return true;
   const description = `This will archive the chat, but the +${status.added} -${status.removed} changes will stay in the folder.`;
-  return s.confirm({ title: `Archive “${worktree.label}”?`, description, action: "Archive" });
+  return s.confirm({ title: `Archive “${folder.label}”?`, description, action: "Archive" });
 }
 
 /** The page left as `chat` goes, and the agents under it: for the chat it reports to, if one of them's shown; a session's own, for its board (leave). */

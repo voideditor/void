@@ -15,12 +15,3 @@ export function Avatar({ name }: { name: string }) {
     </span>
   );
 }
-
-/** Everyone, where a person could be picked and none is (the board's who-made-them filter): E on green, no one's color. */
-export function EveryoneAvatar() {
-  return (
-    <span className="avatar everyone" aria-hidden>
-      E
-    </span>
-  );
-}

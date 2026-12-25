@@ -7,12 +7,11 @@ import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
 import { ImageViewer, useWindowDrops } from "./FileCards";
 import { Find } from "./find/FindBar";
-import { NewBotOnboard } from "./BotOnboard";
-import { KeptBots } from "./BotPage";
 import { PanelToggles, useRowWidths } from "./rowLayout";
 import { agentKey, agentTabValue, MainTabs } from "./ChatTabs";
 import { agentTabs, closeOf, linesOf, ownTabDrag, ownTabLabel, tabBarOf, tabState } from "./taskTabs";
 import { useIncognito, useIncognitoLeft } from "./incognito";
+import { NewBotOnboard } from "./BotOnboard";
 import { boardState, Kanban, TaskFacts, type Scope } from "./Kanban";
 import { chatIn, readAhead, useHeldKept } from "./chatMessages";
 import { ChatPlace, KeptChats, ReadingChat, useKeptChats } from "./KeptChats";
@@ -28,6 +27,7 @@ import { openProject } from "./openProjects";
 // After RemoteTask, as the stylesheets go: the chat's before Settings'.
 import { InviteDialog } from "./InviteDialog";
 import { useLinkedPreviews } from "./LinkedPreviews";
+import { BotSettings } from "./BotSettings";
 import { ProjectSettingsPage, SettingsModal } from "./SettingsModal";
 import { SetUp } from "./SetUp";
 import { useTeamsRead } from "./settings/ShareSettings";
@@ -117,7 +117,6 @@ function Shell({ state }: { state: AppState }) {
         <Panel id="main" minSize="400px">
           <main className="main">
             <Page {...page} sideActions={sideActions} kept={kept} sideKept={sideKept} tabsKept={tabsKept} chatPane={chatPane} onChatPane={onChatPane} />
-            <KeptBots shell={shell} crumb={<Crumb shell={shell} />} />
             {/* The chats kept drawn, out of the page but the shown one's, which ChatPlace puts in it; after it, so its box is in it first. */}
             <OpenAttachment.Provider value={actions.openAttachment}>
               <PopupBoundary.Provider value={popupBoundaryOf(shell, chatPane)}>
@@ -145,9 +144,6 @@ function Page(props: PageProps & ChatProps) {
       return board && box && <BoardPage shell={shell} actions={actions} scope={board} box={box} />;
     case "remote":
       return <RemotePage view={view} {...props} />;
-    // Kept as it was left, as the last few are (KeptBots).
-    case "bot":
-      return null;
     case "making-project":
       return <PendingPage view={view} {...props} />;
     case "thread":
@@ -340,8 +336,6 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
     const mine = state.requests.filter((r) => r.threadId === thread?.id);
     return mine.length > 0 ? mine : noRequests;
   }, [state.requests, thread?.id]);
-  // Its task's bots reviewing, as its column's Background tab lists them (under Running, with the others).
-  const runningBots = shell.reviewRuns.filter((r) => r.review.state === "running").length;
   const incoming = state.teammateRequests.filter((r) => r.chatId === thread?.id);
   const shared = shell.taskRoot?.visibility === "shared" && !!state.cloud.me;
   return (
@@ -357,9 +351,8 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
               thread={chat}
               requests={shown ? requests : noRequests}
               pendingMessages={shown && (shared || incoming.length > 0) && <ChatRequests chat={chat} requests={incoming} shell={shell} />}
-              runningBots={chat.id === shell.taskRoot?.id ? runningBots : 0}
               work={state.work[chat.id] ?? noWork}
-              onOpenWork={(id) => actions.openBesideChat(chat.id, (p) => openRunning(p, { kind: "work", chat: chat.id, id }))}
+              onOpenWork={(id) => actions.openBesideChat(chat.id, (p) => openRunning(p, { chat: chat.id, id }))}
               onOpenRunning={() => actions.openBesideChat(chat.id, (p) => openRunning(p, null))}
               going={state.replying.includes(chat.id)} stopping={state.stopping.includes(chat.id)} steering={state.steering.includes(chat.id)}
               onAnswer={answer}
@@ -382,11 +375,13 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
 
 function Dialogs({ shell, shell: { state }, actions }: PageProps) {
   const project = state.projects.find((p) => p.id === shell.projectSettingsFor);
+  const bot = state.bots.find((b) => b.id === shell.botSettingsFor);
   return (
     <>
       <SettingsModal open={shell.settingsOpen} onOpenChange={shell.setSettingsOpen} section={shell.settingsSection} onSectionChange={shell.setSettingsSection} state={state} actions={actions} />
-      {shell.inviting && <InviteDialog cloud={state.cloud} onClose={() => shell.setInviting(false)} onNewTeam={actions.openNewTeam} />}
       {shell.newBotFor !== null && <NewBotOnboard projectId={shell.newBotFor} shell={shell} />}
+      {bot && <BotSettings key={bot.id} bot={bot} state={state} actions={actions} onClose={() => shell.setBotSettingsFor(null)} />}
+      {shell.inviting && <InviteDialog cloud={state.cloud} onClose={() => shell.setInviting(false)} onNewTeam={actions.openNewTeam} />}
       {shell.searching && (
         <ChatSearch
           state={state}

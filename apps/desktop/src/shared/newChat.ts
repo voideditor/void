@@ -87,7 +87,6 @@ export const namedAfter = (text: string, files: FileUIPart[]): string => text ||
 /** A new chat's title: the name given, else the first line of what it's named after, 80 characters at most. */
 export const chatTitle = (given: string, name: string): string => (given || (name.split("\n")[0] ?? "").trim()).slice(0, 80);
 
-/** What a new chat's called (the name given, else its message's first line; with a file alone, the file's), and its branch. */
 /**
  * A new worktree's branch, of what it's named after: e.g. "Fix the login bug" -> "fix-the-login-bug-3f9a", its four hex digits
  * random, or a new task's chat's ID's first four (`id`, random as well). Here, so the page names a new task's branch from its
@@ -100,6 +99,7 @@ export function branchName(text: string, id?: string): string {
   return `${slug || "worktree"}-${hex}`;
 }
 
+/** What a new chat's called (the name given, else its message's first line; with a file alone, the file's), and its branch. */
 export function namesOf(input: CreateThreadInput, text: string, files: FileUIPart[]) {
   const given = input.title?.trim() ?? "";
   const name = namedAfter(text, files);
@@ -113,7 +113,7 @@ export function savedFiles(given: Attachment[] = []): Attachment[] {
 }
 
 /** With files, keep the parts as the AI SDK sends them: the files, then the text. */
-export function userMessage(sent: Pick<Message, "id" | "createdAt" | "sender" | "inboxId" | "viaChat" | "fromAgent" | "app"> & { typed: string; files: FileUIPart[] }): Message {
+export function userMessage(sent: Pick<Message, "id" | "createdAt" | "sender" | "inboxId" | "viaChat" | "fromAgent" | "app" | "title"> & { typed: string; files: FileUIPart[] }): Message {
   const { typed: text, files, ...source } = sent;
   const parts = [...files, ...(text ? [{ type: "text" as const, text }] : [])];
   return { ...source, role: "user", text, ...(files.length > 0 && { parts }) };
@@ -122,11 +122,11 @@ export function userMessage(sent: Pick<Message, "id" | "createdAt" | "sender" | 
 /** A model ID a chat can keep (main/ai.ts isModel). */
 const isModel = (id: unknown): id is string => typeof id === "string" && id.length > 0 && id.length < 300;
 
-/** The optimistic and saved versions of a new chat share its model settings, visibility, priority, status and recurring task. */
+/** The optimistic and saved versions of a new chat share its model settings, visibility, priority, status and bot. */
 export const givenOf = (
   input: CreateThreadInput,
   inProject: boolean,
-): Pick<Thread, "model" | "effort" | "fast" | "autoApprove" | "visibility" | "priority" | "recurringId" | "doneAt" | "canceledAt" | "todo" | "shelved"> => ({
+): Pick<Thread, "model" | "effort" | "fast" | "autoApprove" | "visibility" | "priority" | "botId" | "doneAt" | "canceledAt" | "todo" | "shelved"> => ({
   ...(isModel(input.model) && { model: input.model }),
   ...(input.effort && { effort: input.effort }),
   ...(input.fast && { fast: true }),
@@ -134,5 +134,5 @@ export const givenOf = (
   ...(inProject && input.visibility && { visibility: input.visibility }),
   ...(input.priority && { priority: input.priority }),
   ...(input.status && placedAt(input.status, Date.now(), false)),
-  ...(input.recurringId ? { recurringId: input.recurringId } : {}),
+  ...(input.botId ? { botId: input.botId } : {}),
 });

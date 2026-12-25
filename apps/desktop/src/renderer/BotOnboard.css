@@ -1,5 +1,5 @@
 /*
- * Onboard me's onboarding (BotOnboard, docs/design.md, A bot), the one the user picked of four tried (Dec 18: "C",
+ * A new bot's onboarding (BotOnboard, docs/design.md, A bot), the one the user picked of four tried (Dec 18: "C",
  * "obviously make it light mode in light mode dark mode in dark mode"): a dialog centered on whole pixels as every one is,
  * 640 wide, its words centered over its picture, on the app's own colors (light or dark as the app is), lit a little from
  * its top (5% of --text into --bg); its page's words rising in as it's shown, its picture playing.
@@ -15,9 +15,9 @@
   z-index: 51;
   display: grid;
   /*
-   * Its words, its picture, its Next: one height for all three pages, its last's (the tallest), so its Next is in one place
+   * Its words, its picture, its Next: one height for all its pages, its last's (the tallest), so its Next is in one place
    * on each (the user's call, Dec 19: "the Next button in this flow ought to be in the same vertical place on page 1 and 2
-   * and 3"); the room left on the first two its picture's, drawn bigger to fill it, not left empty ("instead of having a
+   * and 3"); the room left on the others its picture's, drawn bigger to fill it, not left empty ("instead of having a
    * ton of whitespace ... make ur animation thing bigger instead").
    */
   grid-template-rows: auto minmax(160px, 1fr) auto;
@@ -35,7 +35,7 @@
 }
 
 /* Its last page, choices and no picture: its words filling what's over its Next. */
-.onboard[data-page="2"] {
+.onboard[data-page="3"] {
   grid-template-rows: minmax(0, 1fr) auto;
 }
 
@@ -132,7 +132,7 @@
   flex: none;
 }
 
-/* Page 2: what it learns from, two by two, each with its mark, in turn. */
+/* Page 3: what it learns from, two by two, each with its mark, in turn. */
 .onboard-sources {
   display: grid;
   grid-template-columns: repeat(2, auto);
@@ -152,7 +152,7 @@
   animation-delay: calc(250ms + var(--i) * 120ms);
 }
 
-/* Page 3: Build for me first, then the bots to start from, two by two. */
+/* Page 4: Build for me first, then the bots to start from, two by two. */
 .onboard-build {
   display: flex;
   align-items: center;
@@ -209,7 +209,11 @@
   font-size: var(--text-md);
 }
 
-/* Or start from: centered between two hairlines, as an "or" between a way and its others is (the user's call, Dec 18: "Or start from should be h centered no?"). */
+/*
+ * The line between Build for me and the bots to start from: its words centered between two hairlines, as an "or" between a way
+ * and its others is (the user's call, Dec 18: "Or start from should be h centered no?"), write my own a link in them (his pick,
+ * Dec 25, of three places: at the right of Start till then, "doesnt appear in the right place it makes it awkward").
+ */
 .onboard-or {
   display: flex;
   align-items: center;
@@ -226,6 +230,11 @@
   height: 1px;
   background: var(--border);
   content: "";
+}
+
+/* Gray, as in the picture he picked, not a link's blue (his call, Dec 25: "it needs to appear gray like you showed me before"): a step darker than the words before it. */
+.onboard-or .onboard-own {
+  color: var(--muted);
 }
 
 .onboard-starters {
@@ -317,7 +326,109 @@
   stop-color: var(--onboard-light-bottom);
 }
 
-/* Page 1: the session's commits in, each to the bot and checked, then merged into main (6.5s, again and again). */
+/*
+ * Page 1: what sets the bot off, a Slack message and then its schedule's time, each in its turn (6.5s, again and again): sent
+ * down its line, the bot ringing as it gets there, then checked, all timed as a commit is on page 2.
+ */
+.onboard-art .who {
+  fill: var(--text);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-medium);
+}
+
+.onboard-art .who ~ .lbl {
+  fill: var(--muted);
+  font-size: var(--text-md);
+}
+
+.onboard-art .at {
+  fill: var(--text);
+  font-weight: var(--weight-medium);
+}
+
+.onboard-art .slack :is(.said, .sent, .ring, .okin) {
+  animation-delay: 200ms;
+}
+
+.onboard-art .clock :is(.sent, .ring, .okin) {
+  animation-delay: 2300ms;
+}
+
+.onboard-art .said {
+  animation: onboard-said 6.5s infinite both;
+}
+
+@keyframes onboard-said {
+  0%,
+  3% {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+
+  10%,
+  88% {
+    opacity: 1;
+    transform: none;
+  }
+
+  95%,
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+
+/* The clock's hands, come round to nine by the time its turn's sent: half a day gone by. */
+.onboard-art .hand {
+  animation: onboard-hand 6.5s 1800ms infinite both;
+}
+
+@keyframes onboard-hand {
+  0% {
+    animation-timing-function: cubic-bezier(0.5, 0, 0.2, 1);
+  }
+
+  20%,
+  100% {
+    transform: rotate(var(--turns));
+  }
+}
+
+.onboard-art .sent {
+  fill: none;
+  stroke: var(--text);
+  stroke-dasharray: 0.09 1;
+  stroke-dashoffset: 0.09;
+  stroke-linecap: round;
+  stroke-width: 2.5;
+  animation: onboard-sent 6.5s infinite both;
+}
+
+@keyframes onboard-sent {
+  0%,
+  13% {
+    opacity: 0;
+    stroke-dashoffset: 0.09;
+    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  }
+
+  15% {
+    opacity: 1;
+  }
+
+  29% {
+    opacity: 1;
+    stroke-dashoffset: -0.91;
+  }
+
+  30%,
+  100% {
+    opacity: 0;
+    stroke-dashoffset: -0.91;
+  }
+}
+
+/* Page 2: the session's commits in, each to the bot and checked, then merged into main (6.5s, again and again). */
 .onboard-art .c {
   fill: var(--bg);
   stroke: var(--text);
@@ -537,7 +648,7 @@
   }
 }
 
-/* Page 2: each of what it learns from flowing into the bot in turn, its ring filling. */
+/* Page 3: each of what it learns from flowing into the bot in turn, its ring filling. */
 .onboard-art .src {
   animation: onboard-rise 500ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   animation-delay: calc(150ms + var(--i) * 100ms);
@@ -613,19 +724,19 @@
   }
 }
 
-/* Its way on, centered: Back, then Next (and, last, Start), 220 wide. */
+/* Its way on: Next (and, last, Start), 220 wide, in the dialog's middle on every page, Back beside it. */
 .onboard-nav {
   /* The last row, whatever comes before it. */
   grid-row: -2 / -1;
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: center;
   gap: 8px;
   padding: 8px 20px 26px;
 }
 
-/* A quiet way at each side of its Next: Back, and a new bot's Write my own. */
-:is(.onboard-back, .onboard-own) {
+.onboard-back {
+  justify-self: end;
   height: 36px;
   padding: 0 14px;
   border-radius: 9px;
@@ -633,13 +744,14 @@
   cursor: pointer;
 }
 
-:is(.onboard-back, .onboard-own):hover {
+.onboard-back:hover {
   background: var(--hover);
 }
 
 /* Filling from its left as its page is read (--read), its words turning as the fill passes; full, it goes on. */
 .onboard-next {
   position: relative;
+  grid-column: 2;
   min-width: 220px;
   height: 36px;
   padding: 0 18px;
@@ -729,7 +841,7 @@
     stroke-dashoffset: 0;
   }
 
-  .onboard-art :is(.pk, .ring, .beat, .flow) {
+  .onboard-art :is(.sent, .pk, .ring, .beat, .flow) {
     opacity: 0;
   }
 }

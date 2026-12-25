@@ -46,7 +46,7 @@ export async function startSession(store: Store, under: ThreadHead, { title, pro
 
 /** One of the user's own chats here, on the board (or under one there) and under way. */
 export function checkOwn(chat: ThreadHead, sender: Thread["creator"]): void {
-  if (isHiddenChat(chat) || chat.reviewFor) throw new Error("A review's chat isn't a session of the board's.");
+  if (isHiddenChat(chat)) throw new Error("A review's chat isn't a session of the board's.");
   if (chat.archivedAt) throw new Error(`${named(chat)} is archived.`);
   if (chat.unassigned) throw new Error(`${named(chat)} hasn't started yet.`);
   if (!ownsSession(chat, sender?.id) || (chat.deviceId && chat.deviceId !== installId())) throw new Error(`${named(chat)} belongs to another account or computer.`);

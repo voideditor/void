@@ -55,7 +55,6 @@ async function fixture(t, tasks = [task("one")]) {
   let revoked = false;
   const start = (initial, selected = team) => {
     const receiver = followBoard(state, selected, initial, {
-      botsChanged() {},
       revoked() { revoked = true; },
       ownRank: (row) => ranks.push(row.rank),
       changed: () => snapshots.push([...receiver.board.others.values()].map((r) => r.title)),

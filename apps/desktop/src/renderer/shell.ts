@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { agentsUnder, isAgent, lookup, sessionIdOf } from "../shared/sessions";
-import { isSideChat, type AgentThread, type AiSettings, type AppState, type NewProjectKind, type Project, type RepoReviewer, type ThreadInfo } from "../shared/types";
+import { isSideChat, type AgentThread, type AiSettings, type AppState, type NewProjectKind, type Project, type ThreadInfo } from "../shared/types";
 import { api } from "./api";
 import { agentKey, NEW_TAB } from "./ChatTabs";
 import { useChoose, useConfirm } from "./ConfirmDialog";
@@ -41,25 +41,11 @@ export type View =
   | { kind: "thread"; threadId: string; page?: string }
   | { kind: "agent"; projectId: string; thread: AgentThread }
   | { kind: "remote"; taskId: string; chatId: string | null }
-  // A bot's page (docs/design.md, A bot), on one of its tabs.
-  | { kind: "bot"; projectId: string; botId: string; tab: BotTab }
   | { kind: "making-project"; key: string }
   // All projects defaults to the last project written to. Picking a worktree or attaching a file fixes its target.
   | { kind: "all"; pick?: Target };
 
 export const boxAt = (target: Target): View => ({ kind: "new", target });
-
-/** A bot's page's tabs: the tasks it reviewed; what it checks, as typed. */
-export type BotTab = "runs" | "instructions" | "learnings";
-
-/** Each bot's page's tab as it was last on: opened again (its row on its board), it's on that one (docs/design.md, As it was left). */
-const botTabs = new Map<string, BotTab>();
-
-/** A bot's page (docs/design.md, A bot), on `tab`: at first, its Runs (the user's call, Dec 22); after, the tab it was last on. */
-export function botPage(bot: RepoReviewer, tab: BotTab = botTabs.get(bot.id) ?? "runs"): View {
-  botTabs.set(bot.id, tab);
-  return { kind: "bot", projectId: bot.projectId, botId: bot.id, tab };
-}
 
 /** A session's place in a repository (docs/design.md, A task): its project, and where its own chat works. */
 interface Task {
@@ -90,17 +76,15 @@ function placeOf(state: AppState, view: View): Target | null {
       const projectId = state.remoteTasks.find((t) => t.id === view.taskId)?.projectId;
       return projectId ? projectTarget(projectId) : null;
     }
-    case "bot":
-      return projectTarget(view.projectId);
     case "making-project":
     case "all":
       return null;
   }
 }
 
-/** Whether `view` is in the project, and at `worktreePath` (or its session's own chat is) if it's given (a bot's page, at none). */
+/** Whether `view` is in the project, and at `worktreePath` (or its session's own chat is) if it's given. */
 export function showing(state: AppState, view: View | null, projectId: string, worktreePath?: string) {
-  const where = view && ["new", "thread", "agent", "bot"].includes(view.kind) ? placeOf(state, view) : null;
+  const where = view && ["new", "thread", "agent"].includes(view.kind) ? placeOf(state, view) : null;
   if (where?.projectId !== projectId) return false;
   if (worktreePath === undefined || where.worktreePath === worktreePath) return true;
   const shown = view?.kind === "thread" ? state.threads.find((t) => t.id === view.threadId) : undefined;
@@ -190,15 +174,9 @@ function taskOf(project: Project | undefined, root: ThreadInfo | undefined, at: 
   return project?.git && where ? { projectId: project.id, worktreePath: where } : null;
 }
 
-/** A task's PR reviewers' reviews of its commits, newest first (its column's Background tab lists them). */
-function reviewsOf(state: AppState, task: Task | null) {
-  return { reviewRuns: task ? state.reviewRuns.filter((r) => r.task === task.worktreePath).reverse() : [] };
-}
-
-/** A page's row on its board: its session's, on any of its tabs, or its bot's; none for a board, or another coding agent's chat. */
+/** A page's row on its board: its session's, on any of its tabs; none for a board, or another coding agent's chat. */
 function rowOf(view: View, taskRoot: ThreadInfo | undefined): string | null {
-  if (view.kind === "remote") return view.taskId;
-  return view.kind === "bot" ? view.botId : (taskRoot?.id ?? null);
+  return view.kind === "remote" ? view.taskId : (taskRoot?.id ?? null);
 }
 
 /**
@@ -222,9 +200,7 @@ function locate(state: AppState, view: View) {
     row: rowOf(view, taskRoot),
     agentChats: page ? agentsOf(state.threads, project, page) : null,
     over: page ? chainOf(state, page) : [],
-    ...reviewsOf(state, task),
-    // A bot's page is in its project, at no place with chats: ⌃Tab goes from it to its board's box, not into a chat there.
-    atPlace: view.kind === "new" ? isPlace(view.target, state.projects) : view.kind !== "bot",
+    atPlace: view.kind !== "new" || isPlace(view.target, state.projects),
     cwd: folderOf(at, thread, project),
   };
 }
@@ -248,16 +224,12 @@ function shownOf(view: View, { thread }: ReturnType<typeof locate>, agentThreads
   return { agentThread, shownKey, shownTab: shownKey ?? (view.kind === "new" ? NEW_TAB : null), sideKey: shownKey ?? NEW_TAB };
 }
 
-/**
- * What's shown of the view picked: none picked, the first project's board (with no projects, every project's); a bot's page
- * once the bot's gone, its project's board.
- */
+/** What's shown of the view picked: none picked, the first project's board (with no projects, every project's). */
 function useShownView(chosen: View | null, state: AppState, listed: Project[]): View {
-  const botGone = chosen?.kind === "bot" && !state.repoReviewers.some((r) => r.id === chosen.botId);
   const projectGone = chosen?.kind === "new" && chosen.target.projectId !== null && !state.projects.some((p) => p.id === chosen.target.projectId);
-  const shown = botGone || projectGone ? null : chosen;
-  const fallback = botGone ? chosen.projectId : listed.at(0)?.id;
-  // Keep the same view through state refreshes: a review bot opens only if its board is still showing.
+  const shown = projectGone ? null : chosen;
+  const fallback = listed.at(0)?.id;
+  // Keep the same view through state refreshes.
   const { projectId, worktreePath, baseBranch } = !shown && fallback ? boardTarget(state.projects, fallback) : projectTarget(null);
   return useMemo((): View => shown ?? (projectId ? boxAt({ projectId, worktreePath, ...(baseBranch && { baseBranch }) }) : { kind: "all" }), [shown, projectId, worktreePath, baseBranch]);
 }
@@ -273,10 +245,12 @@ function useShellState(state: AppState) {
   const [searching, setSearching] = useState(false);
   const [requestToShow, setRequestToShow] = useState<{ id: string }>();
   const [projectSettingsFor, setProjectSettingsFor] = useState<string | null>(null);
-  // Don't reopen a removed project's settings if that project becomes available later.
-  if (projectSettingsFor && !state.projects.some((p) => p.id === projectSettingsFor)) setProjectSettingsFor(null);
   // The project a new bot's onboarding is open for (BotOnboard's NewBotOnboard).
   const [newBotFor, setNewBotFor] = useState<string | null>(null);
+  // The bot whose settings are open (BotSettings).
+  const [botSettingsFor, setBotSettingsFor] = useState<string | null>(null);
+  // Don't reopen a removed project's settings if that project becomes available later.
+  if (projectSettingsFor && !state.projects.some((p) => p.id === projectSettingsFor)) setProjectSettingsFor(null);
   const [makingProjects, setMakingProjects] = useState<{ key: string; name: string }[]>([]);
   // A new project's kind, while its name's asked for in the sidebar's list; and the box it was asked from (its project picker's), whose
   // words go with it.
@@ -313,7 +287,7 @@ function useShellState(state: AppState) {
   useEffect(() => {
     if (shownTab) shownBefore.current = [...shownBefore.current.filter((key) => key !== shownTab), shownTab];
   }, [shownTab]);
-  const dialogs = { settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, inviting, setInviting, searching, setSearching, projectSettingsFor, setProjectSettingsFor, newBotFor, setNewBotFor };
+  const dialogs = { settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, inviting, setInviting, searching, setSearching, projectSettingsFor, setProjectSettingsFor, newBotFor, setNewBotFor, botSettingsFor, setBotSettingsFor };
   const shown = { view, viewNow, ...pageHistory, ...located, agentThread, shownKey, shownBefore, makingProjects, setMakingProjects, naming, setNaming, boxPlaces, setBoxPlaces };
   return { state, listedProjects, ...dialogs, ...shown, ...remote, requestToShow, setRequestToShow, sides, setSides, sideKey, sideChats, sideSize: side.size, stateNow, panes, sideShown: side.open && panes.side.length > 0 };
 }
@@ -378,13 +352,16 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
     markBox(target, true);
     show(boxAt(target));
   };
-  /** A chat shown; a side chat, its chat, its column open on it (docs/design.md, A side chat); and what else it changes (`alongside`). */
-  const openThread = (threadId: string, alongside?: () => void) => {
+  /**
+   * A chat shown, on its own tab bar, or as a tab of the one over it (`bar`); a side chat, its chat, its column open on it
+   * (docs/design.md, A side chat); and what else it changes (`alongside`).
+   */
+  const openThread = (threadId: string, alongside?: () => void, bar?: string) => {
     userInChat();
     alongside?.();
     const beside = s.state.threads.find((t) => t.id === threadId)?.sideOf;
     if (beside) openBeside((p) => openChat(p, threadId), beside);
-    s.setView({ kind: "thread", threadId: beside ?? threadId });
+    s.setView({ kind: "thread", threadId: beside ?? threadId, ...(bar !== undefined && { page: bar }) });
   };
   /** One of the tab bar shown's tabs shown (picked, ⌃Tab'd to, made, or in a closed one's place), on that bar (View's `page`). */
   const openTab = (threadId: string) => {
@@ -392,9 +369,9 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
     s.setView({ kind: "thread", threadId, ...(s.page && { page: s.page.id }) });
   };
   const showBoard = (target: Target, show: (view: View) => void = s.setView) => (s.boxPlaces.has(draftKey(target)) ? show(boxAt(target)) : startNew(target, show));
-  /** A project's board (none: All projects), its box making a Session, focused, folded or out as it was (the user's call, Dec 17). */
+  /** A project's board (none: All projects), its box focused (the user's call, Dec 17). */
   const newTaskIn = (projectId: string | undefined) => {
-    askBox("run", projectId);
+    askBox(projectId);
     // Keep the current board's worktree and attachments when focusing its own composer.
     if (s.board?.kind === "project" && s.board.project.id === projectId) return;
     if (projectId) showBoard(boardTarget(s.state.projects, projectId));

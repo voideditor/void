@@ -99,8 +99,7 @@ export async function goOnPastMerge(threadId: string): Promise<void> {
  */
 export async function turnEnded(threadId: string, replying: readonly string[]): Promise<void> {
   const thread = await store.thread(threadId);
-  // A review runs in a temporary worktree. The Main agent handles the task's pull request.
-  if (!thread || isAside(thread) || thread.reviewRun || thread.role === "reviewer" || thread.worktreePath === null) return;
+  if (!thread || isAside(thread) || thread.worktreePath === null) return;
   forgetPullRequests();
   worktreeChanged(thread.worktreePath);
   const going = new Set(replying);

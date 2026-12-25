@@ -16,7 +16,6 @@
 .pill:is(:hover, [data-state="open"]):not(:disabled),
 .bar:is(.page-title, .sub-bar) > .crumb:hover,
 .bar.page-title.board-bar > .board-title[data-renames]:hover,
-.facepile:is(:hover, [data-state="open"]),
 .tab:hover,
 .list-item:not(.task-row, .bot-row, .running-row, .kanban-more):is(:hover, :has([aria-haspopup][aria-expanded="true"])):not(:disabled),
 .list-item:is(.task-row, .bot-row, .running-row, .kanban-more):is(:hover, :focus-visible, [data-hover-held], [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
@@ -31,7 +30,7 @@
 .row:where(:hover, [data-hover-held], [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
 .archived li:hover,
 .kanban-heading:hover::before,
-.kanban-group:has(> .heading-add:is(:hover, [aria-expanded="true"])) > .kanban-heading::before,
+.kanban-group:has(> .heading-tools > :is(:hover, [aria-expanded="true"])) > .kanban-heading::before,
 .send:hover:not(:disabled),
 .main-tab-item:hover,
 .side-tab:hover,
@@ -58,7 +57,6 @@
 .icon-button:is(.on, [aria-expanded="true"]),
 .tab:is([data-state="active"], [aria-selected="true"], .selected),
 .list-item.task-row[data-selected]::before,
-.list-item.running-row.selected::before,
 .list-item:is(.selected, [aria-selected="true"], [data-state="active"]),
 .menu-item:is([data-checked], [data-state="checked"]),
 /* Pointed at, the one picked stays as dark: in cmdk's lists too, whose entry come to (--hover) outweighed it, lighter. */
@@ -95,7 +93,7 @@
 .label,
 .task-place,
 .pill-label,
-.bar:is(.page-title, .sub-bar) > :is(.crumb-sep, .bot-icon) + .bar-title,
+.bar:is(.page-title, .sub-bar) > .crumb-sep + .bar-title,
 .list-detail,
 .archived .where,
 .bar.board-bar > .board-title,
@@ -326,7 +324,6 @@
 .setting input::placeholder,
 .secret-input::placeholder,
 .pr-comment-editor textarea::placeholder,
-.bot-instructions-box::placeholder,
 .pr-choose-input::placeholder {
   color: var(--faint);
 }
@@ -738,63 +735,26 @@
   margin-left: 2px;
 }
 
-/*
- * A crumb that goes to another page (atop a bot's run's Transcript: Jump to session): its words, cut short, a pixel up as a
- * crumb's are, then `ArrowUpRight` (14, --muted) 4 after them, a link's (the user's call, Dec 18).
- */
-.bar.sub-bar > .crumb.go-to {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  top: 0;
-  min-width: 0;
-  flex: 0 1 auto;
-}
-
-.crumb.go-to > .label {
-  position: relative;
-  top: -1px;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.crumb.go-to > svg {
-  flex: none;
-  color: var(--muted);
-}
-
-/*
- * The title after it: cut short with an ellipsis, the project's name kept whole. A bot's, its robot before it, 6 apart (Bot
- * icon): a review's atop its page in a task's Background tab, words alone, not a link to the bot's page (the user's call, Dec
- * 22: "too confusing").
- */
-.bar:is(.page-title, .sub-bar) > :is(.crumb-sep, .bot-icon) + .bar-title {
+/* The title after it: cut short with an ellipsis, the project's name kept whole. */
+.bar:is(.page-title, .sub-bar) > .crumb-sep + .bar-title {
   min-width: 0;
   flex: 0 1 auto;
   padding-left: 0;
 }
 
-/* 6 before its name, with the bar's gap (4). */
-.bar:is(.page-title, .sub-bar) > .crumb-sep + .bot-icon {
-  margin-right: 2px;
-}
-
 /*
- * The board's task and bot rows share a grid: its status (a bot's robot), its title, then its history, its group's tag, who (a
- * face, or Just me: "the justme move to the who or justme") and time, each a button's width even when empty; its ⋯ over the time,
- * its icon as far in from the row's end as its status is from its start (the user's call, Dec 25: the same room at both ends;
- * it was 12). An agent's status and title are a level in for each level down (`--depth`), as in the sidebar (styles.css), its
- * columns the others'. (The tag before the title and the status at the right end, from Dec 23, put back as they were: Andrew's
- * call, Dec 25, "i want to keep left".)
+ * The board's sessions' and bots' rows share a grid: its status (a bot's robot), its title, with its group's tag right after it,
+ * then its history, who (a face, or Just me: "the justme move to the who or justme") and time, each a button's width even when
+ * empty; its ⋯ over the time, its icon as far in from the row's end as a heading's name is from its start (the user's call, Dec
+ * 25: the same room at both ends; it was 12). An agent's status and title are a level in for each level down (`--depth`), as in
+ * the sidebar (styles.css), its columns the others'.
  */
 .list-item:is(.task-row, .bot-row) {
   --row-bg: 34px;
   display: grid;
   grid-template-columns:
     [state] calc(var(--title-in, 52px) - var(--inset-row) - 8px + var(--depth, 0) * (14px + 8px)) [title] minmax(0, 1fr)
-    [history] var(--control-sm) [group] var(--control-sm) [person] var(--control-sm) [time] var(--control-sm);
+    [history] var(--control-sm) [person] var(--control-sm) [time] var(--control-sm);
   gap: 8px;
   height: auto;
   min-height: 36px;
@@ -807,9 +767,9 @@
 }
 
 /*
- * Its status (its dot; Repeats' icon; a bot's robot), 14, the usual 8 from the title (the user's call, Dec 22: "too much space
- * between leftmost icon and name of session can u reduce?"; it was 13 from Dec 19, "the status hoverable thing is too close to
- * the text").
+ * Its status (its dot; a bot's robot), 14, the usual 8 from the title (the user's call, Dec 22: "too much space between
+ * leftmost icon and name of session can u reduce?"; it was 13 from Dec 19, "the status hoverable thing is too close to the
+ * text").
  */
 .task-state {
   grid-column: state;
@@ -837,10 +797,6 @@
 
 .task-history {
   grid-column: history;
-}
-
-.task-group {
-  grid-column: group;
 }
 
 .task-person {
@@ -906,9 +862,27 @@
 }
 
 .task-history,
-.task-group,
 .task-person {
   display: grid;
+  place-items: center;
+}
+
+/* Typed over, a title's field is as wide as its words, so what's after it stays right after them. */
+.task-title > .row-input,
+.project-tasks .row-edit > .row-input {
+  flex: 0 1 auto;
+  field-sizing: content;
+}
+
+/* A bot's row (BoardBots.tsx), in a session's columns: its robot where a session's dot is, in --muted; its session's dot after its name. */
+.bot-icon {
+  flex: none;
+  color: var(--muted);
+}
+
+.bot-state {
+  display: grid;
+  flex: none;
   place-items: center;
 }
 
@@ -935,7 +909,45 @@ svg.group-icon {
 [data-color="pink"] { --label-color: var(--label-pink); }
 [data-color="gray"] { --label-color: var(--label-gray); }
 
-/* A row's group (GroupMenu.tsx RowGroup), yours: a row button, its look; a teammate's, its look alone, as big. */
+/*
+ * A session's group right after its title (GroupMenu.tsx RowGroup), on the board and in the sidebar, there whole however far its
+ * title's cut short (the user's call, Dec 25: "make it always appear even if the title text of the session overflows"). Its look 8
+ * past the title's words on the board, 6 in the sidebar, as its dot is before them; its button, 24, over the room round it.
+ */
+.row-group {
+  flex: none;
+}
+
+.task-title > .row-group {
+  margin: 0 -5px;
+}
+
+.row > .row-group {
+  margin-left: 1px;
+}
+
+/*
+ * After its arrow, as far past the icon in it (1 less: the icon has room of its own round it): its button over the end of the
+ * arrow's box, 24 to click, the arrow over it there, so all of that still folds.
+ */
+.row-expand:has(+ .row-group) {
+  position: relative;
+  z-index: 1;
+}
+
+.row > .row-expand + .row-group {
+  margin-left: -7px;
+}
+
+.task-title > .row-expand + .row-group {
+  margin-left: -13px;
+}
+
+.row-edit > .row-group {
+  margin-left: -8px;
+}
+
+/* Yours, a row button, its look; another's, its look alone, as big. */
 .group-button,
 .group-mark {
   display: grid;
@@ -945,16 +957,52 @@ svg.group-icon {
 }
 
 /*
- * With none, the blank tag only while its row's pointed at or its menu's open. Hidden, not see-through: an opacity changing with
- * the row's :hover held the row's other hover looks (its ⋯'s background, once its menu shut) a frame behind (the boards' jitter
- * sweep); focus leaves it hidden (it keeps the focus once its menu's shut, None picked).
+ * With none, the blank tag, as its row's ⋯ shows: only while the row's pointed at or a menu of its is open; and come to by the keys.
+ * Hidden, not see-through: an opacity changing with the row's :hover held the row's other hover looks (its ⋯'s background, once
+ * its menu shut) a frame behind (the boards' jitter sweep). On the board its room's always kept, so a title never moves for it.
  */
-.group-button[data-empty]:not([aria-expanded="true"]) {
+.row-group[data-empty] {
   visibility: hidden;
 }
 
-.task-row:hover .group-button[data-empty] {
+:is(.task-row, .row):is(:hover, [data-state="open"]) .row-group,
+:is(.task-row, .row):has(.row-button[aria-expanded="true"]) .row-group,
+:root[data-tabbing] :is(.task-row, .row):focus-within .row-group {
   visibility: visible;
+}
+
+/*
+ * In the sidebar, where a title has little room, it takes none of it: in the room after the title, or, where a long one leaves none,
+ * over its end, on the row's own background, the words fading out under it. Picked, its tag's there in the same place. After an
+ * arrow, which it'd be over, its room's kept.
+ */
+.row > .row-group[data-empty] {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  height: var(--control-sm);
+}
+
+.row > .row-expand + .row-group[data-empty] {
+  min-width: var(--control-sm);
+}
+
+.row > .row-group[data-empty] + .row-fill {
+  flex: none;
+}
+
+.row > .row-group[data-empty]::before,
+.row > .row-group[data-empty] > .group-button {
+  position: absolute;
+  left: min(0px, 100% - var(--control-sm));
+}
+
+.row > .row-group[data-empty]::before {
+  width: var(--control-sm);
+  height: 100%;
+  background: linear-gradient(var(--row-tint), var(--row-tint)), var(--sidebar);
+  mask-image: linear-gradient(to right, transparent, #000 5px);
+  content: "";
 }
 
 /*
@@ -1017,6 +1065,58 @@ svg.group-icon {
   user-select: none;
 }
 
+/*
+ * A board's section's filter (BoardFilter.tsx; docs/design.md, Filter), as the group picker is: every choice at once, an icon
+ * button each (24), a line a facet, its name before them; under them, a menu's line, the whole way across, then what's pointed
+ * at or on, and Clear. As wide as eight choices, more going on under them.
+ */
+.filter-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: calc(56px + 8 * var(--control-sm) + 8px);
+}
+
+.filter-facet {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  padding: 0 4px;
+}
+
+.filter-name {
+  height: var(--control-sm);
+  padding-left: 4px;
+  color: var(--faint);
+  line-height: var(--control-sm);
+}
+
+.filter-choices {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+/* With some people on, the others' faces step back: a face hides most of what's behind it, which is all that says a dot or a tag is. */
+.filter-choices[data-facet="creator"]:has([aria-pressed="true"]) > [aria-pressed="false"]:not(:hover, :focus-visible) {
+  opacity: 0.35;
+}
+
+.filter-picker > .menu-separator {
+  margin: -3px -4px;
+}
+
+.filter-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: var(--control-sm);
+  padding-left: 8px;
+}
+
+.filter-foot > [data-none] {
+  color: var(--muted);
+}
+
 .task-share-icon,
 .task-avatar {
   display: inline-flex;
@@ -1031,36 +1131,6 @@ svg.group-icon {
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-
-/* People, as a few faces overlapping (then how many more), a button: one picked, the others faded. */
-.facepile {
-  display: flex;
-  align-items: center;
-  height: var(--control-sm);
-  padding: 0 4px;
-  border-radius: var(--radius-sm);
-  color: var(--muted);
-}
-
-.facepile-face {
-  position: relative;
-  display: inline-flex;
-  border-radius: var(--radius-full);
-  box-shadow: 0 0 0 2px var(--bg);
-}
-
-.facepile-face + .facepile-face {
-  margin-left: -5px;
-}
-
-.facepile-face.faded {
-  opacity: 0.35;
-}
-
-.facepile-more {
-  padding-left: 5px;
-  font-size: var(--text-sm);
 }
 
 /* A pill that's only to read (Just me, its × aside): pointed at as any pill is, not text to select. */
@@ -1098,7 +1168,7 @@ svg.group-icon {
   opacity: var(--tab-close-opacity, 0);
 }
 
-/* A person: their initials on a circle 20 across, in a soft color picked by their name, in white; a team's mark as big. */
+/* A person: their initials, in white, on a circle in a color their name picks, 20 across; a team's mark as big. */
 .avatar,
 .mark {
   display: grid;
@@ -1114,11 +1184,6 @@ svg.group-icon {
   color: #ffffff;
   font-size: var(--text-2xs);
   font-weight: var(--weight-bold);
-}
-
-/* Everyone, none picked (the board's who-made-them filter): its E on green, so it's never taken for someone's face. */
-.avatar.everyone {
-  background: var(--added);
 }
 
 /* Tabs: words in --text, pointed at or shown alike; --hover behind one pointed at, --selected behind the one shown, as rows
@@ -1230,10 +1295,6 @@ svg.group-icon {
 
 [data-dragging] .task-row:hover .row-buttons {
   visibility: hidden;
-}
-
-[data-dragging] .new-bot {
-  pointer-events: none;
 }
 
 [data-dragging] .task-row:hover > :is(.task-time, .task-person) {
@@ -1610,13 +1671,12 @@ svg.group-icon {
 }
 
 /*
- * A recurring task's schedule (Schedule.tsx: Repeats' menu, the task box's), with tabs as Settings has them: down its left,
- * its kinds (Never, Minutes, Hourly, Daily, Weekly, Monthly), each a row 96 wide, --control-md tall, its words at its left
+ * A bot's schedule (Schedule.tsx), its trigger's pill's menu, with tabs as Settings has them: down its left, its kinds
+ * (Minutes, Hourly, Daily, Weekly, Monthly), each a row 96 wide, --control-md tall, its words at its left
  * in --text (pointed at --hover, picked --selected); 4 past them (as far as the menu's edge is before them), a line, then the
  * picked one's fields, a line each: its
  * word in a column of its own (Every, At, On, On day), then its field and its words (a number's field 40 wide: typed, or ↑ ↓;
- * a time's the system's; a week's days round, each its letter); then, on a task's, when it's next asked, in --muted; Save at
- * its bottom right. As tall as its tabs whatever's picked, so nothing moves.
+ * a time's the system's; a week's days round, each its letter). As tall as its tabs whatever's picked, so nothing moves.
  */
 .schedule {
   display: flex;
@@ -1703,20 +1763,6 @@ svg.group-icon {
   text-align: center;
 }
 
-.schedule-next {
-  display: flex;
-  align-items: center;
-  height: var(--control-md);
-  color: var(--muted);
-}
-
-/* Repeats' Save, at the fields' bottom right (Schedule.tsx, ScheduleDraft). */
-.schedule-save {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: auto;
-}
-
 /*
  * A pane's bar under its tabs (docs/design.md, The side column): Changes' (ChangesBar: what shows, its files, its lines at
  * its right). 36 tall over its line, its pills in --text; never wrapping, a long pill cut short first.
@@ -1757,30 +1803,16 @@ svg.group-icon {
   overflow-y: auto;
 }
 
-/*
- * A long menu's entries, scrolling inside it (up to 420px, or the room there is), under its border and shadow, which stay
- * put. Its menu's room over and under them is theirs (padding, inside it), so its fades run to the menu's edge.
- */
-.menu:has(> .menu-scroll) {
-  padding-block: 0;
-}
-
-.menu-scroll {
-  max-height: calc(min(420px, var(--radix-dropdown-menu-content-available-height)) - 2px);
-  overflow-x: hidden;
-  overflow-y: auto;
-  padding-block: 4px;
-}
-
 /* One of a great many entries (RightClickMenu's LONG), only those near its view drawn: as wide as a menu gets, whichever they are. */
 .menu.long-menu {
   width: 360px;
 }
 
-/* A pill's list, as wide as it is rounded up to a whole pixel, so one lined up with its pill's right edge has its entries
-   on whole pixels too. */
+/* A pill's list, or a menu lined up with the right edge of what opens it, as wide as it is rounded up to a whole pixel, so
+   its entries are on whole pixels too. */
 .select-menu,
-.pill-menu {
+.pill-menu,
+:where(.menu[data-align="end"]) {
   width: calc-size(max-content, round(up, size, 1px));
 }
 
@@ -1964,7 +1996,7 @@ svg.group-icon {
   display: contents;
 }
 
-/* Before a submenu's chevron, what's picked in it, or its key (Group's G): the chevron right after it. */
+/* Before a submenu's chevron, what's picked in it, or its key: the chevron right after it. */
 :is(.menu-value, .menu-key) + .menu-sub-chevron {
   margin-left: 0;
   padding-left: 6px;
@@ -2618,8 +2650,8 @@ body[style*="pointer-events: none"]::before {
   margin-top: 16px;
 }
 
-/* Invite people uses the alert layout at the regular dialog layer, below its menus and confirmation alerts. */
-.alert.invite,
+/* Invite people and a bot's settings use the alert layout at the regular dialog layer, below their menus and confirmation alerts. */
+.alert:is(.invite, .bot-settings),
 .modal {
   z-index: 41;
   display: flex;
@@ -2627,7 +2659,7 @@ body[style*="pointer-events: none"]::before {
   width: min(560px, calc(100vw - 48px));
 }
 
-.alert.invite {
+.alert:is(.invite, .bot-settings) {
   max-height: calc(100vh - 48px);
 }
 
@@ -2915,20 +2947,6 @@ body[style*="pointer-events: none"]::before {
   .loading-words {
     animation-duration: 0s;
   }
-}
-
-/* A menu's button (MenuButton): one of its entries, so pointed at or keyed to, the film any button in its color has. */
-.menu-button {
-  outline: none;
-  cursor: default;
-}
-
-.menu-button[data-highlighted]:not([data-disabled]) {
-  background-image: linear-gradient(color-mix(in srgb, currentColor 12%, transparent) 0 0);
-}
-
-.menu-button[data-disabled] {
-  opacity: 0.4;
 }
 
 /*

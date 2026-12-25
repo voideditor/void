@@ -32,7 +32,7 @@ function confirm(ctx: ToolContext, toolCallId: string, text: string) {
 
 /** A listing isn't authorization: even an older account's chats can be present on disk. */
 function checkHere(chat: ThreadHead, sender: Thread["creator"]): void {
-  if (isHiddenChat(chat) || chat.reviewFor || chat.readOnly || chat.archivedAt !== undefined || chat.unassigned) throw new Error("This chat is not available for messages.");
+  if (isHiddenChat(chat) || chat.readOnly || chat.archivedAt !== undefined || chat.unassigned) throw new Error("This chat is not available for messages.");
   if (!ownsSession(chat, sender?.id) || (chat.deviceId && chat.deviceId !== installId())) throw new Error("This chat belongs to another account or device.");
   if ((chat.teamId ?? null) !== cloudState().currentTeam) throw new Error("This chat isn’t in the current team.");
 }

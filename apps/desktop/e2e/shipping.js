@@ -118,11 +118,11 @@ fs.writeFileSync(
   assert.ok(prompt.includes(TASK), prompt.slice(0, 600));
   const retired = /user_git_(permissions|preferences)|propose_(commit|push|create_pr|merge_pr)/;
   assert.doesNotMatch(prompt, retired);
-  assert.doesNotMatch(prompt.replaceAll(TASK, ""), /\b(commits?|push|merge|PRs?|pull requests?|gh pr|release)\b|preferred base|list_reviewers|run_reviewers/i);
+  assert.doesNotMatch(prompt.replaceAll(TASK, ""), /\b(commits?|push|merge|PRs?|pull requests?|gh pr|release)\b|preferred base/i);
   const tools = await turn("/tools");
   assert.doesNotMatch(tools, retired);
   const offered = tools.split(" ");
-  for (const name of ["bash", "ask_user_options", "start_agent", "list_reviewers", "run_reviewers"]) assert.ok(offered.includes(name), name);
+  for (const name of ["bash", "ask_user_options", "start_agent"]) assert.ok(offered.includes(name), name);
   assert.ok(!offered.includes("set_task_status"));
 
   // Continuing a merged task refreshes the saved base even though this clone fetches only main.

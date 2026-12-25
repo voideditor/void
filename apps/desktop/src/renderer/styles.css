@@ -187,7 +187,6 @@ svg {
 
 .tree,
 .new-chat-agents-list,
-.menu-scroll,
 .invite-team,
 .connect-step-part > .plugins-list,
 .plugin-imports,
@@ -468,11 +467,16 @@ svg {
   min-width: 0;
 }
 
+/* Rounded up to whole pixels, as a board's row's are (ui.css), so its tag and arrow, between them, are on whole pixels. */
+.project-tasks .row > :is(.row-main.fit, .line-counts) {
+  width: calc-size(max-content, round(up, size, 1px));
+}
+
 /*
  * A tab named as its session is: as wide as its words, at most as a side tab is (220), its name cut short past that. One with an
  * × is a side tab's least (64) too, its name filling it, so a short name's middle is never under the × laid over its end
- * (panels.css .main-tab-end); one without (a bot's page's) keeps no room after its words (the user's call, Dec 24: "why does the
- * runs tab have room to its right? remove").
+ * (panels.css .main-tab-end); one without (a teammate's session's) keeps no room after its words (the user's call, Dec 24: "why
+ * does the runs tab have room to its right? remove").
  */
 .main-tab-item {
   max-width: 220px;
@@ -596,7 +600,6 @@ svg {
 .side-tab-main > .label,
 .pill .pill-label,
 .review-bar .pill-label,
-.bot-onboard > .button > .label,
 .review-totals,
 :is(.changed-file-toggle) > span:not(.file-icon),
 .file-node-name,
@@ -738,9 +741,17 @@ svg {
   margin-right: 0;
 }
 
-/* Its group's tag, which makes way for its ⋯. */
-.row:is(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])) .row-end:has(.row-buttons) > .row-group {
-  visibility: hidden;
+/* A session's row's own background, in the same states (ui.css): what its blank tag is drawn on, over a long title's end (ui.css). */
+.project-tasks .row {
+  --row-tint: transparent;
+}
+
+.project-tasks .row:where(:hover, [data-hover-held], [data-state="open"], :has(.row-button[aria-expanded="true"])) {
+  --row-tint: var(--hover);
+}
+
+.project-tasks .row.selected {
+  --row-tint: var(--selected);
 }
 
 /* Changes and history take only the space they need, ahead of the fixed menu slot. */
@@ -976,8 +987,8 @@ svg {
 }
 
 /*
- * A project's board: its name (big) and ⋯; its tasks in groups, scrolled, in a column at most 1100 wide in the middle, at
- * least 32 in from its sides, as a chat's messages and box are (the user's call, Dec 19: "the bar for projectboard looks
+ * A project's board: its name (big) and ⋯; what's on it (BoardContent), scrolled, in a column at most 760 wide in the middle,
+ * at least 32 in from its sides, as a chat's messages and box are (the user's call, Dec 19: "the bar for projectboard looks
  * different location from agent slightly fix"); then the new task's input box, as wide and as far in, kept at the bottom.
  */
 .kanban {
@@ -992,24 +1003,12 @@ svg {
   flex-direction: column;
   min-height: 0;
   overflow-y: auto;
-  /* Its filter 8 under the title bar's line. Count the gutter as part of the inset so the rows line up with the task box. */
+  /* Its first heading 8 under the title bar's line. Count the gutter as part of the inset so what's on it lines up with the task box. */
   padding: 8px calc(var(--kanban-edge) - var(--scrollbar-size)) 16px var(--kanban-edge);
 }
 
 .kanban-scroll > * {
   max-width: var(--kanban-width);
-}
-
-/*
- * Under a board's title bar (its line under it, as every page's), over its tasks: its filter, at the column's right, where
- * its rows end, its tasks 4 under it. The first thing in their scroll, it scrolls with them (the user's call, Dec 22: rows
- * scrolling under it were cut off).
- */
-.board-filter-bar {
-  display: flex;
-  flex: none;
-  justify-content: flex-end;
-  margin-bottom: 4px;
 }
 
 /* Its title clicked renames its project (Kanban.tsx's board-rename), so it doesn't move the window; under the text cursor where it
@@ -1066,31 +1065,29 @@ svg {
   -webkit-app-region: no-drag;
 }
 
-/* Who sees them, then who made them. */
-.board-filters {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .kanban-tasks {
   margin-bottom: auto;
 }
 
-/* Its rows not a level in from their headings (the user's call, Dec 23: "besides the natural left tabbing from the icon, do not
-   tab it out in the projectboard"; a level in from Dec 17): their icons where their headings' names start (8 in: Dec 24, "drop
-   down text isn't supposed to be tabbed out tho"), their titles past them (an icon's room, 14, and 8). */
+/* Its rows a level in from their headings (the user's call, Dec 24: "items need to acftually look indented"; flush with them for
+   a day before): their dots 22 past their headings' names (8 in, then an icon's room, 14, and 8), their titles 22 past those. */
 .kanban-tasks,
 .drag-stack {
-  --title-in: calc(var(--inset-row) + 14px + 8px);
+  --title-in: calc(var(--inset-row) + 2 * (14px + 8px));
 }
 
-/* No tasks (or none its filters leave): the line in its first heading's place (right under its filters), as tall, its words where that heading's name is. */
+/* In a list's place, its filter leaving none of it: a line as tall as a row, its words where the rows' dots would start, a link after them. */
 .kanban-empty {
   display: flex;
   align-items: center;
+  gap: 8px;
   height: 36px;
-  padding-left: var(--inset-row);
+  padding-left: calc(var(--inset-row) + 14px + 8px);
+}
+
+/* Its words are nothing to point at (.empty); its link is. */
+.kanban-empty > .link {
+  pointer-events: auto;
 }
 
 .kanban-group {
@@ -1099,21 +1096,8 @@ svg {
 }
 
 /*
- * A status's line between your sessions and your teammates' (the user's call, Dec 22: "a divider on the board separating the
- * user's messages from other peoples'"): --border, from where its rows' icons start to where their dots end, 4 over and
- * under it, as a menu's separator.
- */
-.kanban-divider {
-  flex: none;
-  height: 1px;
-  margin: 4px var(--inset-row);
-  border: 0;
-  background: var(--border);
-}
-
-/*
- * A part's See more (BoardSections.tsx), under its rows: a row as tall as theirs, its words in --muted where their titles
- * start, as the sidebar's See more; pointed at, a row's background.
+ * A section's See more (BoardSections.tsx), under its rows: a row as tall as theirs, its words in --muted where their titles start,
+ * as the sidebar's See more; pointed at, a row's background.
  */
 .list-item.kanban-more {
   height: 36px;
@@ -1159,9 +1143,9 @@ svg {
 
 /*
  * A group's heading is as wide and tall as its rows. Its name and count, then its caret (the user's call, Dec 24: "for
- * sessions/bots it right arrow should go on right not left"), the name at its left, 8 in, where its rows' icons are, not a
- * level in (the user's call, Dec 24: "drop down text isn't supposed to be tabbed out tho"). No room over or under it:
- * headings and rows all 36 tall, touching, every line as far from the next (the user's call, Dec 17). Click to fold or open.
+ * sessions/bots it right arrow should go on right not left"), the name at its left, 8 in, its rows a level in from it. No room
+ * over or under it: headings and rows all 36 tall, touching, every line as far from the next (the user's call, Dec 17). Click to
+ * fold or open.
  */
 .kanban-heading {
   display: flex;
@@ -1175,35 +1159,55 @@ svg {
 }
 
 /*
- * A heading's +, that adds to its group (Bots' a review bot, Sessions' a session): a small icon button over its right end, over
- * its rows' ⋯, its icon as far in from its end as their first from their start (8: its 24 box 3 in). Shown only while its
- * heading's row is pointed at, as a row's ⋯ is (the user's call, Dec 22: "bots and sessions should only have + button visible
- * on hover over that row on projectboard"), its menu's open, it has the focus (an onboarding closed from the keyboard hands it
- * back, with no ring), or an onboarding's drawn back into it
- * (data-landing); hidden by its opacity, so it's there to be tabbed to and clicked where it is. Beside the heading's own
- * button, not in it: the heading's background stays while it's pointed at, as a row's does (ui.css).
+ * What's at a heading's right end, small icon buttons over it, 2 apart, the last over its rows' ⋯, its icon as far in from its end
+ * as a heading's name is from its start (8: its 24 box 3 in): a + that adds to its section (Bots' a bot, Sessions' a session), then
+ * its filter, last, so every section's is under the one over it. The filter's always there (what it leaves out would be missed
+ * otherwise); the + only while its heading's row is pointed at, as a row's ⋯ is (the user's call, Dec 22: "bots and sessions should
+ * only have + button visible on hover over that row on projectboard"), its menu's open, it has the focus (an onboarding closed from
+ * the keyboard hands it back, with no ring), or an onboarding's drawn back into it (data-landing); hidden by its opacity, so it's
+ * there to be tabbed to and clicked where it is. Beside the heading's own button, not in it: the heading's background stays while
+ * they're pointed at, as a row's does (ui.css).
  */
-.kanban-group:has(> .heading-add) {
+.kanban-group:has(> .heading-tools) {
   position: relative;
 }
 
-.kanban-group > .heading-add {
+.heading-tools {
   position: absolute;
   top: calc((36px - var(--control-sm)) / 2);
   right: calc(var(--inset-row) - (var(--control-sm) - 14px) / 2);
+  display: flex;
+  gap: 2px;
+}
+
+.heading-add {
   opacity: 0;
 }
 
-.kanban-group:has(> .kanban-heading:hover) > .heading-add,
-.kanban-group > .heading-add:is(:hover, :focus, [aria-expanded="true"], [data-landing]) {
+.kanban-group:has(> :is(.kanban-heading, .heading-tools):hover) .heading-add,
+.heading-add:is(:focus, [aria-expanded="true"], [data-landing]) {
   opacity: 1;
 }
 
-/*
- * A board state's icon (StateIcon), on a row where its status goes (a task's not in progress: its group's) and in a Status
- * menu, never on a group's heading (the user's call, Dec 17): 14, lucide's (Bots' our own), in --muted. Done's
- * check uses --added. In progress and Recurring have a dot in their ring. In progress rows use .activity-dot instead.
- */
+/* On, it's as wide as what's picked, their icons 6 apart before its own, now in the text's color. */
+.heading-filter[data-on] {
+  display: flex;
+  gap: 6px;
+  width: auto;
+  padding: 0 5px;
+  color: var(--text);
+}
+
+.filter-pick {
+  display: grid;
+  place-items: center;
+}
+
+.filter-more {
+  font-size: var(--text-sm);
+}
+
+/* A run's state's icon (RunView's), in its place: 14, in --muted. */
 .state-icon {
   display: inline-grid;
   flex: none;
@@ -1221,18 +1225,6 @@ svg {
 /* A heading's arrow (12), 4 after its count, as a project's is right after its name in the sidebar. */
 .kanban-heading > .caret {
   margin-left: -4px;
-}
-
-.state-icon[data-state="done"] {
-  color: var(--added);
-}
-
-/* In progress's own icon: a gray dot alone, a row's dot's size (--dot, 8), no ring (the user's call, Dec 19). */
-.state-icon-progress {
-  width: var(--dot);
-  height: var(--dot);
-  border-radius: var(--radius-full);
-  background: var(--muted);
 }
 
 /*
@@ -1255,17 +1247,6 @@ svg {
  */
 .status-none {
   background: color-mix(in srgb, var(--running) 15%, transparent);
-}
-
-/* A row's at work, asking or new to you: its dot over its group's icon (StateIcon's `activity`), as small as a ring's dot. */
-/*
- * Over a row's icon (RowState's: Repeats' arrows), 6 across. A run's own (RunView's), a row's 8: told apart by where it is,
- * not [data-state], which a run's has too, as a tooltip's trigger (Tip).
- */
-:is(.task-state, .row-mark) > .state-icon > .activity-dot,
-:is(.task-state, .row-mark) > .state-icon:is([data-icon-was="running"], [data-icon-was="asking"], [data-icon-was="new"])::before {
-  width: 6px;
-  height: 6px;
 }
 
 .activity-dot[data-activity="asking"],
@@ -1308,10 +1289,10 @@ svg {
 }
 
 /*
- * A state's icon changing in its place (IconIn: a row's, the dot over Repeats' arrows, a tab's, a run's; docs/design.md,
- * State icon): the new fading in over the old in --name-fade, in its one cell; the old drawn alone, as its place's ::before
- * (data-icon-was: its look, with the one it was, above), so nothing reads it as what's there now. Both add up to one where
- * they overlap (plus-lighter, as a name's crossfade: NameIn), never dimmer midway.
+ * A state's icon changing in its place (IconIn: a row's, a tab's, a run's; docs/design.md, State icon): the new fading in over
+ * the old in --name-fade, in its one cell; the old drawn alone, as its place's ::before (data-icon-was: its look, with the one it
+ * was, above), so nothing reads it as what's there now. Both add up to one where they overlap (plus-lighter, as a name's
+ * crossfade: NameIn), never dimmer midway.
  */
 [data-icon-was] {
   isolation: isolate;
@@ -1324,7 +1305,7 @@ svg {
   transition: opacity var(--name-fade) ease-in-out;
 }
 
-/* Drawn alone only as a dot or the triangle: a spinner, Repeats' arrows or a run's check or cross leaving go at once. */
+/* Drawn alone only as a dot or the triangle: a spinner, or a run's check or cross, leaving goes at once. */
 :is([data-icon-was="running"], [data-icon-was="asking"], [data-icon-was="new"], [data-icon-was="interrupted"])::before {
   content: "";
   opacity: 0;
@@ -1358,11 +1339,11 @@ svg {
 }
 
 /* A task row's buttons (Send, its pull requests, its priority, its ⋯) show the pointing hand, the row itself the arrow: a
-   click on one of them reads apart from a click on the row, which opens the task. A bot's row's (its priority, its ⋯) alike,
-   and a heading's + over them (New session, New review bot), as the sidebar's project rows' + (the user's call, Dec 23: "why
+   click on one of them reads apart from a click on the row, which opens the task. A bot's row's ⋯ alike,
+   and a heading's + and filter over them, as the sidebar's project rows' + (the user's call, Dec 23: "why
    ... is the new session thing not cursor pointer then the other thing is"). */
 :is(.task-row, .bot-row) .row-button,
-.kanban-group > .heading-add {
+.heading-tools > button {
   cursor: pointer;
 }
 
@@ -1561,7 +1542,7 @@ svg.interrupted-icon {
   grid-column: 1 / -1;
 }
 
-/* Its buttons (Just me, Makes, dictation, Send), down its last two rows: at its bottom right, with or without options. */
+/* Its buttons (Just me, dictation, Send), down its last two rows: at its bottom right, with or without options. */
 .composer-box > .composer-actions {
   grid-row: 3 / 5;
   grid-column: 3;
@@ -1673,7 +1654,7 @@ svg.interrupted-icon {
   flex: none;
 }
 
-/* The box's pills in it (Session or Repeats; opened out, its Status, Priority and the rest), as quiet as those
+/* The box's pills in it (opened out, its Status, Priority and the rest), as quiet as those
    under it: --muted (the user's call, Dec 20: "session/various buttons in chatbox when expanded aren't quite right color, too
    pronounced"). */
 .composer-actions .pill,
@@ -1858,73 +1839,6 @@ svg.interrupted-icon {
  */
 .message.with-sender {
   position: relative;
-}
-
-/*
- * A review's first message, the app's own to its bot (ReviewRunView's SentByVoid; the user's call, Dec 19, version 5): where a
- * message of yours is, but outlined, not filled, its words --muted; what its commit changed under them (--text-sm, its lines
- * in --added and --removed); "Sent by Void" under its right edge, 4 down, --text-sm in --faint, where a message's Copy is.
- */
-.void-message {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
-  width: fit-content;
-  max-width: 85%;
-  margin-left: auto;
-  /* All of it selectable, as a message's words are (the user's call, Dec 19: "should be able to select the sent by void part"). */
-  cursor: auto;
-  user-select: text;
-}
-
-.message.void-message-said {
-  max-width: none;
-  border: 1px solid var(--border);
-  background: none;
-  color: var(--muted);
-}
-
-.void-message-files {
-  display: block;
-  margin-top: 6px;
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
-}
-
-.void-message-added {
-  color: var(--added);
-}
-
-.void-message-removed {
-  color: var(--removed);
-}
-
-/*
- * Under them, 6 down as its files are, the instructions it was asked against as it began (the user's calls, Dec 19: "should
- * also list instructions here"; "AT THE TIME OF REVIEW"): a tool call's line, Instructions.md, closed at first (no quote's
- * rule: "the quotation looks like shit"); opened, its body a call's, the words as typed, wrapping as wide as the bubble
- * already is, so opening it never widens it.
- */
-.void-message-instructions {
-  margin-top: 6px;
-}
-
-.void-message-instructions > .tool-call-body {
-  contain: inline-size;
-}
-
-.void-message-instructions-text {
-  margin: 0;
-  padding: 8px 10px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.void-message-from {
-  color: var(--faint);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
 }
 
 /* Room for its face (8, then its 20) beside the bubble, the row's (its Copy and pencil stay under the bubble's edge)... */

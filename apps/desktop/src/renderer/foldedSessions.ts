@@ -20,10 +20,7 @@ function saved(): ReadonlySet<string> {
 
 let folded = saved();
 
-/** Its arrow clicked: its tabs folded away under it, or shown again. */
-export function toggleSession(id: string): void {
-  const next = new Set(folded);
-  if (!next.delete(id)) next.add(id);
+function change(next: ReadonlySet<string>): void {
   folded = next;
   try {
     localStorage.setItem(KEY, JSON.stringify([...next]));
@@ -31,6 +28,18 @@ export function toggleSession(id: string): void {
     // Not kept: open next time.
   }
   for (const changed of listeners) changed();
+}
+
+/** Its arrow clicked: its tabs folded away under it, or shown again. */
+export function toggleSession(id: string): void {
+  const next = new Set(folded);
+  if (!next.delete(id)) next.add(id);
+  change(next);
+}
+
+/** Those of `ids` that are folded opened out: a chat just made under them shows (boxTasks.ts). */
+export function unfoldSessions(ids: readonly string[]): void {
+  if (ids.some((id) => folded.has(id))) change(new Set([...folded].filter((id) => !ids.includes(id))));
 }
 
 const subscribe = (changed: () => void) => {

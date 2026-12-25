@@ -86,8 +86,6 @@ interface ThreadViewProps {
   /** Its own settings changed by its pickers (ChatPickers). */
   onSettingsChange: (change: SettingsChange) => void;
   onOpenSettings: () => void;
-  /** On the Main chat only, the number of its task's bots reviewing (its Background tab's Bots going). */
-  runningBots?: number;
   /** What it has running beside its replies (docs/design.md, Running): its background agents and commands. */
   work: WorkItem[];
   /** A background agent's or command's page in the side column's Background tab (A run). */
@@ -104,7 +102,7 @@ interface ThreadViewProps {
   repo?: ChatRepo | null;
 }
 
-export function ThreadView({ thread: saved, requests, pendingMessages, onSend, onSteer, onAnswer, onRun, onOpenFile, onOpenEdits, onSettingsChange, onOpenSettings, runningBots, work, onOpenWork, onOpenRunning, going, stopping, steering, autoFocus = true, restore, repo }: ThreadViewProps) {
+export function ThreadView({ thread: saved, requests, pendingMessages, onSend, onSteer, onAnswer, onRun, onOpenFile, onOpenEdits, onSettingsChange, onOpenSettings, work, onOpenWork, onOpenRunning, going, stopping, steering, autoFocus = true, restore, repo }: ThreadViewProps) {
   const { messages: received, status, error: replyError, sendMessage, setMessages } = useChat({ chat: chatFor(saved), throttle: 50 });
   // Its Chat kept while it's drawn (chat.ts), let go once it isn't and no reply's going in it.
   useLayoutEffect(() => drawChat(saved.id), [saved.id]);
@@ -169,7 +167,7 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
               {pendingMessages}
               {undoReset && <UndoReset onUndo={undoReset} />}
             </ChatLog>
-            <Running bots={runningBots} work={work} onOpen={onOpenRunning} />
+            <Running work={work} onOpen={onOpenRunning} />
             <Interruption thread={thread} replying={replying} />
           </ChatPane>
           <div className="thread-composer">

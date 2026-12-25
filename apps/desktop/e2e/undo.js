@@ -102,17 +102,18 @@ async function run(app, page) {
   await page.keyboard.press("Escape");
   await name.waitFor({ state: "detached", timeout: 3000 });
 
-  // ---- a bot's instructions: the same
-  await page.locator('.kanban .bot-row[data-bot="Code quality"]').click();
-  await page.locator(".bot-page .main-header .main-tab", { hasText: "Instructions" }).click();
-  const instructions = page.locator(".bot-page .bot-instructions-box");
+  // ---- a bot's first message, in its settings till it has run: the same
+  await page.locator('.kanban .bot-row[data-title="Code quality"]').click();
+  const instructions = page.locator(".bot-settings .first-message");
   await instructions.waitFor({ timeout: 5000 });
   await instructions.click();
   await page.keyboard.press("Meta+ArrowDown");
   const before = await instructions.inputValue();
   await typeWords(page, [" Check ", "the ", "docs."]);
   const bot = await presses(page, instructions, "Meta+z", 3);
-  check(same(bot, [`${before} Check the `, `${before} Check `, before]), "a bot's instructions: a word at a time too, back to what they were", { before, bot });
+  check(same(bot, [`${before} Check the `, `${before} Check `, before]), "a bot's first message: a word at a time too, back to what it was", { before, bot });
+  await page.keyboard.press("Escape");
+  await page.locator(".bot-settings").waitFor({ state: "detached" });
 
   // ---- a box the app sets (a message sent, the box cleared): its history starts again there, what was sent never put back
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();

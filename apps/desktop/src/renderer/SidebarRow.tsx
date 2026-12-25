@@ -47,12 +47,11 @@ export function Row({ icon, label, selected = false, onClick, onDoubleClick, dra
   );
 }
 
-/** A row's name typed over, where its label was; keep room for the menu at the end. */
-export function RenameRow({ children, end, ...trigger }: ComponentProps<"div"> & { end?: ReactNode }) {
+/** A row's name typed over, where its label was. */
+export function RenameRow({ children, ...trigger }: ComponentProps<"div">) {
   return (
     <div {...trigger} className="row">
       <span className="row-edit">{children}</span>
-      {end}
     </div>
   );
 }

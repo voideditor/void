@@ -2,7 +2,7 @@ import { rm } from "node:fs/promises";
 import path from "node:path";
 import { settingsOf } from "../shared/chatSettings";
 import { RESUME_WORDS, savedLog, waitingFor } from "../shared/messages";
-import type { AiSettings, Thread } from "../shared/types";
+import { isHiddenChat, type AiSettings, type Thread } from "../shared/types";
 import { notResumed } from "./agent/agents";
 import { aiSettings, isBusy, replyTo } from "./ai";
 import { steered } from "./state";
@@ -40,12 +40,12 @@ export function hasItsModel(chat: Thread, ai: AiSettings): boolean {
 }
 
 /**
- * Whether a chat cut off may go on by itself, this way or once the connection's back (backOnline.ts). Not an archived chat, a PR
- * review's (prReviews.ts settles those), one that was asking the user something (theirs to answer), nor one whose own model isn't
- * there now: another may be a cloud one, and only the user may send it there.
+ * Whether a chat cut off may go on by itself, this way or once the connection's back (backOnline.ts). Not an archived chat, one
+ * from an earlier version that's never shown (isHiddenChat), one that was asking the user something (theirs to answer), nor one
+ * whose own model isn't there now: another may be a cloud one, and only the user may send it there.
  */
 export async function mayGoOn(store: Store, chat: Thread, ai: AiSettings): Promise<boolean> {
-  if (!hasItsModel(chat, ai) || chat.archivedAt || chat.reviewRun || chat.role === "reviewer") return false;
+  if (!hasItsModel(chat, ai) || chat.archivedAt || isHiddenChat(chat)) return false;
   return !waitingFor(savedLog(chat.messages)) && !(await store.worktreeArchived(chat.worktreePath));
 }
 

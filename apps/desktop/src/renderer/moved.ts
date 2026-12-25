@@ -7,36 +7,28 @@ import { scrollQuietly, stopFollowing } from "./scroll";
  */
 export function returnToBoard(row: string | null, open: () => void) {
   returnedAt = performance.now();
-  if (row) revealOnBoard(row, open);
+  if (row) reveal({ key: row, asked: false }, open);
   else open();
 }
 
-/**
- * How long a moved row's watched for its new place (the change made at once, then as it's saved), and how long it flashes:
- * slowly, its blue held a moment, then fading over the rest.
- */
+/** How long a row gone to is looked for, and how long it flashes: slowly, its blue held a moment, then fading over the rest. */
 const WATCH = 2000;
 const FLASH = 3200;
 
-/**
- * A task's row as it's drawn on a board in sight, and the group it's in; null while it isn't (its board kept, hidden, while
- * another page shows).
- */
-function rowOf(key: string): { el: HTMLElement; group: string | null } | null {
-  const matches = document.querySelectorAll<HTMLElement>(`.kanban-scroll :is(.task-row, .bot-row)[data-key="${CSS.escape(key)}"]`);
-  const el = [...matches].find((row) => row.getClientRects().length > 0);
-  if (!el) return null;
-  return { el, group: el.closest<HTMLElement>("[data-group]")?.dataset.group ?? null };
-}
+/** What `selector` names that's drawn and in sight, none while it isn't. */
+const inSight = (selector: string): HTMLElement | null => [...document.querySelectorAll<HTMLElement>(selector)].find((el) => el.getClientRects().length > 0) ?? null;
 
-/** When each row last flashed: one seen to move twice at once (two changes' watches) flashes once. */
+/** A session's row, or its bot's, as it's drawn on a board in sight; null while it isn't. */
+const rowOf = (key: string): HTMLElement | null => inSight(`.kanban :is(.task-row[data-key="${CSS.escape(key)}"], .bot-row[data-holds="${CSS.escape(key)}"])`);
+
+/** When each row last flashed: one gone to twice at once flashes once. */
 const flashedAt = new WeakMap<HTMLElement, number>();
 
 /**
  * It there now: the view scrolled to it at once if it's out of it, and a film of --flash over it that fades away (Andrew's
  * calls, Dec 22: "for board we should do blue pang", "same for review bot onboarding close"; a white ring for two days, from Dec
- * 23): a row's or a message's on its ::before, behind its words, where its --hover is; a button with no fill of its own (a
- * bot's Onboard me) on `itself`. Null if it flashed just now.
+ * 23): a row's or a message's on its ::before, behind its words, where its --hover is; a button with no fill of its own (Bots' +)
+ * on `itself`. Null if it flashed just now.
  */
 export function flash(el: HTMLElement, on: "::before" | "itself" = "::before"): Animation | null {
   const now = performance.now();
@@ -54,43 +46,18 @@ export function flash(el: HTMLElement, on: "::before" | "itself" = "::before"): 
   );
 }
 
-/**
- * A task moved into another group by what was picked for it (its Status; Repeats' Never, its schedule ended: docs/design.md,
- * Moved rows): call before the change. Once its row's drawn in a group other than the one it was in (the change made at
- * once, then as it's saved), it flashes there, once, and the view goes to it; however far it went (Done's only row to the
- * top of In progress: the user's call, Dec 19, "when moving something from done to inprogress why doesnt it show blue
- * fade"). Nothing else flashes (the user's call, Dec 19: "if i change the priority and drag it it flashes blue ...
- * simplify/fix this logic dramatically"): not a row dragged (only ever along its own group), nor a priority picked (it never
- * moves a row: nothing's watched), nor a board come back to, its row only drawn now (Dec 17: "the row acts like it was
- * moved"), nor one not drawn on a board in sight as it changed.
- */
-export function watchMove(key: string): void {
-  const from = rowOf(key);
-  if (!from) return;
-  const until = performance.now() + WATCH;
-  const look = () => {
-    const now = rowOf(key);
-    if (now && now.group !== from.group) return void flash(now.el);
-    if (performance.now() < until) requestAnimationFrame(look);
-  };
-  requestAnimationFrame(look);
-}
-
 /** `show` what `selector` names, as soon as it's drawn and in sight: what it's in may only be opening. */
 export function whenDrawn(selector: string, show: (el: HTMLElement) => void): void {
   const until = performance.now() + WATCH;
   const look = () => {
-    const el = [...document.querySelectorAll<HTMLElement>(selector)].find((e) => e.getClientRects().length > 0);
+    const el = inSight(selector);
     if (el) return show(el);
     if (performance.now() < until) requestAnimationFrame(look);
   };
   requestAnimationFrame(look);
 }
 
-/**
- * A row (`selector`) as it's drawn and in sight, a list's other than a board's (a run's in a column's Background, Jump to
- * session clicked atop its Transcript: the user's call, Dec 18): scrolled to and flashing, as a moved row does.
- */
+/** A row (`selector`) of the Background tab's list, come back to: scrolled to and flashing, once it's drawn. */
 export const revealRow = (selector: string): void => whenDrawn(selector, flash);
 
 /** How far under its chat's top a message gone to that's too tall for the middle is put, as far as a fade's clear of (styles.css). */
@@ -99,7 +66,7 @@ const CLEAR = 24;
 /**
  * A chat's message ⌘K found (docs/design.md, Search chats), once its chat's shown and it's drawn (a long chat's far up are
  * drawn just after the rest): its chat no longer kept at its bottom, the message in the chat's middle (taller than half of it,
- * its top CLEAR under the chat's), at once, and a film of --flash over it that fades, as over a moved row: a user's, over its
+ * its top CLEAR under the chat's), at once, and a film of --flash over it that fades, as over a row gone to: a user's, over its
  * bubble.
  */
 export function revealMessage(id: string): void {
@@ -144,8 +111,9 @@ function holdIn(scroll: HTMLElement, content: HTMLElement | null, place: () => v
   setTimeout(done, HOLD);
 }
 
-/** The row to reveal after Back or View on board, until it's shown. */
-let revealing: string | null = null;
+/** The session whose row's to show on its board, till it does: gone to by View on board (`asked`), or the one Back comes from, which a filter of its board's may well hide by then. */
+type Revealing = { key: string; asked: boolean };
+let revealing: Revealing | null = null;
 /** The last row revealed's flash, put out as the next is shown, so only one is ever lit. */
 let revealed: Animation | null = null;
 const listeners = new Set<() => void>();
@@ -153,21 +121,23 @@ const told = () => {
   for (const changed of listeners) changed();
 };
 
+/** View on board: its board opened (`open`) to show the session with `key`. */
+export const revealOnBoard = (key: string, open: () => void): void => reveal({ key, asked: true }, open);
+
 /**
- * Its board opened (`open`) to show the task `key`'s row: the board opens its group if it's folded and lets it through its
- * filter (useRevealing). The visible row flashes as a moved row does (Moved rows), not ringed as a link into Settings is
- * (the user's call, Dec 22: "for board we should do blue pang"), scrolled to only if it's out of sight (flash).
+ * Its board opened (`open`) to show a session's row: the board clears what's in its way (useRevealing). It flashes once it's drawn
+ * (Rows gone to), scrolled to only if it's out of sight (flash).
  */
-export function revealOnBoard(key: string, open: () => void): void {
-  revealing = key;
+function reveal(what: Revealing, open: () => void): void {
+  revealing = what;
   told();
   open();
   const until = performance.now() + WATCH;
   const look = () => {
-    if (revealing !== key) return;
-    const row = rowOf(key);
+    if (revealing !== what) return;
+    const row = rowOf(what.key);
     if (!row && performance.now() < until) return void requestAnimationFrame(look);
-    const lit = row && flash(row.el);
+    const lit = row && flash(row);
     if (lit) {
       revealed?.cancel();
       revealed = lit;
@@ -178,8 +148,8 @@ export function revealOnBoard(key: string, open: () => void): void {
   requestAnimationFrame(look);
 }
 
-/** The task a board's to show (revealOnBoard), till it's shown. */
-export const useRevealing = (): string | null =>
+/** The session whose row a board's to show (reveal), till it's shown. */
+export const useRevealing = (): Revealing | null =>
   useSyncExternalStore(
     (changed) => {
       listeners.add(changed);

@@ -60,8 +60,7 @@ async function canWake(thread: Thread, from?: Sender): Promise<boolean> {
 async function post(chat: string, text: string, wake: boolean, from?: Sender) {
   const result = await data.store
     .update(chat, async (thread) => {
-      // A review has a single turn. Late results must not restart it after its worktree has gone.
-      if (thread.archivedAt || thread.reviewRun) throw new Error("This chat is no longer available.");
+      if (thread.archivedAt) throw new Error("This chat is no longer available.");
       const woken = wake && (await canWake(thread, from));
       // Save the instruction and its obligation to report in one write.
       // A previous turn could otherwise finish between the two writes.

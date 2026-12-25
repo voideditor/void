@@ -1,15 +1,16 @@
+import { ChevronDown } from "lucide-react";
 import { Tabs, ToggleGroup } from "radix-ui";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { COUNTS, countOf, nextRun, scheduleAt } from "../shared/schedule";
 import type { Every, Schedule } from "../shared/types";
-import { Dropdown, MenuButton } from "./RightClickMenu";
+import { Dropdown } from "./RightClickMenu";
 import { Keys } from "./ui/Keys";
 
 /**
- * When a recurring task's asked again (docs/design.md, Schedule), as a calendar's repeat is: down its left, tabs (Never, for
- * a task that may not repeat; Minutes, Hourly, Daily, Weekly, Monthly); at their right, the one picked's fields: Every N of
- * them, then when in them (a minute past the hour; a week's days; a month's day; a time of day). Each field's kept as
- * another tab's picked and back: hourly to daily keeps the minute, daily to weekly the time, weekly to daily and back the days.
+ * When a bot's schedule runs (docs/design.md, Schedule), as a calendar's repeat is: down its left, tabs (Minutes, Hourly,
+ * Daily, Weekly, Monthly); at their right, the one picked's fields: Every N of them, then when in them (a minute past the
+ * hour; a week's days; a month's day; a time of day). Each field's kept as another tab's picked and back: hourly to daily
+ * keeps the minute, daily to weekly the time, weekly to daily and back the days.
  */
 const PERIODS: [Every, string][] = [
   ["minute", "Minutes"],
@@ -18,7 +19,6 @@ const PERIODS: [Every, string][] = [
   ["week", "Weekly"],
   ["month", "Monthly"],
 ];
-const NEVER = "never";
 const UNITS: Record<Every, [string, string]> = { minute: ["minute", "minutes"], hour: ["hour", "hours"], day: ["day", "days"], week: ["week", "weeks"], month: ["month", "months"] };
 const unitOf = (every: Every, n: number) => UNITS[every][n === 1 ? 0 : 1];
 
@@ -78,8 +78,8 @@ export function scheduleText(schedule: Schedule): string {
   return `${often} ${at}`;
 }
 
-/** When it's next asked, from now: "Today at 3:15 PM", "Tomorrow at 9:00 AM", "Wed at 9:00 AM"; a week off or more, "Jan 15 at 9:00 AM". */
-function nextText(schedule: Schedule): string {
+/** When it next runs, from now: "Today at 3:15 PM", "Tomorrow at 9:00 AM", "Wed at 9:00 AM"; a week off or more, "Jan 15 at 9:00 AM". */
+export function nextText(schedule: Schedule): string {
   const next = new Date(nextRun(schedule, Date.now()));
   const ahead = Math.round((new Date(next).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86_400_000);
   const at = timeOf(next.getHours(), next.getMinutes());
@@ -203,35 +203,25 @@ function PeriodFields({ schedule, onChange }: { schedule: Schedule; onChange: (s
   );
 }
 
-/**
- * Its fields (in a menu, Repeats; in the task box, how often a recurring task's asked): `schedule` null, it doesn't repeat
- * (Never picked: `never`, it can be). Each change at once (`onChange`; null, Never). `next`: when it's next asked, under
- * them; `footer`, at their bottom right.
- */
-export function ScheduleFields({ schedule, onChange, never = false, next = false, footer }: { schedule: Schedule | null; onChange: (schedule: Schedule | null) => void; never?: boolean; next?: boolean; footer?: ReactNode }) {
-  const periods = never ? [[NEVER, "Never"] as const, ...PERIODS] : PERIODS;
-  // Each tab's key, as a menu's entries have them: Never 0, then 1 to 5.
-  const keyOf = (period: string) => String(period === NEVER ? 0 : PERIODS.findIndex(([p]) => p === period) + 1);
-  const value = schedule?.every ?? NEVER;
+/** Its fields: down its left, a tab for each period; at their right, the one picked's. Each change at once (`onChange`). */
+function ScheduleFields({ schedule, onChange }: { schedule: Schedule; onChange: (schedule: Schedule) => void }) {
+  // Each tab's key, as a menu's entries have them: 1 to 5.
+  const keyOf = (period: string) => String(PERIODS.findIndex(([p]) => p === period) + 1);
   const pick = (picked: string) => {
-    if (picked === NEVER) return onChange(null);
     const every = PERIODS.find(([p]) => p === picked)?.[0];
-    if (!every) return;
-    // Its other fields as they were (a task that didn't repeat: now's minute, hour, day and date, as one made now has); its
-    // count, the one its kind starts at: every 2 hours isn't every 2 days.
-    const was = schedule ?? scheduleAt(every, Date.now());
-    onChange({ ...was, every, interval: COUNTS[every].first });
+    // Its other fields as they were; its count, the one its kind starts at: every 2 hours isn't every 2 days.
+    if (every && every !== schedule.every) onChange({ ...schedule, every, interval: COUNTS[every].first });
   };
   return (
     <Tabs.Root
       className="schedule"
       orientation="vertical"
       activationMode="manual"
-      value={value}
+      value={schedule.every}
       onValueChange={pick}
       onKeyDown={(e) => {
         // A tab's key, pressed anywhere in it but a field: that tab, as its click.
-        const period = typing(e) ? undefined : periods.find(([p]) => keyOf(p) === e.key)?.[0];
+        const period = typing(e) ? undefined : PERIODS.find(([p]) => keyOf(p) === e.key)?.[0];
         if (period) {
           e.preventDefault();
           pick(period);
@@ -239,53 +229,35 @@ export function ScheduleFields({ schedule, onChange, never = false, next = false
         ownKeys(e);
       }}
     >
-      <Tabs.List className="schedule-every" aria-label="Repeats">
+      <Tabs.List className="schedule-every" aria-label="How often">
         {/* Each its key at its right; pressed in the menu it's in (the focus on its entry), it's clicked (data-key). */}
-        {periods.map(([period, label]) => (
+        {PERIODS.map(([period, label]) => (
           <Tabs.Trigger key={period} value={period} className="schedule-option" data-key={keyOf(period)} aria-keyshortcuts={keyOf(period)} onClick={() => pick(period)}>
             <span className="label">{label}</span>
             <Keys keys={keyOf(period)} className="menu-key" hidden />
           </Tabs.Trigger>
         ))}
       </Tabs.List>
-      <Tabs.Content key={value} value={value} className="schedule-fields" tabIndex={-1}>
-        {schedule && <PeriodFields schedule={schedule} onChange={onChange} />}
-        {schedule && next && <span className="schedule-next">Next: {nextText(schedule)}</span>}
-        {footer && <div className="schedule-save">{footer}</div>}
+      <Tabs.Content key={schedule.every} value={schedule.every} className="schedule-fields" tabIndex={-1}>
+        <PeriodFields schedule={schedule} onChange={onChange} />
       </Tabs.Content>
     </Tabs.Root>
   );
 }
 
-const keyOf = (s: Schedule | null) => (s ? `${s.every} ${countOf(s)} ${s.hour}:${s.minute} ${s.days.join()} ${s.date ?? ""}` : "never");
+/** A schedule made now: every day, at now's minute and hour. */
+export const newSchedule = (): Schedule => scheduleAt("day", Date.now());
 
-/** A draft's: when it's counted from goes, so its Next is counted from now, as a saved change is. */
-function fresh(schedule: Schedule | null): Schedule | null {
-  if (!schedule) return null;
-  const { from: _, ...rest } = schedule;
-  return rest;
-}
-
-/** Edit an existing schedule. Save applies the draft and Escape discards it. */
-export function ScheduleDraft({ schedule, onSave }: { schedule: Schedule; onSave: (schedule: Schedule | null) => void }) {
-  const [draft, setDraft] = useState<Schedule | null>(schedule);
-  // Save, once there's something to save.
-  const save = keyOf(draft) !== keyOf(schedule) && <MenuButton label="Save" onSelect={() => onSave(draft)} />;
-  return <ScheduleFields never next schedule={draft} onChange={(changed) => setDraft(fresh(changed))} footer={save} />;
-}
-
-/** A schedule made now: every `every`, at now's minute, hour, day and date (when one made now would next be asked, as it was). */
-export const newSchedule = (every: Every = "day"): Schedule => scheduleAt(every, Date.now());
-
-/** In the task box, a recurring task's: a pill saying when (scheduleText), its menu its fields (lined up with its right). */
+/** A bot's schedule in its trigger's row: a picker saying when (scheduleText), its menu its fields, lined up with its right as a setting's is. */
 export function SchedulePill({ schedule, onChange }: { schedule: Schedule; onChange: (schedule: Schedule) => void }) {
   return (
     <Dropdown
       align="end"
-      entries={[{ id: "schedule", panel: <ScheduleFields schedule={schedule} onChange={(next) => next && onChange(next)} /> }]}
+      entries={[{ id: "schedule", panel: <ScheduleFields schedule={schedule} onChange={onChange} /> }]}
       trigger={
         <button type="button" className="pill" aria-label="How often">
           <span className="pill-label">{scheduleText(schedule)}</span>
+          <ChevronDown size={12} className="pill-chevron" />
         </button>
       }
     />

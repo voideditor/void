@@ -88,7 +88,7 @@ export function replyTo(threadId: string, model?: string): void {
   // One that's over, settling: it asks for its next itself.
   if (was?.state === "going" && was.over) was.more = true;
   if (was) return;
-  // A background agent's: no window shows it, so the app replies itself, as it does a PR review's; one that can't start (no
+  // A background agent's: no window shows it, so the app replies itself; one that can't start (no
   // model) has failed, which its parent's told of as any reply's end (agent/agents.ts).
   if (isBackgroundChat(threadId)) return void reply(threadId, false, model).catch(() => ended(threadId, "error"));
   askPage(threadId, () => app().store.thread(threadId), () => emit("chat:reply", threadId), () => app().onChange());
@@ -159,7 +159,7 @@ export async function quickAsk(system: string, prompt: string, ms: number, task?
   return (await streamText({ model: await languageModel(option, efforts[option.id] ?? null, false), system, prompt, abortSignal: signal, ...bounds }).text).trim() || null;
 }
 
-/** A short name for a task by what it asks (a review bot's, `bot`, by what it checks): the default model's; null with none, or no answer in time. */
+/** A short name for a task by what it asks (a bot's, by what it does): the default model's; null with none, or no answer in time. */
 export async function nameTask(text: string, bot = false): Promise<string | null> {
   const asked = await quickAsk(bot ? BOT_NAMING : NAMING, text.slice(0, 4000), 60_000).catch(() => null);
   const line = asked?.split("\n").map((l) => l.trim()).find(Boolean) ?? "";
@@ -244,7 +244,7 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
     stopReply: interrupt,
     compactChat,
     ownSystemPrompt: async () =>
-      systemPrompt({ cwd: "<worktree>", worktreeLabel: "<branch>", project: "<project>", instructions: null, review: null, team: teamPrompt("<project>") }),
+      systemPrompt({ cwd: "<worktree>", worktreeLabel: "<branch>", project: "<project>", instructions: null, team: teamPrompt("<project>") }),
   } satisfies Partial<Handlers>;
 }
 
@@ -264,7 +264,7 @@ async function threadForReply(id: string): Promise<Thread | null> {
 
 /**
  * Resolves once the reply's streaming; rejects if it can't start (no model, say). Asked by a window's chat, or by the app
- * itself for one no window shows (a PR review's: prReviews.ts), its chunks sent all the same.
+ * itself for one no window shows (a background agent's), its chunks sent all the same.
  */
 export async function reply(id: string, requested = false, model?: string): Promise<void> {
   if (isClosing()) return;
@@ -342,19 +342,12 @@ async function abandon(entry: Going, err: unknown) {
 export const projectEnv = async (thread: Thread): Promise<Record<string, string>> => (await projectKeys(thread, app().envVars, keysChanged))?.values() ?? {};
 export const clearProjectEnv = (projectId: string): Promise<void> => clearProjectKeys(app().envVars, projectId);
 
-/** Reviews and their background helpers wait in the task chat. The review transcript has no input. */
+/** A background agent has no input of its own: what it asks waits in the chat that started it. */
 async function requestDestination(thread: Thread) {
   const { store } = app();
   const window = appWindow();
   const owner = (thread.role === "background" && thread.parentId && (await store.thread(thread.parentId))) || thread;
-  const shownIn = owner.reviewFor ? await store.need(owner.reviewFor) : owner;
-  const notify = (what: string) => notifyWaiting(window, shownIn.id, shownIn.title, owner.reviewFor ? `${owner.title} · ${what}` : what);
-  return { requestTarget: { threadId: shownIn.id, ...(owner.reviewFor && { reviewer: owner.title }) }, notify };
-}
-
-/** A provider may reuse a tool call id across simultaneous reviews in the same task. */
-function requestAddress(ctx: ToolContext, toolCallId: string) {
-  return { ...ctx.requestTarget, id: ctx.requestTarget.reviewer ? `${ctx.threadId}:${toolCallId}` : toolCallId };
+  return { requestTarget: { threadId: owner.id }, notify: (what: string) => notifyWaiting(window, owner.id, owner.title, what) };
 }
 
 /** Asks the user to allow a tool call (offering "always", for a plugin's), unless asking's off: its reply waits on them meanwhile (Going.asking). */
@@ -364,7 +357,7 @@ const approval =
     const chat = await app().store.info(ctx.requestTarget.threadId);
     if (autoApprovedIn(chat, await saved().catch(() => ({})))) return true;
     ctx.notify(`${requestLabel({ kind: "approval", tool })}: ${summary}`);
-    return asking(entry, requestApproval({ ...requestAddress(ctx, toolCallId), tool, summary, ...plugin, ...(always && { always }) }, ctx.signal, app().onChange));
+    return asking(entry, requestApproval({ ...ctx.requestTarget, id: toolCallId, tool, summary, ...plugin, ...(always && { always }) }, ctx.signal, app().onChange));
   };
 
 /** A reply being made: its chat as it began, its model, its tools' context, how it's going, and what makes its chunks. */
@@ -388,7 +381,7 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
     approve: async (toolCallId, tool, summary, outside) => (await approval(ctx, entry, false)(toolCallId, tool, summary, outside && { outside })) !== false,
     ask: (toolCallId, request) => {
       notify(requestLabel(request));
-      return asking(entry, ask({ ...requestAddress(ctx, toolCallId), ...request }, signal, onChange));
+      return asking(entry, ask({ ...ctx.requestTarget, id: toolCallId, ...request }, signal, onChange));
     },
     native: via ? NO_NATIVE : await nativeTools(option, mockAi),
     plugins: {},

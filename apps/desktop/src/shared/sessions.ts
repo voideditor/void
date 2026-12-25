@@ -85,8 +85,8 @@ export function isWithin<T extends Linked>(chat: T, over: string, byId: (id: str
   return false;
 }
 
-/** What a session's own chat says of its session's row: where it is on the board, and who sees it. */
-const ROW = ["todo", "shelved", "doneAt", "canceledAt", "priority", "rank", "visibility"] as const satisfies readonly (keyof ThreadHead)[];
+/** What a session's own chat says of its session's row: where it is on the board, whose (its bot's), and who sees it. */
+const ROW = ["todo", "shelved", "doneAt", "canceledAt", "priority", "rank", "visibility", "botId"] as const satisfies readonly (keyof ThreadHead)[];
 
 /** `next` in `chat`'s place: reporting where it did, in its place in its bar; a session's own, its row's place and sharing too. */
 function takePlace(next: ThreadHead, chat: ThreadHead): void {
@@ -119,7 +119,11 @@ export function relink(t: ThreadHead, chat: ThreadHead, next: ThreadHead): boole
   }
   if (t.id !== chat.id && !(isAgent(t) && t.parentId === chat.id)) return false;
   Object.assign(t, { parentId: next.id });
-  if (t.id === chat.id) t.tabOrder = Date.now();
+  if (t.id === chat.id) {
+    t.tabOrder = Date.now();
+    // A bot's session's the one in its place now: restored, it's an agent of that one's, as any is.
+    delete t.botId;
+  }
   return true;
 }
 

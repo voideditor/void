@@ -128,11 +128,12 @@ const byId = (id) => saved().find((t) => t.id === id);
     const r = document.querySelector(".kanban .task-row");
     return {
       // A row with no group (these checks' tasks have none): nothing where its group's tag goes, its row not pointed at.
-      noGroup: r?.querySelector(".task-lead > .group-button[data-empty]")?.checkVisibility({ visibilityProperty: true }) === false,
-      // A task's state is its row's, in its last column, at its right end: its dot alone (none with nothing new), a Repeats one
-      // its icon. No icon by its title but Just me's, right after its change counts, and the arrow over its agents' rows.
+      noGroup: r?.querySelector(".task-group > .group-button[data-empty]")?.checkVisibility({ visibilityProperty: true }) === false,
+      // A task's state is its row's, in its first column (Andrew's call, Dec 25: "i want to keep left"; its last for two days):
+      // its dot alone (the faint idle one with nothing new), a Repeats one its icon. No icon by its title but Just me's, right
+      // after its change counts, and the arrow over its agents' rows.
       onRows: [...document.querySelectorAll(".kanban .task-row .task-title svg")].filter((icon) => !icon.closest(".task-share-icon, .row-expand")).length,
-      states: document.querySelectorAll(".kanban .task-row > .task-state").length,
+      states: document.querySelectorAll(".kanban .task-row > .task-state:first-child").length,
       rows: document.querySelectorAll(".kanban .task-row").length,
       onHeadings: [...document.querySelectorAll(".kanban-heading")].every((h) => !h.querySelector(".state-icon")),
       rowIcons: [...document.querySelectorAll(".kanban .task-row")].every((r) => (r.dataset.status === "recurring") === !!r.querySelector(".task-state > .state-icon")),

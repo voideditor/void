@@ -301,7 +301,8 @@ async function caller(cloud, page, who) {
         const [first, last] = [buttons[0], buttons.at(-1)].map((b) => b?.getBoundingClientRect());
         return {
           head: head?.textContent,
-          dot: !!head?.querySelector('.activity-dot[data-activity="asking"]'),
+          // Before its words, as every status is (Andrew's call, Dec 25: "i want to keep left"; after them for a day).
+          dot: !!head?.firstElementChild?.matches('.activity-dot[data-activity="asking"]'),
           over: !!over && over.bottom <= box.top && Math.abs(over.left - box.left) < 1,
           buttons: buttons.map((b) => b.textContent + (b.classList.contains("primary") ? " (filled)" : "")),
           atRight: !!first && !!last && first.right <= last.left && last.left - first.right < 8 && box.right - last.right < 20,
@@ -644,7 +645,7 @@ async function exercise(cloud) {
   const review = async (request, decision) => {
     const item = queued(request);
     await item.locator('.message-sender[aria-label="Priya Shah"]').waitFor();
-    await item.locator(dot).waitFor();
+    await item.locator(`.asks-head > ${dot}:first-child`).waitFor();
     assert.equal(await host.getByRole("dialog").count(), 0);
     if (decision === "Accept") await capture(host, "review");
     await item.locator(".message-text").hover();
@@ -694,8 +695,8 @@ async function exercise(cloud) {
   await capture(host, "incoming");
   await taskRow.click();
   await host.locator(".main-tab " + dot).waitFor();
-  // On its sidebar row too, though under its ⋯ while it's the session shown (the user's call, Dec 20).
-  await host.locator(".sidebar .row-mark " + dot).waitFor({ state: "attached" });
+  // On its sidebar row too, before its title.
+  await host.locator(".sidebar .row-main > .row-mark " + dot).waitFor();
   await review(first, "Accept");
   await delivered(first, task);
   const avatar = viewer.locator('.remote-task .messages:visible .message-sender[aria-label="Priya Shah"]').first();

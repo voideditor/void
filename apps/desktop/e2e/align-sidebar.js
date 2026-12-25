@@ -4,8 +4,8 @@
 // sidebar's bottom, a row's height, has its round button on the projects' + column, at their right. On the Kanban's task rows, a table's,
 // where each is (a cloud or a laptop), next steps, who made it and its buttons sit on their name's lowercase letters too,
 // its smaller words (why it waits, PR numbers, when) and line counts on its baseline, every row's columns at the same
-// edges; each group's heading's caret and icon on its name's, as tall and wide as its rows, their group's tags under its name,
-// their status at their right end.
+// edges; each group's heading's caret and icon on its name's, as tall and wide as its rows, their status under its name, their
+// group's tags in a column of their own toward their right end.
 // The title bar, the header's buttons under it, menus, tooltips, the Kanban box's suggestions, dialogs and Settings sit on
 // whole pixels, their icons on their words' lowercase letters too; renaming in place keeps the name where it was.
 // Text's lowercase middle: its baseline (a marker on it) less half the font's x-height (canvas).

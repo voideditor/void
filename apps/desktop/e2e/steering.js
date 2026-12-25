@@ -545,6 +545,46 @@ test("while a reply goes, Enter's messages wait together then interrupt it, âŒ˜â
   assert.deepEqual(errors, []);
 });
 
+// Their agent takes messages in as it goes (Codex, Claude Code), so what's queued could go into the very reply being stopped,
+// which then never stopped (0.2.76 and 0.2.77).
+test("Stop with messages queued stops the reply, an agent's that takes them in as it goes too: none goes into it, all of them the next turn's", { timeout: 40000 }, async (t) => {
+  // Longer than the test: nothing but Stop sends them.
+  const { app, page, errors } = await folderless(t, "--queue-wait=600000");
+  const agent = await app.evaluateHandle(({ app }) => {
+    const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
+    const seen = { prompts: [], taken: [], aborted: [] };
+    load("./cli-agents/codex").codex.run = async (_, turn) => {
+      const say = (delta) => turn.emit({ type: "text", delta });
+      if (turn.ephemeral) return say("Totals");
+      const i = seen.prompts.length;
+      seen.prompts.push(turn.prompt);
+      turn.emit({ type: "session", id: "session-" + i });
+      if (i > 0) return say("Both answered");
+      turn.steerable(async (text) => (seen.taken.push(text), true), "immediate");
+      say("Working on it");
+      if (!turn.signal.aborted) await new Promise((resolve) => turn.signal.addEventListener("abort", resolve, { once: true }));
+      seen.aborted.push(i);
+    };
+    return seen;
+  });
+  const log = page.locator(".messages:not([hidden])");
+  await enter(page, "Check totals");
+  await log.getByText("Working on it", { exact: true }).waitFor();
+  const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
+  for (const text of ["Then the tax", "Then refunds"]) await enter(page, text);
+  await log.locator(".queued", { hasText: "Then refunds" }).waitFor();
+  await page.locator('.composer button[aria-label="Stop"]').click();
+  await log.getByText("Both answered", { exact: true }).waitFor();
+  await log.locator(".reply-pending").waitFor({ state: "detached" });
+  const { prompts, taken, aborted } = await agent.jsonValue();
+  assert.deepEqual([taken, aborted, prompts.length], [[], [0], 2]);
+  assert.match(asked(prompts[1]), /Then the tax\n\nThen refunds$/);
+  const saved = await savedChat(page, id);
+  assert.deepEqual(saved.messages.filter((m) => m.role === "user").map((m) => m.text), ["Check totals", "Then the tax", "Then refunds"]);
+  assert.equal(saved.steers, undefined);
+  assert.deepEqual(errors, []);
+});
+
 test("an interrupted save restores the unsent messages and a last-second acceptance still gets an answer", async (t) => {
   const { app, page, errors } = await folderless(t);
   const agent = await app.evaluateHandle(({ app }) => {

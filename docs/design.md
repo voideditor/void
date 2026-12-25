@@ -566,8 +566,8 @@ Stop's pressed the chat shows as the stop leaves it, never a spinner (the user's
 symbol fuck that stops and their subsequent behavior should appear to happen instantly"). Its activity line's gone, its
 calls going show Stopped, the board and sidebar show it idle, and the empty input box offers Resume. A message sent
 meanwhile goes at once, shown sent, the next turn: answered once the agent's ended (`main/threads.ts` queued). Stop with
-the user's messages queued sends them all at once, as their queues' sends do, the reply stopping for them: shown sent, its
-line Thinking into the next turn. A reset (Stop on a turn's one message, or Reset) and its Undo reset show at once too, the
+the user's messages queued stops the reply before they're sent, so none goes into it, one whose agent takes messages in as it
+goes too: all of them shown sent at once, its line Thinking into the next turn, which answers them. A reset (Stop on a turn's one message, or Reset) and its Undo reset show at once too, the
 main process catching up behind them; what's sent meanwhile goes after (`chatDraft.ts` inTurn). A change shown before the
 main process has it stays over every state read till it answers (`queries.ts` withPending). An agent run through its SDK
 (`cli-agents/claude-code.ts`) is stopped as a person's Esc in a terminal stops it (the SDK's interrupt), so its own record keeps

@@ -185,16 +185,15 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     });
   const NOTE = "Runs before merging into main";
   /** How a review's row is drawn, its words aside: its verdict's icon, its bot's robot and its words, each where it starts, how big each icon is, and in what color. */
-  // Each part's place from the row's start, the verdict's from its end (every status rightmost: the user's call, Dec 24).
   const rowLook = (row) =>
     row.evaluate((r) => {
-      const look = (part, fromEnd = false) => {
+      const look = (part) => {
         const el = r.querySelector(part);
-        const [box, edge] = [el?.getBoundingClientRect(), r.getBoundingClientRect()];
-        return el ? { at: Math.round(fromEnd ? edge.right - box.right : box.left - edge.left), width: Math.round(box.width), color: getComputedStyle(el).color, drawn: el.innerHTML } : null;
+        const box = el?.getBoundingClientRect();
+        return el ? { left: Math.round(box.left - r.getBoundingClientRect().left), width: Math.round(box.width), color: getComputedStyle(el).color, drawn: el.innerHTML } : null;
       };
-      const { at, color } = look(".label");
-      return { verdict: look(".reviewer-icon", true), robot: look(".running-kind .bot-icon"), words: { at, color } };
+      const { left, color } = look(".label");
+      return { verdict: look(".reviewer-icon"), robot: look(".running-kind .bot-icon"), words: { left, color } };
     });
 
   // ---- a bot clicked on its board: its page, not its project's settings. Its project › its name and tabs, Runs (picked:
@@ -202,12 +201,12 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await openBoard();
   const names = await page.locator(".kanban .bot-row").evaluateAll((all) => all.map((r) => r.dataset.bot));
   check(same(names, ["Tests", "Docs"]), "the board's Bots: Tests and Docs", names);
-  // Each its robot (Bot icon), in its own color, where a task's group's tag is, its name where a task's title is.
+  // Each its robot (Bot icon), in its own color, where a task's status is, its name where a task's title is.
   const robots = await page.evaluate(() => {
     const left = (el) => (el ? Math.round(el.getBoundingClientRect().left) : null);
     const task = document.querySelector(".kanban .task-row");
     return {
-      bots: [...document.querySelectorAll(".kanban .bot-row")].map((r) => ({ icon: left(r.querySelector(".task-title > .bot-icon")), name: left(r.querySelector(".task-title > .label")), color: getComputedStyle(r.querySelector(".bot-icon")).color })),
+      bots: [...document.querySelectorAll(".kanban .bot-row")].map((r) => ({ icon: left(r.querySelector(".task-state > .bot-icon")), name: left(r.querySelector(".task-title > .label")), color: getComputedStyle(r.querySelector(".bot-icon")).color })),
       muted: (() => {
         const probe = document.createElement("span");
         probe.style.color = "var(--muted)";
@@ -216,17 +215,17 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
         probe.remove();
         return color;
       })(),
-      task: { icon: left(task?.querySelector(".task-title > .status-icon")), name: left(task?.querySelector(".task-title > .label")) },
+      task: { icon: left(task?.querySelector(":scope > .task-state")), name: left(task?.querySelector(".task-title > .label")) },
     };
   });
   check(
-    robots.bots.length === 2 && robots.bots.every((b) => b.icon === robots.task.icon && b.name === robots.task.name && b.color === robots.muted),
-    "each bot's row: its robot where a task's group's tag is, in --muted as every icon is, its name where a task's title is",
+    robots.bots.length === 2 && robots.task.icon !== null && robots.bots.every((b) => b.icon === robots.task.icon && b.name === robots.task.name && b.color === robots.muted),
+    "each bot's row: its robot where a task's status is, in --muted as every icon is, its name where a task's title is",
     robots,
   );
   // Nothing on it says where it runs (it always runs here): nothing between its name and its ⋯.
   const botColumns = await botRow("Tests").evaluate((r) => [...r.children].map((c) => c.className));
-  check(same(botColumns, ["task-lead", "task-title", "task-time", "row-buttons task-more"]), "nothing on a bot's row says where it runs: nothing between its name and its ⋯", botColumns);
+  check(same(botColumns, ["task-state", "task-title", "task-time", "row-buttons task-more"]), "nothing on a bot's row says where it runs: nothing between its name and its ⋯", botColumns);
   await openBot("Tests");
   const opened = await page.evaluate(() => {
     const bot = document.querySelector(".bot-page");
@@ -249,8 +248,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     };
   });
   check(
-    same(opened, { crumb: "demo", title: "Bot: Tests", facts: [], backs: 0, tabs: ["Instructions", "Runs", "Learnings"], roomAfter: [0, 0, 0], icons: [[], [], []], picked: "Runs", adds: 0, settings: 0, composer: 0 }),
-    "a bot clicked: its page (not its project's settings): demo › Bot: Tests, nothing at its right, no Back under it, Instructions, Runs (picked), then Learnings, none with room after its words; no text box",
+    same(opened, { crumb: "demo", title: "Bot: Tests", facts: [], backs: 0, tabs: ["Runs", "Instructions", "Learnings"], roomAfter: [0, 0, 0], icons: [[], [], []], picked: "Runs", adds: 0, settings: 0, composer: 0 }),
+    "a bot clicked: its page (not its project's settings): demo › Bot: Tests, nothing at its right, no Back under it, Runs (picked), Instructions, then Learnings, none with room after its words; no text box",
     opened,
   );
   check(same(await pickedOut(), ["demo"]), "a bot's page highlights its project in the sidebar", await pickedOut());
@@ -401,9 +400,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const listed = await page.locator(pastCards).evaluateAll((all) =>
     all.map((c) => {
       const heading = c.closest(".running-part").querySelector(".kanban-heading .label").getBoundingClientRect();
-      const pieces = [".running-kind .bot-icon", ".label"].flatMap((part) => c.querySelector(part)?.getBoundingClientRect() ?? []);
-      const verdictAt = c.querySelector(".reviewer-icon")?.getBoundingClientRect();
-      const lastBefore = [...c.children].filter((el) => !el.matches(".reviewer-icon") && el.getBoundingClientRect().width > 0).at(-1)?.getBoundingClientRect();
+      const pieces = [".reviewer-icon", ".running-kind .bot-icon", ".label"].flatMap((part) => c.querySelector(part)?.getBoundingClientRect() ?? []);
       const colorOf = (token) => {
         const probe = document.createElement("span");
         probe.style.color = `var(${token})`;
@@ -417,11 +414,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
         run: c.dataset.running,
         verdict: c.querySelector(".reviewer-icon")?.dataset.verdict,
         group: c.closest(".running-part")?.dataset.part,
-        // Its bot's robot, then its word, 8 after it, the word in the text's own color; its verdict's icon at its right end,
-        // after everything else.
+        // Its verdict's icon, its bot's robot, then its word, each 8 after the one before, the word in the text's own color.
         apart: pieces.slice(1).map((piece, i) => Math.round(piece.left - pieces[i].right)),
-        verdictLast: !!verdictAt && !!lastBefore && verdictAt.left >= lastBefore.right,
-        verdictEnd: verdictAt ? Math.round(c.getBoundingClientRect().right - verdictAt.right) : null,
         status: c.querySelector(".label")?.textContent,
         plain: getComputedStyle(c.querySelector(".label")).color === colorOf("--text"),
         found: c.querySelector(".running-result")?.textContent ?? null,
@@ -446,11 +440,11 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   check(runsColumn.width <= 462 && runsColumn.centered, "Runs: its column 462 wide at most, in the page's middle", runsColumn);
   const runsPicked = await page.locator(".bot-page .main-header .main-tab-item.selected .label").textContent();
   check(
-    same(listed.map(({ when: _, metaEnd: __, verdictEnd: ___, ...r }) => r), [
-      { run: "run:run-totals", verdict: "failed", group: "Session: Fix the totals", apart: [8], verdictLast: true, status: "Failed", plain: true, found: "Nothing tests the rounding", foundPlain: true, commit: "Commit: f0e1d2c", tall: 36, under: 22, buttons: 0 },
-      { run: "run:run-receipt", verdict: "passed", group: "Session: Add the receipt", apart: [8], verdictLast: true, status: "Passed", plain: true, found: null, foundPlain: null, commit: `Commit: ${SHA.receipt.slice(0, 7)}`, tall: 36, under: 22, buttons: 0 },
-    ]) && listed.every((r) => / ago$/.test(r.when ?? "") && r.verdictEnd !== null && r.verdictEnd <= 12) && new Set(listed.map((r) => r.metaEnd)).size === 1 && new Set(listed.map((r) => r.verdictEnd)).size === 1 && same(parts, [["Session: Fix the totals", "true"], ["Session: Add the receipt", "true"]]) && runsPicked === "Runs",
-    "Runs (picked): its sessions, each under its name (open, Session: before it), the latest run's first; under each, a row a review of its commits (36 tall): a level in from its heading, its bot's robot 22 past its heading's name, then its word 8 after it (Passed, Failed: the text's own color), then what it found (a fail's, muted), and at its right which commit (lined up row to row), when, then its verdict's icon, the only colored part, at its right end (lined up row to row); no button",
+    same(listed.map(({ when: _, metaEnd: __, ...r }) => r), [
+      { run: "run:run-totals", verdict: "failed", group: "Session: Fix the totals", apart: [8, 8], status: "Failed", plain: true, found: "Nothing tests the rounding", foundPlain: true, commit: "Commit: f0e1d2c", tall: 36, under: 22, buttons: 0 },
+      { run: "run:run-receipt", verdict: "passed", group: "Session: Add the receipt", apart: [8, 8], status: "Passed", plain: true, found: null, foundPlain: null, commit: `Commit: ${SHA.receipt.slice(0, 7)}`, tall: 36, under: 22, buttons: 0 },
+    ]) && listed.every((r) => / ago$/.test(r.when ?? "")) && new Set(listed.map((r) => r.metaEnd)).size === 1 && same(parts, [["Session: Fix the totals", "true"], ["Session: Add the receipt", "true"]]) && runsPicked === "Runs",
+    "Runs (picked): its sessions, each under its name (open, Session: before it), the latest run's first; under each, a row a review of its commits (36 tall): a level in from its heading, its verdict's icon 22 past its heading's name, its bot's robot, then its word (Passed, Failed: the text's own color, the icon alone colored), each 8 apart, then what it found (a fail's, muted), and at its right which commit (lined up row to row) and when; no button",
     { listed, parts, runsPicked },
   );
 
@@ -494,14 +488,14 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await page.mouse.move(2, 400);
   const notPointedAt = await pickedFill();
   check(notPointedAt !== "rgba(0, 0, 0, 0)" && pointedAt === notPointedAt, "the run picked out is as dark pointed at as not", { pointedAt, notPointedAt });
-  // Its Verdict's head: "Verdict:", then how it came out, its word and icon together, the icon after it (a status's, as on its
-  // row: rightmost).
+  // Its Verdict's head: "Verdict:", then how it came out, its icon and word together, the icon before it (a status's, as on its
+  // row; after it for a day).
   const verdictHead = await page.evaluate(() => {
     const head = document.querySelector(".bot-page .bot-transcript .review-verdict-head");
     const outcome = head?.querySelector(".review-verdict-outcome");
-    return { words: head?.textContent ?? null, labelFirst: !!head?.firstElementChild?.matches(".review-verdict-label"), iconWithWord: !!outcome?.lastElementChild?.matches(".reviewer-icon") };
+    return { words: head?.textContent ?? null, labelFirst: !!head?.firstElementChild?.matches(".review-verdict-label"), iconWithWord: !!outcome?.firstElementChild?.matches(".reviewer-icon") };
   });
-  check(same(verdictHead, { words: "Verdict:Failed", labelFirst: true, iconWithWord: true }), "its Verdict's head: Verdict:, then its word and its icon together (Failed), the icon after it", verdictHead);
+  check(same(verdictHead, { words: "Verdict:Failed", labelFirst: true, iconWithWord: true }), "its Verdict's head: Verdict:, then its icon and its word together (Failed)", verdictHead);
   check(same(await pickedOut(), ["demo"]), "viewing a verdict keeps the project highlighted in the sidebar", await pickedOut());
   // Opened at its top, its first message in sight, not scrolled down to its Verdict (the user's call, Dec 18: "dont make it
   // scroll you down to the verdict, start at the top"), though it's long enough to scroll.

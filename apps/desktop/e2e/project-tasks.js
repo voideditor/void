@@ -1,6 +1,6 @@
 // A project's tasks in the sidebar (docs/design.md, The sidebar): its arrow right after its name opens it out; all my
-// sessions under it, in its board's order, newest written to first (its group's room before the title, a dot or none at its
-// end, where its ⋯ shows when it's pointed at; Repeats' its icon); ten
+// sessions under it, in its board's order, newest written to first (its dot before the title, faint while it's idle; Repeats'
+// its icon; its group's tag at its end, where its ⋯ shows when it's pointed at); ten
 // at a time, See more for ten more; a task's ⋯ while it's pointed at, its board row's menu (View on board first: its board,
 // its row shown there; then Mark as unread, Rename, Group, Archive, Delete…); clicked, its page, its row marked (the
 // project's not, while it's open); one shown from elsewhere past the ten, the list goes as far as it, scrolled to it; one
@@ -96,13 +96,17 @@ const launch = async () => {
   };
   const project = () => page.locator(".tree .group", { has: page.locator('.row-main > .label:text-is("demo")') });
   const arrow = () => project().locator('button[aria-label="Sessions"]');
-  /** The project's tasks as listed: each its mark (its group's icon, a dot, or none) and title, * on the one marked. */
+  /**
+   * The project's tasks as listed: each its mark (Repeats' icon, its dot, "-" the faint idle one: never a blank, Andrew's calls, Dec 22
+   * and 25) and title, * on the one marked.
+   */
   const listed = () =>
     page.evaluate(() =>
       [...document.querySelectorAll(".project-tasks .row:not(.see-more)")].map((r) => {
         const icon = r.querySelector(".row-mark .state-icon")?.dataset.state;
         const dot = r.querySelector(".row-mark .activity-dot")?.dataset.activity;
-        return `${r.classList.contains("selected") ? "*" : ""}${icon ?? (dot ? `dot:${dot}` : "-")} ${r.querySelector(".label").textContent}`;
+        const idle = r.querySelector(".row-mark .status-none") ? "-" : "blank";
+        return `${r.classList.contains("selected") ? "*" : ""}${icon ?? (dot ? `dot:${dot}` : idle)} ${r.querySelector(".label").textContent}`;
       }),
     );
   const seeMore = () => page.locator(".project-tasks .see-more").count();
@@ -165,27 +169,29 @@ const launch = async () => {
     "an empty project, opened from the keyboard: nothing under it, no line saying so", { closed, ...none });
   await toggle.click();
 
-  // A session keeps its title in place, its group's room (14) left of it, its status at its end, where its ⋯ takes its place
-  // when it's pointed at (the user's call, Dec 23: the tag "on the left of its title", the dot "at the row's rightmost side").
+  // A session keeps its title and its status (14) left of it in place as its ⋯ shows at its end when it's pointed at, in its
+  // group's tag's place (Andrew's calls, Dec 24: "can we make it so that the labels and status symbols are swtiched in place
+  // again"; Dec 25: "i want to keep left"; the two the other way round for two days).
   const listRow = page.locator('.project-tasks .row[data-title="Started two"]');
   const rowLook = () =>
     listRow.evaluate((row) => {
       const r = (el) => el.getBoundingClientRect();
       const title = r(row.querySelector(".row-main > .label"));
       const end = row.querySelector(".row-end");
-      const lead = row.querySelector(".row-main > .row-mark");
-      const status = end.querySelector(":scope > .row-mark");
+      const mark = row.querySelector(".row-main > .row-mark");
+      const group = end.querySelector(":scope > .row-group");
       const more = end.querySelector(".row-buttons");
       return {
         aligned: [...row.parentElement.querySelectorAll(".row-main > .label")].every((label) => r(label).left === title.left),
-        // Its end's icon (its status's 14, its ⋯'s) as far in from the row's end as its group's room is from its start (the
+        // Its end's icon (its tag's 14, its ⋯'s) as far in from the row's end as its status's room is from its start (the
         // user's call, Dec 25: "tag shuld have same amount ot its right/left that the ... has on its right/left"): 0 apart.
-        end: Math.round(r(row).right - r(end).right + (r(end).width - 14) / 2) - Math.round(r(lead).left - r(row).left),
-        status: getComputedStyle(status).visibility,
+        end: Math.round(r(row).right - r(end).right + (r(end).width - 14) / 2) - Math.round(r(mark).left - r(row).left),
+        status: getComputedStyle(mark).visibility,
+        group: getComputedStyle(group).visibility,
         more: getComputedStyle(more).visibility,
-        separate: r(lead).width === 14 && r(lead).right < title.left && title.right <= r(end).left && r(end).width === 24,
+        separate: r(mark).width === 14 && r(mark).right < title.left && title.right <= r(end).left && r(end).width === 24,
         titleWidth: title.width,
-        leadLeft: r(lead).left,
+        statusLeft: r(mark).left,
       };
     });
   const atRest = await rowLook();
@@ -193,27 +199,27 @@ const launch = async () => {
   const pointed = await rowLook();
   await page.mouse.move(700, 400);
   check(
-    atRest.aligned && atRest.end === 0 && atRest.separate && atRest.status === "visible" && atRest.more === "hidden" &&
-      same(pointed, { ...atRest, status: "hidden", more: "visible" }) && !(await listRow.locator(".avatar").count()),
-    "a session's group's room left of aligned titles, its status at its end as far in as that room, its ⋯ there in its place when it's pointed at, no avatar",
+    atRest.aligned && atRest.end === 0 && atRest.separate && atRest.status === "visible" && atRest.group === "visible" && atRest.more === "hidden" &&
+      same(pointed, { ...atRest, group: "hidden", more: "visible" }) && !(await listRow.locator(".avatar").count()),
+    "a session's status left of aligned titles, its group's room at its end as far in as the status is from its start, its ⋯ there in its place when it's pointed at, the status staying, no avatar",
     { atRest, pointed },
   );
   // The session shown, the pointer away: no ⋯ (the user's call, Dec 22: "for the left sidebar row that's currently selected, i
   // dont want ... to be foreced to be there. only do it on hover like everyting else"; Mathew's, Dec 20, had it there), its
-  // status at its end.
+  // status still at its start (Andrew's, Dec 21: "I want status on the left side").
   const shownRow = page.locator('.project-tasks .row[data-title="Started three"]');
   await shownRow.locator(".row-main").click();
   await page.mouse.move(700, 400);
   const endLook = () => shownRow.evaluate((row) => ({
     selected: row.classList.contains("selected"),
-    status: getComputedStyle(row.querySelector(".row-end > .row-mark")).visibility,
+    status: getComputedStyle(row.querySelector(".row-main > .row-mark")).visibility,
     more: getComputedStyle(row.querySelector(".row-end > .row-buttons")).visibility,
   }));
   const shownEnd = await until(async () => {
     const got = await endLook();
     return got.selected && got.status === "visible" && got.more === "hidden" ? got : null;
   }, 3000);
-  check(!!shownEnd, "the session shown, the pointer away: no ⋯, its status at its end", shownEnd ?? (await endLook()));
+  check(!!shownEnd, "the session shown, the pointer away: no ⋯, its status still left of its title", shownEnd ?? (await endLook()));
   // Back to its board, no session shown, as the checks after this have it.
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban").waitFor();

@@ -27,9 +27,9 @@ import { TabClose } from "./ui/TabClose";
 import { revealRow } from "./moved";
 
 /**
- * Instructions first, then Runs (the user's call, Dec 23: "instructions should come before runs tab"; Dec 22's was the other
- * way), then Learnings, nothing in it yet (the user's call, Dec 24: "add a tab called Learnings dont have nyting yet in it").
- * It opens on Runs still (Dec 22: Runs "the first (default) tab"), or on whichever was shown last.
+ * Runs first, then Instructions (Andrew's call, Dec 22: "make Runs appear as the first (default) tab and instructions second";
+ * the other way round for two days, from Dec 23), then Learnings, nothing in it yet (the user's call, Dec 24: "add a tab called
+ * Learnings dont have nyting yet in it"). It opens on Runs, or on whichever was shown last.
  */
 const TABS: { value: BotTab; label: string; icon?: ReactNode }[] = [
   { value: "runs", label: "Runs" },
@@ -235,7 +235,7 @@ export function KeptBots({ shell, crumb }: { shell: Shell; crumb: ReactNode }) {
   );
 }
 
-/** Its tabs, as a task's are (MainTabs): Instructions, Runs, then Learnings. */
+/** Its tabs, as a task's are (MainTabs): Runs, Instructions, then Learnings. */
 function BotTabs({ tab, onPick }: { tab: BotTab; onPick: (tab: BotTab) => void }) {
   const list = useRef<HTMLDivElement>(null);
   const scrollbar = useTabScrollbar(list);

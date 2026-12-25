@@ -182,9 +182,8 @@ button:is(.tool-call-head, .tool-group-head),
 
 /*
  * An opened run of calls in a box, never along a rule (the user's calls, Dec 22: "for dropdown subitems never use quote lines |;
- * ... put it in sublte rounded box 0.5px", "suble thin outlines around collapsible boxes"): a row each, 4 in from its edge, one
- * that opens filled across as it's pointed at ("rows to collapsible boxes ... should have bg hover effect"); what it opens to,
- * under it, in as far as its words.
+ * ... put it in sublte rounded box 0.5px", "suble thin outlines around collapsible boxes"): a row each, 4 in from its edge; what
+ * one opens to, under it, in as far as its words.
  */
 .tool-group-body {
   display: flex;
@@ -209,7 +208,7 @@ button:is(.tool-call-head, .tool-group-head),
   padding-inline: 8px;
 }
 
-.tool-group-body > :has(:is(.tool-call-head, .chat-message-head) ~ *) {
+.tool-group-body > :has(:is(.tool-call-head, .chat-message-head) ~ :not(.tool-images)) {
   padding-bottom: 4px;
 }
 
@@ -220,6 +219,13 @@ button:is(.tool-call-head, .tool-group-head),
   margin-inline: -8px;
   padding: 4px 8px;
   border-radius: var(--radius-sm);
+}
+
+/* One with pictures: the rest of the row its line's, they at its right, as outside a run (under it only when there's no room). */
+.tool-group-body > .with-aside > .tool-call-head {
+  flex: 1 1 auto;
+  width: auto;
+  margin-right: 0;
 }
 
 /* Keep the exit note with its output and scroll the whole result together. */

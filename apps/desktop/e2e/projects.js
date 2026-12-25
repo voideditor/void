@@ -264,8 +264,9 @@ const threads = () =>
   await kanbanOf("Research");
   check(await selected("Research"), "Closing Settings preserves the original Research board");
   await projectRow("Research").hover();
-  // Its + last, its icon as far in from the row's end as the rows' icons (New's +: a session's tag's room) from their start (the
-  // user's call, Dec 25: "tag shuld have same amount ot its right/left that the ... has on its right/left").
+  // Its + last, its icon as far in from the row's end as the rows' icons (New's +: a session's dot's room) from their start (the
+  // user's call, Dec 25, of its tag while that came first: "tag shuld have same amount ot its right/left that the ... has on its
+  // right/left").
   const buttons = await projectRow("Research").evaluate((row) => {
     const plus = row.querySelector('.row-buttons button[aria-label="New session"] svg').getBoundingClientRect();
     const newRow = [...document.querySelectorAll(".sidebar .row")].find((r) => r.querySelector(":scope > .row-main > .label")?.textContent === "New");

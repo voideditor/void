@@ -692,7 +692,7 @@ svg {
   display: grid;
   flex: none;
   place-items: center;
-  width: 16px;
+  width: var(--control-sm);
   height: var(--control-sm);
   border-radius: var(--radius-xs);
   color: var(--muted);

@@ -269,9 +269,9 @@ svg {
 .sidebar {
   /*
    * Where its rows' last buttons end (a session's ⋯, a project's +, All projects' +; Chat requests' count, the team switcher's
-   * chevron and the update's button on their middle): their icon as far in from the row's end as a session's tag is from its
-   * start, the row's 8 and 3 (the user's call, Dec 25: "the ... button on rhs has more space to its right than the tag does to the left; namely tag shuld have same amount ot its right/left that the ... has on its right/left"; it was 9, 4 for the 24 box: as far in as from the background's
-   * top and bottom). The 24 box, 6 in.
+   * chevron and the update's button on their middle; a session's tag, which its ⋯ takes the place of): their icon as far in from
+   * the row's end as its first icon's room is from its start, the row's 8 and 3 (the user's call, Dec 25: the same room at both
+   * ends; it was 9, 4 for the 24 box: as far in as from the background's top and bottom). The 24 box, 6 in.
    */
   --end-in: calc(var(--inset-row) + 3px - (var(--control-sm) - 14px) / 2);
   height: 100%;
@@ -642,8 +642,8 @@ svg {
  * Hover buttons: a project's ⋯, a task's. Their box keeps its space while hidden, so the label and
  * indicators never move, and right-aligned they line up across rows. As far in from the row's end as
  * from its background's top and bottom (docs/design.md, Hover buttons): (--row-bg − 24) / 2, a list's
- * row's background 28 unless its row says otherwise; the sidebar's and the board's, as far in as their tags (--end-in; a task
- * row's padding).
+ * row's background 28 unless its row says otherwise; the sidebar's and the board's, as far in as their rows' first icons are from
+ * their start (--end-in; a task row's padding).
  */
 .row-buttons {
   display: flex;
@@ -836,7 +836,7 @@ svg {
 
 /*
  * As big and as dark as All projects' +; over the +'s and ⋯'s middles, as far in from its row's end as their icons (--end-in:
- * a session's tag's room, 11).
+ * 11).
  */
 .team-switcher-chevron {
   flex: none;
@@ -1176,7 +1176,7 @@ svg {
 
 /*
  * A heading's +, that adds to its group (Bots' a review bot, Sessions' a session): a small icon button over its right end, over
- * its rows' ⋯, its icon as far in from its end as their tags from their start (8: its 24 box 3 in). Shown only while its
+ * its rows' ⋯, its icon as far in from its end as their first from their start (8: its 24 box 3 in). Shown only while its
  * heading's row is pointed at, as a row's ⋯ is (the user's call, Dec 22: "bots and sessions should only have + button visible
  * on hover over that row on projectboard"), its menu's open, it has the focus (an onboarding closed from the keyboard hands it
  * back, with no ring), or an onboarding's drawn back into it

@@ -322,7 +322,7 @@ function TaskTabs({ shell, actions }: PageProps) {
       state={tabState(shell, chat)}
       view={shownAgent ? agentTabValue(shownAgent.key) : "chat"}
       // A task's page (its agents' + there): its slot from the first frame, its worktree made or not yet.
-      lines={shell.agentChats ? linesOf(shell.task && chat?.worktreePath ? statuses?.[chat.worktreePath] : undefined) : undefined}
+      lines={shell.agentChats ? linesOf(statuses, shell.task && chat?.worktreePath) : undefined}
       {...(chat && {
         read: () => readAhead(chat.id),
         onClose: closeOf(shell, chat, actions),

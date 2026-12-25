@@ -9,20 +9,14 @@ import type { ShellActions } from "./shellActions";
 const NO_LINES = { added: 0, removed: 0 };
 
 /**
- * A tab's lines (docs/design.md, Line counts), and each worktree's in its task's row: its own worktree's work since it was made
- * (committed or not: status.total, as Changes' All changes counts it); none till its status is read (one being made has none).
+ * A chat's lines (docs/design.md, Line counts), its tab's and its row's alike: the work of the worktree it works in (`at`) since
+ * that was made (committed or not: status.total, as Changes' All changes counts it), never its agents'. None where the chat over
+ * it works too (`over`): that one's tab and row have them (a new agent's there only till its branch is made). None till its
+ * status is read (one being made has none).
  */
-export function linesOf(status: WorktreeStatus | undefined): { added: number; removed: number } {
+export function linesOf(statuses: Record<string, WorktreeStatus> | undefined, at: string | null | undefined, over?: string | null): { added: number; removed: number } {
+  const status = at && at !== over ? statuses?.[at] : undefined;
   return status?.total ?? NO_LINES;
-}
-
-/**
- * A tab's own worktree, its lines' (each tab its own): its branch's; else where it works, if that isn't where its bar's own chat
- * works. Never that: a new tab's chat is there only till its branch is made, and the bar's own tab has its lines.
- */
-function ownWorktree(branch: string | undefined, chat: string | null, task: string | undefined): string | undefined {
-  if (branch) return branch;
-  return chat && chat !== task ? chat : undefined;
 }
 
 /**
@@ -70,11 +64,11 @@ export function agentTabs(shell: Shell, actions: ShellActions, statuses: Record<
     ...tabOf(agent, label),
     drag: draggedOf(shell, agent.chat, label),
   });
-  const tabOf = ({ key, branch, chat }: AgentChat, label: string): AgentTab => ({
+  const tabOf = ({ key, chat }: AgentChat, label: string): AgentTab => ({
     key,
     label,
     state: tabState(shell, chat, going),
-    lines: linesOf(statuses?.[ownWorktree(branch?.path, chat.worktreePath, page?.worktreePath ?? undefined) ?? ""]),
+    lines: linesOf(statuses, chat.worktreePath, page?.worktreePath),
     read: () => readAhead(chat.id),
     onPick: () => openTab(chat.id),
     onClose: closeOf(shell, chat, actions),

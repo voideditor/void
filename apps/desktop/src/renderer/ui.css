@@ -1795,12 +1795,20 @@ svg.group-icon {
   /* Room for that space, so what's typed after a name as wide as the box starts its own line at its left. */
   max-width: calc(100% - 8px);
   height: 21px;
-  margin-right: 2px;
   padding: 0 6px;
   border-radius: var(--radius-sm);
   background: var(--selected);
   vertical-align: top;
   cursor: default;
+}
+
+/* By a word before it or a space after it, a little more room, as much each side. */
+.skill-chip.amid {
+  margin-left: 2px;
+}
+
+.skill-chip.spaced {
+  margin-right: 2px;
 }
 
 .skill-chip::before {
@@ -1827,11 +1835,12 @@ svg.group-icon {
   background: var(--selection);
 }
 
-.with-skill:focus .skill-call.selected > .skill-chip {
+.with-skill:focus .skill-chip.selected {
   background: linear-gradient(var(--selection), var(--selection)), var(--selected);
 }
 
-.skill-call::selection {
+.skill-chip::selection,
+.skill-space::selection {
   background: transparent;
 }
 

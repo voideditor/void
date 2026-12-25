@@ -1,7 +1,7 @@
 import type { Experimental_Steering as Steering, UIMessage, UIMessageChunk } from "ai";
 import { inlineFile, MAX_SNAPSHOT_BYTES } from "../../shared/attachmentTypes";
-import { answerable, reportOnly, savedLog } from "../../shared/messages";
-import { withSkill } from "../../shared/skillCall";
+import { answerable, appOutput, reportOnly, savedLog } from "../../shared/messages";
+import { withSkills } from "../../shared/skillCall";
 import type { Message, ModelOption, ProjectSkill, Thread } from "../../shared/types";
 import { estimate, fromLatest, type Compaction } from "../compaction";
 import { carry, compactIdle, Compactor, measuredSize } from "../compactor";
@@ -45,7 +45,10 @@ function from({ viaChat, sender }: Message): string {
   return `From another chat’s agent${chat}${by}, not typed by the user. ${then}`;
 }
 
-/** Add attribution, attachment references and the skill it calls (of its project's, `skills`) only to the agent's copy of the message. */
+/**
+ * Add attribution, attachment references and the skills it calls (of its project's, `skills`) only to the agent's copy of the
+ * message. The app's own reports and command output call none, whatever words are in them.
+ */
 export function modelParts(message: Message, inline: (type: string) => boolean = inlineFile, skills: ProjectSkill[] = []): UIMessage["parts"] {
   if (message.fromAgent) {
     const { id, name, assignment } = message.fromAgent;
@@ -57,7 +60,7 @@ export function modelParts(message: Message, inline: (type: string) => boolean =
     const parts = message.parts ?? [{ type: "text" as const, text: message.text }];
     return parts.map((part, index) => {
       if (message.role !== "user") return part;
-      if (part.type === "text") return { ...part, text: withSkill(part.text, skills) };
+      if (part.type === "text") return appOutput(message) ? part : { ...part, text: withSkills(part.text, skills) };
       if (part.type !== "file") return part;
       // Match read_file's media limits, including screenshots that arrive directly as data URLs.
       const bytes = Buffer.byteLength(part.url.slice(part.url.indexOf(",") + 1), "base64");

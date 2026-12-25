@@ -1,12 +1,19 @@
 import type { ProjectSkill } from "./types";
 
+/** A skill called in a message: its name, and where its `/name` is. */
+export interface SkillCall {
+  name: string;
+  from: number;
+  to: number;
+}
+
 /**
- * The skill a message calls (docs/design.md, Skills): `/name` at its start, then what it's for (`args`), as Claude Code takes
- * one. Null for any other message, one that starts with a path (/usr/bin) too.
+ * The skills a message calls, first to last (docs/design.md, Skills): each `/name` that starts a word, anywhere in it. Not part of
+ * a path (/usr/bin, src/ui-review), a file (/notes.md) or a longer name. `isSkill`, the names there are; without it, any's one.
  */
-export function skillCall(text: string): { name: string; args: string } | null {
-  const [, name, args = ""] = /^\/([a-z0-9-]+)(?:\s+([\s\S]*))?$/i.exec(text.trim()) ?? [];
-  return name === undefined ? null : { name: name.toLowerCase(), args };
+export function skillCalls(text: string, isSkill: (name: string) => boolean = () => true): SkillCall[] {
+  const calls = Array.from(text.matchAll(/(?<![^\s(])\/([a-z0-9-]+)(?![\w/-]|[.:@]\w)/gi), ({ 0: call, 1: name = "", index }) => ({ name: name.toLowerCase(), from: index, to: index + call.length }));
+  return calls.filter(({ name }) => isSkill(name));
 }
 
 /**
@@ -24,13 +31,18 @@ function withArguments(content: string, args: string): string {
 }
 
 /**
- * The user's words as the agent gets them: calling a skill (/name), what it says before them, with what it's called with put
- * in; else as typed. So every agent's told alike, and never with the /name first: Claude Code takes that as a command of its
- * own, and tells the model there's none so named (or runs its own: /review).
+ * The user's words as the agent gets them: what each skill called in them says before them, with what's typed after it, up to
+ * the next one called, put in; none called, as typed. So every agent's told alike, and never with a /name first: Claude Code
+ * takes that as a command of its own, and tells the model there's none so named (or runs its own: /review).
  */
-export function withSkill(text: string, skills: ProjectSkill[]): string {
-  const call = skillCall(text);
-  const skill = call && skills.find((s) => s.name === call.name);
-  if (!skill) return text;
-  return `The user called the project's ${skill.name} skill. Follow it:\n<skill name="${skill.name}">\n${withArguments(skill.content, call.args)}\n</skill>\n\n${text}`;
+export function withSkills(text: string, skills: ProjectSkill[]): string {
+  const calls = skillCalls(text, (name) => skills.some((s) => s.name === name));
+  const said = calls.map(({ name, to }, i) => {
+    // None where a comma, a full stop or a bracket ends it: "with /ui-review, then ...".
+    const args = /^[\s:]([^]*)/.exec(text.slice(to, calls[i + 1]?.from))?.[1]?.trim() ?? "";
+    const content = skills.find((s) => s.name === name)?.content ?? "";
+    return `The user called the project's ${name} skill. Follow it:\n<skill name="${name}">\n${withArguments(content, args)}\n</skill>`;
+  });
+  // One called twice for the same thing is told once.
+  return [...new Set(said), text].join("\n\n");
 }

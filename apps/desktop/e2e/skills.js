@@ -2,7 +2,7 @@
 // settings › Skills lists the team's (a teammate's too, by name), makes, names, describes and writes them, each saved to the
 // team's server as it's left, and deletes them, asked first. A teammate's change meanwhile isn't overwritten: said so, and
 // shown as it is now. Every agent of the project gets their list in its system prompt and reads one with read_skill; / in an
-// input box offers them, and a message that starts with one's name (/ui-review) brings its agent what it says.
+// input box offers them, and a message with one's name in it (/ui-review) brings its agent what it says.
 // Signed out, the project's no team's: a line saying skills are the team's.
 // Driven through the built app, hidden, --mock-ai, against the stand-in cloud (e2e/fakes/cloud.js).
 // Usage: node e2e/skills.js
@@ -196,8 +196,14 @@ const own = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${OWN}.
     await page.press(box, "Meta+z");
     const again = await page.locator(`${box} .skill-chip`).count();
     check(without === "" && again === 1, "⌫ takes all of it out at once, ⌘Z puts it back", { without, again });
-    const answered = JSON.stringify(await reply("/ui-review the login page"));
-    check(own().messages.at(-2).text === "/ui-review the login page" && answered.includes("Sam's way: every screen, both themes."), "sent: kept as typed, its agent told what the skill says", answered.slice(0, 600));
+    await page.fill(box, "");
+    await page.locator(box).pressSequentially("Check it with /re");
+    await menu.waitFor();
+    await page.press(box, "Enter");
+    const among = await page.locator(box).evaluate((el) => [el.textContent, el.querySelectorAll(".skill-chip").length]);
+    check(same(among, ["Check it with ui-review ", 1]), "and so in the middle of a message", among);
+    const answered = JSON.stringify(await reply("Check the login page with /ui-review and say"));
+    check(own().messages.at(-2).text === "Check the login page with /ui-review and say" && answered.includes("Sam's way: every screen, both themes."), "sent: kept as typed, its agent told what the skill says", answered.slice(0, 600));
 
     // ---- signed out: the project's no team's, its skills this computer's (main/sharing.ts): none yet, New skill there
     await app.close();

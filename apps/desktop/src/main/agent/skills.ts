@@ -1,6 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
-import { skillCall } from "../../shared/skillCall";
+import { appOutput } from "../../shared/messages";
+import { skillCalls } from "../../shared/skillCall";
 import { NO_PROJECT, type MemoryScope, type Thread } from "../../shared/types";
 import { cloudSession } from "../cloud";
 import { sharesWith } from "../sharesWith";
@@ -49,7 +50,7 @@ async function scopeOf(thread: Thread, store: Store): Promise<MemoryScope | null
 export async function skillsPrompt(thread: Thread, store: Store): Promise<SkillsPrompt | null> {
   const scope = await scopeOf(thread, store);
   if (!scope) return null;
-  const wait = thread.messages.some((m) => m.role === "user" && skillCall(m.text)) ? CALL_MS : INDEX_MS;
+  const wait = thread.messages.some((m) => m.role === "user" && !appOutput(m) && skillCalls(m.text).length > 0) ? CALL_MS : INDEX_MS;
   const skills = await Promise.race([skillsFor(scope), delay(wait, null, { ref: false })]).catch(() => null);
   return skills?.length ? { scope, index: indexOf(skills), list: skills } : null;
 }

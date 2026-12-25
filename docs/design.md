@@ -418,32 +418,36 @@ agents, background agents, review bots), while signed in to its team, gets their
 and waited on 1.5 s at most), and `read_skill`, which reads one by name: what it says, and who changed it last; its line
 in the chat Read the <name> skill.
 
-The user calls one by its name, as in Claude Code: a message that starts `/ui-review the login page` (the user's call,
-Dec 24: "allow /{command} or whatever using the standard convention for this"). A / typed at the start of a chat's box
-or the board's opens a menu of the project's skills over it (`SkillMenu`: a Menu, 360 wide or as wide as a narrower box,
-at the box's left edge, 6 over it; a long one scrolls with no scrollbar, as a picker's searched list): each its name,
-whole, and when to use it at its right, cut short. As more's typed, those whose names have it, the ones that start with
-it first. The box keeps the focus. ↑ and ↓ move in it; ↩ or Tab puts the one lit in the box, a space after it, for what
-it's for to be typed (one step to undo); ↩ on a name typed in full sends it. Escape shuts it (and stops no reply), as a
-space, the caret out of the name or a click elsewhere does. With no skills there's none, nor in a teammate's task's box.
+The user calls one by its name, as in Claude Code: `/ui-review the login page` (the user's call, Dec 24: "allow
+/{command} or whatever using the standard convention for this"), at a message's start or anywhere in it, as many as it
+needs ("i should be able to type /skill in the middle of the text not just as the first tihng"). A / that starts a word
+in a chat's box or the board's opens a menu of the project's skills over it (`SkillMenu`: a Menu, 360 wide or as wide as
+a narrower box, at the box's left edge, 6 over it; a long one scrolls with no scrollbar, as a picker's searched list):
+each its name, whole, and when to use it at its right, cut short. As more's typed, those whose names have it, the ones
+that start with it first. The box keeps the focus. ↑ and ↓ move in it; ↩ or Tab puts the one lit in the box, a space
+after it, for what it's for to be typed (one step to undo); ↩ on a name typed in full, with nothing else in the box,
+sends it. Escape shuts it (and stops no reply), as a space, the caret out of the name or a click elsewhere does. With no
+skills there's none, nor in a teammate's task's box.
 
 In the box it's a thing, not text (the user's calls, Dec 24: "can we make it appear as a "thing" in the input area
 instead of just plaintext", "a ltitle inline thing that can be deleted all at once"), once it's picked, or its name's
 typed and ended with a space (`skillChip.ts`): its icon as in Project settings (`BookOpen`, 12, `--muted`) and its name,
-no / before it, at the words' own size, on `--selected`, `--radius-sm`, as tall as a line (21), 6 in at each side, the
-space after it 2 on; wider than the box, its name's cut short. The caret goes past it in one, never in it. ⌫ after it,
-or ⌦ before it, takes all of it out, and ⌘Z puts it back. Selected in part, it's selected whole, in one color with the
-words beside it (`--selection`). In the text it's still `/ui-review`: in a draft kept, copied, and sent. Only at the
-message's start, where it's called, and only a skill's name (`/tmp is full` is as typed); while the caret's in a name
+no / before it, at the words' own size, on `--selected`, `--radius-sm`, as tall as a line (21), 6 in at each side, 2
+more between it and the spaces around it; wider than the box, its name's cut short. The caret goes past it in one, never
+in it. ⌫ after it, or ⌦ before it, takes all of it out, and ⌘Z puts it back. A comma or a full stop typed after it goes
+right against it, in place of its space. Selected in part, it's selected whole, in one color with the words beside it
+(`--selection`). In the text it's still `/ui-review`: in a draft kept, copied, and sent. Only a skill's name that starts
+a word: `/tmp is full`, `src/ui-review`, `/ui-review.md` and a web address are as typed; while the caret's in a name
 being put right, it's text.
 
-The message stays as typed, in the chat and in Repeats. Its agent, any of them, gets what the skill says before it
-(`shared/skillCall.ts` withSkill), as it is at that reply, with what it's called with in Claude Code's placeholders:
+The message stays as typed, in the chat and in Repeats. Its agent, any of them, gets what each skill it calls says
+before it (`shared/skillCall.ts` withSkills), as it is at that reply, with what it's called with (what's typed after it,
+up to the next one called or the comma, full stop or bracket right after it) in Claude Code's placeholders:
 `$ARGUMENTS`, all of it; `$ARGUMENTS[0]` or `$0`, its first word or "words in quotes"; `\$0`, a plain $0. Not its named
 ones, which a SKILL.md lists in settings of its own that a skill here doesn't have. The name never goes first: Claude
 Code takes a message that starts with a / as a command of its own, and tells the model there's none so named, or runs
-its own (`/review`). A / with no skill's name after it (a typo, a path) goes as typed. `/compact` is the app's own, not
-in the menu.
+its own (`/review`). A / with no skill's name after it (a typo, a path) goes as typed, as does what the app itself tells
+an agent (a command's output, an agent's report). `/compact` is the app's own, not in the menu.
 
 ### Sharing — `sharing.ts`, `ShareTeamDialog`
 

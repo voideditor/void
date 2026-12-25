@@ -188,7 +188,7 @@ export function Composer(composer: ComposerProps) {
   const extensions = useMemo(() => [skills.extension, hearing], [skills.extension]);
   const { submit, onEnter } = useSending(composer, input, { text, ready, stopVoice: voice.stopForSend });
   const onUpdate = (update: ViewUpdate) => {
-    if (update.docChanged) edited(update, composer, () => (voice.edit(update), skills.typed(update.view)));
+    if (update.docChanged) edited(update, composer, () => (voice.edit(update), skills.typed(update)));
     else if (update.selectionSet) skills.moved(update.view);
   };
   return (

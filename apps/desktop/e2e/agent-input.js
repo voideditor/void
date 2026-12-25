@@ -276,13 +276,20 @@ test("the model sees chat input as typed, including literal bracketed text", () 
   assert.deepEqual(userCall(`[terminal] ${ran}`), { name: "terminal", text: ran });
 });
 
-test("a message that calls a skill brings what it says, what it's called with in it, never its / first; any other goes as typed", () => {
-  const skills = [{ name: "ui-review", content: "Look at $ARGUMENTS.\nFirst $0, then $ARGUMENTS[1]; not \\$1, $7 or $1a." }];
+test("a message brings what each skill it calls says, what it's called with in it, never its / first; any other goes as typed", () => {
+  const skills = [{ name: "ui-review", content: "Look at $ARGUMENTS.\nFirst $0, then $ARGUMENTS[1]; not \\$1, $7 or $1a." }, { name: "fix-ci", content: "Fix [$ARGUMENTS]." }];
   const sent = (text) => historyOf({ messages: [user(text)] }, skills)[0].parts[0].text;
+  const told = (name, says) => `The user called the project's ${name} skill. Follow it:\n<skill name="${name}">\n${says}\n</skill>\n\n`;
+  const review = told("ui-review", 'Look at "the login page" settings.\nFirst the login page, then settings; not $1, $7 or $1a.');
   const typed = '/ui-review "the login page" settings';
-  const says = 'Look at "the login page" settings.\nFirst the login page, then settings; not $1, $7 or $1a.';
-  assert.equal(sent(typed), `The user called the project's ui-review skill. Follow it:\n<skill name="ui-review">\n${says}\n</skill>\n\n${typed}`);
-  for (const other of ["/ui-reviews the page", "see /ui-review", "/ui-review/notes.md", "/usr/bin/env"]) assert.equal(sent(other), other);
+  assert.equal(sent(typed), review + typed);
+  // Anywhere in it: each with what's typed after it, up to the next; two calls alike, told once.
+  for (const [among, says] of [
+    [`Please run (/fix-ci), then ${typed}`, told("fix-ci", "Fix [].") + review],
+    ["Main's red.\n/fix-ci on main /Fix-CI on main", told("fix-ci", "Fix [on main].")],
+  ]) assert.equal(sent(among), says + among);
+  const app = ["[terminal] Ran /fix-ci in the terminal", "[agent report] It ran /fix-ci"];
+  for (const other of [...app, "/ui-reviews the page", "src/fix-ci", "/fix-ci/notes.md", "see /fix-ci.md", "https://void.dev/fix-ci", "/usr/bin/env"]) assert.equal(sent(other), other);
 });
 
 test("a live reply shows steers where taken and is not duplicated when saved or resumed", () => {

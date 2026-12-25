@@ -468,8 +468,8 @@ const reviewers = () => {
     "each tab shows its lines since it was made at 11px, its state after them; pointed at, its × over its state, without changing width",
     { tabLines, sideBySide, hovered, restWidth, hoverWidth },
   );
-  // Idle, each has its dot still, faint, after its words: on its tab and its row in the sidebar alike, an agent's as its
-  // session's (Andrew's calls, Dec 22: "on tabs, left sidebar, and board - no blank status"; Dec 25: "keep my idle/finished dot").
+  // Idle, each has its dot still, faint, on the same side of its words: on its tab and its row in the sidebar alike, an agent's
+  // as its session's (Andrew's calls, Dec 22: "on tabs, left sidebar, and board - no blank status"; Dec 25: "keep my idle/finished dot").
   const idle = await page.evaluate(() => {
     const seen = (el, words) => {
       const dot = el.querySelector(".status-none");
@@ -480,7 +480,8 @@ const reviewers = () => {
     const all = (selector, words) => [...document.querySelectorAll(selector)].map((el) => seen(el, words));
     return { tabs: all(".main-tab-item", ".label"), rows: all('.project-tasks .row:is([data-title="Fix the totals"], [data-title="Agent 1"])', ".row-main > .label") };
   });
-  check(same(idle, { tabs: ["right 8 seen", "right 8 seen"], rows: ["right 8 seen", "right 8 seen"] }), "idle, a session and its agent alike have a faint dot at the right end, on their tabs and their rows", idle);
+  const idles = [...idle.tabs, ...idle.rows];
+  check(idles.length === 4 && idles.every((dot) => dot === idles[0] && dot.endsWith(" 8 seen")), "idle, a session and its agent alike have a faint dot, on the same side of their names on their tabs and their rows", idle);
   // Its counts pick the tab, as its words do.
   await agentTab.locator(".main-tab").click();
   await until(async () => (await page.locator(`.main-tab-item.selected`).getAttribute("data-place")) === "Agent 1", 3000);

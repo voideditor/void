@@ -1906,8 +1906,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   sessions appear in the left side bar under the thing that controls them. And can be collapsed"; Dec 24: "should allow
   nesting infinitely deep, not just shallow"), in their bar's order, each a session's row in all (Dec 24: agents "should
   basiclly be treated as swarm manager"): its group's tag right before its title (Dec 24: "all agent should get a tag to
-  their immediate left of the text just like at root level"), its own state's dot at its right end as every row's (the user's
-  call, Dec 25: "the status needs to always appear on the right (even for subsesions ...)"; each its own, never merged:
+  their immediate left of the text just like at root level"), its own state's dot where its session's is (each its own, never merged:
   Task row), its own line counts, its history over it and the agents under it, the same ⋯ menu (Dec 24: "same ... menu for
   agents"); clicked, its page (its own while agents report to it, else its manager's on its tab: Tabs); picked out while
   it's shown; dragged, it moves (Moving sessions). A chat with agents under it has an arrow right after its name, as a

@@ -210,8 +210,9 @@ const shooter = (app, page) => async (name) => {
 };
 
 /**
- * A team's board and what's opened from it, on the demo's sample data (demo.js): the board (board-people); a person's card picked,
- * and a bot's with it (board-picked); every project's (board-all); a bot's settings (bot-settings), a schedule's menu there
+ * A team's board and what's opened from it, on the demo's sample data (demo.js): the board, its bots, your sessions and your
+ * team's (board-lists); Team's filter open, two people picked (board-filter), then Sessions' on too, both shut (board-filtered);
+ * every project's (board-all); a bot's settings (bot-settings), a schedule's menu there
  * (bot-schedule, then monthly); a bot's session that's started agents, on the tab of the one waiting on you (bot-session); a new
  * bot's onboarding, a page each (new-bot-1 to new-bot-4), the settings of one started with Write my own (new-bot), and its
  * triggers to add (new-bot-triggers).
@@ -225,14 +226,26 @@ async function boardScreens() {
   const board = (name) => page.locator(".tree .row-main", { has: page.locator(`.label:text-is("${name}")`) }).click();
   await rest();
   await sleep(500);
-  await shot("board-people");
-  const card = (name) => page.locator(`.kanban .card[data-title="${name}"]`);
-  for (const name of ["Ana Lopez", "Bug triage"]) await card(name).click();
+  await shot("board-lists");
+  const filter = async (section, names) => {
+    await page.locator(`.kanban-group[data-group="${section}"] .heading-filter`).click();
+    for (const name of names) await page.locator(`.filter-picker button[aria-label="${name}"]`).click();
+  };
+  const shut = async () => {
+    await page.keyboard.press("Escape");
+    await page.locator(".filter-picker").waitFor({ state: "detached" });
+  };
+  await filter("team", ["Ana Lopez", "Sam Rivera"]);
   await rest();
   await sleep(200);
-  await shot("board-picked");
-  await card("Ana Lopez").click();
-  await card("Morning summary").click({ button: "right" });
+  await shot("board-filter");
+  await shut();
+  await filter("sessions", ["Needs feedback", "New"]);
+  await shut();
+  await rest();
+  await sleep(200);
+  await shot("board-filtered");
+  await page.locator('.kanban .bot-row[data-title="Morning summary"]').click({ button: "right" });
   await page.locator(".menu").getByText("Settings").click();
   await page.locator(".bot-settings .trigger").waitFor();
   await rest();
@@ -250,8 +263,8 @@ async function boardScreens() {
   await page.locator(".menu .schedule").waitFor({ state: "detached" });
   await page.keyboard.press("Escape");
   await page.locator(".bot-settings").waitFor({ state: "detached" });
-  await page.locator('.kanban .task-row[data-title="Bug triage"] [data-activity="asking"]').waitFor();
-  await page.locator('.kanban .task-row[data-title="Bug triage"]').click();
+  await page.locator('.kanban .bot-row[data-title="Bug triage"] [data-activity="asking"]').waitFor();
+  await page.locator('.kanban .bot-row[data-title="Bug triage"]').click();
   await page.locator(".thread").waitFor();
   await rest();
   await sleep(500);
@@ -472,7 +485,7 @@ async function teamScreens() {
     await page.keyboard.press("Escape");
     await page.mouse.move(0, 400);
     await openShop();
-    await page.locator(".kanban .card").first().waitFor();
+    await page.locator(".kanban .kanban-group").first().waitFor();
   }
   // The empty board right-clicked: its menu, New's choices beside it.
   if (!ONLY.length || ONLY.includes("kanban-new")) {
@@ -679,7 +692,7 @@ async function teamScreens() {
   // Its project's board: its filter and ⋯ at its title bar's right, no bar under it.
   if (!ONLY.length || ONLY.includes("board-page")) {
     await page.locator(".page-title .crumb").first().click();
-    await page.locator(".kanban .card").first().waitFor();
+    await page.locator(".kanban .kanban-group").first().waitFor();
     await page.mouse.move(700, 400);
     await sleep(600);
     await shot("board-page");
@@ -959,7 +972,7 @@ async function teamScreens() {
 
   // No project's Kanban: the chats in none, each a task of yours.
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("No project")') }).click();
-  await page.locator('.kanban .card[data-key="me"]').waitFor();
+  await page.locator('.kanban .task-row[data-title="Plan the launch"]').waitFor();
   await sleep(300);
   await shot("no-project");
   const shotFind = async (place, name, query) => {
@@ -992,7 +1005,7 @@ async function teamScreens() {
   // A Git project's General settings include a local merge branch picker.
   if (!ONLY.length || ONLY.includes("project-settings-git") || ONLY.includes("project-settings-find")) {
     await openShop();
-    await page.locator(".kanban .card").first().waitFor();
+    await page.locator(".kanban .kanban-group").first().waitFor();
     await openProjectSettings();
     await projectSettings.locator('[data-section="general"] .project-folder-row').waitFor();
     await shot("project-settings-git");
@@ -1000,7 +1013,7 @@ async function teamScreens() {
     await projectSettings.locator(".page-back").click();
     await returnToBoard();
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("No project")') }).click();
-    await page.locator('.kanban .card[data-key="me"]').waitFor();
+    await page.locator('.kanban .task-row[data-title="Plan the launch"]').waitFor();
   }
 
   // New project's menu, then Existing GitHub Repo's repositories in its place: only when some are suggested, as with none it opens
@@ -1275,7 +1288,7 @@ async function teamScreens() {
   pluginServer.close();
 
   if (!ONLY.length || ONLY.some((name) => name.startsWith("settings-team") || name === "invite-people")) await teamScreens();
-  if (!ONLY.length || ONLY.some((name) => /^(board-(people|picked|all)|bot|new-bot)/.test(name))) await boardScreens();
+  if (!ONLY.length || ONLY.some((name) => /^(board-(lists|filter|all)|bot|new-bot)/.test(name))) await boardScreens();
 
   // The first run, with nothing set up: the Welcome screen. It's dark whatever the theme (the app asks for the dark one while
   // it shows), so it's captured once, as the app's theme draws it (Playwright pins a page to light otherwise).

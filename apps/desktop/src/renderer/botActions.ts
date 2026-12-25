@@ -33,7 +33,7 @@ export function botActions(s: Shell) {
     openBotSettings: (bot: Bot) => s.setBotSettingsFor(bot.id),
     /** A new bot in a project: its onboarding, over the page shown, which makes it (BotOnboard's NewBotOnboard). */
     newBot: (projectId: string) => s.setNewBotFor(projectId),
-    /** Run now: as if a schedule of its were due. Its card and its session's row show it at work. */
+    /** Run now: as if a schedule of its were due. Its row shows it at work. */
     runBot: ({ id }: Bot) => updateState(() => api.runBot(id)).catch((err: unknown) => showError("Couldn’t run the bot", err)),
     /** A bot deleted, asked first: its session stays, as yours. */
     removeBot: ({ id, name }: Bot) =>

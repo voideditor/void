@@ -187,8 +187,11 @@ export function RowState({ row, className }: { row: Row; className: string }) {
 function stateOf(row: Row, opening: boolean): { shows: string; icon: ReactNode } {
   if (opening) return { shows: "opening", icon: <LoaderCircle className="spin" size={14} aria-label="Opening session" /> };
   // No statuses (the user's call, Dec 21): every session's its dot alone, what its agents are doing.
-  return markOf(row.kind === "local" ? row.state : remoteState(row));
+  return markOf(doingOf(row));
 }
+
+/** What a session's doing, as its dot shows it: its own chat's state, or a teammate's as the team's cloud has it; null, idle. */
+export const doingOf = (row: Row) => (row.kind === "local" ? row.state : remoteState(row));
 
 /** A teammate's session's, as the team's cloud has its status: one asking them, or at work. */
 function remoteState(row: Row): Activity | null {

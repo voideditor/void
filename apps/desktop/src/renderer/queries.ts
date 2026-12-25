@@ -461,7 +461,7 @@ export const renameProject = (projectId: string, name: string) =>
 export const reorderProjects = (ids: string[]) =>
   save(() => api.reorder("project", null, ids), (s) => ({ ...s, projects: [...s.projects].sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)) }));
 
-/** A bot changed on its page or its card: shown at once, then saved. A schedule's next time is the main process's to say. */
+/** A bot changed in its settings or on its row: shown at once, then saved. A schedule's next time is the main process's to say. */
 export const changeBot = (id: string, change: BotChange) => save(() => api.changeBot(id, change), (s) => ({ ...s, bots: s.bots.map((b) => (b.id === id ? withChange(b, change) : b)) }));
 
 export const unarchive = (threadId: string) => save(() => api.archiveThread(threadId, false));

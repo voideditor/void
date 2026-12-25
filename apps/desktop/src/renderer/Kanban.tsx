@@ -145,8 +145,8 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
   const { statuses, prs } = useBoardStatuses(state, projects, project ? STATUS_EVERY : false);
   const { menu, incognito } = useBoardMenu(project, justMeFor, actions);
   const rows = useMemo(() => rowsOf(state, scope.kind, projects, { statuses, prs }), [state, scope.kind, projects, statuses, prs]);
-  const { drawer, letGo } = useSessionRows({ state, projects, statuses, actions, scope: scope.kind });
-  const board = { state, scope: scope.kind, scopeKey, projects, rows, actions, drawer };
+  const { drawer, letGo, context } = useSessionRows({ state, projects, statuses, actions, scope: scope.kind });
+  const board = { scope: scope.kind, scopeKey, rows, context, drawer };
   return (
     <div className={clsx("kanban", incognito && "incognito")}>
       <BoardHead project={project} menu={menu} />

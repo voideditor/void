@@ -114,15 +114,26 @@ function removeOf(row: LocalRow, context: MenuContext): () => void {
   return () => context.actions.deleteSession(row.chat.id);
 }
 
-/** What a bot's does, over the rest of its menu: Run now, and its settings (BotSettings.tsx). */
-const botEntries = (bot: Bot, state: AppState, actions: BoardActions): MenuEntry[] => [
-  { label: "Run now", key: "n", disabled: !canRun(state, bot), run: () => void actions.runBot(bot) },
-  { label: "Settings", key: "s", run: () => actions.openBotSettings(bot) },
-];
+/** A bot's row's menu (docs/design.md, The board): Run now and its settings, then what a session's row has of its session (once it has one); its name and its Delete… are the bot's. */
+export function botMenuOf(bot: Bot, session: Row | undefined, context: MenuContext): MenuEntry[] {
+  const { state, actions } = context;
+  const own = session?.kind === "local" ? [readOf(session, context), placeMenu(session, context)] : [];
+  return parts(
+    [
+      { label: "Run now", key: "n", disabled: !canRun(state, bot), run: () => void actions.runBot(bot) },
+      { label: "Settings", key: "s", run: () => actions.openBotSettings(bot) },
+    ],
+    ...own,
+    [{ label: "Rename", key: "r", run: () => context.rename(bot.id) }],
+    [{ label: "Delete…", key: "d", danger: true, run: () => actions.removeBot(bot) }],
+  );
+}
 
-/** A bot's card's menu (docs/design.md, The board). */
-export const botMenuOf = (bot: Bot, state: AppState, actions: BoardActions, rename: (id: string) => void): MenuEntry[] =>
-  parts(botEntries(bot, state, actions), [{ label: "Rename", key: "r", run: () => rename(bot.id) }], [{ label: "Delete…", key: "d", danger: true, run: () => actions.removeBot(bot) }]);
+/** Where a session's own chat works, opened or named. */
+function placeMenu({ chat, worktreePath }: LocalRow, context: MenuContext): MenuEntry[] {
+  const worktree = context.projects.find((p) => p.id === chat.projectId)?.worktrees.find((w) => w.path === worktreePath);
+  return worktree ? worktreeMenu(worktree, context) : [];
+}
 
 /** A session's row's menu, `from` where it's listed: the sidebar, or a board, a project's or every one's (`all`). */
 export function menuOf(row: Row, context: MenuContext, from: Scope["kind"] | "sidebar"): MenuEntry[] {
@@ -135,14 +146,10 @@ export function menuOf(row: Row, context: MenuContext, from: Scope["kind"] | "si
     return own ? [viewOnBoard(row, context.actions)] : [{ note: "This is someone else's session", icon: <UsersRound size={14} aria-hidden /> }];
   }
   const { chat } = row;
-  const where = context.projects.find((p) => p.id === chat.projectId);
-  const worktree = where?.worktrees.find((w) => w.path === row.worktreePath);
   const group = ownsSession(chat, context.state.accountId) ? [labelMenu(labelsOf(context.state), [chat])] : [];
   // Group › under Rename (the user's call, Dec 22: "put group below rename"). Archive where it can be, and Delete… on every
-  // one of yours, in Delete's part (the user's call, Dec 19). A bot's does what its card's does too, and is there as long as the
-  // bot is: neither archived nor deleted but as the bot is, on its card.
-  const bot = botOf(context.state, row);
-  return parts(bot ? botEntries(bot, context.state, context.actions) : [], readOf(row, context), worktree ? worktreeMenu(worktree, context) : [], [...renameMenu(chat, context), ...group], bot ? [] : awayOf(row, context));
+  // one of yours, in Delete's part (the user's call, Dec 19).
+  return parts(readOf(row, context), placeMenu(row, context), [...renameMenu(chat, context), ...group], awayOf(row, context));
 }
 
 /**
@@ -156,13 +163,11 @@ export function manyMenuOf(rows: Row[], context: MenuContext, confirm: Confirm):
   const unread = local.filter((r) => r.unread).map((r) => r.chat.id);
   const unmark: MenuEntry[] = finished.length > 0 ? [{ label: "Mark as unread", key: "u", run: () => markUnread(finished) }] : [];
   const read: MenuEntry[] = unread.length > 0 ? [{ label: "Mark as read", key: "u", run: () => markRead(unread) }] : unmark;
-  // None of a bot's: each is there as long as its bot is.
-  const goes = local.filter((r) => !botOf(context.state, r));
-  const archives = goes.flatMap((r) => archiveOf(r, context) ?? []);
+  const archives = local.flatMap((r) => archiveOf(r, context) ?? []);
   // Group › in its own part, where a single session's (under Rename, which several have none of) is.
   return parts(read, [labelMenu(labelsOf(context.state), local.map((r) => r.chat))], [
     ...(archives.length > 0 ? [{ label: `Archive ${archives.length}`, key: "a", run: () => archives.forEach((archive) => archive()) }] : []),
-    ...(goes.length > 0 ? [{ label: `Delete ${goes.length}…`, key: "d", danger: true, run: () => void deleteAll(goes.map((r) => r.chat.id), context.actions, confirm) }] : []),
+    { label: `Delete ${local.length}…`, key: "d", danger: true, run: () => void deleteAll(local.map((r) => r.chat.id), context.actions, confirm) },
   ]);
 }
 

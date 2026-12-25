@@ -294,7 +294,7 @@ svg {
  */
 .sidebar-head,
 .row,
-.list-item:is(.task-row, .running-row, .kanban-more),
+.list-item:is(.task-row, .bot-row, .running-row, .kanban-more),
 .kanban-heading {
   position: relative;
   isolation: isolate;
@@ -302,7 +302,7 @@ svg {
 
 .sidebar-head::before,
 .row::before,
-.list-item:is(.task-row, .running-row, .kanban-more)::before,
+.list-item:is(.task-row, .bot-row, .running-row, .kanban-more)::before,
 .kanban-heading::before {
   content: "";
   position: absolute;
@@ -311,7 +311,7 @@ svg {
   border-radius: 7px;
 }
 
-.list-item:is(.task-row, .running-row, .kanban-more)::before,
+.list-item:is(.task-row, .bot-row, .running-row, .kanban-more)::before,
 .kanban-heading::before {
   border-radius: var(--radius-md);
 }
@@ -641,9 +641,9 @@ svg {
 .row:hover .row-buttons,
 .row[data-state="open"] .row-buttons,
 .row:has(.row-button[aria-expanded="true"]) .row-buttons,
-:is(.task-row, .card):hover .row-buttons,
-:is(.task-row, .card)[data-state="open"] .row-buttons,
-:is(.task-row, .card):has(.row-button[aria-expanded="true"]) .row-buttons {
+:is(.task-row, .bot-row):hover .row-buttons,
+:is(.task-row, .bot-row)[data-state="open"] .row-buttons,
+:is(.task-row, .bot-row):has(.row-button[aria-expanded="true"]) .row-buttons {
   visibility: visible;
 }
 
@@ -1048,14 +1048,14 @@ svg {
   margin-bottom: auto;
 }
 
-/* Its rows a level in from their heading, Sessions (the user's call, Dec 24: "items need to acftually look indented"; flush with it
+/* Its rows a level in from their headings (the user's call, Dec 24: "items need to acftually look indented"; flush with it
    from Dec 23): their dots where its name starts (8 in, an arrow's room, 14, then 8), their titles past them. */
 .kanban-tasks,
 .drag-stack {
   --title-in: calc(var(--inset-row) + 2 * (14px + 8px));
 }
 
-/* In the list's place, with none to show: a line as tall as a row, its words where the rows' dots would start, a link after them. */
+/* In a list's place, its filter leaving none of it: a line as tall as a row, its words where the rows' dots would start, a link after them. */
 .kanban-empty {
   display: flex;
   align-items: center;
@@ -1075,20 +1075,7 @@ svg {
 }
 
 /*
- * A line between your sessions and your teammates' (the user's call, Dec 22: "a divider on the board separating the user's
- * messages from other peoples'"): --border, from where the rows' dots start to where their times end, 4 over and under it, as a
- * menu's separator.
- */
-.kanban-divider {
-  flex: none;
-  height: 1px;
-  margin: 4px calc(var(--inset-row) + 4px) 4px calc(var(--inset-row) + 14px + 8px);
-  border: 0;
-  background: var(--border);
-}
-
-/*
- * A part's See more (BoardSections.tsx), under its rows: a row as tall as theirs, its words in --muted where their titles start,
+ * A section's See more (BoardSections.tsx), under its rows: a row as tall as theirs, its words in --muted where their titles start,
  * as the sidebar's See more; pointed at, a row's background.
  */
 .list-item.kanban-more {
@@ -1149,36 +1136,53 @@ svg {
   text-align: left;
 }
 
-/* A board's cards (BoardCards.tsx; docs/design.md, Card), its people's and its bots': three to a row, fewer where each would be under 190 wide; as far apart as from their heading. */
-.card-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(max(min(190px, 100%), (100% - 2 * 4px) / 3), 1fr));
-  gap: 4px;
-  padding: 4px 0 12px;
-}
-
 /*
- * A heading's +, that adds to its section (Bots' a bot): a small icon button over its right end, as far in from its
- * background's end as from its top and bottom (34 tall: 5). Shown only while its heading's row is pointed at, as a row's ⋯ is
- * (the user's call, Dec 22: "bots and sessions should only have + button visible on hover over that row on projectboard"), its
- * menu's open, it has the focus (an onboarding closed from the keyboard hands it back, with no ring), or an onboarding's drawn
- * back into it (data-landing); hidden by its opacity, so it's there to be tabbed to and clicked where it is. Beside the
- * heading's own button, not in it: the heading's background stays while it's pointed at, as a row's does (ui.css).
+ * What's at a heading's right end, small icon buttons over it, 2 apart, as far in from its background's end as from its top and
+ * bottom (34 tall: 5): a + that adds to its section (Bots' a bot, Sessions' a session), then its filter, last, so every section's
+ * is under the one over it. The filter's always there (what it leaves out would be missed otherwise); the + only while its
+ * heading's row is pointed at, as a row's ⋯ is (the user's call, Dec 22: "bots and sessions should only have + button visible on
+ * hover over that row on projectboard"), its menu's open, it has the focus (an onboarding closed from the keyboard hands it back,
+ * with no ring), or an onboarding's drawn back into it (data-landing); hidden by its opacity, so it's there to be tabbed to and
+ * clicked where it is. Beside the heading's own button, not in it: the heading's background stays while they're pointed at, as a
+ * row's does (ui.css).
  */
-.kanban-group:has(> .heading-add) {
+.kanban-group:has(> .heading-tools) {
   position: relative;
 }
 
-.kanban-group > .heading-add {
+.heading-tools {
   position: absolute;
   top: calc((36px - var(--control-sm)) / 2);
   right: calc((34px - var(--control-sm)) / 2);
+  display: flex;
+  gap: 2px;
+}
+
+.heading-add {
   opacity: 0;
 }
 
-.kanban-group:has(> .kanban-heading:hover) > .heading-add,
-.kanban-group > .heading-add:is(:hover, :focus, [aria-expanded="true"], [data-landing]) {
+.kanban-group:has(> :is(.kanban-heading, .heading-tools):hover) .heading-add,
+.heading-add:is(:focus, [aria-expanded="true"], [data-landing]) {
   opacity: 1;
+}
+
+/* On, it's as wide as what's picked, their icons 6 apart before its own, now in the text's color. */
+.heading-filter[data-on] {
+  display: flex;
+  gap: 6px;
+  width: auto;
+  padding: 0 5px;
+  color: var(--text);
+}
+
+.filter-pick {
+  display: grid;
+  place-items: center;
+}
+
+.filter-more {
+  font-size: var(--text-sm);
 }
 
 /* A run's state's icon (RunView's), in its place: 14, in --muted. */
@@ -1263,12 +1267,11 @@ svg {
 }
 
 /* A task row's buttons (Send, its pull requests, its priority, its ⋯) show the pointing hand, the row itself the arrow: a
-   click on one of them reads apart from a click on the row, which opens the task. A bot's row's (its priority, its ⋯) alike,
-   and a heading's + over them (New session, New review bot), as the sidebar's project rows' + (the user's call, Dec 23: "why
+   click on one of them reads apart from a click on the row, which opens the task. A bot's row's ⋯ alike,
+   and a heading's + and filter over them, as the sidebar's project rows' + (the user's call, Dec 23: "why
    ... is the new session thing not cursor pointer then the other thing is"). */
-.task-row .row-button,
-.card .row-button,
-.kanban-group > .heading-add {
+:is(.task-row, .bot-row) .row-button,
+.heading-tools > button {
   cursor: pointer;
 }
 

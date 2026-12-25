@@ -58,6 +58,11 @@ export const SessionIcon = createLucideIcon("Session", [
 
 const ACTIVITY: Record<Activity, string> = { running: "Running", asking: "Needs feedback", new: "New" };
 
+/** A session's state, as a filter names it (BoardFilter.tsx): idle, none of the others. */
+export type SessionState = Activity | "interrupted" | "idle";
+const STATES: Record<SessionState, string> = { ...ACTIVITY, interrupted: "Interrupted", idle: "Idle" };
+export const stateName = (state: SessionState): string => STATES[state];
+
 /**
  * Where a state's icon goes (`className`, one grid cell: a row's, a tab's, a run's), showing `icon`, which `shows` names: an
  * Activity, "interrupted", or another. Changed, the new one's there at once and the old gone, nothing fading (the user's call,

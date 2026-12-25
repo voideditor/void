@@ -7,7 +7,7 @@ import { scrollQuietly, stopFollowing } from "./scroll";
  */
 export function returnToBoard(row: string | null, open: () => void) {
   returnedAt = performance.now();
-  if (row) revealOnBoard(row, open);
+  if (row) reveal({ key: row, asked: false }, open);
   else open();
 }
 
@@ -18,8 +18,8 @@ const FLASH = 3200;
 /** What `selector` names that's drawn and in sight, none while it isn't. */
 const inSight = (selector: string): HTMLElement | null => [...document.querySelectorAll<HTMLElement>(selector)].find((el) => el.getClientRects().length > 0) ?? null;
 
-/** A session's row, as it's drawn on a board in sight; null while it isn't. */
-const rowOf = (key: string): HTMLElement | null => inSight(`.kanban .task-row[data-key="${CSS.escape(key)}"]`);
+/** A session's row, or its bot's, as it's drawn on a board in sight; null while it isn't. */
+const rowOf = (key: string): HTMLElement | null => inSight(`.kanban :is(.task-row[data-key="${CSS.escape(key)}"], .bot-row[data-holds="${CSS.escape(key)}"])`);
 
 /** When each row last flashed: one gone to twice at once flashes once. */
 const flashedAt = new WeakMap<HTMLElement, number>();
@@ -113,8 +113,9 @@ function holdIn(scroll: HTMLElement, content: HTMLElement | null, place: () => v
   setTimeout(done, HOLD);
 }
 
-/** The row to reveal after Back or View on board, until it's shown. */
-let revealing: string | null = null;
+/** The session whose row's to show on its board, till it does: gone to by View on board (`asked`), or the one Back comes from, which a filter of its board's may well hide by then. */
+type Revealing = { key: string; asked: boolean };
+let revealing: Revealing | null = null;
 /** The last row revealed's flash, put out as the next is shown, so only one is ever lit. */
 let revealed: Animation | null = null;
 const listeners = new Set<() => void>();
@@ -122,18 +123,21 @@ const told = () => {
   for (const changed of listeners) changed();
 };
 
+/** View on board: its board opened (`open`) to show the session with `key`. */
+export const revealOnBoard = (key: string, open: () => void): void => reveal({ key, asked: true }, open);
+
 /**
- * Its board opened (`open`) to show the session with `key`: the board clears what's in its row's way (useRevealing). It flashes
- * once it's drawn (Rows gone to), scrolled to only if it's out of sight (flash).
+ * Its board opened (`open`) to show a session's row: the board clears what's in its way (useRevealing). It flashes once it's drawn
+ * (Rows gone to), scrolled to only if it's out of sight (flash).
  */
-export function revealOnBoard(key: string, open: () => void): void {
-  revealing = key;
+function reveal(what: Revealing, open: () => void): void {
+  revealing = what;
   told();
   open();
   const until = performance.now() + WATCH;
   const look = () => {
-    if (revealing !== key) return;
-    const row = rowOf(key);
+    if (revealing !== what) return;
+    const row = rowOf(what.key);
     if (!row && performance.now() < until) return void requestAnimationFrame(look);
     const lit = row && flash(row);
     if (lit) {
@@ -146,8 +150,8 @@ export function revealOnBoard(key: string, open: () => void): void {
   requestAnimationFrame(look);
 }
 
-/** The session a board's to show (revealOnBoard), by its key, till it's shown. */
-export const useRevealing = (): string | null =>
+/** The session whose row a board's to show (reveal), till it's shown. */
+export const useRevealing = (): Revealing | null =>
   useSyncExternalStore(
     (changed) => {
       listeners.add(changed);

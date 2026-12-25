@@ -161,7 +161,8 @@ async function tellSwitched({ chat, next, others, over }: Switch): Promise<void>
   const names = (chats: readonly ThreadHead[]) => list(chats.map((t) => named(t)));
   const [reach, working] = [others.length ? "them" : "it", others.filter((t) => t.owed)];
   const at = over ? `It's under ${named(over)} now` : "It's the session's own chat (Main) now";
-  const theirs = working.length ? ` ${names(working)} ${working.length === 1 ? "is" : "are"} still on work ${named(chat)} gave them, and report here once it's done.` : "";
+  const [are, gave] = working.length === 1 ? ["is", "it, and reports"] : ["are", "them, and report"];
+  const theirs = working.length ? ` ${names(working)} ${are} still on work ${named(chat)} gave ${gave} here once it's done.` : "";
   await tell(next.id, ownLine(`switched places with ${named(chat)}`, `${at}, with ${names([chat, ...others])} under it: reach ${reach} with message_agent by name.${theirs}`));
   const lost = working.length ? ` What you gave ${names(working)} to do is reported to ${named(next)} now: ask for it if you need it.` : "";
   await tell(chat.id, ownLine(`switched places with ${named(next)}`, `It's under ${named(next)} now${others.length ? `, beside ${names(others)}` : ""}: reach ${reach} with message_agent by name.${lost}`));
@@ -179,6 +180,10 @@ async function amongIn(store: Store, id: string): Promise<{ session: ThreadHead;
   return { session, among: list(names) };
 }
 
+/** What the chat one left (`from`) reaches it with, under `into` now: by name while they're in one session still; message_chat is for those outside it. */
+const reachedBy = async (store: Store, from: ThreadHead, into: ThreadHead | null) =>
+  into && (await sessionOf(store, into)).id === (await sessionOf(store, from)).id ? "message_agent by name" : "message_chat";
+
 /**
  * A chat that moved told, and the agents under it, and the chats it left and joined, a line each (the user's call, Dec 22);
  * but `except`, the chat that proposed it (propose_session_move), which its tool's answer tells.
@@ -188,7 +193,7 @@ async function tellMoved(store: Store, { chat, from, into, children }: Move, exc
   const reach = children.length ? "them" : "it";
   if (from && from.id !== except) {
     const where = into ? `It's under ${named(into)} now${kids}` : `It's a session of its own now${kids}`;
-    await tell(from.id, movedLine(chat, MOVED.left, `${where}: reach ${reach} with message_chat.`));
+    await tell(from.id, movedLine(chat, MOVED.left, `${where}: reach ${reach} with ${await reachedBy(store, from, into)}.`));
   }
   if (into && into.id !== except) {
     await tell(into.id, movedLine(chat, MOVED.joined, `${from ? `Under ${named(from)} till now` : "A session of its own till now"}, it's under this chat now${kids}. Reach ${reach} with message_agent by name.`));

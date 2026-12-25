@@ -249,6 +249,13 @@ async function launch() {
   const back = [await under(PLAN), await under(DOCS)];
   check(asked.title === "Switch “Write the docs” and “Plan the work”?" && same(back, [["Fix the totals", "Draw the icon", "Write the docs", "Tidy the logs"], []]), "and one dropped on the one it's right under: on top again, that one where it was", { asked, back });
 
+  // ---- moved within its session: the chat it left reaches it by name still; out of it, as any other session
+  await move(ICON, LOGS);
+  const near = saved(PLAN).messages.at(-1).text;
+  await move(ICON, null);
+  const far = saved(LOGS).messages.at(-1).text;
+  check(near.startsWith("[agent report] Draw the icon left\n") && near.includes("reach it with message_agent by name.") && far.startsWith("[agent report] Draw the icon left\n") && far.includes("reach it with message_chat."), "the chat one leaves is told how to reach it where it is now", { near, far });
+
   // ---- by the tab bar of the one under it
   await move(ICON, DOCS);
   await show(DOCS);

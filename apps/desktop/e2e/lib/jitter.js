@@ -153,7 +153,7 @@ async function sweep(part, names, only = []) {
   ];
   // A screen's `here`, a function and its argument, as page.waitForFunction takes them.
   const screen = (name, enter, [here, arg], roots, extra = {}) => ({ name, enter, here: () => page.evaluate(here, arg), roots, deny: DENY, ...extra });
-  const SECTIONS = { account: "Account", share: "Team", projects: "New projects", providers: "Providers", plugins: "Plugins", configurations: "Toggles", "internal-prompts": "Internal prompts", sessions: "Archived sessions", archived: "Archived sidebar items", about: "About" };
+  const SECTIONS = { account: "Account", share: "Team", projects: "New projects", import: "Import", providers: "Providers", instructions: "Instructions", plugins: "Plugins", configurations: "Toggles", "internal-prompts": "Internal prompts", sessions: "Archived sessions", archived: "Archived sidebar items", about: "About" };
   const PROJECT_SECTIONS = { general: "General", "env-vars": "Environment variables", memories: "Memories", skills: "Skills" };
   // Their groups, about as long as each other (Toggles' the longest), by a section's id: one in none is the rest's.
   const SECTION_GROUPS = { account: "Settings: Account and Team", share: "Settings: Account and Team", configurations: "Settings: Toggles" };

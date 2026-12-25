@@ -13,7 +13,8 @@ import "./Imports.css";
  * as the first run's plugins are (ConnectStep). Getting started's Your work and Settings › Import show them.
  */
 
-export const importScanQuery = queryOptions({ queryKey: ["import-scan"], queryFn: () => api.importScan(), staleTime: 60_000 });
+// Kept while the app's open (read again as Settings › Import is shown): Settings opens with it, never a loader first.
+export const importScanQuery = queryOptions({ queryKey: ["import-scan"], queryFn: () => api.importScan(), staleTime: 60_000, gcTime: Infinity });
 
 /** Looked for again (Settings › Import shown, or after an import): what's left to bring over. */
 export const scanAgain = () => queryClient.fetchQuery({ ...importScanQuery, queryFn: () => api.importScan(true), staleTime: 0 });

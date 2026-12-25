@@ -206,8 +206,8 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await page.locator(".page.settings .settings-nav-item", { hasText: /^Account$/ }).click();
   let got = (await atTop("account", "Account")) || (await layout());
   check(
-    same(got.sections.map((s) => s.id), ["account", "share", "projects", "providers", "configurations", "internal-prompts", "sessions", "archived", "plugins", "about"]),
-    "Team contains the project links and is followed by New projects and Providers; Plugins is last, right above About",
+    same(got.sections.map((s) => s.id), ["account", "share", "projects", "import", "providers", "instructions", "configurations", "internal-prompts", "sessions", "archived", "plugins", "about"]),
+    "Team contains the project links and is followed by New projects, Import, Providers and Instructions; Plugins is last, right above About",
     got.sections.map((s) => s.id),
   );
   check(
@@ -375,7 +375,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     );
   await scrollTo("configurations", -1.1);
   const chosen = async (label) => until(async () => same((await layout()).chosen, [label]), 3000);
-  check(await chosen("Providers"), "scrolled to where a section's top is just below the line: the one above it's chosen", await layout());
+  check(await chosen("Instructions"), "scrolled to where a section's top is just below the line: the one above it's chosen", await layout());
   await scrollTo("configurations", -0.9);
   check(await chosen("Toggles"), "and where it's just above it: that one", await layout());
   await page.mouse.move(900, 500);

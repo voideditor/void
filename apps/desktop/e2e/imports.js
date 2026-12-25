@@ -6,8 +6,8 @@
 // instructions, the theme and Full access. Unchecking the theme and going on brings the rest over: the project, its sessions
 // (each its own, Just me, where it ran, the one Claude Code ran in the checkout going on from its conversation), the memory,
 // the instructions (once), Full access. The board lists the sessions; one opens with its messages, and goes on with the mock
-// model; its row has no line counts (its folder's aren't its work). Settings › Import has nothing new, and Instructions has
-// them. Opened again: straight in, everything kept.
+// model; its row has no line counts (its folder's aren't its work). Settings › Import has only the theme left (unchecked then),
+// and Instructions has them. Opened again: straight in, everything kept.
 // Usage: node e2e/imports.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -222,12 +222,15 @@ const rowsOf = (page) => page.evaluate(() => [...document.querySelectorAll(".imp
     const replied = await until(async () => (savedChats(DATA).find((t) => t.id === totals?.id)?.messages.length ?? 0) >= 4, 20000);
     check(!!replied, "gone on with: its reply comes", savedChats(DATA).find((t) => t.id === totals?.id)?.messages.map((m) => m.role));
 
-    // ---- Settings: nothing new to bring over; the instructions there
+    // ---- Settings: only the theme left unchecked to bring over (no session again, nor Void's own); the instructions there
     await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
     const section = page.locator('.page.settings [data-section="import"]');
     await section.waitFor();
-    await until(async () => (await section.innerText()).includes("Nothing new in your other apps"));
-    check((await section.innerText()).includes("Nothing new in your other apps"), "Settings › Import: nothing new (Void's own session isn't offered)", await section.innerText());
+    const left = await until(async () => {
+      const ids = await section.locator(".import-row").evaluateAll((rows) => rows.map((r) => r.dataset.import));
+      return ids.length > 0 && ids;
+    });
+    check(JSON.stringify(left) === JSON.stringify(["setting:theme"]), "Settings › Import: only the theme, unchecked then; no session again, nor Void's own", left);
     const typed = await page.locator('.page.settings [data-section="instructions"] textarea').inputValue();
     check(typed === INSTRUCTIONS, "Settings › Instructions: them", typed);
     await shot(app, "settings-import");

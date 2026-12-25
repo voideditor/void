@@ -303,7 +303,7 @@ const threads = () =>
   const nav = await page.locator(".settings-nav-item").evaluateAll((items) => items.map((el) => `${el.textContent}${el.querySelector("svg") ? " +icon" : ""}`));
   check(
     // Each its icon, then its name (the redesign's, Dec 20).
-    same(nav, ["Account", "Team", "New projects", "Providers", "Toggles", "Internal prompts", "Archived sessions", "Archived sidebar items", "Plugins", "About"].map((name) => `${name} +icon`)),
+    same(nav, ["Account", "Team", "New projects", "Import", "Providers", "Instructions", "Toggles", "Internal prompts", "Archived sessions", "Archived sidebar items", "Plugins", "About"].map((name) => `${name} +icon`)),
     "The app's Settings sidebar lists Team before New projects, with no duplicate project list",
     nav,
   );

@@ -3,7 +3,7 @@ import clsx from "clsx";
 import { DropdownMenu } from "radix-ui";
 import { useMemo, useState, type ReactNode } from "react";
 import { boardGroupOf, taskStatus } from "../shared/kanban";
-import { agentsIndex, isSessionRoot, subtreeOf } from "../shared/sessions";
+import { agentsIndex, isSessionRoot, lookup, subtreeOf } from "../shared/sessions";
 import { Plus } from "lucide-react";
 import { isSideChat, ownsSession, type AppState, type Project, type PullRequestSummary, type ThreadInfo, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
@@ -46,8 +46,9 @@ function tasksOf(state: AppState, project: Project, statuses: Statuses, going: G
   for (const t of open) {
     if ((t.worktreePath && reviewing.has(t.worktreePath)) || state.work[t.id]?.some((w) => w.background && w.endedAt === null)) background.add(t.id);
   }
-  // The agents under each, the chats gone through once for all of them.
+  // The agents under each, and the chat over it, the chats gone through once for all of them.
   const under = agentsIndex(open);
+  const byId = lookup(open);
   const groups = open.map((own) => ({ chats: [own, ...subtreeOf(open, own.id, under)] satisfies [ThreadInfo, ...ThreadInfo[]], worktreePath: own.worktreePath, agents: under(own.id).map((t) => t.id) }));
   return groups.map(({ chats, worktreePath, agents }) => {
     // Its own chat: the one it's a row of.
@@ -57,7 +58,9 @@ function tasksOf(state: AppState, project: Project, statuses: Statuses, going: G
     return {
       chat,
       worktreePath,
-      // Where its chats work, its own chat's first, each once: its lines and history add up over them.
+      // Where the chat over it works (an agent's): working there too, its lines are that one's (taskTabs.ts linesOf).
+      overPath: byId(chat.parentId ?? "")?.worktreePath ?? null,
+      // Where its chats work, its own chat's first, each once: its history goes over them.
       folders: [...new Set(chats.flatMap((t) => (t.worktreePath === null ? [] : [t.worktreePath])))],
       status: request ? "needs_you" as const : taskStatus(chats, activity),
       // Its dot: its own chat's state alone (sessionState.ts), as each of its tabs has its own, on its tab and on its row
@@ -83,12 +86,12 @@ export function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[
   const tasks = projects.flatMap((p) => tasksOf(state, p, statuses, going));
   // Every chat's row, its agents' rows under it (the sidebar's), then the sessions' own: the board's.
   const rows = new Map<string, LocalRow>();
-  for (const { chat, worktreePath, folders, status, state: doing, at, since, unread } of tasks) {
+  for (const { chat, worktreePath, overPath, folders, status, state: doing, at, since, unread } of tasks) {
     const repeats = (chat.recurringId && schedules.get(chat.recurringId)) || null;
     // Only a project on GitHub has its tasks sent to its team (cloud.ts); any other's, just its maker's.
     const shared = projects.some((p) => p.id === chat.projectId && p.repo !== null) ? chat.visibility === "shared" : null;
     const history = worktreePath ? historyOf(statuses, folders) : [];
-    rows.set(chat.id, { kind: "local", chat, worktreePath, folders, state: doing, agents: [], repeats, at, since, status, group: boardGroupOf(status, chat, repeats !== null), key: chat.id, title: chat.title, shared, label: labelOf(state, chat), place: placeOf(chat.projectId), unread, history });
+    rows.set(chat.id, { kind: "local", chat, worktreePath, overPath, state: doing, agents: [], repeats, at, since, status, group: boardGroupOf(status, chat, repeats !== null), key: chat.id, title: chat.title, shared, label: labelOf(state, chat), place: placeOf(chat.projectId), unread, history });
   }
   for (const { chat, agents } of tasks) {
     const row = rows.get(chat.id);

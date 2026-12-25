@@ -805,10 +805,9 @@ are one line (“Pushed 3 times”, the newest's age). A push is only said, in `
 note): Changes shows what isn't committed, a branch or a commit, never what one push sent (the user's call, Dec 22). A PR
 (`#N` and its title) opens in a tab beside the chat named “PR 12” (no #). A teammate’s PR opens on GitHub; its state and
 date are GitHub's, from its repository's PR list (their app shares it while it's open or merged; their task's Done is set
-by hand, so it says nothing of a merge), and only one not listed there is Open, or Merged once their task's Done. The line counts use each
-worktree's lines as its tab counts them (its work since it was made: Line counts): the Main agent's, or its
-agents' added up, whichever's more (+N −M, `--text-sm`, `--added`
-and `--removed`, its digits tabular; no tooltip, they say what they are). Then a
+by hand, so it says nothing of a merge), and only one not listed there is Open, or Merged once their task's Done. The line counts are
+the session's own, as its tab has them (its worktree's work since it was made: Line counts), never its agents' (+N −M,
+`--text-sm`, `--added` and `--removed`, its digits tabular; no tooltip, they say what they are). Then a
 teammate's Avatar (20, their name its tooltip). Your own sessions leave this column blank except for the Just me mark on
 private ones. Then when you last wrote to it (24, right-aligned, `--text-sm` in `--faint`, refreshed every 20 s by `useNow`),
 then, last, its status, 12 in from the row's end. Its
@@ -1216,6 +1215,11 @@ one made before that was kept counts from the commit git's log of its branch say
 As a pull request's lines count: what it's taken in of the branch it was made off since isn't its work, nor what that
 branch has taken in of it. So each tab says only its own work, never its parent's again (the user's call, Dec 24: "not
 just the tabs though but the counts in the right sidebar and any other places"; from Dec 15, what wasn't committed yet).
+Nor its agents': a session has the same count everywhere, on its tab, its row in the sidebar and its row on the board
+(`linesOf`, renderer/taskTabs.ts), its own chat's worktree's alone, however much more its agents did, as its dot is its own
+chat's (the user's call, Dec 25: "the changes appear on the session parent even tho they should appear on the child ... it
+should all be consistent"; from Dec 15, its row had its agents' added up when that was more). An agent working where the
+chat over it does has none: they're that one's.
 Uncommitted, in Changes' picker, still shows only what isn't committed.
 
 ### Link — `.link`
@@ -1895,11 +1899,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   nesting infinitely deep, not just shallow"), in their bar's order, each a session's row in all (Dec 24: agents "should
   basiclly be treated as swarm manager"): its group's tag right before its title (Dec 24: "all agent should get a tag to
   their immediate left of the text just like at root level"), its own state's dot at its end (each its own, never merged:
-  Task row), its line counts and history over it and the agents under it, the same ⋯ menu (Dec 24: "same ... menu for
-  agents"); clicked, its page (its own while agents report to it, else its manager's on its tab: Tabs); picked out while
-  it's shown; dragged, it moves (Moving sessions). A chat with agents under it has an arrow right after its name, as a
-  project has, no room kept after it: clicked, they're folded away under it, or shown again; open unless folded, kept as
-  it's left on this computer (`foldedSessions.ts`). Folded, its row is picked out for any chat under it shown.
+  Task row), its own line counts (Line counts), its history over it and the agents under it, the same ⋯ menu (Dec 24:
+  "same ... menu for agents"); clicked, its page (its own while agents report to it, else its manager's on its tab: Tabs);
+  picked out while it's shown; dragged, it moves (Moving sessions). A chat with agents under it has an arrow right after its
+  name, as a project has, no room kept after it: clicked, they're folded away under it, or shown again; open unless folded,
+  kept as it's left on this computer (`foldedSessions.ts`). Folded, its row is picked out for any chat under it shown.
   Both local and remote sidebar menus start with View on board (`ArrowUpRight`, V). It opens the project board,
   opens its folded section, clears a filter hiding the task, shows it past See more, scrolls to the row and flashes it
   ringed (Moved rows; an agent's, its session's row). Then a local chat's menu is its board row's (Task row): Repeats if
@@ -2283,9 +2287,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   session's own), when both work on the same thing (`main/sessions.ts`; its card's Move), as a drag moves one (Moving
   sessions): its own chat reports to this one then (`parentId`), after its tabs, the agents under it still under it (they go
   where it goes), its tag and the rest kept, its row gone from the board, and this session's row says what all of them are
-  doing; each works where it did: a move changes one link, no folder, branch or file (this one's line counts, history,
-  archive and delete go over the folders its chats work in). Its side chats and background agents stay with the chats
-  they're beside or helping. Only the user's own sessions on this computer, in the same project (and team), both under way,
+  doing; each works where it did: a move changes one link, no folder, branch or file (this one's history, archive and
+  delete go over the folders its chats work in; its line counts are its own). Its side chats and background agents stay with
+  the chats they're beside or helping. Only the user's own sessions on this computer, in the same project (and team), both under way,
   can be moved so, wherever each works (the repository's own checkout too), never one that repeats. The call returns the
   tabs it gained, to reach with `message_agent`; the chats moved and the one they're under now are told by a line each, as a
   drag tells them (Moving sessions), but the chat that proposed it, which the call's answer tells.

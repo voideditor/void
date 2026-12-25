@@ -21,7 +21,7 @@ const REPO = path.join(WORK, "demo");
 const HOME = path.join(WORK, "home");
 const READY = path.join(HOME, ".void", "worktrees", "demo", "ready");
 const IN_PR = path.join(HOME, ".void", "worktrees", "demo", "in-pr");
-// An agent's branch of the task in a pull request: its lines since it was made count in its task's row.
+// An agent's branch of the task in a pull request: its lines since it was made are its own row's, never its task's.
 const IN_PR_AGENT = path.join(HOME, ".void", "worktrees", "demo", "in-pr-agent");
 // A task whose pull request merged: written to, it goes on on a new branch.
 const MERGED = path.join(HOME, ".void", "worktrees", "demo", "merged");
@@ -62,10 +62,10 @@ for (const branch of ["merged", "in-pr"]) {
   });
 }
 // Lines not committed yet: three, in a new file, in the one in a pull request (so it's ready for nothing till they are);
-// and two more on its agent's branch.
+// and seven on its agent's branch, more than the task has of its own.
 fs.writeFileSync(path.join(IN_PR, "notes.md"), "one\ntwo\nthree\n");
 git(REPO, "worktree", "add", "-qb", "in-pr-agent", IN_PR_AGENT, "in-pr");
-fs.writeFileSync(path.join(IN_PR_AGENT, "agent.md"), "four\nfive\n");
+fs.writeFileSync(path.join(IN_PR_AGENT, "agent.md"), "four\nfive\nsix\nseven\neight\nnine\nten\n");
 // A change made after merging should open Changes behind the PR picked in See history.
 fs.writeFileSync(path.join(MERGED, "follow-up.md"), "Remember me\n");
 // Its pull request on GitHub, made after the worktree so it's its; and signed in to gh.
@@ -273,7 +273,7 @@ const reviewers = () => {
   const inPrWork = await counts.evaluate((el) => ({ text: el.textContent, label: el.getAttribute("aria-label") }));
   check(
     inPrWork.text === "+4−0" && inPrWork.label === "Changes: 4 lines added, 0 removed",
-    "line counts show the larger of the Main agent's work since it was made (+4: its commit's line, 3 not committed) and its agents' added up (+2)",
+    "line counts show the session's own work since it was made (+4: its commit's line, 3 not committed), never its agent's, though that's more (+7)",
     inPrWork,
   );
   await counts.hover();
@@ -308,6 +308,10 @@ const reviewers = () => {
     "the sidebar keeps the title, changes and history in place to the left of ⋯ on hover",
     { resting, pointed },
   );
+  // Its agent's row under it has the agent's own (the user's call, Dec 25: "the changes appear on the session parent even tho
+  // they should appear on the child"), as their tabs do (below).
+  const agentCounts = await page.locator('.project-tasks .row.sub[data-title="Agent 1"] .line-counts').textContent({ timeout: 5000 }).catch(() => null);
+  check(agentCounts === "+7−0", "its agent's row under it in the sidebar shows the agent's own lines", agentCounts);
   // Pointed at there, a background as its ⋯ has (the user's call, Dec 22: "add it like a normal button there").
   const sideBackground = await historyButton.evaluate((el) => getComputedStyle(el).backgroundColor);
   check(sideBackground !== "rgba(0, 0, 0, 0)", "the sidebar's history pointed at: a background, as its ⋯ has", sideBackground);
@@ -385,7 +389,7 @@ const reviewers = () => {
   await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
 
   // ---- each of a task's tabs says its worktree's lines since it was made at its end (the Main agent's: its commit's line
-  // and its 3 not committed; Agent 1's: its 2, not its task's). The × fades over the right end without moving the tab.
+  // and its 3 not committed; Agent 1's: its 7, not its task's). The × fades over the right end without moving the tab.
   await row("Fix the totals").click();
   // Its Changes opened: its column's button, then Changes in its new tab.
   await page.click('.panel-toggles button[aria-label="Side panel"]');
@@ -429,7 +433,7 @@ const reviewers = () => {
   const hoverWidth = (await agentTab.boundingBox()).width;
   await page.mouse.move(0, 0);
   check(
-    same(tabLines, [["Main agent", "+4", "−0"], ["Agent 1", "+2", "−0"]]) && sideBySide && hovered && Math.abs(hoverWidth - restWidth) < 0.5,
+    same(tabLines, [["Main agent", "+4", "−0"], ["Agent 1", "+7", "−0"]]) && sideBySide && hovered && Math.abs(hoverWidth - restWidth) < 0.5,
     "each tab shows its lines since it was made at 11px, its state after them; pointed at, its × over its state, without changing width",
     { tabLines, sideBySide, hovered, restWidth, hoverWidth },
   );

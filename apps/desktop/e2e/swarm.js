@@ -168,13 +168,17 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
 
   // ---- +: an agent, a plain chat on a branch of its own, its tab there and shown at once (in the task's worktree till its own
   // is made); nothing swapped in. Nothing floats over its input box (no button of the app's: what ships a task's work
-  // is its Main agent's), watched from + till its branch's status is read (its tab's lines).
+  // is its Main agent's), watched from + till its branch's status is read (its tab's lines). Nor are its task's lines ever on
+  // its row in the sidebar, there from the first frame, while it's still where its task works.
   await page.locator(".thread-composer [role=textbox]").first().waitFor({ timeout: 10000 });
+  await page.locator('.project-tasks .row:not(.sub)[data-title="Build the checkout page"] .line-counts').waitFor({ timeout: 10000 });
   await page.evaluate(() => {
-    const seen = (window.__floatSeen = { commits: 0, floating: 0 });
+    const seen = (window.__floatSeen = { commits: 0, floating: 0, rows: 0, counted: 0 });
     window.__floatWatch = new MutationObserver(() => {
       seen.commits++;
       if (document.querySelector(".thread[data-chat] > :not(.messages, .thread-composer)")) seen.floating++;
+      if (document.querySelector(".project-tasks .row.sub")) seen.rows++;
+      if (document.querySelector(".project-tasks .row.sub .line-counts")) seen.counted++;
     });
     window.__floatWatch.observe(document.body, { childList: true, subtree: true });
   });
@@ -211,6 +215,7 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
     "a new agent's work starts where it was made: off the task's branch, at its commit, with its files as copied; no lines on its tab",
     { fork, total: agentStatus?.total, tabCounts },
   );
+  check(floatSeen.rows > 0 && floatSeen.counted === 0, "nor on its row in the sidebar, from + on: its task's lines are its task's row's alone", floatSeen);
   await page.locator(".messages:not([hidden])").waitFor();
   check(agent?.messages.length === 0, "an agent added with + starts with an empty conversation");
 

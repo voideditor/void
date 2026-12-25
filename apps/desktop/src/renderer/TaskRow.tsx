@@ -38,10 +38,10 @@ const prAt = (pr: Pick<PullRequestSummary, "state" | "createdAt" | "mergedAt" | 
  */
 export type Row = { key: string; title: string; group: BoardGroup; status: TaskStatus; repeats: Recurring | null; at: number; since: number; shared: boolean | null; label: Label | undefined; place: string | null; unread: boolean; history: RowEvent[] } & (
   /**
-   * `worktreePath`, where its own chat works; `folders`, where its chats do (it and the agents under it), its own chat's first,
-   * each once; `agents`, the rows of the agents directly under it, in their bar's order (the sidebar's, under it a level in).
+   * `worktreePath`, where its own chat works; `overPath`, where the chat over it does (an agent's); `agents`, the rows of the
+   * agents directly under it, in their bar's order (the sidebar's, under it a level in).
    */
-  | { kind: "local"; chat: ThreadInfo; worktreePath: string | null; folders: string[]; state: ChatState | null; agents: Row[] }
+  | { kind: "local"; chat: ThreadInfo; worktreePath: string | null; overPath: string | null; state: ChatState | null; agents: Row[] }
   | { kind: "remote"; task: RemoteTask }
 );
 
@@ -80,20 +80,9 @@ export function useTeammatePrs(state: AppState, projects: Project[], every: numb
   return useQueries({ queries: ids.map((id) => ({ ...prsQuery(id), refetchInterval: every })), combine: prsByUrl });
 }
 
-/**
- * A started session's lines (+N −M), each folder's as its tab counts them (its work since it was made): its own chat's, or
- * those its tabs work in added up, whichever's more.
- */
+/** A chat's lines (+N −M), as its tab has them (taskTabs.ts linesOf): its own, never its agents', whose rows and tabs have theirs. */
 export function linesOfRow(row: Row, statuses: Statuses): ReactNode {
-  if (row.kind !== "local" || !row.worktreePath) return null;
-  const own = linesOf(statuses[row.worktreePath]);
-  const agents = row.folders
-    .filter((path) => path !== row.worktreePath)
-    .reduce((all, path) => {
-      const lines = linesOf(statuses[path]);
-      return { added: all.added + lines.added, removed: all.removed + lines.removed };
-    }, { added: 0, removed: 0 });
-  return <LineCounts lines={agents.added + agents.removed > own.added + own.removed ? agents : own} />;
+  return row.kind === "local" ? <LineCounts lines={linesOf(statuses, row.worktreePath, row.overPath)} /> : null;
 }
 
 export function since(at: number, now = Date.now()): string {
@@ -115,7 +104,7 @@ interface TaskRowProps {
   onOpen: (e?: MouseEvent) => void;
   /** Its pushes and pull requests, if any. */
   history: ReactNode;
-  /** Its lines not committed (+N −M), its agents' branches' too. */
+  /** Its own lines (+N −M: linesOfRow). */
   lines: ReactNode;
   /** Yours: its group's tag a button, its menu changing it (`labels`, all of them). */
   relabel?: Relabel | undefined;

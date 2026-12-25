@@ -680,15 +680,15 @@ svg {
   place-items: center;
   width: 16px;
   height: var(--control-sm);
-  margin-right: 4px;
+  margin-right: 8px;
   border-radius: var(--radius-xs);
   color: var(--muted);
 }
 
-/* As big to click as ⋯, looking no bigger (the user's call, Dec 25): 4 past its box on each side, over its name's end and its margin. */
+/* As big to click as ⋯, looking no bigger (the user's call, Dec 25): its margin after it too, never its name before it. */
 .row-expand::after {
   position: absolute;
-  inset: 0 -4px;
+  inset: 0 -8px 0 0;
   content: "";
 }
 

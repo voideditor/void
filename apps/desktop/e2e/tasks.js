@@ -20,7 +20,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
 const { dragTo } = require("./lib/drag");
-const { reach } = require("./lib/reach");
+const { reach, reaches, MORE, ARROW } = require("./lib/reach");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "tasks");
 const DATA = path.join(WORK, "data");
@@ -674,7 +674,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
     arrow: await reach(sideRow(LONG).locator(".row-expand")),
     more: await reach(sideRow(LONG).locator('.row-buttons button[aria-label="More"]')),
   };
-  check(JSON.stringify(crowded) === JSON.stringify({ cut: true, arrow: [12, 12, 12, 12], more: [12, 12, 12, 12] }), "a session's arrow as big to click as the ⋯ right after it, its name cut short", crowded);
+  check(crowded.cut && reaches(crowded.arrow, ARROW) && reaches(crowded.more, MORE), "a session's arrow as big to click as the ⋯ right after it, its name cut short", crowded);
 
   // ---- a session in the repository's own checkout merged into another (refused while sessions were their folders): its chat
   // that one's tab, still working in the checkout (the user's call, Dec 22: where they work is "completely independent")

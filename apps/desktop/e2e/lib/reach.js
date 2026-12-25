@@ -14,4 +14,11 @@ const reach = (button) =>
     return [far(-1, 0), far(1, 0), far(0, -1), far(0, 1)];
   });
 
-module.exports = { reach };
+/** Whether it reaches as far as `want`, to a pixel: on a 1x screen (GitHub's Macs), boxes round to whole ones. */
+const reaches = (got, want) => got.every((n, i) => Math.abs(n - want[i]) <= 1);
+
+/** ⋯'s, an icon in the middle of 24 by 24; an arrow's, as big, from right after its name (docs/design.md, The sidebar). */
+const MORE = [12, 12, 12, 12];
+const ARROW = [8, 16, 12, 12];
+
+module.exports = { reach, reaches, MORE, ARROW };

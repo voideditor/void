@@ -1876,9 +1876,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Right after a project's name, its arrow (`ChevronRight` 10, very small, in `--muted`, in a box 16 wide and 24 tall,
   with no background of its own; pointed at, its arrow a little brighter, a third of the way to `--text`: the user's
   calls, Dec 17; the chevron about 6 from the name's words, "too much space between projectname and downarrow") points down
-  while the list is open. Each such arrow is 24 by 24 to click, as ⋯ is, its chevron in the middle: 4 past its box on each
-  side, over the name's end and room of its own (the user's call, Dec 25: "way too small (not int terms of how it looks, but
-  in terms of the padding and clickable region)"; its box alone till then).
+  while the list is open. Each such arrow is 24 by 24 to click, as ⋯ is, from right after the name: its box and 8 of room
+  after it (the user's calls, Dec 25: "way too small (not int terms of how it looks, but in terms of the padding and
+  clickable region)", its box alone till then; never over the name: "it goes apst the t in Checkout for some reason?").
   The sidebar lists all your sessions, including those on your other computers and Repeats, in
   board order: newest written to first (the user's call, Dec 21). Teammates’ sessions stay on the board. Archived sessions
   are in Settings. With none, nothing shows under it and nothing says so (the user's call, Dec 20: "just dont say these

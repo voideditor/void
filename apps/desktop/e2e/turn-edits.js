@@ -15,7 +15,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { fadesOver } = require("./lib/fades");
-const { reach } = require("./lib/reach");
+const { reach, reaches, ARROW } = require("./lib/reach");
 const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "turn-edits");
 const DATA = path.join(WORK, "data");
@@ -196,7 +196,7 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
   const onArrow = await headFill();
   check(onWords !== "rgba(0, 0, 0, 0)" && onArrow === onWords, "pointed at its words or its arrow, its head's filled alike", { onWords, onArrow });
   const clickable = await reach(arrow);
-  check(same(clickable, [12, 12, 12, 12]), "its arrow 24 by 24 to click, as the sidebar's", clickable);
+  check(reaches(clickable, ARROW), "its arrow 24 by 24 to click, as the sidebar's", clickable);
   await page.mouse.move(0, 0);
   const changesShown = () => page.evaluate(() => !!document.querySelector('.side .review-bar button[aria-label="Changes shown"]'));
   const shownBefore = await changesShown();

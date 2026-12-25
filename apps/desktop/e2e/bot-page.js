@@ -238,6 +238,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       facts: [...bot.querySelectorAll(".page-title .pill")].map((p) => p.getAttribute("aria-label")),
       backs: bot.querySelectorAll(".main-header .bar-back").length,
       tabs: tabs.map((t) => t.querySelector(".label")?.textContent),
+      // Each as wide as its words and its padding (10 each end), no room after a short one (the user's call, Dec 24).
+      roomAfter: tabs.map((t) => Math.round(t.getBoundingClientRect().right - t.querySelector(".label").getBoundingClientRect().right - 10)),
       icons: tabs.map((t) => [...t.querySelectorAll("svg")].map((s) => [...s.classList].find((c) => c.startsWith("lucide-")) ?? null)),
       picked: bot.querySelector(".main-header .main-tab-item.selected .label")?.textContent ?? null,
       adds: bot.querySelectorAll(".main-header .main-tab-add").length,
@@ -247,8 +249,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     };
   });
   check(
-    same(opened, { crumb: "demo", title: "Bot: Tests", facts: [], backs: 0, tabs: ["Instructions", "Runs"], icons: [[], []], picked: "Runs", adds: 0, settings: 0, composer: 0 }),
-    "a bot clicked: its page (not its project's settings): demo › Bot: Tests, nothing at its right, no Back under it, Instructions then Runs (picked); no text box",
+    same(opened, { crumb: "demo", title: "Bot: Tests", facts: [], backs: 0, tabs: ["Instructions", "Runs", "Learnings"], roomAfter: [0, 0, 0], icons: [[], [], []], picked: "Runs", adds: 0, settings: 0, composer: 0 }),
+    "a bot clicked: its page (not its project's settings): demo › Bot: Tests, nothing at its right, no Back under it, Instructions, Runs (picked), then Learnings, none with room after its words; no text box",
     opened,
   );
   check(same(await pickedOut(), ["demo"]), "a bot's page highlights its project in the sidebar", await pickedOut());

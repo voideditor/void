@@ -821,6 +821,12 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
  * filling the tab, --text-lg on --leading-lg as a page's words are; at the tab's very bottom one line of what it is
  * (.bot-instructions-foot).
  */
+/* Learnings (BotPage), nothing in it yet: the tab's room, blank. */
+.bot-learnings {
+  flex: 1;
+  min-height: 0;
+}
+
 .bot-instructions {
   display: flex;
   flex: 1;

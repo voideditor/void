@@ -49,7 +49,7 @@ export type View =
 export const boxAt = (target: Target): View => ({ kind: "new", target });
 
 /** A bot's page's tabs: the tasks it reviewed; what it checks, as typed. */
-export type BotTab = "runs" | "instructions";
+export type BotTab = "runs" | "instructions" | "learnings";
 
 /** Each bot's page's tab as it was last on: opened again (its row on its board), it's on that one (docs/design.md, As it was left). */
 const botTabs = new Map<string, BotTab>();

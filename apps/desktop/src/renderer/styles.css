@@ -455,11 +455,11 @@ svg {
 }
 
 /*
- * A tab named as its session is: as wide as its name, between a side tab's least and most (64, 220), its name cut short past
- * that and filling it, so a short name's middle is never under the × laid over its end (panels.css .main-tab-end).
+ * A tab named as its session is: as wide as its words, at most as a side tab is (220), its name cut short past that; no room
+ * kept after a short one (the user's call, Dec 24: "why does the runs tab have room to its right? remove"): its × has a room
+ * of its own (panels.css .tab-mark), never over its words.
  */
 .main-tab-item {
-  min-width: 64px;
   max-width: 220px;
 }
 

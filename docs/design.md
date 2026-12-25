@@ -2108,8 +2108,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   chat does), else the one it reports to's (`shell.ts pageOf`). Each is named as a session is, by its chat's title, never by its place (the user's call, Dec 22: "tabs no longer get called 'Main agent' or 'Agent 1' or
   whatever, they all get the name of their session"): the first its session's title, as its row has it; a new one (+), New
   session till its first message names it, as a session's is, its first line, then the model's (its branch renamed with
-  it); each as wide as its name, at most as a side tab is (220), its name cut short past that, at least 64 (a short name's
-  middle never under the × laid over its end). In their order (where they
+  it); each as wide as its words, at most as a side tab is (220), its name cut short past that, no room kept after a short
+  one (the user's call, Dec 24: "why does the runs tab have room to its right? remove"; it was at least 64 while the × lay
+  over a tab's words). In their order (where they
   were dragged along the bar, else oldest first; one moved in from elsewhere after those there then: `Thread.tabOrder`),
   the agents that report to its own chat (`Thread.parentId`, shared/sessions.ts), wherever each works (the user's call, Dec
   22: "we are simply saying one tab reports to the other. Where they work should be completely independent and unrelated"),
@@ -2245,9 +2246,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **A bot** (`BotPage`): one of a project's review bots (its board's Bots), a page as a task's is: what its row opens,
   and a new one's once it's made (its onboarding, below), unless a session builds it; in the board's place, the sidebar as it was (its project picked
   out). Its title bar a task's (`.page-title`): its crumbs › its name, nothing at its right. Under it,
-  two tabs, no +, each as it was left, and the
+  three tabs, no +, each as it was left, and the
   page too, opened again (As it was left: the last 4 bots' kept drawn): Instructions, then Runs (the user's call, Dec 23:
-  "instructions should come before runs tab"; Dec 22's had Runs first); Runs picked as it first opens (Dec 22: "make Runs
+  "instructions should come before runs tab"; Dec 22's had Runs first), then Learnings, with nothing in it yet (the user's
+  call, Dec 24: "add a tab called Learnings dont have nyting yet in it"); Runs picked as it first opens (Dec 22: "make Runs
   appear as the first (default) tab"; after, the tab it was last on; a new one's opens on its Instructions). Instructions is what it checks, as Linear's issue page is (the user's call, Dec 19, version C of the bot page's:
   "redo the instructions page in a minimalistic descriptions and ui way"): in a column 720 wide at most in the tab's
   middle, 24 in from its sides at least, 40 under the tab bar, its name, a page's title (`--text-2xl`, 600), typed in place as Linear's

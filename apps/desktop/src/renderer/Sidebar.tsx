@@ -43,11 +43,11 @@ function syncSpinners({ target, animationName }: AnimationEvent) {
  * The projects (dragged into order), No project, the projects being made (`pending`) and the one being named (`naming`), and
  * the app's own rows; `shown`, where the page is: a board, or the project of the task it shows (its row picked out then too,
  * but while it's opened out: then the task's own row is). Each project opened out by its arrow lists its sessions
- * under it (ProjectTasks), the task shown (`current`, of the chat shown: `thread`) marked there. At its very top, by the
- * window's buttons, Back and Forward through the pages viewed (`history`).
+ * under it (ProjectTasks), the chat whose tab bar is shown (`page`, in the task shown, `current`; the chat shown, `thread`, one
+ * of its tabs) marked there. At its very top, by the window's buttons, Back and Forward through the pages viewed (`history`).
  */
-export const Sidebar = memo(function Sidebar(props: { state: AppState; history: PageHistory; projects: Project[]; shown: Scope | null; thread: ThreadInfo | null; current: string | null; pending: { key: string; name: string }[]; pendingShown: string | null; naming: boolean; actions: SidebarActions }) {
-  const { state, history, projects, shown, thread, current, pending, pendingShown, naming, actions } = props;
+export const Sidebar = memo(function Sidebar(props: { state: AppState; history: PageHistory; projects: Project[]; shown: Scope | null; thread: ThreadInfo | null; page: string | null; current: string | null; pending: { key: string; name: string }[]; pendingShown: string | null; naming: boolean; actions: SidebarActions }) {
+  const { state, history, projects, shown, thread, page, current, pending, pendingShown, naming, actions } = props;
   const opened = useOpenProjects();
   const { teammateRequests } = state;
   const newProjectMenu = useNewProjectMenu(actions.askNewProject);
@@ -93,6 +93,7 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; history: 
                       project={p}
                       here={here}
                       thread={here ? thread : null}
+                      page={here ? page : null}
                       current={here ? current : null}
                       open={opened.has(p.id)}
                       renaming={renaming === p.id}
@@ -220,15 +221,15 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; selected:
 
 /**
  * A project's row and, while it's opened out, its sessions under it. The task shown (`current`) is marked in
- * that list, the project's row then not; one not listed (archived), the project's row.
+ * that list, at the chat whose tab bar is shown (`page`), the project's row then not; one not listed (archived), the project's row.
  */
-function ProjectEntry(props: { board: AppState; project: Project; here: boolean; thread: ThreadInfo | null; current: string | null; open: boolean; renaming: boolean; setRenaming: (id: string | null) => void; actions: SidebarActions }) {
-  const { board, project, here, thread, current, open, renaming, setRenaming, actions } = props;
+function ProjectEntry(props: { board: AppState; project: Project; here: boolean; thread: ThreadInfo | null; page: string | null; current: string | null; open: boolean; renaming: boolean; setRenaming: (id: string | null) => void; actions: SidebarActions }) {
+  const { board, project, here, thread, page, current, open, renaming, setRenaming, actions } = props;
   const { rows, statuses, seen } = useSessions(board, project, thread, open);
   const listed = current !== null && rows.some((row) => row.key === current);
   return (
     <ProjectRow project={project} selected={here && !listed} renaming={renaming} setRenaming={setRenaming} open={open} onToggle={() => toggleProject(project.id)} actions={actions}>
-      {open && seen && <ProjectTasks board={seen} project={project} rows={rows} statuses={statuses} current={current} shown={thread?.id ?? null} actions={actions} />}
+      {open && seen && <ProjectTasks board={seen} project={project} rows={rows} statuses={statuses} current={current} page={page} actions={actions} />}
     </ProjectRow>
   );
 }

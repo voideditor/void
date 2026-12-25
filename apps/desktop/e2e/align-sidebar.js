@@ -280,26 +280,18 @@ function sidebarRows() {
   return {
     rows,
     head: text(document.querySelector(".sidebar-head-label")),
-    heading: heading && { row: box(heading), plus: box(plus) },
+    heading: heading && { row: box(heading), plus: box(plus), plusIcon: box(plus?.querySelector("svg")) },
     update: update && { box: box(update), svg: box(update.querySelector("svg")), row: box(updateRow), first: bottom.firstElementChild === updateRow, top },
   };
 }
 
 /**
- * A row's last button (+) as far in from the row's end as from its background's top and bottom (docs/
- * design.md, Hover buttons): its background 1 in from the row's top and bottom, the sidebar's and the board's.
+ * A row's last button's icon as far in from the row's end as the rows' icons (New's +, Settings' gear: a session's tag's
+ * room) are from their start (docs/design.md, Hover buttons; the user's call, Dec 25: "tag shuld have same amount ot its
+ * right/left that the ... has on its right/left").
  */
-function endInsets(what, row, button) {
-  const top = button.y - (row.y + 1);
-  const bottom = row.b - 1 - button.b;
-  const right = row.r - button.r;
-  return offBy(
-    [
-      [`${what}: in from the end − from the top`, right, top],
-      [`${what}: in from the end − from the bottom`, right, bottom],
-    ],
-    0.01,
-  );
+function endInsets(what, row, icon, iconIn) {
+  return offBy([[`${what}: its icon in from the end − the rows' icons from their start`, row.r - icon.r, iconIn]], 0.01);
 }
 
 /**
@@ -371,6 +363,8 @@ function kanbanRows() {
       icons: heading.querySelectorAll(":scope > .state-icon").length,
       label: words(heading.querySelector(":scope > .label")),
       count: words(heading.querySelector(":scope > .kanban-count")),
+      // Its + (Bots', Sessions'), beside it in its group.
+      plus: box(heading.closest(".kanban-group")?.querySelector(":scope > .heading-add svg")),
     };
   });
   return { rows, headings };
@@ -558,14 +552,16 @@ function checkSidebar(theme, { rows, head, heading, update }) {
     ]),
   );
   check(pixels.length === 0, at("the rows' icons and buttons are on whole pixels"), pixels);
+  const iconRow = rows.find((r) => r.icon);
+  const iconIn = iconRow ? iconRow.icon.x - iconRow.row.x : null;
   const ends = [
-    ...rows.flatMap((r) => r.buttons.slice(-1).flatMap((b) => endInsets(`${named(r)} ${b.label}`, r.row, b.box))),
-    ...(heading ? endInsets("Projects' +", heading.row, heading.plus) : ["no Projects heading"]),
+    ...rows.flatMap((r) => r.buttons.slice(-1).flatMap((b) => endInsets(`${named(r)} ${b.label}`, r.row, b.svg, iconIn))),
+    ...(heading ? endInsets("Projects' +", heading.row, heading.plusIcon, iconIn) : ["no Projects heading"]),
   ];
   check(
-    rows.some((r) => r.buttons.length > 0) && ends.length === 0,
-    at("the + on each project and on Projects is as far in from its end as from its background's top and bottom"),
-    ends,
+    iconIn !== null && rows.some((r) => r.buttons.length > 0) && ends.length === 0,
+    at("the + on each project and on Projects: its icon as far in from its end as the rows' icons from their start"),
+    { iconIn, ends },
   );
   // Columns: New's and Settings' names at one edge, their icons' middles at another; the projects' names (no letter
   // before them) where their Projects heading's words start.
@@ -631,12 +627,13 @@ function checkKanban(theme, { rows, headings }) {
     counts.map((r) => [r.name, r.label.box.r, r.lines.x, r.lines.r, r.ghost, r.history, r.title.r]),
   );
   check(
-    // Its status after its time, at its right end, 12 in from it (the user's call, Dec 23).
+    // Its status after its time, at its right end (the user's call, Dec 23), as far in from it as its tag (its first column) is
+    // from its start, so its ⋯ is too (Dec 25: "tag shuld have same amount ot its right/left that the ... has").
     rows.every((r) => [r.history, r.creator, r.timeCell].every((cell, i) => cell?.w === 24 && cell.x === r.history.x + 32 * i)
-      && r.state?.w === 14 && Math.abs(r.state.x - (r.timeCell.r + 8)) < 0.01 && Math.abs(r.row.r - r.state.r - 12) < 0.01
+      && r.state?.w === 14 && Math.abs(r.state.x - (r.timeCell.r + 8)) < 0.01 && Math.abs(r.row.r - r.state.r - (r.columns[0] - r.row.x)) < 0.01
       && (!r.prs || r.prs.cx === r.history.cx) && (!r.person || r.person.cx === r.creator.cx)),
-    at("history, who and time columns are centered 32px apart with empty columns reserved; the status 8 past the time, 12 from the row's end"),
-    rows.map((r) => [r.name, r.history.cx, r.creator.cx, r.timeCell.cx, r.state?.x, r.state?.r, r.row.r]),
+    at("history, who and time columns are centered 32px apart with empty columns reserved; the status 8 past the time, as far in from the row's end as its tag from its start"),
+    rows.map((r) => [r.name, r.history.cx, r.creator.cx, r.timeCell.cx, r.state?.x, r.state?.r, r.row.r, r.columns[0] - r.row.x]),
   );
   const centered = offCenter(
     rows.flatMap((r) => [
@@ -701,20 +698,22 @@ function checkKanban(theme, { rows, headings }) {
           [`${h.group}'s height off ${named(r)}'s`, h.edges.h, r.row.h],
         ]),
       ),
-      // Its rows not a level in (the user's call, Dec 23: "do not tab it out in the projectboard ; text should naturally align
-      // from dropdown container to subitems"; a level in from Dec 17): their titles where its name starts, their group's tag
+      // Its rows not a level in (the user's call, Dec 23: "do not tab it out in the projectboard"; a level in from Dec 17), nor
+      // its name (Dec 24: "drop down text isn't supposed to be tabbed out tho"): its name where their group's tags are, the tag
       // the usual 8 before their titles (the user's call, Dec 22: "too much space between leftmost icon and name of session can
       // u reduce?"); their status at their right end, a Repeats icon filling its 14, a dot (8 across) by its middle 7 in. Its
       // arrow 4 after its count (the user's call, Dec 24: "for sessions/bots it right arrow should go on right not left").
       ...(h.count ? offBy([[`${h.group}'s arrow off 4 after its count`, h.caret.x - h.count.box.r, 4]]) : []),
       ...offBy(under.filter((r) => r.icon).map((r) => [`${named(r)}'s icon in its status's place`, r.state.x, r.icon.x])),
       ...offBy(under.filter((r) => r.dot).map((r) => [`${named(r)}'s dot in its status's middle`, r.state.cx, r.dot.cx])),
-      ...offBy(under.map((r) => [`${named(r)}'s title under ${h.group}'s name`, h.label.left, r.label?.left ?? 0])),
+      ...(under.some((r) => r.lead) ? offBy(under.filter((r) => r.lead).map((r) => [`${h.group}'s name off ${named(r)}'s tag`, h.label.left, r.lead.x])) : [`${h.group}'s rows have no tag`]),
       ...offPixels([[`${h.group}'s caret`, h.caret]]),
+      // Its +, over its rows' ⋯.
+      ...(h.plus ? offBy(under.filter((r) => r.buttons.length).map((r) => [`${h.group}'s + off ${named(r)}'s ⋯`, h.plus.cx, r.buttons.at(-1).svg.cx])) : []),
       ...(h.count ? offBy([[`${h.group}'s count off its name's baseline`, h.count.baseline, h.label.baseline]]) : [`${h.group}'s count missing`]),
     ];
   });
-  check(shown.length > 0 && heads.length === 0, at("each group's heading: no icon, its name, its count on its name's baseline, then its caret 4 after it on its name's capitals' middle, in its middle; as tall and wide as its rows; their titles under its name, their icons and dots at their end"), heads);
+  check(shown.length > 0 && heads.length === 0, at("each group's heading: no icon, its name, its count on its name's baseline, then its caret 4 after it on its name's capitals' middle, in its middle; as tall and wide as its rows; its name over their tags, their icons and dots at their end"), heads);
 }
 
 /**

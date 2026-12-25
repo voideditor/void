@@ -4,7 +4,7 @@ import { ChevronRight, GitBranch, LoaderCircle } from "lucide-react";
 import { useContext, type MouseEvent, type ReactNode } from "react";
 import type { BoardGroup, TaskStatus } from "../shared/kanban";
 import type { Label } from "../shared/labels";
-import type { AppState, Project, PullRequestSummary, RemoteTask, ThreadInfo } from "../shared/types";
+import type { AppState, Project, PullRequestSummary, RemoteTask, ThreadInfo, WorktreeStatus } from "../shared/types";
 import { readAhead } from "./chatMessages";
 import { toggleSession } from "./foldedSessions";
 import type { Statuses } from "./Kanban";
@@ -22,7 +22,7 @@ import { IconIn, markOf, type Activity } from "./stateIcons";
 import { useNow } from "./clock";
 import { NameIn } from "./ui/NameIn";
 
-/** A pull request a task made (its branch's, its earlier branches', its agents'), as its row lists it. */
+/** A pull request a task made (its branch's, its earlier branches'), as its row lists it. */
 export type RowPr = Pick<PullRequestSummary, "number" | "title" | "url" | "state" | "isDraft">;
 
 /** What was done with a task's work, as its row's history lists it: a push, or a pull request (opened, or merged or closed since). */
@@ -79,13 +79,13 @@ export function RowFold({ row, open }: Pick<Nested, "row"> & { open: boolean }) 
 }
 
 /**
- * A session's pushes and pull requests, over the folders its chats work in (`folders`: its tabs' branches' too, and their
- * earlier branches), newest first. Each pull request appears once, when it was merged or closed, otherwise when it was opened.
+ * A chat's pushes and pull requests, its own worktree's (`status`: its branch's, and its earlier branches'), newest first: never
+ * its agents', whose rows have theirs (the user's call, Dec 25: "yes per session"). A pull request's at when it was merged or
+ * closed, otherwise when it was opened.
  */
-export function historyOf(statuses: Statuses, paths: readonly string[]): RowEvent[] {
-  const pushes = paths.flatMap((path) => (statuses[path]?.pushes ?? []).map((at): RowEvent => ({ kind: "push", at })));
-  const all = paths.flatMap((path) => statuses[path]?.prs ?? []);
-  const prs = all.filter((pr, i) => all.findIndex((other) => other.url === pr.url) === i).map((pr): RowEvent => ({ kind: "pr", at: prAt(pr), pr }));
+export function historyOf(status: WorktreeStatus | undefined): RowEvent[] {
+  const pushes = (status?.pushes ?? []).map((at): RowEvent => ({ kind: "push", at }));
+  const prs = (status?.prs ?? []).map((pr): RowEvent => ({ kind: "pr", at: prAt(pr), pr }));
   // Pushes have second precision. Prefer the PR when both timestamps are identical.
   return [...prs, ...pushes].sort((a, b) => b.at - a.at);
 }

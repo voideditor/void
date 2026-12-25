@@ -1,7 +1,8 @@
 // Where a task's work starts (main/status.ts startOf; docs/design.md, Line counts): where it was made, or where its branch
 // left main, here or on GitHub (origin), whichever's newer. Here origin's main is two commits ahead of the main here (not
 // pulled), and the task's branch was made off origin's: its work (its lines on its tab, its row and its Changes, and its
-// commits) is its own commit and what it hasn't committed, never origin's two. And a task made here off another branch: its
+// commits) is its own commit and what it hasn't committed, never origin's two. An agent's that takes main in before its task
+// does, merged in or moved onto it: its own too, never main's nor its task's. And a task made here off another branch: its
 // work starts where it was made (kept), not that branch's commit. Origin's main is a ref made here: no network. Driven
 // through the built app, hidden, with --mock-ai.
 // Usage: node e2e/base.js
@@ -20,6 +21,8 @@ const HOME = path.join(WORK, "home");
 const REPO = path.join(WORK, "demo");
 const TASK = path.join(WORK, "task");
 const PEER = path.join(WORK, "peer");
+const LEAD = path.join(WORK, "lead");
+const HELPER = path.join(WORK, "helper");
 
 let failures = 0;
 function check(ok, what, got) {
@@ -75,7 +78,13 @@ fs.writeFileSync(path.join(PEER, "scratch.md"), "loose\n");
 git(REPO, "checkout", "-qb", "side");
 commit(REPO, "side.md", lines(4, "side"), "Side");
 git(REPO, "checkout", "-q", "main");
+// A third task, a commit (3 lines) ahead of main, and an agent's branch off it (the layout says so), one of its own (2 lines) on it.
+git(REPO, "worktree", "add", "-q", "-b", "lead", LEAD, "main");
+commit(LEAD, "lead.md", lines(3, "lead"), "Lead");
+git(REPO, "worktree", "add", "-q", "-b", "helper", HELPER, "lead");
+commit(HELPER, "help.md", lines(2, "help"), "Helped");
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
+fs.writeFileSync(path.join(DATA, "sidebar.json"), JSON.stringify({ projects: ["p-demo"], worktrees: {}, agentTabs: {}, archivedWorktrees: [], branches: { [fs.realpathSync(HELPER)]: fs.realpathSync(LEAD) }, pastBranches: {} }));
 
 (async () => {
   const app = await electron.launch({
@@ -104,6 +113,28 @@ fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo
   check(!!status && status.added === 1 && status.removed === 0, "what it hasn't committed, apart (Uncommitted's): +1", status && { added: status.added, removed: status.removed });
   const commits = await page.evaluate((path) => window.api.branchCommits(path), task);
   check(same(commits.map((c) => c.subject), ["Mine"]), "its commits: its own alone (Mine), not origin's", commits.map((c) => c.subject));
+
+  // ---- the agent takes in origin's main (9 lines) before its task has it: merged in, then moved onto it, as for a pull request
+  // of its own (Dec 25: a fix of 24 lines said +2k −1.9k, main's). Its lines, its Changes and its commits stay its own.
+  const helper = fs.realpathSync(HELPER);
+  const helped = async () => {
+    const [total, own, diff] = await page.evaluate(async (dir) => [(await window.api.getStatus("p-demo"))[dir]?.total, await window.api.branchCommits(dir), await window.api.getDiff(dir, "all")], helper);
+    return { total, commits: own.map((c) => c.subject), files: [...diff.matchAll(/^\+\+\+ b\/(.*)$/gm)].map((m) => m[1]) };
+  };
+  const itsOwn = { total: { added: 2, removed: 0 }, commits: ["Helped"], files: ["help.md"] };
+  const alone = await helped();
+  const its = git(HELPER, "rev-parse", "HEAD");
+  git(HELPER, "merge", "-q", "-m", "Take in main", "origin/main");
+  const taken = await helped();
+  git(HELPER, "reset", "-q", "--hard", "origin/main");
+  git(HELPER, "cherry-pick", its);
+  const moved = await helped();
+  check(
+    same(alone, itsOwn) && same(taken, { ...itsOwn, commits: ["Take in main", "Helped"] }) && same(moved, itsOwn),
+    "an agent that takes in main before its task does, merged in or moved onto it: still its own lines (+2), files and commits, none of main's (+9) or its task's (+3)",
+    { alone, taken, moved },
+  );
+
   git(REPO, "update-ref", "refs/remotes/origin/main", "feature");
   const integrated = await page.evaluate(async (dir) => (await window.api.getStatus("p-demo"))[dir], task);
   const diff = await page.evaluate((dir) => window.api.getDiff(dir, "all"), task);

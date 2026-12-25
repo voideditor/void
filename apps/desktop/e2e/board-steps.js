@@ -77,6 +77,8 @@ fs.writeFileSync(
     { number: 7, title: "In a PR", url: "https://github.com/acme/demo/pull/7", state: "OPEN", isDraft: false, author: { login: "octo" }, headRefName: "in-pr", createdAt: later, isCrossRepository: false },
     // Fix the totals' first go, from the branch it was on before (its layout's pastBranches): closed, after #7 was opened.
     { number: 5, title: "Totals, first go", url: "https://github.com/acme/demo/pull/5", state: "CLOSED", isDraft: false, author: { login: "octo" }, headRefName: "in-pr-first", createdAt: new Date(Date.now() + 900_000).toISOString(), closedAt: new Date(Date.now() + 1050_000).toISOString(), isCrossRepository: false },
+    // Its agent's, off the agent's own branch, the last of them opened: the agent's row's alone.
+    { number: 8, title: "Agent's part", url: "https://github.com/acme/demo/pull/8", state: "OPEN", isDraft: false, author: { login: "octo" }, headRefName: "in-pr-agent", createdAt: new Date(Date.now() + 1200_000).toISOString(), isCrossRepository: false },
     { number: 3, title: "Ship the login", url: "https://github.com/acme/demo/pull/3", state: "MERGED", isDraft: false, author: { login: "octo" }, headRefName: "merged", createdAt: later, mergedAt: new Date((pushedAt + 60) * 1000).toISOString(), isCrossRepository: false },
   ]),
 );
@@ -322,6 +324,18 @@ const reviewers = () => {
   await page.keyboard.press("Escape");
   await page.locator(".menu").waitFor({ state: "detached" });
   check(same(sideHistory, listed) && await row("Fix the totals").isVisible(), "sidebar history lists the same pushes and pull requests without navigating away from the board", sideHistory);
+
+  // Its agent's pull request (#8) is in the agent's own history alone, on the board and in the sidebar, never in its session's
+  // above, though it's the newest (the user's call, Dec 25: "yes per session").
+  const agentHistory = [];
+  for (const agentRow of [row("Agent 1"), page.locator('.project-tasks .row.sub[data-title="Agent 1"]')]) {
+    await agentRow.locator(".row-pr").click();
+    await page.locator(".menu .menu-item").first().waitFor();
+    agentHistory.push(await page.locator(".menu .menu-item .label").allInnerTexts());
+    await page.keyboard.press("Escape");
+    await page.locator(".menu").waitFor({ state: "detached" });
+  }
+  check(same(agentHistory, [["#8 Agent's part"], ["#8 Agent's part"]]), "an agent's pull request is in its own row's history, on the board and in the sidebar, not its session's", agentHistory);
 
   // ---- nested on the board as in the sidebar (the user's call, Dec 25: "in the board, nested sessions should appear basically
   // exactly the way they do in the sidebar"): the agent's row right under its session's, as far in, its arrow as far from its

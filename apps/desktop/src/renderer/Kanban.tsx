@@ -51,10 +51,8 @@ function tasksOf(state: AppState, project: Project, statuses: Statuses, going: G
     return {
       chat,
       worktreePath,
-      // Where the chat over it works (an agent's): working there too, its lines are that one's (taskTabs.ts linesOf).
+      // Where the chat over it works (an agent's): working there too, its lines are that one's (taskTabs.ts linesOf), and its history.
       overPath: byId(chat.parentId ?? "")?.worktreePath ?? null,
-      // Where its chats work, its own chat's first, each once: its history goes over them.
-      folders: [...new Set(chats.flatMap((t) => (t.worktreePath === null ? [] : [t.worktreePath])))],
       status: request ? "needs_you" as const : taskStatus(chats, activity),
       // Its dot: its own chat's state alone (sessionState.ts), as each of its tabs has its own, on its tab and on its row
       // under this one (the user's call, Dec 22: "just give each one its own state").
@@ -77,11 +75,12 @@ export function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[
   const tasks = projects.flatMap((p) => tasksOf(state, p, statuses, going));
   // Every chat's row, its agents' rows under it, then the sessions' own.
   const rows = new Map<string, LocalRow>();
-  for (const { chat, folders, status, agents: _, ...task } of tasks) {
+  for (const { chat, status, agents: _, ...task } of tasks) {
+    const { worktreePath, overPath } = task;
     // Only a project on GitHub has its tasks sent to its team (cloud.ts); any other's, just its maker's. A bot's session never
     // is yet, so none says so.
     const shared = !isBots(state.bots, chat) && projects.some((p) => p.id === chat.projectId && p.repo !== null) ? chat.visibility === "shared" : null;
-    const history = task.worktreePath ? historyOf(statuses, folders) : [];
+    const history = worktreePath && worktreePath !== overPath ? historyOf(statuses[worktreePath]) : [];
     rows.set(chat.id, { kind: "local", ...task, chat, agents: [], status, group: boardGroupOf(status, chat), key: chat.id, title: chat.title, shared, label: labelOf(state, chat), place: placeOf(chat.projectId), history });
   }
   for (const { chat, agents } of tasks) {

@@ -495,7 +495,7 @@ const server = http.createServer((req, res) => {
     steps,
   );
   const pending = await currentPlan.locator(".todo-step.pending").evaluate((el) => ({ dashed: !!el.querySelector(":scope > svg.lucide-circle-dashed"), select: getComputedStyle(el).userSelect, cursor: getComputedStyle(el).cursor }));
-  check(pending.dashed && pending.select === "none" && pending.cursor === "default", "a step not started is a dashed circle; steps are the app's, not text to select", pending);
+  check(pending.dashed && pending.select === "text" && pending.cursor === "auto", "a step not started is a dashed circle; steps are text to select", pending);
   const position = () => currentPlan.evaluate((plan) => {
     const scroll = plan.closest(".messages");
     const box = scroll.closest(".thread").querySelector(".thread-composer");
@@ -521,6 +521,24 @@ const server = http.createServer((req, res) => {
     scroll.scrollTop = scroll.scrollHeight;
   });
   await shot("todo");
+  // A drag across its steps picks out their words, a line each, none of Plan's (the user's call, Dec 25: "make it so things in
+  // the plan checklist thing are hilightable"): from the first's first letter to the last's last, once the chat's still.
+  const across = await steady(() => currentPlan.locator(".todo-step > span").evaluateAll((words) => {
+    const box = (el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getBoundingClientRect();
+    };
+    const [first, last] = [box(words[0]), box(words.at(-1))];
+    return { from: [first.left + 1, first.top + first.height / 2], to: [last.right - 1, last.top + last.height / 2] };
+  }));
+  await page.mouse.move(...across.from);
+  await page.mouse.down();
+  await page.mouse.move(...across.to, { steps: 8 });
+  await page.mouse.up();
+  const picked = await page.evaluate(() => getSelection().toString().split("\n").map((line) => line.trim()).filter(Boolean));
+  await page.evaluate(() => getSelection().removeAllRanges());
+  check(JSON.stringify(picked) === JSON.stringify(["Read the docs", "Add the widget", "Run the tests"]), "a drag across the plan's steps selects their words", picked);
   await ask(A, "How is the widget coming along?");
   // The plan's the turn's (the user's call, Dec 23): a turn that doesn't touch it shows none at the chat's end, the earlier one
   // left behind, folded into the reply that wrote it.

@@ -28,7 +28,8 @@ button:is(.tool-call-head, .tool-group-head),
 /*
  * A tool's line is the app's, not text (the user's call, Dec 22: "dont want the normal plain toolcalls to appear as
  * selectable text ... cursor default"): the arrow over it, never the hand nor the text cursor, and a drag picks out none of
- * its words. Its right-click menu copies its input and output. What it opens to (a command's output, a report) is text.
+ * its words. Its right-click menu copies its input and output. What it opens to (a command's output, a report, a plan's
+ * steps) is text.
  */
 .tool-call-head,
 .tool-group-head {
@@ -60,8 +61,14 @@ button:is(.tool-call-head, .tool-group-head),
   margin-block: -1.5px 1.5px;
 }
 
+/*
+ * Text to drag across and copy: a call's result, its error, and a plan's steps, the current plan's and an earlier one's (the
+ * user's call, Dec 25: "make it so things in the plan checklist thing are hilightable"; the app's, not text, Dec 22 till
+ * then). A drag can start anywhere in a plan's box, an icon too; only words are picked out.
+ */
 .tool-call-body,
-.tool-call-error {
+.tool-call-error,
+.todo-list {
   cursor: auto;
   user-select: text;
 }

@@ -3,6 +3,7 @@ import { AppWindow } from "lucide-react";
 import { api } from "./api";
 import { isHeld } from "./chatMessages";
 import { Tip } from "./Tip";
+import { CrumbSeparator } from "./ui/CrumbSeparator";
 import { EmptyState } from "./ui/EmptyState";
 import { showError } from "./ui/ErrorPopups";
 
@@ -16,7 +17,8 @@ export const useLinkedPreviews = (chat: string | null) =>
 
 /**
  * What an empty browser tab (`tab`) has in its middle (docs/design.md, A preview): the previews the chat it's beside links,
- * as a new tab has its choices, one picked opening in this tab; with none, that it's empty.
+ * as a new tab has its choices, one picked opening in this tab; with none, that it's empty. One another chat made is that
+ * chat's name › its own, as its link says it.
  */
 export function LinkedPreviews({ tab, chat }: { tab: string; chat: string | null }) {
   const data = useLinkedPreviews(chat);
@@ -26,11 +28,16 @@ export function LinkedPreviews({ tab, chat }: { tab: string; chat: string | null
     <div className="side-new">
       <div className="side-new-group linked-previews" role="group" aria-label="Previews">
         {data.map(({ id, title, by }) => (
-          <Tip key={id} label={title} cut>
+          <Tip key={id} label={by === undefined ? title : <><bdi>{by}</bdi><CrumbSeparator /><bdi>{title}</bdi></>} cut>
             <button type="button" className="list-item large" onClick={() => open(id)}>
               <AppWindow size={16} />
+              {by !== undefined && (
+                <>
+                  <span className="label preview-by">{by}</span>
+                  <CrumbSeparator />
+                </>
+              )}
               <span className="label">{title}</span>
-              {by !== undefined && <span className="list-detail">{by}</span>}
             </button>
           </Tip>
         ))}

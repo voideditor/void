@@ -526,13 +526,10 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   const viaBack = await boardShown("All projects");
   await openTask("Plan the work");
   // ⌘W's command, as its shortcut sends it (the main process takes the keys before the page; a check's keys don't reach it):
-  // its tab's ×, asking first (Escape: nothing closed, still on the task).
+  // with no other tabs, its project's own board, nothing asked.
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.send("app:command", "close-tab", false)));
-  const viaClose = (await page.locator(".alert-title").textContent({ timeout: 5000 }).catch(() => null)) === "Archive “Plan the work”?";
-  await page.keyboard.press("Escape");
-  await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
-  const stayed = (await page.locator(".page-title .bar-title").textContent().catch(() => null)) === "Plan the work";
-  await page.locator(".page-title .crumb", { hasText: "All projects" }).click();
+  const viaClose = (await boardShown("demo")) && (await page.locator(".alert").count()) === 0;
+  await page.locator(".sidebar-head-label").click();
   await boardShown("All projects");
   await openTask("Plan the work");
   await page.locator(".thread-composer [role=textbox]").press("Meta+ArrowLeft");
@@ -547,9 +544,9 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.keyboard.press("Meta+ArrowLeft");
   const viaProjectBack = await boardShown("demo");
   check(
-    noForward && JSON.stringify(allCrumbs) === JSON.stringify(["All projects", "demo"]) && !!viaBack && viaClose && stayed && !!viaKeys && !!viaName && JSON.stringify(projectCrumbs) === JSON.stringify(["demo"]) && !!viaProjectBack,
-    "All projects and ⌘← return to All projects, ⌘W asks to close the tab, and the project name opens its own board. Opened from that board, only the project name appears",
-    { noForward, allCrumbs, viaBack, viaClose, stayed, viaKeys, viaName, projectCrumbs, viaProjectBack },
+    noForward && JSON.stringify(allCrumbs) === JSON.stringify(["All projects", "demo"]) && !!viaBack && viaClose && !!viaKeys && !!viaName && JSON.stringify(projectCrumbs) === JSON.stringify(["demo"]) && !!viaProjectBack,
+    "All projects and ⌘← return to All projects, ⌘W and the project name open its own board. Opened from that board, only the project name appears",
+    { noForward, allCrumbs, viaBack, viaClose, viaKeys, viaName, projectCrumbs, viaProjectBack },
   );
 
   // ---- a task's agents: + makes a branch of its own, its tab shown; × deletes it, asking first

@@ -621,7 +621,9 @@ async function exercise(cloud) {
     await viewer.keyboard.press("Escape");
     await viewer.mouse.move(0, 0);
     await capture(viewer, title === "Review receipts" ? "folder-disconnected" : "folder-empty");
-    await row(viewer, "Demo").click();
+    // ⌘W, as its shortcut sends it: none of its tabs is ours to close, so its project's board.
+    await apps.get(sender).evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", "close-tab", false));
+    await viewer.locator(".kanban .board-title", { hasText: "Demo" }).waitFor();
   }
   await checkRemoteMenus(viewer);
   const box = viewer.locator(".remote-task .thread-composer [role=textbox]:visible");

@@ -666,7 +666,7 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
         messages.scrollHeight - messages.clientHeight - messages.scrollTop <= 1
       );
     };
-    // Notes two, a chat of its own in a project without a folder: its crumb, its project's Kanban (⌘W is its tab's ×, asking first).
+    // Notes two, a chat of its own in a project without a folder: its crumb, its project's Kanban (⌘W's too).
     const byKey = [];
     for (let i = 0; i < 3; i++) {
       await show(notesTwo);

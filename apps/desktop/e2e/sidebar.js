@@ -913,23 +913,18 @@ const savedThreads = () => savedChats(DATA);
   await renameInput.press("Enter");
   await outline.waitFor();
 
-  // ---- ⌘W on a chat's page is its tab's ×: it asks first, closing nothing till that's answered (Escape: nothing closed); Back to
-  // its Kanban; a chat closed (through the app's API) is in its place's history (its project's, here, with no folder); choosing
-  // it there brings it back
+  // ---- ⌘W on a session with no other tabs goes to its project's Kanban, nothing asked or closed; a chat closed (through the
+  // app's API) is in its place's history (its project's, here, with no folder); choosing it there brings it back
   await openTask("Outline a talk", "notes");
   await shortcut("W", "meta");
-  const closeAsked = await page.locator(".alert-title").textContent({ timeout: 5000 }).catch(() => null);
-  await page.keyboard.press("Escape");
-  await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
-  await page.locator(".page-title .crumb").last().click();
   const wentBack = await page
     .waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "notes", null, { timeout: 5000 })
     .then(() => true, () => false);
   await page.waitForTimeout(300);
   check(
-    closeAsked === "Archive “Outline a talk”?" && wentBack && JSON.parse(fs.readFileSync(threadFile("Outline a talk"), "utf8")).archivedAt === undefined && (await kanbanTasks()).includes("Outline a talk"),
-    "⌘W on a chat's page is its tab's ×: it asks first; let be, nothing's closed: Back, its row's still there",
-    { closeAsked, wentBack, tasks: await kanbanTasks() },
+    wentBack && (await page.locator(".alert").count()) === 0 && JSON.parse(fs.readFileSync(threadFile("Outline a talk"), "utf8")).archivedAt === undefined && (await kanbanTasks()).includes("Outline a talk"),
+    "⌘W on a session with no other tabs goes to its project's Kanban, nothing asked or closed: its row's still there",
+    { wentBack, tasks: await kanbanTasks() },
   );
   await shortcut("W", "meta");
   await page.waitForTimeout(300);

@@ -705,8 +705,7 @@ tool and shows its input.
 
 A task on its project's board, as Linear has one and Claude's list: a row 36 tall at least (`--text-md`), as wide as its
 group's heading, every row's columns the same, 8 apart, each cell in its own column on the one line. First its group's tag or
-status symbol (Group tag, below), where its heading's arrow is, then its title, where its heading's name starts (its rows not a
-level in); at its right end, 12
+status symbol (Group tag, below), where its heading's name starts (its rows not a level in), then its title; at its right end, 12
 in from it, its dot (the user's call, Dec 23: the tag "on the left of its title", the
 dot "at the row's rightmost side"), only while there's something
 to see (`ActivityDot`, `--dot`, 8 across, Claude's): its agents at work, a calm gray (`--running`), breathing from full to
@@ -1533,12 +1532,12 @@ styles"): all its kinds together, none special (the user's call, Dec 20: "i dont
 time: Running (what still goes: background agents and
 commands, and reviews, newest first), then Past (what's ended, the latest to end first), each a group (`.kanban-group`),
 there with none in it too, each row's kind's icon saying what it is; its heading a row
-(`.kanban-heading`, 36 tall, all of it the button: its Caret, its name, how many (`.kanban-count`, `--faint`, no bubble), no
-icon ("just dropdown"); pointed at, `--hover` behind it), clicked, it folds or opens, none in it too (nothing shows either
+(`.kanban-heading`, 36 tall, all of it the button: its name at its left, 8 in, how many (`.kanban-count`, `--faint`, no
+bubble), then its Caret, as a board's heading has them, no icon ("just dropdown"); pointed at, `--hover` behind it), clicked, it folds or opens, none in it too (nothing shows either
 way: "even if its 0 items ... let u click/hover it"). Running starts open and Past starts folded, its count still
 visible. Keep each as it was left across pages, tabs and tasks (As it was left). Following a link from a bot's
-transcript opens the group containing that review so the row is visible. Over its groups, 8 over the first, its left where their carets
-are: its filter by type (`.segmented`, `.running-filter`; the user's call, Dec 20: "add a filter on the top to filter by
+transcript opens the group containing that review so the row is visible. Over its groups, 8 over the first, its left where their names
+start: its filter by type (`.segmented`, `.running-filter`; the user's call, Dec 20: "add a filter on the top to filter by
 type"): icons alone, each named by its tooltip (the user's call, Dec 20: "the filter should just be icons"): All (the tab's
 `Layers`), Background agents (`Sparkles`, as their rows), Commands (`SquareTerminal`), Bots (a bot's robot), All at first; one picked, both groups and their counts show that type
 alone, kept as it was left as its folds are. A bot's robot only ever by a bot's name or its review ("user should easily be able
@@ -1550,8 +1549,8 @@ Under each, its rows (`.running-row`), as a board's are: 36 tall, touching, no o
 short with an ellipsis, its commit and when kept in line with the rows' under it (the user's call, Dec 19: "overflow issues
 if bot title too long? check on this"), `--hover` behind one pointed at (its
 ::before, 1 in), `--selected` behind the one picked, the arrow over it and the hand over its Stop; each a level in
-from its heading, as a board's rows are (the user's call, Dec 17: "these runs should be tabbed out"). Its kind's icon
-starts under the heading's name; its state icon is at its right end, after its time and Stop (State icon: every status
+from its heading (the user's call, Dec 17: "these runs should be tabbed out"). Its kind's icon starts 22 past the
+heading's name (an icon's room, 14, and 8); its state icon is at its right end, after its time and Stop (State icon: every status
 rightmost, the user's call, Dec 24). Anything at work, an agent, a command or a review, shows the at-work dot a session's
 row has (`ActivityDot`, Task row: flowing and breathing in step with every other), in an icon's room (the user's call,
 Dec 22: "can we use the same pulsing loader for in-progress items that we use in the left sidebar"). Then an agent's or
@@ -1728,7 +1727,7 @@ Nothing to show in a pane: `<EmptyState>` (`ui/EmptyState.tsx`): one line in `--
 it, 12 down, the one button that would fill it, if there is one. An empty browser tab offers the previews its chat linked
 instead, if there are any (A preview). Nothing in a list inside a page (Settings' archived sidebar items,
 the board's tasks, plugins found): `.empty`, the line alone in its first row's place, as that row is: one of the list's own
-rows (its class, so as tall and as far in), its words where that row's words are (past a heading's caret and icon, a
+rows (its class, so as tall and as far in), its words where that row's words are (a heading's at its left, 8 in; past a
 plugin's logo, a pull request's icon), in `--muted`, nothing about it pointed at, and nothing of the row's look (a card's
 outline, a background, a disabled entry's fading): it's never drawn as one of what it says there's none of; what's over
 the list (its header, its filters) stays. A menu's group with nothing in it (Changes' No pull requests, No changed files)
@@ -1865,7 +1864,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   rest. On hover, it shows `--hover` inset 1px from the top and bottom. No room between sections, nor between a heading
   and its rows: headings and rows all 36 tall, touching, every line as far from the next (the user's call, Dec 17). The
   rows touch. Each heading is a button that folds or opens its section, nothing of it out in the
-  column's margin: its name (500) where its rows' titles start (past an icon's room, 14, and 8), and its count (`--faint`),
+  column's margin: its name (500) at its left, 8 in, where its rows' icons are (the user's call, Dec 24: "drop down text
+  isn't supposed to be tabbed out tho"; till then where its rows' titles start), and its count (`--faint`),
   then its caret 4 after it (Caret: right while it's folded, down while open), no icon (the user's calls, Dec 17; the caret
   after its count from Dec 24, "for sessions/bots it right arrow should go on right not left", as a project's is after its
   name in the sidebar; till then in the icon's room, a Running list's part's too); its rows not a level in (the
@@ -1874,7 +1874,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   user's call, Dec 22: "too much space between leftmost icon and name of session can u reduce?"; from Dec 19, 13): a
   session's group's tag or status symbol (Group tag); a bot, its robot. At a row's right end, a session shows its dot (what
   its agents are doing: at work, asking you, done since you last looked; seen, nothing, its place blank: the user's call, Dec
-  17, after a day with a faint dot there); one in Repeats, its icon. Their titles where its name starts. First its Bots, then Repeats, then Sessions (the user's call, Dec 19:
+  17, after a day with a faint dot there); one in Repeats, its icon. Their icons where its name starts, their titles past them. First its Bots, then Repeats, then Sessions (the user's call, Dec 19:
   "bots and repeats should appear above all the session dropdowns"), what says there are no sessions under those.
   Sessions has every session not in Repeats, whatever it's doing (the user's call, Dec 21: "All sessions should just go in
   'Sessions', not in in progress | backlog | etc"), newest written to first (Task row), none dragged: no statuses to move
@@ -2352,11 +2352,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   and opens its session; a bot to start from makes one of its name and words, and Write my own a New bot with none, each opening
   its page on its Instructions, typed in at their end ("which links them to the instructions page ... if they do manual").
   Runs is the sessions it
-  reviewed, each a group under its name, "Session: " before it (as the Background tab's groups are: Caret, name, count; open at first), the one
+  reviewed, each a group under its name, "Session: " before it (as the Background tab's groups are: name, count, Caret; open at first), the one
   with the latest run first, and under each a row a review of its commits, newest first, a level in from its heading: the
-  very row that review has in its session's Background tab (Running), its verdict's icon where its heading's name starts, in
-  its color, the bot's robot, then its words, each 8 apart (the user's call, Dec 22: "[check | fail looking glass] [bot
-  icon] [thing] exactly as it appears in the other place. make sure those two places are synced"; no robot here till then).
+  very row that review has in its session's Background tab (Running), the bot's robot 22 past its heading's name, then its
+  words, 8 apart, its verdict's icon, in its color, at its right end (the user's call, Dec 22: "[check | fail looking glass]
+  [bot icon] [thing] exactly as it appears in the other place. make sure those two places are synced"; no robot here till
+  then; every status rightmost from Dec 24).
   Only its words are this page's own, the bot's name being the page's: how it came out, in the text's own color, always
   whole (Passed, Failed, Reviewing, Canceled, No verdict: the label; each row "says
   Passed or Failed", the user's call, Dec 18), then what it found, where it gave one (a pass's nothing: "just say Passed"),

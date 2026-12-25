@@ -1061,8 +1061,8 @@ svg {
 }
 
 /* Its rows not a level in from their headings (the user's call, Dec 23: "besides the natural left tabbing from the icon, do not
-   tab it out in the projectboard ; text should naturally align from dropdown container to subitems"; a level in from Dec 17):
-   their icons where their headings' arrows are (8 in, an icon's room, 14), their titles where their headings' names start. */
+   tab it out in the projectboard"; a level in from Dec 17): their icons where their headings' names start (8 in: Dec 24, "drop
+   down text isn't supposed to be tabbed out tho"), their titles past them (an icon's room, 14, and 8). */
 .kanban-tasks,
 .drag-stack {
   --title-in: calc(var(--inset-row) + 14px + 8px);
@@ -1073,7 +1073,7 @@ svg {
   display: flex;
   align-items: center;
   height: 36px;
-  padding-left: calc(var(--inset-row) + 14px + 8px);
+  padding-left: var(--inset-row);
 }
 
 .kanban-group {
@@ -1142,8 +1142,8 @@ svg {
 
 /*
  * A group's heading is as wide and tall as its rows. Its name and count, then its caret (the user's call, Dec 24: "for
- * sessions/bots it right arrow should go on right not left"), the name where its rows' titles start (past their icons' 14
- * and its 8: Dec 23, "text should naturally align from dropdown container to subitems"). No room over or under it:
+ * sessions/bots it right arrow should go on right not left"), the name at its left, 8 in, where its rows' icons are, not a
+ * level in (the user's call, Dec 24: "drop down text isn't supposed to be tabbed out tho"). No room over or under it:
  * headings and rows all 36 tall, touching, every line as far from the next (the user's call, Dec 17). Click to fold or open.
  */
 .kanban-heading {
@@ -1152,7 +1152,7 @@ svg {
   align-items: center;
   gap: 8px;
   height: 36px;
-  padding: 0 var(--inset-row) 0 calc(var(--inset-row) + 14px + 8px);
+  padding: 0 var(--inset-row);
   font-weight: var(--weight-medium);
   text-align: left;
 }

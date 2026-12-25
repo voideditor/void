@@ -11,8 +11,8 @@ type FacetId = "status" | "creator" | "group";
 /** One of a facet's choices: its icon, and its name, said at the picker's foot. */
 export type Choice = { key: string; name: string; icon: ReactNode };
 export type Facet = { id: FacetId; name: string; choices: Choice[] };
-/** What a session is, by each facet. */
-export type Facts = Readonly<Record<FacetId, string>>;
+/** What a session is, by each facet: several, for one that has the agents' under it too (its status). */
+export type Facts = Readonly<Record<FacetId, readonly string[]>>;
 /** What's picked: of each facet, any of these; none of one, whatever it is. */
 type Filter = Readonly<Partial<Record<FacetId, readonly string[]>>>;
 type Filters = Readonly<Partial<Record<SectionId, Filter>>>;
@@ -31,7 +31,7 @@ export function useFilters(board: string, facets: Readonly<Record<SectionId, Fac
     keeps: (id: SectionId, facts: Facts) =>
       facets[id].every((facet) => {
         const picks = picksOf(id, facet);
-        return picks.length === 0 || picks.some((c) => c.key === facts[facet.id]);
+        return picks.length === 0 || picks.some((c) => facts[facet.id].includes(c.key));
       }),
     clear: (id: SectionId) => set(id, {}),
     /** What a section's picker needs. */

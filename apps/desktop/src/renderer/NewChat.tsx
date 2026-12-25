@@ -9,6 +9,7 @@ import { agentKey } from "./ChatTabs";
 import { Composer } from "./Composer";
 import { draftKey, moveDraft, setDraft, useDraftOf } from "./composerDrafts";
 import { setIncognito, useIncognito } from "./incognito";
+import { WORDS } from "./MessageField";
 import { ModelPicker } from "./ModelPicker";
 import { useNewProjectMenu, type NewProjectAsk } from "./newProject";
 import { PermissionPicker } from "./PermissionPicker";
@@ -61,7 +62,7 @@ function useEditor(target: Target, onMoved: () => void) {
   /** What's in it, its board's draft: its words, and its files (as they were, if not given). */
   const write = (typed: string, attached?: FileUIPart[]) => setDraft(key, { text: typed, ...(attached && { files: attached }) });
   // New returns the focus to it after its menu closes, keeping the draft.
-  useAsked(target.projectId, () => void window.setTimeout(() => area.current?.querySelector("textarea")?.focus()));
+  useAsked(target.projectId, () => void window.setTimeout(() => area.current?.querySelector<HTMLElement>(WORDS)?.focus()));
   return {
     area, text, files, write,
     /** Another place picked for it: what's typed and attached goes with it. */
@@ -116,6 +117,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
       <div className="new-chat-box" ref={box.area}>
         <Composer
           draftId={draftKey(target)}
+          projectId={target.projectId}
           placeholder="What should we work on?"
           busy={busy}
           error={error}

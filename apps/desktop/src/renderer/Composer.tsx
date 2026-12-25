@@ -1,28 +1,30 @@
+import type { EditorView, ViewUpdate } from "@codemirror/view";
 import type { FileUIPart } from "ai";
 import clsx from "clsx";
 import { ArrowUp, LoaderCircle, Play, Square } from "lucide-react";
-import { useLayoutEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from "react";
+import { flushSync } from "react-dom";
 import { AttachMenu } from "./AttachMenu";
 import { useStacked } from "./boxStack";
-import { useDictation } from "./Dictation";
+import { hearing, useDictation } from "./Dictation";
 import { platform } from "./api";
 import { FileCards, useFileTarget } from "./FileCards";
+import { MessageField } from "./MessageField";
 import { typingName } from "./NameInput";
+import { useSkillMenu } from "./SkillMenu";
 import { Tip } from "./Tip";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { Keys } from "./ui/Keys";
 
 /** A placeholder's keys (the task box's ↩ and ⌘↩). */
 const KEYS = /([⌘⇧⌥↩]+)/;
-/** Its own unseen, where Hint draws it. */
-const hinted = (placeholder: string) => (KEYS.test(placeholder) ? "hinted" : undefined);
 
 /**
- * A placeholder with keys in it, drawn over the empty box as its words would be, its keys as Keys draws them (centered on the
- * words: a font's ↩ sits high and its ⌘ low). The box's own stays, unseen, for what reads the page.
+ * The box's placeholder, over it where its words would be while it's empty, its keys as Keys draws them (centered on the words: a
+ * font's ↩ sits high and its ⌘ low).
  */
 function Hint({ text, empty }: { text: string; empty: boolean }) {
-  if (!empty || !KEYS.test(text)) return null;
+  if (!empty || !text) return null;
   return (
     <span className="composer-hint" aria-hidden>
       {text.split(KEYS).map((part, i) => (i % 2 ? <Keys key={i} keys={part} className="composer-hint-keys" /> : part))}
@@ -32,6 +34,8 @@ function Hint({ text, empty }: { text: string; empty: boolean }) {
 
 export interface ComposerProps {
   draftId: string;
+  /** Whose skills its / offers (SkillMenu): none given (a teammate's task's), none. */
+  projectId?: string | null;
   placeholder: string;
   text: string;
   onTextChange: (text: string) => void;
@@ -70,55 +74,53 @@ export interface ComposerProps {
 }
 
 /** What a click in an input box is left to: a control, a field, or a file's card. */
-const CONTROLS = "button, input, textarea, select, a, [role=button], .file-card, .composer-head";
+const CONTROLS = "button, input, .cm-editor, select, a, [role=button], .file-card, .composer-head";
 
 /**
  * A click in an input box around its fields (its padding, the room between them, by its buttons): the cursor in the field
  * nearest it by height, its title or its description, never lost (the user's call, Dec 19: "in the expanded view often
  * clicking title or around it unfocuses it when it should focus the title or whatever is nearest of title/desc"). One on a
- * control, as it is.
+ * control, as it is; one on its words, the editor's own (under them, its end).
  */
-function focusNearest(e: ReactMouseEvent) {
-  if (e.button !== 0 || !(e.target instanceof Element) || !e.currentTarget.contains(e.target)) return;
-  const control = e.target.closest(CONTROLS);
-  if (control && !(control instanceof HTMLTextAreaElement)) return;
-  const field = control ?? nearestField(e.currentTarget, e.clientY);
-  // Blank space below the draft, including its bottom padding, means “continue typing”. Leave text clicks native.
-  const below = field instanceof HTMLTextAreaElement && e.clientY >= field.getBoundingClientRect().bottom - parseFloat(getComputedStyle(field).paddingBottom);
-  if (control && !below) return;
+function focusNearest(e: ReactMouseEvent, words: EditorView | null) {
+  if (e.button !== 0 || !(e.target instanceof Element) || !e.currentTarget.contains(e.target) || e.target.closest(CONTROLS)) return;
   e.preventDefault();
-  if (below) focusBelow(field);
-  else field?.focus();
+  const field = nearestField(e.currentTarget, e.clientY);
+  if (!words || field !== words.dom) field?.focus();
+  // Blank space below the draft means “continue typing”.
+  else if (e.clientY >= words.dom.getBoundingClientRect().bottom - words.documentPadding.bottom) focusBelow(words);
+  else words.focus();
 }
 
 /**
  * A click under the draft: the cursor at its end, where it's shown; a draft scrolled up from its end stays where it is, its cursor
  * as it was (the user's call, Dec 22: "when i click the bottom the send box it scrolls me all the way down it shouldnt do this").
  */
-function focusBelow(field: HTMLTextAreaElement) {
-  if (field.scrollHeight - field.clientHeight - field.scrollTop > 1) return field.focus({ preventScroll: true });
-  focusEnd(field);
+function focusBelow(words: EditorView) {
+  const { scrollHeight, clientHeight, scrollTop } = words.scrollDOM;
+  if (scrollHeight - clientHeight - scrollTop > 1) words.focus();
+  else focusEnd(words);
 }
 
-function focusEnd(field: HTMLTextAreaElement) {
-  field.focus({ preventScroll: true });
-  field.setSelectionRange(field.value.length, field.value.length);
-  field.scrollTop = field.scrollHeight;
+function focusEnd(words: EditorView) {
+  words.focus();
+  words.dispatch({ selection: { anchor: words.state.doc.length } });
+  words.scrollDOM.scrollTop = words.scrollDOM.scrollHeight;
 }
 
-function useRestoredInput(input: React.RefObject<HTMLTextAreaElement | null>, request: number | undefined) {
+function useRestoredInput(input: RefObject<EditorView | null>, request: number | undefined) {
   const focused = useRef(request);
   useLayoutEffect(() => {
     if (focused.current === request) return;
     focused.current = request;
-    if (input.current?.getClientRects().length) focusEnd(input.current);
+    if (input.current?.dom.getClientRects().length) focusEnd(input.current);
   }, [input, request]);
 }
 
 function nearestField(box: Element, y: number) {
   let nearest: HTMLElement | null = null;
   let gap = Infinity;
-  for (const field of box.querySelectorAll<HTMLElement>("input:not([type=file]), textarea")) {
+  for (const field of box.querySelectorAll<HTMLElement>("input:not([type=file]), .cm-editor")) {
     const { top, bottom, height } = field.getBoundingClientRect();
     const off = Math.max(top - y, y - bottom, 0);
     if (height > 0 && off < gap) [nearest, gap] = [field, off];
@@ -127,9 +129,9 @@ function nearestField(box: Element, y: number) {
 }
 
 /** Its form, .stacked while its words need more than a line beside its buttons (useStacked): every box's, the same way. */
-function useStackedForm(text: string) {
+function useStackedForm(input: RefObject<EditorView | null>, text: string) {
   const form = useRef<HTMLFormElement>(null);
-  useStacked(form, text);
+  useStacked(form, input, text);
   return form;
 }
 
@@ -139,7 +141,7 @@ const canSend = ({ busy, saving, allowWhileSaving }: ComposerProps) => !busy && 
  * Sending what's typed, once it's `ready`: ↩; ⌘↩ (Ctrl+↩ off a Mac) the task box's way, staying (`onSubmitAlt`), from its
  * title too (⇧↩ is a line more). Sent and the board kept, the cursor's in its description for the next, sent from its title or not.
  */
-function useSending({ onSubmit, onSubmitAlt }: ComposerProps, input: React.RefObject<HTMLTextAreaElement | null>, typed: { text: string; ready: boolean; stopVoice: () => void }) {
+function useSending({ onSubmit, onSubmitAlt }: ComposerProps, input: RefObject<EditorView | null>, typed: { text: string; ready: boolean; stopVoice: () => void }) {
   const submit = async (send = onSubmit) => {
     if (!typed.ready) return;
     typed.stopVoice();
@@ -155,21 +157,39 @@ function useSending({ onSubmit, onSubmitAlt }: ComposerProps, input: React.RefOb
   return { submit, onEnter };
 }
 
+/**
+ * Its words edited (`also`, what else hears of it first), drawn with the edit, in its frame (its placeholder gone, Send lit), and
+ * never behind it: the next is made to what's drawn.
+ */
+function edited(update: ViewUpdate, { onTextChange, onClearError }: ComposerProps, also: () => void) {
+  flushSync(() => {
+    also();
+    onTextChange(update.state.doc.toString());
+    onClearError();
+  });
+}
+
 export function Composer(composer: ComposerProps) {
-  const { text, onTextChange, autoFocus = true, busy, onStop, error, onClearError, files = [] } = composer;
+  const { text, autoFocus = true, busy, onStop, error, files = [] } = composer;
   const { onRemoveFile, onAttach, onError, head, props, beside, children, trailing } = composer;
   useErrorPopup(error, "Couldn’t send");
-  const input = useRef<HTMLTextAreaElement>(null);
+  const input = useRef<EditorView>(null);
   const voice = useDictation(input, composer);
   const placeholder = voice.hint ?? composer.placeholder;
   const box = useRef<HTMLDivElement>(null);
-  const form = useStackedForm(text);
+  const form = useStackedForm(input, text);
   useRestoredInput(input, composer.focusEnd);
   const dropping = useFileTarget(box, composer.draftId, onAttach, onError);
   const filled = text.trim().length > 0 || files.length > 0;
   const ready = filled && canSend(composer);
   const empty = !filled && !voice.active;
+  const skills = useSkillMenu(input, box, composer);
+  const extensions = useMemo(() => [skills.extension, hearing], [skills.extension]);
   const { submit, onEnter } = useSending(composer, input, { text, ready, stopVoice: voice.stopForSend });
+  const onUpdate = (update: ViewUpdate) => {
+    if (update.docChanged) edited(update, composer, () => (voice.edit(update), skills.typed(update)));
+    else if (update.selectionSet) skills.moved(update);
+  };
   return (
     <form
       ref={form}
@@ -182,33 +202,31 @@ export function Composer(composer: ComposerProps) {
       <div
         ref={box}
         className={clsx("composer-box", dropping && "dropping", props && "opened")}
-        onMouseDown={focusNearest}
+        onMouseDown={(e) => focusNearest(e, input.current)}
+        {...skills.on}
       >
         {head && <label className="composer-head" onKeyDown={onEnter}>{head}</label>}
         <FileCards className="composer-files" files={files} onRemove={onRemoveFile} />
         {/* The picker would take the focus, which ends dictation. */}
         <AttachMenu box={box} disabled={busy || voice.active} takesFiles={!!onAttach} />
         {voice.meter}
-        <textarea
+        <MessageField
           ref={input}
-          className={hinted(placeholder)}
-          rows={1}
-          value={text}
+          draftId={composer.draftId}
+          text={text}
           placeholder={placeholder}
-          // Not away from a name being typed in place (typingName): React focuses it only as it's made.
+          // Not away from a name being typed in place (typingName): it's focused only as it's made.
           autoFocus={autoFocus && !typingName()}
           readOnly={busy}
+          extensions={extensions}
+          onUpdate={onUpdate}
           onFocus={voice.focus}
           onBlur={voice.blur}
           onCompositionStart={voice.compose}
           onCompositionEnd={voice.compose}
-          onChange={(e) => {
-            voice.edit(e);
-            onTextChange(e.target.value);
-            onClearError();
-          }}
-          onKeyDown={(e) => {
-            if (voice.keyDown(e)) return;
+          // Before the editor's own keys.
+          onKeyDownCapture={(e) => {
+            if (voice.keyDown(e) || skills.keyDown(e)) return;
             if (e.key === "Escape" && onStop) {
               e.preventDefault();
               onStop();
@@ -216,6 +234,7 @@ export function Composer(composer: ComposerProps) {
           }}
         />
         <Hint text={placeholder} empty={text === ""} />
+        {skills.menu}
         {props && <div className="composer-props">{props}</div>}
         <div className="composer-actions">
           {beside}

@@ -77,7 +77,7 @@ test("memory tools are scoped to this team and project, and only agents that cha
 });
 
 test("an agent writes only for its own shared task, even when the agent itself has no visibility set", async () => {
-  for (const child of [{ role: "background", parentId: "root" }, { role: "agent", taskId: "root" }, { role: "side", sideOf: "root" }]) {
+  for (const child of [{ role: "background", parentId: "root" }, { parentId: "root" }, { role: "side", sideOf: "root" }]) {
     const agent = { ...child, visibility: undefined };
     assert.deepEqual(Object.keys(memoryTools(await ctx(agent))).sort(), ALL);
     for (const change of [{ visibility: "private" }, { visibility: undefined }, { teamId: "other" }, { projectId: "other" }]) {

@@ -74,10 +74,10 @@ async function shot(app, name) {
 }
 
 async function send(page, text) {
-  await page.fill(".composer textarea", text);
+  await page.fill(".composer [role=textbox]", text);
   // The next draft can be typed while a queued message is still saving. Enter is enabled with Send.
   await page.locator('.composer button[aria-label="Send"]:enabled').waitFor({ timeout: 5000 });
-  await page.press(".composer textarea", "Enter");
+  await page.press(".composer [role=textbox]", "Enter");
 }
 
 /** Waits for the reply to finish: the stop button turns back into the send button (Resume, once it's been stopped: Resume.tsx). */
@@ -136,7 +136,7 @@ const litIn = (page, selector) =>
 
   // 2. Settings: connect, disconnect and connect providers with keys (fake encryptor), pick a model.
   await page.click('.composer button.pill:has-text("Add provider")'); // opens Settings
-  await page.waitForSelector(".page.settings .connect-list");
+  await page.waitForSelector(".page.settings .connect-another");
   const tabs = await page.locator(".settings-nav-item").allTextContents();
   check(
     JSON.stringify(tabs) === JSON.stringify(["Account", "Team", "New projects", "Providers", "Toggles", "Internal prompts", "Archived sessions", "Archived sidebar items", "Plugins", "About"]),
@@ -144,9 +144,9 @@ const litIn = (page, selector) =>
     tabs,
   );
   check((await page.locator('.settings-nav-item[aria-current="true"]').textContent()) === "Providers", "settings: Add provider opens it on Providers");
-  // With none connected, where one's connected: its list, open, its search lit (Lit).
-  const searchLit = await litIn(page, '.page.settings [data-section="providers"] .connect-list .command-input');
-  check(!!searchLit?.lit && searchLit.inView, "settings: with none connected, Add provider lights the list's search, where one's picked", searchLit);
+  // With none connected too, where one's connected: Add a provider, lit (Lit), under Claude Code's and Codex's rows.
+  const addLit = await litIn(page, '.page.settings [data-section="providers"] .connect-another');
+  check(!!addLit?.lit && addLit.inView, "settings: with none connected, Add provider lights Add a provider", addLit);
   const sectionDark = await page.evaluate(() => {
     const color = (q) => getComputedStyle(document.querySelector(q)).color;
     return { section: color(".settings-page h2.settings-heading"), setting: color(".settings-page .setting-name") };
@@ -181,7 +181,7 @@ const litIn = (page, selector) =>
 
   await removeProvider(page, "Anthropic API");
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
-  await page.waitForSelector(".connect-list");
+  await page.locator(".settings-page .setting:has(.provider-how)").waitFor({ state: "detached" });
   // Gone from the list at once; its key cleared as it's answered.
   check(await until(() => !("anthropic" in readJson("api-keys.json"))), "disconnect: the key removed from the file");
   await section("Toggles");
@@ -432,11 +432,11 @@ const litIn = (page, selector) =>
   // the box, no Undo reset ("if stop button resets it it shouldn't say undo reset").
   await send(page, "Stop me");
   await page.waitForFunction(() => [...document.querySelectorAll(".messages-inner > .reply")].at(-1)?.textContent.includes("Stop me"));
-  await page.press(".composer textarea", "Escape"); // as the Stop button does
+  await page.press(".composer [role=textbox]", "Escape"); // as the Stop button does
   await settled(page);
-  check(!!(await until(async () => (await page.locator(".composer textarea:visible").inputValue()) === "Stop me")) && (await page.locator(".messages:not([hidden]) .reset-undo").count()) === 0,
+  check(!!(await until(async () => (await page.locator(".composer [role=textbox]:visible").textContent()) === "Stop me")) && (await page.locator(".messages:not([hidden]) .reset-undo").count()) === 0,
     "stop (Esc), the turn's one message: reset to it, its words back in the box, no Undo reset");
-  await page.fill(".composer textarea", "");
+  await page.fill(".composer [role=textbox]", "");
   // The page shows the reset before the app's made it. The box waits for that; what's sent past the box, as here, must too.
   await until(() => !threads()[0].messages.some((m) => m.text === "Stop me"));
   // A turn of two messages (sent together): Stop stops it, the partial reply kept, saved as far as it got.
@@ -445,7 +445,7 @@ const litIn = (page, selector) =>
     await Promise.all([window.api.sendSteer(chat.id, "Now this", []), window.api.sendSteer(chat.id, "Stop me", [])]);
   });
   await page.waitForFunction(() => [...document.querySelectorAll(".messages-inner > .reply")].at(-1)?.textContent.includes("Stop me"));
-  await page.press(".composer textarea", "Escape");
+  await page.press(".composer [role=textbox]", "Escape");
   await settled(page);
   // Its last save made before the page hears it's ended (ai.ts's run): there now, as far as it got.
   await until(() => threads()[0].messages.at(-1)?.role === "assistant");
@@ -611,7 +611,7 @@ const litIn = (page, selector) =>
     // The reply's activity line names its call as it runs ("Running sleep").
     await page.locator(".messages .tool-group-head", { hasText: /^Running / }).waitFor({ timeout: 10000 });
   };
-  const input = page.locator(".composer textarea");
+  const input = page.locator(".composer [role=textbox]");
   const attach = async (name) => {
     await input.evaluate((box, name) => {
       const dataTransfer = new DataTransfer();
@@ -632,7 +632,7 @@ const litIn = (page, selector) =>
   const sentRow = page.locator(".messages:not([hidden]) .user-message:not(.queued)", { hasText: "Also add a footer" });
   await sentRow.waitFor({ timeout: 5000 });
   const bubble = await sentRow.evaluate((el) => ({ opacity: getComputedStyle(el.querySelector(".message")).opacity, remove: !!el.querySelector('button[aria-label="Remove"]') }));
-  check(bubble.opacity === "1" && !bubble.remove && (await input.inputValue()) === "" && (await page.locator(".thread .queued").count()) === 0,
+  check(bubble.opacity === "1" && !bubble.remove && (await input.textContent()) === "" && (await page.locator(".thread .queued").count()) === 0,
     `sent while the reply goes: a full-contrast message at once, nothing to take back or over the input box, the box emptied (${JSON.stringify(bubble)})`);
   msgs = await savedOnce((m) => m.at(-1).role === "assistant" && m.at(-1).text.includes("Also add a footer"));
   await settled(page);
@@ -655,12 +655,12 @@ const litIn = (page, selector) =>
   const rows = () => page.$$eval(".messages:not([hidden]) .messages-inner > :is(.user-message, .reply)", (els) => els.length);
   const before = await rows();
   await footerRow.locator('button[aria-label="Reset to here"]').click();
-  const box = page.locator(".composer textarea:visible");
-  const reset = await until(async () => (await box.inputValue()) === "Also add a footer" && (await footerRow.count()) === 0);
+  const box = page.locator(".composer [role=textbox]:visible");
+  const reset = await until(async () => (await box.textContent()) === "Also add a footer" && (await footerRow.count()) === 0);
   const fileBack = await page.locator(".composer-files .file-card", { hasText: "outline.txt" }).count();
   await shot(app, "5-reset.png");
   await page.locator(".messages:not([hidden]) .reset-undo button").click();
-  const undone = await until(async () => (await footerRow.count()) === 1 && (await box.inputValue()) === "" && (await rows()) === before);
+  const undone = await until(async () => (await footerRow.count()) === 1 && (await box.textContent()) === "" && (await rows()) === before);
   check(
     !!reset && fileBack === 1 && !!undone && (await page.locator(".composer-files .file-card").count()) === 0,
     `reset to a sent message: it and all after it out, its words and file back in the box; Undo reset brings them back, the box emptied (${JSON.stringify({ reset, fileBack, undone })})`,
@@ -677,7 +677,7 @@ const litIn = (page, selector) =>
   // 6. A new chat gets its first reply: from the project's Kanban (its row in the sidebar opens it), in the worktree picked in its
   // box.
   const projectRow = page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("void")') });
-  const taskRow = page.locator('.kanban .card-session[data-title^="Hello there"]');
+  const taskRow = page.locator('.kanban .task-row[data-title^="Hello there"]');
   await projectRow.locator(".row-main").click();
   await pickWorktree(page);
   // On the latest a task's chats start with: the model last picked anywhere, the first chat's (docs/design.md, A chat's settings).
@@ -711,25 +711,25 @@ const litIn = (page, selector) =>
   // Typing with nothing focused types into the chat's input box; on a sidebar row's button too, but for Space, which presses it.
   await page.evaluate(() => document.activeElement?.blur());
   await page.keyboard.type("Typed anywhere");
-  const typed = await page.evaluate(() => ({ value: document.querySelector(".composer textarea")?.value, focused: document.activeElement?.matches(".composer textarea") }));
+  const typed = await page.evaluate(() => ({ value: document.querySelector(".composer [role=textbox]")?.textContent, focused: document.activeElement?.matches(".composer [role=textbox]") }));
   check(typed.value === "Typed anywhere" && typed.focused, "typing with nothing focused types into the chat's input box", typed);
-  await page.fill(".composer textarea", "");
+  await page.fill(".composer [role=textbox]", "");
   // Its project's row.
   await projectRow.locator(".row-main").focus();
   await page.keyboard.type("x y");
   check(
-    (await page.evaluate(() => document.querySelector(".composer textarea")?.value)) === "x y",
+    (await page.evaluate(() => document.querySelector(".composer [role=textbox]")?.textContent)) === "x y",
     "and with a sidebar row focused",
-    await page.evaluate(() => document.querySelector(".composer textarea")?.value),
+    await page.evaluate(() => document.querySelector(".composer [role=textbox]")?.textContent),
   );
-  await page.fill(".composer textarea", "");
+  await page.fill(".composer [role=textbox]", "");
 
   // Switching chats mid-reply: the reply keeps streaming and is there on return. Away by the task's row on the project's Kanban
   // (its own chat, the first).
   await send(page, "Keep going while I look away");
   await page.waitForSelector('button[aria-label="Stop"]');
   await projectRow.locator(".row-main").click();
-  await openSession(page, threads()[0].title);
+  await taskRow.click();
   await page.waitForSelector('.thread-composer button[aria-label="Send"]');
   check(!(await page.isVisible('button[aria-label="Stop"]')), "other chat isn't replying");
   // Back by its tab over the task's chat: it's the task's agent.
@@ -740,7 +740,7 @@ const litIn = (page, selector) =>
   check(threads()[1].messages.length === 4, "back: reply saved");
 
   // Chat status: while a reply streams in a chat that isn't open, its task's Working, in Sessions on its project's Kanban (the
-  // project's row in the sidebar has nothing), its line on your card with nothing before its title; once it's
+  // project's row in the sidebar has nothing), its row with no mark of its own, nothing before its title's column; once it's
   // done, out of Working. The task's row is named for its first chat (Hello there); the other chat, its agent, has no row of
   // its own: its state is the task's.
   await send(page, "Status check ".repeat(40));
@@ -749,31 +749,34 @@ const litIn = (page, selector) =>
   // The icon before the session name shows its status.
   const statusIs = (want, timeout) =>
     page
-      .waitForFunction((want) => document.querySelector('.kanban .card-session[data-title^="Hello there"]')?.dataset.status === want, want, { timeout, polling: 25 })
+      .waitForFunction((want) => document.querySelector('.kanban .task-row[data-title^="Hello there"]')?.dataset.status === want, want, { timeout, polling: 25 })
       .then(() => true, () => false);
   const working = await statusIs("working", 5000);
   await shot(app, "7-in-progress.png");
   // Its dot faded in, if it came while the board was shown (docs/design.md, State icon: over 250ms).
-  await until(() => taskRow.evaluate((row) => [...row.querySelectorAll(".card-state .activity-dot")].every((dot) => getComputedStyle(dot).opacity === "1")), 2000);
+  await until(() => taskRow.evaluate((row) => [...row.querySelectorAll(".task-state .activity-dot")].every((dot) => getComputedStyle(dot).opacity === "1")), 2000);
   const marks = await taskRow.evaluate((row) => {
-    const dot = row.querySelector(".card-state .activity-dot");
+    const title = [...row.querySelector(".task-title").children];
+    const dot = row.querySelector(".task-state .activity-dot");
     const style = dot && getComputedStyle(dot);
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     return {
       group: row.closest(".kanban-group").dataset.group,
-      last: row.lastElementChild.className,
-      dot: dot?.dataset.activity ?? null,
-      beacon: !!style && style.backgroundColor !== "rgba(0, 0, 0, 0)" && (reduced ? style.animationName === "none" : style.animationName === "running-pulse"),
-      // Before its name: nothing (its state's at its end).
       first: row.firstElementChild.className,
+      dot: dot?.dataset.activity ?? null,
+      idle: !!row.querySelector(".task-state > .status-none"),
+      beacon: !!style && style.backgroundColor !== "rgba(0, 0, 0, 0)" && (reduced ? style.animationName === "none" : style.animationName === "running-pulse"),
+      // Before its name: nothing (its state's in its own column).
+      before: title.slice(0, title.findIndex((el) => el.matches(".label"))).length,
       spinners: row.querySelectorAll(".spin, .activity").length,
     };
   });
   check(
     // Its dot its own chat's alone (the user's call, Dec 22: "just give each one its own state"): the reply streams in its
-    // agent's tab, so not on its row; its status's still Working.
-    working && JSON.stringify(marks) === JSON.stringify({ group: "sessions", last: "task-state", dot: null, beacon: false, before: 0, spinners: 0 }),
-    `status: while its agent's reply streams, its session's Working, its row's dot at its right end its own chat's (none), nothing before its title, no spinner (${JSON.stringify(marks)})`,
+    // agent's tab, so not on its row, whose dot, where it starts, is the faint idle one, never a blank (Andrew's calls, Dec 25: "i
+    // want to keep left", "always have the idle color"); its status's still Working.
+    working && JSON.stringify(marks) === JSON.stringify({ group: "sessions", first: "task-state", dot: null, idle: true, beacon: false, before: 0, spinners: 0 }),
+    `status: while its agent's reply streams, its session's Working, its row's dot, where it starts, its own chat's (idle, faint), nothing before its title, no spinner (${JSON.stringify(marks)})`,
   );
   check((await projectRow.locator(".row-main > :not(.label)").count()) === 0, "status: the project's row in the sidebar has none: its name alone");
   const finished = await statusIs("ready", 20000);
@@ -786,7 +789,7 @@ const litIn = (page, selector) =>
   // 7. After a restart, the saved replies render as Markdown.
   ({ app, page } = await launch());
   // It opens on the project's Kanban: the chats are its task's.
-  await openSession(page, threads()[0].title);
+  await page.click('.kanban .task-row[data-title^="Hello there"]');
   await page.waitForSelector(".markdown table");
   // Its three, the two that told what effort they were asked for, the one that told where it's cached, the two retried, and
   // the answer to the message that interrupted one; and the one it interrupted, kept since a stopped call stays in its reply

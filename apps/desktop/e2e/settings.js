@@ -18,7 +18,6 @@ const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
 const { settingsAction } = require("./lib/settingsMenu");
 const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
-const { openPerson, openSession } = require("./lib/open");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "settings");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
@@ -107,7 +106,7 @@ const notes = "aaaaaaaa-0000-4000-8000-000000000009";
 const helper = "aaaaaaaa-0000-4000-8000-000000000010";
 const helperTree = worktree(SHOP, "helper", path.join(DATA, "background-worktrees", helper));
 thread(checkout, "Improve checkout", "p-shop", SHOP_WT[1], "checkout", []);
-thread("aaaaaaaa-0000-4000-8000-000000000008", "Find a product", "p-shop", SHOP_WT[2], "search", [], { role: "agent", taskId: checkout, parentId: checkout });
+thread("aaaaaaaa-0000-4000-8000-000000000008", "Find a product", "p-shop", SHOP_WT[2], "search", [], { parentId: checkout });
 thread(notes, "Checkout notes", "p-shop", SHOP_WT[1], "checkout", [], { role: "side", sideOf: checkout, archivedAt: at + 2 });
 thread(helper, "Checkout helper", "p-shop", helperTree, "helper", [], { role: "background", parentId: notes, archivedAt: at + 1 });
 // The blog's drafts worktree's chat: a task on the blog's Kanban, whose menu archives the worktree.
@@ -133,7 +132,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   /** Opens a task from its project's Kanban: the project's row in the sidebar, then the task's, named for its first chat. */
   const openTask = async (project, title) => {
     await projectRow(project).locator(".row-main").click();
-    await openSession(page, title);
+    await page.locator(`.kanban .task-row[data-title="${title}"]`).click();
   };
   // Where each section's top is in the page (0: at its top), how tall it is and how far down what's in it goes, the name in
   // the divider it starts with, the sidebar's names, and which one the sidebar has chosen.
@@ -476,7 +475,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await modal.waitFor({ state: "detached" });
   // Another project's worktree archived too: the blog's drafts, from its task's menu on the blog's Kanban.
   await projectRow("blog").locator(".row-main").click();
-  const drafts = (await openPerson(page))("Draft posts");
+  const drafts = page.locator('.kanban .task-row[data-title="Draft posts"]');
   await drafts.click({ button: "right" });
   await page.locator('[role="menu"]').waitFor();
   await page.keyboard.press("a");
@@ -567,8 +566,8 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   const TALK = "aaaaaaaa-0000-4000-8000-000000000002";
   const replying = () => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), TALK);
   const talk = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${TALK}.json`), "utf8"));
-  await page.fill(".thread-composer textarea", "/system");
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", "/system");
+  await page.press(".thread-composer [role=textbox]", "Enter");
   await until(replying, 3000);
   await until(async () => !(await replying()) && talk().messages.at(-1).role === "assistant", 20000);
   const modelGot = talk().messages.at(-1).text;

@@ -16,7 +16,6 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
 const { quiet } = require("./lib/quiet");
-const { openSession } = require("./lib/open");
 const WORK = path.join(TMP, "command-reports");
 const DATA = path.join(WORK, "data");
 const HOME = path.join(WORK, "home");
@@ -86,8 +85,8 @@ const firstLine = (m) => m.text.split("\n")[0];
   page.on("console", (m) => ["error", "warning"].includes(m.type()) && errors.push(`[${m.type()}] ${m.text()}`));
   page.on("pageerror", (e) => errors.push(`[exception] ${e.message}`));
   await page.waitForSelector(".sidebar .row");
-  await openSession(page, "Work");
-  await page.locator(".thread-composer textarea").waitFor();
+  await page.locator('.kanban .task-row[data-title="Work"]').click();
+  await page.locator(".thread-composer [role=textbox]").waitFor();
   const replying = () => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), CHAT);
   /** The chat's background task `task` as the app's state has it (AppState.work): its end (endedAt) once it's ended. */
   const workItem = (task) => page.evaluate(([id, task]) => window.api.getState().then((s) => s.work[id]?.find((w) => w.id === task)), [CHAT, task]);
@@ -96,8 +95,8 @@ const firstLine = (m) => m.text.split("\n")[0];
     for (let i = 0; i < 2; i++) await page.evaluate(() => window.api.getState());
   };
   const send = async (text) => {
-    await page.fill(".thread-composer textarea", text);
-    await page.press(".thread-composer textarea", "Enter");
+    await page.fill(".thread-composer [role=textbox]", text);
+    await page.press(".thread-composer [role=textbox]", "Enter");
   };
   const reports = () => saved().messages.filter((m) => m.role === "user" && m.text.startsWith("[agent report] "));
   /** The chat once `n` reports are in, each answered, and it's done. */

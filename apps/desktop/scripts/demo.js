@@ -132,7 +132,7 @@ const SESSIONS = [
     [hour(0), "Reviewed #41, Fix the sitemap. It passes."],
   ]],
 ];
-/** The agents Bug triage has started, its session's tabs: [title, when, its branch, how it ended]. */
+/** The agents Bug triage has started, under its session: [title, when, its branch, how it ended]. */
 const STARTED = [
   ["Checkout spins on Safari", hour(1) + 2 * MINUTE, "checkout-safari", "working"],
   ["Wrong tax for Oregon", hour(1) + MINUTE, "oregon-tax", "asking"],
@@ -217,7 +217,7 @@ async function seed(work) {
       const own = treeAt(on);
       branches[own.worktreePath] = place.worktreePath;
       // On its bot's Permissions, as it starts with; the one at work given Full access since, so its command runs (launch).
-      thread(title, started, ended, { role: "agent", parentId: chat, taskId: chat, visibility: "private", autoApprove: ended === "working", ...own });
+      thread(title, started, ended, { parentId: chat, visibility: "private", autoApprove: ended === "working", ...own });
     }
   }
 

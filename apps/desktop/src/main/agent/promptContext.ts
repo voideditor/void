@@ -23,5 +23,5 @@ export async function promptContext(store: Store, thread: Thread, { model }: { m
     groupOf(store, thread).catch(() => null),
   ]);
   const background = thread.role === "background" ? { readOnly: !!thread.readOnly } : null;
-  return { cwd, worktreeLabel: thread.worktreeLabel, project, instructions, team, memories, skills, group, main: isSessionRoot(thread), lead, branch: thread.role === "agent", background };
+  return { cwd, worktreeLabel: thread.worktreeLabel, project, instructions, team, memories, skills, group, main: isSessionRoot(thread), lead, background };
 }

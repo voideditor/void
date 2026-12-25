@@ -10,7 +10,6 @@ const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const { openPerson } = require("./lib/open");
 const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "memory");
 const CHATS = 150;
@@ -90,8 +89,8 @@ async function opened(data, then) {
     page.on("pageerror", (e) => errors.push(e.message));
     await page.waitForSelector(".sidebar .row", { timeout: 60000 });
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("big")') }).click();
-    // Its board drawn: your card, how many sessions you have on it and the latest three.
-    await page.waitForFunction((n) => document.querySelector(".kanban .card-about")?.textContent === `${n} sessions` && document.querySelectorAll(".kanban .card-session").length === 3, CHATS, { timeout: 60000 });
+    // Its board drawn: its first ten sessions at least (each part ten at first, See more having the rest).
+    await page.waitForFunction((n) => document.querySelectorAll(".kanban .task-row").length >= n, Math.min(CHATS, 10), { timeout: 60000 });
     const cdp = await page.context().newCDPSession(page);
     const before = await heaps(app, cdp);
     const after = then ? await then(page, () => heaps(app, cdp)) : null;
@@ -101,18 +100,17 @@ async function opened(data, then) {
   }
 }
 
-/** Six of its chats opened from your page, each shown with its messages, and the board again: the heaps then. */
+/** Six of its chats opened from the board, each shown with its messages, and the board again: the heaps then. */
 async function openSix(page, measure) {
   for (let i = 0; i < 6; i++) {
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("big")') }).click();
-    await openPerson(page);
-    const row = page.locator(".person-page .task-row").nth(i);
+    const row = page.locator(".kanban .task-row").nth(i);
     const title = await row.getAttribute("data-title");
     await row.click();
     await page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t && !!document.querySelector(".thread:not([hidden]) .messages-inner > *"), title, { timeout: 30000 });
   }
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("big")') }).click();
-  await page.locator(".kanban .card-session").first().waitFor();
+  await page.locator(".kanban .task-row").first().waitFor();
   return measure();
 }
 

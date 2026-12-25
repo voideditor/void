@@ -276,7 +276,7 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
       `While ${label} is open, Default location keeps its label and both buttons remain enabled`, await setUp.locator("button").allTextContents());
     await app.evaluate(({ dialog }, dir) => dialog.finishFolderPick(dir), folder);
   };
-  const titles = () => page.locator(".kanban .card-session").evaluateAll((rows) => rows.map((r) => r.dataset.title));
+  const titles = () => page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => r.dataset.title));
   check(
     (await page.locator(".kanban .composer").count()) === 0 && await setupShown() && (await within(async () => same(await titles(), ["Speed up the parser"]))),
     "tool's board has Lee's task and the disconnected folder notice with Default location and its menu",
@@ -365,6 +365,8 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   await projectRow("both").locator(".row-main").click();
   await openBoth();
   await settingsAction(page, projectSettings.locator(".project-folder-row"), "Disconnect folder");
+  // Asked first, as Delete is (the user's call, Dec 24).
+  await page.locator(".alert").getByRole("button", { name: "Disconnect", exact: true }).click();
   await projectSettings.getByRole("button", { name: "Add folder…" }).waitFor();
   await closeSettings();
   await setUp.waitFor({ timeout: 5000 });
@@ -439,15 +441,15 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
 
   // ---- a board's draft is its team's own: the same checkout's both teams', and what's typed in its box in Acme isn't in its
   // box in Side project, then is again back in Acme
-  const boardBox = page.locator(".kanban .new-chat textarea");
+  const boardBox = page.locator(".kanban .new-chat [role=textbox]");
   await projectRow("both").locator(".row-main").click();
   await boardBox.fill("Acme's words for both");
   await switchTo("Side project");
   await projectRow("both, on the side").locator(".row-main").click();
-  check((await boardBox.inputValue()) === "", "a board's draft is its team's: Acme's words for both aren't in its box in Side project", await boardBox.inputValue());
+  check((await boardBox.textContent()) === "", "a board's draft is its team's: Acme's words for both aren't in its box in Side project", await boardBox.textContent());
   await switchTo("Acme");
   await projectRow("both").locator(".row-main").click();
-  check((await boardBox.inputValue()) === "Acme's words for both", "and back in Acme, they're in its box again", await boardBox.inputValue());
+  check((await boardBox.textContent()) === "Acme's words for both", "and back in Acme, they're in its box again", await boardBox.textContent());
   await boardBox.fill("");
   await projectRow("demo").locator(".row-main").click();
 

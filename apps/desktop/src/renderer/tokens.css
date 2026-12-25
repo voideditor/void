@@ -17,9 +17,14 @@
   --sidebar: #f6f5f3;
   --hover: rgb(0 0 0 / 0.045);
   --selected: rgb(0 0 0 / 0.08);
+  /* What the eye's sent to, fading away: a row that's just moved, or gone to (docs/design.md, Moved rows): a soft blue
+     (--unread's), not a hover's gray. */
+  --flash: rgb(9 105 218 / 0.14);
   /* Words found (docs/design.md, Find): every match a pale yellow (a marked line's, CodeEditor's), the one picked deeper. */
   --find: rgb(234 179 8 / 0.24);
   --find-current: rgb(234 179 8 / 0.6);
+  /* Text selected, where it isn't the system's own color: code, and an input box's words with a skill called among them. */
+  --selection: rgb(47 111 237 / 0.25);
   --text: #1b1a18;
   --muted: #6f6962;
   --faint: #9a948c;
@@ -126,9 +131,6 @@
   --control-lg: 32px;
   /* A row's dot, saying what its task's agents are doing: round, Claude's size. */
   --dot: 8px;
-  /* An image a tool gave, as the chat shows it under its line: big enough to make out (the user's call, Dec 23: "the png things
-     that appear should be several times larger"). */
-  --thumbnail: 96px;
 
   /* Space: a pane's content in from its edges; a row's words in from its. */
   --scrollbar-size: 10px;
@@ -166,6 +168,7 @@
     --sidebar: #131211;
     --hover: rgb(255 255 255 / 0.05);
     --selected: rgb(255 255 255 / 0.09);
+    --flash: rgb(68 147 248 / 0.2);
     --find: rgb(234 179 8 / 0.24);
     --find-current: rgb(234 179 8 / 0.56);
     --text: #efede9;

@@ -11,7 +11,6 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
 const { followProjectLink, askRemoveKey, closeSettingsAfterProject } = require("./lib/projectSettings");
-const { openSession } = require("./lib/open");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "asks");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
@@ -107,7 +106,7 @@ const saved = (t) => JSON.parse(threadFile(t));
   // The project's row in the sidebar: its name alone; clicked, its Kanban.
   const projectRow = page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') });
   /** A task's row on the project's Kanban, by its first chat's title; clicked, it opens that chat. */
-  const taskRow = (title) => page.locator(`.kanban .card-session[data-title="${title}"]`);
+  const taskRow = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
   /** The shown task's tab over its chat: its own chat's (Main agent), or an agent's (Agent 1…). */
   const shownTab = () => page.locator(`.main-header .main-tab-item.selected`).getAttribute("data-place", { timeout: 2000 }).catch(() => null);
   // Its other chats, its agents, have no rows: they're its tabs (Fix the tests, Plan the API's agent).
@@ -115,14 +114,14 @@ const saved = (t) => JSON.parse(threadFile(t));
   const open = async (title) => {
     const [task, tab] = AGENTS[title] ?? [title, "Main agent"];
     await projectRow.locator(".row-main").click();
-    await openSession(page, task);
+    await taskRow(task).click();
     await page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t, task);
     if (tab !== "Main agent") await page.locator(`.main-header .main-tab-item[data-place="${tab}"] .main-tab`).click();
     await until(async () => (await shownTab()) === tab);
   };
   const send = async (text) => {
-    await page.fill(".thread-composer textarea", text);
-    await page.press(".thread-composer textarea", "Enter");
+    await page.fill(".thread-composer [role=textbox]", text);
+    await page.press(".thread-composer [role=textbox]", "Enter");
     // Wait for this send to reach the app so replyDone can't see the previous reply.
     await page.waitForFunction(async (text) => {
       const id = document.querySelector(".thread[data-chat]")?.getAttribute("data-chat");
@@ -501,6 +500,8 @@ const saved = (t) => JSON.parse(threadFile(t));
   check(!(await transcript.locator(".tool-call-title", { hasText: REVIEW }).count()), "only the box shows the question: no line of it in the reply yet");
   const waiting = await asks.evaluate((el) => ({
     head: el.querySelector(".asks-head")?.textContent,
+    // Its orange dot before its words (Andrew's call, Dec 25: "i want to keep left"; at the box's right edge for a day).
+    dot: !!el.querySelector('.asks-head > .activity-dot[data-activity="asking"]:first-child'),
     about: el.querySelector(".asks-about")?.textContent ?? null,
     title: el.querySelector(".asks-title")?.textContent,
     numbers: el.querySelectorAll(".question-place").length,
@@ -508,8 +509,8 @@ const saved = (t) => JSON.parse(threadFile(t));
     buttons: [...el.querySelectorAll(".asks-buttons button")].map((b) => b.textContent),
   }));
   check(
-    JSON.stringify(waiting) === JSON.stringify({ head: "Needs an answer", about: null, title: REVIEW, numbers: 0, field: "Enter your response", buttons: ["Skip"] }) && await asks.evaluate(atEnd),
-    "the chat ends with it as any question: Needs an answer over it, the question, a line to answer on (no number), Skip till something's typed",
+    JSON.stringify(waiting) === JSON.stringify({ head: "Needs an answer", dot: true, about: null, title: REVIEW, numbers: 0, field: "Enter your response", buttons: ["Skip"] }) && await asks.evaluate(atEnd),
+    "the chat ends with it as any question: its orange dot and Needs an answer over it, the question, a line to answer on (no number), Skip till something's typed",
     waiting,
   );
   check((await transcript.locator(".reply-pending").count()) === 0, "a text question waiting has no live activity");
@@ -525,7 +526,7 @@ const saved = (t) => JSON.parse(threadFile(t));
   const needsYou = await onKanban("Plan the API");
   check(needsYou.group === "needs_you" && needsYou.why === null, "with two waiting, the project's Kanban has their task's icon Needs you's", needsYou);
   await shot("light-waiting-two");
-  await openSession(page, "Plan the API");
+  await taskRow("Plan the API").click();
   await until(async () => (await shownTab()) === "Main agent", 3000);
   check(
     (await page.locator(".page-title .bar-title").textContent()) === "Plan the API" && (await shownTab()) === "Main agent",
@@ -551,7 +552,7 @@ const saved = (t) => JSON.parse(threadFile(t));
   // The task's row on the Kanban is its own chat, always: not the one of its chats that waits.
   await open("Other work");
   await projectRow.locator(".row-main").click();
-  await openSession(page, "Plan the API");
+  await taskRow("Plan the API").click();
   await until(async () => (await shownTab()) === "Main agent", 3000);
   check(
     (await page.locator(".page-title .bar-title").textContent()) === "Plan the API" && (await shownTab()) === "Main agent",
@@ -578,10 +579,10 @@ const saved = (t) => JSON.parse(threadFile(t));
   await open("Other work");
   await send(`/tool ask_user_text ${JSON.stringify({ question: NAME })}`);
   await waitingOn(NAME);
-  check((await page.locator(".thread-composer textarea").getAttribute("placeholder")) === QUEUEING, "while it waits, the input box says Send a message, and that ⌘↩ queues");
+  check((await page.locator(".thread-composer [role=textbox]").getAttribute("aria-placeholder")) === QUEUEING, "while it waits, the input box says Send a message, and that ⌘↩ queues");
   const had = saved(C).messages.length;
-  await page.fill(".thread-composer textarea", "Not now, fix the tests first");
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", "Not now, fix the tests first");
+  await page.press(".thread-composer [role=textbox]", "Enter");
   check(await until(async () => (await asks.count()) === 0, 5000), "a message in the input box ends it: the box is gone");
   await until(async () => saved(C).messages.length >= had + 2 && saved(C).messages.at(-1).role === "assistant" && !(await replying(C)), 15000);
   const turnAfter = saved(C).messages.slice(had);

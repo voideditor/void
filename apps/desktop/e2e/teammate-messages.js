@@ -7,11 +7,11 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { setTimeout: sleep } = require("node:timers/promises");
 const { fakeCloud } = require("./fakes/cloud");
+const { typedIn } = require("./lib/box");
 const { TMP } = require("./lib/scratch");
 const { checkTabOverlay } = require("./lib/tabOverlay");
 const { quiet } = require("./lib/quiet");
 const { flashOf } = require("./lib/flash");
-const { openPerson, openSession } = require("./lib/open");
 
 const [owner, sender, teammate, team, project, device, task, agent] = Array.from({ length: 8 }, () => uuid());
 const repo = "github.com/acme/demo";
@@ -65,7 +65,7 @@ function setup(cloud, who) {
     return;
   }
   write("threads/" + task, { ...common, id: task, visibility: "shared", title: "Review checkout", createdAt: at, messages: messages("Review checkout") });
-  write("threads/" + agent, { ...common, id: agent, taskId: task, title: "Review totals", createdAt: at + 1, messages: messages("Review totals") });
+  write("threads/" + agent, { ...common, id: agent, parentId: task, title: "Review totals", createdAt: at + 1, messages: messages("Review totals") });
   const restored = uuid();
   write("threads/" + restored, { ...common, id: restored, deviceId: uuid(), visibility: "shared", title: "Receipt layout", createdAt: at, messages: [] });
 }
@@ -140,10 +140,11 @@ async function checkRemoteMainClose(page, selected) {
   assert.equal(await page.locator('.remote-task .main-tab-item:has(> .main-tab[data-state="active"])').getAttribute("data-place"), selected);
 }
 
-// A teammate's session has its ⋯ and right-click menu on their page, and pinned, on the boards. team-chats.js checks the
-// sidebar menu on our own remote session.
+// A teammate's session still has its ⋯ and right-click menu on the board. team-chats.js checks the sidebar menu on our own remote session.
 async function checkRemoteMenus(page) {
+  const board = page.locator('.kanban .task-row[data-remote][data-title="Review checkout"]');
   const menu = page.locator('.menu[role="menu"]:visible');
+  const note = "This is someone else's session";
   const reveal = menu.getByRole("menuitem", { name: "View on board" });
   const check = async (row, rightClick, expected) => {
     assert.equal(await row.locator('[data-activity="new"]').count(), 0);
@@ -162,30 +163,29 @@ async function checkRemoteMenus(page) {
     await page.keyboard.press("Escape");
     await menu.waitFor({ state: "hidden" });
   };
-  const pin = async () => {
-    await menu.getByRole("menuitem", { name: "Pin to board" }).click();
-    await menu.waitFor({ state: "hidden" });
-  };
-  assert.equal(await page.locator(".kanban .card", { has: page.locator('.card-session[data-title="Review checkout"]') }).locator(".card-head .avatar").innerText(), "SR");
-  const theirs = await openPerson(page, owner);
-  await check(theirs("Review checkout"), true, ["Pin to board"]);
+  assert.equal(await board.locator(".task-person .avatar").innerText(), "SR");
+  await check(board, true, [note]);
+  const info = menu.getByRole("menuitem", { name: note });
+  assert.ok(await info.isDisabled());
+  assert.equal(await info.locator("svg.lucide-users-round").count(), 1);
+  assert.equal(await info.getAttribute("aria-keyshortcuts"), null);
   await closeMenu();
-  await check(theirs("Review checkout"), false, ["Pin to board"]);
-  await pin();
-  await check(theirs("Review receipts"), true, ["Open pull request", "Pin to board"]);
-  await pin();
-  // Pinned, each has a row on the boards: from All projects', View on board goes to its project's.
+  await check(board, false, [note]);
+  await closeMenu();
+  const withPr = page.locator('.task-row[data-remote][data-title="Review receipts"]:visible');
+  await check(withPr, true, ["Open pull request"]);
+  await closeMenu();
   await page.locator(".sidebar-head-label").click();
   await page.locator(".kanban .board-title", { hasText: "All projects" }).waitFor();
   await check(withPr, false, ["View on board", "Open pull request"]);
   await closeMenu();
-  await check(pinned("Review checkout"), true, ["View on board", "Unpin"]);
+  await check(board, true, ["View on board"]);
   await capture(page, "remote-menu");
   await reveal.click();
   await page.locator(".board-title", { hasText: "Demo" }).waitFor();
-  // Its line on their card flashing blue, no ring (the user's call, Dec 22: "for board we should do blue pang").
-  assert.deepEqual(await flashOf(page, '.kanban .card-session[data-remote][data-title="Review checkout"]'), { duration: 3200, on: "::before", ringed: false });
-  await pinned("Review checkout").click();
+  // Its row flashing blue, as a moved row does, no ring (the user's call, Dec 22: "for board we should do blue pang").
+  assert.deepEqual(await flashOf(page, '.kanban .task-row[data-remote][data-title="Review checkout"]'), { duration: 3200, on: "::before", ringed: false });
+  await board.click();
   await page.locator('.remote-task[data-title="Review checkout"]').waitFor();
   assert.equal(await demoArrow(page).getAttribute("aria-expanded"), "false", "opening a teammate's session leaves the project closed");
   assert.equal(await page.locator('.sidebar .row.selected, .sidebar-head-label[aria-pressed="true"]').count(), 0, "opening a teammate's session leaves nothing selected");
@@ -256,20 +256,21 @@ async function checkReceipt(outgoing, status) {
 // Send through the actual tool. Priya's chat has Full access; Sam's laptop chat has it off.
 async function caller(cloud, page, who) {
   await row(page, "Demo").click();
-  await page.locator('.kanban .card-session[data-title="Review checkout"]').waitFor();
+  const remote = page.locator('.kanban .task-row[data-title="Review checkout"]');
+  await remote.waitFor();
   if (who === "laptop") {
-    await (await openPerson(page))("Review checkout").click({ button: "right" });
+    await remote.click({ button: "right" });
     const menu = page.locator('.menu[role="menu"]:visible');
     await menu.waitFor();
-    assert.deepEqual(await menu.locator(".menu-item > .label").allTextContents(), ["Pin to board"], "a session on your other device can be pinned, from your page");
+    assert.deepEqual(await menu.locator(".menu-item > .label").allTextContents(), ["View on board"], "a session on your other device is your own");
     await page.keyboard.press("Escape");
     await menu.waitFor({ state: "hidden" });
   }
-  await openSession(page, "Coordinate receipts");
+  await page.locator('.kanban .task-row[data-title="Coordinate receipts"]').click();
   const thread = page.locator(".thread[data-chat]:visible");
   await thread.locator('[aria-label="Permissions"]', { hasText: who === sender ? "Full access" : "Ask" }).waitFor();
   const id = await thread.getAttribute("data-chat");
-  const box = thread.locator(".thread-composer textarea");
+  const box = thread.locator(".thread-composer [role=textbox]");
   const send = '.thread-composer button[aria-label="Send"]';
   const ask = thread.getByRole("group", { name: "Send message to Sam Rivera’s agent Review totals", exact: true });
   const attempts = () => cloud.requests.filter((r) => r === "POST rpc/send_chat_message").length;
@@ -300,7 +301,8 @@ async function caller(cloud, page, who) {
         const [first, last] = [buttons[0], buttons.at(-1)].map((b) => b?.getBoundingClientRect());
         return {
           head: head?.textContent,
-          dot: !!head?.querySelector('.activity-dot[data-activity="asking"]'),
+          // Before its words, as every status is (Andrew's call, Dec 25: "i want to keep left"; after them for a day).
+          dot: !!head?.firstElementChild?.matches('.activity-dot[data-activity="asking"]'),
           over: !!over && over.bottom <= box.top && Math.abs(over.left - box.left) < 1,
           buttons: buttons.map((b) => b.textContent + (b.classList.contains("primary") ? " (filled)" : "")),
           atRight: !!first && !!last && first.right <= last.left && last.left - first.right < 8 && box.right - last.right < 20,
@@ -565,7 +567,7 @@ async function checkRemoteThinking({ db, realtime }, viewer) {
     db.messages.push(reply);
   });
   await row(viewer, "Demo").click();
-  await openSession(viewer, title);
+  await viewer.locator('.task-row[data-title="Review shipping"]').click();
   const chat = viewer.locator(".remote-task");
   const cube = chat.getByRole("status", { name: "Thinking" }).locator("canvas.void-braille");
   await cube.waitFor();
@@ -609,10 +611,10 @@ async function exercise(cloud) {
   await row(viewer, "Demo").click();
   const setupNotice = viewer.locator(".remote-task .set-up");
   for (const title of ["Review receipts", "Check refunds"]) {
-    await openSession(viewer, title);
+    await viewer.locator(`.kanban .task-row[data-remote][data-title="${title}"]`).click();
     await viewer.getByText(title === "Review receipts" ? "Review the receipt layout." : "Nothing shared yet", { exact: true }).first().waitFor();
     await setupNotice.getByText("Folder disconnected", { exact: true }).waitFor();
-    assert.equal(await viewer.locator(".remote-task textarea:visible").count(), 0);
+    assert.equal(await viewer.locator(".remote-task [role=textbox]:visible").count(), 0);
     await setupNotice.getByRole("button", { name: "Default location" }).waitFor();
     await setupNotice.getByRole("button", { name: "Project folder options" }).click();
     await viewer.getByRole("menuitem", { name: "Folder already exists" }).waitFor();
@@ -620,10 +622,12 @@ async function exercise(cloud) {
     await viewer.keyboard.press("Escape");
     await viewer.mouse.move(0, 0);
     await capture(viewer, title === "Review receipts" ? "folder-disconnected" : "folder-empty");
-    await row(viewer, "Demo").click();
+    // ⌘W, as its shortcut sends it: none of its tabs is ours to close, so its project's board.
+    await apps.get(sender).evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", "close-tab", false));
+    await viewer.locator(".kanban .board-title", { hasText: "Demo" }).waitFor();
   }
   await checkRemoteMenus(viewer);
-  const box = viewer.locator(".remote-task .thread-composer textarea:visible");
+  const box = viewer.locator(".remote-task .thread-composer [role=textbox]:visible");
   await box.waitFor();
   assert.equal(await setupNotice.count(), 0, "a disconnected folder doesn't block messaging a teammate");
   console.log("ok   remote session menus, avatar placement and folder setup for read-only or empty sessions");
@@ -633,7 +637,7 @@ async function exercise(cloud) {
     await box.fill(text);
     await box.press("Enter");
     const request = await until(() => db.chat_inbox.find((r) => r.text === text), "message in inbox");
-    await until(async () => await box.inputValue() === "", "sender composer ready");
+    await until(async () => await typedIn(box) === "", "sender composer ready");
     return request;
   };
   const queued = (request) => host.locator(".messages:visible .chat-request.pending-request", { hasText: request.text });
@@ -641,7 +645,7 @@ async function exercise(cloud) {
   const review = async (request, decision) => {
     const item = queued(request);
     await item.locator('.message-sender[aria-label="Priya Shah"]').waitFor();
-    await item.locator(dot).waitFor();
+    await item.locator(`.asks-head > ${dot}:first-child`).waitFor();
     assert.equal(await host.getByRole("dialog").count(), 0);
     if (decision === "Accept") await capture(host, "review");
     await item.locator(".message-text").hover();
@@ -686,15 +690,13 @@ async function exercise(cloud) {
   assert.equal(read(task).length, 2);
   assert.ok(realtime.deliveries.some((r) => r.who === owner && r.table === "chat_inbox" && r.event === "INSERT" && r.id === first.id));
   await capture(viewer, "pending");
-  // On its line on your card, then on its row on your page, which opens the chat it's in.
-  await host.locator('.kanban .card-session[data-title="Review checkout"]').locator(dot).waitFor();
-  await capture(host, "incoming");
-  const taskRow = (await openPerson(host))("Review checkout");
+  const taskRow = host.locator('.task-row[data-title="Review checkout"]:visible').first();
   await taskRow.locator(dot).waitFor();
+  await capture(host, "incoming");
   await taskRow.click();
   await host.locator(".main-tab " + dot).waitFor();
-  // On its sidebar row too, though under its ⋯ while it's the session shown (the user's call, Dec 20).
-  await host.locator(".sidebar .row-mark " + dot).waitFor({ state: "attached" });
+  // On its sidebar row too, before its title.
+  await host.locator(".sidebar .row-main > .row-mark " + dot).waitFor();
   await review(first, "Accept");
   await delivered(first, task);
   const avatar = viewer.locator('.remote-task .messages:visible .message-sender[aria-label="Priya Shah"]').first();
@@ -726,15 +728,15 @@ async function exercise(cloud) {
   await box.fill(retry);
   await box.press("Enter");
   await viewer.getByText("Test connection failure", { exact: false }).first().waitFor();
-  assert.equal(await box.inputValue(), retry);
+  assert.equal(await typedIn(box), retry);
   assert.equal(db.chat_inbox.length, 1);
   delete cloud.refusing["rpc/send_chat_message"];
-  const draft = host.locator(".thread-composer textarea:visible").first();
+  const draft = host.locator(".thread-composer [role=textbox]:visible").first();
   await draft.fill("Keep this local draft");
   const held = await send(retry);
   await row(host, "Chat requests").waitFor();
   await queued(held).waitFor();
-  assert.equal(await draft.inputValue(), "Keep this local draft");
+  assert.equal(await typedIn(draft), "Keep this local draft");
   assert.ok(await draft.evaluate((el) => el === document.activeElement));
   const another = await send("Review the shipping fees too.");
   await host.locator(".sidebar .count[role=status]", { hasText: /^2$/ }).first().waitFor();
@@ -759,9 +761,9 @@ async function exercise(cloud) {
   assert.equal(await pending.count(), 3);
   const observer = await launch(cloud, teammate);
   await row(observer, "Demo").click();
-  await (await openPerson(observer, owner))("Review checkout").click();
+  await observer.locator('.task-row[data-title="Review checkout"]:visible').first().click();
   await observer.locator('.messages:visible .message-sender[aria-label="Priya Shah"]').first().waitFor();
-  assert.equal(await demoArrow(observer).getAttribute("aria-expanded"), "false", "clicking a teammate's session on their page leaves the project closed");
+  assert.equal(await demoArrow(observer).getAttribute("aria-expanded"), "false", "clicking a teammate's board row leaves the project closed");
   await demoArrow(observer).click();
   // Opened out, nothing under it and nothing saying so (Mathew's call, Dec 20: "just dont say these things"), as project-tasks.js has it.
   await until(async () => (await demoArrow(observer).getAttribute("aria-expanded")) === "true", "Demo opened");
@@ -772,7 +774,9 @@ async function exercise(cloud) {
   for (const request of [held, another, withdrawn]) {
     assert.equal(await observer.locator(".messages:visible").getByText(request.text, { exact: true }).count(), 0);
   }
-  await checkCopy(host, queued(withdrawn), withdrawn.text);
+  // A chat request has Decline and Accept alone, no Copy (the user's call, Dec 24: "chat request shouldnt have copy button").
+  await queued(withdrawn).getByRole("button", { name: "Accept", exact: true }).waitFor();
+  assert.equal(await queued(withdrawn).getByRole("button", { name: "Copy", exact: true }).count(), 0, "a chat request has no Copy");
   await outgoing.locator(".message-text").hover();
   assert.equal(await pending.getByRole("button", { name: "Copy", exact: true }).count(), 0);
   for (const item of await pending.all()) {
@@ -787,7 +791,7 @@ async function exercise(cloud) {
   await outgoing.getByRole("button", { name: "Revoke" }).click();
   await viewer.locator(".error-popup", { hasText: "Test connection failure" }).getByRole("button", { name: "Close" }).click();
   assert.equal(stored.status, "pending");
-  assert.equal(await box.inputValue(), "Keep this sender draft");
+  assert.equal(await typedIn(box), "Keep this sender draft");
   delete cloud.refusing["rpc/revoke_chat_message"];
   await outgoing.locator(".message-text").hover();
   cloud.refusing["after rpc/revoke_chat_message"] = "Lost response";
@@ -801,8 +805,8 @@ async function exercise(cloud) {
   await outgoing.getByRole("button", { name: "Retry" }).click();
   await outgoing.waitFor({ state: "hidden" });
   const restored = withdrawn.text + "\nKeep this updated sender draft";
-  await until(async () => await box.inputValue() === restored, "revoked message above sender draft");
-  assert.equal(await draft.inputValue(), "Keep this local draft");
+  await until(async () => await typedIn(box) === restored, "revoked message above sender draft");
+  assert.equal(await typedIn(draft), "Keep this local draft");
   assert.equal(await pending.count(), 2);
   await host.locator(".sidebar .count[role=status]", { hasText: /^2$/ }).first().waitFor();
   assert.ok(!read(task).some((message) => message.inboxId === withdrawn.id));
@@ -840,7 +844,7 @@ async function exercise(cloud) {
   const outgoingLabel = "My AI can message teammates";
   const incomingLabel = "Teammates can message my AI";
   for (const [tabName, label, text, shot] of [
-    ["Toggles", "Credit Void on commits", "Add void-editor as a co-author on agent commits and the first commit in new projects.", "credit-info"],
+    ["Toggles", "Interrupt review bots", "Should we cancel old review bots?", "review-info"],
     ["Team", outgoingLabel, "Ask before your AI sends a message to a teammate’s chat.", "outgoing-info"],
     ["Team", incomingLabel, "Ask before your AI accepts a message from a teammate or their AI.", "teammate-info"],
   ]) {
@@ -889,11 +893,11 @@ async function exercise(cloud) {
   await row(host, "Chat requests").click();
   await review(held, "Decline");
   await row(host, "Chat requests").waitFor({ state: "hidden" });
-  assert.equal(await draft.inputValue(), "Keep this local draft");
+  assert.equal(await typedIn(draft), "Keep this local draft");
   await until(() => held.status === "declined", "decline");
   await viewer.locator('.remote-task .main-tab-item[data-place="Main agent"] .main-tab').first().click();
   await until(async () => (await viewer.getByText("Declined", { exact: true }).count()) === 2, "both declined statuses");
-  assert.equal(await box.inputValue(), restored);
+  assert.equal(await typedIn(box), restored);
   await declined(observer, held);
   await declined(host, held);
   await capture(viewer, "declined");

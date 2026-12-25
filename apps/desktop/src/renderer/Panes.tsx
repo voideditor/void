@@ -11,7 +11,7 @@ import { DiffView, readChanges } from "./DiffView";
 import { FilesView } from "./FilesView";
 import { FindBar, FindPlace, useFind, type FindScope } from "./find/FindBar";
 import { KeptViews } from "./kept";
-import { linkedPreviewsQuery } from "./LinkedPreviews";
+import { useLinkedPreviews } from "./LinkedPreviews";
 import { PullRequestView } from "./PullRequestView";
 import { filesQuery, openWhenRead, prsQuery, queryClient, useProjectStatus } from "./queries";
 import { RunningTab } from "./RunningTab";
@@ -24,12 +24,12 @@ import { LineCounts } from "./LineCounts";
 
 /**
  * Each kind of tab's name and icon (SideTabBar's), its name in usage data, and what it reads before it's drawn (the
- * worktree's, `cwd`, null without one; the project's; or the chat's, null beside none of the app's), so it's drawn whole.
+ * worktree's, `cwd`, null without one; or the project's), so it's drawn whole.
  */
-const KINDS: Record<Kind, { label: string; icon: LucideIcon; pane: Pane; read?: (cwd: string | null, projectId: string | null, chat: string | null) => Promise<unknown> | undefined }> = {
+const KINDS: Record<Kind, { label: string; icon: LucideIcon; pane: Pane; read?: (cwd: string | null, projectId: string | null) => Promise<unknown> | undefined }> = {
   changes: { ...NAMES.changes, pane: "changes", read: (cwd) => (cwd === null ? undefined : readChanges(cwd)) },
   files: { ...NAMES.files, pane: "files", read: (cwd) => (cwd === null ? undefined : queryClient.ensureQueryData(filesQuery(cwd))) },
-  browser: { ...NAMES.browser, pane: "browser", read: (_cwd, _projectId, chat) => (chat === null ? undefined : queryClient.ensureQueryData({ ...linkedPreviewsQuery(chat), revalidateIfStale: true })) },
+  browser: { ...NAMES.browser, pane: "browser" },
   pr: { ...NAMES.pr, pane: "pull_request", read: (_cwd, projectId) => queryClient.ensureQueryData(prsQuery(projectId)) },
   ci: { ...NAMES.ci, pane: "ci", read: (cwd) => (cwd === null ? undefined : queryClient.ensureQueryData(ciQuery(cwd))) },
   terminal: { ...NAMES.terminal, pane: "terminal" },
@@ -167,14 +167,13 @@ function SideBrowser({ id, chat, find }: { id: string; chat: string | null; find
   return <BrowserView id={id} chat={chat} visible={!dragging} find={find} />;
 }
 
-/** A choice of the New tab's: a large list item, its icon and name; what it shows read as the pointer (or the focus) comes to it. */
-/** A New tab choice; Changes with its branch's lines at its right (`lines`). */
-function Choice({ icon: Icon, label, lines, read, onChoose }: { icon: LucideIcon; label: string; lines?: { added: number; removed: number } | undefined; read?: () => void; onChoose: () => void }) {
+/** A choice of the New tab's: a large list item, its icon and name, then its `count`; what it shows read as the pointer (or the focus) comes to it. */
+function Choice({ icon: Icon, label, count, read, onChoose }: { icon: LucideIcon; label: string; count?: ReactNode; read?: () => void; onChoose: () => void }) {
   return (
     <button type="button" className="list-item large side-new-option" onPointerEnter={read} onFocus={read} onClick={onChoose}>
       <Icon size={16} />
       <span className="label">{label}</span>
-      {lines && <LineCounts lines={lines} />}
+      {count}
     </button>
   );
 }
@@ -185,22 +184,27 @@ function Choice({ icon: Icon, label, lines, read, onChoose }: { icon: LucideIcon
  * PR and CI (with no folder, Browser and PR alone). While the worktree is being made, its choices are already available.
  */
 function NewTab({ column, tabKey, cwd, projectId, chat, canChat, coming, actions }: { column: string; tabKey: string; cwd: string | null; projectId: string | null; chat: string | null; canChat: boolean; coming: boolean; actions: SideActions }) {
-  // Changes says how many lines its worktree has changed since it was made, as All changes (what it shows first) counts them.
+  // Changes says how many lines its worktree has changed since it was made, as All changes (what it shows first) counts them;
+  // Browser, how many previews it offers, empty (LinkedPreviews).
   const statuses = useProjectStatus(projectId);
   const lines = cwd ? statuses?.[cwd]?.total : undefined;
-  const read = (kind: Kind) => KINDS[kind].read?.(cwd, projectId, chat);
+  const previews = useLinkedPreviews(chat)?.length;
+  const counts: Partial<Record<Kind, ReactNode>> = {
+    changes: lines && <LineCounts lines={lines} />,
+    browser: previews ? <span className="count" role="img" aria-label={`${previews} ${previews === 1 ? "preview" : "previews"}`}>{previews}</span> : undefined,
+  };
+  const read = (kind: Kind) => KINDS[kind].read?.(cwd, projectId);
   const choose = (kind: Kind) => {
     void api.trackPane(KINDS[kind].pane);
+    if (kind === "browser") return actions.openBrowser(tabKey);
+    const chosen = () => actions.update((p) => chooseSide(p, tabKey, kind), column);
+    const reading = read(kind);
+    if (!reading) return chosen();
     // Once what it shows is read (as the pointer came to it, mostly), so it's drawn whole from its first frame; not waiting
     // long for a slow read (a big diff), which then comes in after.
-    const reading = read(kind);
-    const ready = reading && Promise.race([reading, new Promise((wait) => setTimeout(wait, 150))]);
-    if (kind === "browser") return actions.openBrowser(tabKey, ready);
-    const chosen = () => actions.update((p) => chooseSide(p, tabKey, kind), column);
-    if (!ready) return chosen();
-    void ready.finally(() => flushSync(chosen));
+    void Promise.race([reading, new Promise((wait) => setTimeout(wait, 150))]).finally(() => flushSync(chosen));
   };
-  const choice = (kind: Kind) => <Choice key={kind} icon={KINDS[kind].icon} label={KINDS[kind].label} lines={kind === "changes" ? lines : undefined} read={() => void read(kind)?.catch(() => {})} onChoose={() => choose(kind)} />;
+  const choice = (kind: Kind) => <Choice key={kind} icon={KINDS[kind].icon} label={KINDS[kind].label} count={counts[kind]} read={() => void read(kind)?.catch(() => {})} onChoose={() => choose(kind)} />;
   const can = (kind: Kind) => cwd !== null || coming || kind === "browser" || kind === "pr";
   const groups = NEW_TAB_GROUPS.map((group) => group.filter(can)).filter((group) => group.length > 0);
   const running = () => {

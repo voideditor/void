@@ -101,8 +101,8 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOTE.id}.json`), JSON.stringify(N
     "a project's new chat's page is its Kanban: its name, no tabs",
     await header(),
   );
-  await page.locator(".new-chat textarea").fill("make a video");
-  await page.locator(".new-chat textarea").press("Enter");
+  await page.locator(".new-chat [role=textbox]").fill("make a video");
+  await page.locator(".new-chat [role=textbox]").press("Enter");
   await page.waitForSelector(".messages:not([hidden]) .message", { timeout: 20000 });
   // Shown at once, as it's made; saved once its worktree's made.
   await page.waitForFunction(() => window.api.getState().then((s) => s.threads.some((t) => t.projectId === "p-demo" && !t.making)), null, { timeout: 20000 });
@@ -152,8 +152,8 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOTE.id}.json`), JSON.stringify(N
   // Typing while the tab is focused sends the character to the input box.
   await main.focus();
   await page.keyboard.type("c");
-  const replyBox = page.locator(".thread-composer textarea:visible");
-  const typed = await replyBox.inputValue();
+  const replyBox = page.locator(".thread-composer [role=textbox]:visible");
+  const typed = await replyBox.textContent();
   check(typed === "c" && (await transcript.count()) === 1, "a key typed on the Main agent tab goes to the input box without changing the view", typed);
   await replyBox.fill("");
 

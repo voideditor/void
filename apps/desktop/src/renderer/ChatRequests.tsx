@@ -5,7 +5,6 @@ import { api } from "./api";
 import { AskHead } from "./AskPager";
 import { IncomingMessage } from "./ChatMessage";
 import { DeclinedMessage } from "./DeclinedMessage";
-import { CopyButton } from "./Markdown";
 import { MessageText } from "./MessageText";
 import { queryClient, stateKey } from "./queries";
 import type { Shell } from "./shell";
@@ -67,7 +66,7 @@ export function ChatRequests({ chat, requests, shell }: { chat: Thread; requests
 
 /**
  * A teammate's request (docs/design.md, Chat requests): over it at the column's left, what it is, as everything waiting on the
- * user is (AskHead); its message at the column's right, and Copy, Decline and Accept under it, the ask boxes' buttons. Answered,
+ * user is (AskHead); its message at the column's right, and Decline and Accept under it, the ask boxes' buttons. Answered,
  * it's gone at once, as its answer goes; back, with why, if that couldn't be (the user's calls, Dec 23: "chat request doesnt
  * imediatelt disapper", "the orangedot/text for it should go left aligned ... sgould look lie all other orange dot
  * indicators", "the accept/reject butotns are not the same style as all other buttons in the app").
@@ -92,8 +91,8 @@ function RequestRow({ request, ref }: { request: TeammateRequest; ref: Ref<HTMLD
       <AskHead what="Chat request" />
       <div className="message-row">
         {request.viaChat ? <IncomingMessage viaChat={request.viaChat} sender={request.senderName} text={request.text} defaultOpen hideCopy /> : <MessageText title={null} text={request.text} sender={request.senderName} />}
+        {/* Decline and Accept alone: no Copy (the user's call, Dec 24: "chat request shouldnt have copy button too"). */}
         <div className="chat-request-actions">
-          {!request.viaChat && <CopyButton text={request.text} what="the message" />}
           <button type="button" className="button" onClick={() => respond.mutate(false)}>Decline</button>
           <button type="button" className="button primary" onClick={() => respond.mutate(true)}>Accept</button>
         </div>

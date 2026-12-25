@@ -121,8 +121,8 @@ const partsOf = (message) =>
   };
 
   // The box of the project's Kanban the app opens on, before anything's picked (its new chat's: the Kanban's box is it).
-  await page.locator(".new-chat .composer textarea").waitFor();
-  await page.locator(".new-chat .composer textarea").fill("Plan the store");
+  await page.locator(".new-chat .composer [role=textbox]").waitFor();
+  await page.locator(".new-chat .composer [role=textbox]").fill("Plan the store");
   await drag(".new-chat", [PLAN], ["dragenter"]);
   check((await dropping(".new-chat")) === 1, "new chat: files dragged over the page mark its reply box");
   await drag(".new-chat", [PLAN], ["dragleave"]);
@@ -130,10 +130,10 @@ const partsOf = (message) =>
   await drop(".new-chat", [PLAN]);
   check(same(await chips(".new-chat", 1), ["plan.md"]), "new chat: a dropped file is attached", await chips(".new-chat", 1));
   check((await dropping(".new-chat")) === 0, "new chat: the mark goes after the drop");
-  check((await page.locator(".new-chat .composer textarea").inputValue()) === "Plan the store", "new chat: the text typed stays");
+  check((await page.locator(".new-chat .composer [role=textbox]").textContent()) === "Plan the store", "new chat: the text typed stays");
   await shot("new-chat-attached");
-  await page.locator(".new-chat .composer textarea").press("Enter");
-  await page.locator(".thread .composer textarea").waitFor({ timeout: 15000 });
+  await page.locator(".new-chat .composer [role=textbox]").press("Enter");
+  await page.locator(".thread .composer [role=textbox]").waitFor({ timeout: 15000 });
   const first = await replied(1);
   const created = savedThreads().find((t) => t.title === "Plan the store");
   check(
@@ -148,8 +148,10 @@ const partsOf = (message) =>
   await drag(".thread .messages", [], ["dragenter"]);
   check((await dropping(".thread")) === 0, "chat: dragging text doesn't mark the reply box");
   await drag(".thread .messages", [], ["dragleave"]);
-  const [overText, dropText] = await drag(".thread .composer textarea", [], ["dragover", "drop"]);
-  check(!overText && !dropText, "chat: text dropped on the reply box isn't stopped", { overText, dropText });
+  await drag(".thread .composer [role=textbox]", [], ["dragover", "drop"]);
+  const droppedWords = await page.locator(".thread .composer [role=textbox]").textContent();
+  check(droppedWords === "dragged words", "chat: text dropped on the reply box goes in its words", droppedWords);
+  await page.locator(".thread .composer [role=textbox]").fill("");
 
   // Files: text whatever its type, an image, and something that's neither.
   await drag(".thread .messages", [TS], ["dragenter"]);
@@ -184,8 +186,8 @@ const partsOf = (message) =>
   await drop(".thread .composer", [DOT]);
   check(same(await chips(".thread", 3), ["total.ts", "data.bin", "dot.png"]), "chat: dropping on the reply box itself attaches too", await chips(".thread", 3));
 
-  await page.locator(".thread .composer textarea").fill("look at these");
-  await page.locator(".thread .composer textarea").press("Enter");
+  await page.locator(".thread .composer [role=textbox]").fill("look at these");
+  await page.locator(".thread .composer [role=textbox]").press("Enter");
   const second = await replied(2);
   check(same(await chips(".thread", 0), []), "chat: sending takes the files off the reply box");
   const sentChips = await page.locator(".thread .message .message-attachments").last().locator(".file-card").evaluateAll((cards) => cards.map((c) => c.dataset.name));
@@ -244,7 +246,7 @@ const partsOf = (message) =>
   // A file alone can be sent.
   await drop(".thread .messages", [NOTES]);
   check(same(await chips(".thread", 1), ["notes.txt"]), "chat: another file is attached", await chips(".thread", 1));
-  await page.locator(".thread .composer textarea").press("Enter");
+  await page.locator(".thread .composer [role=textbox]").press("Enter");
   const third = await replied(3);
   thread = savedThreads().find((t) => t.id === created?.id);
   message = thread?.messages.findLast((m) => m.role === "user");
@@ -256,8 +258,8 @@ const partsOf = (message) =>
   check(third.includes("remember the cart"), "chat: the model gets the file alone", third.slice(0, 400));
   // A model that refuses images (as Bedrock's OpenAI models do, whatever the catalog says): the request's sent again with a line
   // in the image's place, and the reply comes, no error.
-  await page.locator(".thread .composer textarea").fill("/no images");
-  await page.locator(".thread .composer textarea").press("Enter");
+  await page.locator(".thread .composer [role=textbox]").fill("/no images");
+  await page.locator(".thread .composer [role=textbox]").press("Enter");
   const noImages = await replied(4);
   check(
     noImages.includes("No images here: 1 left out.") && (await page.locator('.error-popup[data-state="open"]').count()) === 0,

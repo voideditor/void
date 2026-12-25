@@ -102,8 +102,8 @@ export interface Api {
   nameBot: (id: string) => Promise<void>;
   /** Its session stays, as its maker's. */
   removeBot: (id: string) => Promise<AppState>;
-  /** A new tab of the session `session` (any chat of its): a plain chat linked to it; `id`, the page's for it, which shows it at once. */
-  createAgent: (session: string, id?: string) => Promise<{ state: AppState; threadId: string }>;
+  /** A new agent under `under` (its tab bar's +): a plain chat reporting to it; `id`, the page's for it, which shows it at once. */
+  createAgent: (under: string, id?: string) => Promise<{ state: AppState; threadId: string }>;
   /** A side chat beside the chat `beside` (docs/design.md, A side chat): a plain chat in its worktree; `id`, the page's, which shows it at once. */
   createSideChat: (beside: string, id?: string) => Promise<{ state: AppState; threadId: string }>;
   refreshTeams: () => Promise<void>;
@@ -167,19 +167,16 @@ export interface Api {
   sendMessage: (threadId: string, text: string, files?: FileUIPart[], options?: SendOptions) => Promise<AppState>;
   renameThread: (threadId: string, title: string) => Promise<AppState>;
   archiveThread: (threadId: string, archived: boolean) => Promise<AppState>;
-  /** A session with subsessions archived (its tab's ×), `next`, one of them, in its place: the session's own chat, over the others. */
+  /** A chat with agents under it archived (its tab's ×, its row's Archive), `next`, one of them, in its place, over the others. */
   archiveLeader: (threadId: string, next: string) => Promise<AppState>;
   /**
-   * A session dragged onto another (docs/design.md, Moving sessions): what it'd do, its dialog's (`planJoin`); then done,
-   * `from`'s chats `into`'s tabs, as Move on propose_session_move's card makes them, each told by a line.
+   * A chat dragged (docs/design.md, Moving sessions): under another (`into`), or out, a session of its own (null), the agents
+   * under it with it; what it'd do, its dialog's (`planMove`), then done, as Move on propose_session_move's card does it, each told by a line.
    */
-  planJoin: (from: string, into: string) => Promise<MovePlan>;
-  joinSession: (from: string, into: string) => Promise<AppState>;
-  /** A tab dragged out of its session: a session of its own (`into` null), or another session's tab; asked first (`planMove`). */
   planMove: (chat: string, into: string | null) => Promise<MovePlan>;
-  moveTab: (chat: string, into: string | null) => Promise<AppState>;
-  /** A session's tabs, but its own (always first), dragged into this order along its tab bar. */
-  orderTabs: (session: string, tabs: string[]) => Promise<AppState>;
+  moveChat: (chat: string, into: string | null) => Promise<AppState>;
+  /** The agents under a chat (`over`), but its own tab (always first), dragged into this order along its tab bar. */
+  orderTabs: (over: string, tabs: string[]) => Promise<AppState>;
   /**
    * ⌘K's search, of `chats` (the window's: those on the team shown's boards): those with every word in what the user typed or
    * the AI said, each by its message that has them.
@@ -224,14 +221,17 @@ export interface Api {
   connectProvider: (id: string, method: ConnectMethod, values: Record<string, string>) => Promise<AiSettings>;
   /**
    * Connects a coding agent: at once if it's signed in on this computer already, else once its own sign-in's done, run by the
-   * app (in the browser, or in a terminal Settings shows: "provider:sign-in" says which). Rejects with an AbortError, cancelled.
+   * app (in the browser, or in a terminal Settings shows: "provider:sign-in" says which). `another`: another account of its,
+   * beside those connected. One at a time for each agent. Rejects, cancelled (SIGN_IN_STOPPED).
    */
-  signInProvider: (id: string) => Promise<AiSettings>;
-  cancelProviderSignIn: () => Promise<void>;
+  signInProvider: (id: string, another?: boolean) => Promise<AiSettings>;
+  cancelProviderSignIn: (id: string) => Promise<void>;
   /** Keys typed in the sign-in's terminal, and its size. */
   providerSignInInput: (data: string) => Promise<void>;
   providerSignInResize: (cols: number, rows: number) => Promise<void>;
   disconnectProvider: (id: string) => Promise<AiSettings>;
+  /** How much of each account's plan is used, read again behind the page if it was a while ago: "ai:changed" once it's known. */
+  readUsage: () => Promise<void>;
   setModel: (modelId: string) => Promise<AiSettings>;
   /** Starts a reply as saved. A response to chat:reply requires a still outstanding request. */
   reply: (threadId: string, requested?: boolean) => Promise<void>;
@@ -268,8 +268,8 @@ export interface Api {
   sendSteer: (threadId: string, text: string, files: FileUIPart[], options?: SendOptions) => Promise<AppState>;
   /** Takes the user's own queued messages (`ids`, in that order) out of a chat's queues, as they were typed, for its input box (Edit). */
   unqueue: (threadId: string, ids: string[]) => Promise<Steer[]>;
-  /** Sends the user's own queued messages (`ids`) at once: the reply going interrupted for them, if one is (send). */
-  sendQueued: (threadId: string, ids: string[]) => Promise<void>;
+  /** Sends the user's own queued messages (`ids`) at once, into the reply going (send); `stop`, Stop's: it's stopped, they're the next turn. */
+  sendQueued: (threadId: string, ids: string[], stop?: boolean) => Promise<void>;
   /** Begins a chat's send-now queue's 10 s wait again, if it has one waiting (the queue first pointed at). */
   waitAgain: (threadId: string) => Promise<void>;
   /** Answers a tool call waiting (`AppState.requests`); null skips it. */
@@ -358,7 +358,7 @@ export interface Api {
   /** A new, empty browser tab beside the chat whose tab's key is `owner`: its id. */
   browserOpen: (owner: string | null) => Promise<string>;
   browserClose: (id: string) => Promise<void>;
-  /** Where a browser tab shows its page, in window coordinates; null hides it. One shows at a time. */
+  /** Where a browser tab shows its page, in window coordinates (one still loading, once it's painted); null hides it. One shows at a time. */
   browserBounds: (id: string, rect: { x: number; y: number; width: number; height: number } | null) => Promise<void>;
   /** A still of the page for the window to draw under a dialog. */
   browserFrame: (id: string) => Promise<string | null>;

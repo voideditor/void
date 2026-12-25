@@ -18,7 +18,6 @@ const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
 const { RETINA } = require("./lib/retina");
 const { flashOf } = require("./lib/flash");
-const { openSession } = require("./lib/open");
 const WORK = path.join(TMP, "running");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -68,14 +67,14 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai", RETINA], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_MAX_STEPS: "6" } });
   const page = await app.firstWindow();
   await page.waitForSelector(".sidebar .row");
-  await openSession(page, "Work");
-  await page.locator(".thread-composer textarea").waitFor();
+  await page.locator('.kanban .task-row[data-title="Work"]').click();
+  await page.locator(".thread-composer [role=textbox]").waitFor();
   // Its column starts hidden: the Background tab opens it, alone in it, with all its height.
   const replying = () => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), CHAT);
   const ask = async (text, ms = 30000) => {
     const before = saved().messages.length;
-    await page.fill(".thread-composer textarea", text);
-    await page.press(".thread-composer textarea", "Enter");
+    await page.fill(".thread-composer [role=textbox]", text);
+    await page.press(".thread-composer [role=textbox]", "Enter");
     await until(async () => saved().messages.length >= before + 2 && saved().messages.at(-1).role === "assistant" && !(await replying()), ms);
   };
   // The chat's own replies (a run's tab, in the side column, has its own).
@@ -102,10 +101,10 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   const dot = '[data-activity="running"]';
   const busy = () => sidebarTask.locator(dot).isVisible();
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
-  const task = page.locator('.kanban .card-session[data-title="Work"]');
+  const task = page.locator('.kanban .task-row[data-title="Work"]');
   await task.waitFor();
   check(!(await replying()) && await until(async () => (await busy()) && task.locator(dot).isVisible()), "a background command alone shows Working in the sidebar and on the board");
-  await openSession(page, "Work");
+  await task.click();
   await ask(tool("start_background_agent", { title: "Look around", prompt: [view("README.md"), tool("bash", { command: "sleep 60.4472" })].join("\n") }));
   const agent = resultOf("start_background_agent")?.id;
   const said = await until(async () => ((await stripSays()) === "1 background agent and 1 command running" ? stripSays() : null), 8000);
@@ -150,7 +149,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
     "a task's agent at work: its tab's dot, and only the Background link in the Main agent's chat", await strip.allInnerTexts());
   await page.locator(`.main-header .main-tab-item[data-place="Agent 1"] .main-tab`).click();
   const agentChat = page.locator(`.thread[data-chat="${branch.id}"]`);
-  await agentChat.locator(".thread-composer textarea").waitFor();
+  await agentChat.locator(".thread-composer [role=textbox]").waitFor();
   const agentLines = await agentChat.locator(".running:visible").allInnerTexts();
   check(agentLines.length === 0, "the agent's own chat doesn't show its parent's counts", agentLines);
   await page.locator(`.main-header .main-tab-item[data-place="Main agent"] .main-tab`).click();
@@ -164,7 +163,9 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
       all.map((c) => ({
         key: c.dataset.running, label: c.querySelector(".label")?.textContent, text: c.textContent,
         mono: c.querySelector(".running-preview") ? getComputedStyle(c.querySelector(".running-preview")).fontFamily : null,
-        // At it, the at-work dot a session's row has (the user's call, Dec 22).
+        // At it, the at-work dot a session's row has (the user's call, Dec 22), first in its row, before its kind's icon and its
+        // words (Andrew's call, Dec 25: "i want to keep left"; at its right end for a day).
+        first: !!c.firstElementChild?.matches(".state-icon"),
         state: c.querySelector(".state-icon")?.getAttribute("aria-label"), busy: !!c.querySelector('.state-icon > .activity-dot[data-activity="running"]'),
         time: c.querySelector(".list-time")?.textContent, stop: !!c.querySelector('button[aria-label="Stop"]'),
         height: Math.round(c.getBoundingClientRect().height), top: Math.round(c.getBoundingClientRect().top), bottom: Math.round(c.getBoundingClientRect().bottom),
@@ -178,8 +179,8 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
     (await runningTab.innerText()).trim() === "Background" &&
       now?.[0]?.key === `work:${agent}` && now[0].label === "Look around" && now[0].state === "Working" &&
       now[1]?.key === `work:${command}` && now[1].label === "printf" && now[1].state === "Running" && /mono|Menlo|monospace/i.test(now[1].mono ?? "") &&
-      now.every((c) => c.busy && c.stop && c.text === c.label + c.time && /^\d+s$/.test(c.time ?? "") && c.height === 36) && now[1].top - now[0].bottom === 0 && (await page.locator('.side-body .running-part[data-part="Past"] > .kanban-heading .kanban-count').innerText()) === "0",
-    "Background lists agents and commands under Running in adjacent 36px rows, newest first, with only the program in monospace, a status icon, duration and Stop. Past shows 0.",
+      now.every((c) => c.first && c.busy && c.stop && c.text === c.label + c.time && /^\d+s$/.test(c.time ?? "") && c.height === 36) && now[1].top - now[0].bottom === 0 && (await page.locator('.side-body .running-part[data-part="Past"] > .kanban-heading .kanban-count').innerText()) === "0",
+    "Background lists agents and commands under Running in adjacent 36px rows, newest first, with a status icon first, only the program in monospace, duration and Stop. Past shows 0.",
     now,
   );
   // The task's agent stopped (its turn: interrupt_agent), so its count goes and the Background link is the line left.
@@ -250,7 +251,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
     return {
       crumb: document.querySelector(".side-body .sub-bar .crumb")?.textContent,
       title: document.querySelector(".side-body .sub-bar .running-command")?.textContent,
-      state: document.querySelector(".side-body .running-item .run-head .state-icon")?.getAttribute("aria-label"),
+      state: document.querySelector(".side-body .running-item .run-head > .state-icon:first-child")?.getAttribute("aria-label"),
       // ← Background one button, Back's arrow in it (no Back of its own beside it).
       back: !!document.querySelector(".side-body .sub-bar > .crumb:first-child > svg.crumb-arrow.lucide-arrow-left") && !document.querySelector(".side-body .sub-bar .bar-back"),
       head: document.querySelector(".side-body .running-item .run-head")?.innerText ?? "",
@@ -281,7 +282,9 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   });
   await full.getByRole("button", { name: "Copy" }).click();
   check((await page.evaluate(() => window.copied)) === script, "Copy copies the whole script");
+  // Copy's tooltip gone first, or Escape closes that alone: so soon after the filter's, it shows at once, even as it's clicked.
   await page.mouse.move(0, 0);
+  await page.locator(".tooltip").first().waitFor({ state: "detached" });
   await page.keyboard.press("Escape");
   await full.waitFor({ state: "hidden" });
   check((await crumb.getAttribute("aria-expanded")) === "false" && await page.locator(terminal).isVisible(), "Escape dismisses just the command");

@@ -1,9 +1,9 @@
 import type { UIMessageChunk } from "ai";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import { PROVIDER_WANTED } from "../shared/settingsWords";
+import { PROVIDER_WANTED, signedOut } from "../shared/settingsWords";
 import type { AiSettings, ConnectMethod, Effort, Message, ModelOption, OutsideUse, Thread } from "../shared/types";
-import { settingsOf } from "../shared/chatSettings";
+import { firstModel, settingsOf } from "../shared/chatSettings";
 import { awaitsReply } from "../shared/messages";
 import { NAMING } from "../shared/internalPrompts";
 import { BOT_NAMING, modelChoices, systemPrompt, type ToolContext } from "./agent";
@@ -125,7 +125,7 @@ export async function sendSteers(threadId: string): Promise<void> {
 
 export async function aiSettings(): Promise<AiSettings> {
   const [{ providers, models }, kept] = await Promise.all([app().providers.list(), saved()]);
-  const first = { model: models.at(0)?.id ?? null, autoApprove: false };
+  const first = { model: firstModel(models)?.id ?? null, autoApprove: false };
   const latest = defaultsOf(kept, models, first);
   const own = { side: defaultsOf(kept.side ?? {}, models, latest), before: defaultsOf(kept.before ?? kept, models, first) };
   return { providers, models, ...latest, ...own };
@@ -149,7 +149,7 @@ export async function quickAsk(system: string, prompt: string, ms: number, task?
   if (task && mockAi) return null;
   const { model: id, models, efforts } = await settings();
   const option = models.find((m) => m.id === (task?.model ?? id));
-  if (!option) return null;
+  if (!option || option.off) return null;
   const signal = AbortSignal.timeout(ms);
   const via = await app().providers.agentFor(option);
   // Its usual speed: fast mode's for the user's chats.
@@ -218,6 +218,8 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
     providerChoices: () => providers.choices(),
     connectProvider: connect,
     ...providerSignIn(providers, settings),
+    // Read behind what asked, which goes on: the page hears once it's known.
+    readUsage: async () => void providers.readUsage().catch(() => {}),
     disconnectProvider: async (id) => {
       await providers.disconnect(id);
       return settings();
@@ -366,6 +368,7 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
   const { option, effort, fast, ...listed } = await modelFor(thread);
   onItsModel(entry, option?.id);
   if (!option) throw new Error(PROVIDER_WANTED.toReply);
+  await providers.need(option);
   const via = await providers.agentFor(option);
   const { id } = thread;
   const { signal } = entry.controller;
@@ -387,12 +390,14 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
     unread: async () => !!(await store.whole(id))?.steers?.some((s) => !s.app && !s.inboxId && !s.viaChat && !s.fromAgent),
     ...(await promptContext(store, thread, { model: option.id })),
     env: await projectKeys(thread, envVars, keysChanged),
-    chatModels: modelChoices(listed.models),
+    chatModels: modelChoices(listed.models, option.provider),
   };
   // An agent's told its default effort too, where it says one (its own config's might be another), and its word for fast.
   const chat = via && { ...via, effort: effort ?? option.defaultEffort ?? null, fast: fast ? via.fastMode : null };
+  // Signed out, as its reply found: looked at now, so it's shown so (disabled, its Sign in in Settings), not minutes from now.
+  const failed = (why: string) => void (signedOut(why) && providers.lookAgain(option.provider).catch(() => {}));
   const produce = chat
-    ? () => agentChunks({ thread, ctx, store, via: chat, steers: entry, learned: (levels: Levels) => void providers.learned(chat, levels).catch(() => {}), keep: (session) => update(id, (t) => void (t.agentSession = { agent: chat.agent.id, id: session })) })
+    ? () => agentChunks({ thread, ctx, store, via: chat, steers: entry, learned: (levels: Levels) => void providers.learned(chat, levels).catch(() => {}), keep: (session) => update(id, (t) => void (t.agentSession = { agent: chat.provider, id: session })), failed })
     : async () => apiChunks({ thread, option, window: await providers.windowOf(option), ctx, store, reply: entry });
   return { thread, option, ctx, entry, produce };
 }
@@ -424,10 +429,11 @@ async function compactChat(id: string): Promise<Message> {
   if (!thread) throw new Error("Chat not found.");
   const { option, effort, fast } = await modelFor(thread);
   if (!option) throw new Error(PROVIDER_WANTED.toCompact);
+  await app().providers.need(option);
   const via = await app().providers.agentFor(option);
   if (via) throw new Error(`${via.agent.name} keeps its own conversation's context, so there's nothing to compact here.`);
-  const system = systemPrompt(await promptContext(app().store, thread, { model: option.id }));
-  const data = await compactNow({ model: await languageModel(option, effort, fast), system, history: historyOf(thread), window: await app().providers.windowOf(option) });
+  const context = await promptContext(app().store, thread, { model: option.id });
+  const data = await compactNow({ model: await languageModel(option, effort, fast), system: systemPrompt(context), history: historyOf(thread, context.skills?.list), window: await app().providers.windowOf(option) });
   const message: Message = { id: randomUUID(), role: "assistant", text: "", parts: [{ type: "data-compaction", id: randomUUID(), data }], createdAt: Date.now() };
   const added = await update(id, (t) => {
     t.messages.push(message);

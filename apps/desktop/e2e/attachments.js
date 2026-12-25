@@ -20,7 +20,6 @@ const { TMP, shotPrefix } = require("./lib/scratch");
 const { RETINA } = require("./lib/retina");
 const PREFIX = shotPrefix();
 const { savedChats } = require("./lib/saved");
-const { openSession } = require("./lib/open");
 const WORK = path.join(TMP, "attachments");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -233,7 +232,7 @@ function launch() {
   };
 
   // ---- the new task's box: files dropped anywhere on the window (here, on the sidebar) are its, it marked as they're dragged
-  await page.locator(".new-chat .composer textarea").waitFor();
+  await page.locator(".new-chat .composer [role=textbox]").waitFor();
   await drag(".sidebar", [PLAN], ["dragenter"]);
   check(same(await marked(), { boxes: ["task"], edit: 0 }), "new task: files dragged over the sidebar mark the task box, the only box there", await marked());
   await drag(".sidebar", [PLAN], ["dragleave"]);
@@ -245,9 +244,9 @@ function launch() {
   // Made in the page, it was on no disk: where it came from isn't known, so its card says Local file.
   const alone = await words('.new-chat .composer-files .file-card[data-name="plan.md"]');
   check(alone.words === "plan.md\nLocal file" && alone.line === 14 && same(alone.from, { cut: false, first: true, last: true }), "new task: a file on no disk (made in the page): Local file under its name", alone);
-  await page.locator(".new-chat .composer textarea").fill("Plan the shelves");
-  await page.locator(".new-chat .composer textarea").press("Enter");
-  await page.locator(".thread .composer textarea").waitFor({ timeout: 15000 });
+  await page.locator(".new-chat .composer [role=textbox]").fill("Plan the shelves");
+  await page.locator(".new-chat .composer [role=textbox]").press("Enter");
+  await page.locator(".thread .composer [role=textbox]").waitFor({ timeout: 15000 });
   await replied(1);
   const chatId = () => savedChats(DATA).find((t) => t.title === "Plan the shelves")?.id;
   check(!!chatId(), "new task: sent with the file, the chat's made");
@@ -280,8 +279,8 @@ function launch() {
   await page.locator(".image-viewer").waitFor({ state: "detached", timeout: 5000 });
 
   // ---- sent: the same cards, over the message, at its right as it is
-  await page.locator(".thread .composer textarea").fill("Like these");
-  await page.locator(".thread .composer textarea").press("Enter");
+  await page.locator(".thread .composer [role=textbox]").fill("Like these");
+  await page.locator(".thread .composer [role=textbox]").press("Enter");
   await replied(2);
   // The last message the user sent (none after it): its files.
   const sentRow = ".thread .messages-inner > .user-message:not(:has(~ .user-message)) .message > .message-attachments";
@@ -408,7 +407,7 @@ function launch() {
   await sentMessage.locator(".message").hover();
   await sentMessage.getByRole("button", { name: "Reset to here" }).click();
   check(same(await cards(".thread .composer-files", 2), ["notes.txt", "shot.png"]), "reset: its files back in the reply box", await cards(".thread .composer-files", 2));
-  check((await page.locator(".thread .composer textarea").inputValue()) === "Like these", "reset: its words too", await page.locator(".thread .composer textarea").inputValue());
+  check((await page.locator(".thread .composer [role=textbox]").textContent()) === "Like these", "reset: its words too", await page.locator(".thread .composer [role=textbox]").textContent());
   check((await page.locator(".thread .reply").count()) === 1, "reset: it and its reply taken out of the chat");
   await drop(".sidebar", [MORE]);
   await drop(".sidebar", [BINARY]);
@@ -418,7 +417,7 @@ function launch() {
   check(same(await cards(".thread .composer-files", 3), resent), "reset: its files taken off and added to in the reply box", await cards(".thread .composer-files", 3));
   check((await page.locator('.error-popup[data-state="open"]').count()) === 0, "reset: no error for a binary file");
   await shot("reset-files");
-  await page.locator(".thread .composer textarea").press("Enter");
+  await page.locator(".thread .composer [role=textbox]").press("Enter");
   await replied(2);
   const again = savedChats(DATA).find((t) => t.id === chatId())?.messages.findLast((m) => m.role === "user");
   check(
@@ -432,19 +431,21 @@ function launch() {
   check(same(savedFrom(), [["shot.png", ORIGINALS], ["more.md", DEEP], ["data.bin", null]]), "reset: each file keeps where it came from", savedFrom());
 
   // ---- text dragged is left alone, to drop into a field as usual
-  const [overText, dropText] = await drag(".thread .composer textarea", [], ["dragover", "drop"]);
-  check(!overText && !dropText, "text dragged onto the reply box isn't taken", { overText, dropText });
+  await drag(".thread .composer [role=textbox]", [], ["dragover", "drop"]);
+  const droppedWords = await page.locator(".thread .composer [role=textbox]").textContent();
+  check(droppedWords === "dragged words", "text dragged onto the reply box goes in its words", droppedWords);
+  await page.locator(".thread .composer [role=textbox]").fill("");
   await drag(".sidebar", [], ["dragenter"]);
   check(same(await marked(), { boxes: [], edit: 0 }), "text dragged over the window marks no box", await marked());
   await drag(".sidebar", [], ["dragleave"]);
 
   // ---- A new task shows its three files inside its first bubble.
   await page.reload();
-  await page.locator(".new-chat .composer textarea").waitFor();
+  await page.locator(".new-chat .composer [role=textbox]").waitFor();
   await drop(".sidebar", [SHOT, MORE, PLAN]);
   check(same(await cards(".new-chat .composer-files", 3), ["shot.png", "more.md", "plan.md"]), "the task starts with all three attachments");
-  await page.fill(".new-chat .composer textarea", "Review these files (quiet)");
-  await page.press(".new-chat .composer textarea", "Enter");
+  await page.fill(".new-chat .composer [role=textbox]", "Review these files (quiet)");
+  await page.press(".new-chat .composer [role=textbox]", "Enter");
   const firstFiles = await page.locator(".thread .messages:not([hidden]) .message > .message-attachments").first().evaluate((files) => {
     const bubble = files.closest(".message").getBoundingClientRect();
     return { names: [...files.querySelectorAll(".file-card")].map((c) => c.dataset.name), left: Math.round(files.querySelector(".file-card").getBoundingClientRect().left - bubble.left), first: files.parentElement.firstElementChild === files };
@@ -476,7 +477,7 @@ function launch() {
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1200, 800));
   page.on("pageerror", (err) => check(false, "no page errors", err.message));
   await page.waitForSelector(".sidebar .row");
-  await openSession(page, "Plan the shelves");
+  await page.locator('.kanban .task-row[data-title="Plan the shelves"]').click();
   await page.locator(sentRow).waitFor({ timeout: 15000 });
   const kept = await page.locator(`${sentRow} .file-card[data-name="shot.png"] img`).evaluate((img) => ({ src: img.getAttribute("src"), loaded: img.complete && img.naturalWidth === 320 }));
   check(kept.src === SHOT_URL && kept.loaded, "kept: its original deleted and the app started again, the image's still in the chat, whole", { loaded: kept.loaded, same: kept.src === SHOT_URL });
@@ -495,14 +496,14 @@ function launch() {
     page.evaluate((root) => {
       const box = document.querySelector(`${root} .composer-box`);
       const add = box.querySelector(".composer-add");
-      const typed = box.querySelector(":scope > textarea");
+      const typed = box.querySelector(":scope > .composer-words");
       const send = box.querySelector(".composer-actions .send");
       const hint = box.querySelector(".composer-hint");
       const [b, a, w, s] = [box, add, typed, send].map((el) => el.getBoundingClientRect());
       const tenth = (n) => Math.round(n * 10) / 10;
       const middle = a.top + a.height / 2;
       return {
-        placeholder: typed.placeholder,
+        placeholder: typed.querySelector("[role=textbox]").ariaPlaceholder,
         label: add.getAttribute("aria-label"),
         icon: !!add.querySelector("svg.lucide-plus"),
         before: !!(add.compareDocumentPosition(typed) & Node.DOCUMENT_POSITION_FOLLOWING),
@@ -512,7 +513,7 @@ function launch() {
         after: tenth(w.left - a.right),
         wordsIn: tenth(w.left - b.left),
         under: a.top >= w.bottom - 1,
-        value: typed.value,
+        value: [...typed.querySelectorAll(".cm-line")].map((line) => line.textContent).join("\n"),
         hintAfter: hint ? tenth(hint.getBoundingClientRect().left - a.right) : null,
         onLine: middle >= w.top && middle <= w.bottom,
       };
@@ -541,7 +542,7 @@ function launch() {
   // act the same ... why does shift+enter not work in chat the same as it does in projectboard"): its words the box's whole
   // width (16 in, as the board's), its + and Send a row of their own under them, the + at the bottom left; one line again,
   // the + before them.
-  const typing = page.locator(".thread .composer textarea");
+  const typing = page.locator(".thread .composer [role=textbox]");
   await typing.click();
   await page.keyboard.type("first");
   await page.keyboard.press("Shift+Enter");
@@ -570,8 +571,8 @@ function launch() {
   const pickedNames = ["junk.bin", "list.txt"];
   check(same(await cards(".thread .composer-files", 2), pickedNames), "chat: the picker accepts binary and text files together", await cards(".thread .composer-files", 2));
   check((await page.locator('.error-popup[data-state="open"]').count()) === 0, "chat: no error for a picked binary file");
-  await page.locator(".thread .composer textarea").fill("With the list");
-  await page.locator(".thread .composer textarea").press("Enter");
+  await page.locator(".thread .composer [role=textbox]").fill("With the list");
+  await page.locator(".thread .composer [role=textbox]").press("Enter");
   // Sent, and replied to: the chat's last message the user sent is it, a reply after it.
   for (let i = 0; i < 150; i++) {
     const messages = savedChats(DATA).find((t) => t.id === chatId())?.messages ?? [];

@@ -84,9 +84,9 @@ const pressed = (open: () => void) => (e: KeyboardEvent) => {
 };
 
 /**
- * A row, as a board's is (36 tall, touching the next): nothing in its heading's caret's room, its state's icon where its
- * heading's name starts, then its kind's (named by its tooltip), then its words; how long it's been at it (or how long ago it
- * ended), and Stop while it goes.
+ * A row, as a board's is (36 tall, touching the next): a level in from its heading, its state's icon 22 past its heading's
+ * name, then its kind's (named by its tooltip), then its words; how long it's been at it (or how long ago it ended), and Stop
+ * while it goes.
  */
 function Row({ entry, onOpen }: { entry: Entry; onOpen: () => void }) {
   const { stop } = entry;
@@ -122,17 +122,18 @@ type Group = { id: string; label: string; entries: Entry[]; open: boolean };
 type PartProps = { group: Group; onFold: (open: boolean) => void; onPick: (pick: Pick) => void };
 
 /**
- * A part of the list, as a board's group is (Kanban): its heading a row as tall as its rows, its caret where an icon would
- * be (no icon, the user's call, Dec 17), its name and how many (`.kanban-count`, no bubble), its caret over its rows' first
- * icons; clicked, it folds or opens, none in it too (pointed at and clicked as any: the user's call, Dec 17).
+ * A part of the list, as a board's group is (Kanban): its heading a row as tall as its rows, its name and how many
+ * (`.kanban-count`, no bubble), then its caret (no icon, the user's call, Dec 17; its caret after them, Dec 24: "for
+ * sessions/bots it right arrow should go on right not left"); clicked, it folds or opens, none in it too (pointed at and
+ * clicked as any: the user's call, Dec 17).
  */
 function Part({ group: { label, entries, open }, onFold, onPick }: PartProps) {
   return (
     <section className="kanban-group running-part" data-part={label}>
       <button type="button" className="kanban-heading" aria-expanded={open} onClick={() => onFold(!open)}>
-        <Caret open={open} />
         <span className="label">{label}</span>
         <span className="kanban-count">{entries.length}</span>
+        <Caret open={open} />
       </button>
       {open && entries.length > 0 && (
         <div className="kanban-rows running-rows">

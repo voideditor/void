@@ -2,8 +2,11 @@
 // stand-ins for the agents (VOID_AGENT_BIN): each runs its own sign-in as the real one does and waits for the test to approve
 // it, as the browser's page would. Claude Code's `claude auth login` opens the browser itself; Codex's app-server gives the
 // page the app opens; an ACP agent (Gemini CLI) signs itself in when asked (authenticate); one that signs in only in a
-// terminal (Cursor) has it run in a terminal shown in Settings, typed in. Cancel stops one; one signed in already connects at
-// once, no browser; one not on this computer says so. Usage: node e2e/agent-sign-in.js [shots-prefix]
+// terminal (Cursor) has it run in a terminal shown in Settings, typed in. Cancel, a line under what's waited for, stops one; one
+// signed in already connects at once, no browser; one not on this computer says so. A check of one that fails takes nothing
+// away; one signed out elsewhere stays, disabled, its model still picked and no other provider's in its place, its row's Sign in
+// bringing it back. Another account is signed in to beside the first, in a folder of its own; and how much of a plan's used is
+// shown. Usage: node e2e/agent-sign-in.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -76,18 +79,25 @@ function serve(handle) {
   fs.writeFileSync(path.join(AGENTS, name), `#!${process.execPath}\n${shared}\n${body}\n`, { mode: 0o755 });
 }
 
-// Claude Code: its auth status, as JSON; its sign-in opens the browser itself (`open`, the stand-in), says the page, and waits.
+// Claude Code: its auth status, as JSON (signed out, it exits 1; `claude-crash`, it crashes); its sign-in opens the browser
+// itself (`open`, the stand-in), says the page, and waits. Another account's login is in its own folder (CLAUDE_CONFIG_DIR).
 standIn(
   "claude",
   `
+const folder = process.env.CLAUDE_CONFIG_DIR;
+const login = folder ? path.join(folder, "login") : path.join(STATE, "claude");
 if (args[0] === "auth" && args[1] === "status") {
-  console.log(JSON.stringify(has("claude") ? { loggedIn: true, authMethod: "claude.ai", apiProvider: "firstParty", subscriptionType: "max" } : { loggedIn: false, authMethod: "none", apiProvider: "firstParty" }));
+  if (has("claude-crash")) process.exit(139);
+  const signedIn = fs.existsSync(login);
+  const who = folder ? { email: "me@home.com", subscriptionType: "pro" } : { subscriptionType: "max" };
+  console.log(JSON.stringify(signedIn ? { loggedIn: true, authMethod: "claude.ai", apiProvider: "firstParty", ...who } : { loggedIn: false, authMethod: "none", apiProvider: "firstParty" }));
+  process.exit(signedIn ? 0 : 1);
 } else if (args[0] === "auth" && args[1] === "login") {
   console.log("Opening browser to sign in…");
   require("node:child_process").execFileSync(${JSON.stringify(path.join(BIN, "open"))}, ["https://claude.com/cai/oauth/authorize?stand-in"]);
   console.log("If the browser didn't open, visit:\\nhttps://claude.ai/oauth/authorize?stand-in");
   process.stdout.write("Paste code here if prompted > ");
-  approved("claude-approved").then(() => { set("claude"); console.log("Login successful."); process.exit(0); });
+  approved(folder ? "claude-again-approved" : "claude-approved").then(() => { fs.writeFileSync(login, ""); console.log("Login successful."); process.exit(0); });
 } else {
   console.error("A stand-in: no models to list.");
   process.exit(1);
@@ -106,6 +116,7 @@ if (args[0] === "login" && args[1] === "status") {
   serve(async (m) => {
     if (m.method === "initialize") return {};
     if (m.method === "model/list") return { data: [{ model: "gpt-6", displayName: "GPT-6", hidden: false, isDefault: true, supportedReasoningEfforts: [] }] };
+    if (m.method === "account/rateLimits/read") return { rateLimits: { primary: { usedPercent: 82, windowDurationMins: 300, resetsAt: Math.floor(Date.now() / 1000) + 3600 }, secondary: { usedPercent: 100, windowDurationMins: 10080, resetsAt: Math.floor(Date.now() / 1000) + 86400 } } };
     if (m.method === "account/login/start") {
       approved("codex-approved").then(() => { set("codex"); said({ method: "account/login/completed", params: { loginId: "L1", success: true, error: null } }); });
       return { type: "chatgpt", loginId: "L1", authUrl: "https://auth.openai.com/oauth/authorize?stand-in" };
@@ -205,8 +216,14 @@ ${acp("cursor", [{ type: "terminal", id: "login", name: "Log in", args: ["--logi
   check(same(look, { words: [], buttons: ["Sign in"], plus: 0, left: 0 }), "an agent's form: Sign in alone, at its left, no words over it, no +", look);
   await shot("claude-form");
   await signIn("Claude Code");
-  check((await until(() => waiting("Claude Code").then((w) => w === "Waiting for your browser"))) === true, "Sign in: its own sign-in run, Waiting for your browser, Cancel beside it", await waiting("Claude Code"));
+  check((await until(() => waiting("Claude Code").then((w) => w === "Waiting for your browser"))) === true, "Sign in: its own sign-in run, Waiting for your browser", await waiting("Claude Code"));
   check((await claude.getByRole("button", { name: "Cancel" }).count()) === 1 && (await claude.getByRole("button", { name: "Sign in" }).count()) === 0, "Cancel in Sign in's place while it waits");
+  // The user's call, Dec 24: "one line below the spinner instead of to its right".
+  const under = await claude.evaluate((form) => {
+    const [words, cancel] = [form.querySelector(".waiting"), form.querySelector(".signing-in > .button")].map((el) => el.getBoundingClientRect());
+    return { below: cancel.top >= words.bottom, left: Math.round(cancel.left - words.left) };
+  });
+  check(same(under, { below: true, left: 0 }), "Cancel a line under what's waited for, from its left", under);
   check(await until(() => opened().some((line) => line.includes("claude.com/cai/oauth/authorize")), 5000), "Claude Code's sign-in opened its page itself (`open`)", opened());
   await shot("claude-waiting");
   approve("claude");
@@ -254,6 +271,63 @@ ${acp("cursor", [{ type: "terminal", id: "login", name: "Log in", args: ["--logi
   await signIn("Claude Code");
   check(await isConnected("Claude Code", "Claude Max"), "signed in on this computer already: connected at once", await connected());
   check(opened().length === pages, "with no page opened", opened());
+
+  // ---- how much of Codex's plan is used, each limit by how long it runs
+  await page.evaluate(() => window.api.readUsage());
+  const usage = await until(async () => {
+    const lines = await page.locator('.provider-row[data-provider="codex"] .usage-limit').evaluateAll((els) => els.map((el) => [el.firstElementChild.textContent, el.querySelector(".usage-words").textContent.split(" · ")[0], el.dataset.level]));
+    return lines.length > 0 && lines;
+  });
+  check(same(usage, [["5-hour", "82% used", "high"], ["Weekly", "Limit reached", "full"]]), "Codex's row says how much of its plan's used", usage);
+
+  // ---- a check of Claude Code that fails, then Claude Code signed out elsewhere (the user's call, Dec 24: "just gets disabled
+  // instead of disappearing and picking something else")
+  const lookAgain = () => app.evaluate((_electron, file) => process.mainModule.require(file).lookAgainFor("claude-code/opus").then(() => {}), path.join(APP, "dist/main/ai.js"));
+  const known = () =>
+    page.evaluate(async () => {
+      const { model, providers, models } = await window.api.getAiSettings();
+      return { model, off: providers.find((p) => p.id === "claude-code")?.off ?? null, models: models.filter((m) => m.provider === "claude-code").map((m) => !!m.off) };
+    });
+  await page.evaluate(() => window.api.setModel("claude-code/opus"));
+  fs.writeFileSync(path.join(STATE, "claude-crash"), "");
+  await lookAgain();
+  const crashed = await known();
+  fs.rmSync(path.join(STATE, "claude-crash"));
+  check(crashed.model === "claude-code/opus" && crashed.off === null && crashed.models.length > 0 && !crashed.models.includes(true), "a check that fails takes nothing away: connected still, its model still picked", crashed);
+  fs.rmSync(path.join(STATE, "claude"));
+  await lookAgain();
+  const lost = await known();
+  check(lost.model === "claude-code/opus" && lost.off === "signed-out" && lost.models.length > 0 && !lost.models.includes(false), "signed out elsewhere: it stays, disabled, its model still the one picked, though others are connected", lost);
+  const lostRow = page.locator('.provider-row[data-provider="claude-code"]');
+  await lostRow.locator(".provider-off", { hasText: "Signed out" }).waitFor();
+  await shot("claude-signed-out");
+  fs.rmSync(path.join(STATE, "claude-approved"), { force: true });
+  await lostRow.getByRole("button", { name: "Sign in" }).click();
+  await lostRow.locator(".waiting", { hasText: "Waiting for your browser" }).waitFor();
+  approve("claude");
+  check(await until(async () => (await known()).off === null), "its row's Sign in brings it back", await known());
+
+  // ---- one that signs in only in a terminal, signed out elsewhere: its row's Sign in runs it in one under the row
+  fs.rmSync(path.join(STATE, "cursor"));
+  await app.evaluate((_electron, file) => process.mainModule.require(file).lookAgainFor("cursor-agent/m1").then(() => {}), path.join(APP, "dist/main/ai.js"));
+  const cursorRow = page.locator('.provider-row[data-provider="cursor-agent"]');
+  await cursorRow.locator(".provider-off", { hasText: "Signed out" }).waitFor();
+  await cursorRow.getByRole("button", { name: "Sign in" }).click();
+  const typing = page.locator(".settings-page .run-terminal");
+  await until(async () => (await typing.count()) === 1 && (await typing.innerText()).includes("Press Enter to sign in to Cursor"), 15000);
+  await page.keyboard.press("Enter");
+  check(await until(async () => (await cursorRow.getAttribute("data-off")) === null, 20000), "a lost one that signs in in a terminal: run under its row, typed in, it's back", await connected());
+
+  // ---- another Claude account beside it, its login in a folder of its own; removed, its folder goes, the first's login stays
+  await lostRow.getByRole("button", { name: "Add another account" }).click();
+  await page.locator(".provider-row", { hasText: "Another account" }).locator(".waiting", { hasText: "Waiting for your browser" }).waitFor();
+  approve("claude-again");
+  check(await isConnected("Claude Code", "me@home.com · Claude Pro"), "another account, signed in to beside the first", await connected());
+  const folders = () => (fs.existsSync(path.join(DATA, "accounts")) ? fs.readdirSync(path.join(DATA, "accounts")) : []);
+  check((await connected()).filter(([n]) => n === "Claude Code").length === 2 && folders().length === 1 && /^claude-code@[a-z0-9]{6}$/.test(folders()[0]), "both listed, its login in a folder of its own", { rows: await connected(), folders: folders() });
+  await page.locator(".provider-row", { hasText: "me@home.com" }).getByRole("button", { name: "Remove provider" }).click();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  check(await until(async () => folders().length === 0 && (await connected()).filter(([n]) => n === "Claude Code").length === 1 && fs.existsSync(path.join(STATE, "claude"))), "removed, its folder's gone; the first's login is as it was", { rows: await connected(), folders: folders() });
 
   // ---- not on this computer: said, once
   await choose("Kiro");

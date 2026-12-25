@@ -1,9 +1,8 @@
 import clsx from "clsx";
-import { LoaderCircle } from "lucide-react";
 import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { Group, Panel, Separator, useDefaultLayout, useGroupRef, type Layout } from "react-resizable-panels";
-import { NO_PROJECT, ownsSession, type AppState, type ThreadInfo, type UserRequest, type WorkItem } from "../shared/types";
+import { NO_PROJECT, ownsSession, type AppState, type UserRequest, type WorkItem } from "../shared/types";
 import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
 import { ImageViewer, useWindowDrops } from "./FileCards";
@@ -18,7 +17,7 @@ import { chatIn, readAhead, useHeldKept } from "./chatMessages";
 import { ChatPlace, KeptChats, ReadingChat, useKeptChats } from "./KeptChats";
 import { AgentChats, NewChat } from "./NewChat";
 import { PopupBoundary } from "./popups";
-import { answer, changeSettings, goingOn, renameProject, renameThread, setProjectFolder, setUpFolder, updateState, useAppState, useProjectStatus, useStatusFocus } from "./queries";
+import { answer, changeSettings, goingOn, renameProject, setProjectFolder, setUpFolder, updateState, useAppState, useProjectStatus, useStatusFocus } from "./queries";
 import { RemoteTaskPage } from "./RemoteTask";
 import { OpeningRemote } from "./remoteReads";
 import { ChatRequests } from "./ChatRequests";
@@ -27,6 +26,7 @@ import { revealMessage } from "./moved";
 import { openProject } from "./openProjects";
 // After RemoteTask, as the stylesheets go: the chat's before Settings'.
 import { InviteDialog } from "./InviteDialog";
+import { useLinkedPreviews } from "./LinkedPreviews";
 import { BotSettings } from "./BotSettings";
 import { ProjectSettingsPage, SettingsModal } from "./SettingsModal";
 import { SetUp } from "./SetUp";
@@ -39,10 +39,9 @@ import { KeptPlace } from "./kept";
 import { openRunning, openTurn, shownTabs } from "./sideTabs";
 import { Sidebar } from "./Sidebar";
 import { chatRepo } from "./target";
-import { CrumbSeparator } from "./ui/CrumbSeparator";
+import { ChatTitle, Crumb } from "./ChatTitle";
 import { EmptyState } from "./ui/EmptyState";
-import { NameInput } from "./NameInput";
-import { NameIn } from "./ui/NameIn";
+import { PageLoading } from "./ui/PageLoading";
 import "./panels.css";
 import { pastMerge, useSeen } from "./seen";
 import { DragLook } from "./sessionDrag";
@@ -112,7 +111,7 @@ function Shell({ state }: { state: AppState }) {
     <OpeningRemote.Provider value={shell.openingRemote}>
       <Group orientation="horizontal" className={clsx("app", incognito && "incognito")} defaultLayout={sidebarLayout.defaultLayout} onLayoutChanged={sidebarLayout.onLayoutChanged}>
         <Panel id="sidebar" defaultSize="264px" minSize="200px" maxSize="480px" groupResizeBehavior="preserve-pixel-size">
-          <Sidebar state={state} history={shell.history} projects={shell.listedProjects} shown={teammate ? null : shell.here} thread={shell.thread ?? null} current={view.kind === "remote" ? view.taskId : (shell.taskRoot?.id ?? null)} pending={shell.makingProjects} pendingShown={view.kind === "making-project" ? view.key : null} naming={shell.naming !== null} actions={actions} />
+          <Sidebar state={state} history={shell.history} projects={shell.listedProjects} shown={teammate ? null : shell.here} thread={shell.thread ?? null} page={shell.page?.id ?? null} current={view.kind === "remote" ? view.taskId : (shell.taskRoot?.id ?? null)} pending={shell.makingProjects} pendingShown={view.kind === "making-project" ? view.key : null} naming={shell.naming !== null} actions={actions} />
         </Panel>
         <Separator className="split-handle" />
         <Panel id="main" minSize="400px">
@@ -169,28 +168,6 @@ function BoardPage({ scope, box, shell, actions }: PageProps & { scope: Scope; b
   );
 }
 
-/** A page's crumbs, before its title: its project's board, and first, for one opened from there, All projects'. */
-function Crumb({ shell: { back, allBoard, openCrumb } }: { shell: ShellModel }) {
-  return (
-    back && (
-      <>
-        {allBoard && (
-          <>
-            <button type="button" className="crumb" onClick={() => openCrumb("all")}>
-              All projects
-            </button>
-            <CrumbSeparator />
-          </>
-        )}
-        <button type="button" className="crumb" onClick={() => openCrumb("project")}>
-          {back.name}
-        </button>
-        <CrumbSeparator />
-      </>
-    )
-  );
-}
-
 function RemotePage({ shell, actions, view }: PageProps & { view: Extract<View, { kind: "remote" }> }) {
   const remote = shell.state.remoteTasks.find((t) => t.id === view.taskId);
   const viewer = shell.state.cloud.me?.id;
@@ -220,44 +197,23 @@ function PendingPage({ shell, view }: PageProps & { view: Extract<View, { kind: 
       <header className="bar page-title">
         <span className="bar-title">{shell.makingProjects.find((p) => p.key === view.key)?.name ?? ""}</span>
       </header>
-      <div className="page-loading" role="status" aria-label="Making it">
-        <LoaderCircle size={14} className="spin" />
-      </div>
+      <PageLoading label="Making it" whole />
     </div>
   );
 }
 
 /**
- * A local session's title also names its agents' tabs as a group. Clicked, it's typed in where it shows, all of it picked out
- * to type over (the user's call, Dec 23: "sessnin name should be editable"; a double-click only, before, wasn't found).
- */
-function SessionTitle({ task }: { task: ThreadInfo }) {
-  const [editing, setEditing] = useState(false);
-  if (!editing) return <NameIn id={task.id} className="bar-title session-title" text={task.title} onClick={() => setEditing(true)} />;
-  return (
-    <NameInput className="bar-title session-rename" label="Session name" value={task.title} onDone={(title) => {
-      setEditing(false);
-      renameThread(task.id, title);
-    }} />
-  );
-}
-
-/**
- * A chat's page: its title bar; under it, the chat, then the column beside it (ChatRow).
+ * A chat's page: its title bar, its project › the chats over its tab bar's own › that one's title (the user's call, Dec 24:
+ * agents "treated as swarm manager", each with a page of its own); under it, the chat, then the column beside it (ChatRow).
  */
 function ChatPage(props: PageProps & ChatProps) {
   const { shell, actions } = props;
-  const { state, thread, agentThread, taskRoot } = shell;
+  const { state, thread, taskRoot } = shell;
   useSeen(thread ?? null);
   return (
     <OpenAttachment.Provider value={actions.openAttachment}>
       <header className="bar page-title">
-        <Crumb shell={shell} />
-        {taskRoot && ownsSession(taskRoot, state.accountId) ? (
-          <SessionTitle key={taskRoot.id} task={taskRoot} />
-        ) : (
-          <NameIn id={taskRoot?.id ?? agentThread?.id ?? ""} className="bar-title" text={taskRoot?.title ?? agentThread?.title ?? "New session"} />
-        )}
+        <ChatTitle shell={shell} />
         {taskRoot && <TaskFacts state={state} task={taskRoot} />}
       </header>
       <ChatRow {...props} />
@@ -272,6 +228,8 @@ function ChatPage(props: PageProps & ChatProps) {
  */
 function ChatRow({ shell, actions, sideActions, kept, sideKept, tabsKept, chatPane, onChatPane }: PageProps & ChatProps) {
   const { thread, agentThread, sideShown } = shell;
+  // Read as its chat's shown, for what a new tab beside it says of them.
+  useLinkedPreviews(thread?.id ?? null);
   const toggles = <PanelToggles side={{ shown: sideShown, onToggle: shell.toggleSide }} />;
   const split = useGroupRef();
   // The panels the row's laid out for: as they change, it's laid out anew for them (the library's), then as they're kept.
@@ -281,12 +239,16 @@ function ChatRow({ shell, actions, sideActions, kept, sideKept, tabsKept, chatPa
   // chat and the column sharing the row, as they grow into it.
   const share = shell.sideSize ?? SIDE_WIDTH;
   const first = useMemo(() => (sideShown ? { chat: 100 - share, side: share } : { chat: 100 }), [sideShown, share]);
+  // With the column in it, another row to the library (its id), so the column's its own width from the start. Joining a row the
+  // library had, it'd be a sliver till the next render (1 to the chat's 100), and what's in it is measured before then: a file
+  // opened with the column had its lines numbered for a narrower editor, each number rows below its line, and they stayed so.
+  const row = sideShown ? "chat-and-side" : "chat-alone";
   // Dragged: the column's width its tab's own (its share of the room the chat and it have).
   const dragged = (layout: Layout) => {
     if (layout.side !== undefined) shell.sizeSide((100 * layout.side) / (layout.side + (layout.chat ?? 0)));
   };
   return (
-    <Group orientation="horizontal" className="main-split" groupRef={split} defaultLayout={first} onLayoutChange={(layout) => setPanels(Object.keys(layout).join())} onLayoutChanged={(layout, { isUserInteraction }) => isUserInteraction && dragged(layout)}>
+    <Group id={row} orientation="horizontal" className="main-split" groupRef={split} defaultLayout={first} onLayoutChange={(layout) => setPanels(Object.keys(layout).join())} onLayoutChanged={(layout, { isUserInteraction }) => isUserInteraction && dragged(layout)}>
       {/* Menus and tooltips opened in the chat's pane stay in it while the browser's beside it (popupBoundaryOf). */}
       <Panel id="chat" minSize="360px" className="main-pane" elementRef={onChatPane}>
         <PopupBoundary.Provider value={popupBoundaryOf(shell, chatPane)}>
@@ -338,16 +300,16 @@ function SideColumn({ shell, toggles, actions, kept, tabs }: { shell: ShellModel
   );
 }
 
-/** Read the task's worktree and all of its agents' worktrees afresh. */
-function useTaskStatusFocus({ task, taskRoot, agentChats }: PageProps["shell"]) {
-  useStatusFocus(task?.projectId ?? null, [taskRoot?.worktreePath ?? null, ...(agentChats ?? []).map((a) => a.chat.worktreePath)]);
+/** Read the bar's own chat's worktree and all of its tabs' worktrees afresh. */
+function useTaskStatusFocus({ task, page, agentChats }: PageProps["shell"]) {
+  useStatusFocus(task?.projectId ?? null, [page?.worktreePath ?? null, ...(agentChats ?? []).map((a) => a.chat.worktreePath)]);
 }
 
-/** Selecting the main tab returns to the task's own chat. */
+/** Selecting the bar's own tab returns to its own chat (`page`: a session's own, or an agent's that leads agents). */
 function TaskTabs({ shell, actions }: PageProps) {
-  const { thread, taskRoot: chat, agentChats } = shell;
+  const { thread, page: chat, agentChats } = shell;
   const shownAgent = agentChats?.find((a) => a.chat.id === thread?.id);
-  const pickMain = () => { if (chat && shownAgent) shell.openThread(chat.id); };
+  const pickMain = () => { if (chat && shownAgent) shell.openTab(chat.id); };
   const statuses = useProjectStatus(shell.task?.projectId ?? null);
   useTaskStatusFocus(shell);
   return (
@@ -356,7 +318,7 @@ function TaskTabs({ shell, actions }: PageProps) {
       state={tabState(shell, chat)}
       view={shownAgent ? agentTabValue(shownAgent.key) : "chat"}
       // A task's page (its agents' + there): its slot from the first frame, its worktree made or not yet.
-      lines={shell.agentChats ? linesOf(shell.task ? statuses?.[shell.task.worktreePath] : undefined) : undefined}
+      lines={shell.agentChats ? linesOf(statuses, shell.task && chat?.worktreePath) : undefined}
       {...(chat && {
         read: () => readAhead(chat.id),
         onClose: closeOf(shell, chat, actions),

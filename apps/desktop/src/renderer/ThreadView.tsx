@@ -30,7 +30,7 @@ import { RightClickMenus } from "./RightClickMenu";
 import { Running, useWorkLinks } from "./Running";
 import { useSteers, waiting, withActivity, withSent } from "./Steers";
 import { activityWords, EndsWithActivity, runOf, type Activity } from "./ActivityLine";
-import { ChatPlan, checkedOff, latestPlan, placePlan, planOf, planState, type ShownPlan } from "./ChatPlan";
+import { ChatPlan, latestPlan, placePlan, planOf, planState, type ShownPlan } from "./ChatPlan";
 import type { ChatRepo } from "./target";
 import { inputOf, PendingRequests, running, showsToolCall, ToolGroup, WorkLinks, type GroupItem, type OnAnswer, type Part } from "./ToolCall";
 import { ReplyTurn, TurnEditsBlock, TurnEditsOf, useTurnEditsActions } from "./TurnEdits";
@@ -116,7 +116,7 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
   const replying = active || draft.sendingMessage;
   const { reply } = useInlineReply(thread, onSteer);
   // Stopped, from the frame Stop's pressed, its turn's plan goes (the user's call, Dec 23: "stop should make the plan disappear").
-  const plan = useMemo(() => (stopping || thread.stopped ? null : checkedOff(latestPlan(messages), !replying)), [messages, replying, stopping, thread.stopped]);
+  const plan = useMemo(() => (stopping || thread.stopped ? null : latestPlan(messages, !replying)), [messages, replying, stopping, thread.stopped]);
   const steers = useSteers(thread, messages, draft.restoreInput);
   useErrorPopup(replyError, "Couldn’t finish the reply", () => retryReply(saved));
   /**
@@ -155,7 +155,7 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
   // Run from this chat's replies: what it printed comes back to it.
   const run = useMemo(() => onRun && ((command: string) => onRun(command, thread.id)), [onRun, thread.id]);
   const links = useWorkLinks(work, onOpenWork);
-  const { resetting, undoReset } = useChatReset(thread, !!restore, draft);
+  const { resetting, undoReset } = useChatReset(thread, !!restore, draft, { shown: messages.length, toEnd: chatScroll.toEnd });
   return (
     <WorkLinks.Provider value={links}>
       <ResettingContext.Provider value={resetting}>
@@ -173,7 +173,7 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
           <div className="thread-composer">
             <InputOrArchived restore={restore}>
               <Composer
-                draftId={thread.id}
+                draftId={thread.id} projectId={thread.projectId}
                 {...draft.composer}
                 placeholder={replying ? QUEUEING : SEND}
                 onStop={active ? () => stopOrReset(thread, messages, resetting) : undefined}

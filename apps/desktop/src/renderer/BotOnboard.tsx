@@ -78,9 +78,9 @@ const INTO_ONBOARD_ME = "into-onboard-me";
 
 /**
  * The onboarding closed (its ×, Escape, a click off it): drawn smaller into the + of its board's Bots, if that's shown, its
- * dimming fading with it, and that button ringed then, as a row gone to is (Rows gone to), so where it opens again is seen (the user's call, Dec 19: "if u close out of it it should show the Onboard
- * me thing move back to its location so the user knows they can click it again"; Dec 22, the ring it had till then gone:
- * "same for review bot onboarding close"). At once, flashing all the same, with less motion asked for. Finished (a bot to
+ * dimming fading with it, and that button flashing blue then, as a row gone to does (Rows gone to), so where it opens again is
+ * seen (the user's call, Dec 19: "if u close out of it it should show the Onboard me thing move back to its location so the user
+ * knows they can click it again"; Dec 22, the ring it had till then gone: "same for review bot onboarding close"). At once, flashing all the same, with less motion asked for. Finished (a bot to
  * start from picked), the same, then that's done (`after`: the
  * user's call, Dec 19: "if u pick an option the same fadeout should appear with the onboarding modal").
  */

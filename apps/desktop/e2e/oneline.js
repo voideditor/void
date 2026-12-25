@@ -12,7 +12,6 @@ const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
 const { settingsAction } = require("./lib/settingsMenu");
 const { followProjectLink } = require("./lib/projectSettings");
-const { openPerson } = require("./lib/open");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "oneline");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
@@ -129,7 +128,7 @@ fs.writeFileSync(
   const selectedRows = () => page.locator(".sidebar .row.selected .label").allInnerTexts();
 
   const projectRow = page.locator(".tree .row", { has: page.locator(`.row-main .label:text-is("${PROJECT}")`) });
-  const taskRow = page.locator(`.kanban .card-session[data-title="${TITLE}"]`);
+  const taskRow = page.locator(`.kanban .task-row[data-title="${TITLE}"]`);
 
   // ---- what's selected is the project of what's shown: here, the first project's Kanban, where a task starts in a new worktree
   await until(async () => (await selectedRows()).length > 0);
@@ -142,10 +141,10 @@ fs.writeFileSync(
   // The board's rows are wide (its column up to 1100): one line, cut with an ellipsis once it doesn't fit.
   check(taskLabel.oneLine && taskLabel.ellipsis, "so is a long task name on the Kanban, its chat's: one line, cut with an ellipsis when it doesn't fit", taskLabel);
 
-  // A task's page, opened from its project's Kanban, by your card: its row (its project opened out); Back, its Kanban: the project's; a worktree picked in
+  // A task's page, opened from its project's Kanban: its row (its project opened out); Back, its Kanban: the project's; a worktree picked in
   // the Kanban's box (the Kanban stays, its box set to start a chat there) keeps the project's.
   await projectRow.locator(".row-main").click();
-  await (await openPerson(page))(TITLE).click();
+  await taskRow.click();
   await page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t, TITLE);
   check(JSON.stringify(await selectedRows()) === JSON.stringify([TITLE]), "a task's page (opened from its board) picks out its row in its project's list, as agents.js has it", await selectedRows());
   await page.locator(".page-title .crumb").click();
@@ -167,9 +166,9 @@ fs.writeFileSync(
     await selectedRows(),
   );
 
-  // ---- a task's right-click menu, on your page: one line per entry
+  // ---- a task's right-click menu, on the Kanban: one line per entry
   await projectRow.locator(".row-main").click();
-  await (await openPerson(page))(TITLE).click({ button: "right" });
+  await taskRow.click({ button: "right" });
   await page.locator(".menu .menu-item").first().waitFor();
   const entries = await page.locator(".menu .menu-item").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)));
   const entryLabel = await line(page.locator(".menu .menu-item .label").first());
@@ -219,6 +218,8 @@ fs.writeFileSync(
   await page.evaluate(() => window.api.setTheme("light"));
 
   await settingsAction(page, active.locator(".project-folder-row"), "Disconnect folder");
+  // Asked first, as Delete is (the user's call, Dec 24).
+  await page.locator(".alert").getByRole("button", { name: "Disconnect", exact: true }).click();
   await active.getByRole("button", { name: "Add folder…" }).waitFor();
   check(!(await active.getByText(BRANCH, { exact: true }).count()), "unlinking the folder doesn't reveal the saved merge target");
   check((await active.locator('[data-setting="Environment variables"] .setting-list-name').textContent()) === VAR, "the project's environment variable stays visible");

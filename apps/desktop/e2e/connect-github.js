@@ -14,7 +14,6 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
-const { openSession } = require("./lib/open");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "connect-github");
 const DATA = path.join(WORK, "data");
@@ -138,28 +137,33 @@ const fake = () => JSON.parse(fs.readFileSync(path.join(DATA, "fake-account.json
   });
   const dialog = page.getByRole("alertdialog");
 
-  // ---- a PR reviewer: Void's servers out of reach, it's made all the same, GitHub not asked for (docs/design.md, PR reviewers)
+  // ---- a bot (its board's Bots' +, write my own; its onboarding's first pages read before): Void's servers out of reach, it's
+  // made all the same, GitHub not asked for. Its settings open once it's made (docs/design.md, A bot), its first message typed in
+  // at once.
   await page.locator(".tree .row-main", { hasText: "shop" }).click();
-  await page.locator('.kanban-group[data-group="reviewers"] > .kanban-heading').hover();
-  await page.locator('.kanban-group[data-group="reviewers"] > .heading-add').click();
-  await page.locator(".reviewer-page .agent-instructions").fill("Check the cart's totals");
-  const reviewers = () => {
-    const file = path.join(DATA, "pr-reviewers.json");
+  await page.evaluate(() => localStorage.setItem("bot-onboarding-seen", "1"));
+  await page.locator('.kanban-group[data-group="bots"] > .kanban-heading').hover();
+  await page.locator(".kanban .new-bot").click();
+  await page.locator(".onboard-own").click();
+  const settings = page.locator(".bot-settings");
+  await settings.locator(".first-message").fill("Check the cart's totals");
+  const bots = () => {
+    const file = path.join(DATA, "bots.json");
     return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : [];
   };
-  const madeHere = await until(() => reviewers().find((r) => r.instructions === "Check the cart's totals"));
+  await until(() => bots().some((b) => b.instructions === "Check the cart's totals"));
+  const madeHere = bots().find((b) => b.instructions === "Check the cart's totals");
+  const itsSettings = await settings.locator(".alert-title").textContent({ timeout: 500 }).catch(() => null);
   check(
-    !!madeHere && (await page.locator('.error-popup[data-state="open"]').count()) === 0 && (await dialog.count()) === 0,
-    "a PR reviewer, Void's servers out of reach: made here all the same, no error, no Connect GitHub",
-    reviewers(),
+    !!madeHere && itsSettings === "New bot settings" && (await page.locator('.error-popup[data-state="open"]').count()) === 0 && (await dialog.count()) === 0,
+    "a bot, Void's servers out of reach: made here all the same (its settings opened), no error, no Connect GitHub",
+    { madeHere, itsSettings },
   );
-  // Back, to the board.
-  await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
-  await page.keyboard.press("Meta+ArrowLeft");
-  await page.locator(".kanban").waitFor();
+  await page.keyboard.press("Escape");
+  await settings.waitFor({ state: "detached" });
 
   // ---- the chat: under its last reply, whose push failed for want of GitHub, a card saying so, with Connect GitHub
-  await openSession(page, "Push the branch");
+  await page.locator(".kanban .task-row", { hasText: "Push the branch" }).click({ timeout: 15000 });
   const card = page.locator(".messages:not([hidden]) .notice");
   await card.waitFor({ timeout: 10000 });
   const said = {

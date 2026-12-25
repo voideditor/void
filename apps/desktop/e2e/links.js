@@ -10,7 +10,6 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
-const { openSession } = require("./lib/open");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "links");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
@@ -178,7 +177,7 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
 
   // Its task, from the project's Kanban (the project's row in the sidebar opens it).
   await page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') }).locator(".row-main").click();
-  await openSession(page, "Where is the port");
+  await page.locator('.kanban .task-row[data-title="Where is the port"]').click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Where is the port");
   const reply = page.locator(".reply:visible").last();
   await reply.waitFor();
@@ -393,7 +392,7 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   // too, so that tab closes and the chat's × is never asked; back in the chat once they type there
   const command = (name) => app.evaluate(({ BrowserWindow }, name) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", name, false), name);
   const asked = () => page.locator(".alert").count();
-  const box = page.locator(".thread-composer textarea");
+  const box = page.locator(".thread-composer [role=textbox]");
   const sideButton = page.locator('.panel-toggles button[aria-label="Side panel"]');
   await sideButton.click();
   await page.locator(".side").waitFor({ state: "detached" });
@@ -424,14 +423,14 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   await page.locator(".side").waitFor();
   await page.keyboard.type("x");
   await command("close-tab");
-  const question = await page.locator(".alert-title").textContent({ timeout: 5000 }).catch(() => null);
-  check(question === "Archive “Where is the port”?" && JSON.stringify(await sideTabs()) === '["Files"]', "opened by ⌥⌘B, then typed on in the chat's box: ⌘W asks about the chat", { question, side: await sideTabs() });
-  await page.keyboard.press("Escape");
-  await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 });
+  const left = !!(await until(async () => (await page.locator(".kanban .board-title").count()) === 1, 5000)) && (await asked()) === 0;
+  await page.click('.kanban .task-row[data-title="Where is the port"]');
+  await page.locator(".side").waitFor();
+  check(left && JSON.stringify(await sideTabs()) === '["Files"]', "opened by ⌥⌘B, then typed on in the chat's box: ⌘W leaves the chat for its board, the column's tab kept", { left, side: await sideTabs() });
 
   // ---- the agent is told to write files so
-  await page.fill(".thread-composer textarea", "/system");
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", "/system");
+  await page.press(".thread-composer [role=textbox]", "Enter");
   // The reply to this message, right after it: not the one before it, which may be saved later.
   const system = await until(() => {
     const { messages } = saved(A);

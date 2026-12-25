@@ -50,8 +50,8 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", (l
 
 async function check(page) {
   page.setDefaultTimeout(15000);
-  await openSession(page, "Images");
-  const box = page.locator(".thread-composer textarea");
+  await page.locator('.kanban .task-row[data-title="Images"]').click();
+  const box = page.locator(".thread-composer [role=textbox]");
   const resume = page.locator(resumeButton);
   await page.evaluate(() => {
     window.chunks = [];

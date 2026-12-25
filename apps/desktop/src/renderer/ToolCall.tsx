@@ -1,6 +1,6 @@
 import { getToolName, type DynamicToolUIPart, type FileUIPart, type ToolUIPart } from "ai";
 import clsx from "clsx";
-import { Blocks, BookOpen, Camera, Circle, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
+import { Blocks, BookOpen, Camera, CircleDashed, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
 import { Sparkles, MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, SquareTerminal, Timer, TriangleAlert, Type, AppWindow, ArrowDownUp, ArrowUpRight, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X, type LucideIcon } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { createContext, use, useContext, type ReactNode } from "react";
@@ -297,15 +297,10 @@ export const failedCall = (part: Part) => part.state === "output-error" && !said
 
 /** A checklist an agent keeps; one it got wrong shows as a failed call instead. */
 export const isTodo = (part: Part) => tools.get(getToolName(part)) === plan && part.state !== "output-error";
-export const planDone = (part: Part) => todosOf(inputOf(part)).every((t) => t.status === "completed");
-
-/** Its steps with the last done too, if every one before it is and it's still going (ChatPlan checkedOff); else as it is. */
-export function lastStepDone(part: Part): Part {
-  const input = inputOf(part);
-  const todos = todosOf(input);
-  const last = todos.at(-1);
-  if (last?.status !== "in_progress" || !todos.slice(0, -1).every((t) => t.status === "completed")) return part;
-  return { ...part, input: { ...input, todos: [...todos.slice(0, -1), { ...last, status: "completed" }] } };
+/** Every step done. Its turn over (`ended`), the last counts as done if it's still going: its agent ended without checking it off. */
+export function planDone(part: Part, ended: boolean): boolean {
+  const todos = todosOf(inputOf(part));
+  return todos.every((t, i) => t.status === "completed" || (ended && t.status === "in_progress" && i === todos.length - 1));
 }
 
 export function showsToolCall(part: Part): boolean {
@@ -457,8 +452,7 @@ function CallLine({ part, pictures, lines, waiting }: CallRow) {
  * A line with nothing under it: one that reads, writes or edits a file opens it beside the chat, clicked anywhere on it, as a
  * reply's link to it does (the user's call, Dec 22: "the edited X files dropdown thing the rows don't appear clickable ... when I
  * click one IT should open that file"); one that changed it, its lines added and removed after it (`changed`), on its change, in
- * Changes (Dec 23: "when there's +- change it should take you to the diff thing not the raw file"). In an opened run of calls,
- * filled across as it's pointed at. Else it's words.
+ * Changes (Dec 23: "when there's +- change it should take you to the diff thing not the raw file"). Else it's words.
  */
 function OpensFile({ part, changed, children }: { part: Part; changed: boolean; children: ReactNode }) {
   const openFile = useOpenFile();
@@ -519,14 +513,15 @@ const STEP_ICONS: Partial<Record<string, LucideIcon>> = { completed: StepDoneIco
 
 /**
  * Its current step turns while its reply works; waiting on the user or stopped, it's a circled dot (StepDotIcon). One not
- * started is a plain, solid ring (the user's call, Dec 22: "make them ... solid rings"; dashed till then).
+ * started is a dashed circle (Andrew's call, Dec 22: "incomplete items are dashed circles instead of being closed circles"; a
+ * solid ring for two days, Mathew's).
  */
 function PlanSteps({ part, state }: { part: Part; state: PlanState }) {
   return (
     <ul className="todo-list">
       {todosOf(inputOf(part)).map((todo, i) => {
         const turning = state === "working" && todo.status === "in_progress";
-        const Icon = turning ? LoaderCircle : STEP_ICONS[todo.status] ?? Circle;
+        const Icon = turning ? LoaderCircle : STEP_ICONS[todo.status] ?? CircleDashed;
         return (
           <li key={i} className={clsx("todo-step", todo.status)}>
             <Icon size={14} className={clsx(turning && "spin")} />

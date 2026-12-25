@@ -5,10 +5,10 @@
 // its turn: none for one the user began in the agent's tab. A commit on the agent's branch adds no action to the task's menu
 // or either chat.
 // The column beside a task with changes starts on them alone. Closing its last tab hides the column. A chat proposes sessions
-// on a card: a new one (propose_session, Main's alone), skipped or started; another moved under its own
-// (propose_session_move), its chats (another made in its worktree too) then tabs there, its row gone, its work lighting the
-// task's row and its tab. Sessions are their chats' links, never their folders: moves change links alone, one in the
-// repository's own checkout moves too.
+// on a card: a new one (propose_session, Main's alone), skipped or started; another moved under it (propose_session_move), its
+// own chat a tab there, the one made in its worktree still under it, its row gone, its work lighting the task's row and its
+// tab. Sessions are their chats' links, never their folders: a move changes one link, one in the repository's own checkout
+// moves too.
 // The mock model calls a tool for "/tool <name> <json>" and answers "/system" with its system prompt.
 // Usage: node e2e/tasks.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
@@ -118,20 +118,16 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
     return got;
   };
   const state = () => page.evaluate(() => window.api.getState());
-  /** The project's row in the sidebar; a task on your card on its Kanban, only to read, by its name (its chat's). */
+  /** The project's row in the sidebar; a task's row on its Kanban, by its name (its chat's). */
   const projectRow = page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') });
   const projectSelected = () => projectRow.evaluate((el) => el.classList.contains("selected"));
-  const taskLine = (title) => page.locator(`.kanban .card-session[data-title="${title}"]`);
-  const kanbanTitles = () => page.locator(".kanban .card-session").evaluateAll((lines) => lines.map((l) => l.dataset.title));
+  const taskRow = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
+  // The sessions' own rows; their agents' are under them (`.sub`).
+  const kanbanTitles = () => page.locator(".kanban .task-row:not(.sub)").evaluateAll((rows) => rows.map((r) => r.dataset.title));
   /** The project's Kanban: its row in the sidebar, clicked. */
   const showKanban = async () => {
     await projectRow.locator(".row-main").click();
     await page.locator(".kanban").waitFor();
-  };
-  /** A task's row, on your page, which your card on its Kanban opens: what's clicked, and has its menu. */
-  const showRow = async (title) => {
-    await showKanban();
-    return (await openPerson(page))(title);
   };
   /** The task shown, by its name (its chat's): its page's title, its agents' tabs' too. */
   const shownChat = () => page.locator(".page-title .bar-title").innerText({ timeout: 2000 }).catch(() => null);
@@ -140,7 +136,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   /** A task, from the Kanban: its row there, clicked, shows its chat (Main agent). */
   const showChat = async (title) => {
     await showKanban();
-    await openSession(page, title);
+    await taskRow(title).click();
     await until(async () => (await shownChat()) === title && (await shownTab()) === "Main agent");
   };
   const openAgent = async () => {
@@ -152,8 +148,8 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   /** Sends `text` in the open chat `t` and waits for its reply: the message saved, and its block. */
   const ask = async (t, text, ms = 20000) => {
     const before = saved(t).messages.length;
-    await page.fill(".thread-composer textarea", text);
-    await page.press(".thread-composer textarea", "Enter");
+    await page.fill(".thread-composer [role=textbox]", text);
+    await page.press(".thread-composer [role=textbox]", "Enter");
     const done = await until(async () => saved(t).messages.length >= before + 2 && saved(t).messages.at(-1).role === "assistant" && !(await replying(t.id)), ms);
     if (!done) throw new Error(`No reply to ${text.slice(0, 80)}`);
     const reply = saved(t).messages.at(-1);
@@ -183,7 +179,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   check(layout().branches?.[BRANCH] === TASK, "the app remembers what its worktree was made off", layout().branches);
   const branchChat = savedThreads().find((t) => t.worktreePath === BRANCH);
   check(branchChat?.title === "Add the page" && branchChat.messages[0]?.text === "Write the page", "its chat is named after the title, and starts with the prompt", branchChat);
-  check(branchChat?.taskId === T.id, "and it's a tab of the task's by its link, wherever it works", branchChat && { taskId: branchChat.taskId });
+  check(branchChat?.parentId === T.id && !branchChat.role, "and it's a tab under the task's own chat by its link, wherever it works", branchChat && { parentId: branchChat.parentId, role: branchChat.role });
   check(started?.link === `[Add the page](void-desktop://chat/${branchChat?.id})`, "start_agent gives its chat's link, for what the agent tells the user of it", started);
   const B = { id: branchChat?.id };
   const answered = await until(() => {
@@ -220,29 +216,26 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const s = await state();
   check(s.projects[0].worktrees.find((w) => w.path === BRANCH)?.from === TASK, "the state marks the worktree made off the task's");
 
-  // ---- the branch: nothing of its own on the Kanban, its agent being its task's; the task there stands for its chat, and
-  // there are no tabs
+  // ---- the branch: its agent's row under its task's on the Kanban, a level in, not a task of its own; the task's row stands
+  // for its chat, and there are no tabs
   await page.reload();
   await page.waitForSelector(".sidebar");
   await showKanban();
-  const cardTasks = await page.locator(".kanban .card-session").evaluateAll((els) =>
-    // By name, with its state, the group it's under (its chats', the agent's on its branch too).
-    els.map((el) => `${el.dataset.title}: ${el.closest(".kanban-group")?.dataset.group}`).sort(),
-  );
+  const rows = await page.locator(".kanban .task-row").evaluateAll((els) => els.map((el) => (el.matches(".sub") ? `${el.previousElementSibling?.dataset.title} › ${el.dataset.title}` : el.dataset.title)).sort());
   check(
-    cardTasks.length === 2 && cardTasks[0].startsWith("Other work: ") && cardTasks[1].startsWith("Plan the work: "),
-    "the Kanban: each task named for its chat; the task's agent, on its branch, isn't on it: its state is the task's",
-    cardTasks,
+    JSON.stringify(rows) === JSON.stringify(["Other work", "Plan the work", `Plan the work › ${saved(branchChat).title}`]),
+    "the Kanban: each task named for its chat; the task's agent, on its branch, a row under the task's",
+    rows,
   );
   await shot("branch-row");
-  await (await showRow("Plan the work")).click();
+  await taskRow("Plan the work").click();
   await until(async () => (await shownChat()) === "Plan the work");
   check(
     (await shownChat()) === "Plan the work" && (await page.locator(".main-header .chat-tab").count()) === 0 && (await page.locator(".messages .message", { hasText: "Plan the work" }).count()) > 0,
     "the task's row opens its chat, with no tabs over it",
     await shownChat(),
   );
-  // Opened by its row: its project opened out in the sidebar, the task's row there picked out, the project's not.
+  // Opened from its board: its project opened out in the sidebar, the task's row there picked out, the project's not.
   const marked = () => page.locator(".tree .row.selected .label").allTextContents();
   check(
     JSON.stringify(await marked()) === JSON.stringify(["Plan the work"]) && !(await projectSelected()),
@@ -253,10 +246,12 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   // ---- the agent's tab (its branch's chat) opens its chat, with its reply; the page stays the task's
   await openAgent();
   await page.locator(".reply:visible", { hasText: "Write the page" }).first().waitFor({ timeout: 8000 });
+  // The sidebar's mark stays on its bar's own chat's row (the user's call, Dec 24: "when I click a children tab the sidebar
+  // tab active should not change").
   check(
-    (await shownChat()) === "Plan the work" && JSON.stringify(await marked()) === JSON.stringify(["Add the page"]),
-    "the agent's tab opens its chat, on its branch; the page stays the task's (in the sidebar, the tab's row under its session's picked out)",
-    await shownChat(),
+    (await shownChat()) === "Plan the work" && JSON.stringify(await marked()) === JSON.stringify(["Plan the work"]),
+    "the agent's tab opens its chat, on its branch; the page stays the task's, and in the sidebar the task's row stays the one picked out",
+    { page: await shownChat(), marked: await marked() },
   );
   check(
     (await page.locator(".main-header .chat-tab").count()) === 0 && (await page.locator('.main-header button[aria-label="New chat"]').count()) === 0,
@@ -265,7 +260,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   await shot("agent-row");
   // A new chat from here: the project's row opens its Kanban, whose Worktree picker puts it in the branch.
   await showKanban();
-  await page.locator(".kanban .new-chat textarea").waitFor();
+  await page.locator(".kanban .new-chat [role=textbox]").waitFor();
   check((await page.locator('button[aria-label="Worktree"]').innerText()).trim() === "main", "the project's row, from a branch: its Kanban, to start a task in a new worktree (off main)");
   await page.locator('button[aria-label="Worktree"]').click();
   const options = await page.getByRole("option").allInnerTexts();
@@ -276,17 +271,19 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
     (await page.locator('button[aria-label="Worktree"]').innerText()).trim() === branch && (await page.locator(".kanban").count()) === 1,
     "the branch picked there: the Kanban's box starts the new chat in the branch",
   );
-  await page.fill(".new-chat textarea", "A side question");
-  await page.press(".new-chat textarea", "Enter");
+  await page.fill(".new-chat [role=textbox]", "A side question");
+  await page.press(".new-chat [role=textbox]", "Enter");
   const side = await until(() => savedThreads().find((t) => t.messages[0]?.text === "A side question"));
   check(side?.worktreePath === BRANCH, "and saved there", side?.worktreePath);
   await until(async () => saved(side).messages.length === 2 && !(await replying(side.id)), 20000);
-  // Another chat on the agent's branch: the task's, its page the task's, not on the Kanban by itself, as its agents aren't;
-  // closed, so the task messages its branch's own chat.
-  await until(async () => (await shownChat()) === "Plan the work");
-  check((await shownChat()) === "Plan the work", "another chat on the agent's branch is the task's: its page is the task's", await shownChat());
+  // Another chat on the agent's branch: the task's, opened as it's made on its own bar (the user's call, Dec 24: "the selected
+  // thing should mean that it's viewing that selected agent as first tab"), under the task in its crumbs, its row under the
+  // task's on the Kanban, as its agents' are; closed, so the task messages its branch's own chat.
+  const over = () => page.locator(".page-title .crumb").allTextContents();
+  const sideShown = await until(async () => (await shownChat()) === "A side question" && (await shownTab()) === "Main agent" && (await over()).includes("Plan the work"), 5000);
+  check(sideShown, "another chat on the agent's branch is the task's: opened on its own bar, its tab first, under the task in its crumbs", { page: await shownChat(), tab: await shownTab(), crumbs: await over() });
   await showKanban();
-  check((await taskLine("A side question").count()) === 0 && (await taskLine("Plan the work").count()) === 1, "and it isn't on the Kanban by itself", await kanbanTitles());
+  check(!(await kanbanTitles()).includes("A side question") && (await taskRow("A side question").count()) === 1 && (await taskRow("Plan the work").count()) === 1, "and on the Kanban it's under the task's row, not a task of its own", await kanbanTitles());
   await page.evaluate((id) => window.api.archiveThread(id, true), side.id);
   await until(() => !!saved(side).archivedAt);
   await showChat("Plan the work");
@@ -330,11 +327,12 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   check((await chatLink.count()) === 1, "only the desktop link opens a chat, even when the original editor's link has the same id");
   const linked = await chatLink.evaluate((el) => ({ text: el.textContent, icon: el.querySelector("svg.lucide-sparkles") !== null, away: el.querySelector("svg.lucide-arrow-up-right") !== null, link: el.classList.contains("link"), web: el.closest(".reply").querySelector('a.link[href="https://example.com"]') !== null }));
   await chatLink.click();
-  const opened = await until(async () => (await shownTab()) === "Agent 1", 5000);
+  // Opened as anywhere but its bar's tabs, on its own bar, its tab first.
+  const opened = await until(async () => (await shownTab()) === "Main agent" && (await shownChat()) === "Add the page", 5000);
   check(
     linked.text === "Add the page" && !linked.icon && linked.away && linked.link && linked.web && opened === true,
-    "a reply's link to the branch's chat shows as a link by its words, Add the page, no icon before it, the arrow after it every link to a chat has (a web link beside it as ever); clicked, it opens that chat",
-    { linked, shown: await shownTab() },
+    "a reply's link to the branch's chat shows as a link by its words, Add the page, no icon before it, the arrow after it every link to a chat has (a web link beside it as ever); clicked, it opens that chat, on its own bar",
+    { linked, shown: await shownTab(), page: await shownChat() },
   );
   await showChat("Plan the work");
 
@@ -391,12 +389,11 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   git(BRANCH, "commit", "-qm", "Add the page");
   // Refresh as the agent's tools would. The hidden window doesn't poll for changes.
   await app.evaluate(({ BrowserWindow }, worktree) => BrowserWindow.getAllWindows()[0].webContents.send("worktree:changed", worktree), BRANCH);
-  check((await taskLine("Add the page").count()) === 0 && (await kanbanTitles()).length === 2, "the branch isn't on the Kanban, so it has no next step of its own: its work goes into its task's", await kanbanTitles());
-  const planRow = await showRow("Plan the work");
-  await planRow.hover();
-  const buttons = await planRow.locator(".row-buttons > button").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+  check((await taskRow("Add the page").count()) === 1 && (await page.locator('.kanban button[aria-label="Start"], .kanban .task-step, .kanban .pr-step').count()) === 0, "the branch's row, under its task's, has no next step of its own: its work goes into its task's");
+  await taskRow("Plan the work").hover();
+  const buttons = await taskRow("Plan the work").locator(".row-buttons > button").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
   check(JSON.stringify(buttons) === JSON.stringify(["More"]), "the row has no button that merges by itself", buttons);
-  // Clicked, its row only goes there: the task, nothing over its input box, its column as it was (nothing opened in it).
+  // On the Kanban, it only goes there: the task, nothing over its input box, its column as it was (nothing opened in it).
   await page.mouse.move(700, 400);
   await showChat("Plan the work");
   const messagesBefore = savedThreads().reduce((n, t) => n + t.messages.length, 0);
@@ -404,11 +401,12 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const halves = () =>
     page.evaluate(() => [...document.querySelectorAll(".side .side-tabs")].map((bar) => [...bar.querySelectorAll(".side-tab")].map((t) => `${t.querySelector(".label")?.textContent}${t.classList.contains("selected") ? "*" : ""}`)));
   const sideBefore = await halves();
-  await (await showRow("Plan the work")).click();
+  await showKanban();
+  await taskRow("Plan the work").click();
   await until(async () => (await shownChat()) === "Plan the work" && (await shownTab()) === "Main agent", 15000);
-  await page.locator(`.thread[data-chat="${T.id}"] .thread-composer textarea`).waitFor({ timeout: 15000 });
+  await page.locator(`.thread[data-chat="${T.id}"] .thread-composer [role=textbox]`).waitFor({ timeout: 15000 });
   await sleep(500);
-  check((await shownChat()) === "Plan the work" && (await shownTab()) === "Main agent", "clicking its row opens the task", { chat: await shownChat(), tab: await shownTab() });
+  check((await shownChat()) === "Plan the work" && (await shownTab()) === "Main agent", "clicking it opens the task, as clicking its row does", { chat: await shownChat(), tab: await shownTab() });
   check(savedThreads().reduce((n, t) => n + t.messages.length, 0) === messagesBefore, "clicking it sends nothing");
   const floating = () => page.locator(".thread[data-chat] > :not(.messages, .thread-composer)").evaluateAll((all) => all.map((el) => el.className));
   check((await floating()).length === 0, "nothing over its input box: its branch's work is its Main agent's to ship", await floating());
@@ -421,7 +419,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   await shot("task-with-agent-changes");
   // Its branch's tab has nothing over its input box either.
   await openAgent();
-  await page.locator(`.thread[data-chat="${B.id}"] .thread-composer textarea`).waitFor({ timeout: 15000 });
+  await page.locator(`.thread[data-chat="${B.id}"] .thread-composer [role=textbox]`).waitFor({ timeout: 15000 });
   check((await floating()).length === 0, "in the branch, nothing over its input box either", await floating());
 
   // ---- the last tab's × closes the column, whether it's Changes or a new tab
@@ -453,27 +451,26 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   await page.locator(".side").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
   check((await page.locator(".side").count()) === 0, "the last New tab's × closes the column");
 
-  // After a reply, the read action is right under Pin to board (no Priority or Status on a board now: the user's call, Dec 21).
+  // After a reply, the read action is its menu's first (no Priority or Status on a board now: the user's call, Dec 21).
   await showChat("Plan the work");
-  await showRow("Plan the work");
+  await showKanban();
+  const planRow = taskRow("Plan the work");
   await planRow.click({ button: "right" });
   await page.getByRole("menu").waitFor();
   const planMenu = (await page.getByRole("menuitem").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
   await page.keyboard.press("Escape");
   await page.getByRole("menu").waitFor({ state: "detached" });
   check(
-    planMenu[2] === "Open in" && !planMenu.some((entry) => /^(Merge|Status|Priority)\b/.test(entry)),
+    planMenu[1] === "Open in" && !planMenu.some((entry) => /^(Merge|Status|Priority)\b/.test(entry)),
     "with an unmerged agent commit, the task menu goes straight from the read action to Open in: no Merge, Status or Priority",
     planMenu,
   );
-  check(/^Pin to board/.test(planMenu[0] ?? "") && /^Mark as (un)?read U$/.test(planMenu[1] ?? "") && planMenu.filter((entry) => /^Mark as (un)?read/.test(entry)).length === 1, "a task with a reply finished has one read action, right under Pin to board", planMenu);
+  check(/^Mark as (un)?read U$/.test(planMenu[0] ?? "") && planMenu.filter((entry) => /^Mark as (un)?read/.test(entry)).length === 1, "a task with a reply finished has one read action, its menu's first", planMenu);
 
   // ---- archiving a task archives its tabs' chats and branches; restoring it brings them back
   await showKanban();
   await taskRow("Plan the work").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Archive" }).click();
-  await planRow.waitFor({ state: "detached" });
-  await showKanban();
   await until(async () => (await kanbanTitles()).length === 1);
   // Its row goes at once (the page's own update); the main process archives it after.
   await until(async () => (await state()).projects[0].archived.some((w) => w.path === TASK));
@@ -487,7 +484,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   await page.evaluate(() => window.api.getState());
   const restored = (await state()).projects[0];
   check(
-    restored.worktrees.find((w) => w.path === BRANCH)?.from === TASK && restored.worktrees.some((w) => w.path === TASK) && !saved(T).archivedAt && !saved(B).archivedAt && saved(B).taskId === T.id,
+    restored.worktrees.find((w) => w.path === BRANCH)?.from === TASK && restored.worktrees.some((w) => w.path === TASK) && !saved(T).archivedAt && !saved(B).archivedAt && saved(B).parentId === T.id,
     "restoring it brings its tab back, still its, and the tab's branch",
     restored.worktrees.map((w) => w.label),
   );
@@ -510,8 +507,8 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   let card = [];
   const decide = async (t, text, button) => {
     const before = saved(t).messages.length;
-    await page.fill(".thread-composer textarea", text);
-    await page.press(".thread-composer textarea", "Enter");
+    await page.fill(".thread-composer [role=textbox]", text);
+    await page.press(".thread-composer [role=textbox]", "Enter");
     const answer = page.locator(".asks").getByRole("button", { name: button, exact: true });
     await answer.waitFor({ timeout: 15000 });
     card = await page.locator(".asks :is(.asks-plugin-title, .asks-plugin-source)").allInnerTexts();
@@ -531,7 +528,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const made = savedThreads().find((t) => t.title === proposed.title);
   const P = { id: made?.id };
   check(
-    outputOf(message, "propose_session")?.started === true && made?.role === "agent" && made.parentId === O.id && made.taskId === O.id && !made.owed && layout().branches[made.worktreePath] === OTHER &&
+    outputOf(message, "propose_session")?.started === true && !made?.role && made.parentId === O.id && !made.owed && layout().branches[made.worktreePath] === OTHER &&
       made.messages[0]?.text === proposed.prompt && !made.messages[0]?.app && !made.messages[0]?.viaChat,
     "propose_session, started: a new tab of this session (named as proposed, on a branch of its own), its agent the user's (owing no one a report), its first message the prompt, as the user's",
     made && { output: outputOf(message, "propose_session"), role: made.role, parent: made.parentId, owed: made.owed, branch: layout().branches[made.worktreePath], first: made.messages[0] },
@@ -548,12 +545,26 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const subNew = await until(async () => (await subRow(proposed.title).locator('.activity-dot[data-activity="new"]').count()) === 1, 3000);
   const ownNew = await page.locator('.project-tasks .row:not(.sub)[data-title="Other work"] .activity-dot[data-activity="new"]').count();
   check(subNew && ownNew === 0, "and its row under the session's in the sidebar blue too, a level in; the session's own row not: each its own state", { subNew, ownNew });
+  // Where its session's is, on the same side of the name and as far from it or from the row's end (0.2.76 had a session's on one
+  // side and its subsessions' on the other).
+  const statusAt = await page.locator(".project-tasks .row[data-title]").evaluateAll((rows) => rows.map((r) => {
+    const [row, name] = [r, r.querySelector(".label")].map((el) => el.getBoundingClientRect());
+    const marks = [...r.querySelectorAll(".row-mark:has(> *)")].map((mark) => {
+      const { left, right } = mark.getBoundingClientRect();
+      const x = (left + right) / 2;
+      return x < name.left ? `${Math.round(name.left - x)} before its name` : `${Math.round(row.right - x)} from its end`;
+    });
+    return { sub: r.classList.contains("sub"), at: marks.join() };
+  }));
+  check(statusAt.some((s) => s.sub) && statusAt[0].at !== "" && statusAt.every((s) => s.at === statusAt[0].at), "a subsession's status is where its session's is", statusAt);
   await page.locator(`.main-header .main-tab-item[data-place="Agent 1"] .main-tab`).click();
   const seen = await until(async () => (await dots()).split(",").includes("Agent 1:") && (saved(P).seenAt ?? 0) >= saved(P).finishedAt, 5000);
   check(seen, "the tab shown: seen, its dot gone", { tabs: await dots(), seenAt: saved(P).seenAt, finishedAt: saved(P).finishedAt });
-  // A new session is Main's alone to propose (the user's call, Dec 23), as it just did; the tab has its other tools.
+  // An agent starts agents of its own, under it, and proposes moves (the user's call, Dec 24: "nothing special about swarm
+  // manager except for the fact that it owns agents"); a new session to propose is Main's alone (Andrew's call, Dec 23: "propose
+  // session should be runnable only by main"), and so is what a bot is asked.
   const offered = (await ask(P, "/tools")).text.split(" ");
-  check(!offered.includes("propose_session") && offered.includes("propose_session_move"), "the tab itself isn't offered propose_session", offered);
+  check(["propose_session_move", "start_agent"].every((name) => offered.includes(name)) && !["propose_session", "set_bot_instructions"].some((name) => offered.includes(name)), "the tab itself is offered propose_session_move and start_agent, never propose_session nor set_bot_instructions, its session's own chat's alone", offered);
   await page.locator(`.main-header .main-tab-item[data-place="Main agent"] .main-tab`).click();
   await until(async () => (await shownTab()) === "Main agent");
 
@@ -564,12 +575,18 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   check(!!saved(M).worktreePath && !(saved(M).worktreePath in layout().branches), "a session of its own to merge, in a worktree of its own", saved(M).worktreePath);
   const beside = await page.evaluate((worktreePath) => window.api.createThread({ projectId: "p-demo", worktreePath, text: "Check the login page too", title: "Check the login page" }), saved(M).worktreePath);
   const L = { id: beside.threadId };
-  check(saved(L).taskId === M.id && !saved(L).role, "made in a worktree a session works in: that session's tab, linked to it as it's made", { taskId: saved(L).taskId, role: saved(L).role });
+  check(saved(L).parentId === M.id && !saved(L).role, "made in a worktree a session works in: an agent under that session's own chat, as it's made", { parentId: saved(L).parentId, role: saved(L).role });
 
-  // ---- propose_session_move: never this session itself; asked (Move), the other's chats tabs here, its row gone from the
-  // board, each still working where it did
+  // ---- propose_session_move: never this session itself; asked (Move), the other's own chat a tab here, the one under it still
+  // under it (on its own bar), its row gone from the board, each still working where it did
   message = await ask(O, tool("propose_session_move", { session: O.id, reason: "Same work." }));
   check(/That's this session/.test(message.parts?.find((p) => p.type === "tool-propose_session_move")?.errorText ?? ""), "propose_session_move with its own session: refused, nothing asked");
+  // Nor one that can't be moved: it says why at once, no card for the user to press Move on.
+  const put = await page.evaluate((worktreePath) => window.api.createThread({ projectId: "p-demo", worktreePath, text: "An old idea", title: "An old idea" }), REPO);
+  await page.evaluate((id) => window.api.archiveThread(id, true), put.threadId);
+  await until(() => !!saved({ id: put.threadId }).archivedAt);
+  message = await ask(O, tool("propose_session_move", { session: put.threadId, reason: "Same work." }));
+  check(/“An old idea” is archived/.test(message.parts?.find((p) => p.type === "tool-propose_session_move")?.errorText ?? ""), "propose_session_move with an archived one: refused, saying why, nothing asked", message.parts);
   const mergedFrom = saved(M).worktreePath;
   message = await decide(O, tool("propose_session_move", { session: M.id, reason: "The flaky test is in this work's code." }), "Move");
   check(
@@ -579,31 +596,60 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   );
   const [joined, alongside] = [saved(M), saved(L)];
   check(
-    outputOf(message, "propose_session_move")?.moved === true && joined.role === "agent" && joined.parentId === O.id && !alongside.parentId &&
-      [joined, alongside].every((t) => t.taskId === O.id && t.tabOrder !== undefined && t.worktreePath === mergedFrom) && !(mergedFrom in layout().branches),
-    "propose_session_move, moved: its chats (its own, the one beside it) tabs of this session's, linked to it, its own under this one's Main agent; each still working where it did",
-    { output: outputOf(message, "propose_session_move"), roles: [joined.role, alongside.role], parents: [joined.parentId, alongside.parentId], links: [joined.taskId, alongside.taskId], places: [joined.worktreePath, alongside.worktreePath] },
+    outputOf(message, "propose_session_move")?.moved === true && !joined.role && joined.parentId === O.id && joined.tabOrder !== undefined && alongside.parentId === M.id && !alongside.role &&
+      [joined, alongside].every((t) => t.worktreePath === mergedFrom) && !(mergedFrom in layout().branches),
+    "propose_session_move, moved: its own chat under this one, reporting to it, after its tabs; the one beside it still under it (its nesting kept); each still working where it did",
+    { output: outputOf(message, "propose_session_move"), roles: [joined.role, alongside.role], parents: [joined.parentId, alongside.parentId], places: [joined.worktreePath, alongside.worktreePath] },
   );
   check(JSON.stringify(outputOf(message, "propose_session_move")?.tabs?.map((t) => t.title)) === JSON.stringify(["Fix the login page", "Check the login page"]), "and their tabs by name, for message_agent");
+  // Each told where it is now, never where it was, and who's there: how its agent finds the others.
+  const here = [M, L].map((t) => saved(t).messages.find((m) => m.app && m.text.startsWith("[agent report] This chat "))?.text ?? null);
+  check(
+    /^\[agent report\] This chat joined “Other work”\n\nIt's in “Other work” now, beside its Main agent, .*“Check the login page”/.test(here[0]) && /^\[agent report\] This chat went with “Fix the login page” under “Other work”\n\nIt's in “Other work” now, beside its Main agent, .*“Fix the login page”/.test(here[1]),
+    "the session moved, and the one under it, each told it's in this session now, and who's beside it",
+    here,
+  );
   check((await lines()).includes("Moved “Fix the login page” under this session"), "its call's line says it moved it under this session", await lines());
-  await until(async () => (await page.locator(`.main-header .main-tab-item`).evaluateAll((els) => els.map((el) => el.dataset.place))).includes("Agent 3"), 5000);
-  check(JSON.stringify(await page.locator(`.main-header .main-tab-item`).evaluateAll((els) => els.map((el) => el.dataset.place))) === JSON.stringify(["Main agent", "Agent 1", "Agent 2", "Agent 3"]), "their tabs here, after those there, both on its branch", await page.locator(`.main-header .main-tab-item`).evaluateAll((els) => els.map((el) => el.dataset.place)));
-  // Its agent at work: its tab's dot, and its row under the session's in the sidebar; on the board, the session's row alone.
+  const places = () => page.locator(`.main-header .main-tab-item`).evaluateAll((els) => els.map((el) => el.dataset.place));
+  await until(async () => (await places()).includes("Agent 2"), 5000);
+  check(JSON.stringify(await places()) === JSON.stringify(["Main agent", "Agent 1", "Agent 2"]), "its own tab here, after those there: the agents directly under this one's own chat, never theirs", await places());
+  // Its row in the sidebar clicked: its own bar (an agent's under it: it leads one), its tab first, the one under it after (the
+  // user's call, Dec 24: "tabs should show direct children results"); its crumbs, this session's › its own. Its tab picked on
+  // this session's bar, that bar kept, as every tab picked keeps its bar (the user's call, Dec 24: "it should just switch to
+  // that tab without changing the main selected thing").
+  const crumbs = () => page.locator(".page-title").evaluate((bar) => [...bar.querySelectorAll(".crumb, .bar-title")].map((c) => c.textContent));
+  // The sidebar marks the bar's own chat's row, whichever of its tabs is picked (the user's call, Dec 24: "when I click a
+  // children tab the sidebar tab active should not change").
+  const markedRows = () => page.locator(".project-tasks .row.selected").evaluateAll((rows) => rows.map((r) => r.dataset.title));
+  await subRow("Fix the login page").locator(".row-main > .label").click();
+  const ownPage = await until(async () => JSON.stringify(await places()) === JSON.stringify(["Main agent", "Agent 1"]) && JSON.stringify(await crumbs()) === JSON.stringify(["demo", "Other work", "Fix the login page"]) && JSON.stringify(await markedRows()) === JSON.stringify(["Fix the login page"]), 5000);
+  check(ownPage, "its row clicked: its own bar, its tab, then the one under it; its crumbs the session's › its own; its row marked", { places: await places(), crumbs: await crumbs(), marked: await markedRows() });
+  // One with none under it, its row clicked: its own bar too, its tab alone (the user's call, Dec 24: "the selected thing
+  // should mean that it's viewing that selected agent as first tab and other direct children agents as other tabs").
+  await subRow(proposed.title).locator(".row-main > .label").click();
+  const alone = await until(async () => JSON.stringify(await places()) === JSON.stringify(["Main agent"]) && JSON.stringify(await crumbs()) === JSON.stringify(["demo", "Other work", proposed.title]) && JSON.stringify(await markedRows()) === JSON.stringify([proposed.title]), 5000);
+  check(alone, "one with no agents under it, its row clicked: its own bar, its tab alone; its crumbs the session's › its own; its row marked", { places: await places(), crumbs: await crumbs(), marked: await markedRows() });
+  await page.locator(".page-title .crumb", { hasText: "Other work" }).click();
+  await until(async () => (await shownTab()) === "Main agent", 5000);
   await page.locator(`.main-header .main-tab-item[data-place="Agent 2"] .main-tab`).click();
-  await page.locator(`.thread[data-chat="${M.id}"] .thread-composer textarea`).waitFor();
-  await page.fill(`.thread[data-chat="${M.id}"] .thread-composer textarea`, '/tool@3000 list_agents {}');
-  await page.press(`.thread[data-chat="${M.id}"] .thread-composer textarea`, "Enter");
+  await page.locator(`.thread[data-chat="${M.id}"] .thread-composer [role=textbox]`).waitFor();
+  const kept = await until(async () => JSON.stringify(await places()) === JSON.stringify(["Main agent", "Agent 1", "Agent 2"]) && (await shownTab()) === "Agent 2" && JSON.stringify(await crumbs()) === JSON.stringify(["demo", "Other work"]) && JSON.stringify(await markedRows()) === JSON.stringify(["Other work"]), 5000);
+  check(kept, "its tab picked on the session's bar: shown there, the bar as it was, the session's row still the one marked", { places: await places(), shown: await shownTab(), crumbs: await crumbs(), marked: await markedRows() });
+  // Its agent at work: its tab's dot, and its row under the session's in the sidebar; on the board, under the session's too.
+  await page.fill(`.thread[data-chat="${M.id}"] .thread-composer [role=textbox]`, '/tool@3000 list_agents {}');
+  await page.press(`.thread[data-chat="${M.id}"] .thread-composer [role=textbox]`, "Enter");
   check(await until(async () => (await dots()).includes("Agent 2:running"), 5000), "its agent at work: its tab's dot", await dots());
   const subLit = await until(async () => (await subRow("Fix the login page").locator('.activity-dot[data-activity="running"]').count()) === 1, 3000);
   check(subLit, "and its row under the session's in the sidebar", await page.locator(".project-tasks").innerHTML());
   await showKanban();
-  check(JSON.stringify(await kanbanTitles()) === JSON.stringify(["Other work"]), "on the board, one row: the merged session's gone", await kanbanTitles());
+  check(JSON.stringify(await kanbanTitles()) === JSON.stringify(["Other work"]) && (await taskRow("Fix the login page").evaluate((r) => r.matches(".sub"))), "on the board, one session: the merged one's row under its", await kanbanTitles());
   await until(async () => !(await replying(M.id)), 20000);
 
   // ---- moving sessions (docs/design.md): a branch's tab dragged onto its project in the sidebar, asked first (Move: out of
-  // its session), a session of its own, still working where it did, whose Main agent starts an agent (its child); its row
-  // dragged onto the session's, asked first (Move: under it), its tab again, after the others, its child with it, still its;
-  // dragged out again, its child with it. Each time only links change, the chat that moved and its sessions' Main agents told
+  // its session), a session of its own, still working where it did, whose own chat starts an agent (its child); its row
+  // dragged onto the session's, asked first (Move: under it), its tab again, after the others, its child with it, still its
+  // (on its own page now: it leads one); dragged out again, its child with it. Each time one link changes, the chat that
+  // moved and the chats it left and joined told
   await showChat("Other work");
   const sideRow = (title) => page.locator(`.project-tasks .row:not(.sub)[data-title="${title}"]`);
   const told = (t, head) => until(() => saved(t).messages.some((m) => m.app && m.text.startsWith(`[agent report] ${head}\n`)), 5000);
@@ -617,51 +663,61 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
     return JSON.stringify(said);
   };
   const asks = (title, words) => JSON.stringify({ title, words });
-  const places = () => page.locator(`.main-header .main-tab-item`).evaluateAll((els) => els.map((el) => el.dataset.place));
   const tabAt = saved(P).worktreePath;
   let litOn = await dragTo(page, page.locator(`.main-header .main-tab-item[data-place="Agent 1"]`), projectRow);
   let asked = await answer();
-  const apart = await until(() => !saved(P).role && !saved(P).parentId && !saved(P).taskId, 5000);
+  const apart = await until(() => !saved(P).role && !saved(P).parentId, 5000);
   check(
     apart && saved(P).worktreePath === tabAt && layout().branches[tabAt] === OTHER && JSON.stringify(litOn) === JSON.stringify(["project:p-demo"]) && asked === asks(`Move “${proposed.title}” out of “Other work”?`, `We'll make “${proposed.title}” its own session.`) && (await told(O, `${proposed.title} left`)) && (await told(P, "This chat left “Other work”")),
     "a branch's tab dragged onto its project in the sidebar: lit, asked first; a session of its own, linked to none, its folder as it was; each told",
-    { litOn, asked, role: saved(P).role, parent: saved(P).parentId, taskId: saved(P).taskId, at: saved(P).worktreePath },
+    { litOn, asked, role: saved(P).role, parent: saved(P).parentId, at: saved(P).worktreePath },
   );
-  const own = `.thread[data-chat="${P.id}"] .thread-composer textarea`;
+  // On screen, each line as it's said, what moved first: a move, never "Received the result from" anyone.
+  const movesIn = (t) => page.locator(`.thread[data-chat="${t.id}"] .agent-report .tool-call-title`).allTextContents();
+  const ownWords = await until(async () => (await movesIn(P)).at(-1) === "This chat left “Other work”", 5000);
+  check(ownWords, "in the chat that moved, its line: This chat left “Other work”", await movesIn(P));
+  await showChat("Other work");
+  const itsWords = await until(async () => (await movesIn(O)).at(-1) === `${proposed.title} left`, 5000);
+  check(itsWords, "in the one it left, the chat's name, a link, then left", await movesIn(O));
+  await sideRow(proposed.title).locator(".row-main").click();
+  await page.locator(`.thread[data-chat="${P.id}"] .thread-composer [role=textbox]`).waitFor({ timeout: 10000 });
+  const own = `.thread[data-chat="${P.id}"] .thread-composer [role=textbox]`;
   await page.fill(own, tool("start_agent", { title: "Time the login test", prompt: "Time the login test's runs" }));
   await page.press(own, "Enter");
   const K = { id: await until(() => savedThreads().find((t) => t.title === "Time the login test")?.id, 20000) };
-  check(!!K.id && saved(K).parentId === P.id && saved(K).taskId === P.id, "a session of its own, its Main agent starts an agent: its child, its tab", K.id && { parent: saved(K).parentId, taskId: saved(K).taskId });
+  check(!!K.id && saved(K).parentId === P.id, "a session of its own, its own chat starts an agent: its child, its tab", K.id && { parent: saved(K).parentId });
   await sideRow(proposed.title).waitFor({ timeout: 5000 });
-  // Held over one of its tabs' rows, the session's rows lit as one, its own and its tabs' (the user's call, Dec 23).
+  // Over a row nested under the session's, that one's rows lit (each row's where its chat goes under: any depth, the user's
+  // call, Dec 24); over the session's own, its rows lit as one, its own and those under it (the user's call, Dec 23).
   const otherRows = page.locator(".project-tasks .session-rows", { has: page.locator('.row:not(.sub)[data-title="Other work"]') });
-  litOn = await dragTo(page, sideRow(proposed.title), otherRows.locator(".row.sub").last());
+  litOn = await dragTo(page, sideRow(proposed.title), otherRows.locator('.row:not(.sub)[data-title="Other work"]'));
   asked = await answer();
-  const back = await until(() => saved(P).role === "agent" && saved(P).parentId === O.id && saved(P).taskId === O.id && saved(K).taskId === O.id, 5000);
+  const back = await until(() => !saved(P).role && saved(P).parentId === O.id && saved(K).parentId === P.id, 5000);
   check(
-    back && saved(K).parentId === P.id && saved(P).worktreePath === tabAt && JSON.stringify(litOn) === JSON.stringify([`row:${O.id}`]) && asked === asks(`Move “${proposed.title}” under “Other work”?`, `We'll make “${proposed.title}” and its child nested under “Other work”.`) && (await told(O, `${proposed.title} joined`)) && (await told(P, "This chat joined “Other work”")),
-    "its row dragged onto a tab's row under the session's: the session's rows lit as one, asked first; its tab again, linked to it, its folder as it was, its child with it, still its; each told",
-    { litOn, asked, role: saved(P).role, parent: saved(P).parentId, taskId: saved(P).taskId, child: [saved(K).taskId, saved(K).parentId] },
+    back && saved(P).worktreePath === tabAt && JSON.stringify(litOn) === JSON.stringify([`row:${O.id}`]) && asked === asks(`Move “${proposed.title}” under “Other work”?`, `We'll make “${proposed.title}” and its child nested under “Other work”.`) && (await told(O, `${proposed.title} joined`)) && (await told(P, "This chat joined “Other work”")),
+    "its row dragged onto the session's: its rows lit as one, asked first; under it again, its folder as it was, its child still under it; each told",
+    { litOn, asked, role: saved(P).role, parent: saved(P).parentId, child: saved(K).parentId },
   );
-  const tabsAgain = await until(async () => JSON.stringify(await places()) === JSON.stringify(["Main agent", "Agent 1", "Agent 2", "Agent 3", "Agent 4"]) && (await shownTab()) === "Agent 3", 5000);
-  check(tabsAgain && (await sideRow(proposed.title).count()) === 0, "after the others, and shown, its child after it; its row gone", await places());
-  litOn = await dragTo(page, page.locator(`.main-header .main-tab-item[data-place="Agent 3"]`), projectRow);
+  // Shown where it went: its own page (it leads its child), its tab first, its child's after; on the session's, after the others.
+  const tabsAgain = await until(async () => JSON.stringify(await places()) === JSON.stringify(["Main agent", "Agent 1"]) && (await shownTab()) === "Main agent" && JSON.stringify(await crumbs()) === JSON.stringify(["demo", "Other work", proposed.title]), 5000);
+  check(tabsAgain && (await sideRow(proposed.title).count()) === 0, "shown, on its own page, its child after it, under the session in the crumbs; its row as a session's gone", { places: await places(), crumbs: await crumbs() });
+  litOn = await dragTo(page, page.locator(`.main-header .main-tab-item[data-place="Main agent"]`), projectRow);
   asked = await answer();
-  const withChild = await until(() => !saved(P).taskId && saved(K).taskId === P.id && saved(K).parentId === P.id, 5000);
+  const withChild = await until(() => !saved(P).parentId && saved(K).parentId === P.id, 5000);
   check(
     !!withChild && asked === asks(`Move “${proposed.title}” out of “Other work”?`, `We'll make “${proposed.title}” its own session, with its child nested under it.`) && (await told(K, "This chat left “Other work”")),
-    "dragged out again: its child goes with it, still its, told so",
-    { asked, taskId: saved(P).taskId, child: [saved(K).taskId, saved(K).parentId] },
+    "its own tab dragged out again: its child goes with it, still its, told so",
+    { asked, parent: saved(P).parentId, child: saved(K).parentId },
   );
 
   // ---- a session in the repository's own checkout merged into another (refused while sessions were their folders): its chat
   // that one's tab, still working in the checkout (the user's call, Dec 22: where they work is "completely independent")
   const checkout = await page.evaluate((worktreePath) => window.api.createThread({ projectId: "p-demo", worktreePath, text: "Tidy the readme", title: "Tidy the readme" }), REPO);
   const C = { id: checkout.threadId };
-  const merging = await page.evaluate(([from, into]) => window.api.planJoin(from, into).then((plan) => plan, (err) => ({ error: err.message })), [C.id, O.id]);
-  await page.evaluate(([from, into]) => window.api.joinSession(from, into), [C.id, O.id]);
-  const inCheckout = await until(() => saved(C).taskId === O.id && saved(C).role === "agent" && saved(C).worktreePath === REPO, 5000);
-  check(merging.kind === "join" && !!inCheckout, "a session in the repository's own checkout merges into another: its tab now, still working in the checkout", { merging, taskId: saved(C).taskId, at: saved(C).worktreePath });
+  const merging = await page.evaluate(([from, into]) => window.api.planMove(from, into).then((plan) => plan, (err) => ({ error: err.message })), [C.id, O.id]);
+  await page.evaluate(([from, into]) => window.api.moveChat(from, into), [C.id, O.id]);
+  const inCheckout = await until(() => saved(C).parentId === O.id && !saved(C).role && saved(C).worktreePath === REPO, 5000);
+  check(merging.kind === "move" && !!inCheckout, "a session in the repository's own checkout moves under another: its tab now, still working in the checkout", { merging, parent: saved(C).parentId, at: saved(C).worktreePath });
 
   check(logs.length === 0, "no errors or warnings in the console", logs);
   await app.close();

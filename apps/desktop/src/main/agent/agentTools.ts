@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { chatLink } from "../../shared/chatLinks";
 import { inheritedSettings } from "../../shared/chatSettings";
+import { isAgent } from "../../shared/sessions";
 import type { Message, Thread, ThreadHead, Worktree } from "../../shared/types";
 import { interrupt, isBusy, isGoing, replyTo } from "../ai";
 import { track } from "../analytics";
@@ -59,6 +60,9 @@ export function firstMessages(parent: Thread, prompt: string, fork: boolean | un
   return [...history, message];
 }
 
+/** What the agents a chat starts call it: its title (an agent's, as its tab has it), or Main (its session's own, or a side chat's family's). */
+const starterName = (me: Thread) => (isAgent(me) ? me.title : "Main");
+
 /** A child's title: its first line, cut short; refused if another of the parent's has it, so each can be named. */
 async function titleFor(store: Store, parent: Thread, title: string): Promise<string> {
   const name = title.replace(/\n[\s\S]*/, "").trim().slice(0, 80);
@@ -94,7 +98,7 @@ export async function branchOf(store: Store, repo: string, task: string, title: 
   return worktree;
 }
 
-/** A task's Main agent's: its agents (each on a branch of its own: a worktree of the task's as it was then, uncommitted changes too). */
+/** Any chat's that leads agents (lead.ts): its agents (each on a branch of its own: a worktree of where it works as it was then, uncommitted changes too). */
 export function leadTools(ctx: ToolContext, store: Store, lead: TaskLead) {
   const { repo, task } = lead;
   return {
@@ -118,9 +122,9 @@ export function leadTools(ctx: ToolContext, store: Store, lead: TaskLead) {
         const thread = await serialized(async () => {
           const now = Date.now();
           // Named as its tab is: its title (unique among its parent's: titleFor), never its place.
-          const messages = firstMessages(me, prompt, fork, { now, name, parent: "Main" });
-          // A tab of its session's (the lead's: its own chat), linked to it, wherever it works.
-          const made: Thread = { id: randomUUID(), projectId: lead.projectId, worktreePath: worktree.path, worktreeLabel: worktree.label, title: name, createdAt: now, updatedAt: now, ...inheritedSettings(me, on), role: "agent", parentId: me.id, taskId: me.id, owed: true, ...source, messages };
+          const messages = firstMessages(me, prompt, fork, { now, name, parent: starterName(me) });
+          // A tab under this chat, reporting to it, wherever it works (a session's own chat's, or an agent's: any depth).
+          const made: Thread = { id: randomUUID(), projectId: lead.projectId, worktreePath: worktree.path, worktreeLabel: worktree.label, title: name, createdAt: now, updatedAt: now, ...inheritedSettings(me, on), parentId: me.id, owed: true, ...source, messages };
           await store.saveThread(made);
           return made;
         });
@@ -159,9 +163,8 @@ export function backgroundTools(ctx: ToolContext, store: Store) {
         const made = input.worktree === "new" && ctx.cwd ? await backgroundWorktree(id, ctx.cwd, name) : null;
         const now = Date.now();
         const place = made ? { worktreePath: made.path, worktreeLabel: made.label } : { worktreePath: ctx.cwd, worktreeLabel: ctx.worktreeLabel };
-        const parent = me.role === "agent" ? namedAgent(await familyOf(store, me), me.id).tab ?? me.title : "Main";
         const kind = input.read_only ? "read-only background agent" : "background agent";
-        const messages = firstMessages(me, input.prompt, input.fork, { now, name: `${kind} ${JSON.stringify(name)}`, parent });
+        const messages = firstMessages(me, input.prompt, input.fork, { now, name: `${kind} ${JSON.stringify(name)}`, parent: starterName(me) });
         const thread: Thread = { id, projectId: me.projectId, ...place, title: name, createdAt: now, updatedAt: now, ...inheritedSettings(me, model), role: "background", parentId: me.id, owed: true, ...(await origin(me)), startCall: toolCallId, ...(input.read_only && { readOnly: true as const }), ...(input.wait && { waited: true as const }), messages };
         await store.saveThread(thread);
         noteBackgroundChat(id, me.id);

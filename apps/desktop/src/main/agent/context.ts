@@ -5,7 +5,7 @@ import { lstat, readlink, realpath } from "node:fs/promises";
 import path from "node:path";
 import type { Label } from "../../shared/labels";
 import { SAID_NO } from "../../shared/saidNo";
-import type { EnvRequest, KeyScope, MemoryScope, MergeProposal, MessagePermission, OutsideUse, PluginRequest, QuestionRequest, RequestAnswer, SessionProposal } from "../../shared/types";
+import type { EnvRequest, KeyScope, MemoryScope, MergeProposal, MessagePermission, OutsideUse, PluginRequest, ProjectSkill, QuestionRequest, RequestAnswer, SessionProposal } from "../../shared/types";
 import type { ProviderModel } from "../providers";
 
 /** What the system prompt says that's the chat's. */
@@ -28,10 +28,11 @@ export interface PromptContext {
   lookups?: string[];
 }
 
-/** A project's skills for a reply: the project (read_skill reads them from its team's server, or this Mac) and their list. */
+/** A project's skills for a reply: the project (read_skill reads them from its team's server, or this Mac), their index for its prompt, and each whole, for a message that calls one (withSkill). */
 export interface SkillsPrompt {
   scope: MemoryScope;
   index: string;
+  list: ProjectSkill[];
 }
 
 /** Its memories' index; whose they are, the team's (`teamId`, signed in to `accountId`) or this Mac's (both null). */
@@ -50,10 +51,9 @@ export interface TeamPrompt {
 
 /** Roles constrain tools, not the shared system prompt. */
 export interface Capabilities {
-  /** It's its session's own chat (Main), in a repository or not: who proposes new sessions (agent/sessions.ts). */
+  /** It's its session's own chat (Main), in a repository or not: who proposes new sessions (agent/sessions.ts) and writes what its project's bots start with (agent/bots.ts). */
   main: boolean;
   lead: TaskLead | null;
-  branch: boolean;
   background: { readOnly: boolean } | null;
 }
 
@@ -85,8 +85,8 @@ export interface ToolContext extends PromptContext, Capabilities {
 export type ModelChoice = { id: string; label: string };
 
 /**
- * The session a main agent leads (its own chat: lead.ts): where it works (`task`), in its project's repository, and the model
- * its tabs' chats get; each tab it starts works on a branch of its own off `task`, linked to it by its `taskId`.
+ * The agents a chat leads (lead.ts: a session's own chat or an agent alike), where it works (`task`), in its project's
+ * repository, and the model the agents it starts get; each works on a branch of its own off `task`, under it (`parentId`).
  */
 export interface TaskLead {
   repo: string;

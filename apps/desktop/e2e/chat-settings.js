@@ -8,7 +8,6 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { seed, launch } = require("./lib/world");
-const { openSession } = require("./lib/open");
 
 let failures = 0;
 function check(ok, what, got) {
@@ -44,7 +43,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const pills = async () => ({ model: (await pill("Model").textContent()).trim(), access: (await pill("Permissions").textContent()).trim() });
   const open = async (title) => {
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
-    await openSession(page, title);
+    await page.locator(`.kanban .task-row[data-title="${title}"]`).click();
     await pill("Model").waitFor();
   };
 
@@ -125,7 +124,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   await branch.hover();
   const tip = await until(() => page.locator(".tooltip").textContent({ timeout: 100 }));
   check(tip?.trim() === "Asks your agent to switch", "its tooltip: what picking one does", tip);
-  const field = page.locator(".thread-composer textarea:visible");
+  const field = page.locator(".thread-composer [role=textbox]:visible");
   await field.fill("keep this");
   await branch.click();
   // Its menu open, its tooltip stays, at its right, pointed at or not (the user's call, Dec 22: "it's important information").
@@ -138,7 +137,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   await page.getByRole("option", { name: "Switch to fix-totals" }).click();
   const said = (m) => m.role === "user" && m.text === "Switch to the fix-totals branch";
   const sent = await until(() => file("threads", `${checkout}.json`).messages.filter(said).length);
-  check(sent === 1 && (await field.inputValue()) === "keep this", "another picked: the chat's asked to switch to it, once, what's typed still in the box", { sent, typed: await field.inputValue() });
+  check(sent === 1 && (await field.textContent()) === "keep this", "another picked: the chat's asked to switch to it, once, what's typed still in the box", { sent, typed: await field.textContent() });
 
   check(errors.length === 0, "no errors on the page", errors);
   await app.close();

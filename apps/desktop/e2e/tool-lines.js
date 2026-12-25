@@ -7,7 +7,6 @@ const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { RETINA } = require("./lib/retina");
 const { TMP } = require("./lib/scratch");
-const { openSession } = require("./lib/open");
 
 function bridge() {
   let n = 0;
@@ -48,7 +47,7 @@ function bridge() {
   const read = (id) => (id === "chat" ? { version: 1, messages } : null);
   const defaults = { model: null, autoApprove: false, efforts: {}, fast: {} };
   const cloud = { available: false, currentTeam: null, me: null, teams: [] };
-  const state = { projects, cloud, threads, closedBackgroundAgents: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], stopping: [], steering: [], replyingSince: {}, subagents: {}, work: {}, requests: [], recurring: [], repoReviewers: [], reviewRuns: [] };
+  const state = { projects, cloud, threads, closedBackgroundAgents: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], stopping: [], steering: [], replyingSince: {}, subagents: {}, work: {}, requests: [], bots: [] };
   window.bridge = {
     platform: "darwin", home: "/tmp", on: () => () => {}, readChatNow: read,
     invoke: async (name, args) => {
@@ -106,7 +105,7 @@ async function check(page) {
   page.setDefaultTimeout(6000);
   await page.addInitScript(bridge);
   await page.goto(pathToFileURL(path.resolve(__dirname, "../dist/renderer/index.html")).href);
-  await openSession(page, "Edits");
+  await page.locator('.kanban .task-row[data-title="Edits"]').click();
   const replies = page.locator(".messages:not([hidden]) .reply");
   const group = replies.nth(0).locator(".tool-group");
   const toggle = group.locator(".tool-group-head");
@@ -164,6 +163,11 @@ async function check(page) {
   await calls.nth(expected.length - 1).waitFor();
   assert.deepEqual(await countsOf(calls), expected);
   await aligned(replies.locator(".tool-call"));
+  // A row of it that opens (the failed edit's), pointed at: nothing behind it, as its run's line has nothing (Andrew's call, Dec 22:
+  // "dont like them feeling like buttons ... just normal with no bg"; filled for two days).
+  const opens = calls.locator("button.tool-call-head").first();
+  await opens.hover();
+  assert.equal(await opens.evaluate((el) => getComputedStyle(el).backgroundColor), "rgba(0, 0, 0, 0)");
   await page.mouse.move(0, 0);
   await capture("opened");
 

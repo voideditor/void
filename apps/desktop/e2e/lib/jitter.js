@@ -1,5 +1,5 @@
 // The sweep e2e/jitter-*.js run, each over a part of the app: on every screen of it (each board, a task's chat, its
-// agents, each tab beside the chat, every section of Settings, a bot's page, the first run's Welcome), every control
+// agents, each tab beside the chat, every section of Settings, the first run's Welcome), every control
 // (crawl.js finds them: whatever the app handles a click on) pointed at, clicked, clicked again to put it back,
 // right-clicked or double-clicked as it takes it, its menu's every item picked and its dialog cancelled, typed in; the
 // shortcuts, each and its undoing; the panes' edges, a tab and a board's row dragged; with every frame watched (frames.js):
@@ -7,8 +7,8 @@
 // flicker planted in the page. Each screen starts from the world as it was made (world.js), the app started on it again. What
 // can't be undone (deleting, archiving, sending, pushing, merging: DENY) isn't done: e2e/flicker.js and others do those. A kind of
 // control is done once, wherever it shows first; a menu's items too. Screens whose controls are in the same place (each
-// board's, a task's chats', each tab beside the chat's, Settings' sections', a bot's) are one group, gone over in turn, as
-// that's what makes a kind's first screen the same every time; groups share no control, so each can run apart (--parts).
+// board's, a task's chats', each tab beside the chat's, Settings' sections') are one group, gone over in turn, as that's
+// what makes a kind's first screen the same every time; groups share no control, so each can run apart (--parts).
 // Settings' sections are three groups, so none runs too long; Project settings a fourth. The controls they share (the
 // sections' list, Back), each goes over in its first section.
 // The signed-in sidebar, shared agent tabs and Settings › Team use a stand-in for Void's cloud (fakes/cloud.js).
@@ -17,7 +17,6 @@ const path = require("node:path");
 const { seed, launch, registry } = require("./world");
 const { selfTest, describe, watch } = require("./frames");
 const { crawl } = require("./crawl");
-const { openSession } = require("./open");
 const { fakeCloud } = require("../fakes/cloud");
 
 // Signed in, the account's teams: one it owns, others in it, and one it was invited to.
@@ -50,9 +49,10 @@ function sharedBoard() {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // What isn't done anywhere: what can't be undone, or starts an agent's work (a task's Status picked In progress, its key after
 // it: an unstarted one's agent starts), as a bot's Run now does. And the projects' Existing folder and New folder, which make
-// one; and a new bot or PR reviewer (their sections' +, New ›, a project's menu), which makes one: bot-page.js does it.
+// one. Nor a new bot (Bots' +, New ›, a project's menu): its onboarding plays as it opens and closes (its words rising in, its
+// Next filling as it's read, itself drawn into the +), so its frames are neither the one before nor the one after.
 // A chat's branches (Switch to …: ChatBranch): one picked sends the chat a message.
-const DENY = "^(new bot|new pr reviewer|bot$|pr reviewer$|send|stop|connect|delete|remove|archive|merge|create pr|create|refine|auto-merge|push|review|skip|not now|auto-push|auto-pr|start|run|resume|retry|compact|sign out|log out|disconnect|leave|revoke|reset|uninstall|install|update|restart|deny|allow|mark as done|restore|move to|continue in void|existing github repo|new github repo|local|existing folder|new folder|in progress \\d|switch to)\\b";
+const DENY = "^(new bot|bot$|send|stop|connect|delete|remove|archive|merge|create pr|create|refine|auto-merge|push|review|skip|not now|auto-push|auto-pr|start|run|resume|retry|compact|sign in|add another account|sign out|log out|disconnect|leave|revoke|reset|uninstall|install|update|restart|deny|allow|mark as done|restore|move to|continue in void|existing github repo|new github repo|local|existing folder|new folder|in progress \\d|switch to)\\b";
 // The Plugins page's Add too: it adds a plugin (signing in, or running a package's command), which can't be undone here.
 const PLUGINS_DENY = `${DENY.slice(0, -3)}|add)\\b`;
 
@@ -84,6 +84,12 @@ async function sweep(part, names, only = []) {
     cloud?.close();
     cloud = null;
     const world = seed(`jitter-${part}`);
+    // Two skills of shop's, so a / typed in its boxes (crawl.js type) opens their menu. Not over Settings, which would sweep their rows.
+    if (part !== "settings") {
+      const skill = (name, description) => ({ id: `local-${name}`, name, description, content: "For the checks.", version: 1, updatedAt: 1 });
+      fs.mkdirSync(path.join(world.DATA, "local"), { recursive: true });
+      fs.writeFileSync(path.join(world.DATA, "local", "skills.json"), JSON.stringify({ "p-shop": [skill("release-notes", "Writing the release notes"), skill("ui-review", "Reviewing a change to the app's UI")] }));
+    }
     let extra = {};
     if (teams) {
       cloud = await fakeCloud(teams === "shared" ? sharedBoard() : TEAMS);
@@ -115,7 +121,7 @@ async function sweep(part, names, only = []) {
   const boardHere = (name) => [(n) => document.querySelector(".kanban .board-title")?.textContent === n && !document.querySelector(".page.settings"), name];
   const task = async (title) => {
     await board("shop");
-    await openSession(page, title);
+    await page.locator(`.kanban .task-row[data-title="${title}"]`).click();
     await page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t && !!document.querySelector(".thread"), title);
   };
   const side = async (open) => {
@@ -193,7 +199,7 @@ async function sweep(part, names, only = []) {
   const SCREENS = [
     // The sidebar, over a board.
     screen("sidebar", () => board("shop"), boardHere("shop"), [".sidebar"]),
-    // Each board: a project's (its people's cards, its bots, its box), All projects', a project without a folder's, No project's.
+    // Each board: a project's (its groups of tasks, its bots, its box), All projects', a project without a folder's, No project's.
     screen("board", () => board("shop"), boardHere("shop"), [".kanban"], { group: "the boards" }),
     screen("all projects", () => board("All projects"), boardHere("All projects"), [".kanban"], { group: "the boards" }),
     screen("a project without a folder", () => board("blog"), boardHere("blog"), [".kanban"], { group: "the boards" }),
@@ -226,16 +232,6 @@ async function sweep(part, names, only = []) {
     // The first run's Welcome screen (on a data folder with nothing in it): its account step, signing up and logging in, a
     // password forgotten; nothing's sent (the account's calls are stubbed), Google's sign-in isn't started.
     { ...screen("welcome", async () => {}, [() => !!document.querySelector(".welcome"), null], [".welcome"]), empty: true, deny: `${DENY.slice(0, -3)}|continue with google|send code|continue)\\b` },
-    // A person's page: their sessions. A bot's: its sessions and the box that messages it, then its setup (its name, its
-    // instructions, its schedule's menu); a PR reviewer's reviews.
-    screen("a person's page", async () => {
-      await board("shop");
-      await page.locator('.kanban .card[data-key="me"]').click();
-      await page.locator(".person-page .task-row").first().waitFor();
-    }, [() => !!document.querySelector(".person-page") && !document.querySelector(".page.settings"), null], [".person-page"], { group: "a person and a bot" }),
-    screen("a bot's page", () => agentPage(".card", ".bot-page", "Morning summary", "Sessions"), onAgent(".bot-page", "Morning summary", "Sessions"), [".bot-page"], { group: "a person and a bot" }),
-    screen("a bot's setup", () => agentPage(".card", ".bot-page", "Morning summary", "Setup"), onAgent(".bot-page", "Morning summary", "Setup"), [".bot-page .agent-setup"], { group: "a person and a bot" }),
-    screen("a PR reviewer's page", () => agentPage(".reviewer-row", ".reviewer-page", "Code quality", "Reviews"), onAgent(".reviewer-page", "Code quality", "Reviews"), [".reviewer-page"], { group: "a person and a bot" }),
   ];
   // ---- the shortcuts, each and its undoing, as a real key press (before-input-event) does them
   const shortcut = (keyCode, ...modifiers) =>
@@ -264,18 +260,16 @@ async function sweep(part, names, only = []) {
   const signedIn = async () => {
     const go = switches("signed in");
     await board("checkout");
-    const card = page.locator(".kanban .card", { has: page.locator('.card-session[data-title="Shared checkout"]') });
-    const row = page.locator('.person-page .task-row[data-title="Shared checkout"]');
+    const row = page.locator('.kanban .task-row[data-title="Shared checkout"]');
     const chat = page.locator('.remote-task[data-title="Shared checkout"]');
     const message = (text) => chat.locator(".message", { hasText: text });
-    await go("open a teammate's card", card, row);
     await go("open a teammate's task", row, message("Plan the checkout"));
     for (const [tab, text] of [["Agent 1", "Build the cart"], ["Agent 2", "Test the receipt"], ["Main agent", "Plan the checkout"]]) {
       const button = chat.locator(`.main-tab-item[data-place="${tab}"] .main-tab`);
       await go(tab, tab === "Agent 2" ? cold(button) : button, message(text));
       check(await chat.locator(`.main-tab-item.selected`).getAttribute("data-place") === tab, `${tab} selected with its own transcript`);
     }
-    await go("back to the project", projectRow("checkout"), card);
+    await go("back to the project", projectRow("checkout"), row);
     for (const [name, project, old] of [["Side project", "studio", "checkout"], ["Acme", "checkout", "studio"]]) {
       const choice = page.locator(".team-menu .menu-item", { hasText: name });
       await go("open the team switcher", page.locator(".team-switcher"), choice);
@@ -290,7 +284,7 @@ async function sweep(part, names, only = []) {
   const working = async () => {
     await task("Add the checkout flow");
     await side(false);
-    const input = page.locator(".thread-composer textarea");
+    const input = page.locator(".thread-composer [role=textbox]");
     const todos = [{ content: "Read the cart", status: "completed" }, { content: "Check the totals", status: "in_progress" }];
     // As in flicker.js: once the plan shows, only the long-running command can still be active.
     await input.fill(`/tool bash {"command":"echo one"}\n/tool todo_write ${JSON.stringify({ todos })}\n/tool bash {"command":"sleep 120"}`);
@@ -398,11 +392,11 @@ async function sweep(part, names, only = []) {
     for (let i = 1; i <= 5; i++) await watched(`${what}: dragged (${i})`, () => page.mouse.move(x0 + ((x1 - x0) * i) / 5, y0 + ((y1 - y0) * i) / 5), { stops: 1, minStop: 0 });
     await watched(`${what}: let go`, () => page.mouse.up());
   };
-  // A card on its board dragged onto the next, step by step, and let go there: nothing's dragged, and it isn't opened.
+  // A task's row on its board dragged below the next, step by step, and let go there.
   const boardDrags = async () => {
     await board("shop");
-    const cards = page.locator(".kanban .card");
-    await move("a card, dragged onto the next", cards.nth(0), cards.nth(1));
+    const rows = page.locator(".kanban .task-row");
+    await move("a task's row, dragged below the next", rows.nth(0), rows.nth(1));
   };
 
   const lower = (s) => s.toLowerCase();

@@ -3,7 +3,7 @@
 // (first_open), signed out, from a random ID kept in analytics.json, with no person profile; signed in (the stand-in
 // account), the account's person ($identify: its email, and the install's ID merged in), then the rest by the account's ID:
 // getting started done, a project added, a chat made in a new worktree, its reply, a message sent to it, a pane chosen from a
-// new tab, then a session made from the board's box, moved and reordered, and a repeating one, neither with a name given.
+// new tab, then a session made from the board's box, moved and reordered, and a bot's run, neither with a name given.
 // None says what was typed, a name or a path, and only $identify the email. A pane or a status that isn't one is sent
 // nowhere. Settings › Toggles › Analytics, Share
 // till it's set to Don’t share, then sends nothing more, then or the next time the app opens (not even app_opened); at
@@ -20,7 +20,6 @@ const zlib = require("node:zlib");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
-const { openSession } = require("./lib/open");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "analytics");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
@@ -172,8 +171,8 @@ const openToggles = async (page) => {
     // A pane, from a new tab beside the chat (its task's, opened from the project's Kanban, which its row in the sidebar
     // opens).
     await page.locator(".tree .row-main", { hasText: "secret-repo" }).click();
-    await openSession(page, threadId);
-    await page.locator(".thread-composer textarea").waitFor();
+    await page.locator(".kanban .task-row").click();
+    await page.locator(".thread-composer [role=textbox]").waitFor();
     if ((await page.locator('.panel-toggles button[aria-label="Side panel"][aria-pressed="true"]').count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
     await openByHand(page);
     await page.locator(".side-new-option", { hasText: "Changes" }).click();
@@ -181,7 +180,7 @@ const openToggles = async (page) => {
 
     // A session from the board's box (it has no name to give one), ⌘↩: the board stays.
     await page.locator(".page-title .crumb").click();
-    const box = page.locator(".kanban .composer textarea");
+    const box = page.locator(".kanban .composer [role=textbox]");
     await box.fill(SECOND);
     await box.press("Meta+Enter");
     const boxed = await until(() => page.evaluate(async (first) => (await window.api.getState()).threads.find((t) => t.id !== first)?.id, threadId), 20000);
@@ -201,9 +200,7 @@ const openToggles = async (page) => {
     const run = await page.evaluate(async ({ projectId, text }) => {
       const botId = crypto.randomUUID();
       await window.api.addBot({ id: botId, projectId, name: "Amber lynx", instructions: text });
-      const { threadId } = await window.api.createThread({ projectId, worktreePath: null, text, title: "Thu, Dec 24, 9:00 AM", botId });
-      void window.api.reply(threadId);
-      return threadId;
+      return (await window.api.runBot(botId)).threads.find((t) => t.botId === botId)?.id ?? null;
     }, { projectId, text: RUN });
     check(run && (await until(async () => (await page.evaluate(answers, run)) > 0, 30000)), "a bot's run was made and answered");
     check(logs.length === 0, "no errors", logs);

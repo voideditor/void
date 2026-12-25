@@ -31,7 +31,6 @@ const ctx = {
   requestTarget: { threadId: "main" },
   main: true,
   lead: { repo: "/tmp/project", task: "/tmp/project", projectId: "project", model: "model" },
-  branch: false,
   background: null,
   parent: null,
   team: null,
@@ -200,8 +199,10 @@ test("only successful question answers and known skips replace tool lines", () =
 
 test("one prompt, the same messaging tools, and role limits enforced by tool availability", () => {
   const child = { ...ctx, main: false, lead: null, parent: "parent" };
+  // An agent in a repository leads agents of its own.
+  const agent = { ...child, lead: ctx.lead };
   const backgrounds = [false, true].map((readOnly) => ({ ...child, background: { readOnly, branch: null } }));
-  for (const context of [ctx, { ...child, branch: true }, ...backgrounds]) {
+  for (const context of [ctx, child, agent, ...backgrounds]) {
     const tools = createTools(context, {});
     assert.equal(systemPrompt(context), systemPrompt(ctx));
     assert.doesNotMatch(systemPrompt(context), /wrap_up|message_parent|you lead it|by default, not to you/);
@@ -214,8 +215,9 @@ test("one prompt, the same messaging tools, and role limits enforced by tool ava
     assert.equal(!!tools.start_agent, !!context.lead);
     // It's told of start_agent, for work that deserves a session, only where it has it.
     if (tools.start_background_agent) assert.equal(tools.start_background_agent.description.includes("start_agent"), !!context.lead);
-    // A new session is its session's own chat's (Main) alone to propose (the user's call, Dec 23).
-    assert.equal(!!tools.propose_session, context.main);
+    // Main's alone: a new session to propose (Andrew's call, Dec 23: "propose session should be runnable only by main"), and
+    // what its project's bots are asked.
+    for (const name of ["propose_session", "set_bot_instructions"]) assert.equal(!!tools[name], context.main, name);
     for (const name of ["propose_session_move", "start_background_agent", "interrupt_agent", "kill_agent", "ask_user_options"]) assert.equal(!!tools[name], !context.background);
     if (context.background?.readOnly) assert.equal(tools.message_chat, undefined);
   }
@@ -255,16 +257,23 @@ test("list_agents gives the full background answer without progress or a recap",
 
 const user = (typed, files = []) => userMessage({ id: randomUUID(), typed, files, createdAt: 1 });
 
-test("old subtask tabs reopen as agents with their conversation intact", async (t) => {
+test("old subtask and agent tabs reopen as agents, by whom they report to, with their conversation intact", async (t) => {
   const dir = await mkdtemp(path.join(tmpdir(), "void-agent-input-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const store = new Store(dir);
   await mkdir(path.join(dir, "threads"));
-  const agent = { id: randomUUID(), projectId: "repo", worktreePath: "/task", role: "subtask", messages: [user("Review")] };
-  await writeFile(path.join(dir, "threads", agent.id + ".json"), JSON.stringify(agent));
-  const restored = await store.need(agent.id);
-  assert.equal(restored.role, "agent");
-  assert.deepEqual(restored.messages, agent.messages);
+  // A subtask (before agents), then an agent of Dec 22-24's (its session's own chat its `taskId`), then one that reported to
+  // another agent: none has a role of its own now (shared/sessions.ts: an agent's link makes it one).
+  const task = randomUUID();
+  const subtask = { id: randomUUID(), projectId: "repo", worktreePath: "/task", role: "subtask", messages: [user("Review")] };
+  const tab = { id: randomUUID(), projectId: "repo", worktreePath: "/tab", role: "agent", taskId: task, messages: [user("Test")] };
+  const nested = { id: randomUUID(), projectId: "repo", worktreePath: "/nested", role: "agent", taskId: task, parentId: tab.id, messages: [] };
+  for (const chat of [subtask, tab, nested]) await writeFile(path.join(dir, "threads", chat.id + ".json"), JSON.stringify(chat));
+  const [a, b, c] = await Promise.all([subtask, tab, nested].map((chat) => store.need(chat.id)));
+  assert.deepEqual([a.role, b.role, c.role], [undefined, undefined, undefined]);
+  assert.deepEqual([a.parentId, b.parentId, c.parentId], [undefined, task, tab.id]);
+  assert.equal("taskId" in b, false);
+  assert.deepEqual(a.messages, subtask.messages);
 });
 
 test("the model sees chat input as typed, including literal bracketed text", () => {
@@ -273,6 +282,22 @@ test("the model sees chat input as typed, including literal bracketed text", () 
   assert.deepEqual(historyOf({ messages }).map((message) => message.parts[0].text), typed);
   const ran = "Ran npm test in the terminal (exit code 1)\n\n```\nfail\n```";
   assert.deepEqual(userCall(`[terminal] ${ran}`), { name: "terminal", text: ran });
+});
+
+test("a message brings what each skill it calls says, what it's called with in it, never its / first; any other goes as typed", () => {
+  const skills = [{ name: "ui-review", content: "Look at $ARGUMENTS.\nFirst $0, then $ARGUMENTS[1]; not \\$1, $7 or $1a." }, { name: "fix-ci", content: "Fix [$ARGUMENTS]." }];
+  const sent = (text) => historyOf({ messages: [user(text)] }, skills)[0].parts[0].text;
+  const told = (name, says) => `The user called the project's ${name} skill. Follow it:\n<skill name="${name}">\n${says}\n</skill>\n\n`;
+  const review = told("ui-review", 'Look at "the login page" settings.\nFirst the login page, then settings; not $1, $7 or $1a.');
+  const typed = '/ui-review "the login page" settings';
+  assert.equal(sent(typed), review + typed);
+  // Anywhere in it: each with what's typed after it, up to the next; two calls alike, told once.
+  for (const [among, says] of [
+    [`Please run (/fix-ci), then ${typed}`, told("fix-ci", "Fix [].") + review],
+    ["Main's red.\n/fix-ci on main /Fix-CI on main", told("fix-ci", "Fix [on main].")],
+  ]) assert.equal(sent(among), says + among);
+  const app = ["[terminal] Ran /fix-ci in the terminal", "[agent report] It ran /fix-ci"];
+  for (const other of [...app, "/ui-reviews the page", "src/fix-ci", "/fix-ci/notes.md", "see /fix-ci.md", "https://void.dev/fix-ci", "/usr/bin/env"]) assert.equal(sent(other), other);
 });
 
 test("a live reply shows steers where taken and is not duplicated when saved or resumed", () => {
@@ -466,7 +491,7 @@ test("chats and helpers get worktree context without a built-in Git workflow", a
   const retired = ["user_git_permissions", "user_git_preferences", "propose_commit", "propose_push", "propose_create_pr", "propose_merge_pr", "set_task_status"];
   const workflow = /\b(commit|commits|push|pushes|merge|merged|PRs?|pull requests?|gh pr)\b|preferred base|run_reviewers|list_reviewers|passing checks|Co-Authored-By|Made with \[Void\]/i;
   const others = [
-    {}, { branch: true }, { cwd: null },
+    {}, { cwd: null },
     { background: { readOnly: false, branch: null } },
     { background: { readOnly: false, branch: "child" } },
     { background: { readOnly: true, branch: null } },
@@ -500,7 +525,7 @@ test("a legacy project keeps its local merge target and repository instructions 
   await writeFile(path.join(dir, "CLAUDE.md"), "Use the existing PR.");
   t.mock.method(require("../dist/main/git"), "isRepository", async () => true);
   t.mock.method(require("../dist/main/agent/team"), "taskProject", async () => "Demo");
-  const thread = { projectId: "project", worktreePath: dir, worktreeLabel: "feature" };
+  const thread = { projectId: "project", worktreePath: dir, worktreeLabel: "feature", messages: [] };
   const prompt = systemPrompt(await promptContext(store, thread, { model: "model" }));
   assert.equal((await store.projects())[0].mergeInto, "release");
   assert.doesNotMatch(prompt, /preferred base|release/);

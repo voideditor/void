@@ -7,7 +7,6 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { fakeCloud } = require("./fakes/cloud");
 const { TMP } = require("./lib/scratch");
-const { openSession } = require("./lib/open");
 
 const work = fs.mkdtempSync(path.join(TMP, "key-prompt-"));
 const bin = path.join(work, "bin");
@@ -38,8 +37,8 @@ async function check(page, cloud) {
   page.setDefaultTimeout(12000);
   await page.locator(".team-switcher", { hasText: "Acme" }).waitFor();
   await page.locator(".sidebar .row-main", { hasText: "Shop" }).first().click();
-  await openSession(page, "Test checkout");
-  const input = page.locator(".thread-composer textarea");
+  await page.locator('.task-row[data-title="Test checkout"]:visible').first().click();
+  const input = page.locator(".thread-composer [role=textbox]");
   const card = page.locator(".messages:not([hidden]) .messages-inner > .asks");
   const secret = card.locator(".secret-input");
   const button = (name) => card.getByRole("button", { name, exact: true });

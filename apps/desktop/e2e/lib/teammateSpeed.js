@@ -4,7 +4,6 @@ const path = require("node:path");
 const { randomUUID: id } = require("node:crypto");
 const { setTimeout: sleep } = require("node:timers/promises");
 const { fakeCloud } = require("../fakes/cloud");
-const { openPerson } = require("./open");
 const { TMP } = require("./scratch");
 
 const turns = 12;
@@ -65,8 +64,7 @@ async function fixture() {
   const bin = path.join(data, "bin");
   fs.mkdirSync(bin);
   for (const tool of ["git", "gh"]) fs.writeFileSync(path.join(bin, tool), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
-  const sam = id();
-  const rows = seed(me, sam, team);
+  const rows = seed(me, id(), team);
   const waiting = new Set(rows.tasks.slice(0, 8).map((t) => t.id));
   const [older, oldest] = rows.tasks.slice(8);
   let readOlder = false;
@@ -93,9 +91,10 @@ async function fixture() {
     await project.click();
     const expand = page.locator('.tree .row-expand[aria-description="Demo"]');
     if (await expand.getAttribute("aria-expanded") !== "true") await expand.click();
+    const board = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
     const sidebarRow = (title) => page.locator(`.project-tasks .row[data-title="${title}"]`);
     const sidebar = (title) => sidebarRow(title).locator(".row-main");
-    await page.locator(`.kanban .card-session[data-title="${rows.tasks[0].title}"]`).waitFor();
+    await board(rows.tasks[0].title).waitFor();
     const deadline = Date.now() + 10_000;
     while (waiting.size && Date.now() < deadline) await sleep(50);
     check(!waiting.size && !readOlder, "only the eight most recent remote transcripts requested before any session is opened", [...waiting]);
@@ -112,10 +111,10 @@ async function fixture() {
     const own = rows.tasks.slice(4, 8);
     for (const { title } of rows.tasks.slice(0, 4)) {
       if (first.length) await project.click();
-      first.push(await open(await openPerson(page, sam), title));
+      first.push(await open(board, title));
     }
     for (const { title } of own) switches.push(await open(sidebar, title));
-    within("a teammate's chat opened from their page for the first time, last reply shown", first);
+    within("a teammate's chat opened from the board for the first time, last reply shown", first);
     within("switching between your other computer's chats in the sidebar, last reply shown", switches);
     // Intentional cold misses. The old page stays usable, and picking a different session cancels the first navigation.
     await sidebar(older.title).click();
@@ -123,9 +122,9 @@ async function fixture() {
     const spinner = opening.locator('.row-mark [aria-label="Opening session"]');
     const more = opening.locator(".row-end .row-buttons button");
     await spinner.waitFor({ state: "visible", timeout: 4000 });
-    const [status, title, menu] = await Promise.all([spinner.boundingBox(), opening.locator(".row-main > .label").boundingBox(), more.isVisible()]);
-    check(status && title && title.x + title.width <= status.x && !menu,
-      "the hovered row shows the opening indicator at its right end, its ⋯ waiting for the place", { status, title, menu });
+    const [status, title, menu] = await Promise.all([spinner.boundingBox(), opening.locator(".row-main > .label").boundingBox(), more.boundingBox()]);
+    check(status && title && menu && status.x + status.width < title.x && title.x + title.width <= menu.x && await more.isVisible(),
+      "the hovered row keeps the opening indicator left of the title and the menu on the right", { status, title, menu });
     check(await page.evaluate((title) => window.transcriptShown(title), own.at(-1).title), "a cold read keeps the current transcript visible");
     await sidebar(own[0].title).click();
     await page.waitForFunction((title) => window.transcriptShown(title), own[0].title);

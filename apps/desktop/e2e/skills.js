@@ -1,7 +1,8 @@
 // A team project's skills in the app (docs/design.md, Skills): signed in to the project's team (the stand-in cloud), Project
 // settings › Skills lists the team's (a teammate's too, by name), makes, names, describes and writes them, each saved to the
 // team's server as it's left, and deletes them, asked first. A teammate's change meanwhile isn't overwritten: said so, and
-// shown as it is now. Every agent of the project gets their list in its system prompt and reads one with read_skill.
+// shown as it is now. Every agent of the project gets their list in its system prompt and reads one with read_skill; / in an
+// input box offers them, and a message with one's name in it (/ui-review) brings its agent what it says.
 // Signed out, the project's no team's: a line saying skills are the team's.
 // Driven through the built app, hidden, --mock-ai, against the stand-in cloud (e2e/fakes/cloud.js).
 // Usage: node e2e/skills.js
@@ -12,7 +13,6 @@ const path = require("node:path");
 const { fakeCloud } = require("./fakes/cloud");
 const { followProjectLink } = require("./lib/projectSettings");
 const { TMP } = require("./lib/scratch");
-const { openSession } = require("./lib/open");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
@@ -163,8 +163,8 @@ const own = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${OWN}.
     // ---- every agent of the project: their list in its system prompt; read_skill reads one
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
     await page.locator(".kanban").waitFor();
-    await openSession(page, "Write the notes");
-    const box = ".thread:not([hidden]) .composer textarea";
+    await page.locator(`.kanban .task-row[data-title="Write the notes"]`).click();
+    const box = ".thread:not([hidden]) .composer [role=textbox]";
     await page.locator(box).waitFor();
     const reply = async (words) => {
       const before = own().messages.length;
@@ -182,6 +182,34 @@ const own = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${OWN}.
     const called = await reply(`/tool read_skill ${JSON.stringify({ name: "ui-review" })}`);
     const output = called?.parts?.find((p) => p.type === "tool-read_skill")?.output;
     check(output?.name === "ui-review" && output.content === "Sam's way: every screen, both themes." && output.changedBy === "Sam Rivera", "read_skill: what the skill says, who changed it last", output);
+
+    // ---- called by name: / offers them by what's typed of their names, ↩ puts one in the box; sent, its agent gets what it says
+    await page.locator(box).pressSequentially("/re");
+    const menu = page.getByRole("listbox", { name: "Skills" });
+    await menu.waitFor();
+    const offered = await menu.getByRole("option").allTextContents();
+    await page.press(box, "Enter");
+    const filled = await page.locator(`${box} .skill-chip`).textContent();
+    check(same(offered, ["/ui-reviewReviewing a change to the app's UI"]) && filled === "ui-review" && (await menu.count()) === 0, "/ in a chat's box offers the team's skills; ↩ puts the one lit in the box, one thing among its words", { offered, filled });
+    const words = () => page.locator(box).evaluate((el) => [el.textContent, el.querySelectorAll(".skill-chip").length]);
+    await page.press(box, "Backspace");
+    await menu.waitFor();
+    const text = await words();
+    await page.press(box, "Meta+z");
+    const again = await words();
+    check(same(text, ["/ui-review", 0]) && same(again, ["ui-review ", 1]), "⌫ turns it back to text, its menu open again; ⌘Z, a thing again", { text, again });
+    await page.press(box, "Home");
+    await page.locator(box).pressSequentially("so");
+    const beside = await words();
+    check(same(beside, ["so ui-review ", 1]), "typed right before it, it's still a thing, a space between them", beside);
+    await page.fill(box, "");
+    await page.locator(box).pressSequentially("Check it with /re");
+    await menu.waitFor();
+    await page.press(box, "Enter");
+    const among = await words();
+    check(same(among, ["Check it with ui-review ", 1]), "and so in the middle of a message", among);
+    const answered = JSON.stringify(await reply("Check the login page with /ui-review and say"));
+    check(own().messages.at(-2).text === "Check the login page with /ui-review and say" && answered.includes("Sam's way: every screen, both themes."), "sent: kept as typed, its agent told what the skill says", answered.slice(0, 600));
 
     // ---- signed out: the project's no team's, its skills this computer's (main/sharing.ts): none yet, New skill there
     await app.close();

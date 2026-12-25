@@ -12,7 +12,6 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
-const { openSession } = require("./lib/open");
 const WORK = path.join(TMP, "idle-compaction");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -87,18 +86,18 @@ const compactions = (id) => saved(id).messages.flatMap((m, i) => (m.parts ?? [])
   const open = async (title) => {
     const tab = { Big: "Main agent", Small: "Agent 1", Busy: "Agent 2" }[title];
     await page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') }).locator(".row-main").click();
-    await openSession(page, "Big");
+    await page.locator('.kanban .task-row[data-title="Big"]').click();
     await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Big");
     if (tab !== "Main agent") await page.locator(`.main-header .main-tab-item[data-place="${tab}"] .main-tab`).click();
     await page.locator(`.main-header .main-tab-item.selected[data-place="${tab}"]`).waitFor();
-    await page.locator(".thread-composer textarea").waitFor();
+    await page.locator(".thread-composer [role=textbox]").waitFor();
   };
   const replying = (id) => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), id);
   /** Sends `text` in chat `id` and waits for its reply, saved. */
   const ask = async (id, text) => {
     const before = saved(id).messages.length;
-    await page.fill(".thread-composer textarea", text);
-    await page.press(".thread-composer textarea", "Enter");
+    await page.fill(".thread-composer [role=textbox]", text);
+    await page.press(".thread-composer [role=textbox]", "Enter");
     await until(async () => saved(id).messages.length >= before + 2 && saved(id).messages.at(-1).role === "assistant" && !(await replying(id)), 30000);
     return saved(id).messages.at(-1);
   };

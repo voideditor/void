@@ -3,8 +3,8 @@ import { providerWanted, signedOut } from "../shared/settingsWords";
 /**
  * A link into Settings, by what it points at there: shown in the middle of the page, lit (docs/design.md, Lit). Each names
  * the button it asks to press. "new-team", Team's New team (Invite people…'s); "add-provider", Providers' Add a provider
- * (the model menu's Add provider; an error that asks for a provider); with none connected, its list's search; "sign-in", a
- * coding agent's Sign in, its form opened (an error saying it's signed out).
+ * (the model menu's Add provider; an error that asks for a provider); "sign-in", a coding agent's Sign in, its row's, or its
+ * form's, opened, where it has none (an error saying it's signed out; the model menu's Sign in).
  */
 export type SettingsLink =
   | { to: "team-members"; teamId: string }

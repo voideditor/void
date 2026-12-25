@@ -11,7 +11,6 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { folderless } = require("./lib/folderless");
 const { RETINA } = require("./lib/retina");
-const { openSession } = require("./lib/open");
 
 /** Keeps, each frame, what the chat's end shows: its cubes, its activity line's words and place, and what's above it. */
 function watch(page) {
@@ -102,7 +101,7 @@ test("one activity line at the chat's end: Thinking, then the run's call by name
   const log = page.locator(".messages:not([hidden])");
   const line = log.locator(".messages-inner > .reply-pending");
   const lineSays = (words) => line.locator(".tool-group-title", { hasText: new RegExp(`^${words}$`) }).waitFor();
-  const input = page.locator(".composer textarea:visible");
+  const input = page.locator(".composer [role=textbox]:visible");
   const send = async (text) => {
     await control.evaluate((c) => c.next());
     await input.fill(text);
@@ -233,7 +232,7 @@ test("answered as its line fades out, a reply's line is straight back; a message
   });
   const emit = (event) => control.evaluate((c, event) => c.emit(event), event);
   const log = page.locator(".messages:not([hidden])");
-  const input = page.locator(".composer textarea:visible");
+  const input = page.locator(".composer [role=textbox]:visible");
   await input.fill("Look around");
   await page.locator('.composer button[aria-label="Send"]:enabled').waitFor();
   await input.press("Enter");
@@ -325,7 +324,7 @@ test("come back to while a call of its run still goes, the New line over it: eac
   const emit = (event) => control.evaluate((c, event) => c.emit(event), event);
   const log = page.locator(".messages:not([hidden])");
   const line = log.locator(".messages-inner > .reply-pending");
-  const input = page.locator(".composer textarea:visible");
+  const input = page.locator(".composer [role=textbox]:visible");
   await input.fill("Look around");
   await page.locator('.composer button[aria-label="Send"]:enabled').waitFor();
   await input.press("Enter");
@@ -338,7 +337,7 @@ test("come back to while a call of its run still goes, the New line over it: eac
   await line.locator(".tool-group-title", { hasText: /^Reading c\.ts$/ }).waitFor();
   // Put away (its board shown) and come back to, c still going: c's new (a call not over), the New line over it.
   await page.locator(".tree .row-main", { hasText: "No project" }).click();
-  await openSession(page);
+  await page.locator(".kanban .task-row").click();
   await log.locator(".divider.new").waitFor();
   // Every run opened, the line's and any in its reply: each call once.
   for (let i = 0; i < 4; i++) {

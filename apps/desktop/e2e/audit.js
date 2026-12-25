@@ -104,8 +104,8 @@ const byId = (id) => saved().find((t) => t.id === id);
     await page.locator(".page-title .crumb").waitFor();
   };
   const runAndReturn = async (title, boardName = "demo") => {
-    await page.fill(".kanban .composer textarea", title);
-    await page.press(".kanban .composer textarea", "Enter");
+    await page.fill(".kanban .composer [role=textbox]", title);
+    await page.press(".kanban .composer [role=textbox]", "Enter");
     const back = page.locator(".page-title .crumb").first();
     await back.waitFor({ timeout: 20000 });
     const task = await until(() => saved().find((t) => t.title === title && (t.worktreePath || t.projectId === "no-project")), 20000);
@@ -128,11 +128,12 @@ const byId = (id) => saved().find((t) => t.id === id);
     const r = document.querySelector(".kanban .task-row");
     return {
       // A row with no group (these checks' tasks have none): nothing where its group's tag goes, its row not pointed at.
-      noGroup: r?.querySelector(".task-lead > .group-button[data-empty]")?.checkVisibility({ visibilityProperty: true }) === false,
-      // A task's state is its row's, in its last column, at its right end: its dot alone (none with nothing new), a Repeats one
-      // its icon. No icon by its title but Just me's, right after its change counts.
-      onRows: [...document.querySelectorAll(".kanban .task-row .task-title svg")].filter((icon) => !icon.closest(".task-share-icon")).length,
-      states: document.querySelectorAll(".kanban .task-row > .task-state").length,
+      noGroup: r?.querySelector(".task-group > .group-button[data-empty]")?.checkVisibility({ visibilityProperty: true }) === false,
+      // A task's state is its row's, in its first column (Andrew's call, Dec 25: "i want to keep left"; its last for two days):
+      // its dot alone (the faint idle one with nothing new), a Repeats one its icon. No icon by its title but Just me's, right
+      // after its change counts, and the arrow over its agents' rows.
+      onRows: [...document.querySelectorAll(".kanban .task-row .task-title svg")].filter((icon) => !icon.closest(".task-share-icon, .row-expand")).length,
+      states: document.querySelectorAll(".kanban .task-row > .task-state:first-child").length,
       rows: document.querySelectorAll(".kanban .task-row").length,
       onHeadings: [...document.querySelectorAll(".kanban-heading")].every((h) => !h.querySelector(".state-icon")),
       rowIcons: [...document.querySelectorAll(".kanban .task-row")].every((r) => (r.dataset.status === "recurring") === !!r.querySelector(".task-state > .state-icon")),
@@ -251,7 +252,12 @@ const byId = (id) => saved().find((t) => t.id === id);
 
   // A button's tooltip shows while it's pointed at, or focused from the keyboard: not when focus comes back to it after a
   // click (as it does when a menu it opened closes).
-  await page.mouse.click(700, 300);
+  const clickRoom = async () => {
+    // The board's empty room, under its rows, however many there are.
+    const rows = await page.locator(".kanban-tasks").boundingBox();
+    await page.mouse.click(700, rows.y + rows.height + 20);
+  };
+  await clickRoom();
   await page.locator(".board-filters .facepile").focus();
   // Focused, a tooltip opens then or not at all (Radix's, on focus, with no delay; Tip's onFocus stops it unless it's
   // :focus-visible): drawn by the next frames, if it does.
@@ -262,7 +268,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   await frames(2);
   const fromKeys = (await page.locator(".tooltip").count()) > 0;
   await page.keyboard.press("Escape");
-  await page.mouse.click(700, 300);
+  await clickRoom();
   check(afterClick === 0, "50. Focus coming back to a button after a click (a menu it opened closing) doesn't bring its tooltip back", { afterClick, fromKeys });
 
   // ---- The task box (it never opens out, the user's call, Dec 21)
@@ -340,8 +346,8 @@ const byId = (id) => saved().find((t) => t.id === id);
       });
     });
   });
-  await page.fill(".kanban .composer textarea", "Tidy the footer links\nAI title: Footer links tidy");
-  await page.press(".kanban .composer textarea", "Enter");
+  await page.fill(".kanban .composer [role=textbox]", "Tidy the footer links\nAI title: Footer links tidy");
+  await page.press(".kanban .composer [role=textbox]", "Enter");
   const tidied = await until(() => saved().find((t) => t.messages?.[0]?.text?.includes("Tidy the footer links")), 8000);
   const renamed = await until(() => byId(tidied?.id)?.title === "Footer links tidy" && byId(tidied.id), 15000);
   const label = page.locator(".page-title .bar-title");
@@ -367,10 +373,11 @@ const byId = (id) => saved().find((t) => t.id === id);
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
   const started = await until(() => !byId(UNSTARTED.id)?.unassigned && byId(UNSTARTED.id), 15000);
   const own = await until(async () => (await row("Show a receipt on the checkout page").count()) === 1 && (await row("Show a receipt on the checkout page").getAttribute("data-status")) !== "backlog", 5000);
-  const rowsLook = await page.evaluate(() => ({ subs: document.querySelectorAll(".kanban .task-row.sub").length, branches: [...document.querySelectorAll(".kanban .task-row")].filter((r) => getComputedStyle(r, "::after").content !== "none").length }));
+  const under = await row("Show a receipt on the checkout page").evaluate((r) => r.matches(".sub"));
+  const rowsLook = { under, branches: await page.evaluate(() => [...document.querySelectorAll(".kanban .task-row")].filter((r) => getComputedStyle(r, "::after").content !== "none").length) };
   check(
-    !!started && !started.role && !!started.worktreePath && started.worktreePath !== TASK && !!own && rowsLook.subs === 0 && rowsLook.branches === 0,
-    "15. Started: a task of its own (its own worktree, no role), its row a row of its own, backlog no more; no row under another, no branch",
+    !!started && !started.role && !!started.worktreePath && started.worktreePath !== TASK && !!own && !under && rowsLook.branches === 0,
+    "15. Started: a task of its own (its own worktree, no role), its row a row of its own, backlog no more; not under another, no branch",
     { role: started?.role ?? null, worktree: !!started?.worktreePath, ...rowsLook },
   );
 
@@ -473,14 +480,14 @@ const byId = (id) => saved().find((t) => t.id === id);
   const pills = await page.locator(".kanban .composer-options > [aria-label]").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
   const first = (await projectPill.textContent()).trim();
   const receipt = "Email the checkout page receipt again";
-  await page.fill(".kanban .composer textarea", receipt);
+  await page.fill(".kanban .composer [role=textbox]", receipt);
   await projectPill.click();
   const projectChoices = await menu();
   const projectText = await style(".pill-menu .menu-item .label", "color", "fontSize");
   const rowText = await style(".kanban .task-row .task-title .label", "color", "fontSize");
   await page.locator(".menu .menu-item", { hasText: "site" }).click();
   await page.locator(".kanban .board-title", { hasText: "site" }).waitFor();
-  const pickedSite = { draft: await page.inputValue(".kanban .composer textarea"), pill: await projectPill.count() };
+  const pickedSite = { draft: await page.textContent(".kanban .composer [role=textbox]"), pill: await projectPill.count() };
   const toSite = await runAndReturn(receipt, "site");
   check(
     pills.indexOf("Project") === pills.indexOf("Worktree") + 1 && first === "demo" && same(projectChoices, ["demo", "site", "No project", "New project"]) && same(projectText, rowText) && same(pickedSite, { draft: receipt, pill: 0 }) && toSite?.projectId === "p-site",
@@ -623,7 +630,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   // Agent 2 made by now (its branch, then its chat saved: threads.ts's saveAgent) and the page has it so (its tab's its
   // branch's), as one is long before it's closed: its × archives it at once, not after its making.
   // Named New session (main/chatNames.ts NEW_TAB) till its first message names it.
-  const second = await until(() => saved().find((t) => t.role === "agent" && t.title === "New session"), 15000);
+  const second = await until(() => saved().find((t) => (!!t.parentId && !t.role) && t.title === "New session"), 15000);
   await until(async () => (await page.locator(`.main-tab-item[data-place="Agent 2"] .main-tab`).getAttribute("data-view").catch(() => null)) === `agent:${second?.worktreePath}`, 5000);
   await page.locator('.main-header .main-tab-item[data-place="Agent 2"] .main-tab-close').click();
   await page.locator(".alert").getByRole("button", { name: "Archive" }).click();

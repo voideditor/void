@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import type { AppState, Bot, ThreadInfo } from "../shared/types";
 import { useRevealing } from "./moved";
 import { ownsRow } from "./openProjects";
-import type { Row } from "./TaskRow";
+import { holds, type Row } from "./TaskRow";
 import { Caret } from "./ui/Caret";
 import { holdHover } from "./ui/holdHover";
 
@@ -67,10 +67,10 @@ export function SeeMore({ onClick }: { onClick: () => void }) {
   );
 }
 
-/** What's gone to on the board (View on board, `asked`; or Back), till it's shown: told (`show`) as the board's drawn, so what's still in its way each time (a fold, a filter, a See more) is cleared. */
+/** What's gone to on the board (View on board, `asked`; or Back), an agent's by its session's, till it's shown: told (`show`) as the board's drawn, so what's still in its way each time (a fold, a filter, a See more) is cleared. */
 export function useGoneTo(rows: Row[], show: (row: Row, asked: boolean) => void): void {
   const revealing = useRevealing();
-  const row = revealing ? rows.find((r) => r.key === revealing.key) : undefined;
+  const row = revealing ? rows.find((r) => holds([r], revealing.key)) : undefined;
   if (revealing && row) show(row, revealing.asked);
 }
 
@@ -101,9 +101,9 @@ export function BoardSection({ id, name, count, folded, onFold, tools, children 
   return (
     <section className="kanban-group" data-group={id}>
       <button type="button" className="kanban-heading" aria-expanded={!folded} onClick={onFold}>
-        <Caret open={!folded} />
         <span className="label">{name}</span>
         <span className="kanban-count">{count}</span>
+        <Caret open={!folded} />
       </button>
       <div className="heading-tools">{tools}</div>
       {!folded && children}

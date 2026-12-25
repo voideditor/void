@@ -1,5 +1,7 @@
+import { EditorView } from "@codemirror/view";
 import { useEffect } from "react";
 import { platform } from "./api";
+import { WORDS } from "./MessageField";
 import { useStableCallbacks } from "./queries";
 import type { Shell } from "./shell";
 
@@ -13,8 +15,7 @@ const OWN_KEYS = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="l
 function free(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return true;
   if (target.closest(OWN_KEYS)) return false;
-  const box = target.closest(".composer");
-  if (box && target instanceof HTMLTextAreaElement) return target.value === "" && !box.querySelector(".composer-files");
+  if (target.matches(WORDS)) return !EditorView.findFromDOM(target)?.state.doc.length && !target.closest(".composer")?.querySelector(".composer-files");
   return !(target.isContentEditable || target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement);
 }
 

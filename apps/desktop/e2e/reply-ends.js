@@ -3,7 +3,6 @@
 // Driven through the built app, hidden, --mock-ai.
 const { seed, launch } = require("./lib/world");
 const { recorder, analyze, framesOf, from, describe } = require("./lib/frames");
-const { openPerson } = require("./lib/open");
 
 let failures = 0;
 function check(ok, what, got) {
@@ -17,16 +16,15 @@ const world = seed("reply-ends");
 (async () => {
   const { app, page, errors } = await launch(world);
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
-  // By its row, which opens its project out in the sidebar.
-  await (await openPerson(page))("Add the checkout flow").click();
+  await page.locator('.kanban .task-row[data-title="Add the checkout flow"]').click();
   await page.locator(".messages:not([hidden]) .messages-inner .message").first().waitFor();
   await page.locator('.project-tasks .row[data-title="Add the checkout flow"]').waitFor();
   const button = (label) => page.locator(`.thread-composer .send[aria-label="${label}"]`);
   await page.evaluate(recorder);
   await page.evaluate(() => window.__frames.settled(10, null, 3000));
   await page.evaluate(() => window.__frames.start(null));
-  await page.fill(".thread-composer textarea", "hi again");
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", "hi again");
+  await page.press(".thread-composer [role=textbox]", "Enter");
   await button("Stop").waitFor();
   check(await page.locator(".reply-pending canvas.void-braille").isVisible(), "Chat shows the animated cube before text arrives");
   await button("Send").waitFor({ timeout: 30000 });

@@ -93,7 +93,9 @@ function allTools(ctx: ToolContext, store: Store): ToolSet {
     ...ctx.plugins,
   };
   if (ctx.background) return { ...tools, ...family };
-  return { ...tools, ...userTools(ctx), ...sessionTools(ctx, store), ...(ctx.lead && { ...leadTools(ctx, store, ctx.lead), ...botTools(ctx, ctx.lead) }), ...backgroundTools(ctx, store), ...parentTools(ctx, store), ...family };
+  // A session's own chat's (Main) alone: what a bot of its project starts with.
+  const lead = ctx.lead && { ...leadTools(ctx, store, ctx.lead), ...(ctx.main && botTools(ctx, ctx.lead)) };
+  return { ...tools, ...userTools(ctx), ...sessionTools(ctx, store), ...lead, ...backgroundTools(ctx, store), ...parentTools(ctx, store), ...family };
 }
 
 /**

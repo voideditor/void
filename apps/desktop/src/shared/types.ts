@@ -8,6 +8,7 @@ import type { CloudState, MessagePermission, RemoteTask, TeammateRequest, Teamma
 import type { WorkItem } from "./work";
 import type { EnvRequest, KeyScope } from "./keys";
 export { canShareKey, type EnvRequest, type KeyScope, type TeamKeyInfo } from "./keys";
+import type { ProviderStatus } from "./providers";
 import type { MergeProposal, QuestionRequest, SessionProposal } from "./questions";
 export { answersTaken, type MergeProposal, type Question, type QuestionRequest, type SessionProposal } from "./questions";
 import type { TurnEdits } from "./turnEdits";
@@ -18,6 +19,8 @@ import type { Worktree } from "./worktrees";
 export type { Api, Bridge, Events, Holding, PageCall, StateDelta } from "./api";
 /** A chat as the app lists it, and a chat's messages as a page holds them (shared/threadInfo.ts). */
 export type { ChatMessages, ThreadInfo } from "./threadInfo";
+/** Providers: how one's signed in to, how it's doing, and how much of its account's plan is used (shared/providers.ts). */
+export type { ConnectField, ConnectMethod, ConnectOption, Off, ProviderChoice, ProviderStatus, SignInWay, UsageLimit } from "./providers";
 /** A project's bots and what triggers them (shared/bots.ts). */
 export type { Bot, BotChange, NewBot, Trigger } from "./bots";
 /** A chat's background agents and commands, and what one did (shared/work.ts). */
@@ -248,6 +251,10 @@ export interface BrowserState {
   url: string;
   title: string;
   loading: boolean;
+  /** Its page is on its way, or still to paint: it isn't over its box yet (main/browserPaint.ts). */
+  waiting: boolean;
+  /** A picture of its page, about to be over its box. */
+  still?: string;
   canGoBack: boolean;
   canGoForward: boolean;
 }
@@ -396,21 +403,20 @@ export interface ThreadHead extends CutOff {
   /** Human sends awaiting the team's usage check. Only IDs leave a private chat. Cleared after acknowledgment. */
   pendingTeamSends?: { id: string; at: number; reserved?: true }[];
   /**
-   * A tab's session: its own chat's ID (shared/sessions.ts), wherever each works (the user's call, Dec 22: where they work
-   * "should be completely independent and unrelated"). None: a session's own chat, a side chat or a background agent (in the
-   * session of the chat it's beside or helping).
-   */
-  taskId?: string;
-  /**
-   * The chat that started it (docs/design.md, Agents): the Main agent, for an agent it started (start_agent) or one + made;
-   * any chat, for a background agent (start_background_agent). Sending messages doesn't transfer ownership.
+   * Whom it reports to, its one link (shared/sessions.ts; docs/design.md, Agents): an agent's, the chat it's a tab under, any
+   * chat but a side chat or a background agent, at any depth (the user's call, Dec 24: "nothing special about swarm manager
+   * except for the fact that it owns agents which should report to it as a result of its hierarchy, and this may continue
+   * recursively"), set as it's started (start_agent, +) or moved there; a background agent's, the chat it helps. None: a
+   * session's own chat (or a side chat: `sideOf`). Never where it works (the user's call, Dec 22). Sending messages doesn't
+   * transfer it.
    */
   parentId?: string;
   /** A delegated turn still owes its result to the parent (kept so a restart can say it was cut off). */
   owed?: true;
   /**
-   * Its tab's place among its session's (byTabOrder), the session's own always first: where the user dragged it (its place in
-   * the bar, from 0), or when it joined from elsewhere (main/sessions.ts: after those there then); none, by when it was made.
+   * Its tab's place among those under the chat it reports to (byTabOrder), that one's own always first: where the user dragged
+   * it (its place in the bar, from 0), or when it moved there (main/sessionMoves.ts: after those there then); none, by when
+   * it was made.
    */
   tabOrder?: number;
   /** A background agent's: it only reads and searches (start_background_agent's read_only). */
@@ -465,14 +471,14 @@ export interface Schedule {
 }
 
 /**
- * A chat's part in its task (Thread.role): an agent (a tab: a plain chat linked to its session, `taskId`, on a branch of its
- * own as a rule); a side chat (a plain chat in
+ * A chat's part in its task (Thread.role), past what every chat is (a session's, or an agent under the chat it reports to,
+ * `parentId`: shared/sessions.ts): a side chat (a plain chat in
  * the column beside another, `sideOf`, in its worktree: no agent, no tab or row of its own); a background agent (a chat with
  * no tab, its parent's helper: its card in its parent's Background tab, never among the state's chats; closed on its own, in
  * Settings' Archived sidebar items, ClosedBackgroundAgent); a reviewer, a task's reviewer agent from while tasks had those, kept
  * as it was but never shown (isHiddenChat).
  */
-export type Role = "agent" | "reviewer" | "side" | "background";
+export type Role = "reviewer" | "side" | "background";
 
 /**
  * A background agent closed on its own (its parent's kill_agent), its parent open: Settings' Archived sidebar items lists it with the
@@ -596,58 +602,6 @@ export interface CreateThreadInput extends OwnSettings {
   botId?: string;
 }
 
-/**
- * How the user signs in to a provider:
- * - key: an API key (and whatever its address needs, like an account ID)
- * - aws-profile: Amazon Bedrock, through a profile in ~/.aws (SSO or a named profile)
- * - aws-keys: Amazon Bedrock, with AWS access keys
- * - gcloud: Google Vertex AI, with Google Cloud credentials (gcloud auth, or the environment)
- * - azure-cli: Azure, with Microsoft Entra ID through the Azure CLI
- * - custom: any OpenAI-compatible API, at an address of the user's
- * - cli: a coding agent run as its own program, signed in to in it (Claude Code, Codex, an ACP agent)
- */
-export type ConnectMethod = "key" | "aws-profile" | "aws-keys" | "gcloud" | "azure-cli" | "custom" | "cli";
-
-/** Something to fill in to sign in. */
-export interface ConnectField {
-  name: string;
-  label: string;
-  /** Kept encrypted, and typed into a hidden field. */
-  secret?: boolean;
-  optional?: boolean;
-  placeholder?: string;
-  /** What it starts as: found in the environment or the provider's own config, say. */
-  value?: string | undefined;
-  /** To pick from (AWS profiles, say); anything else can be typed too. */
-  options?: string[];
-}
-
-/** One way to sign in to a provider, with what it takes. */
-export interface ConnectOption {
-  method: ConnectMethod;
-  label: string;
-  fields: ConnectField[];
-}
-
-/** How a coding agent's own sign-in goes on, run by the app: in the browser (its page opened), or in a terminal Settings shows. */
-export type SignInWay = "browser" | "terminal";
-
-/** A provider that can be connected: models.dev's catalog (as OpenCode uses it), and any OpenAI-compatible API. */
-export interface ProviderChoice {
-  id: string;
-  name: string;
-  /** Listed first. */
-  popular?: boolean;
-  /** A coding agent run as its own program, on the user's own plan (Claude Code, Codex, an ACP agent): listed with those. */
-  agent?: true;
-  /** Recommended (Claude Code, Codex): its tag after its name in the list. */
-  recommended?: true;
-  methods: [ConnectOption, ...ConnectOption[]];
-}
-
-/** A provider replies can come from now, and `how` it's signed in: "API key ••••1234", "AWS profile work · us-west-2", "$OPENROUTER_API_KEY", "Running on this computer". */
-export type ProviderStatus = { id: string; name: string; how: string };
-
 /** How hard a model thinks before it answers: not at all ("none", for models that can skip it) up to its most ("max"). */
 export type Effort = "none" | "low" | "medium" | "high" | "xhigh" | "max";
 
@@ -663,6 +617,8 @@ export interface ModelOption {
   defaultEffort?: Effort;
   /** It has a fast mode: its replies come faster, for more of the user's plan or money. Off unless turned on. */
   fast?: true;
+  /** Its provider was connected and can't be used now (ProviderStatus.off): it's shown disabled, and never replies. */
+  off?: true;
 }
 
 /** The latest picked for a kind of chat (shared/chatSettings.ts), which a new one of its kind starts with. */
@@ -682,7 +638,7 @@ export interface ChatDefaults {
  * task's chats (its Main agent's, its agents'), the task box's and Settings' too, which a new one starts with.
  */
 export interface AiSettings extends ChatDefaults {
-  /** Where replies can come from: providers connected in Settings, found in the environment, or running on this computer. */
+  /** Where replies can come from: providers connected in Settings, found in the environment, or running on this computer; and those lost since (`off`). */
   providers: ProviderStatus[];
   /** Their models, in their order; the first is the default. */
   models: ModelOption[];

@@ -96,7 +96,7 @@ const analyticsOff = () => JSON.parse(fs.readFileSync(path.join(DATA, "analytics
   page.on("pageerror", (e) => errors.push(`[exception] ${e.message}`));
   await page.waitForSelector(".sidebar");
   const up = () => cloud.db.tasks.some((t) => t.id === OWN && t.creator_id === ME);
-  const theirsShown = () => page.locator('.kanban .card-session[data-title="Lee’s pricing page"]').count().then((n) => n > 0);
+  const theirsShown = () => page.locator('.kanban .task-row[data-title="Lee’s pricing page"]').count().then((n) => n > 0);
   try {
     // ---- a team that shares: the user's session goes up, and Lee's is on the board
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();

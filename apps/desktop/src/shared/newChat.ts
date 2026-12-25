@@ -51,10 +51,10 @@ export function extendPrompt(first: Message, next: Steer): Message {
   return { ...original, ...userMessage({ id: next.id, createdAt: next.createdAt, typed: joinedText(first.text, next.text), files }) };
 }
 
-/** What goes with an archived or deleted chat: agents linked to its task, its child agents (including
- * background agents) and theirs, and their side chats. The window hides the same chats that main removes. */
+/** What goes with an archived or deleted chat: the agents under it (background agents too) and theirs, at any depth, and
+ * their side chats. The window hides the same chats that main removes. */
 export function chatFamily(threads: readonly ThreadHead[], threadId: string): string[] {
-  const ids = new Set([threadId, ...threads.filter((t) => t.taskId === threadId).map((t) => t.id)]);
+  const ids = new Set([threadId]);
   // Iteration also reaches children added along the way, including agents called from a side chat.
   for (const id of ids) for (const t of threads) if (t.parentId === id || t.sideOf === id) ids.add(t.id);
   return [...ids];

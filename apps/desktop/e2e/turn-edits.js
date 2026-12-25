@@ -3,7 +3,7 @@
 // first. A turn that changes nothing, or changes a file and puts it back, has none; what git brings in as it goes (a branch
 // merged; a checkout in its checkpoint's second, if after it) isn't its edits, nor are files ignored since. Its head (Modified N
 // files) or a file picked opens Changes beside the chat on the turn's diff ("This turn", always in its picker), at
-// that file; past four files, See more lists the rest and See less hides them again. Turns that reports set going (no one's words between) carry the edits before them on: one block, under the
+// that file; past four files, "2 more files" opens the whole turn there, the block keeping its four. Turns that reports set going (no one's words between) carry the edits before them on: one block, under the
 // last. Driven through the built app, hidden, --mock-ai, in a real git worktree.
 // Usage: node e2e/turn-edits.js
 const { _electron: electron } = require("playwright-core");
@@ -14,8 +14,8 @@ const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
+const { fadesOver } = require("./lib/fades");
 const { TMP } = require("./lib/scratch");
-const { openSession } = require("./lib/open");
 const WORK = path.join(TMP, "turn-edits");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -131,23 +131,23 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
   page.on("console", (m) => m.type() === "error" && logs.push(`[error] ${m.text()}`));
   await page.waitForSelector(".sidebar .row");
   await page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') }).locator(".row-main").click();
-  await openSession(page, "Edits");
+  await page.locator('.kanban .task-row[data-title="Edits"]').click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Edits");
-  await page.locator(".thread-composer textarea").waitFor();
+  await page.locator(".thread-composer [role=textbox]").waitFor();
 
   const replying = (thread = CHAT) => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), thread);
   const settled = (count, id = CHAT) => until(async () => saved(id).messages.length === count && saved(id).messages.at(-1).role === "assistant" && !(await replying(id)), 30000);
   /** Sends `text`, waiting for its reply, saved. */
   const ask = async (text) => {
     const count = saved().messages.length + 2;
-    await page.fill(".thread-composer textarea", text);
-    await page.press(".thread-composer textarea", "Enter");
+    await page.fill(".thread-composer [role=textbox]", text);
+    await page.press(".thread-composer [role=textbox]", "Enter");
     await settled(count);
   };
   const shown = () => page.locator(".messages:not([hidden])");
   const blocks = () => shown().locator(".turn-edits");
   const block = (i) => blocks().nth(i);
-  const rows = (i) => block(i).locator(".turn-edits-file").evaluateAll((els) => els.map((el) => ({ path: el.dataset.path, tag: el.querySelector(".count")?.textContent ?? null, lines: el.querySelector(".line-counts")?.textContent ?? "" })));
+  const rows = (i) => block(i).locator(".turn-edits-file").evaluateAll((els) => els.map((el) => ({ path: el.dataset.path, said: [...el.querySelectorAll(".turn-edits-name, .turn-edits-folder")].map((e) => e.textContent).join(" "), tag: el.querySelector(".count")?.textContent ?? null, lines: el.querySelector(".line-counts")?.textContent ?? "" })));
 
   // ---- a turn that edits, adds and deletes files: its block under its reply, kept on it as two checkpoints
   await ask(bash("perl -pi -e 's/^two$/TWO/' src/a.ts && printf 'export const fresh = 1;\\n' > src/new.ts && rm src/gone.ts"));
@@ -169,7 +169,8 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
   );
   await blocks().first().waitFor({ timeout: 5000 });
   check((await block(0).locator(".turn-edits-title").textContent()) === "Modified 3 files" && (await block(0).locator(".turn-edits-head .line-counts").textContent()) === "+2−2", "its block, under its reply: Modified 3 files, +2 −2", await block(0).textContent());
-  check(same(await rows(0), [{ path: "src/a.ts", tag: null, lines: "+1−1" }, { path: "src/gone.ts", tag: null, lines: "−1" }, { path: "src/new.ts", tag: null, lines: "+1" }]), "a row each: its name and lines, never New or Deleted", await rows(0));
+  // Its name and where it is (Andrew's call, Dec 22: "just put the file name and location").
+  check(same(await rows(0), [{ path: "src/a.ts", said: "a.ts src", tag: null, lines: "+1−1" }, { path: "src/gone.ts", said: "gone.ts src", tag: null, lines: "−1" }, { path: "src/new.ts", said: "new.ts src", tag: null, lines: "+1" }]), "a row each: its name, its folder and its lines, never New or Deleted", await rows(0));
   check(
     await block(0).evaluate((el) => {
       const head = el.querySelector(".turn-edits-head");
@@ -186,14 +187,14 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
     return { after: Math.round(button.getBoundingClientRect().left - title.right), open: button.getAttribute("aria-expanded"), turned: getComputedStyle(button.querySelector("svg")).rotate };
   });
   check(arrowAt.after >= 0 && arrowAt.after <= 4 && arrowAt.open === "true" && arrowAt.turned === "90deg", "its arrow right after its words, pointing down, its files shown", arrowAt);
-  // Pointed at, a row's fill only where a click does the row's thing (the user's call, Dec 23: "pair the bg hover effect to the
-  // action that hapens with it"): its words', the head's fill; its arrow's, which only folds, none.
+  // Pointed at, its head filled, its arrow's too, as pointing at the row it's on (the user's call, Dec 24: "hovering down arrow
+  // shouldnt change the default behavior should treat it a if you're hoveing over the row it lives on").
   const headFill = () => block(0).locator(".turn-edits-head").evaluate((el) => getComputedStyle(el).backgroundColor);
   await block(0).locator(".turn-edits-title").hover();
   const onWords = await headFill();
   await arrow.hover();
   const onArrow = await headFill();
-  check(onWords !== "rgba(0, 0, 0, 0)" && onArrow === "rgba(0, 0, 0, 0)", "pointed at its words, its head's filled; at its arrow, not", { onWords, onArrow });
+  check(onWords !== "rgba(0, 0, 0, 0)" && onArrow === onWords, "pointed at its words or its arrow, its head's filled alike", { onWords, onArrow });
   await page.mouse.move(0, 0);
   const changesShown = () => page.evaluate(() => !!document.querySelector('.side .review-bar button[aria-label="Changes shown"]'));
   const shownBefore = await changesShown();
@@ -279,7 +280,10 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
     }),
   1500);
   check(waiting, "its diff slow to read: Changes says it's reading, no files counted, none of another turn's shown", await page.locator(".side-body .review").innerText());
+  await until(() => page.locator(".side-body .page-loading").evaluate((el) => getComputedStyle(el).opacity === "1"));
+  const fades = fadesOver(page, ".side-body .changed-file");
   fs.rmSync(SLOW);
+  check(await fades, "read, that fades out over them");
   const spaced = await until(() =>
     page.evaluate(() => {
       const changes = document.querySelector(".side-body .changes");
@@ -299,9 +303,9 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
   // ---- turns reports set going (no one's words): the edits of all of them, since the message sent, one block under the last;
   // the turn before keeps none. A change between them that's no turn's: a block each.
   await page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') }).locator(".row-main").click();
-  await openSession(page, "Resumed");
+  await page.locator('.kanban .task-row[data-title="Resumed"]').click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Resumed");
-  await page.locator(".thread-composer textarea").waitFor();
+  await page.locator(".thread-composer [role=textbox]").waitFor();
   const resumed = () => saved(RESUMED).messages.filter((m) => m.role === "assistant");
   /** `text` sent to Resumed, waiting till `replies` replies (reports' turns after its own) are saved. */
   const toResumed = async (text, replies = 1) => {
@@ -346,15 +350,15 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
   // ---- a report between two turns that each changed files, saved so: each turn's block right under its own reply, the
   // second's under the report's reply
   await page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') }).locator(".row-main").click();
-  await openSession(page, "Reports");
+  await page.locator('.kanban .task-row[data-title="Reports"]').click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Reports");
   await until(async () => (await blocks().count()) === 2, 5000);
   const more = block(1).locator(".turn-edits-more");
-  check((await rows(1)).length === 4 && (await more.textContent()) === "See more", "only four rows, then See more, nothing else said");
+  // Andrew's call, Dec 22: "when it says {n} more files, it should just open the Changes tab instad of expandign everything".
+  const beside = () => page.evaluate(() => !!document.querySelector('.side .review-bar button[aria-label="Changes shown"]')?.checkVisibility());
+  check((await rows(1)).length === 4 && (await more.textContent()) === "2 more files" && !(await beside()), "only four rows, then how many more there are", { rows: await rows(1), more: await more.textContent(), beside: await beside() });
   await more.click();
-  check((await until(async () => (await rows(1)).length === 6)) && (await more.textContent()) === "See less", "See more lists the rest under them, then says See less");
-  await more.click();
-  check((await until(async () => (await rows(1)).length === 4)) && (await more.textContent()) === "See more", "and See less its first four again");
+  check(!!(await until(beside, 8000)) && (await rows(1)).length === 4 && (await more.textContent()) === "2 more files", "clicked, Changes opens beside the chat on the whole turn, the block keeping its four");
   const placed = await shown().evaluate((list, ids) => [...list.querySelectorAll(".turn-edits")].map((block) => {
     const reply = block.closest(".reply");
     return { reply: reply?.dataset.message === ids.first ? "first" : reply?.dataset.message === ids.report ? "report" : reply?.dataset.message ?? null, last: reply?.lastElementChild === block, title: block.querySelector(".turn-edits-title")?.textContent ?? null };

@@ -85,8 +85,8 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   };
   /** Types `text` in the open chat and sends it. */
   const send = async (text) => {
-    await page.fill(".composer textarea", text);
-    await page.press(".composer textarea", "Enter");
+    await page.fill(".composer [role=textbox]", text);
+    await page.press(".composer [role=textbox]", "Enter");
   };
 
   // ---- a task in the "work" worktree, whose Main agent starts two branches in one turn, then ends it: a quick one, and
@@ -99,7 +99,7 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   const first = `${tool("start_agent", { title: "Quick one", prompt: "Say hi" })}\n${tool("start_agent", { title: "Slow one", prompt: LONG })}`;
   await send(first);
   const M = (await until(() => threads().find((t) => t.messages[0]?.text === first), "the task")).id;
-  const agent = (title) => threads().find((t) => t.role === "agent" && t.title === title);
+  const agent = (title) => threads().find((t) => (!!t.parentId && !t.role) && t.title === title);
   const quick = await until(() => agent("Quick one"), "the quick one's chat");
   const slow = await until(() => agent("Slow one"), "the slow one's chat");
   const reports = () => saved(M).messages.filter((m) => m.role === "user" && m.text.startsWith("[agent report] "));

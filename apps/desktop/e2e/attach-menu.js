@@ -51,7 +51,7 @@ async function check(app) {
       await page.screenshot({ path: path.join(dir, label + "-" + mode + ".png"), clip, scale: "css" });
     }
   }
-  const input = page.locator(".composer:visible textarea");
+  const input = page.locator(".composer:visible [role=textbox]");
   const plus = page.locator(".composer:visible .composer-add");
   const cards = page.locator(".composer:visible .file-card");
   const item = page.getByRole("menuitem", { name: mac ? "Add file or folder" : "Add file", exact: true });
@@ -64,7 +64,7 @@ async function check(app) {
   await settle(page);
   assert.equal(await picker.evaluate((p) => p.calls.length), 1);
   assert.equal(await cards.count(), 0);
-  assert.equal(await input.inputValue(), "Review these files");
+  assert.equal(await input.textContent(), "Review these files");
   await picker.evaluate((p, files) => p.choices.push(files), mac ? [file, folder] : [file]);
   await plus.click();
   await item.waitFor();
@@ -84,7 +84,7 @@ async function check(app) {
   await input.fill("Review these files\nand let me know");
   await shot("stacked");
   await input.press("Enter");
-  await page.locator(".thread-composer textarea").waitFor();
+  await page.locator(".thread-composer [role=textbox]").waitFor();
   const savedFiles = () => savedChats(data).flatMap((chat) => chat.messages.flatMap((m) => m.parts ?? [])).filter((p) => p.type === "file");
   await page.locator(".thread .message .file-card").first().waitFor();
   await page.locator(".thread .reply").first().waitFor();
@@ -106,12 +106,14 @@ async function check(app) {
     }
     return el.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
   }, image);
+  await input.fill("Check the ");
+  await paste(input, false);
+  assert.equal(await input.textContent(), "Check the text alternative");
   await input.fill("Check the screenshot");
-  assert.equal(await paste(input, false), true);
   assert.equal(await paste(input, true), false);
   await cards.locator("img").waitFor();
   assert.equal(await cards.count(), 1);
-  assert.equal(await input.inputValue(), "Check the screenshot");
+  assert.equal(await input.textContent(), "Check the screenshot");
   await shot("paste");
   await cards.hover();
   await cards.locator(".file-card-remove").click();

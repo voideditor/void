@@ -1,6 +1,7 @@
 import path from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { z } from "zod";
+import { notInstalled, SIGN_IN_STOPPED } from "../../shared/settingsWords";
 import type { SignInWay } from "../../shared/types";
 import { signal as kill, spawnChild } from "../children";
 
@@ -116,13 +117,30 @@ export const AgentModel = z.object({ id: z.string(), label: z.string(), efforts:
 export type AgentModel = z.infer<typeof AgentModel>;
 export type Levels = Pick<AgentModel, "efforts" | "defaultEffort">;
 
-/** Its program, and how it's signed in ("Claude Max"); `args`, those an older build kept for it (cli-agents.json), before its own. */
-export const Found = z.object({ path: z.string(), how: z.string(), args: z.array(z.string()).optional() });
+/**
+ * Its program, and how it's signed in ("Claude Max"), as whom (`account`, an email), where it says; `home`, the folder its login's
+ * in, for an account added beside the user's own one on this computer; `args`, those an older build kept for it
+ * (cli-agents.json), before its own.
+ */
+export const Found = z.object({ path: z.string(), how: z.string(), account: z.string().optional(), home: z.string().optional(), args: z.array(z.string()).optional() });
 export type Found = z.infer<typeof Found>;
+
+/** Why an agent isn't here, as far as it's sure: it says it's signed out, or its program isn't on this computer. */
+export const Gone = z.enum(["signed-out", "missing"]);
+export type Gone = z.infer<typeof Gone>;
+
+/** An agent here, signed in, and its models, its default first: null, it couldn't list them this time (those known stand). */
+export type Look = { found: Found; models: AgentModel[] | null };
+
+/** How much of an account's plan is used, and when it was read (ms). */
+export const Usage = z.object({ at: z.number(), limits: z.array(z.object({ name: z.string(), used: z.number(), resetsAt: z.number().nullable() })) });
+export type Usage = z.infer<typeof Usage>;
 
 /** An agent's own sign-in, run by the app as the user would run it (Settings › Providers' Sign in). */
 export interface SignIn {
   env: Record<string, string>;
+  /** The folder the login's kept in, for another account beside the user's own; none, its usual one. */
+  home?: string | undefined;
   signal: AbortSignal;
   /** Says it's gone on in the browser, or in the terminal it's run in (`terminal`). */
   going: (way: SignInWay) => void;
@@ -141,11 +159,19 @@ export interface Agent {
   name: string;
   /** Marked Recommended where it's offered (Settings › Providers' list): Claude Code and Codex. */
   recommended?: true;
+  /** It can be signed in to several accounts at once, each one's login in a folder of its own (`home`). */
+  accounts?: true;
   /** Its own sign-in: resolves once it's done; rejects with an Error whose message is for the user, or an AbortError, stopped. */
   signIn: (signIn: SignIn) => Promise<void>;
-  find: (env: Record<string, string>) => Promise<Found | null>;
-  /** Its default first. */
-  models: (found: Found, env: Record<string, string>) => Promise<AgentModel[]>;
+  /**
+   * Looks for it, signed in (to the login in `home`, or its usual one). Rejects where it can't tell (too slow, offline, it
+   * crashed): that's never taken for signed out, which would take the user's provider away from them.
+   */
+  look: (env: Record<string, string>, home?: string) => Promise<Look | Gone>;
+  /** Its models where they've never been listed. */
+  fallback: AgentModel[];
+  /** How much of its account's plan is used: its limits, those there are. */
+  usage?: (found: Found, env: Record<string, string>) => Promise<Usage["limits"]>;
   /** Rejects with an Error whose message is for the user. */
   run: (found: Found, turn: AgentTurn) => Promise<void>;
 }
@@ -154,9 +180,9 @@ export interface Agent {
 const STAND_INS = process.argv.includes("--mock-ai") ? process.env.VOID_AGENT_BIN || null : null;
 export const standIns = (programs: string[]): string[] | null => (STAND_INS ? programs.map((program) => path.join(STAND_INS, program)) : null);
 
-export const stopped = () => new DOMException("Signing in was stopped.", "AbortError");
+export const stopped = () => new DOMException(SIGN_IN_STOPPED, "AbortError");
 /** Its program isn't on this computer: there's nothing to sign in with. */
-export const notHere = (name: string) => new Error(`${name} isn't on this computer. Install it, then sign in.`);
+export const notHere = (name: string) => new Error(notInstalled(name));
 /** Signed out, found as a reply's run: where to sign in again (its popup links there: shared/settingsWords.ts). */
 export { signInAgain } from "../../shared/settingsWords";
 /** A sign-in that ended without signing in, and its last words (`said`), if any. */

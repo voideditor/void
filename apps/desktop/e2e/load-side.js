@@ -17,7 +17,6 @@ const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
 const { installTimer, calibration } = require("./lib/timing");
 const { watch, stats, sleep } = require("./lib/load");
-const { openPerson } = require("./lib/open");
 const WORK = path.join(TMP, "load-side");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -195,7 +194,7 @@ for (let b = 0; b < 12; b++) {
     if (spawnedAtMost !== undefined) check(started.count <= spawnedAtMost, `${what}: ${started.count} processes started (at most ${spawnedAtMost})`, started);
   };
 
-  // ---- the task opened from your page, its column hidden; then its column's button, and Changes chosen in its new tab: drawn
+  // ---- the task opened from its board, its column hidden; then its column's button, and Changes chosen in its new tab: drawn
   const selected = (kind) => [...document.querySelectorAll(".side-tab.selected")].some((t) => t.dataset.sideTab === kind);
   const DRAWN = {
     changes: ".review .changed-file .diff",
@@ -209,12 +208,11 @@ for (let b = 0; b < 12; b++) {
   const drawn = ([kind, view]) => [...document.querySelectorAll(".side-tab.selected")].some((t) => t.dataset.sideTab === kind) && !!document.querySelector(`.side-body ${view}`);
   const sideTab = (kind) => page.locator(`.side-tab[data-side-tab="${kind}"] .side-tab-main`);
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("mono")') }).click();
-  const row = (await openPerson(page))("Side load");
-  await row.waitFor();
+  await page.locator('.kanban .task-row[data-title="Side load"]').waitFor();
   await idle();
   await spawned();
   const pageShown = (title) => document.querySelector(".page-title .bar-title")?.textContent === title && !!document.querySelector(".thread");
-  const opened = await timed(await clickOn(row), pageShown, "Side load");
+  const opened = await timed(await clickOn(page.locator('.kanban .task-row[data-title="Side load"]')), pageShown, "Side load");
   within("a task opened", [opened], SHOWN);
   await (await clickOn(page.locator('.panel-toggles button[aria-label="Side panel"]')))();
   await page.locator(".side-body .side-new-option").first().waitFor();
@@ -291,8 +289,8 @@ for (let b = 0; b < 12; b++) {
   // ---- the background: 6 commands printing 300000 lines each, and the 12 agents' chats
   const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   const commands = Array.from({ length: 6 }, (_, i) => tool("bash", { command: `seq 1 300000; echo BG-${i}-DONE; sleep 600`, run_in_background: true }));
-  await page.fill(".thread-composer textarea", commands.join("\n"));
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", commands.join("\n"));
+  await page.press(".thread-composer [role=textbox]", "Enter");
   await page.waitForFunction(
     async ({ chat, n }) => ((await window.api.getState()).work[chat] ?? []).filter((w) => w.kind === "command" && w.endedAt === null).length === n,
     { chat: CHAT, n: commands.length }, { timeout: 60000, polling: 250 },

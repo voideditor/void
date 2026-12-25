@@ -15,6 +15,7 @@ import { whenSettingsRead } from "./SettingsModal";
 import { closeFileTab } from "./fileDrafts";
 import { findCommand } from "./find/state";
 import { startDeleting } from "./making";
+import { WORDS } from "./MessageField";
 import type { NewTask } from "./NewChat";
 import { addFolder, created, makeProject } from "./projectMaking";
 import { archiveSession, closeTab, deleteSession } from "./sessionActions";
@@ -38,8 +39,8 @@ declare global {
 
 const PR_URL = /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+/;
 
-/** A browser tab just made, known from its first frame: empty, which it says (BrowserView), or `loading` the page it's for, which it never does. */
-const tabMade = (id: string, loading: boolean) => queryClient.setQueryData<BrowserState>(["browser", id], { url: "", title: "", loading, canGoBack: false, canGoForward: false });
+/** A browser tab just made, known from its first frame: empty, which it says (BrowserView), or on its way to `url`, which it never does. */
+const tabMade = (id: string, url = "") => queryClient.setQueryData<BrowserState>(["browser", id], { url, title: "", loading: url !== "", waiting: url !== "", canGoBack: false, canGoForward: false });
 
 /** A page's address as browsers tell pages apart: the same page written two ways is one (a bare host gets its /). */
 const address = (url: string) => URL.parse(url)?.href ?? url;
@@ -196,8 +197,8 @@ function taskActions(s: Shell) {
     deleteSession: (id: string, asked = false) => removeOnce(id, () => deleteSession(s, id, asked)),
     /** A tab's ×, any session's (sessionActions.ts). */
     closeTab: (id: string) => removeOnce(id, () => closeTab(s, id)),
-    /** A chat opened; `alongside`, what else opening it changes, then too. */
-    openChat: (threadId: string, alongside?: () => void) => {
+    /** A chat opened; `alongside`, what else opening it changes, then too; `bar`, as a tab of the chat over it (openThread). */
+    openChat: (threadId: string, alongside?: () => void, bar?: string) => {
       const chat = s.state.threads.find((t) => t.id === threadId);
       if (!chat) return;
       // A chat closed reopens as it's opened; one whose worktree's archived (its session's, archived with it) opens only to
@@ -206,7 +207,7 @@ function taskActions(s: Shell) {
       s.openThread(threadId, () => {
         if (chat.archivedAt && !away) editThread(chat.id, () => api.archiveThread(chat.id, false), reopened);
         alongside?.();
-      });
+      }, bar);
     },
     remove: (id: string) => removeOnce(id, () => removeChat(s, id)),
   };
@@ -242,8 +243,9 @@ function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
       void api.browserOpen(s.shownKey).then(
         (id) => {
           tab.id = id;
-          tabMade(id, true);
-          void api.browserNavigate(id, url).catch(() => {});
+          tabMade(id, url);
+          // It says it's empty after all, if it can't go there.
+          void api.browserNavigate(id, url).catch(() => queryClient.invalidateQueries({ queryKey: ["browser", id] }));
           // Reveal the column and select the new tab together, never flashing the previous tab first.
           s.openBeside((p) => openBrowser(p, id), owner);
         },
@@ -313,13 +315,16 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
       const front = tabToClose(s, inBrowser);
       if (front && !covered()) s.closeSideTab(front.key);
     },
-    // The tab in front where the user is: beside the chat, its tab (in Files, the file in front); over a task, the tab shown, as its
-    // × does (asking first: its session's archived); elsewhere (or on a tab with no ×) a page goes back, as Back does; a board, nowhere.
+    // The tab in front where the user is: beside the chat, its tab (in Files, the file in front); over a session with other tabs,
+    // the tab shown, as its × does (asking first: its session's archived). One with none, or a teammate's (no tab of it yours to
+    // close), is left for its project's board, nothing archived. Elsewhere (or on a tab with no ×) a page goes back, as Back
+    // does; a board, nowhere.
     "close-tab": (inBrowser) => {
       if (covered()) return;
       const front = tabToClose(s, inBrowser);
       if (front?.kind === "files" && front.active) return void closeFileTab(front.active, s.confirm, (file) => s.updatePanes((p) => closeFile(p, file)));
       if (front) return s.closeSideTab(front.key);
+      if (s.back && (s.view.kind === "remote" || s.agentChats?.length === 0)) return s.openCrumb("project");
       const shownTab = document.querySelector<HTMLButtonElement>(".main-header .main-tab-item.selected .main-tab-close");
       if (shownTab) shownTab.click();
       else if (!s.board) s.goBack();
@@ -336,9 +341,8 @@ function typeIntoChat(event: KeyboardEvent) {
   if (focused && focused !== document.body && !onButton) return;
   // A button takes Space as a click; menus, dialogs and lists take keys of their own.
   if (onButton && (event.key === " " || focused.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="tree"]'))) return;
-  const box = document.querySelector<HTMLTextAreaElement>(".conversation .composer textarea, .kanban .composer textarea, .remote-task .composer textarea");
   // Focused as the key goes down, the box gets the character.
-  if (box && !box.disabled) box.focus();
+  document.querySelector<HTMLElement>(`:is(.conversation, .kanban, .remote-task) ${WORDS}`)?.focus();
 }
 
 function listen<K extends keyof WindowEventMap>(type: K, handler: (event: WindowEventMap[K]) => void, capture = false) {
@@ -371,11 +375,11 @@ export function useShellActions(s: Shell) {
     /** The column shown changed; or the one `key` (a tab kept drawn's, which may be shown elsewhere by the time it's changed). */
     update: (change: (panes: Panes) => Panes, key?: string) => s.updatePanes(s.byUser(change, key), key),
     close: s.closeSideTab,
-    /** The new tab `key` a browser tab, its page made and what it offers read (`ready`) first, for the tab shown now, wherever the user is by then. */
-    openBrowser: (key: string, ready?: Promise<unknown>) => {
+    /** The new tab `key` a browser tab, its page made first, for the tab shown now, wherever the user is by then. */
+    openBrowser: (key: string) => {
       const owner = s.sideKey;
-      void Promise.all([api.browserOpen(s.shownKey), ready?.catch(() => {})]).then(([id]) => {
-        tabMade(id, false);
+      void api.browserOpen(s.shownKey).then((id) => {
+        tabMade(id);
         s.updatePanes((p) => chooseBrowser(p, key, id), owner);
       }, report);
     },
@@ -385,7 +389,10 @@ export function useShellActions(s: Shell) {
     const offs = [
       // A reply started or ended, or a tool call started or stopped waiting: the state's read again; now too, for what
       // changed while the window read what it first shows.
-      on("state:changed", () => void queryClient.invalidateQueries({ queryKey: stateKey })),
+      on("state:changed", () => {
+        void queryClient.invalidateQueries({ queryKey: stateKey });
+        void queryClient.invalidateQueries({ queryKey: ["linked-previews"] });
+      }),
       on("saved-keys:changed", () => {
         void queryClient.invalidateQueries({ queryKey: ["saved-keys"] });
         void queryClient.invalidateQueries({ queryKey: ["env-vars"] });

@@ -3,7 +3,6 @@ const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { TMP } = require("./scratch");
-const { openSession } = require("./open");
 
 function fixture() {
   const data = fs.mkdtempSync(path.join(TMP, "terminal-speed-"));
@@ -40,7 +39,7 @@ function fixture() {
     const printed = (word) => [...document.querySelectorAll(".terminal-view .xterm-rows > div")].some((row) => row.textContent.trim() === word);
     for (const [i, project] of projects.entries()) {
       await page.locator(`.tree .row-main:has(.label:text-is("${project.name}"))`).click();
-      await openSession(page, `Run ${i}`);
+      await page.locator(`.kanban .task-row[data-title="Run ${i}"]`).click();
       const buttons = page.locator(".messages:not([hidden]) .reply").first().locator('button[aria-label="Run in terminal"]');
       await buttons.first().waitFor();
       await idle();

@@ -6,12 +6,13 @@ import { ownsSession, type AppState, type CreateThreadInput } from "../shared/ty
 import { api } from "./api";
 import { NEW_TAB } from "./ChatTabs";
 import { draftKey, draftOf, isBlank, setDraft } from "./composerDrafts";
+import { unfoldSessions } from "./foldedSessions";
 import { setIncognito } from "./incognito";
 import { accountOf, startMaking, startReply, taskBeingMade } from "./making";
 import type { NewTask } from "./NewChat";
 import { openProject } from "./openProjects";
 import { chatOriginQuery, putState, queryClient, stateKey } from "./queries";
-import { taskRootOf, type Box, type Shell } from "./shell";
+import { chainOf, taskRootOf, type Box, type Shell } from "./shell";
 import { closedSide, tabsOf } from "./sideTabs";
 import type { Target } from "./target";
 import { report } from "./ui/ErrorPopups";
@@ -42,9 +43,12 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = fa
   const done = startMaking(chat);
   if (from.kind === "new") s.markBox(from.target, false);
   const shown = listed(chat);
-  const root = taskRootOf({ ...s.state, threads: [...s.state.threads, shown] }, shown);
+  const withIt = { ...s.state, threads: [...s.state.threads, shown] };
+  const root = taskRootOf(withIt, shown);
   if (ownsSession(root, accountOf(s.state, [chat]))) openProject(chat.projectId);
-  if (!stay) {
+  // The board stays, its row in sight there: in a worktree a session works in, it's one of that one's (making.ts), under its row.
+  if (stay) unfoldSessions(chainOf(withIt, shown).map((t) => t.id));
+  else {
     // Its task keeps the column its board had, if it had tabs (shown if it was), and the boards' is closed and empty again;
     // with none, the task's is its own first one (hidden, with no tabs).
     const owner = root.id;

@@ -16,7 +16,6 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
 const { savedChats } = require("./lib/saved");
-const { openSession } = require("./lib/open");
 const WORK = path.join(TMP, "stop-tools");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -91,8 +90,8 @@ async function launch(extra = {}) {
   const page = await app.firstWindow();
   page.setDefaultTimeout(15000);
   await page.waitForSelector(".sidebar .row");
-  await openSession(page, "Work");
-  await page.locator(".thread-composer textarea").waitFor();
+  await page.locator('.kanban .task-row[data-title="Work"]').click();
+  await page.locator(".thread-composer [role=textbox]").waitFor();
   return { app, page };
 }
 
@@ -105,8 +104,8 @@ async function launch(extra = {}) {
   let sentAt = 0;
   /** Sends `text`, its reply left going. */
   const send = async (text) => {
-    await page.fill(".thread-composer textarea", text);
-    await page.press(".thread-composer textarea", "Enter");
+    await page.fill(".thread-composer [role=textbox]", text);
+    await page.press(".thread-composer [role=textbox]", "Enter");
     sentAt = Date.now();
   };
   /** Sends `text` and waits for its reply to end. */
@@ -198,6 +197,8 @@ async function launch(extra = {}) {
   const catalog = path.join(WORK, "models.json");
   fs.writeFileSync(catalog, "{}");
   fs.writeFileSync(path.join(DATA, "api-keys.json"), "{}");
+  // As if it had never been there: lost, its chats would keep it, disabled.
+  fs.rmSync(path.join(DATA, "known-providers.json"), { force: true });
   fs.writeFileSync(
     path.join(agent, "cursor-agent"),
     `#!${process.execPath}

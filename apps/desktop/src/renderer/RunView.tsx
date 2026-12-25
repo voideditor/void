@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { CircleCheck, CircleX, LoaderCircle } from "lucide-react";
+import { CircleCheck, CircleX } from "lucide-react";
 import { isToolUIPart, type UIMessage } from "ai";
 import type { ReactNode } from "react";
 import type { WorkItem } from "../shared/types";
@@ -11,6 +11,7 @@ import { ActivityDot, IconIn, InterruptedIcon } from "./stateIcons";
 import { elapsed, Stopwatch } from "./Stopwatch";
 import { ChatPane, MessageList } from "./ThreadView";
 import { Tip } from "./Tip";
+import { PageLoading } from "./ui/PageLoading";
 
 type OpenFile = (file: string, line: number | null) => void;
 const AT_TOP = { top: 0 };
@@ -29,11 +30,7 @@ export function RunView({ head, cwd, onOpenFile, loading, fromTop = false, child
         {head !== undefined && <div className="run-head">{head}</div>}
         <InitialChatTop.Provider value={fromTop ? AT_TOP : undefined}>{children}</InitialChatTop.Provider>
       </ChatPane>
-      {loading && (
-        <div className="page-loading" role="status" aria-label="Reading it">
-          <LoaderCircle size={14} className="spin" />
-        </div>
-      )}
+      {loading && <PageLoading label="Reading it" />}
     </div>
   );
 }
@@ -50,7 +47,7 @@ function standing(item: WorkItem): string {
 /**
  * A background run's state in its row and on its page, changing in place (IconIn). Keep the words (including a command's
  * exit code) in the tooltip. At it, the at-work dot a session's row has (the user's call, Dec 22: "can we use the same
- * pulsing loader for in-progress items that we use in the left sidebar"), gone at once as it ends.
+ * pulsing loader for in-progress items that we use in the left sidebar"), fading out as that dot as it ends.
  */
 export function StateIcon({ item }: { item: WorkItem }) {
   const label = standing(item);

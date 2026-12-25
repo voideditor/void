@@ -1,6 +1,6 @@
-// Clicking a task's row on your page (your card's, on its project's Kanban), or an agent's tab over its task's chat, shows its
-// chat at its bottom from the first frame: no frame shows the chat's top, or nothing while the first chat's view draws
-// (pressing alone changes nothing). Chats left partway up come back where they were read.
+// Clicking a task's row on its project's Kanban, or an agent's tab over its task's chat, shows its chat at its bottom from
+// the first frame: no frame shows the chat's top, or nothing while the first chat's view draws (pressing alone changes
+// nothing). Chats left partway up come back where they were read.
 // Usage: node e2e/tab-flash.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -12,7 +12,6 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { RETINA } = require("./lib/retina");
 const { TMP, shotPrefix } = require("./lib/scratch");
-const { openPerson, openSession } = require("./lib/open");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "tab-flash");
 const DATA = path.join(WORK, "data");
@@ -52,7 +51,8 @@ const chat = (title, createdAt, worktreePath = FRONT, worktreeLabel = "storefron
   }
   fs.writeFileSync(path.join(DATA, "threads", `${id}.json`), JSON.stringify({ id, projectId: "p-shop", worktreePath, worktreeLabel, title, createdAt, updatedAt: createdAt + 20, readAt: Date.now(), messages }));
 };
-// A task's chats: its own, then its agents, oldest first (Agent 1, Agent 2), tabs over its chat with no rows of their own.
+// A task's chats: its own, then its agents, oldest first (Agent 1, Agent 2), tabs over its chat with no rows of their own on
+// the Kanban.
 chat("Plan the store", 1000);
 chat("Fix the cart", 2000);
 chat("Write the long description of every product in the store's catalog", 2500);
@@ -88,20 +88,16 @@ fs.writeFileSync(path.join(claudeDir, `${randomUUID()}.jsonl`), lines.map((e) =>
     const png = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toPNG().toString("base64"));
     fs.writeFileSync(path.join(OUT, `${PREFIX}-${name}.png`), Buffer.from(png, "base64"));
   };
-  // The project's Kanban (the app opens on it; its row in the sidebar opens it); your page, from your card there, with a row for
-  // each task.
+  // The project's Kanban (the app opens on it; its row in the sidebar opens it), and a task's row there.
   const projectRow = page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("shop")') });
-  const showTasks = async () => {
-    await projectRow.locator(".row-main").click();
-    return openPerson(page);
-  };
+  const taskRow = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
   await projectRow.locator(".row-main").click();
-  await openSession(page, "Plan the store");
+  await taskRow("Plan the store").click();
   // Its row is its first chat's, named for it; its others are its agents, a tab each over its chat (Claude Code's isn't one).
   await page.locator(`.main-header .main-tab-item[data-place="Agent 2"] .main-tab`).waitFor({ timeout: 15000 });
   // The column beside the chat starts closed, as each chat's does, nothing beside the chat (no board panel). Each tab's are left
   // as they start, so the chat's as wide on each: these checks are about the chat.
-  await page.locator(".thread-composer textarea").waitFor({ timeout: 5000 }).catch(() => {});
+  await page.locator(".thread-composer [role=textbox]").waitFor({ timeout: 5000 }).catch(() => {});
   const column = await page.evaluate(() => ({ side: !!document.querySelector(".side"), board: document.querySelectorAll(".board-pane").length }));
   check(!column.side && column.board === 0, "the chat's column starts closed, nothing beside the chat", column);
   await sleep(1500);
@@ -134,8 +130,8 @@ fs.writeFileSync(path.join(claudeDir, `${randomUUID()}.jsonl`), lines.map((e) =>
   });
 
   const LONG = "Write the long description of every product in the store's catalog";
-  // Each chat by what shows it: an agent's, its tab over the task's chat; the task's own (Main agent), its row on your page
-  // (gone to first).
+  // Each chat by what shows it: an agent's, its tab over the task's chat; the task's own (Main agent), its row on the Kanban
+  // (gone to first, by the project's row).
   const clicks = [["Fix the cart", "Agent 1"], [LONG, "Agent 2"], ["Plan the store", "Main agent"], [LONG, "Agent 2"], ["Fix the cart", "Agent 1"]];
   for (const [i, [title, tab]] of clicks.entries()) {
     if (tab === "Main agent") {
@@ -165,7 +161,7 @@ fs.writeFileSync(path.join(claudeDir, `${randomUUID()}.jsonl`), lines.map((e) =>
     const ups = frames.findIndex((f) => f.mark === "up");
     check(
       shown.length > 0 && shown.every(right) && frames.slice(0, ups).every((f) => !f.state),
-      `clicking "${title}" (${i + 1}, ${tab === "Main agent" ? "its task's row on your page" : `its tab, ${tab}`}) shows it at its bottom from the first frame (pressing alone changes nothing)`,
+      `clicking "${title}" (${i + 1}, ${tab === "Main agent" ? "its task's row on the Kanban" : `its tab, ${tab}`}) shows it at its bottom from the first frame (pressing alone changes nothing)`,
       frames.map((f) => (f.mark ? `-- ${f.mark}` : `${Math.round(f.t - frames[0].t)}ms ${f.state}`)),
     );
   }
@@ -234,8 +230,8 @@ fs.writeFileSync(path.join(claudeDir, `${randomUUID()}.jsonl`), lines.map((e) =>
   });
   check(Math.abs(back.top - leftAt) <= 1 && back.gap > 1000, "a chat left at the bottom keeps the old reading position when it grows off screen", { leftAt, back });
 
-  // ---- a task's row's ⋯, on your page: at the row's right edge, room kept while it's hidden, no fade over the title
-  const taskRow = await showTasks();
+  // ---- a task's row's ⋯, on the Kanban: at the row's right edge, room kept while it's hidden, no fade over the title
+  await projectRow.locator(".row-main").click();
   await taskRow(LONG_TASK).waitFor();
   const look = (title) =>
     taskRow(title).evaluate((row) => {
@@ -253,8 +249,8 @@ fs.writeFileSync(path.join(claudeDir, `${randomUUID()}.jsonl`), lines.map((e) =>
         cut: label.scrollWidth > label.clientWidth,
       };
     });
-  // Away from the rows: over the page's title bar.
-  const bar = await page.locator(".person-page .page-title").boundingBox();
+  // Away from the rows: over the board's name.
+  const bar = await page.locator(".kanban .board-bar").boundingBox();
   for (const title of [LONG_TASK, "Plan the store"]) {
     await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2);
     await sleep(200);
@@ -263,7 +259,7 @@ fs.writeFileSync(path.join(claudeDir, `${randomUUID()}.jsonl`), lines.map((e) =>
     await sleep(200);
     const hovered = await look(title);
     if (PREFIX) {
-      const rect = await page.locator(".person-page .session-list").boundingBox();
+      const rect = await page.locator(".kanban .kanban-tasks").boundingBox();
       const png = await app.evaluate(async ({ BrowserWindow }, r) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage(r)).toPNG().toString("base64"), {
         x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height),
       });
@@ -273,7 +269,7 @@ fs.writeFileSync(path.join(claudeDir, `${randomUUID()}.jsonl`), lines.map((e) =>
     check(hovered.mask === "none" && hovered.moreLeft >= hovered.labelRight && hovered.rowRight - hovered.moreRight <= 12, `"${title}": no fade; its ⋯ at the row's right end, after the title`, hovered);
     check(before.width === hovered.width && before.labelRight === hovered.labelRight, `"${title}": the ⋯'s room is kept while it's hidden, so nothing moves`, { before, hovered });
   }
-  // The page's column is wide (up to 760): a long title's cut with an ellipsis once it doesn't fit.
+  // The board's column is wide (up to 1100): a long title's cut with an ellipsis once it doesn't fit.
   const longLook = await taskRow(LONG_TASK).locator(".label").evaluate((el) => ({ cut: el.scrollWidth > el.clientWidth, ellipsis: getComputedStyle(el).textOverflow === "ellipsis" && getComputedStyle(el).whiteSpace === "nowrap" }));
   check(longLook.ellipsis, "a long title ends in an ellipsis when it doesn't fit", longLook);
 

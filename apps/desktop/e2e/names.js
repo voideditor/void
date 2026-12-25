@@ -66,13 +66,13 @@ async function run(page) {
   // ---- a task sent with no name, from its project's board: its first line, then the model's swapped in for it
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
   await page.waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "shop");
-  await page.locator(".kanban .new-chat textarea").waitFor();
+  await page.locator(".kanban .new-chat [role=textbox]").waitFor();
   // The models read (the box's picker names the default), so there's one to name the task.
   await page.waitForFunction(() => /Claude/.test(document.querySelector('.kanban .new-chat button[aria-label="Model"]')?.textContent ?? ""), null, { timeout: 15000 });
   await watchSwaps(page, PLACES);
   // Measure naming without also timing the mock's streamed Markdown and code blocks.
-  await page.fill(".kanban .new-chat textarea", `${FIRST}\nAI title: ${NAMED}\n(quiet)`);
-  await page.press(".kanban .new-chat textarea", "Enter");
+  await page.fill(".kanban .new-chat [role=textbox]", `${FIRST}\nAI title: ${NAMED}\n(quiet)`);
+  await page.press(".kanban .new-chat [role=textbox]", "Enter");
   // Named once it's made (its worktree first, slow on a busy computer), and the model's had its moment.
   await named(PLACES.title.name, NAMED, 90000);
   const sent = await stopSwaps(page);
@@ -132,8 +132,8 @@ async function run(page) {
   await sideRow(page, "Sort the footer links").locator(".row-main").click();
   await named(TITLE.name, "Sort the footer links");
   await rename("Order the footer links", {});
-  const board = '.kanban .card-session[data-title="Order the footer links"]';
-  await watchSwaps(page, { row: { name: `${board} > .label`, still: [board] } });
+  const board = '.kanban .task-row[data-title="Order the footer links"]';
+  await watchSwaps(page, { row: { name: `${board} .task-title > .label`, still: [board] } });
   await page.locator(".page-title > .crumb").click();
   await page.locator(board).waitFor({ timeout: 10000 });
   await page.waitForTimeout(400);
@@ -144,7 +144,13 @@ async function run(page) {
   // it picked, never scrolled on to its end), every frame; its chat, opened by the first click and shown once it's read, doesn't
   // take the focus from it
   const long = sideRow(page, LONG);
-  await long.locator(".line-counts").waitFor();
+  // Both rows have a long name, changes and a failed review: their counts, and no review bots' robot (the user's call,
+  // Dec 22: "remove the bot icons from these places. it just adds noise").
+  for (const row of [page.locator(`.kanban .task-row[data-title="${LONG}"]`), long]) {
+    await row.locator(".line-counts").waitFor();
+    const robots = await row.locator(".bot-icon").count();
+    check(robots === 0, `${row === long ? "sidebar" : "board"}: its changes, and no review bots' robot though one failed`, robots);
+  }
   const shown = await long.locator(".row-main > .label").evaluate((label) => {
     const words = document.createRange();
     words.selectNodeContents(label);
@@ -167,7 +173,7 @@ async function run(page) {
   });
   await long.locator(".row-main").dblclick();
   await named(TITLE.name, LONG);
-  await page.locator(".thread-composer textarea:visible").waitFor();
+  await page.locator(".thread-composer [role=textbox]:visible").waitFor();
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   const frames = await page.evaluate(() => {
     cancelAnimationFrame(window.__namingFrame);

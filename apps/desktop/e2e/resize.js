@@ -16,7 +16,6 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { RETINA } = require("./lib/retina");
 const { TMP } = require("./lib/scratch");
-const { openSession } = require("./lib/open");
 const WORK = path.join(TMP, "resize");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -52,27 +51,31 @@ const TALL = Array.from({ length: 30 }, (_, i) => `line ${i + 1}`).join("\n");
 
 /**
  * In the page: how tall `selector`'s box is, and how tall its text needs it to be, as a copy of it laid
- * out at its width has it (with its least and most height); how much of it is out of view, scrolled.
+ * out at its width has it (with its least and most height); how much of it is out of view, scrolled. An input box's is an
+ * editor: its words are its lines, and what's as tall as they are is what scrolls them, up to the editor's most.
  */
 function measure(selector) {
   const el = document.querySelector(selector);
   const cs = getComputedStyle(el);
+  const editor = el.closest(".cm-editor");
+  const shown = editor?.querySelector(".cm-scroller") ?? el;
   const copy = document.createElement("div");
   for (const prop of ["boxSizing", "width", "paddingTop", "paddingRight", "paddingBottom", "paddingLeft", "borderTopWidth", "borderRightWidth", "borderBottomWidth", "borderLeftWidth", "fontFamily", "fontSize", "fontWeight", "fontStyle", "lineHeight", "letterSpacing", "wordSpacing", "tabSize", "overflowY", "scrollbarGutter"])
     copy.style[prop] = cs[prop];
-  Object.assign(copy.style, { position: "absolute", top: "0", left: "0", visibility: "hidden", borderStyle: "solid", whiteSpace: "pre-wrap", overflowWrap: "break-word", height: "auto" });
+  Object.assign(copy.style, { position: "absolute", top: "0", left: "0", visibility: "hidden", borderStyle: "solid", whiteSpace: editor ? cs.whiteSpace : "pre-wrap", overflowWrap: editor ? cs.overflowWrap : "break-word", height: "auto" });
   // Its last line takes a line, empty too.
-  copy.textContent = `${el.value || el.placeholder || " "}​`;
+  const words = editor ? [...el.querySelectorAll(".cm-line")].map((line) => line.textContent).join("\n") : el.value || el.placeholder;
+  copy.textContent = `${words || " "}​`;
   document.body.append(copy);
   const need = copy.getBoundingClientRect().height;
   copy.remove();
-  const max = parseFloat(cs.maxHeight) || Infinity;
+  const max = parseFloat(getComputedStyle(editor ?? el).maxHeight) || Infinity;
   return {
-    width: Math.round(el.getBoundingClientRect().width),
-    has: Math.round(el.getBoundingClientRect().height),
-    wants: Math.round(Math.min(Math.max(need, parseFloat(cs.minHeight) || 0), max)),
+    width: Math.round(shown.getBoundingClientRect().width),
+    has: Math.round(shown.getBoundingClientRect().height),
+    wants: Math.round(Math.min(Math.max(need, (!editor && parseFloat(cs.minHeight)) || 0), max)),
     capped: need > max,
-    hidden: el.scrollHeight - el.clientHeight,
+    hidden: shown.scrollHeight - shown.clientHeight,
   };
 }
 const fits = (m) => Math.abs(m.has - m.wants) <= 1 && (m.capped || m.hidden <= 1);
@@ -94,7 +97,7 @@ const fits = (m) => Math.abs(m.has - m.wants) <= 1 && (m.capped || m.hidden <= 1
   /** Opens a task, from the project's Kanban (its row in the sidebar): the task's row, named for its first chat. */
   const openTask = async (title) => {
     await projectRow.click();
-    await openSession(page, title);
+    await page.locator(`.kanban .task-row[data-title="${title}"]`).click();
   };
   const measured = (selector) => page.evaluate(measure, selector);
   /** Drags a panel's edge (`handle`, the nth `.split-handle`) by `dx`. */
@@ -128,7 +131,7 @@ const fits = (m) => Math.abs(m.has - m.wants) <= 1 && (m.capped || m.hidden <= 1
 
   // ---- the chat's input box
   await openTask("Talk");
-  const box = ".thread-composer .composer textarea";
+  const box = ".thread-composer .composer [role=textbox]";
   await page.locator(box).waitFor();
   // A task's column starts hidden, nothing beside the chat: the box is first measured at the chat's full width, as before.
   await page.locator(".side").waitFor({ state: "detached" }).catch(() => {});
@@ -196,7 +199,7 @@ const fits = (m) => Math.abs(m.has - m.wants) <= 1 && (m.capped || m.hidden <= 1
 
   // ---- the Kanban's: the project's, its row clicked
   await projectRow.click();
-  const fresh = ".kanban .new-chat .composer textarea";
+  const fresh = ".kanban .new-chat .composer [role=textbox]";
   await page.locator(fresh).waitFor();
   await page.fill(fresh, LONG);
   await through("the Kanban's input box, the window made narrower and wider", fresh, windows);

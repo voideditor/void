@@ -16,7 +16,6 @@ const { TMP, shotPrefix } = require("./lib/scratch");
 const { settingsAction } = require("./lib/settingsMenu");
 const { followProjectLink, askDeleteProject, closeSettingsAfterProject } = require("./lib/projectSettings");
 const { quiet } = require("./lib/quiet");
-const { openPerson } = require("./lib/open");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "projects");
 const DATA = path.join(WORK, "data");
@@ -127,13 +126,10 @@ const threads = () =>
     await closeSettingsAfterProject(page);
   };
   const projectNames = () => page.locator(".tree .row:not(.project-tasks .row) .label").allTextContents();
-  /** The tasks on your card on the Kanban shown (its three latest), by title, as they're listed. */
-  const kanbanTasks = () => page.locator(".kanban .card-session").evaluateAll((lines) => lines.map((l) => l.dataset.title));
-  // A title in a CSS string: a tool call's has quotes.
-  const quoted = (title) => title.replace(/["\\]/g, "\\$&");
-  const taskLine = (title) => page.locator(`.kanban .card-session[data-title="${quoted(title)}"]`);
-  /** Its row, on your page, which your card opens: what's clicked, and has its menu. */
-  const taskRow = async (title) => (await openPerson(page))(quoted(title));
+  /** The Kanban shown's tasks' rows, by title, as they're listed. */
+  const kanbanTasks = () => page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => r.dataset.title));
+  // Its title in a CSS string: a tool call's has quotes.
+  const taskRow = (title) => page.locator(`.kanban .task-row[data-title="${title.replace(/["\\]/g, "\\$&")}"]`);
   /** What's shown: the page's title (its task's), its tab shown, and where its Back goes. */
   const shown = () =>
     page.evaluate(() => ({
@@ -155,8 +151,8 @@ const threads = () =>
   const projectPicker = page.locator('.new-chat button[aria-label="Project"]');
   /** Sends a message from the composer and waits for the reply to finish, saying `expect`. */
   const send = async (text, expect = "Provider") => {
-    await page.fill(".composer textarea", text);
-    await page.press(".composer textarea", "Enter");
+    await page.fill(".composer [role=textbox]", text);
+    await page.press(".composer [role=textbox]", "Enter");
     // Chats are named after the message's first line, cut at 80 characters: its page's title.
     await titled(text.split("\n")[0].trim().slice(0, 80));
     await page.waitForFunction((e) => [...document.querySelectorAll(".messages-inner > .reply")].at(-1)?.textContent.includes(e), expect, { timeout: 20000 });
@@ -268,11 +264,20 @@ const threads = () =>
   await kanbanOf("Research");
   check(await selected("Research"), "Closing Settings preserves the original Research board");
   await projectRow("Research").hover();
-  const buttons = await projectRow("Research").evaluate((row) => ({
-    labels: [...row.querySelectorAll(".row-buttons button")].map((e) => e.getAttribute("aria-label")),
-    atRight: Math.round(row.getBoundingClientRect().right - row.querySelector('.row-buttons button[aria-label="New session"]').getBoundingClientRect().right),
-  }));
-  check(same(buttons.labels, ["More", "New session"]) && buttons.atRight === 4, "the project's + is at the right edge, after ⋯", buttons);
+  // Its + last, its icon as far in from the row's end as the rows' icons (New's +: a session's dot's room) from their start (the
+  // user's call, Dec 25, of its tag while that came first: "tag shuld have same amount ot its right/left that the ... has on its
+  // right/left").
+  const buttons = await projectRow("Research").evaluate((row) => {
+    const plus = row.querySelector('.row-buttons button[aria-label="New session"] svg').getBoundingClientRect();
+    const newRow = [...document.querySelectorAll(".sidebar .row")].find((r) => r.querySelector(":scope > .row-main > .label")?.textContent === "New");
+    const icon = newRow.querySelector(":scope > .row-main > svg").getBoundingClientRect();
+    return {
+      labels: [...row.querySelectorAll(".row-buttons button")].map((e) => e.getAttribute("aria-label")),
+      atRight: Math.round(row.getBoundingClientRect().right - plus.right),
+      iconIn: Math.round(icon.left - newRow.getBoundingClientRect().left),
+    };
+  });
+  check(same(buttons.labels, ["More", "New session"]) && buttons.atRight === buttons.iconIn, "the project's + is at the right edge, after ⋯, as far in as the rows' icons", buttons);
   await projectSettings("Research");
   check((await projectPage.locator(".project-settings-title").textContent()) === "Research", "Project settings shows the project name", await projectPage.locator(".project-settings-title").textContent());
   // Its name a field typed in where it is (no Edit: the user's call, Dec 20: "JUST LET ME EDIT IT"); with no folder, Add folder…
@@ -352,12 +357,12 @@ const threads = () =>
   check(same((await kanbanTasks()).sort(), ["hello plain", OLD].sort()) && (await selected("No project")), "Back: No project's board, each of its tasks there", await kanbanTasks());
   // Its project picker: demo picked, demo's board shows in its place (picked out in the sidebar), what's typed going with it,
   // and sent there, it's demo's.
-  await page.fill(".kanban .composer textarea", "hello from no project");
+  await page.fill(".kanban .composer [role=textbox]", "hello from no project");
   await projectPicker.click();
   await page.locator(".menu .menu-item", { hasText: /^demo$/ }).click();
   await page.locator(".menu").waitFor({ state: "detached" });
   await kanbanOf("demo");
-  const pickedDemo = { picker: await projectPicker.count(), selected: await selected("demo"), typed: await page.locator(".kanban .composer textarea").inputValue() };
+  const pickedDemo = { picker: await projectPicker.count(), selected: await selected("demo"), typed: await page.locator(".kanban .composer [role=textbox]").textContent() };
   // Sent as it was typed (the same words).
   await send("hello from no project");
   const sentToDemo = threads().find((t) => t.title === "hello from no project");
@@ -393,7 +398,7 @@ const threads = () =>
   await projectRow("Research").locator(".row-main").click();
   await kanbanOf("Research");
   check((await selected("Research")) && same((await kanbanTasks()).sort(), ["plan the launch", toolMessage.slice(0, 80)].sort()), "back on the project: its Kanban, its chats tasks on it", await kanbanTasks());
-  await (await taskRow("plan the launch")).click();
+  await taskRow("plan the launch").click();
   await titled("plan the launch");
   const plannedPage = await shown();
   check(
@@ -421,12 +426,14 @@ const threads = () =>
     "its Kanban: its chat from before, still a task of its own; and now its box has a Worktree picker, for its folder's worktrees",
     await kanbanTasks(),
   );
-  await (await taskRow("plan the launch")).click();
+  await taskRow("plan the launch").click();
   check(await titled("plan the launch").then(() => true, () => false), "clicking its row shows it again");
   await projectRow("Launch").hover();
   await projectSettings("Launch");
   const launch = () => readJson("projects.json").find((p) => p.id === saved.id);
   await settingsAction(page, projectFolderRow, "Disconnect folder");
+  // Asked first, as Delete is (the user's call, Dec 24).
+  await page.locator(".alert").getByRole("button", { name: "Disconnect", exact: true }).click();
   await add.waitFor();
   const mergeInto = projectPage.getByText("Merge into", { exact: true });
   check(!(await mergeInto.count()), "disconnecting the checkout doesn't add a merge target row");
@@ -465,6 +472,8 @@ const threads = () =>
   await cdp.detach();
   check(launch().path === OTHER && !(await mergeInto.count()), "dropping a repository saves the folder without adding a merge target row");
   await settingsAction(page, projectFolderRow, "Disconnect folder");
+  // Asked first, as Delete is (the user's call, Dec 24).
+  await page.locator(".alert").getByRole("button", { name: "Disconnect", exact: true }).click();
   await add.waitFor();
   await closeProjectPage();
   check(!("path" in launch()), "× took its folder away");
@@ -481,12 +490,14 @@ const threads = () =>
   await pickFolder(OTHER);
   await setUp.getByRole("button", { name: "Choose folder…" }).click();
   await page.locator(".kanban .composer").waitFor({ timeout: 5000 });
-  check(launch().path === OTHER && (await taskLine("plan the launch").isVisible()) && !(await setUp.count()),
+  check(launch().path === OTHER && (await taskRow("plan the launch").isVisible()) && !(await setUp.count()),
     "Choose folder… restores the original project's composer with its chats intact");
 
   // ---- deleting a project without a folder asks first too
   await projectSettings("Launch");
   await settingsAction(page, projectFolderRow, "Disconnect folder");
+  // Asked first, as Delete is (the user's call, Dec 24).
+  await page.locator(".alert").getByRole("button", { name: "Disconnect", exact: true }).click();
   await add.waitFor();
   await projectPage.locator(".page-back").click();
   await projectPage.waitFor({ state: "detached" });
@@ -587,11 +598,11 @@ const threads = () =>
   );
   const readReply = await page.locator(".messages-inner > .reply").last().textContent();
   check(readReply.includes("a cat, in pencil"), "and its agent reads the folder's files", readReply);
-  // Its task, on its Kanban (Back): the folder's, named for its chat; and its row, on your page.
+  // Its task's row, on its Kanban (Back): the folder's, named for its chat.
+  const folderRow = taskRow(view);
   await page.locator(".page-title .crumb").click();
   await kanbanOf("sketches");
-  check(same(await kanbanTasks(), [view]), "its task on its Kanban is the folder's, named for its chat", await kanbanTasks());
-  const folderRow = await taskRow(view);
+  check(same(await kanbanTasks(), [view]), "its task's row on its Kanban is the folder's, named for its chat", await kanbanTasks());
   await folderRow.click({ button: "right" });
   const folderMenu = await page.getByRole("menuitem").allInnerTexts();
   await page.keyboard.press("Escape");
@@ -620,17 +631,17 @@ const threads = () =>
   );
   await shot("no-commits");
 
-  // Once it has a commit, a new chat gets a worktree of its own again, and the folder's task stays with its chat.
+  // Once it has a commit, a new chat gets a worktree of its own again, and the folder's row stays with its chat.
   execFileSync("git", ["add", "."], { cwd: EMPTY, env });
   execFileSync("git", ["commit", "-qm", "first"], { cwd: EMPTY, env });
   await newWorktree();
   await send("ink it");
   const inked = threads().find((t) => t.title === "ink it");
   await newWorktree();
-  await taskLine("ink it").waitFor({ timeout: 5000 }).catch(() => {});
+  await taskRow("ink it").waitFor({ timeout: 5000 }).catch(() => {});
   check(
-    !!inked?.worktreePath && inked.worktreePath !== EMPTY && worktreesOf(EMPTY) === 2 && (await taskLine(view).count()) === 1 && (await taskLine("ink it").count()) === 1,
-    "once it has a commit, a new task makes a worktree again; the folder's stays",
+    !!inked?.worktreePath && inked.worktreePath !== EMPTY && worktreesOf(EMPTY) === 2 && (await folderRow.count()) === 1 && (await taskRow("ink it").count()) === 1,
+    "once it has a commit, a new task makes a worktree again; the folder's row stays",
     inked && { worktreePath: inked.worktreePath, worktrees: worktreesOf(EMPTY), tasks: await kanbanTasks() },
   );
   check(mainErrors.length === erred, "and nothing failed in the app", mainErrors.slice(erred));
@@ -638,12 +649,12 @@ const threads = () =>
   // ---- its folder gone: a new task says so (its page shows at once; then it's back where it was started, saying why)
   fs.rmSync(EMPTY, { recursive: true, force: true });
   await newWorktree();
-  await page.fill(".composer textarea", "still there?");
+  await page.fill(".composer [role=textbox]", "still there?");
   const logged = logs.length;
-  await page.press(".composer textarea", "Enter");
+  await page.press(".composer [role=textbox]", "Enter");
   const said = page.locator('.error-popup[data-state="open"]', { has: page.locator(".error-popup-title", { hasText: "Couldn’t do that" }) });
   const gone = await said.locator(".error-popup-message").textContent({ timeout: 10000 }).catch(() => null);
-  const back = { page: await page.locator(".kanban .new-chat").count(), typed: await page.locator(".new-chat .composer textarea").inputValue().catch(() => null) };
+  const back = { page: await page.locator(".kanban .new-chat").count(), typed: await page.locator(".new-chat .composer [role=textbox]").textContent().catch(() => null) };
   check(gone === `${EMPTY} isn’t there any more.` && back.page === 1, "a new task in a project whose folder is gone says so, in a popup, back on its Kanban", { gone, back });
   if (gone !== null) await said.locator(".error-popup-close").click();
   await projectSettings("sketches");
@@ -668,7 +679,7 @@ const threads = () =>
     );
   await page.locator(".sidebar-head-label").click();
   await kanbanOf("All projects");
-  await page.fill(".kanban .composer textarea", "Tidy the readme");
+  await page.fill(".kanban .composer [role=textbox]", "Tidy the readme");
   await page.locator(".kanban .composer").evaluate((box) => {
     const dataTransfer = new DataTransfer();
     dataTransfer.items.add(new File(["# Notes"], "notes.md", { type: "text/plain" }));
@@ -696,7 +707,7 @@ const threads = () =>
   await alert.getByRole("button", { name: "Cancel" }).click();
   await kanbanOf("All projects");
   check(
-    (await projectRow("other-repo").count()) === 0 && (await page.locator(".kanban .composer textarea").inputValue()) === "Tidy the readme" && (await attachment.count()) === 1,
+    (await projectRow("other-repo").count()) === 0 && (await page.locator(".kanban .composer [role=textbox]").textContent()) === "Tidy the readme" && (await attachment.count()) === 1,
     "canceling a suggestion leaves the board, draft and attached file in place",
   );
   await projectPicker.click();
@@ -706,7 +717,7 @@ const threads = () =>
   const picked = {
     picker: await projectPicker.count(),
     selected: await selected("other-repo"),
-    typed: await page.locator(".kanban .composer textarea").inputValue(),
+    typed: await page.locator(".kanban .composer [role=textbox]").textContent(),
     attachments: await attachment.count(),
     menus: await page.locator(".menu").count(),
   };
@@ -740,7 +751,7 @@ const threads = () =>
   // name over it, quiet, then its board, what was typed in No project's box going with it
   await projectRow("No project").locator(".row-main").click();
   await kanbanOf("No project");
-  await page.fill(".kanban .composer textarea", "Draw the logo");
+  await page.fill(".kanban .composer [role=textbox]", "Draw the logo");
   await projectPicker.click();
   await page.getByRole("menuitem", { name: "New project" }).hover();
   await page.getByRole("menuitem", { name: "New folder" }).click();
@@ -749,10 +760,10 @@ const threads = () =>
   await naming.fill("Logo");
   const madeAtOnce = await pageAtOnce("Logo", () => naming.press("Enter"));
   await kanbanOf("Logo");
-  const madeFrom = { typed: await page.locator(".kanban .composer textarea").inputValue(), selected: await selected("Logo") };
+  const madeFrom = { typed: await page.locator(".kanban .composer [role=textbox]").textContent(), selected: await selected("Logo") };
   await projectRow("No project").locator(".row-main").click();
   await kanbanOf("No project");
-  const leftThere = await page.locator(".kanban .composer textarea").inputValue();
+  const leftThere = await page.locator(".kanban .composer [role=textbox]").textContent();
   check(
     madeAtOnce && same(madeFrom, { typed: "Draw the logo", selected: true }) && leftThere === "",
     "a project made from No project's box: its page at once, then its board, what was typed going with it (No project's box empty)",

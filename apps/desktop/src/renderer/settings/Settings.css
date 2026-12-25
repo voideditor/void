@@ -425,11 +425,59 @@
   color: var(--faint);
 }
 
-/* Providers' buttons, at the left: Add a provider under those connected; a form's Connect, Sign in, or the wait and Cancel. */
+/* Providers' buttons, at the left: Add a provider under those connected; a form's Connect, Sign in, or the wait. */
 .connect-buttons {
   display: flex;
   gap: 8px;
   margin-top: 4px;
+}
+
+/* A sign-in under way, where its Sign in was: what's waited for, Cancel a line under it (the user's call, Dec 24), both from
+   the edge Sign in was at: the left in a form, the right in a row. */
+.signing-in {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.provider-row > .signing-in {
+  align-items: flex-end;
+}
+
+/* In a provider's form, what's said under its name (another account's beside the one there is). */
+.connect-about {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+/* A provider's row: its logo 8 before its name, on the name's line, whatever's under that (how much of its plan's used, why
+   it's lost) and however tall what's at the row's right. */
+.provider-row > .setting-label {
+  position: relative;
+  padding-left: 22px;
+}
+
+.provider-row .setting-name {
+  line-height: var(--leading-md);
+}
+
+.provider-row .provider-icon {
+  position: absolute;
+  top: 3px;
+  left: 0;
+}
+
+/* Lost (signed out, say): faded, as what can't be used is; why, and its buttons, as dark as ever. */
+.provider-row[data-off] :is(.provider-icon, .setting-name, .provider-how) {
+  opacity: 0.4;
+}
+
+.provider-off {
+  color: var(--danger);
 }
 
 /* One of Settings › Internal prompts: its name, opening to what it's for and its words, to read. */
@@ -723,6 +771,7 @@
 }
 
 .settings-card > .connect-buttons {
+  margin-top: 0;
   padding-block: 8px;
 }
 
@@ -779,6 +828,12 @@
 /* No background pointed at (the user's call, Dec 20, of Reset link: "should no bg hover effect"), every one alike: the hand. */
 :is(.settings-page, .bot-settings) .icon-button.setting-action:is(:hover, :active, [data-state="delayed-open"], [data-state="instant-open"]) {
   background: none;
+}
+
+/* A box with an icon alone (Disconnect folder, beside its folder's picker): as tall as wide, its icon in its middle. */
+.settings-page .button.icon-box {
+  width: var(--control-sm);
+  padding: 0;
 }
 
 /* Beside a box, at its left: 4 from it, its icon 9 (the user's call, Dec 20: "reset link should have less space to the link"). */

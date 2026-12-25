@@ -31,6 +31,9 @@ export interface Bot {
 export const sessionOf = <T extends Pick<ThreadHead, "botId" | "archivedAt" | "createdAt">>(threads: readonly T[], botId: string): T | undefined =>
   threads.filter((t) => t.botId === botId && !t.archivedAt).sort((a, b) => b.createdAt - a.createdAt)[0];
 
+/** Whether `chat` is a bot's session: not once that bot's deleted, as it's its maker's then, like any other. */
+export const isBots = (bots: readonly Pick<Bot, "id">[], { botId }: Pick<ThreadHead, "botId">): boolean => botId !== undefined && bots.some((b) => b.id === botId);
+
 /** A bot's own settings, as its session starts with them. */
 export const settingsOf = ({ model, effort, fast, autoApprove }: Bot): OwnSettings => ({
   ...(model && { model, ...(effort && { effort }), ...(fast && { fast }) }),

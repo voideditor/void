@@ -15,7 +15,6 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
 const { RETINA } = require("./lib/retina");
-const { openSession } = require("./lib/open");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "align-chat");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
@@ -186,7 +185,7 @@ const HELPERS = () => {
     const task = title === "Asks" ? "Conversation" : title;
     const tab = title === "Asks" ? "Agent 1" : "Main agent";
     await projectRow.locator(".row-main").click();
-    await openSession(page, task);
+    await page.locator(`.kanban .task-row[data-title="${task}"]`).click();
     await page.waitForFunction((task) => document.querySelector(".page-title .bar-title")?.textContent === task, task);
     await page.locator(`.main-tab-item[data-place="${tab}"] .main-tab`).click();
     await page.locator(`.main-header .main-tab-item.selected[data-place="${tab}"]`).waitFor();
@@ -241,10 +240,10 @@ const HELPERS = () => {
         })(),
       };
     });
-    // The composer's text (a textarea's isn't in the page's tree): its line's baseline worked out from its box.
+    // The composer's text, none in it yet: its line's baseline worked out from its box.
     const send = await page.evaluate(() => {
       const a = window.__align;
-      const area = document.querySelector(".thread-composer textarea");
+      const area = document.querySelector(".thread-composer [role=textbox]");
       const s = getComputedStyle(area);
       const mark = document.createElement("div");
       mark.style.cssText = `position:fixed;visibility:hidden;font:${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily};line-height:${s.lineHeight};white-space:nowrap`;
@@ -275,8 +274,8 @@ const HELPERS = () => {
   // in its last row, its arrows on its words' lowercase letters' middle
   await open("Asks");
   const asked = { questions: [{ question: "Which store?", header: "Store", options: [{ label: "Zustand", description: "Small" }, { label: "Redux" }] }, { question: "Which router?", header: "Router", options: [{ label: "TanStack" }, { label: "React Router" }] }] };
-  await page.fill(".thread-composer textarea", `/tool ask_user_options ${JSON.stringify(asked)}`);
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", `/tool ask_user_options ${JSON.stringify(asked)}`);
+  await page.press(".thread-composer [role=textbox]", "Enter");
   await page.locator(".asks .question-option").first().waitFor({ timeout: 15000 });
   await themes("questions", async (theme) => {
     const got = await page.evaluate(() => {

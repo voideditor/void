@@ -1,8 +1,8 @@
 // A chat message and a steer on the first frame after Enter, while their save is still held in IPC.
 // A failed save puts the draft back. A successful one keeps the bubble through the handoff to the saved message.
 // Usage: node e2e/send-message.js
+const { typedIn } = require("./lib/box");
 const { seed, launch } = require("./lib/world");
-const { openSession } = require("./lib/open");
 
 let failures = 0;
 function check(ok, what, got) {
@@ -21,7 +21,7 @@ function record(box, text) {
     if (!counts.length) {
       const state = {
         count: sent.length,
-        draft: box.value,
+        draft: box.textContent,
         spinner: !!box.closest(".composer").querySelector(".send .spin"),
         queued: !!sent[0]?.closest(".steer-queue") || (sent[0] && getComputedStyle(sent[0].closest(".message")).outlineStyle === "dashed"),
         activity: !!log.querySelector(".reply-pending canvas.void-braille"),
@@ -44,8 +44,8 @@ function record(box, text) {
   const world = seed("send-message");
   const { app, page, errors } = await launch(world);
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
-  await openSession(page, "Add the checkout flow");
-  const input = page.locator(".thread-composer textarea");
+  await page.locator('.kanban .task-row[data-title="Add the checkout flow"]').click();
+  const input = page.locator(".thread-composer [role=textbox]");
   const draft = "What I'm typing next";
   const bubble = (text) => page.locator(".messages:not([hidden]) .message-text", { hasText: text });
 
@@ -78,7 +78,7 @@ function record(box, text) {
       await watch.evaluate((w) => w.stop());
       await held.evaluate((gate) => gate.reject(new Error("Could not save this message")));
       await page.locator(".error-popup", { hasText: "Could not save this message" }).waitFor();
-      const recovered = await input.inputValue();
+      const recovered = await typedIn(input);
       check(recovered === text + "\n" + draft && (await bubble(text).count()) === 0 && !(await page.locator(".reply-pending").count()), "on failure the cube clears and the message goes back above the next draft", recovered);
     } else {
       const result = await page.evaluate(({ method, args }) => window.api[method](...args), { method, args });
@@ -105,7 +105,7 @@ function record(box, text) {
   await page.locator(".messages .steer").waitFor({ state: "detached" });
   await chat();
   await steer();
-  const typed = await input.inputValue();
+  const typed = await input.textContent();
   check(typed === draft, "saving leaves the next draft in place", typed);
   check(errors.length === 0, "no errors on the page", errors);
   await app.close();

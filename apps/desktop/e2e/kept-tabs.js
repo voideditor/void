@@ -15,7 +15,6 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { seed, launch } = require("./lib/world");
 const { watch, describe } = require("./lib/frames");
-const { openPerson, openSession } = require("./lib/open");
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -43,13 +42,8 @@ async function run(page, app) {
   };
   const openTask = async (title) => {
     await showBoard();
-    await openSession(page, title);
+    await page.locator(`.kanban .task-row[data-title="${title}"]`).click();
     await page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t && !document.querySelector(".kanban"), title);
-  };
-  /** The board, then your page from your card on it: the row there of the task whose tabs these are. */
-  const taskRow = async () => {
-    await showBoard();
-    return (await openPerson(page))("Add the checkout flow");
   };
   const sideTab = (label) => page.locator(".side-tabs .side-tab", { hasText: label }).locator(".side-tab-main");
   const newTab = async (kind) => {
@@ -71,7 +65,7 @@ async function run(page, app) {
   // ---- a background command run and ended first, for the Background tab's Past; then a task's column: Changes (its button,
   // then Changes in its new tab), scrolled, a file folded
   await openTask("Add the checkout flow");
-  await page.locator(".conversation .thread-composer textarea").fill('/tool bash {"command": "echo tested", "run_in_background": true}');
+  await page.locator(".conversation .thread-composer [role=textbox]").fill('/tool bash {"command": "echo tested", "run_in_background": true}');
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => window.api.getState().then((s) => !s.replying.length && Object.values(s.work).flat().some((w) => w.background && w.endedAt !== null)));
   await page.click('.panel-toggles button[aria-label="Side panel"]');
@@ -80,6 +74,8 @@ async function run(page, app) {
   // At its top as a file over the first changes: at its top still, that file in view.
   fs.writeFileSync(path.join(world.CHECKOUT, "README.md"), "# Shop, open\n");
   await page.locator('.side-body .changes [data-path="README.md"]').waitFor({ timeout: 15000 });
+  // Its tab's line counts, read on their own time, have it too: they'd change in a frame looked at below.
+  await page.locator(".main-tab-item.selected", { hasText: "+24" }).waitFor({ timeout: 30000 });
   check((await page.locator(".side-body .changes").evaluate((el) => el.scrollTop)) === 0, "Changes at its top, a file over the first changed: at its top still");
   // Far down, it's drawn as it's scrolled to (near.tsx).
   await page.locator('.side-body .changes [data-path="src/receipt.ts"]').evaluate((el) => el.scrollIntoView());
@@ -122,9 +118,11 @@ async function run(page, app) {
   await back("its Conversation, then Files changed again", page.locator(".pr-tab", { hasText: "Files changed" }), prPlace, prWas);
   await back("another tab (Changes) in front", sideTab("Changes"), changesPlace, changesWas);
   await back("then the pull request's again", sideTab("PR 12"), prPlace, prWas);
-  await back("the board, then the task again, its row on your page", await taskRow(), prPlace, prWas);
+  await showBoard();
+  await back("the board, then the task again", page.locator('.kanban .task-row[data-title="Add the checkout flow"]'), prPlace, prWas);
   await openTask("Fix totals");
-  await back("another task, then this one again", await taskRow(), prPlace, prWas);
+  await showBoard();
+  await back("another task, then this one again", page.locator('.kanban .task-row[data-title="Add the checkout flow"]'), prPlace, prWas);
   const toggle = page.locator('.panel-toggles button[aria-label="Side panel"]');
   await toggle.click();
   await page.locator(".side-body").waitFor({ state: "detached" });
@@ -134,7 +132,8 @@ async function run(page, app) {
   await page.locator(".pr-tab", { hasText: "Conversation" }).click();
   await page.locator(".pr-conversation").waitFor();
   const onConversation = await prPlace();
-  await back("left on Conversation: the board, then the task again", await taskRow(), prPlace, onConversation);
+  await showBoard();
+  await back("left on Conversation: the board, then the task again", page.locator('.kanban .task-row[data-title="Add the checkout flow"]'), prPlace, onConversation);
   check(onConversation.part === "Conversation", "on Conversation still", onConversation);
 
   // ---- Files: a folder open, a file scrolled, another opened, then the first's tab again; then another tab and back
@@ -260,7 +259,7 @@ async function run(page, app) {
     await sideTab(label).waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
     return { low: await lowTabs(), halves: await halves() };
   };
-  await page.locator(".conversation .thread-composer textarea").click();
+  await page.locator(".conversation .thread-composer [role=textbox]").click();
   await page.evaluate((url) => window.dispatchEvent(new CustomEvent("void:open-link", { detail: { url, outside: false } })), "https://github.com/acme/shop/pull/12");
   await page.locator('.side-tabs[data-place="low"] .side-tab.selected', { hasText: "PR 12" }).waitFor();
   const linked = await closeTab("PR 12");
@@ -269,22 +268,6 @@ async function run(page, app) {
   check((await changesPlace())?.top === changesWas.top, "Changes dragged to the bottom half: scrolled as it was", await changesPlace());
   const moved = await closeTab("Changes");
   check(same(moved, { low: ["Background", "CI"], halves: ["files", "ci"] }), "a tab dragged to the bottom half: ⌘W closes it, not the top half's", moved);
-
-  // ---- a bot's page: its Setup, the board and back
-  await showBoard();
-  const botCard = page.locator('.kanban-group[data-group="bots"] .card', { hasText: "Morning summary" });
-  await botCard.click();
-  await page.locator(".bot-page .main-tab", { hasText: "Setup" }).click();
-  await page.locator(".bot-page .agent-instructions").waitFor();
-  const botPlace = () =>
-    page.evaluate(() => ({
-      tab: document.querySelector(".bot-page .main-tab[data-state=active] .label")?.textContent ?? null,
-      instructions: document.querySelector(".bot-page .agent-instructions")?.value ?? null,
-    }));
-  const botWas = await botPlace();
-  check(botWas.tab === "Setup" && !!botWas.instructions, "a bot's Setup, its instructions there", botWas);
-  await showBoard();
-  await back("the board, then its row again", page.locator('.kanban .bot-row[data-bot="Code quality"]'), botPlace, botWas);
 
   // ---- a chat left partway up, then more chats shown than are kept (KeptChats.tsx): drawn anew, at the message it was left at
   await openTask("Long talk");

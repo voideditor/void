@@ -158,7 +158,7 @@ const dataText = (url) => Buffer.from(url.slice(url.indexOf(",") + 1), "base64")
   const projectRow = page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') });
   await projectRow.locator(".row-main").click();
   await page.locator(".kanban").waitFor({ timeout: 5000 });
-  check((await page.locator(".kanban .card").count()) === 0, "a worktree with only other agents' chats has no card on the Kanban");
+  check((await page.locator(".kanban .task-row").count()) === 0, "a worktree with only other agents' chats has no task on the Kanban");
   await page.click('.kanban .new-chat button[aria-label="Worktree"]');
   await page.getByRole("option", { name: "work", exact: true }).click();
   await until(async () => (await page.locator(".new-chat-agent").count()) === 2);
@@ -189,8 +189,8 @@ const dataText = (url) => Buffer.from(url.slice(url.indexOf(",") + 1), "base64")
   check(JSON.stringify(await chips()) === JSON.stringify(["Refactor the API.md"]), "picked again, it's attached again", await chips());
 
   // ---- sent: the file with the message, and its text to the model; the worktree's first chat of the app's, its task
-  await page.fill(".composer textarea", "finish the refactor");
-  await page.press(".composer textarea", "Enter");
+  await page.fill(".composer [role=textbox]", "finish the refactor");
+  await page.press(".composer [role=textbox]", "Enter");
   await shows("finish the refactor");
   await page.waitForSelector('button[aria-label="Send"]', { timeout: 20000 });
   await page.waitForFunction(() => document.querySelector(".messages-inner > .reply")?.textContent.includes("Provider"), null, { timeout: 20000 });
@@ -271,10 +271,11 @@ const dataText = (url) => Buffer.from(url.slice(url.indexOf(",") + 1), "base64")
   check(JSON.stringify(await chips()) === JSON.stringify(["Refactor the API.md"]), "picked under the Kanban's box again, it's attached, ready to go", await chips());
 
   // ---- just the file: the chat is named after it
-  await page.press(".composer textarea", "Enter");
+  await page.press(".composer [role=textbox]", "Enter");
   await until(() => threads().length === 2);
-  // The worktree's second chat of the app's: its task's (finish the refactor's) agent, shown on its tab.
-  await shows("finish the refactor", "Agent 1");
+  // The worktree's second chat of the app's: its task's (finish the refactor's) agent, shown as it was made, on its own bar, its
+  // tab first (the user's call, Dec 24: "the selected thing should mean that it's viewing that selected agent as first tab").
+  await shows("Refactor the API", "Main agent");
   await page.waitForFunction(() => document.querySelector(".messages-inner > .reply")?.textContent.includes("Provider"), null, { timeout: 20000 });
   const second = threads()[1];
   check(

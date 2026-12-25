@@ -12,7 +12,6 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
-const { openSession } = require("./lib/open");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "widgets");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
@@ -80,19 +79,19 @@ const BOX = '<div id="box" style="height:140px;background:var(--accent);color:va
   };
   const replying = (id) => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), id);
   const send = async (id, text) => {
-    await page.fill(".thread-composer textarea", text);
-    await page.press(".thread-composer textarea", "Enter");
+    await page.fill(".thread-composer [role=textbox]", text);
+    await page.press(".thread-composer [role=textbox]", "Enter");
     await until(() => replying(id), 3000);
     await until(async () => !(await replying(id)), 20000);
   };
   const openTask = async (title) => {
     await page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') }).locator(".row-main").click();
-    await openSession(page, title);
+    await page.locator(`.kanban .task-row[data-title="${title}"]`).click();
     await page.waitForFunction((title) => document.querySelector(".page-title .bar-title")?.textContent === title, title);
   };
   await page.waitForSelector(".sidebar");
   await openTask("Draw it");
-  await page.locator(".messages:not([hidden]) .thread-composer, .thread-composer textarea").first().waitFor();
+  await page.locator(".messages:not([hidden]) .thread-composer, .thread-composer [role=textbox]").first().waitFor();
 
   // ---- in a chat: inline in the reply, as tall as what's in it, in the app's colors, its script run
   await send(CHAT, tool("show_widget", { html: BOX }));

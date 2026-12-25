@@ -17,7 +17,6 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
 const { quiet } = require("./lib/quiet");
-const { openSession } = require("./lib/open");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "steer-question");
 const DATA = path.join(WORK, "data");
@@ -87,8 +86,8 @@ const saved = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${CHA
   page.on("console", (m) => ["error", "warning"].includes(m.type()) && errors.push(`[${m.type()}] ${m.text()}`));
   page.on("pageerror", (e) => errors.push(`[exception] ${e.message}`));
   await page.waitForSelector(".sidebar .row");
-  await openSession(page, "Work");
-  const box = page.locator(".thread-composer textarea");
+  await page.locator('.kanban .task-row[data-title="Work"]').click();
+  const box = page.locator(".thread-composer [role=textbox]");
   await box.waitFor();
   const chat = page.locator(".messages:not([hidden])");
   const replying = () => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), CHAT);
@@ -104,7 +103,7 @@ const saved = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${CHA
       const el = bubbles.findLast((el) => own(el) === text);
       return el && { title: el.querySelector(".message-title")?.textContent ?? null };
     }, text), `the bubble "${text}"`).then((found) => found.title);
-  const placeholder = () => box.getAttribute("placeholder");
+  const placeholder = () => box.getAttribute("aria-placeholder");
   // The input box's words (the user's calls, Dec 22: "instead of steer or reply just say in both cases Send a message, cmd enter
   // adds to queue", "if agent isn't running doesn't make sense to say add to queue thing").
   const SEND = "Send a message";

@@ -199,9 +199,8 @@ const far = (turnEdits, share) => {
 
   // ---- where it all is
   const projectRow = page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') });
-  const boardShown = () => document.querySelector(".kanban .board-title")?.textContent === "shop" && !!document.querySelector(".kanban .new-chat .composer textarea");
-  const card = page.locator('.kanban .card[data-card="me"]');
-  const yoursShown = () => !!document.querySelector(".person-page .task-row");
+  const boardShown = () => document.querySelector(".kanban .board-title")?.textContent === "shop" && !!document.querySelector(".kanban .new-chat .composer [role=textbox]");
+  const row = page.locator(`.kanban .task-row[data-title="${TITLE}"]`);
   const chatShown = (title) => document.querySelector(".page-title .bar-title")?.textContent === title && !!document.querySelector(".messages:not([hidden]) .turn-edits");
   /** The Changes beside the chat on `file`: its lines drawn, its start in view (at the top, gone to; or below, pushed down). */
   const fileShown = ([name, folder]) => {
@@ -245,7 +244,6 @@ const far = (turnEdits, share) => {
 
   // ---- the long chat
   await toBoard();
-  const row = (await openPerson(page))(TITLE);
   await row.waitFor({ timeout: 30000 });
   await measure(`the ${mb} MB chat opened from its board, pressed without pausing over it first`, async () => timed(await pressAt(row), chatShown, TITLE), { most: OPENED });
   await measure("back to its board", async () => timed(await clickOn(projectRow), boardShown));
@@ -254,9 +252,8 @@ const far = (turnEdits, share) => {
   console.log(`${picture ? "ok  " : "FAIL"} its last picture, drawn: ${picture}\n`);
   if (!picture) failed++;
 
-  // ---- a turn's files (its card shows four, then all), each gone to in Changes beside the chat; and ones far down, from Changes' Files menu
+  // ---- a turn's files (its card shows four of them), each gone to in Changes beside the chat; and ones far down, from Changes' Files menu
   const cardFile = (file) => page.locator(`.messages:not([hidden]) .turn-edits-file[data-path="${file.path}"]`);
-  const more = page.locator(".messages:not([hidden]) .turn-edits").last().locator(".turn-edits-more");
   const filesPill = page.locator('.side .review-bar button.pill[aria-label="Files"]');
   const menuItem = (file) => page.locator(".menu .menu-item", { has: page.locator(`.label:text-is("${path.basename(file.path)}")`) });
   const menuOpen = () => document.querySelectorAll(".menu .menu-item").length > 20;
@@ -266,9 +263,6 @@ const far = (turnEdits, share) => {
     await menuItem(file).waitFor({ timeout: 10000 });
     return menuItem(file);
   };
-  const rowsShown = (n) => [...document.querySelectorAll(".messages:not([hidden]) .turn-edits")].at(-1).querySelectorAll(".turn-edits-file").length > n;
-  await measure(`the last turn's See more (${lines(edits)})`, async () => timed(await clickOn(more), rowsShown, 4), NEVER);
-  await more.click();
   const [first, second] = [edits.files[3], edits.files[1]];
   await measure(`a file under the last turn picked (${lines(edits)}): Changes open beside the chat on the turn, gone to it`, async () => goTo(await clickOn(cardFile(first)), first), NEVER);
   await measure("another file under it picked, Changes on the turn already", async () => goTo(await clickOn(cardFile(second)), second), NEVER);
@@ -355,7 +349,7 @@ const far = (turnEdits, share) => {
   }, NEVER);
 
   // ---- the chat's box: typed in; then a message sent and replied to (the reply saves the whole chat)
-  const box = page.locator(".thread-composer textarea");
+  const box = page.locator(".thread-composer [role=textbox]");
   await box.click();
   const typed = "Measuring how long each key waits for its frame. ";
   await measure(`${typed.length} keys typed into the chat's box, 35 ms apart (the ${mb} MB chat and the turn's changes shown)`, () => page.keyboard.type(typed, { delay: 35 }));

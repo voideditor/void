@@ -1,17 +1,17 @@
 // Nothing flickers: opening or closing a chat's lines (a group of tool calls, a call's results, the
 // instructions), in a finished reply or while one streams, and showing another page or chat (a project's
-// Kanban, from its row in the sidebar or by Back; your page, from your card there or by ⌘←; a task's row on it; an agent's tab
-// over its task's chat (in its worktree, or on a branch); a project without a folder's Kanban and its chats, the chats in no
-// project's and one; your card on a Kanban whose box is on a worktree, Past chats) draw nothing
+// Kanban, from its row in the sidebar, by Back or by ⌘W; a task's row there; an agent's tab over its task's chat (in
+// its worktree, or on a branch); a project without a folder's Kanban and its chats, the chats in no project's and one; ⌃Tab
+// from a Kanban whose box is on a worktree, Past chats) draw nothing
 // in between: each frame, once laid out, shows the panels, the sidebar's rows (and the one selected), the page's title, the
-// tasks on your card or your page, the header's tabs, the chat, its
+// Kanban's tasks, the header's tabs, the chat, its
 // content and where it's scrolled, the board panel at its left and the column beside it, as they were before or as they are
 // after. So do switching between agents, deleting the chat shown (an agent's tab's ×), each kind of tab
 // beside the chat (a side chat too) chosen, shown, and closed (its × and ⌘W), a file's tab closed, chats of hundreds of
 // messages, a running plan as calls finish and output streams, and what's made: a new worktree's page, its chat
 // sent and the worktree made, a worktree picked in
 // the Kanban's box, a project, one from its
-// folder; and archiving or deleting a task from its row's ⋯ on your page. What the user opens opens where it is: the
+// folder; and archiving or deleting a task from its row's ⋯ on the Kanban. What the user opens opens where it is: the
 // chat doesn't move for it. A chat keeping to its bottom does so in every frame, without macOS's
 // scrollbar showing, as it does for a script's scroll. In light and dark, at a few widths, with the
 // column beside the chat open and closed (each tab's own, and each chat's outside one: opened in each task's own chat's and
@@ -33,7 +33,6 @@ const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
 const { savedChats } = require("./lib/saved");
 const { quiet } = require("./lib/quiet");
-const { openPerson } = require("./lib/open");
 const WORK = path.join(TMP, "flicker");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -221,8 +220,6 @@ function installRecorder() {
     const view = document.querySelector(".side-body > .kept-place > .kept-view > *, .side-body > :not(.kept-place)");
     const page = document.querySelector(".new-chat");
     const kanban = document.querySelector(".kanban");
-    // What lists tasks: your card on the Kanban, its latest three; or your page, all of them.
-    const list = kanban ?? document.querySelector(".person-page");
     return JSON.stringify({
       sidebar: rect(document.querySelector("[data-panel]#sidebar")),
       side: rect(document.querySelector("[data-panel]#side")),
@@ -230,10 +227,10 @@ function installRecorder() {
       composer: rect(document.querySelector(".composer")),
       row: selected?.querySelector(".label")?.textContent ?? null,
       rows: [...document.querySelectorAll(".tree .row")].map((r) => r.querySelector(".label")?.textContent ?? "…").join("|"),
-      // The page's title: a task's (its first chat's), the Kanban's or your page's; and the tasks listed there, in order.
+      // The page's title: a task's (its first chat's), or the Kanban's; and the Kanban's tasks, in order.
       title: (document.querySelector(".page-title .bar-title") ?? kanban?.querySelector(".board-title"))?.textContent ?? null,
-      tasks: list ? [...list.querySelectorAll(".card-session, .task-row")].map((r) => r.dataset.title).join("|") : null,
-      view: kanban ? "kanban" : list ? "your page" : page ? "new chat" : (document.querySelector(".thread")?.dataset.title ?? (document.querySelector(".thread") ? "chat" : null)),
+      tasks: kanban ? [...kanban.querySelectorAll(".task-row")].map((r) => r.dataset.title).join("|") : null,
+      view: kanban ? "kanban" : page ? "new chat" : (document.querySelector(".thread")?.dataset.title ?? (document.querySelector(".thread") ? "chat" : null)),
       first: inner?.querySelector(".message")?.textContent ?? null,
       said: said?.textContent ?? null,
       count: inner?.querySelectorAll(".message, .reply, .test-suite, .tests-refresh, .tests-summary").length ?? 0,
@@ -256,7 +253,7 @@ function installRecorder() {
       // The box a browser tab's page is drawn over (a native view, not the page's: the browser's part checks it against each frame).
       web: rect(document.querySelector(".browser-viewport[data-page]")),
       // The Kanban's box, what's typed and the other agents' chats on the board.
-      page: page ? `${[...page.querySelectorAll(".pill .pill-label")].map((p) => p.textContent).join(" · ")} "${page.querySelector("textarea")?.value}" ${kanban?.querySelectorAll(".new-chat-agent").length ?? 0}` : null,
+      page: page ? `${[...page.querySelectorAll(".pill .pill-label")].map((p) => p.textContent).join(" · ")} "${page.querySelector("[role=textbox]")?.textContent}" ${kanban?.querySelectorAll(".new-chat-agent").length ?? 0}` : null,
       // What's being made's page (a project's), there at once, quiet until it's made: its title.
       pending: document.querySelector(".page-pending .bar-title")?.textContent ?? null,
       // What a board asks for in its box's place (a project whose folder's gone: Folder disconnected).
@@ -267,7 +264,7 @@ function installRecorder() {
       facts: document.querySelector(".page-title .task-facts")?.textContent ?? null,
       // The input box shown's buttons (Stop, while a reply goes; its pills) and what it asks for.
       buttons: [...(document.querySelector(".chat-place .composer, .kanban .new-chat .composer")?.querySelectorAll("button") ?? [])].map((b) => b.getAttribute("aria-label") || b.textContent.trim()).join(","),
-      placeholder: document.querySelector(".chat-place .composer textarea, .kanban .new-chat .composer textarea")?.placeholder ?? null,
+      placeholder: document.querySelector(".chat-place .composer [role=textbox], .kanban .new-chat .composer [role=textbox]")?.ariaPlaceholder ?? null,
     });
   };
   const probe = document.createElement("div");
@@ -498,12 +495,9 @@ function installRecorder() {
     check(noBar(bars), `${what}: no scrollbar shows`, bars);
     return after;
   };
-  /** Your card on the Kanban shown: clicked, your page, a row for each of your tasks there drawn. */
-  const card = page.locator('.kanban .card[data-card="me"]');
-  const yours = () => !!document.querySelector(".person-page .task-row");
-  /** A task's row on your page, shown, by its title (its first chat's): clicked, its page. */
-  const row = (title) => page.locator(`.person-page .task-row[data-title="${title}"]`);
-  /** Opens the ⋯ menu of the task `title`'s row on your page. */
+  /** A task's row on the Kanban shown, by its title (its first chat's): clicked, its page. */
+  const row = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
+  /** Opens the ⋯ menu of the task `title`'s row on the Kanban. */
   const more = async (title) => {
     await row(title).hover();
     await row(title).locator('button[aria-label="More"]').click();
@@ -533,15 +527,10 @@ function installRecorder() {
   /** An agent's tab over its task's chat. */
   const agentTab = (title) => page.locator(`.main-header .main-tab[data-view="${AGENTS[title][1]}"]`);
   const shown = (title) => [([row, view]) => window.flicker.shows(row, view), AGENTS[title] ?? [title, null]];
-  /**
-   * Shows the chat `title`, unrecorded: its project's Kanban (its row in the sidebar), your card there, its task's row on your
-   * page; an agent's, then its tab.
-   */
+  /** Shows the chat `title`, unrecorded: its project's Kanban (its row in the sidebar), its task's row there; an agent's, then its tab. */
   const open = async (title) => {
     const [task] = AGENTS[title] ?? [title];
     await projectRow(projectOf(title)).click();
-    await page.waitForFunction(...kanban(projectOf(title)));
-    await openPerson(page);
     await row(task).click();
     await page.waitForFunction(...shown(task));
     if (AGENTS[title]) await agentTab(title).click();
@@ -563,7 +552,7 @@ function installRecorder() {
   // What each kind of tab beside the chat shows, once it's drawn: a terminal, its shell's lines.
   // A side chat (Side Chat) last: its chat and its input box there from its first frame, as it's made.
   const KINDS = [["changes", "Changes"], ["files", "Files"], ["terminal", "Terminal"], ["browser", "Browser"], ["pr", "PR"], ["ci", "CI"], ["chat", "Side Chat"]];
-  const VIEWS = { changes: ".review .changes, .review > .empty-state", files: ".files .file-tree .file-node", terminal: ".terminal-view .xterm-rows", browser: ".browser-view .browser-viewport .empty-state", pr: ".pr-choose .pr-choose-input", ci: ".ci, .kept-view > .empty-state", chat: ".thread .thread-composer textarea" };
+  const VIEWS = { changes: ".review .changes, .review > .empty-state", files: ".files .file-tree .file-node", terminal: ".terminal-view .xterm-rows", browser: ".browser-view .browser-viewport .empty-state", pr: ".pr-choose .pr-choose-input", ci: ".ci, .kept-view > .empty-state", chat: ".thread .thread-composer [role=textbox]" };
   const front = (kind) => [
     ([kind, view]) =>
       [...document.querySelectorAll(".side-tab.selected")].some((t) => t.dataset.sideTab === kind) &&
@@ -618,24 +607,20 @@ function installRecorder() {
     await show(`${label}: reopening the column on a new tab`, await click(page.locator('button[aria-label="Side panel"]')), () => document.querySelectorAll(".side-tab").length === 1 && !!document.querySelector(".side-body .side-new"));
   };
 
-  /** Chats of 400 messages: shown from your page and from one another, the Kanban from them. */
+  /** Chats of 400 messages: shown from the Kanban and from one another, the Kanban from them. */
   const heavy = async (label) => {
     await open("Alpha one");
     await sleep(300);
     for (const [what, act, isShown] of [
       ["the project's row, from a chat: its Kanban", projectRow("demo"), kanban()],
-      ["your card on it: your page", card, yours],
       ["a task's row, its chat of 400 messages", row("Heavy one"), shown("Heavy one")],
       ["another chat of 400 messages' tab, in the same task (its agent's)", agentTab("Heavy two"), shown("Heavy two")],
       ["Back, from a chat of 400 messages: the project's Kanban", back, kanban()],
-      ["your card, after a chat of 400 messages", card, yours],
-      ["a short chat's row, from your page", row("Delta one"), shown("Delta one")],
+      ["a short chat's row, from the Kanban", row("Delta one"), shown("Delta one")],
       ["Back, from a short chat", back, kanban()],
-      ["your card, after a short chat", card, yours],
-      ["a chat of 400 messages' row, from your page", row("Heavy one"), shown("Heavy one")],
+      ["a chat of 400 messages' row, from the Kanban", row("Heavy one"), shown("Heavy one")],
       ["the project's row, from a chat of 400 messages: its Kanban", projectRow("demo"), kanban()],
-      ["your card again", card, yours],
-      ["a chat of 400 messages' row, from your page again", row("Heavy one"), shown("Heavy one")],
+      ["a chat of 400 messages' row, from the Kanban again", row("Heavy one"), shown("Heavy one")],
     ]) {
       await show(`${label}: ${what}`, await click(act), isShown);
     }
@@ -659,35 +644,29 @@ function installRecorder() {
     for (const [what, act, isShown] of [
       ["a chat's tab in the same task (its agent's)", agentTab("Alpha two"), shown("Alpha two")],
       ["Back, from an agent's chat: the project's Kanban", back, kanban()],
-      ["your card on it: your page", card, yours],
       ["a task's row", row("Beta chat"), shown("Beta chat")],
       ["a short chat's tab (its agent's)", agentTab("Beta short"), shown("Beta short")],
       ["the project's row, from an agent's chat: its Kanban", projectRow("demo"), kanban()],
-      ["your card, after an agent's chat", card, yours],
       ["a task's row, after another's agent", row("Alpha one"), shown("Alpha one")],
       ["an agent's tab, on a branch", agentTab("Fix agent"), shown("Fix agent")],
       ["its task's own tab (Main agent), from its agent on a branch", tabButton("Main agent"), shown("Alpha one")],
       ["the agent's tab again, from its task's chat", agentTab("Fix agent"), shown("Fix agent")],
-      // A project without a folder: its row opens its Kanban, each of its chats a task on your card there; so does the chats in
-      // no project's row, for them.
+      // A project without a folder: its row opens its Kanban, each of its chats a task on it; so does the chats in no project's
+      // row, for them.
       ["a project without a folder's row, from an agent's chat: its Kanban", projectRow("notes"), kanban("notes")],
-      ["your card on a project without a folder's Kanban", card, yours],
-      ["a chat's row, in a project without a folder", row("Notes chat"), shown("Notes chat")],
+      ["a chat's row, on a project without a folder's Kanban", row("Notes chat"), shown("Notes chat")],
       [`the ${NONE} row (the chats in no project): its Kanban`, projectRow(NONE), kanban(NONE)],
-      [`your card on the ${NONE} Kanban`, card, yours],
-      ["a chat in no project's row", row("Loose chat"), shown("Loose chat")],
+      [`a chat in no project's row, on the ${NONE} Kanban`, row("Loose chat"), shown("Loose chat")],
       [`Back, from a chat in no project: the ${NONE} Kanban`, back, kanban(NONE)],
       [`a project's row, from the ${NONE} Kanban: its Kanban`, projectRow("demo"), kanban()],
-      ["your card on it, after another's", card, yours],
-      ["a chat from your page", row("Beta chat"), shown("Beta chat")],
+      ["a chat from the Kanban", row("Beta chat"), shown("Beta chat")],
     ]) {
       await show(`${label}: ${what}`, await click(act), isShown);
     }
     await show(`${label}: Back, from a task: its project's Kanban`, await click(back), kanban());
-    // The Kanban's box set to a worktree (picked in it, the Kanban staying), then your card, and that worktree's task's row.
+    // The Kanban's box set to a worktree (picked in it, the Kanban staying), then that worktree's task's row.
     await pickWorktree("alpha");
-    await show(`${label}: your card, the Kanban's box on a worktree`, await click(card), yours);
-    await show(`${label}: that worktree's task's row`, await click(row("Alpha one")), shown("Alpha one"));
+    await show(`${label}: a task's row, the Kanban's box on its worktree`, await click(row("Alpha one")), shown("Alpha one"));
     // A chat's agent's tab and back, each drawn whole in the frame it shows.
     await open("Alpha one");
     await sleep(300);
@@ -695,7 +674,6 @@ function installRecorder() {
     for (const [what, act, isShown] of [
       ["another chat's tab (its agent's)", agentTab("Alpha two"), [([row, view]) => window.flicker.shows(row, view), AGENTS["Alpha two"]]],
       ["Back, from it: the project's Kanban", back, kanban()],
-      ["your card on it", card, yours],
       ["the task's row", row("Alpha one"), () => window.flicker.shows("Alpha one")],
       ["its Chat tab", tabButton("Chat"), chat],
     ]) {
@@ -704,16 +682,13 @@ function installRecorder() {
     await toggle(`${label}: a group of tool calls, in a chat`, ".tool-group-head", -1, "bottom");
     await show(`${label}: Back, the Kanban of Alpha's project`, await click(back), kanban());
 
-    // Back, on a task's page whichever tab shows: its project's Kanban (⌘W is its tab's ×, asking first). Archiving the chat shown,
-    // an agent's, by its tab's ×: the chat shown before it, in the frame it goes.
+    // Back, on a task's page whichever tab shows: its project's Kanban (⌘W is its tab's ×, asking first, if it has others).
+    // Archiving the chat shown, an agent's, by its tab's ×: the chat shown before it, in the frame it goes.
     /** The chat `shown` shows (its task's own), and the agent's tab `gone` (its key), if given, is no longer there. */
     const backTo = (shown, gone = null) => [([shown, gone]) => window.flicker.shows(shown) && !(gone && document.querySelector(`.main-header .main-tab[data-view="${gone}"]`)), [shown, gone]];
     await open("Notes chat");
     await show(`${label}: Back, from a chat in a project without a folder: its Kanban`, await click(back), kanban("notes"));
-    await openPerson(page);
-    await show(`${label}: a chat's row on your page, after another's`, await click(row("Notes two")), shown("Notes two"));
-    await show(`${label}: ⌘←, from it: your page, which it was opened from`, () => page.keyboard.press("Meta+ArrowLeft"), yours);
-    await show(`${label}: its row there again`, await click(row("Notes two")), shown("Notes two"));
+    await show(`${label}: a chat's row on its project's Kanban, after another's`, await click(row("Notes two")), shown("Notes two"));
     await show(`${label}: Back, on a chat of its own (with no folder): its project's Kanban`, await click(back), kanban("notes"));
     await open("Delta two");
     await show(`${label}: Back, on an agent's tab: its project's Kanban`, await click(back), kanban());
@@ -775,8 +750,8 @@ function installRecorder() {
     // The plan comes after the quick command (Running echo), so the first Running touch we see with it is the held one (each
     // held call's program is touch). Give the mock a thinking interval between the two held calls (providers/mock.ts).
     const prompt = [`/tool bash {"command":"echo one"}`, `/tool todo_write ${JSON.stringify({ todos })}`, `/tool ${hold("next")}`, `/tool@1000 ${hold("finish")}`, `/tool bash {"command":"echo w{1..700}"}`];
-    await page.fill(".composer textarea", prompt.join("\n"));
-    await page.press(".composer textarea", "Enter");
+    await page.fill(".composer [role=textbox]", prompt.join("\n"));
+    await page.press(".composer [role=textbox]", "Enter");
     await page.locator(".chat-plan .todo-step.in_progress").waitFor();
     await page.locator('.tool-group-title:text-is("Running touch")').waitFor();
     const away = await show("leave a running tab with a plan", () => agentTab("Beta short").click(), shown("Beta short"));
@@ -820,8 +795,8 @@ function installRecorder() {
     if (ONLY) await columns(true);
     await open("Alpha two");
     const words = Array.from({ length: 300 }, (_, i) => `w${i}`).join(" ");
-    await page.fill(".composer textarea", [`/tool bash {"command":"echo one"}`, `/tool bash {"command":"echo two"}`, `/tool bash {"command":"echo ${words}"}`].join("\n"));
-    await page.press(".composer textarea", "Enter");
+    await page.fill(".composer [role=textbox]", [`/tool bash {"command":"echo one"}`, `/tool bash {"command":"echo two"}`, `/tool bash {"command":"echo ${words}"}`].join("\n"));
+    await page.press(".composer [role=textbox]", "Enter");
     await page.waitForFunction(() => [...document.querySelectorAll(".messages-inner > .reply")].at(-1)?.textContent.includes("Tool result"), null, { timeout: 30000 });
     {
       const { frames } = await record(() => sleep(500), () => true);
@@ -856,10 +831,8 @@ function installRecorder() {
     // Back from a completed reply, open a second chat, then return to the first.
     await back.click();
     await page.waitForFunction(...kanban());
-    await show("your card, after the reply: your page", await click(card), yours);
     await show("a task's row, after the reply", await click(row("Docs chat")), shown("Docs chat"));
     await show("Back to its project's Kanban", await click(back), kanban());
-    await openPerson(page);
     await show("the first task's row again", await click(row("Alpha one")), shown("Alpha one"));
   }
 
@@ -923,11 +896,12 @@ function installRecorder() {
     await page.fill(".browser-address", `file://${file}`);
     await page.press(".browser-address", "Enter");
     await page.locator(".side-tab", { hasText: "Green page" }).waitFor();
-    // Its view, each time it's shown, moved or hidden: when, on the clock the window's frames are timed by, and how it's left.
+    // Its view, each time it's shown, moved or hidden: when, on the clock the window's frames are timed by, and how it's left
+    // (one still to paint waits outside the window, unseen: main/browserPaint.ts).
     const view = () => app.evaluate(({ BrowserWindow }) => {
       const child = BrowserWindow.getAllWindows()[0].contentView.children.find((c) => c.webContents);
       const b = child.getBounds();
-      return { visible: child.getVisible(), bounds: [b.x, b.y, b.width, b.height].join(" ") };
+      return { visible: child.getVisible() && b.x >= 0, bounds: [b.x, b.y, b.width, b.height].join(" ") };
     });
     await app.evaluate(({ WebContentsView }) => {
       globalThis.nativeLog = [];
@@ -936,7 +910,7 @@ function installRecorder() {
         WebContentsView.prototype[name] = function (...args) {
           const result = original.apply(this, args);
           const b = this.getBounds();
-          globalThis.nativeLog.push({ at: performance.timeOrigin + performance.now(), visible: this.getVisible(), bounds: [b.x, b.y, b.width, b.height].join(" ") });
+          globalThis.nativeLog.push({ at: performance.timeOrigin + performance.now(), visible: this.getVisible() && b.x >= 0, bounds: [b.x, b.y, b.width, b.height].join(" ") });
           return result;
         };
       }
@@ -944,6 +918,11 @@ function installRecorder() {
     for (const end = Date.now() + 5000; !(await view()).visible && Date.now() < end; ) await sleep(25);
     /** How long after its frame the page may follow: three frames at 60 Hz (it waits for the next to start). */
     const LATE = 50;
+    /**
+     * How far apart the clocks can be that time the page's view (the main process's) and the window's frames (its own): up to
+     * 1.2 ms on CI's Macs, and it can go as little as 1.1 ms after its frame.
+     */
+    const CLOCKS = 2;
     /** A frame's box and the view's bounds are the same, but for rounding. */
     const near = (box, bounds) => !!box && !!bounds && box.split(" ").every((v, i) => Math.abs(Number(v) - Number(bounds.split(" ")[i])) <= 1);
     /**
@@ -961,7 +940,7 @@ function installRecorder() {
       const bad = [];
       for (const now of log) {
         if (now.visible === was.visible && (!now.visible || now.bounds === was.bounds)) continue;
-        const at = times.findLastIndex((t) => t < now.at);
+        const at = times.findLastIndex((t) => t < now.at + CLOCKS);
         const first = now.visible ? frames.findIndex((f) => near(f.web, now.bounds)) : frames.findIndex((f) => !near(f.web, was.bounds));
         const drawn = at >= 0 && first >= 0 && at >= first && (now.visible ? near(frames[at].web, now.bounds) : !near(frames[at].web, was.bounds));
         const late = first >= 0 ? Math.round(now.at - times[first]) : null;
@@ -979,8 +958,7 @@ function installRecorder() {
     await browserPage("the browser's page: its task's own chat of 400 messages (Main agent), from the agent's beside it", await click(tabButton("Main agent")), shown("Heavy one"));
     await browserPage("the browser's page: the agent's tab again, its chat of 400 messages", await click(agentTab("Heavy two")), withPage);
     await browserPage("the browser's page: Back, from the chat beside it: its project's Kanban", await click(back), kanban());
-    await openPerson(page);
-    await browserPage("the browser's page: its task's row, from your page", await click(row("Heavy one")), shown("Heavy one"));
+    await browserPage("the browser's page: its task's row, from the Kanban", await click(row("Heavy one")), shown("Heavy one"));
     await browserPage("the browser's page: its agent's tab, from its task's chat", await click(agentTab("Heavy two")), withPage);
     await browserPage("the browser's page: a new tab beside it (+)", await click(page.locator('.side-tabs button[aria-label="New tab"]')), shownWith("new"));
     await browserPage("the browser's page: its tab again", await click(page.locator('.side-tab[data-side-tab="browser"] .side-tab-main')), withPage);
@@ -1029,13 +1007,13 @@ function installRecorder() {
     ];
     await project.hover();
     await show("a project's row, clicked: its Kanban", await click(project), newPage("main", null));
-    await page.fill(".new-chat .composer textarea", "Make the first page");
+    await page.fill(".new-chat .composer [role=textbox]", "Make the first page");
     await sleep(300);
     {
       // From its first frame as it'll be once made, but for its reply (the input box's Stop, then its send button, among it).
       const after = await arrive(
         "a new worktree's chat, sent: its page whole at once, as it's made, then its reply",
-        () => page.press(".new-chat .composer textarea", "Enter"),
+        () => page.press(".new-chat .composer [role=textbox]", "Enter"),
         answered("Make the first page"),
         [...streaming, "said", "buttons", "placeholder"],
       );
@@ -1061,12 +1039,12 @@ function installRecorder() {
   // A message sent in a chat as it's made (its worktree still being made): it waits, and goes in once the chat's saved.
   await (await click(projectRow("demo")))();
   await page.waitForFunction(...newPage("main", null));
-  await page.fill(".new-chat .composer textarea", "Make the second page");
-  await page.press(".new-chat .composer textarea", "Enter");
-  await page.locator(".chat-place .thread-composer textarea").waitFor();
+  await page.fill(".new-chat .composer [role=textbox]", "Make the second page");
+  await page.press(".new-chat .composer [role=textbox]", "Enter");
+  await page.locator(".chat-place .thread-composer [role=textbox]").waitFor();
   const early = !saved().some((t) => t.title === "Make the second page");
-  await page.fill(".chat-place .thread-composer textarea", "Add a footer");
-  await page.press(".chat-place .thread-composer textarea", "Enter");
+  await page.fill(".chat-place .thread-composer [role=textbox]", "Add a footer");
+  await page.press(".chat-place .thread-composer [role=textbox]", "Enter");
   // Both sends precede the first reply. Each is a message of its own, never joined (the user's call, Dec 23); the reply
   // answers the last.
   await page.waitForFunction(() => {
@@ -1093,16 +1071,22 @@ function installRecorder() {
   await show("+, on a task: its agent's tab and chat at once", await click(page.locator('.main-header button[aria-label="New agent"]')), agentShown(1));
   await show("⌘T, on a task: another agent's tab and chat at once", () => shortcut("T", "meta"), agentShown(2));
 
-  // A bot made (its board's Bots' +): its page at once, no frame in between.
+  // A bot made (its board's Bots' +, write my own; its onboarding's first pages read before): once the onboarding has closed, its
+  // settings over the board at once, no frame in between.
   await (await click(projectRow("demo")))();
   await page.waitForFunction(...newPage("main", null));
+  await page.evaluate(() => localStorage.setItem("bot-onboarding-seen", "1"));
   await page.locator('.kanban-group[data-group="bots"] > .kanban-heading').hover();
+  await page.locator(".kanban .new-bot").click();
+  await page.locator(".onboard-own").waitFor();
   await show(
-    "Bots' +: a bot made, its page",
-    await click(page.locator('.kanban-group[data-group="bots"] > .heading-add')),
-    [() => document.querySelector(".bot-page .page-title .bar-title")?.textContent === "New bot", null],
+    "Bots' +, write my own: a bot made, its settings",
+    await click(page.locator(".onboard-own")),
+    [() => document.querySelector(".bot-settings .alert-title")?.textContent === "New bot settings", null],
     { bottom: false },
   );
+  await page.keyboard.press("Escape");
+  await page.locator(".bot-settings").waitFor({ state: "detached" });
   // A worktree picked in the Kanban's box (its project's Kanban, from its row; the Kanban stays): one with another agent's chats
   // to go on with, then one without.
   await (await click(projectRow("demo")))();
@@ -1156,25 +1140,24 @@ function installRecorder() {
     check(noBar(bars), "a project added from its folder: no scrollbar shows", bars);
   }
 
-  // A task archived from its row's ⋯ on your page, and another deleted (once asked): its row goes, the page's others staying as
-  // they were.
+  // A task archived from its row's ⋯ on its project's Kanban, and another deleted (once asked): its row goes, the Kanban's others
+  // staying as they were.
   await (await click(projectRow("demo")))();
   await page.waitForFunction(...kanban());
-  await openPerson(page);
   await sleep(300);
   await more("Heavy one");
-  await show("a task archived, from its row's ⋯ on your page: its row goes", await click(menuItem("Archive")), () => !!document.querySelector(".person-page .task-row") && !document.querySelector('.person-page .task-row[data-title="Heavy one"]'));
+  await show("a task archived, from its row's ⋯ on the Kanban: its row goes", await click(menuItem("Archive")), () => !!document.querySelector(".kanban .new-chat") && !document.querySelector('.kanban .task-row[data-title="Heavy one"]'));
   await more("Delta one");
   await menuItem("Delete").click();
   await page.locator('.alert button:has-text("Delete")').waitFor();
-  await show("a task deleted, from its row's ⋯ on your page: its row goes", await click(page.locator('.alert button:has-text("Delete")')), () => !!document.querySelector(".person-page .task-row") && !document.querySelector('.person-page .task-row[data-title="Delta one"]'));
+  await show("a task deleted, from its row's ⋯ on the Kanban: its row goes", await click(page.locator('.alert button:has-text("Delete")')), () => !!document.querySelector(".kanban .new-chat") && !document.querySelector('.kanban .task-row[data-title="Delta one"]'));
 
   // Move the project's folder just before sending. The task can't be made: back to its board with Folder disconnected,
   // one error (why), and the draft back in its box once the folder's reconnected.
   const moved = path.join(WORK, "moved");
   await (await click(projectRow("lost")))();
   await page.waitForFunction(...kanban("lost"));
-  await page.fill(".new-chat .composer textarea", "Make it anyway");
+  await page.fill(".new-chat .composer [role=textbox]", "Make it anyway");
   await sleep(300);
   {
     const { frames } = await record(
@@ -1182,7 +1165,7 @@ function installRecorder() {
       // something changed, and then asks for the folder in its place: docs/design.md, Folder disconnected).
       () => {
         fs.renameSync(LOST, moved);
-        return page.press(".new-chat .composer textarea", "Enter");
+        return page.press(".new-chat .composer [role=textbox]", "Enter");
       },
       () => !!document.querySelector(".error-popup") && document.querySelector(".kanban .new-chat .notice-title")?.textContent === "Folder disconnected",
     );
@@ -1208,7 +1191,7 @@ function installRecorder() {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] });
     }, moved);
     await page.locator(".new-chat.set-up").getByRole("button", { name: "Choose folder…" }).click();
-    const draft = await page.locator(".new-chat .composer textarea").inputValue();
+    const draft = await page.locator(".new-chat .composer [role=textbox]").textContent();
     check(draft === "Make it anyway", "reconnecting the folder restores the unsent draft", draft);
   }
   }

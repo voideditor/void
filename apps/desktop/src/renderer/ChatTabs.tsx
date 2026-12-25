@@ -51,13 +51,13 @@ export const agentTabValue = (key: string) => `agent:${key}`;
  */
 export function MainTabs({ view, label, state, lines, read, onChange, onClose, agents = [], onAddAgent, into, drag }: {
   /**
-   * The session shown, its own chat's, yours: another session dropped on the bar merges into it, another's tab joins it, one
-   * of its tabs goes where it's let go among them (sessionDrag.tsx).
+   * The bar's own chat (`over`), yours: another chat dropped on the bar goes under it, one of its tabs goes where it's let go
+   * among them (sessionDrag.tsx).
    */
-  into?: { session: string; projectId: string | null } | undefined;
-  /** The session's own tab dragged: the whole session (its row's drag). */
+  into?: { over: string; projectId: string | null } | undefined;
+  /** The bar's own tab dragged: its chat, the agents under it with it (its row's drag). */
   drag?: Dragged | null | undefined;
-  /** The session's own tab's name: its title, as its row has it. */
+  /** The bar's own tab's name: its chat's title, as its row has it. */
   label: string;
   /** The chat's own lines (its branch's, AgentTab's), on its tab. */
   lines?: Lines | undefined;
@@ -109,16 +109,16 @@ function insertAt(spot: number | null, i: number, count: number): "before" | "af
 }
 
 /**
- * The bar as a place a drag ends (sessionDrag.tsx tabBarTarget): the session shown's, yours (`into`), its tabs after its own
- * in their order (`agents`' chats), as the bar draws them (`list`'s).
+ * The bar as a place a drag ends (sessionDrag.tsx tabBarTarget): its own chat's, yours (`into`), its tabs after its own in their
+ * order (`agents`' chats), as the bar draws them (`list`'s).
  */
-function useTabBar(into: { session: string; projectId: string | null } | undefined, agents: readonly AgentTab[], list: RefObject<HTMLDivElement | null>): DropTarget | null {
-  const { session, projectId = null } = into ?? {};
+function useTabBar(into: { over: string; projectId: string | null } | undefined, agents: readonly AgentTab[], list: RefObject<HTMLDivElement | null>): DropTarget | null {
+  const { over, projectId = null } = into ?? {};
   const order = agents.flatMap((a) => (a.drag ? [a.drag.id] : []));
   const key = order.join(",");
   return useMemo(
-    () => (session ? tabBarTarget(session, projectId, { order: key ? key.split(",") : [], tabs: () => [...(list.current?.querySelectorAll(".main-tab-item") ?? [])] }) : null),
-    [session, projectId, key, list],
+    () => (over ? tabBarTarget(over, projectId, { order: key ? key.split(",") : [], tabs: () => [...(list.current?.querySelectorAll(".main-tab-item") ?? [])] }) : null),
+    [over, projectId, key, list],
   );
 }
 
@@ -143,6 +143,7 @@ export function TabItem({ value, label, icon, selected, onPick, onClose, lines, 
   return (
     <div {...trigger} className={clsx("main-tab-item", selected && "selected")} onAuxClick={(e) => e.button === 1 && onClose?.()}>
       <Tabs.Trigger value={value} className="main-tab" data-view={value} onMouseDown={(e) => e.preventDefault()} onClick={onPick}>
+        {/* Its state before its words, as its row's in the sidebar is (Andrew's call, Dec 25: "i want to keep left"). */}
         {icon}
         <span className="label">{label}</span>
       </Tabs.Trigger>

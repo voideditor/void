@@ -1,6 +1,7 @@
 // A browser tab out of sight and unused a while has its page let go (main/browser.ts IDLE_MS, 1.5 s here), as a browser
 // discards a tab long in the background: its process's memory freed, its address and title kept (its tab beside the chat as
-// it was; browser_tabs lists it). Shown again, its page loads there again; an agent's tool on it brings it back too.
+// it was; browser_tabs lists it). Shown again, its page loads there again, its name and address not blinking meanwhile; an
+// agent's tool on it brings it back too.
 // Driven through the built app, hidden, with --mock-ai.
 // Usage: node e2e/browser-idle.js
 const { _electron: electron } = require("playwright-core");
@@ -10,7 +11,6 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
-const { openSession } = require("./lib/open");
 const WORK = path.join(TMP, "browser-idle");
 const DATA = path.join(WORK, "data");
 const HOME = path.join(WORK, "home");
@@ -56,8 +56,8 @@ const saved = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${CHA
   page.on("pageerror", (e) => errors.push(`[exception] ${e.message}`));
   await page.waitForSelector(".sidebar .row");
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("No project")') }).click();
-  await openSession(page, "Pages");
-  await page.locator(".thread-composer textarea").waitFor();
+  await page.locator('.kanban .task-row[data-title="Pages"]').click();
+  await page.locator(".thread-composer [role=textbox]").waitFor();
 
   /** The browser tabs' pages there now: each one's address. */
   const pages = () =>
@@ -81,18 +81,27 @@ const saved = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${CHA
   const tabs = await page.locator(".side .side-tab").allInnerTexts();
   check(tabs.some((t) => t.includes("First page")), "its tab beside the chat as it was, by its page's title", tabs);
 
-  // ---- shown again: its page loads there again
+  // ---- shown again: its page loads there again, its tab's name and address as they were all the while
+  await page.evaluate(() => {
+    window.said = new Set();
+    (function look() {
+      window.said.add(`${document.querySelector(".side .side-tab.selected").textContent} ${document.querySelector(".side .browser-address").value}`);
+      requestAnimationFrame(look);
+    })();
+  });
   await page.locator(".side .side-tab", { hasText: "First page" }).locator(".side-tab-main").click();
   await until(async () => (await shownAddress()) === first.url && (await pages()).includes(first.url), "its page again");
   const title = await until(() => app.evaluate(({ webContents }, url) => webContents.getAllWebContents().find((wc) => wc.getURL() === url && !wc.isLoading())?.getTitle(), first.url), "its page loaded");
   check(title === "First page", "shown again, its page loads where it was", title);
+  const said = await page.evaluate(() => [...window.said]);
+  check(JSON.stringify(said) === JSON.stringify([`Second page ${second.url}`, `First page ${first.url}`]), "its tab's name and address stay as they were while it loads", said);
 
   // ---- the second, now out of sight, let go; an agent's tool on it brings it back
   await until(async () => !(await pages()).includes(second.url), "the second page let go", IDLE_MS * 4 + 5000);
   const ask = async (text) => {
     const before = saved().messages.length;
-    await page.fill(".thread-composer textarea", text);
-    await page.press(".thread-composer textarea", "Enter");
+    await page.fill(".thread-composer [role=textbox]", text);
+    await page.press(".thread-composer [role=textbox]", "Enter");
     return until(() => {
       const messages = saved().messages;
       return messages.length >= before + 2 && messages.at(-1).role === "assistant" && messages.at(-1);

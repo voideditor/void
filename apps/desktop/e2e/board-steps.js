@@ -14,7 +14,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
-const { openPerson, openSession } = require("./lib/open");
+const { flashOf } = require("./lib/flash");
 const WORK = path.join(TMP, "board-steps");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -22,7 +22,7 @@ const REPO = path.join(WORK, "demo");
 const HOME = path.join(WORK, "home");
 const READY = path.join(HOME, ".void", "worktrees", "demo", "ready");
 const IN_PR = path.join(HOME, ".void", "worktrees", "demo", "in-pr");
-// An agent's branch of the task in a pull request: its lines since it was made count in its task's row.
+// An agent's branch of the task in a pull request: its lines since it was made are its own row's, never its task's.
 const IN_PR_AGENT = path.join(HOME, ".void", "worktrees", "demo", "in-pr-agent");
 // A task whose pull request merged: written to, it goes on on a new branch.
 const MERGED = path.join(HOME, ".void", "worktrees", "demo", "merged");
@@ -63,10 +63,10 @@ for (const branch of ["merged", "in-pr"]) {
   });
 }
 // Lines not committed yet: three, in a new file, in the one in a pull request (so it's ready for nothing till they are);
-// and two more on its agent's branch.
+// and seven on its agent's branch, more than the task has of its own.
 fs.writeFileSync(path.join(IN_PR, "notes.md"), "one\ntwo\nthree\n");
 git(REPO, "worktree", "add", "-qb", "in-pr-agent", IN_PR_AGENT, "in-pr");
-fs.writeFileSync(path.join(IN_PR_AGENT, "agent.md"), "four\nfive\n");
+fs.writeFileSync(path.join(IN_PR_AGENT, "agent.md"), "four\nfive\nsix\nseven\neight\nnine\nten\n");
 // A change made after merging should open Changes behind the PR picked in See history.
 fs.writeFileSync(path.join(MERGED, "follow-up.md"), "Remember me\n");
 // Its pull request on GitHub, made after the worktree so it's its; and signed in to gh.
@@ -122,16 +122,19 @@ const TASKS = [
   chat(1, "Add the receipt", { worktreePath: READY, worktreeLabel: "ready", updatedAt: changed, readAt: changed, finishedAt: changed, seenAt: changed - 60_000 }),
   chat(2, "Fix the totals", { worktreePath: IN_PR, worktreeLabel: "in-pr" }),
   chat(3, "Write the docs", { unassigned: true, messages: [{ id: "m-3", role: "user", text: "Write the docs", createdAt: at }] }),
-  // Finished and not shown since, too: a dot among your card's three latest.
-  chat(4, "Tidy the logs", { createdAt: at - 60 * 60_000, startedAt: started, updatedAt: started, readAt: started, finishedAt: started }),
+  chat(4, "Tidy the logs", { createdAt: at - 60 * 60_000, startedAt: started, updatedAt: started, readAt: started }),
   chat(6, "Ship the login", { worktreePath: MERGED, worktreeLabel: "merged" }),
 ];
-// Fix the totals' agent, on its branch (as the sidebar's layout has it): no row of its own.
+// Fix the totals' agent, on its branch (as the sidebar's layout has it): its row's under its session's.
 const AGENT = chat(5, "Agent 1", { worktreePath: IN_PR_AGENT, worktreeLabel: "in-pr-agent", role: "agent" });
 const SIDE = chat(7, "Side Chat 1", { worktreePath: READY, worktreeLabel: "ready", role: "side", sideOf: TASKS[0].id });
 for (const t of [...TASKS, AGENT, SIDE]) fs.writeFileSync(path.join(DATA, "threads", `${t.id}.json`), JSON.stringify(t));
 fs.writeFileSync(path.join(DATA, "sidebar.json"), JSON.stringify({ projects: ["p-demo"], worktrees: {}, agentTabs: {}, archivedWorktrees: [], branches: { [IN_PR_AGENT]: IN_PR }, pastBranches: { [IN_PR]: ["in-pr-first"] } }));
 const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"), "utf8"));
+const reviewers = () => {
+  const file = path.join(DATA, "repo-reviewers.json");
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : [];
+};
 
 (async () => {
   const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA } });
@@ -152,9 +155,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
     }
     return got;
   };
-  /** A session on your card, only to read; and its row on your page (openPerson), with its history, its menu and its counts. */
-  const line = (title) => page.locator(`.kanban .card-session[data-title="${title}"]`);
-  const row = (title) => page.locator(`.person-page .task-row[data-title="${title}"]`);
+  const row = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
   const headings = () => page.locator(".kanban .kanban-heading .label").allInnerTexts();
   const tipOf = async (locator) => {
     await locator.hover();
@@ -165,74 +166,31 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const theme = await page.evaluate(async () => ({ saved: await window.api.getTheme(), dark: matchMedia("(prefers-color-scheme: dark)").matches }));
   check(theme.saved === "dark" && theme.dark, "no theme picked yet: the app's dark", theme);
 
-  // ---- saved unassigned tasks count alongside started tasks on your card
+  // ---- saved unassigned tasks appear alongside started tasks in Sessions
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban").waitFor({ timeout: 15000 });
-  await line("Fix the totals").locator(".card-pr .pr-icon").waitFor({ timeout: 15000 });
-  check(same(await headings(), ["PR Reviewers", "People", "Bots"]), "its sections top to bottom: PR Reviewers and Bots (none yet: their + makes the first) round People", await headings());
-  /** Where a state goes, with an unseen one in it: a dot alone, no icon; how big; and --dot-new's blue. */
-  const dotIn = (place) =>
-    place.evaluate((el) => {
-      const dot = el.querySelector(".activity-dot");
-      const probe = document.createElement("span");
-      probe.style.backgroundImage = "var(--dot-new)";
-      document.body.append(probe);
-      const blue = getComputedStyle(probe).backgroundImage;
-      probe.remove();
-      return { alone: el.children.length === 1 && !el.querySelector("svg"), size: Math.round(dot.getBoundingClientRect().width), blue: blue !== "none" && getComputedStyle(dot).backgroundImage === blue };
-    });
-  const unseen = { alone: true, size: 8, blue: true };
-  // Your card: how many sessions you have, then your three latest, only to read (nothing on it to press but the card), each
-  // title where your face starts, each ending as far in from its right with its dot or, with none, when it was written to.
-  const card = await page.locator('.kanban .card[data-card="me"]').evaluate((c) => {
-    const edge = c.getBoundingClientRect();
-    const face = c.querySelector(".card-head > .avatar").getBoundingClientRect();
-    return {
-      about: c.querySelector(".card-about").textContent,
-      height: edge.height,
-      buttons: c.querySelectorAll("button").length,
-      sessions: [...c.querySelectorAll(".card-session")].map((l) => {
-        const end = l.querySelector(".card-state").firstElementChild;
-        return [l.dataset.title, end.dataset.activity ?? end.textContent, Math.round(l.querySelector(".label").getBoundingClientRect().left - face.left), Math.round(edge.right - end.getBoundingClientRect().right)];
-      }),
-    };
-  });
-  const cardDot = await dotIn(line("Tidy the logs").locator(".card-state"));
-  check(
-    card.about === "5 sessions" && card.height === 142 && card.buttons === 0 && same(cardDot, unseen) &&
-      same(card.sessions.map(([title, end, ...at]) => [title, end.replace("31m", "30m"), ...at]), [["Ship the login", "30m", 0, 14], ["Tidy the logs", "new", 0, 14], ["Fix the totals", "30m", 0, 14]]),
-    "your card, 142 tall: 5 sessions, then your three latest, newest written to first, each title starting where your face does; the unseen one's blue dot, 8 across, or when it was written to, 14 in from its right; no buttons on it",
-    { card, cardDot },
-  );
-  // Each one's newest pull request there, by when it was merged or closed, else opened: Fix the totals' is #5, closed after
-  // #7 was opened.
-  const cardPrs = { totals: await line("Fix the totals").locator(".pr-icon.closed").count(), login: await line("Ship the login").locator(".pr-icon.merged").count(), logs: await line("Tidy the logs").locator(".pr-icon").count() };
-  check(same(cardPrs, { totals: 1, login: 1, logs: 0 }), "on your card, each session's newest pull request's icon, closed or merged; no icon with none", cardPrs);
-
-  // ---- your page, which your card opens: every session of yours, a row each
-  await openPerson(page);
-  await page.mouse.move(0, 0);
-  // RowState's dot and icons.
+  // Its group, and RowState's dot (`idle`, its faint one) and icons.
   const statusOf = (title) =>
-    row(title).evaluate((r) => ({ dot: r.querySelector(".task-state .activity-dot")?.dataset.activity ?? null, icons: r.querySelectorAll(".task-title .state-icon, .task-state > .state-icon").length }));
+    row(title).evaluate((r) => ({ group: r.closest(".kanban-group").dataset.group, dot: r.querySelector(".task-state .activity-dot")?.dataset.activity ?? null, idle: !!r.querySelector(".task-state > .status-none"), icons: r.querySelectorAll(".task-title .state-icon, .task-state > .state-icon").length }));
   // Its history's button: its name (no words: its icon alone) and its icon.
   const prsOf = (title) =>
     row(title).evaluate((r) => ({ label: r.querySelector(".row-pr")?.getAttribute("aria-label") ?? null, words: r.querySelector(".row-pr")?.textContent ?? null, icon: r.querySelector(".row-pr svg")?.getAttribute("class") ?? null }));
   await until(async () => (await prsOf("Fix the totals")).label === "See history", 15000);
+  check(same(await headings(), ["Bots", "Sessions"]), "its groups top to bottom: Bots (none yet: its + makes the first), then Sessions, those not started too (no statuses: the user's call, Dec 21)", await headings());
   // Each row keeps its place as its task changes: newest first by when it was last written to, not by when it was made,
   // started or last changed.
-  const order = { titles: await page.locator(".person-page .task-row").evaluateAll((rows) => rows.map((r) => r.dataset.title)), time: await row("Add the receipt").locator(".task-time").innerText() };
+  const order = { titles: await page.locator('.kanban-group[data-group="sessions"] .task-row').evaluateAll((rows) => rows.map((r) => r.dataset.title)), time: await row("Add the receipt").locator(".task-time").innerText() };
   check(
-    same(order.titles, ["Ship the login", "Tidy the logs", "Fix the totals", "Add the receipt", "Write the docs"]) && ["30m", "31m"].includes(order.time),
-    "your page: all your sessions, newest written to first (Tidy the logs made first and started last, by its message): Add the receipt, changed a minute ago, keeps its place, its row saying when it was written to",
+    same(order.titles, ["Ship the login", "Tidy the logs", "Fix the totals", "Agent 1", "Add the receipt", "Write the docs"]) && ["30m", "31m"].includes(order.time),
+    "Sessions, newest written to first, each one's agents under it (Tidy the logs made first and started last, by its message): Add the receipt, changed a minute ago, keeps its place, its row saying when it was written to",
     order,
   );
 
   // ---- a started task's state: its dot alone (no group icon: the sidebar's rows' way), blue while its agents finished
   // since it was last shown (--dot-new, flat: the user's call, Dec 23, "colors shouldnt be gradient just simple color"), 8
-  // across (Claude's), at its row's right end (the user's call, Dec 23): in its status's middle, 12 from the row's end; its title
-  // under its heading's name (the user's call, Dec 23: "text should naturally align from dropdown container to subitems"); no
-  // state icon by the title
+  // across (Claude's), where its row starts (Andrew's call, Dec 25: "i want to keep left"; at its right end for two days): in
+  // its status's middle, 8 from the row's start; its title 22 past its heading's name, its status under the name (the user's
+  // call, Dec 24: "drop down text isn't supposed to be tabbed out tho"); no state icon by the title
   const states = { receipt: await statusOf("Add the receipt"), totals: await statusOf("Fix the totals") };
   const under = await row("Add the receipt").evaluate((r) => {
     const mine = r.querySelector(".task-state .activity-dot");
@@ -247,7 +205,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
     return {
       // True, or how far its middle is from there.
       centered: Math.abs(slot.left + slot.width / 2 - (dot.left + dot.width / 2)) <= 0.5 || +(dot.left + dot.width / 2 - (slot.left + slot.width / 2)).toFixed(2),
-      end: Math.round(r.getBoundingClientRect().right - slot.right),
+      start: Math.round(slot.left - r.getBoundingClientRect().left),
       alone: r.querySelectorAll(".task-state > :not(.row-buttons)").length === 1 && !r.querySelector(".task-state > :not(.row-buttons) svg"),
       size: Math.round(dot.width),
       titleIn: Math.round(title.left - name.left),
@@ -255,15 +213,16 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
     };
   });
   check(
-    states.receipt.dot === "new" && states.totals.dot === null && states.receipt.icons === 0 && states.totals.icons === 0 && same(under, { centered: true, end: 12, alone: true, size: 8, titleIn: 0, blue: true }),
-    "an unseen task has a flat blue dot 8 across at its row's right end (in its status's middle, 12 from the end), its title under the heading's name. A seen task has no activity dot. Neither has a state icon by its title",
+    states.receipt.dot === "new" && !states.receipt.idle && states.totals.dot === null && states.totals.idle && states.receipt.icons === 0 && states.totals.icons === 0 && same(under, { centered: true, start: 8, alone: true, size: 8, titleIn: 22, blue: true }),
+    "an unseen task has a flat blue dot 8 across where its row starts (in its status's middle, 8 from the start), its title 22 past the heading's name. A seen task has the faint idle dot there. Neither has a state icon by its title",
     { states, under },
   );
 
   // ---- no Run on any row (the user's call, Dec 18: "remove the overlayed playbutton ... just dont have that"): a row of a
   // task not started, pointed at, has no ▶; a message sent to it starts it
   await row("Write the docs").hover();
-  const runs = await page.locator('.person-page .task-row [aria-label="Run"], .person-page .task-row svg.lucide-play').count();
+  // On rows (the box's Session pill has ▶, what it makes).
+  const runs = await page.locator('.kanban .task-row [aria-label="Run"], .kanban .task-row svg.lucide-play').count();
   check(runs === 0, "no Run (▶) on any row, one not started pointed at", runs);
   await page.mouse.move(0, 0);
 
@@ -275,7 +234,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
     "history shows the branch icon for a push after a PR opens, and a merge icon for a subsequent merge",
     prs,
   );
-  const slots = await page.locator(".person-page .task-row").evaluateAll((rows) => rows.map((r) => {
+  const slots = await page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => {
     const box = (selector) => r.querySelector(selector)?.getBoundingClientRect();
     const history = box(":scope > .task-history");
     const icon = box(".task-history .row-pr svg");
@@ -295,13 +254,13 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   // Pointed at, no tooltip (its name, See history, for screen readers alone), and never a background, pointed at or its menu
   // open (the user's calls, Dec 21: "the bg on hover for PR/merge history column is bad remove"; Dec 22: "no bg on hover or
   // active or any time").
-  const rowHistory = row("Fix the totals").locator(".row-pr");
-  const background = () => rowHistory.evaluate((el) => getComputedStyle(el).backgroundColor);
-  await rowHistory.hover();
+  const boardHistory = row("Fix the totals").locator(".row-pr");
+  const background = () => boardHistory.evaluate((el) => getComputedStyle(el).backgroundColor);
+  await boardHistory.hover();
   await sleep(700);
   const historyHover = { tip: await page.locator(".tooltip").count(), background: await background() };
   check(historyHover.tip === 0 && historyHover.background === "rgba(0, 0, 0, 0)", "its history's icon pointed at: no tooltip, no background", historyHover);
-  await rowHistory.click();
+  await boardHistory.click();
   const listed = await page.locator(".menu .menu-item .label").allInnerTexts();
   const openBackground = await background();
   check(openBackground === "rgba(0, 0, 0, 0)", "its history's menu open: still no background", openBackground);
@@ -315,7 +274,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const inPrWork = await counts.evaluate((el) => ({ text: el.textContent, label: el.getAttribute("aria-label") }));
   check(
     inPrWork.text === "+4−0" && inPrWork.label === "Changes: 4 lines added, 0 removed",
-    "line counts show the larger of the Main agent's work since it was made (+4: its commit's line, 3 not committed) and its agents' added up (+2)",
+    "line counts show the session's own work since it was made (+4: its commit's line, 3 not committed), never its agent's, though that's more (+7)",
     inPrWork,
   );
   await counts.hover();
@@ -350,6 +309,10 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
     "the sidebar keeps the title, changes and history in place to the left of ⋯ on hover",
     { resting, pointed },
   );
+  // Its agent's row under it has the agent's own (the user's call, Dec 25: "the changes appear on the session parent even tho
+  // they should appear on the child"), as their tabs do (below).
+  const agentCounts = await page.locator('.project-tasks .row.sub[data-title="Agent 1"] .line-counts').textContent({ timeout: 5000 }).catch(() => null);
+  check(agentCounts === "+7−0", "its agent's row under it in the sidebar shows the agent's own lines", agentCounts);
   // Pointed at there, a background as its ⋯ has (the user's call, Dec 22: "add it like a normal button there").
   const sideBackground = await historyButton.evaluate((el) => getComputedStyle(el).backgroundColor);
   check(sideBackground !== "rgba(0, 0, 0, 0)", "the sidebar's history pointed at: a background, as its ⋯ has", sideBackground);
@@ -358,7 +321,37 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const sideHistory = await page.locator(".menu .menu-item .label").allInnerTexts();
   await page.keyboard.press("Escape");
   await page.locator(".menu").waitFor({ state: "detached" });
-  check(same(sideHistory, listed) && await row("Fix the totals").isVisible(), "sidebar history lists the same pushes and pull requests without leaving your page", sideHistory);
+  check(same(sideHistory, listed) && await row("Fix the totals").isVisible(), "sidebar history lists the same pushes and pull requests without navigating away from the board", sideHistory);
+
+  // ---- nested on the board as in the sidebar (the user's call, Dec 25: "in the board, nested sessions should appear basically
+  // exactly the way they do in the sidebar"): the agent's row right under its session's, as far in, its arrow as far from its
+  // name, the agent's lines and dot its own; its arrow, clicked on either, folds the agent's row away on both
+  const nesting = () =>
+    page.evaluate(() => {
+      const look = (rows, words) => {
+        const [own, agent] = ["Fix the totals", "Agent 1"].map((title) => document.querySelector(`${rows}[data-title="${title}"]`));
+        const [name, arrow] = [own.querySelector(words), own.querySelector(".row-expand")].map((el) => el.getBoundingClientRect());
+        return {
+          open: own.querySelector(".row-expand").getAttribute("aria-expanded"),
+          arrow: Math.round(arrow.left - name.right),
+          agent: agent && { in: Math.round(agent.querySelector(words).getBoundingClientRect().left - name.left), counts: agent.querySelector(".line-counts")?.textContent ?? null, idle: !!agent.querySelector(".status-none"), arrow: !!agent.querySelector(".row-expand") },
+        };
+      };
+      return { sidebar: look(".project-tasks .row", ".row-main > .label"), board: look(".kanban .task-row", ".task-title > .label") };
+    });
+  const [openLook, foldedLook] = [{ open: "true", arrow: 0, agent: { in: 22, counts: "+7−0", idle: true, arrow: false } }, { open: "false", arrow: 0, agent: null }];
+  const nestedLook = await nesting();
+  check(same(nestedLook, { sidebar: openLook, board: openLook }), "on the board, a session's agent is under it just as in the sidebar", nestedLook);
+  await row("Fix the totals").locator(".row-expand").click();
+  const foldedOnBoard = await nesting();
+  await session.locator(".row-expand").click();
+  const openedInSidebar = await nesting();
+  check(same(foldedOnBoard, { sidebar: foldedLook, board: foldedLook }) && same(openedInSidebar, nestedLook) && (await page.locator(".kanban").count()) === 1, "its arrow on the board folds it away in both, the sidebar's shows it again in both; neither opens the session", { foldedOnBoard, openedInSidebar });
+  // View on board, on the agent's row in the sidebar: its own row lit there, not its session's.
+  await page.locator('.project-tasks .row.sub[data-title="Agent 1"]').click({ button: "right" });
+  await page.getByRole("menuitem", { name: "View on board" }).click();
+  const lit = await flashOf(page, '.kanban .task-row.sub[data-title="Agent 1"]').catch(() => null);
+  check(lit?.on === "::before", "View on board on an agent's row lights its own row on the board", lit);
 
   // ---- a pull request picked in See history: its page opened, its pull request in a tab beside its chat
   await row("Ship the login").locator(".row-pr").click();
@@ -385,8 +378,8 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
 
   // ---- written to once its pull request merged: it goes on on a new branch off the default branch (merged-2), its old
   // one kept as its own, so its merged pull request's still its (See history)
-  await page.fill(".thread-composer textarea", "Add a remember me box");
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", "Add a remember me box");
+  await page.press(".thread-composer [role=textbox]", "Enter");
   const onward = await until(() => git(MERGED, "branch", "--show-current") === "merged-2", 10000);
   // Its layout's written once the branch is made: waited for.
   const kept = await until(() => layout().pastBranches?.[MERGED] ?? null, 5000);
@@ -395,40 +388,39 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const fork = await until(() => layout().forks?.[MERGED] ?? null, 5000);
   check(same(fork, { branch: "main", at: git(REPO, "rev-parse", "main") }), "going on, its work starts over, off main at its commit", fork);
   await page.locator(".page-title .crumb").click();
-  await openPerson(page);
+  await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
   const still = await until(async () => (await prsOf("Ship the login")).label === "See history", 8000);
   const lastPrs = await prsOf("Ship the login").catch((err) => String(err));
   check(!!onward && same(kept, ["merged"]) && base && !!still, "written to once its pull request merged: on a new branch, merged-2, off main; its old one kept, its pull request still listed", { onward, kept, base, still, lastPrs });
 
   // ---- shown, it's seen: Add the receipt's dot gone
-  await openSession(page, "Add the receipt");
+  await row("Add the receipt").click();
   await page.locator(".page-title .bar-title", { hasText: "Add the receipt" }).waitFor({ timeout: 5000 });
   const seenAt = await until(() => {
     const t = JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${TASKS[0].id}.json`), "utf8"));
     return t.seenAt > t.finishedAt && t.seenAt;
   }, 5000);
   await page.locator(".page-title .crumb").click();
-  // Come back from, it's on your card, though it isn't among your latest. The write can reach disk before the updated state
-  // returns to the board.
-  await line("Add the receipt").waitFor({ timeout: 5000 });
-  const dotCleared = await until(async () => (await line("Add the receipt").locator(".activity-dot").count()) === 0, 5000);
+  await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
+  // The write can reach disk before the updated state returns to the board.
+  const dotCleared = await until(async () => (await statusOf("Add the receipt")).dot === null, 5000);
   check(!!seenAt && dotCleared, "shown, it's seen: its dot blue no more", { seenAt, dotCleared });
   const popups = await page.locator(".error-popup").allInnerTexts();
   check(popups.length === 0, "no error said on the way", popups);
 
   // ---- a ready task with only committed work: no empty Changes tab or steps for shipping it
-  await openSession(page, "Add the receipt");
+  await row("Add the receipt").click();
   await page.locator(".page-title .bar-title", { hasText: "Add the receipt" }).waitFor({ timeout: 5000 });
-  await page.locator(".thread-composer textarea").first().waitFor({ timeout: 5000 });
+  await page.locator(".thread-composer [role=textbox]").first().waitFor({ timeout: 5000 });
   check((await page.locator(".side").count()) === 0, "a committed change alone doesn't open a side column", await column());
   const floating = await page.locator(".thread[data-chat] > :not(.messages, .thread-composer)").evaluateAll((all) => all.map((el) => el.className));
   const header = await page.locator(".main-header").innerText();
   check(floating.length === 0 && !/Create PR|Push|Merge/.test(header), "nothing over its input box, nor in its header: no step of the app's for its work", { floating, header });
   await page.locator(".page-title .crumb").click();
-  await page.locator(".kanban .card-session").first().waitFor({ timeout: 5000 });
+  await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
 
   // ---- each of a task's tabs says its worktree's lines since it was made at its end (the Main agent's: its commit's line
-  // and its 3 not committed; Agent 1's: its 2, not its task's). The × fades over the right end without moving the tab.
+  // and its 3 not committed; Agent 1's: its 7, not its task's). The × fades over the right end without moving the tab.
   await row("Fix the totals").click();
   // Its Changes opened: its column's button, then Changes in its new tab.
   await page.click('.panel-toggles button[aria-label="Side panel"]');
@@ -444,34 +436,50 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const tabLines = await page.locator(".main-tab-item").evaluateAll((tabs) =>
     tabs.map((t) => [t instanceof HTMLElement ? t.dataset.place : null, t.querySelector(".main-tab-lines .added")?.textContent ?? null, t.querySelector(".main-tab-lines .removed")?.textContent ?? null]),
   );
-  // The counts sit 8px after the label and end 10px from the tab edge.
+  // Its state's dot before its words (Andrew's call, Dec 25: "i want to keep left"; after its counts, where its × goes, for a day),
+  // the counts 8px after the label, ending 10px from the tab edge.
   const sideBySide = await page.locator(".main-tab-item .main-tab-lines").evaluateAll((all) =>
     all.every((lines) => {
       const said = [...lines.children].map((el) => ({ text: el.textContent, top: el.getBoundingClientRect().top }));
       const tab = lines.closest(".main-tab-item");
-      const [box, words, edge] = [lines.getBoundingClientRect(), tab.querySelector(".label").getBoundingClientRect(), tab.getBoundingClientRect()];
+      const [box, words, edge, mark] = [lines.getBoundingClientRect(), tab.querySelector(".label").getBoundingClientRect(), tab.getBoundingClientRect(), tab.querySelector(".tab-mark").getBoundingClientRect()];
       const style = getComputedStyle(lines);
       const end = lines.querySelector(".removed").getBoundingClientRect().right;
       return style.fontSize === "11px" && style.transform === "none" && said.every((s) => Math.abs(s.top - said[0].top) < 1) &&
-        Math.abs(box.left - words.right - 8) <= 1 && Math.abs(edge.right - end - 10) <= 1;
+        mark.width > 0 && mark.right <= words.left + 0.5 && Math.abs(box.left - words.right - 8) <= 1 && Math.abs(edge.right - end - 10) <= 1;
     }),
   );
   const restWidth = (await agentTab.boundingBox()).width;
   await agentTab.hover();
+  // Pointed at, its × over its counts' end, which fades under it; its state's dot as it was.
   const hovered = await until(() => agentTab.evaluate((t) => {
     const lines = t.querySelector(".main-tab-lines");
     const close = t.querySelector(".main-tab-close");
     const style = getComputedStyle(lines);
-    return style.maskImage.includes("gradient") && style.maskPosition.startsWith("100%") && getComputedStyle(close).opacity === "1" &&
+    return style.maskImage.includes("gradient") && style.maskPosition.startsWith("100%") && getComputedStyle(close).opacity === "1" && getComputedStyle(t.querySelector(".tab-mark")).visibility === "visible" &&
       close.getBoundingClientRect().right === lines.getBoundingClientRect().right;
   }), 2000);
   const hoverWidth = (await agentTab.boundingBox()).width;
   await page.mouse.move(0, 0);
   check(
-    same(tabLines, [["Main agent", "+4", "−0"], ["Agent 1", "+2", "−0"]]) && sideBySide && hovered && Math.abs(hoverWidth - restWidth) < 0.5,
-    "each tab shows its lines since it was made at 11px and fades their end under the × without changing width",
+    same(tabLines, [["Main agent", "+4", "−0"], ["Agent 1", "+7", "−0"]]) && sideBySide && hovered && Math.abs(hoverWidth - restWidth) < 0.5,
+    "each tab shows its lines since it was made at 11px, its state before its words; pointed at, their end fades under its ×, without changing width",
     { tabLines, sideBySide, hovered, restWidth, hoverWidth },
   );
+  // Idle, each has its dot still, faint, on the same side of its words: on its tab and its row in the sidebar alike, an agent's
+  // as its session's (Andrew's calls, Dec 22: "on tabs, left sidebar, and board - no blank status"; Dec 25: "keep my idle/finished dot").
+  const idle = await page.evaluate(() => {
+    const seen = (el, words) => {
+      const dot = el.querySelector(".status-none");
+      if (!dot) return "none";
+      const [at, before] = [dot, el.querySelector(words)].map((part) => part.getBoundingClientRect());
+      return `${at.left > before.right ? "right" : "left"} ${Math.round(at.width)} ${getComputedStyle(dot).backgroundColor === "rgba(0, 0, 0, 0)" ? "unseen" : "seen"}`;
+    };
+    const all = (selector, words) => [...document.querySelectorAll(selector)].map((el) => seen(el, words));
+    return { tabs: all(".main-tab-item", ".label"), rows: all('.project-tasks .row:is([data-title="Fix the totals"], [data-title="Agent 1"])', ".row-main > .label") };
+  });
+  const idles = [...idle.tabs, ...idle.rows];
+  check(idles.length === 4 && idles.every((dot) => dot === idles[0] && dot.endsWith(" 8 seen")), "idle, a session and its agent alike have a faint dot, on the same side of their names on their tabs and their rows", idle);
   // The part of the counts clear of the × picks the tab, as its words do.
   await agentTab.locator(".main-tab").click();
   await until(async () => (await page.locator(`.main-tab-item.selected`).getAttribute("data-place")) === "Agent 1", 3000);
@@ -495,14 +503,14 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
     asked,
   );
   await page.locator(".page-title .crumb").click();
-  await page.locator(".kanban .card-session").first().waitFor({ timeout: 5000 });
+  await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
 
   // ---- a long message: folded at ten lines, fading out, See more under it opening it all, See less folding it again
-  await openSession(page, "Fix the totals");
-  await page.locator(".thread-composer textarea").waitFor({ timeout: 5000 });
+  await row("Fix the totals").click();
+  await page.locator(".thread-composer [role=textbox]").waitFor({ timeout: 5000 });
   const long = Array.from({ length: 30 }, (_, i) => `line ${i + 1} of a long message`).join("\n");
-  await page.fill(".thread-composer textarea", long);
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", long);
+  await page.press(".thread-composer [role=textbox]", "Enter");
   const bubble = page.locator(".messages:not([hidden]) .message", { hasText: "line 30 of a long message" });
   await bubble.waitFor({ timeout: 8000 });
   // Laid out (a long chat lays a message out once it's near the view: till then its words measure 0 tall).
@@ -518,18 +526,13 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
     { folded, unfolded, again },
   );
   await page.locator(".page-title .crumb").click();
-  await page.locator(".kanban .card-session").first().waitFor({ timeout: 5000 });
+  await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
 
-  // ---- archived (its row's menu's Archive): off your page and the board, no Archived group (Settings has it, to restore); a
-  // link to it, its page only to read, with a borderless notice in place of the input. Restore brings back the input and its
-  // place on your card.
-  await openPerson(page);
+  // ---- archived (its menu's Archive): off the board, no Archived group (Settings has it, to restore); a link to it, its page
+  // only to read, with a borderless notice in place of the input. Restore brings back the input and its row in Sessions.
   await row("Add the receipt").click({ button: "right" });
   await page.locator(".menu .menu-item", { hasText: "Archive" }).click();
-  const offPage = await until(async () => (await row("Add the receipt").count()) === 0, 5000);
-  await page.locator(".page-title .crumb").click();
-  const about = page.locator('.kanban .card[data-card="me"] .card-about');
-  const offBoard = await until(async () => (await about.innerText()) === "4 sessions" && (await line("Add the receipt").count()) === 0 && !(await headings()).includes("Archived") && (await page.locator('.kanban-group[data-group="archived"]').count()) === 0, 5000);
+  const offBoard = await until(async () => (await row("Add the receipt").count()) === 0 && !(await headings()).includes("Archived") && (await page.locator('.kanban-group[data-group="archived"]').count()) === 0, 5000);
   await page.evaluate((id) => window.dispatchEvent(new CustomEvent("void:open-chat", { detail: id })), SIDE.id);
   const mainInput = page.locator(`[data-chat="${SIDE.sideOf}"] .thread-composer`);
   const sideInput = page.locator(`[data-chat="${SIDE.id}"] .thread-composer`);
@@ -541,24 +544,25 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
     title: await page.locator(".page-title .bar-title").textContent(),
     words: await notice.locator("p").allTextContents(),
     border: await notice.evaluate((el) => getComputedStyle(el).borderStyle),
-    input: await page.locator(".thread-composer textarea").count(),
+    input: await page.locator(".thread-composer [role=textbox]").count(),
     popups: await page.locator(".error-popup").count(),
   };
   const bounds = await notice.boundingBox();
   check(same(await sideNotice.locator("p").allTextContents(), reading.words), "The side chat shows the same worktree notice");
   await sideNotice.getByRole("button", { name: "Restore" }).click();
-  const back = await until(async () => (await mainInput.locator("textarea").count()) === 1 && (await sideInput.locator("textarea").count()) === 1, 5000);
+  const back = await until(async () => (await mainInput.locator("[role=textbox]").count()) === 1 && (await sideInput.locator("[role=textbox]").count()) === 1, 5000);
   const restored = await mainInput.locator(".composer").boundingBox();
   check(same(bounds, restored), "Archived takes the same space as the empty composer", { bounds, restored });
   await page.locator(".page-title .crumb").click();
-  const restoredTo = await line("Add the receipt").evaluate((l) => [l.closest(".kanban-group").dataset.group, l.closest(".card").dataset.card, l.closest(".card").querySelector(".card-about").textContent], null, { timeout: 5000 }).catch(() => null);
+  await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
+  const restoredTo = await until(async () => (await statusOf("Add the receipt").catch(() => ({ group: null }))).group === "sessions" && "sessions", 5000);
   check(
-    !!offPage && !!offBoard && same(reading, { title: "Add the receipt", words: ["Archived", "Restore this worktree to continue."], border: "none", input: 0, popups: 0 }) && !!back && same(restoredTo, ["people", "me", "5 sessions"]),
-    "archived: off your page and your card, no Archived group; a link to it, its page only to read, Archived and Restore where its input box was; Restore brings it back, its input box and its place on your card",
-    { offPage: !!offPage, offBoard: !!offBoard, reading, back, restoredTo },
+    !!offBoard && same(reading, { title: "Add the receipt", words: ["Archived", "Restore this worktree to continue."], border: "none", input: 0, popups: 0 }) && !!back && restoredTo === "sessions",
+    "archived: off the board, no Archived group; a link to it, its page only to read, Archived and Restore where its input box was; Restore brings it back, its input box and its row in Sessions",
+    { offBoard: !!offBoard, reading, back, restoredTo },
   );
 
-  // ---- Bots and PR Reviewers: none yet (a new project has none), their headings there all the same, a + at each's end
+  // ---- Bots: none yet (a new project has no bots of its own), its heading there all the same, its + at its end
   await page.mouse.move(0, 0);
   const botsGroup = () =>
     page.evaluate(() => {
@@ -566,7 +570,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
       return group && {
         // Its heading's none; a bot's row its robot.
         headingIcon: !!group.querySelector(".kanban-heading .state-icon"),
-        icon: group.querySelector(".bot-row .task-lead svg")?.getAttribute("class") ?? null,
+        icon: group.querySelector(".bot-row .task-state svg")?.getAttribute("class") ?? null,
         count: group.querySelector(".kanban-count")?.textContent ?? null,
         // Its own, not its rows' (a bot's ⋯): its +.
         buttons: [...group.querySelectorAll("button:not(.kanban-heading)")].filter((b) => !b.closest(".list-item")).map((b) => b.getAttribute("aria-label")),
@@ -589,7 +593,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
     return (await plus.count()) ? plus.evaluate((el) => getComputedStyle(el).opacity) : null;
   };
   await page.mouse.move(0, 0);
-  const plusAtRest = { bots: await plusShown("bots"), reviewers: await plusShown("reviewers") };
+  const plusAtRest = { bots: await plusShown("bots"), sessions: await plusShown("sessions") };
   await page.locator('.kanban .kanban-group[data-group="bots"] > .kanban-heading').hover();
   const plusPointed = await plusShown("bots");
   check(plusAtRest.bots === "0" && plusAtRest.sessions !== "1" && plusPointed === "1", "Bots' + (and Sessions') shows only while its heading's row is pointed at", { plusAtRest, plusPointed });
@@ -616,7 +620,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
     };
   });
   check(
-    made?.runs?.kind === "local" && made.instructions.length > 0 && itsPage === "Bot: Tests" && same(bot, { name: "Tests", shared: "Shared with team", columns: ["task-lead", "task-title", "task-time", "row-buttons task-more"], where: null, person: false, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
+    made?.runs?.kind === "local" && made.instructions.length > 0 && itsPage === "Bot: Tests" && same(bot, { name: "Tests", shared: "Shared with team", columns: ["task-state", "task-title", "task-time", "row-buttons task-more"], where: null, person: false, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
     "an example started: a local review bot of the project's, with its name and words, its page opened; back on its board, in Bots, its name alone (no Bot: on a board row), in a task's columns (no where tag: it runs here; shared, no personal owner; its ⋯ at its right end), GitHub not asked for",
     { made, itsPage, bot },
   );
@@ -635,7 +639,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const totalsReplying = () => page.evaluate(async (id) => (await window.api.getState()).replying.includes(id), totalsChat);
   await page.evaluate((id) => window.api.setChatSettings(id, { autoApprove: true }), totalsChat);
   await session.locator(".row-main").click();
-  const totalsInput = page.locator(`[data-chat="${totalsChat}"] .thread-composer textarea`);
+  const totalsInput = page.locator(`[data-chat="${totalsChat}"] .thread-composer [role=textbox]`);
   await totalsInput.fill([`touch '${flag("going")}'; ${held("listed")}; '${path.join(BIN, "gh")}' pr merge 7`, held("seen")].map((command) => `/tool bash ${JSON.stringify({ command })}`).join("\n"));
   await totalsInput.press("Enter");
   const merging = await until(() => fs.existsSync(flag("going")), 10000);

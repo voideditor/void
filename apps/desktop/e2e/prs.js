@@ -1,7 +1,7 @@
-// Pull requests: a branch's in its Changes tab's picker, under Pull requests (not the sidebar, the Kanban or your page), the PR
-// tab (conversation, files, each drawn whole in the frame its tab shows, line comments kept pending and submitted as one
-// review), nothing over the input box (a branch's pull request is its Main agent's to open and merge), Settings › Internal
-// prompts, the side column's tabs and +, and the CI tab.
+// Pull requests: a branch's in its Changes tab's picker, under Pull requests (not the sidebar or the Kanban), the PR tab (conversation, files, each drawn
+// whole in the frame its tab shows, line comments kept pending and submitted as one review), nothing over the input box (a
+// branch's pull request is its Main agent's to open and merge), Settings › Internal prompts, the side column's tabs and +, and
+// the CI tab.
 // A fake gh answers from fixtures and logs every call; nothing reaches GitHub.
 // Usage: node e2e/prs.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
@@ -13,7 +13,6 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
-const { openPerson } = require("./lib/open");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "prs");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
@@ -244,8 +243,9 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
     }
     return got;
   };
-  // The project's row in the sidebar.
+  // The project's row in the sidebar; a task's row on its Kanban, by its name (its chat's).
   const projectRow = page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') });
+  const taskRow = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
   const showKanban = async () => {
     await projectRow.locator(".row-main").click();
     await page.locator(".kanban").waitFor();
@@ -295,16 +295,14 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   };
   const shownSideTab = () => page.locator(".side-tabs .side-tab.selected .label").innerText();
 
-  // ---- a branch's pull requests: in the side panel's Changes tab, its picker's Pull requests; not in the sidebar, on the Kanban
-  // or on your page. Each task's line on your card, and its row on your page, is named for its chat; a worktree with none yet
-  // has neither.
-  await page.locator('.kanban .card-session[data-title="Port from env"]').waitFor({ timeout: 10000 });
-  const prButtons = () => page.locator('.tree .row-extra, :is(.tree, .kanban, .person-page) button[aria-label="Pull requests"]').count();
-  const onKanban = await prButtons();
-  const feature = (await openPerson(page))("Port from env");
-  await feature.waitFor();
-  const onPage = await prButtons();
-  check(onKanban === 0 && onPage === 0, "the sidebar's rows, the Kanban's cards and your page's rows have no pull requests button: a branch's are in its Changes tab", { onKanban, onPage });
+  // ---- a branch's pull requests: in the side panel's Changes tab, its picker's Pull requests; not in the sidebar or on the Kanban
+  // Each task's row is named for its chat; a worktree with none yet has no row.
+  const feature = taskRow("Port from env");
+  await feature.waitFor({ timeout: 10000 });
+  check(
+    (await page.locator('.tree .row-extra, .tree button[aria-label="Pull requests"], .kanban button[aria-label="Pull requests"]').count()) === 0,
+    "the sidebar's and the Kanban's rows have no pull requests button: a branch's are in its Changes tab",
+  );
   /**
    * Changes' picker of what shows, opened (Changes opened first, if it isn't: its column's shown and Changes opened in it): its
    * Pull requests, each one under that heading till the menu's end.
@@ -323,11 +321,12 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   // Its pull requests' rows (each its icon), or "No pull requests": over its commits, which follow them.
   const pastRows = page.locator(".menu .menu-item:has(.pr-icon), .menu .menu-item:has-text('No pull requests')");
   const pastCount = async () => String(await page.locator(".menu .menu-item:has(.pr-icon):not([data-disabled])").count());
+  await showKanban();
   await feature.click();
   const featureShown = await page
     .waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Port from env" && !document.querySelector(".new-chat"), null, { timeout: 5000 })
     .then(() => true, () => false);
-  check(featureShown, "the task's row on your page opens its chat");
+  check(featureShown, "the task's row on the Kanban opens its chat");
   // Its column hidden, as every chat's starts: pastPrs opens Changes.
   await pastPrs();
   await until(async () => (await pastRows.count()) > 0);
@@ -399,14 +398,14 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
 
   // ---- the branch has an open pull request: nothing over its input box for it (it's its Main agent's to merge)
   const floating = () => page.locator(".thread[data-chat] > :not(.messages, .thread-composer)").evaluateAll((all) => all.map((el) => el.className));
-  check((await page.locator(".thread:not([hidden]) .thread-composer textarea").count()) === 1 && (await floating()).length === 0, "its pull request open: nothing over its input box", await floating());
+  check((await page.locator(".thread:not([hidden]) .thread-composer [role=textbox]").count()) === 1 && (await floating()).length === 0, "its pull request open: nothing over its input box", await floating());
   /**
-   * The task's row on your page: its history (its name See history, its icon alone), the open pull request's icon (the next
-   * step's the pill's, in the task); then the task again, its pull request's files shown beside it as they were.
+   * What the task's row on the Kanban shows it needs next, once it's `kind`: from the Kanban; then the task again, its pull
+   * request's files shown beside it as they were.
    */
+  /** The task's row on the board: its history (its name See history, its icon alone), the open pull request's icon (the next step's the pill's, in the task). */
   const rowAction = async () => {
     await showKanban();
-    await openPerson(page);
     await feature.locator(".row-pr").waitFor({ timeout: 10000 }).catch(() => {});
     const got = await feature.locator(".row-pr").evaluate((b) => `${b.getAttribute("aria-label")} ${b.querySelector(".pr-icon")?.classList.contains("open") ? "open" : "?"}`).catch(() => null);
     await feature.click();
@@ -418,7 +417,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   let next = await rowAction();
   check(
     next === "See history open",
-    "the task's row on your page shows its history: See history, the open pull request's icon",
+    "the task's row on the board shows its history: See history, the open pull request's icon",
     next,
   );
 
@@ -704,15 +703,15 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   // ---- a branch with work of its own, nothing uncommitted and no pull request: its task made from the Kanban's box (picked
   // there), its page shown; its agent's reply over, nothing over its input box (a pull request's its Main agent's to open)
   await openWorktree("fresh");
-  await page.fill(".kanban .composer textarea", "Look over the fresh work");
-  await page.press(".kanban .composer textarea", "Enter");
+  await page.fill(".kanban .composer [role=textbox]", "Look over the fresh work");
+  await page.press(".kanban .composer [role=textbox]", "Enter");
   const created = await until(() => threads().find((t) => t.worktreePath === FRESH), 10000);
   const title = () => threads().find((t) => t.id === created?.id)?.title;
   const shownFresh = await until(async () => (await page.locator(".kanban").count()) === 0 && (await page.locator(".page-title .bar-title").textContent().catch(() => null)) === title(), 10000);
   const replying = (id) => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), id);
   const over = await until(async () => threads().find((t) => t.id === created?.id)?.messages.at(-1)?.role === "assistant" && !(await replying(created.id)), 20000);
   check(
-    !!created && !!shownFresh && !!over && (await page.locator(".thread:not([hidden]) .thread-composer textarea").count()) === 1 && (await floating()).length === 0,
+    !!created && !!shownFresh && !!over && (await page.locator(".thread:not([hidden]) .thread-composer [role=textbox]").count()) === 1 && (await floating()).length === 0,
     "its task made from the Kanban's box: the worktree's task's page shown; its reply over, nothing over its input box",
     { title: title(), shown: await page.locator(".page-title .bar-title").textContent().catch(() => null), over, floating: await floating() },
   );

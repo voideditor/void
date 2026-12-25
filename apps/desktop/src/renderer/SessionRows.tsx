@@ -8,14 +8,15 @@ import type { BoardActions, MenuContext, Scope, Statuses } from "./Kanban";
 import { labelsOf, setLabel } from "./labels";
 import { renameThread } from "./queries";
 import { manyMenuOf, menuOf, openRow, rowDetails } from "./rowMenus";
-import { TaskRow, type Row } from "./TaskRow";
+import { TaskRow, type Nested, type Row } from "./TaskRow";
 
-/** What draws a session's row, told every one drawn, top to bottom (what ⇧ picks along). */
-export type Drawer = (drawn: Row[]) => (row: Row) => ReactNode;
+/** What draws a row, told every one drawn, top to bottom, none folded away under another (what ⇧ picks along). */
+export type Drawer = (drawn: Nested[]) => (at: Nested) => ReactNode;
 
 /**
- * A board's sessions as rows (docs/design.md, Task row). Clicked, one opens; ⌘ and ⇧ clicks pick several (no boxes: the user's
- * call, Dec 21), and right-clicking one of those picked acts on them all (manyMenuOf).
+ * A board's sessions as rows (docs/design.md, Task row), the agents under each under its own (TaskRow.tsx nested), each picked,
+ * renamed and opened alike. Clicked, one opens; ⌘ and ⇧ clicks pick several (no boxes: the user's call, Dec 21), and
+ * right-clicking one of those picked acts on them all (manyMenuOf).
  */
 export function useSessionRows({ state, projects, statuses, actions, scope }: { state: AppState; projects: Project[]; statuses: Statuses; actions: BoardActions; scope: Scope["kind"] }) {
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -23,16 +24,17 @@ export function useSessionRows({ state, projects, statuses, actions, scope }: { 
   const confirm = useConfirm();
   const context: MenuContext = { state, projects, statuses, actions, openIn: useOpenIn(), rename: setRenaming };
   const drawer: Drawer = (drawn) => {
-    const keys = drawn.map((r) => r.key);
-    const picked = drawn.filter((r) => selection.selected.has(r.key));
+    const rows = drawn.map(({ row }) => row);
+    const picked = rows.filter((r) => selection.selected.has(r.key));
     const many = picked.length > 1 ? manyMenuOf(picked, context, confirm) : null;
     const mine = (row: Row) => row.kind === "local" && ownsSession(row.chat, state.accountId);
     // A row's group changed: one of several picked, all of them (yours); else its own.
     const relabelled = (row: Row) => (many && selection.selected.has(row.key) ? picked : [row]).flatMap((r) => (r.kind === "local" && mine(r) ? [r.chat.id] : []));
-    return (row) => (
+    return ({ row, ...level }) => (
       <TaskRow
         key={row.key}
         row={row}
+        {...level}
         person={teammateOf(state, row)?.name ?? null}
         // One of several picked: what's done to them all; else its own.
         menu={many && selection.selected.has(row.key) ? many : menuOf(row, context, scope)}
@@ -43,7 +45,7 @@ export function useSessionRows({ state, projects, statuses, actions, scope }: { 
           renameThread(row.key, title);
         }}
         onOpen={(e) => {
-          if (e && selection.pick(keys, row.key, e)) return;
+          if (e && selection.pick(rows.map((r) => r.key), row.key, e)) return;
           openRow(row, context);
         }}
         {...rowDetails(row, context)}

@@ -4,6 +4,7 @@ import { api } from "./api";
 import { useShown } from "./kept";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { EmptyState } from "./ui/EmptyState";
+import { PageLoading } from "./ui/PageLoading";
 
 export const ciQuery = (cwd: string) => queryOptions({ queryKey: ["ci", cwd], queryFn: () => api.ciConfigs(cwd) });
 
@@ -12,7 +13,7 @@ export function CiView({ cwd }: { cwd: string }) {
   // Read again as the window's focused, while it's shown (kept out of sight, once it's shown again).
   const { data, error, refetch } = useQuery({ ...ciQuery(cwd), refetchOnWindowFocus: true, enabled: useShown() });
   useErrorPopup(error, "Couldn’t read the CI files", () => void refetch());
-  if (!data) return null;
+  if (!data) return error ? null : <PageLoading label="Reading the CI files" />;
   if (data.length === 0) return <EmptyState>No CI files in this worktree</EmptyState>;
   return (
     <div className="ci">

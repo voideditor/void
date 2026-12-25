@@ -2,13 +2,15 @@ import { byTabOrder } from "./newChat";
 import { isAside, isHiddenChat, type ThreadHead } from "./types";
 
 /**
- * Which session a chat's in, the main process's and the page's alike (docs/design.md, A task): a link on the chat, never
- * where it works (the user's call, Dec 22: "we are simply saying one tab reports to the other. Where they work should be
- * completely independent and unrelated"). A session's own chat links to none; each of its tabs to it (`taskId`), whatever
- * folder each works in; a side chat is in its chat's session, a background agent in its parent's, neither a tab.
+ * Who a chat reports to, the main process's and the page's alike (docs/design.md, A task): one link, never where it works (the
+ * user's call, Dec 22: "we are simply saying one tab reports to the other. Where they work should be completely independent
+ * and unrelated"). An agent's is the chat it's a tab under (`parentId`), any chat, at any depth: every chat is a session, the
+ * chats under it its agents (the user's call, Dec 24: "nothing special about swarm manager except for the fact that it owns
+ * agents which should report to it as a result of its hierarchy, and this may continue recursively"). A background agent's
+ * is the chat it helps; a side chat's, the chat it's beside (`sideOf`). A session's own chat has none.
  */
 
-type Linked = Pick<ThreadHead, "id" | "taskId" | "role" | "sideOf" | "parentId" | "reviewRun">;
+type Linked = Pick<ThreadHead, "id" | "role" | "sideOf" | "parentId" | "reviewRun">;
 
 /** Chats by their IDs, looked up once for many. */
 export function lookup<T extends { id: string }>(threads: readonly T[]): (id: string) => T | undefined {
@@ -16,23 +18,23 @@ export function lookup<T extends { id: string }>(threads: readonly T[]): (id: st
   return (id) => byId.get(id);
 }
 
-/** A session's own chat: linked to no other, and neither beside one, helping one, nor a review's. */
-export const isSessionRoot = (chat: Linked): boolean => !chat.taskId && !isAside(chat) && !isHiddenChat(chat);
+/** The chat a chat's under: the one it reports to, or a side chat's, the one it's beside. None for a session's own. */
+export const upOf = (chat: Linked): string | undefined => (chat.role === "side" ? chat.sideOf : chat.parentId);
 
-/** The chat a side chat's beside, or a background agent's helping: its session's theirs. None for any other. */
-function besideOf(chat: Linked): string | undefined {
-  if (chat.role === "side") return chat.sideOf;
-  return chat.role === "background" ? chat.parentId : undefined;
-}
+/** A session's own chat: under none, and neither beside one, helping one, nor a review's. */
+export const isSessionRoot = (chat: Linked): boolean => upOf(chat) === undefined && !isAside(chat) && !isHiddenChat(chat);
+
+/** An agent: a tab under the chat it reports to, at any depth (neither a side chat, a background agent, nor a review's). */
+export const isAgent = (chat: Linked): boolean => chat.parentId !== undefined && !isAside(chat) && !isHiddenChat(chat);
 
 /**
- * Its session's own chat's ID: a side chat's chat's session's, a background agent's parent's; a tab's, the chat it links to;
- * a session's own chat, its own. A link to a chat that's gone leads nowhere: the chat's its own session then.
+ * Its session's own chat's ID: up its links to one under none (an agent's, the chats it reports to; a side chat's, its chat's;
+ * a background agent's, its parent's). A link to a chat that's gone leads nowhere: the last one found is its session then.
  */
 export function sessionIdOf<T extends Linked>(chat: T, byId: (id: string) => T | undefined): string {
   const seen = new Set([chat.id]);
   let at = chat;
-  for (let up = besideOf(at) ?? at.taskId; up !== undefined && !seen.has(up); up = besideOf(at) ?? at.taskId) {
+  for (let up = upOf(at); up !== undefined && !seen.has(up); up = upOf(at)) {
     const next = byId(up);
     if (!next) break;
     seen.add(up);
@@ -41,62 +43,93 @@ export function sessionIdOf<T extends Linked>(chat: T, byId: (id: string) => T |
   return at.id;
 }
 
-/** A session's tabs but its own chat, in their bar's order (byTabOrder): the chats linked to it, but side chats and background agents. */
-export function tabsIn<T extends Linked & Pick<ThreadHead, "createdAt" | "tabOrder">>(threads: readonly T[], session: string): T[] {
-  return threads.filter((t) => t.taskId === session && !isAside(t) && !isHiddenChat(t)).sort(byTabOrder);
+type Tab = Linked & Pick<ThreadHead, "createdAt" | "tabOrder">;
+
+/** Each chat's agents directly under it, in their bar's order (byTabOrder), the chats gone through once for all of them. */
+export function agentsIndex<T extends Tab>(threads: readonly T[]): (chat: string) => T[] {
+  const under = new Map<string, T[]>();
+  for (const t of threads) if (isAgent(t) && t.parentId !== undefined) (under.get(t.parentId) ?? under.set(t.parentId, []).get(t.parentId))?.push(t);
+  for (const list of under.values()) list.sort(byTabOrder);
+  return (chat) => under.get(chat) ?? [];
 }
 
-/** The tabs a tab started, and theirs, by their parents (`parentId`): its children, nested under it. */
-export function descendantsOf<T extends Linked>(tabs: readonly T[], chat: Linked): T[] {
-  const ids = new Set([chat.id]);
-  for (let size = 0; ids.size !== size; ) {
-    size = ids.size;
-    for (const t of tabs) if (t.parentId !== undefined && ids.has(t.parentId)) ids.add(t.id);
+/** The agents directly under `chat` among `threads`, in their bar's order: its tabs after its own. */
+export const agentsUnder = <T extends Tab>(threads: readonly T[], chat: string): T[] => agentsIndex(threads)(chat);
+
+/**
+ * Every agent under `chat` among `threads`, at any depth: each after the one it reports to, those under one in their bar's
+ * order (as the sidebar lists them). `under` is agentsIndex's, for many chats at once.
+ */
+export function subtreeOf<T extends Tab>(threads: readonly T[], chat: string, under: (chat: string) => T[] = agentsIndex(threads)): T[] {
+  const found: T[] = [];
+  const seen = new Set([chat]);
+  const walk = (id: string) => {
+    for (const t of under(id)) {
+      if (seen.has(t.id)) continue;
+      seen.add(t.id);
+      found.push(t);
+      walk(t.id);
+    }
+  };
+  walk(chat);
+  return found;
+}
+
+/** Whether `chat` is `over` or under it, at any depth: where `over` can't go (under itself). */
+export function isWithin<T extends Linked>(chat: T, over: string, byId: (id: string) => T | undefined): boolean {
+  const seen = new Set<string>();
+  for (let at: T | undefined = chat; at && !seen.has(at.id); at = at.parentId === undefined ? undefined : byId(at.parentId)) {
+    if (at.id === over) return true;
+    seen.add(at.id);
   }
-  return tabs.filter((t) => t.id !== chat.id && ids.has(t.id));
-}
-
-/** A chat's subsessions among `open` chats, in their tabs' order: a session's own chat's, all its tabs; a tab's, its children. */
-export function subsessionsOf<T extends Linked & Pick<ThreadHead, "createdAt" | "tabOrder">>(open: readonly T[], chat: Linked): T[] {
-  return chat.taskId === undefined ? tabsIn(open, chat.id) : descendantsOf(tabsIn(open, chat.taskId), chat);
+  return false;
 }
 
 /** What a session's own chat says of its session's row: where it is on the board, whose (its bot's), and who sees it. */
-const ROW = ["todo", "shelved", "doneAt", "canceledAt", "priority", "labelId", "rank", "visibility", "botId"] as const;
+const ROW = ["todo", "shelved", "doneAt", "canceledAt", "priority", "rank", "visibility", "botId"] as const satisfies readonly (keyof ThreadHead)[];
+
+/** `next` in `chat`'s place: reporting where it did, in its place in its bar; a session's own, its row's place and sharing too. */
+function takePlace(next: ThreadHead, chat: ThreadHead): void {
+  // It owes the agent it was under nothing.
+  delete next.owed;
+  delete next.parentId;
+  delete next.tabOrder;
+  if (chat.parentId !== undefined) {
+    next.parentId = chat.parentId;
+    if (chat.tabOrder !== undefined) next.tabOrder = chat.tabOrder;
+    return;
+  }
+  for (const key of ROW) delete next[key];
+  Object.assign(next, Object.fromEntries(ROW.flatMap((key) => (chat[key] === undefined ? [] : [[key, chat[key]]]))));
+  // Its own tag kept; with none, the session's (its row's group).
+  if (next.labelId === undefined && chat.labelId !== undefined) next.labelId = chat.labelId;
+  // In the Backlog still, if that one never started: this one has.
+  if (chat.unassigned) next.shelved = true;
+}
 
 /**
- * `t`'s links changed in place, as `next`, a subsession of `chat`'s, takes its place (the user's call, Dec 23: "Which
- * subsession should become the new leader?"), the main process's and the page's alike: whether any did. In a session's own
- * chat's place, `next` is the session's own, its row's place and sharing with it, every other tab linked to it, `chat` one of
- * them; in a tab's, it's under what that was. Either way the agents `chat` started are its; helpers and side chats stay `chat`'s.
+ * `t`'s link changed in place, as `next`, an agent directly under `chat`, takes its place (the user's call, Dec 23: "Which
+ * subsession should become the new leader?"), the main process's and the page's alike: whether it did (takePlace). The other
+ * agents under `chat` report to `next`, and `chat` too (it's restored there); its helpers and side chats stay its.
  */
 export function relink(t: ThreadHead, chat: ThreadHead, next: ThreadHead): boolean {
-  const own = chat.taskId === undefined;
   if (t.id === next.id) {
-    // It owes the agent it was under nothing.
-    delete t.owed;
-    delete t.parentId;
-    if (!own) {
-      if (chat.parentId !== undefined) t.parentId = chat.parentId;
-      return true;
-    }
-    for (const key of ["role", "taskId", "tabOrder", ...ROW] as const) delete t[key];
-    Object.assign(t, Object.fromEntries(ROW.flatMap((key) => (chat[key] === undefined ? [] : [[key, chat[key]]]))));
-    // In the Backlog still, if that one never started: this one has.
-    if (chat.unassigned) t.shelved = true;
+    takePlace(t, chat);
     return true;
   }
-  const linked = own && (t.taskId === chat.id || t.id === chat.id);
-  const under = t.role === "agent" && t.parentId === chat.id;
-  if (linked) t.taskId = next.id;
-  if (under) t.parentId = next.id;
-  if (own && t.id === chat.id) Object.assign(t, { role: "agent", parentId: next.id, tabOrder: Date.now() });
-  return linked || under;
+  if (t.id !== chat.id && !(isAgent(t) && t.parentId === chat.id)) return false;
+  Object.assign(t, { parentId: next.id });
+  if (t.id === chat.id) {
+    t.tabOrder = Date.now();
+    // A bot's session's the one in its place now: restored, it's an agent of that one's, as any is.
+    delete t.botId;
+  }
+  return true;
 }
 
 /**
  * The session a chat made in `folder` from a board's box joins, in a repository: the session of the oldest open chat working
- * there, if one does (its own chat, or a tab of any session's); none, a session of its own.
+ * there, if one does (its own chat, or an agent of any session's); none, a session of its own.
  */
 export function sessionAt(threads: readonly (Linked & Pick<ThreadHead, "createdAt" | "worktreePath" | "archivedAt">)[], folder: string): string | null {
   const first = threads.filter((t) => t.worktreePath === folder && !t.archivedAt && !isAside(t) && !isHiddenChat(t)).sort((a, b) => a.createdAt - b.createdAt)[0];

@@ -27,6 +27,7 @@ import { ProjectTasks, useSessions } from "./SidebarSessions";
 import { syncIconAnimation } from "./stateIcons";
 import { Tip } from "./Tip";
 import { showError } from "./ui/ErrorPopups";
+import { useLate } from "./ui/useLate";
 
 type SidebarActions = Pick<ShellActions, "openKanban" | "openSettings" | "openShare" | "openChatRequests" | "newTask" | "newTaskIn" | "askNewProject" | "nameProject" | "openPendingProject" | "openAll" | "reachProjectDelete" | "showProjectDelete" | "goBack" | "goForward"> & BoardActions;
 
@@ -42,11 +43,11 @@ function syncSpinners({ target, animationName }: AnimationEvent) {
  * The projects (dragged into order), No project, the projects being made (`pending`) and the one being named (`naming`), and
  * the app's own rows; `shown`, where the page is: a board, or the project of the task it shows (its row picked out then too,
  * but while it's opened out: then the task's own row is). Each project opened out by its arrow lists its sessions
- * under it (ProjectTasks), the task shown (`current`, of the chat shown: `thread`) marked there. At its very top, by the
- * window's buttons, Back and Forward through the pages viewed (`history`).
+ * under it (ProjectTasks), the chat whose tab bar is shown (`page`, in the task shown, `current`; the chat shown, `thread`, one
+ * of its tabs) marked there. At its very top, by the window's buttons, Back and Forward through the pages viewed (`history`).
  */
-export const Sidebar = memo(function Sidebar(props: { state: AppState; history: PageHistory; projects: Project[]; shown: Scope | null; thread: ThreadInfo | null; current: string | null; pending: { key: string; name: string }[]; pendingShown: string | null; naming: boolean; actions: SidebarActions }) {
-  const { state, history, projects, shown, thread, current, pending, pendingShown, naming, actions } = props;
+export const Sidebar = memo(function Sidebar(props: { state: AppState; history: PageHistory; projects: Project[]; shown: Scope | null; thread: ThreadInfo | null; page: string | null; current: string | null; pending: { key: string; name: string }[]; pendingShown: string | null; naming: boolean; actions: SidebarActions }) {
+  const { state, history, projects, shown, thread, page, current, pending, pendingShown, naming, actions } = props;
   const opened = useOpenProjects();
   const { teammateRequests } = state;
   const newProjectMenu = useNewProjectMenu(actions.askNewProject);
@@ -92,6 +93,7 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; history: 
                       project={p}
                       here={here}
                       thread={here ? thread : null}
+                      page={here ? page : null}
                       current={here ? current : null}
                       open={opened.has(p.id)}
                       renaming={renaming === p.id}
@@ -218,15 +220,15 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; selected:
 
 /**
  * A project's row and, while it's opened out, its sessions under it. The task shown (`current`) is marked in
- * that list, the project's row then not; one not listed (archived), the project's row.
+ * that list, at the chat whose tab bar is shown (`page`), the project's row then not; one not listed (archived), the project's row.
  */
-function ProjectEntry(props: { board: AppState; project: Project; here: boolean; thread: ThreadInfo | null; current: string | null; open: boolean; renaming: boolean; setRenaming: (id: string | null) => void; actions: SidebarActions }) {
-  const { board, project, here, thread, current, open, renaming, setRenaming, actions } = props;
+function ProjectEntry(props: { board: AppState; project: Project; here: boolean; thread: ThreadInfo | null; page: string | null; current: string | null; open: boolean; renaming: boolean; setRenaming: (id: string | null) => void; actions: SidebarActions }) {
+  const { board, project, here, thread, page, current, open, renaming, setRenaming, actions } = props;
   const { rows, statuses, seen } = useSessions(board, project, thread, open);
   const listed = current !== null && rows.some((row) => row.key === current);
   return (
     <ProjectRow project={project} selected={here && !listed} renaming={renaming} setRenaming={setRenaming} open={open} onToggle={() => toggleProject(project.id)} actions={actions}>
-      {open && seen && <ProjectTasks board={seen} project={project} rows={rows} statuses={statuses} current={current} shown={thread?.id ?? null} actions={actions} />}
+      {open && seen && <ProjectTasks board={seen} project={project} rows={rows} statuses={statuses} current={current} page={page} actions={actions} />}
     </ProjectRow>
   );
 }
@@ -264,6 +266,13 @@ function UpdateRow() {
 
 function TeamSwitcher({ cloud, onShare }: { cloud: CloudState; onShare: () => void }) {
   const bounds = usePopupBounds();
+  // The one picked, till it's shown: the one before it stays till its board's read.
+  const [picked, setPicked] = useState<string | null>(null);
+  const switching = useLate(picked !== null && picked !== cloud.currentTeam);
+  const pick = (id: string) => {
+    setPicked(id);
+    void switchTeam(id).finally(() => setPicked((now) => (now === id ? null : now)));
+  };
   const team = cloud.teams.find((o) => o.id === cloud.currentTeam);
   if (!cloud.available || !team) return null;
   return (
@@ -273,7 +282,7 @@ function TeamSwitcher({ cloud, onShare }: { cloud: CloudState; onShare: () => vo
           <Row
             icon={<span className="mark">{team.name.trim().charAt(0).toUpperCase() || "?"}</span>}
             label={team.name}
-            end={<ChevronsUpDown size={14} className="team-switcher-chevron" />}
+            end={switching ? <LoaderCircle size={14} className="spin team-switcher-chevron" aria-label="Switching teams" /> : <ChevronsUpDown size={14} className="team-switcher-chevron" />}
           />
         </div>
       </DropdownMenu.Trigger>
@@ -281,7 +290,7 @@ function TeamSwitcher({ cloud, onShare }: { cloud: CloudState; onShare: () => vo
         {/* Lined up with its right edge, where its up/down arrows are (the user's call, Dec 17: this one alone). */}
         <DropdownMenu.Content className="menu team-menu" align="end" sideOffset={4} {...bounds}>
           {cloud.teams.map((o) => (
-            <DropdownMenu.Item key={o.id} className="menu-item" data-checked={o.id === cloud.currentTeam || undefined} onSelect={() => switchTeam(o.id)}>
+            <DropdownMenu.Item key={o.id} className="menu-item" data-checked={o.id === cloud.currentTeam || undefined} onSelect={() => pick(o.id)}>
               <span className="label">{o.name}</span>
               {o.role === "owner" && <span className="menu-value">Owner</span>}
             </DropdownMenu.Item>

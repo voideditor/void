@@ -1,7 +1,7 @@
 import { hashKey, notifyManager, QueryClient, queryOptions, replaceEqualDeep, skipToken, useMutation, useQuery, type QueryKey } from "@tanstack/react-query";
 import { useCallback, useInsertionEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { changedSettings, withSettings, type SettingsChange } from "../shared/chatSettings";
+import { changedSettings, firstModel, onAnotherAccount, withSettings, type SettingsChange } from "../shared/chatSettings";
 import { sendingAtOnce } from "../shared/newChat";
 import { withChange } from "../shared/bots";
 import { shareNext } from "../shared/shareNext";
@@ -127,8 +127,8 @@ export const setAutoApprove = aiSetting(api.setAutoApprove, (s, autoApprove: boo
  */
 export const removeProvider = aiSetting(api.disconnectProvider, (s, id: string) => {
   const models = s.models.filter((m) => m.provider !== id);
-  const offered = (model: string | null) => (models.some((m) => m.id === model) ? model : null);
-  const first = models.at(0)?.id ?? null;
+  const offered = (model: string | null) => (models.find((m) => m.id === model) ?? onAnotherAccount(models, model))?.id ?? null;
+  const first = firstModel(models)?.id ?? null;
   const model = offered(s.model) ?? first;
   return { ...s, providers: s.providers.filter((p) => p.id !== id), models, model, side: { ...s.side, model: offered(s.side.model) ?? model }, before: { ...s.before, model: offered(s.before.model) ?? first } };
 });
@@ -250,9 +250,9 @@ export function readFile(client: QueryClient, file: string, cwd: string | null =
 }
 
 // Shown once it's read (readFile), drawn at once (CodeMirror makes its view in an effect, which a sync render runs before the
-// frame): no blank frame, no plain text turning colored, no tree coming in after.
+// frame): no blank frame, no plain text turning colored, no tree coming in after. Not read in 150 ms, it shows saying it's reading.
 export function openWhenRead(client: QueryClient, file: string, open: () => void, cwd: string | null = null): void {
-  void readFile(client, file, cwd).finally(() => flushSync(open));
+  void Promise.race([readFile(client, file, cwd), new Promise((wait) => setTimeout(wait, 150))]).finally(() => flushSync(open));
 }
 
 export const accountQuery = queryOptions({ queryKey: ["github-account"], queryFn: () => api.gitHubAccount() });
@@ -407,17 +407,18 @@ export const showStopping = (id: string) => save(() => api.getState(), (s) => (s
 export const goingOn = (id: string) => (s: AppState): AppState => (s.stopping.includes(id) ? { ...s, stopping: s.stopping.filter((x) => x !== id) } : s);
 
 /**
- * The user's queued messages `ids` in the chat `id` sent now (their queue's send, or a Stop: chatEditing.ts stopOrReset), the
- * reply stopping for them (main/queues.ts): shown sent from the frame it's asked, not once the main process has them.
+ * The user's queued messages `ids` in the chat `id` sent now, into the reply going (main/queues.ts); or as it's stopped (`stop`,
+ * the user's Stop: chatEditing.ts stopOrReset), taking none of them in, they're the next turn. Shown so from the frame it's
+ * asked, not once the main process has them.
  */
-export const sendQueued = (id: string, ids: readonly string[]) => {
+export const sendQueued = (id: string, ids: readonly string[], stop = false) => {
   const sent = new Set(ids);
   const shown = (s: AppState): AppState => {
     const held = heldMessages(s, id);
     if (!held?.steers?.some((x) => sent.has(x.id) && !x.sending)) return s;
-    return { ...s, messages: { ...s.messages, [id]: { ...held, steers: sendingAtOnce(held.steers, sent) } } };
+    return { ...s, ...(stop && { steering: s.steering.filter((x) => x !== id) }), messages: { ...s.messages, [id]: { ...held, steers: sendingAtOnce(held.steers, sent) } } };
   };
-  return updateState(() => api.sendQueued(id, [...ids]).then(() => api.getState()), shown);
+  return updateState(() => api.sendQueued(id, [...ids], stop).then(() => api.getState()), shown);
 };
 
 export const editThread = (id: string, request: () => Promise<AppState>, change: (thread: ThreadInfo) => ThreadInfo) =>
@@ -484,7 +485,7 @@ export async function settingsProject(cloud: AppState["cloud"], teamId: string |
   return project;
 }
 
-export const switchTeam = (teamId: string) => void api.switchTeam(teamId).then(() => queryClient.invalidateQueries({ queryKey: stateKey }), report);
+export const switchTeam = (teamId: string) => api.switchTeam(teamId).then(() => queryClient.invalidateQueries({ queryKey: stateKey }), report);
 
 /** A new checkout can have different worktrees and agent histories, even when the project id stays the same. */
 function folderChanged(projectId: string) {

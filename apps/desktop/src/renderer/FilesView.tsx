@@ -26,6 +26,7 @@ import type { FilesTab } from "./sideTabs";
 import "./FilesView.css";
 import "./tokens.css";
 import { EmptyState } from "./ui/EmptyState";
+import { PageLoading } from "./ui/PageLoading";
 
 // CodeMirror loads once the window's idle after the column's loaded (and as the Files tab first shows), so the first file opened,
 // from anywhere (Changes' Edit file), draws at once; its languages, as files need them.
@@ -120,8 +121,8 @@ export function FilesView({ cwd, tab, onOpen, onShow, onClose }: FilesViewProps)
   return (
     <div className="files" onKeyDown={onKeyDown}>
       <Group orientation="horizontal" className="files-split">
-        <Panel id="file-tree" defaultSize="36%" minSize="120px">
-          <Explorer entries={tree} selected={tab.active ? inWorktree(tab.active) : null} onOpen={(path) => onOpen(`${cwd}/${path}`)} />
+        <Panel id="file-tree" defaultSize="36%" minSize="120px" className="file-tree-pane">
+          {files.isLoading ? <PageLoading label="Listing the files" /> : <Explorer entries={tree} selected={tab.active ? inWorktree(tab.active) : null} onOpen={(path) => onOpen(`${cwd}/${path}`)} />}
         </Panel>
         <Separator className="split-handle" />
         <Panel id="file-editor" minSize="160px" className="file-editor-pane">{open}</Panel>
@@ -280,7 +281,7 @@ function OpenFile({ file, line, at, error: saveError }: { file: string; line: nu
   const draft = useDrafts().get(file) ?? null;
   useErrorPopup(error, "Couldn’t open the file", () => void refetch());
   useErrorPopup(saveError, "Couldn’t save the file");
-  if (!data) return null;
+  if (!data) return error ? null : <PageLoading label="Opening the file" />;
   if (data.kind === "binary") return <EmptyState>Binary file</EmptyState>;
   if (data.kind === "too-big") return <EmptyState>Too big to show ({Math.round(data.size / 1024 / 1024)} MB)</EmptyState>;
   return <Editor file={file} text={draft ?? data.text} line={line} at={at} onChange={(text) => setDraft(file, text === data.text ? null : text)} />;

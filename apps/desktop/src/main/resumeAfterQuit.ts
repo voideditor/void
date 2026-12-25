@@ -33,8 +33,11 @@ export async function takeCutOff(store: Store): Promise<ReadonlySet<string>> {
   return waiting;
 }
 
-/** Whether its own model's there now: without it (a local one not up yet), its reply would fall back to another. */
-export const hasItsModel = (chat: Thread, ai: AiSettings): boolean => !!chat.model && settingsOf(chat, ai).option?.id === chat.model;
+/** Whether its own model's there now, to reply: not one a removed provider's, nor one whose provider's lost (a local one not up yet). */
+export function hasItsModel(chat: Thread, ai: AiSettings): boolean {
+  const { option } = settingsOf(chat, ai);
+  return !!option && option.id === chat.model && !option.off;
+}
 
 /**
  * Whether a chat cut off may go on by itself, this way or once the connection's back (backOnline.ts). Not an archived chat, one

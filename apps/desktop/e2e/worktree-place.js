@@ -13,7 +13,6 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
 const { quiet } = require("./lib/quiet");
-const { openSession } = require("./lib/open");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "worktree-place");
 const DATA = path.join(WORK, "data");
@@ -114,8 +113,8 @@ const saved = () => (fs.existsSync(path.join(DATA, "worktrees.json")) ? readJson
     await project.hover();
     await project.locator(".row-main").click();
     await page.waitForFunction(() => document.querySelector(".kanban .new-chat"));
-    await page.fill(".composer textarea", text);
-    await page.press(".composer textarea", "Enter");
+    await page.fill(".composer [role=textbox]", text);
+    await page.press(".composer [role=textbox]", "Enter");
   };
   /** A new chat in a new worktree, once its reply is in: as saved. */
   const newChat = async (text) => {
@@ -129,9 +128,9 @@ const saved = () => (fs.existsSync(path.join(DATA, "worktrees.json")) ? readJson
   /** Has the task shown's Main agent start a branch titled `title` (the mock model's "/tool start_agent"): its agent's chat, as saved. */
   const startBranch = async (title) => {
     await page.locator(`.main-header .main-tab-item[data-place="Main agent"] .main-tab`).click();
-    await page.fill(".thread-composer textarea", `/tool start_agent ${JSON.stringify({ title, prompt: "Wait for the user." })}`);
-    await page.press(".thread-composer textarea", "Enter");
-    const made = () => threads().find((t) => t.role === "agent" && t.title === title && t.worktreePath);
+    await page.fill(".thread-composer [role=textbox]", `/tool start_agent ${JSON.stringify({ title, prompt: "Wait for the user." })}`);
+    await page.press(".thread-composer [role=textbox]", "Enter");
+    const made = () => threads().find((t) => (!!t.parentId && !t.role) && t.title === title && t.worktreePath);
     for (let i = 0; i < 150 && !made(); i++) await sleep(100);
     return made();
   };
@@ -186,7 +185,7 @@ const saved = () => (fs.existsSync(path.join(DATA, "worktrees.json")) ? readJson
   check(worktrees().includes(firstAt) && threads().find((t) => t.id === first?.id)?.worktreePath === firstAt, "the one made before stays where it is", worktrees());
   await project.locator(".row-main").click();
   await page.locator(".kanban").waitFor();
-  const rows = await page.locator(".kanban .card-session").evaluateAll((els) => els.map((el) => el.dataset.title));
+  const rows = await page.locator(".kanban .task-row").evaluateAll((els) => els.map((el) => el.dataset.title));
   check([first?.title, second?.title].every((t) => rows.includes(t)), "both are tasks on the project's Kanban, each named for its chat", rows);
 
   // ---- Reset: the default folder again
@@ -235,7 +234,7 @@ const saved = () => (fs.existsSync(path.join(DATA, "worktrees.json")) ? readJson
   check(!fs.existsSync(path.join(plainAt, "deps")), "without the repository's ignored files");
   // A branch's worktree too (its Main agent's start_agent, the mock model's "/tool"): off a task whose worktree has them.
   await project.locator(".row-main").click();
-  await openSession(page, "third chat");
+  await page.locator('.kanban .task-row[data-title="third chat"]').click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "third chat", null, { timeout: 15000 });
   const gitBranch = await startBranch("Git branch");
   check(
@@ -278,8 +277,8 @@ const saved = () => (fs.existsSync(path.join(DATA, "worktrees.json")) ? readJson
   check(!fs.existsSync(GONE) && !threads().some((t) => t.title === "fourth chat"), "and makes neither the folder nor the chat");
   // What was typed is still there, back in the box it was sent from, across it.
   const left = await page.evaluate(() => {
-    const box = document.querySelector(".new-chat .composer textarea");
-    return box && { value: box.value, width: Math.round(box.getBoundingClientRect().width) };
+    const box = document.querySelector(".new-chat .composer [role=textbox]");
+    return box && { value: box.textContent, width: Math.round(box.getBoundingClientRect().width) };
   });
   check(left?.value === "fourth chat" && left.width > 300, "what was typed is still there, back in its box, across it", left);
   // What it said is in the console too, as what goes wrong is: that, and nothing else.

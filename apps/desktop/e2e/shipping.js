@@ -10,7 +10,6 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
 const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
-const { openSession } = require("./lib/open");
 const WORK = path.join(TMP, "shipping");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -70,10 +69,11 @@ fs.writeFileSync(
   page.on("pageerror", (e) => logs.push(`[pageerror] ${e.message}`));
   await page.waitForSelector(".sidebar");
   await page.evaluate(() => window.api.saveApiKey("anthropic", "sk-ant-e2e-fake-key-ABCD"));
+  const task = page.locator('.kanban .task-row[data-title="Write the notes"]');
   const turn = async (text) => {
     // The chat's file can lag the app's state: count and read where the wait looks.
     const before = await page.evaluate(async (id) => (await window.api.readChat(id)).messages.length, ROOT);
-    const input = page.locator(".thread-composer textarea:visible");
+    const input = page.locator(".thread-composer [role=textbox]:visible");
     await input.fill(text);
     await input.press("Enter");
     const end = Date.now() + 30000;
@@ -90,7 +90,7 @@ fs.writeFileSync(
 
   // A task with its own commit is in Sessions. Its project's saved local target still applies without a picker.
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
-  await page.locator('.kanban .card-session[data-title="Write the notes"]').waitFor({ timeout: 15000 });
+  await page.locator('.kanban-group[data-group="sessions"] .task-row[data-title="Write the notes"]').waitFor({ timeout: 15000 });
   const status = await page.evaluate(async (folder) => (await window.api.getStatus("p-demo"))[folder], TASK);
   assert.equal(status.merge, "unmerged");
   assert.deepEqual(status.total, { added: 1, removed: 0 });
@@ -112,7 +112,7 @@ fs.writeFileSync(
   await closeSettingsAfterProject(page);
 
   // The local comparison branch and retired settings add no publishing instructions to the prompt.
-  await openSession(page, "Write the notes");
+  await task.click();
   await page.locator(".page-title .crumb").waitFor({ timeout: 15000 });
   const prompt = await turn("/system");
   assert.ok(prompt.includes(TASK), prompt.slice(0, 600));

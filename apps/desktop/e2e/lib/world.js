@@ -1,7 +1,7 @@
 // A world with something on every screen, for the checks that go over all of them (e2e/jitter*.js), as scripts/tour.js's:
 // a repository on GitHub (shop) with two tasks' worktrees, one with commits, changes, tests and CI, the other with
 // pull requests (a stand-in gh); a project without a folder (blog), a chat in no project; active, done and archived tasks,
-// including saved unstarted tasks and priorities; a task's agents; its Claude Code chat; a bot and a PR reviewer; a
+// including saved unstarted tasks and priorities; a task's agents; its Claude Code chat; two bots; a
 // model with effort levels; plugins' registry and curated list, here. And the app launched on it, hidden, with what reaches
 // outside it stubbed: links and editors open nowhere, sign-ins and updates go nowhere, nothing's put on the clipboard, no
 // folder's asked for.
@@ -164,17 +164,14 @@ function seed(name) {
   }
   fs.writeFileSync(path.join(claudeDir, "11111111-2222-4333-8444-555555555555.jsonl"), `${lines.map((e) => JSON.stringify(e)).join("\n")}\n`);
 
-  // Shop's bots: one on a schedule (not due while a check runs), a session of its own; and a PR reviewer, with two reviews.
+  // Shop's bots: one on a schedule (not due while a check runs), with its session; and one that has never run.
   const summary = randomUUID();
-  const quality = randomUUID();
   const schedule = { every: "day", interval: 1, minute: 0, hour: 9, days: [1], date: 1 };
   fs.writeFileSync(path.join(DATA, "bots.json"), JSON.stringify([
-    { id: summary, projectId: "p-shop", name: "Morning summary", instructions: "Say what merged since yesterday, and what's waiting on a review.", triggers: [{ id: randomUUID(), kind: "schedule", schedule, message: "", nextAt: now + 86_400_000 }] },
+    { id: summary, projectId: "p-shop", name: "Morning summary", instructions: "Say what merged since yesterday, and what's waiting on a review.", triggers: [{ id: randomUUID(), kind: "schedule", schedule, nextAt: now + 86_400_000 }] },
+    { id: randomUUID(), projectId: "p-shop", name: "Code quality", instructions: "Ensure tests exist to cover each change, and that the code is simple.", triggers: [] },
   ]));
-  fs.writeFileSync(path.join(DATA, "pr-reviewers.json"), JSON.stringify([{ id: quality, projectId: "p-shop", name: "Code quality", instructions: "Ensure tests exist to cover each change, and that the code is simple." }]));
-  thread("botRun", { botId: summary, title: "Thu, Dec 24, 9:00 AM", createdAt: at - 2000, messages: conversation("The summary", 1) });
-  const pr = (number, title, state, found) => ({ id: randomUUID(), reviewerId: quality, projectId: "p-shop", number, title, url: `https://github.com/acme/shop/pull/${number}`, state, ...(found && { summary: found }), at: at + number });
-  fs.writeFileSync(path.join(DATA, "pull-request-reviews.json"), JSON.stringify([pr(12, "Round totals to cents", "failed", "Nothing tests an empty cart"), pr(9, "Fix totals", "passed")]));
+  thread("botRun", { botId: summary, title: "Morning summary", createdAt: at - 2000, messages: conversation("The summary", 1) });
   return { WORK, DATA, BIN, HOME, MAIN, CHECKOUT, TOTALS, MODELS, env, ids, git };
 }
 

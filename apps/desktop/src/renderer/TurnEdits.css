@@ -1,6 +1,6 @@
 /*
  * A turn's edits (docs/design.md, A turn's edits): a box under its reply, a hairline round it and no fill, no line inside it (the
- * user's call, Dec 22: "no dividder line"). A row for its head, each file, and See more where there are more than four: every
+ * user's call, Dec 22: "no dividder line"). A row for its head, its first four files, and how many more there are: every
  * row one button, filled across as it's pointed at, 4 from the box's edge so its corners follow the box's ("EVERY row should be
  * interactible (clcik anywhere = interact) with a bg hover effect"; its head's too, no See changes in it, Dec 23). Lines added
  * and removed in a column each down all its rows; a row with one kind, its number in the middle of the two.
@@ -13,22 +13,6 @@
   border-radius: var(--radius-lg);
   font-size: var(--text-md);
   line-height: var(--leading-md);
-}
-
-/* Some of a great many files' rows (near.tsx), in the box's columns; and those columns' widest numbers, taking no height. */
-.turn-edits-run,
-.turn-edits-widest {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
-  align-content: start;
-}
-
-.turn-edits-widest {
-  height: 0;
-  padding: 0 10px;
-  overflow: hidden;
-  visibility: hidden;
 }
 
 .turn-edits-head,
@@ -46,10 +30,9 @@
   cursor: default;
 }
 
-/* A row's fill only where a click does its row's thing: not over its arrow, which only folds (its own the arrow's brightening:
-   .row-expand; the user's call, Dec 23: "pair the bg hover effect to the action that hapens with it"), as a sidebar row's. */
-:is(.turn-edits-head, .turn-edits-file, .turn-edits-more):hover:not(:has(.row-expand:hover)),
-.turn-edits-more[data-hover-held] {
+/* A row's fill pointed at, its arrow too, as a sidebar row's (the user's call, Dec 24: hovering the arrow "should treat it a if
+   you're hoveing over the row it lives on"; the arrow's own, its brightening: .row-expand). */
+:is(.turn-edits-head, .turn-edits-file, .turn-edits-more):hover {
   background: var(--hover);
 }
 
@@ -84,6 +67,16 @@
   white-space: nowrap;
 }
 
+/* Where it is, after its name, cut short before that is. */
+.turn-edits-folder {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Its words, then its arrow right after them (the sidebar's, `.row-expand`); the rest of the row its own, a click on the head. */
 .turn-edits-head-main {
   display: flex;
@@ -106,13 +99,13 @@
   display: contents;
 }
 
-:is(.turn-edits-lines, .turn-edits-widest) > .added {
+.turn-edits-lines > .added {
   grid-column: 2;
   padding-left: 12px;
   text-align: right;
 }
 
-:is(.turn-edits-lines, .turn-edits-widest) > .removed {
+.turn-edits-lines > .removed {
   grid-column: 3;
   padding-left: 6px;
   text-align: right;
@@ -123,7 +116,7 @@
   text-align: center;
 }
 
-/* See more, or See less: its words in --muted where the files' names start. */
+/* "2 more files": its words in --muted where the files' names start. */
 .turn-edits-more {
   padding-left: 32px;
   color: var(--muted);

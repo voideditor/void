@@ -6,7 +6,6 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { interruptedLine, resumeButton } = require("./lib/replyFailures");
 const { launch, theme, TMP } = require("./lib/world");
-const { openSession } = require("./lib/open");
 
 const shots = process.env.VOID_MESSAGE_SHOTS;
 const work = fs.mkdtempSync(path.join(TMP, "message-chat-"));
@@ -50,7 +49,7 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
 const send = ({ id }, message) => tool("message_chat", { id, message });
 
 async function turn(page, lines) {
-  const box = thread(page, source).locator(".thread-composer textarea");
+  const box = thread(page, source).locator(".thread-composer [role=textbox]");
   const text = lines.join("\n");
   await box.fill(text);
   await thread(page, source).locator('.thread-composer button[aria-label="Send"]:enabled').waitFor();
@@ -133,7 +132,7 @@ async function rejected(page) {
 async function answered(page) {
   const again = send(target, "Did the pull work?");
   const script = [send(third, "Pull the latest changes too."), send(source, again)].join("\n");
-  const box = thread(page, source).locator(".thread-composer textarea");
+  const box = thread(page, source).locator(".thread-composer [role=textbox]");
   await box.fill(send(target, script));
   await thread(page, source).locator('.thread-composer button[aria-label="Send"]:enabled').waitFor();
   await box.press("Enter");
@@ -281,7 +280,7 @@ async function exercise(takeShots) {
   const { app, page, errors } = await launch(world, { width: 1080, height: 680 });
   try {
     await page.locator('.tree .row-main .label:text-is("Atlas")').click();
-    await openSession(page, source.title);
+    await page.locator(`.kanban .task-row[data-title="${source.title}"]`).click();
     const chats = takeShots ? null : await delivery(page);
     await bothSides(page, takeShots);
     if (!takeShots) {

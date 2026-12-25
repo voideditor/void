@@ -7,7 +7,6 @@
 // Driven through the built app, hidden, --mock-ai, on lib/world.js's world.
 // Usage: node e2e/find.js
 const { seed, launch } = require("./lib/world");
-const { openSession } = require("./lib/open");
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failures = 0;
@@ -50,7 +49,7 @@ async function run(app, page) {
   const shop = page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') });
   await shop.click();
   await page.locator(".kanban").waitFor();
-  await openSession(page, "Add the checkout flow");
+  await page.locator('.kanban .task-row[data-title="Add the checkout flow"]').click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Add the checkout flow" && !document.querySelector(".kanban"));
   await page.locator(`${MAIN} .messages .reply`).first().waitFor();
   // Its Changes beside it: the column's button, then Changes in its new tab.
@@ -155,7 +154,7 @@ async function run(app, page) {
   await shop.click();
   await page.locator(".kanban").waitFor();
   check(!(await page.locator(".kanban .find-bar").count()), "the board: its own find, shut");
-  await openSession(page, "Add the checkout flow");
+  await page.locator('.kanban .task-row[data-title="Add the checkout flow"]').click();
   await page.locator(`${MAIN} .find-bar`).waitFor({ timeout: 5000 });
   check((await count(MAIN)) === mainWas && (await count(SIDE)) === sideWas, "the task again: both finds as they were left", { main: await count(MAIN), side: await count(SIDE) });
 
@@ -254,7 +253,10 @@ async function run(app, page) {
     const at = (el) => document.querySelector(`${w} ${el}`).getBoundingClientRect();
     return { toolbar: at(".browser-bar").bottom, top: at(".find-bar").top, bottom: at(".find-bar").bottom };
   }, SIDE);
-  rows.page = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].contentView.children.at(-1).getBounds().y);
+  // In the window once it's painted (main/browserPaint.ts).
+  const pageTop = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].contentView.children.at(-1).getBounds().y);
+  rows.page = await pageTop();
+  for (const end = Date.now() + 5000; rows.page < 0 && Date.now() < end; ) rows.page = await pageTop();
   check(rows.toolbar <= rows.top && rows.bottom <= rows.page, "its bar between its toolbar and its page", rows);
   await page.keyboard.press("Enter");
   check(await countIs(SIDE, "2/2"), "↩: on to the next in the page", await count(SIDE));

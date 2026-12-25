@@ -13,7 +13,6 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
 const { checkTabOverlay } = require("./lib/tabOverlay");
-const { openSession } = require("./lib/open");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "files");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
@@ -121,15 +120,15 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
 
   // The project's board (the app opens on it; its row in the sidebar opens it), and the task's row there.
   const projectRow = page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') });
-  const taskRow = page.locator('.kanban .card-session[data-title="Work on it"]');
+  const taskRow = page.locator('.kanban .task-row[data-title="Work on it"]');
   await projectRow.locator(".row-main").click();
   await taskRow.waitFor({ timeout: 8000 });
   const openTask = async () => {
-    await openSession(page, "Work on it");
+    await taskRow.click();
     await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Work on it");
   };
   await openTask();
-  await page.locator(".thread-composer textarea").waitFor();
+  await page.locator(".thread-composer [role=textbox]").waitFor();
 
   // ---- a chat with changes starts with its column hidden, its button not pressed: Changes opens only when it's chosen. Its
   // button opens it on a new tab; + adds another at the end.

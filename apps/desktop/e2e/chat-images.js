@@ -47,9 +47,11 @@ async function run(app, page) {
   const title = () => page.locator(".page-title .bar-title").textContent();
   await shop.click();
   await row("Pictures").click();
-  const thumbs = page.locator(".messages:not([hidden]) .tool-thumbnail img");
+  // Its run of calls opened: each call's own pictures, beside its line (folded, its first three and +N: tool-images.js).
+  await page.locator(".messages:not([hidden]) .tool-group-head").click();
+  const thumbs = page.locator(".messages:not([hidden]) .tool-group-body .tool-thumbnail img");
   const shown = await page.waitForFunction(() => {
-    const all = [...document.querySelectorAll(".messages:not([hidden]) .tool-thumbnail img")];
+    const all = [...document.querySelectorAll(".messages:not([hidden]) .tool-group-body .tool-thumbnail img")];
     return all.length === 5 && all.every((img) => img.naturalWidth > 0) && all.map((img) => [img.naturalWidth, new URL(img.src).protocol]);
   }, null, { timeout: 10000 }).then((got) => got.jsonValue(), () => null);
   const FROM = "void-chat-image:";
@@ -95,8 +97,8 @@ async function run(app, page) {
   await press(row("Long"));
   await page.locator(".messages:not([hidden]) .reply", { hasText: "Reply 15." }).waitFor({ timeout: 10000 });
   check((await title()) === "Long" && (await page.locator(".messages:not([hidden]) .reply").count()) === 8, "a long chat, clicked at once: its page, whole", await title());
-  await page.locator(".thread-composer textarea:focus").waitFor({ timeout: 5000 }).catch(() => {});
-  check(await page.evaluate(() => document.activeElement?.matches(".thread-composer textarea") ?? false), "its input box ready to type in");
+  await page.locator(".thread-composer [role=textbox]:focus").waitFor({ timeout: 5000 }).catch(() => {});
+  check(await page.evaluate(() => document.activeElement?.matches(".thread-composer [role=textbox]") ?? false), "its input box ready to type in");
 }
 
 (async () => {

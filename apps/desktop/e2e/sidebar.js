@@ -345,14 +345,14 @@ const savedThreads = () => savedChats(DATA);
     [...document.querySelectorAll(".kanban .kanban-group > .kanban-heading")].map((h) => ({
       name: h.querySelector(".label")?.textContent,
       count: h.querySelector(".kanban-count")?.textContent ?? null,
-      caret: !!h.querySelector(":scope > .caret:first-child"),
+      caret: !!h.querySelector(":scope > .kanban-count + .caret:last-child"),
       icon: !!h.querySelector(".state-icon"),
       rows: String(h.closest(".kanban-group").querySelectorAll(".task-row, .bot-row").length),
     })),
   );
   check(
     same(headings.map((h) => h.name), ["Bots", "Sessions"]) && headings.every((h) => h.caret && !h.icon && h.count === h.rows) && (await page.locator(".kanban-bots").count()) === 0,
-    "the board's groups' headings (Bots first, none in it yet): each its caret at its left (where an icon would be), then its name and count; no PR Reviewers",
+    "the board's groups' headings (Bots first, none in it yet): each its name and count, then its caret (the user's call, Dec 24); no PR Reviewers",
     headings,
   );
   check((await page.locator(".sidebar .tree .group > .row :is(.line-counts, .row-pr, .pr-step)").count()) === 0, "the sidebar's project headings have no line counts, history or next steps");

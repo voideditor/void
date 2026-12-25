@@ -1865,10 +1865,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   rest. On hover, it shows `--hover` inset 1px from the top and bottom. No room between sections, nor between a heading
   and its rows: headings and rows all 36 tall, touching, every line as far from the next (the user's call, Dec 17). The
   rows touch. Each heading is a button that folds or opens its section, nothing of it out in the
-  column's margin: 8 in, its caret (Caret: right while it's folded, down while open) in an icon's room (14), no icon (the
-  user's calls, Dec 17: the arrow in the icon's place), its name (500) and its count (`--faint`); its rows not a level in (the
+  column's margin: its name (500) where its rows' titles start (past an icon's room, 14, and 8), and its count (`--faint`),
+  then its caret 4 after it (Caret: right while it's folded, down while open), no icon (the user's calls, Dec 17; the caret
+  after its count from Dec 24, "for sessions/bots it right arrow should go on right not left", as a project's is after its
+  name in the sidebar; till then in the icon's room, a Running list's part's too); its rows not a level in (the
   user's call, Dec 23: "besides the natural left tabbing from the icon, do not tab it out in the projectboard ; text should
-  naturally align from dropdown container to subitems"; a level in from Dec 17), their icons where its arrow is, 8 before the title (the
+  naturally align from dropdown container to subitems"; a level in from Dec 17), their icons 8 before the title (the
   user's call, Dec 22: "too much space between leftmost icon and name of session can u reduce?"; from Dec 19, 13): a
   session's group's tag or status symbol (Group tag); a bot, its robot. At a row's right end, a session shows its dot (what
   its agents are doing: at work, asking you, done since you last looked; seen, nothing, its place blank: the user's call, Dec

@@ -880,8 +880,9 @@
   min-width: 0;
 }
 
-/* As wide as it is rounded up to a whole pixel, so what follows it is on whole pixels. */
+/* As wide as it is rounded up to a whole pixel, so what follows it is on whole pixels (a heading's arrow after its name and count too). */
 .task-title > :is(.label, .line-counts),
+.kanban-heading > :is(.label, .kanban-count),
 .main-tab > .label {
   width: calc-size(max-content, round(up, size, 1px));
 }

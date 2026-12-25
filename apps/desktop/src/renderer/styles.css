@@ -1139,9 +1139,10 @@ svg {
 }
 
 /*
- * A group's heading is as wide and tall as its rows. Its caret, state icon, name and count start 8px in, with the name
- * aligned to the task titles. No room over or under it: headings and rows all 36 tall, touching, every line as far from
- * the next (the user's call, Dec 17). Click to fold or open.
+ * A group's heading is as wide and tall as its rows. Its name and count, then its caret (the user's call, Dec 24: "for
+ * sessions/bots it right arrow should go on right not left"), the name where its rows' titles start (past their icons' 14
+ * and its 8: Dec 23, "text should naturally align from dropdown container to subitems"). No room over or under it:
+ * headings and rows all 36 tall, touching, every line as far from the next (the user's call, Dec 17). Click to fold or open.
  */
 .kanban-heading {
   display: flex;
@@ -1149,7 +1150,7 @@ svg {
   align-items: center;
   gap: 8px;
   height: 36px;
-  padding: 0 var(--inset-row);
+  padding: 0 var(--inset-row) 0 calc(var(--inset-row) + 14px + 8px);
   font-weight: var(--weight-medium);
   text-align: left;
 }
@@ -1198,9 +1199,9 @@ svg {
   grid-area: 1 / 1;
 }
 
-/* A heading's arrow (12) in the middle of an icon's room (14), over its rows' icons. */
+/* A heading's arrow (12), 4 after its count, as a project's is right after its name in the sidebar. */
 .kanban-heading > .caret {
-  margin: 0 1px;
+  margin-left: -4px;
 }
 
 .state-icon[data-state="done"] {

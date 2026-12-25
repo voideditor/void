@@ -285,6 +285,15 @@ class CowWorktreeTest(unittest.TestCase):
         self.assertFalse((self.tmp / "wts/main").exists())
         self.assertEqual(git(self.repo, "worktree", "list", "--porcelain"), before)
 
+    def test_invalid_branch_names_fail_before_creating_a_worktree(self):
+        before = git(self.repo, "branch", "--list")
+        for branch in ["", "feature^", "feature~1", "feature@{0}", "@{-1}"]:
+            with self.subTest(branch=branch):
+                with self.assertRaisesRegex(WorktreeError, "isn't a branch name"):
+                    create_worktree(branch, self.tmp / "wts/rev", source=self.repo)
+                self.assertFalse((self.tmp / "wts").exists())
+        self.assertEqual(git(self.repo, "branch", "--list"), before)
+
     def test_failure_midway_cleans_up(self):
         before = git(self.repo, "worktree", "list", "--porcelain")
         with mock.patch.object(cow_worktree, "_check_clonable"), \

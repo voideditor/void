@@ -1,9 +1,7 @@
 import { ArrowUpRight, UsersRound } from "lucide-react";
-import { isBots } from "../shared/bots";
 import { subtreeOf } from "../shared/sessions";
 import { ownsSession, type AppState, type Bot, type ThreadInfo, type Worktree } from "../shared/types";
 import { api } from "./api";
-import { botOf } from "./BoardSections";
 import { canRun } from "./botActions";
 import type { BoardActions, LocalRow, MenuContext, Scope } from "./Kanban";
 import { revealOnBoard } from "./moved";
@@ -18,8 +16,11 @@ import { report } from "./ui/ErrorPopups";
 
 /* A session's row's menus and what clicking it opens, on the board and in the sidebar alike (Kanban.tsx, Sidebar.tsx). */
 
+/** What a bot's row and its menu are drawn from too: its session's chats, none of which have rows. */
+export type BotContext = MenuContext & { state: AppState };
+
 export function renameMenu(chat: ThreadInfo, context: MenuContext): MenuEntry[] {
-  if (!ownsSession(chat, context.state.accountId)) return [];
+  if (!ownsSession(chat, context.accountId)) return [];
   return [{ label: "Rename", key: "r", run: () => context.rename(chat.id) }];
 }
 
@@ -37,26 +38,28 @@ export function viewOnBoard(row: Row, actions: BoardActions): MenuEntry {
   return { label: "View on board", key: "v", icon: <ArrowUpRight size={14} />, run: () => revealOnBoard(row.key, () => actions.openKanban(projectOf(row))) };
 }
 
-/** The chats a session's row says the state of: its own, as each agent under it has a row of its own; a bot's, whose agents have none, theirs too. */
-const saidBy = (state: AppState, chat: ThreadInfo): ThreadInfo[] => (isBots(state.bots, chat) ? [chat, ...subtreeOf(state.threads.filter((t) => !t.archivedAt), chat.id)] : [chat]);
-
-/** What a session's row opens: the chat of those it speaks for that's waiting on you, else its own; a bot's agent, a tab still, on the bar of the one over it. */
-function chatToOpen(state: AppState, chat: ThreadInfo): ThreadInfo {
-  const going = goingOf(state);
-  return saidBy(state, chat).find((t) => chatState(t, going) === "asking") ?? chat;
-}
-
-/** Clicking a row opens the session itself; its project opened out in the sidebar as its page shows, in one frame, if it's listed there (yours, not a bot's). */
-export function openRow(row: Row, { state, actions }: MenuContext) {
+/** Clicking a row opens the session itself; its project opened out in the sidebar as its page shows, in one frame. */
+export function openRow(row: Row, { accountId, actions }: MenuContext) {
   const opened = () => {
-    if (ownsRow(row, state) && !botOf(state, row)) openProject(projectOf(row));
+    if (ownsRow(row, accountId)) openProject(projectOf(row));
   };
-  if (row.kind === "local") {
-    const chat = chatToOpen(state, row.chat);
-    return actions.openChat(chat.id, opened, chat.id === row.key ? undefined : chat.parentId);
-  }
+  // Its own chat: each agent under it has a row of its own.
+  if (row.kind === "local") return actions.openChat(row.chat.id, opened);
   opened();
   actions.openRemote(row.task.id);
+}
+
+/** The chats a bot's row speaks for: its session's own and those of the agents under it, which have no rows of their own. */
+const chatsOfBot = (state: AppState, own: ThreadInfo): ThreadInfo[] => [own, ...subtreeOf(state.threads.filter((t) => !t.archivedAt), own.id)];
+
+/**
+ * Clicking a bot's row opens its session, on the chat of it that's waiting on you (an agent's, a tab still, on the bar of the one
+ * over it), else its own. It isn't in the sidebar, so its project isn't opened out there.
+ */
+export function openBot(own: ThreadInfo, { state, actions }: BotContext) {
+  const going = goingOf(state);
+  const chat = chatsOfBot(state, own).find((t) => chatState(t, going) === "asking") ?? own;
+  actions.openChat(chat.id, undefined, chat.id === own.id ? undefined : chat.parentId);
 }
 
 /** The board and sidebar share counts, history and where a history entry opens. */
@@ -76,10 +79,11 @@ function openPr(row: Row, url: string, actions: BoardActions) {
 
 /**
  * Mark as unread, a session whose own chat finished something: new to you again, its blue dot back; while it's unread, Mark as
- * read. Its own chat alone: each of its tabs has its own state (the user's call, Dec 22). None on one with nothing finished yet.
+ * read. Its own chat alone, as each of its tabs has its own state (the user's call, Dec 22), but a bot's (`chats`, all of its
+ * session's). None on one with nothing finished yet.
  */
-export function readOf({ chat, unread }: Pick<LocalRow, "chat" | "unread">, { state }: Pick<MenuContext, "state">): MenuEntry[] {
-  const finished = saidBy(state, chat).flatMap((t) => (t.finishedAt ? [t.id] : []));
+export function readOf({ chat, unread }: Pick<LocalRow, "chat" | "unread">, chats: ThreadInfo[] = [chat]): MenuEntry[] {
+  const finished = chats.flatMap((t) => (t.finishedAt ? [t.id] : []));
   if (finished.length === 0) return [];
   if (unread) return [{ label: "Mark as read", key: "u", run: () => markRead(finished) }];
   return [{ label: "Mark as unread", key: "u", run: () => markUnread(finished) }];
@@ -98,9 +102,9 @@ const awayOf = ({ chat }: LocalRow, { actions }: MenuContext): MenuEntry[] => [
 ];
 
 /** A bot's row's menu (docs/design.md, The board): Run now and its settings, then what a session's row has of its session (once it has one); its name and its Delete… are the bot's. */
-export function botMenuOf(bot: Bot, session: Row | undefined, context: MenuContext): MenuEntry[] {
+export function botMenuOf(bot: Bot, session: Row | undefined, context: BotContext): MenuEntry[] {
   const { state, actions } = context;
-  const own = session?.kind === "local" ? [readOf(session, context), placeMenu(session, context)] : [];
+  const own = session?.kind === "local" ? [readOf(session, chatsOfBot(state, session.chat)), placeMenu(session, context)] : [];
   return parts(
     [
       { label: "Run now", key: "n", disabled: !canRun(state, bot), run: () => void actions.runBot(bot) },
@@ -131,7 +135,7 @@ export function menuOf(row: Row, context: MenuContext, from: Scope["kind"] | "si
   const { chat } = row;
   // No Group: its tag, right after its title, is clicked to change it (the user's call, Dec 25: "remove it from the right click menu
   // and ... menu").
-  return parts(readOf(row, context), placeMenu(row, context), renameMenu(chat, context), awayOf(row, context));
+  return parts(readOf(row), placeMenu(row, context), renameMenu(chat, context), awayOf(row, context));
 }
 
 /** Those of `rows` under none of the others: archived or deleted, one takes the agents under it with it. */
@@ -142,7 +146,7 @@ const topmost = (rows: LocalRow[]) => rows.filter((row) => !rows.some((other) =>
  * done to all of them: Mark as read or unread, Archive, Delete… (asked about once). Their group, by the tag of any of them.
  */
 export function manyMenuOf(rows: Row[], context: MenuContext, confirm: Confirm): MenuEntry[] {
-  const local = rows.filter((r): r is LocalRow => r.kind === "local" && ownsSession(r.chat, context.state.accountId));
+  const local = rows.filter((r): r is LocalRow => r.kind === "local" && ownsSession(r.chat, context.accountId));
   if (local.length === 0) return [{ note: "These are someone else's sessions", icon: <UsersRound size={14} aria-hidden /> }];
   const finished = local.filter((r) => r.chat.finishedAt).map((r) => r.chat.id);
   const unread = local.filter((r) => r.unread).map((r) => r.chat.id);

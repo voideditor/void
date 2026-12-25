@@ -4,8 +4,8 @@ import { NO_PROJECT, ownsSession, type AppState, type Project } from "../shared/
 import type { Row } from "./TaskRow";
 
 /** My sessions, including those on my other computers. Check the task's own chat, not its agents. */
-export function ownsRow(row: Row, state: AppState): boolean {
-  return row.kind === "remote" ? !!row.task.own : ownsSession(row.chat, state.accountId);
+export function ownsRow(row: Row, accountId: string | undefined): boolean {
+  return row.kind === "remote" ? !!row.task.own : ownsSession(row.chat, accountId);
 }
 
 /** No project stays in the composer. List it in the sidebar while I have an unarchived session in it. */

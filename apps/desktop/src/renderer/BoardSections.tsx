@@ -14,7 +14,7 @@ export const botOf = (state: AppState, row: Row): Bot | undefined => (row.kind =
 
 /** The teammate whose session it is; null, yours. */
 export function teammateOf(state: AppState, row: Row): ThreadInfo["creator"] | null {
-  if (ownsRow(row, state)) return null;
+  if (ownsRow(row, state.accountId)) return null;
   return row.kind === "remote" ? { id: row.task.creatorId, name: row.task.creatorName } : (row.chat.creator ?? null);
 }
 

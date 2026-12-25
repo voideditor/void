@@ -927,8 +927,8 @@ svg.group-icon {
 }
 
 /*
- * After its arrow, as far past that (1 less: the arrow's icon has room of its own round it): its button over the room at the
- * arrow's own end, the arrow over it there, so a click just past the arrow still folds.
+ * After its arrow, as far past the icon in it (1 less: the icon has room of its own round it): its button over the end of the
+ * arrow's box, 24 to click, the arrow over it there, so all of that still folds.
  */
 .row-expand:has(+ .row-group) {
   position: relative;
@@ -936,11 +936,11 @@ svg.group-icon {
 }
 
 .row > .row-expand + .row-group {
-  margin-left: -3px;
+  margin-left: -7px;
 }
 
 .task-title > .row-expand + .row-group {
-  margin-left: -9px;
+  margin-left: -13px;
 }
 
 .row-edit > .row-group {

@@ -6,12 +6,12 @@ import { BotRow } from "./BoardBots";
 import { FilterPicker, useFilters, type Choice, type Facet, type Facts } from "./BoardFilter";
 import { BoardSection, botOf, byTeammate, sectionOf, SeeMore, teammateOf, useGoneTo, useOpenAdded, usePages, type SectionId } from "./BoardSections";
 import { useFoldedSessions } from "./foldedSessions";
-import type { BoardActions, MenuContext, Scope } from "./Kanban";
+import type { BoardActions, Scope } from "./Kanban";
 import { labelsOf } from "./labels";
 import { askBox } from "./NewChat";
 import { changeBot } from "./queries";
 import { MoreMenu, type MenuEntry } from "./RightClickMenu";
-import { botMenuOf, openRow } from "./rowMenus";
+import { botMenuOf, openBot, type BotContext } from "./rowMenus";
 import type { Drawer } from "./SessionRows";
 import { titleOf } from "../shared/labels";
 import { BotIcon, markOf, SessionIcon, stateName, type SessionState } from "./stateIcons";
@@ -120,7 +120,7 @@ interface BoardContentProps {
   scope: Scope["kind"];
   scopeKey: string;
   rows: Row[];
-  context: MenuContext;
+  context: BotContext;
   drawer: Drawer;
 }
 
@@ -216,7 +216,7 @@ function NoneMatch({ what, onClear }: { what: string; onClear: () => void }) {
 }
 
 /** The bots' rows, each with its menu, its name typed over in place; clicked, its session (the chat of it that waits on you, if one does), or, till it has one, its settings, where what it'll start with is written. */
-function BotRows({ bots, nameOf, context }: { bots: BotAt[]; nameOf: (projectId: string) => string | null; context: MenuContext }) {
+function BotRows({ bots, nameOf, context }: { bots: BotAt[]; nameOf: (projectId: string) => string | null; context: BotContext }) {
   const [renaming, setRenaming] = useState<string | null>(null);
   return bots.map(({ bot, session }) => (
     <BotRow
@@ -230,7 +230,7 @@ function BotRows({ bots, nameOf, context }: { bots: BotAt[]; nameOf: (projectId:
         setRenaming(null);
         if (name) changeBot(bot.id, { name });
       }}
-      onOpen={() => (session ? openRow(session, context) : context.actions.openBotSettings(bot))}
+      onOpen={() => (session?.kind === "local" ? openBot(session.chat, context) : context.actions.openBotSettings(bot))}
     />
   ));
 }

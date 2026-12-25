@@ -3,6 +3,7 @@ import clsx from "clsx";
 import { useMemo, useState, type ReactNode } from "react";
 import { isBots } from "../shared/bots";
 import { boardGroupOf, taskStatus } from "../shared/kanban";
+import type { Label } from "../shared/labels";
 import { agentsIndex, isSessionRoot, lookup, subtreeOf } from "../shared/sessions";
 import { isSideChat, type AppState, type Project, type PullRequestSummary, type ThreadInfo, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
@@ -123,9 +124,11 @@ export type BoardActions = Pick<ShellActions, "openChat" | "openBesideChat" | "o
 
 export type LocalRow = Extract<Row, { kind: "local" }>;
 
+/** All a row and its menus are drawn from besides the row itself: in the sidebar, it's drawn again only as one of these changes (RowTree). */
 export interface MenuContext {
-  /** Its board's state (boardState): a task's chats, all of them, are marked unread. */
-  state: AppState;
+  /** The account signed in, whose sessions these change; and the groups they can go in. */
+  accountId: string | undefined;
+  labels: Label[];
   projects: Project[];
   statuses: Statuses;
   actions: BoardActions;

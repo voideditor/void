@@ -56,7 +56,7 @@ const saved = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${CHA
   await page.waitForSelector(".sidebar .row");
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("No project")') }).click();
   await page.locator('.kanban .task-row[data-title="Pages"]').click();
-  await page.locator(".thread-composer textarea").waitFor();
+  await page.locator(".thread-composer [role=textbox]").waitFor();
 
   /** The browser tabs' pages there now: each one's address. */
   const pages = () =>
@@ -90,8 +90,8 @@ const saved = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${CHA
   await until(async () => !(await pages()).includes(second.url), "the second page let go", IDLE_MS * 4 + 5000);
   const ask = async (text) => {
     const before = saved().messages.length;
-    await page.fill(".thread-composer textarea", text);
-    await page.press(".thread-composer textarea", "Enter");
+    await page.fill(".thread-composer [role=textbox]", text);
+    await page.press(".thread-composer [role=textbox]", "Enter");
     return until(() => {
       const messages = saved().messages;
       return messages.length >= before + 2 && messages.at(-1).role === "assistant" && messages.at(-1);

@@ -439,8 +439,8 @@ async function compactChat(id: string): Promise<Message> {
   await app().providers.need(option);
   const via = await app().providers.agentFor(option);
   if (via) throw new Error(`${via.agent.name} keeps its own conversation's context, so there's nothing to compact here.`);
-  const system = systemPrompt(await promptContext(app().store, thread, { model: option.id }));
-  const data = await compactNow({ model: await languageModel(option, effort, fast), system, history: historyOf(thread), window: await app().providers.windowOf(option) });
+  const context = await promptContext(app().store, thread, { model: option.id });
+  const data = await compactNow({ model: await languageModel(option, effort, fast), system: systemPrompt(context), history: historyOf(thread, context.skills?.list), window: await app().providers.windowOf(option) });
   const message: Message = { id: randomUUID(), role: "assistant", text: "", parts: [{ type: "data-compaction", id: randomUUID(), data }], createdAt: Date.now() };
   const added = await update(id, (t) => {
     t.messages.push(message);

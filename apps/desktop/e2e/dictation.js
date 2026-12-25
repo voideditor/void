@@ -7,6 +7,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { _electron: electron } = require("playwright-core");
 const { TMP } = require("./lib/scratch");
+const { select, typedIn } = require("./lib/box");
 const { RETINA } = require("./lib/retina");
 const { describe, settle, watch } = require("./lib/frames");
 
@@ -73,7 +74,7 @@ async function check(app) {
   };
   const demo = page.locator(".tree .row-main", { has: page.locator('.label:text-is("Demo")') });
   await demo.click();
-  const input = page.locator(".composer:visible textarea");
+  const input = page.locator(".composer:visible [role=textbox]");
   const start = page.getByRole("button", { name: "Start dictation", exact: true });
   const stop = page.getByRole("button", { name: "Stop dictation", exact: true });
   const finishing = page.getByRole("button", { name: "Finishing dictation", exact: true });
@@ -85,13 +86,26 @@ async function check(app) {
     const footer = composer.querySelector(".composer-footer");
     const controls = [...footer.querySelectorAll("button")].filter((b) => b.checkVisibility({ visibilityProperty: true, opacityProperty: true })).map((b) => b.ariaLabel);
     const { x, y, width, height } = actions.getBoundingClientRect();
-    return { x, y, width, height, textarea: el.getBoundingClientRect().width, send: actions.querySelector(".send").getBoundingClientRect().toJSON(), controls, footer: footer.innerText };
+    return { x, y, width, height, words: el.getBoundingClientRect().width, send: actions.querySelector(".send").getBoundingClientRect().toJSON(), controls, footer: footer.innerText };
   });
   const checkSend = async () => {
     assert.equal(await send.getAttribute("aria-label"), "Send");
-    assert.equal(await send.isEnabled(), !!(await input.inputValue()).trim());
+    assert.equal(await send.isEnabled(), !!(await input.textContent()).trim());
   };
-  const draft = (text) => page.waitForFunction((text) => [...document.querySelectorAll(".composer textarea")].some((el) => el.checkVisibility() && el.value === text), text);
+  /** Waits for the box shown to hold `text`; if it never does, says what it holds, where its caret is and if dictation's on. */
+  const draft = async (text) => {
+    const shown = (text) => {
+      const el = [...document.querySelectorAll(".composer [role=textbox]")].find((el) => el.checkVisibility());
+      const held = el && [...el.querySelectorAll(".cm-line")].map((line) => line.textContent).join("\n");
+      if (held === text) return true;
+      const { anchorNode, anchorOffset } = getSelection();
+      const mic = el?.closest(".composer").querySelector(".dictation")?.ariaLabel;
+      return text === null ? { held, mic, caret: [anchorNode?.textContent, anchorOffset], focused: document.activeElement === el } : false;
+    };
+    await page.waitForFunction(shown, text).catch(async (err) => {
+      throw new Error(`The box never held ${JSON.stringify(text)}: ${JSON.stringify(await page.evaluate(shown, null))}`, { cause: err });
+    });
+  };
   const listen = async (key) => {
     const idle = await geometry();
     assert.ok(idle.controls.includes("Model"));
@@ -111,10 +125,7 @@ async function check(app) {
     await checkSend();
     assert.deepEqual(await geometry(), idle);
   };
-  const tentative = () => input.evaluate((el) => {
-    const [range] = CSS.highlights.get("dictating") ?? [];
-    return range && el.value.slice(range.startOffset, range.endOffset);
-  });
+  const tentative = () => input.evaluate((el) => el.querySelector(".dictating")?.textContent);
   const say = async (id, text, expected, isFinal = false) => {
     await update(id, { type: "text", text, isFinal });
     await draft(expected);
@@ -126,7 +137,7 @@ async function check(app) {
     assert.equal(await stopped(id), false);
     await update(id, { type: "finished" });
     await start.waitFor();
-    assert.equal(await input.inputValue(), kept);
+    assert.equal(await typedIn(input), kept);
     await input.press("ControlOrMeta+z");
     await draft(before);
   };
@@ -145,7 +156,7 @@ async function check(app) {
     await shot(`${box}-idle`);
     const session = await listen();
     await meter.waitFor();
-    assert.equal(await input.getAttribute("placeholder"), "");
+    assert.equal(await input.getAttribute("aria-placeholder"), "");
     if (box === "task") {
       await page.waitForSelector('.dictation-meter[data-opening][data-level="0.00"]');
       const dots = await meter.evaluate((el) => {
@@ -175,7 +186,7 @@ async function check(app) {
   await empty("task");
   const setup = await listen();
   await update(setup, { type: "installing" });
-  await page.getByPlaceholder("Downloading the speech model…").waitFor();
+  await page.locator(".composer:visible .composer-hint", { hasText: "Downloading the speech model…" }).waitFor();
   await update(setup, { type: "listening" });
   await meter.waitFor();
   // Its model picker, under the box: focus there ends dictation, as in any other control.
@@ -186,7 +197,7 @@ async function check(app) {
   console.log("ok  Setup progress appears in the task box. Focusing its model picker stops dictation.");
 
   await input.fill("Review the draft today");
-  await input.evaluate((el) => el.setSelectionRange(11, 16));
+  await select(input, 11, 16);
   const taskIdle = await geometry();
   const first = await listen();
   await say(first, "new", "Review the new today");
@@ -211,16 +222,16 @@ async function check(app) {
   await update(first, { type: "finished" });
   await start.waitFor();
   assert.ok(await send.isEnabled());
-  assert.equal(await input.inputValue(), "Review the new layout today");
+  assert.equal(await input.textContent(), "Review the new layout today");
   console.log("ok  Interim text replaces the selection without jitter. Enter waits for corrections and leaves the draft unsent.");
 
   await input.fill("Keep this draft");
-  await input.evaluate((el) => el.setSelectionRange(5, 9));
+  await select(input, 5, 9);
   const second = await listen("Alt+d");
   await say(second, "the", "Keep the draft");
   await escapeAndUndo(second, "Keep the draft", "Keep this draft");
-  assert.deepEqual(await input.evaluate((el) => [el.selectionStart, el.selectionEnd]), [5, 9]);
-  await input.evaluate((el) => el.setSelectionRange(el.value.length, el.value.length));
+  assert.deepEqual(await page.evaluate(() => [getSelection().anchorOffset, getSelection().focusOffset]), [5, 9]);
+  await input.press("End");
   const third = await listen("Control+Shift+d");
   await update(second, { type: "text", text: "stale words" });
   await update(second, { type: "finished" });
@@ -229,14 +240,14 @@ async function check(app) {
   assert.equal(await stopped(third), false);
   await update(third, { type: "finished" });
   await start.waitFor();
-  assert.equal(await input.inputValue(), "Keep this draft here");
+  assert.equal(await input.textContent(), "Keep this draft here");
   console.log("ok  Both shortcuts start dictation. ⌘Z restores the draft and selection, late updates are ignored and toggling finishes.");
 
   await page.locator(`.kanban .task-row[data-title="${title}"]`).click();
-  await page.locator(".thread-composer textarea").waitFor();
+  await page.locator(".thread-composer [role=textbox]").waitFor();
   await empty("chat");
   await input.fill("Please today");
-  await input.evaluate((el) => el.setSelectionRange(7, 7));
+  await select(input, 7);
   const chatIdle = await geometry();
   const chat = await listen();
   await say(chat, "rev", "Please rev today");
@@ -250,7 +261,7 @@ async function check(app) {
   await draining(chat, chatIdle);
   await update(chat, { type: "finished" });
   await start.waitFor();
-  assert.equal(await input.inputValue(), "Please review today");
+  assert.equal(await input.textContent(), "Please review today");
   assert.equal(await tentative(), undefined);
   assert.ok(await input.evaluate((el) => document.activeElement === el));
   assert.deepEqual(await mic.evaluate((m) => m.sent), []);
@@ -260,7 +271,7 @@ async function check(app) {
   const error = page.locator(".error-popup", { hasText: message });
   await error.waitFor();
   await start.waitFor();
-  assert.equal(await input.inputValue(), "Please review today");
+  assert.equal(await input.textContent(), "Please review today");
   await error.getByRole("button", { name: "Close" }).click();
   console.log("ok  Dictation inserts at the chat cursor, stops on click and reports errors without losing the draft.");
 
@@ -272,7 +283,7 @@ async function check(app) {
   await input.pressSequentially("in Composer");
   await say(editing, "the bug and its test", "Fix the bu\nin Composer and its test");
   assert.equal(await tentative(), "test");
-  await input.evaluate((el) => el.setSelectionRange(3, 3));
+  await select(input, 3);
   await say(editing, "the bug and its test now", "Fix now the bu\nin Composer and its test");
   await escapeAndUndo(editing, "Fix now the bu\nin Composer and its test", "Fix the bu\nin Composer and its test");
   // The words said after typing are a step apart from it.
@@ -288,7 +299,7 @@ async function check(app) {
   await draft("Fixか");
   await update(composed, { type: "text", text: "the bug", isFinal: false });
   await settle(page);
-  assert.equal(await input.inputValue(), "Fixか");
+  assert.equal(await input.textContent(), "Fixか");
   await ime.send("Input.insertText", { text: "火" });
   await draft("Fix火 the bug");
   await escapeAndUndo(composed, "Fix火 the bug", "Fix火");
@@ -304,29 +315,29 @@ async function check(app) {
   assert.equal(await stopped(immediate), true);
   await start.waitFor();
   await page.locator(".messages:not([hidden]) .message-text", { hasText: visible }).waitFor();
-  assert.equal(await input.inputValue(), "");
+  assert.equal(await input.textContent(), "");
   assert.equal(await tentative(), undefined);
   assert.deepEqual(await mic.evaluate((m) => m.sent), [[id, visible]]);
   await update(immediate, { type: "text", text: "this late correction", isFinal: true });
   await update(immediate, { type: "finished" });
   await settle(page);
-  assert.equal(await input.inputValue(), "");
+  assert.equal(await input.textContent(), "");
   await mic.evaluate((m) => m.save.resolve());
   const failure = page.locator(".error-popup", { hasText: "Could not save the dictated message" });
   await failure.waitFor();
-  assert.equal(await input.inputValue(), visible);
+  assert.equal(await input.textContent(), visible);
   assert.deepEqual(await mic.evaluate((m) => m.sent), [[id, visible]]);
   await failure.getByRole("button", { name: "Close" }).click();
   console.log("ok  Send submits the visible words once, ignores later speech and restores only those words on save failure.");
 
   const hidden = await listen();
   await demo.click();
-  await page.locator(".kanban .new-chat textarea").waitFor();
+  await page.locator(".kanban .new-chat [role=textbox]").waitFor();
   await stopped(hidden);
   await update(hidden, { type: "text", text: "wrong draft" });
   await update(hidden, { type: "finished" });
   await settle(page);
-  assert.equal(await input.inputValue(), "Keep this draft here");
+  assert.equal(await input.textContent(), "Keep this draft here");
   assert.deepEqual(errors, []);
   console.log("ok  Leaving a chat stops its microphone and preserves the task draft.");
 }

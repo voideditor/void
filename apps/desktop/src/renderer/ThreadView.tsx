@@ -175,7 +175,7 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
           <div className="thread-composer">
             <InputOrArchived restore={restore}>
               <Composer
-                draftId={thread.id}
+                draftId={thread.id} projectId={thread.projectId}
                 {...draft.composer}
                 placeholder={replying ? QUEUEING : SEND}
                 onStop={active ? () => stopOrReset(thread, messages, resetting) : undefined}

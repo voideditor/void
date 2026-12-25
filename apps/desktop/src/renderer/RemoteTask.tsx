@@ -10,6 +10,7 @@ import { Composer } from "./Composer";
 import { DeclinedMessage } from "./DeclinedMessage";
 import { Find } from "./find/FindBar";
 import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
+import { WORDS } from "./MessageField";
 import { openProject } from "./openProjects";
 import { remoteKey, remoteQuery } from "./remoteReads";
 import { queryClient, useDrawnWithChanges } from "./queries";
@@ -168,7 +169,7 @@ function Outbox({ task, chat, viewer }: RemoteProps) {
   const missing = attempts.filter(({ entry }) => !entries.some((m) => m.id === entry.id) && !chat.messages.some((m) => m.id === entry.id));
   const revoke = async (entry: OutgoingMessage, button: HTMLButtonElement) => {
     if (queryClient.getQueryData<Revocation[]>(key)?.some((a) => a.entry.id === entry.id && a.busy)) return;
-    const composer = button.closest(".kept-chat")?.querySelector<HTMLTextAreaElement>(".thread-composer textarea");
+    const composer = button.closest(".kept-chat")?.querySelector<HTMLElement>(WORDS);
     const queryKey = remoteKey(task, viewer);
     const mark = (busy: boolean | null) => queryClient.setQueryData<Revocation[]>(key, (current = []) => {
       const rest = current.filter((a) => a.entry.id !== entry.id);

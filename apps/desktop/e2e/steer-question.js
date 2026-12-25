@@ -87,7 +87,7 @@ const saved = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${CHA
   page.on("pageerror", (e) => errors.push(`[exception] ${e.message}`));
   await page.waitForSelector(".sidebar .row");
   await page.locator('.kanban .task-row[data-title="Work"]').click();
-  const box = page.locator(".thread-composer textarea");
+  const box = page.locator(".thread-composer [role=textbox]");
   await box.waitFor();
   const chat = page.locator(".messages:not([hidden])");
   const replying = () => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), CHAT);
@@ -103,7 +103,7 @@ const saved = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${CHA
       const el = bubbles.findLast((el) => own(el) === text);
       return el && { title: el.querySelector(".message-title")?.textContent ?? null };
     }, text), `the bubble "${text}"`).then((found) => found.title);
-  const placeholder = () => box.getAttribute("placeholder");
+  const placeholder = () => box.getAttribute("aria-placeholder");
   // The input box's words (the user's calls, Dec 22: "instead of steer or reply just say in both cases Send a message, cmd enter
   // adds to queue", "if agent isn't running doesn't make sense to say add to queue thing").
   const SEND = "Send a message";

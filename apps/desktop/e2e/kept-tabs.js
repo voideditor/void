@@ -253,7 +253,7 @@ async function run(page, app) {
     await sideTab(label).waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
     return { low: await lowTabs(), halves: await halves() };
   };
-  await page.locator(".conversation .thread-composer textarea").click();
+  await page.locator(".conversation .thread-composer [role=textbox]").click();
   await page.evaluate((url) => window.dispatchEvent(new CustomEvent("void:open-link", { detail: { url, outside: false } })), "https://github.com/acme/shop/pull/12");
   await page.locator('.side-tabs[data-place="low"] .side-tab.selected', { hasText: "PR 12" }).waitFor();
   const linked = await closeTab("PR 12");

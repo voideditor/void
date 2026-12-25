@@ -199,8 +199,8 @@ const threads = () =>
   /** Sends `text` in the chat and waits for the whole reply to be saved and shown. */
   async function ask(words) {
     const before = threads().find((t) => t.id === OWN).messages.length;
-    await page.fill(".composer textarea", words);
-    await page.press(".composer textarea", "Enter");
+    await page.fill(".composer [role=textbox]", words);
+    await page.press(".composer [role=textbox]", "Enter");
     const saved = await until(() => {
       const t = threads().find((t) => t.id === OWN);
       return t.messages.length >= before + 2 && t.messages.at(-1).role === "assistant" && t.messages.at(-1);
@@ -409,8 +409,8 @@ const threads = () =>
   ({ app, page } = await launch(false));
   await showKanban();
   const had = new Set(threads().map((t) => t.id));
-  await page.fill(".kanban .new-chat textarea", "/system");
-  await page.press(".kanban .new-chat textarea", "Enter");
+  await page.fill(".kanban .new-chat [role=textbox]", "/system");
+  await page.press(".kanban .new-chat [role=textbox]", "Enter");
   const made = await until(() => threads().find((t) => !had.has(t.id) && t.messages.at(-1)?.role === "assistant"), "the new task's reply");
   check(!made.teamId, "signed out, a new task's in no team", made.teamId);
   // Shown whole, as ask's is.

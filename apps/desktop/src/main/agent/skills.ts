@@ -1,5 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
+import { appOutput } from "../../shared/messages";
+import { skillCalls } from "../../shared/skillCall";
 import { NO_PROJECT, type MemoryScope, type Thread } from "../../shared/types";
 import { cloudSession } from "../cloud";
 import { sharesWith } from "../sharesWith";
@@ -12,6 +14,8 @@ import { tool, type PromptContext, type SkillsPrompt, type ToolContext } from ".
 const INDEX_CHARS = 4000;
 /** How long a reply waits on a slow server for them: read by then, they're in its prompt (and cached for the next). */
 const INDEX_MS = 1500;
+/** And in a chat with a message that calls one (/name): that's nothing without what the skill says. */
+const CALL_MS = 10_000;
 
 /** One line each, its name and when to use it, markup and line breaks kept out; as many as fit. */
 function indexOf(skills: { name: string; description: string }[]): string {
@@ -46,8 +50,9 @@ async function scopeOf(thread: Thread, store: Store): Promise<MemoryScope | null
 export async function skillsPrompt(thread: Thread, store: Store): Promise<SkillsPrompt | null> {
   const scope = await scopeOf(thread, store);
   if (!scope) return null;
-  const skills = await Promise.race([skillsFor(scope), delay(INDEX_MS, null, { ref: false })]).catch(() => null);
-  return skills?.length ? { scope, index: indexOf(skills) } : null;
+  const wait = thread.messages.some((m) => m.role === "user" && !appOutput(m) && skillCalls(m.text).length > 0) ? CALL_MS : INDEX_MS;
+  const skills = await Promise.race([skillsFor(scope), delay(wait, null, { ref: false })]).catch(() => null);
+  return skills?.length ? { scope, index: indexOf(skills), list: skills } : null;
 }
 
 export function skillLines(ctx: PromptContext): string[] {

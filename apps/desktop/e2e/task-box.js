@@ -10,6 +10,7 @@ const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
+const { typedIn } = require("./lib/box");
 const { TMP } = require("./lib/scratch");
 const { RETINA } = require("./lib/retina");
 const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
@@ -93,7 +94,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     }
     return got;
   };
-  const box = ".kanban .composer textarea";
+  const box = ".kanban .composer [role=textbox]";
   const row = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
   const shown = () => page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => r.dataset.title));
   const inGroup = (group) => page.locator(`.kanban-group[data-group="${group}"] .task-row`).evaluateAll((rows) => rows.map((r) => r.dataset.title));
@@ -151,35 +152,19 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.locator(".menu .menu-item", { hasText: "Everyone" }).click();
   check(same(await shown(), all), "Everyone: all again", await shown());
 
-  // ---- its placeholder, a question for what's picked (the user's words, Dec 20), nothing of its keys
-  const hint = await page.locator(box).getAttribute("placeholder");
-  check(hint === "What should we work on?", "the task box's placeholder, Session picked: “What should we work on?”", hint);
-  const drawnHint = await page.evaluate(() => {
-    const shown = document.querySelector(".new-chat .composer-hint");
-    if (!shown) return null;
-    const box = shown.getBoundingClientRect();
-    const middle = box.top + parseFloat(getComputedStyle(shown).paddingTop) + parseFloat(getComputedStyle(shown).lineHeight) / 2;
-    const icons = [...shown.querySelectorAll(".key-drawn svg")];
-    return {
-      text: shown.textContent,
-      icons: icons.map((svg) => [...svg.classList].find((c) => c.startsWith("lucide-") && c !== "lucide")),
-      centered: icons.every((svg) => Math.abs(svg.getBoundingClientRect().top + svg.getBoundingClientRect().height / 2 - middle) <= 2),
-      own: getComputedStyle(document.querySelector(".new-chat .composer textarea"), "::placeholder").color,
-      over: Math.abs(box.left - document.querySelector(".new-chat .composer textarea").getBoundingClientRect().left) < 1,
-    };
+  // ---- its placeholder, a question for what's picked (the user's words, Dec 20), nothing of its keys; where its words would be
+  const hint = await page.evaluate(() => {
+    const [shown, field] = [".new-chat .composer-hint", ".new-chat .composer [role=textbox]"].map((s) => document.querySelector(s));
+    const [a, b] = [shown, field].map((el) => el.getBoundingClientRect());
+    return { text: shown.textContent, read: field.ariaPlaceholder, keys: shown.querySelectorAll(".key-drawn").length, over: Math.abs(a.left - b.left) < 1 && Math.abs(a.top - b.top) < 1 };
   });
-  check(
-    // No keys in it, so nothing drawn over it: the box's own placeholder, seen.
-    drawnHint === null && (await page.evaluate(() => getComputedStyle(document.querySelector(".new-chat .composer textarea"), "::placeholder").color)) !== "rgba(0, 0, 0, 0)",
-    "Its placeholder is the box's own, no keys drawn in it",
-    drawnHint,
-  );
+  check(same(hint, { text: "What should we work on?", read: "What should we work on?", keys: 0, over: true }), "the task box's placeholder, Session picked: “What should we work on?”, where its words would be, no keys drawn in it", hint);
   const placeholders = {};
   for (const kind of ["Repeats", "Session"]) {
     await page.locator('.kanban .composer-actions > [aria-label="Makes"]').click();
     await page.locator(".select-menu .menu-item", { hasText: kind }).click();
     await page.locator(".select-menu").waitFor({ state: "detached" });
-    placeholders[kind] = await page.locator(box).getAttribute("placeholder");
+    placeholders[kind] = await page.locator(".kanban .composer-hint").textContent();
   }
   check(
     same(placeholders, { Repeats: "What should I repeat?", Session: "What should we work on?" }),
@@ -200,7 +185,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.fill(box, "Write the release notes");
   await page.press(box, "Shift+Enter");
   await page.keyboard.type("Keep them short.");
-  check((await page.inputValue(box)) === "Write the release notes\nKeep them short." && (await makes.innerText()).trim() === "Session", "Shift+Enter adds a line, Session still picked", await page.inputValue(box));
+  check((await typedIn(page.locator(box))) === "Write the release notes\nKeep them short." && (await makes.innerText()).trim() === "Session", "Shift+Enter adds a line, Session still picked", await typedIn(page.locator(box)));
 
   // No Review bot (the user's call, Dec 22, tried: its board's Bots' + makes one). Each pointed at: picked out, no tooltip
   // (the user's call, Dec 20: "get rid of tooltips for the session/reviewbot/recurring picker menu"); Escape shuts the menu
@@ -238,7 +223,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await made.waitFor({ timeout: 5000 });
   const returned = {
     first: (await page.locator('.kanban-group[data-group="sessions"] .task-row').first().getAttribute("data-key")) === sent?.id,
-    emptied: (await page.inputValue(box)) === "",
+    emptied: (await page.textContent(box)) === "",
     makes: (await makes.innerText()).trim(),
   };
   check(same(returned, { first: true, emptied: true, makes: "Session" }), "back on the board: the new session first in Sessions; the box emptied, back to Session", returned);
@@ -465,7 +450,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.locator(".kanban").waitFor();
   await page.fill(box, "Tidy the readme");
   await page.press(box, "Meta+Enter");
-  const keptBoard = await until(async () => (await row("Tidy the readme").count()) === 1 && (await page.locator(".kanban").count()) === 1 && (await page.locator(box).inputValue()) === "", 8000);
+  const keptBoard = await until(async () => (await row("Tidy the readme").count()) === 1 && (await page.locator(".kanban").count()) === 1 && (await page.textContent(box)) === "", 8000);
   const chatOpened = await page.locator(".thread-composer").count();
   check(!!keptBoard && chatOpened === 0, "⌘↩: the session sent, its row on the board, the board still shown, the box empty", { keptBoard: !!keptBoard, chatOpened });
 
@@ -476,11 +461,11 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   // more (a line break, or wider than the room beside the buttons), the words the box's whole width and the buttons a row
   // of their own under them; Just me right before Makes, in its color; Just me off once its board's left.
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
-  await page.locator(".kanban .composer textarea").waitFor();
+  await page.locator(".kanban .composer [role=textbox]").waitFor();
   const layout = () =>
     page.evaluate(() => {
       const r = (s) => document.querySelector(s).getBoundingClientRect();
-      const [words, buttons] = [r(".kanban .composer-box > textarea"), r(".kanban .composer-box > .composer-actions")];
+      const [words, buttons] = [r(".kanban .composer-box > .composer-words"), r(".kanban .composer-box > .composer-actions")];
       return {
         stacked: document.querySelector(".kanban .composer").classList.contains("stacked"),
         under: buttons.top >= words.bottom - 1,
@@ -508,7 +493,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   const plusAt = () =>
     page.evaluate(() => {
       const kept = document.querySelector(".kanban .composer-box");
-      const [b, a, w, s] = [kept, kept.querySelector(".composer-add"), kept.querySelector(":scope > textarea"), kept.querySelector(".composer-actions .send")].map((el) => el.getBoundingClientRect());
+      const [b, a, w, s] = [kept, kept.querySelector(".composer-add"), kept.querySelector(":scope > .composer-words"), kept.querySelector(".composer-actions .send")].map((el) => el.getBoundingClientRect());
       const tenth = (n) => Math.round(n * 10) / 10;
       return { in: tenth(a.left + a.width / 2 - b.left), sendIn: tenth(b.right - (s.left + s.width / 2)), under: a.top >= w.bottom - 1, level: tenth(a.top + a.height / 2 - (s.top + s.height / 2)) };
     });
@@ -532,7 +517,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await row("Old shared task").click();
   await page.locator(".kanban").waitFor({ state: "detached" });
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
-  await page.locator(".kanban .composer textarea").waitFor();
+  await page.locator(".kanban .composer [role=textbox]").waitFor();
   const afterLeaving = { chip: await page.locator(".kanban .composer .just-me").count(), tinted: await page.locator(".app.incognito").count() };
   check(same(afterLeaving, { chip: 0, tinted: 0 }), "Just me off once its board's left (a session opened, then back)", afterLeaving);
 
@@ -540,7 +525,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   // focused, nothing of what was sent left in it (the user's call, Dec 21: "if the user presses cmd+enter on the board it just
   // submits the item without opening it")
   const inPlace = process.platform === "darwin" ? "Meta+Enter" : "Control+Enter";
-  const readyForNext = () => until(() => page.locator(box).evaluate((el) => document.activeElement === el && !el.readOnly && !el.value), 3000);
+  const readyForNext = () => until(() => page.locator(box).evaluate((el) => document.activeElement === el && !el.ariaReadOnly && !el.textContent), 3000);
   const leftBoard = async () => (await page.locator(".kanban").count()) === 0 || (await page.locator(".bot-page").count()) > 0;
   /** A text file dropped on the box, its card shown. */
   const attach = async (name) => {
@@ -590,7 +575,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await privatePill.waitFor({ timeout: 3000 });
   await page.press(box, inPlace);
   await page.locator(".error-popup", { hasText: missing }).waitFor({ timeout: 10000 });
-  const back = async () => ({ typed: await page.inputValue(box), file: await retryFile.count(), justMe: await privatePill.count(), row: await row("Retry this session").count() });
+  const back = async () => ({ typed: await page.textContent(box), file: await retryFile.count(), justMe: await privatePill.count(), row: await row("Retry this session").count() });
   const restored = await until(async () => same(await back(), { typed: "Retry this session", file: 1, justMe: 1, row: 0 }), 5000);
   check(!!restored, "⌘↩ with Just me that fails: the board still shown, what was typed, its file and Just me back in its box, its row gone", await back());
   fs.rmSync(path.join(DATA, "worktrees.json"));

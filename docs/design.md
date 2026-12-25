@@ -96,6 +96,7 @@ new, and GitHub's for pull requests.
 | `--hover` | A control or row pointed at |
 | `--selected` | The row or tab shown; a menu's highlighted item; a pressed toggle; a button pointed at in a row that is. A sidebar row shown, pointed at: `--hover` over its `--selected`, darker, never the lighter `--hover` alone (the user's call, Dec 24: "hovering over active element should dakren it not dim it") |
 | `--find`, `--find-current` | Words found (Find): every match a pale yellow, the one picked a deeper one over it, the words on them as they were |
+| `--selection` | Text selected, where it isn't the system's own color: code (Changes, a file), and an input box's words with a skill called among them |
 | `--border` | Every line and outline |
 | `--text` | Text |
 | `--muted` | Secondary text: details, descriptions, inactive tabs, icons in rows, empty states |
@@ -369,21 +370,33 @@ newer reveal cancels the previous one, and puts out its flash. A bot's Onboard m
 same as its onboarding's closed into them (A bot; "same for review bot onboarding close"), on the button itself: it has
 no row's film. So does the Background tab's row come back to from its page (Running; "highlights the thing in a blue pang").
 
-### Undo in text — `installTextUndo` (`textUndo.ts`)
+### An input box's words — `MessageField`
 
-Every box the user types in, its chat boxes, a bot's instructions, a name being changed, Settings' fields (every textarea and
-text input; not a password's; a code editor keeps its own), shares one undo, installed once as the window starts (the
-user's call, Dec 18: "all textboxes should use a component or shared system that lets you undo in a rich way instead of
-character by character"). The browser's own took typing back a letter at a time; this takes it back as text editors do
-(ProseMirror's and CodeMirror's history, Lexical's, Cocoa's text system): a run of typing at once, till a pause of 500 ms
-(their newGroupDelay), the caret moved, or typing turned to deleting (or back), each ending it; a paste, a cut, a drop, a
-new line or a correction a step of its own; a dictation's words one, however long its pauses, till an edit or the caret
-moved ends it (`writeSpeech`). ⌘Z (Ctrl+Z) takes the last step back, ⇧⌘Z (Ctrl+Y, Ctrl+⇧Z) puts it back,
-the caret or selection where it was; an edit after drops what's left to redo; the Edit menu's Undo and Redo do the same.
-A box the app sets (a draft put back, a message sent and its box cleared) starts its history again there: what it set,
-and what was sent, is never put back. 100 steps kept a box, the field's own words at each.
+What's typed in a chat's box or the board's is typed in CodeMirror's editor, the code editor's library, as plain text
+(the user's call, Dec 24: "we need to o use a library to do this. it cant be custom it's too complex"): a text box can
+hold only letters, and a skill called is a thing among them (Skills). It's as a text box was: in the box's font and
+lines (`--text-lg`, the board's `--text-md`, 21 a line), its spelling checked, none of a code editor's ways (a new line
+keeps no indent; with nothing selected, copy and cut take nothing; text pasted or dropped goes in where it's put, files
+to the box), its caret where it was as it's focused again. What's typed shows with all it changes (Send lit, the
+placeholder gone, the buttons under it) in one frame. Other fields (an answer's, a message's edit box, instructions) are
+the browser's own.
 
-### Skills — `skills` (the team's server), `read_skill`
+### Undo in text — `installTextUndo` (`textUndo.ts`), `MessageField`
+
+Every box the user types in, its chat boxes, a bot's instructions, a name being changed, Settings' fields (every
+textarea and text input; not a password's; a code editor keeps its own), is undone the same way (the user's call, Dec
+18: "all textboxes should use a component or shared system that lets you undo in a rich way instead of character by
+character"): an input box by its editor's history (`MessageField`), every other by one system, installed once as the
+window starts. The browser's own took typing back a letter at a time; this takes it back as text editors do
+(ProseMirror's and CodeMirror's history, Lexical's, Cocoa's text system): a run of typing at once, till a pause of 500
+ms (their newGroupDelay), the caret moved, or typing turned to deleting (or back), each ending it; a paste, a cut, a
+drop, a new line or a correction a step of its own; a dictation's words one, however long its pauses, till an edit or
+the caret moved ends it. ⌘Z (Ctrl+Z) takes the last step back, ⇧⌘Z (Ctrl+Y, Ctrl+⇧Z) puts it back, the caret or
+selection where it was; an edit after drops what's left to redo; the Edit menu's Undo and Redo do the same. A box the
+app sets (a draft put back, a message sent and its box cleared) starts its history again there: what it set, and what
+was sent, is never put back. 100 steps kept a box, the field's own words at each.
+
+### Skills — `skills` (the team's server), `read_skill`, `SkillMenu`, `.skill-chip`
 
 A project's skills say how to do something in it (review its UI, write its release notes), and every agent of the project
 gets them by default (the user's call, Dec 19: "skills canonically are a list of files that every agent gets by default
@@ -404,6 +417,42 @@ agents, background agents, review bots), while signed in to its team, gets their
 (`<project_skills>`, a line each, its name and when to use it, 4000 characters at most; read again at most 30 s apart,
 and waited on 1.5 s at most), and `read_skill`, which reads one by name: what it says, and who changed it last; its line
 in the chat Read the <name> skill.
+
+The user calls one by its name, as in Claude Code: `/ui-review the login page` (the user's call, Dec 24: "allow
+/{command} or whatever using the standard convention for this"), at a message's start or anywhere in it, as many as it
+needs ("i should be able to type /skill in the middle of the text not just as the first tihng"). A / that starts a word
+in a chat's box or the board's opens a menu of the project's skills over it (`SkillMenu`: a Menu, 360 wide or as wide as
+a narrower box, at the box's left edge, 6 over it; a long one scrolls with no scrollbar, as a picker's searched list):
+each its name, whole, and when to use it at its right, cut short. As more's typed, those whose names have it, the ones
+that start with it first. The box keeps the focus. ↑ and ↓ move in it; ↩ or Tab puts the one lit in the box, a space
+after it, for what it's for to be typed (one step to undo); ↩ on a name typed in full, with nothing else in the box,
+sends it. Escape shuts it (and stops no reply), as a space, the caret out of the name or a click elsewhere does. With no
+skills there's none, nor in a teammate's task's box.
+
+In the box it's a thing, not text (the user's calls, Dec 24: "can we make it appear as a "thing" in the input area
+instead of just plaintext", "a ltitle inline thing that can be deleted all at once"), once it's picked, or its name's
+typed and ended with a space (`skillChip.ts`): its icon as in Project settings (`BookOpen`, 12, `--muted`) and its name,
+no / before it, at the words' own size, on `--selected`, `--radius-sm`, as tall as a line (21), 6 in at each side, 2
+more between it and the spaces around it; wider than the box, its name's cut short. The caret goes past it in one, never
+in it. ⌫ right after it turns it back to text, `/ui-review` with its menu open, as while it was typed ("if user
+backspaces it can we turn it back to text"), to be changed or deleted a letter at a time; a space typed after it, or the
+caret gone from it, and it's a thing again. ⌥⌫, or ⌦ before it, takes all of it out; ⌘Z puts it back.
+
+Words typed, pasted or dictated right beside it leave it a thing ("if user types a char before it it becomes not a
+"tihng" anymore can u fix"): a space goes between them, and out again as they're deleted. A comma or a full stop typed
+after it goes right against it, in place of its space. Selected in part, it's selected whole, in one color with the
+words beside it (`--selection`). In the text it's still `/ui-review`: in a draft kept, copied, and sent. Only a skill's
+name that starts a word: `/tmp is full`, `src/ui-review`, `/ui-review.md` and a web address are as typed; while the
+caret's in a name being put right, it's text.
+
+The message stays as typed, in the chat and in Repeats. Its agent, any of them, gets what each skill it calls says
+before it (`shared/skillCall.ts` withSkills), as it is at that reply, with what it's called with (what's typed after it,
+up to the next one called or the comma, full stop or bracket right after it) in Claude Code's placeholders:
+`$ARGUMENTS`, all of it; `$ARGUMENTS[0]` or `$0`, its first word or "words in quotes"; `\$0`, a plain $0. Not its named
+ones, which a SKILL.md lists in settings of its own that a skill here doesn't have. The name never goes first: Claude
+Code takes a message that starts with a / as a command of its own, and tells the model there's none so named, or runs
+its own (`/review`). A / with no skill's name after it (a typo, a path) goes as typed, as does what the app itself tells
+an agent (a command's output, an agent's report). `/compact` is the app's own, not in the menu.
 
 ### Sharing — `sharing.ts`, `ShareTeamDialog`
 
@@ -1331,11 +1380,11 @@ caret move (or the start) back out at once, the recognizer's corrections and pau
 ### Keys — `Keys`, `.keys`
 
 A shortcut, where a menu's item or a tooltip shows one: its keys in a row, centered on the words beside them; ⌘, ⇧, ⌥,
-↩, ← and → drawn (lucide's `Command`, `ArrowBigUp`, `Option`, `CornerDownLeft`, `ArrowLeft`, `ArrowRight`, 12), as a font's
-glyphs for them sit off the line's middle (↩ and the arrows high, ⌘ low) and aren't every font's; any other key as typed. A
-drawn key's character is still its words, unseen (a screen reader's, the page's text). A placeholder with keys in it (the
-task box's) is drawn the same way, over the empty box where its own would be (`.composer-hint`, its color and size, the
-box's own unseen).
+↩, ← and → drawn (lucide's `Command`, `ArrowBigUp`, `Option`, `CornerDownLeft`, `ArrowLeft`, `ArrowRight`, 12), as a
+font's glyphs for them sit off the line's middle (↩ and the arrows high, ⌘ low) and aren't every font's; any other key
+as typed. A drawn key's character is still its words, unseen (a screen reader's, the page's text). An input box's
+placeholder, over it where its words would be (`.composer-hint`, `--faint`, one line, cut short), has its keys drawn the
+same way.
 
 ### Tooltip — `.tooltip`
 

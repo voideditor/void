@@ -140,13 +140,13 @@ async function follow(page, what, link, lit) {
 async function openChat(page) {
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
   await page.locator('.kanban .task-row[data-title="Add the checkout flow"]').click();
-  await page.locator(".thread-composer textarea").waitFor();
+  await page.locator(".thread-composer [role=textbox]").waitFor();
 }
 
 /** `text` sent in the chat shown, and what says its reply failed (`where`), once it's there. */
 async function failedReply(page, text, where) {
-  await page.fill(".thread-composer textarea", text);
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", text);
+  await page.press(".thread-composer [role=textbox]", "Enter");
   await where.waitFor({ timeout: 15000 });
   return where;
 }

@@ -86,6 +86,12 @@ async function sweep(part, names, only = []) {
     cloud?.close();
     cloud = null;
     const world = seed(`jitter-${part}`);
+    // Two skills of shop's, so a / typed in its boxes (crawl.js type) opens their menu. Not over Settings, which would sweep their rows.
+    if (part !== "settings") {
+      const skill = (name, description) => ({ id: `local-${name}`, name, description, content: "For the checks.", version: 1, updatedAt: 1 });
+      fs.mkdirSync(path.join(world.DATA, "local"), { recursive: true });
+      fs.writeFileSync(path.join(world.DATA, "local", "skills.json"), JSON.stringify({ "p-shop": [skill("release-notes", "Writing the release notes"), skill("ui-review", "Reviewing a change to the app's UI")] }));
+    }
     let extra = {};
     if (teams) {
       cloud = await fakeCloud(teams === "shared" ? sharedBoard() : TEAMS);
@@ -299,7 +305,7 @@ async function sweep(part, names, only = []) {
   const working = async () => {
     await task("Add the checkout flow");
     await side(false);
-    const input = page.locator(".thread-composer textarea");
+    const input = page.locator(".thread-composer [role=textbox]");
     const todos = [{ content: "Read the cart", status: "completed" }, { content: "Check the totals", status: "in_progress" }];
     // As in flicker.js: once the plan shows, only the long-running command can still be active.
     await input.fill(`/tool bash {"command":"echo one"}\n/tool todo_write ${JSON.stringify({ todos })}\n/tool bash {"command":"sleep 120"}`);

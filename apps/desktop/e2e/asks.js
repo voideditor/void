@@ -120,8 +120,8 @@ const saved = (t) => JSON.parse(threadFile(t));
     await until(async () => (await shownTab()) === tab);
   };
   const send = async (text) => {
-    await page.fill(".thread-composer textarea", text);
-    await page.press(".thread-composer textarea", "Enter");
+    await page.fill(".thread-composer [role=textbox]", text);
+    await page.press(".thread-composer [role=textbox]", "Enter");
     // Wait for this send to reach the app so replyDone can't see the previous reply.
     await page.waitForFunction(async (text) => {
       const id = document.querySelector(".thread[data-chat]")?.getAttribute("data-chat");
@@ -577,10 +577,10 @@ const saved = (t) => JSON.parse(threadFile(t));
   await open("Other work");
   await send(`/tool ask_user_text ${JSON.stringify({ question: NAME })}`);
   await waitingOn(NAME);
-  check((await page.locator(".thread-composer textarea").getAttribute("placeholder")) === QUEUEING, "while it waits, the input box says Send a message, and that ⌘↩ queues");
+  check((await page.locator(".thread-composer [role=textbox]").getAttribute("aria-placeholder")) === QUEUEING, "while it waits, the input box says Send a message, and that ⌘↩ queues");
   const had = saved(C).messages.length;
-  await page.fill(".thread-composer textarea", "Not now, fix the tests first");
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", "Not now, fix the tests first");
+  await page.press(".thread-composer [role=textbox]", "Enter");
   check(await until(async () => (await asks.count()) === 0, 5000), "a message in the input box ends it: the box is gone");
   await until(async () => saved(C).messages.length >= had + 2 && saved(C).messages.at(-1).role === "assistant" && !(await replying(C)), 15000);
   const turnAfter = saved(C).messages.slice(had);

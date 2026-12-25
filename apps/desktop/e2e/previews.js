@@ -97,8 +97,8 @@ const saved = (id) => threads().find((t) => t.id === id);
   /** Sends `text` in the open chat and waits for its whole reply to be saved; `answer` answers an approval it asks for. */
   async function ask(text, { answer } = {}) {
     const before = threadId ? saved(threadId).messages.length : 0;
-    await page.fill(".composer textarea", text);
-    await page.press(".composer textarea", "Enter");
+    await page.fill(".composer [role=textbox]", text);
+    await page.press(".composer [role=textbox]", "Enter");
     if (!threadId) threadId = (await until(() => threads().find((t) => t.messages[0]?.text === text), "the new chat")).id;
     let asked = null;
     if (answer) {

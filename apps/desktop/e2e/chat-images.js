@@ -95,8 +95,8 @@ async function run(app, page) {
   await press(row("Long"));
   await page.locator(".messages:not([hidden]) .reply", { hasText: "Reply 15." }).waitFor({ timeout: 10000 });
   check((await title()) === "Long" && (await page.locator(".messages:not([hidden]) .reply").count()) === 8, "a long chat, clicked at once: its page, whole", await title());
-  await page.locator(".thread-composer textarea:focus").waitFor({ timeout: 5000 }).catch(() => {});
-  check(await page.evaluate(() => document.activeElement?.matches(".thread-composer textarea") ?? false), "its input box ready to type in");
+  await page.locator(".thread-composer [role=textbox]:focus").waitFor({ timeout: 5000 }).catch(() => {});
+  check(await page.evaluate(() => document.activeElement?.matches(".thread-composer [role=textbox]") ?? false), "its input box ready to type in");
 }
 
 (async () => {

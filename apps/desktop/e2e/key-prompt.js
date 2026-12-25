@@ -38,7 +38,7 @@ async function check(page, cloud) {
   await page.locator(".team-switcher", { hasText: "Acme" }).waitFor();
   await page.locator(".sidebar .row-main", { hasText: "Shop" }).first().click();
   await page.locator('.task-row[data-title="Test checkout"]:visible').first().click();
-  const input = page.locator(".thread-composer textarea");
+  const input = page.locator(".thread-composer [role=textbox]");
   const card = page.locator(".messages:not([hidden]) .messages-inner > .asks");
   const secret = card.locator(".secret-input");
   const button = (name) => card.getByRole("button", { name, exact: true });

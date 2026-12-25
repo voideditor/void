@@ -121,7 +121,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     }
     return got;
   };
-  const box = ".kanban .composer textarea";
+  const box = ".kanban .composer [role=textbox]";
   const row = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
   const groupOf = (title) => row(title).evaluate((el) => el.closest(".kanban-group")?.getAttribute("data-group")).catch(() => null);
   const tabs = () => page.locator(`.main-header .main-tab-item`).evaluateAll((els) => els.map((el) => el.dataset.place));
@@ -211,7 +211,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     await row(title).waitFor({ timeout: 5000 });
     // In Sessions, as every session is.
     check(
-      task && !task.unassigned && (await groupOf(title)) === "sessions" && (await row(title).locator(".task-run").count()) === 0 && (await page.inputValue(box)) === "",
+      task && !task.unassigned && (await groupOf(title)) === "sessions" && (await row(title).locator(".task-run").count()) === 0 && (await page.textContent(box)) === "",
       `Enter starts “${title}” in its own worktree and clears the board input`,
       { group: await groupOf(title) },
     );
@@ -457,7 +457,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     { back, boardLook },
   );
   // Its place was set as it was made: its own box has none to switch it.
-  await page.locator(".thread-composer textarea").waitFor({ timeout: 5000 }).catch(() => {});
+  await page.locator(".thread-composer [role=textbox]").waitFor({ timeout: 5000 }).catch(() => {});
   const taskPlace = { box: await page.locator(".thread-composer").count(), places: await page.locator(".thread-composer .composer-eye").count() };
   check(taskPlace.box === 1 && taskPlace.places === 0, "its box has no place: it's set as a task's made, not switched", taskPlace);
   await shot("task");
@@ -485,13 +485,13 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   const boardShown = (name) => until(async () => (await page.locator(".kanban .board-title").count()) === 1 && (await page.locator(".kanban .board-title").innerText()) === name, 5000);
   const openTask = async (title) => {
     await row(title).click();
-    await page.locator(".thread-composer textarea").waitFor({ timeout: 5000 });
+    await page.locator(".thread-composer [role=textbox]").waitFor({ timeout: 5000 });
   };
   await openTask("Plan the work");
-  const reply = page.locator(".thread-composer textarea");
+  const reply = page.locator(".thread-composer [role=textbox]");
   await reply.fill("Keep this");
   await reply.press("Meta+ArrowLeft");
-  const typedStays = (await page.locator(".thread-composer").count()) === 1 && (await reply.inputValue()) === "Keep this";
+  const typedStays = (await page.locator(".thread-composer").count()) === 1 && (await reply.textContent()) === "Keep this";
   await reply.fill("");
   await reply.press("Meta+ArrowLeft");
   const emptyBack = await boardShown("demo");
@@ -500,14 +500,14 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.locator(box).press("Meta+ArrowRight");
   const forward = await until(async () => (await page.locator(".page-title .bar-title").textContent().catch(() => null)) === "Plan the work", 5000);
   check(!!forward, "⌘→ in the board's box, with nothing in it: forward to the task Back left", forward);
-  await page.locator(".thread-composer textarea").press("Meta+ArrowLeft");
+  await page.locator(".thread-composer [role=textbox]").press("Meta+ArrowLeft");
   await boardShown("demo");
   // Outside any box (the focus on nothing), ⌘→ and ⌘← go forward and back all the same.
   const blur = () => page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
   await blur();
   await page.keyboard.press("Meta+ArrowRight");
   const forwardOutside = await until(async () => (await page.locator(".page-title .bar-title").textContent().catch(() => null)) === "Plan the work", 5000);
-  await page.locator(".thread-composer textarea").waitFor({ timeout: 5000 });
+  await page.locator(".thread-composer [role=textbox]").waitFor({ timeout: 5000 });
   await blur();
   await page.keyboard.press("Meta+ArrowLeft");
   const backOutside = await boardShown("demo");
@@ -532,7 +532,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.locator(".sidebar-head-label").click();
   await boardShown("All projects");
   await openTask("Plan the work");
-  await page.locator(".thread-composer textarea").press("Meta+ArrowLeft");
+  await page.locator(".thread-composer [role=textbox]").press("Meta+ArrowLeft");
   const viaKeys = await boardShown("All projects");
   await openTask("Plan the work");
   await page.locator(".page-title .crumb", { hasText: "demo" }).click();

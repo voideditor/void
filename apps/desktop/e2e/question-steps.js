@@ -32,7 +32,7 @@ test("questions skip individually, preserve replies, go round with their arrows 
     return results;
   }, batches);
 
-  const input = page.locator(".new-chat textarea");
+  const input = page.locator(".new-chat [role=textbox]");
   await input.fill("Plan the launch");
   await input.press("Enter");
   const transcript = page.locator(".messages:not([hidden])");

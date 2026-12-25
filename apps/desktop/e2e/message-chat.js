@@ -49,7 +49,7 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
 const send = ({ id }, message) => tool("message_chat", { id, message });
 
 async function turn(page, lines) {
-  const box = thread(page, source).locator(".thread-composer textarea");
+  const box = thread(page, source).locator(".thread-composer [role=textbox]");
   const text = lines.join("\n");
   await box.fill(text);
   await thread(page, source).locator('.thread-composer button[aria-label="Send"]:enabled').waitFor();
@@ -132,7 +132,7 @@ async function rejected(page) {
 async function answered(page) {
   const again = send(target, "Did the pull work?");
   const script = [send(third, "Pull the latest changes too."), send(source, again)].join("\n");
-  const box = thread(page, source).locator(".thread-composer textarea");
+  const box = thread(page, source).locator(".thread-composer [role=textbox]");
   await box.fill(send(target, script));
   await thread(page, source).locator('.thread-composer button[aria-label="Send"]:enabled').waitFor();
   await box.press("Enter");

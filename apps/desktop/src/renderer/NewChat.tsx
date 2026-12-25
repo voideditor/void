@@ -9,6 +9,7 @@ import { agentKey } from "./ChatTabs";
 import { Composer } from "./Composer";
 import { draftKey, moveDraft, setDraft, useDraftOf } from "./composerDrafts";
 import { setIncognito, useIncognito } from "./incognito";
+import { WORDS } from "./MessageField";
 import { ModelPicker } from "./ModelPicker";
 import { useNewProjectMenu, type NewProjectAsk } from "./newProject";
 import { RepeatsIcon, SessionIcon } from "./stateIcons";
@@ -106,7 +107,7 @@ function useEditor(target: Target, onMoved: () => void) {
   // New picks what the box makes and returns focus to it after its menu closes, keeping the draft.
   useAsked(target.projectId, ({ kind }) => {
     setFields((was) => ({ ...was, kind }));
-    window.setTimeout(() => area.current?.querySelector("textarea")?.focus());
+    window.setTimeout(() => area.current?.querySelector<HTMLElement>(WORDS)?.focus());
   });
   return {
     area, text, files, fields, write,
@@ -175,6 +176,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
       <div className="new-chat-box" ref={box.area}>
         <Composer
           draftId={draftKey(target)}
+          projectId={target.projectId}
           placeholder={HINT[making]}
           busy={busy}
           error={error}

@@ -561,8 +561,8 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   /** The board's box as it is: what it makes, its words, and whether they're focused (once the menu's let the focus go). */
   const boxNow = async () => ({
     makes: await page.locator(`${boxOf} .composer-actions > button[aria-label="Makes"] .pill-label`).innerText().catch(() => null),
-    text: await page.locator(`${boxOf} textarea`).inputValue(),
-    focused: await page.waitForFunction((sel) => document.activeElement === document.querySelector(`${sel} textarea`), boxOf, { timeout: 3000 }).then(() => true, () => false),
+    text: await page.locator(`${boxOf} [role=textbox]`).textContent(),
+    focused: await page.waitForFunction((sel) => document.activeElement === document.querySelector(`${sel} [role=textbox]`), boxOf, { timeout: 3000 }).then(() => true, () => false),
   });
   // Its board, still shown: the board's own menu is the board page's.
   await page.locator(".kanban .kanban-scroll").waitFor();
@@ -605,7 +605,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   const unmade = { bots: await page.locator(".kanban .bot-row").count(), makes: await page.locator(`${boxOf} .composer-actions > button[aria-label="Makes"] .pill-label`).innerText() };
   check(same(unmade, { bots: 1, makes: "Repeats" }), "New › Review bot opens its onboarding over the board; closed, no bot made, the box as it was", unmade);
   // Picking a kind keeps what's typed.
-  await page.locator(`${boxOf} textarea`).fill("Add a receipt page");
+  await page.locator(`${boxOf} [role=textbox]`).fill("Add a receipt page");
   await pickNew(await emptyOn(".kanban"), "Session");
   await pickNew(await emptyOn(".kanban"), "Repeats");
   const typed = await boxNow();
@@ -614,7 +614,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await project("Shop").getByRole("button", { name: "New session" }).click();
   const session = await boxNow();
   check(same(session, { ...typed, makes: "Session" }), "the current project’s + switches to Session and refocuses the draft", session);
-  await page.locator(`${boxOf} textarea`).fill("");
+  await page.locator(`${boxOf} [role=textbox]`).fill("");
   // No project's board: the same.
   await page.locator(".sidebar-head-label").click();
   await page.locator('.kanban .new-chat button[aria-label="Project"]').click();

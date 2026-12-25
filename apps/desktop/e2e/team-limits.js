@@ -149,7 +149,7 @@ async function limits(app, page, db, data) {
   assert.equal(Date.parse(trial.trialEndsAt) - Date.parse(db.team_trials.find((t) => t.org_id === ACME).started_at), WEEK);
   assert.equal(trial.freeMessagesLeft, null);
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("Releases")') }).click();
-  const box = page.locator(".kanban .new-chat textarea");
+  const box = page.locator(".kanban .new-chat [role=textbox]");
   await box.fill("Plan the next release");
   await box.press("Enter");
   await answered(1);
@@ -165,7 +165,7 @@ async function limits(app, page, db, data) {
   assert.equal(await page.locator(".alert").count(), 0);
   console.log("ok   the tenth human message across two people and multiple tasks syncs without a prompt");
 
-  const reply = page.locator(".thread-composer textarea:visible");
+  const reply = page.locator(".thread-composer [role=textbox]:visible");
   const ask = async (text, count) => {
     await reply.fill(text);
     await reply.press("Enter");
@@ -174,7 +174,7 @@ async function limits(app, page, db, data) {
     assert.equal(messages.at(-2).role, "user");
     assert.ok(messages.at(-2).text.includes(text));
     assert.equal(messages.at(-1).role, "assistant");
-    assert.equal(await reply.inputValue(), "");
+    assert.equal(await reply.textContent(), "");
   };
   await ask("What still needs testing?", 2);
   const eleven = await local(task.id);

@@ -343,8 +343,8 @@ const reviewers = () => {
 
   // ---- written to once its pull request merged: it goes on on a new branch off the default branch (merged-2), its old
   // one kept as its own, so its merged pull request's still its (See history)
-  await page.fill(".thread-composer textarea", "Add a remember me box");
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", "Add a remember me box");
+  await page.press(".thread-composer [role=textbox]", "Enter");
   const onward = await until(() => git(MERGED, "branch", "--show-current") === "merged-2", 10000);
   // Its layout's written once the branch is made: waited for.
   const kept = await until(() => layout().pastBranches?.[MERGED] ?? null, 5000);
@@ -376,7 +376,7 @@ const reviewers = () => {
   // ---- a ready task with only committed work: no empty Changes tab or steps for shipping it
   await row("Add the receipt").click();
   await page.locator(".page-title .bar-title", { hasText: "Add the receipt" }).waitFor({ timeout: 5000 });
-  await page.locator(".thread-composer textarea").first().waitFor({ timeout: 5000 });
+  await page.locator(".thread-composer [role=textbox]").first().waitFor({ timeout: 5000 });
   check((await page.locator(".side").count()) === 0, "a committed change alone doesn't open a side column", await column());
   const floating = await page.locator(".thread[data-chat] > :not(.messages, .thread-composer)").evaluateAll((all) => all.map((el) => el.className));
   const header = await page.locator(".main-header").innerText();
@@ -460,10 +460,10 @@ const reviewers = () => {
 
   // ---- a long message: folded at ten lines, fading out, See more under it opening it all, See less folding it again
   await row("Fix the totals").click();
-  await page.locator(".thread-composer textarea").waitFor({ timeout: 5000 });
+  await page.locator(".thread-composer [role=textbox]").waitFor({ timeout: 5000 });
   const long = Array.from({ length: 30 }, (_, i) => `line ${i + 1} of a long message`).join("\n");
-  await page.fill(".thread-composer textarea", long);
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", long);
+  await page.press(".thread-composer [role=textbox]", "Enter");
   const bubble = page.locator(".messages:not([hidden]) .message", { hasText: "line 30 of a long message" });
   await bubble.waitFor({ timeout: 8000 });
   // Laid out (a long chat lays a message out once it's near the view: till then its words measure 0 tall).
@@ -497,13 +497,13 @@ const reviewers = () => {
     title: await page.locator(".page-title .bar-title").textContent(),
     words: await notice.locator("p").allTextContents(),
     border: await notice.evaluate((el) => getComputedStyle(el).borderStyle),
-    input: await page.locator(".thread-composer textarea").count(),
+    input: await page.locator(".thread-composer [role=textbox]").count(),
     popups: await page.locator(".error-popup").count(),
   };
   const bounds = await notice.boundingBox();
   check(same(await sideNotice.locator("p").allTextContents(), reading.words), "The side chat shows the same worktree notice");
   await sideNotice.getByRole("button", { name: "Restore" }).click();
-  const back = await until(async () => (await mainInput.locator("textarea").count()) === 1 && (await sideInput.locator("textarea").count()) === 1, 5000);
+  const back = await until(async () => (await mainInput.locator("[role=textbox]").count()) === 1 && (await sideInput.locator("[role=textbox]").count()) === 1, 5000);
   const restored = await mainInput.locator(".composer").boundingBox();
   check(same(bounds, restored), "Archived takes the same space as the empty composer", { bounds, restored });
   await page.locator(".page-title .crumb").click();
@@ -592,7 +592,7 @@ const reviewers = () => {
   const totalsReplying = () => page.evaluate(async (id) => (await window.api.getState()).replying.includes(id), totalsChat);
   await page.evaluate((id) => window.api.setChatSettings(id, { autoApprove: true }), totalsChat);
   await session.locator(".row-main").click();
-  const totalsInput = page.locator(`[data-chat="${totalsChat}"] .thread-composer textarea`);
+  const totalsInput = page.locator(`[data-chat="${totalsChat}"] .thread-composer [role=textbox]`);
   await totalsInput.fill([`touch '${flag("going")}'; ${held("listed")}; '${path.join(BIN, "gh")}' pr merge 7`, held("seen")].map((command) => `/tool bash ${JSON.stringify({ command })}`).join("\n"));
   await totalsInput.press("Enter");
   const merging = await until(() => fs.existsSync(flag("going")), 10000);

@@ -300,7 +300,7 @@ const heaviest = (profile, n) => {
   // ---- long chats: big's first task's three, each with its previews beside it, shown the first time from the Kanban, then
   // switched between by their tabs
   const projectRow = (name) => page.locator(".tree .row-main", { has: page.locator(`.label:text-is("${name}")`) });
-  const kanbanShown = (name) => document.querySelector(".kanban .board-title")?.textContent === name && !!document.querySelector(".kanban .new-chat .composer textarea");
+  const kanbanShown = (name) => document.querySelector(".kanban .board-title")?.textContent === name && !!document.querySelector(".kanban .new-chat .composer [role=textbox]");
   /** The chat shown, on its task's page (`task`), its tab `tab`, at its bottom, its last message from the user `last`; a browser tab beside it. */
   const chatShown = ([task, tab, last]) => {
     const messages = document.querySelector(".messages:not([hidden])");

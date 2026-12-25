@@ -14,6 +14,7 @@ const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
+const { fadesOver } = require("./lib/fades");
 const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "turn-edits");
 const DATA = path.join(WORK, "data");
@@ -132,15 +133,15 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
   await page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') }).locator(".row-main").click();
   await page.locator('.kanban .task-row[data-title="Edits"]').click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Edits");
-  await page.locator(".thread-composer textarea").waitFor();
+  await page.locator(".thread-composer [role=textbox]").waitFor();
 
   const replying = (thread = CHAT) => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), thread);
   const settled = (count, id = CHAT) => until(async () => saved(id).messages.length === count && saved(id).messages.at(-1).role === "assistant" && !(await replying(id)), 30000);
   /** Sends `text`, waiting for its reply, saved. */
   const ask = async (text) => {
     const count = saved().messages.length + 2;
-    await page.fill(".thread-composer textarea", text);
-    await page.press(".thread-composer textarea", "Enter");
+    await page.fill(".thread-composer [role=textbox]", text);
+    await page.press(".thread-composer [role=textbox]", "Enter");
     await settled(count);
   };
   const shown = () => page.locator(".messages:not([hidden])");
@@ -278,7 +279,10 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
     }),
   1500);
   check(waiting, "its diff slow to read: Changes says it's reading, no files counted, none of another turn's shown", await page.locator(".side-body .review").innerText());
+  await until(() => page.locator(".side-body .page-loading").evaluate((el) => getComputedStyle(el).opacity === "1"));
+  const fades = fadesOver(page, ".side-body .changed-file");
   fs.rmSync(SLOW);
+  check(await fades, "read, that fades out over them");
   const spaced = await until(() =>
     page.evaluate(() => {
       const changes = document.querySelector(".side-body .changes");
@@ -300,7 +304,7 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
   await page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') }).locator(".row-main").click();
   await page.locator('.kanban .task-row[data-title="Resumed"]').click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Resumed");
-  await page.locator(".thread-composer textarea").waitFor();
+  await page.locator(".thread-composer [role=textbox]").waitFor();
   const resumed = () => saved(RESUMED).messages.filter((m) => m.role === "assistant");
   /** `text` sent to Resumed, waiting till `replies` replies (reports' turns after its own) are saved. */
   const toResumed = async (text, replies = 1) => {

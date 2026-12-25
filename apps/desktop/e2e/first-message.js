@@ -61,8 +61,8 @@ const threads = () => savedChats(DATA);
   await page.evaluate(() => window.api.saveApiKey("anthropic", "sk-ant-e2e-fake-key-ABCD"));
   // ---- what the task was asked is its first message
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
-  await page.fill(".kanban .composer textarea", "Write the notes\nWith a heading for each day.");
-  await page.press(".kanban .composer textarea", "Enter");
+  await page.fill(".kanban .composer [role=textbox]", "Write the notes\nWith a heading for each day.");
+  await page.press(".kanban .composer [role=textbox]", "Enter");
   // Its branch named under its input box as its chat shows, not once its worktree's made: the one it's made on (the user's
   // call, Dec 22: "when i start a chat it takes a while for the workspace name to appear").
   await page.locator(".thread-composer").waitFor();
@@ -92,8 +92,8 @@ const threads = () => savedChats(DATA);
 
   // ---- a message typed later: bracketed words stay as typed on disk and in the bubble
   const followup = "[text 47] Add a title too";
-  await page.fill(".thread-composer textarea", followup);
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", followup);
+  await page.press(".thread-composer [role=textbox]", "Enter");
   await until(() => threads().find((t) => t.id === chat.id)?.messages.filter((m) => m.role === "assistant").length >= 2, 15000);
   const bubbles = await page.locator(".messages:not([hidden]) .message").allInnerTexts();
   check(bubbles.at(-1) === followup && threads().find((t) => t.id === chat.id)?.messages.at(-2)?.text === followup, "a later message shows as a bubble, as typed", bubbles);
@@ -101,8 +101,8 @@ const threads = () => savedChats(DATA);
   check((await page.locator('.thread-composer [aria-label="Mode"], .thread-composer .composer-options button:not([aria-label="Branch"])').count()) === 0, "tasks have no view switch");
 
   // ---- a new agent begins with the prompt its parent sent
-  await page.fill(".thread-composer textarea", '/tool start_agent {"title":"Draft the intro","prompt":"Draft the intro."}');
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", '/tool start_agent {"title":"Draft the intro","prompt":"Draft the intro."}');
+  await page.press(".thread-composer [role=textbox]", "Enter");
   const agent = await until(() => threads().find((t) => (!!t.parentId && !t.role) && t.title === "Draft the intro" && t.messages.length));
   check(agent?.messages[0].text === "Draft the intro." && !("mode" in agent), "start_agent saves its prompt verbatim", agent);
 

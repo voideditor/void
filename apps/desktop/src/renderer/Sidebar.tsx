@@ -27,6 +27,7 @@ import { ProjectTasks, useSessions } from "./SidebarSessions";
 import { syncIconAnimation } from "./stateIcons";
 import { Tip } from "./Tip";
 import { showError } from "./ui/ErrorPopups";
+import { useLate } from "./ui/useLate";
 
 type SidebarActions = Pick<ShellActions, "openKanban" | "openSettings" | "openShare" | "openChatRequests" | "newTask" | "newTaskIn" | "askNewProject" | "nameProject" | "openPendingProject" | "openAll" | "reachProjectDelete" | "showProjectDelete" | "goBack" | "goForward"> & BoardActions;
 
@@ -266,6 +267,13 @@ function UpdateRow() {
 
 function TeamSwitcher({ cloud, onShare }: { cloud: CloudState; onShare: () => void }) {
   const bounds = usePopupBounds();
+  // The one picked, till it's shown: the one before it stays till its board's read.
+  const [picked, setPicked] = useState<string | null>(null);
+  const switching = useLate(picked !== null && picked !== cloud.currentTeam);
+  const pick = (id: string) => {
+    setPicked(id);
+    void switchTeam(id).finally(() => setPicked((now) => (now === id ? null : now)));
+  };
   const team = cloud.teams.find((o) => o.id === cloud.currentTeam);
   if (!cloud.available || !team) return null;
   return (
@@ -275,7 +283,7 @@ function TeamSwitcher({ cloud, onShare }: { cloud: CloudState; onShare: () => vo
           <Row
             icon={<span className="mark">{team.name.trim().charAt(0).toUpperCase() || "?"}</span>}
             label={team.name}
-            end={<ChevronsUpDown size={14} className="team-switcher-chevron" />}
+            end={switching ? <LoaderCircle size={14} className="spin team-switcher-chevron" aria-label="Switching teams" /> : <ChevronsUpDown size={14} className="team-switcher-chevron" />}
           />
         </div>
       </DropdownMenu.Trigger>
@@ -283,7 +291,7 @@ function TeamSwitcher({ cloud, onShare }: { cloud: CloudState; onShare: () => vo
         {/* Lined up with its right edge, where its up/down arrows are (the user's call, Dec 17: this one alone). */}
         <DropdownMenu.Content className="menu team-menu" align="end" sideOffset={4} {...bounds}>
           {cloud.teams.map((o) => (
-            <DropdownMenu.Item key={o.id} className="menu-item" data-checked={o.id === cloud.currentTeam || undefined} onSelect={() => switchTeam(o.id)}>
+            <DropdownMenu.Item key={o.id} className="menu-item" data-checked={o.id === cloud.currentTeam || undefined} onSelect={() => pick(o.id)}>
               <span className="label">{o.name}</span>
               {o.role === "owner" && <span className="menu-value">Owner</span>}
             </DropdownMenu.Item>

@@ -8,6 +8,7 @@ import type { CloudState, MessagePermission, RemoteTask, TeammateRequest, Teamma
 import type { WorkItem } from "./work";
 import type { EnvRequest, KeyScope } from "./keys";
 export { canShareKey, type EnvRequest, type KeyScope, type TeamKeyInfo } from "./keys";
+import type { ProviderStatus } from "./providers";
 import type { MergeProposal, QuestionRequest, SessionProposal } from "./questions";
 export { answersTaken, type MergeProposal, type Question, type QuestionRequest, type SessionProposal } from "./questions";
 import type { TurnEdits } from "./turnEdits";
@@ -18,6 +19,8 @@ import type { Worktree } from "./worktrees";
 export type { Api, Bridge, Events, Holding, PageCall, StateDelta } from "./api";
 /** A chat as the app lists it, and a chat's messages as a page holds them (shared/threadInfo.ts). */
 export type { ChatMessages, ThreadInfo } from "./threadInfo";
+/** Providers: how one's signed in to, how it's doing, and how much of its account's plan is used (shared/providers.ts). */
+export type { ConnectField, ConnectMethod, ConnectOption, Off, ProviderChoice, ProviderStatus, SignInWay, UsageLimit } from "./providers";
 /** A PR reviewer's review of a commit, and its verdict (shared/reviewRuns.ts). */
 export type { Review, ReviewRun } from "./reviewRuns";
 /** A chat's background agents and commands, and what one did (shared/work.ts). */
@@ -246,6 +249,10 @@ export interface BrowserState {
   url: string;
   title: string;
   loading: boolean;
+  /** Its page is on its way, or still to paint: it isn't over its box yet (main/browserPaint.ts). */
+  waiting: boolean;
+  /** A picture of its page, about to be over its box. */
+  still?: string;
   canGoBack: boolean;
   canGoForward: boolean;
 }
@@ -656,58 +663,6 @@ export interface CreateThreadInput extends OwnSettings {
   recurringId?: string;
 }
 
-/**
- * How the user signs in to a provider:
- * - key: an API key (and whatever its address needs, like an account ID)
- * - aws-profile: Amazon Bedrock, through a profile in ~/.aws (SSO or a named profile)
- * - aws-keys: Amazon Bedrock, with AWS access keys
- * - gcloud: Google Vertex AI, with Google Cloud credentials (gcloud auth, or the environment)
- * - azure-cli: Azure, with Microsoft Entra ID through the Azure CLI
- * - custom: any OpenAI-compatible API, at an address of the user's
- * - cli: a coding agent run as its own program, signed in to in it (Claude Code, Codex, an ACP agent)
- */
-export type ConnectMethod = "key" | "aws-profile" | "aws-keys" | "gcloud" | "azure-cli" | "custom" | "cli";
-
-/** Something to fill in to sign in. */
-export interface ConnectField {
-  name: string;
-  label: string;
-  /** Kept encrypted, and typed into a hidden field. */
-  secret?: boolean;
-  optional?: boolean;
-  placeholder?: string;
-  /** What it starts as: found in the environment or the provider's own config, say. */
-  value?: string | undefined;
-  /** To pick from (AWS profiles, say); anything else can be typed too. */
-  options?: string[];
-}
-
-/** One way to sign in to a provider, with what it takes. */
-export interface ConnectOption {
-  method: ConnectMethod;
-  label: string;
-  fields: ConnectField[];
-}
-
-/** How a coding agent's own sign-in goes on, run by the app: in the browser (its page opened), or in a terminal Settings shows. */
-export type SignInWay = "browser" | "terminal";
-
-/** A provider that can be connected: models.dev's catalog (as OpenCode uses it), and any OpenAI-compatible API. */
-export interface ProviderChoice {
-  id: string;
-  name: string;
-  /** Listed first. */
-  popular?: boolean;
-  /** A coding agent run as its own program, on the user's own plan (Claude Code, Codex, an ACP agent): listed with those. */
-  agent?: true;
-  /** Recommended (Claude Code, Codex): its tag after its name in the list. */
-  recommended?: true;
-  methods: [ConnectOption, ...ConnectOption[]];
-}
-
-/** A provider replies can come from now, and `how` it's signed in: "API key ••••1234", "AWS profile work · us-west-2", "$OPENROUTER_API_KEY", "Running on this computer". */
-export type ProviderStatus = { id: string; name: string; how: string };
-
 /** How hard a model thinks before it answers: not at all ("none", for models that can skip it) up to its most ("max"). */
 export type Effort = "none" | "low" | "medium" | "high" | "xhigh" | "max";
 
@@ -723,6 +678,8 @@ export interface ModelOption {
   defaultEffort?: Effort;
   /** It has a fast mode: its replies come faster, for more of the user's plan or money. Off unless turned on. */
   fast?: true;
+  /** Its provider was connected and can't be used now (ProviderStatus.off): it's shown disabled, and never replies. */
+  off?: true;
 }
 
 /** The latest picked for a kind of chat (shared/chatSettings.ts), which a new one of its kind starts with. */
@@ -742,7 +699,7 @@ export interface ChatDefaults {
  * task's chats (its Main agent's, its agents'), the task box's and Settings' too, which a new one starts with.
  */
 export interface AiSettings extends ChatDefaults {
-  /** Where replies can come from: providers connected in Settings, found in the environment, or running on this computer. */
+  /** Where replies can come from: providers connected in Settings, found in the environment, or running on this computer; and those lost since (`off`). */
   providers: ProviderStatus[];
   /** Their models, in their order; the first is the default. */
   models: ModelOption[];

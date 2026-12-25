@@ -110,6 +110,10 @@
   color: var(--muted);
 }
 
+.plugins-part > .page-loading {
+  min-height: var(--control-lg);
+}
+
 /* The first run's step, as the Welcome screen's other steps are. */
 .connect-step {
   --list-gap: 32px;

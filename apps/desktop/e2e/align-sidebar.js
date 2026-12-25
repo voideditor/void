@@ -424,12 +424,12 @@ function tooltips() {
 function newChat() {
   const { box, text } = window.__align;
   const list = document.querySelector(".new-chat-agents");
-  const textarea = document.querySelector(".new-chat .composer textarea");
+  const words = document.querySelector(".new-chat .composer [role=textbox]");
   return (
     list && {
       head: text(list.querySelector(".new-chat-agents-head")),
       items: [...list.querySelectorAll(".new-chat-agent")].map((b) => ({ box: box(b), icon: box(b.querySelector(".agent-icon")), label: text(b.querySelector(".label")) })),
-      textLeft: textarea.getBoundingClientRect().left + parseFloat(getComputedStyle(textarea).paddingLeft),
+      textLeft: words.getBoundingClientRect().left,
       // The box's + (AddFiles), first on its words' line, and its icon: the top of a column of icons down the box's left.
       plus: box(document.querySelector(".new-chat .composer-add")),
       plusIcon: box(document.querySelector(".new-chat .composer-add svg")),
@@ -481,7 +481,7 @@ function dialogs() {
       sidebar: box(document.querySelector(".sidebar")),
       nav: [...m.querySelectorAll(".settings-nav-item")].map((i) => ({ box: box(i), icon: box(iconOf(i)), label: text(i.querySelector(".label")) })),
       closed: [...(page?.querySelectorAll(".archived li") ?? [])].map((li) => ({ label: text(li.querySelector(".label")), svgs: [...li.querySelectorAll(".icon-button svg")].map(box) })),
-      back: head && { svg: box(head.querySelector(".icon-button svg")), title: text(head.querySelector(".connect-title")), column: text(page.querySelector(".setting-name"))?.left },
+      back: head && { svg: box(head.querySelector(".icon-button svg")), title: text(head.querySelector(".connect-title")), column: box(page.querySelector(".provider-row .provider-icon"))?.x },
       methods: [...m.querySelectorAll(".connect-method")].map((l) => ({ radio: box(l.querySelector(".radio")), label: text(l.querySelector(":scope > span")) })),
     },
   };
@@ -843,7 +843,7 @@ function checkSettings(theme, page, s) {
     ...offBy([["the column's width − the sidebar's and its edge", s.column.w, s.sidebar.w + 1]]),
     ...offCenter(s.closed.flatMap((c) => c.svgs.map((svg, i) => [`"${c.label.text}" button ${i}`, svg, c.label]))),
   ];
-  if (s.back) off.push(...offCenter([["back", s.back.svg, s.back.title]]), ...offBy([["back icon's left − the page's names'", s.back.svg.x, s.back.column]]));
+  if (s.back) off.push(...offCenter([["back", s.back.svg, s.back.title]]), ...offBy([["back icon's left − the rows' logos'", s.back.svg.x, s.back.column]]));
   for (const m of s.methods) off.push(...offCenter([[`"${m.label.text}" radio`, m.radio, m.label]]), ...offPixels([[`"${m.label.text}" radio`, m.radio, "yh"]]));
   check(off.length === 0, `${theme}: Settings (${page}) on whole pixels, its icons, radios and arrows on their words' lowercase letters`, off);
 }
@@ -953,8 +953,8 @@ function checkSettings(theme, page, s) {
   // both on its row on the Kanban: its spinner.
   for (const t of [T.tests, T.api]) {
     await show(t);
-    await page.fill(".thread-composer textarea", "lorem ".repeat(6000));
-    await page.press(".thread-composer textarea", "Enter");
+    await page.fill(".thread-composer [role=textbox]", "lorem ".repeat(6000));
+    await page.press(".thread-composer [role=textbox]", "Enter");
     await page.waitForSelector('button[aria-label="Stop"]');
   }
   // A newer version of the app, ready: the update button, over Settings.

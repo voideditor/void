@@ -17,6 +17,7 @@ const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
+const { typedIn } = require("./lib/box");
 const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "compaction");
 const DATA = path.join(WORK, "data");
@@ -127,14 +128,14 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
     await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Long");
     if (tab !== "Main agent") await page.locator(`.main-header .main-tab-item[data-place="${tab}"] .main-tab`).click();
     await page.locator(`.main-header .main-tab-item.selected[data-place="${tab}"]`).waitFor();
-    await page.locator(".thread-composer textarea").waitFor();
+    await page.locator(".thread-composer [role=textbox]").waitFor();
   };
   const replying = (id) => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), id);
   /** Sends `text` in chat `id` and waits for its reply, saved. */
   const ask = async (id, text) => {
     const before = saved(id).messages.length;
-    await page.fill(".thread-composer textarea", text);
-    await page.press(".thread-composer textarea", "Enter");
+    await page.fill(".thread-composer [role=textbox]", text);
+    await page.press(".thread-composer [role=textbox]", "Enter");
     await until(async () => saved(id).messages.length >= before + 2 && saved(id).messages.at(-1).role === "assistant" && !(await replying(id)), 30000);
     return saved(id).messages.at(-1);
   };
@@ -185,8 +186,8 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
 
   // ---- /compact: compacted now, the summary brought up to date
   const before = saved(LONG).messages.length;
-  await page.fill(".thread-composer textarea", "/compact");
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", "/compact");
+  await page.press(".thread-composer [role=textbox]", "Enter");
   await until(() => compactions(LONG).length === 2, 15000);
   made = compactions(LONG);
   await until(async () => (await page.locator(".messages:not([hidden]) .compacted").count()) === 2, 5000);
@@ -225,8 +226,8 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
   // reply, Compacted; and only the compaction made is kept
   await open("Slow (slow compaction)");
   const slowBefore = saved(SLOW).messages.length;
-  await page.fill(".thread-composer textarea", "Carry on.");
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", "Carry on.");
+  await page.press(".thread-composer [role=textbox]", "Enter");
   const titles = () => page.locator(".messages:not([hidden]) .reply .compacted .tool-call-title").allInnerTexts();
   const activity = page.locator(".messages:not([hidden]) .reply-pending .tool-group-title");
   const cubes = () => page.locator(".messages:not([hidden]) canvas.void-braille").count();
@@ -253,8 +254,8 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
   await open("Ahead");
   await watchCompacting();
   const aheadBefore = saved(AHEAD).messages.length;
-  await page.fill(".thread-composer textarea", views);
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", views);
+  await page.press(".thread-composer [role=textbox]", "Enter");
   await until(async () => saved(AHEAD).messages.length >= aheadBefore + 2 && !(await replying(AHEAD)), 60000);
   reply = saved(AHEAD).messages.at(-1);
   made = compactions(AHEAD);
@@ -278,8 +279,8 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
   // ---- its summary not done at the window: Compacting while it's awaited, then Compacted where it ends
   await open("Ahead slow (slow compaction)");
   const slowAheadBefore = saved(AHEAD_SLOW).messages.length;
-  await page.fill(".thread-composer textarea", views);
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", views);
+  await page.press(".thread-composer [role=textbox]", "Enter");
   const awaited = await until(async () => (await activity.allInnerTexts()).join() === "Compacting", 15000);
   check(!!awaited && (await cubes()) === 1, "one cube, on the activity line, while waiting for compaction to finish", { titles: await titles(), cubes: await cubes() });
   await until(async () => saved(AHEAD_SLOW).messages.length >= slowAheadBefore + 2 && !(await replying(AHEAD_SLOW)), 60000);
@@ -298,15 +299,15 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
   // ---- stopped while it's awaited: nothing's compacted, nothing fails
   await open("Ahead stopped (slow compaction)");
   const stopBefore = saved(AHEAD_STOP).messages.length;
-  await page.fill(".thread-composer textarea", views);
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", views);
+  await page.press(".thread-composer [role=textbox]", "Enter");
   const stopWaiting = await until(async () => (await activity.allInnerTexts()).join() === "Compacting", 15000);
   await page.locator('.composer button[aria-label="Stop"]').click();
   // Its turn's one message: Stop resets the chat to it within 5 s of its send, its words back in the box; later, it stops it
   // (the user's calls, Dec 23). Either way, nothing's compacted.
   await until(async () => !(await replying(AHEAD_STOP)), 15000);
   await until(async () => !(await titles()).includes("Compacting") && !(await activity.count()), 5000);
-  const resetTo = async () => saved(AHEAD_STOP).messages.length === stopBefore && (await page.locator(".thread-composer textarea").inputValue()) === views;
+  const resetTo = async () => saved(AHEAD_STOP).messages.length === stopBefore && (await typedIn(page.locator(".thread-composer [role=textbox]"))) === views;
   // Stopped, its message kept (with what reply there was: none, before its summary came), stopped by the user.
   const stoppedAt = () => saved(AHEAD_STOP).messages[stopBefore]?.text === views && saved(AHEAD_STOP).messages.length <= stopBefore + 2 && saved(AHEAD_STOP).stopped?.by === "you";
   // Saved once the reply's ended (main/edits.ts resetChat), a moment after the page shows it: waited for.

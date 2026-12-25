@@ -5,19 +5,20 @@
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { test } = require("node:test");
+const { typedIn } = require("./lib/box");
 const { folderless } = require("./lib/folderless");
 const { RETINA } = require("./lib/retina");
 const { TMP, shotPrefix } = require("./lib/scratch");
 
 async function enter(page, text) {
-  const input = page.locator(".composer textarea:visible");
+  const input = page.locator(".composer [role=textbox]:visible");
   await input.fill(text);
   await input.press("Enter");
 }
 
 async function attach(page, name) {
   const composer = page.locator(".composer:visible");
-  await composer.locator("textarea").focus();
+  await composer.locator("[role=textbox]").focus();
   await composer.evaluate((el, name) => {
     const dataTransfer = new DataTransfer();
     dataTransfer.items.add(new File([name], name, { type: "text/plain" }));
@@ -99,7 +100,7 @@ test("a message sent as the reply goes waits in the send-now queue, then interru
     return control;
   });
   const send = async (text) => {
-    const input = page.locator(".composer textarea:visible");
+    const input = page.locator(".composer [role=textbox]:visible");
     await input.fill(text);
     await page.locator('.composer button[aria-label="Send"]:enabled').waitFor();
     await input.press("Enter");
@@ -112,7 +113,7 @@ test("a message sent as the reply goes waits in the send-now queue, then interru
   const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
   await control.evaluate((c, id) => c.running(id), id);
   await log.getByRole("button", { name: "1 background agent running" }).waitFor();
-  assert.equal(await page.locator(".composer textarea:visible").getAttribute("placeholder"), `Send a message, ${process.platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} adds to queue`, "while a reply goes: Send a message, and that ⌘↩ queues");
+  assert.equal(await page.locator(".composer [role=textbox]:visible").getAttribute("aria-placeholder"), `Send a message, ${process.platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} adds to queue`, "while a reply goes: Send a message, and that ⌘↩ queues");
   // A background agent's report waits for the turn, out of sight; the user's message, sent, interrupts it.
   const cube = await log.locator(".reply-pending canvas.void-braille").elementHandle();
   const report = "[agent report] Background agent Helper says\n\n> Checked the totals";
@@ -248,7 +249,7 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
     };
     return control;
   });
-  const input = page.locator(".composer textarea:visible");
+  const input = page.locator(".composer [role=textbox]:visible");
   await input.fill("Review checkout");
   await page.locator('.composer button[aria-label="Send"]:enabled').waitFor();
   await input.press("Enter");
@@ -497,11 +498,11 @@ test("while a reply goes, Enter's messages wait together then interrupt it, ⌘�
   };
   const queued = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll(".messages:not([hidden]) .steer-queue")]
     .map((q) => [q.dataset.queue, [...q.querySelectorAll(".queued .message-text")].map((m) => m.textContent)])));
-  const input = page.locator(".thread-composer textarea:visible");
+  const input = page.locator(".thread-composer [role=textbox]:visible");
   await enter(page, "Start");
   assert.ok(await until(async () => (await turns()) === 1));
   const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
-  assert.equal(await input.getAttribute("placeholder"), `Send a message, ${process.platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} adds to queue`);
+  assert.equal(await input.getAttribute("aria-placeholder"), `Send a message, ${process.platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} adds to queue`);
   await enter(page, "Now one");
   await enter(page, "Now two");
   await input.fill("Later one");
@@ -529,12 +530,12 @@ test("while a reply goes, Enter's messages wait together then interrupt it, ⌘�
   // A later message's own: its × and its send (the user's call, Dec 23: "instead of edit button should be x button").
   assert.deepEqual(await later.locator(".queued-row").first().locator(".queued-actions button").evaluateAll((els) => els.map((b) => b.getAttribute("aria-label"))), ["Cancel", "Send now"]);
   await later.locator(".queued-row").first().getByRole("button", { name: "Cancel" }).click();
-  assert.ok(await until(async () => (await input.inputValue()) === "Later A\ntyped already"), "×: back in the box, above what's typed");
+  assert.ok(await until(async () => (await typedIn(input)) === "Later A\ntyped already"), "×: back in the box, above what's typed");
   await later.hover();
   // Under the queue, always shown, words for all that's above (the user's call, Dec 23: "send/cancel above"); one, Cancel and Send.
   assert.deepEqual(await later.locator(".steer-queue-actions button").allTextContents(), ["Cancel above", "Send above"]);
   await later.locator(".steer-queue-actions").getByRole("button", { name: "Cancel above" }).click();
-  assert.ok(await until(async () => (await input.inputValue()) === "Later B\n\nLater C\nLater A\ntyped already"), "Cancel above: all of it back, above what's typed");
+  assert.ok(await until(async () => (await typedIn(input)) === "Later B\n\nLater C\nLater A\ntyped already"), "Cancel above: all of it back, above what's typed");
   assert.deepEqual(await queued(), {});
   assert.equal((await savedChat(page, id)).steers, undefined);
   await agent.evaluate((a) => a.finish(2));
@@ -564,7 +565,7 @@ test("an interrupted save restores the unsent messages and a last-second accepta
     };
     return seen;
   });
-  const input = page.locator(".composer textarea:visible");
+  const input = page.locator(".composer [role=textbox]:visible");
   await enter(page, "Check shipping");
   const log = page.locator(".messages:not([hidden])");
   await log.getByText("First answer", { exact: true }).waitFor();
@@ -580,7 +581,7 @@ test("an interrupted save restores the unsent messages and a last-second accepta
   await input.fill("Still typing");
   await save.evaluate((held) => held.reject(new Error("Test write failed")));
   await page.locator(".error-popup", { hasText: "Test write failed" }).waitFor();
-  assert.equal(await input.inputValue(), "Held input\nAnother correction\nStill typing");
+  assert.equal(await typedIn(input), "Held input\nAnother correction\nStill typing");
   assert.deepEqual(await log.locator(".user-message .message-text").allTextContents(), ["Check shipping"]);
   assert.deepEqual(await agent.evaluate((a) => a.received), []);
   // Taken in just before the turn ends (a message that steers: the app's; the user's own interrupt it), it's still answered.

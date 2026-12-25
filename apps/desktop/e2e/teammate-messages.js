@@ -7,6 +7,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { setTimeout: sleep } = require("node:timers/promises");
 const { fakeCloud } = require("./fakes/cloud");
+const { typedIn } = require("./lib/box");
 const { TMP } = require("./lib/scratch");
 const { checkTabOverlay } = require("./lib/tabOverlay");
 const { quiet } = require("./lib/quiet");
@@ -269,7 +270,7 @@ async function caller(cloud, page, who) {
   const thread = page.locator(".thread[data-chat]:visible");
   await thread.locator('[aria-label="Permissions"]', { hasText: who === sender ? "Full access" : "Ask" }).waitFor();
   const id = await thread.getAttribute("data-chat");
-  const box = thread.locator(".thread-composer textarea");
+  const box = thread.locator(".thread-composer [role=textbox]");
   const send = '.thread-composer button[aria-label="Send"]';
   const ask = thread.getByRole("group", { name: "Send message to Sam Rivera’s agent Review totals", exact: true });
   const attempts = () => cloud.requests.filter((r) => r === "POST rpc/send_chat_message").length;
@@ -612,7 +613,7 @@ async function exercise(cloud) {
     await viewer.locator(`.kanban .task-row[data-remote][data-title="${title}"]`).click();
     await viewer.getByText(title === "Review receipts" ? "Review the receipt layout." : "Nothing shared yet", { exact: true }).first().waitFor();
     await setupNotice.getByText("Folder disconnected", { exact: true }).waitFor();
-    assert.equal(await viewer.locator(".remote-task textarea:visible").count(), 0);
+    assert.equal(await viewer.locator(".remote-task [role=textbox]:visible").count(), 0);
     await setupNotice.getByRole("button", { name: "Default location" }).waitFor();
     await setupNotice.getByRole("button", { name: "Project folder options" }).click();
     await viewer.getByRole("menuitem", { name: "Folder already exists" }).waitFor();
@@ -625,7 +626,7 @@ async function exercise(cloud) {
     await viewer.locator(".kanban .board-title", { hasText: "Demo" }).waitFor();
   }
   await checkRemoteMenus(viewer);
-  const box = viewer.locator(".remote-task .thread-composer textarea:visible");
+  const box = viewer.locator(".remote-task .thread-composer [role=textbox]:visible");
   await box.waitFor();
   assert.equal(await setupNotice.count(), 0, "a disconnected folder doesn't block messaging a teammate");
   console.log("ok   remote session menus, avatar placement and folder setup for read-only or empty sessions");
@@ -635,7 +636,7 @@ async function exercise(cloud) {
     await box.fill(text);
     await box.press("Enter");
     const request = await until(() => db.chat_inbox.find((r) => r.text === text), "message in inbox");
-    await until(async () => await box.inputValue() === "", "sender composer ready");
+    await until(async () => await typedIn(box) === "", "sender composer ready");
     return request;
   };
   const queued = (request) => host.locator(".messages:visible .chat-request.pending-request", { hasText: request.text });
@@ -726,15 +727,15 @@ async function exercise(cloud) {
   await box.fill(retry);
   await box.press("Enter");
   await viewer.getByText("Test connection failure", { exact: false }).first().waitFor();
-  assert.equal(await box.inputValue(), retry);
+  assert.equal(await typedIn(box), retry);
   assert.equal(db.chat_inbox.length, 1);
   delete cloud.refusing["rpc/send_chat_message"];
-  const draft = host.locator(".thread-composer textarea:visible").first();
+  const draft = host.locator(".thread-composer [role=textbox]:visible").first();
   await draft.fill("Keep this local draft");
   const held = await send(retry);
   await row(host, "Chat requests").waitFor();
   await queued(held).waitFor();
-  assert.equal(await draft.inputValue(), "Keep this local draft");
+  assert.equal(await typedIn(draft), "Keep this local draft");
   assert.ok(await draft.evaluate((el) => el === document.activeElement));
   const another = await send("Review the shipping fees too.");
   await host.locator(".sidebar .count[role=status]", { hasText: /^2$/ }).first().waitFor();
@@ -789,7 +790,7 @@ async function exercise(cloud) {
   await outgoing.getByRole("button", { name: "Revoke" }).click();
   await viewer.locator(".error-popup", { hasText: "Test connection failure" }).getByRole("button", { name: "Close" }).click();
   assert.equal(stored.status, "pending");
-  assert.equal(await box.inputValue(), "Keep this sender draft");
+  assert.equal(await typedIn(box), "Keep this sender draft");
   delete cloud.refusing["rpc/revoke_chat_message"];
   await outgoing.locator(".message-text").hover();
   cloud.refusing["after rpc/revoke_chat_message"] = "Lost response";
@@ -803,8 +804,8 @@ async function exercise(cloud) {
   await outgoing.getByRole("button", { name: "Retry" }).click();
   await outgoing.waitFor({ state: "hidden" });
   const restored = withdrawn.text + "\nKeep this updated sender draft";
-  await until(async () => await box.inputValue() === restored, "revoked message above sender draft");
-  assert.equal(await draft.inputValue(), "Keep this local draft");
+  await until(async () => await typedIn(box) === restored, "revoked message above sender draft");
+  assert.equal(await typedIn(draft), "Keep this local draft");
   assert.equal(await pending.count(), 2);
   await host.locator(".sidebar .count[role=status]", { hasText: /^2$/ }).first().waitFor();
   assert.ok(!read(task).some((message) => message.inboxId === withdrawn.id));
@@ -891,11 +892,11 @@ async function exercise(cloud) {
   await row(host, "Chat requests").click();
   await review(held, "Decline");
   await row(host, "Chat requests").waitFor({ state: "hidden" });
-  assert.equal(await draft.inputValue(), "Keep this local draft");
+  assert.equal(await typedIn(draft), "Keep this local draft");
   await until(() => held.status === "declined", "decline");
   await viewer.locator('.remote-task .main-tab-item[data-place="Main agent"] .main-tab').first().click();
   await until(async () => (await viewer.getByText("Declined", { exact: true }).count()) === 2, "both declined statuses");
-  assert.equal(await box.inputValue(), restored);
+  assert.equal(await typedIn(box), restored);
   await declined(observer, held);
   await declined(host, held);
   await capture(viewer, "declined");

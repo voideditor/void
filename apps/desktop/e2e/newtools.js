@@ -225,8 +225,8 @@ const server = http.createServer((req, res) => {
   /** Sends `text` in the open chat `t` and waits for its reply: the message saved, and its block. */
   const ask = async (t, text, { during } = {}) => {
     const before = saved(t).messages.length;
-    await page.fill(".thread-composer textarea", text);
-    await page.press(".thread-composer textarea", "Enter");
+    await page.fill(".thread-composer [role=textbox]", text);
+    await page.press(".thread-composer [role=textbox]", "Enter");
     await during?.();
     const done = await until(async () => saved(t).messages.length >= before + 2 && saved(t).messages.at(-1).role === "assistant" && !(await replying(t)), 20000);
     if (!done) throw new Error(`No reply to ${text.slice(0, 80)}`);

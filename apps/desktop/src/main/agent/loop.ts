@@ -1,7 +1,9 @@
 import type { Experimental_Steering as Steering, UIMessage, UIMessageChunk } from "ai";
 import { inlineFile, MAX_SNAPSHOT_BYTES } from "../../shared/attachmentTypes";
-import { answerable, reportOnly, savedLog } from "../../shared/messages";
-import type { Message, ModelOption, Thread } from "../../shared/types";
+import { answerable, appOutput, reportOnly, savedLog } from "../../shared/messages";
+import { baseProvider } from "../../shared/providers";
+import { withSkills } from "../../shared/skillCall";
+import type { Message, ModelOption, ProjectSkill, Thread } from "../../shared/types";
 import { estimate, fromLatest, type Compaction } from "../compaction";
 import { carry, compactIdle, Compactor, measuredSize } from "../compactor";
 import { takingInput } from "../replies";
@@ -44,8 +46,11 @@ function from({ viaChat, sender }: Message): string {
   return `From another chat’s agent${chat}${by}, not typed by the user. ${then}`;
 }
 
-/** Add attribution and attachment references only to the agent's copy of the message. */
-export function modelParts(message: Message, inline: (type: string) => boolean = inlineFile): UIMessage["parts"] {
+/**
+ * Add attribution, attachment references and the skills it calls (of its project's, `skills`) only to the agent's copy of the
+ * message. The app's own reports and command output call none, whatever words are in them.
+ */
+export function modelParts(message: Message, inline: (type: string) => boolean = inlineFile, skills: ProjectSkill[] = []): UIMessage["parts"] {
   if (message.fromAgent) {
     const { id, name, assignment } = message.fromAgent;
     const context = message.inheritedFromFork ? "" : assignment;
@@ -55,7 +60,9 @@ export function modelParts(message: Message, inline: (type: string) => boolean =
   if (!message.inboxId && !message.viaChat) {
     const parts = message.parts ?? [{ type: "text" as const, text: message.text }];
     return parts.map((part, index) => {
-      if (part.type !== "file" || message.role !== "user") return part;
+      if (message.role !== "user") return part;
+      if (part.type === "text") return appOutput(message) ? part : { ...part, text: withSkills(part.text, skills) };
+      if (part.type !== "file") return part;
       // Match read_file's media limits, including screenshots that arrive directly as data URLs.
       const bytes = Buffer.byteLength(part.url.slice(part.url.indexOf(",") + 1), "base64");
       if (inline(part.mediaType) && bytes <= (part.mediaType === "application/pdf" ? MAX_SNAPSHOT_BYTES : 5 * 1024 * 1024)) return part;
@@ -72,12 +79,12 @@ export function modelParts(message: Message, inline: (type: string) => boolean =
 }
 
 // A task's first message with the name typed for it: the agent gets the name first.
-export const historyOf = (thread: Thread): UIMessage[] =>
+export const historyOf = (thread: Thread, skills?: ProjectSkill[]): UIMessage[] =>
   savedLog(thread.messages).map((m, i) => {
     const saved = thread.messages[i];
     if (!saved) return m;
     const { title } = saved;
-    return { ...m, parts: [...(title ? [{ type: "text" as const, text: `${title}\n\n` }] : []), ...modelParts(saved)] };
+    return { ...m, parts: [...(title ? [{ type: "text" as const, text: `${title}\n\n` }] : []), ...modelParts(saved, inlineFile, skills)] };
   });
 
 /** A reply cut off partway, up to its last whole step (one whose tool calls have results); none, if it has none. */
@@ -90,11 +97,12 @@ function wholeSteps(reply: UIMessage): UIMessage[] {
 
 /** Tools Anthropic's and OpenAI's APIs define; their web search runs on their servers, so not for the mock model. */
 export async function nativeTools(option: ModelOption, mock: boolean): Promise<NativeTools> {
-  if (option.provider === "anthropic") {
+  const provider = baseProvider(option.provider);
+  if (provider === "anthropic") {
     const { anthropic } = await import("@ai-sdk/anthropic");
     return { textEditor: anthropic.tools.textEditor_20250728, webSearch: mock ? null : anthropic.tools.webSearch_20250305({ maxUses: 5 }) };
   }
-  if (option.provider === "openai") {
+  if (provider === "openai") {
     const { openai } = await import("@ai-sdk/openai");
     return { textEditor: null, webSearch: mock ? null : openai.tools.webSearch({}) };
   }
@@ -115,11 +123,11 @@ export type Steered = {
 type ApiTurn = { thread: Thread; option: ModelOption; window: number | null; ctx: ToolContext; store: Store; reply: Steered };
 
 /** Steer the user's messages into the reply in order, before its next step. */
-async function steerIn(steering: Steering, reply: Steered): Promise<void> {
+async function steerIn(steering: Steering, reply: Steered, skills?: ProjectSkill[]): Promise<void> {
   const messages = await reply.take();
   if (!messages.length) return;
   const { convertToModelMessages } = await import("ai");
-  const users = await Promise.all(messages.map(async (m) => (await convertToModelMessages([{ role: "user", parts: modelParts(m) }])).at(0)));
+  const users = await Promise.all(messages.map(async (m) => (await convertToModelMessages([{ role: "user", parts: modelParts(m, inlineFile, skills) }])).at(0)));
   users.forEach((user, i) => {
     const id = messages[i]?.id;
     if (user?.role !== "user" || !id) return;
@@ -135,7 +143,8 @@ export async function apiChunks({ thread, option, window, ctx, store, reply }: A
   takingInput(reply, true);
   const { experimental_createSteering, stepCountIs } = await import("ai");
   const tools = createTools(ctx, store);
-  const history = historyOf(thread);
+  const skills = ctx.skills?.list;
+  const history = historyOf(thread, skills);
   // A retry goes on from the reply cut off: from its last whole step, for the model.
   const last = history.at(-1);
   const resumed = last?.role === "assistant" ? last : undefined;
@@ -164,7 +173,7 @@ export async function apiChunks({ thread, option, window, ctx, store, reply }: A
       tokens.input += used.inputTokens ?? 0;
       tokens.cacheRead += used.inputTokenDetails.cacheReadTokens ?? 0;
       tokens.cacheWrite += used.inputTokenDetails.cacheWriteTokens ?? 0;
-      await steerIn(steering, reply);
+      await steerIn(steering, reply, skills);
     },
     signal: ctx.signal,
     ...(providerOptions && { providerOptions }),
@@ -174,14 +183,14 @@ export async function apiChunks({ thread, option, window, ctx, store, reply }: A
   // The chat as saved, sent as this reply's calls were: its summary carried to the next reply, or (left idle) its compaction.
   const sentAsSaved = async () => {
     const saved = await store.thread(thread.id);
-    return saved && { model: ctx.model, system, tools, window, history: historyOf(saved), usage: usageIn(saved) };
+    return saved && { model: ctx.model, system, tools, window, history: historyOf(saved, skills), usage: usageIn(saved) };
   };
   const carried = async () => {
     const saved = await sentAsSaved();
     if (saved) await carry(thread.id, saved);
   };
   // Claude on Anthropic's own API keeps what began a turn cached an hour (providers/caching.ts): a big chat left idle then is compacted.
-  const idle = option.provider === "anthropic" ? async () => sentAsSaved().then((saved) => saved && compactIdle(saved)) : undefined;
+  const idle = baseProvider(option.provider) === "anthropic" ? async () => sentAsSaved().then((saved) => saved && compactIdle(saved)) : undefined;
   // Compacted since its last call was measured, that call's size isn't the chat's: the next reply measures it again.
   return { chunks, resumed, usage: () => (compactions.unmeasured ? undefined : usage), tokens: () => tokens, carry: carried, ...(idle && { idle }) };
 }
@@ -191,8 +200,10 @@ export async function apiChunks({ thread, option, window, ctx, store, reply }: A
  * model; OpenAI's send a chat's calls where its earlier ones went, which have its start cached (its prompt cache key).
  */
 function replyOptions(option: ModelOption, chat: string): ReplyCall["providerOptions"] {
-  if (option.provider === "anthropic" && option.id !== "claude-haiku-5-5") return { anthropic: { fallbacks: "default" } };
-  return option.provider === "openai" ? { openai: { promptCacheKey: chat } } : undefined;
+  const provider = baseProvider(option.provider);
+  // An account's model's ID begins with the account's.
+  if (provider === "anthropic" && option.id.split("/").at(-1) !== "claude-haiku-5-5") return { anthropic: { fallbacks: "default" } };
+  return provider === "openai" ? { openai: { promptCacheKey: chat } } : undefined;
 }
 
 /** Why a reply that ended with nothing in it failed; none, stopped, nor to a report alone (a command's, an agent's), which may need no words. */

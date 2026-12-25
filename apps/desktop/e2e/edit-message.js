@@ -14,6 +14,7 @@ const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
+const { typedIn } = require("./lib/box");
 const { RETINA } = require("./lib/retina");
 const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "edit-message");
@@ -100,7 +101,7 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
   await page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') }).locator(".row-main").click();
   await page.locator('.kanban .task-row[data-title="Edits"]').click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Edits");
-  await page.locator(".thread-composer textarea").waitFor();
+  await page.locator(".thread-composer [role=textbox]").waitFor();
 
   const replying = (thread = CHAT) => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), thread);
   const settled = (count, id = CHAT) => until(async () => saved(id).messages.length === count && saved(id).messages.at(-1).role === "assistant" && !(await replying(id)), 30000);
@@ -113,8 +114,8 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
   /** Sends `text`, waiting for its reply, saved. */
   const ask = async (text) => {
     const count = saved().messages.length + 2;
-    await page.fill(".thread-composer textarea", text);
-    await page.press(".thread-composer textarea", "Enter");
+    await page.fill(".thread-composer [role=textbox]", text);
+    await page.press(".thread-composer [role=textbox]", "Enter");
     await settled(count);
   };
   const shown = () => page.locator(".messages:not([hidden])");
@@ -127,7 +128,7 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
     await bubble(words).locator(".message").hover();
     await resetOf(words).click();
   };
-  const box = () => page.locator(".thread-composer textarea").inputValue();
+  const box = () => typedIn(page.locator(".thread-composer [role=textbox]"));
   const alert = () => page.evaluate(() => {
     const el = document.querySelector(".alert");
     return el && { title: el.querySelector(".alert-title")?.textContent, words: el.querySelector(".alert-description")?.textContent, buttons: [...el.querySelectorAll(".alert-buttons button")].map((b) => b.textContent) };
@@ -182,7 +183,7 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
   // what's typed; the files as they are, never rewound; Undo reset at the chat's end, at its right
   const before = texts();
   const kept = { readme: "# Demo, changed\n", a: "after first\n", b: "after second\n" };
-  await page.fill(".thread-composer textarea", "Typed already");
+  await page.fill(".thread-composer [role=textbox]", "Typed already");
   await reset("First");
   await until(() => same(texts(), ["Hello (quiet)", "> Noted."]), 5000);
   check(!(await alert()) && same(texts(), ["Hello (quiet)", "> Noted."]) && (await until(async () => (await box()) === "First (quiet)\nTyped already", 3000)), "reset: nothing asked; it and all after it taken out, its words back in the box above what's typed", { texts: texts(), box: await box() });
@@ -203,37 +204,37 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
   check(await until(async () => (await shown().locator(".reset-undo").count()) === 0, 3000), "no Undo reset once it's undone");
 
   // ---- reset again, then sent from the box: a new turn, its Undo reset gone
-  await page.fill(".thread-composer textarea", "");
+  await page.fill(".thread-composer [role=textbox]", "");
   await reset("Second");
   await until(async () => (await box()) === "Second (quiet)", 5000);
-  await page.fill(".thread-composer textarea", "Second, again (quiet)");
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", "Second, again (quiet)");
+  await page.press(".thread-composer [role=textbox]", "Enter");
   await repliedTo("Second, again (quiet)");
   check(same(texts(), ["Hello (quiet)", "> Noted.", "First (quiet)", "> Noted.", "Second, again (quiet)", "> Noted."]) && (await shown().locator(".reset-undo").count()) === 0, "reset, then sent again: a new turn, no Undo reset", texts());
 
   // ---- a message just sent, its reply going: reset as any is, the reply stopped first
   // Its reply kept going a while by a command (a stream of its own as long would keep a page under load busy, not the reply).
   const command = '/tool bash {"command":"sleep 3"}';
-  await page.fill(".thread-composer textarea", command);
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", command);
+  await page.press(".thread-composer [role=textbox]", "Enter");
   const going = await until(async () => (await replying()) && (await shown().locator(".tool-group-head", { hasText: "Running sleep" }).count()) === 1, 10000);
   await reset("sleep 3");
   const stopped = await until(async () => !(await replying()) && texts().at(-2) === "Second, again (quiet)", 10000);
   check(going && stopped && !(await alert()) && (await box()) === command, "a message just sent, reset while its reply goes: the reply stopped, it and its reply taken out, its words back in the box", { going, texts: texts(), box: await box() });
-  await page.fill(".thread-composer textarea", "");
+  await page.fill(".thread-composer [role=textbox]", "");
 
   // ---- Stop, the turn's one message just sent: as its Reset, but no Undo reset (the user's calls, Dec 23: "if stop button resets
   // it it shouldn't say undo reset"); sent more than 5 s before, Stop stops it ("shouldn't reset it if it's been running for more
   // than 5 seconds"), its turn kept, stopped by the user, Resume there.
   const alone = '/tool bash {"command":"sleep 30"}';
-  await page.fill(".thread-composer textarea", alone);
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", alone);
+  await page.press(".thread-composer [role=textbox]", "Enter");
   const runs = await until(async () => (await replying()) && (await shown().locator(".tool-group-head", { hasText: "Running sleep" }).count()) === 1, 10000);
   const count = saved().messages.length;
   await page.locator('.thread-composer .send[aria-label="Stop"]').click();
   const resetByStop = await until(async () => !(await replying()) && saved().messages.length === count - 1 && (await box()) === alone, 10000);
   check(runs && resetByStop && (await shown().locator(".reset-undo").count()) === 0 && saved().reset === undefined, "Stop, the turn's one message just sent: reset to it, its words back in the box, no Undo reset", { texts: texts(), box: await box() });
-  await page.press(".thread-composer textarea", "Enter");
+  await page.press(".thread-composer [role=textbox]", "Enter");
   const sentAt = Date.now();
   await until(async () => (await replying()) && (await shown().locator(".tool-group-head", { hasText: "Running sleep" }).count()) === 1, 10000);
   await sleep(Math.max(0, 5300 - (Date.now() - sentAt)));

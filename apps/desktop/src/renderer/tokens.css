@@ -20,6 +20,8 @@
   /* Words found (docs/design.md, Find): every match a pale yellow (a marked line's, CodeEditor's), the one picked deeper. */
   --find: rgb(234 179 8 / 0.24);
   --find-current: rgb(234 179 8 / 0.6);
+  /* Text selected, where it isn't the system's own color: code, and an input box's words with a skill called among them. */
+  --selection: rgb(47 111 237 / 0.25);
   --text: #1b1a18;
   --muted: #6f6962;
   --faint: #9a948c;

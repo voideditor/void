@@ -671,7 +671,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     await page.locator('button[aria-label="Side panel"]').first().click();
     await page.locator(".side-body").waitFor({ state: "detached", timeout: 3000 });
   }
-  await page.locator(".thread-composer textarea").waitFor({ timeout: 3000 });
+  await page.locator(".thread-composer [role=textbox]").waitFor({ timeout: 3000 });
   const taskBars = await bars();
   // A bot's name has its robot before it (Bot icon): the robot where a task's title starts, its name 20 on (14, then 6).
   const { name: botName, robot, ...botRest } = botBars;
@@ -717,7 +717,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const allCrumbs = await page.locator(".bot-page .page-title .crumb").allInnerTexts();
   await goBack();
   const viaAll = await boardShown("All projects");
-  await page.locator(".kanban .composer textarea").press("Meta+ArrowRight");
+  await page.locator(".kanban .composer [role=textbox]").press("Meta+ArrowRight");
   const forward = await until(async () => (await page.locator(".bot-page .main-header .main-tab-item.selected .label").textContent().catch(() => null)) === "Instructions", 3000);
   await page.locator(".bot-page .page-title .crumb", { hasText: "All projects" }).click();
   const viaAllCrumb = await boardShown("All projects");
@@ -955,17 +955,17 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       }
     })[0];
   const sessionMade = await until(askedChat, 10000);
-  await page.locator(".thread-composer textarea").first().waitFor({ timeout: 10000 });
+  await page.locator(".thread-composer [role=textbox]").first().waitFor({ timeout: 10000 });
   const sessionShown = await page.locator(".bot-page:visible").count();
   const firstAsk = sessionMade?.messages.find((m) => m.role === "user")?.text ?? "";
   await until(async () => !(await page.evaluate(() => window.api.getState())).replying.includes(sessionMade?.id), 15000);
-  await page.fill(".thread-composer textarea", "/system");
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", "/system");
+  await page.press(".thread-composer [role=textbox]", "Enter");
   const promptRead = await until(() => askedChat()?.messages.find((m) => m.role === "assistant" && m.text.includes("Be concise."))?.text, 15000);
   const noSkill = !!promptRead && !/building a review bot/i.test(promptRead);
   await until(async () => !(await page.evaluate(() => window.api.getState())).replying.includes(sessionMade?.id), 15000);
-  await page.fill(".thread-composer textarea", '/tool set_reviewer_instructions {"reviewer":"Tests","instructions":"Check the totals round to cents."}');
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", '/tool set_reviewer_instructions {"reviewer":"Tests","instructions":"Check the totals round to cents."}');
+  await page.press(".thread-composer [role=textbox]", "Enter");
   const savedBySession = await until(() => reviewers().find((r) => r.name === "Tests")?.instructions === "Check the totals round to cents.", 15000);
   const savedLine = await until(() => page.locator(".messages:not([hidden]) .tool-call", { hasText: "Saved instructions for Tests" }).count(), 5000);
   check(

@@ -472,8 +472,8 @@ const savedThreads = () => savedChats(DATA);
     { blogState, notesStates },
   );
   await openTask("Refactor the DB");
-  await page.fill(".thread-composer textarea", "Status check ".repeat(40));
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", "Status check ".repeat(40));
+  await page.press(".thread-composer [role=textbox]", "Enter");
   await page.waitForSelector('button[aria-label="Stop"]', { timeout: 5000 });
   await openKanban("shop");
   /** The group a task's row is under on the Kanban shown, by its name. */
@@ -531,7 +531,7 @@ const savedThreads = () => savedChats(DATA);
   await openKanban("shop");
   await blogRow.locator(".row-main").click();
   check((await titleIs("blog")) && (await expanded()) === wasOpen, "clicking a project's name opens its board without toggling sessions");
-  await page.locator(".kanban .new-chat textarea").fill("Draft a new post");
+  await page.locator(".kanban .new-chat [role=textbox]").fill("Draft a new post");
   await showTab("Plan the shop", "Agent 1");
   // Its session's row the selected one, whichever of that bar's tabs shows (the user's call, Dec 24: "when I click a children
   // tab the sidebar tab active should not change").
@@ -568,7 +568,7 @@ const savedThreads = () => savedChats(DATA);
   const cutFade = await clipped.evaluate(fade);
   await header.dblclick();
   await titleField.fill("Plan the shop");
-  await page.locator(".thread-composer textarea:visible").click();
+  await page.locator(".thread-composer [role=textbox]:visible").click();
   check((await titleIs("Plan the shop")) && same(await selected(), ["Plan the shop"]) && (await planSaved("Plan the shop")), "clicking back into the composer also saves the session name");
   // The fade's its scroll timeline's, read by the browser as it draws a frame: a frame behind the name.
   const whole = page.locator('.project-tasks .row:not(.sub)[data-title="Plan the shop"] .row-main.fit > .label');
@@ -576,15 +576,15 @@ const savedThreads = () => savedChats(DATA);
   const wholeFade = await whole.evaluate(fade);
   check(parseFloat(cutFade) > 0 && wholeFade === "0px", "its arrow right after it, a session's name fades at its end only when it's cut short", { cutFade, wholeFade });
   const boxReady = () => page
-    .waitForFunction(() => document.activeElement?.matches(".kanban .new-chat textarea"), null, { timeout: 5000 })
+    .waitForFunction(() => document.activeElement?.matches(".kanban .new-chat [role=textbox]"), null, { timeout: 5000 })
     .then(() => true, () => false);
   for (const from of ["another project's session", "its own board"]) {
     await blogRow.hover();
     await blogRow.getByRole("button", { name: "New session" }).click();
-    check((await boxReady()) && (await titleIs("blog")) && (await page.inputValue(".kanban .new-chat textarea")) === "Draft a new post" && (await expanded()) === wasOpen,
+    check((await boxReady()) && (await titleIs("blog")) && (await page.textContent(".kanban .new-chat [role=textbox]")) === "Draft a new post" && (await expanded()) === wasOpen,
       `from ${from}, blog's + focuses its draft without toggling its sessions`);
   }
-  await page.locator(".kanban .new-chat textarea").fill("");
+  await page.locator(".kanban .new-chat [role=textbox]").fill("");
   await openTask("Blog chat", "blog");
   check(same(await selected(), ["Blog chat"]), "another project's task: its row in that project's list, then", await selected());
   await page.locator(".sidebar-top .row-main", { has: page.locator('.label:text-is("New")') }).click();
@@ -657,7 +657,7 @@ const savedThreads = () => savedChats(DATA);
   const emptied = await page.evaluate(() => ({
     title: document.querySelector(".kanban .board-title")?.textContent,
     tasks: document.querySelectorAll(".kanban .task-row").length,
-    box: document.querySelectorAll(".kanban .new-chat textarea").length,
+    box: document.querySelectorAll(".kanban .new-chat [role=textbox]").length,
     selected: document.querySelectorAll(".sidebar .row.selected").length,
   }));
   check(
@@ -1021,7 +1021,7 @@ const savedThreads = () => savedChats(DATA);
   await openKanban("shop");
   await loginRow.click();
   const openedByAction = await titleIs("Add login");
-  const drawn = await page.locator(".thread-composer textarea").first().waitFor({ timeout: 10000 }).then(() => true, () => false);
+  const drawn = await page.locator(".thread-composer [role=textbox]").first().waitFor({ timeout: 10000 }).then(() => true, () => false);
   await page.waitForTimeout(500);
   const floating = await page.locator(".thread[data-chat] > :not(.messages, .thread-composer)").count();
   check(
@@ -1367,8 +1367,8 @@ const savedThreads = () => savedChats(DATA);
     { ...plainPage, plainKanban },
   );
   const beforePlain = new Set(savedThreads().map((t) => t.id));
-  await page.fill(".new-chat textarea", "In a plain folder");
-  await page.press(".new-chat textarea", "Enter");
+  await page.fill(".new-chat [role=textbox]", "In a plain folder");
+  await page.press(".new-chat [role=textbox]", "Enter");
   let inPlain;
   for (const end = Date.now() + 10000; !inPlain && Date.now() < end; await new Promise((r) => setTimeout(r, 100))) inPlain = savedThreads().find((t) => !beforePlain.has(t.id));
   check(inPlain?.worktreePath === fs.realpathSync(plain), "a chat there works in the folder itself", inPlain && { worktreePath: inPlain.worktreePath, label: inPlain.worktreeLabel });
@@ -1386,7 +1386,7 @@ const savedThreads = () => savedChats(DATA);
     });
     check(ring.visible && ring.outline === "solid" && ring.width === "2px" && ring.color === ring.text, `${key} marks keyboard focus with a contrasting ring`, ring);
   }
-  await page.locator(".thread:visible .thread-composer textarea").first().click();
+  await page.locator(".thread:visible .thread-composer [role=textbox]").first().click();
   check(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle === "none"), "clicking the composer clears the keyboard ring");
 
   // ---- the sidebar resizes by dragging its edge, within limits, and keeps its width

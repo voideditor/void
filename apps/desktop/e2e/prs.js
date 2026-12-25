@@ -398,7 +398,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
 
   // ---- the branch has an open pull request: nothing over its input box for it (it's its Main agent's to merge)
   const floating = () => page.locator(".thread[data-chat] > :not(.messages, .thread-composer)").evaluateAll((all) => all.map((el) => el.className));
-  check((await page.locator(".thread:not([hidden]) .thread-composer textarea").count()) === 1 && (await floating()).length === 0, "its pull request open: nothing over its input box", await floating());
+  check((await page.locator(".thread:not([hidden]) .thread-composer [role=textbox]").count()) === 1 && (await floating()).length === 0, "its pull request open: nothing over its input box", await floating());
   /**
    * What the task's row on the Kanban shows it needs next, once it's `kind`: from the Kanban; then the task again, its pull
    * request's files shown beside it as they were.
@@ -703,15 +703,15 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   // ---- a branch with work of its own, nothing uncommitted and no pull request: its task made from the Kanban's box (picked
   // there), its page shown; its agent's reply over, nothing over its input box (a pull request's its Main agent's to open)
   await openWorktree("fresh");
-  await page.fill(".kanban .composer textarea", "Look over the fresh work");
-  await page.press(".kanban .composer textarea", "Enter");
+  await page.fill(".kanban .composer [role=textbox]", "Look over the fresh work");
+  await page.press(".kanban .composer [role=textbox]", "Enter");
   const created = await until(() => threads().find((t) => t.worktreePath === FRESH), 10000);
   const title = () => threads().find((t) => t.id === created?.id)?.title;
   const shownFresh = await until(async () => (await page.locator(".kanban").count()) === 0 && (await page.locator(".page-title .bar-title").textContent().catch(() => null)) === title(), 10000);
   const replying = (id) => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), id);
   const over = await until(async () => threads().find((t) => t.id === created?.id)?.messages.at(-1)?.role === "assistant" && !(await replying(created.id)), 20000);
   check(
-    !!created && !!shownFresh && !!over && (await page.locator(".thread:not([hidden]) .thread-composer textarea").count()) === 1 && (await floating()).length === 0,
+    !!created && !!shownFresh && !!over && (await page.locator(".thread:not([hidden]) .thread-composer [role=textbox]").count()) === 1 && (await floating()).length === 0,
     "its task made from the Kanban's box: the worktree's task's page shown; its reply over, nothing over its input box",
     { title: title(), shown: await page.locator(".page-title .bar-title").textContent().catch(() => null), over, floating: await floating() },
   );

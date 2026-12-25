@@ -93,7 +93,7 @@ test("team project skills: the cloud's, every member's to change, synced to a fo
   assert.equal(fs.existsSync(path.join(opened, "release-notes")), false);
 
   // Every agent's: their list in its prompt, and read_skill; another team's chat, none.
-  const thread = { id: "chat", projectId: "checkout", teamId: "one" };
+  const thread = { id: "chat", projectId: "checkout", teamId: "one", messages: [] };
   const prompt = await skillsPrompt(thread);
   assert.equal(prompt?.index, "- ui-check: Reviewing a change to the UI");
   assert.match(skillLines({ skills: prompt }).join("\n"), /read it with read_skill and follow it[\s\S]*<project_skills>\n- ui-check: Reviewing a change to the UI\n<\/project_skills>/);

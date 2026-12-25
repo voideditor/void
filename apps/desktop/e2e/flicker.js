@@ -253,7 +253,7 @@ function installRecorder() {
       // The box a browser tab's page is drawn over (a native view, not the page's: the browser's part checks it against each frame).
       web: rect(document.querySelector(".browser-viewport[data-page]")),
       // The Kanban's box, what's typed and the other agents' chats on the board.
-      page: page ? `${[...page.querySelectorAll(".pill .pill-label")].map((p) => p.textContent).join(" · ")} "${page.querySelector("textarea")?.value}" ${kanban?.querySelectorAll(".new-chat-agent").length ?? 0}` : null,
+      page: page ? `${[...page.querySelectorAll(".pill .pill-label")].map((p) => p.textContent).join(" · ")} "${page.querySelector("[role=textbox]")?.textContent}" ${kanban?.querySelectorAll(".new-chat-agent").length ?? 0}` : null,
       // What's being made's page (a project's), there at once, quiet until it's made: its title.
       pending: document.querySelector(".page-pending .bar-title")?.textContent ?? null,
       // What a board asks for in its box's place (a project whose folder's gone: Folder disconnected).
@@ -264,7 +264,7 @@ function installRecorder() {
       facts: document.querySelector(".page-title .task-facts")?.textContent ?? null,
       // The input box shown's buttons (Stop, while a reply goes; its pills) and what it asks for.
       buttons: [...(document.querySelector(".chat-place .composer, .kanban .new-chat .composer")?.querySelectorAll("button") ?? [])].map((b) => b.getAttribute("aria-label") || b.textContent.trim()).join(","),
-      placeholder: document.querySelector(".chat-place .composer textarea, .kanban .new-chat .composer textarea")?.placeholder ?? null,
+      placeholder: document.querySelector(".chat-place .composer [role=textbox], .kanban .new-chat .composer [role=textbox]")?.ariaPlaceholder ?? null,
     });
   };
   const probe = document.createElement("div");
@@ -552,7 +552,7 @@ function installRecorder() {
   // What each kind of tab beside the chat shows, once it's drawn: a terminal, its shell's lines.
   // A side chat (Side Chat) last: its chat and its input box there from its first frame, as it's made.
   const KINDS = [["changes", "Changes"], ["files", "Files"], ["terminal", "Terminal"], ["browser", "Browser"], ["pr", "PR"], ["ci", "CI"], ["chat", "Side Chat"]];
-  const VIEWS = { changes: ".review .changes, .review > .empty-state", files: ".files .file-tree .file-node", terminal: ".terminal-view .xterm-rows", browser: ".browser-view .browser-viewport .empty-state", pr: ".pr-choose .pr-choose-input", ci: ".ci, .kept-view > .empty-state", chat: ".thread .thread-composer textarea" };
+  const VIEWS = { changes: ".review .changes, .review > .empty-state", files: ".files .file-tree .file-node", terminal: ".terminal-view .xterm-rows", browser: ".browser-view .browser-viewport .empty-state", pr: ".pr-choose .pr-choose-input", ci: ".ci, .kept-view > .empty-state", chat: ".thread .thread-composer [role=textbox]" };
   const front = (kind) => [
     ([kind, view]) =>
       [...document.querySelectorAll(".side-tab.selected")].some((t) => t.dataset.sideTab === kind) &&
@@ -750,8 +750,8 @@ function installRecorder() {
     // The plan comes after the quick command (Running echo), so the first Running touch we see with it is the held one (each
     // held call's program is touch). Give the mock a thinking interval between the two held calls (providers/mock.ts).
     const prompt = [`/tool bash {"command":"echo one"}`, `/tool todo_write ${JSON.stringify({ todos })}`, `/tool ${hold("next")}`, `/tool@1000 ${hold("finish")}`, `/tool bash {"command":"echo w{1..700}"}`];
-    await page.fill(".composer textarea", prompt.join("\n"));
-    await page.press(".composer textarea", "Enter");
+    await page.fill(".composer [role=textbox]", prompt.join("\n"));
+    await page.press(".composer [role=textbox]", "Enter");
     await page.locator(".chat-plan .todo-step.in_progress").waitFor();
     await page.locator('.tool-group-title:text-is("Running touch")').waitFor();
     const away = await show("leave a running tab with a plan", () => agentTab("Beta short").click(), shown("Beta short"));
@@ -795,8 +795,8 @@ function installRecorder() {
     if (ONLY) await columns(true);
     await open("Alpha two");
     const words = Array.from({ length: 300 }, (_, i) => `w${i}`).join(" ");
-    await page.fill(".composer textarea", [`/tool bash {"command":"echo one"}`, `/tool bash {"command":"echo two"}`, `/tool bash {"command":"echo ${words}"}`].join("\n"));
-    await page.press(".composer textarea", "Enter");
+    await page.fill(".composer [role=textbox]", [`/tool bash {"command":"echo one"}`, `/tool bash {"command":"echo two"}`, `/tool bash {"command":"echo ${words}"}`].join("\n"));
+    await page.press(".composer [role=textbox]", "Enter");
     await page.waitForFunction(() => [...document.querySelectorAll(".messages-inner > .reply")].at(-1)?.textContent.includes("Tool result"), null, { timeout: 30000 });
     {
       const { frames } = await record(() => sleep(500), () => true);
@@ -896,11 +896,12 @@ function installRecorder() {
     await page.fill(".browser-address", `file://${file}`);
     await page.press(".browser-address", "Enter");
     await page.locator(".side-tab", { hasText: "Green page" }).waitFor();
-    // Its view, each time it's shown, moved or hidden: when, on the clock the window's frames are timed by, and how it's left.
+    // Its view, each time it's shown, moved or hidden: when, on the clock the window's frames are timed by, and how it's left
+    // (one still to paint waits outside the window, unseen: main/browserPaint.ts).
     const view = () => app.evaluate(({ BrowserWindow }) => {
       const child = BrowserWindow.getAllWindows()[0].contentView.children.find((c) => c.webContents);
       const b = child.getBounds();
-      return { visible: child.getVisible(), bounds: [b.x, b.y, b.width, b.height].join(" ") };
+      return { visible: child.getVisible() && b.x >= 0, bounds: [b.x, b.y, b.width, b.height].join(" ") };
     });
     await app.evaluate(({ WebContentsView }) => {
       globalThis.nativeLog = [];
@@ -909,7 +910,7 @@ function installRecorder() {
         WebContentsView.prototype[name] = function (...args) {
           const result = original.apply(this, args);
           const b = this.getBounds();
-          globalThis.nativeLog.push({ at: performance.timeOrigin + performance.now(), visible: this.getVisible(), bounds: [b.x, b.y, b.width, b.height].join(" ") });
+          globalThis.nativeLog.push({ at: performance.timeOrigin + performance.now(), visible: this.getVisible() && b.x >= 0, bounds: [b.x, b.y, b.width, b.height].join(" ") });
           return result;
         };
       }
@@ -917,6 +918,11 @@ function installRecorder() {
     for (const end = Date.now() + 5000; !(await view()).visible && Date.now() < end; ) await sleep(25);
     /** How long after its frame the page may follow: three frames at 60 Hz (it waits for the next to start). */
     const LATE = 50;
+    /**
+     * How far apart the clocks can be that time the page's view (the main process's) and the window's frames (its own): up to
+     * 1.2 ms on CI's Macs, and it can go as little as 1.1 ms after its frame.
+     */
+    const CLOCKS = 2;
     /** A frame's box and the view's bounds are the same, but for rounding. */
     const near = (box, bounds) => !!box && !!bounds && box.split(" ").every((v, i) => Math.abs(Number(v) - Number(bounds.split(" ")[i])) <= 1);
     /**
@@ -934,7 +940,7 @@ function installRecorder() {
       const bad = [];
       for (const now of log) {
         if (now.visible === was.visible && (!now.visible || now.bounds === was.bounds)) continue;
-        const at = times.findLastIndex((t) => t < now.at);
+        const at = times.findLastIndex((t) => t < now.at + CLOCKS);
         const first = now.visible ? frames.findIndex((f) => near(f.web, now.bounds)) : frames.findIndex((f) => !near(f.web, was.bounds));
         const drawn = at >= 0 && first >= 0 && at >= first && (now.visible ? near(frames[at].web, now.bounds) : !near(frames[at].web, was.bounds));
         const late = first >= 0 ? Math.round(now.at - times[first]) : null;
@@ -1001,13 +1007,13 @@ function installRecorder() {
     ];
     await project.hover();
     await show("a project's row, clicked: its Kanban", await click(project), newPage("main", null));
-    await page.fill(".new-chat .composer textarea", "Make the first page");
+    await page.fill(".new-chat .composer [role=textbox]", "Make the first page");
     await sleep(300);
     {
       // From its first frame as it'll be once made, but for its reply (the input box's Stop, then its send button, among it).
       const after = await arrive(
         "a new worktree's chat, sent: its page whole at once, as it's made, then its reply",
-        () => page.press(".new-chat .composer textarea", "Enter"),
+        () => page.press(".new-chat .composer [role=textbox]", "Enter"),
         answered("Make the first page"),
         [...streaming, "said", "buttons", "placeholder"],
       );
@@ -1033,12 +1039,12 @@ function installRecorder() {
   // A message sent in a chat as it's made (its worktree still being made): it waits, and goes in once the chat's saved.
   await (await click(projectRow("demo")))();
   await page.waitForFunction(...newPage("main", null));
-  await page.fill(".new-chat .composer textarea", "Make the second page");
-  await page.press(".new-chat .composer textarea", "Enter");
-  await page.locator(".chat-place .thread-composer textarea").waitFor();
+  await page.fill(".new-chat .composer [role=textbox]", "Make the second page");
+  await page.press(".new-chat .composer [role=textbox]", "Enter");
+  await page.locator(".chat-place .thread-composer [role=textbox]").waitFor();
   const early = !saved().some((t) => t.title === "Make the second page");
-  await page.fill(".chat-place .thread-composer textarea", "Add a footer");
-  await page.press(".chat-place .thread-composer textarea", "Enter");
+  await page.fill(".chat-place .thread-composer [role=textbox]", "Add a footer");
+  await page.press(".chat-place .thread-composer [role=textbox]", "Enter");
   // Both sends precede the first reply. Each is a message of its own, never joined (the user's call, Dec 23); the reply
   // answers the last.
   await page.waitForFunction(() => {
@@ -1148,7 +1154,7 @@ function installRecorder() {
   const moved = path.join(WORK, "moved");
   await (await click(projectRow("lost")))();
   await page.waitForFunction(...kanban("lost"));
-  await page.fill(".new-chat .composer textarea", "Make it anyway");
+  await page.fill(".new-chat .composer [role=textbox]", "Make it anyway");
   await sleep(300);
   {
     const { frames } = await record(
@@ -1156,7 +1162,7 @@ function installRecorder() {
       // something changed, and then asks for the folder in its place: docs/design.md, Folder disconnected).
       () => {
         fs.renameSync(LOST, moved);
-        return page.press(".new-chat .composer textarea", "Enter");
+        return page.press(".new-chat .composer [role=textbox]", "Enter");
       },
       () => !!document.querySelector(".error-popup") && document.querySelector(".kanban .new-chat .notice-title")?.textContent === "Folder disconnected",
     );
@@ -1182,7 +1188,7 @@ function installRecorder() {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] });
     }, moved);
     await page.locator(".new-chat.set-up").getByRole("button", { name: "Choose folder…" }).click();
-    const draft = await page.locator(".new-chat .composer textarea").inputValue();
+    const draft = await page.locator(".new-chat .composer [role=textbox]").textContent();
     check(draft === "Make it anyway", "reconnecting the folder restores the unsent draft", draft);
   }
   }

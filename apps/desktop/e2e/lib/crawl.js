@@ -233,6 +233,24 @@ function sideways() {
   return wrong;
 }
 
+/**
+ * The numbers beside an open file's lines (CodeMirror's) that aren't level with them, each by how much; null with no file open.
+ * Placed wrong and left so, they never move, so no frame's odd: the watch sees them only if they're put right a moment after.
+ */
+function numbersOff() {
+  // The message box is CodeMirror's too, with no numbers.
+  const editor = [...document.querySelectorAll(".file-editor .cm-editor")].find((el) => el.checkVisibility());
+  if (!editor) return null;
+  const top = (el) => el.getBoundingClientRect().top;
+  // The first isn't a line's: it's hidden, and keeps them as wide as the widest.
+  const numbers = [...editor.querySelectorAll(".cm-lineNumbers .cm-gutterElement")].slice(1);
+  return [...editor.querySelectorAll(".cm-line")].flatMap((line, i) => {
+    if (!numbers[i]) return [`no number beside "${line.textContent.slice(0, 40)}"`];
+    const off = Math.round(top(numbers[i]) - top(line));
+    return off ? [`${numbers[i].textContent}: ${Math.abs(off)}px ${off > 0 ? "below" : "above"} its line`] : [];
+  });
+}
+
 /** Every popup closed (Escape, as many as there are), unwatched. */
 async function closePopups(page) {
   for (let i = 0; i < 4; i++) {
@@ -275,6 +293,8 @@ async function exercise(page, screen, c, label, check, { typing, hover }) {
     const follow = how === "click" && screen.afterClick?.[c.name];
     const r = await watch(page, follow ? () => press().then(follow.wait) : press, { hoverLag: true, stops: follow?.stops, minStop: follow?.minStop });
     result(r, how === "right" ? "right-clicked" : how === "double" ? "double-clicked" : "clicked");
+    const off = await page.evaluate(numbersOff);
+    if (off) check(!off.length, `${label}: the open file's lines each level with their number`, off);
     const opened = (await page.evaluate(() => window.__crawl.popups())) > popups;
     if (opened) await popup(page, screen, c, label, how, result);
     else if (r.changed && (await screen.here().catch(() => false))) {

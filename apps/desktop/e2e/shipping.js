@@ -73,7 +73,7 @@ fs.writeFileSync(
   const turn = async (text) => {
     // The chat's file can lag the app's state: count and read where the wait looks.
     const before = await page.evaluate(async (id) => (await window.api.readChat(id)).messages.length, ROOT);
-    const input = page.locator(".thread-composer textarea:visible");
+    const input = page.locator(".thread-composer [role=textbox]:visible");
     await input.fill(text);
     await input.press("Enter");
     const end = Date.now() + 30000;

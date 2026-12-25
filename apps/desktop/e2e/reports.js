@@ -85,8 +85,8 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   };
   /** Types `text` in the open chat and sends it. */
   const send = async (text) => {
-    await page.fill(".composer textarea", text);
-    await page.press(".composer textarea", "Enter");
+    await page.fill(".composer [role=textbox]", text);
+    await page.press(".composer [role=textbox]", "Enter");
   };
 
   // ---- a task in the "work" worktree, whose Main agent starts two branches in one turn, then ends it: a quick one, and

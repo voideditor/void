@@ -184,8 +184,8 @@ const threads = () => savedChats(DATA);
   /** Sends a command to the mock model, in the chat, and gives its reply. */
   const said = async (text) => {
     const before = threads()[0]?.messages.length ?? 0;
-    await page.fill(".composer textarea", text);
-    await page.press(".composer textarea", "Enter");
+    await page.fill(".composer [role=textbox]", text);
+    await page.press(".composer [role=textbox]", "Enter");
     return until(() => {
       const messages = threads()[0]?.messages ?? [];
       return messages.length >= before + 2 && messages.at(-1).role === "assistant" && messages.at(-1).text;
@@ -414,11 +414,11 @@ const threads = () => savedChats(DATA);
   );
   await page.keyboard.press("Escape");
   await page.locator(".page.settings").waitFor({ state: "detached" });
-  await page.fill(".new-chat textarea", "/options");
-  await page.press(".new-chat textarea", "Enter");
+  await page.fill(".new-chat [role=textbox]", "/options");
+  await page.press(".new-chat [role=textbox]", "Enter");
   const first = await until(() => threads()[0]?.messages.at(1)?.text, 15000);
   check(first === JSON.stringify({ anthropic: { fallbacks: "default" } }), "none picked, nothing's sent but what each reply has: its provider's defaults apply", first);
-  await page.locator(".composer textarea").waitFor();
+  await page.locator(".composer [role=textbox]").waitFor();
   await openMenu();
   const chatBox = { headings: await headings(), all: await pressed("All providers"), newChat: await page.locator(".new-chat").count() };
   check(same(chatBox, { headings: ["Anthropic API", "OpenAI API", "Google API", "DeepSeek API"], all: "true", newChat: 0 }), "in the chat's own box too, it opens on the one clicked last: All providers, every one's", chatBox);
@@ -634,6 +634,8 @@ const threads = () => savedChats(DATA);
       return settled && now;
     }, 3000);
   };
+  // As if the others had never been there: lost, they'd stay, disabled (e2e/providers.js).
+  fs.rmSync(path.join(DATA, "known-providers.json"));
   const one = await launch({ ANTHROPIC_API_KEY: KEYS.ANTHROPIC_API_KEY });
   await one.page.locator('.composer button[aria-label="Model"]').click();
   const alone = await still(one.page.locator(".model-menu"));

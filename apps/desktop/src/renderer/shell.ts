@@ -9,6 +9,7 @@ import { useConnectGitHub } from "./ConnectGitHub";
 import type { Scope } from "./Kanban";
 import { draftKey } from "./composerDrafts";
 import { agentBeingMade, startMaking } from "./making";
+import { WORDS } from "./MessageField";
 import { returnToBoard, whenDrawn } from "./moved";
 import { askBox } from "./NewChat";
 import { sidebarProjects } from "./openProjects";
@@ -402,7 +403,7 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
     if (s.board?.kind === "project" && s.board.project.id === projectId) return;
     if (projectId) showBoard(boardTarget(s.state.projects, projectId));
     else s.setView({ kind: "all" });
-    requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".kanban .new-chat textarea")?.focus());
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`.kanban ${WORDS}`)?.focus());
   };
   /** + New and ⌘N focus the session composer on the current board or the first available project. */
   const newTask = () => newTaskIn(s.at?.projectId ?? s.listedProjects.at(0)?.id);

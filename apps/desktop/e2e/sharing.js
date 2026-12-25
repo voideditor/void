@@ -133,8 +133,8 @@ const here = () => JSON.parse(fs.readFileSync(ownFile, "utf8")).messages;
     await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Make a dark mode toggle");
   };
   const type = async (page, words) => {
-    await page.fill(".composer textarea", words);
-    await page.press(".composer textarea", "Enter");
+    await page.fill(".composer [role=textbox]", words);
+    await page.press(".composer [role=textbox]", "Enter");
   };
   /** Sends `words` in the chat, and waits for its reply to be saved. */
   const ask = async (page, words) => {

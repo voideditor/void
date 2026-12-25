@@ -171,7 +171,7 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
   const asked = await page.locator(".alert").count();
   await openRuns();
   await openRun();
-  const box = page.locator(".conversation .composer textarea").locator("visible=true");
+  const box = page.locator(".conversation .composer [role=textbox]").locator("visible=true");
   await box.click();
   await box.press("Meta+ArrowLeft");
   const viaKeys = await shows(BOT_RUNS);

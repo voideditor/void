@@ -8,6 +8,7 @@ import { api } from "./api";
 import { useConnectGitHub, useGitHub } from "./ConnectGitHub";
 import { EmptyState } from "./ui/EmptyState";
 import { useErrorPopup } from "./ui/ErrorPopups";
+import { PageLoading } from "./ui/PageLoading";
 import { useLate } from "./ui/useLate";
 import { FileDiff } from "./diff/FileDiff";
 import { spotsOf, type Notes } from "./diff/Lines";
@@ -52,7 +53,7 @@ const newest = (prs: PullRequestSummary[]) => prs.slice(0, 30);
 /** A pull request by its number or URL, or one of the project's newest. */
 function ChoosePullRequest({ projectId, onChoose }: { projectId: string | null; onChoose: (url: string) => void }) {
   const client = useQueryClient();
-  const prs = useQuery({ ...prsQuery(projectId), enabled: projectId !== null, select: newest }).data;
+  const { data: prs, isLoading: listing } = useQuery({ ...prsQuery(projectId), enabled: projectId !== null, select: newest });
   const [ref, setRef] = useState("");
   const choice = useReadChoice();
   const prefetch = (url: string) => void readPr(url, projectId).catch(() => {});
@@ -84,6 +85,7 @@ function ChoosePullRequest({ projectId, onChoose }: { projectId: string | null; 
         </div>
         <button type="submit" className="button" disabled={!ref.trim() || open.isPending}>Open</button>
       </form>
+      {listing && <PageLoading label="Reading the pull requests" />}
       {!!prs?.length && (
         <ul className="pr-list" aria-label="Pull requests">
           {prs.map((pr) => (
@@ -118,7 +120,7 @@ function PullRequestPage({ url, part, projectId, onPart }: Omit<PullRequestViewP
   const files = useKnown(pr?.diff ?? "");
   const parts = useDrawn(part);
   useErrorPopup(error, "Couldn’t load the pull request", () => void refetch());
-  if (!pr) return error ? null : <div className="page-loading" role="status" aria-label="Reading pull request"><LoaderCircle size={14} className="spin" /></div>;
+  if (!pr) return error ? null : <PageLoading label="Reading pull request" />;
   const { state, label } = pullRequestState(pr);
   return (
     <div className="pr">

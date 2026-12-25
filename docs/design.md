@@ -44,7 +44,7 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
 - **Nothing waits to show.** What's made (a chat, a task, an agent, a side chat, a project) shows at once, as it will be:
   its row, its tab, its page. A chat (a task sent, an agent or a side chat added) is whole from
   its first frame, as it'll be saved (`renderer/making.ts`): its title, its tabs and +, its message, its reply started, its input box, while
-  its worktree's made; a project (made, or a folder added), its page with its name, quiet (`.page-loading`) until it's made. A task started moves
+  its worktree's made; a project (made, or a folder added), its page with its name, quiet (Page loading) until it's made. A task started moves
   on the Kanban at once. Nothing on a page comes in after it, a frame late or once something's read, but what would hold the
   frame (Nothing freezes): checks compare every frame. What a click shows is read as what's clicked is reached (pointed at, or by the keyboard), and shown once it's
   read, 150ms at most. If a remote session needs a longer read, keep the current chat usable and show
@@ -96,6 +96,7 @@ new, and GitHub's for pull requests.
 | `--hover` | A control or row pointed at |
 | `--selected` | The row or tab shown; a menu's highlighted item; a pressed toggle; a button pointed at in a row that is. A sidebar row shown, pointed at: `--hover` over its `--selected`, darker, never the lighter `--hover` alone (the user's call, Dec 24: "hovering over active element should dakren it not dim it") |
 | `--find`, `--find-current` | Words found (Find): every match a pale yellow, the one picked a deeper one over it, the words on them as they were |
+| `--selection` | Text selected, where it isn't the system's own color: code (Changes, a file), and an input box's words with a skill called among them |
 | `--border` | Every line and outline |
 | `--text` | Text |
 | `--muted` | Secondary text: details, descriptions, inactive tabs, icons in rows, empty states |
@@ -369,21 +370,33 @@ newer reveal cancels the previous one, and puts out its flash. A bot's Onboard m
 same as its onboarding's closed into them (A bot; "same for review bot onboarding close"), on the button itself: it has
 no row's film. So does the Background tab's row come back to from its page (Running; "highlights the thing in a blue pang").
 
-### Undo in text — `installTextUndo` (`textUndo.ts`)
+### An input box's words — `MessageField`
 
-Every box the user types in, its chat boxes, a bot's instructions, a name being changed, Settings' fields (every textarea and
-text input; not a password's; a code editor keeps its own), shares one undo, installed once as the window starts (the
-user's call, Dec 18: "all textboxes should use a component or shared system that lets you undo in a rich way instead of
-character by character"). The browser's own took typing back a letter at a time; this takes it back as text editors do
-(ProseMirror's and CodeMirror's history, Lexical's, Cocoa's text system): a run of typing at once, till a pause of 500 ms
-(their newGroupDelay), the caret moved, or typing turned to deleting (or back), each ending it; a paste, a cut, a drop, a
-new line or a correction a step of its own; a dictation's words one, however long its pauses, till an edit or the caret
-moved ends it (`writeSpeech`). ⌘Z (Ctrl+Z) takes the last step back, ⇧⌘Z (Ctrl+Y, Ctrl+⇧Z) puts it back,
-the caret or selection where it was; an edit after drops what's left to redo; the Edit menu's Undo and Redo do the same.
-A box the app sets (a draft put back, a message sent and its box cleared) starts its history again there: what it set,
-and what was sent, is never put back. 100 steps kept a box, the field's own words at each.
+What's typed in a chat's box or the board's is typed in CodeMirror's editor, the code editor's library, as plain text
+(the user's call, Dec 24: "we need to o use a library to do this. it cant be custom it's too complex"): a text box can
+hold only letters, and a skill called is a thing among them (Skills). It's as a text box was: in the box's font and
+lines (`--text-lg`, the board's `--text-md`, 21 a line), its spelling checked, none of a code editor's ways (a new line
+keeps no indent; with nothing selected, copy and cut take nothing; text pasted or dropped goes in where it's put, files
+to the box), its caret where it was as it's focused again. What's typed shows with all it changes (Send lit, the
+placeholder gone, the buttons under it) in one frame. Other fields (an answer's, a message's edit box, instructions) are
+the browser's own.
 
-### Skills — `skills` (the team's server), `read_skill`
+### Undo in text — `installTextUndo` (`textUndo.ts`), `MessageField`
+
+Every box the user types in, its chat boxes, a bot's instructions, a name being changed, Settings' fields (every
+textarea and text input; not a password's; a code editor keeps its own), is undone the same way (the user's call, Dec
+18: "all textboxes should use a component or shared system that lets you undo in a rich way instead of character by
+character"): an input box by its editor's history (`MessageField`), every other by one system, installed once as the
+window starts. The browser's own took typing back a letter at a time; this takes it back as text editors do
+(ProseMirror's and CodeMirror's history, Lexical's, Cocoa's text system): a run of typing at once, till a pause of 500
+ms (their newGroupDelay), the caret moved, or typing turned to deleting (or back), each ending it; a paste, a cut, a
+drop, a new line or a correction a step of its own; a dictation's words one, however long its pauses, till an edit or
+the caret moved ends it. ⌘Z (Ctrl+Z) takes the last step back, ⇧⌘Z (Ctrl+Y, Ctrl+⇧Z) puts it back, the caret or
+selection where it was; an edit after drops what's left to redo; the Edit menu's Undo and Redo do the same. A box the
+app sets (a draft put back, a message sent and its box cleared) starts its history again there: what it set, and what
+was sent, is never put back. 100 steps kept a box, the field's own words at each.
+
+### Skills — `skills` (the team's server), `read_skill`, `SkillMenu`, `.skill-chip`
 
 A project's skills say how to do something in it (review its UI, write its release notes), and every agent of the project
 gets them by default (the user's call, Dec 19: "skills canonically are a list of files that every agent gets by default
@@ -404,6 +417,42 @@ agents, background agents, review bots), while signed in to its team, gets their
 (`<project_skills>`, a line each, its name and when to use it, 4000 characters at most; read again at most 30 s apart,
 and waited on 1.5 s at most), and `read_skill`, which reads one by name: what it says, and who changed it last; its line
 in the chat Read the <name> skill.
+
+The user calls one by its name, as in Claude Code: `/ui-review the login page` (the user's call, Dec 24: "allow
+/{command} or whatever using the standard convention for this"), at a message's start or anywhere in it, as many as it
+needs ("i should be able to type /skill in the middle of the text not just as the first tihng"). A / that starts a word
+in a chat's box or the board's opens a menu of the project's skills over it (`SkillMenu`: a Menu, 360 wide or as wide as
+a narrower box, at the box's left edge, 6 over it; a long one scrolls with no scrollbar, as a picker's searched list):
+each its name, whole, and when to use it at its right, cut short. As more's typed, those whose names have it, the ones
+that start with it first. The box keeps the focus. ↑ and ↓ move in it; ↩ or Tab puts the one lit in the box, a space
+after it, for what it's for to be typed (one step to undo); ↩ on a name typed in full, with nothing else in the box,
+sends it. Escape shuts it (and stops no reply), as a space, the caret out of the name or a click elsewhere does. With no
+skills there's none, nor in a teammate's task's box.
+
+In the box it's a thing, not text (the user's calls, Dec 24: "can we make it appear as a "thing" in the input area
+instead of just plaintext", "a ltitle inline thing that can be deleted all at once"), once it's picked, or its name's
+typed and ended with a space (`skillChip.ts`): its icon as in Project settings (`BookOpen`, 12, `--muted`) and its name,
+no / before it, at the words' own size, on `--selected`, `--radius-sm`, as tall as a line (21), 6 in at each side, 2
+more between it and the spaces around it; wider than the box, its name's cut short. The caret goes past it in one, never
+in it. ⌫ right after it turns it back to text, `/ui-review` with its menu open, as while it was typed ("if user
+backspaces it can we turn it back to text"), to be changed or deleted a letter at a time; a space typed after it, or the
+caret gone from it, and it's a thing again. ⌥⌫, or ⌦ before it, takes all of it out; ⌘Z puts it back.
+
+Words typed, pasted or dictated right beside it leave it a thing ("if user types a char before it it becomes not a
+"tihng" anymore can u fix"): a space goes between them, and out again as they're deleted. A comma or a full stop typed
+after it goes right against it, in place of its space. Selected in part, it's selected whole, in one color with the
+words beside it (`--selection`). In the text it's still `/ui-review`: in a draft kept, copied, and sent. Only a skill's
+name that starts a word: `/tmp is full`, `src/ui-review`, `/ui-review.md` and a web address are as typed; while the
+caret's in a name being put right, it's text.
+
+The message stays as typed, in the chat and in Repeats. Its agent, any of them, gets what each skill it calls says
+before it (`shared/skillCall.ts` withSkills), as it is at that reply, with what it's called with (what's typed after it,
+up to the next one called or the comma, full stop or bracket right after it) in Claude Code's placeholders:
+`$ARGUMENTS`, all of it; `$ARGUMENTS[0]` or `$0`, its first word or "words in quotes"; `\$0`, a plain $0. Not its named
+ones, which a SKILL.md lists in settings of its own that a skill here doesn't have. The name never goes first: Claude
+Code takes a message that starts with a / as a command of its own, and tells the model there's none so named, or runs
+its own (`/review`). A / with no skill's name after it (a typo, a path) goes as typed, as does what the app itself tells
+an agent (a command's output, an agent's report). `/compact` is the app's own, not in the menu.
 
 ### Sharing — `sharing.ts`, `ShareTeamDialog`
 
@@ -455,9 +504,9 @@ flicker once", "dont have an inital pause at all just have it start highlighted"
 slowly fades"), and it's out; its background, words and own outline as they were. What's lit is the button the link asks them to press, else its row: every link names one. A card's row lit (a team's project, its plan, its owner), the card's whole width, has the ring inside it (the card's edges would clip one outside) with rounded corners (`--radius-md`; the user's call, Dec 20: "rounded not sharp square"). So does a tab
 beside the chat a link goes back to (Link), in its own corners: its bar would clip one outside. Linked to again, its
 light starts over; another lit, the one before is out at once. The links: the model menu's + › Add provider and the
-input box's Add provider, Providers' Add a provider (with none connected, its list's search); Invite people…'s New team,
+input box's Add provider, Providers' Add a provider; Invite people…'s New team,
 Team's New team; an error popup's words that say where in Settings (Error popup): a coding agent signed out, its
-"Settings › Providers", its Sign in, its form opened; a provider asked for ("Add a provider in Settings to get
+"Settings › Providers", its Sign in, its row's (its form's, opened, where it has none); a provider asked for ("Add a provider in Settings to get
 replies."), its "Settings", Add a provider. Checks follow each (`e2e/settings-links.js`). A board's row gone to (View on
 board, Back), a bot's Onboard me and Bots' + (its onboarding closed into them) ring the same, by the app (Moved rows). In
 Settings itself, Team's Add a
@@ -496,7 +545,7 @@ projects, All projects is the first button, followed by the project's own. Neith
 of its own, at the sidebar's top (Back and forward; it shared the first button till Dec 24). A board's name starts where a
 session page's project does, so it never moves between them: 12 in, as the first tab's dot or words are under it. Each
 breadcrumb has a 40px hit area with a 32px hover fill inset 4px from the bar’s edges. Use `CrumbSeparator` in every
-breadcrumb, including pane headers, preview links and closed chat locations. If either item has its own hover background, leave 14px on both sides
+breadcrumb, including pane headers, preview links, an empty browser tab's previews and closed chat locations. If either item has its own hover background, leave 14px on both sides
 of the visible chevron. Measure from the edge of the hover fill even at rest, and from the text or icon on
 a plain side. That keeps Project › title balanced. When neither item has its own background, leave 8px on
 both sides, as in a closed chat’s project › worktree or a single preview link. The preview’s 12px chevron
@@ -625,15 +674,15 @@ middle-clicked as on its words, right of its × too (the user's calls, Dec 17); 
 The first is 2 in from the bar's left (a side column's, 4); more than fit scroll sideways in their bar (the page never scrolls for them), out to
 its edges: scrolled, they run right to the bar's edge (or to the buttons after them), never cut off short of it over a
 strip of the bar, the insets inside what scrolls. Their scrollbar VS Code's (the list's own hidden): a thumb 3 high,
-`--scrollbar`, floating over the bar's bottom edge, taking no room, fading in quickly as they're pointed at or scrolled,
-and out as soon as the pointer leaves them (scrolled while not pointed at, a moment after); a wheel turned up or down scrolls them sideways. The tab shown is kept in sight, whole (its × and its lines too),
+`--scrollbar`, floating over the bar's bottom edge, taking no room, fading in quickly as they're pointed at or scrolled by the
+user, and out as soon as the pointer leaves them (scrolled while not pointed at, a moment after); a wheel turned up or down scrolls them sideways. The tab shown is kept in sight, whole (its × and its lines too),
 with a generous 64 of what's before it and 32 of what's after (the + after the last) in sight with it: picked, or as the
 bar narrows (the column beside the chat opening as it's clicked), it's scrolled no further than that needs, at once, only
 its bar scrolling. The tabs' bar is as wide as its tabs and their +, no wider (narrowing, as more than fit, to scroll).
 Agent, side panel and file tabs show their × while the pointer is over the tab, including when closing is disabled.
 Tabbing to the close button also reveals it, with a focus ring and a tooltip naming the action and the tab.
-The 18px square button sits 4px from the right edge, over the label, line counts or unsaved file dot.
-The content fades to transparent in the 12px before the ×. Both the mask and button appear and disappear
+The 18px square button sits 4px from the right edge, over an agent tab's state, or a side or file tab's label or unsaved
+dot. A side or file tab's content fades to transparent in the 12px before the ×. Both the mask and button appear and disappear
 in the same frame. The tab keeps its width. File tabs are at least 48px wide so a click in the center selects the file.
 A task tab has 10px of padding at each end, 8px from its name to the line counts, and 4px between the counts (Andrew's
 spacing, back at the user's call, Dec 23: "tab spaces should just be what Andrew had ... no space devoted to x").
@@ -913,14 +962,23 @@ then "+N" (`--text-sm`) for the rest: a button, `--hover` when pointed at or ope
 one, scrolling past 420), the one picked by its background; while none's picked, Everyone's Avatar (E) alone, so it's never
 taken for your own face; while one's picked, their face first, the others faded (0.35).
 
-### Page loading — `.page-loading`
+### Page loading — `PageLoading`
 
 A page whose content is on its way, quietly: in its middle, `LoaderCircle` (14, spinning) in `--faint`, shown only once it's
-taken 0.4s (most don't), fading in over 0.3s; no words, and nothing else on the page or its tab says it's loading. Changes
-slow to read (a huge repository) has it under its bar, which is there at once, its files not counted till they're read, never
-“0 files”; a turn's asked for while others show, those stay for the 0.4s, then it takes their place.
+taken 0.4s (most don't), fading in over 0.3s; no words, and nothing else on the page or its tab says it's loading. It fades
+out as the opening screen's does (the user's call, Dec 24: "can we make the loader fade out instead of abruptly popping, and
+do that in general"): over 0.2s, where it was, over what it waited for, all of that there from the fade's first frame. Its page
+left for another meanwhile, it goes with that, at once.
+What's slow to read never leaves its place blank (the user's call, Dec 24: "any other places where we should do a loader like
+this?"): the PR tab's list (under its field), the Files tab's tree, a file opened (its tab there, whatever opened it), the CI
+tab and Settings' plugins (at the list's top) have it, as a pull request, a run and a long chat do.
+Changes slow to read (a huge repository) has it under its bar, which is there at once, its files not counted till they're
+read, never “0 files”; a turn's asked for while others show, those stay for the 0.4s, then it takes their place.
 A pull request typed by its number, in the PR tab, has it in its field instead, after as long: 14, `--muted`, at its right,
-as a search's.
+as a search's. A browser tab's page, its Reload turning from the start, has the large Braille cube in its box besides (the
+user's call, Dec 24: "can we show a void cube loader there"), after as long: its server starting, its address answering, or an
+app drawing itself. Nothing of the app's can be drawn over the page itself, so the cube fades over a picture of it, in whose
+place the page then comes. With reduced motion there's no fade, but it's still only after as long.
 
 ### Skeleton — `.skeleton`
 
@@ -1233,7 +1291,11 @@ with two or more only (with one it'd list the same: that one's on instead, even 
 is kept for when there's a second), then each provider's, and last + (`Plus`, named Add provider): clicked, it says what it's for, a menu of one at its left,
 level with it (centered on it), Add provider (`Plug`), which shuts the model menu and opens Settings on Providers to add one.
 
-Each provider button has a tooltip on the left. Clicking a provider filters the list and selects the last model
+Each provider button has a tooltip on the left. A provider with several accounts has a button for each, numbered at its corner
+(`--text-2xs`), whose it is in its tooltip and over its models (a `.menu-label`). A lost provider's (Providers, One that's lost)
+is faded, its tooltip saying why; clicked, it only shows its models, disabled, and under them a coding agent's Sign in (`Plug`),
+why at its right, which opens Settings on it, or why alone. A chat on one keeps its model: its pill's words faded after an unplugged
+plug (`Unplug`), Effort and Fast disabled. Clicking a provider filters the list and selects the last model
 picked for that provider on this device, including choices made under All providers. If no saved choice is
 available, the picker uses the app default when it belongs to that provider, otherwise the first available model.
 Clicking All providers shows the full list and keeps the active model. The menu opens on the active model's
@@ -1249,6 +1311,10 @@ filled, while Fast's on: "Claude Opus 5.5 High ⚡". It lines up with its pill's
 the right of what it's in, its Effort levels at its right where there's room, else at its left, outside it, as every
 submenu. The levels stay open while the pointer travels toward them and close when it leaves them.
 Picking a model, a level or Fast keeps the model menu open until a click outside or Escape.
+
+After another separator, how much of the picked model's account's plan is used, where its agent says: its 5-hour and weekly
+limits, a line each (`.menu-note`), its percentage at its right in Usage's colors, when it starts over in a tooltip. The menu's
+taller by them, so its models keep their room.
 
 **A chat's settings** (`shared/chatSettings.ts`, the user's call, Dec 17): a chat's model, its Effort and Fast, and its
 Permissions (Ask or Full access) are its own (`Thread.model`, `effort`, `fast`, `autoApprove`): picked in its input box,
@@ -1322,11 +1388,11 @@ caret move (or the start) back out at once, the recognizer's corrections and pau
 ### Keys — `Keys`, `.keys`
 
 A shortcut, where a menu's item or a tooltip shows one: its keys in a row, centered on the words beside them; ⌘, ⇧, ⌥,
-↩, ← and → drawn (lucide's `Command`, `ArrowBigUp`, `Option`, `CornerDownLeft`, `ArrowLeft`, `ArrowRight`, 12), as a font's
-glyphs for them sit off the line's middle (↩ and the arrows high, ⌘ low) and aren't every font's; any other key as typed. A
-drawn key's character is still its words, unseen (a screen reader's, the page's text). A placeholder with keys in it (the
-task box's) is drawn the same way, over the empty box where its own would be (`.composer-hint`, its color and size, the
-box's own unseen).
+↩, ← and → drawn (lucide's `Command`, `ArrowBigUp`, `Option`, `CornerDownLeft`, `ArrowLeft`, `ArrowRight`, 12), as a
+font's glyphs for them sit off the line's middle (↩ and the arrows high, ⌘ low) and aren't every font's; any other key
+as typed. A drawn key's character is still its words, unseen (a screen reader's, the page's text). An input box's
+placeholder, over it where its words would be (`.composer-hint`, `--faint`, one line, cut short), has its keys drawn the
+same way.
 
 ### Tooltip — `.tooltip`
 
@@ -1452,6 +1518,14 @@ line tall before it comes, so nothing moves as it does.
 Waiting on something done elsewhere (GitHub's page, Google's, in the browser): `LoaderCircle` (14, spinning), 6 before
 what's waited on, in `--muted`.
 
+### Usage — `UsageLimits`, `.usage`
+
+How much of an account's plan is used (Claude Code's and Codex's, as each says), a line for each of its limits, `--text-sm` in
+`--muted`: its name (5-hour, Weekly), a bar (96 by 4, round, `--muted` on `--selected`) as full as it's used, then “34% used ·
+resets 3:10 PM” (Sat 6:00 AM, another day). From 75% its bar and words are in `--busy`, from 90% in `--danger`; all of it used,
+“Limit reached”. The names and the bars line up from one line to the next. Read again as Settings or the model menu opens (a
+minute apart at most), the last read shown meanwhile, so only its numbers change.
+
 ### Notice — `Notice`, `.notice`
 
 When an action replaces a chat input, show it directly on the page, without a border, fill or shadow. Use the
@@ -1492,10 +1566,10 @@ it look to dive, and settling back, 3.2s a loop), drawn as round dots, each cell
 around it, as far as its dots reach; still, as the icon, for reduced motion. It rests on the dots: its middle on a dot's
 middle and its top and bottom corners inside dots (3/4 and 1/4 down their rows), never on the lines between them, where
 the slightest turn rounded them the other way and its tips popped on as it landed. Large, on the opening screen
-(Loading, below): 5⅞ cells tall, its dots 3 apart, 63 by 75 (`assets/void-braille.json`). Small (`<VoidBraille small />`),
-where an agent's at work: 2⅜, its dots 1.5 apart, 13.5 by 16.5 (`assets/void-braille-small.json`). Both made by
-`make-spinner.mjs` there (`--size 2.5`, the small one; each drawn at the most under the size asked for that sits on the
-dots). Lucide's `LoaderCircle` spins everywhere else.
+(Loading, below) and in a browser tab whose page is on its way (Page loading): 5⅞ cells tall, its dots 3 apart, 63 by 75
+(`assets/void-braille.json`). Small (`<VoidBraille small />`), where an agent's at work: 2⅜, its dots 1.5 apart, 13.5 by 16.5
+(`assets/void-braille-small.json`). Both made by `make-spinner.mjs` there (`--size 2.5`, the small one; each drawn at the
+most under the size asked for that sits on the dots). Lucide's `LoaderCircle` spins everywhere else.
 
 ### Waiting for a reply — `VoidBraille`
 
@@ -2426,7 +2500,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   column, ⌘W closes its tab in front (in Files, the file in front; beside a bot's page, its Transcript), never the chat's; under
   Settings or a dialog, nothing.
   A browser page stays visible behind a dialog, including the image viewer, or a menu or tooltip that overlaps it.
-  Its last frame fills its box until the overlay closes, then the same live tab takes over.
+  Its last frame fills its box until the overlay closes, then the same live tab takes over. One still to come has none (it'd be
+  blank, white): its box stays as it was.
+  A page still loading comes into its box once it's painted (`main/browserPaint.ts`), the box the app's till then, with the cube
+  in it if that takes a moment (Page loading): Chromium draws one slow to draw itself (a dev server's app) blank first, white, a
+  flash over the dark theme. One that's loaded is there at once. A page on its way has its address from the start, and one let go
+  while out of sight, loading again, its tab's name too.
   Changes has nothing beside its changes, at any width, so they're never squeezed: over them one bar, 36 tall, its line
   under it (`ChangesBar`): at its left two pickers, pills as the task box's are: which changes show (All changes,
   the worktree's since it was made (Line counts), at first; Uncommitted, what's changed since the latest commit; This turn,
@@ -2441,7 +2520,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   none till that worktree's status is read (one still being made has none, so a new agent never shows another's counts
   first). Both counts share one line at `--text-xs` (11), using tabular digits and the same compact numbers as the board
   (+132 −17, +1.2k −345). Their exact values are in the accessible label. The tab grows to fit the counts.
-  The × appears over their rightmost 18px. Clicking the counts clear of the × selects the tab.
+  The × appears after them, over the tab's state. Clicking the counts selects the tab.
   The bar is always there (its totals empty while they're read, its changes read as the column opens), and another scope
   picked keeps what was shown till its changes are read: nothing blanks or moves. Among a new tab's choices, Changes says
   its worktree's lines since it was made (+N −M, Line counts) right after its word, as a row's indicators follow its words. A changed file's row, pointed at, has `--hover` over its fill, its ↗ and ⋯
@@ -2475,10 +2554,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   tells the user of it (a branch with nothing to see, its chat); a branch's agent ends with its preview's link, as its last reply is its report.
   An empty browser tab offers the previews its chat's replies link (`LinkedPreviews`; the user's call, Dec 24), the last linked
   first, in its middle as a new tab has its choices: each a large list item, `AppWindow` 16, its own title (never the link's
-  words, which are a sentence's: "view it in both themes"), then, for one another chat made, that chat's name as its detail; all
-  as wide as the longest needs, 240 to 360. They're there from the tab's first frame, and never in one opened for a page. One
-  that wouldn't open (its file, or its server's worktree, gone) isn't offered. One picked opens in that tab, even if it's open
-  in another; if it can't, why (Error popup), and the list again. With none, "No page open" (Empty).
+  words, which are a sentence's: "view it in both themes"); one another chat made, that chat's name › its title, as its
+  link says it ("Checkout flow › Checkout prototype"; the user's call, Dec 24), both in the row's color, the chat's name cut
+  short first; all as wide as the longest needs, 240 to 480. They're there from the tab's first frame, and never in one
+  opened for a page. One that wouldn't open (its file, or its server's worktree, gone) isn't offered. One picked opens in
+  that tab, even if it's open in another; if it can't, why (Error popup), and the list again. With none, "No page open"
+  (Empty).
 - **A browser tab's files** (`main/browserFiles.ts`): a page at a `file:` address reads any file it asks for, its workers too
   (Electron's GrantFileProtocolExtraPrivileges, which the app's own window, loaded from `file://`, needs on), and an agent
   drives a tab's page. So no tab loads a `file:` address: a file's page is served at `void-file://<key>/<its path>`, the key
@@ -2672,23 +2753,42 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   projects and stay private to this setup. Project keys appear only in their project's **Environment variables** section
   while the project is active.
   Providers that require an API key include “API” in their names throughout Settings and the model picker
-  (OpenAI API, Anthropic API). Each connected provider shows its name, how it's signed in and Remove provider (a trash) at its
+  (OpenAI API, Anthropic API). Each connected provider's row has its logo (Provider icon) 8 before its name, then whose account
+  it is and how it's signed in ("you@work.com · Claude Max", "API key ••••1234"), under them how much of its plan's used (Usage),
+  where its agent says, and Remove provider (a trash) at its
   right, which asks first ("Remove OpenAI API?", "You won't be able to use this provider's models unless you connect it again.", Remove in red), and
-  removed, is gone in that frame, its models from every model menu with it (a pill showing one, the default model in its
-  place); then, at
-  the left under them, Add a provider (an Add's row: its + and words, hidden while adding one), which opens the list
+  removed, is gone in that frame, its models from every model menu with it (a pill showing one, the same model on another of its
+  accounts, else the default model, in its place). Claude Code and Codex, till they're connected, each have a row of their own
+  under those connected (the user's call, Dec 24: "each get a default suggestion row with just a sign in button cuz theyre so
+  common"): “Use Void for free with your own Claude account.” (ChatGPT, Codex's) under its name, a primary Sign in at its right.
+  Then, at the left under them, Add a provider (an Add's row: its + and words, hidden while adding one), which opens the list
   to pick one from (the coding agents first, under no heading, Claude Code's and Codex's names each with Recommended
-  after them, a Count; then Popular, then All providers; its search's ×, as Escape, goes back; with none connected, the
-  list's always there), then the one
+  after them, a Count, one that's there already with Connected; then Popular, then All providers; its search's ×, as Escape,
+  goes back), then the one
   picked's ways of signing in (its back button, as Escape, goes back to the list, what was typed dropped; Connect, a
   primary button, alone, at the left under what it takes: no + while one's being added, where it'd read as Add
   provider). A coding agent's (Claude Code, Codex, an ACP agent) uses a primary Sign in button in its place, no words over it: connected at
   once if it's signed in on this computer, else once its own sign-in's done, which the app runs as the user would (Claude
   Code's `claude auth login`, Codex's app-server sign-in, an ACP agent's `authenticate`), its page in the browser; meanwhile
-  a Waiting line (Connecting, then Waiting for your browser) and Cancel (a ghost button) where Sign in was. One that signs in
+  a Waiting line (Connecting, then Waiting for your browser) where Sign in was, and Cancel a line under it (the user's call, Dec
+  24: "one line below the spinner instead of to its right"), both from the edge Sign in was at. One that signs in
   only in a terminal has it run in a run's terminal box (A run) over them, 12 rows, typed in, focused (Waiting for you to
   sign in). Why one couldn't be connected is said once, in its popup ("Couldn’t connect Codex"); signed out, a reply's
-  popup says to sign in again there, "Settings › Providers" a link to the agent's Sign in (Lit). Claude Code and Codex
+  popup says to sign in again there, "Settings › Providers" a link to the agent's Sign in (Lit).
+  **Several accounts**: Claude Code, Codex and any provider with a key can be connected more than once, each account a row, and a
+  provider in the model menu, of its own (`shared/providers.ts`). Add another account (`UserPlus`), at the left of the trash on
+  an agent's first row, signs in to one, in a row under it while it goes on (“Switch accounts in your browser first.”); picked in
+  the list again, or another key typed, it's another account too (“Adds another account beside the one you have.”), never in the
+  first one's place. The same account again isn't added twice. The first is the user's own login on this computer, left
+  signed in as it's removed here; each other's is in a folder of its own in Void's data (`accounts/`), gone as it's removed. A chat put on another
+  account starts a conversation there, told what's been said.
+  **One that's lost** (signed out, its program or its runtime not there, its key gone from the environment) without being removed
+  here stays where it was, faded (40%), saying why in `--danger` under its name (Signed out, Not on this computer, Not running,
+  Not connected), an agent's Sign in rightmost, and its models stay, disabled, a chat on one never put on another provider's (the user's call,
+  Dec 24: "just gets disabled instead of disappearing and picking something else"). Only what an agent says for sure counts: a
+  check that's too slow, offline or crashes changes nothing, and one that was here is asked twice before it's taken for signed
+  out. It's looked for again as it's shown (a minute apart at most) and as a chat on it is written to, and is back by itself once
+  it's there. Claude Code and Codex
   come with the app (its chip's of each, in its resources), nothing to install: the Agent SDK's Claude Code and OpenAI's
   Codex CLI (npm's `@openai/codex`), each always the one run (`bundledClaude`, `bundledCodex`), whatever else is installed.
   Both work with the app's tools in place of their own, but for one: their web search (the user's call, Dec 24, as Conductor has
@@ -2996,7 +3096,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **The team switcher**: once there's an account, at the sidebar's top, a row with the team picked's letter (`.mark`) and
   name, and `ChevronsUpDown` (14, `--muted`: as All projects' +, on the same line, 9 in from the row's end, as from its background's top and bottom) at its right; it opens a menu under it, its right edge at the row's, as wide as what's in it (200 at least, not the row's width) of the account's teams (Owner, `--faint`, beside
   those they own; the one picked by its background) and, after a separator, Invite people…, which opens its dialog
-  (Invite people). The team picked is whose shared tasks the Kanban shows, where tasks shared from then on go, and the one its
+  (Invite people). Another picked, the one before it stays, its board too, till that one's is read; after 0.4s, `LoaderCircle`
+  (14, spinning) is in the arrows' place till then. The team picked is whose shared tasks the Kanban shows, where tasks shared from then on go, and the one its
   invite link joins. Without the server (offline, or it down), however long, the account stays signed in and its teams are
   shown as they were last kept, till it's reached again: only signing out, or the server refusing the sign-in, takes them
   away (the user's call, Dec 23: "why doesnt it say the team in topleft anymore", after an hour without it).

@@ -142,8 +142,8 @@ const mutedNow = (page) => page.evaluate(() => {
   async function ask(text, { answer, during } = {}) {
     let asked = null;
     const before = threadId ? threads().find((t) => t.id === threadId).messages.length : 0;
-    await page.fill(".composer textarea", text);
-    await page.press(".composer textarea", "Enter");
+    await page.fill(".composer [role=textbox]", text);
+    await page.press(".composer [role=textbox]", "Enter");
     if (!threadId) {
       // Sent as a chat's messages are: a question.
       const created = await until(() => threads().find((t) => t.messages[0]?.text === text), "the new chat");
@@ -525,7 +525,7 @@ const mutedNow = (page) => page.evaluate(() => {
       },
       [keyCode, modifiers],
     );
-  await page.locator(".composer textarea").focus();
+  await page.locator(".composer [role=textbox]").focus();
   const terminalShown = () => page.locator(".side-body .terminal-view").waitFor({ timeout: 5000 }).then(() => true, () => false);
   const columnGone = () => page.locator(".side").waitFor({ state: "detached", timeout: 5000 }).then(() => true, () => false);
   await shortcut("`", "control");
@@ -580,8 +580,8 @@ const mutedNow = (page) => page.evaluate(() => {
   });
   const closedFromPage = await tab("browser").waitFor({ state: "detached", timeout: 5000 }).then(() => true, () => false);
   check(sent && closedFromPage && (await chatTabs()) === chatsBefore, "and works from inside a web page in a browser tab", { sent, closedFromPage });
-  await page.locator(".composer textarea").click();
-  await page.locator(".composer textarea").fill("");
+  await page.locator(".composer [role=textbox]").click();
+  await page.locator(".composer [role=textbox]").fill("");
 
   // ---- other chats
   ({ reply } = await ask(tool("list_chats", {})));

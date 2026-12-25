@@ -2,16 +2,16 @@ import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
-import type { CanUseTool, Options, SDKMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
+import type { CanUseTool, Options, Query, SDKMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import { app } from "electron";
 import { z } from "zod";
-import { exec } from "../children";
+import { exec, ExecError } from "../children";
 import { opt } from "../chats/shared";
 import { agentIdentity } from "../identity";
 import { asText, parseAs } from "../json";
 import { isProgram, pathDirs } from "../which";
 import { within } from "./rpc";
-import { agentEnv, messageOf, notHere, runSignIn, signInAgain, standIns, type Agent, type AgentModel, type AgentPrompt, type AgentTurn, type Found, type SearchLink } from "./types";
+import { agentEnv, messageOf, notHere, runSignIn, signInAgain, standIns, type Agent, type AgentModel, type AgentPrompt, type AgentTurn, type Found, type SearchLink, type Usage } from "./types";
 
 /**
  * Claude Code on the user's Claude plan: their own login, run through Anthropic's Agent SDK. Its own tools are turned off, but
@@ -26,7 +26,12 @@ const ASK_MS = 20_000;
 const DAY_MS = 86_400_000;
 const STDERR_KEPT = 50;
 const STDERR_SHOWN = 3;
-const Status = z.object({ loggedIn: z.boolean(), authMethod: z.string().optional(), subscriptionType: z.string().optional() });
+const Status = z.object({ loggedIn: z.boolean(), authMethod: opt(z.string()), subscriptionType: opt(z.string()), email: opt(z.string()), orgName: opt(z.string()) });
+/** The plans whose accounts are an organization's, which it's said to be. */
+const SHARED_PLANS = new Set(["team", "enterprise"]);
+/** One of the plan's limits, as its /usage has them. */
+const Limit = z.object({ utilization: opt(z.number()), utilization_precise: opt(z.number()), resets_at: opt(z.string()) });
+const RateLimits = z.object({ five_hour: opt(Limit), seven_day: opt(Limit), model_scoped: opt(z.array(Limit.extend({ display_name: z.string() }))) });
 const Listed = z.array(
   z.object({
     value: z.string(),
@@ -52,9 +57,12 @@ const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 type Effort = (typeof EFFORTS)[number];
 const isEffort = (effort: string | null): effort is Effort => EFFORTS.some((e) => e === effort);
 
-function sdkEnv(env: Record<string, string>): Record<string, string> {
+/** The user's environment for its own login, or (`home`) for another account's, which Claude Code keeps in a folder of its own. */
+const loginEnv = (env: Record<string, string>, home: string | undefined): Record<string, string> => ({ ...agentEnv(env, DROP), ...(home && { CLAUDE_CONFIG_DIR: home }) });
+
+function sdkEnv(env: Record<string, string>, { home }: Found): Record<string, string> {
   const { name, version } = agentIdentity();
-  return { ...agentEnv(env, DROP), CLAUDE_AGENT_SDK_CLIENT_APP: `${name}/${version}` };
+  return { ...loginEnv(env, home), CLAUDE_AGENT_SDK_CLIENT_APP: `${name}/${version}` };
 }
 
 /** Every model it offers, in its own picker's order, the default named for the model it is now: "Default (Opus 5.5)". */
@@ -126,7 +134,7 @@ export function options(found: Found, turn: AgentTurn & { stderr: string[]; abor
   return {
     cwd: turn.cwd,
     pathToClaudeCodeExecutable: found.path,
-    env: sdkEnv(turn.env),
+    env: sdkEnv(turn.env, found),
     ...(turn.model === "default" || !turn.model ? {} : { model: turn.model }),
     ...(isEffort(turn.effort) && { effort: turn.effort }),
     // Its flag settings (none of the user's own are read): fast mode, opted in to as the Agent SDK has it be; the whole window
@@ -350,50 +358,78 @@ function failure(said: string, stderr: string[]): Error {
   return new Error(tail && !said.includes(tail) ? `${said}\n${tail}` : said);
 }
 
-async function listModels(found: Found, env: Record<string, string>): Promise<AgentModel[]> {
+/** Asks a session of its that's never sent anything (what it offers, how much of its plan is used), closed once it's answered. */
+async function asked<T>(found: Found, env: Record<string, string>, ask: (session: Query) => Promise<T>): Promise<T> {
   const { query } = await import("@anthropic-ai/claude-agent-sdk");
-  // A session that's never sent anything, only asked what it offers.
   const stop = new AbortController();
   async function* idle(): AsyncGenerator<SDKUserMessage> {
     await new Promise((resolve) => stop.signal.addEventListener("abort", resolve));
     yield* [];
   }
   // Opted in to fast mode, it says whether this sign-in can have it.
-  const options: Options = { pathToClaudeCodeExecutable: found.path, cwd: os.tmpdir(), env: sdkEnv(env), settingSources: [], persistSession: false, settings: { fastMode: true } };
-  const q = query({ prompt: idle(), options });
+  const options: Options = { pathToClaudeCodeExecutable: found.path, cwd: os.tmpdir(), env: sdkEnv(env, found), settingSources: [], persistSession: false, settings: { fastMode: true } };
+  const session = query({ prompt: idle(), options });
   try {
-    const [listed, initialized] = await within(Promise.all([q.supportedModels(), q.initializationResult()]), ASK_MS);
-    const fast = !NO_FAST.has(Initialized.safeParse(initialized).data?.fast_mode_disabled_reason ?? "");
-    return listed.length ? labels(Listed.parse(listed), fast) : FALLBACK;
-  } catch {
-    return FALLBACK;
+    return await within(ask(session), ASK_MS);
   } finally {
     stop.abort();
-    q.close();
+    session.close();
   }
+}
+
+/** Its models; null, they couldn't be listed. */
+function listModels(found: Found, env: Record<string, string>): Promise<AgentModel[] | null> {
+  const list = async (session: Query) => {
+    const [listed, initialized] = await Promise.all([session.supportedModels(), session.initializationResult()]);
+    const fast = !NO_FAST.has(Initialized.safeParse(initialized).data?.fast_mode_disabled_reason ?? "");
+    return listed.length ? labels(Listed.parse(listed), fast) : null;
+  };
+  return asked(found, env, list).catch(() => null);
+}
+
+/** How much of its plan is used: its 5-hour and weekly limits, and a model's own weekly one where any of it is. */
+async function readUsage(found: Found, env: Record<string, string>): Promise<Usage["limits"]> {
+  const said = await asked(found, env, (session) => session.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({ skipBehaviors: true }));
+  const limits = RateLimits.safeParse(said.rate_limits).data;
+  const limit = (name: string, of: z.infer<typeof Limit> | undefined) => {
+    // Not its decimal, which can be just under 100 for an account that's used it all.
+    const used = of?.utilization ?? of?.utilization_precise;
+    return used === undefined ? [] : [{ name, used, resetsAt: of?.resets_at ? Date.parse(of.resets_at) : null }];
+  };
+  return [...limit("5-hour", limits?.five_hour), ...limit("Weekly", limits?.seven_day), ...(limits?.model_scoped ?? []).filter((m) => (m.utilization ?? 0) > 0).flatMap((m) => limit(`Weekly, ${m.display_name}`, m))];
+}
+
+/** How it's signed in: its plan ("Claude Max"), and whose where that's an organization's. */
+function howOf({ subscriptionType: plan, orgName, authMethod }: z.infer<typeof Status>): string {
+  if (!plan) return `Signed in (${authMethod ?? "Claude"})`;
+  return `Claude ${plan.charAt(0).toUpperCase()}${plan.slice(1)}${orgName && SHARED_PLANS.has(plan) ? ` (${orgName})` : ""}`;
 }
 
 export const claudeCode: Agent = {
   id: "claude-code",
   name: "Claude Code",
   recommended: true,
+  accounts: true,
   // Not in a terminal, its sign-in opens the browser itself, says the page in case it didn't, and waits for it.
-  async signIn({ env, signal, going }) {
+  async signIn({ env, home, signal, going }) {
     const file = candidates(env).find(isProgram);
     if (!file) throw notHere("Claude Code");
     going("browser");
-    await runSignIn("Claude Code", file, ["auth", "login"], { env: agentEnv(env, DROP), signal });
+    await runSignIn("Claude Code", file, ["auth", "login"], { env: loginEnv(env, home), signal });
   },
-  async find(env) {
+  async look(env, home) {
     const file = candidates(env).find(isProgram);
-    if (!file) return null;
-    const said = await exec(file, ["auth", "status"], { env: agentEnv(env, DROP), timeout: ASK_MS }).then((done) => done.stdout, () => "");
+    if (!file) return "missing";
+    // Signed out, it says so and exits 1.
+    const said = await exec(file, ["auth", "status"], { env: loginEnv(env, home), timeout: ASK_MS }).then((done) => done.stdout, (error: unknown) => (error instanceof ExecError ? error.stdout : ""));
     const status = parseAs(said, Status);
-    if (!status?.loggedIn) return null;
-    const plan = status.subscriptionType;
-    return { path: file, how: plan ? `Claude ${plan.charAt(0).toUpperCase()}${plan.slice(1)}` : `Signed in (${status.authMethod ?? "Claude"})` };
+    if (!status) throw new Error("Claude Code didn't say whether it's signed in.");
+    if (!status.loggedIn) return "signed-out";
+    const found: Found = { path: file, how: howOf(status), ...(status.email && { account: status.email }), ...(home && { home }) };
+    return { found, models: await listModels(found, env) };
   },
-  models: listModels,
+  fallback: FALLBACK,
+  usage: readUsage,
   async run(found, turn) {
     try {
       await runTurn(found, turn);

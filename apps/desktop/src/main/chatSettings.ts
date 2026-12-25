@@ -1,4 +1,4 @@
-import type { SettingsChange, SettingsKind } from "../shared/chatSettings";
+import { onAnotherAccount, type SettingsChange, type SettingsKind } from "../shared/chatSettings";
 import type { ChatDefaults, Effort, ModelOption } from "../shared/types";
 import { serialized } from "./layout";
 import { readJson, writeJson } from "./store";
@@ -41,7 +41,7 @@ export function defaultsOf(kept: Saved, models: ModelOption[], fallback: Pick<Ch
   const has = (id: string) => models.find((m) => m.id === id);
   const efforts = Object.entries(kept.efforts ?? {}).filter(([id, effort]) => has(id)?.efforts.includes(effort));
   const fast = Object.entries(kept.fast ?? {}).filter(([id, on]) => on && has(id)?.fast);
-  const model = (kept.model !== undefined && has(kept.model)?.id) || fallback.model;
+  const model = (has(kept.model ?? "") ?? onAnotherAccount(models, kept.model))?.id ?? fallback.model;
   return { model, autoApprove: kept.autoApprove ?? fallback.autoApprove, efforts: Object.fromEntries(efforts), fast: Object.fromEntries(fast) };
 }
 

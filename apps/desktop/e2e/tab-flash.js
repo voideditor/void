@@ -97,7 +97,7 @@ fs.writeFileSync(path.join(claudeDir, `${randomUUID()}.jsonl`), lines.map((e) =>
   await page.locator(`.main-header .main-tab-item[data-place="Agent 2"] .main-tab`).waitFor({ timeout: 15000 });
   // The column beside the chat starts closed, as each chat's does, nothing beside the chat (no board panel). Each tab's are left
   // as they start, so the chat's as wide on each: these checks are about the chat.
-  await page.locator(".thread-composer textarea").waitFor({ timeout: 5000 }).catch(() => {});
+  await page.locator(".thread-composer [role=textbox]").waitFor({ timeout: 5000 }).catch(() => {});
   const column = await page.evaluate(() => ({ side: !!document.querySelector(".side"), board: document.querySelectorAll(".board-pane").length }));
   check(!column.side && column.board === 0, "the chat's column starts closed, nothing beside the chat", column);
   await sleep(1500);

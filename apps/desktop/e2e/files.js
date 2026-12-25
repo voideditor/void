@@ -128,7 +128,7 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
     await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Work on it");
   };
   await openTask();
-  await page.locator(".thread-composer textarea").waitFor();
+  await page.locator(".thread-composer [role=textbox]").waitFor();
 
   // ---- a chat with changes starts with its column hidden, its button not pressed: Changes opens only when it's chosen. Its
   // button opens it on a new tab; + adds another at the end.

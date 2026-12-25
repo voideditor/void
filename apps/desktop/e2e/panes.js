@@ -166,10 +166,10 @@ const server = http.createServer((req, res) => {
   // column's button opens it, the whole height under the title bar, on a new tab
   await page.locator(".kanban").waitFor();
   check((await page.locator("[data-pane], .panel-toggles").count()) === 0, "the project's Kanban, shown first, has no column beside it, nor its button");
-  await page.fill(".kanban .composer textarea", "Tidy the README");
-  await page.press(".kanban .composer textarea", "Enter");
+  await page.fill(".kanban .composer [role=textbox]", "Tidy the README");
+  await page.press(".kanban .composer [role=textbox]", "Enter");
   // Its chat, once it's made (its page shows at once, quiet until then).
-  await page.locator(".thread-composer textarea").waitFor({ timeout: 15000 });
+  await page.locator(".thread-composer [role=textbox]").waitFor({ timeout: 15000 });
   let l = await settle([]);
   check(
     !l.panes.side && l.tabs.length === 0 && same(await pressed(), { "Side panel": "false" }) && near(l.chat.x, l.title.x) && near(l.chat.right, l.split.right),

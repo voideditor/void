@@ -48,6 +48,7 @@
   margin-left: auto;
 }
 
+.file-tree-pane,
 .file-editor-pane {
   display: flex;
   flex-direction: column;

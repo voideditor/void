@@ -14,6 +14,7 @@ import { whenSettingsRead } from "./SettingsModal";
 import { closeFileTab } from "./fileDrafts";
 import { findCommand } from "./find/state";
 import { startDeleting } from "./making";
+import { WORDS } from "./MessageField";
 import type { NewTask } from "./NewChat";
 import { addFolder, created, makeProject } from "./projectMaking";
 import { archiveSession, closeTab, deleteSession } from "./sessionActions";
@@ -37,8 +38,8 @@ declare global {
 
 const PR_URL = /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+/;
 
-/** A browser tab just made, known from its first frame: empty, which it says (BrowserView), or `loading` the page it's for, which it never does. */
-const tabMade = (id: string, loading: boolean) => queryClient.setQueryData<BrowserState>(["browser", id], { url: "", title: "", loading, canGoBack: false, canGoForward: false });
+/** A browser tab just made, known from its first frame: empty, which it says (BrowserView), or on its way to `url`, which it never does. */
+const tabMade = (id: string, url = "") => queryClient.setQueryData<BrowserState>(["browser", id], { url, title: "", loading: url !== "", waiting: url !== "", canGoBack: false, canGoForward: false });
 
 /** A page's address as browsers tell pages apart: the same page written two ways is one (a bare host gets its /). */
 const address = (url: string) => URL.parse(url)?.href ?? url;
@@ -252,8 +253,9 @@ function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
       void api.browserOpen(s.shownKey).then(
         (id) => {
           tab.id = id;
-          tabMade(id, true);
-          void api.browserNavigate(id, url).catch(() => {});
+          tabMade(id, url);
+          // It says it's empty after all, if it can't go there.
+          void api.browserNavigate(id, url).catch(() => queryClient.invalidateQueries({ queryKey: ["browser", id] }));
           // Reveal the column and select the new tab together, never flashing the previous tab first.
           s.openBeside((p) => openBrowser(p, id), owner);
         },
@@ -351,9 +353,8 @@ function typeIntoChat(event: KeyboardEvent) {
   if (focused && focused !== document.body && !onButton) return;
   // A button takes Space as a click; menus, dialogs and lists take keys of their own.
   if (onButton && (event.key === " " || focused.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="tree"]'))) return;
-  const box = document.querySelector<HTMLTextAreaElement>(".conversation .composer textarea, .kanban .composer textarea, .remote-task .composer textarea");
   // Focused as the key goes down, the box gets the character.
-  if (box && !box.disabled) box.focus();
+  document.querySelector<HTMLElement>(`:is(.conversation, .kanban, .remote-task) ${WORDS}`)?.focus();
 }
 
 function listen<K extends keyof WindowEventMap>(type: K, handler: (event: WindowEventMap[K]) => void, capture = false) {
@@ -394,7 +395,7 @@ export function useShellActions(s: Shell) {
     openBrowser: (key: string) => {
       const owner = s.sideKey;
       void api.browserOpen(s.shownKey).then((id) => {
-        tabMade(id, false);
+        tabMade(id);
         s.updatePanes((p) => chooseBrowser(p, key, id), owner);
       }, report);
     },

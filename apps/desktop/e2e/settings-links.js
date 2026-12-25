@@ -3,8 +3,8 @@
 // it flashing once, on from the start, its background its own; a link while another's lit moves the light. Every link there is: the
 // model menu's + › Add provider, Providers' Add a provider; Invite people…'s New team, Team's New team; an error's words that
 // say where in Settings, a chat's Interrupted line's or a popup's: a signed-out coding agent's "Settings › Providers", its Sign
-// in (its form opened). With no provider: the input box's Add provider, and a failed reply's "in Settings", Providers' list's
-// search. No frame on the way to one flashes or jumps (lib/frames.js). Opening a project from Settings preserves its exact position on return.
+// in (its row's; its form's, opened, where it has none). With no provider: the input box's Add provider, and a failed reply's
+// "in Settings", Add a provider too. No frame on the way to one flashes or jumps (lib/frames.js). Opening a project from Settings preserves its exact position on return.
 // Usage: node e2e/settings-links.js
 const fs = require("node:fs");
 const path = require("node:path");
@@ -140,13 +140,13 @@ async function follow(page, what, link, lit) {
 async function openChat(page) {
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
   await page.locator('.kanban .task-row[data-title="Add the checkout flow"]').click();
-  await page.locator(".thread-composer textarea").waitFor();
+  await page.locator(".thread-composer [role=textbox]").waitFor();
 }
 
 /** `text` sent in the chat shown, and what says its reply failed (`where`), once it's there. */
 async function failedReply(page, text, where) {
-  await page.fill(".thread-composer textarea", text);
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", text);
+  await page.press(".thread-composer [role=textbox]", "Enter");
   await where.waitFor({ timeout: 15000 });
   return where;
 }
@@ -231,7 +231,7 @@ async function connected(world, options) {
   await settingsShut(page);
 
   // ---- a link while another's lit: New team lit, the popup's Settings › Providers clicked (over Settings); the light moves
-  // to Claude Code's Sign in, its form opened, New team out at once
+  // to Claude Code's Sign in, its row's, New team out at once
   await (await invite()).click();
   const newTeam = page.locator('.settings-section[data-section="share"] .share-new .button');
   // Held lit as soon as it's lit (its light's 0.9 s, maybe less than following the next link takes), so it's lit as that's
@@ -247,7 +247,7 @@ async function connected(world, options) {
     during: async () => {
       const out = await newTeam.evaluate((el) => ({ lit: el.hasAttribute("data-linked"), animations: el.getAnimations().length }));
       check(wasLit === true && !out.lit && out.animations === 0, "the light moved: New team, lit as the link was followed, out at once", { wasLit, ...out });
-      check((await page.locator('.page.settings form[aria-label="Connect Claude Code"] .button.primary[data-linked]').count()) === 1, "Claude Code's form opens with its primary Sign in button lit");
+      check((await page.locator('.page.settings .provider-row[data-sign-in="Claude Code"] > .button.primary[data-linked]').count()) === 1, "Claude Code's row has its primary Sign in button lit");
     },
   });
   check((await popup.count()) === 1, "the popup stays, for Retry once signed in");
@@ -259,18 +259,19 @@ async function connected(world, options) {
 
 /** With no provider: the input box's Add provider pill; a failed reply's "Add a provider in Settings…". */
 async function noProvider(world, options) {
-  fs.rmSync(path.join(world.DATA, "api-keys.json"));
+  // Never connected, not only lost: one lost stays, disabled (e2e/agent-sign-in.js).
+  for (const file of ["api-keys.json", "known-providers.json"]) fs.rmSync(path.join(world.DATA, file));
   const { app, page, errors } = await launch(world, options);
   await openChat(page);
-  const search = { text: "Search providers", section: "providers", chosen: "Providers" };
-  await follow(page, "none connected, the input box's Add provider", page.locator('.thread-composer button.pill:has-text("Add provider")'), search);
+  const add = { text: "Add a provider", section: "providers", chosen: "Providers" };
+  await follow(page, "none connected, the input box's Add provider", page.locator('.thread-composer button.pill:has-text("Add provider")'), add);
   await page.keyboard.press("Escape");
   await settingsShut(page);
 
   const line = await failedReply(page, "Hello there", interruptedLine(page, "Add a provider"));
   const words = await said(line);
   check(words.message === "Interrupted: Add a provider in Settings to get replies." && JSON.stringify(words.links) === JSON.stringify(["Settings"]), "no provider: the chat says to add one in Settings, Settings a link", words);
-  await follow(page, "the chat's Settings, none connected", line.locator("button.link"), search);
+  await follow(page, "the chat's Settings, none connected", line.locator("button.link"), add);
   await app.close();
   return errors;
 }

@@ -131,7 +131,8 @@ svg {
 /* After a click Chromium can focus a modal's button without matching :focus-visible. Pages and popovers also use
    the dialog role, but only a modal starts with the ring. */
 :is([role="dialog"], [role="alertdialog"]):not(.page, .menu, [data-pointer-used]) :focus,
-:root[data-tabbing] :focus-visible:not(:where(body, [role="dialog"], [role="alertdialog"], .xterm-helper-textarea)) {
+:root[data-tabbing] :focus-visible:not(:where(body, [role="dialog"], [role="alertdialog"], .xterm-helper-textarea, .composer-words *)),
+:root[data-tabbing] .composer-words:has(:focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -1371,30 +1372,43 @@ svg.interrupted-icon {
   outline-offset: -1px;
 }
 
-/* One line's lowercase letters' middle level with ↵'s. */
 /*
- * As tall as its text, up to 240px (then it scrolls), however wide it is: as it's typed in, and as it's made wider or
- * narrower. At least its one line (32), the least the grid sizes its row by too (else ↵ spills a pixel under it).
+ * Its words (MessageField), CodeMirror's editor in the box's own font and lines: as tall as they are, up to 240px (then it
+ * scrolls), however wide it is: as it's typed in, and as it's made wider or narrower. At least its one line (32).
  */
-.composer textarea {
+.composer-words {
   min-width: 0;
-  min-height: 32px;
+  font-size: var(--text-lg);
+  line-height: 21px;
+}
+
+.new-chat .composer-words {
+  font-size: var(--text-md);
+}
+
+.composer-words .cm-editor {
   max-height: 240px;
-  field-sizing: content;
-  padding: 4px 0 7px;
+  outline: none;
+}
+
+.composer-words .cm-scroller {
   overflow-y: auto;
   /* The scrollbar's room kept, shown or not: as tall as its text at its most too, not taller as the bar takes room. */
   scrollbar-gutter: stable;
-  border: 0;
-  background: none;
-  font-size: var(--text-lg);
-  line-height: 21px;
-  resize: none;
+  font-family: inherit;
+  line-height: inherit;
+}
+
+/* One line's lowercase letters' middle level with ↵'s. */
+.composer-words .cm-content {
+  min-width: 0;
+  padding: 4px 0 7px;
+  caret-color: auto;
   user-select: text;
 }
 
-.new-chat .composer textarea {
-  font-size: var(--text-md);
+.composer-words .cm-line {
+  padding: 0;
 }
 
 .composer-box > * {
@@ -1415,7 +1429,7 @@ svg.interrupted-icon {
   margin-bottom: 8px;
 }
 
-.composer-box > textarea {
+.composer-box > .composer-words {
   grid-row: 3;
   grid-column: 2;
 }
@@ -1426,8 +1440,8 @@ svg.interrupted-icon {
  * user's call, Dec 18: "if its multiline, there should be a footer row with all those buttons so they dont take up right
  * whitespace").
  */
-.composer-box.opened > textarea,
-.composer.stacked .composer-box > textarea {
+.composer-box.opened > .composer-words,
+.composer.stacked .composer-box > .composer-words {
   grid-column: 1 / -1;
 }
 
@@ -1442,14 +1456,7 @@ svg.interrupted-icon {
   grid-column: 1 / -1;
 }
 
-/*
- * A placeholder with keys in it (Composer's Hint draws the task box's ↩), drawn over the empty box where its own would be,
- * as it would be (--faint, the box's size and line), its keys drawn (Keys) on its words' middle; the box's own unseen.
- */
-.composer textarea.hinted::placeholder {
-  color: transparent;
-}
-
+/* Its placeholder (Composer's Hint), over the empty box where its words would be, its keys (Keys) on their middle. */
 .composer-hint {
   padding: 4px 0 7px;
   overflow: hidden;

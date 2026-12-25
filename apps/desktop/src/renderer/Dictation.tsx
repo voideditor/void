@@ -1,10 +1,11 @@
+import { StateEffect, StateField, type TransactionSpec } from "@codemirror/state";
+import { Decoration, EditorView, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { Check, LoaderCircle, Mic } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type ChangeEvent, type CompositionEvent, type FocusEvent, type KeyboardEvent as ReactKeyEvent, type RefObject } from "react";
-import { flushSync } from "react-dom";
+import { useLayoutEffect, useRef, useState, type CompositionEvent, type FocusEvent, type KeyboardEvent as ReactKeyEvent, type RefObject } from "react";
 import { api, canDictate, on } from "./api";
 import { useShown } from "./kept";
+import { spoken, WORDS } from "./MessageField";
 import { Tip } from "./Tip";
-import { writeSpeech } from "./textUndo";
 import { showError } from "./ui/ErrorPopups";
 import { Keys } from "./ui/Keys";
 
@@ -21,7 +22,7 @@ export function dictationShortcut(event: KeyboardEvent) {
   if (!isShortcut(event)) return;
   const el = document.activeElement;
   if (!el || el.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], .xterm')) return;
-  if (!el.matches(".composer textarea, button, body")) return;
+  if (!el.matches(`${WORDS}, button, body`)) return;
   const box = el.closest(".composer") ?? document.querySelector(".conversation .composer, .kanban .composer");
   const mic = box?.querySelector<HTMLButtonElement>(".dictation");
   if (!mic?.checkVisibility()) return;
@@ -53,13 +54,11 @@ function unsaid(heard: string, said: string) {
 /** A replacement is relative to the selection at the start or the last edit. Interim results can grow, shrink or disappear. */
 function insert(original: string, start: number, end: number, speech: string) {
   const words = speech.trim();
-  if (!words) return { text: original, start, end };
-  const before = original.slice(0, start);
-  const after = original.slice(end);
-  const left = /[\p{L}\p{N}.,!?]$/u.test(before) && /^[\p{L}\p{N}]/u.test(words) ? " " : "";
-  const right = /^[\p{L}\p{N}]/u.test(after) && /[\p{L}\p{N}.,!?]$/u.test(words) ? " " : "";
-  const prefix = before + left + words;
-  return { text: prefix + right + after, start: prefix.length, end: prefix.length };
+  if (!words) return { put: original.slice(start, end), start, end };
+  const left = /[\p{L}\p{N}.,!?]$/u.test(original.slice(0, start)) && /^[\p{L}\p{N}]/u.test(words) ? " " : "";
+  const right = /^[\p{L}\p{N}]/u.test(original.slice(end)) && /[\p{L}\p{N}.,!?]$/u.test(words) ? " " : "";
+  const caret = start + left.length + words.length;
+  return { put: left + words + right, start: caret, end: caret };
 }
 
 /** Main loads the speech model ahead, the microphone off, so a recording starts at once. */
@@ -77,17 +76,12 @@ const BARS = [
 ];
 
 /** Where the words end, in the canvas: 6 after the last one, on its line's middle; at its start, with none. */
-function after(input: HTMLTextAreaElement | null, canvas: HTMLCanvasElement) {
+function after(input: EditorView | null, canvas: HTMLCanvasElement) {
   const box = canvas.getBoundingClientRect();
-  const end = input?.value.trimEnd().length ?? 0;
-  if (!input || !end || !input.createValueRange) {
-    const style = input && getComputedStyle(input);
-    return { x: 0, y: style ? parseFloat(style.paddingTop) + parseFloat(style.lineHeight) / 2 : box.height / 2 };
-  }
-  const range = input.createValueRange(end - 1, end);
-  const word = range.getBoundingClientRect();
-  range.disconnect();
-  return { x: word.right - box.left + 6, y: word.top + word.height / 2 - box.top };
+  const end = input?.state.doc.toString().trimEnd().length ?? 0;
+  const at = input?.coordsAtPos(end, -1);
+  if (!at) return { x: 0, y: box.height / 2 };
+  return { x: end ? at.right - box.left + 6 : 0, y: (at.top + at.bottom) / 2 - box.top };
 }
 
 type MeterMode = "opening" | "listening" | "finishing";
@@ -100,7 +94,7 @@ function bounce(ms: number) {
 }
 
 /** Still dots until listening; then the bars follow the voice, quick to rise and slower to settle. */
-function Meter({ input, level, mode }: { input: RefObject<HTMLTextAreaElement | null>; level: RefObject<number>; mode: MeterMode }) {
+function Meter({ input, level, mode }: { input: RefObject<EditorView | null>; level: RefObject<number>; mode: MeterMode }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   // Kept across renders, so finishing eases it down from where it was.
   const state = useRef({ shown: 0, phase: 0 });
@@ -149,11 +143,11 @@ function Meter({ input, level, mode }: { input: RefObject<HTMLTextAreaElement | 
       const redraw = () => draw(performance.now());
       const resize = new ResizeObserver(redraw);
       resize.observe(el);
-      const field = input.current;
-      field?.addEventListener("scroll", redraw);
+      const scroll = input.current?.scrollDOM;
+      scroll?.addEventListener("scroll", redraw);
       return () => {
         resize.disconnect();
-        field?.removeEventListener("scroll", redraw);
+        scroll?.removeEventListener("scroll", redraw);
       };
     }
     draw(started);
@@ -191,46 +185,56 @@ function Dictation({ phase, toggle, busy }: DictationProps) {
 
 type Span = { start: number; end: number };
 
-/** Chromium can paint a range inside a textarea without a second copy of the text or a change to the selection. */
-function useTentativeWord(input: RefObject<HTMLTextAreaElement | null>) {
-  const [word, setWord] = useState<Span | null>(null);
-  useLayoutEffect(() => {
-    const el = input.current;
-    if (!el || !word || word.end > el.value.length || !el.createValueRange) return;
-    const range = el.createValueRange(word.start, word.end);
-    const highlight = new Highlight(range);
-    CSS.highlights.set("dictating", highlight);
-    return () => {
-      if (CSS.highlights.get("dictating") === highlight) CSS.highlights.delete("dictating");
-      range.disconnect();
-    };
-  }, [input, word]);
-  return setWord;
-}
+/** The word still being heard, which the recognizer can still change: dimmed (ui.css) till it can't, or the user types. */
+const setHearing = StateEffect.define<Span | null>();
+export const hearing = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update: (word, tr) => {
+    const set = tr.effects.find((effect) => effect.is(setHearing));
+    if (set) return set.value ? Decoration.set(Decoration.mark({ class: "dictating" }).range(set.value.start, set.value.end)) : Decoration.none;
+    return tr.docChanged ? Decoration.none : word;
+  },
+  provide: (field) => EditorView.decorations.from(field),
+});
 
 /**
  * Where speech goes: over the selection it started on, then, once the user types or moves the caret, at the caret, as typed
  * words would. `said` is what of the transcript the user already has.
  */
-function speechSpot(text: string, box: HTMLTextAreaElement) {
-  let base = text;
-  let at: Span = { start: box.selectionStart, end: box.selectionEnd };
+function speechSpot(view: EditorView) {
+  const selected = ({ state }: EditorView): Span => ({ start: state.selection.main.from, end: state.selection.main.to });
+  let base = view.state.doc.toString();
+  let at = selected(view);
   let caret = at;
   let heard = "";
   let said = "";
-  const keep = (el: HTMLTextAreaElement) => {
-    base = el.value;
-    at = caret = { start: el.selectionStart, end: el.selectionEnd };
+  // The first words since the user typed or moved the caret are a step of their own to undo, the rest of them joined to it.
+  let first = true;
+  const keep = (view: EditorView) => {
+    base = view.state.doc.toString();
+    at = caret = selected(view);
     said = heard;
+    first = true;
   };
-  /** The draft with all that's been heard, and the caret after it. */
-  const place = (transcript: string, el: HTMLTextAreaElement) => {
-    if (el.selectionStart !== caret.start || el.selectionEnd !== caret.end) keep(el);
+  /** The edit that puts in all that's been heard, the caret after it. */
+  const place = (transcript: string, view: EditorView, sure: boolean): TransactionSpec => {
+    const now = selected(view);
+    if (now.start !== caret.start || now.end !== caret.end) keep(view);
     heard = transcript;
-    const spoken = unsaid(transcript, said);
-    const next = insert(base, at.start, at.end, spoken);
+    const speech = unsaid(transcript, said);
+    const { put, ...next } = insert(base, at.start, at.end, speech);
+    const tail = !sure && /\S+$/u.exec(speech.trim())?.[0];
     caret = next;
-    return { ...next, spoken };
+    // As CodeMirror tells an input method's words, still changing as they're composed: a run of them, however long it pauses.
+    const userEvent = first ? "input.type.compose.start" : "input.type.compose";
+    first = false;
+    return {
+      changes: { from: at.start, to: view.state.doc.length - (base.length - at.end), insert: put },
+      selection: { anchor: next.start, head: next.end },
+      effects: setHearing.of(tail ? { start: next.end - tail.length, end: next.end } : null),
+      userEvent,
+      scrollIntoView: true,
+    };
   };
   return { keep, place };
 }
@@ -238,8 +242,6 @@ function speechSpot(text: string, box: HTMLTextAreaElement) {
 interface Draft {
   draftId: string;
   text: string;
-  onTextChange: (text: string) => void;
-  onClearError: () => void;
   busy: boolean;
 }
 
@@ -248,7 +250,7 @@ interface Recording {
   /** The draft as dictation last saw it. Any other change stops dictation. */
   text: string;
   /** Typed in: the words so far are the user's, and the next go at the caret. */
-  keep: (box: HTMLTextAreaElement) => void;
+  keep: (view: EditorView) => void;
   /** Writes the speech held while an input method composed. */
   resume: () => void;
   stop: (reason: "finish" | "leave" | "send") => void;
@@ -263,7 +265,7 @@ function useBoxEvents(current: RefObject<Recording | null>) {
     if (event.key !== "Escape" && (event.key !== "Enter" || event.shiftKey)) return false;
     event.preventDefault();
     event.stopPropagation();
-    // Either stops it and keeps its words: ⌘Z takes them back (writeSpeech).
+    // Either stops it and keeps its words: ⌘Z takes them back (MessageField's undo).
     if (!event.repeat) current.current.stop("finish");
     return true;
   };
@@ -274,7 +276,9 @@ function useBoxEvents(current: RefObject<Recording | null>) {
   // Detach before submitting so a late correction can't land in the next draft.
   const stopForSend = () => current.current?.stop("send");
   // Typed in: the change is the user's, so dictation goes on (another action's would stop it).
-  const edit = (event: ChangeEvent<HTMLTextAreaElement>) => current.current?.keep(event.currentTarget);
+  const edit = ({ view, transactions }: ViewUpdate) => {
+    if (!transactions.some((tr) => tr.annotation(spoken))) current.current?.keep(view);
+  };
   const compose = (event: CompositionEvent) => {
     composing.current = event.type === "compositionstart";
     if (!composing.current) current.current?.resume();
@@ -282,12 +286,11 @@ function useBoxEvents(current: RefObject<Recording | null>) {
   return { composing, events: { keyDown, blur, stopForSend, edit, compose } };
 }
 
-export function useDictation(input: RefObject<HTMLTextAreaElement | null>, draft: Draft) {
+export function useDictation(input: RefObject<EditorView | null>, draft: Draft) {
   const shown = useShown();
   const current = useRef<Recording | null>(null);
   const level = useRef(0);
   const [phase, setPhase] = useState<Phase | null>(null);
-  const setWord = useTentativeWord(input);
   const { composing, events } = useBoxEvents(current);
   // Chats can leave the screen without unmounting. Never keep listening in a hidden tab or write into another draft.
   useLayoutEffect(() => () => current.current?.stop("leave"), [draft.draftId, shown, draft.busy]);
@@ -299,37 +302,26 @@ export function useDictation(input: RefObject<HTMLTextAreaElement | null>, draft
 
   const toggle = () => {
     if (current.current) return current.current.stop("finish");
-    const el = input.current;
-    if (!el || !shown || draft.busy) return;
-    el.focus();
+    const view = input.current;
+    if (!view || !shown || draft.busy) return;
+    view.focus();
     const session = crypto.randomUUID();
     level.current = 0;
     setPhase("starting");
-    const spot = speechSpot(draft.text, el);
+    const spot = speechSpot(view);
     let held: [string, boolean] | null = null;
     const write = (text: string, final: boolean) => {
-      const el = input.current;
-      if (current.current?.id !== session || !el) return;
+      const view = input.current;
+      if (current.current?.id !== session || !view) return;
       // An input method's unfinished characters would be lost.
       if (composing.current) return void (held = [text, final]);
-      const next = spot.place(text, el);
-      const tail = !final && /\S+$/u.exec(next.spoken.trim())?.[0];
-      recording.text = next.text;
-      // Undone as one step with the rest of this dictation's, till the user edits or moves the caret.
-      writeSpeech(el, session, () => {
-        // Drawn at once, so an edit always lands on the words it saw, and the caret never waits for a later draw.
-        flushSync(() => {
-          setWord(tail ? { start: next.end - tail.length, end: next.end } : null);
-          draft.onTextChange(next.text);
-          draft.onClearError();
-        });
-        el.setSelectionRange(next.start, next.end);
-      });
+      const next = view.state.update(spot.place(text, view, final), { annotations: spoken.of(session) });
+      recording.text = next.state.doc.toString();
+      view.dispatch(next);
     };
-    const keep = (box: HTMLTextAreaElement) => {
-      spot.keep(box);
-      recording.text = box.value;
-      setWord(null);
+    const keep = (view: EditorView) => {
+      spot.keep(view);
+      recording.text = view.state.doc.toString();
     };
     const resume = () => {
       const last = held;
@@ -340,7 +332,7 @@ export function useDictation(input: RefObject<HTMLTextAreaElement | null>, draft
       if (current.current?.id !== session) return;
       off();
       current.current = null;
-      setWord(null);
+      input.current?.dispatch({ effects: setHearing.of(null) });
       setPhase(null);
       if (error) showError("Couldn’t dictate", error);
     };

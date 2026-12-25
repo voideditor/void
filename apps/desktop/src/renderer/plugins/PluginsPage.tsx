@@ -11,6 +11,7 @@ import { Caret } from "../ui/Caret";
 import { IconAction } from "../settings/ProjectSettings";
 import { DialogClose } from "../ui/DialogClose";
 import { showError, useErrorPopup } from "../ui/ErrorPopups";
+import { PageLoading } from "../ui/PageLoading";
 import { SearchField } from "../ui/SearchField";
 import { importedIcon, LOGOS } from "./logos";
 import { PluginSources } from "./PluginSources";
@@ -281,7 +282,7 @@ function AllPlugins({ registry, plugins, adding }: { registry: ReturnType<typeof
   return (
     <section className="plugins-part">
       <h2 className="section-label">All plugins</h2>
-      {registry.isPending && <div className="plugins-more"><LoaderCircle size={14} className="spin" aria-label="Loading" /></div>}
+      {registry.isPending && <PageLoading label="Loading the plugins" />}
       {registry.isSuccess && (
         <div className="plugins-list">
           {servers.length === 0 && <p className="list-item large empty plugins-empty">No plugins found</p>}

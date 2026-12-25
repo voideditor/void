@@ -70,13 +70,13 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   const page = await app.firstWindow();
   await page.waitForSelector(".sidebar .row");
   await page.locator('.kanban .task-row[data-title="Work"]').click();
-  await page.locator(".thread-composer textarea").waitFor();
+  await page.locator(".thread-composer [role=textbox]").waitFor();
   // Its column starts hidden: the Background tab opens it, alone in it, with all its height.
   const replying = () => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), CHAT);
   const ask = async (text, ms = 30000) => {
     const before = saved().messages.length;
-    await page.fill(".thread-composer textarea", text);
-    await page.press(".thread-composer textarea", "Enter");
+    await page.fill(".thread-composer [role=textbox]", text);
+    await page.press(".thread-composer [role=textbox]", "Enter");
     await until(async () => saved().messages.length >= before + 2 && saved().messages.at(-1).role === "assistant" && !(await replying()), ms);
   };
   // The chat's own replies (a run's tab, in the side column, has its own).
@@ -151,7 +151,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
     "a task's agent at work: its tab's dot, and only the Background link in the Main agent's chat", await strip.allInnerTexts());
   await page.locator(`.main-header .main-tab-item[data-place="Agent 1"] .main-tab`).click();
   const agentChat = page.locator(`.thread[data-chat="${branch.id}"]`);
-  await agentChat.locator(".thread-composer textarea").waitFor();
+  await agentChat.locator(".thread-composer [role=textbox]").waitFor();
   const agentLines = await agentChat.locator(".running:visible").allInnerTexts();
   check(agentLines.length === 0, "the agent's own chat doesn't show its parent's counts", agentLines);
   await page.locator(`.main-header .main-tab-item[data-place="Main agent"] .main-tab`).click();
@@ -284,7 +284,9 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   });
   await full.getByRole("button", { name: "Copy" }).click();
   check((await page.evaluate(() => window.copied)) === script, "Copy copies the whole script");
+  // Copy's tooltip gone first, or Escape closes that alone: so soon after the filter's, it shows at once, even as it's clicked.
   await page.mouse.move(0, 0);
+  await page.locator(".tooltip").first().waitFor({ state: "detached" });
   await page.keyboard.press("Escape");
   await full.waitFor({ state: "hidden" });
   check((await crumb.getAttribute("aria-expanded")) === "false" && await page.locator(terminal).isVisible(), "Escape dismisses just the command");

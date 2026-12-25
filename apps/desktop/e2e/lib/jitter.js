@@ -54,7 +54,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // review bot (Bots' +, a project's menu): its onboarding plays as it opens and closes (its words rising in, its Next filling
 // as it's read, itself drawn into the +), so its frames are neither the one before nor the one after; bot-page.js does it.
 // A chat's branches (Switch to …: ChatBranch): one picked sends the chat a message.
-const DENY = "^(session$|new review bot|send|stop|connect|delete|remove|archive|merge|create pr|create|refine|auto-merge|push|review|skip|not now|auto-push|auto-pr|start|run|resume|retry|compact|sign out|log out|disconnect|leave|revoke|reset|uninstall|install|update|restart|deny|allow|mark as done|restore|move to|continue in void|existing github repo|new github repo|local|existing folder|new folder|in progress \\d|switch to)\\b";
+const DENY = "^(session$|new review bot|send|stop|connect|delete|remove|archive|merge|create pr|create|refine|auto-merge|push|review|skip|not now|auto-push|auto-pr|start|run|resume|retry|compact|sign in|add another account|sign out|log out|disconnect|leave|revoke|reset|uninstall|install|update|restart|deny|allow|mark as done|restore|move to|continue in void|existing github repo|new github repo|local|existing folder|new folder|in progress \\d|switch to)\\b";
 // The Plugins page's Add too: it adds a plugin (signing in, or running a package's command), which can't be undone here.
 const PLUGINS_DENY = `${DENY.slice(0, -3)}|add)\\b`;
 
@@ -86,6 +86,12 @@ async function sweep(part, names, only = []) {
     cloud?.close();
     cloud = null;
     const world = seed(`jitter-${part}`);
+    // Two skills of shop's, so a / typed in its boxes (crawl.js type) opens their menu. Not over Settings, which would sweep their rows.
+    if (part !== "settings") {
+      const skill = (name, description) => ({ id: `local-${name}`, name, description, content: "For the checks.", version: 1, updatedAt: 1 });
+      fs.mkdirSync(path.join(world.DATA, "local"), { recursive: true });
+      fs.writeFileSync(path.join(world.DATA, "local", "skills.json"), JSON.stringify({ "p-shop": [skill("release-notes", "Writing the release notes"), skill("ui-review", "Reviewing a change to the app's UI")] }));
+    }
     let extra = {};
     if (teams) {
       cloud = await fakeCloud(teams === "shared" ? sharedBoard() : TEAMS);
@@ -299,7 +305,7 @@ async function sweep(part, names, only = []) {
   const working = async () => {
     await task("Add the checkout flow");
     await side(false);
-    const input = page.locator(".thread-composer textarea");
+    const input = page.locator(".thread-composer [role=textbox]");
     const todos = [{ content: "Read the cart", status: "completed" }, { content: "Check the totals", status: "in_progress" }];
     // As in flicker.js: once the plan shows, only the long-running command can still be active.
     await input.fill(`/tool bash {"command":"echo one"}\n/tool todo_write ${JSON.stringify({ todos })}\n/tool bash {"command":"sleep 120"}`);

@@ -1,8 +1,11 @@
 import { ArrowLeft, ArrowRight, LoaderCircle, RotateCw } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import type { BrowserState } from "../shared/types";
 import { api } from "./api";
 import { LinkedPreviews } from "./LinkedPreviews";
 import { useBrowserState } from "./queries";
+import { PageLoading } from "./ui/PageLoading";
+import { VoidBraille } from "./ui/VoidBraille";
 
 /**
  * The native view sits above the whole window. Paint its last frame under the overlay before hiding it.
@@ -90,7 +93,8 @@ const showing = new Map<string, object>();
  * Keep the page aligned with its box. An unrelated popup leaves the native view alone. The native view is drawn the moment
  * it's told, over whatever the window shows then; the window's frame only once it's laid out and painted, which takes a while
  * for a long chat. So it's shown once the frame with its box is painted, never over the tab before; and hidden once the frame
- * without it is, never leaving a hole in the tab going. Only a box moved while it's shown takes it along at once.
+ * without it is, never leaving a hole in the tab going. Only a box moved while it's shown takes it along at once. One still
+ * loading comes later yet, once it's painted (main/browserPaint.ts).
  */
 function showBrowser(id: string, el: HTMLElement) {
   const self = {};
@@ -164,7 +168,8 @@ export function BrowserView({ id, chat, visible, find }: { id: string; chat: str
   // What's typed in the address bar while it has the focus; else it shows the page's address.
   const [typed, setTyped] = useState<string | null>(null);
   const address = typed ?? (blank ? "" : page.url);
-  const showPage = visible && !blank;
+  // One on its way too, before its address is known (a preview's, its server starting).
+  const showPage = visible && (!blank || !!page?.loading);
   useLayoutEffect(() => {
     if (!showPage || !viewport.current) return;
     return showBrowser(id, viewport.current);
@@ -200,12 +205,22 @@ export function BrowserView({ id, chat, visible, find }: { id: string; chat: str
         />
       </form>
       {find && <div className="bar browser-find">{find}</div>}
-      {/* A page on its way (a preview's server starting) shows nothing meanwhile, nor does a tab till it's known to be empty; only an empty one says what goes in it. */}
       <div className="browser-viewport" ref={viewport} data-page={showPage || undefined}>
-        {page && blank && !page.loading && <LinkedPreviews tab={id} chat={chat} />}
+        {page && <Meanwhile id={id} chat={chat} page={page} blank={blank} />}
       </div>
     </div>
   );
+}
+
+/**
+ * What's in the box while no page is over it: a page on its way (a preview's server starting, an app drawing itself), the cube,
+ * once that's taken a moment, then a picture of the page for that to fade out over; an empty tab, what goes in it.
+ */
+function Meanwhile({ id, chat, page, blank }: { id: string; chat: string | null; page: BrowserState; blank: boolean }) {
+  if (blank && !page.loading) return <LinkedPreviews tab={id} chat={chat} />;
+  if (!page.waiting) return null;
+  if (page.still) return <img src={page.still} alt="" />;
+  return <PageLoading label="Loading the page"><VoidBraille /></PageLoading>;
 }
 
 function BarButton({ label, disabled, onClick, children }: { label: string; disabled: boolean; onClick: () => void; children: ReactNode }) {

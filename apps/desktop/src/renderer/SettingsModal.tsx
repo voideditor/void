@@ -46,8 +46,11 @@ const readLogos = (all: PluginIcons[]) =>
  * user's other apps; the curated ones; their logos), read as Settings is reached (its row pointed at), so it opens whole
  * (whenSettingsRead).
  */
-export const readSettings = () =>
-  Promise.allSettled([
+export function readSettings() {
+  // Each account's plan's use, read again: shown as last read meanwhile, its numbers changing where they are. Never waited on:
+  // even asking takes a frame or two, which Settings would open late by.
+  void api.readUsage().catch(() => {});
+  return Promise.allSettled([
     PluginsPage.preload(),
     queryClient.fetchQuery({ queryKey: ["plugins"], queryFn: api.plugins }).then(readLogos),
     queryClient.prefetchQuery({ queryKey: ["plugins-importable"], queryFn: api.importableServers }),
@@ -55,6 +58,7 @@ export const readSettings = () =>
       .fetchInfiniteQuery({ queryKey: ["plugins-registry", ""], queryFn: ({ pageParam }: { pageParam: string | null }) => api.pluginRegistry("", pageParam), initialPageParam: null })
       .then((list) => readLogos(list.pages.flatMap((page) => page.servers))),
   ]);
+}
 
 /** `open` (Settings shown) once it's read (as it mostly is by then: readSettings, and `also`); not waiting long for a slow read. */
 export function whenSettingsRead(open: () => void, also?: Promise<unknown>): void {
@@ -68,7 +72,8 @@ type ProjectSection = "general" | "env-vars" | "memories" | "skills" | "delete";
 /**
  * Where a link goes (SettingsLink): its section, and the part it points at there, which is shown in the page's middle and lit
  * (Lit: ui.css's `[data-linked]`): the button it asks to press. Providers' Add a provider is its list's search while the list's
- * open (with none connected, always); a coding agent's Sign in too, with no such agent to connect.
+ * open. A coding agent's Sign in is its row's, where that has one, else its form's; the list's search, with no such agent to
+ * connect.
  */
 function placeOf(link: SettingsLink): { section: SettingsSection; part: string } {
   switch (link.to) {
@@ -83,8 +88,12 @@ function placeOf(link: SettingsLink): { section: SettingsSection; part: string }
       return { section: "share", part: ".share-new .button" };
     case "add-provider":
       return { section: "providers", part: ".connect-another, .connect-list .command-input" };
-    case "sign-in":
-      return { section: "providers", part: `form[aria-label="Connect ${CSS.escape(link.agent)}"] .connect-buttons > .button, .connect-list .command-input` };
+    case "sign-in": {
+      // By its account's title, or, as the agent itself says it, by its name: the first of its that's lost.
+      const agent = CSS.escape(link.agent);
+      const row = `.provider-row[data-sign-in="${agent}"] > .button.primary, .provider-row[data-agent="${agent}"][data-sign-in] > .button.primary`;
+      return { section: "providers", part: `${row}, form[aria-label="Connect ${agent}"] .connect-buttons > .button, .connect-list .command-input` };
+    }
   }
 }
 
@@ -134,7 +143,7 @@ export function SettingsModal({ open, onOpenChange, section, onSectionChange, st
   // A link to a coding agent's Sign in opens its form there.
   const signIn = at.link?.to === "sign-in" ? at.link : null;
   // Don't build the session tree on every app update while Settings is closed.
-  const sections = open ? sectionsOf(state, actions, <ProviderSettings active={at.section === "providers"} onUnsavedChange={setUnsaved} onEscapeChange={onEscapeChange} signIn={signIn} />) : [];
+  const sections = open ? sectionsOf(state, actions, <ProviderSettings onUnsavedChange={setUnsaved} onEscapeChange={onEscapeChange} signIn={signIn} />) : [];
   return (
     // Back, the header × and Escape all respect an unsaved sign-in.
     <Dialog.Root open={open} onOpenChange={(next) => (next || !unsaved ? onOpenChange(next) : onSectionChange("providers"))}>

@@ -123,8 +123,8 @@ const results = (tool) => chat(ROOT).messages.flatMap((m) => m.parts ?? [])
   const state = () => page.evaluate(() => window.api.getState());
   const tabs = () => page.locator(`.main-header .main-tab-item`).evaluateAll((els) => els.map((el) => el.dataset.place));
   const send = async (text) => {
-    await page.fill(".thread-composer textarea", text);
-    await page.press(".thread-composer textarea", "Enter");
+    await page.fill(".thread-composer [role=textbox]", text);
+    await page.press(".thread-composer [role=textbox]", "Enter");
   };
   /** The Main agent's turn over: nothing replying, its last message its reply. */
   const quiet = () => until(async () => !(await state()).replying.includes(ROOT) && chat(ROOT)?.messages.at(-1)?.role === "assistant", 30000);

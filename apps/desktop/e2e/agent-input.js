@@ -282,6 +282,22 @@ test("the model sees chat input as typed, including literal bracketed text", () 
   assert.deepEqual(userCall(`[terminal] ${ran}`), { name: "terminal", text: ran });
 });
 
+test("a message brings what each skill it calls says, what it's called with in it, never its / first; any other goes as typed", () => {
+  const skills = [{ name: "ui-review", content: "Look at $ARGUMENTS.\nFirst $0, then $ARGUMENTS[1]; not \\$1, $7 or $1a." }, { name: "fix-ci", content: "Fix [$ARGUMENTS]." }];
+  const sent = (text) => historyOf({ messages: [user(text)] }, skills)[0].parts[0].text;
+  const told = (name, says) => `The user called the project's ${name} skill. Follow it:\n<skill name="${name}">\n${says}\n</skill>\n\n`;
+  const review = told("ui-review", 'Look at "the login page" settings.\nFirst the login page, then settings; not $1, $7 or $1a.');
+  const typed = '/ui-review "the login page" settings';
+  assert.equal(sent(typed), review + typed);
+  // Anywhere in it: each with what's typed after it, up to the next; two calls alike, told once.
+  for (const [among, says] of [
+    [`Please run (/fix-ci), then ${typed}`, told("fix-ci", "Fix [].") + review],
+    ["Main's red.\n/fix-ci on main /Fix-CI on main", told("fix-ci", "Fix [on main].")],
+  ]) assert.equal(sent(among), says + among);
+  const app = ["[terminal] Ran /fix-ci in the terminal", "[agent report] It ran /fix-ci"];
+  for (const other of [...app, "/ui-reviews the page", "src/fix-ci", "/fix-ci/notes.md", "see /fix-ci.md", "https://void.dev/fix-ci", "/usr/bin/env"]) assert.equal(sent(other), other);
+});
+
 test("a live reply shows steers where taken and is not duplicated when saved or resumed", () => {
   const request = user("Start");
   const steer = user("Also this");
@@ -507,7 +523,7 @@ test("a legacy project keeps its local merge target and repository instructions 
   await writeFile(path.join(dir, "CLAUDE.md"), "Use the existing PR.");
   t.mock.method(require("../dist/main/git"), "isRepository", async () => true);
   t.mock.method(require("../dist/main/agent/team"), "taskProject", async () => "Demo");
-  const thread = { projectId: "project", worktreePath: dir, worktreeLabel: "feature" };
+  const thread = { projectId: "project", worktreePath: dir, worktreeLabel: "feature", messages: [] };
   const prompt = systemPrompt(await promptContext(store, thread, { model: "model" }));
   assert.equal((await store.projects())[0].mergeInto, "release");
   assert.doesNotMatch(prompt, /preferred base|release/);

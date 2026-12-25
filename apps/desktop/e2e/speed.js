@@ -561,7 +561,7 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
    * The Kanban of the project `name` (titled "Project" and its name), or of the chats in no project (its title their name), its
    * input box at its bottom.
    */
-  const kanbanShown = (name) => [`${name}`, name].includes(document.querySelector(".kanban .board-title")?.textContent) && !!document.querySelector(".kanban .new-chat .composer textarea");
+  const kanbanShown = (name) => [`${name}`, name].includes(document.querySelector(".kanban .board-title")?.textContent) && !!document.querySelector(".kanban .new-chat .composer [role=textbox]");
   /** The project's Kanban, from its row in the sidebar, unless it's shown. */
   const toKanban = async (name) => {
     if (await page.evaluate(kanbanShown, name)) return;
@@ -1208,7 +1208,7 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
       !document.querySelector('.thread-composer button[aria-label="Stop"]') &&
       document.querySelectorAll(".messages:not([hidden]) .turn-edits").length === count;
     const reply = async (command, mark, count) => {
-      await page.fill(".thread-composer textarea", `/tool bash ${JSON.stringify({ command })}`);
+      await page.fill(".thread-composer [role=textbox]", `/tool bash ${JSON.stringify({ command })}`);
       await sleep(100);
       const time = await timed(key("Enter"), ended, [mark, count]);
       await idle();
@@ -1231,7 +1231,7 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
       const times = [];
       for (let i = 0; i < n; i++) {
         const text = `/tool bash {"command":"echo sent ${i}"}`;
-        await page.fill(".thread-composer textarea", text);
+        await page.fill(".thread-composer [role=textbox]", text);
         await sleep(100);
         times.push(await timed(key("Enter"), sent, text));
         await quiet();
@@ -1250,7 +1250,7 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
       await toKanban("proj0");
       await pickWorktree("task0");
       const text = `/tool bash {"command":"echo new ${i}"}`;
-      await page.fill(".new-chat .composer textarea", text);
+      await page.fill(".new-chat .composer [role=textbox]", text);
       await sleep(100);
       // As new chats start: the message last. Beside task0's chats, it's the task's agent:
       // its page the task's, and its tab over the chat an agent's.
@@ -1275,10 +1275,10 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     const madeIn = [];
     for (let i = 0; i < 3; i++) {
       await heading.hover();
-      pages.push(await timed(await clickOn(heading), () => !!document.querySelector(".new-chat .composer textarea") && document.querySelector('.new-chat button[aria-label="Worktree"]')?.textContent === "main"));
+      pages.push(await timed(await clickOn(heading), () => !!document.querySelector(".new-chat .composer [role=textbox]") && document.querySelector('.new-chat button[aria-label="Worktree"]')?.textContent === "main"));
       await idle();
       const text = `Speed worktree ${i}`;
-      await page.fill(".new-chat .composer textarea", text);
+      await page.fill(".new-chat .composer [role=textbox]", text);
       await sleep(100);
       // Answered by the chat's page, at once, whole, named for it (its worktree's made meanwhile); made, its reply's first words.
       const [shown, replied] = await timed(

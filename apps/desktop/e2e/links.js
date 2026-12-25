@@ -392,7 +392,7 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   // too, so that tab closes and the chat's × is never asked; back in the chat once they type there
   const command = (name) => app.evaluate(({ BrowserWindow }, name) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", name, false), name);
   const asked = () => page.locator(".alert").count();
-  const box = page.locator(".thread-composer textarea");
+  const box = page.locator(".thread-composer [role=textbox]");
   const sideButton = page.locator('.panel-toggles button[aria-label="Side panel"]');
   await sideButton.click();
   await page.locator(".side").waitFor({ state: "detached" });
@@ -429,8 +429,8 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   check(left && JSON.stringify(await sideTabs()) === '["Files"]', "opened by ⌥⌘B, then typed on in the chat's box: ⌘W leaves the chat for its board, the column's tab kept", { left, side: await sideTabs() });
 
   // ---- the agent is told to write files so
-  await page.fill(".thread-composer textarea", "/system");
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", "/system");
+  await page.press(".thread-composer [role=textbox]", "Enter");
   // The reply to this message, right after it: not the one before it, which may be saved later.
   const system = await until(() => {
     const { messages } = saved(A);

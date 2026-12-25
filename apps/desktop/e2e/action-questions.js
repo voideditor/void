@@ -36,7 +36,7 @@ async function start(t, prompts) {
     return replies;
   }, prompts);
 
-  const input = page.locator(".new-chat textarea");
+  const input = page.locator(".new-chat [role=textbox]");
   await input.fill("Prepare the launch");
   await input.press("Enter");
   const transcript = page.locator(".messages:not([hidden])");

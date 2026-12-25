@@ -169,7 +169,7 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   // ---- +: an agent, a plain chat on a branch of its own, its tab there and shown at once (in the task's worktree till its own
   // is made); nothing swapped in. Nothing floats over its input box (no button of the app's: what ships a task's work
   // is its Main agent's), watched from + till its branch's status is read (its tab's lines).
-  await page.locator(".thread-composer textarea").first().waitFor({ timeout: 10000 });
+  await page.locator(".thread-composer [role=textbox]").first().waitFor({ timeout: 10000 });
   await page.evaluate(() => {
     const seen = (window.__floatSeen = { commits: 0, floating: 0 });
     window.__floatWatch = new MutationObserver(() => {
@@ -284,8 +284,8 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   check(!!byId(MANAGER.id) && status(TASK) === " M README.md\n?? checkout.md\n", "the task and its uncommitted changes are untouched");
 
   // ---- no reviewer agents: start_reviewer is no tool of the Main agent's, so asked for, nothing's made (no chat, no tab)
-  await page.fill(".thread-composer textarea", '/tool start_reviewer {"instructions":"Check that nothing logs a secret."}');
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", '/tool start_reviewer {"instructions":"Check that nothing logs a secret."}');
+  await page.press(".thread-composer [role=textbox]", "Enter");
   const answered = await until(() => byId(MANAGER.id)?.messages.at(-1)?.role === "assistant" && JSON.stringify(byId(MANAGER.id).messages.at(-1)).includes("start_reviewer"), 15000);
   await sleep(500);
   check(!!answered && !saved().some((t) => t.role === "reviewer") && same(await tabs(), ["Main agent"]), "start_reviewer, asked for: no such tool, no reviewer agent made, no tab", { tabs: await tabs(), last: JSON.stringify(byId(MANAGER.id)?.messages.at(-1) ?? "").slice(0, 300) });
@@ -383,8 +383,8 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   await addAgent(WRITE.title);
   const noter = await until(() => saved().find((t) => (!!t.parentId && !t.role) && t.projectId === "p-notes"), 15000);
   check(noter?.parentId === WRITE.id && noter.worktreePath === NOTES && same(await tabs(), ["Main agent", "Agent 1"]), "+ in a plain folder: its agent there, under the session's chat, its tab", noter && { parentId: noter.parentId, worktreePath: noter.worktreePath, tabs: await tabs() });
-  await page.fill(`.thread[data-chat="${noter?.id}"] .thread-composer textarea`, "/tool@3000 list_agents {}");
-  await page.press(`.thread[data-chat="${noter?.id}"] .thread-composer textarea`, "Enter");
+  await page.fill(`.thread[data-chat="${noter?.id}"] .thread-composer [role=textbox]`, "/tool@3000 list_agents {}");
+  await page.press(`.thread[data-chat="${noter?.id}"] .thread-composer [role=textbox]`, "Enter");
   const tabLit = await until(() => page.locator('.main-header .main-tab-item[data-place="Agent 1"] .activity-dot[data-activity="running"]').count(), 3000);
   // Named by its first message now (main/chatNames.ts), as a session is.
   const noterNow = () => saved().find((t) => t.id === noter?.id);
@@ -444,8 +444,8 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   await page.locator('.kanban .new-chat button[aria-label="Project"]').click();
   await page.getByRole("menuitem", { name: "No project" }).click();
   await until(async () => (await page.locator(".kanban .board-title").innerText()) === "No project");
-  await page.fill(".kanban .new-chat textarea", "Tidy the notes");
-  await page.press(".kanban .new-chat textarea", "Enter");
+  await page.fill(".kanban .new-chat [role=textbox]", "Tidy the notes");
+  await page.press(".kanban .new-chat [role=textbox]", "Enter");
   const tidy = await until(() => saved().find((t) => t.projectId === "no-project" && JSON.stringify(t.messages).includes("Tidy the notes")), 15000);
   check(await until(() => unfiled.isVisible()), "creating a session from the picker makes No project appear in the sidebar");
   check(!!tidy && !!tidy.worktreePath && tidy.worktreePath !== NP, "a task sent from its board: in No project, in a worktree of its own", tidy && { projectId: tidy.projectId, worktreePath: tidy.worktreePath });

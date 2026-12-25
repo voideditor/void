@@ -132,9 +132,8 @@
   right: 4px;
 }
 
-/* The × starts 22px from the edge. Labels end 10px in (a chat tab's state ends it, under the ×), and the file trigger
-   includes its padding and unsaved dot. Clear only the overlap, with a 12px fade before it. */
-.main-tab:not(:has(> .tab-mark)):has(+ .main-tab-end > .main-tab-close:only-child) > :last-child,
+/* The × starts 22px from the edge. A side tab's label ends 10px in, and the file trigger includes its padding and unsaved
+   dot. Clear only the overlap, with a 12px fade before it. A chat tab fades nothing: its state ends it, under the ×. */
 .side-tab-main:has(+ .side-tab-close) > .label,
 .file-tab-main {
   --tab-fade-end: calc(var(--tab-clear, 12px) + 12px);
@@ -419,15 +418,27 @@
   width: min(240px, 100%);
 }
 
-/* An empty browser tab's previews (docs/design.md, A preview): as wide as the longest needs, its chat's name cut short before its own. */
+/* An empty browser tab's previews (docs/design.md, A preview): as wide as the longest needs. */
 .side-new-group.linked-previews {
   width: calc-size(max-content, round(up, size, 2px));
   min-width: min(240px, 100%);
-  max-width: min(360px, 100%);
+  max-width: min(480px, 100%);
 }
 
-.linked-previews .list-detail {
-  flex: 1;
+/*
+ * The chat that made one, before its ›: cut short first, down to enough to say which it is, and only then the preview's own
+ * name. At 1000 to 1 that name still gave a hair, so its end went to an ellipsis.
+ */
+.linked-previews .preview-by {
+  flex-shrink: 100000;
+  min-width: calc-size(max-content, min(size, 64px));
+}
+
+/* 8 on each side of the ›, the row's gap counted. */
+.linked-previews .crumb-sep {
+  --crumb-before: 8px;
+  --crumb-after: 8px;
+  --bar-gap: 8px;
 }
 
 .ci {

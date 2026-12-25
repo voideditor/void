@@ -245,14 +245,17 @@ export interface Api {
   connectProvider: (id: string, method: ConnectMethod, values: Record<string, string>) => Promise<AiSettings>;
   /**
    * Connects a coding agent: at once if it's signed in on this computer already, else once its own sign-in's done, run by the
-   * app (in the browser, or in a terminal Settings shows: "provider:sign-in" says which). Rejects with an AbortError, cancelled.
+   * app (in the browser, or in a terminal Settings shows: "provider:sign-in" says which). `another`: another account of its,
+   * beside those connected. One at a time for each agent. Rejects, cancelled (SIGN_IN_STOPPED).
    */
-  signInProvider: (id: string) => Promise<AiSettings>;
-  cancelProviderSignIn: () => Promise<void>;
+  signInProvider: (id: string, another?: boolean) => Promise<AiSettings>;
+  cancelProviderSignIn: (id: string) => Promise<void>;
   /** Keys typed in the sign-in's terminal, and its size. */
   providerSignInInput: (data: string) => Promise<void>;
   providerSignInResize: (cols: number, rows: number) => Promise<void>;
   disconnectProvider: (id: string) => Promise<AiSettings>;
+  /** How much of each account's plan is used, read again behind the page if it was a while ago: "ai:changed" once it's known. */
+  readUsage: () => Promise<void>;
   setModel: (modelId: string) => Promise<AiSettings>;
   /** Starts a reply as saved. A response to chat:reply requires a still outstanding request. */
   reply: (threadId: string, requested?: boolean) => Promise<void>;
@@ -379,7 +382,7 @@ export interface Api {
   /** A new, empty browser tab beside the chat whose tab's key is `owner`: its id. */
   browserOpen: (owner: string | null) => Promise<string>;
   browserClose: (id: string) => Promise<void>;
-  /** Where a browser tab shows its page, in window coordinates; null hides it. One shows at a time. */
+  /** Where a browser tab shows its page, in window coordinates (one still loading, once it's painted); null hides it. One shows at a time. */
   browserBounds: (id: string, rect: { x: number; y: number; width: number; height: number } | null) => Promise<void>;
   /** A still of the page for the window to draw under a dialog. */
   browserFrame: (id: string) => Promise<string | null>;

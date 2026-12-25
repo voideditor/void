@@ -1994,6 +1994,76 @@ svg.group-icon {
   color: var(--muted);
 }
 
+/* A plan's limit's line: how much is used at its right, orange as it gets there, red when it's all but gone. */
+.plan-usage > .menu-value {
+  font-variant-numeric: tabular-nums;
+}
+
+[data-level="high"] > :is(.usage-words, .menu-value) {
+  color: var(--busy);
+}
+
+[data-level="full"] > :is(.usage-words, .menu-value) {
+  color: var(--danger);
+}
+
+/* The model's pill, its provider lost: faded, still opened, to sign in again or pick another. */
+.pill[data-off] > .pill-label {
+  opacity: 0.4;
+}
+
+/*
+ * An account's plan's limits (docs/design.md, Usage), a line each under its row's name: its name, a bar as full as it's used, then
+ * how much and when it starts over. The names and the bars line up from one to the next.
+ */
+.usage {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: max-content 96px minmax(0, 1fr);
+  gap: 4px 8px;
+  align-items: center;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+.usage-limit {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.usage-bar {
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--selected);
+}
+
+.usage-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--muted);
+}
+
+[data-level="high"] > .usage-bar > span {
+  background: var(--busy);
+}
+
+[data-level="full"] > .usage-bar > span {
+  background: var(--danger);
+}
+
+.usage-words {
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* An item that can't be chosen now (a model's Effort, where it has no levels): at 40%, as a disabled button is. Radix marks it
    data-disabled=""; cmdk marks every item, "true" or "false". */
 .menu-item:not(.menu-note):is([data-disabled=""], [data-disabled="true"]) {
@@ -2010,11 +2080,20 @@ svg.group-icon {
   display: flex;
   /* As narrow as Effort with its longest level (Default) leaves room for: a model's longer name is cut short. */
   width: 180px;
-  height: min(280px, var(--radix-dropdown-menu-content-available-height));
+  height: min(280px + var(--limits, 0px), var(--radix-dropdown-menu-content-available-height));
   box-shadow: none;
   font-size: var(--text-sm);
   /* Outlined only, as its Effort levels are: no shadow. */
   box-shadow: none;
+}
+
+/* Taller by its plan's limits' lines (24 each) and the line over them (9), so its models keep their room. */
+.model-menu[data-limits="1"] {
+  --limits: 33px;
+}
+
+.model-menu[data-limits="2"] {
+  --limits: 57px;
 }
 
 /* Its rows compact (24, as a list's `.compact`), its search too, as a model picker's are; Effort's levels' rows the same. */
@@ -2074,8 +2153,38 @@ svg.group-icon {
   margin-top: 0;
 }
 
-/* No provider's name over its models (its icon in the column says whose they are): its heading only read out. */
-.model-menu .command [cmdk-group-heading] {
+/* A lost provider's icon (signed out, say): faded, as what can't be used is, and still clicked, for its models and why. */
+.model-menu-rail [data-off] > .provider-icon {
+  opacity: 0.4;
+}
+
+/* One of several accounts of a provider's: its number at its icon's corner, the icon moved over for it. */
+.model-menu-rail .icon-button {
+  position: relative;
+}
+
+.provider-icon:has(+ .provider-number) {
+  translate: -2px -2px;
+}
+
+.provider-number {
+  position: absolute;
+  right: 2px;
+  bottom: 1px;
+  font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 10px;
+}
+
+/* No provider's name over its models (its icon in the column says whose they are): its heading only read out. One of several
+   accounts' is there to see, cut short: whose it is. */
+.model-menu :is(.command [data-account] [cmdk-group-heading], .menu-label) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.model-menu .command :not([data-account]) > [cmdk-group-heading] {
   position: absolute;
   width: 1px;
   height: 1px;

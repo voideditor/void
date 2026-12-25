@@ -1,18 +1,15 @@
-import fs from "node:fs";
-import { createRequire } from "node:module";
-import os from "node:os";
 import path from "node:path";
-import { app } from "electron";
 import { z } from "zod";
 import { SAID_NO } from "../../shared/saidNo";
-import { exec } from "../children";
-import { isProgram, pathDirs } from "../which";
+import { FALLBACK, look, readUsage, signIn } from "./codex-account";
 import { Command, commandOutcome, McpCall, mcpOutcome, webCall, webOutcome, WebSearch } from "./codex-calls";
-import { codexEnv, CodexHome, initialize } from "./codex-home";
+import { CodexHome } from "./codex-home";
 import { CodexMessages } from "./codex-messages";
-import { ARGS, developer, NOT_ASKED, threadConfig } from "./codex-tools";
-import { notHandled, onServer, RpcProcess, within, type Json, type Said } from "./rpc";
-import { Calls, messageOf, notHere, notSignedIn, promptParts, saidBy, signInAgain, standIns, stopped, type Agent, type AgentEvent, type AgentModel, type AgentTurn, type Found, type Placement, type SignIn } from "./types";
+import { developer, NOT_ASKED, threadConfig } from "./codex-tools";
+import { notHandled, onServer, within, type Json, type RpcProcess, type Said } from "./rpc";
+import { Calls, messageOf, promptParts, saidBy, signInAgain, type Agent, type AgentEvent, type AgentTurn, type Found, type Placement } from "./types";
+
+export { bundledCodex, codexAt } from "./codex-account";
 
 /**
  * Codex on the user's ChatGPT plan: OpenAI's own `codex app-server` (`codex app-server generate-ts` has its protocol), one
@@ -21,31 +18,14 @@ import { Calls, messageOf, notHere, notSignedIn, promptParts, saidBy, signInAgai
  * Anything of its own left that would change the machine asks the user first.
  */
 
-const FALLBACK: AgentModel[] = [{ id: "gpt-6.2-sol", label: "GPT-6.2-Sol" }, { id: "gpt-6.2-astra", label: "GPT-6.2-Astra" }];
 const ASK_MS = 20_000;
 const INTERRUPT_MS = 1500;
 const MARK_READ_MS = 500;
-const MODELS_LISTED = 100;
 const SIGNED_OUT = signInAgain("Codex");
 
 const Started = z.object({ thread: z.object({ id: z.string() }) });
 const Begun = z.object({ turn: z.object({ id: z.string() }) });
 const Account = z.object({ account: z.unknown().optional(), requiresOpenaiAuth: z.boolean() });
-const Listed = z.object({
-  model: z.string(),
-  displayName: z.string(),
-  hidden: z.boolean(),
-  isDefault: z.boolean(),
-  defaultReasoningEffort: z.string().nullish(),
-  supportedReasoningEfforts: z.array(z.object({ reasoningEffort: z.string() })).default([]),
-  // Its speeds besides its usual one: a Codex older than these has neither (and one they're not read from, as none).
-  serviceTiers: z.array(z.object({ id: z.string(), name: z.string().nullish() })).nullish().catch(null),
-  additionalSpeedTiers: z.array(z.string()).nullish().catch(null),
-});
-const Models = z.object({ data: z.array(Listed) });
-/** Its own sign-in with ChatGPT: the page to open, then its word that it's done. */
-const LoginStarted = z.object({ loginId: z.string(), authUrl: z.string() });
-const LoginCompleted = z.object({ loginId: z.string().nullish(), success: z.boolean(), error: z.string().nullish() });
 /** An edit's file: its path, how (added, deleted, updated: `kind.type`), and its diff (an added or deleted file's text whole). */
 const FileUpdate = z.object({ path: z.string(), kind: z.unknown().optional(), diff: z.string().optional().catch((): undefined => {}) });
 type FileUpdate = z.infer<typeof FileUpdate>;
@@ -360,108 +340,15 @@ class CodexTurn {
   }
 }
 
-/** The service tier that makes a model fast: the one Codex names Fast ("priority"); or, an older Codex's, its "fast" speed tier. */
-function fastTier(m: z.infer<typeof Listed>): string | undefined {
-  const tiers = m.serviceTiers ?? [];
-  const named = tiers.find((t) => t.name?.toLowerCase() === "fast") ?? tiers.find((t) => t.id === "priority" || t.id === "fast");
-  if (named) return named.id;
-  return tiers.length === 0 && m.additionalSpeedTiers?.includes("fast") ? "fast" : undefined;
-}
-
-/**
- * Its own sign-in with ChatGPT, as its app's is: asked of its app-server, which gives the page to open in the browser and
- * says once that's done (its login server, on this computer, waiting for the page meanwhile). Stopped, it's ended.
- */
-async function signIn({ env, signal, going, open }: SignIn): Promise<void> {
-  const file = codexAt(env);
-  if (!file) throw notHere("Codex");
-  signal.throwIfAborted();
-  const codex = new RpcProcess({ name: "Codex", file, args: ARGS, cwd: os.homedir(), env: codexEnv(env) });
-  const stop = () => void codex.stop();
-  signal.addEventListener("abort", stop, { once: true });
-  try {
-    await within(initialize(codex), ASK_MS);
-    let loginId: string | null = null;
-    const completed = new Promise<z.infer<typeof LoginCompleted>>((resolve) => {
-      codex.onNotification = (said) => {
-        const done = said.method === "account/login/completed" ? LoginCompleted.safeParse(said.params) : null;
-        if (done?.success && (!done.data.loginId || done.data.loginId === loginId)) resolve(done.data);
-      };
-    });
-    const started = await within(codex.request({ method: "account/login/start", params: { type: "chatgpt" }, schema: LoginStarted }), ASK_MS);
-    loginId = started.loginId;
-    going("browser");
-    await open(started.authUrl);
-    const done = await Promise.race([completed, codex.exited.then(() => Promise.reject(codex.failure ?? new Error("Codex stopped.")))]);
-    if (!done.success) throw notSignedIn("Codex", done.error ?? "");
-  } catch (error) {
-    throw signal.aborted ? stopped() : error;
-  } finally {
-    signal.removeEventListener("abort", stop);
-    await codex.stop();
-  }
-}
-
-async function listModels(found: Found, env: Record<string, string>): Promise<AgentModel[]> {
-  const codex = new RpcProcess({ name: "Codex", file: found.path, args: ARGS, cwd: os.homedir(), env: codexEnv(env) });
-  try {
-    const listed = await within(initialize(codex).then(() => codex.request({ method: "model/list", params: { limit: MODELS_LISTED }, schema: Models })), ASK_MS);
-    const models = listed.data.filter((m) => !m.hidden).sort((a, b) => Number(b.isDefault) - Number(a.isDefault));
-    const unique = new Map<string, AgentModel>();
-    for (const m of models) {
-      const efforts = m.supportedReasoningEfforts.map((e) => e.reasoningEffort);
-      const fast = fastTier(m);
-      unique.set(m.model, { id: m.model, label: m.displayName || m.model, ...(efforts.length > 0 && { efforts, defaultEffort: m.defaultReasoningEffort ?? efforts[0] }), ...(fast && { fast }) });
-    }
-    return unique.size ? [...unique.values()] : FALLBACK;
-  } catch {
-    return FALLBACK;
-  } finally {
-    await codex.stop();
-  }
-}
-
-/**
- * The Codex CLI the app comes with (docs/design.md, Providers), as it does Claude Code (claude-code.ts's bundledClaude).
- * Packaged, the app's own chip's, in its resources (electron-builder.yml, scripts/codex.mjs); from source, npm's for this
- * machine (@openai/codex's, in vendor/<its target>/bin).
- */
-export function bundledCodex(): string | null {
-  const name = process.platform === "win32" ? "codex.exe" : "codex";
-  if (app.isPackaged) return path.join(process.resourcesPath, "codex", name);
-  try {
-    const vendor = path.join(path.dirname(createRequire(require.resolve("@openai/codex/package.json")).resolve(`@openai/codex-${process.platform}-${process.arch}/package.json`)), "vendor");
-    return fs.readdirSync(vendor).map((target) => path.join(vendor, target, "bin", name)).find((file) => fs.existsSync(file)) ?? null;
-  } catch {
-    return null;
-  }
-}
-
-/** Where `codex` might be, as claude-code.ts's candidates are: the one the app comes with first (bundledCodex), then on PATH and where installers put it. */
-function candidates(env: Record<string, string>): (string | null)[] {
-  const checks = standIns(["codex"]);
-  if (checks) return checks;
-  const home = os.homedir();
-  return [bundledCodex(), ...pathDirs(env.PATH).map((dir) => path.join(dir, "codex")), path.join(home, ".local/bin/codex"), "/opt/homebrew/bin/codex", "/usr/local/bin/codex"];
-}
-
-/** The codex to run (docs/design.md, Providers): the app's own, as Claude Code's is; the first of the others only in a build without it. */
-export const codexAt = (env: Record<string, string>): string | null => candidates(env).find(isProgram) ?? null;
-
 export const codex: Agent = {
   id: "codex",
   name: "Codex",
   recommended: true,
+  accounts: true,
   signIn,
-  async find(env) {
-    const file = codexAt(env);
-    if (!file) return null;
-    // "Logged in using ChatGPT", or "... using an API key"; signed out, it fails.
-    const status = await exec(file, ["login", "status"], { env: codexEnv(env), timeout: ASK_MS }).then((done) => `${done.stdout}\n${done.stderr}`, () => null);
-    if (status === null || /not logged in/i.test(status)) return null;
-    return { path: file, how: /api key/i.test(status) ? "Codex with an OpenAI API key" : "ChatGPT plan" };
-  },
-  models: listModels,
+  look,
+  fallback: FALLBACK,
+  usage: readUsage,
   async run(found, turn) {
     turn.signal.throwIfAborted();
     await new CodexTurn(found, turn).run();

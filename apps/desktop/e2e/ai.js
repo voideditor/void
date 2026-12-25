@@ -136,7 +136,7 @@ const litIn = (page, selector) =>
 
   // 2. Settings: connect, disconnect and connect providers with keys (fake encryptor), pick a model.
   await page.click('.composer button.pill:has-text("Add provider")'); // opens Settings
-  await page.waitForSelector(".page.settings .connect-list");
+  await page.waitForSelector(".page.settings .connect-another");
   const tabs = await page.locator(".settings-nav-item").allTextContents();
   check(
     JSON.stringify(tabs) === JSON.stringify(["Account", "Team", "New projects", "Providers", "Toggles", "Internal prompts", "Archived sessions", "Archived sidebar items", "Plugins", "About"]),
@@ -144,9 +144,9 @@ const litIn = (page, selector) =>
     tabs,
   );
   check((await page.locator('.settings-nav-item[aria-current="true"]').textContent()) === "Providers", "settings: Add provider opens it on Providers");
-  // With none connected, where one's connected: its list, open, its search lit (Lit).
-  const searchLit = await litIn(page, '.page.settings [data-section="providers"] .connect-list .command-input');
-  check(!!searchLit?.lit && searchLit.inView, "settings: with none connected, Add provider lights the list's search, where one's picked", searchLit);
+  // With none connected too, where one's connected: Add a provider, lit (Lit), under Claude Code's and Codex's rows.
+  const addLit = await litIn(page, '.page.settings [data-section="providers"] .connect-another');
+  check(!!addLit?.lit && addLit.inView, "settings: with none connected, Add provider lights Add a provider", addLit);
   const sectionDark = await page.evaluate(() => {
     const color = (q) => getComputedStyle(document.querySelector(q)).color;
     return { section: color(".settings-page h2.settings-heading"), setting: color(".settings-page .setting-name") };
@@ -181,7 +181,7 @@ const litIn = (page, selector) =>
 
   await removeProvider(page, "Anthropic API");
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
-  await page.waitForSelector(".connect-list");
+  await page.locator(".settings-page .setting:has(.provider-how)").waitFor({ state: "detached" });
   // Gone from the list at once; its key cleared as it's answered.
   check(await until(() => !("anthropic" in readJson("api-keys.json"))), "disconnect: the key removed from the file");
   await section("Toggles");

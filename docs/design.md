@@ -504,9 +504,9 @@ flicker once", "dont have an inital pause at all just have it start highlighted"
 slowly fades"), and it's out; its background, words and own outline as they were. What's lit is the button the link asks them to press, else its row: every link names one. A card's row lit (a team's project, its plan, its owner), the card's whole width, has the ring inside it (the card's edges would clip one outside) with rounded corners (`--radius-md`; the user's call, Dec 20: "rounded not sharp square"). So does a tab
 beside the chat a link goes back to (Link), in its own corners: its bar would clip one outside. Linked to again, its
 light starts over; another lit, the one before is out at once. The links: the model menu's + › Add provider and the
-input box's Add provider, Providers' Add a provider (with none connected, its list's search); Invite people…'s New team,
+input box's Add provider, Providers' Add a provider; Invite people…'s New team,
 Team's New team; an error popup's words that say where in Settings (Error popup): a coding agent signed out, its
-"Settings › Providers", its Sign in, its form opened; a provider asked for ("Add a provider in Settings to get
+"Settings › Providers", its Sign in, its row's (its form's, opened, where it has none); a provider asked for ("Add a provider in Settings to get
 replies."), its "Settings", Add a provider. Checks follow each (`e2e/settings-links.js`). A board's row gone to (View on
 board, Back), a bot's Onboard me and Bots' + (its onboarding closed into them) ring the same, by the app (Moved rows). In
 Settings itself, Team's Add a
@@ -545,7 +545,7 @@ projects, All projects is the first button, followed by the project's own. Neith
 of its own, at the sidebar's top (Back and forward; it shared the first button till Dec 24). A board's name starts where a
 session page's project does, so it never moves between them: 12 in, as the first tab's dot or words are under it. Each
 breadcrumb has a 40px hit area with a 32px hover fill inset 4px from the bar’s edges. Use `CrumbSeparator` in every
-breadcrumb, including pane headers, preview links and closed chat locations. If either item has its own hover background, leave 14px on both sides
+breadcrumb, including pane headers, preview links, an empty browser tab's previews and closed chat locations. If either item has its own hover background, leave 14px on both sides
 of the visible chevron. Measure from the edge of the hover fill even at rest, and from the text or icon on
 a plain side. That keeps Project › title balanced. When neither item has its own background, leave 8px on
 both sides, as in a closed chat’s project › worktree or a single preview link. The preview’s 12px chevron
@@ -1283,7 +1283,11 @@ with two or more only (with one it'd list the same: that one's on instead, even 
 is kept for when there's a second), then each provider's, and last + (`Plus`, named Add provider): clicked, it says what it's for, a menu of one at its left,
 level with it (centered on it), Add provider (`Plug`), which shuts the model menu and opens Settings on Providers to add one.
 
-Each provider button has a tooltip on the left. Clicking a provider filters the list and selects the last model
+Each provider button has a tooltip on the left. A provider with several accounts has a button for each, numbered at its corner
+(`--text-2xs`), whose it is in its tooltip and over its models (a `.menu-label`). A lost provider's (Providers, One that's lost)
+is faded, its tooltip saying why; clicked, it only shows its models, disabled, and under them a coding agent's Sign in (`Plug`),
+why at its right, which opens Settings on it, or why alone. A chat on one keeps its model: its pill's words faded after an unplugged
+plug (`Unplug`), Effort and Fast disabled. Clicking a provider filters the list and selects the last model
 picked for that provider on this device, including choices made under All providers. If no saved choice is
 available, the picker uses the app default when it belongs to that provider, otherwise the first available model.
 Clicking All providers shows the full list and keeps the active model. The menu opens on the active model's
@@ -1299,6 +1303,10 @@ filled, while Fast's on: "Claude Opus 5.5 High ⚡". It lines up with its pill's
 the right of what it's in, its Effort levels at its right where there's room, else at its left, outside it, as every
 submenu. The levels stay open while the pointer travels toward them and close when it leaves them.
 Picking a model, a level or Fast keeps the model menu open until a click outside or Escape.
+
+After another separator, how much of the picked model's account's plan is used, where its agent says: its 5-hour and weekly
+limits, a line each (`.menu-note`), its percentage at its right in Usage's colors, when it starts over in a tooltip. The menu's
+taller by them, so its models keep their room.
 
 **A chat's settings** (`shared/chatSettings.ts`, the user's call, Dec 17): a chat's model, its Effort and Fast, and its
 Permissions (Ask or Full access) are its own (`Thread.model`, `effort`, `fast`, `autoApprove`): picked in its input box,
@@ -1501,6 +1509,14 @@ line tall before it comes, so nothing moves as it does.
 
 Waiting on something done elsewhere (GitHub's page, Google's, in the browser): `LoaderCircle` (14, spinning), 6 before
 what's waited on, in `--muted`.
+
+### Usage — `UsageLimits`, `.usage`
+
+How much of an account's plan is used (Claude Code's and Codex's, as each says), a line for each of its limits, `--text-sm` in
+`--muted`: its name (5-hour, Weekly), a bar (96 by 4, round, `--muted` on `--selected`) as full as it's used, then “34% used ·
+resets 3:10 PM” (Sat 6:00 AM, another day). From 75% its bar and words are in `--busy`, from 90% in `--danger`; all of it used,
+“Limit reached”. The names and the bars line up from one line to the next. Read again as Settings or the model menu opens (a
+minute apart at most), the last read shown meanwhile, so only its numbers change.
 
 ### Notice — `Notice`, `.notice`
 
@@ -2520,10 +2536,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   tells the user of it (a branch with nothing to see, its chat); a branch's agent ends with its preview's link, as its last reply is its report.
   An empty browser tab offers the previews its chat's replies link (`LinkedPreviews`; the user's call, Dec 24), the last linked
   first, in its middle as a new tab has its choices: each a large list item, `AppWindow` 16, its own title (never the link's
-  words, which are a sentence's: "view it in both themes"), then, for one another chat made, that chat's name as its detail; all
-  as wide as the longest needs, 240 to 360. They're there from the tab's first frame, and never in one opened for a page. One
-  that wouldn't open (its file, or its server's worktree, gone) isn't offered. One picked opens in that tab, even if it's open
-  in another; if it can't, why (Error popup), and the list again. With none, "No page open" (Empty).
+  words, which are a sentence's: "view it in both themes"); one another chat made, that chat's name › its title, as its
+  link says it ("Checkout flow › Checkout prototype"; the user's call, Dec 24), both in the row's color, the chat's name cut
+  short first; all as wide as the longest needs, 240 to 480. They're there from the tab's first frame, and never in one
+  opened for a page. One that wouldn't open (its file, or its server's worktree, gone) isn't offered. One picked opens in
+  that tab, even if it's open in another; if it can't, why (Error popup), and the list again. With none, "No page open"
+  (Empty).
 - **A browser tab's files** (`main/browserFiles.ts`): a page at a `file:` address reads any file it asks for, its workers too
   (Electron's GrantFileProtocolExtraPrivileges, which the app's own window, loaded from `file://`, needs on), and an agent
   drives a tab's page. So no tab loads a `file:` address: a file's page is served at `void-file://<key>/<its path>`, the key
@@ -2717,23 +2735,42 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   projects and stay private to this setup. Project keys appear only in their project's **Environment variables** section
   while the project is active.
   Providers that require an API key include “API” in their names throughout Settings and the model picker
-  (OpenAI API, Anthropic API). Each connected provider shows its name, how it's signed in and Remove provider (a trash) at its
+  (OpenAI API, Anthropic API). Each connected provider's row has its logo (Provider icon) 8 before its name, then whose account
+  it is and how it's signed in ("you@work.com · Claude Max", "API key ••••1234"), under them how much of its plan's used (Usage),
+  where its agent says, and Remove provider (a trash) at its
   right, which asks first ("Remove OpenAI API?", "You won't be able to use this provider's models unless you connect it again.", Remove in red), and
-  removed, is gone in that frame, its models from every model menu with it (a pill showing one, the default model in its
-  place); then, at
-  the left under them, Add a provider (an Add's row: its + and words, hidden while adding one), which opens the list
+  removed, is gone in that frame, its models from every model menu with it (a pill showing one, the same model on another of its
+  accounts, else the default model, in its place). Claude Code and Codex, till they're connected, each have a row of their own
+  under those connected (the user's call, Dec 24: "each get a default suggestion row with just a sign in button cuz theyre so
+  common"): “Use Void for free with your own Claude account.” (ChatGPT, Codex's) under its name, a primary Sign in at its right.
+  Then, at the left under them, Add a provider (an Add's row: its + and words, hidden while adding one), which opens the list
   to pick one from (the coding agents first, under no heading, Claude Code's and Codex's names each with Recommended
-  after them, a Count; then Popular, then All providers; its search's ×, as Escape, goes back; with none connected, the
-  list's always there), then the one
+  after them, a Count, one that's there already with Connected; then Popular, then All providers; its search's ×, as Escape,
+  goes back), then the one
   picked's ways of signing in (its back button, as Escape, goes back to the list, what was typed dropped; Connect, a
   primary button, alone, at the left under what it takes: no + while one's being added, where it'd read as Add
   provider). A coding agent's (Claude Code, Codex, an ACP agent) uses a primary Sign in button in its place, no words over it: connected at
   once if it's signed in on this computer, else once its own sign-in's done, which the app runs as the user would (Claude
   Code's `claude auth login`, Codex's app-server sign-in, an ACP agent's `authenticate`), its page in the browser; meanwhile
-  a Waiting line (Connecting, then Waiting for your browser) and Cancel (a ghost button) where Sign in was. One that signs in
+  a Waiting line (Connecting, then Waiting for your browser) where Sign in was, and Cancel a line under it (the user's call, Dec
+  24: "one line below the spinner instead of to its right"), both from the edge Sign in was at. One that signs in
   only in a terminal has it run in a run's terminal box (A run) over them, 12 rows, typed in, focused (Waiting for you to
   sign in). Why one couldn't be connected is said once, in its popup ("Couldn’t connect Codex"); signed out, a reply's
-  popup says to sign in again there, "Settings › Providers" a link to the agent's Sign in (Lit). Claude Code and Codex
+  popup says to sign in again there, "Settings › Providers" a link to the agent's Sign in (Lit).
+  **Several accounts**: Claude Code, Codex and any provider with a key can be connected more than once, each account a row, and a
+  provider in the model menu, of its own (`shared/providers.ts`). Add another account (`UserPlus`), at the left of the trash on
+  an agent's first row, signs in to one, in a row under it while it goes on (“Switch accounts in your browser first.”); picked in
+  the list again, or another key typed, it's another account too (“Adds another account beside the one you have.”), never in the
+  first one's place. The same account again isn't added twice. The first is the user's own login on this computer, left
+  signed in as it's removed here; each other's is in a folder of its own in Void's data (`accounts/`), gone as it's removed. A chat put on another
+  account starts a conversation there, told what's been said.
+  **One that's lost** (signed out, its program or its runtime not there, its key gone from the environment) without being removed
+  here stays where it was, faded (40%), saying why in `--danger` under its name (Signed out, Not on this computer, Not running,
+  Not connected), an agent's Sign in rightmost, and its models stay, disabled, a chat on one never put on another provider's (the user's call,
+  Dec 24: "just gets disabled instead of disappearing and picking something else"). Only what an agent says for sure counts: a
+  check that's too slow, offline or crashes changes nothing, and one that was here is asked twice before it's taken for signed
+  out. It's looked for again as it's shown (a minute apart at most) and as a chat on it is written to, and is back by itself once
+  it's there. Claude Code and Codex
   come with the app (its chip's of each, in its resources), nothing to install: the Agent SDK's Claude Code and OpenAI's
   Codex CLI (npm's `@openai/codex`), each always the one run (`bundledClaude`, `bundledCodex`), whatever else is installed.
   Both work with the app's tools in place of their own, but for one: their web search (the user's call, Dec 24, as Conductor has

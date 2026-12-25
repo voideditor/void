@@ -1,4 +1,5 @@
 import type { LanguageModelMiddleware } from "ai";
+import { baseProvider } from "../../shared/providers";
 import type { Entry } from "./connections";
 
 type Params = Parameters<NonNullable<LanguageModelMiddleware["transformParams"]>>[0]["params"];
@@ -23,7 +24,7 @@ type Marks = { minutes: Mark; hour: Mark };
  */
 function marksOf(entry: Entry): Marks | null {
   const minutes: Mark = { anthropic: { cacheControl: { type: "ephemeral" } } };
-  if (entry.npm === "@ai-sdk/anthropic" && entry.option.provider === "anthropic") return { minutes, hour: { anthropic: { cacheControl: { type: "ephemeral", ttl: "1h" } } } };
+  if (entry.npm === "@ai-sdk/anthropic" && baseProvider(entry.option.provider) === "anthropic") return { minutes, hour: { anthropic: { cacheControl: { type: "ephemeral", ttl: "1h" } } } };
   if (entry.npm === "@ai-sdk/google-vertex/anthropic") return { minutes, hour: minutes };
   if (entry.npm === "@ai-sdk/amazon-bedrock" && /claude/i.test(entry.modelId)) {
     const point: Mark = { bedrock: { cachePoint: { type: "default" } } };

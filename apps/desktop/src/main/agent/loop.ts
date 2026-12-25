@@ -1,6 +1,7 @@
 import type { Experimental_Steering as Steering, UIMessage, UIMessageChunk } from "ai";
 import { inlineFile, MAX_SNAPSHOT_BYTES } from "../../shared/attachmentTypes";
 import { answerable, appOutput, reportOnly, savedLog } from "../../shared/messages";
+import { baseProvider } from "../../shared/providers";
 import { withSkills } from "../../shared/skillCall";
 import type { Message, ModelOption, ProjectSkill, Thread } from "../../shared/types";
 import { estimate, fromLatest, type Compaction } from "../compaction";
@@ -96,11 +97,12 @@ function wholeSteps(reply: UIMessage): UIMessage[] {
 
 /** Tools Anthropic's and OpenAI's APIs define; their web search runs on their servers, so not for the mock model. */
 export async function nativeTools(option: ModelOption, mock: boolean): Promise<NativeTools> {
-  if (option.provider === "anthropic") {
+  const provider = baseProvider(option.provider);
+  if (provider === "anthropic") {
     const { anthropic } = await import("@ai-sdk/anthropic");
     return { textEditor: anthropic.tools.textEditor_20250728, webSearch: mock ? null : anthropic.tools.webSearch_20250305({ maxUses: 5 }) };
   }
-  if (option.provider === "openai") {
+  if (provider === "openai") {
     const { openai } = await import("@ai-sdk/openai");
     return { textEditor: null, webSearch: mock ? null : openai.tools.webSearch({}) };
   }
@@ -188,7 +190,7 @@ export async function apiChunks({ thread, option, window, ctx, store, reply }: A
     if (saved) await carry(thread.id, saved);
   };
   // Claude on Anthropic's own API keeps what began a turn cached an hour (providers/caching.ts): a big chat left idle then is compacted.
-  const idle = option.provider === "anthropic" ? async () => sentAsSaved().then((saved) => saved && compactIdle(saved)) : undefined;
+  const idle = baseProvider(option.provider) === "anthropic" ? async () => sentAsSaved().then((saved) => saved && compactIdle(saved)) : undefined;
   // Compacted since its last call was measured, that call's size isn't the chat's: the next reply measures it again.
   return { chunks, resumed, usage: () => (compactions.unmeasured ? undefined : usage), tokens: () => tokens, carry: carried, ...(idle && { idle }) };
 }
@@ -198,8 +200,10 @@ export async function apiChunks({ thread, option, window, ctx, store, reply }: A
  * model; OpenAI's send a chat's calls where its earlier ones went, which have its start cached (its prompt cache key).
  */
 function replyOptions(option: ModelOption, chat: string): ReplyCall["providerOptions"] {
-  if (option.provider === "anthropic" && option.id !== "claude-haiku-5-5") return { anthropic: { fallbacks: "default" } };
-  return option.provider === "openai" ? { openai: { promptCacheKey: chat } } : undefined;
+  const provider = baseProvider(option.provider);
+  // An account's model's ID begins with the account's.
+  if (provider === "anthropic" && option.id.split("/").at(-1) !== "claude-haiku-5-5") return { anthropic: { fallbacks: "default" } };
+  return provider === "openai" ? { openai: { promptCacheKey: chat } } : undefined;
 }
 
 /** Why a reply that ended with nothing in it failed; none, stopped, nor to a report alone (a command's, an agent's), which may need no words. */

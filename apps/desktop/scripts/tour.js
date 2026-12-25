@@ -1243,16 +1243,17 @@ async function teamScreens() {
     await newProjects.locator(`.setting-name:text-is("${label}")`).waitFor();
   }
   await shot("settings-projects");
-  // Providers' list of those to add (Add a provider's; with none connected, it's there already): the coding agents
-  // first, Claude Code and Codex Recommended; then Popular and All providers. Its × back to those connected.
+  // Providers: those connected, then Claude Code's and Codex's rows, each with its Sign in. Add a provider's list: the coding
+  // agents first, Claude Code and Codex Recommended; then Popular and All providers. Its × back to those connected.
   await page.locator(".settings-nav").getByRole("button", { name: "Providers", exact: true }).click();
-  const addProvider = page.getByRole("button", { name: "Add a provider", exact: true });
-  if (await addProvider.isVisible()) await addProvider.click();
+  await page.locator('.provider-row[data-sign-in="Claude Code"]').waitFor();
+  await page.mouse.move(0, 0);
+  await shot("settings-providers");
+  await page.getByRole("button", { name: "Add a provider", exact: true }).click();
   await page.locator(".connect-list [cmdk-item]").first().waitFor();
   await page.mouse.move(0, 0);
   await shot("settings-providers-add");
-  const backToProviders = page.locator('.connect-list .command-search button[aria-label="Cancel"]');
-  if (await backToProviders.isVisible()) await backToProviders.click();
+  await page.locator('.connect-list .command-search button[aria-label="Cancel"]').click();
   await page.locator(".settings-nav").getByRole("button", { name: "Toggles", exact: true }).click();
   await page.locator('.page.settings [data-section="configurations"][data-state="active"] button[aria-label="New worktree mode"]').waitFor();
   await shot("settings-config");
@@ -1301,7 +1302,7 @@ async function teamScreens() {
 
   // A link into Settings (docs/design.md, Lit): what it points at in the middle of the page, lit 5 s. The model menu's + ›
   // Add provider, Providers' Add a provider; an error popup's (here a reply's refused before it's begun) Settings › Providers,
-  // a coding agent signed out, a link to the agent's Sign in, its form opened.
+  // a coding agent signed out, a link to the agent's Sign in, its row's.
   await openTask("Add the checkout flow");
   await page.click('.thread-composer button[aria-label="Model"]');
   await page.locator('.model-menu-rail button[aria-label="Add provider"]').click();
@@ -1321,7 +1322,7 @@ async function teamScreens() {
   await sleep(400);
   await shot("error-popup-settings-link");
   await signedOut.getByRole("button", { name: "Settings › Providers" }).click();
-  await page.locator('.page.settings form[aria-label="Connect Claude Code"] [data-linked]').waitFor();
+  await page.locator('.page.settings .provider-row[data-sign-in="Claude Code"] [data-linked]').waitFor();
   await page.mouse.move(0, 0);
   await holdLit();
   await shot("settings-linked-sign-in");

@@ -3,8 +3,9 @@
 // first, searched), and connects one in each of its ways: Amazon Bedrock with an AWS profile (from
 // ~/.aws, here fixture files), an API key, one whose address takes an account ID, any
 // OpenAI-compatible API; their models in the model menu (searched, with many), an effort where
-// the model takes one; one found in the environment; Ollama running on this computer; and
-// disconnecting. Usage: node e2e/providers.js [shots-prefix]
+// the model takes one; one found in the environment; Ollama running on this computer;
+// disconnecting; a second key, another account beside the first; and one lost (Ollama stopped),
+// which stays, disabled, its model still picked. Usage: node e2e/providers.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const fs = require("node:fs");
 const http = require("node:http");
@@ -189,12 +190,23 @@ async function launch(providerEnv) {
     await until(async () => (await connected()).some(([n]) => n === name), 5000);
   };
 
-  // ---- none yet: the reply box offers to connect one, which opens Settings on the list
+  // ---- none yet: the reply box offers to connect one, which opens Settings on Providers: Claude Code and Codex, each with its
+  // Sign in, then Add a provider, which opens the list
   await page.locator(".new-chat").waitFor();
   check(await page.isVisible('.composer button.pill:has-text("Add provider")'), "no provider: the reply box offers to connect one");
   await page.click('.composer button.pill:has-text("Add provider")');
   await page.locator(".page.settings").waitFor();
   check((await page.locator('.settings-nav-item[aria-current="true"]').textContent()) === "Providers", "it opens Settings on Providers");
+  const rows = await page.locator(".provider-row").evaluateAll((els) => els.map((el) => [el.querySelector(".setting-name").textContent, el.querySelector(".setting-about").textContent, el.querySelector(".button.primary").textContent]));
+  check(
+    same(rows, [
+      ["Claude Code", "Use Void for free with your own Claude account.", "Sign in"],
+      ["Codex", "Use Void for free with your own ChatGPT account.", "Sign in"],
+    ]) && (await page.locator(".connect-list").count()) === 0,
+    "with none connected, Claude Code and Codex each have a row, with a primary Sign in; the list's opened by Add a provider",
+    rows,
+  );
+  await page.getByRole("button", { name: "Add a provider", exact: true }).click();
   await page.locator(".connect-list [cmdk-item]").first().waitFor();
   const listed = await page.locator(".connect-list [cmdk-group]").evaluateAll((groups) =>
     groups.map((g) => [g.querySelector("[cmdk-group-heading]")?.textContent ?? null, [...g.querySelectorAll("[cmdk-item]")].map((i) => i.querySelector(".label")?.textContent)]),
@@ -206,7 +218,7 @@ async function launch(providerEnv) {
       ["Popular", ["Anthropic API", "OpenAI API", "Amazon Bedrock", "OpenRouter API"]],
       ["All providers", ["Cloudflare Workers AI API", "DeepSeek API", "Groq API", "Other (OpenAI-compatible)"]],
     ]),
-    "with none connected, straight to the list: the coding agents (no heading over them), then popular ones, then the rest by name, then any OpenAI-compatible API; not one that signs in only with its maker's app, nor one the app has no package for",
+    "the list: the coding agents (no heading over them), then popular ones, then the rest by name, then any OpenAI-compatible API; not one that signs in only with its maker's app, nor one the app has no package for",
     listed,
   );
   // Claude Code and Codex, and only they, Recommended: a Count right after the name (the row's gap, 8), in its row's middle as an
@@ -220,8 +232,8 @@ async function launch(providerEnv) {
   );
   check(same(tags, ["Claude Code", "Codex"].map((name) => ({ name, tag: "Recommended", after: 8, middle: 0 }))), "Claude Code and Codex, and only they, Recommended: a Count right after the name, in its row's middle", tags);
   check(
-    (await page.locator('.connect-list .command-search button[aria-label="Cancel"]').count()) === 0 && (await page.locator(".connect .button", { hasText: "Cancel" }).count()) === 0,
-    "with none connected, nothing to go back to: no × in its search, nor a Cancel",
+    (await page.locator('.connect-list .command-search button[aria-label="Cancel"]').count()) === 1 && (await page.locator(".connect .button", { hasText: "Cancel" }).count()) === 0,
+    "its search's × goes back, no Cancel button besides",
   );
   await page.fill(".connect-list input[cmdk-input]", "bedr");
   check(same(await page.locator(".connect-list [cmdk-item]").allInnerTexts(), ["Amazon Bedrock"]), "searched, only what matches", await page.locator(".connect-list [cmdk-item]").allInnerTexts());
@@ -261,14 +273,14 @@ async function launch(providerEnv) {
   await form.locator(".connect-method", { hasText: "AWS profile" }).click();
   await connect("Amazon Bedrock");
   check(same(await connected(), [["Amazon Bedrock", "AWS profile work · us-east-1"]]), "connected, it shows how", await connected());
-  // Add a provider, under those connected, as every Add is under its list: its + where the rows' names start, then its words
+  // Add a provider, under those connected, as every Add is under its list: its + where the rows' logos are, then its words
   // (the user's rule, Dec 20: not a box, as what's at a row's right is).
   const addAt = await page.evaluate(() => {
     const add = [...document.querySelectorAll(".settings-page button")].find((b) => b.textContent === "Add a provider");
-    const name = document.querySelector(".settings-page .setting:has(.provider-how) .setting-name");
-    return add && name ? { addRow: add.matches(".button.add-row"), left: Math.round(add.querySelector("svg.lucide-plus").getBoundingClientRect().left - name.getBoundingClientRect().left) } : null;
+    const logo = document.querySelector(".settings-page .setting:has(.provider-how) .provider-icon");
+    return add && logo ? { addRow: add.matches(".button.add-row"), left: Math.round(add.querySelector("svg.lucide-plus").getBoundingClientRect().left - logo.getBoundingClientRect().left) } : null;
   });
-  check(same(addAt, { addRow: true, left: 0 }), "Add a provider: its + where the provider names start, not a box", addAt);
+  check(same(addAt, { addRow: true, left: 0 }), "Add a provider: its + where the providers' logos are, not a box", addAt);
   check(
     same(readJson("providers.json")?.["amazon-bedrock"], { method: "aws-profile", settings: { profile: "work", region: "us-east-1" } }) && !readJson("api-keys.json"),
     "saved as the profile and region, with no secret",
@@ -526,7 +538,38 @@ async function launch(providerEnv) {
   await page.fill('input[aria-label="Groq API key"]', "gsk-typed-1111");
   await connect("Groq API");
   check(same((await connected()).find(([n]) => n === "Groq API"), ["Groq API", "API key ••••1111"]), "and connected again, with a key typed", await connected());
+
+  // ---- a second key: another account beside the first, never in its place; the same key again, no third
+  for (const key of ["gsk-typed-2222", "gsk-typed-2222"]) {
+    await choose("groq", "Groq API");
+    await page.fill('input[aria-label="Groq API key"]', key);
+    await page.click('button[aria-label="Connect Groq API"]');
+    await page.locator(".connect-another").waitFor();
+  }
+  const groqs = (await connected()).filter(([n]) => n === "Groq API").map(([, how]) => how);
+  const theirs = await page.evaluate(async () => (await window.api.getAiSettings()).models.filter((m) => m.id.endsWith("/llama-4-scout")).map((m) => m.id));
+  check(
+    same(groqs, ["API key ••••1111", "API key ••••2222"]) && theirs.length === 2 && theirs[0] === "groq/llama-4-scout" && /^groq@[a-z0-9]{6}\/llama-4-scout$/.test(theirs[1]),
+    "a second key's another account beside the first, its models its own; the same key again adds none",
+    { groqs, theirs },
+  );
   await closeSettings();
+
+  // ---- Ollama's model picked, then Ollama stopped: it stays, disabled, its model still the one picked, not another provider's
+  await page.evaluate(() => window.api.setModel("ollama/qwen3:8b"));
+  check(logs.length === 0, "no errors or warnings in the page", logs);
+  await app.close();
+  ({ app, page, logs, shot } = await launch(awsEnv));
+  await until(async () => (await page.locator('.composer button[aria-label="Model"]').count()) === 1);
+  const stopped = await page.evaluate(async () => {
+    const { model, providers, models } = await window.api.getAiSettings();
+    return { model, off: providers.filter((p) => p.off).map((p) => [p.name, p.off]), disabled: models.filter((m) => m.off).map((m) => m.id), pill: document.querySelector('.composer button[aria-label="Model"]').matches("[data-off]") };
+  });
+  check(same(stopped, { model: "ollama/qwen3:8b", off: [["Ollama", "not-running"]], disabled: ["ollama/qwen3:8b"], pill: true }), "Ollama stopped: disabled, its model still picked", stopped);
+  // Removed as it's stopped, it only goes from the list: started again, it's found again, never hidden for good.
+  await page.evaluate(() => window.api.disconnectProvider("ollama"));
+  const stillListed = await page.evaluate(async () => (await window.api.getAiSettings()).providers.some((p) => p.id === "ollama"));
+  check(!stillListed && !readJson("providers.json")?.ollama, "a stopped Ollama removed: gone from the list, not marked never to be used", readJson("providers.json")?.ollama);
 
   check(logs.length === 0, "no errors or warnings in the page", logs);
   await app.close();

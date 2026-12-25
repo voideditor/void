@@ -197,6 +197,8 @@ async function launch(extra = {}) {
   const catalog = path.join(WORK, "models.json");
   fs.writeFileSync(catalog, "{}");
   fs.writeFileSync(path.join(DATA, "api-keys.json"), "{}");
+  // As if it had never been there: lost, its chats would keep it, disabled.
+  fs.rmSync(path.join(DATA, "known-providers.json"), { force: true });
   fs.writeFileSync(
     path.join(agent, "cursor-agent"),
     `#!${process.execPath}

@@ -49,6 +49,7 @@ import vertex from "@lobehub/icons-static-svg/icons/vertexai.svg?raw";
 import xai from "@lobehub/icons-static-svg/icons/xai.svg?raw";
 import zhipu from "@lobehub/icons-static-svg/icons/zhipu.svg?raw";
 import { siGitlab } from "simple-icons";
+import { baseProvider } from "../shared/providers";
 import type { ProviderStatus } from "../shared/types";
 import huggingfaceDark from "./assets/logos/huggingface-dark.svg?raw";
 import { themed } from "./ui/logo";
@@ -133,8 +134,9 @@ const PREFIXES = Object.keys(ICONS).sort((a, b) => b.length - a.length);
 const MARKUP = Object.fromEntries(Object.entries(ICONS).map(([id, svg]) => [id, themed(svg, DARK[id])]));
 
 /** A provider's logo, 14 square, its own for dark where it has one; one with none known, its name's first letter on a square. */
-export function ProviderIcon({ provider }: { provider: ProviderStatus }) {
-  const known = PREFIXES.find((id) => provider.id === id || provider.id.startsWith(`${id}-`));
+export function ProviderIcon({ provider }: { provider: Pick<ProviderStatus, "id" | "name"> }) {
+  const base = baseProvider(provider.id);
+  const known = PREFIXES.find((id) => base === id || base.startsWith(`${id}-`));
   if (!known) {
     return (
       <span className="provider-icon provider-letter" aria-hidden>

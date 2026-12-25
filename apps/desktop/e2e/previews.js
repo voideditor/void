@@ -275,13 +275,22 @@ const saved = (id) => threads().find((t) => t.id === id);
   check(saved(threadId).messages.some((m) => m.text.startsWith("[agent report] Add pricing finished") && m.text.includes("- Previews: [Pricing](void-desktop://chat/")), "its report gives its previews' links too", saved(threadId).messages.slice(-4).map((m) => m.text.slice(0, 80)));
   await ask(`Pricing's up: ${listed?.previews?.[0]?.link}`);
   const crumb = previewLinks().last();
-  const parts = await crumb.evaluate((el) => ({ text: el.textContent, icons: [...el.querySelectorAll("svg")].map((svg) => [...svg.classList].find((c) => c.startsWith("lucide-") && c !== "lucide")) }));
+  /** What names a preview: its words, and its icons as they come. */
+  const naming = (el) => ({ text: el.textContent, icons: [...el.querySelectorAll("svg")].map((svg) => [...svg.classList].find((c) => c.startsWith("lucide-") && c !== "lucide")) });
+  const parts = await crumb.evaluate(naming);
   check(parts.text === "Add pricingPricing" && JSON.stringify(parts.icons) === JSON.stringify(["lucide-chevron-right", "lucide-app-window"]), "a branch's preview, linked from the Main agent's chat: one link, its agent named as its tab is (its session's name) › the preview, no bot icon", parts);
   const sep = await crumb.evaluate((el) => ({ sep: getComputedStyle(el.querySelector(".crumb-sep")).color, words: getComputedStyle(el).color }));
   check(sep.sep === sep.words, "its › in its words' color, not dimmed", sep);
   await checkCrumbSpacing(crumb.locator(".crumb-sep"), "The preview link", check, 8);
   const line = await crumb.evaluate((el) => ({ decoration: getComputedStyle(el).textDecorationLine, line: getComputedStyle(el).backgroundImage, size: getComputedStyle(el).backgroundSize, cursor: getComputedStyle(el).cursor }));
   check(line.decoration === "none" && line.line.startsWith("linear-gradient") && line.size === "100% 1px" && line.cursor === "pointer", "it reads as one link: one line under all of it, icons and chevron too, not the words' own underline, the hand over it", line);
+  // An empty browser tab, opened for this alone, offers it by the same names.
+  await page.click('.side-tabs button[aria-label="New tab"]');
+  await browser.click();
+  const offer = await page.locator(".linked-previews .list-item", { hasText: "Add pricing" }).evaluate(naming);
+  check(offer.text === parts.text && JSON.stringify(offer.icons) === JSON.stringify(["lucide-app-window", "lucide-chevron-right"]), "an empty browser tab offers it so too: its agent's name › the preview", offer);
+  await page.locator(".side .side-tab.selected").hover();
+  await page.locator(".side .side-tab.selected .side-tab-close").click();
   const shownTab = () => page.locator(`.main-header .main-tab-item.selected`).getAttribute("data-place").catch(() => "");
   await crumb.click();
   await until(async () => /^http:\/\/localhost:\d+\/[0-9a-f-]{36}\/$/.test(await shownAddress()), "the preview beside the Main agent's chat", 10000);

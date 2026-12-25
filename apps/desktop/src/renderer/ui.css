@@ -743,7 +743,7 @@
 }
 
 /*
- * The board's sessions' and bots' rows share a grid: its status (a bot's robot), its title, with its group's tag right after it,
+ * The board's sessions' and bots' rows share a grid: its status, its title (a bot's, its robot first), with its group's tag right after it,
  * then its history, who (a face, or Just me: "the justme move to the who or justme") and time, each a button's width even when
  * empty; its ⋯ over the time, its icon as far in from the row's end as a heading's name is from its start (the user's call, Dec
  * 25: the same room at both ends; it was 12). An agent's status and title are a level in for each level down (`--depth`), as in
@@ -767,7 +767,7 @@
 }
 
 /*
- * Its status (its dot; a bot's robot), 14, the usual 8 from the title (the user's call, Dec 22: "too much space between
+ * Its status (its dot), 14, the usual 8 from the title (the user's call, Dec 22: "too much space between
  * leftmost icon and name of session can u reduce?"; it was 13 from Dec 19, "the status hoverable thing is too close to the
  * text").
  */
@@ -874,16 +874,10 @@
   field-sizing: content;
 }
 
-/* A bot's row (BoardBots.tsx), in a session's columns: its robot where a session's dot is, in --muted; its session's dot after its name. */
+/* A bot's row (BoardBots.tsx), in a session's columns: its session's dot where every row's is, then its robot, in --muted, 8 before its name. */
 .bot-icon {
   flex: none;
   color: var(--muted);
-}
-
-.bot-state {
-  display: grid;
-  flex: none;
-  place-items: center;
 }
 
 /*

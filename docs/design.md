@@ -737,7 +737,7 @@ dot a bit bigger than lucide's, 1.85: the user's call, Dec 20) and upright eyes,
 beside it, the antenna light above: the user's call, Dec 20, "review bot picker and icon dont seem v aligned properly";
 1.5 lower till then) (14), in `--muted`,
 as every icon beside words is (never its own color: nothing tells it from the icons around it), as far before its words as
-an icon in that place is; on the board, where a session's dot is (Bot's row). Only a bot has the robot. Use `Sparkles`
+an icon in that place is; on the board, between its dot and its name (Bot's row). Only a bot has the robot. Use `Sparkles`
 in `--muted` for a background agent everywhere: its calls, messages and reports,
 its row and the filter in Background. A plugin's tool (or any the app doesn't know) has `Blocks`, as a plugin
 with no logo has. Its chat line uses the provider's name, not an MCP tool id: “Using PostHog” while it runs,
@@ -931,9 +931,10 @@ going round them, Enter picking one (the focus staying on it); the numbers, 0 (n
 
 ### Bot's row — `BotRow`, `.bot-row` (`BoardBots.tsx`)
 
-A bot on the board, under Bots, in a session's row's columns (the user's call, Dec 25: "Bots should get their old visuals like
-before"; a card with its name alone for a day): its robot (Bot icon) where a session's dot is, its name where a title is, then,
-8 after it, its session's dot (Task row), idle till it has one: how you see from the board that it waits on your answer. One
+A bot on the board, under Bots, in a session's row's columns: its session's dot (Task row) where every row's is, idle till it has
+one, how you see from the board that it waits on your answer (the user's call, Dec 25: "for bots put the status in the left like
+everything else"; after its name for a few hours); then its robot (Bot icon) and, 8 on, its name ("Bots should get their old
+visuals like before"). One
 row each, nothing under it: its session and the agents under that are in no other row, on the board or in the sidebar, so the
 dot is the most pressing of all of theirs, at any depth. On All projects,
 its project's name is where a session's is. Its ⋯ is where a session's is, its menu the bot's (The board), right-clicked

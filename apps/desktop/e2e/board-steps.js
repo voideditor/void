@@ -583,7 +583,7 @@ const bots = () => {
       return group && {
         // Its heading's none; a bot's row its robot.
         headingIcon: !!group.querySelector(".kanban-heading .state-icon"),
-        icon: group.querySelector(".bot-row .task-state svg")?.getAttribute("class") ?? null,
+        icon: group.querySelector(".bot-row .task-title > svg:first-child")?.getAttribute("class") ?? null,
         count: group.querySelector(".kanban-count")?.textContent ?? null,
         // Its own, not its rows' (a bot's ⋯): its +, and its filter once there's one.
         buttons: [...group.querySelectorAll("button:not(.kanban-heading)")].filter((b) => !b.closest(".list-item")).map((b) => b.getAttribute("aria-label")),
@@ -625,8 +625,8 @@ const bots = () => {
       name: r?.querySelector(".label")?.textContent ?? null,
       // A task's columns, but for those it has nothing for.
       columns: r ? [...r.children].map((c) => c.className) : null,
-      // Its session's dot, after its name: idle, with none yet.
-      idle: !!r?.querySelector(".task-title > .bot-state > .status-none"),
+      // Its session's dot, where every row's is: idle, with none yet.
+      idle: !!r?.querySelector(":scope > .task-state > .status-none"),
       person: !!r?.querySelector(".avatar, .task-person, .task-share-icon"),
       count: document.querySelector('.kanban-group[data-group="bots"] .kanban-count')?.textContent,
     };

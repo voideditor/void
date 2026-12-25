@@ -18,9 +18,9 @@ interface BotRowProps {
 }
 
 /**
- * A bot on the board (docs/design.md, The board): a row as a session's is, its robot where a session's dot is and its name where
- * a title is, as they were (the user's call, Dec 25: "Bots should get their old visuals like before"); after its name, its
- * session's dot, idle till it has one. Its ⋯ is where a session's is. Clicked, its session.
+ * A bot on the board (docs/design.md, The board): a row as a session's is, its session's dot where every row's is, idle till it has
+ * one (the user's call, Dec 25: "for bots put the status in the left like everything else"), then its robot and its name. Its ⋯
+ * is where a session's is. Clicked, its session.
  */
 export function BotRow({ bot, session, place, menu, renaming, onRenamed, onOpen }: BotRowProps) {
   const line = (
@@ -39,12 +39,10 @@ export function BotRow({ bot, session, place, menu, renaming, onRenamed, onOpen 
         onOpen();
       }}
     >
-      <span className="task-state">
-        <BotIcon size={14} className="bot-icon" aria-hidden />
-      </span>
+      {session ? <RowState row={session} className="task-state" /> : <span className="task-state"><ActivityDot activity={null} /></span>}
       <span className="task-title">
+        <BotIcon size={14} className="bot-icon" aria-hidden />
         {renaming ? <NameInput className="row-input" label="Name" value={bot.name} onDone={onRenamed} /> : <NameIn id={bot.id} className="label" text={bot.name} />}
-        {session ? <RowState row={session} className="bot-state" /> : <span className="bot-state"><ActivityDot activity={null} /></span>}
         {place && <span className="task-place">{place}</span>}
       </span>
       <span className="row-buttons task-more">

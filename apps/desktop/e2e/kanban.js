@@ -246,8 +246,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   const docsShare = await sharing("Write the docs");
   check(
     choreShare.justMe && choreShare.inWho && choreShare.description === null && docsShare.unmarked && docsShare.description === "Shared with team" &&
-      // The time, then its status (14) at the row's right end, 8 past it, 12 in.
-      choreShare.timeX === docsShare.timeX && [choreShare, docsShare].every((slot) => slot.gap === 8 && slot.timeWidth === 24 && slot.timeInset === 34),
+      // The time, then its status (14) at the row's right end, 8 past it, 8 in (as its tag from its start).
+      choreShare.timeX === docsShare.timeX && [choreShare, docsShare].every((slot) => slot.gap === 8 && slot.timeWidth === 24 && slot.timeInset === 30),
     "Just me in the who column, where a face would be. Shared tasks announce sharing on the row. Both place the time right after the who column",
     { choreShare, docsShare },
   );

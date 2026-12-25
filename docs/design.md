@@ -704,9 +704,11 @@ A row's ⋯ (and the other small buttons at its end: a changed file's Edit file,
 hover (and while its menu is open), their space kept while hidden; each its own, 2 apart, `--radius-sm` corners, nothing
 behind them till one's pointed at, which has its own fill (the user's call, Dec 24: a project row's ⋯ and + "appear wih a bg
 before i even hovered over them ... in a group when they should be their own buttons ... not have such sharp rounding"); a
-long project name keeps clear of them (`.row-fill`). The last one is as far in from the row's end as from
-the top and bottom of the row's background: (its height − 24) / 2, so 4 in a sidebar row's (32: All projects' + too),
-2 in a changed file's header (28) and 4 in a plugin's (32). On the board, as in the sidebar, ⋯ takes its status's place,
+long project name keeps clear of them (`.row-fill`). In the sidebar and on the board, the last one's icon is as far in
+from its row's end as a session's tag is from its start (the user's call, Dec 25: "the ... button on rhs has more space to its right than the tag does to the left; namely tag shuld have same amount ot its right/left that the ... has on its right/left"): 11 in the sidebar (its 24 box
+6 in: a session's ⋯, a project's +, All projects' +), 8 on the board (its box 3 in: a row's ⋯, a heading's +). Elsewhere
+it's as far in from the row's end as from the top and bottom of the row's background: (its height − 24) / 2, so 2 in a
+changed file's header (28) and 4 in a plugin's (32). On the board, as in the sidebar, ⋯ takes its status's place,
 at its right end (the user's call, Dec 23: "the ... should go in rightmost column"). An icon alone at a row's end (the team
 switcher's chevron) is placed by the same rule, its middle on the ⋯' column. Buttons with an action of their own
 show the pointing hand.
@@ -754,8 +756,8 @@ tool and shows its input.
 
 A task on its project's board, as Linear has one and Claude's list: a row 36 tall at least (`--text-md`), as wide as its
 group's heading, every row's columns the same, 8 apart, each cell in its own column on the one line. First its group's tag or
-status symbol (Group tag, below), where its heading's name starts (its rows not a level in), then its title; at its right end, 12
-in from it, its dot (the user's call, Dec 23: the tag "on the left of its title", the
+status symbol (Group tag, below), where its heading's name starts (its rows not a level in), then its title; at its right end, as
+far in from it as its tag is from its start (8: Hover buttons), its dot (the user's call, Dec 23: the tag "on the left of its title", the
 dot "at the row's rightmost side"), only while there's something
 to see (`ActivityDot`, `--dot`, 8 across, Claude's): its agents at work, a calm gray (`--running`), breathing from full to
 half and back every 2s, so it's plain it's alive and never near gone (the user's call, Dec 23: "the pulsihng dot is too slow
@@ -810,7 +812,7 @@ agents' added up, whichever's more (+N −M, `--text-sm`, `--added`
 and `--removed`, its digits tabular; no tooltip, they say what they are). Then a
 teammate's Avatar (20, their name its tooltip). Your own sessions leave this column blank except for the Just me mark on
 private ones. Then when you last wrote to it (24, right-aligned, `--text-sm` in `--faint`, refreshed every 20 s by `useNow`),
-then, last, its status, 12 in from the row's end. Its
+then, last, its status, 8 in from the row's end, as its tag is from its start. Its
 buttons (its group's tag, See history, its ⋯) show the pointing hand and the row the arrow, so a click on one reads apart
 from a click on the row, which opens the task; its heading's + too (New session, New review bot), as a sidebar project row's +
 has it (the user's call, Dec 23: "why ... is the new session thing not cursor pointer then the other thing is"). A bot's row (Bots)
@@ -1971,8 +1973,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   schedule's next time, not now (it's run); so one taken out of Repeats is put back the same way. Then Bots, its project's review bots (every
   project's, on All projects, each with its project's name), there with none in it too where one can be made (a repository's
   board, one with its folder here), so its first has a place to be made from: its heading a group's, and at its right end a +
-  that makes one (`.new-bot`: a small icon button, `Plus` 14, its tooltip "New review bot", over its rows' ⋯, as far in as from
-  its heading's top and bottom; shown only while its heading's row is pointed at, its menu's open, it has the focus or an
+  that makes one (`.new-bot`: a small icon button, `Plus` 14, its tooltip "New review bot", over its rows' ⋯, as far in as
+  they are; shown only while its heading's row is pointed at, its menu's open, it has the focus or an
   onboarding's drawn back into it, the heading's `--hover` kept while it's pointed at: the user's call, Dec 22, "bots and
   sessions should only have + button visible on hover over that row on projectboard"; Sessions' heading has one too, New
   session, the board's box making a Session as New › Session does), which starts a new bot's

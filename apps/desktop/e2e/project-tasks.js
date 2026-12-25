@@ -178,7 +178,9 @@ const launch = async () => {
       const more = end.querySelector(".row-buttons");
       return {
         aligned: [...row.parentElement.querySelectorAll(".row-main > .label")].every((label) => r(label).left === title.left),
-        end: Math.round(r(row).right - r(end).right),
+        // Its end's icon (its status's 14, its ⋯'s) as far in from the row's end as its group's room is from its start (the
+        // user's call, Dec 25: "tag shuld have same amount ot its right/left that the ... has on its right/left"): 0 apart.
+        end: Math.round(r(row).right - r(end).right - (r(end).width - 14) / 2) - Math.round(r(lead).left - r(row).left),
         status: getComputedStyle(status).visibility,
         more: getComputedStyle(more).visibility,
         separate: r(lead).width === 14 && r(lead).right < title.left && title.right <= r(end).left && r(end).width === 24,
@@ -191,9 +193,9 @@ const launch = async () => {
   const pointed = await rowLook();
   await page.mouse.move(700, 400);
   check(
-    atRest.aligned && atRest.end === 4 && atRest.separate && atRest.status === "visible" && atRest.more === "hidden" &&
+    atRest.aligned && atRest.end === 0 && atRest.separate && atRest.status === "visible" && atRest.more === "hidden" &&
       same(pointed, { ...atRest, status: "hidden", more: "visible" }) && !(await listRow.locator(".avatar").count()),
-    "a session's group's room left of aligned titles, its status at its end, its ⋯ there in its place when it's pointed at, no avatar",
+    "a session's group's room left of aligned titles, its status at its end as far in as that room, its ⋯ there in its place when it's pointed at, no avatar",
     { atRest, pointed },
   );
   // The session shown, the pointer away: no ⋯ (the user's call, Dec 22: "for the left sidebar row that's currently selected, i

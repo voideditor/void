@@ -2,8 +2,9 @@
 // takes it in at its reply's next step, from the queue a message from another agent waits in, its line drawn where it joined
 // the reply; one on its last words ends as it would, the line after it and no turn for it; an idle one has it at once. Stopped,
 // or the app quit, before it's taken in, it waits for the reply that goes on, and goes in before Resume's words. A coding agent
-// that takes it, is too late for it or never asks: one turn each time, and what it never read goes with its next. Then two
-// switched: a session dropped on one right under it, and one dropped on the one it's right under, by their rows, or by the one
+// that takes it, is too late for it or never asks: one turn each time, and what it never read goes with its next. One dragged
+// as it works has that turn's result go to the chat it's under as it ends: once, a line if it's stopped, and new to the user
+// all the same; moved again first, to the one it's under then, or to none. Then two switched: a session dropped on one right under it, and one dropped on the one it's right under, by their rows, or by the one
 // over it dropped on the other's tab bar; asked first, the others under the one on top now, each told; never a bot's session.
 // Driven through the built app, hidden, --mock-ai: its model calls a tool for "/tool@<ms> <name> <json>" (that long after its
 // step begins), lists what it was sent for "/messages", and else quotes the last thing said to it, a word at a time.
@@ -78,8 +79,12 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
 const line = (m) => m.text.split("\n")[0].replace("[agent report] ", "");
 const lines = (t) => saved(t).messages.filter((m) => m.quiet).map(line);
 const waiting = (t) => (saved(t).steers ?? []).filter((s) => s.quiet).map(line);
-/** A chat past its first `from` messages: the user's (or Resume's) words, a move's line, or that the agent replied. */
-const since = (t, from) => saved(t).messages.slice(from).map((m) => (m.quiet ? `line: ${line(m)}` : m.role === "user" ? m.text.split("\n")[0].slice(0, 45) : "reply"));
+const isReport = (m) => m.role === "user" && !m.quiet && m.app && m.text.startsWith("[agent report] ");
+/** What a chat was told of how others' turns ended, by each one's first line: "Fix the totals finished". */
+const reports = (t) => saved(t).messages.filter(isReport).map(line);
+/** A chat past its first `from` messages: the user's (or Resume's) words, a move's line, a report, or that the agent replied. */
+const said = (m) => (m.quiet ? `line: ${line(m)}` : isReport(m) ? `report: ${line(m)}` : m.role === "user" ? m.text.split("\n")[0].slice(0, 45) : "reply");
+const since = (t, from) => saved(t).messages.slice(from).map(said);
 
 async function launch() {
   const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_AGENT_BIN: BIN, VOID_DATA_DIR: DATA } });
@@ -98,6 +103,13 @@ async function launch() {
   /** Their replies over: a chat stays replying till it's known that no other follows. */
   const over = async (...chats) => {
     for (const t of chats) await until(async () => !(await replying(t)), 60000);
+  };
+  /** `t` told how `who`'s turn ended, and the turn a result starts there over (a line starts none). */
+  const hears = async (t, who, how = "finished") => {
+    const told = () => saved(t).messages.findIndex((m) => isReport(m) && line(m) === `${who.title} ${how}`);
+    await until(() => told() >= 0, 60000);
+    if (how === "finished") await until(() => saved(t).messages.slice(told()).some((m) => m.role === "assistant"), 60000);
+    await over(t);
   };
   /** The agents right under a chat, in their bar's order. */
   const under = (t) =>
@@ -137,14 +149,18 @@ async function launch() {
   const queued = await until(() => same([waiting(PLAN), waiting(TOTALS)], [["Fix the totals joined"], ["This chat joined “Plan the work”"]]));
   const atWork = [await replying(PLAN), await replying(TOTALS)];
   await over(PLAN, TOTALS);
+  await hears(PLAN, TOTALS);
   const told = [since(PLAN, plan), since(TOTALS, totals)];
-  const given = [PLAN, TOTALS].map((t) => saved(t).messages.at(-1).text);
+  const given = [saved(PLAN).messages[plan + 3]?.text ?? "", saved(TOTALS).messages[totals + 3]?.text ?? ""];
   check(
-    queued && same(atWork, [true, true]) && same(told, [["/tool@9000 list_agents {}", "reply", "line: Fix the totals joined", "reply"], ["/tool@9000 list_agents {}", "reply", "line: This chat joined “Plan the work”", "reply"]]) &&
-      given[0].includes("Fix the totals joined") && given[1].includes("This chat joined “Plan the work”"),
-    "one dropped on the other, both at work: each is told in the reply it's on",
-    { queued, atWork, told, given: given.map((text) => text.slice(0, 200)) },
+    queued && same(atWork, [true, true]) && same(told, [["/tool@9000 list_agents {}", "reply", "line: Fix the totals joined", "reply", "report: Fix the totals finished", "reply"], ["/tool@9000 list_agents {}", "reply", "line: This chat joined “Plan the work”", "reply"]]) &&
+      given[0].includes("“Fix the totals” is in the middle of a turn: its result comes here when that ends.") && given[1].includes("“Plan the work” gets this turn's result when it ends."),
+    "one dropped on the other, both at work: each is told in the reply it's on, and the one it's under of how it ended",
+    { queued, atWork, told, given: given.map((text) => text.slice(0, 400)) },
   );
+  const result = saved(PLAN).messages.find(isReport).text;
+  check(result.includes(`- Chat: [Fix the totals](void-desktop://chat/${TOTALS.id})`) && result.trim().endsWith(given[1].trim()) && saved(TOTALS).owed === undefined && saved(TOTALS).finishedAt > saved(TOTALS).createdAt,
+    "its report has its answer whole; the turn was the user's, so it's new to them too", { result: result.slice(0, 400), owed: saved(TOTALS).owed, finishedAt: saved(TOTALS).finishedAt });
   await show(TOTALS);
   const drawn = await page.locator(`.thread[data-chat="${TOTALS.id}"] .reply`).last().evaluate((el) => [...el.children].slice(0, 2).map((part) => part.innerText.trim()));
   check(same(drawn, ["Checked on the agents", "This chat joined “Plan the work”"]), "its line stands on its own in the reply, never folded in with the calls before it", drawn);
@@ -156,9 +172,10 @@ async function launch() {
   await drop(row(ICON), row(DOCS), "Move");
   const talking = [await replying(DOCS), await replying(ICON)];
   await over(DOCS, ICON);
+  await hears(DOCS, ICON);
   const ended = [since(DOCS, docs).slice(1), since(ICON, icon).slice(1)];
-  const last = saved(DOCS).messages.at(-2);
-  check(same(talking, [true, true]) && same(ended, [["reply", "line: Draw the icon joined"], ["reply", "line: This chat joined “Write the docs”"]]) && last.finished === true && !last.text.includes("joined"),
+  const last = saved(DOCS).messages[docs + 1];
+  check(same(talking, [true, true]) && same(ended, [["reply", "line: Draw the icon joined", "report: Draw the icon finished", "reply"], ["reply", "line: This chat joined “Write the docs”"]]) && last.finished === true && !last.text.includes("joined"),
     "replies on their last words end as they would: the line after them, no turn for it", { talking, ended, finished: last.finished });
   await send(ICON, "/messages");
   await over(ICON);
@@ -167,7 +184,7 @@ async function launch() {
   // ---- both idle
   await drop(row(LINKS), row(LOGS), "Move");
   const idle = await until(() => same([lines(LOGS), lines(LINKS)], [["Check the links joined"], ["This chat joined “Tidy the logs”"]]));
-  check(idle && !(await replying(LOGS)) && !(await replying(LINKS)), "both idle: each has it at once, and starts no turn", [lines(LOGS), lines(LINKS)]);
+  check(idle && !(await replying(LOGS)) && !(await replying(LINKS)) && saved(LINKS).owed === undefined && !reports(LOGS).length, "both idle: each has it at once, and starts no turn; nothing's to report", [lines(LOGS), lines(LINKS), reports(LOGS)]);
 
   // ---- stopped before it's taken in, then resumed; and the app quit as it waits
   const working = async (t) => {
@@ -181,6 +198,7 @@ async function launch() {
   const parts = await working(PARTS);
   await page.evaluate((id) => window.api.stopReply(id), PARTS.id);
   await over(PARTS);
+  await hears(LOGS, PARTS, "was stopped by the user");
   const stopped = { chat: since(PARTS, parts), waits: waiting(PARTS) };
   await page.locator(`.thread[data-chat="${PARTS.id}"] button[aria-label="Resume"]`).click();
   await goneOn(PARTS, parts);
@@ -191,6 +209,9 @@ async function launch() {
   ({ app, page } = await launch());
   await goneOn(SIGN, sign);
   check(same(kept, ["This chat joined “Tidy the logs”"]) && same(since(SIGN, sign), whole), "the app quit as it waits, it's kept, and goes with the reply as it goes on", { kept, went: since(SIGN, sign) });
+  await hears(LOGS, SIGN);
+  const ends = saved(LOGS).messages.slice(saved(LOGS).messages.findIndex(isReport)).map(said);
+  check(same(ends, ["report: Name the parts was stopped by the user", "line: Paint the sign joined", "report: Paint the sign finished", "reply"]), "stopped, the one it's under has a line and no turn for it, nor for the turn the user goes on with; cut off by the quit, its result once it's gone on", ends);
 
   // ---- a coding agent's turns
   await app.evaluate(({ app: main }) => {
@@ -220,6 +241,9 @@ async function launch() {
   }
   const joined = "line: This chat joined “Tidy the logs”";
   const count = (await turns()).length;
+  for (const t of [TAKES, LATE, NEVER]) await hears(LOGS, t);
+  const once = [TAKES, LATE, NEVER].map((t) => reports(LOGS).filter((r) => r.startsWith(t.title)));
+  check(same(once, [TAKES, LATE, NEVER].map((t) => [`${t.title} finished`])), "each one's end is told where it's under, once", once);
   check(count === 3 && same(seen, { takes: { chat: ["reply", joined, "reply"], given: [1] }, late: { chat: ["reply", joined], given: [1] }, never: { chat: ["reply", joined], given: [0] } }),
     "a coding agent that takes it, is too late for it, or never asks: one turn each", { count, seen });
   await send(NEVER, "And then?");
@@ -233,7 +257,7 @@ async function launch() {
   await move(LOGS, PLAN);
   await row(DOCS).waitFor();
   const was = [await under(PLAN), await under(DOCS)];
-  const working2 = await send(TOTALS, "/tool@9000 list_agents {}");
+  const [working2, planned, top] = [await send(TOTALS, "/tool@9000 list_agents {}"), await send(PLAN, "/tool@9000 list_agents {}"), saved(DOCS).messages.length];
   let asked = await drop(row(PLAN), row(DOCS), "Switch");
   await until(() => !saved(DOCS).parentId);
   const now = { top: await under(DOCS), other: await under(PLAN), links: saved(LINKS).parentId === LOGS.id };
@@ -244,13 +268,32 @@ async function launch() {
     "a session dropped on one right under it: they switch, the others under the one on top now, each still over its own",
     { was, asked, now },
   );
-  await over(TOTALS);
-  const hear = { top: lines(DOCS).at(-1), other: lines(PLAN).at(-1), idle: lines(LOGS).at(-1), working: since(TOTALS, working2).slice(1) };
-  check(same(hear, { top: "This chat switched places with “Plan the work”", other: "This chat switched places with “Write the docs”", idle: "This chat went under “Write the docs”", working: ["reply", "line: This chat went under “Write the docs”", "reply"] }), "each is told, one at work in the reply it's on", hear);
+  await over(TOTALS, PLAN);
+  await hears(DOCS, PLAN);
+  const hear = { top: since(DOCS, top), other: since(PLAN, planned).slice(1), idle: lines(LOGS).at(-1), working: since(TOTALS, working2).slice(1) };
+  check(
+    same(hear, { top: ["line: This chat switched places with “Plan the work”", "report: Plan the work finished", "reply"], other: ["reply", "line: This chat switched places with “Write the docs”", "reply"], idle: "This chat went under “Write the docs”", working: ["reply", "line: This chat went under “Write the docs”", "reply"] }),
+    "each is told, one at work in the reply it's on; the one on top now, how the turn of the one under it ended, not the others'",
+    hear,
+  );
   asked = await drop(row(PLAN), row(DOCS), "Switch");
   await until(() => !saved(PLAN).parentId);
   const back = [await under(PLAN), await under(DOCS)];
   check(asked.title === "Switch “Write the docs” and “Plan the work”?" && same(back, [["Fix the totals", "Draw the icon", "Write the docs", "Tidy the logs"], []]), "and one dropped on the one it's right under: on top again, that one where it was", { asked, back });
+
+  // ---- moved again as it works: only the one it's under as its turn ends hears of it; out, none does
+  const twice = await send(LINKS, "/tool@9000 list_agents {}");
+  await move(LINKS, DOCS);
+  await move(LINKS, PLAN);
+  await hears(PLAN, LINKS);
+  await send(LINKS, "/tool@9000 list_agents {}");
+  await move(LINKS, DOCS);
+  await move(LINKS, null);
+  await over(LINKS);
+  await send(DOCS, "/messages");
+  await over(DOCS);
+  const whose = [PLAN, DOCS, LOGS].map((t) => reports(t).filter((r) => r.startsWith(LINKS.title)));
+  check(same(whose, [["Check the links finished"], [], []]) && since(LINKS, twice).includes("line: This chat joined “Plan the work”"), "moved again as it works, only the one it's under as its turn ends hears of it; moved out, none does", whose);
 
   // ---- moved within its session: the chat it left reaches it by name still; out of it, as any other session
   await move(ICON, LOGS);

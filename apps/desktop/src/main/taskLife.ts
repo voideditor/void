@@ -55,7 +55,7 @@ export async function nameBranch(worktree: Worktree, name: string): Promise<void
 export function finished(threadId: string): Promise<void> {
   return store
     .update(threadId, (t) => {
-      if (!t.owed) t.finishedAt = Date.now();
+      if (t.owed !== true) t.finishedAt = Date.now();
     })
     .catch(() => {});
 }

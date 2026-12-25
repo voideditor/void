@@ -2292,6 +2292,15 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   message_chat once it's apart). Two switched are each told so ("This chat switched places with “Fix totals”"), the others
   under them ("This chat went under “Write the tests”"), and the one they report to; and, of work the first had given agents
   that report to the second now, whose it is. Its answers still go to whoever asks it.
+  One at a turn as it comes under another has that turn's result go to that one as it ends (the user's call, Dec 25, of
+  whether a parent should be told when a session dragged under it finishes: "i think so, yes"; `Thread.owed`, `moved`), as a
+  report of a turn it began does (Agents): finished, failed, waiting on the user, or a line if it's stopped, archived or cut
+  off by a quit. Both are told so in their lines. Two switched alike, each with the one it's under then; not the others under
+  them, whose turns are whose they were. Only the one it's under as the turn ends is told, once: moved out before then, no
+  one; under a third, that one. The one it left is told nothing more, though it asked for that turn (Dec 22). The new parent
+  only hears of it, and never waits on it: its other agents' reports aren't held for it, nor its own answer to the one over
+  it. The user's own turn is new to them as it ends all the same (its blue dot). A turn of the user's begun after the move is
+  reported to no one, as in any agent's chat.
 - **A bot** (`BotSettings`; `main/bots.ts`, `bots.json`): a session a project keeps, as it has people (the user's spec, Dec 24), and what triggers it.
   **What it does is only its session's first message** (his call, Dec 24: "bots shouldnt have a system prmpt it should jsut be their first meessage and they should be persistent, new
   triggers should always be added to like a normal session"): it has no system prompt of its own, nothing an ordinary session's agent isn't told. Its instructions are written in its settings till it first runs, and sent

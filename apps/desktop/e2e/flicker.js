@@ -918,6 +918,11 @@ function installRecorder() {
     for (const end = Date.now() + 5000; !(await view()).visible && Date.now() < end; ) await sleep(25);
     /** How long after its frame the page may follow: three frames at 60 Hz (it waits for the next to start). */
     const LATE = 50;
+    /**
+     * How far apart the clocks can be that time the page's view (the main process's) and the window's frames (its own): up to
+     * 1.2 ms on CI's Macs, and it can go as little as 1.1 ms after its frame.
+     */
+    const CLOCKS = 2;
     /** A frame's box and the view's bounds are the same, but for rounding. */
     const near = (box, bounds) => !!box && !!bounds && box.split(" ").every((v, i) => Math.abs(Number(v) - Number(bounds.split(" ")[i])) <= 1);
     /**
@@ -935,7 +940,7 @@ function installRecorder() {
       const bad = [];
       for (const now of log) {
         if (now.visible === was.visible && (!now.visible || now.bounds === was.bounds)) continue;
-        const at = times.findLastIndex((t) => t < now.at);
+        const at = times.findLastIndex((t) => t < now.at + CLOCKS);
         const first = now.visible ? frames.findIndex((f) => near(f.web, now.bounds)) : frames.findIndex((f) => !near(f.web, was.bounds));
         const drawn = at >= 0 && first >= 0 && at >= first && (now.visible ? near(frames[at].web, now.bounds) : !near(frames[at].web, was.bounds));
         const late = first >= 0 ? Math.round(now.at - times[first]) : null;

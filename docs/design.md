@@ -1821,10 +1821,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   basiclly be treated as swarm manager"): its group's tag right before its title (Dec 24: "all agent should get a tag to
   their immediate left of the text just like at root level"), its own state's dot at its end (each its own, never merged:
   Task row), its line counts and history over it and the agents under it, the same ⋯ menu (Dec 24: "same ... menu for
-  agents"); clicked, its page (its own while agents report to it, else its manager's on its tab: Tabs); picked out while
-  it's shown; dragged, it moves (Moving sessions). A chat with agents under it has an arrow right after its name, as a
+  agents"); clicked, its own page, its own tab first, the agents directly under it after it (Tabs); picked out while its
+  page is shown, on any of that page's tabs; dragged, it moves (Moving sessions). A chat with agents under it has an arrow right after its name, as a
   project has, no room kept after it: clicked, they're folded away under it, or shown again; open unless folded, kept as
-  it's left on this computer (`foldedSessions.ts`). Folded, its row is picked out for any chat under it shown.
+  it's left on this computer (`foldedSessions.ts`). Folded, its row is picked out for any page under it shown.
   Both local and remote sidebar menus start with View on board (`ArrowUpRight`, V). It opens the project board,
   opens its folded section, clears a filter hiding the task, shows it past See more, scrolls to the row and flashes it
   ringed (Moved rows; an agent's, its session's row). Then a local chat's menu is its board row's (Task row): Repeats if
@@ -2115,8 +2115,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   on their own bars (the user's call, Dec 24: "tabs should show direct children results"). Which bar a chat's shown on: the
   one it was picked on, as long as it's one of that bar's (a tab picked, its own tab, ⌃Tab, +, a closed tab's place: the
   user's call, Dec 24, "it should just switch to that tab without changing the main selected thing"; `View.page`); opened
-  anywhere else (its row, the board, a link, a crumb), its own while agents report to it (it leads them, as a session's own
-  chat does), else the one it reports to's (`shell.ts pageOf`). Each is named as a session is, by its chat's title, never by its place (the user's call, Dec 22: "tabs no longer get called 'Main agent' or 'Agent 1' or
+  anywhere else (its row, the board, a link, a crumb), its own: it first, the agents directly under it after it, whether or
+  not any are (the user's call, Dec 24: "the selected thing should mean that it's viewing that selected agent as first tab
+  and other direct children agents as other tabs"; `shell.ts pageOf`; till then, one with none under it was on the one it
+  reports to's). The sidebar marks that bar's own chat's row, whichever of its tabs is picked ("when I click a children tab
+  the sidebar tab active should not change"). Each is named as a session is, by its chat's title, never by its place (the user's call, Dec 22: "tabs no longer get called 'Main agent' or 'Agent 1' or
   whatever, they all get the name of their session"): the first its session's title, as its row has it; a new one (+), New
   session till its first message names it, as a session's is, its first line, then the model's (its branch renamed with
   it); each as wide as its words, at most as a side tab is (220), its name cut short past that, no room kept after a short

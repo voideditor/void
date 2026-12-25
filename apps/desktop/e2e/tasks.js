@@ -589,15 +589,23 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   // this session's bar, that bar kept, as every tab picked keeps its bar (the user's call, Dec 24: "it should just switch to
   // that tab without changing the main selected thing").
   const crumbs = () => page.locator(".page-title").evaluate((bar) => [...bar.querySelectorAll(".crumb, .bar-title")].map((c) => c.textContent));
+  // The sidebar marks the bar's own chat's row, whichever of its tabs is picked (the user's call, Dec 24: "when I click a
+  // children tab the sidebar tab active should not change").
+  const marked = () => page.locator(".project-tasks .row.selected").evaluateAll((rows) => rows.map((r) => r.dataset.title));
   await subRow("Fix the login page").locator(".row-main > .label").click();
-  const ownPage = await until(async () => JSON.stringify(await places()) === JSON.stringify(["Main agent", "Agent 1"]) && JSON.stringify(await crumbs()) === JSON.stringify(["demo", "Other work", "Fix the login page"]), 5000);
-  check(ownPage, "its row clicked: its own bar, its tab, then the one under it; its crumbs the session's › its own", { places: await places(), crumbs: await crumbs() });
+  const ownPage = await until(async () => JSON.stringify(await places()) === JSON.stringify(["Main agent", "Agent 1"]) && JSON.stringify(await crumbs()) === JSON.stringify(["demo", "Other work", "Fix the login page"]) && JSON.stringify(await marked()) === JSON.stringify(["Fix the login page"]), 5000);
+  check(ownPage, "its row clicked: its own bar, its tab, then the one under it; its crumbs the session's › its own; its row marked", { places: await places(), crumbs: await crumbs(), marked: await marked() });
+  // One with none under it, its row clicked: its own bar too, its tab alone (the user's call, Dec 24: "the selected thing
+  // should mean that it's viewing that selected agent as first tab and other direct children agents as other tabs").
+  await subRow(proposed.title).locator(".row-main > .label").click();
+  const alone = await until(async () => JSON.stringify(await places()) === JSON.stringify(["Main agent"]) && JSON.stringify(await crumbs()) === JSON.stringify(["demo", "Other work", proposed.title]) && JSON.stringify(await marked()) === JSON.stringify([proposed.title]), 5000);
+  check(alone, "one with no agents under it, its row clicked: its own bar, its tab alone; its crumbs the session's › its own; its row marked", { places: await places(), crumbs: await crumbs(), marked: await marked() });
   await page.locator(".page-title .crumb", { hasText: "Other work" }).click();
   await until(async () => (await shownTab()) === "Main agent", 5000);
   await page.locator(`.main-header .main-tab-item[data-place="Agent 2"] .main-tab`).click();
   await page.locator(`.thread[data-chat="${M.id}"] .thread-composer textarea`).waitFor();
-  const kept = await until(async () => JSON.stringify(await places()) === JSON.stringify(["Main agent", "Agent 1", "Agent 2"]) && (await shownTab()) === "Agent 2" && JSON.stringify(await crumbs()) === JSON.stringify(["demo", "Other work"]), 5000);
-  check(kept, "its tab picked on the session's bar: shown there, the bar as it was", { places: await places(), shown: await shownTab(), crumbs: await crumbs() });
+  const kept = await until(async () => JSON.stringify(await places()) === JSON.stringify(["Main agent", "Agent 1", "Agent 2"]) && (await shownTab()) === "Agent 2" && JSON.stringify(await crumbs()) === JSON.stringify(["demo", "Other work"]) && JSON.stringify(await marked()) === JSON.stringify(["Other work"]), 5000);
+  check(kept, "its tab picked on the session's bar: shown there, the bar as it was, the session's row still the one marked", { places: await places(), shown: await shownTab(), crumbs: await crumbs(), marked: await marked() });
   // Its agent at work: its tab's dot, and its row under the session's in the sidebar; on the board, the session's row alone.
   await page.fill(`.thread[data-chat="${M.id}"] .thread-composer textarea`, '/tool@3000 list_agents {}');
   await page.press(`.thread[data-chat="${M.id}"] .thread-composer textarea`, "Enter");

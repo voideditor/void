@@ -1168,9 +1168,9 @@ sent the user's login; `/net/<host>`), or through a link to one, is never looked
 shows if it's in the reply itself (`data:`); any other is never loaded (the app's page is a file, so `//host/x.png` would be
 read from another computer; its policy shows no web image), but a link to it, by its words. On a button, one that acts in
 place, without a button's box: the Welcome screen's Forgot password?, Sign up and Log in. A chat a reply links (`.chat-link`: `[its title](void-desktop://chat/<id>)`, as
-a Main agent links its agents), `ArrowUpRight` (12, its words' color, 2 after them) ending it, as every
-link to a session or an agent has (the user's call, Dec 22: "links to other sessions/agents should be cursor and have link
-indicator icon simple arrow thing"): one of a task's agents named as its tab is, whatever its words (Agent 1,
+a Main agent links its agents), `ArrowUpRight` (12, its words' color) starting it, as every
+link to a session or an agent has (the user's calls, Dec 22: "links to other sessions/agents should be cursor and have link
+indicator icon simple arrow thing"; Dec 25: "make them start with it instead", after its words till then): one of a task's agents named as its tab is, whatever its words (Agent 1,
 Agent 2…: `tabNameOf`, the names the tabs have, so the two always match, an agent closed too), any other chat by its
 words; clicking opens the chat, as its row does. A link to a chat in another task than the one it's in (another session's,
 a teammate's; a message's between sessions too) is away: its tooltip says where it goes, whole, crumb › crumb (`crumbsOf`): "void › Remember each project's board branch across

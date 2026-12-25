@@ -178,6 +178,8 @@ export interface Message {
   steered?: true;
   /** Sent by the app (a bot's schedule's message, say), not typed by the user. */
   app?: true;
+  /** The app's, telling the chat something that asks for nothing (a session moved: main/sessionMoves.ts): no turn starts for it. */
+  quiet?: true;
   createdAt: number;
 }
 
@@ -196,6 +198,8 @@ export interface Steer {
   files?: FileUIPart[];
   /** The app's words (Message.app), steered in as the user's are: its message is the app's too. */
   app?: true;
+  /** It asks for nothing (Message.quiet): taken in at the reply's next step or by the next one, none started or kept going for it. */
+  quiet?: true;
   /** What its message has atop it (Message.title). */
   title?: string;
   /**

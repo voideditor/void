@@ -123,12 +123,12 @@ const RowTree = memo(function RowTree({ row, depth, tree }: { row: TaskRowData; 
 /**
  * A chat's row and the rows under it (while they're shown): where a drag can end (sessionDrag.tsx), one place, lit whole as
  * it's over any of them but one nested in it, which is its own (the user's call, Dec 23: "visually show it as being draggable
- * into another nest group"). Another chat of yours in its project dropped there goes under this one.
+ * into another nest group"). Another chat of yours in its project dropped there goes under this one, or switches places with it.
  */
 function SessionRows({ row, children }: { row: TaskRowData; children: ReactNode }) {
   const own = row.kind === "local" && !row.chat.unassigned ? row.chat : null;
-  const [id, projectId] = [own?.id, own?.projectId ?? null];
-  const target = useMemo(() => (id ? rowTarget(id, projectId) : null), [id, projectId]);
+  const [id, projectId, over] = [own?.id, own?.projectId ?? null, own?.parentId ?? null];
+  const target = useMemo(() => (id ? rowTarget({ chat: id, projectId, over }) : null), [id, projectId, over]);
   const drop = useDropTarget(`row:${row.key}`, target);
   return (
     <div className="session-rows" {...drop}>

@@ -81,17 +81,22 @@ export async function addSteer(threadId: string, steer: Steer): Promise<boolean>
 }
 
 /**
- * Which waiting steers a take sends (Steer.queue): at a reply's step (`mid`), another's alone, the user's queues waiting; as a
- * reply interrupted for the send-now queue ends (`interrupted`), all but the later ones; else all, the send-now ones first.
+ * Which waiting steers a take sends (Steer.queue): at a reply's step (`mid`), another's alone, the user's queues waiting; at its
+ * last (`last`), the same, but none if they all ask for nothing (Steer.quiet), as what it takes in then has it go on; as a reply
+ * interrupted for the send-now queue ends (`interrupted`), all but the later ones; cut off, or none going (`asking`), all but
+ * those that ask for nothing, which wait for the reply that goes on; else all, the send-now ones first.
  */
-export type Take = "all" | "mid" | "interrupted";
+export type Take = "all" | "mid" | "last" | "interrupted" | "asking";
 
 /**
  * Which steers go (`take`): all; or mid-turn, another's and the user's send-now queue once it's sent (Steer.sending: it goes into
  * the reply, as another's does); or, a reply stopped for that queue, all but the later queue.
  */
 function taking(steers: Steer[], take: Take): Steer[] {
-  const picked = steers.filter((s) => take === "all" || (take === "mid" ? !s.queue || (s.queue === "now" && !!s.sending) : s.queue !== "later"));
+  const mid = (s: Steer) => !s.queue || (s.queue === "now" && !!s.sending);
+  const goes: Record<Take, (s: Steer) => boolean> = { all: () => true, mid, last: mid, interrupted: (s) => s.queue !== "later", asking: (s) => !s.quiet };
+  const picked = steers.filter(goes[take]);
+  if (take === "last" && picked.every((s) => s.quiet)) return [];
   return [...picked.filter((s) => s.queue !== "later"), ...picked.filter((s) => s.queue === "later")];
 }
 
@@ -163,22 +168,22 @@ export async function sendingNow(threadId: string): Promise<boolean> {
 }
 
 /** Only the final draft save can interleave assistant parts with these new messages. Until then, a cursor
- * from the initial prompt sees each incoming message once, including during startup. */
+ * from the initial prompt sees each incoming message once, including during startup. `ending`: the reply's last step is over. */
 export function inputsAfter(thread: Thread) {
   let from = thread.messages.length;
-  return async () => {
-    const arrived = await takeSteers(thread.id, from, "mid");
+  return async (ending = false) => {
+    const arrived = await takeSteers(thread.id, from, ending ? "last" : "mid");
     from += arrived.length;
     return arrived.filter((m) => m.role === "user" && (!m.app || m.steered));
   };
 }
 
 /** A provider can acknowledge a steer just as its turn ends, leaving no answer after it. Never restart
- * for the original prompt, even when the provider returned no assistant content. */
+ * for the original prompt, even when the provider returned no assistant content, nor for what asks for nothing (Message.quiet). */
 export function unanswered(thread: Thread, from: number): boolean {
   const arrived = thread.messages.slice(from);
   const after = arrived.slice(arrived.map((m) => m.role).lastIndexOf("assistant") + 1);
-  return after.some((m) => m.role === "user" && (m.fromAgent || !m.app || appOutput(m)));
+  return after.some((m) => m.role === "user" && !m.quiet && (m.fromAgent || !m.app || appOutput(m)));
 }
 
 /**
@@ -213,7 +218,8 @@ export function appendSteers(thread: Thread, steers = thread.steers): Message[] 
   return sent;
 }
 
-/** Steers left as the app last quit, with the reply they waited for: sent as the app starts, none replied to till the user writes again. */
+/** Steers left as the app last quit, with the reply they waited for: sent as the app starts, none replied to till the user writes
+ * again. Those that ask for nothing (Steer.quiet) wait on, for that reply as it goes on, so it's told to, not only of them. */
 export async function sendLeftOver(): Promise<void> {
-  for (const thread of await store.threads()) if (thread.steering) await takeSteers(thread.id);
+  for (const thread of await store.threads()) if (thread.steering) await takeSteers(thread.id, undefined, "asking");
 }

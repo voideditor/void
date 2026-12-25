@@ -106,8 +106,10 @@ const afterPendingWrites = () => serialized(() => Promise.resolve());
 async function settle(threadId: string, reply: Going, from: number): Promise<void> {
   await saveEnd(app().store, threadId, reply);
   await afterPendingWrites();
-  // Interrupted for the send-now queue: it goes, the later one waits for the next turn's end.
-  const steered = !reply.keepSteers && ((await takeSteers(threadId, undefined, reply.interrupted ? "interrupted" : "all")).length > 0 || reply.undelivered);
+  // Interrupted for the send-now queue: it goes, the later one waits for the next turn's end. Cut off, what asks for nothing
+  // waits for the reply that goes on with it; else it's in the chat now, answered by none (Message.quiet).
+  const cut = outcomeOf(reply) === "done" ? "all" : "asking";
+  const steered = !reply.keepSteers && ((await takeSteers(threadId, undefined, reply.interrupted ? "interrupted" : cut)).some((m) => !m.quiet) || reply.undelivered);
   const thread = await app().store.thread(threadId).catch(() => null);
   const again = !!thread && !thread.archivedAt && !(await app().store.worktreeArchived(thread.worktreePath).catch(() => true))
     && needsFollowUp(thread, reply, from, steered);
@@ -118,9 +120,9 @@ async function settle(threadId: string, reply: Going, from: number): Promise<voi
   if (again && !reply.halted) replyTo(threadId);
 }
 
-/** A chat's steers with no reply to take them in (an Undo edit's): sent, and replied to. */
+/** A chat's steers with no reply to take them in (an Undo edit's): sent, and replied to; what asks for nothing waits for the next. */
 export async function sendSteers(threadId: string): Promise<void> {
-  if (!replies.has(threadId) && (await takeSteers(threadId)).length > 0) replyTo(threadId);
+  if (!replies.has(threadId) && (await takeSteers(threadId, undefined, "asking")).length > 0) replyTo(threadId);
 }
 
 export async function aiSettings(): Promise<AiSettings> {

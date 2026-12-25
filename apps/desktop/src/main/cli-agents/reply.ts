@@ -128,6 +128,8 @@ function delivery({ steers, signal, skills }: Pick<AgentReply, "steers" | "signa
     for (const message of await steers.take()) {
       const prompt = promptOf(modelParts(message, inlineImage, skills));
       const result = await send(prompt, { id: message.id, place: () => accepted(message) }).catch(() => false);
+      // One that asks for nothing is in the chat now, for its next turn: no follow-up for it.
+      if (!result && message.quiet) continue;
       if (!result) {
         // Leave the entire unacknowledged suffix together after the reply (weave), for one follow-up.
         steers.undelivered = true;

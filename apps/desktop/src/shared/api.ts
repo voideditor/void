@@ -175,6 +175,8 @@ export interface Api {
    */
   planMove: (chat: string, into: string | null) => Promise<MovePlan>;
   moveChat: (chat: string, into: string | null) => Promise<AppState>;
+  /** The other thing a drop can do (MovePlan's `switch`): `next`, right under `chat`, takes its place, `chat` and the others right under it under that one. */
+  switchChats: (chat: string, next: string) => Promise<AppState>;
   /** The agents under a chat (`over`), but its own tab (always first), dragged into this order along its tab bar. */
   orderTabs: (over: string, tabs: string[]) => Promise<AppState>;
   /**

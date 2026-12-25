@@ -17,7 +17,6 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { RETINA } = require("./lib/retina");
 const { flashOf } = require("./lib/flash");
-const { reach, reaches, MORE, ARROW } = require("./lib/reach");
 const WORK = path.join(TMP, "project-tasks");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -116,10 +115,11 @@ const launch = async () => {
     const arrowButton = row.querySelector(".row-expand");
     return {
       expanded: arrowButton.getAttribute("aria-expanded"),
-      // Its box (16 wide) right after the words; its icon (10, very small) centered in it, 3 on (the chevron's stroke ~6).
+      // Its box (24 wide, as ⋯'s) right after the words, never over them; its icon (10, very small) centered in it, 7 on.
       gap: Math.round(arrowButton.getBoundingClientRect().left - row.querySelector(".row-main > .label").getBoundingClientRect().right),
       icon: Math.round(arrowButton.querySelector("svg").getBoundingClientRect().left - row.querySelector(".row-main > .label").getBoundingClientRect().right),
       size: [arrowButton.offsetWidth, arrowButton.offsetHeight],
+      moreSize: [row.querySelector(".row-buttons button").offsetWidth, row.querySelector(".row-buttons button").offsetHeight],
       background: getComputedStyle(arrowButton).backgroundColor,
       arrow: getComputedStyle(arrowButton).cursor,
       more: getComputedStyle(row.querySelector(".row-buttons button")).cursor,
@@ -128,17 +128,14 @@ const launch = async () => {
   });
   await arrow().hover();
   const hovered = await arrow().evaluate((b) => getComputedStyle(b).backgroundColor);
-  // Very small (10), in a box 16 wide and 24 tall, with no background of its own, pointed at or not (the user's calls, Dec 17).
+  // Very small (10), in the middle of a box as big as its ⋯'s, with no background of its own, pointed at or not (the user's
+  // calls, Dec 17; Dec 25: "way too small (not int terms of how it looks, but in terms of the padding and clickable region)").
   check(
-    looks.expanded === "false" && Math.abs(looks.gap) <= 1 && Math.abs(looks.icon - 3) <= 1 && same(looks.size, [16, 24]) && hovered === looks.background,
-    "a project's arrow right after its name, its chevron about 6 from its words, closed, no background of its own",
+    looks.expanded === "false" && Math.abs(looks.gap) <= 1 && Math.abs(looks.icon - 7) <= 1 && same(looks.size, [24, 24]) && same(looks.moreSize, looks.size) && hovered === looks.background,
+    "a project's arrow right after its name, as big to click as its ⋯, its chevron in the middle, closed, no background of its own",
     { looks, hovered },
   );
   check(looks.arrow === "pointer" && looks.more === "pointer" && looks.plus === "pointer", "the pointing hand over a project's arrow and ⋯, and over Projects' +", looks);
-  // As big to click as its ⋯ (there while its row's pointed at): its box and 8 after it, never its name before it (the user's
-  // calls, Dec 25: "way too small (not int terms of how it looks, but in terms of the padding and clickable region)").
-  const clickable = { arrow: await reach(arrow()), more: await reach(project().locator('.row-buttons button[aria-label="More"]').first()) };
-  check(reaches(clickable.arrow, ARROW) && reaches(clickable.more, MORE), "a project's arrow as big to click as its ⋯, 24 by 24, from right after its name", clickable);
 
   // ---- opening the project shows my first ten tasks and See more
   const sessions = await page.locator('.kanban-group[data-group="sessions"] .task-row').evaluateAll((rows) => rows.map((r) => r.dataset.title));

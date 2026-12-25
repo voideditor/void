@@ -674,22 +674,13 @@ svg {
  * Never pressed: open is its arrow pointing down.
  */
 .row-expand {
-  position: relative;
   display: grid;
   flex: none;
   place-items: center;
-  width: 16px;
+  width: var(--control-sm);
   height: var(--control-sm);
-  margin-right: 8px;
   border-radius: var(--radius-xs);
   color: var(--muted);
-}
-
-/* As big to click as ⋯, looking no bigger (the user's call, Dec 25): its margin after it too, never its name before it. */
-.row-expand::after {
-  position: absolute;
-  inset: 0 -8px 0 0;
-  content: "";
 }
 
 .row-expand:hover {

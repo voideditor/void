@@ -4,7 +4,7 @@ import { Tabs } from "radix-ui";
 import { useMemo, useRef, type HTMLAttributes, type MouseEvent, type ReactNode, type RefObject } from "react";
 import type { AgentThread, Review } from "../shared/types";
 import { LineCounts } from "./LineCounts";
-import { dragFrom, tabBarTarget, useDropSpot, useDropTarget, type Dragged, type DropTarget } from "./sessionDrag";
+import { dragFrom, tabBarTarget, useDropSpot, useDropTarget, type Dragged, type DropTarget, type Onto } from "./sessionDrag";
 import type { ChatState } from "./sessionState";
 import { ActivityDot, IconIn, markOf } from "./stateIcons";
 import { useShownTabInView, useTabScrollbar } from "./tabScrollbar";
@@ -68,7 +68,7 @@ export function MainTabs({ view, label, state, lines, read, onChange, onClose, a
    * The bar's own chat (`over`), yours: another chat dropped on the bar goes under it, one of its tabs goes where it's let go
    * among them (sessionDrag.tsx).
    */
-  into?: { over: string; projectId: string | null } | undefined;
+  into?: Onto | undefined;
   /** The bar's own tab dragged: its chat, the agents under it with it (its row's drag). */
   drag?: Dragged | null | undefined;
   /** The bar's own tab's name: its chat's title, as its row has it. */
@@ -126,13 +126,13 @@ function insertAt(spot: number | null, i: number, count: number): "before" | "af
  * The bar as a place a drag ends (sessionDrag.tsx tabBarTarget): its own chat's, yours (`into`), its tabs after its own in their
  * order (`agents`' chats), as the bar draws them (`list`'s).
  */
-function useTabBar(into: { over: string; projectId: string | null } | undefined, agents: readonly AgentTab[], list: RefObject<HTMLDivElement | null>): DropTarget | null {
-  const { over, projectId = null } = into ?? {};
+function useTabBar(into: Onto | undefined, agents: readonly AgentTab[], list: RefObject<HTMLDivElement | null>): DropTarget | null {
+  const { chat, projectId = null, over = null } = into ?? {};
   const order = agents.flatMap((a) => (a.drag ? [a.drag.id] : []));
   const key = order.join(",");
   return useMemo(
-    () => (over ? tabBarTarget(over, projectId, { order: key ? key.split(",") : [], tabs: () => [...(list.current?.querySelectorAll(".main-tab-item") ?? [])] }) : null),
-    [over, projectId, key, list],
+    () => (chat ? tabBarTarget({ chat, projectId, over }, { order: key ? key.split(",") : [], tabs: () => [...(list.current?.querySelectorAll(".main-tab-item") ?? [])] }) : null),
+    [chat, projectId, over, key, list],
   );
 }
 

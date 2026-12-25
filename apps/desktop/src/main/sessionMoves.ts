@@ -1,10 +1,10 @@
 import { chatLink } from "../shared/chatLinks";
 import type { MoveBrief, MovePlan } from "../shared/moves";
 import { MOVED, THIS_CHAT } from "../shared/reports";
-import { agentsUnder, isWithin, lookup, relink, sessionIdOf, subtreeOf } from "../shared/sessions";
+import { agentsUnder, isAgent, isWithin, lookup, relink, sessionIdOf, subtreeOf, switchLinks } from "../shared/sessions";
 import { isAside, isHiddenChat, ownsSession, type Thread, type ThreadHead } from "../shared/types";
 import { settleParent } from "./agent/agents";
-import { line } from "./agent/reports";
+import { note } from "./agent/reports";
 import { store as saved } from "./data";
 import type { Handlers } from "./ipc";
 import { serialized } from "./layout";
@@ -17,11 +17,12 @@ import type { Store } from "./store";
 /**
  * Chats moved by the user (docs/design.md, Moving sessions): one of yours dropped on another's row (or on the tab bar shown)
  * moved under it, reporting to it, the agents under it going with it, still its; one dropped on the sidebar, a session of its
- * own; a tab dragged along its bar, its place there. Every chat moves alike, a session's own or an agent at any depth (the
- * user's call, Dec 24: "nothing special about swarm manager except for the fact that it owns agents"), as Move on
- * propose_session_move's card moves one. Each asked first by what it'd do (its plan, the dialog's), then done; the chat it
- * moved, the agents under it, and the chats it left and joined, told by a line. A move changes one link (shared/sessions.ts),
- * its tag and everything else kept: no folder, branch or file, every chat working where it did.
+ * own; one dropped on the one it's right under, or on one right under it, the two switched; a tab dragged along its bar, its
+ * place there. Every chat moves alike, a session's own or an agent at any depth (the user's call, Dec 24: "nothing special about
+ * swarm manager except for the fact that it owns agents"), as Move on propose_session_move's card moves one (an agent switches
+ * none). Each asked first by what it'd do (its plan, the dialog's), then done; the chat it moved, the agents under it, and the
+ * chats it left and joined, told by a line. A move changes links alone (shared/sessions.ts), a chat's tag and everything else
+ * kept: no folder, branch or file, every chat working where it did.
  */
 
 /** Names in a sentence: "A", "A and B", "A, B and C". */
@@ -30,13 +31,13 @@ const brief = ({ id, title }: Pick<ThreadHead, "id" | "title">): MoveBrief => ({
 
 /**
  * A line of a chat that joined another or left it, in that one: named and linked as an agent's report is (its tab opens from
- * it). Every line wakes nobody: each chat reads it on its next turn (the user's call, Dec 22: told by a line, never a turn of
- * its own). Its own `of`, so a report held for the chat's end isn't taken for it.
+ * it). Every line wakes nobody (the user's call, Dec 22: told by a line, never a turn of its own): a chat at work reads it at
+ * its reply's next step, any other on its next turn (agent/reports.ts note).
  */
 const movedLine = (chat: ThreadHead, how: string, text: string) => [`[agent report] ${chat.title} ${how}`, "", `- Chat: ${chatLink(chat.title, chat.id)}`, "", text].join("\n");
 /** The line in a chat that moved, of itself: what it did ("joined “Fix totals”"), and what that means. */
 const ownLine = (did: string, text: string) => `[agent report] ${THIS_CHAT}${did}\n\n${text}`;
-const tell = (chat: string, of: string, text: string) => line(chat, `moved:${of}`, Date.now(), text);
+const tell = (chat: string, text: string) => note(chat, `${text} There's no need to answer this.`);
 
 /** A move, as it'd be: the chat, the one it reports to now (none: a session's own) and the one it's to (none: a session of its own), and the open agents under it, which go with it. */
 type Move = { chat: Thread; from: ThreadHead | null; into: ThreadHead | null; children: ThreadHead[] };
@@ -74,7 +75,35 @@ export async function moveOf(store: Store, chatId: string, intoId: string | null
   return { chat, from, into, children };
 }
 
+/**
+ * Two chats that switch places: `next`, right under `chat` now, takes its place, over `chat` and the `others` right under that
+ * one, all still over their own; `over`, the one `chat` reports to (none: a session's own).
+ */
+type Switch = { chat: ThreadHead; next: ThreadHead; others: ThreadHead[]; over: ThreadHead | null };
+
+/**
+ * What dropping either of two chats on the other switches, one right under the other (the user's call, Dec 25: "switch their
+ * places"); null, neither is. Never one that repeats, which stays a session of its own.
+ */
+async function switchOf(store: Store, a: string, b: string): Promise<Switch | null> {
+  const threads = await store.threads();
+  const byId = lookup<ThreadHead>(threads);
+  const [x, y] = [byId(a), byId(b)];
+  const [chat, next] = x?.parentId === b ? [y, x] : [x, y];
+  if (!chat || next?.parentId !== chat.id || !isAgent(next) || isAside(chat) || isHiddenChat(chat)) return null;
+  const sender = await currentSender();
+  for (const t of [chat, next]) {
+    checkOwn(t, sender);
+    if (t.recurringId) throw new Error(`${named(t)} repeats on a schedule, so it can't switch places with another.`);
+  }
+  const others = agentsUnder(threads.filter((t) => !t.archivedAt && t.id !== next.id), chat.id);
+  return { chat: { ...chat }, next: { ...next }, others, over: chat.parentId === undefined ? null : (byId(chat.parentId) ?? null) };
+}
+
+/** What dropping `chatId` on `intoId` would do: the two switched (switchOf), or it moved there (moveOf). */
 async function planMove(store: Store, chatId: string, intoId: string | null): Promise<MovePlan> {
+  const switched = intoId === null ? null : await switchOf(store, chatId, intoId);
+  if (switched) return { kind: "switch", projectId: switched.chat.projectId, chat: brief(switched.chat), from: null, into: brief(switched.next), children: switched.others.map(brief) };
   const { chat, from, into, children } = await moveOf(store, chatId, intoId);
   return { kind: into ? "move" : "apart", projectId: chat.projectId, chat: brief(chat), from: from && brief(from), into: into && brief(into), children: children.map(brief) };
 }
@@ -100,6 +129,46 @@ export async function moveChat(store: Store, chatId: string, intoId: string | nu
   return m;
 }
 
+/** Every chat whose link `change` changes, saved so: in one go (`serialized`), its caller's. */
+async function saveLinks(store: Store, change: (t: ThreadHead) => boolean): Promise<void> {
+  for (const t of await store.threads()) {
+    if (!change({ ...t })) continue;
+    const thread = await store.thread(t.id);
+    if (thread && change(thread)) await store.saveThread(thread);
+  }
+}
+
+/**
+ * `nextId` and `chatId`, the one it's right under, switched (switchOf's), links alone (switchLinks). Neither owes the one it was
+ * under anything, and those go on without them (settleParent). Both told, the others under them, and the one they report to.
+ */
+async function switchChats(store: Store, chatId: string, nextId: string): Promise<void> {
+  const found = await switchOf(store, chatId, nextId);
+  if (found?.next.id !== nextId) throw new Error("Those sessions moved meanwhile.");
+  const { chat, next, over } = found;
+  await serialized(async () => {
+    const byId = lookup<ThreadHead>(await store.threads());
+    if (byId(next.id)?.parentId !== chat.id || byId(chat.id)?.parentId !== chat.parentId) throw new Error("Those sessions moved meanwhile.");
+    await saveLinks(store, (t) => switchLinks(t, chat, next));
+  });
+  await tellSwitched(found);
+  await settleParent(store, chat.id);
+  if (over) await settleParent(store, over.id);
+}
+
+/** Each chat a switch gave another place told, a line each, as a move's are (tellMoved): and whose reports go to another now, of work the one that was over them gave them. */
+async function tellSwitched({ chat, next, others, over }: Switch): Promise<void> {
+  const names = (chats: readonly ThreadHead[]) => list(chats.map((t) => named(t)));
+  const [reach, working] = [others.length ? "them" : "it", others.filter((t) => t.owed)];
+  const at = over ? `It's under ${named(over)} now` : "It's the session's own chat (Main) now";
+  const theirs = working.length ? ` ${names(working)} ${working.length === 1 ? "is" : "are"} still on work ${named(chat)} gave them, and report here once it's done.` : "";
+  await tell(next.id, ownLine(`switched places with ${named(chat)}`, `${at}, with ${names([chat, ...others])} under it: reach ${reach} with message_agent by name.${theirs}`));
+  const lost = working.length ? ` What you gave ${names(working)} to do is reported to ${named(next)} now: ask for it if you need it.` : "";
+  await tell(chat.id, ownLine(`switched places with ${named(next)}`, `It's under ${named(next)} now${others.length ? `, beside ${names(others)}` : ""}: reach ${reach} with message_agent by name.${lost}`));
+  for (const t of others) await tell(t.id, ownLine(`went under ${named(next)}`, `${named(next)} switched places with ${named(chat)}, which is beside this chat now: reach them with message_agent by name.`));
+  if (over) await tell(over.id, movedLine(next, MOVED.joined, `It switched places with ${named(chat)}, which is under it now: reach them with message_agent by name.`));
+}
+
 /** The session chat `id`'s in now, its move done (never by a copy of it from before), by its own chat, and the names of the chats there it reaches by message_agent (but itself). */
 async function amongIn(store: Store, id: string): Promise<{ session: ThreadHead; among: string }> {
   const threads = (await store.threads()).filter((t) => !t.archivedAt);
@@ -119,22 +188,22 @@ async function tellMoved(store: Store, { chat, from, into, children }: Move, exc
   const reach = children.length ? "them" : "it";
   if (from && from.id !== except) {
     const where = into ? `It's under ${named(into)} now${kids}` : `It's a session of its own now${kids}`;
-    await tell(from.id, chat.id, movedLine(chat, MOVED.left, `${where}: reach ${reach} with message_chat.`));
+    await tell(from.id, movedLine(chat, MOVED.left, `${where}: reach ${reach} with message_chat.`));
   }
   if (into && into.id !== except) {
-    await tell(into.id, chat.id, movedLine(chat, MOVED.joined, `${from ? `Under ${named(from)} till now` : "A session of its own till now"}, it's under this chat now${kids}. Reach ${reach} with message_agent by name.`));
+    await tell(into.id, movedLine(chat, MOVED.joined, `${from ? `Under ${named(from)} till now` : "A session of its own till now"}, it's under this chat now${kids}. Reach ${reach} with message_agent by name.`));
   }
   if (!into) {
     const was = from ?? chat;
     const left = named(was);
-    await tell(chat.id, was.id, ownLine(`left ${left}`, `It's a session of its own now${kids}, with no one over it. Reach ${left}'s chats with message_chat.`));
-    for (const t of children) await tell(t.id, was.id, ownLine(`left ${left}`, `It went with ${named(chat)}, a session of its own now: reach it with message_agent (Main). Reach ${left}'s chats with message_chat.`));
+    await tell(chat.id, ownLine(`left ${left}`, `It's a session of its own now${kids}, with no one over it. Reach ${left}'s chats with message_chat.`));
+    for (const t of children) await tell(t.id, ownLine(`left ${left}`, `It went with ${named(chat)}, a session of its own now: reach it with message_agent (Main). Reach ${left}'s chats with message_chat.`));
     return;
   }
   for (const t of [chat, ...children]) {
     const { session, among } = await amongIn(store, t.id);
     const did = t.id === chat.id ? `joined ${named(into)}` : `went with ${named(chat)} under ${named(into)}`;
-    await tell(t.id, into.id, ownLine(did, `It's in ${named(session)} now, beside ${among}: reach them with message_agent by name. Your answers still go to whoever asks you.`));
+    await tell(t.id, ownLine(did, `It's in ${named(session)} now, beside ${among}: reach them with message_agent by name. Your answers still go to whoever asks you.`));
   }
 }
 
@@ -150,17 +219,13 @@ async function archiveLeader(store: Store, chatId: string, nextId: string): Prom
     const threads = await store.threads();
     const found = chat.archivedAt ? undefined : agentsUnder(threads.filter((t) => !t.archivedAt), chat.id).find((t) => t.id === asked.id);
     if (!found) throw new Error(`${named(asked)} isn't under ${named(chat)} any more.`);
-    for (const t of threads) {
-      if (!relink({ ...t }, chat, found)) continue;
-      const thread = await store.thread(t.id);
-      if (thread && relink(thread, chat, found)) await store.saveThread(thread);
-    }
+    await saveLinks(store, (t) => relink(t, chat, found));
     return found;
   });
   const under = agentsUnder((await store.threads()).filter((t) => !t.archivedAt && t.id !== chat.id), next.id).map((t) => named(t));
   const over = under.length ? ` It's over ${list(under)}: reach them with message_agent by name.` : "";
   const leads = chat.parentId === undefined ? "leads the session now" : `took ${named(chat)}'s place`;
-  await tell(next.id, chat.id, ownLine(leads, `${named(chat)} was archived, so this chat is in its place${chat.parentId === undefined ? ", the session's own chat (Main)" : ""}.${over}`));
+  await tell(next.id, ownLine(leads, `${named(chat)} was archived, so this chat is in its place${chat.parentId === undefined ? ", the session's own chat (Main)" : ""}.${over}`));
   await archiveChat(chat.id, true);
 }
 
@@ -180,6 +245,10 @@ export const sessionHandlers = {
   planMove: (chat, into) => planMove(saved, chat, into),
   moveChat: async (chat, into) => {
     await moveChat(saved, chat, into);
+    return loadState();
+  },
+  switchChats: async (chat, next) => {
+    await switchChats(saved, chat, next);
     return loadState();
   },
   archiveLeader: async (chat, next) => {

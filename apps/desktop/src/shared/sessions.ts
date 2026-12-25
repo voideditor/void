@@ -124,6 +124,22 @@ export function relink(t: ThreadHead, chat: ThreadHead, next: ThreadHead): boole
 }
 
 /**
+ * `t`'s link changed in place, as `chat` and `next`, an agent directly under it, switch places (the user's call, Dec 25: "a session
+ * can be dragged into its subsession, or vice versa, to switch their places"): whether it did. As `next` taking `chat`'s place
+ * alone does (relink), the agents under `chat` under it too, but `chat` goes where `next` was among them, owing the one it was
+ * under nothing, and each keeps its own tag, or none.
+ */
+export function switchLinks(t: ThreadHead, chat: ThreadHead, next: ThreadHead): boolean {
+  if (!relink(t, chat, next)) return false;
+  if (t.id === next.id && next.labelId === undefined) delete t.labelId;
+  if (t.id === chat.id) {
+    delete t.owed;
+    t.tabOrder = next.tabOrder ?? next.createdAt;
+  }
+  return true;
+}
+
+/**
  * The session a chat made in `folder` from a board's box joins, in a repository: the session of the oldest open chat working
  * there, if one does (its own chat, or an agent of any session's); none, a session of its own.
  */

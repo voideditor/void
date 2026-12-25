@@ -1,6 +1,6 @@
 import { chatLink } from "../../shared/chatLinks";
 import { byTabOrder } from "../../shared/newChat";
-import { CUT, ENDED, MOVED, THIS_CHAT } from "../../shared/reports";
+import { CUT, ENDED, isMove } from "../../shared/reports";
 import { isAgent, lookup, sessionIdOf, subtreeOf } from "../../shared/sessions";
 import { savedLog } from "../../shared/messages";
 import type { StopBy } from "../../shared/cutOff";
@@ -52,7 +52,7 @@ const awaits = async (store: Store, parent: string): Promise<boolean> => (await 
 function statusLine(m: Message): boolean {
   if (m.role !== "user" || !m.app || m.fromAgent || !m.text.startsWith("[agent report] ")) return false;
   const [heading = ""] = m.text.slice("[agent report] ".length).split("\n", 1);
-  return heading.startsWith(THIS_CHAT) || [...Object.values(CUT), ...Object.values(MOVED)].some((ending) => heading.endsWith(` ${ending}`));
+  return isMove(heading) || Object.values(CUT).some((ending) => heading.endsWith(` ${ending}`));
 }
 
 /** Saved message text also contains progress before tool calls. Only the final answer goes to the parent. */
@@ -292,7 +292,7 @@ function claimReport(store: Store, chat: Thread, by: StopBy | null) {
   const last = chat.messages.at(-1)?.id;
   return store.update(chat.id, (now) => {
     if (!now.owed || now.archivedAt || now.parentId !== chat.parentId) return false;
-    if (isBusy(now.id) || now.messages.at(-1)?.id !== last || now.steers?.some((s) => s.app)) return false;
+    if (isBusy(now.id) || now.messages.at(-1)?.id !== last || now.steers?.some((s) => s.app && !s.quiet)) return false;
     if (!by && goesOn(now)) return false;
     delete now.owed;
     return true;

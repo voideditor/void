@@ -1,7 +1,7 @@
 import { ownsSession, type ThreadInfo, type WorktreeStatus } from "../shared/types";
 import { readAhead } from "./chatMessages";
 import type { AgentTab } from "./ChatTabs";
-import { draggedChat, type Dragged } from "./sessionDrag";
+import { draggedChat, type Dragged, type Onto } from "./sessionDrag";
 import { chatState, goingOf, type ChatState } from "./sessionState";
 import type { AgentChat, Shell } from "./shell";
 import type { ShellActions } from "./shellActions";
@@ -48,9 +48,9 @@ export const ownTabDrag = (shell: Pick<Shell, "taskRoot" | "page" | "state" | "a
 /** A bar's own tab's name, as its row has it: its chat's title (another coding agent's chat with no session, Chat). */
 export const ownTabLabel = ({ page, agentThread, thread }: Pick<Shell, "page" | "agentThread" | "thread">): string => page?.title ?? (agentThread ? "Chat" : (thread?.title ?? "Chat"));
 
-/** The tab bar of a chat of yours (`over`, its own chat): another chat of yours dragged onto it goes under it (sessionDrag.tsx). */
-export function tabBarOf({ taskRoot: root, page, state }: Pick<Shell, "taskRoot" | "page" | "state">): { over: string; projectId: string | null } | undefined {
-  return root && page && ownsSession(root, state.accountId) ? { over: page.id, projectId: page.projectId } : undefined;
+/** The tab bar of a chat of yours (its own chat): another chat of yours dragged onto it goes under it, or switches places with it (sessionDrag.tsx). */
+export function tabBarOf({ taskRoot: root, page, state }: Pick<Shell, "taskRoot" | "page" | "state">): Onto | undefined {
+  return root && page && ownsSession(root, state.accountId) ? { chat: page.id, projectId: page.projectId, over: page.parentId ?? null } : undefined;
 }
 
 /** A tab's ×, the session's own too: its session archived, asked first (sessionActions.ts); none on another account's. */

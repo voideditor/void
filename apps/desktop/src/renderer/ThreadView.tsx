@@ -6,6 +6,7 @@ import { compactionShown, discardedText } from "../shared/compacting";
 import { answeredAs, chatAsk, logOf, questionResult, savedLog, textPrompt, unasked, weave, withAnswers, withStopped, type Fields } from "../shared/messages";
 import type { SettingsChange } from "../shared/chatSettings";
 import { localInput, PUT_AWAY_BY_A_MESSAGE } from "../shared/newChat";
+import { isMove } from "../shared/reports";
 import type { TurnEdits } from "../shared/turnEdits";
 import type { Steer, Thread, UserRequest, WorkItem } from "../shared/types";
 import { api, platform } from "./api";
@@ -449,11 +450,12 @@ function answersShown(part: Part): ReactNode | typeof IN_GROUP {
   return given.length > 0 && <Answered key={part.toolCallId} answers={given} />;
 }
 
-/** Messages, answers and visuals stand on their own. Plans and reports join the calls around them. */
+/** Messages, answers, visuals and a move's line stand on their own. Plans and other reports join the calls around them. */
 function toolShown(part: Part): ReactNode | typeof IN_GROUP {
   const name = getToolName(part);
   const sent = sentMessage(name, part);
   if (sent) return sent;
+  if (name === "agent_report" && isMove(String(inputOf(part).title))) return <ToolGroup key={part.toolCallId} id={part.toolCallId} calls={[part]} />;
   // A text prompt above the reply to it (an earlier version's), or never put to the user: no line of its own.
   if (!showsToolCall(part) || textPrompt(part) || unasked(part)) return null;
   const answered = answersShown(part);

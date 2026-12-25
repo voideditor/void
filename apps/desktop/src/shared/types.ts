@@ -178,6 +178,8 @@ export interface Message {
   steered?: true;
   /** Sent by the app (what a review round found, a recurring task's words again), not typed by the user. */
   app?: true;
+  /** The app's, telling the chat something that asks for nothing (a session moved: main/sessionMoves.ts): no turn starts for it. */
+  quiet?: true;
   createdAt: number;
 }
 
@@ -196,6 +198,8 @@ export interface Steer {
   files?: FileUIPart[];
   /** The app's words (Message.app), steered in as the user's are: its message is the app's too. */
   app?: true;
+  /** It asks for nothing (Message.quiet): taken in at the reply's next step or by the next one, none started or kept going for it. */
+  quiet?: true;
   /**
    * Which of the user's queues it waits in (the user's call, Dec 23): "now", sent 10 s after the newest of them came (never shown),
    * the reply going interrupted for them; "later" (⌘↩), once the reply's turn has ended. None: another's (a teammate's, an

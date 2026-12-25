@@ -802,8 +802,9 @@ hover for PR/merge history column is bad remove", and Dec 22: "no bg on hover or
 icon (`GitBranch`, 14, `--muted`; the user's call, Dec 24: "show it as a branch icon, the same one we use elsewhere in the
 branch selector"), even after a PR was opened. A PR shows `PullRequestIcon`: open `--pr-open`, merged
 `--pr-merged`, closed `--pr-closed`, draft `--muted`. Clicking always opens history, never pushes.
-The menu aligns to the button’s right edge. List pushes from this computer and PRs for the session’s current, earlier
-and agent branches together, newest first, with the age on the right. Show each PR once, dated by when it was merged or
+The menu aligns to the button’s right edge. List pushes from this computer and PRs for the session’s own current and earlier
+branches together, newest first, with the age on the right; its agents' are on their own rows (the user's call, Dec 25: "yes per
+session"; on the session's row too from Dec 20, when agents had none). Show each PR once, dated by when it was merged or
 closed, otherwise when it was opened. A PR takes precedence over a push with the same timestamp. PRs are read again as an
 agent's command that may have changed one ends (a push, `gh pr merge`), as a reply ends, and as you come back to the window,
 else once a minute while their project's shown; GitHub not reached, they stay as last read. Pushes one after another
@@ -1230,8 +1231,9 @@ as it was then); an agent's, from its task's branch as it was copied, its task's
 work, so a new agent starts at none). Void keeps where each worktree it makes starts (`Worktree.fork`, main/forks.ts: the
 branch, the commit, and an agent's files as a commit on that one, kept by a ref of its own, `refs/void/forks/<commit>`);
 one made before that was kept counts from the commit git's log of its branch says it was created at, while it says.
-As a pull request's lines count: what it's taken in of the branch it was made off since isn't its work, nor what that
-branch has taken in of it. So each tab says only its own work, never its parent's again (the user's call, Dec 24: "not
+As a pull request's lines count: what it's taken in since of the branch it was made off, or of the project's default branch,
+isn't its work, nor what they've taken in of it: an agent moved onto a newer main than its task has, for a pull request of its
+own, counts as that pull request does. So each tab says only its own work, never its parent's again (the user's call, Dec 24: "not
 just the tabs though but the counts in the right sidebar and any other places"; from Dec 15, what wasn't committed yet).
 Nor its agents': a session has the same count everywhere, on its tab, its row in the sidebar and its row on the board
 (`linesOf`, renderer/taskTabs.ts), its own chat's worktree's alone, however much more its agents did, as its dot is its own
@@ -1920,7 +1922,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   nesting infinitely deep, not just shallow"), in their bar's order, each a session's row in all (Dec 24: agents "should
   basiclly be treated as swarm manager"): its group's tag (Dec 24: "all agent should get a tag to
   their immediate left of the text just like at root level"; at its end, as every row's, since), its own state's dot where its session's is (each its own, never merged:
-  Task row), its own line counts, its history over it and the agents under it, the same ⋯ menu (Dec 24: "same ... menu for
+  Task row), its own line counts and history, the same ⋯ menu (Dec 24: "same ... menu for
   agents"); clicked, its own page, its own tab first, the agents directly under it after it (Tabs); picked out while its
   page is shown, on any of that page's tabs; dragged, it moves (Moving sessions). A chat with agents under it has an arrow right after its name, as a
   project has, no room kept after it: clicked, they're folded away under it, or shown again; open unless folded, kept as
@@ -2307,8 +2309,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   session's own), when both work on the same thing (`main/sessions.ts`; its card's Move), as a drag moves one (Moving
   sessions): its own chat reports to this one then (`parentId`), after its tabs, the agents under it still under it (they go
   where it goes), its tag and the rest kept, its row gone from the board, and this session's row says what all of them are
-  doing; each works where it did: a move changes one link, no folder, branch or file (this one's history, archive and
-  delete go over the folders its chats work in; its line counts are its own). Its side chats and background agents stay with
+  doing; each works where it did: a move changes one link, no folder, branch or file (this one's archive and
+  delete go over the folders its chats work in; its line counts and history are its own). Its side chats and background agents stay with
   the chats they're beside or helping. Only the user's own sessions on this computer, in the same project (and team), both under way,
   can be moved so, wherever each works (the repository's own checkout too), never one that repeats. The call returns the
   tabs it gained, to reach with `message_agent` (they answer whoever asks them, never this chat unasked); one that can't be moved

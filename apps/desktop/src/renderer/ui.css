@@ -959,9 +959,9 @@ svg.group-icon {
   visibility: hidden;
 }
 
-:is(.task-row, .row):is(:hover, [data-state="open"]) .row-group,
-:is(.task-row, .row):has(.row-button[aria-expanded="true"]) .row-group,
-:root[data-tabbing] :is(.task-row, .row):focus-within .row-group {
+:is(.task-row, .bot-row, .row):is(:hover, [data-state="open"]) .row-group,
+:is(.task-row, .bot-row, .row):has(.row-button[aria-expanded="true"]) .row-group,
+:root[data-tabbing] :is(.task-row, .bot-row, .row):focus-within .row-group {
   visibility: visible;
 }
 

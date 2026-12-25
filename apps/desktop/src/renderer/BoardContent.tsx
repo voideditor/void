@@ -7,11 +7,11 @@ import { FilterPicker, useFilters, type Choice, type Facet, type Facts } from ".
 import { BoardSection, botOf, byTeammate, sectionOf, SeeMore, teammateOf, useGoneTo, useOpenAdded, usePages, type SectionId } from "./BoardSections";
 import { useFoldedSessions } from "./foldedSessions";
 import type { BoardActions, Scope } from "./Kanban";
-import { labelsOf } from "./labels";
+import { labelsOf, setLabel } from "./labels";
 import { askBox } from "./NewChat";
 import { changeBot } from "./queries";
 import { MoreMenu, type MenuEntry } from "./RightClickMenu";
-import { botMenuOf, openBot, type BotContext } from "./rowMenus";
+import { botMenuOf, openBot, rowDetails, type BotContext } from "./rowMenus";
 import type { Drawer } from "./SessionRows";
 import { titleOf } from "../shared/labels";
 import { BotIcon, markOf, SessionIcon, stateName, type SessionState } from "./stateIcons";
@@ -104,14 +104,19 @@ const statusesIn = (row: Row): SessionState[] => [statusOf(row), ...agentsOf(row
 /** What a session is, by what a section's filter tells them apart by: kept, whole, by its state or an agent's under it; by whose it is and its group, its own alone. */
 const factsOf = (state: AppState, row: Row): Facts => ({ status: statusesIn(row), creator: [teammateOf(state, row)?.id ?? ""], group: [row.label?.id ?? NO_GROUP] });
 
-/** What each section's sessions can be told apart by: the groups yours are in, once some are in one (a session's own, not its agents'); whose your teammates' are. */
-function facetsOf(state: AppState, { sessions, team }: Content): Record<SectionId, Facet[]> {
-  const used = new Set(sessions.flatMap((r) => r.label?.id ?? []));
+/** The groups `rows` are in, and none, to tell them apart by, once some are in one. */
+function groupsOf(state: AppState, rows: readonly (Row | undefined)[]): Facet[] {
+  const used = new Set(rows.flatMap((r) => r?.label?.id ?? []));
   const groups = labelsOf(state).filter((l) => used.has(l.id)).map((l): Choice => ({ key: l.id, name: titleOf(l), icon: <GroupIcon look={l} /> }));
+  return groups.length > 0 ? [{ id: "group", name: "Group", choices: [{ key: NO_GROUP, name: "No group", icon: <BlankTagIcon /> }, ...groups] }] : [];
+}
+
+/** What each section's sessions can be told apart by: the groups yours and your bots' are in (a session's own, not its agents'); whose your teammates' are. */
+function facetsOf(state: AppState, { bots, sessions, team }: Content): Record<SectionId, Facet[]> {
   const people = new Map(team.flatMap((r) => teammateOf(state, r) ?? []).map((p) => [p.id, { key: p.id, name: p.name, icon: <Avatar name={p.name} /> }]));
   return {
-    bots: [OURS],
-    sessions: [OURS, ...(groups.length > 0 ? [{ id: "group" as const, name: "Group", choices: [{ key: NO_GROUP, name: "No group", icon: <BlankTagIcon /> }, ...groups] }] : [])],
+    bots: [OURS, ...groupsOf(state, bots.map((b) => b.session))],
+    sessions: [OURS, ...groupsOf(state, sessions)],
     team: [THEIRS, { id: "creator", name: "Creator", choices: [...people.values()] }],
   };
 }
@@ -139,7 +144,7 @@ export function BoardContent({ scope, scopeKey, rows, context, drawer }: BoardCo
   const [folded, setFolded] = useState<ReadonlySet<SectionId>>(() => new Set());
   const fold = (id: SectionId) => setFolded(new Set(folded.has(id) ? [...folded].filter((f) => f !== id) : [...folded, id]));
   const under = useFoldedSessions();
-  const bots = content.bots.filter(({ session }) => filters.keeps("bots", { status: [statusOf(session)], creator: [], group: [] }));
+  const bots = content.bots.filter(({ session }) => filters.keeps("bots", { status: [statusOf(session)], creator: [], group: [session?.label?.id ?? NO_GROUP] }));
   const kept = (id: "sessions" | "team") => content[id].filter((r) => filters.keeps(id, factsOf(state, r)));
   const [sessions, team] = [kept("sessions"), kept("team")];
   /** A session's row, and those under it, in the way of nothing: its section open, its filter off if it hides it (unless it's only what Back comes from: it may have been opened out of it), and as far as it. */
@@ -223,6 +228,7 @@ function BotRows({ bots, nameOf, context }: { bots: BotAt[]; nameOf: (projectId:
       key={bot.id}
       bot={bot}
       session={session}
+      {...(session?.kind === "local" && { ...rowDetails(session, context), relabel: { labels: context.labels, onChange: (id) => setLabel([session.chat.id], id) } })}
       place={nameOf(bot.projectId)}
       menu={botMenuOf(bot, session, { ...context, rename: setRenaming })}
       renaming={renaming === bot.id}

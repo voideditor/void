@@ -4,7 +4,7 @@ import { lstat, realpath, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { ChangesScope, CommitSummary, Fork, PullRequestSummary, Worktree, WorktreeStatus } from "../shared/types";
-import { isBackgroundWorktree } from "./backgroundWorktrees";
+import { isAppsWorktree } from "./backgroundWorktrees";
 import { filesOf } from "./checkpoints";
 import { exec, ExecError, GIT_MS } from "./children";
 import { store } from "./data";
@@ -88,7 +88,7 @@ export async function projectStatus(project: StoredProject, shown: Worktree[], f
     return { ...w, branch: latest.branch, past: [...(w.past ?? []), ...left] };
   });
   // A background agent's own worktree's branch, off a chat's: not another branch that has a task's commits.
-  const background = listed.flatMap((w) => (w.branch && isBackgroundWorktree(w.path) ? [w.branch] : []));
+  const background = listed.flatMap((w) => (w.branch && isAppsWorktree(w.path) ? [w.branch] : []));
   const statuses = await Promise.all(
     worktrees.map(async (w): Promise<[string, WorktreeStatus][]> => {
       // One being made (an agent's, just asked for) has no status till it's whole: its files half there would say wrong lines.

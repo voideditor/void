@@ -156,6 +156,23 @@ async function exercise(page, world) {
   assert.equal(await page.locator('.main-tab[aria-selected="true"] .label, .main-tab-item.selected .label').first().innerText(), "Wrong tax for Oregon");
   ok("one that has run opens its session, on the agent that waits on you");
   await toBoard();
+  // As a session's (the user's call, Dec 25: "bot rows should be able to display tags changes etc, appear basically like a session").
+  const cells = (el) => el.evaluate((r) => {
+    const at = (q, side) => Math.round(r.querySelector(q)?.getBoundingClientRect()[side] ?? -1);
+    return { dot: at(".task-state > *", "left"), lines: at(".line-counts", "right"), history: at(".row-pr", "left"), time: at(".task-time", "right") };
+  });
+  await until("its pull request", async () => (await row("Dependency updates").locator(".row-pr").count()) === 1);
+  assert.deepEqual(await cells(row("Dependency updates")), await cells(page.locator('.kanban .task-row[data-title="Round totals to cents"]')));
+  assert.match(await row("Dependency updates").locator(".line-counts").innerText(), /\+4\s*−4/);
+  assert.equal(await row("Bug triage").locator(".group-button").getAttribute("aria-label"), "Group: Bugs");
+  await row("Morning summary").hover();
+  await row("Morning summary").locator(".group-button").click();
+  await page.locator('.group-picker button[aria-label="Bugs"]').click();
+  await page.keyboard.press("Escape");
+  await gone(page.locator(".group-picker"));
+  await until("its group kept", () => sessionOf(idOf("Morning summary")).labelId === sessionOf(idOf("Bug triage")).labelId);
+  assert.equal(await page.locator(".thread:visible").count(), 0);
+  ok("a bot's row is its session's: its dot, lines, pull requests and time in the same columns, its tag clicked to change its group");
   await row("Bug triage").click({ button: "right" });
   // (Read a moment ago, as it was opened: which of the two it says depends on when that's saved.)
   assert.deepEqual((await entries()).map((e) => e.replace("unread", "read")), ["Run now", "Settings", "Mark as read", "Open in", "Copy worktree name", "Rename", "Delete…"]);

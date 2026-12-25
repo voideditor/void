@@ -931,14 +931,15 @@ going round them, Enter picking one (the focus staying on it); the numbers, 0 (n
 
 ### Bot's row — `BotRow`, `.bot-row` (`BoardBots.tsx`)
 
-A bot on the board, under Bots, in a session's row's columns: its session's dot (Task row) where every row's is, idle till it has
-one, how you see from the board that it waits on your answer (the user's call, Dec 25: "for bots put the status in the left like
-everything else"; after its name for a few hours); then its robot (Bot icon) and, 8 on, its name ("Bots should get their old
-visuals like before"). One
+A bot on the board, under Bots: its session's row, but for its robot (Bot icon), 8 before its name (the user's calls, Dec 25: "Bots
+should get their old visuals like before"; "for bots put the status in the left like everything else"; "bot rows should be able
+to display tags changes etc, appear basically like a session"). So its session's dot (Task row) where every row's is, idle till it
+has one, how you see from the board that it waits on your answer; its session's group's tag right after its name, clicked to
+change it (Group tag); its lines, its history, and when it was last sent a message, a run's too, each in a session's column. One
 row each, nothing under it: its session and the agents under that are in no other row, on the board or in the sidebar, so the
 dot is the most pressing of all of theirs, at any depth. On All projects,
 its project's name is where a session's is. Its ⋯ is where a session's is, its menu the bot's (The board), right-clicked
-anywhere on it too. Nothing else a session's row has: no group, history or time.
+anywhere on it too. One that has never run has its dot, its robot and its name alone.
 
 Clicked, it opens its session, on the chat in it that waits on you (an agent's, a tab on the bar of the chat over it), else its
 own; one that has never run has none yet, so its settings, where what it'll start with is written (A bot).
@@ -955,7 +956,7 @@ Clicked, every choice at once, as the group picker has its looks: a line for eac
 wide) before its choices, an icon button each (24, no tooltip), eight to a line, then on to the next:
 - **Status**, every section's: a session's dot (Task row), the most pressing first: Needs feedback, Interrupted, New, Running,
   Idle. A teammate's is only Needs feedback, Running or Idle, all their cloud says of it.
-- **Group**, Sessions' alone, once some are in one: No group (the blank tag), then the groups they're in, by their looks.
+- **Group**, Bots' and Sessions', each once some of its are in one: No group (the blank tag), then the groups they're in, by their looks.
 - **Creator**, Team's alone: each teammate with a session there, A–Z, by their Avatar.
 
 One clicked is on (`--selected` behind it) or off at once, any number of them, the list changing under it, the picker still open.

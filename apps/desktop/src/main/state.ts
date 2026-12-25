@@ -9,7 +9,7 @@ import { botsFile } from "./bots";
 import { currentAccount } from "./account";
 import { interrupt, replyingThreads, replyStarts, replyTo, steeringThreads, stoppingThreads } from "./ai";
 import { runningSubagents } from "./backgroundChats";
-import { isBackgroundWorktree } from "./backgroundWorktrees";
+import { isAppsWorktree } from "./backgroundWorktrees";
 import { firstBoard } from "./boardKnown";
 import { cloudState, projectByRepo, remoteTasks } from "./cloud";
 import { teammateRequests } from "./chatInbox";
@@ -58,7 +58,7 @@ const NO_FOLDER: Folder = { git: false, worktrees: [], there: false };
  */
 function projectWorktrees(project: StoredProject, threads: ThreadInfo[], layout: Layout, found: Folder) {
   const { git } = found;
-  const worktrees = found.worktrees.filter((w) => !isBackgroundWorktree(w.path));
+  const worktrees = found.worktrees.filter((w) => !isAppsWorktree(w.path));
   const away = new Set<string>();
   const taken = new Set<string>();
   for (const w of worktrees) {

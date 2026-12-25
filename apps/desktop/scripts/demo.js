@@ -140,6 +140,7 @@ const STARTED = [
 ];
 
 const PRS = [
+  [43, "Update 4 packages", "OPEN", "dependency-updates", 15],
   [42, "Round totals to cents", "OPEN", "round-totals", 20],
   [41, "Fix the sitemap", "OPEN", "fix-sitemap", 25],
   [40, "Order history page", "OPEN", "order-history", 48],
@@ -170,6 +171,8 @@ async function seed(work) {
   };
   write(main, "README.md", "# Shop\n\nA small storefront.\n");
   write(main, "src/cart.ts", "export function total(items: { price: number }[]) {\n  return items.reduce((sum, item) => sum + item.price, 0);\n}\n");
+  const packages = (minor) => `${JSON.stringify({ name: "shop", dependencies: Object.fromEntries(["express", "stripe", "vite", "zod"].map((name, i) => [name, `${i + 3}.${minor + i}.0`])) }, null, 2)}\n`;
+  write(main, "package.json", packages(1));
   git(main, "init", "-qb", "main");
   git(main, "add", ".");
   git(main, "commit", "-qm", "init");
@@ -206,12 +209,13 @@ async function seed(work) {
   const branches = {};
   for (const [botId, branch, how, runs] of SESSIONS) {
     const place = treeAt(branch);
+    if (botId === DEPS) write(place.worktreePath, "package.json", packages(2));
     const at = runs.at(-1)[0];
     const { name, autoApprove, instructions } = BOTS.find((b) => b.id === botId);
     // Its instructions, its first message; from then on, each run says it's time (shared/bots.ts NEXT_RUN).
     const asked = (ran, i) => (i === 0 ? { text: instructions } : { title: RUN_AT.format(ran), text: "It’s time for your next run.", app: true });
     const messages = runs.flatMap(([ran, said], i) => [{ id: randomUUID(), role: "user", ...asked(ran, i), createdAt: ran }, { ...reply(said), createdAt: ran + MINUTE }]);
-    const chat = thread(name, runs[0][0], how, { botId, autoApprove, visibility: "private", ...place, updatedAt: at, finishedAt: at + MINUTE, seenAt: how === "new" ? at : Date.now(), messages });
+    const chat = thread(name, runs[0][0], how, { botId, autoApprove, visibility: "private", ...place, ...(botId === TRIAGE && { labelId: GROUPS[1].id }), updatedAt: at, finishedAt: at + MINUTE, seenAt: how === "new" ? at : Date.now(), messages });
     if (botId !== TRIAGE) continue;
     for (const [title, started, on, ended] of STARTED) {
       const own = treeAt(on);

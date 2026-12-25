@@ -49,7 +49,7 @@ export const agentTabValue = (key: string) => `agent:${key}`;
  * A PR review's verdict (Running, a bot's Runs): a magnifier, checked once it passed the commit, crossed once it failed it,
  * slashed once it's canceled (a newer commit came); while it reviews, the at-work dot a session's row has, in an icon's room
  * (the user's call, Dec 22: "can we use the same pulsing loader for in-progress items that we use in the left sidebar").
- * Its place (IconIn) says which, and its words: where its row stays as it ends (a bot's Runs), its verdict in the dot's place at once.
+ * Its place (IconIn) says which, and its words: where its row stays as it ends (a bot's Runs), the dot fades out over it.
  */
 const VERDICTS: Record<Exclude<Review["state"], "running">, [LucideIcon, string?]> = { none: [Search], passed: [SearchCheck, "Passed"], failed: [SearchX, "Failed"], canceled: [SearchSlash, "Canceled"] };
 export function reviewerIcon(review: Review | undefined) {
@@ -139,12 +139,12 @@ function useTabBar(into: { over: string; projectId: string | null } | undefined,
 interface TabItemProps extends HTMLAttributes<HTMLDivElement> {
   value: string;
   label: string;
-  /** At its end, after its words and lines: an icon (MainTabs': its state's, `.tab-mark`), its × over it as it's pointed at. */
+  /** Before its words: an icon (MainTabs': its state's, `.tab-mark`). */
   icon?: ReactNode;
   selected: boolean;
   onPick: () => void;
   onClose?: CloseAction;
-  /** Its lines (AgentTab's): 8 after its words, before its state. */
+  /** Its lines (AgentTab's): at its end, where its × is, which takes their place while it's pointed at. */
   lines?: Lines | undefined;
 }
 
@@ -157,15 +157,14 @@ export function TabItem({ value, label, icon, selected, onPick, onClose, lines, 
   return (
     <div {...trigger} className={clsx("main-tab-item", selected && "selected")} onAuxClick={(e) => e.button === 1 && onClose?.()}>
       <Tabs.Trigger value={value} className="main-tab" data-view={value} onMouseDown={(e) => e.preventDefault()} onClick={onPick}>
-        <span className="label">{label}</span>
-        {lines && <LineCounts className="main-tab-lines" lines={lines} />}
-        {/* Its state at its end, where its × shows as it's pointed at (the user's call, Dec 24: "the status indicator dot should go
-            on right side of tabs not left"), as a sidebar row's status is where its ⋯ shows. */}
+        {/* Its state before its words, as its row's in the sidebar is (Andrew's call, Dec 25: "i want to keep left"). */}
         {icon}
+        <span className="label">{label}</span>
       </Tabs.Trigger>
-      {onClose !== undefined && (
+      {(onClose !== undefined || lines) && (
         <span className="main-tab-end" role="presentation" onClick={pick}>
-          <TabClose kind="main" label={label} onClose={onClose} />
+          {lines && <LineCounts className="main-tab-lines" lines={lines} />}
+          {onClose !== undefined && <TabClose kind="main" label={label} onClose={onClose} />}
         </span>
       )}
     </div>

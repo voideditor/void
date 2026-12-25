@@ -51,11 +51,6 @@
   user-select: none;
 }
 
-/* Its dot at its right end, over the box's right edge (a chat request's, the column's): every status dot is rightmost. */
-.asks-head > .activity-dot {
-  margin-left: auto;
-}
-
 .asks-box {
   border: var(--hairline) solid var(--edge);
   border-radius: var(--radius-lg);

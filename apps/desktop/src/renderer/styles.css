@@ -229,16 +229,19 @@ svg {
 }
 
 /*
- * The sidebar's, as tall on every platform, has Back and Forward (PageNav) at its right end, level with the title bar's words
- * beside it (the user's call, Dec 24: "back and forward buttons should go on rhs of top leftsidebar bar"), as far in from its
- * edge as the rows under it are; a Mac's window buttons at its left.
+ * The sidebar's, as tall on every platform, has Back and Forward (PageNav), level with the title bar's words beside it: 8
+ * after a Mac's window buttons, which end 76 in (main.ts: 16 in, each 14 wide, 9 apart); with none (another platform, full
+ * screen), as far in as the rows under it. (Andrew's call, Dec 24: "to the right of the X button etc, on the left sidebar".)
  */
 .sidebar > .titlebar {
   display: flex;
   align-items: flex-start;
-  justify-content: flex-end;
   height: 48px;
   padding: calc(1px + (var(--title-bar) - var(--control-md)) / 2) 8px 0;
+}
+
+[data-platform="darwin"]:not([data-full-screen]) .sidebar > .titlebar {
+  padding-left: 84px;
 }
 
 .title-nav {
@@ -446,7 +449,7 @@ svg {
 
 /*
  * The agents under a chat's row in the sidebar (SidebarSessions.tsx), a level in for each level down, at any depth (`--depth`):
- * each one's mark (its tag's room) where the title of the row over it starts (that one's mark's 14 and its gap's 8 past its
+ * each one's mark (its dot's room) where the title of the row over it starts (that one's mark's 14 and its gap's 8 past its
  * own), as a session's row is a level past its project's. Typed over, its name's where it was.
  */
 .project-tasks .row > :is(.row-main, .row-edit) {
@@ -459,12 +462,17 @@ svg {
 }
 
 /*
- * A tab named as its session is: as wide as its words, at most as a side tab is (220), its name cut short past that; no room
- * kept after a short one (the user's call, Dec 24: "why does the runs tab have room to its right? remove"): its × has a room
- * of its own (panels.css .tab-mark), never over its words.
+ * A tab named as its session is: as wide as its words, at most as a side tab is (220), its name cut short past that. One with an
+ * × is a side tab's least (64) too, its name filling it, so a short name's middle is never under the × laid over its end
+ * (panels.css .main-tab-end); one without (a bot's page's) keeps no room after its words (the user's call, Dec 24: "why does the
+ * runs tab have room to its right? remove").
  */
 .main-tab-item {
   max-width: 220px;
+}
+
+.main-tab-item:has(.main-tab-close) {
+  min-width: 64px;
 }
 
 .main-tab-item > .main-tab {
@@ -499,9 +507,8 @@ svg {
 }
 
 /*
- * In the sidebar, a row's icon (New's +, Settings' gear; a session's room for its group's tag) 3 in, its name 6 past its box (the
- * user's call, Dec 17: "too much space between + and New"; it was a project's letter's 20 wide room, then 9): New's and
- * Settings' names at one edge.
+ * In the sidebar, a row's icon (New's +, Settings' gear; a session's dot) 3 in, its name 6 past its box (the user's call, Dec 17:
+ * "too much space between + and New"; it was a project's letter's 20 wide room, then 9): New's and Settings' names at one edge.
  */
 .sidebar .row-main > svg,
 :is(.row-main, .row-edit) > .row-mark {
@@ -723,7 +730,8 @@ svg {
   margin-right: 0;
 }
 
-.row:is(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])) .row-end:has(.row-buttons) > .row-mark:not(:has(> .spin)) {
+/* Its group's tag, which makes way for its ⋯. */
+.row:is(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])) .row-end:has(.row-buttons) > .row-group {
   visibility: hidden;
 }
 
@@ -1219,11 +1227,26 @@ svg {
   background: var(--muted);
 }
 
-/* A row's dot uses --busy for a question, --unread for a new result and --running, breathing, while at work. With none of those, nothing (ActivityDot). */
-.activity-dot {
+/*
+ * A row's dot uses --busy for a question, --unread for a new result and --running, breathing, while at work; idle, its quiet twin
+ * (.status-none). One fading out as its state changes is drawn the same, as its place's ::before (IconIn).
+ */
+.activity-dot,
+.status-none,
+:is([data-icon-was="running"], [data-icon-was="asking"], [data-icon-was="new"])::before {
   width: var(--dot);
   height: var(--dot);
   border-radius: var(--radius-full);
+}
+
+/*
+ * Idle (ActivityDot's none), where its dot would be, never a blank: the at-work dot's gray, still, at 15% (Andrew's calls,
+ * Dec 22: "a gray version of the in-progress thing", then "a dimmer version"): fainter than that one at its faintest (half:
+ * running-pulse), so the two never look alike, even in a still picture. In its color, not its opacity, which is its fade in's,
+ * as what it was goes (IconIn).
+ */
+.status-none {
+  background: color-mix(in srgb, var(--running) 15%, transparent);
 }
 
 /* A row's at work, asking or new to you: its dot over its group's icon (StateIcon's `activity`), as small as a ring's dot. */
@@ -1231,16 +1254,19 @@ svg {
  * Over a row's icon (RowState's: Repeats' arrows), 6 across. A run's own (RunView's), a row's 8: told apart by where it is,
  * not [data-state], which a run's has too, as a tooltip's trigger (Tip).
  */
-:is(.task-state, .row-mark) > .state-icon > .activity-dot {
+:is(.task-state, .row-mark) > .state-icon > .activity-dot,
+:is(.task-state, .row-mark) > .state-icon:is([data-icon-was="running"], [data-icon-was="asking"], [data-icon-was="new"])::before {
   width: 6px;
   height: 6px;
 }
 
-.activity-dot[data-activity="asking"] {
+.activity-dot[data-activity="asking"],
+[data-icon-was="asking"]::before {
   background: var(--dot-asking);
 }
 
-.activity-dot[data-activity="new"] {
+.activity-dot[data-activity="new"],
+[data-icon-was="new"]::before {
   background: var(--dot-new);
 }
 
@@ -1250,10 +1276,12 @@ svg {
  * "pulse should be slow ... and more visible"; silver flowing through a hue shift, lit, its glow breathing, Dec 21). Full from
  * its first frame. Still, and full, with reduced motion.
  */
-.activity-dot[data-activity="running"] {
+.activity-dot[data-activity="running"],
+[data-icon-was="running"]::before {
   background: var(--running);
 }
 
+/* The dot leaving (its place's ::before) only fades (IconIn, below): a pulse would take its opacity over. */
 @media (prefers-reduced-motion: no-preference) {
   .activity-dot[data-activity="running"] {
     animation: running-pulse 2s ease-in-out infinite;
@@ -1272,18 +1300,52 @@ svg {
 }
 
 /*
- * Pointed at (or a menu of its open), a row's ⋯ at its rightmost, over its status, which hides under it: exactly while the ⋯
- * shows (.row-buttons), so a button of its focused once its menu's shut (its history's) never leaves the status hidden with
- * nothing over it. Its time stays shown.
+ * A state's icon changing in its place (IconIn: a row's, the dot over Repeats' arrows, a tab's, a run's; docs/design.md,
+ * State icon): the new fading in over the old in --name-fade, in its one cell; the old drawn alone, as its place's ::before
+ * (data-icon-was: its look, with the one it was, above), so nothing reads it as what's there now. Both add up to one where
+ * they overlap (plus-lighter, as a name's crossfade: NameIn), never dimmer midway.
  */
-:is(.task-row, .bot-row):where(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])):has(> .task-more) > .task-state:not(:has(> .spin)) {
-  visibility: hidden;
+[data-icon-was] {
+  isolation: isolate;
 }
 
-/* Its session still opening (RowState's spinner), on the board or in the sidebar: the pointer's on the row it was just clicked on,
-   so the spinner keeps the place, and the ⋯ has it once the session's open. */
-.row-end:has(> .row-mark > .spin) > .row-buttons,
-.task-row:has(> .task-state > .spin) > .row-buttons {
+[data-icon-was] > *,
+[data-icon-was]::before {
+  grid-area: 1 / 1;
+  mix-blend-mode: plus-lighter;
+  transition: opacity var(--name-fade) ease-in-out;
+}
+
+/* Drawn alone only as a dot or the triangle: a spinner, Repeats' arrows or a run's check or cross leaving go at once. */
+:is([data-icon-was="running"], [data-icon-was="asking"], [data-icon-was="new"], [data-icon-was="interrupted"])::before {
+  content: "";
+  opacity: 0;
+}
+
+@starting-style {
+  [data-icon-was] > * {
+    opacity: 0;
+  }
+
+  [data-icon-was]::before {
+    opacity: 1;
+  }
+}
+
+/* Less motion asked for as one's fading: it's done. */
+@media (prefers-reduced-motion: reduce) {
+  [data-icon-was] > *,
+  [data-icon-was]::before {
+    transition: none;
+  }
+}
+
+/*
+ * Pointed at (or a menu of its open), a row's ⋯ at its rightmost, over its time, which hides under it: exactly while the ⋯ shows
+ * (.row-buttons), so a button of its focused once its menu's shut (its history's) never leaves the time hidden with nothing over
+ * it. Its status, where the row starts, stays.
+ */
+:is(.task-row, .bot-row):where(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])):has(> .task-more) > .task-time {
   visibility: hidden;
 }
 
@@ -1337,6 +1399,14 @@ svg {
 
 svg.interrupted-icon {
   color: var(--warning);
+}
+
+/* Fading out as its chat goes on (IconIn): lucide's TriangleAlert, drawn alone as it is (14, its strokes 2 of 24), in its color. */
+[data-icon-was="interrupted"]::before {
+  width: 14px;
+  height: 14px;
+  background: var(--warning);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3'/%3E%3Cpath d='M12 9v4'/%3E%3Cpath d='M12 17h.01'/%3E%3C/svg%3E") center / 14px 14px no-repeat;
 }
 
 /*

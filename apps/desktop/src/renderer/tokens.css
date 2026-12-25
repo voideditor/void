@@ -137,9 +137,6 @@
   --control-lg: 32px;
   /* A row's dot, saying what its task's agents are doing: round, Claude's size. */
   --dot: 8px;
-  /* An image a tool gave, as the chat shows it under its line: big enough to make out (the user's call, Dec 23: "the png things
-     that appear should be several times larger"). */
-  --thumbnail: 96px;
 
   /* Space: a pane's content in from its edges; a row's words in from its. */
   --scrollbar-size: 10px;

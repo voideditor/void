@@ -26,8 +26,8 @@
 .page-back:hover:not([aria-disabled="true"]),
 .sidebar-head:is(:hover, :has([aria-haspopup][aria-expanded="true"]))::before,
 .team-switcher[data-state="open"] .row::before,
-/* :where() keeps this weaker than .selected, whose own rule darkens it pointed at; its arrow pointed at is its row pointed at
-   (the user's call, Dec 24: "hovering down arrow shouldnt change the default behavior"). */
+/* :where() keeps this weaker than .selected: the row shown stays as dark pointed at (Andrew's calls, Dec 24 and 25). Its arrow
+   pointed at is its row pointed at (the user's call, Dec 24: "hovering down arrow shouldnt change the default behavior"). */
 .row:where(:hover, [data-hover-held], [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
 .archived li:hover,
 .kanban-heading:hover::before,
@@ -80,15 +80,6 @@
 .schedule-option[data-state="active"],
 .schedule-day[data-state="on"] {
   background: var(--selected);
-}
-
-/*
- * A sidebar row chosen, pointed at too (or its menu open, as pointed at): darker still, --hover over its --selected, never
- * the lighter --hover alone, which reads as letting it go (the user's call, Dec 24: "hovering over active element should
- * dakren it not dim it").
- */
-.row.selected:is(:hover, [data-hover-held], [data-state="open"], :has(.row-button[aria-expanded="true"]))::before {
-  background: linear-gradient(var(--hover), var(--hover)), var(--selected);
 }
 
 /* A row's history (its pushes and pull requests, the newest one's icon) in the board's history column: never a background,
@@ -791,16 +782,17 @@
 }
 
 /*
- * The board's task and bot rows share a grid: its group's tag (a bot's robot), its title, then its history, who (a face, or Just
- * me: "the justme move to the who or justme") and time, each a button's width even when empty, and at its right end its status
- * (the user's call, Dec 23: the tag "on the left of its title", the dot "at the row's rightmost side"), 12 from it.
+ * The board's task and bot rows share a grid: its status (a bot's robot), its title, then its history, its group's tag, who (a
+ * face, or Just me: "the justme move to the who or justme") and time, each a button's width even when empty. The time ends 12
+ * from the right. (The tag before the title and the status at the right end, from Dec 23, was put back as it was: Andrew's
+ * call, Dec 24, "swtiched in place again".)
  */
 .list-item:is(.task-row, .bot-row) {
   --row-bg: 34px;
   display: grid;
   grid-template-columns:
-    [lead] calc(var(--title-in, 52px) - var(--inset-row) - 8px) [title] minmax(0, 1fr)
-    [history] var(--control-sm) [person] var(--control-sm) [time] var(--control-sm) [state] 14px;
+    [state] calc(var(--title-in, 52px) - var(--inset-row) - 8px) [title] minmax(0, 1fr)
+    [history] var(--control-sm) [group] var(--control-sm) [person] var(--control-sm) [time] var(--control-sm);
   gap: 8px;
   height: auto;
   min-height: 36px;
@@ -813,27 +805,18 @@
 }
 
 /*
- * Its group's tag or status symbol (a bot's robot), 14, the usual 8 from the title (the user's call, Dec 22: "too much space between
- * leftmost icon and name of session can u reduce?"; it was 13 from Dec 19, "the status hoverable thing is too close to the
- * text"); its button's track (24) centered on its 14 both ways, so the icon stays where it is, button or not.
+ * Its status (its dot; Repeats' icon; a bot's robot), 14, the usual 8 from the title (the user's call, Dec 22: "too much space
+ * between leftmost icon and name of session can u reduce?"; it was 13 from Dec 19, "the status hoverable thing is too close to
+ * the text").
  */
-.task-lead,
 .task-state {
+  grid-column: state;
   display: grid;
   place-content: center;
   place-items: center;
+  justify-self: end;
   width: 14px;
   height: var(--control-sm);
-}
-
-.task-lead {
-  grid-column: lead;
-  justify-self: end;
-}
-
-/* Its status (its dot; Repeats' icon), 14, at its right end. */
-.task-state {
-  grid-column: state;
 }
 
 .task-state > * {
@@ -854,20 +837,24 @@
   grid-column: history;
 }
 
+.task-group {
+  grid-column: group;
+}
+
 .task-person {
   grid-column: person;
 }
 
-.task-time {
+.task-time,
+.task-more {
   grid-column: time;
 }
 
-/* Its ⋯ at its rightmost, its middle dot on its status's place, which it hides as it shows (the user's call, Dec 23: "the ...
-   should go in rightmost column"). */
+/* Its ⋯ at its rightmost (the user's call, Dec 23: "the ... should go in rightmost column"), its dots ending where the time's
+   words end, which it hides as it shows. */
 .list-item:is(.task-row, .bot-row) > .task-more {
-  grid-column: state;
-  justify-self: center;
-  margin-inline: calc((14px - var(--control-sm)) / 2);
+  justify-self: end;
+  margin-right: calc((14px - var(--control-sm)) / 2);
 }
 
 .task-title {
@@ -912,6 +899,7 @@
 }
 
 .task-history,
+.task-group,
 .task-person {
   display: grid;
   place-items: center;
@@ -958,20 +946,8 @@ svg.group-icon {
   visibility: hidden;
 }
 
-:is(.task-row, .row):hover .group-button[data-empty] {
+.task-row:hover .group-button[data-empty] {
   visibility: visible;
-}
-
-/*
- * A sidebar chat's, over the room its row keeps for an icon where its words start (.row-mark: 3 in, 14 across, a level in for
- * each level down: styles.css), its button's middle on that room's.
- */
-.row-lead {
-  position: absolute;
-  top: 50%;
-  left: calc(var(--inset-row) + var(--depth, 0) * (14px + 8px) + 3px + 7px - var(--control-sm) / 2);
-  z-index: 1;
-  translate: 0 -50%;
 }
 
 /*

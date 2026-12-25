@@ -128,9 +128,10 @@ export function reachRow(row: Row): void {
 }
 
 /**
- * A task's group's tag where its heading's name starts, its title past it, then its uncommitted lines. Line counts
- * end at the same edge with or without history. Then its pull requests, who made it (or Just me), when you last wrote to it,
- * and at its right end its dot (the user's call, Dec 23). The ⋯ covers the time on hover. No Run (the user's call, Dec 18).
+ * A task's status where its row starts, its title past it, then its lines, which end at the same edge with or without history.
+ * Then its pull requests, its group's tag, who made it (or Just me) and when you last wrote to it (Andrew's calls, Dec 22:
+ * "i liked it more the original way"; Dec 24, on the tags and the dots, the other way round for a day: "swtiched in place
+ * again"). The ⋯ covers the time on hover. No Run (the user's call, Dec 18).
  */
 export function TaskRow({ row, person, menu, renaming, selected, onRenamed, onOpen, history, lines, relabel }: TaskRowProps) {
   const read = () => reachRow(row);
@@ -157,8 +158,8 @@ export function TaskRow({ row, person, menu, renaming, selected, onRenamed, onOp
         onOpen();
       }}
     >
-      {/* Its group, where a sidebar row's is (RowGroup). */}
-      <RowGroup label={row.label} relabel={relabel} className="task-lead" />
+      {/* Where its status goes, as a sidebar row's (RowState). */}
+      <RowState row={row} className="task-state" />
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
         {lines}
@@ -166,13 +167,12 @@ export function TaskRow({ row, person, menu, renaming, selected, onRenamed, onOp
         {row.place && <span className="task-place">{row.place}</span>}
       </span>
       <span className="task-history">{history}</span>
+      <RowGroup label={row.label} relabel={relabel} className="task-group" />
       <RowPerson person={person} shared={row.shared} />
       <RowTime at={row.at} />
       <span className="row-buttons task-more">
         <MoreMenu entries={menu} align="end" />
       </span>
-      {/* Where its status goes, as a sidebar row's (RowState). */}
-      <RowState row={row} className="task-state" />
     </div>
   );
   return <RightClickMenu entries={menu}>{line}</RightClickMenu>;
@@ -181,7 +181,7 @@ export function TaskRow({ row, person, menu, renaming, selected, onRenamed, onOp
 /**
  * What a session's doing, on its board row and its sidebar row alike, in its place there (`className`), changing in place
  * (IconIn): its dot alone, its own chat's (asking you, cut off by a quit, at work, or new to you: sessionState.ts; none of
- * those, its place blank: markOf); Repeats, its icon with the dot over it only while it's for you (overOf).
+ * those, its quiet twin: markOf); Repeats, its icon with the dot over it only while it's for you (overOf).
  */
 export function RowState({ row, className }: { row: Row; className: string }) {
   return <IconIn className={className} {...stateOf(row, useContext(OpeningRemote) === row.key && row.kind === "remote")} />;

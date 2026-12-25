@@ -1,12 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ownsSession, type AppState, type Project, type ThreadInfo } from "../shared/types";
+import type { AppState, Project, ThreadInfo } from "../shared/types";
 import { useOpenIn } from "./fileMenu";
 import { toggleSession, useFoldedSessions } from "./foldedSessions";
 import { rowsOf, type BoardActions, type MenuContext, type Statuses } from "./Kanban";
 import { RowGroup } from "./GroupMenu";
-import { labelsOf, setLabel } from "./labels";
 import { NameInput } from "./NameInput";
 import { ownsRow } from "./openProjects";
 import { renameThread, statusQuery } from "./queries";
@@ -129,12 +128,12 @@ function menuIn(row: TaskRowData, session: string, context: MenuContext): MenuEn
 type ItemProps = { row: TaskRowData; session: string; depth: number; selected: boolean; tabs: { open: boolean; toggle: () => void } | null; context: MenuContext; renaming: boolean; onRenamed: (title: string | null) => void; onRename: (() => void) | undefined };
 
 /**
- * A chat's row, a session's own or an agent's alike, a level in for each level down (`depth`): its group's tag, right before its
- * title (the user's calls, Dec 23: "on the left of its title"; Dec 24: "all agent should get a tag to their immediate left of
- * the text just like at root level"), its title (with agents under it, its arrow right after it, as a project's: `tabs`, they're
- * shown under it or folded), changes and history, then its status in the fixed slot for ⋯, while that's hidden (Dec 23: the
- * dot "at the row's rightmost side"); the same ⋯ menu on every row (Dec 24: "same ... menu for agents"). Double-click one of
- * yours to rename it in place.
+ * A chat's row, a session's own or an agent's alike, a level in for each level down (`depth`): its status, its title (with
+ * agents under it, its arrow right after it, as a project's: `tabs`, they're shown under it or folded), changes and history,
+ * then its group's tag in the fixed slot for ⋯, while that's hidden (Andrew's calls, Dec 22: "i liked it more the original
+ * way"; Dec 24, on the tags and the dots, the other way round for a day: "swtiched in place again"; Dec 25, on a session's dot
+ * at its right and its agents' at their left: "how does this even happen"). Every agent has a tag as a session has (Dec 24),
+ * and the same ⋯ menu ("same ... menu for agents"). Double-click one of yours to rename it in place.
  */
 function TaskItem({ row, session, depth, selected, tabs, context, renaming, onRenamed, onRename }: ItemProps) {
   // One of yours here, under way: dragged onto another chat's rows (or the tab bar shown), it moves under that one
@@ -142,15 +141,13 @@ function TaskItem({ row, session, depth, selected, tabs, context, renaming, onRe
   const own = row.kind === "local" && !row.chat.unassigned ? row.chat : null;
   // Where its status goes, as its board row's (RowState).
   const mark = <RowState row={row} className="row-mark" />;
-  // Its group's, over the room its row keeps for an icon, as its board row's (RowGroup).
-  const relabel = row.kind === "local" && ownsSession(row.chat, context.state.accountId) ? { labels: labelsOf(context.state), onChange: (id: string | null) => setLabel([row.chat.id], id) } : undefined;
-  const lead = <RowGroup label={row.label} relabel={relabel} className="row-lead" />;
+  // Its group's, changed from its menu: pointed at, the ⋯ is over it.
+  const group = <RowGroup label={row.label} className="row-group" />;
   const level = depth > 0 ? { className: "sub", style: { "--depth": depth } } : {};
   if (renaming && onRename) {
     return (
-      <RenameRow end={<span className="row-end">{mark}</span>} {...level}>
-        <span className="row-mark" />
-        {lead}
+      <RenameRow end={<span className="row-end">{group}</span>} {...level}>
+        {mark}
         <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} />
       </RenameRow>
     );
@@ -163,8 +160,7 @@ function TaskItem({ row, session, depth, selected, tabs, context, renaming, onRe
     <RightClickMenu entries={menu}>
       <Row
         {...level}
-        icon={<span className="row-mark" />}
-        lead={lead}
+        icon={mark}
         label={row.title}
         selected={selected}
         onClick={() => openRow(row, context)}
@@ -185,7 +181,7 @@ function TaskItem({ row, session, depth, selected, tabs, context, renaming, onRe
             {lines}
             {history}
             <span className="row-end">
-              {mark}
+              {group}
               <span className="row-buttons">
                 <MoreMenu entries={menu} />
               </span>

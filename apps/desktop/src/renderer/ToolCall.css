@@ -38,10 +38,16 @@ button:is(.tool-call-head, .tool-group-head),
 
 /*
  * Pointed at, a line that opens stays as it is, no background nor a new color: it's a line of the reply, not a button (the
- * user's call, Dec 22: "dont like them feeling like buttons ... just normal with no bg"). Its caret says it opens.
+ * user's call, Dec 22: "dont like them feeling like buttons ... just normal with no bg"). Its caret says it opens. A
+ * picture's +N, a button among the thumbnails, has --hover behind it.
  */
+.tool-images-more:hover {
+  background: var(--hover);
+}
+
 :is(.tool-call-head, .tool-group-head):focus-visible > :is(.tool-call-title, .tool-group-title),
-.chat-message-toggle:focus-visible {
+.chat-message-toggle:focus-visible,
+.tool-images-more:focus-visible {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -101,8 +107,8 @@ button:is(.tool-call-head, .tool-group-head),
 }
 
 /*
- * Its pictures outside the fold button, on a row of their own under its line, at the left (the user's call, Dec 23: "where
- * images appear on right of collapsible thing instead put them on row below to left"); what it opens to under them.
+ * Its pictures at the right of its line, outside the fold button, under it only when there's no room (Andrew's call, Dec 24, over
+ * a day on a row of their own under it: "its bad to show images on the next line"); what it opens to under them.
  */
 .with-aside,
 .tool-aside {
@@ -117,8 +123,8 @@ button:is(.tool-call-head, .tool-group-head),
 }
 
 .tool-aside {
-  flex-basis: 100%;
-  justify-content: flex-start;
+  margin-left: auto;
+  justify-content: flex-end;
 }
 
 /*
@@ -136,19 +142,21 @@ button:is(.tool-call-head, .tool-group-head),
   min-width: 0;
 }
 
-/* All of them, as many rows as they take. */
 .tool-images {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
 }
 
-.tool-thumbnail {
-  height: var(--thumbnail);
-  border-radius: var(--radius-md);
+.tool-thumbnail,
+.tool-images-more {
+  height: var(--control-sm);
+  border-radius: var(--radius-sm);
   cursor: zoom-in;
-  width: var(--thumbnail);
+}
+
+.tool-thumbnail {
+  width: var(--control-sm);
   overflow: hidden;
   border: 1px solid var(--border);
   background: var(--bubble);
@@ -163,6 +171,13 @@ button:is(.tool-call-head, .tool-group-head),
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.tool-images-more {
+  min-width: var(--control-sm);
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: var(--text-sm);
 }
 
 /*

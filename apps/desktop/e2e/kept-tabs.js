@@ -5,9 +5,8 @@
 // same, dragged to the column's bottom half too; at its top, at its top still as a file over its first changes. Files: a
 // folder open, a file scrolled, another opened, then the first's tab again; an edit undone after another file's tab and back
 // (its editor kept). The Background tab: Past unfolded, a run's page opened and Back, another tab and back. Both halves of a
-// split column, with a slow CI read finishing behind another tab. A bot's page: Runs with a run's Transcript open,
-// Instructions and back, the board and back (its row again): on Runs, the Transcript open. A long chat left partway up, more
-// chats shown since than are kept: at the same message.
+// split column, with a slow CI read finishing behind another tab. A long chat left partway up, more chats shown since than
+// are kept: at the same message.
 // Driven through the built app, hidden, --mock-ai, on lib/world.js's world (a stand-in gh).
 // Usage: node e2e/kept-tabs.js
 const { randomUUID } = require("node:crypto");

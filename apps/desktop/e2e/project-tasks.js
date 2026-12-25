@@ -1,8 +1,8 @@
 // A project's tasks in the sidebar (docs/design.md, The sidebar): its arrow right after its name opens it out; all my
 // sessions under it, in its board's order, newest written to first (its dot before the title, faint while it's idle; its
-// group's tag at its end, where its ⋯ shows when it's pointed at); ten
+// group's tag right after it; its ⋯ at its end when it's pointed at); ten
 // at a time, See more for ten more; a task's ⋯ while it's pointed at, its board row's menu (View on board first: its board,
-// its row shown there; then Mark as unread, Rename, Group, Archive, Delete…); clicked, its page, its row marked (the
+// its row shown there; then Mark as unread, Rename, Archive, Delete…); clicked, its page, its row marked (the
 // project's not, while it's open); one shown from elsewhere past the ten, the list goes as far as it, scrolled to it; one
 // not mine shown (a teammate's), its project's row marked; open kept over a restart. The pointing hand over the sidebar's
 // buttons.
@@ -167,9 +167,9 @@ const launch = async () => {
     "an empty project, opened from the keyboard: nothing under it, no line saying so", { closed, ...none });
   await toggle.click();
 
-  // A session keeps its title and its status (14) left of it in place as its ⋯ shows at its end when it's pointed at, in its
-  // group's tag's place (Andrew's calls, Dec 24: "can we make it so that the labels and status symbols are swtiched in place
-  // again"; Dec 25: "i want to keep left"; the two the other way round for two days).
+  // A session keeps its title and its status (14) left of it in place as its ⋯ shows at its end when it's pointed at (Andrew's
+  // calls, Dec 24: "can we make it so that the labels and status symbols are swtiched in place again"; Dec 25: "i want to keep
+  // left"), and with no group, its blank tag, 6 past its title ("make tags go to the right of the session's text").
   const listRow = page.locator('.project-tasks .row[data-title="Started two"]');
   const rowLook = () =>
     listRow.evaluate((row) => {
@@ -177,15 +177,16 @@ const launch = async () => {
       const title = r(row.querySelector(".row-main > .label"));
       const end = row.querySelector(".row-end");
       const mark = row.querySelector(".row-main > .row-mark");
-      const group = end.querySelector(":scope > .row-group");
+      const group = row.querySelector(":scope > .row-group");
       const more = end.querySelector(".row-buttons");
       return {
         aligned: [...row.parentElement.querySelectorAll(".row-main > .label")].every((label) => r(label).left === title.left),
-        // Its end's icon (its tag's 14, its ⋯'s) as far in from the row's end as its status's room is from its start (the
-        // user's call, Dec 25: "tag shuld have same amount ot its right/left that the ... has on its right/left"): 0 apart.
+        // Its ⋯'s icon (14) as far in from the row's end as its status's room is from its start (the user's call, Dec 25, of its
+        // tag there: "tag shuld have same amount ot its right/left that the ... has on its right/left"): 0 apart.
         end: Math.round(r(row).right - r(end).right + (r(end).width - 14) / 2) - Math.round(r(mark).left - r(row).left),
         status: getComputedStyle(mark).visibility,
         group: getComputedStyle(group).visibility,
+        after: Math.abs(r(group.querySelector("svg")).left - title.right - 6) <= 1,
         more: getComputedStyle(more).visibility,
         separate: r(mark).width === 14 && r(mark).right < title.left && title.right <= r(end).left && r(end).width === 24,
         titleWidth: title.width,
@@ -197,9 +198,9 @@ const launch = async () => {
   const pointed = await rowLook();
   await page.mouse.move(700, 400);
   check(
-    atRest.aligned && atRest.end === 0 && atRest.separate && atRest.status === "visible" && atRest.group === "visible" && atRest.more === "hidden" &&
-      same(pointed, { ...atRest, group: "hidden", more: "visible" }) && !(await listRow.locator(".avatar").count()),
-    "a session's status left of aligned titles, its group's room at its end as far in as the status is from its start, its ⋯ there in its place when it's pointed at, the status staying, no avatar",
+    atRest.aligned && atRest.end === 0 && atRest.separate && atRest.status === "visible" && atRest.after && atRest.group === "hidden" && atRest.more === "hidden" &&
+      same(pointed, { ...atRest, group: "visible", more: "visible" }) && !(await listRow.locator(".avatar").count()),
+    "a session's status left of aligned titles; pointed at, its blank tag right after its title and its ⋯ at its end, as far in as the status is from its start, nothing else moving; no avatar",
     { atRest, pointed },
   );
   // The session shown, the pointer away: no ⋯ (the user's call, Dec 22: "for the left sidebar row that's currently selected, i
@@ -238,7 +239,7 @@ const launch = async () => {
   // away, as a person's is, before a row's pointed at.
   await page.mouse.move(700, 400);
 
-  // The sidebar menu starts with View on board, then its board row's: Mark as unread, Rename, Group, Archive and Delete.
+  // The sidebar menu starts with View on board, then its board row's: Mark as unread, Rename, Archive and Delete.
   // On the board, no Priority or Status (the user's call, Dec 21), nor a Status button on its row.
   const sideRow = (title) => page.locator(".project-tasks .row", { has: page.locator(`.label:text-is("${title}")`) });
   const taskThree = sideRow("Task 3");
@@ -253,15 +254,15 @@ const launch = async () => {
   const shown = await taskThree.locator(".row-buttons").evaluate((el) => getComputedStyle(el).visibility);
   const short = await sideMenu("Task 3");
   await page.keyboard.press("Escape");
-  check(shown === "visible" && same(short.labels, ["View on board", "Mark as unread", "Rename", "Group", "Archive", "Delete…"]) && short.icon, "a task's ⋯ starts with View on board, then its board row's menu", { shown, short });
+  check(shown === "visible" && same(short.labels, ["View on board", "Mark as unread", "Rename", "Archive", "Delete…"]) && short.icon, "a task's ⋯ starts with View on board, then its board row's menu", { shown, short });
   await page.locator(".kanban .task-row", { hasText: "Task 3" }).hover();
   await page.locator('.kanban .task-row[data-title="Task 3"] .row-buttons button[aria-label="More"]').click();
   const boardMenu = await page.locator(".menu .menu-item > .label").allTextContents();
   await page.keyboard.press("Escape");
   const status = await page.evaluate(() => document.querySelector('.kanban .task-row[data-title="Task 3"] .task-state > .task-status')?.getAttribute("aria-label") ?? null);
   check(
-    same(boardMenu, ["Mark as unread", "Rename", "Group", "Archive", "Delete…"]) && status === null,
-    "the task's board menu: Mark as unread, Rename, Group, Archive, Delete… (no Priority), and no Status button on its row",
+    same(boardMenu, ["Mark as unread", "Rename", "Archive", "Delete…"]) && status === null,
+    "the task's board menu: Mark as unread, Rename, Archive, Delete… (no Priority; no Group: its tag's clicked), and no Status button on its row",
     { boardMenu, status },
   );
 

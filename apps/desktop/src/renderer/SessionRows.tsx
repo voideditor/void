@@ -1,15 +1,13 @@
-import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
-import { ownsSession, type AppState, type Bot, type Project } from "../shared/types";
-import { BotRow } from "./BoardRows";
+import { useEffect, useState, type ReactNode } from "react";
+import { ownsSession, type AppState, type Project } from "../shared/types";
 import { useSelection } from "./boardSelection";
 import { useConfirm } from "./ConfirmDialog";
 import { useOpenIn } from "./fileMenu";
 import type { BoardActions, MenuContext, Scope, Statuses } from "./Kanban";
 import { labelsOf, setLabel } from "./labels";
 import { goingBack, useBackScroll } from "./moved";
-import { changeBot, renameThread } from "./queries";
-import type { MenuEntry } from "./RightClickMenu";
-import { botMenuOf, manyMenuOf, menuOf, openRow, rowDetails } from "./rowMenus";
+import { renameThread } from "./queries";
+import { manyMenuOf, menuOf, openRow, rowDetails } from "./rowMenus";
 import { TaskRow, type Row } from "./TaskRow";
 import { holdHover } from "./ui/holdHover";
 
@@ -18,55 +16,47 @@ interface Listed {
   projects: Project[];
   statuses: Statuses;
   actions: BoardActions;
-  /** On a project's board, or a person's page in it; or of every project's (`all`). */
+  /** On a person's page in a project, or of every project's (`all`). */
   from: Scope["kind"];
 }
 
 /**
- * What draws sessions as rows, a session's by its own name and a bot's by the bot's (its `place`, its project's, on every
- * project's board): told every session drawn, top to bottom, what ⇧ picks along.
+ * A person's sessions as rows (docs/design.md, Task row). Clicked, one opens; ⌘ and ⇧ clicks pick several (no boxes: the
+ * user's call, Dec 21), and right-clicking one of those picked acts on them all (manyMenuOf). `drawer`, told every row drawn,
+ * top to bottom (what ⇧ picks along), draws them.
  */
-export type Drawer = (drawn: Row[]) => { session: (row: Row) => ReactNode; bot: (bot: Bot, row: Row | undefined, place: string | null) => ReactNode };
-
-/**
- * Sessions as rows (docs/design.md, Task row), on a board and on a person's page alike. Clicked, one opens; ⌘ and ⇧ clicks pick
- * several (no boxes: the user's call, Dec 21), and right-clicking one of those picked acts on them all (manyMenuOf).
- */
-export function useSessionRows({ state, projects, statuses, actions, from }: Listed) {
+function useSessionRows({ state, projects, statuses, actions, from }: Listed) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const selection = useSelection();
   const confirm = useConfirm();
   const context: MenuContext = { state, projects, statuses, actions, openIn: useOpenIn(), rename: setRenaming };
-  const drawer: Drawer = (drawn) => {
+  const drawer = (drawn: Row[]) => {
     const keys = [...new Set(drawn.map((r) => r.key))];
     const picked = drawn.filter((r, i) => selection.selected.has(r.key) && drawn.findIndex((d) => d.key === r.key) === i);
     const many = picked.length > 1 ? manyMenuOf(picked, context, confirm) : null;
     const mine = (row: Row) => row.kind === "local" && ownsSession(row.chat, state.accountId);
     // A row's group changed: one of several picked, all of them (yours); else its own.
     const relabelled = (row: Row) => (many && selection.selected.has(row.key) ? picked : [row]).flatMap((r) => (r.kind === "local" && mine(r) ? [r.chat.id] : []));
-    const told = (row: Row) => ({ row, ...rowDetails(row, context), relabel: mine(row) ? { labels: labelsOf(state), onChange: (id: string | null) => setLabel(relabelled(row), id) } : undefined });
-    // Picked with others, a row's menu is what's done to them all; else its own (`menu`). A click opens it (`open`), or picks it.
-    const handled = (key: string | undefined, menu: MenuEntry[], open: () => void) => {
-      const selected = key !== undefined && selection.selected.has(key);
-      const onOpen = (e?: MouseEvent) => {
-        if (!(e && key && selection.pick(keys, key, e))) open();
-      };
-      return { selected, menu: (selected && many) || menu, onOpen };
-    };
-    // Its name typed over in place, then kept (`rename`).
-    const named = (id: string, rename: (name: string) => void) => ({
-      renaming: renaming === id,
-      onRenamed: (name: string | null) => {
-        setRenaming(null);
-        if (name) rename(name);
-      },
-    });
-    return {
-      session: (row) => <TaskRow key={row.key} {...told(row)} {...handled(row.key, menuOf(row, context, from), () => openRow(row, context))} {...named(row.key, (title) => renameThread(row.key, title))} />,
-      bot: (bot, row, place) => (
-        <BotRow key={bot.id} bot={bot} place={place} told={row && told(row)} {...handled(row?.key, botMenuOf(bot, row, context), () => actions.openBot(bot))} {...named(bot.id, (name) => changeBot(bot.id, { name }))} />
-      ),
-    };
+    return (row: Row) => (
+      <TaskRow
+        key={row.key}
+        row={row}
+        // One of several picked: what's done to them all; else its own.
+        menu={many && selection.selected.has(row.key) ? many : menuOf(row, context, from)}
+        renaming={renaming === row.key}
+        selected={selection.selected.has(row.key)}
+        onRenamed={(title) => {
+          setRenaming(null);
+          renameThread(row.key, title);
+        }}
+        onOpen={(e) => {
+          if (e && selection.pick(keys, row.key, e)) return;
+          openRow(row, context);
+        }}
+        {...rowDetails(row, context)}
+        relabel={mine(row) ? { labels: labelsOf(state), onChange: (id) => setLabel(relabelled(row), id) } : undefined}
+      />
+    );
   };
   return { drawer, letGo: selection.letGo };
 }
@@ -92,7 +82,7 @@ export function SessionList({ page, rows, empty, ...listed }: Listed & { page: s
   return (
     <div ref={scroll.ref} className="kanban-scroll" onScroll={scroll.onScroll} onClick={(e) => e.target === e.currentTarget && letGo()}>
       <div className="kanban-tasks session-list">
-        {drawn.map(draw.session)}
+        {drawn.map((row) => draw(row))}
         {rows.length > drawn.length && <SeeMore onClick={() => setPages(pages + 1)} />}
       </div>
     </div>

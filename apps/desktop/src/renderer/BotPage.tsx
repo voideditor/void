@@ -16,7 +16,6 @@ import { menuOf, openRow, rowDetails } from "./rowMenus";
 import type { Shell } from "./shell";
 import type { ShellActions } from "./shellActions";
 import { TaskRow } from "./TaskRow";
-import { Triggers } from "./Triggers";
 
 type Page = { shell: Shell; actions: ShellActions; bot: Bot };
 
@@ -37,10 +36,10 @@ export function KeptBots({ shell, actions, crumb }: Omit<Page, "bot"> & { crumb:
 }
 
 /**
- * A bot's page (docs/design.md, A bot): its name (double-clicked, typed over), and Run now; what triggers it, then its session,
- * a row as on a person's page (the user's call, Dec 24: "bots shouldnt show their chat they should show the triggers and then
- * the session like sessions appear in the peoples' pages"). Till that starts, over them what it'll start with, its first
- * message, and at the page's foot its model, Permissions and Onboard me: from then on it's a session as any other, those its own.
+ * A bot's page (docs/design.md, A bot): its name (clicked, typed over), its Settings (what triggers it: BotSettings) and Run now;
+ * under them its session, a row as on a person's page, and nothing else (the user's call, Dec 25: "the bot should just appear as
+ * a session row when clciked"). Till that starts, what it'll start with, its first message, and at the page's foot its model,
+ * Permissions and Onboard me: from then on it's a session as any other, those its own.
  */
 function BotPage({ shell, actions, bot, crumb }: Page & { crumb: ReactNode }) {
   const started = sessionOf(shell.state.threads, bot.id) !== undefined;
@@ -50,15 +49,16 @@ function BotPage({ shell, actions, bot, crumb }: Page & { crumb: ReactNode }) {
         {crumb}
         <EditableTitle id={bot.id} text={bot.name} label="Bot name" onRename={(name) => changeBot(bot.id, { name })} />
         <span className="task-facts">
+          <button type="button" className="button small" onClick={() => actions.openBotSettings(bot)}>
+            Settings
+          </button>
           <RunNow bot={bot} ready={canRun(shell.state, bot)} onRun={actions.runBot} />
         </span>
       </header>
       <Find id={`bot:${bot.id}`} region="main" />
       <div className="kanban-scroll">
         <div className="kanban-tasks session-list">
-          {!started && <FirstMessage bot={bot} />}
-          <Triggers bot={bot} />
-          <Session shell={shell} actions={actions} bot={bot} />
+          {started ? <Session shell={shell} actions={actions} bot={bot} /> : <FirstMessage bot={bot} />}
         </div>
         {!started && (
           <div className="bot-foot">
@@ -98,22 +98,19 @@ function Session({ shell: { state }, actions, bot }: Page) {
   if (row?.kind !== "local") return null;
   const context: MenuContext = { state: board, projects, statuses, actions, openIn, rename: () => setRenaming(true) };
   return (
-    <section aria-label="Session">
-      <h2 className="setup-head">Session</h2>
-      <TaskRow
-        key={row.key}
-        row={row}
-        menu={menuOf(row, context, "project")}
-        renaming={renaming}
-        selected={false}
-        onRenamed={(title) => {
-          setRenaming(false);
-          renameThread(row.key, title);
-        }}
-        onOpen={() => openRow(row, context)}
-        {...rowDetails(row, context)}
-        relabel={{ labels: labelsOf(state), onChange: (id) => setLabel([row.key], id) }}
-      />
-    </section>
+    <TaskRow
+      key={row.key}
+      row={row}
+      menu={menuOf(row, context, "project")}
+      renaming={renaming}
+      selected={false}
+      onRenamed={(title) => {
+        setRenaming(false);
+        renameThread(row.key, title);
+      }}
+      onOpen={() => openRow(row, context)}
+      {...rowDetails(row, context)}
+      relabel={{ labels: labelsOf(state), onChange: (id) => setLabel([row.key], id) }}
+    />
   );
 }

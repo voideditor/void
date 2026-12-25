@@ -33,10 +33,12 @@ export function makeBot(s: Shell, projectId: string, { name = NEW_BOT, instructi
 /** What the board's people and bots do, and a bot's page (docs/design.md, A bot). */
 export function botActions(s: Shell) {
   return {
-    /** A person's row: their sessions, in the board's project or every one's (docs/design.md, A person). */
+    /** A person's card: their sessions, in the board's project or every one's (docs/design.md, A person). */
     openPerson: (personId: string, projectId: string | null) => s.setView({ kind: "person", personId, projectId }),
-    /** A bot's row: its page. */
+    /** A bot's card: its page. */
     openBot: (bot: Bot) => s.setView(botPage(bot)),
+    /** Its settings, over the page shown (BotSettings.tsx). */
+    openBotSettings: (bot: Bot) => s.setBotSettingsFor(bot.id),
     /** A new bot in a project: its onboarding, over the page shown, which makes it (BotOnboard's NewBotOnboard). */
     newBot: (projectId: string) => s.setNewBotFor(projectId),
     /** Run now: as if a schedule of its were due. Its row and its page show it at work. */

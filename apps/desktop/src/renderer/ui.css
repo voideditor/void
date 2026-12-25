@@ -16,8 +16,9 @@
 .pill:is(:hover, [data-state="open"]):not(:disabled),
 .bar:is(.page-title, .sub-bar) > .crumb:hover,
 .tab:hover,
-.list-item:not(.task-row, .person-row, .running-row, .kanban-more):is(:hover, :has([aria-haspopup][aria-expanded="true"])):not(:disabled),
-.list-item:is(.task-row, .person-row, .running-row, .kanban-more):is(:hover, :focus-visible, [data-hover-held], [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
+.list-item:not(.task-row, .running-row, .kanban-more):is(:hover, :has([aria-haspopup][aria-expanded="true"])):not(:disabled),
+.list-item:is(.task-row, .running-row, .kanban-more):is(:hover, :focus-visible, [data-hover-held], [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
+.card:is(:hover, :focus-visible, [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
 .menu-item[data-state="open"]:not([data-highlighted]),
 .menu-item[data-highlighted],
 .command [cmdk-item][data-selected="true"],
@@ -725,12 +726,11 @@
 }
 
 /*
- * The board's rows share a grid, a session's, a bot's and a person's (BoardRows.tsx): its status (a person's, the arrow that
- * opens them out), its title, then its history, its group's tag, who (Just me: "the justme move to the who or justme") and time,
- * each a button's width even when empty. The time ends 12 from the right. (The tag before the title and the status at the right
- * end, Dec 23, was put back as it was: the user's call, Dec 24, "swtiched in place again".)
+ * A session's row's grid: its status, its title, then its history, its group's tag, who (Just me: "the justme move to the who or
+ * justme") and time, each a button's width even when empty. The time ends 12 from the right. (The tag before the title and the
+ * status at the right end, Dec 23, was put back as it was: the user's call, Dec 24, "swtiched in place again".)
  */
-.list-item:is(.task-row, .person-row) {
+.list-item.task-row {
   --row-bg: 34px;
   display: grid;
   grid-template-columns:
@@ -743,16 +743,15 @@
   border-radius: var(--radius-md);
 }
 
-.list-item:is(.task-row, .person-row) > * {
+.list-item.task-row > * {
   grid-row: 1;
 }
 
 /*
- * Its status (its dot; a person's arrow), 14, the usual 8 from the title (the user's call, Dec 22: "too much space between
+ * Its status (its dot), 14, the usual 8 from the title (the user's call, Dec 22: "too much space between
  * leftmost icon and name of session can u reduce?"; it was 13 from Dec 19, "the status hoverable thing is too close to the text").
  */
-.task-state,
-.person-caret {
+.task-state {
   grid-column: state;
   display: grid;
   place-content: center;
@@ -789,13 +788,12 @@
 }
 
 .task-time,
-.task-more,
-.person-open {
+.task-more {
   grid-column: time;
 }
 
-/* Its ⋯ (a person's →) ends where the time's words end. */
-.list-item:is(.task-row, .person-row) > :is(.task-more, .person-open) {
+/* Its dots end where the time's words end. */
+.list-item.task-row > .task-more {
   justify-self: end;
   margin-right: calc((14px - var(--control-sm)) / 2);
 }
@@ -848,27 +846,74 @@
 }
 
 /*
- * A board's people and bots (BoardRows.tsx; docs/design.md, People and bots), a level in from their heading, a person's sessions
- * further in under them (the user's call, Dec 24: "items need to acftually look indented").
+ * Someone on the board (BoardCards.tsx; docs/design.md, Card): a block in the page, every one as tall. Their name, over how many
+ * sessions they have; a bot's, over what triggers it, its session's dot after it. No face, color or icon (the user's call, Dec 24:
+ * "no gradients or icons for people/bots"). All of it one button: --hover over all of it, on its ::before.
  */
-.kanban .kanban-group {
-  --title-in: calc(var(--inset-row) + 2 * (14px + 8px));
-}
-
-.person-sessions {
-  --title-in: calc(var(--inset-row) + 2 * (14px + 8px) + 32px);
-}
-
-/* After its name, how many sessions a person has, or what triggers a bot, as a heading's count is: it alone cut short till
-   there's none of it left, its share of what's to lose so far over the name's that the name keeps its every pixel. */
-.task-about {
-  flex: 0 99999 auto;
+.card {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
+  height: 56px;
+  padding: 0 14px;
+  border-radius: var(--radius-lg);
+  background: var(--bubble);
+}
+
+.card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+}
+
+.card-who {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.card-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.card-name > :is(.label, .row-input) {
+  height: 18px;
+  padding: 0;
+  font-weight: var(--weight-medium);
+  line-height: 18px;
+}
+
+.card-about {
   overflow: hidden;
-  margin-left: -2px;
   color: var(--faint);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Its session's dot (or triangle), right after its name, there pointed at or not. */
+.card-state {
+  display: grid;
+  flex: none;
+  place-items: center;
+}
+
+.card-state > * {
+  grid-area: 1 / 1;
+}
+
+/* A bot's ⋯, in room of its own, kept while it's hidden: nothing goes from under it. Its dots end 14 in. */
+.card > .card-more {
+  margin-right: calc((14px - var(--control-sm)) / 2);
 }
 
 /*
@@ -2311,8 +2356,8 @@ body[style*="pointer-events: none"]::before {
   margin-top: 16px;
 }
 
-/* Invite people uses the alert layout at the regular dialog layer, below its menus and confirmation alerts. */
-.alert.invite,
+/* Invite people and a bot's settings use the alert layout at the regular dialog layer, below their menus and confirmation alerts. */
+.alert:is(.invite, .bot-settings),
 .modal {
   z-index: 41;
   display: flex;
@@ -2320,7 +2365,7 @@ body[style*="pointer-events: none"]::before {
   width: min(560px, calc(100vw - 48px));
 }
 
-.alert.invite {
+.alert:is(.invite, .bot-settings) {
   max-height: calc(100vh - 48px);
 }
 

@@ -294,7 +294,7 @@ svg {
  */
 .sidebar-head,
 .row,
-.list-item:is(.task-row, .person-row, .running-row, .kanban-more),
+.list-item:is(.task-row, .running-row, .kanban-more),
 .kanban-heading {
   position: relative;
   isolation: isolate;
@@ -302,7 +302,7 @@ svg {
 
 .sidebar-head::before,
 .row::before,
-.list-item:is(.task-row, .person-row, .running-row, .kanban-more)::before,
+.list-item:is(.task-row, .running-row, .kanban-more)::before,
 .kanban-heading::before {
   content: "";
   position: absolute;
@@ -311,7 +311,7 @@ svg {
   border-radius: 7px;
 }
 
-.list-item:is(.task-row, .person-row, .running-row, .kanban-more)::before,
+.list-item:is(.task-row, .running-row, .kanban-more)::before,
 .kanban-heading::before {
   border-radius: var(--radius-md);
 }
@@ -571,7 +571,7 @@ svg {
 .internal-prompt-trigger > .internal-prompt-name,
 .skill-trigger > .skill-name,
 .block-head > .label,
-.task-title > :is(.task-place, .line-counts, .task-about),
+.task-title > :is(.task-place, .line-counts),
 .project-tasks .row > .line-counts,
 .task-time,
 .modal-title,
@@ -641,9 +641,9 @@ svg {
 .row:hover .row-buttons,
 .row[data-state="open"] .row-buttons,
 .row:has(.row-button[aria-expanded="true"]) .row-buttons,
-.task-row:hover .row-buttons,
-.task-row[data-state="open"] .row-buttons,
-.task-row:has(.row-button[aria-expanded="true"]) .row-buttons {
+:is(.task-row, .card):hover .row-buttons,
+:is(.task-row, .card)[data-state="open"] .row-buttons,
+:is(.task-row, .card):has(.row-button[aria-expanded="true"]) .row-buttons {
   visibility: visible;
 }
 
@@ -1069,9 +1069,8 @@ svg {
 }
 
 /*
- * See more, under rows: on a person's page, for more of them there (SessionRows.tsx); under someone's on the board, to their
- * page, an arrow after it (BoardRows.tsx). A row as tall as theirs, its words in --muted where their titles start, as the
- * sidebar's See more; pointed at, a row's background.
+ * See more, under a person's sessions on their page (SessionRows.tsx): a row as tall as theirs, its words in --muted where their
+ * titles start, as the sidebar's See more; pointed at, a row's background.
  */
 .list-item.kanban-more {
   height: 36px;
@@ -1129,6 +1128,14 @@ svg {
   padding: 0 var(--inset-row);
   font-weight: var(--weight-medium);
   text-align: left;
+}
+
+/* A board's cards (BoardCards.tsx; docs/design.md, Card), its people's and its bots': three to a row, fewer where each would be under 190 wide; as far apart as from their heading. */
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(max(min(190px, 100%), (100% - 2 * 4px) / 3), 1fr));
+  gap: 4px;
+  padding: 4px 0 12px;
 }
 
 /*
@@ -1240,7 +1247,8 @@ svg {
    click on one of them reads apart from a click on the row, which opens the task. A bot's row's (its priority, its ⋯) alike,
    and a heading's + over them (New session, New review bot), as the sidebar's project rows' + (the user's call, Dec 23: "why
    ... is the new session thing not cursor pointer then the other thing is"). */
-:is(.task-row, .person-row) .row-button,
+.task-row .row-button,
+.card .row-button,
 .kanban-group > .heading-add {
   cursor: pointer;
 }

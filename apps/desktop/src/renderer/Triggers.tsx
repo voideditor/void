@@ -1,8 +1,9 @@
-import { Clock, GitPullRequest, Hash, Plus, Webhook } from "lucide-react";
+import { Clock, GitPullRequest, Hash, Plus, Trash2, Webhook } from "lucide-react";
 import type { Bot, Trigger } from "../shared/types";
 import { changeBot } from "./queries";
-import { Dropdown, MoreMenu, type MenuEntry } from "./RightClickMenu";
+import { Dropdown, type MenuEntry } from "./RightClickMenu";
 import { newSchedule, nextText, SchedulePill } from "./Schedule";
+import { IconAction } from "./settings/ProjectSettings";
 
 /**
  * What else will send a bot messages: named where it'll be added, nothing to pick yet (the user's calls, Dec 24: "leave
@@ -15,8 +16,9 @@ const COMING: MenuEntry[] = [
 ];
 
 /**
- * What triggers a bot (docs/design.md, Triggers): what adds a message to its session. A row each, changed in place, its ⋯ to
- * remove it, then Add trigger: a schedule, the only kind there is yet.
+ * What triggers a bot (docs/design.md, Triggers): what adds a message to its session. A setting each, as Settings has them: what
+ * kind it is, when it's next due under it, and at its right what changes it and what removes it, all of it there pointed at or
+ * not (the user's call, Dec 25: "why does the Next: ... disappear on hover"). Then Add trigger: a schedule, the only kind yet.
  */
 export function Triggers({ bot }: { bot: Bot }) {
   const { triggers } = bot;
@@ -25,27 +27,34 @@ export function Triggers({ bot }: { bot: Bot }) {
   const add = () => save([...triggers, { id: crypto.randomUUID(), kind: "schedule", schedule: newSchedule(), nextAt: 0 }]);
   return (
     <section aria-label="Triggers">
-      <h2 className="setup-head">Triggers</h2>
-      {triggers.map((trigger) => (
-        <div key={trigger.id} className="trigger" data-trigger={trigger.kind}>
-          <Clock size={14} />
-          <SchedulePill schedule={trigger.schedule} onChange={(schedule) => save(triggers.map((t) => (t.id === trigger.id ? { ...t, schedule } : t)))} />
-          <span className="list-detail">Next: {nextText(trigger.schedule)}</span>
-          <span className="row-buttons">
-            <MoreMenu entries={[{ label: "Remove", key: "r", danger: true, run: () => save(triggers.filter((t) => t.id !== trigger.id)) }]} align="end" />
-          </span>
+      <h3 className="bot-settings-head">Triggers</h3>
+      <div className="settings-card">
+        {triggers.map((trigger) => (
+          <div key={trigger.id} className="setting trigger" data-trigger={trigger.kind}>
+            <Clock size={14} />
+            <span className="setting-label">
+              <span className="setting-name">Schedule</span>
+              <span className="setting-about">Next: {nextText(trigger.schedule)}</span>
+            </span>
+            <IconAction label="Remove" onClick={() => save(triggers.filter((t) => t.id !== trigger.id))}>
+              <Trash2 size={14} />
+            </IconAction>
+            <SchedulePill schedule={trigger.schedule} onChange={(schedule) => save(triggers.map((t) => (t.id === trigger.id ? { ...t, schedule } : t)))} />
+          </div>
+        ))}
+        <div className="setting">
+          <Dropdown
+            align="start"
+            entries={[{ label: "Schedule", icon: <Clock size={14} />, run: add }, ...COMING]}
+            trigger={
+              <button type="button" className="button add-row">
+                <Plus size={14} />
+                Add trigger
+              </button>
+            }
+          />
         </div>
-      ))}
-      <Dropdown
-        align="start"
-        entries={[{ label: "Schedule", icon: <Clock size={14} />, run: add }, ...COMING]}
-        trigger={
-          <button type="button" className="button ghost small">
-            <Plus size={14} />
-            Add trigger
-          </button>
-        }
-      />
+      </div>
     </section>
   );
 }

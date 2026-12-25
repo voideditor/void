@@ -701,13 +701,13 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
 }
 
 /*
- * A bot's page (BotPage.tsx; docs/design.md, A bot), in the column a person's sessions have: its parts one under another, each
- * under its name, a line as tall as a board's headings: its first message till it has started, what triggers it, then its
- * session's row; what's under them starts where the row's tag does. At the page's very bottom, till it has started, its model,
- * its Permissions and its Onboard me.
+ * A bot's page (BotPage.tsx; docs/design.md, A bot), in the column a person's sessions have: its session's row; till it has
+ * started, its first message, under its name, a line as tall as a board's headings, starting where the row's dot would. At the
+ * page's very bottom, till then, its model, its Permissions and its Onboard me.
  */
-.bot-page .session-list > section:not(:first-child) {
-  margin-top: 12px;
+/* Its Settings and Run now, boxes both, as far apart as a dialog's buttons. */
+.bot-page .task-facts {
+  gap: 8px;
 }
 
 .setup-head {
@@ -736,47 +736,25 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   user-select: text;
 }
 
-/* A line, not a list's item: nothing to click but what's in it, so nothing lights as it's pointed at. */
-.trigger {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 36px;
-  margin: 0 12px 0 var(--inset-row);
+/* A bot's settings (BotSettings.tsx): what it triggers it by, in a card as Settings' are, 16 under the dialog's title, its name over it. */
+.bot-settings-head {
+  margin: 16px 0 8px;
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-md);
 }
 
+/* A trigger's kind's icon, on its name's line, 8 before it: the row's 12, less 4. What removes it is the row's 12 from what changes it (the user's call, Dec 25: "the icon is too close to the changer"), further than Settings' own. */
 .trigger > svg {
   flex: none;
+  align-self: flex-start;
+  margin: 3px -4px 0 0;
   color: var(--muted);
 }
 
-/* When it's next due: at its right end, under its ⋯ while it's pointed at. */
-.trigger > .list-detail {
-  position: relative;
-  top: -1px;
-  flex: none;
-  margin-left: auto;
-}
-
-/* Its dots where those words end. */
-.trigger > .row-buttons {
-  position: absolute;
-  right: -5px;
-  margin: 0;
-}
-
-.trigger:is(:hover, :has(.row-button[aria-expanded="true"])) > .list-detail:has(+ .row-buttons) {
-  visibility: hidden;
-}
-
-/* A schedule's words where any trigger's are, 8 after its icon, though they're a pill's: they're what it is, so in --text. */
-.trigger > .pill {
-  margin-left: calc(-1 * var(--inset-row));
-}
-
-.trigger > .pill > .pill-label {
-  color: var(--text);
+/* Its + under those icons, its words under their names. */
+.bot-settings .button.add-row {
+  gap: 8px;
 }
 
 /* Its model, its Permissions and its Onboard me, as a box's model sits under what's typed in it (the user's call, Dec 19: "either on top or very bottom"). */

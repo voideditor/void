@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import { Tabs, ToggleGroup } from "radix-ui";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { COUNTS, countOf, nextRun, scheduleAt } from "../shared/schedule";
@@ -247,15 +248,16 @@ function ScheduleFields({ schedule, onChange }: { schedule: Schedule; onChange: 
 /** A schedule made now: every day, at now's minute and hour. */
 export const newSchedule = (): Schedule => scheduleAt("day", Date.now());
 
-/** A bot's schedule in its trigger's row: a pill saying when (scheduleText), its menu its fields. */
+/** A bot's schedule in its trigger's row: a picker saying when (scheduleText), its menu its fields, lined up with its right as a setting's is. */
 export function SchedulePill({ schedule, onChange }: { schedule: Schedule; onChange: (schedule: Schedule) => void }) {
   return (
     <Dropdown
-      align="start"
+      align="end"
       entries={[{ id: "schedule", panel: <ScheduleFields schedule={schedule} onChange={onChange} /> }]}
       trigger={
         <button type="button" className="pill" aria-label="How often">
           <span className="pill-label">{scheduleText(schedule)}</span>
+          <ChevronDown size={12} className="pill-chevron" />
         </button>
       }
     />

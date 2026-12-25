@@ -22,11 +22,11 @@ export function returnToList(row: string | null, open: () => void) {
 const WATCH = 2000;
 const FLASH = 3200;
 
-/** A person's, a bot's or a session's row, or, for a session not shown under whose it is, theirs: as it's drawn on a board in sight, null while it isn't. */
+/** A person's or a bot's card, or, for a session, the card of whose it is: as it's drawn on a board in sight, null while it isn't. */
 function rowOf(key: string): HTMLElement | null {
   const at = CSS.escape(key);
   const inSight = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].find((el) => el.getClientRects().length > 0);
-  return inSight(`.kanban .list-item[data-key="${at}"]`) ?? inSight(`.kanban .list-item[data-holds="${at}"]`) ?? null;
+  return inSight(`.kanban .card[data-key="${at}"]`) ?? inSight(`.kanban .card[data-holds="${at}"]`) ?? null;
 }
 
 /** When each row last flashed: one gone to twice at once flashes once. */

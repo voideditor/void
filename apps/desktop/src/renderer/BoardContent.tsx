@@ -1,13 +1,14 @@
 import { Plus } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { sessionOf } from "../shared/bots";
-import type { AppState, Project } from "../shared/types";
-import { OPENS_TO, PersonRow } from "./BoardRows";
-import { BoardSection, byPerson, personKey, useGoneTo, useOpenAdded, useOpened, type Place, type SectionId } from "./BoardSections";
+import type { AppState, Bot, Project } from "../shared/types";
+import { BotCard, PersonCard } from "./BoardCards";
+import { BoardSection, byPerson, personKey, useGoneTo, useOpenAdded, type SectionId } from "./BoardSections";
+import { canRun } from "./botActions";
 import type { BoardActions, Scope } from "./Kanban";
 import { askBox } from "./NewChat";
+import { changeBot } from "./queries";
 import { MoreMenu, type MenuEntry } from "./RightClickMenu";
-import type { Drawer } from "./SessionRows";
 import { BotIcon, SessionIcon } from "./stateIcons";
 import type { Row } from "./TaskRow";
 import { Tip } from "./Tip";
@@ -61,27 +62,20 @@ const contentOf = (state: AppState, projects: Project[], rows: Row[]) => ({
     .filter((bot) => projects.some((p) => p.id === bot.projectId))
     .map((bot) => {
       const own = sessionOf(state.threads, bot.id)?.id;
-      return { bot, row: rows.find((r) => r.key === own) };
+      return { bot, session: rows.find((r) => r.key === own) };
     }),
 });
 
 type Content = ReturnType<typeof contentOf>;
 
-/** Everything on a board, by where it is (useOpenAdded): each person and each of their sessions, and each bot. */
-const itemsOf = ({ people, bots }: Content): (Place & { key: string; synced: boolean })[] => [
-  ...people.flatMap((p) => [
-    { key: personKey(p), section: "people" as const, synced: !p.own },
-    ...p.rows.map((r) => ({ key: r.key, section: "people" as const, under: personKey(p), synced: !p.own || r.kind === "remote" })),
-  ]),
+/** The section with `key`: the card of the bot, or the person, whose session it is. */
+const sectionWith = ({ bots }: Content, key: string): SectionId => (bots.some(({ bot, session }) => bot.id === key || session?.key === key) ? "bots" : "people");
+
+/** Everything on a board, by its section (useOpenAdded). */
+const itemsOf = ({ people, bots }: Content): { key: string; section: SectionId; synced: boolean }[] => [
+  ...people.map((p) => ({ key: personKey(p), section: "people" as const, synced: !p.own })),
   ...bots.map(({ bot }) => ({ key: bot.id, section: "bots" as const, synced: false })),
 ];
-
-/** Where what's gone to shows: a bot, or its session, on the bot's row; a person's session, under them, or on their row for one past those it opens out to. */
-function placeOf({ people, bots }: Content, key: string): Place {
-  if (bots.some(({ bot, row }) => bot.id === key || row?.key === key)) return { section: "bots" };
-  const whose = people.find((p) => p.rows.slice(0, OPENS_TO).some((r) => r.key === key));
-  return { section: "people", ...(whose && { under: personKey(whose) }) };
-}
 
 interface BoardContentProps {
   state: AppState;
@@ -90,40 +84,61 @@ interface BoardContentProps {
   projects: Project[];
   rows: Row[];
   actions: BoardActions;
-  drawer: Drawer;
 }
 
 /**
- * What's on a board, top to bottom (the user's call, Dec 24: "the same kind of table that we had before but where we have 2
- * sections - people and bots"): a row for each person, opening out to their sessions, then one for each bot, its session's. Each
- * section folds; Bots is there with none in it, where one can be made, so the first has a place to be made from.
+ * What's on a board, top to bottom (the user's spec, Dec 24): a card for each person, then for each bot. Each section folds;
+ * Bots is there with none in it, where one can be made, so the first has a place to be made from.
  */
-export function BoardContent({ state, scope, scopeKey, projects, rows, actions, drawer }: BoardContentProps) {
+export function BoardContent({ state, scope, scopeKey, projects, rows, actions }: BoardContentProps) {
   const content = useMemo(() => contentOf(state, projects, rows), [state, projects, rows]);
   const { people, bots } = content;
-  const { folded, opened, fold, toggle, show } = useOpened();
-  const revealing = useGoneTo((key) => show(placeOf(content, key)));
-  useOpenAdded(scopeKey, itemsOf(content), show);
+  const [folded, setFolded] = useState<ReadonlySet<SectionId>>(() => new Set());
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const open = (id: SectionId) => setFolded((was) => new Set([...was].filter((g) => g !== id)));
+  const toggle = (id: SectionId) => (folded.has(id) ? open(id) : setFolded(new Set([...folded, id])));
+  const revealing = useGoneTo((key) => open(sectionWith(content, key)));
+  useOpenAdded(scopeKey, itemsOf(content), open);
   const places = botPlaces(projects, actions.newBot);
-  const draw = drawer([
-    ...(folded.has("people") ? [] : people.flatMap((p) => (opened.has(personKey(p)) ? p.rows.slice(0, OPENS_TO) : []))),
-    ...(folded.has("bots") ? [] : bots.flatMap(({ row }) => row ?? [])),
-  ]);
-  const section = (id: SectionId) => ({ id, folded: folded.has(id), onFold: () => fold(id) });
-  const nameOf = (projectId: string) => (scope === "all" ? (projects.find((p) => p.id === projectId)?.name ?? null) : null);
+  const section = (id: SectionId) => ({ id, folded: folded.has(id), onFold: () => toggle(id) });
+  const botProps = (bot: Bot) => ({
+    bot,
+    place: scope === "all" ? (projects.find((p) => p.id === bot.projectId)?.name ?? null) : null,
+    menu: [
+      { label: "Run now", key: "n", disabled: !canRun(state, bot), run: () => void actions.runBot(bot) },
+      { label: "Settings", key: "s", run: () => actions.openBotSettings(bot) },
+      "separator",
+      { label: "Rename", key: "r", run: () => setRenaming(bot.id) },
+      "separator",
+      { label: "Delete…", key: "d", danger: true, run: () => actions.removeBot(bot) },
+    ] satisfies MenuEntry[],
+    renaming: renaming === bot.id,
+    onRenamed: (name: string | null) => {
+      setRenaming(null);
+      if (name) changeBot(bot.id, { name });
+    },
+    onOpen: () => actions.openBot(bot),
+  });
   return (
     <>
       {people.length > 0 && (
         <BoardSection {...section("people")} name="People" count={people.length}>
-          {people.map((p) => {
-            const id = personKey(p);
-            return <PersonRow key={id} person={p} opened={opened.has(id)} onToggle={() => toggle(id)} onOpen={() => actions.openPerson(id, scope === "all" ? null : (projects[0]?.id ?? null))} draw={draw.session} revealing={revealing} />;
-          })}
+          <div className="card-grid">
+            {people.map((p) => (
+              <PersonCard key={personKey(p)} person={p} revealing={revealing} onOpen={() => actions.openPerson(personKey(p), scope === "all" ? null : (projects[0]?.id ?? null))} />
+            ))}
+          </div>
         </BoardSection>
       )}
       {(bots.length > 0 || places.length > 0) && (
         <BoardSection {...section("bots")} name="Bots" count={bots.length} add={<NewBot places={places} />}>
-          {bots.map(({ bot, row }) => draw.bot(bot, row, nameOf(bot.projectId)))}
+          {bots.length > 0 && (
+            <div className="card-grid">
+              {bots.map(({ bot, session }) => (
+                <BotCard key={bot.id} {...botProps(bot)} session={session} />
+              ))}
+            </div>
+          )}
         </BoardSection>
       )}
     </>

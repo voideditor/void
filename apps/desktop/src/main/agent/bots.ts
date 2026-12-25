@@ -15,7 +15,7 @@ export function botTools(ctx: ToolContext, { projectId }: TaskLead) {
   return {
     set_bot_instructions: tool({
       description:
-        "Write the instructions for one of this project's bots before it starts. A bot is a session the user keeps around. Its instructions are the first message in that session, and after that whatever triggers the bot, such as a schedule the user set on its page, adds a message to the same session, often with nobody watching. So they should say what to look at, what to do about it, and when to stop and ask a person. Use this only when the user asked you to set up a bot, and show them the words first so they can agree to them. It replaces what's written for the bot so far, and tells you which bot it saved them to. Once a bot has started, this can't change what it does: send its session a message with message_chat.",
+        "Write the instructions for one of this project's bots before it starts. A bot is a session the user keeps around. Its instructions are the first message in that session, and after that whatever triggers the bot, such as a schedule the user set in its settings, adds a message to the same session, often with nobody watching. So they should say what to look at, what to do about it, and when to stop and ask a person. Use this only when the user asked you to set up a bot, and show them the words first so they can agree to them. It replaces what's written for the bot so far, and tells you which bot it saved them to. Once a bot has started, this can't change what it does: send its session a message with message_chat.",
       inputSchema: z.object({
         bot: z.string().describe("The bot's name, as the user sees it on the board"),
         instructions: z.string().trim().min(1).describe("All of its instructions, since they replace what's written now"),
@@ -31,7 +31,7 @@ export function botTools(ctx: ToolContext, { projectId }: TaskLead) {
         stateChanged();
         void nameBot(bot.id);
         const renamed = isNewBot(bot.name) && !barelyWritten(instructions) ? " It gets a name from them in a moment." : "";
-        return { saved: bot.name, note: `Its page shows them. It starts with them when it first runs: from a schedule the user adds there, or when they press Run now.${renamed}` };
+        return { saved: bot.name, note: `Its page shows them. It starts with them when it first runs: from a schedule the user adds in its settings, or when they press Run now.${renamed}` };
       },
     }),
   };

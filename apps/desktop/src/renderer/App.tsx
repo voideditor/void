@@ -16,6 +16,7 @@ import { agentTabs, closeOf, linesOf, ownTabDrag, ownTabLabel, tabBarOf, tabStat
 import { useIncognito, useIncognitoLeft } from "./incognito";
 import { KeptBots } from "./BotPage";
 import { NewBotOnboard } from "./BotOnboard";
+import { BotSettings } from "./BotSettings";
 import { boardState, Kanban, TaskFacts, type Scope } from "./Kanban";
 import { chatIn, readAhead, useHeldKept } from "./chatMessages";
 import { ChatPlace, KeptChats, ReadingChat, useKeptChats } from "./KeptChats";
@@ -378,10 +379,12 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
 
 function Dialogs({ shell, shell: { state }, actions }: PageProps) {
   const project = state.projects.find((p) => p.id === shell.projectSettingsFor);
+  const bot = state.bots.find((b) => b.id === shell.botSettingsFor);
   return (
     <>
       <SettingsModal open={shell.settingsOpen} onOpenChange={shell.setSettingsOpen} section={shell.settingsSection} onSectionChange={shell.setSettingsSection} state={state} actions={actions} />
       {shell.newBotFor !== null && <NewBotOnboard projectId={shell.newBotFor} shell={shell} />}
+      {bot && <BotSettings bot={bot} onClose={() => shell.setBotSettingsFor(null)} />}
       {shell.inviting && <InviteDialog cloud={state.cloud} onClose={() => shell.setInviting(false)} onNewTeam={actions.openNewTeam} />}
       {shell.searching && (
         <ChatSearch

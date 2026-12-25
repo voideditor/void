@@ -970,6 +970,9 @@ taken 0.4s (most don't), fading in over 0.3s; no words, and nothing else on the 
 out as the opening screen's does (the user's call, Dec 24: "can we make the loader fade out instead of abruptly popping, and
 do that in general"): over 0.2s, where it was, over what it waited for, all of that there from the fade's first frame. Its page
 left for another meanwhile, it goes with that, at once.
+What's slow to read never leaves its place blank (the user's call, Dec 24: "any other places where we should do a loader like
+this?"): the PR tab's list (under its field), the Files tab's tree, a file opened (its tab there, whatever opened it), the CI
+tab and Settings' plugins (at the list's top) have it, as a pull request, a run and a long chat do.
 Changes slow to read (a huge repository) has it under its bar, which is there at once, its files not counted till they're
 read, never “0 files”; a turn's asked for while others show, those stay for the 0.4s, then it takes their place.
 A pull request typed by its number, in the PR tab, has it in its field instead, after as long: 14, `--muted`, at its right,
@@ -3089,7 +3092,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **The team switcher**: once there's an account, at the sidebar's top, a row with the team picked's letter (`.mark`) and
   name, and `ChevronsUpDown` (14, `--muted`: as All projects' +, on the same line, 9 in from the row's end, as from its background's top and bottom) at its right; it opens a menu under it, its right edge at the row's, as wide as what's in it (200 at least, not the row's width) of the account's teams (Owner, `--faint`, beside
   those they own; the one picked by its background) and, after a separator, Invite people…, which opens its dialog
-  (Invite people). The team picked is whose shared tasks the Kanban shows, where tasks shared from then on go, and the one its
+  (Invite people). Another picked, the one before it stays, its board too, till that one's is read; after 0.4s, `LoaderCircle`
+  (14, spinning) is in the arrows' place till then. The team picked is whose shared tasks the Kanban shows, where tasks shared from then on go, and the one its
   invite link joins. Without the server (offline, or it down), however long, the account stays signed in and its teams are
   shown as they were last kept, till it's reached again: only signing out, or the server refusing the sign-in, takes them
   away (the user's call, Dec 23: "why doesnt it say the team in topleft anymore", after an hour without it).

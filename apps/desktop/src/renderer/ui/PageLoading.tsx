@@ -29,8 +29,8 @@ export function PageLoading({ label, late = false, whole = false, children = <Lo
 }
 
 /**
- * The mark of a loader that's going, left fading where it was: over the window, as its own page is drawn anew under it. Not if
- * that page goes with it (another tab or chat shown), unless it was to (`whole`): then it's just gone.
+ * The mark of a loader that's going, left fading where it was: over the window (or Settings, over that), as its own page is
+ * drawn anew under it. Not if that page goes with it (another tab or chat shown), unless it was to (`whole`): then it's just gone.
  */
 function leave(loader: HTMLElement, mark: HTMLElement, whole: boolean): void {
   const page = loader.parentElement;
@@ -38,7 +38,7 @@ function leave(loader: HTMLElement, mark: HTMLElement, whole: boolean): void {
   if (!page?.isConnected || opacity < SEEN || reducedMotion.matches) return;
   const { left, top } = mark.getBoundingClientRect();
   // Moved, not put there anew, its spinner goes on turning.
-  document.body.moveBefore(mark, null);
+  (loader.closest(".page") ?? document.body).moveBefore(mark, null);
   mark.classList.add("left");
   Object.assign(mark.style, { left: `${left}px`, top: `${top}px` });
   const gone = () => mark.remove();

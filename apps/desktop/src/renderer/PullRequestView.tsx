@@ -53,7 +53,7 @@ const newest = (prs: PullRequestSummary[]) => prs.slice(0, 30);
 /** A pull request by its number or URL, or one of the project's newest. */
 function ChoosePullRequest({ projectId, onChoose }: { projectId: string | null; onChoose: (url: string) => void }) {
   const client = useQueryClient();
-  const prs = useQuery({ ...prsQuery(projectId), enabled: projectId !== null, select: newest }).data;
+  const { data: prs, isLoading: listing } = useQuery({ ...prsQuery(projectId), enabled: projectId !== null, select: newest });
   const [ref, setRef] = useState("");
   const choice = useReadChoice();
   const prefetch = (url: string) => void readPr(url, projectId).catch(() => {});
@@ -85,6 +85,7 @@ function ChoosePullRequest({ projectId, onChoose }: { projectId: string | null; 
         </div>
         <button type="submit" className="button" disabled={!ref.trim() || open.isPending}>Open</button>
       </form>
+      {listing && <PageLoading label="Reading the pull requests" />}
       {!!prs?.length && (
         <ul className="pr-list" aria-label="Pull requests">
           {prs.map((pr) => (

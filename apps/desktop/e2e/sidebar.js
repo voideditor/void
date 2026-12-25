@@ -501,18 +501,29 @@ const savedThreads = () => savedChats(DATA);
   const fills = () => shopRow.evaluate((row) => ({
     name: getComputedStyle(row.querySelector(".row-main")).backgroundColor,
     row: getComputedStyle(row, "::before").backgroundColor,
+    over: getComputedStyle(row, "::before").backgroundImage,
   }));
   await page.mouse.move(0, 0);
   const picked = await fills();
   await shopRow.hover();
   const pointedAt = await fills();
-  check(picked.row !== "rgba(0, 0, 0, 0)" && picked.name === "rgba(0, 0, 0, 0)" && same(pointedAt, picked), "the whole project row is highlighted, as dark pointed at as not", { picked, pointedAt });
+  // Pointed at, the row shown darkens: --hover over its --selected (the user's call, Dec 24: "hovering over active element
+  // should dakren it not dim it").
+  check(
+    picked.row !== "rgba(0, 0, 0, 0)" && picked.name === "rgba(0, 0, 0, 0)" && picked.over === "none" && pointedAt.row === picked.row && pointedAt.over.startsWith("linear-gradient") && pointedAt.name === picked.name,
+    "the whole project row is highlighted, darker pointed at (its hover over its fill), never lighter",
+    { picked, pointedAt },
+  );
   const expanded = () => blogRow.locator(".row-expand").getAttribute("aria-expanded");
   const wasOpen = await expanded();
   await blogRow.locator(".row-expand").click();
   check((await expanded()) !== wasOpen && (await titleIs("shop")), "the arrow toggles the project's sessions without changing boards");
-  const onArrow = await blogRow.evaluate((row) => ({ row: getComputedStyle(row, "::before").backgroundColor, buttons: getComputedStyle(row).getPropertyValue("--row-tint").trim() }));
-  check(same(onArrow, { row: "rgba(0, 0, 0, 0)", buttons: "transparent" }), "its arrow pointed at, nothing behind its row, nor behind its ⋯ and +", onArrow);
+  // Its arrow pointed at is its row pointed at (the user's call, Dec 24: "hovering down arrow shouldnt change the default
+  // behavior should treat it a if you're hoveing over the row it lives on"); nothing behind its ⋯ and + till one's pointed at.
+  const onArrow = await blogRow.evaluate((row) => ({ row: getComputedStyle(row, "::before").backgroundColor, buttons: [...row.querySelectorAll(".row-buttons, .row-buttons > *")].map((b) => getComputedStyle(b).backgroundColor) }));
+  await blogRow.locator(".row-main > .label").hover();
+  const onWords = await blogRow.evaluate((row) => getComputedStyle(row, "::before").backgroundColor);
+  check(onArrow.row !== "rgba(0, 0, 0, 0)" && onArrow.row === onWords && onArrow.buttons.every((b) => b === "rgba(0, 0, 0, 0)"), "its arrow pointed at, its row filled as when its words are, nothing behind its ⋯ and +", { onArrow, onWords });
   await blogRow.locator(".row-expand").click();
   check((await expanded()) === wasOpen && (await titleIs("shop")), "clicking the arrow again restores its expansion");
   await blogRow.locator(".row-fill").click();

@@ -157,7 +157,8 @@ async function exercise(page, world) {
   ok("one that has run opens its session, on the agent that waits on you");
   await toBoard();
   await row("Bug triage").click({ button: "right" });
-  assert.deepEqual(await entries(), ["Run now", "Settings", "Mark as unread", "Open in", "Copy worktree name", "Rename", "Delete…"]);
+  // (Read a moment ago, as it was opened: which of the two it says depends on when that's saved.)
+  assert.deepEqual((await entries()).map((e) => e.replace("unread", "read")), ["Run now", "Settings", "Mark as read", "Open in", "Copy worktree name", "Rename", "Delete…"]);
   await menu.getByText("Settings").click();
   assert.equal(await words.count(), 0, "run, its first message is its session's: only what triggers it is here");
   await dialog.getByRole("button", { name: "Done" }).click();

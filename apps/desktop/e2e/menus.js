@@ -488,7 +488,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
     return { button: b, menu: m, look };
   };
   // A bot on the board too: its row's ⋯ is at its right end, as a session's is; the window told, as nothing in it made it.
-  await page.evaluate(() => window.api.addBot({ id: "b-quality", projectId: "p-shop", name: "Code quality", instructions: "Check the code quality." }));
+  await page.evaluate(() => window.api.addBot({ id: crypto.randomUUID(), projectId: "p-shop", name: "Code quality", instructions: "Check the code quality." }));
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
   const box = page.locator(".kanban .new-chat");
   const bot = page.locator('.kanban .bot-row[data-title="Code quality"]');

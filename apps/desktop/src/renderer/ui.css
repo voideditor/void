@@ -1386,12 +1386,13 @@ svg.group-icon {
 }
 
 /* Lit (docs/design.md): what a link sends the user to (a link into Settings, SettingsModal), in the middle of the page, a
-   ring round it (2 of --accent, 2 out from its edge: an outline, so nothing moves), on from the start (the user's call, Dec
-   22: "dont have an inital pause at all just have it start highlighted"), held a moment, then fading slowly away, 3.2 s in
-   all, as a moved row's ring (moved.ts flash; Dec 23: "a white ring type thing that slowly fades"); its background, words and
-   own outline as they were. In the keyframes alone, so no rule of its own (a button's outline: none) keeps it off. */
+   ring round it (2 of --accent, 2 out from its edge: an outline, so nothing moves) flashing once, 0.9 s in all: on from
+   the start, 0.75 s, then out over 0.15 s (Andrew's calls, Dec 22: "instead of flickering twice ... just have it flicker
+   once", "have it take slightly longer", "dont have an inital pause at all just have it start highlighted"; fading over 3.2 s
+   for two days, from Dec 23); its background, words and own outline as they were. In the keyframes alone, so no rule of its
+   own (a button's outline: none) keeps it off. */
 [data-linked] {
-  animation: linked 3.2s ease-out;
+  animation: linked 0.9s ease-in-out;
 }
 
 /* A card's row lit (a team's project, its plan, its owner), the card's whole width: the ring inside it (the card's edges
@@ -1409,7 +1410,7 @@ svg.group-icon {
 
 @keyframes linked {
   from,
-  20% {
+  83.33% {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
@@ -1421,7 +1422,7 @@ svg.group-icon {
 
 @keyframes linked-in {
   from,
-  20% {
+  83.33% {
     outline: 2px solid var(--accent);
     outline-offset: -2px;
   }

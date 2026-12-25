@@ -55,7 +55,7 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
 - **Nothing freezes.** A click's answered in the next frame, always (the user's call, Dec 23: "absolutely nothing should freeze
   the renderer process"). What the page does in a frame goes by what's on the screen, never by how much there is behind it.
   So a long list draws only what's near its view (`near.tsx`), the rest of it empty room, as tall as what's in it: Changes and
-  a pull request's files, a turn's files past 60, a menu's entries past 60. And what takes as long as the data's long (reading
+  a pull request's files, a menu's entries past 60. And what takes as long as the data's long (reading
   a diff, coloring its code) is done in a worker (`diff/worker.ts`), the page going on meanwhile. What isn't ready fills in
   without moving anything: a line's code shows plain, then in its colors. The page never waits on another process (but for a
   short chat's messages, where it's shown without having been pointed at: `readChatNow`), or draws in one frame what can't be
@@ -95,6 +95,7 @@ new, and GitHub's for pull requests.
 | `--raised` | What sits on a fill: a file's card in a message. A step lighter than `--bubble`, never darker, so it's no hole in it |
 | `--hover` | A control or row pointed at |
 | `--selected` | The row or tab shown; a menu's highlighted item; a pressed toggle; a button pointed at in a row that is. The row shown stays as dark pointed at, never the lighter `--hover` (#1096) |
+| `--flash` | What the eye's sent to, fading away: a row that's just moved, or gone to (Moved rows) |
 | `--find`, `--find-current` | Words found (Find): every match a pale yellow, the one picked a deeper one over it, the words on them as they were |
 | `--selection` | Text selected, where it isn't the system's own color: code (Changes, a file), and an input box's words with a skill called among them |
 | `--border` | Every line and outline |
@@ -351,13 +352,12 @@ In the task box's pill each change is made at once (nothing moves). What's
 typed or picked in it stays in it (its menu takes no keys from it but Escape). It's this computer's clock (a change of
 the clocks too); a time that's passed today is tomorrow's.
 
-### Moved rows — `watchMove`
+### Moved rows — `watchMove`, `--flash`
 
 A task's row moved into another section by what was picked for it (Repeats' Never, its schedule ended: out of Repeats into
-Sessions) is shown where it went: the view goes to it at once if it's out of view (no smooth scroll), and a ring round it,
-2 of `--accent` (white in the dark; inside a row's fill, which its box would clip outside), holds a moment and fades away
-over 3.2 s, ease-out (the user's call, Dec 23: "universally remove the blue fadeout thing it should just be a white ring
-type thing that slowly fades instead"; a blue film before), slowly enough to follow to where it went, as Apple's lists show a moved item; once, however far down it
+Sessions) is shown where it went: the view goes to it at once if it's out of view (no smooth scroll), and a film of `--flash`
+over it, a soft blue (`--unread`'s, faint: not `--hover`'s gray, which is everywhere else), holds a moment and fades away
+over 3.2 s, ease-out (a white ring for two days, from Dec 23, Mathew's call), slowly enough to follow to where it went, as Apple's lists show a moved item; once, however far down it
 went (the user's call, Dec 19, "when moving something from done to inprogress why doesnt it show blue fade"). Nothing else
 flashes (the user's call, Dec 19: "simplify/fix this logic dramatically"): not a row that rises to the top as a message is
 sent to it (rows are ordered by the last message sent, never dragged into order), nor a group picked for it (a group never moves a
@@ -365,7 +365,7 @@ row), nor a board come back to, its rows only drawn now (the user's call, Dec 17
 one row come back from (below), nor one not on a board in sight as it changed. Jump to session, atop a review's transcript,
 scrolls to its run in the Background tab and uses the same blue fade (`revealRow`). So do View on board and Back to a
 board, on the row they show, the one come back from (`revealOnBoard`): it waits for the row to be visible, scrolls to it and
-flashes it, not ringed as a link into Settings is (Lit; the user's call, Dec 22: "for board we should do blue pang"). A
+flashes it, not ringed as a link into Settings is (Lit; Andrew's call, Dec 22: "for board we should do blue pang"). A
 newer reveal cancels the previous one, and puts out its flash. A bot's Onboard me, and Bots' + for a new bot's, flash the
 same as its onboarding's closed into them (A bot; "same for review bot onboarding close"), on the button itself: it has
 no row's film. So does the Background tab's row come back to from its page (Running; "highlights the thing in a blue pang").
@@ -498,17 +498,17 @@ its online features are separate.
 What a link sends the user to, shown and lit. A link into Settings (`SettingsLink`) opens it once it's read (as its row
 in the sidebar does: read as the link's reached, pointed at or come to by the keyboard) on what it points at, its middle
 in the middle of the page, as near as the page scrolls (not at the page's top, as a section chosen is), and lights it:
-a ring round it (2 of `--accent`, white in the dark, 2 out from its edge; an outline, so nothing moves), once, on from the
-start, held a moment, then fading slowly away, 3.2 s in all, as round a moved row (the user's calls, Dec 22: "just have it
-flicker once", "dont have an inital pause at all just have it start highlighted"; Dec 23: "a white ring type thing that
-slowly fades"), and it's out; its background, words and own outline as they were. What's lit is the button the link asks them to press, else its row: every link names one. A card's row lit (a team's project, its plan, its owner), the card's whole width, has the ring inside it (the card's edges would clip one outside) with rounded corners (`--radius-md`; the user's call, Dec 20: "rounded not sharp square"). So does a tab
+a ring round it (2 of `--accent`, white in the dark, 2 out from its edge; an outline, so nothing moves) flashes once, 0.9 s
+in all (on from the start, 0.75 s, then out over 0.15 s; Andrew's calls, Dec 22: "instead of flickering twice ... just have it
+flicker once", "have it take slightly longer", "dont have an inital pause at all just have it start highlighted"; fading over
+3.2 s for two days, from Dec 23), and it's out; its background, words and own outline as they were. What's lit is the button the link asks them to press, else its row: every link names one. A card's row lit (a team's project, its plan, its owner), the card's whole width, has the ring inside it (the card's edges would clip one outside) with rounded corners (`--radius-md`; the user's call, Dec 20: "rounded not sharp square"). So does a tab
 beside the chat a link goes back to (Link), in its own corners: its bar would clip one outside. Linked to again, its
 light starts over; another lit, the one before is out at once. The links: the model menu's + › Add provider and the
 input box's Add provider, Providers' Add a provider; Invite people…'s New team,
 Team's New team; an error popup's words that say where in Settings (Error popup): a coding agent signed out, its
 "Settings › Providers", its Sign in, its row's (its form's, opened, where it has none); a provider asked for ("Add a provider in Settings to get
 replies."), its "Settings", Add a provider. Checks follow each (`e2e/settings-links.js`). A board's row gone to (View on
-board, Back), a bot's Onboard me and Bots' + (its onboarding closed into them) ring the same, by the app (Moved rows). In
+board, Back), a bot's Onboard me and Bots' + (its onboarding closed into them) flash blue instead (Moved rows). In
 Settings itself, Team's Add a
 member lights its team's invite link (the field) the same way: out of sight (under a fade too), brought to the page's
 middle first, at once; in sight, lit where it is (`e2e/teams.js`).
@@ -626,12 +626,13 @@ A chevron separates the breadcrumb from the run title.
 
 ### Back and forward — `PageNav`, `.title-nav`
 
-At the right end of the sidebar's top bar (the user's calls, Dec 24: "can we add a history of sessions viewed and let the user
-go back and forth"; then "back and forward buttons should go on rhs of top leftsidebar bar, they're in weird place rn", after
-they sat right after the window's buttons), are two icon buttons, 2 apart: Back and Forward (`ArrowLeft`, `ArrowRight`).
-There's no list of the pages viewed (the user's call, Dec 24: "remove the history icon, back and forth alone is fine").
-They're level with the window's buttons and the title bar's words, 8 in from the sidebar's edge, as the rows under them are.
-The strip is 48 tall on every platform. They stay put from page to page, at the sidebar's end whatever its width.
+At the sidebar's top, right after the window's buttons (Andrew's calls, Dec 24: "can we add a history of sessions viewed
+and let the user go back and forth"; "to the right of the X button etc, on the left sidebar"; at the sidebar's right end for a
+day, Mathew's), are two icon buttons, 2 apart: Back and Forward (`ArrowLeft`, `ArrowRight`). There's no list of the pages viewed
+(the user's call, Dec 24: "remove the history icon, back and forth alone is fine"). They're level with the window's buttons and
+the title bar's words, and start 84 in, 8 after a Mac's buttons. With none there (full screen, another platform) they're 8 in,
+as the rows under them are. The strip is 48 tall on every platform. They stay put from page to page, whatever the sidebar's
+width.
 
 Back goes to the page shown before this one, and Forward to the one Back left, as a browser's do (`pageHistory.ts`). Boards
 and bots count, and every session, another's tab too (a tab is a session: A task). A teammate's shows once it's read. Each
@@ -830,7 +831,9 @@ where the rows' icons start to where their times end; none between one teammate 
 yours or only theirs. Each of the two parts shows ten at first, then See more (`.kanban-more`, the user's call, Dec 22): a
 row 36 tall, its words in `--muted` where titles start, as the sidebar's; a row's `--hover` when pointed at; clicked, fifty
 more (the user's call, Dec 22: "see more on the project board should show 50 more chats at a time"; the sidebar's shows ten
-more). Your See more comes before the line, your teammates' after their last row shown; theirs counts every teammate's
+more). Clicked, it keeps looking pointed at where it went, and nothing else around it does, till the pointer moves (`holdHover`),
+as every See more does: a long message's, a project's in the sidebar (the user's call, Dec 23: "when u clcik see more in places,
+it shoud carry the hover over to the see less so its clear"). Your See more comes before the line, your teammates' after their last row shown; theirs counts every teammate's
 together, A–Z, so a teammate past those has none shown. See more opens as far as a row that must show: one View on board
 or Back goes to, or one come into its section from another (out of Repeats); a new one needs none, the newest, first. The
 heading's count is all the sessions, and See more's tens are sessions too, each with its agents' rows. Within each person's rows, newest written to first: by when you last sent it a message (its
@@ -1052,16 +1055,17 @@ else nothing. Its caret close after what's before it, 6 shut and 5 open counting
 Dec 22: "> often has way too much space to its left"), always the line's last ("the rightarrow > should always appear
 rightmost of everything"). Center the caret in the line and lift the words 1.5px so their lowercase letters line up
 with it, open or closed. Opened, a run of calls is in a box under its line, never along a rule (a hairline of `--edge`,
-`--radius-lg`, 4 in: "for dropdown subitems never use quote lines |"): a row each, one that opens filled across with
-`--hover` as it's pointed at, what it opens to under it, as far in as its words; what a call, a report or a message opens to
+`--radius-lg`, 4 in: "for dropdown subitems never use quote lines |"): a row each, what one that
+opens opens to under it, as far in as its words; what a call, a report or a message opens to
 is in a box too (a hairline of `--edge`, `--radius-md`), no line inside it. A call that reads, writes or edits a file, with
 nothing under it, opens that file beside the chat clicked anywhere on its line, as a reply's link to it does (the user's call,
 Dec 22: "the edited X files dropdown thing the rows don't appear clickable ... when I click one IT should open that file"); one
 that changed it, its lines added and removed after its words, opens its change instead: Changes beside the chat on its turn's
 diff, gone to the file, or, its turn still going, on what's not committed (Dec 23: "when there's +- change it should take you
-to the diff thing not the raw file"). In an opened run, every row alike, whatever draws it (a call's line, an earlier plan's, an agent's report or message): filled across with `--hover` as it's pointed at, all of it a click (the user's call, Dec 23: "check all rows behave similarly ... do it in general"). The disclosure ends at the caret. A line is part of the reply, not a button: pointed
-at, it keeps its look, with no background and no color change. Only its caret shows it opens (the user's call, Dec 22:
-"dont like them feeling like buttons ... just normal with no bg"). A tool's line, its counts and a plan's steps are the app's, not text: the arrow over them, never
+to the diff thing not the raw file"). In an opened run, every row alike, whatever draws it (a call's line, an earlier plan's, an agent's report or message): all of it a click (the user's call, Dec 23: "check all rows behave similarly ... do it in general"), nothing behind it pointed at. The disclosure ends at the caret. A line is part of the reply, not a button: pointed
+at, it keeps its look, with no background and no color change, in an opened run too (filled there for two days, Mathew's). Only its caret shows it opens
+(Andrew's call, Dec 22: "dont like them feeling like buttons ... just normal with no bg"). A picture's `+N`, a button among the
+thumbnails, gets `--hover`. A tool's line, its counts and a plan's steps are the app's, not text: the arrow over them, never
 the hand nor the text cursor, and a drag picks out none of their words (the user's call, Dec 22: "dont want the normal
 plain toolcalls to appear as selectable text ... cursor default"); a link in a line keeps a link's hand. Right-click a
 line to copy its input and output. Results, errors and request text can be selected and copied. A drag to select text never
@@ -1089,9 +1093,9 @@ line saying what was done, "Made a plan" while none of its steps is done (a firs
 plan" (the user's call, Dec 23, over "Plan · 3 of 7 done"), which opens to its steps as they were. The checklist
 scrolls internally above 70% of the window's height (the user's call, Dec 20: "a very tall max height").
 Its step icons are all gray (`--faint`): a solid disc with its check cut out done (`StepDoneIcon`; the user's call, Dec 22:
-"it shoud have solid checkmarks not hollow"), `CircleX` cancelled, `Circle` to do, a plain solid ring (the user's call, Dec
-22: "make them ... solid rings"; till then dashed, a call from Andrew's branch, Dec 22: "incomplete items are dashed circles
-instead of being closed circles"). The active step's
+"it shoud have solid checkmarks not hollow"), `CircleX` cancelled, `CircleDashed` to do (Andrew's
+call, Dec 22: "incomplete items are dashed circles instead of being closed circles"; solid rings for two days, Mathew's). The
+active step's
 `LoaderCircle` turns while the reply works; while the agent waits for the user, and once the reply ends with the plan
 unfinished (not stopped: a stopped turn shows none), `StepDotIcon` takes its place (the user's call, Dec 22: "plan icons are gray instead of colored, and both
 paused and the orange dot are replaced with a circled dot"): lucide's `CircleDot`, its dot filled and 8 of its 24 across,
@@ -1102,14 +1106,12 @@ there's no plan at the bottom until the agent writes a new one.
 A group containing a pending request shows “Waiting for you” even when another tool in the group is running. Individual tools
 doing work keep their spinners. A question's line, from either tool, reads as what it asked.
 
-Keep the label, its line counts and its caret together on the left. Put the thumbnails on a row of their own under the line,
-at its left, however wide it is (the user's call, Dec 23: "where images appear on right of collapsible thing instead put them
-on row below to left"); what the line opens to goes under them. A file, screenshot or plugin image the agent saw gets a thumbnail.
-A run of calls shows all its images in order even when folded, never a `+N` in place of some (the user's call, Dec 23:
-"don't say +1 etc just show them all since we have the space"), wrapping onto more rows if they must. Each is big enough to
-make out (`--thumbnail`, 96 square, four times the 24 it was: the user's call, Dec 23, "the png things that appear should be
-several times larger"), 4 apart, `--radius-md`, `--border`, cropped to fill.
-Opening the run shows each call's own thumbnails under its line. A call that returns an image has no extra
+Keep the label, its line counts and its caret together on the left. Put the thumbnails at the row's end, and wrap them
+below the label when space is tight (Andrew's call, Dec 24, on a row of their own under the line, 96 square, from Dec 23: "its
+bad to show images on the next line"). A file, screenshot or plugin image the agent saw gets a thumbnail.
+A run of calls shows its first three images in order even when folded. Each is a small control (24 square, 4 apart,
+`--radius-sm`, `--border`), cropped to fill. A small `+N` after the third opens the first image past those shown.
+Opening the run shows each call's own thumbnails on the right. A call that returns an image has no extra
 fold for the image. Click its thumbnail to see it at full size. Right-click the image for Copy image and Save image.
 Right-click the tool label for the call's input and output.
 
@@ -1117,7 +1119,7 @@ A call that changes files (an edit, a write, a patch: the app's tools, Claude Co
 agent's) shows the lines it changed in its line, 8 after its words and 7 before its caret, inside its fold button, never
 at the right (the user's calls, Dec 22: "put after the ran tools thing instead of right aligning it", then in the line
 before the caret): `LineCounts` (+N −M, `--text-sm`, `--added` and `--removed`, its digits tabular, as a task's row
-has them, a pixel up onto its words' baseline). Its thumbnails stay on their row under it. A write counts all its
+has them, a pixel up onto its words' baseline). Its thumbnails stay at the right. A write counts all its
 lines as added; an edit, its old and new text's lines that differ; a patch, its `+` and `-` lines, over all its files.
 They show once its input is all in (asking to be allowed too), never while it streams, nor for one that failed or was
 refused, nor where it changed none. A run of calls shows theirs added up, even when folded; opened, each call its own
@@ -1509,7 +1511,7 @@ search's rows and felt unresponsive). Picked (clicked, or ↩ on the row come to
 it shuts and its chat opens as its board's row opens it (its project opened out in the sidebar, Back to its board) at that
 message: once it's drawn, the chat no longer kept at its bottom, it's in the chat's middle at once (no smooth scroll; as near
 as the chat scrolls; taller than half the chat, its top 24 under the chat's), kept there as what's round it is drawn (till
-the user scrolls), and a ring round it fades slowly, as round a moved row (Moved rows): over a user's bubble, a reply's
+the user scrolls), and a film of `--flash` over it fades, as over a moved row (Moved rows): over a user's bubble, a reply's
 words.
 
 ### Connect GitHub — `ConnectGitHub`
@@ -1663,7 +1665,7 @@ clicked opens its page in the tab's place (A run), under a bar of its own: ← B
 "remoev the background icon ... and replace it with a back button"; no Back of its own beside it: they'd do the same) ›
 its name (a review's, its bot's robot and name, words alone: not a link to the bot's page, the user's call, Dec 22: "too
 confusing"). Clicked, the list again as it was left (scrolled, folded: As it was left), the row come back from flashing
-there as a moved row does (Moved rows; the user's call, Dec 22: "highlights the thing in a blue pang"; a ring since Dec 23). A task's agents (Agent 1…) aren't
+there as a moved row does (Moved rows; Andrew's call, Dec 22: "highlights the thing in a blue pang"). A task's agents (Agent 1…) aren't
 here: each is a session of its own, in its tab; nor is a background agent its reply waited on: it's a call in the chat,
 whose line opens its page.
 
@@ -1919,7 +1921,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   it's left on this computer (`foldedSessions.ts`). Folded, its row is picked out for any page under it shown.
   Both local and remote sidebar menus start with View on board (`ArrowUpRight`, V). It opens the project board,
   opens its folded section, clears a filter hiding the task, shows it past See more, scrolls to the row and flashes it
-  ringed (Moved rows; an agent's, its own, under its session's). Then a local chat's menu is its board row's (Task row): Repeats if
+  blue (Moved rows; an agent's, its own, under its session's). Then a local chat's menu is its board row's (Task row): Repeats if
   scheduled, Mark as read or unread, Open in, Copy worktree name, Rename, Group ›, Archive where available and Delete… (an
   agent's, it and the agents under it). A remote session also offers
   Open pull request (P) when available.
@@ -2353,10 +2355,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   and a new one's once it's made (its onboarding, below), unless a session builds it; in the board's place, the sidebar as it was (its project picked
   out). Its title bar a task's (`.page-title`): its crumbs › its name, nothing at its right. Under it,
   three tabs, no +, each as it was left, and the
-  page too, opened again (As it was left: the last 4 bots' kept drawn): Instructions, then Runs (the user's call, Dec 23:
-  "instructions should come before runs tab"; Dec 22's had Runs first), then Learnings, with nothing in it yet (the user's
-  call, Dec 24: "add a tab called Learnings dont have nyting yet in it"); Runs picked as it first opens (Dec 22: "make Runs
-  appear as the first (default) tab"; after, the tab it was last on; a new one's opens on its Instructions). Instructions is what it checks, as Linear's issue page is (the user's call, Dec 19, version C of the bot page's:
+  page too, opened again (As it was left: the last 4 bots' kept drawn): Runs, picked as it first opens (after, the tab it was
+  last on; a new one's opens on its Instructions), then Instructions (Andrew's call, Dec 22: "make Runs appear as the first
+  (default) tab and instructions second"; the other way round for two days, from Dec 23), then Learnings, with nothing in it yet
+  (the user's call, Dec 24: "add a tab called Learnings dont have nyting yet in it"). Instructions is what it checks, as Linear's issue page is (the user's call, Dec 19, version C of the bot page's:
   "redo the instructions page in a minimalistic descriptions and ui way"): in a column 720 wide at most in the tab's
   middle, 24 in from its sides at least, 40 under the tab bar, its name, a page's title (`--text-2xl`, 600), typed in place as Linear's
   issue title is (the user's call, Dec 19: "you can't edit the title of the bot? fix"): always a field, no mode, no box;
@@ -2395,7 +2397,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Pressed, its onboarding (it opens itself, too, as the Instructions of a bot with under 5 words are come to, but for one it
   has just made; read once, it opens on its
   last page from then on): closed (its ×, Escape, a click off it), it's drawn smaller into its Onboard me over 420 ms,
-  its dimming fading with it, and Onboard me rings then, as a moved row does (Moved rows), so where it opens again
+  its dimming fading with it, and Onboard me flashes blue then, as a moved row does (Moved rows), so where it opens again
   is seen (the user's call, Dec 19: "if u close out of it it should show the Onboard me thing move back to its location
   so the user knows they can click it again"; Dec 22, the ring it had till then gone: "same for review bot onboarding
   close"; at once with less motion asked for), and has the keyboard's focus back, come to with Tab (no ring, as no
@@ -2996,15 +2998,14 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Dec 23: "why is the see changes still ... present and that row isnt hoverable anymore"); clicked anywhere but its arrow, it opens the
   Changes tab beside the chat on the whole turn's diff (scope “This turn”, the end checkpoint with what the turn counts from as
   its parent). A turn's edits have no Undo (the user's call, Dec 22: “it's
-  unnecessary and adds complexity”). Then its first four files; with more, a last row says **See more** (in `--muted`, where
-  the files' names start; nothing more said, never “2 more files”), which lists the rest under them and then says **See less**,
-  which hides them again. Clicked, See more (or See less) keeps looking pointed at where it went, and nothing else around it
-  does, till the pointer moves (`holdHover`), as every See more does: a long message's, a board part's, a project's in the
-  sidebar (the user's call, Dec 23: "when u clcik see more in places, it shoud carry the hover over to the see less so its
-  clear"). Each file's row: `FileIcon` 14, its name, and its line counts at the right; never its folder (the user's call,
-  Dec 23: "the lists of files shouldn't have the file path desc next to the file names"), nor that it's new or deleted (Dec 22). Lines added and removed are a column each down
-  all its rows, the head's too, a row with only one kind its number in the middle of the two. Hovering or focusing the head or a
-  file's row preloads the turn's diff. Clicking a file's row opens Changes directly at that file.
+  unnecessary and adds complexity”). Then its first four files; with more, a last row says how many, “2 more files” (in
+  `--muted`, where the files' names start; “1 more file” for one), which opens Changes on the whole turn's diff, as the head does,
+  the card keeping its four (Andrew's call, Dec 22: "when it says {n} more files, it should just open the Changes tab instad of
+  expandign everything"; See more and See less in the card for two days, Mathew's). Each file's row: `FileIcon` 14, its name, its
+  folder (`--muted`, `--text-sm`, cut short), and its line counts at the right; never that it's new or deleted (Andrew's call,
+  Dec 22: "don't write 'New' or 'Deleted' or whatever just put the file name and location"). Lines added and removed are a column each down
+  all its rows, the head's too, a row with only one kind its number in the middle of the two. Hovering or focusing the head, a
+  file's row or the row that says how many more preloads the turn's diff. Clicking a file's row opens Changes directly at that file.
 - **Adding attachments** (`AttachMenu`): a + at the left of the chat field (`Plus` 18, `--text`, on a `--control-lg`
   icon button) opens Add file or folder (`Paperclip` 14, ⌘U). Windows and Linux offer Add file (Ctrl+U) and Add folder
   (`Folder` 14) separately. In the board's multiline box, the + starts the controls row below the text.

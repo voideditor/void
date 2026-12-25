@@ -494,8 +494,8 @@ const server = http.createServer((req, res) => {
     "open, with each step and whether it's done",
     steps,
   );
-  const pending = await currentPlan.locator(".todo-step.pending").evaluate((el) => ({ ring: !!el.querySelector(":scope > svg.lucide-circle"), select: getComputedStyle(el).userSelect, cursor: getComputedStyle(el).cursor }));
-  check(pending.ring && pending.select === "none" && pending.cursor === "default", "a step not started is a solid ring; steps are the app's, not text to select", pending);
+  const pending = await currentPlan.locator(".todo-step.pending").evaluate((el) => ({ dashed: !!el.querySelector(":scope > svg.lucide-circle-dashed"), select: getComputedStyle(el).userSelect, cursor: getComputedStyle(el).cursor }));
+  check(pending.dashed && pending.select === "none" && pending.cursor === "default", "a step not started is a dashed circle; steps are the app's, not text to select", pending);
   const position = () => currentPlan.evaluate((plan) => {
     const scroll = plan.closest(".messages");
     const box = scroll.closest(".thread").querySelector(".thread-composer");

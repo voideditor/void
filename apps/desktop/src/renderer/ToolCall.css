@@ -200,7 +200,9 @@ button:is(.tool-call-head, .tool-group-head),
 /*
  * Its rows alike, whatever draws one (a call's line, an earlier plan's, a report's, a message's) and however deep its line is
  * in it (the user's call, Dec 23: "check all rows behave similarly ... do it in general"): what a row opens to in as far as its
- * words, 4 under that before the next; its line across the whole row, all of it a click, filled as it's pointed at.
+ * words, 4 under that before the next; its line across the whole row, all of it a click, nothing behind it pointed at, as the
+ * line it opened from has nothing (Andrew's call, Dec 22: "dont like them feeling like buttons ... just normal with no bg";
+ * filled for two days, Mathew's).
  */
 .tool-group-body > * {
   flex: none;
@@ -218,10 +220,6 @@ button:is(.tool-call-head, .tool-group-head),
   margin-inline: -8px;
   padding: 4px 8px;
   border-radius: var(--radius-sm);
-}
-
-.tool-group-body :is(button.tool-call-head, .chat-message-head:has(.chat-message-toggle)):hover {
-  background: var(--hover);
 }
 
 /* Keep the exit note with its output and scroll the whole result together. */

@@ -252,9 +252,8 @@ const far = (turnEdits, share) => {
   console.log(`${picture ? "ok  " : "FAIL"} its last picture, drawn: ${picture}\n`);
   if (!picture) failed++;
 
-  // ---- a turn's files (its card shows four, then all), each gone to in Changes beside the chat; and ones far down, from Changes' Files menu
+  // ---- a turn's files (its card shows four of them), each gone to in Changes beside the chat; and ones far down, from Changes' Files menu
   const cardFile = (file) => page.locator(`.messages:not([hidden]) .turn-edits-file[data-path="${file.path}"]`);
-  const more = page.locator(".messages:not([hidden]) .turn-edits").last().locator(".turn-edits-more");
   const filesPill = page.locator('.side .review-bar button.pill[aria-label="Files"]');
   const menuItem = (file) => page.locator(".menu .menu-item", { has: page.locator(`.label:text-is("${path.basename(file.path)}")`) });
   const menuOpen = () => document.querySelectorAll(".menu .menu-item").length > 20;
@@ -264,9 +263,6 @@ const far = (turnEdits, share) => {
     await menuItem(file).waitFor({ timeout: 10000 });
     return menuItem(file);
   };
-  const rowsShown = (n) => [...document.querySelectorAll(".messages:not([hidden]) .turn-edits")].at(-1).querySelectorAll(".turn-edits-file").length > n;
-  await measure(`the last turn's See more (${lines(edits)})`, async () => timed(await clickOn(more), rowsShown, 4), NEVER);
-  await more.click();
   const [first, second] = [edits.files[3], edits.files[1]];
   await measure(`a file under the last turn picked (${lines(edits)}): Changes open beside the chat on the turn, gone to it`, async () => goTo(await clickOn(cardFile(first)), first), NEVER);
   await measure("another file under it picked, Changes on the turn already", async () => goTo(await clickOn(cardFile(second)), second), NEVER);

@@ -17,6 +17,9 @@
   --sidebar: #f6f5f3;
   --hover: rgb(0 0 0 / 0.045);
   --selected: rgb(0 0 0 / 0.08);
+  /* What the eye's sent to, fading away: a row that's just moved, or gone to (docs/design.md, Moved rows): a soft blue
+     (--unread's), not a hover's gray. */
+  --flash: rgb(9 105 218 / 0.14);
   /* Words found (docs/design.md, Find): every match a pale yellow (a marked line's, CodeEditor's), the one picked deeper. */
   --find: rgb(234 179 8 / 0.24);
   --find-current: rgb(234 179 8 / 0.6);
@@ -174,6 +177,7 @@
     --sidebar: #131211;
     --hover: rgb(255 255 255 / 0.05);
     --selected: rgb(255 255 255 / 0.09);
+    --flash: rgb(68 147 248 / 0.2);
     --find: rgb(234 179 8 / 0.24);
     --find-current: rgb(234 179 8 / 0.56);
     --text: #efede9;

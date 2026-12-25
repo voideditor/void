@@ -32,8 +32,8 @@ import { revealRow } from "./moved";
  * It opens on Runs still (Dec 22: Runs "the first (default) tab"), or on whichever was shown last.
  */
 const TABS: { value: BotTab; label: string; icon?: ReactNode }[] = [
-  { value: "instructions", label: "Instructions" },
   { value: "runs", label: "Runs" },
+  { value: "instructions", label: "Instructions" },
   { value: "learnings", label: "Learnings" },
 ];
 
@@ -246,7 +246,7 @@ function BotTabs({ tab, onPick }: { tab: BotTab; onPick: (tab: BotTab) => void }
   };
   return (
     <Tabs.Root className="main-tabs" value={tab} activationMode="manual" onValueChange={picked}>
-      <Tabs.List ref={list} className="main-tab-list" aria-label="The bot's instructions, runs and learnings" {...scrollbar.events}>
+      <Tabs.List ref={list} className="main-tab-list" aria-label="The bot's runs, instructions and learnings" {...scrollbar.events}>
         {TABS.map(({ value, label, icon }) => (
           <TabItem key={value} value={value} label={label} icon={icon} selected={value === tab} onPick={() => onPick(value)} />
         ))}

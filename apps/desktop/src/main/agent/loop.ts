@@ -111,7 +111,8 @@ export async function nativeTools(option: ModelOption, mock: boolean): Promise<N
 
 /** Each provider reads new inputs in order. A batch it couldn't deliver gets a follow-up at turn end. */
 export type Steered = {
-  take: () => Promise<Message[]>;
+  /** What waits for it, to be taken in at its next step; `ending`, its last is over (steering.ts Take). */
+  take: (ending?: boolean) => Promise<Message[]>;
   /** An agent able to accept input at any time listens for new entries after their save. */
   onQueued?: () => void;
   undelivered: boolean;
@@ -122,17 +123,17 @@ export type Steered = {
 /** A reply being made: its chat as it began, its model and its window, its tools' context, and its steering. */
 type ApiTurn = { thread: Thread; option: ModelOption; window: number | null; ctx: ToolContext; store: Store; reply: Steered };
 
-/** Steer the user's messages into the reply in order, before its next step. */
-async function steerIn(steering: Steering, reply: Steered, skills?: ProjectSkill[]): Promise<void> {
-  const messages = await reply.take();
+/** Steer the user's messages into the reply in order, before its next step; its last over (`ending`), they give it another. */
+async function steerIn(steering: Steering, reply: Steered, { skills, ending }: { skills: ProjectSkill[] | undefined; ending: boolean }): Promise<void> {
+  const messages = await reply.take(ending);
   if (!messages.length) return;
   const { convertToModelMessages } = await import("ai");
   const users = await Promise.all(messages.map(async (m) => (await convertToModelMessages([{ role: "user", parts: modelParts(m, inlineFile, skills) }])).at(0)));
   users.forEach((user, i) => {
-    const id = messages[i]?.id;
+    const { id, quiet } = messages[i] ?? {};
     if (user?.role !== "user" || !id) return;
     void steering.steer(user, { id }).then((outcome) => {
-      if (outcome.type !== "delivered") reply.undelivered = true;
+      if (outcome.type !== "delivered" && !quiet) reply.undelivered = true;
     });
   });
 }
@@ -173,7 +174,7 @@ export async function apiChunks({ thread, option, window, ctx, store, reply }: A
       tokens.input += used.inputTokens ?? 0;
       tokens.cacheRead += used.inputTokenDetails.cacheReadTokens ?? 0;
       tokens.cacheWrite += used.inputTokenDetails.cacheWriteTokens ?? 0;
-      await steerIn(steering, reply, skills);
+      await steerIn(steering, reply, { skills, ending: toolCalls.length === 0 });
     },
     signal: ctx.signal,
     ...(providerOptions && { providerOptions }),

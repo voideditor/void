@@ -1034,8 +1034,8 @@ current activity label.
 Fold adjacent tool calls together, including completed compactions, replaced and completed plans, background
 command results and, in older chats, review bots' verdicts. Messages to and from a background agent, its stop notices and final reports stay in the same group,
 each marked with `Sparkles`. Open a plan for its steps or a report for its full text. A background agent's launch
-call opens its chat in the Background tab. User messages, prose, answers and messages between regular agents or
-sessions break the group.
+call opens its chat in the Background tab. User messages, prose, answers, messages between regular agents or
+sessions, and a move's line (Moving sessions: the user's own doing, so it shows) break the group.
 
 While a reply works, the run of calls it ends with is on its activity line (Waiting for a reply), below the current plan
 (from the chat's New line, should that split the run: the calls over it stay in the reply, each call shown once):
@@ -2253,14 +2253,24 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   23: "move this session and its N children to all be nested under …"; Dec 24: "dragging into nested shouldnt get rid of
   this tag, and shouldnt remove nesting; and also should allow nesting infinitely deep"); its tag goes with it too, and
   everything else it had (a session's board fields, kept for when it's a session again). Never under itself or an agent
-  under it, never a bot's session, nor anything from another session under one (A bot). Every move changes one link (the user's call, Dec 22: where chats work "should be
+  deeper under it, never a bot's session, nor anything from another session under one (A bot). Dropped onto the chat it's
+  right under, or onto one right under it, the two **switch places** (the user's call, Dec 25: "a session can be dragged into
+  its subsession, or vice versa, to switch their places"), whichever is dragged: the one under takes the other's place (what
+  that reports to, its place in its bar, its session's board fields and who sees it), over it and every other agent right
+  under it, and keeps its own agents, as a new leader does (Tabs' ×); the other goes where that one was among them, each its
+  tag as it was. So the rest stay as they are, only the two names trading rows. In the tab bar, a tab onto its own bar takes
+  its place there, as ever: they switch by their rows, or by the row of the one over it dropped on the bar. Never a bot's
+  session: its runs go to that chat, which was told what it does. An agent can't ask for a switch (`propose_session_move`).
+  Every move changes links alone (the user's call, Dec 22: where chats work "should be
   completely independent and unrelated" to whose they are): each chat works where it did, no folder, branch, copy or git
   change. A tab dragged along its own bar takes its place there (Tabs), asking nothing. Each other move asks first, in the
   app's dialog, simply (the user's call, Dec 23: "the modal you show is insane"): its title and one sentence, then Cancel
   or Move, nothing else. Under another: "Move “Write the tests” under “Fix totals”?", "We'll move “Write the tests” under
   “Fix totals”." (with children, the user's words, Dec 23: "We'll make “Write the tests” and its children all nested under
   “Fix totals”.", one: "and its child nested"); out: "Move “Write the tests” out of “Fix totals”?", "We'll make “Write the
-  tests” its own session." (with children: "…, with its children nested under it."). What it'd do is the main process's
+  tests” its own session." (with children: "…, with its children nested under it."); two switched: "Switch “Fix totals” and
+  “Write the tests”?", "We'll put “Write the tests” on top, with “Fix totals” nested under it." (with others under that one:
+  "…, with “Fix totals” and its other children nested under it."), then Cancel or Switch. What it'd do is the main process's
   (`planMove`), checked as it's done: one that can't be says why, in an error, in place of the dialog. The pointer
   drags, a few pixels first so a click's a click (not the browser's own drag, which a tab's press keeps from starting).
   What's dragged follows it 12 below and right of it, as VS Code's drag image does, so what it's over stays in sight: a
@@ -2272,11 +2282,16 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   project is; the tab bar it'd join; or, for one leaving, its project. Let go anywhere else, or after Escape, and nothing changes; done, the
   chat dragged is shown where it went (unless you've clicked or typed meanwhile: it never takes you from what you went to).
   Each move is told by a line, which wakes no one (the user's call, Dec 22, of: nothing; a line; a turn of their own, the
-  Main agent leading them; asking on each drop): in the chat that moved, a line of its own ("This chat joined “Plan the
+  Main agent leading them; asking on each drop), as it's made: a chat at work takes it in at its reply's next step, from the
+  saved queue a message from another agent waits in (Steering a reply; the user's call, Dec 25: "cant we reuse whatever we're
+  doign to "queue" messages to other agents"; till then it came once the reply had ended, and a quit lost it), shown where it
+  joined it; any other has it in its chat, for its next turn. In the chat that moved, a line of its own ("This chat joined “Plan the
   work”", "…left “Plan the work”", opening to those it's beside and how to reach them, by name), and in each agent under it
   ("This chat went with “Fix totals” under “Plan the work”"); in the chats it left and joined, an agent's line ("Fix the
   login page joined", "… left": its name opens its chat, the rest what it is now and how to reach it, message_agent, or
-  message_chat once it's apart). Each reads its line on its next turn, its answers still going to whoever asks it.
+  message_chat once it's apart). Two switched are each told so ("This chat switched places with “Fix totals”"), the others
+  under them ("This chat went under “Write the tests”"), and the one they report to; and, of work the first had given agents
+  that report to the second now, whose it is. Its answers still go to whoever asks it.
 - **A bot** (`BotSettings`; `main/bots.ts`, `bots.json`): a session a project keeps, as it has people (the user's spec, Dec 24), and what triggers it.
   **What it does is only its session's first message** (his call, Dec 24: "bots shouldnt have a system prmpt it should jsut be their first meessage and they should be persistent, new
   triggers should always be added to like a normal session"): it has no system prompt of its own, nothing an ordinary session's agent isn't told. Its instructions are written in its settings till it first runs, and sent
@@ -2959,7 +2974,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   use the usual spacing, with no queue animation. If a save fails, the unsent text and files return ahead of your draft.
   Messages from other chats, agents' reports and the app's own still steer a reply without stopping it: Codex accepts
   them as soon as its turn starts, Claude Code with its next tool result (`priority: "next"`), API models at the end of a
-  step, and ACP agents on the next turn. Each accepted message appears where it joined the conversation. When a reply
+  step, and ACP agents on the next turn. What the app tells a chat that asks for nothing (`Message.quiet`: a move's line,
+  Moving sessions) goes in the same way, but never has a reply go on, nor starts one: not taken in by its end, it's in the
+  chat then, for the next turn; the reply cut off, it waits for the one that goes on with it.
+  Each accepted message appears where it joined the conversation. When a reply
   finishes, stops or fails, the remaining messages go in order into one follow-up, each its own, the send-now queue's before
   the later one's (but for a turn interrupted for the send-now queue: the later one waits). An edit leaves pending messages for
   the replacement reply. Archived chats save them without replying.

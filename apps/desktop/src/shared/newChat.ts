@@ -113,7 +113,7 @@ export function savedFiles(given: Attachment[] = []): Attachment[] {
 }
 
 /** With files, keep the parts as the AI SDK sends them: the files, then the text. */
-export function userMessage(sent: Pick<Message, "id" | "createdAt" | "sender" | "inboxId" | "viaChat" | "fromAgent" | "app" | "title"> & { typed: string; files: FileUIPart[] }): Message {
+export function userMessage(sent: Pick<Message, "id" | "createdAt" | "sender" | "inboxId" | "viaChat" | "fromAgent" | "app" | "quiet" | "title"> & { typed: string; files: FileUIPart[] }): Message {
   const { typed: text, files, ...source } = sent;
   const parts = [...files, ...(text ? [{ type: "text" as const, text }] : [])];
   return { ...source, role: "user", text, ...(files.length > 0 && { parts }) };

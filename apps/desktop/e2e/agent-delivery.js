@@ -26,7 +26,7 @@ for (const name of ["backgroundWorktrees", "children"]) fake(name, {});
 fake("previews", { previewsOf: async () => [] });
 fake("tasks", { stopCommandsOf() {} });
 fake("teamSync", { noteTeamSend: (_, message) => metered.push(message) });
-const { deliver, report, reportsHeld } = require("../dist/main/agent/reports");
+const { deliver, note, report, reportsHeld } = require("../dist/main/agent/reports");
 const fromMain = { fromAgent: { id: "parent", name: "Main" }, parentId: "parent" };
 const { takeSteers } = require("../dist/main/steering");
 
@@ -78,6 +78,19 @@ test("a message during settlement is saved for the next turn, outside the draine
   assert.equal(messages.length, 1);
   assert.equal(messages[0].text, "Next step");
   assert.equal(messages[0].app, true);
+});
+
+test("a move's note joins the reply going, or one asked for, else the chat, and wakes none", async (t) => {
+  for (const [state, joins] of [[{ state: "going" }, true], [{ state: "asked" }, true], [{ state: "going", over: true }, false], [null, false]]) {
+    const { id, saved } = await chat(t);
+    if (state) replies.set(id, state);
+    await note(id, "[agent report] This chat joined “Plan the work”");
+    const { messages, steers = [] } = await saved();
+    assert.deepEqual([steers.length, messages.length], joins ? [1, 0] : [0, 1]);
+    const [it] = joins ? steers : messages;
+    assert.deepEqual([it.app, it.quiet], [true, true]);
+    assert.equal(woken.includes(id), false);
+  }
 });
 
 test("a message cannot override the user's Stop", async (t) => {

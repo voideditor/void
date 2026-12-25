@@ -1,6 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
+import { replaceEqualDeep, useQuery } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ownsSession, type AppState, type Project, type ThreadInfo } from "../shared/types";
 import { useOpenIn } from "./fileMenu";
 import { toggleSession, useFoldedSessions } from "./foldedSessions";
@@ -37,11 +37,26 @@ export function useSessions(board: AppState, project: Project, thread: ThreadInf
   const prs = useTeammatePrs(board, open ? [project] : [], false);
   // The task shown seen, its dot never blue for the frames till that's saved (as on its board).
   const seen = useMemo(() => (open ? seenBeside(board, thread) : null), [open, board, thread]);
-  const rows = useMemo(() => (seen ? rowsOf(seen, "project", [project], { statuses, prs }).filter((row) => ownsRow(row, seen)) : NO_ROWS), [seen, project, statuses, prs]);
-  return { rows, statuses, seen };
+  const rows = useMemo(() => (seen ? rowsOf(seen, "project", [project], { statuses, prs }).filter((row) => ownsRow(row, seen.accountId)) : NO_ROWS), [seen, project, statuses, prs]);
+  return { rows: useSameRows(rows), statuses, seen };
+}
+
+/**
+ * `rows`, made anew with each state, each the same object as it was while it says the same: a change elsewhere doesn't draw it
+ * again (RowTree).
+ */
+function useSameRows(rows: TaskRowData[]): TaskRowData[] {
+  const [last, setLast] = useState({ rows, same: rows });
+  if (last.rows === rows) return last.same;
+  const same = replaceEqualDeep(last.same, rows);
+  setLast({ rows, same });
+  return same;
 }
 
 const agentsOf = (row: TaskRowData): TaskRowData[] => (row.kind === "local" ? row.agents : []);
+
+/** The chats of the agents under a row, at any depth. */
+const chatsUnder = (row: TaskRowData): ThreadInfo[] => agentsOf(row).flatMap((agent) => (agent.kind === "local" ? [agent.chat, ...chatsUnder(agent)] : []));
 
 /** Whether `chat` is one of `rows`' or under one, at any depth. */
 const holds = (rows: readonly TaskRowData[], chat: string): boolean => rows.some((row) => row.key === chat || holds(agentsOf(row), chat));
@@ -61,14 +76,17 @@ export function ProjectTasks({ board, project, rows, statuses, current, shown, a
   const at = rows.findIndex((row) => row.key === current);
   if (at >= pages * PAGE) setPages(Math.floor(at / PAGE) + 1);
   const [renaming, setRenaming] = useState<string | null>(null);
-  const context: MenuContext = { state: board, projects: [project], statuses, actions, openIn: useOpenIn(), rename: setRenaming };
+  const { accountId } = board;
+  const labels = labelsOf(board);
+  const openIn = useOpenIn();
+  const context = useMemo((): MenuContext => ({ accountId, labels, projects: [project], statuses, actions, openIn, rename: setRenaming }), [accountId, labels, project, statuses, actions, openIn]);
   const list = useRef<HTMLDivElement>(null);
   const folded = useFoldedSessions();
   const marked = shown !== null && holds(rows, shown) ? shown : current;
   useLayoutEffect(() => {
     if (current) list.current?.querySelector(".row.selected")?.scrollIntoView({ block: "nearest" });
   }, [current, shown]);
-  const tree: Tree = { context, folded, marked, renaming, setRenaming };
+  const tree = useMemo((): Tree => ({ context, folded, marked, renaming, setRenaming }), [context, folded, marked, renaming]);
   return (
     <div ref={list} className="project-tasks">
       {rows.slice(0, pages * PAGE).map((row) => <RowTree key={row.key} row={row} session={row.key} depth={0} tree={tree} />)}
@@ -77,8 +95,12 @@ export function ProjectTasks({ board, project, rows, statuses, current, shown, a
   );
 }
 
-/** A chat's row and the rows of the agents under it while they're shown (each its own RowTree, a level in), its session's `session`. */
-function RowTree({ row, session, depth, tree }: { row: TaskRowData; session: string; depth: number; tree: Tree }) {
+/**
+ * A chat's row and the rows of the agents under it while they're shown (each its own RowTree, a level in), its session's `session`.
+ * Drawn again only as it changes, or what the project's rows share does (`tree`): a sidebar has a hundred or more, each with three
+ * menus of its own, and the app's state changes many times a reply.
+ */
+const RowTree = memo(function RowTree({ row, session, depth, tree }: { row: TaskRowData; session: string; depth: number; tree: Tree }) {
   const agents = agentsOf(row);
   const open = !tree.folded.has(row.key);
   const selected = row.key === tree.marked || (!open && tree.marked !== null && holds(agents, tree.marked));
@@ -101,7 +123,7 @@ function RowTree({ row, session, depth, tree }: { row: TaskRowData; session: str
       {open && agents.map((agent) => <RowTree key={agent.key} row={agent} session={session} depth={depth + 1} tree={tree} />)}
     </SessionRows>
   );
-}
+});
 
 /**
  * A chat's row and the rows under it (while they're shown): where a drag can end (sessionDrag.tsx), one place, lit whole as
@@ -143,7 +165,7 @@ function TaskItem({ row, session, depth, selected, tabs, context, renaming, onRe
   // Where its status goes, as its board row's (RowState).
   const mark = <RowState row={row} className="row-mark" />;
   // Its group's, over the room its row keeps for an icon, as its board row's (RowGroup).
-  const relabel = row.kind === "local" && ownsSession(row.chat, context.state.accountId) ? { labels: labelsOf(context.state), onChange: (id: string | null) => setLabel([row.chat.id], id) } : undefined;
+  const relabel = row.kind === "local" && ownsSession(row.chat, context.accountId) ? { labels: context.labels, onChange: (id: string | null) => setLabel([row.chat.id], id) } : undefined;
   const lead = <RowGroup label={row.label} relabel={relabel} className="row-lead" />;
   const level = depth > 0 ? { className: "sub", style: { "--depth": depth } } : {};
   if (renaming && onRename) {
@@ -158,7 +180,7 @@ function TaskItem({ row, session, depth, selected, tabs, context, renaming, onRe
   const menu = menuIn(row, session, context);
   const { lines, history } = rowDetails(row, context);
   // One that repeats stays a session of its own.
-  const dragged: Dragged | null = own && !row.repeats ? draggedChat({ from: "row", id: own.id, label: row.title, icon: mark, parentId: own.parentId, projectId: own.projectId }, context.state.threads) : null;
+  const dragged: Dragged | null = own && !row.repeats ? draggedChat({ from: "row", id: own.id, label: row.title, icon: mark, parentId: own.parentId, projectId: own.projectId }, chatsUnder(row)) : null;
   return (
     <RightClickMenu entries={menu}>
       <Row

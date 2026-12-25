@@ -3,7 +3,6 @@ import { ownsSession, type ThreadInfo, type Worktree } from "../shared/types";
 import { api } from "./api";
 import type { BoardActions, LocalRow, MenuContext, Scope } from "./Kanban";
 import { labelMenu } from "./GroupMenu";
-import { labelsOf } from "./labels";
 import { revealOnBoard } from "./moved";
 import { openProject, ownsRow } from "./openProjects";
 import { markRead, markUnread } from "./queries";
@@ -17,7 +16,7 @@ import { report } from "./ui/ErrorPopups";
 /* A session's row's menus and what clicking it opens, on the board and in the sidebar alike (Kanban.tsx, Sidebar.tsx). */
 
 export function renameMenu(chat: ThreadInfo, context: MenuContext): MenuEntry[] {
-  if (!ownsSession(chat, context.state.accountId)) return [];
+  if (!ownsSession(chat, context.accountId)) return [];
   return [{ label: "Rename", key: "r", run: () => context.rename(chat.id) }];
 }
 
@@ -36,9 +35,9 @@ export function viewOnBoard(row: Row, actions: BoardActions, session = row.key):
 }
 
 /** Clicking a row opens the session itself; its project opened out in the sidebar as its page shows, in one frame. */
-export function openRow(row: Row, { state, actions }: MenuContext) {
+export function openRow(row: Row, { accountId, actions }: MenuContext) {
   const opened = () => {
-    if (ownsRow(row, state)) openProject(projectOf(row));
+    if (ownsRow(row, accountId)) openProject(projectOf(row));
   };
   // Its own chat: each of its tabs is a row of its own in the sidebar, under it.
   if (row.kind === "local") return actions.openChat(row.chat.id, opened);
@@ -117,7 +116,7 @@ export function menuOf(row: Row, context: MenuContext, from: Scope["kind"] | "si
   const where = context.projects.find((p) => p.id === chat.projectId);
   const worktree = where?.worktrees.find((w) => w.path === row.worktreePath);
   const repeats: MenuEntry[] = row.repeats ? [{ label: "Repeats", submenu: repeatMenu(chat.id, row.repeats) }] : [];
-  const group = ownsSession(chat, context.state.accountId) ? [labelMenu(labelsOf(context.state), [chat])] : [];
+  const group = ownsSession(chat, context.accountId) ? [labelMenu(context.labels, [chat])] : [];
   // Group › under Rename (the user's call, Dec 22: "put group below rename"). Archive where it can be, and Delete… on every
   // one of yours, in Delete's part (the user's call, Dec 19).
   return parts([...repeats, ...readOf(row)], worktree ? worktreeMenu(worktree, context) : [], [...renameMenu(chat, context), ...group], awayOf(row, context));
@@ -128,7 +127,7 @@ export function menuOf(row: Row, context: MenuContext, from: Scope["kind"] | "si
  * done to all of them: Mark as read or unread, Group ›, Archive, Delete… (asked about once).
  */
 export function manyMenuOf(rows: Row[], context: MenuContext, confirm: Confirm): MenuEntry[] {
-  const local = rows.filter((r): r is LocalRow => r.kind === "local" && ownsSession(r.chat, context.state.accountId));
+  const local = rows.filter((r): r is LocalRow => r.kind === "local" && ownsSession(r.chat, context.accountId));
   if (local.length === 0) return [{ note: "These are someone else's sessions", icon: <UsersRound size={14} aria-hidden /> }];
   const finished = local.filter((r) => r.chat.finishedAt).map((r) => r.chat.id);
   const unread = local.filter((r) => r.unread).map((r) => r.chat.id);
@@ -136,7 +135,7 @@ export function manyMenuOf(rows: Row[], context: MenuContext, confirm: Confirm):
   const read: MenuEntry[] = unread.length > 0 ? [{ label: "Mark as read", key: "u", run: () => markRead(unread) }] : unmark;
   const archives = local.flatMap((r) => archiveOf(r, context) ?? []);
   // Group › in its own part, where a single session's (under Rename, which several have none of) is.
-  return parts(read, [labelMenu(labelsOf(context.state), local.map((r) => r.chat))], [
+  return parts(read, [labelMenu(context.labels, local.map((r) => r.chat))], [
     ...(archives.length > 0 ? [{ label: `Archive ${archives.length}`, key: "a", run: () => archives.forEach((archive) => archive()) }] : []),
     { label: `Delete ${local.length}…`, key: "d", danger: true, run: () => void deleteAll(local.map((r) => r.chat.id), context.actions, confirm) },
   ]);

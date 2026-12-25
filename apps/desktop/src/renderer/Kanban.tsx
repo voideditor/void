@@ -3,6 +3,7 @@ import clsx from "clsx";
 import { DropdownMenu } from "radix-ui";
 import { useMemo, useState, type ReactNode } from "react";
 import { boardGroupOf, taskStatus } from "../shared/kanban";
+import type { Label } from "../shared/labels";
 import { agentsIndex, isSessionRoot, subtreeOf } from "../shared/sessions";
 import { Plus } from "lucide-react";
 import { isSideChat, ownsSession, type AppState, type Project, type PullRequestSummary, type ThreadInfo, type WorktreeStatus } from "../shared/types";
@@ -130,9 +131,11 @@ export type BoardActions = Pick<ShellActions, "openChat" | "openBesideChat" | "o
 
 export type LocalRow = Extract<Row, { kind: "local" }>;
 
+/** All a row and its menus are drawn from besides the row itself: in the sidebar, it's drawn again only as one of these changes (RowTree). */
 export interface MenuContext {
-  /** Its board's state (boardState): a task's chats, all of them, are marked unread. */
-  state: AppState;
+  /** The account signed in, whose sessions these change; and the groups they can go in. */
+  accountId: string | undefined;
+  labels: Label[];
   projects: Project[];
   statuses: Statuses;
   actions: BoardActions;
@@ -199,7 +202,7 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
   const { person, onFilter, scroll } = useBoardKept(scopeKey);
   // A project's own board keeps its worktrees' pull requests and merges fresh.
   const { statuses, prs } = useBoardStatuses(state, projects, project ? STATUS_EVERY : false);
-  const context = { state, projects, statuses, actions, openIn: useOpenIn(), rename: setRenaming };
+  const context: MenuContext = { accountId: state.accountId, labels: labelsOf(state), projects, statuses, actions, openIn: useOpenIn(), rename: setRenaming };
   const { menu, incognito } = useBoardMenu(project, justMeFor, actions);
   const rows = useMemo(() => rowsOf(state, scope.kind, projects, { statuses, prs }), [state, scope.kind, projects, statuses, prs]);
   const selection = useSelection();

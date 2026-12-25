@@ -15,7 +15,7 @@ export function byCreator(state: AppState, rows: Row[]): SessionGroup[] {
   const others = new Map<string, SessionGroup & { person: Person }>();
   for (const row of rows) {
     const person = row.kind === "remote" ? { id: row.task.creatorId, name: row.task.creatorName } : row.chat.creator;
-    if (ownsRow(row, state) || !person) {
+    if (ownsRow(row, state.accountId) || !person) {
       mine.person ??= person ?? null;
       mine.rows.push(row);
       continue;

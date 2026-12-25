@@ -932,8 +932,6 @@ svg {
  */
 .main,
 .kanban,
-.person-page,
-.bot-page,
 .page-pending,
 .remote-task {
   display: flex;
@@ -943,8 +941,6 @@ svg {
 }
 
 .kanban,
-.person-page,
-.bot-page,
 .page-pending,
 .remote-task {
   background: var(--bg);
@@ -972,12 +968,9 @@ svg {
 /*
  * A project's board: its name (big) and ⋯; what's on it (BoardContent), scrolled, in a column at most 760 wide in the middle,
  * at least 32 in from its sides, as a chat's messages and box are (the user's call, Dec 19: "the bar for projectboard looks
- * different location from agent slightly fix"); then the new task's input box, as wide and as far in, kept at the bottom. A
- * person's and a bot's page are laid out as it is.
+ * different location from agent slightly fix"); then the new task's input box, as wide and as far in, kept at the bottom.
  */
-.kanban,
-.person-page,
-.bot-page {
+.kanban {
   --kanban-width: var(--bar-width);
   --kanban-inset: 32px;
   --kanban-edge: max(var(--kanban-inset), round(down, (100% - var(--kanban-width)) / 2, 1px));
@@ -1055,12 +1048,25 @@ svg {
   margin-bottom: auto;
 }
 
-/* Its rows not a level in from their headings (the user's call, Dec 23: "besides the natural left tabbing from the icon, do not
-   tab it out in the projectboard ; text should naturally align from dropdown container to subitems"; a level in from Dec 17):
-   their icons where their headings' arrows are (8 in, an icon's room, 14), their titles where their headings' names start. */
+/* Its rows a level in from their heading, Sessions (the user's call, Dec 24: "items need to acftually look indented"; flush with it
+   from Dec 23): their dots where its name starts (8 in, an arrow's room, 14, then 8), their titles past them. */
 .kanban-tasks,
 .drag-stack {
-  --title-in: calc(var(--inset-row) + 14px + 8px);
+  --title-in: calc(var(--inset-row) + 2 * (14px + 8px));
+}
+
+/* In the list's place, with none to show: a line as tall as a row, its words where the rows' dots would start, a link after them. */
+.kanban-empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding-left: calc(var(--inset-row) + 14px + 8px);
+}
+
+/* Its words are nothing to point at (.empty); its link is. */
+.kanban-empty > .link {
+  pointer-events: auto;
 }
 
 .kanban-group {
@@ -1069,8 +1075,21 @@ svg {
 }
 
 /*
- * See more, under a person's sessions on their page (SessionRows.tsx): a row as tall as theirs, its words in --muted where their
- * titles start, as the sidebar's See more; pointed at, a row's background.
+ * A line between your sessions and your teammates' (the user's call, Dec 22: "a divider on the board separating the user's
+ * messages from other peoples'"): --border, from where the rows' dots start to where their times end, 4 over and under it, as a
+ * menu's separator.
+ */
+.kanban-divider {
+  flex: none;
+  height: 1px;
+  margin: 4px calc(var(--inset-row) + 4px) 4px calc(var(--inset-row) + 14px + 8px);
+  border: 0;
+  background: var(--border);
+}
+
+/*
+ * A part's See more (BoardSections.tsx), under its rows: a row as tall as theirs, its words in --muted where their titles start,
+ * as the sidebar's See more; pointed at, a row's background.
  */
 .list-item.kanban-more {
   height: 36px;
@@ -1182,7 +1201,7 @@ svg {
   margin: 0 1px;
 }
 
-/* A row's dot uses --busy for a question, --unread for a new result and --running, breathing, while at work; a tab's quiet twin (.status-none), with none of those, too. */
+/* A row's dot uses --busy for a question, --unread for a new result and --running, breathing, while at work; idle, its quiet twin (.status-none). */
 .activity-dot,
 .status-none {
   width: var(--dot);
@@ -1191,9 +1210,9 @@ svg {
 }
 
 /*
- * A tab's no status (ActivityDot's `quiet`), where its dot would be, never a blank: the at-work dot's gray, still, at 15%
- * (Andrew's calls, Dec 22: "a gray version of the in-progress thing", then "a dimmer version"): fainter than that one at its
- * faintest (half: running-pulse), so the two never look alike, even in a still picture. A row's stays blank (ActivityDot).
+ * Idle (ActivityDot's none), where its dot would be, never a blank: the at-work dot's gray, still, at 15% (Andrew's calls,
+ * Dec 22: "a gray version of the in-progress thing", then "a dimmer version"): fainter than that one at its faintest (half:
+ * running-pulse), so the two never look alike, even in a still picture.
  */
 .status-none {
   background: color-mix(in srgb, var(--running) 15%, transparent);

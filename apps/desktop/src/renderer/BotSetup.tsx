@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { newSettings } from "../shared/chatSettings";
 import type { Bot, Effort } from "../shared/types";
 import { api } from "./api";
-import { useShown } from "./kept";
 import { ModelPicker } from "./ModelPicker";
 import { changeBot, updateState, useAiSettings } from "./queries";
 import { report, showError } from "./ui/ErrorPopups";
@@ -11,13 +10,14 @@ import { report, showError } from "./ui/ErrorPopups";
 const SAVE_AFTER = 500;
 
 /**
- * What a bot does, its session's first message, written on its page till that starts (docs/design.md, A bot): on the page
- * itself (no box), as tall as it is. What's typed is shown as typed (what's saved is trimmed: a line just begun would go as it
- * saves), saved once typing rests, the box is left, or the page is; left, the bot's own again, so a change made elsewhere shows.
- * Its page left, or its session started, one still called New bot is named by it (main/botHandlers.ts).
+ * What a bot does, its session's first message, written in its settings till that starts (docs/design.md, A bot). What's typed is
+ * shown as typed (what's saved is trimmed: a line just begun would go as it saves), and told (`onType`); saved once typing rests,
+ * the box is left, or its settings close; left, the bot's own again, so a change made elsewhere shows. Closed, or its session
+ * started, one still called New bot is named by it (main/botHandlers.ts).
  */
-export function FirstMessage({ bot: { id, instructions: saved } }: { bot: Bot }) {
+export function FirstMessage({ bot: { id, instructions: saved }, onType, ref }: { bot: Bot; onType: (text: string) => void; ref: Ref<HTMLTextAreaElement | null> }) {
   const box = useRef<HTMLTextAreaElement>(null);
+  useImperativeHandle<HTMLTextAreaElement | null, HTMLTextAreaElement | null>(ref, () => box.current);
   const [typed, setTyped] = useState<string | null>(null);
   const pending = useRef<string | null>(null);
   const timer = useRef<number | undefined>(undefined);
@@ -31,22 +31,19 @@ export function FirstMessage({ bot: { id, instructions: saved } }: { bot: Bot })
       (err: unknown) => showError("Couldn’t save the instructions", err),
     );
   }, [id]);
-  const shown = useShown();
-  useEffect(() => {
-    if (!shown) return;
-    return () => void save().then(() => api.nameBot(id)).catch(report);
-  }, [shown, save, id]);
+  useEffect(() => () => void save().then(() => api.nameBot(id)).catch(report), [save, id]);
   const type = (text: string) => {
     pending.current = text;
     setTyped(text);
+    onType(text);
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => void save(), SAVE_AFTER);
   };
   const leave = () => (pending.current === null ? setTyped(null) : void save());
   return (
     <section aria-label="First message">
-      <h2 className="setup-head">First message</h2>
-      <textarea ref={box} className="first-message" aria-label="First message" placeholder="What should it do?" value={typed ?? saved} spellCheck={false} onChange={(e) => type(e.target.value)} onBlur={leave} />
+      <h3 className="bot-settings-head">First message</h3>
+      <textarea ref={box} className="input first-message" aria-label="First message" placeholder="What should it do?" value={typed ?? saved} spellCheck={false} onChange={(e) => type(e.target.value)} onBlur={leave} />
     </section>
   );
 }

@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 
 declare module "react" {
   interface CSSProperties {
-    /** Onboard me's pictures and pages: how far a commit goes to its bot, and an item's place in its turn. */
+    /** A new bot's onboarding's pictures and pages: how far a commit goes to its bot, and an item's place in its turn. */
     "--dx"?: string;
     "--i"?: number;
     /** How far round a clock's hand goes to come to its time. */
@@ -13,7 +13,7 @@ declare module "react" {
 }
 
 /**
- * Onboard me's own marks (BotOnboard, docs/design.md, A bot): drawn for it on a 24 grid, 1.6 wide and rounded as lucide's
+ * A new bot's onboarding's own marks (BotOnboard, docs/design.md, A bot): drawn for it on a 24 grid, 1.6 wide and rounded as lucide's
  * are, but its own (the user's call, Dec 18: "not generic icons but looks good somehow what cursor or devin would do"); each
  * on a tile, lit from above (BotOnboard.css).
  */

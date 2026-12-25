@@ -40,7 +40,7 @@ export const settingsOf = ({ model, effort, fast, autoApprove }: Bot): OwnSettin
 /** What makes a bot, its ID the page's, which shows it at once: nothing triggers a new one. */
 export type NewBot = Omit<Bot, "triggers">;
 
-/** What's changed on a bot's page: its instructions and settings only till it has its session. `triggers`, all of them, as they now are. */
+/** What's changed in a bot's settings: its instructions and settings only till it has its session. `triggers`, all of them, as they now are. */
 export type BotChange = Partial<Pick<Bot, "name" | "instructions" | "triggers">> & SettingsChange;
 
 /** `bot` with `change` made: a model picked comes with its effort and fast mode, in place of those it had. */

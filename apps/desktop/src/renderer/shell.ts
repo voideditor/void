@@ -3,14 +3,13 @@ import { flushSync } from "react-dom";
 import { lookup, sessionIdOf, tabsIn } from "../shared/sessions";
 import { isSideChat, type AgentThread, type AiSettings, type AppState, type NewProjectKind, type Project, type ThreadInfo, type Worktree } from "../shared/types";
 import { api } from "./api";
-import type { BotView } from "./botActions";
 import { agentKey, NEW_TAB } from "./ChatTabs";
 import { useChoose, useConfirm } from "./ConfirmDialog";
 import { useConnectGitHub } from "./ConnectGitHub";
 import type { Scope } from "./Kanban";
 import { draftKey } from "./composerDrafts";
 import { agentBeingMade, startMaking } from "./making";
-import { returnToBoard, returnToList, whenDrawn } from "./moved";
+import { returnToBoard, whenDrawn } from "./moved";
 import { askBox } from "./NewChat";
 import { sidebarProjects } from "./openProjects";
 import { usePageHistory, type Way } from "./pageHistory";
@@ -39,19 +38,11 @@ export type View =
   | { kind: "thread"; threadId: string }
   | { kind: "agent"; projectId: string; thread: AgentThread }
   | { kind: "remote"; taskId: string; chatId: string | null }
-  | PersonView
-  | BotView
   | { kind: "making-project"; key: string }
   // All projects defaults to the last project written to. Picking a worktree or attaching a file fixes its target.
   | { kind: "all"; pick?: Target };
 
-/** A person's sessions (docs/design.md, A person), in a project or (null) in every one's: by their account, or yours (ME). */
-export type PersonView = { kind: "person"; projectId: string | null; personId: string };
-
 export const boxAt = (target: Target): View => ({ kind: "new", target });
-
-/** A page that lists sessions, a person's or a bot's. */
-const listsSessions = (view: View): boolean => view.kind === "person" || view.kind === "bot";
 
 /** A session's place in a repository (docs/design.md, A task): its project, and where its own chat works. */
 interface Task {
@@ -82,19 +73,15 @@ function placeOf(state: AppState, view: View): Target | null {
       const projectId = state.remoteTasks.find((t) => t.id === view.taskId)?.projectId;
       return projectId ? projectTarget(projectId) : null;
     }
-    case "bot":
-      return projectTarget(view.projectId);
-    case "person":
-      return view.projectId === null ? null : projectTarget(view.projectId);
     case "making-project":
     case "all":
       return null;
   }
 }
 
-/** Whether `view` is in the project, and at `worktreePath` (or its session's own chat is) if it's given (a bot's or a person's page, at none). */
+/** Whether `view` is in the project, and at `worktreePath` (or its session's own chat is) if it's given. */
 export function showing(state: AppState, view: View | null, projectId: string, worktreePath?: string) {
-  const where = view && ["new", "thread", "agent", "bot", "person"].includes(view.kind) ? placeOf(state, view) : null;
+  const where = view && ["new", "thread", "agent"].includes(view.kind) ? placeOf(state, view) : null;
   if (where?.projectId !== projectId) return false;
   if (worktreePath === undefined || where.worktreePath === worktreePath) return true;
   const shown = view?.kind === "thread" ? state.threads.find((t) => t.id === view.threadId) : undefined;
@@ -166,11 +153,9 @@ function taskOf(project: Project | undefined, root: ThreadInfo | undefined, at: 
   return project?.git && where ? { projectId: project.id, worktreePath: where } : null;
 }
 
-/** A page's row on its board: its session's, on any of its tabs, or its person's or bot's; none for a board, or another coding agent's chat. */
+/** A page's row on its board: its session's, on any of its tabs; none for a board, or another coding agent's chat. */
 function rowOf(view: View, taskRoot: ThreadInfo | undefined): string | null {
-  if (view.kind === "remote") return view.taskId;
-  if (view.kind === "person") return view.personId;
-  return view.kind === "bot" ? view.botId : (taskRoot?.id ?? null);
+  return view.kind === "remote" ? view.taskId : (taskRoot?.id ?? null);
 }
 
 /**
@@ -185,15 +170,13 @@ function locate(state: AppState, view: View) {
   const task = taskOf(project, taskRoot, at);
   const board = boardOf(view, project);
   // Where the page is, for the sidebar: its board, or the project of the task (or chat) it shows.
-  const everywhere: Scope | null = view.kind === "person" ? { kind: "all" } : null;
-  const here: Scope | null = board ?? (project ? { kind: "project", project } : everywhere);
+  const here: Scope | null = board ?? (project ? { kind: "project", project } : null);
   const box = boxOf(state, view);
   return {
     thread, at, task, taskRoot, board, here, box, justMeFor: board?.kind === "project" ? board.project.id : board?.kind ?? null, back: view.kind === "new" ? null : project,
     row: rowOf(view, taskRoot),
     agentChats: taskRoot ? agentsOf(state.threads, project, taskRoot) : null,
-    // A bot's or a person's page is at no place with chats: ⌃Tab goes from it to its board's box, not into a chat there.
-    atPlace: view.kind === "new" ? isPlace(view.target, state.projects) : !listsSessions(view),
+    atPlace: view.kind !== "new" || isPlace(view.target, state.projects),
     cwd: folderOf(at, thread, project),
   };
 }
@@ -217,15 +200,11 @@ function shownOf(view: View, { thread }: ReturnType<typeof locate>, agentThreads
   return { agentThread, shownKey, shownTab: shownKey ?? (view.kind === "new" ? NEW_TAB : null), sideKey: shownKey ?? NEW_TAB };
 }
 
-/**
- * What's shown of the view picked: none picked, the first project's board (with no projects, every project's); a bot's page
- * once it's gone, its project's board.
- */
+/** What's shown of the view picked: none picked, the first project's board (with no projects, every project's). */
 function useShownView(chosen: View | null, state: AppState, listed: Project[]): View {
   const projectGone = chosen?.kind === "new" && chosen.target.projectId !== null && !state.projects.some((p) => p.id === chosen.target.projectId);
-  const botGone = chosen?.kind === "bot" && !state.bots.some((b) => b.id === chosen.botId);
-  const shown = botGone || projectGone ? null : chosen;
-  const fallback = botGone ? chosen.projectId : listed.at(0)?.id;
+  const shown = projectGone ? null : chosen;
+  const fallback = listed.at(0)?.id;
   // Keep the same view through state refreshes.
   const { projectId, worktreePath, baseBranch } = !shown && fallback ? boardTarget(state.projects, fallback) : projectTarget(null);
   return useMemo((): View => shown ?? (projectId ? boxAt({ projectId, worktreePath, ...(baseBranch && { baseBranch }) }) : { kind: "all" }), [shown, projectId, worktreePath, baseBranch]);
@@ -355,8 +334,7 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
     alongside?.();
     const beside = s.state.threads.find((t) => t.id === threadId)?.sideOf;
     if (beside) openBeside((p) => openChat(p, threadId), beside);
-    const view: View = { kind: "thread", threadId: beside ?? threadId };
-    s.setView(view);
+    s.setView({ kind: "thread", threadId: beside ?? threadId });
   };
   const showBoard = (target: Target, show: (view: View) => void = s.setView) => (s.boxPlaces.has(draftKey(target)) ? show(boxAt(target)) : startNew(target, show));
   /** A project's board (none: All projects), its box focused (the user's call, Dec 17). */
@@ -380,19 +358,15 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
     const show = (as: View) => s.stepTo(way, page, as);
     userInChat();
     if (page.kind === "remote") return s.openRemote(page.taskId, page.chatId, () => show(page));
-    if (listsSessions(page)) return returnToList(s.row, () => show(page));
     if (page.kind !== "new" && page.kind !== "all") return show(page);
     const onIt = page.kind === "all" || page.target.projectId === s.back?.id;
     returnToBoard(onIt ? s.row : null, () => (page.kind === "all" ? show(page) : showBoard(boardTarget(s.state.projects, page.target.projectId), show)));
   };
-  /** A title bar's crumb to a page that lists its session, a person's or a bot's: its row lit there. */
-  const openList = (page: PersonView | BotView) => returnToList(s.row, () => s.setView(page));
   /** A title bar's crumb: its project's board, or All projects', the page's row lit on it. */
   const openCrumb = (crumb: Scope["kind"]) => {
-    // A person's page of every project's sessions has only All projects over it.
-    const target = s.back && boardTarget(s.state.projects, s.back.id);
-    if (!target && !s.allBoard) return;
-    returnToBoard(s.row, () => (target && (crumb === "project" || !s.allBoard) ? showBoard(target) : s.setView(s.allBoard ?? { kind: "all" })));
+    if (!s.back) return;
+    const target = boardTarget(s.state.projects, s.back.id);
+    returnToBoard(s.row, () => (crumb === "all" && s.allBoard ? s.setView(s.allBoard) : showBoard(target)));
   };
   /** The place's tabs, oldest first: its open chats (and the shown one, closed or not), and the agent's chat shown. */
   const placeTabs = () => {
@@ -403,7 +377,7 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
     return [...chats.map((chat) => ({ key: chat.id, chat, at: chat.createdAt })), ...agent].sort((a, b) => a.at - b.at);
   };
   return {
-    markBox, startNew, openThread, openCrumb, openList, newTask, newTaskIn, goBack: () => step("past"), goForward: () => step("next"),
+    markBox, startNew, openThread, openCrumb, newTask, newTaskIn, goBack: () => step("past"), goForward: () => step("next"),
     /** The chat shown, deleted: the place's tab shown before it, else its neighbor, else its project's board. */
     leaveChat: (threadId: string) => {
       if (threadId !== s.shownKey || !s.at || !s.atPlace) return;

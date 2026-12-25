@@ -71,7 +71,7 @@ async function catchUp({ projectId, worktreePath }: Thread): Promise<void> {
   worktreeChanged(worktreePath);
 }
 
-/** A bot renamed (on the board, its page, or by the model): its session has its name. */
+/** A bot renamed (on its card, or by the model): its session has its name. */
 export async function matchSession(botId: string): Promise<void> {
   const bot = await findBot(botId);
   const own = bot && sessionOf(await store.threads(), bot.id);

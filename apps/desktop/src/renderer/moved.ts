@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { scrollQuietly, stopFollowing } from "./scroll";
 
 /**
- * Back to a board: the board where it was left scrolled (useBackScroll), the `row` of the page left revealed there (none, if it's
+ * Back to a board: the board where it was left scrolled (useBoardScroll), the `row` of the page left revealed there (none, if it's
  * not on it), scrolled to only if it's out of sight (the user's call, Dec 22).
  */
 export function returnToBoard(row: string | null, open: () => void) {
@@ -11,23 +11,15 @@ export function returnToBoard(row: string | null, open: () => void) {
   else open();
 }
 
-/** Back to a page that lists sessions, a person's or a bot's: its list as it was left (useBackScroll), the `row` of the session left lit there. */
-export function returnToList(row: string | null, open: () => void) {
-  returnedAt = performance.now();
-  open();
-  if (row) revealRow(`:is(.person-page, .bot-page) .task-row[data-key="${CSS.escape(row)}"]`);
-}
-
 /** How long a row gone to is looked for, and how long it's ringed: slowly, its ring held a moment, then fading over the rest. */
 const WATCH = 2000;
 const FLASH = 3200;
 
-/** A person's or a bot's card, or, for a session, the card of whose it is: as it's drawn on a board in sight, null while it isn't. */
-function rowOf(key: string): HTMLElement | null {
-  const at = CSS.escape(key);
-  const inSight = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].find((el) => el.getClientRects().length > 0);
-  return inSight(`.kanban .card[data-key="${at}"]`) ?? inSight(`.kanban .card[data-holds="${at}"]`) ?? null;
-}
+/** What `selector` names that's drawn and in sight, none while it isn't. */
+const inSight = (selector: string): HTMLElement | null => [...document.querySelectorAll<HTMLElement>(selector)].find((el) => el.getClientRects().length > 0) ?? null;
+
+/** A session's row, as it's drawn on a board in sight; null while it isn't. */
+const rowOf = (key: string): HTMLElement | null => inSight(`.kanban .task-row[data-key="${CSS.escape(key)}"]`);
 
 /** When each row last flashed: one gone to twice at once flashes once. */
 const flashedAt = new WeakMap<HTMLElement, number>();
@@ -36,7 +28,7 @@ const flashedAt = new WeakMap<HTMLElement, number>();
  * It there now: the view scrolled to it at once if it's out of it, and a ring round it, 2 of --accent (white in the dark),
  * that fades slowly away, as what a link points at has (Lit, [data-linked]; the user's call, Dec 23: "universally remove the
  * blue fadeout thing it should just be a white ring type thing that slowly fades instead"): a row's or a message's inside its
- * ::before, where its --hover is, which its box would clip outside; a button's round it (`itself`, a bot's Onboard me). Its
+ * ::before, where its --hover is, which its box would clip outside; a button's round it (`itself`, Bots' +). Its
  * fill, words and outline as they were. Null if it rang just now.
  */
 export function flash(el: HTMLElement, on: "::before" | "itself" = "::before"): Animation | null {
@@ -60,14 +52,14 @@ export function flash(el: HTMLElement, on: "::before" | "itself" = "::before"): 
 export function whenDrawn(selector: string, show: (el: HTMLElement) => void): void {
   const until = performance.now() + WATCH;
   const look = () => {
-    const el = [...document.querySelectorAll<HTMLElement>(selector)].find((e) => e.getClientRects().length > 0);
+    const el = inSight(selector);
     if (el) return show(el);
     if (performance.now() < until) requestAnimationFrame(look);
   };
   requestAnimationFrame(look);
 }
 
-/** A row (`selector`) of a list other than a board's (a person's or a bot's page's, the Background tab's), come back to: scrolled to and flashing, once it's drawn. */
+/** A row (`selector`) of the Background tab's list, come back to: scrolled to and flashing, once it's drawn. */
 export const revealRow = (selector: string): void => whenDrawn(selector, flash);
 
 /** How far under its chat's top a message gone to that's too tall for the middle is put, as far as a fade's clear of (styles.css). */
@@ -131,8 +123,8 @@ const told = () => {
 };
 
 /**
- * Its board opened (`open`) to show the row with `key`: the board opens what it's in (useRevealing). The visible row flashes
- * (Rows gone to), scrolled to only if it's out of sight (flash).
+ * Its board opened (`open`) to show the session with `key`: the board clears what's in its row's way (useRevealing). It flashes
+ * once it's drawn (Rows gone to), scrolled to only if it's out of sight (flash).
  */
 export function revealOnBoard(key: string, open: () => void): void {
   revealing = key;
@@ -154,7 +146,7 @@ export function revealOnBoard(key: string, open: () => void): void {
   requestAnimationFrame(look);
 }
 
-/** What a board's to show (revealOnBoard), by its key, till it's shown. */
+/** The session a board's to show (revealOnBoard), by its key, till it's shown. */
 export const useRevealing = (): string | null =>
   useSyncExternalStore(
     (changed) => {
@@ -164,24 +156,21 @@ export const useRevealing = (): string | null =>
     () => revealing,
   );
 
-/** Where each board and list of sessions was left scrolled, by its key (useBackScroll). */
+/** Where each board was left scrolled, by its key (useBoardScroll). */
 const leftAt = new Map<string, number>();
-/** When Back last went to one (returnToBoard, returnToList): the one drawn for it is put back where it was left. */
+/** When Back last went to a board (returnToBoard): the board drawn for it is put back where it was left. */
 let returnedAt = -Infinity;
-/** Whether what's being drawn is drawn for Back. */
-export const goingBack = (): boolean => performance.now() - returnedAt < WATCH;
 
 /**
- * The scroll of a board (`key`: its team's and scope's), or of a page's sessions (its page's), kept as it's scrolled. Drawn for
- * Back, it's put back where it was left before it shows. A board shown in another's place starts where that one was scrolled,
- * so that's where it's kept.
+ * A board's scroll (`key`: its team's and scope's), kept as it's scrolled. Drawn for Back, it's put back where it was left
+ * before it shows. A board shown in another's place starts where that one was scrolled, so that's where it's kept.
  */
-export function useBackScroll(key: string) {
+export function useBoardScroll(key: string) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (goingBack()) scrollQuietly(el, leftAt.get(key) ?? 0);
+    if (performance.now() - returnedAt < WATCH) scrollQuietly(el, leftAt.get(key) ?? 0);
     returnedAt = -Infinity;
     leftAt.set(key, el.scrollTop);
   }, [key]);

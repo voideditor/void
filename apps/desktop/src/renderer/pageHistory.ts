@@ -1,7 +1,5 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, type SetStateAction } from "react";
-import { lookup, sessionIdOf } from "../shared/sessions";
 import type { AppState } from "../shared/types";
-import { nameOf } from "./BoardSections";
 import { restoreOf } from "./boardStatus";
 import { agentKey } from "./ChatTabs";
 import type { useReadFirst } from "./readFirst";
@@ -21,8 +19,8 @@ export interface Nav {
 export type Way = "past" | "next";
 
 /**
- * Which page a view shows (docs/design.md, Back and forward): each session's its own, one that's another's tab too; a person's,
- * in a project or in every one's; a bot's; a board's, wherever its box starts a session.
+ * Which page a view shows (docs/design.md, Back and forward): each session's its own, one that's another's tab too; a board's,
+ * wherever its box starts a session.
  */
 function pageOf(view: View): string {
   switch (view.kind) {
@@ -33,10 +31,6 @@ function pageOf(view: View): string {
       return view.chatId ?? view.taskId;
     case "agent":
       return agentKey(view.thread);
-    case "person":
-      return `person:${view.projectId ?? ""}:${view.personId}`;
-    case "bot":
-      return view.botId;
     case "new":
       return `board:${view.target.projectId ?? ""}`;
     case "all":
@@ -56,10 +50,6 @@ function there(state: AppState, view: View): boolean {
     }
     case "remote":
       return state.remoteTasks.some((t) => t.id === view.taskId);
-    case "person":
-      return inProject(view.projectId) && nameOf(state, view.personId) !== null;
-    case "bot":
-      return state.bots.some((b) => b.id === view.botId);
     case "agent":
       return inProject(view.projectId);
     case "new":
@@ -87,27 +77,13 @@ function lastAll(view: View, past: View[]) {
   return board?.kind === "all" ? board : null;
 }
 
-/** A view's session, by its own chat's ID (a teammate's, its own), whichever of its tabs it shows; none for any other page. */
-function sessionOf(state: AppState, view: View): string | null {
-  if (view.kind === "remote") return view.taskId;
-  const chat = view.kind === "thread" ? state.threads.find((t) => t.id === view.threadId) : undefined;
-  return chat ? sessionIdOf(chat, lookup(state.threads)) : null;
-}
-
-/** The person's page the session shown was opened from, whichever of its tabs shows: its title bar says so (PageTitle.tsx). */
-function personBehind(state: AppState, view: View, past: View[]) {
-  const session = sessionOf(state, view);
-  const from = session === null ? undefined : past.find((v) => sessionOf(state, v) !== session);
-  return from?.kind === "person" ? from : null;
-}
-
 /** The pages viewed, gone back and forward through as a browser's: `view`, the one drawn, and those before and after it. */
 export function usePageHistory(state: AppState, view: View, { nav, navNow, setNav }: ReturnType<typeof useReadFirst>) {
   const drawn = useRef({ state, view, nav });
   useLayoutEffect(() => {
     drawn.current = { state, view, nav };
   });
-  /** The page left for another: the one drawn (a board, say, in the place of a bot that's gone), or the one asked for since. */
+  /** The page left for another: the one drawn (a board, say, in the place of a project that's gone), or the one asked for since. */
   const leaving = useCallback((was: Nav) => (was.view && was !== drawn.current.nav ? was.view : drawn.current.view), []);
   /** A view shown: the same page's, in its place; another's, after it, with nothing to go forward to. */
   const setView = useCallback(
@@ -137,8 +113,7 @@ export function usePageHistory(state: AppState, view: View, { nav, navNow, setNa
     [setNav, leaving],
   );
   const allBoard = useMemo(() => lastAll(view, nav.past), [view, nav.past]);
-  const fromPerson = useMemo(() => personBehind(state, view, nav.past), [state, view, nav.past]);
   // The same object while the state and the pages are, so the sidebar isn't drawn again for anything else.
   const history = useMemo((): PageHistory => ({ behind: nearest(state, nav.past, view), ahead: nearest(state, nav.next, view) }), [state, view, nav]);
-  return { setView, pageTo, stepTo, allBoard, fromPerson, history };
+  return { setView, pageTo, stepTo, allBoard, history };
 }

@@ -86,7 +86,7 @@ export function MainTabs({ view, label, state, lines, read, onChange, onClose, a
       <Tabs.List ref={list} className="main-tab-list" aria-label="Task chats" {...scrollbar.events}>
         {tabs.map(({ key, value, label, state: doing, onPick, onClose, lines: counts, read: reach, drag: dragged }, i) => {
           // Its status, as its row in the sidebar has it (the user's call, Dec 22: "the state should be reflected in the tab too").
-          const icon = <IconIn className="tab-mark" {...markOf(doing ?? null, true)} />;
+          const icon = <IconIn className="tab-mark" {...markOf(doing ?? null)} />;
           // Its place's name (the session's own, then 1 on), for the checks that pick a tab by its place: never shown.
           const place = i === 0 ? "Main agent" : `Agent ${i}`;
           return <TabItem key={key} value={value} label={label} icon={icon} selected={value === view} onPick={onPick} onClose={onClose} lines={counts} onPointerEnter={reach} onFocus={reach} data-place={place} data-insert={insertAt(spot, i, tabs.length)} {...dragFrom(dragged ? { ...dragged, icon } : null)} />;
@@ -134,7 +134,7 @@ interface TabItemProps extends HTMLAttributes<HTMLDivElement> {
   lines?: Lines | undefined;
 }
 
-/** Picked when clicked, not when pressed (as a Radix tab is). A bot's page's tabs are these too (BotPage). */
+/** Picked when clicked, not when pressed (as a Radix tab is). */
 export function TabItem({ value, label, icon, selected, onPick, onClose, lines, ...trigger }: TabItemProps) {
   // Clicked anywhere but its ×, the tab's picked, as its words are.
   const pick = (e: MouseEvent) => {

@@ -1,5 +1,5 @@
 /*
- * Onboard me's onboarding (BotOnboard, docs/design.md, A bot), the one the user picked of four tried (Dec 18: "C",
+ * A new bot's onboarding (BotOnboard, docs/design.md, A bot), the one the user picked of four tried (Dec 18: "C",
  * "obviously make it light mode in light mode dark mode in dark mode"): a dialog centered on whole pixels as every one is,
  * 640 wide, its words centered over its picture, on the app's own colors (light or dark as the app is), lit a little from
  * its top (5% of --text into --bg); its page's words rising in as it's shown, its picture playing.

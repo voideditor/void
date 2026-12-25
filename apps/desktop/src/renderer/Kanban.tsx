@@ -9,11 +9,12 @@ import { BoardContent, newEntries } from "./BoardContent";
 import { Find } from "./find/FindBar";
 import { setIncognito, useIncognito } from "./incognito";
 import { labelOf } from "./labels";
-import { useBackScroll } from "./moved";
+import { useBoardScroll } from "./moved";
 import { NameInput } from "./NameInput";
 import { renameProject, STATUS_EVERY, statusQuery } from "./queries";
 import { chatState, goingOf, isNew, pressing, type Going } from "./sessionState";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
+import { useSessionRows } from "./SessionRows";
 import { reachLink } from "./settingsLinks";
 import type { ShellActions } from "./shellActions";
 import { historyOf, remoteHistory, useTeammatePrs, type Row } from "./TaskRow";
@@ -104,7 +105,7 @@ export function TaskFacts({ state, task }: { state: AppState; task: ThreadInfo }
 /** Side chats aren't rows and their work never lights up the owner's row on the board or in the sidebar. */
 export const boardState = (state: AppState): AppState => (state.threads.some(isSideChat) ? { ...state, threads: state.threads.filter((t) => !isSideChat(t)) } : state);
 
-export type BoardActions = Pick<ShellActions, "openChat" | "openBesideChat" | "openRemote" | "openPerson" | "openBot" | "openBotSettings" | "newBot" | "runBot" | "removeBot" | "openSettings" | "showProjectInSettings" | "openKanban" | "archiveSession" | "deleteSession" | "remove">;
+export type BoardActions = Pick<ShellActions, "openChat" | "openBesideChat" | "openRemote" | "openBotSettings" | "newBot" | "runBot" | "removeBot" | "openSettings" | "showProjectInSettings" | "openKanban" | "archiveSession" | "deleteSession" | "remove">;
 
 export type LocalRow = Extract<Row, { kind: "local" }>;
 
@@ -139,18 +140,19 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
   const project = scope.kind === "project" ? scope.project : null;
   const projects = useMemo(() => (scope.kind === "all" ? state.projects : [project].filter((p) => p !== null)), [scope.kind, project, state.projects]);
   const scopeKey = `${state.cloud.currentTeam}:${project?.id ?? scope.kind}`;
-  const scroll = useBackScroll(scopeKey);
+  const scroll = useBoardScroll(scopeKey);
   // A project's own board keeps its worktrees' pull requests and merges fresh.
   const { statuses, prs } = useBoardStatuses(state, projects, project ? STATUS_EVERY : false);
   const { menu, incognito } = useBoardMenu(project, justMeFor, actions);
   const rows = useMemo(() => rowsOf(state, scope.kind, projects, { statuses, prs }), [state, scope.kind, projects, statuses, prs]);
-  const board = { state, scope: scope.kind, scopeKey, projects, rows, actions };
+  const { drawer, letGo } = useSessionRows({ state, projects, statuses, actions, scope: scope.kind });
+  const board = { state, scope: scope.kind, scopeKey, projects, rows, actions, drawer };
   return (
     <div className={clsx("kanban", incognito && "incognito")}>
       <BoardHead project={project} menu={menu} />
       <Find id={`board:${scopeKey}`} region="main" />
       <RightClickMenu entries={project?.needsSetup ? menu : [{ label: "New", submenu: newEntries(projects, actions) }, "separator", ...menu]}>
-        <div ref={scroll.ref} className="kanban-scroll" onScroll={scroll.onScroll}>
+        <div ref={scroll.ref} className="kanban-scroll" onScroll={scroll.onScroll} onClick={(e) => e.target === e.currentTarget && letGo()}>
           <div className="kanban-tasks">
             <BoardContent {...board} />
             {suggestions}

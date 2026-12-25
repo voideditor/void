@@ -6,10 +6,6 @@ import { updateState } from "./queries";
 import type { Shell } from "./shell";
 import { report, showError } from "./ui/ErrorPopups";
 
-/** A bot's page (docs/design.md, A bot). */
-export type BotView = { kind: "bot"; projectId: string; botId: string };
-export const botPage = ({ id, projectId }: Bot): BotView => ({ kind: "bot", projectId, botId: id });
-
 /** Whether it has something to run: its session, or a first message to start one with. */
 export const canRun = ({ threads }: AppState, { id, instructions }: Bot): boolean => instructions !== "" || sessionOf(threads, id) !== undefined;
 
@@ -30,18 +26,14 @@ export function makeBot(s: Shell, projectId: string, { name = NEW_BOT, instructi
   return bot;
 }
 
-/** What the board's people and bots do, and a bot's page (docs/design.md, A bot). */
+/** What the board's bots do (docs/design.md, A bot). */
 export function botActions(s: Shell) {
   return {
-    /** A person's card: their sessions, in the board's project or every one's (docs/design.md, A person). */
-    openPerson: (personId: string, projectId: string | null) => s.setView({ kind: "person", personId, projectId }),
-    /** A bot's card: its page. */
-    openBot: (bot: Bot) => s.setView(botPage(bot)),
     /** Its settings, over the page shown (BotSettings.tsx). */
     openBotSettings: (bot: Bot) => s.setBotSettingsFor(bot.id),
     /** A new bot in a project: its onboarding, over the page shown, which makes it (BotOnboard's NewBotOnboard). */
     newBot: (projectId: string) => s.setNewBotFor(projectId),
-    /** Run now: as if a schedule of its were due. Its row and its page show it at work. */
+    /** Run now: as if a schedule of its were due. Its card and its session's row show it at work. */
     runBot: ({ id }: Bot) => updateState(() => api.runBot(id)).catch((err: unknown) => showError("Couldn’t run the bot", err)),
     /** A bot deleted, asked first: its session stays, as yours. */
     removeBot: ({ id, name }: Bot) =>

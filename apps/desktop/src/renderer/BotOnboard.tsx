@@ -1,19 +1,16 @@
 import { Dialog } from "radix-ui";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { barelyWritten } from "../shared/bots";
 import type { Bot } from "../shared/types";
-import { api } from "./api";
-import { botPage, makeBot } from "./botActions";
+import { makeBot } from "./botActions";
 import { BOT_EXAMPLES, startedFrom, type BotExample } from "./botExamples";
 import { ContextArt, MarkIcon, ReviewArt, Tile, TriggersArt, type Mark } from "./botOnboardArt";
 import { makeTask } from "./boxTasks";
 import { isIncognito } from "./incognito";
 import { flash } from "./moved";
-import { updateState } from "./queries";
-import type { Shell } from "./shell";
-import { projectTarget } from "./target";
+import { boxAt, showing, type Shell } from "./shell";
+import { boardTarget, projectTarget } from "./target";
 import { DialogClose } from "./ui/DialogClose";
-import { report, showError } from "./ui/ErrorPopups";
+import { report } from "./ui/ErrorPopups";
 import "./BotOnboard.css";
 
 /** How long each of its pages but the last is to be read before Next can be pressed (it fills as it's read). */
@@ -63,61 +60,25 @@ function markSeen() {
   }
 }
 
-/** The bots its onboarding has made, since the app opened: their pages, come to, don't open on it again. */
-const onboarded = new Set<string>();
-/** The one just made to be written in, till its page is drawn: its first message takes the caret then. */
-let toWrite: string | null = null;
-
-/**
- * A bot's page's Onboard me (docs/design.md, A bot): one text button, the last of the line at its very bottom (the user's
- * call, Dec 19, version C: no "(recommended)"; "this row shouldnt go between title and instructions"), there till the bot
- * starts, still (panels.css; "the onboard me shouldnt fade in and out it should just permanently be there"), opening its onboarding. A bot
- * with next to nothing written (under 5 words) opens on it as its page is come to (Dec 18: "if the user gets to the
- * instructions page and there's very little text like <5 words, just open the onboarding to begin with").
- */
-export function BotOnboard({ bot, shell }: { bot: Bot; shell: Shell }) {
-  const [open, setOpen] = useState(() => barelyWritten(bot.instructions) && !onboarded.has(bot.id));
-  const button = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (toWrite !== bot.id) return;
-    toWrite = null;
-    caretAtEnd();
-  }, [bot.id]);
-  const onStart = (start: Start) => {
-    if (start === BUILD) buildForMe(bot, shell);
-    else if (start !== "own") void startFrom(bot, start).then(() => window.requestAnimationFrame(caretAtEnd));
-  };
-  return (
-    <div className="bot-onboard" data-open={open || undefined}>
-      <button ref={button} type="button" className="button ghost small" onClick={() => setOpen(true)}>
-        <MarkIcon mark="hat" size={14} />
-        <span className="label">Onboard me</span>
-      </button>
-      {open && <Onboarding back={() => button.current} onStart={onStart} onClose={() => setOpen(false)} />}
-    </div>
-  );
-}
-
 /**
  * A new bot's onboarding, over whatever page is shown (its board's Bots' +, its New › Bot, its project's New bot): the user's
  * call, Dec 22, tried: "the bot thing has a + icon which starts the onboarding and which links them to the instructions page
  * ... if they do manual". The bot's made once a way to start it is picked, not before: Build for me, its session opened; an
- * example, or Write my own, its page opened, its instructions typed in at once. Closed, nothing's made.
+ * example, or Write my own, its settings opened over its board, its first message typed in at once. Closed, nothing's made.
  */
 export function NewBotOnboard({ projectId, shell }: { projectId: string; shell: Shell }) {
-  return <Onboarding fresh back={() => shown(".new-bot")} onStart={(start) => startNew(start, projectId, shell)} onClose={() => shell.setNewBotFor(null)} />;
+  return <Onboarding back={() => shown(".new-bot")} onStart={(start) => startNew(start, projectId, shell)} onClose={() => shell.setNewBotFor(null)} />;
 }
 
-/** How long the onboarding takes to draw itself into its Onboard me as it's closed. */
+/** How long the onboarding takes to draw itself into its board's + as it's closed. */
 const INTO_MS = 420;
 
 /** Its closing's animation, by name (e2e/bot-page.js catches it at its end). */
 const INTO_ONBOARD_ME = "into-onboard-me";
 
 /**
- * The onboarding closed (its ×, Escape, a click off it): drawn smaller into its Onboard me (a new bot's, into the + of its
- * board's Bots, if that's shown), its dimming fading with it, and that button flashing blue then, as a moved row does
- * (Moved rows), so where it opens again is seen (the user's call, Dec 19: "if u close out of it it should show the Onboard
+ * The onboarding closed (its ×, Escape, a click off it): drawn smaller into the + of its board's Bots, if that's shown, its
+ * dimming fading with it, and that button ringed then, as a row gone to is (Rows gone to), so where it opens again is seen (the user's call, Dec 19: "if u close out of it it should show the Onboard
  * me thing move back to its location so the user knows they can click it again"; Dec 22, the ring it had till then gone:
  * "same for review bot onboarding close"). At once, flashing all the same, with less motion asked for. Finished (a bot to
  * start from picked), the same, then that's done (`after`: the
@@ -176,12 +137,11 @@ async function drawInto(content: HTMLElement | null, overlay: HTMLElement | null
  * its Next can be pressed ("forces you to read each page before clicking next ... the next button bg slowly fills left to
  * right"), a page once read not again; once its first three have been read, ever, on this computer, it opens on its last
  * ("remember if the user has seen the onboarding before, ever, and if thats the case just bring them to pick a starting
- * bot page"). Then a bot to start from: Build for me (a session that builds it with you, from
- * what's written: an ordinary session, only its first message written for you), or one of the examples, its words added
- * to the bot's (yours to change); a new bot's (`fresh`), Write my own too, right of its Start. `back`: the button it's
- * drawn into as it's closed. `onStart`: told what was picked, once it has closed.
+ * bot page"). Then a bot to start from: Build for me (a session that builds it with you: an ordinary session, only its first
+ * message written for you), or one of the examples, its words the bot's (yours to change); Write my own too, right of its Start.
+ * `back`: the button it's drawn into as it's closed. `onStart`: told what was picked, once it has closed.
  */
-function Onboarding({ fresh = false, back, onStart, onClose }: { fresh?: boolean; back: () => HTMLElement | null; onStart: (start: Start) => void; onClose: () => void }) {
+function Onboarding({ back, onStart, onClose }: { back: () => HTMLElement | null; onStart: (start: Start) => void; onClose: () => void }) {
   const { content, overlay, dismiss, keyed } = useCloseInto(back, onClose);
   // Seen before (ever, on this computer: the user's call, Dec 18): open on Pick a starter bot, every page ready.
   const [seen] = useState(seenBefore);
@@ -238,7 +198,7 @@ function Onboarding({ fresh = false, back, onStart, onClose }: { fresh?: boolean
             <div className="onboard-step">
               {page + 1} of {PAGES}
             </div>
-            <PageWords page={page} fresh={fresh} pick={pick} onPick={setPick} />
+            <PageWords page={page} pick={pick} onPick={setPick} />
           </div>
           <PagePicture page={page} />
           <div className="onboard-nav">
@@ -248,7 +208,7 @@ function Onboarding({ fresh = false, back, onStart, onClose }: { fresh?: boolean
               </button>
             )}
             <NextButton key={page} ready={ready} label={label} onPress={forward} />
-            {fresh && page === PAGES - 1 && (
+            {page === PAGES - 1 && (
               <button type="button" className="onboard-own" onClick={() => start("own")}>
                 Write my own
               </button>
@@ -284,7 +244,7 @@ function PagePicture({ page }: { page: number }) {
 }
 
 /** A page's words: its mark, its title, and what it says, lists or offers. */
-function PageWords({ page, fresh, pick, onPick }: { page: number; fresh: boolean; pick: string; onPick: (pick: string) => void }) {
+function PageWords({ page, pick, onPick }: { page: number; pick: string; onPick: (pick: string) => void }) {
   if (page === 0)
     return (
       <>
@@ -317,13 +277,13 @@ function PageWords({ page, fresh, pick, onPick }: { page: number; fresh: boolean
   return (
     <>
       <Dialog.Title className="onboard-title">Pick a starter bot</Dialog.Title>
-      <Starters fresh={fresh} pick={pick} onPick={onPick} />
+      <Starters pick={pick} onPick={onPick} />
     </>
   );
 }
 
-/** Page 4's choices: Build for me (recommended, picked at first), or a bot to start from. A new bot has nothing written to build from. */
-function Starters({ fresh, pick, onPick }: { fresh: boolean; pick: string; onPick: (pick: string) => void }) {
+/** Page 4's choices: Build for me (recommended, picked at first), or a bot to start from. */
+function Starters({ pick, onPick }: { pick: string; onPick: (pick: string) => void }) {
   return (
     <>
       <button type="button" className="onboard-build" data-picked={pick === BUILD || undefined} onClick={() => onPick(BUILD)}>
@@ -332,7 +292,7 @@ function Starters({ fresh, pick, onPick }: { fresh: boolean; pick: string; onPic
           <b>
             Build for me <span className="onboard-rec">Recommended</span>
           </b>
-          <small>{fresh ? "Builds it with you in a session" : "Builds it with you in a session, from what you've written"}</small>
+          <small>Builds it with you in a session</small>
         </span>
         <MarkIcon mark="link" size={16} />
       </button>
@@ -368,39 +328,23 @@ function NextButton({ ready, label, onPress }: { ready: boolean; label: string; 
 }
 
 /**
- * Build for me: a session in the bot's project, opened, asking its Main agent to build the bot with you, with what's
- * written for it so far; an ordinary session, as the board's box makes one, no skill of its own (the user's call, Dec 18:
- * "dont add this skill ... we will add skills and uversally give it to all sessiions in the future"). It saves what you
- * agree on with set_bot_instructions (main/agent/bots.ts). From a board in Just me, it isn't shared, as its box's isn't.
+ * Build for me: a session in the bot's project, opened, asking its Main agent to build the bot with you; an ordinary session, as
+ * the board's box makes one, no skill of its own (the user's call, Dec 18: "dont add this skill ... we will add skills and
+ * uversally give it to all sessiions in the future"). It saves what you agree on with set_bot_instructions
+ * (main/agent/bots.ts). From a board in Just me, it isn't shared, as its box's isn't.
  */
 function buildForMe(bot: Bot, shell: Shell) {
-  const target = projectTarget(bot.projectId);
-  const now = bot.instructions.trim();
-  const text = [`Build the bot “${bot.name}” with me.`, "Ask me what it should do, then write its instructions.", ...(now ? [`What I've written for it so far:\n\n${now}`] : [])].join("\n\n");
-  makeTask(shell, { target }, { text, files: [], task: { title: "", visibility: isIncognito(shell.justMeFor) ? "private" : "shared" } }).catch(report);
+  const text = `Build the bot “${bot.name}” with me.\n\nAsk me what it should do, then write its instructions.`;
+  makeTask(shell, { target: projectTarget(bot.projectId) }, { text, files: [], task: { title: "", visibility: isIncognito(shell.justMeFor) ? "private" : "shared" } }).catch(report);
 }
 
-/** A new bot, started: made (its example's name and words, else New bot, nothing written), then its session or its page shown. */
+/** A new bot, started: made (its example's name and words, else New bot, nothing written), then its session opened, or its settings, over its board: what it'll start with, to write there, and what triggers it. */
 function startNew(start: Start, projectId: string, shell: Shell) {
   const bot = makeBot(shell, projectId, typeof start === "string" ? {} : { name: start.name, instructions: startedFrom("", start) });
-  onboarded.add(bot.id);
   if (start === BUILD) return buildForMe(bot, shell);
-  toWrite = bot.id;
-  shell.setView(botPage(bot));
-}
-
-/** An example to start from: its words the bot's instructions, after what's there (nothing written over). */
-async function startFrom(bot: Bot, example: BotExample): Promise<void> {
-  await updateState(() => api.changeBot(bot.id, { instructions: startedFrom(bot.instructions, example) })).catch((err: unknown) => showError("Couldn’t start the bot from the example", err));
+  if (shell.view.kind !== "all" && !(shell.view.kind === "new" && showing(shell.state, shell.view, projectId))) shell.setView(boxAt(boardTarget(shell.state.projects, projectId)));
+  shell.setBotSettingsFor(bot.id);
 }
 
 /** What `selector` finds on the page as it's seen, not in a tab or a page kept behind another. */
 const shown = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].find((el) => el.getClientRects().length > 0) ?? null;
-
-/** The bot's first message, shown, typed in at once, the caret at its end. */
-function caretAtEnd() {
-  const box = shown(".bot-page .first-message");
-  if (!(box instanceof HTMLTextAreaElement)) return;
-  box.focus();
-  box.setSelectionRange(box.value.length, box.value.length);
-}

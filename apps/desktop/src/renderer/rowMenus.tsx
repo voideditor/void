@@ -1,8 +1,9 @@
 import { ArrowUpRight, UsersRound } from "lucide-react";
 import { tabsIn } from "../shared/sessions";
-import { ownsSession, type AppState, type ThreadInfo, type Worktree } from "../shared/types";
+import { ownsSession, type AppState, type Bot, type ThreadInfo, type Worktree } from "../shared/types";
 import { api } from "./api";
 import { botOf } from "./BoardSections";
+import { canRun } from "./botActions";
 import type { BoardActions, LocalRow, MenuContext, Scope } from "./Kanban";
 import { labelMenu } from "./GroupMenu";
 import { labelsOf } from "./labels";
@@ -113,7 +114,17 @@ function removeOf(row: LocalRow, context: MenuContext): () => void {
   return () => context.actions.deleteSession(row.chat.id);
 }
 
-/** A session's row's menu, `from` where it's listed: the sidebar, or a board or a person's page, a project's or every one's (`all`). */
+/** What a bot's does, over the rest of its menu: Run now, and its settings (BotSettings.tsx). */
+const botEntries = (bot: Bot, state: AppState, actions: BoardActions): MenuEntry[] => [
+  { label: "Run now", key: "n", disabled: !canRun(state, bot), run: () => void actions.runBot(bot) },
+  { label: "Settings", key: "s", run: () => actions.openBotSettings(bot) },
+];
+
+/** A bot's card's menu (docs/design.md, The board). */
+export const botMenuOf = (bot: Bot, state: AppState, actions: BoardActions, rename: (id: string) => void): MenuEntry[] =>
+  parts(botEntries(bot, state, actions), [{ label: "Rename", key: "r", run: () => rename(bot.id) }], [{ label: "Delete…", key: "d", danger: true, run: () => actions.removeBot(bot) }]);
+
+/** A session's row's menu, `from` where it's listed: the sidebar, or a board, a project's or every one's (`all`). */
 export function menuOf(row: Row, context: MenuContext, from: Scope["kind"] | "sidebar"): MenuEntry[] {
   if (row.kind === "remote") {
     const { prUrl, own } = row.task;
@@ -128,10 +139,10 @@ export function menuOf(row: Row, context: MenuContext, from: Scope["kind"] | "si
   const worktree = where?.worktrees.find((w) => w.path === row.worktreePath);
   const group = ownsSession(chat, context.state.accountId) ? [labelMenu(labelsOf(context.state), [chat])] : [];
   // Group › under Rename (the user's call, Dec 22: "put group below rename"). Archive where it can be, and Delete… on every
-  // one of yours, in Delete's part (the user's call, Dec 19). A bot's is there as long as the bot is, by its name: renamed and
-  // deleted as the bot is, on the bot's row.
-  const bots = botOf(context.state, row) !== undefined;
-  return parts(readOf(row, context), worktree ? worktreeMenu(worktree, context) : [], [...(bots ? [] : renameMenu(chat, context)), ...group], bots ? [] : awayOf(row, context));
+  // one of yours, in Delete's part (the user's call, Dec 19). A bot's does what its card's does too, and is there as long as the
+  // bot is: neither archived nor deleted but as the bot is, on its card.
+  const bot = botOf(context.state, row);
+  return parts(bot ? botEntries(bot, context.state, context.actions) : [], readOf(row, context), worktree ? worktreeMenu(worktree, context) : [], [...renameMenu(chat, context), ...group], bot ? [] : awayOf(row, context));
 }
 
 /**

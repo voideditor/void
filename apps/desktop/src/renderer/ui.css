@@ -324,7 +324,6 @@
 .setting input::placeholder,
 .secret-input::placeholder,
 .pr-comment-editor textarea::placeholder,
-.first-message::placeholder,
 .pr-choose-input::placeholder {
   color: var(--faint);
 }
@@ -726,8 +725,8 @@
 }
 
 /*
- * A session's row's grid: its status, its title, then its history, its group's tag, who (Just me: "the justme move to the who or
- * justme") and time, each a button's width even when empty. The time ends 12 from the right. (The tag before the title and the
+ * A session's row's grid: its status, its title, then its history, its group's tag, who (a face, or Just me: "the justme move to
+ * the who or justme") and time, each a button's width even when empty. The time ends 12 from the right. (The tag before the title and the
  * status at the right end, Dec 23, was put back as it was: the user's call, Dec 24, "swtiched in place again".)
  */
 .list-item.task-row {
@@ -846,9 +845,10 @@
 }
 
 /*
- * Someone on the board (BoardCards.tsx; docs/design.md, Card): a block in the page, every one as tall. Their name, over how many
- * sessions they have; a bot's, over what triggers it, its session's dot after it. No face, color or icon (the user's call, Dec 24:
- * "no gradients or icons for people/bots"). All of it one button: --hover over all of it, on its ::before.
+ * Someone on the board (BoardCards.tsx; docs/design.md, Card): a block in the page, every one as tall. Their name alone, a bot's
+ * with its session's dot after it; no face, color or icon, and nothing under it (the user's calls, Dec 24 and 25: "no gradients or
+ * icons for people/bots", "remove the subtext from the cards"). All of it one button, on or off: --hover over all of it, on its
+ * ::before.
  */
 .card {
   position: relative;
@@ -857,7 +857,7 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  height: 56px;
+  height: 44px;
   padding: 0 14px;
   border-radius: var(--radius-lg);
   background: var(--bubble);
@@ -871,14 +871,15 @@
   border-radius: inherit;
 }
 
-.card-who {
-  display: grid;
-  flex: 1;
-  min-width: 0;
+/* Picked (the board's list shows only the sessions of those that are): --selected, and a ring of --accent, so it's plain which are. */
+.card[aria-pressed="true"] {
+  background: linear-gradient(var(--selected), var(--selected)), var(--bubble);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
 }
 
 .card-name {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: 8px;
   min-width: 0;
@@ -889,15 +890,6 @@
   padding: 0;
   font-weight: var(--weight-medium);
   line-height: 18px;
-}
-
-.card-about {
-  overflow: hidden;
-  color: var(--faint);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* Its session's dot (or triangle), right after its name, there pointed at or not. */
@@ -1021,7 +1013,8 @@ svg.group-icon {
   user-select: none;
 }
 
-.task-share-icon {
+.task-share-icon,
+.task-avatar {
   display: inline-flex;
   color: var(--muted);
 }

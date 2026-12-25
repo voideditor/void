@@ -31,7 +31,7 @@ export function botTools(ctx: ToolContext, { projectId }: TaskLead) {
         stateChanged();
         void nameBot(bot.id);
         const renamed = isNewBot(bot.name) && !barelyWritten(instructions) ? " It gets a name from them in a moment." : "";
-        return { saved: bot.name, note: `Its page shows them. It starts with them when it first runs: from a schedule the user adds in its settings, or when they press Run now.${renamed}` };
+        return { saved: bot.name, note: `Its settings show them. It starts with them when it first runs: from a schedule the user adds there, or when they press Run now.${renamed}` };
       },
     }),
   };

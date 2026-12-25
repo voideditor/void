@@ -3,12 +3,13 @@ import { useMemo, useState } from "react";
 import { sessionOf } from "../shared/bots";
 import type { AppState, Bot, Project } from "../shared/types";
 import { BotCard, PersonCard } from "./BoardCards";
-import { BoardSection, byPerson, personKey, useGoneTo, useOpenAdded, type SectionId } from "./BoardSections";
-import { canRun } from "./botActions";
+import { BoardSection, botOf, byCreator, cardOf, drawnOf, personKey, SessionParts, useGoneTo, useOpenAdded, usePages, usePicked, type SectionId } from "./BoardSections";
 import type { BoardActions, Scope } from "./Kanban";
 import { askBox } from "./NewChat";
 import { changeBot } from "./queries";
 import { MoreMenu, type MenuEntry } from "./RightClickMenu";
+import type { Drawer } from "./SessionRows";
+import { botMenuOf } from "./rowMenus";
 import { BotIcon, SessionIcon } from "./stateIcons";
 import type { Row } from "./TaskRow";
 import { Tip } from "./Tip";
@@ -55,9 +56,23 @@ function NewBot({ places }: { places: NewIn[] }) {
   );
 }
 
-/** What's on a board: its people, each with their sessions, and its bots, each with its one, if it has started it. */
+/**
+ * Sessions' + (docs/design.md, The board): the board's box, its description focused, as New › Session does (askBox); shown, as
+ * Bots' is, only while its heading's row is pointed at (styles.css, .heading-add).
+ */
+function NewSession() {
+  return (
+    <Tip label="New session">
+      <button type="button" className="icon-button small heading-add new-session" aria-label="New session" onClick={() => askBox()}>
+        <Plus size={14} />
+      </button>
+    </Tip>
+  );
+}
+
+/** What's on a board, over its sessions: its people, each with theirs, and its bots, each with its one, if it has started it. */
 const contentOf = (state: AppState, projects: Project[], rows: Row[]) => ({
-  people: byPerson(state, rows),
+  people: byCreator(state, rows.filter((r) => !botOf(state, r))),
   bots: state.bots
     .filter((bot) => projects.some((p) => p.id === bot.projectId))
     .map((bot) => {
@@ -66,16 +81,27 @@ const contentOf = (state: AppState, projects: Project[], rows: Row[]) => ({
     }),
 });
 
-type Content = ReturnType<typeof contentOf>;
-
-/** The section with `key`: the card of the bot, or the person, whose session it is. */
-const sectionWith = ({ bots }: Content, key: string): SectionId => (bots.some(({ bot, session }) => bot.id === key || session?.key === key) ? "bots" : "people");
-
-/** Everything on a board, by its section (useOpenAdded). */
-const itemsOf = ({ people, bots }: Content): { key: string; section: SectionId; synced: boolean }[] => [
+/** Something on a board, by its section (useOpenAdded): a session, its `row`. */
+type Item = { key: string; section: SectionId; synced: boolean; row?: Row };
+const itemsOf = ({ people, bots }: ReturnType<typeof contentOf>, rows: Row[]): Item[] => [
   ...people.map((p) => ({ key: personKey(p), section: "people" as const, synced: !p.own })),
   ...bots.map(({ bot }) => ({ key: bot.id, section: "bots" as const, synced: false })),
+  ...rows.map((row) => ({ key: row.key, section: "sessions" as const, synced: row.kind === "remote", row })),
 ];
+
+/** In the list's place with only bots picked that have never run: that, and for one alone, the way to its settings. */
+function NotRunYet({ bots, onSettings }: { bots: Bot[]; onSettings: (bot: Bot) => void }) {
+  const [only, another] = bots;
+  if (!only || another) return <p className="empty kanban-empty">None of these have run yet</p>;
+  return (
+    <p className="empty kanban-empty">
+      Hasn’t run yet
+      <button type="button" className="link" onClick={() => onSettings(only)}>
+        Settings
+      </button>
+    </p>
+  );
+}
 
 interface BoardContentProps {
   state: AppState;
@@ -84,63 +110,83 @@ interface BoardContentProps {
   projects: Project[];
   rows: Row[];
   actions: BoardActions;
+  drawer: Drawer;
 }
 
 /**
- * What's on a board, top to bottom (the user's spec, Dec 24): a card for each person, then for each bot. Each section folds;
- * Bots is there with none in it, where one can be made, so the first has a place to be made from.
+ * What's on a board, top to bottom (the user's calls, Dec 24 and 25): a card for each person, then for each bot, then the
+ * sessions, everyone's in one list, or those of the cards picked ("keep the original Sessions list at the bottom and use the
+ * selection(s) of the person/bot as the thing that filters"). Each section folds; Bots is there with none in it, where one can be
+ * made, so the first has a place to be made from.
  */
-export function BoardContent({ state, scope, scopeKey, projects, rows, actions }: BoardContentProps) {
+export function BoardContent({ state, scope, scopeKey, projects, rows, actions, drawer }: BoardContentProps) {
   const content = useMemo(() => contentOf(state, projects, rows), [state, projects, rows]);
   const { people, bots } = content;
   const [folded, setFolded] = useState<ReadonlySet<SectionId>>(() => new Set());
-  const [renaming, setRenaming] = useState<string | null>(null);
-  const open = (id: SectionId) => setFolded((was) => new Set([...was].filter((g) => g !== id)));
-  const toggle = (id: SectionId) => (folded.has(id) ? open(id) : setFolded(new Set([...folded, id])));
-  const revealing = useGoneTo((key) => open(sectionWith(content, key)));
-  useOpenAdded(scopeKey, itemsOf(content), open);
-  const places = botPlaces(projects, actions.newBot);
-  const section = (id: SectionId) => ({ id, folded: folded.has(id), onFold: () => toggle(id) });
-  const botProps = (bot: Bot) => ({
-    bot,
-    place: scope === "all" ? (projects.find((p) => p.id === bot.projectId)?.name ?? null) : null,
-    menu: [
-      { label: "Run now", key: "n", disabled: !canRun(state, bot), run: () => void actions.runBot(bot) },
-      { label: "Settings", key: "s", run: () => actions.openBotSettings(bot) },
-      "separator",
-      { label: "Rename", key: "r", run: () => setRenaming(bot.id) },
-      "separator",
-      { label: "Delete…", key: "d", danger: true, run: () => actions.removeBot(bot) },
-    ] satisfies MenuEntry[],
-    renaming: renaming === bot.id,
-    onRenamed: (name: string | null) => {
-      setRenaming(null);
-      if (name) changeBot(bot.id, { name });
-    },
-    onOpen: () => actions.openBot(bot),
+  const { picked, toggle, letGo } = usePicked(scopeKey, [...people.map(personKey), ...bots.map(({ bot }) => bot.id)]);
+  const hidden = (row: Row) => picked.size > 0 && !picked.has(cardOf(state, row));
+  const lists = byCreator(state, rows.filter((r) => !hidden(r)));
+  const { pages, more, show } = usePages(scopeKey, lists);
+  const fold = (id: SectionId) => setFolded(new Set(folded.has(id) ? [...folded].filter((f) => f !== id) : [...folded, id]));
+  const section = (id: SectionId) => ({ id, folded: folded.has(id), onFold: () => fold(id) });
+  useGoneTo(rows, (row) => {
+    if (folded.has("sessions")) fold("sessions");
+    if (hidden(row)) letGo();
+    show(row.key);
   });
+  // One of yours made while other cards are picked: they're let go, so it shows. A bot's first isn't yours to wait for.
+  useOpenAdded(scopeKey, itemsOf(content, rows), ({ section: id, row }) => {
+    if (folded.has(id)) fold(id);
+    if (row && hidden(row) && !botOf(state, row)) letGo();
+  });
+  const places = botPlaces(projects, actions.newBot);
+  const list = drawer(folded.has("sessions") ? [] : drawnOf(lists, pages));
   return (
     <>
       {people.length > 0 && (
         <BoardSection {...section("people")} name="People" count={people.length}>
           <div className="card-grid">
             {people.map((p) => (
-              <PersonCard key={personKey(p)} person={p} revealing={revealing} onOpen={() => actions.openPerson(personKey(p), scope === "all" ? null : (projects[0]?.id ?? null))} />
+              <PersonCard key={personKey(p)} person={p} picked={picked.has(personKey(p))} onPick={() => toggle(personKey(p))} />
             ))}
           </div>
         </BoardSection>
       )}
       {(bots.length > 0 || places.length > 0) && (
         <BoardSection {...section("bots")} name="Bots" count={bots.length} add={<NewBot places={places} />}>
-          {bots.length > 0 && (
-            <div className="card-grid">
-              {bots.map(({ bot, session }) => (
-                <BotCard key={bot.id} {...botProps(bot)} session={session} />
-              ))}
-            </div>
-          )}
+          {bots.length > 0 && <BotCards state={state} bots={bots} actions={actions} picked={picked} onPick={toggle} />}
+        </BoardSection>
+      )}
+      {(rows.length > 0 || picked.size > 0) && (
+        <BoardSection {...section("sessions")} name="Sessions" count={lists.reduce((sum, l) => sum + l.rows.length, 0)} add={(scope === "all" || places.length > 0) && <NewSession />}>
+          <SessionParts lists={lists} pages={pages} onMore={more} list={list} />
+          {lists.length === 0 && <NotRunYet bots={bots.flatMap(({ bot }) => (picked.has(bot.id) ? [bot] : []))} onSettings={actions.openBotSettings} />}
         </BoardSection>
       )}
     </>
+  );
+}
+
+/** The bots' cards, each with its menu, its name typed over in place. */
+function BotCards({ state, bots, actions, picked, onPick }: Pick<BoardContentProps, "state" | "actions"> & { bots: ReturnType<typeof contentOf>["bots"]; picked: ReadonlySet<string>; onPick: (key: string) => void }) {
+  const [renaming, setRenaming] = useState<string | null>(null);
+  return (
+    <div className="card-grid">
+      {bots.map(({ bot, session }) => (
+        <BotCard
+          key={bot.id}
+          bot={bot}
+          session={session}
+          menu={botMenuOf(bot, state, actions, setRenaming)}
+          renaming={renaming === bot.id}
+          onRenamed={(name) => {
+            setRenaming(null);
+            if (name) changeBot(bot.id, { name });
+          }}
+          picked={picked.has(bot.id)}
+          onPick={() => onPick(bot.id)}
+        />
+      ))}
+    </div>
   );
 }

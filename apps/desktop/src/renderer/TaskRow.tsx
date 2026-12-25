@@ -1,5 +1,5 @@
 import { useQueries } from "@tanstack/react-query";
-import { GitBranch, LoaderCircle, User } from "lucide-react";
+import { GitBranch, LoaderCircle } from "lucide-react";
 import { useContext, type MouseEvent, type ReactNode } from "react";
 import type { BoardGroup, TaskStatus } from "../shared/kanban";
 import type { Label } from "../shared/labels";
@@ -11,10 +11,10 @@ import { linesOf } from "./taskTabs";
 import { NameInput } from "./NameInput";
 import { RowGroup, type Relabel } from "./GroupMenu";
 import { PullRequestIcon } from "./PullRequestIcon";
+import { RowPerson } from "./RowPeople";
 import { prsQuery, readPr, useReadMenu } from "./queries";
 import { OpeningRemote, readRemote } from "./remoteReads";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
-import { Tip } from "./Tip";
 import type { ChatState } from "./sessionState";
 import { IconIn, markOf, type Activity } from "./stateIcons";
 import { useNow } from "./clock";
@@ -102,6 +102,8 @@ export function since(at: number, now = Date.now()): string {
 
 interface TaskRowProps {
   row: Row;
+  /** A teammate's: whose it is. */
+  person: string | null;
   menu: MenuEntry[];
   renaming: boolean;
   /** Picked (⌘ or ⇧ clicked), to act on with the others picked. */
@@ -125,10 +127,10 @@ export function reachRow(row: Row): void {
 
 /**
  * A session's dot, its title past it, then its uncommitted lines. Line counts end at the same edge with or without history.
- * Then its pull requests, its group's tag, Just me on a private one, and when you last wrote to it. The ⋯ covers the time on
+ * Then its pull requests, its group's tag, who made it (or Just me), and when you last wrote to it. The ⋯ covers the time on
  * hover. No Run (the user's call, Dec 18).
  */
-export function TaskRow({ row, menu, renaming, selected, onRenamed, onOpen, history, lines, relabel }: TaskRowProps) {
+export function TaskRow({ row, person, menu, renaming, selected, onRenamed, onOpen, history, lines, relabel }: TaskRowProps) {
   const read = () => reachRow(row);
   const line = (
     <div
@@ -157,12 +159,12 @@ export function TaskRow({ row, menu, renaming, selected, onRenamed, onOpen, hist
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
         {lines}
-        {/* Across every project, its project's name, at its column's right end, so every row's line up there. */}
+        {/* On every project's board, its project's name, at its column's right end, so every row's line up there. */}
         {row.place && <span className="task-place">{row.place}</span>}
       </span>
       <span className="task-history">{history}</span>
       <RowGroup label={row.label} relabel={relabel} className="task-group" />
-      <span className="task-person">{row.shared === false && <JustMe />}</span>
+      <RowPerson person={person} shared={row.shared} />
       <RowTime at={row.at} />
       <span className="row-buttons task-more">
         <MoreMenu entries={menu} align="end" />
@@ -170,17 +172,6 @@ export function TaskRow({ row, menu, renaming, selected, onRenamed, onOpen, hist
     </div>
   );
   return <RightClickMenu entries={menu}>{line}</RightClickMenu>;
-}
-
-/** A private session's mark, in its row's who column: its icon, named Just me. */
-function JustMe() {
-  return (
-    <Tip label="Just me">
-      <span className="task-share-icon" role="img" aria-label="Just me">
-        <User size={14} />
-      </span>
-    </Tip>
-  );
 }
 
 /**

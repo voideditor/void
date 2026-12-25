@@ -1,58 +1,51 @@
 import type { ReactNode } from "react";
-import type { Bot, Trigger } from "../shared/types";
-import { personKey, personName, type PersonSessions } from "./BoardSections";
+import type { Bot } from "../shared/types";
+import { personKey, personName, type SessionGroup } from "./BoardSections";
 import { NameInput } from "./NameInput";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
-import { scheduleText } from "./Schedule";
+import { ActivityDot } from "./stateIcons";
 import { RowState, type Row } from "./TaskRow";
 import { NameIn } from "./ui/NameIn";
 
 interface CardProps {
-  /** What it's of: what Back flashes. */
   id: string;
   /** Whose it is, as it's read out. */
   label: string;
   name: ReactNode;
   /** After its name: what a bot's session is up to. */
   state?: ReactNode;
-  /** Under its name. */
-  about: string;
   menu?: MenuEntry[];
-  /** The session of theirs that's gone to: it has no row here, so their card flashes for it. */
-  holds: string | undefined;
-  onOpen: () => void;
+  picked: boolean;
+  onPick: () => void;
 }
 
 /**
- * Someone on the board (docs/design.md, Card): their name and a line under it, no face, color or icon, and none of their sessions
- * (the user's calls, Dec 24: "no gradients or icons for people/bots", "showing that is unnecessary"). All of it is one button, to
- * their page ("clicking anywhere on the card brings us to just that user's page").
+ * Someone on the board (docs/design.md, Card): their name alone, no face, color or icon, nothing under it (the user's calls, Dec
+ * 24 and 25: "no gradients or icons for people/bots", "remove the subtext from the cards"). All of it is one button, that picks
+ * them or lets them go: the board's list has the sessions of those picked ("no page for each person/bot, just all below").
  */
-function Card({ id, label, name, state, about, menu, holds, onOpen }: CardProps) {
+function Card({ id, label, name, state, menu, picked, onPick }: CardProps) {
   const card = (
     <div
       className="card"
       role="button"
       tabIndex={0}
-      aria-label={`${label}, ${about}`}
+      aria-label={label}
+      aria-pressed={picked}
       data-key={id}
       data-title={label}
-      data-holds={holds}
-      // React passes its menu's clicks up to it, though it's not in it: any click on it, but on its ⋯ or its name being typed, opens it.
-      onClick={(e) => e.target instanceof Element && e.currentTarget.contains(e.target) && !e.target.closest("button, input") && onOpen()}
+      // React passes its menu's clicks up to it, though it's not in it: any click on it, but on its ⋯ or its name being typed.
+      onClick={(e) => e.target instanceof Element && e.currentTarget.contains(e.target) && !e.target.closest("button, input") && onPick()}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
         e.preventDefault();
-        onOpen();
+        onPick();
       }}
     >
-      <div className="card-who">
-        <span className="card-name">
-          {name}
-          {state}
-        </span>
-        <span className="card-about">{about}</span>
-      </div>
+      <span className="card-name">
+        {name}
+        {state}
+      </span>
       {menu && (
         <span className="row-buttons card-more">
           <MoreMenu entries={menu} align="end" />
@@ -63,31 +56,24 @@ function Card({ id, label, name, state, about, menu, holds, onOpen }: CardProps)
   return menu ? <RightClickMenu entries={menu}>{card}</RightClickMenu> : card;
 }
 
-/** A person's: how many sessions they have, nothing of what those are up to (the user's call, Dec 24: "remoev the status indicators from people cards"). */
-export function PersonCard({ person, revealing, onOpen }: { person: PersonSessions; revealing: string | null; onOpen: () => void }) {
-  const { rows } = person;
+/** A person's: nothing of what their sessions are up to (the user's call, Dec 24: "remoev the status indicators from people cards"). */
+export function PersonCard({ person, ...pick }: { person: SessionGroup } & Pick<CardProps, "picked" | "onPick">) {
   const name = personName(person);
-  const holds = rows.find((r) => r.key === revealing)?.key;
-  return <Card id={personKey(person)} label={name} name={<span className="label">{name}</span>} about={rows.length === 1 ? "1 session" : `${rows.length} sessions`} holds={holds} onOpen={onOpen} />;
+  return <Card {...pick} id={personKey(person)} label={name} name={<span className="label">{name}</span>} />;
 }
 
-/** What triggers a bot, in a few words: "Weekdays at 9:00 AM, Every 2 hours on the hour". */
-const triggersText = (triggers: Trigger[]): string => triggers.map((t) => scheduleText(t.schedule)).join(", ") || "No triggers";
-
-interface BotCardProps {
+interface BotCardProps extends Pick<CardProps, "picked" | "onPick"> {
   bot: Bot;
   /** Its session's row, once it has one. */
   session: Row | undefined;
-  /** Its project's name, on every project's board. */
-  place: string | null;
   menu: MenuEntry[];
   renaming: boolean;
   onRenamed: (name: string | null) => void;
-  onOpen: () => void;
 }
 
-/** A bot's: what triggers it, and its session's dot, how you see from the board that it waits on you. */
-export function BotCard({ bot, session, place, renaming, onRenamed, ...card }: BotCardProps) {
+/** A bot's: its session's dot after its name, how you see from the board that it waits on you; idle till it has one. */
+export function BotCard({ bot, session, renaming, onRenamed, ...card }: BotCardProps) {
   const name = renaming ? <NameInput className="row-input" label="Name" value={bot.name} onDone={onRenamed} /> : <NameIn id={bot.id} className="label" text={bot.name} />;
-  return <Card {...card} id={bot.id} label={bot.name} name={name} state={session && <RowState row={session} className="card-state" />} about={[place, triggersText(bot.triggers)].filter(Boolean).join(" · ")} holds={session?.key} />;
+  const state = session ? <RowState row={session} className="card-state" /> : <span className="card-state"><ActivityDot activity={null} /></span>;
+  return <Card {...card} id={bot.id} label={bot.name} name={name} state={state} />;
 }

@@ -7,7 +7,7 @@ export function takeDeleteLight(projectId: string): boolean {
   return lit;
 }
 
-/** What's lit, in Settings or a tab beside the chat: one thing at a time (a board's rows and a bot's Onboard me ring as it does, by the app: moved.ts). */
+/** What's lit, in Settings or a tab beside the chat: one thing at a time (a board's rows and its Bots' + ring as it does, by the app: moved.ts). */
 let putOut: (() => void) | null = null;
 
 /** Restart the flash on each visit and clear the previous link immediately. */

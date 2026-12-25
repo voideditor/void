@@ -210,10 +210,11 @@ const shooter = (app, page) => async (name) => {
 };
 
 /**
- * A team's board and what's opened from it, on the demo's sample data (demo.js): the board (board-people); every project's
- * (board-all); a person's page (person); a bot's page (bot), its settings (bot-settings), a schedule's menu there (bot-schedule, then monthly); one that's
- * started agents (bot-agents), and its session, on the tab of the one waiting on you (bot-session); a new bot's onboarding, a page each (new-bot-1 to
- * new-bot-4), the page of one started with Write my own (new-bot), and its triggers to add (new-bot-triggers).
+ * A team's board and what's opened from it, on the demo's sample data (demo.js): the board (board-people); a person's card picked,
+ * and a bot's with it (board-picked); every project's (board-all); a bot's settings (bot-settings), a schedule's menu there
+ * (bot-schedule, then monthly); a bot's session that's started agents, on the tab of the one waiting on you (bot-session); a new
+ * bot's onboarding, a page each (new-bot-1 to new-bot-4), the settings of one started with Write my own (new-bot), and its
+ * triggers to add (new-bot-triggers).
  */
 async function boardScreens() {
   const demo = require("./demo");
@@ -225,17 +226,14 @@ async function boardScreens() {
   await rest();
   await sleep(500);
   await shot("board-people");
-  await page.locator('.kanban .card[data-title="Ana Lopez"]').click();
-  await page.locator(".person-page .task-row").first().waitFor();
+  const card = (name) => page.locator(`.kanban .card[data-title="${name}"]`);
+  for (const name of ["Ana Lopez", "Bug triage"]) await card(name).click();
   await rest();
-  await shot("person");
-  await board("shop");
-  await page.locator('.kanban .card[data-title="Morning summary"]').click();
-  await page.locator(".bot-page:visible .task-row").first().waitFor();
-  await rest();
-  await sleep(500);
-  await shot("bot");
-  await page.locator(".bot-page:visible").getByRole("button", { name: "Settings" }).click();
+  await sleep(200);
+  await shot("board-picked");
+  await card("Ana Lopez").click();
+  await card("Morning summary").click({ button: "right" });
+  await page.locator(".menu").getByText("Settings").click();
   await page.locator(".bot-settings .trigger").waitFor();
   await rest();
   await shot("bot-settings");
@@ -252,13 +250,8 @@ async function boardScreens() {
   await page.locator(".menu .schedule").waitFor({ state: "detached" });
   await page.keyboard.press("Escape");
   await page.locator(".bot-settings").waitFor({ state: "detached" });
-  await board("shop");
-  await page.locator('.kanban .card[data-title="Bug triage"]').click();
-  await page.locator('.bot-page:visible .task-row[data-title="Bug triage"] [data-activity="asking"]').waitFor();
-  await rest();
-  await sleep(500);
-  await shot("bot-agents");
-  await page.locator('.bot-page:visible .task-row[data-title="Bug triage"]').click();
+  await page.locator('.kanban .task-row[data-title="Bug triage"] [data-activity="asking"]').waitFor();
+  await page.locator('.kanban .task-row[data-title="Bug triage"]').click();
   await page.locator(".thread").waitFor();
   await rest();
   await sleep(500);
@@ -274,11 +267,10 @@ async function boardScreens() {
     await shot(`new-bot-${n}`);
     await page.locator(n < 4 ? ".onboard-next" : ".onboard-own").click();
   }
-  await page.locator(".bot-page:visible .first-message:focus").waitFor();
+  await page.locator(".bot-settings .first-message:focus").waitFor();
   await rest();
   await sleep(300);
   await shot("new-bot");
-  await page.locator(".bot-page:visible").getByRole("button", { name: "Settings" }).click();
   await page.locator(".bot-settings").getByRole("button", { name: "Add trigger" }).click();
   await page.locator(".menu").waitFor();
   await rest();
@@ -440,31 +432,24 @@ async function teamScreens() {
     await page.locator(".side-body .side-new-option").first().waitFor();
   };
   const openShop = () => page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
-  /** Your page in shop, from your row on its Kanban: your tasks, a row each. */
-  const openMine = async () => {
-    await openShop();
-    await page.locator('.kanban .card[data-key="me"]').click();
-    await page.locator(".person-page .task-row").first().waitFor();
-  };
-  // A task, from your page: its row clicked, or right-clicked.
+  // A task, from shop's Kanban: its row clicked, or right-clicked.
   const openTask = async (title, options) => {
-    await openMine();
-    await page.locator(`.person-page .task-row[data-title="${title}"]`).click(options);
+    await openShop();
+    await page.locator(`.kanban .task-row[data-title="${title}"]`).click(options);
   };
 
   await sleep(800);
-  // The project's home, its Kanban: who's on it, and the input box to start a task.
+  // The project's home, its Kanban: who's on it, its tasks, and the input box to start one.
   await shot("kanban");
-  // Your page: a task's row pointed at, its ⋯ over its time, its group's blank tag toward its right end (it's in none); then two
+  // A task's row pointed at, its ⋯ over its time, its group's blank tag toward its right end (it's in none); then two
   // picked (⌘-clicked), to act on together.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("rows-"))) {
-    await openMine();
-    await page.locator(".person-page .task-row:has(.group-button[data-empty])").first().hover();
+    await page.locator(".kanban .task-row:has(.group-button[data-empty])").first().hover();
     await sleep(300);
     await shot("rows-hover");
     // A group's tag clicked: its picker, every look at once (the blank tag, none, and a tag in each color; the status symbols),
     // a look pointed at, no tooltip; then its own look clicked, its title under them there to change (the field unfocused).
-    await page.locator(".person-page .task-row .group-button:not([data-empty])").first().click();
+    await page.locator(".kanban .task-row .group-button:not([data-empty])").first().click();
     await page.locator(".group-picker").waitFor();
     await page.locator('.group-picker .group-look[aria-label="Save for later"]').hover();
     await sleep(200);
@@ -475,12 +460,12 @@ async function teamScreens() {
     await page.keyboard.press("Escape");
     await page.locator(".group-picker").waitFor({ state: "detached" });
     const mod = process.platform === "darwin" ? "Meta" : "Control";
-    for (const row of await page.locator(".person-page .task-row").all().then((rows) => rows.slice(0, 2))) await row.click({ modifiers: [mod] });
+    for (const row of await page.locator(".kanban .task-row").all().then((rows) => rows.slice(0, 2))) await row.click({ modifiers: [mod] });
     await page.mouse.move(0, 400);
     await shot("rows-picked");
     await page.keyboard.press("Escape");
     // A task's history: See history's menu, its pull requests newest first.
-    await page.locator('.person-page .task-row[data-title="Fix totals"] .row-pr').click();
+    await page.locator('.kanban .task-row[data-title="Fix totals"] .row-pr').click();
     await page.locator(".menu .menu-item").first().waitFor();
     await sleep(200);
     await shot("rows-history");
@@ -610,13 +595,12 @@ async function teamScreens() {
   if (!ONLY.length || ONLY.some((name) => name.startsWith("running"))) {
     await send(CHAT, '/tool bash {"command":"for i in 1 2 3; do echo built $i; sleep 1; done; sleep 90","run_in_background":true}');
     if (!ONLY.length || ONLY.includes("running-board")) {
-      // No reply or agent: the command alone keeps the task's row active, in the sidebar and on your page.
+      // No reply or agent: the command alone keeps the task's row active, in the sidebar and on the board.
       const arrow = page.locator('.tree .row-expand[aria-label="Sessions"]').first();
       if ((await arrow.getAttribute("aria-expanded")) !== "true") await arrow.click();
       await page.locator('.project-tasks .row.selected [data-activity="running"]').waitFor();
       await openShop();
-      await page.locator('.kanban .card[data-key="me"]').click();
-      await page.locator('.person-page .task-row [data-activity="running"]').first().waitFor();
+      await page.locator('.kanban .task-row [data-activity="running"]').first().waitFor();
       await page.mouse.move(0, 0);
       await shot("running-board");
       await openTask("Add the checkout flow");
@@ -858,13 +842,12 @@ async function teamScreens() {
     await new Promise((resolve) => internet.close(resolve));
     await failing("chat-interrupted-offline", '/tool bash {"command":"git status --short"}\n/fail once', "connection lost");
     await openShop();
-    await page.locator('.kanban .card[data-key="me"]').click();
-    await page.locator('.person-page .task-row[data-title="Add the checkout flow"] .interrupted-icon').waitFor();
+    await page.locator('.kanban .task-row[data-title="Add the checkout flow"] .interrupted-icon').waitFor();
     await page.mouse.move(0, 0);
     await sleep(300);
     await shot("chat-interrupted-board");
     await new Promise((resolve) => internet.listen(port, "127.0.0.1", resolve));
-    await page.locator('.person-page .task-row[data-title="Add the checkout flow"] .interrupted-icon').waitFor({ state: "detached" });
+    await page.locator('.kanban .task-row[data-title="Add the checkout flow"] .interrupted-icon').waitFor({ state: "detached" });
     await until(async () => !(await replying(CHAT)), 30000);
   }
 
@@ -1292,7 +1275,7 @@ async function teamScreens() {
   pluginServer.close();
 
   if (!ONLY.length || ONLY.some((name) => name.startsWith("settings-team") || name === "invite-people")) await teamScreens();
-  if (!ONLY.length || ONLY.some((name) => /^(board-(people|all)|person|bot|new-bot)/.test(name))) await boardScreens();
+  if (!ONLY.length || ONLY.some((name) => /^(board-(people|picked|all)|bot|new-bot)/.test(name))) await boardScreens();
 
   // The first run, with nothing set up: the Welcome screen. It's dark whatever the theme (the app asks for the dark one while
   // it shows), so it's captured once, as the app's theme draws it (Playwright pins a page to light otherwise).

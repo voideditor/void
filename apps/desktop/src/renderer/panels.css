@@ -701,47 +701,41 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
 }
 
 /*
- * A bot's page (BotPage.tsx; docs/design.md, A bot), in the column a person's sessions have: its session's row; till it has
- * started, its first message, under its name, a line as tall as a board's headings, starting where the row's dot would. At the
- * page's very bottom, till then, its model, its Permissions and its Onboard me.
+ * A bot's settings (BotSettings.tsx; docs/design.md, A bot): its parts 16 apart, each under its name, in a card as Settings' are;
+ * taller than the window, they scroll, their title and buttons in place.
  */
-/* Its Settings and Run now, boxes both, as far apart as a dialog's buttons. */
-.bot-page .task-facts {
-  gap: 8px;
+.bot-settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  /* Out to the dialog's edges, for a field's ring and the scrollbar. */
+  margin: 16px -20px 0;
+  padding: 0 20px;
+  overflow-y: auto;
 }
 
-.setup-head {
-  display: flex;
-  align-items: center;
-  height: 36px;
-  margin: 0 0 0 var(--inset-row);
+.bot-settings-body > * {
+  flex: none;
+}
+
+.bot-settings-head {
+  margin: 0 0 8px;
   font-size: var(--text-md);
   font-weight: var(--weight-medium);
+  line-height: var(--leading-md);
 }
 
-/* What it'll start with, typed on the page itself (the user's call, Dec 19: "redo the instructions page in a minimalistic descriptions and ui way"): no border, background or outline, as tall as it is. */
+/* What it'll start with: as tall as it is, from three lines to eight, then it scrolls. */
 .first-message {
   display: block;
-  width: 100%;
-  min-height: var(--leading-lg);
-  padding: 4px 12px 4px var(--inset-row);
-  border: 0;
-  outline: none;
-  background: none;
-  color: var(--text);
+  height: auto;
+  min-height: calc(3 * var(--leading-lg) + 18px);
+  max-height: calc(8 * var(--leading-lg) + 18px);
+  padding: 8px 10px;
   font: inherit;
   line-height: var(--leading-lg);
   field-sizing: content;
   resize: none;
-  user-select: text;
-}
-
-/* A bot's settings (BotSettings.tsx): what it triggers it by, in a card as Settings' are, 16 under the dialog's title, its name over it. */
-.bot-settings-head {
-  margin: 16px 0 8px;
-  font-size: var(--text-md);
-  font-weight: var(--weight-medium);
-  line-height: var(--leading-md);
 }
 
 /* A trigger's kind's icon, on its name's line, 8 before it: the row's 12, less 4. What removes it is the row's 12 from what changes it (the user's call, Dec 25: "the icon is too close to the changer"), further than Settings' own. */
@@ -755,47 +749,5 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
 /* Its + under those icons, its words under their names. */
 .bot-settings .button.add-row {
   gap: 8px;
-}
-
-/* Its model, its Permissions and its Onboard me, as a box's model sits under what's typed in it (the user's call, Dec 19: "either on top or very bottom"). */
-.bot-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 4px;
-  margin-top: auto;
-  padding: 24px 0 0 var(--inset-row);
-  /* Its first pill's words where the words over it start: the line hung its padding past them. */
-  translate: -8px 0;
-}
-
-/*
- * Its Onboard me (BotOnboard): a text button, the last of the line at its foot, .button.ghost.small, its mark and words
- * --muted. Always there, still: no fading in or out (the user's call, Dec 19: "the onboard me shouldnt fade in and out it
- * should just permanently be there"). Pointed at, its words and mark brighten a little (35% of the way from --muted to
- * --text, fading 250ms) with the pointing hand, no background ("just dont give them hover bg when hover", "the fade between
- * brightness needs to exist"). At once with less motion asked for.
- */
-.bot-onboard {
-  display: flex;
-}
-
-.bot-onboard > .button {
-  transition: color 250ms ease;
-}
-
-.bot-onboard > .button.ghost {
-  cursor: pointer;
-}
-
-.bot-onboard > .button.ghost:hover {
-  background: none;
-  color: color-mix(in srgb, var(--text) 35%, var(--muted));
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .bot-onboard > .button {
-    transition: none;
-  }
 }
 

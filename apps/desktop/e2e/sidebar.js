@@ -599,13 +599,13 @@ const savedThreads = () => savedChats(DATA);
     title: document.querySelector(".kanban .board-title")?.textContent,
     tasks: [...document.querySelectorAll(".kanban .task-row")].map((r) => `${r.dataset.title}: ${r.querySelector(".task-share-icon") || r.hasAttribute("aria-description") ? "who sees it" : "none"}`),
     menu: document.querySelectorAll(".kanban .board-more").length,
-    // A filter to each list with something in it: Sessions' alone.
-    filters: [...document.querySelectorAll(".kanban .heading-filter")].map((b) => b.getAttribute("aria-label")),
+    // The board's one filter, in its title bar (docs/design.md, Filter); none at a list's heading.
+    filters: [...document.querySelectorAll(".kanban .board-bar .board-filter, .kanban .heading-tools [aria-label^='Filter']")].map((b) => b.getAttribute("aria-label")),
     selected: [...document.querySelectorAll(".sidebar .row.selected .label")].map((l) => l.textContent),
   }));
   check(
-    same(noProject, { title: "No project", tasks: ["Call the bank: none", "Sketch an idea: none"], menu: 1, filters: ["Filter Sessions"], selected: ["No project"] }),
-    "No project's row opens its Kanban: each chat saved in none a task, newest first, nothing marked (nothing's shared from it); its ⋯ and its list's filter as every board's; its row the selected one",
+    same(noProject, { title: "No project", tasks: ["Call the bank: none", "Sketch an idea: none"], menu: 1, filters: ["Filter"], selected: ["No project"] }),
+    "No project's row opens its Kanban: each chat saved in none a task, newest first, nothing marked (nothing's shared from it); its ⋯ and its filter as every board's; its row the selected one",
     noProject,
   );
   // No group picker in its box, as in none (no status or priority: the user's call, Dec 21; no group picker: Dec 22).

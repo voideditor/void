@@ -634,7 +634,7 @@ const bots = () => {
     { made, itsSettings, itsWords, bot },
   );
   const withOne = await botsGroup();
-  check(/lucide-bot|bot-icon/.test(withOne?.icon ?? "") && !withOne.headingIcon && withOne?.count === "1" && same(withOne.buttons, ["New bot", "Filter Bots"]) && withOne.above === null, "Bots, once there's one: its count, its row our robot's head, its + still, then its filter, first, over the sessions", withOne);
+  check(/lucide-bot|bot-icon/.test(withOne?.icon ?? "") && !withOne.headingIcon && withOne?.count === "1" && same(withOne.buttons, ["New bot"]) && withOne.above === null, "Bots, once there's one: its count, its row our robot's head, its + still, no filter of its own (the board's is in its title bar), over the sessions", withOne);
   // Clicked, never having run: its settings, where what it'll start with is written, not its project's.
   await page.locator(".bot-row").click();
   const botOpened = await until(() => settings.locator(".alert-title").textContent({ timeout: 500 }).catch(() => null), 5000);

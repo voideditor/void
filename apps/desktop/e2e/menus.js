@@ -513,7 +513,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
     "Projects' +": await edgeOf(page.locator('.sidebar-head button[aria-label="New project"]')),
     "a project's ⋯": await edgeOf(project("Shop").getByRole("button", { name: "More" }), project("Shop")),
     "the board's ⋯": await edgeOf(page.locator('.board-tools button[aria-label="More"]')),
-    "Sessions' filter": await edgeOf(page.locator('.kanban-group[data-group="sessions"] button[aria-label="Filter Sessions"]')),
+    "the board's filter": await edgeOf(page.locator('.board-tools button[aria-label="Filter"]')),
     "a task's ⋯": await edgeOf(task("Jot it down").getByRole("button", { name: "More" }), task("Jot it down")),
     "a task's group on its row": await edgeOf(task("Jot it down").getByRole("button", { name: "Group", exact: true }), task("Jot it down")),
     "a bot's ⋯": await edgeOf(bot.getByRole("button", { name: "More" }), bot),
@@ -524,7 +524,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
       "Projects' +": "end",
       "a project's ⋯": "end",
       "the board's ⋯": "end",
-      "Sessions' filter": "end",
+      "the board's filter": "end",
       // At the row's right end, over its status.
       "a task's ⋯": "end",
       // At the row's start, before its title (the user's calls, Dec 23 and 26), its picker's first look (the blank tag) right under

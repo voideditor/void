@@ -1724,13 +1724,14 @@ alone in `--muted`, every one alike, no outline, filled only pointed at (the use
 bulky" buttons; Dec 23: "this skip button should be less prominent bro consisntent"). A question's Skip, alone there with no
 fill, is 10 out, as its options' rows are: its fill, pointed at, starts where theirs do. With more than one thing waiting, "‹ 1
 of 3 ›" at the row's right (`ChevronLeft` and `ChevronRight`, 14, small icon buttons, the last one's mark as far in as the
-words), going to the one before or after it, past the last the first (Dec 22: "the <n of N> should go in last row"). A row's all
-it is (a question answered in words alone, nothing else asked with it: no "‹ 1 of 3 ›"), its button's at that row's right, at its
-last line, and the box has no last row (Dec 23: "if its a 1 row thing skip/submit button should go at the riht of the row in
-that case, not a new row"). No control in it is ever off or dimmed: one with nothing to do yet does nothing (Save with no key
-takes you to its field). A question's one button says Skip till something's picked, then Select (never Done or Next): Select
-shows the next question neither answered nor skipped, going round to the first, and with none left sends all that's answered,
-naming those skipped; Skip passes over the one shown. A secret offers Save (or Share) and Skip. Tool permissions offer Allow,
+words), going to the one before or after it, past the last the first (Dec 22: "the <n of N> should go in last row"). A question
+answered in words alone has that row too, under its field, asked with others or not (Andrew's call, Dec 25, shown it both ways:
+"move them however they are most consistent with everything else"; asked alone, its button was at its field's right and the box
+had no last row, from Dec 23 till then: "if its a 1 row thing skip/submit button should go at the riht of the row in that case,
+not a new row"). No control in it is ever off or dimmed: one with nothing to do yet does nothing (Save with no key takes you to
+its field). A question's one button says Skip till something's picked, then Select (never Done or Next): Select shows the next
+question neither answered nor skipped, going round to the first, and with none left sends all that's answered, naming those
+skipped; Skip passes over the one shown. A secret offers Save (or Share) and Skip. Tool permissions offer Allow,
 Always allow (when available for a plugin) and Deny; a plugin, Connect (or Add) and Skip; a session an agent proposes, Start and
 Skip, or Move and Skip; a message to send, Approve and Reject.
 An agent's tool never just refuses what the user could allow: it asks, and fails only if they say no or it can't be done (the
@@ -3039,13 +3040,17 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **Chat requests** wait near the end of their chat on the session’s computer, above any messages the owner queued.
   With Ask, each request has its text in `--text`, as a message's (the user's call, Dec 23: "chat request row text looks faded
   it should looj like nromal text for this type of thing"), the sender’s initials and its own Accept and Decline controls. Over it,
-  its orange dot and "Chat request" at the column's left, as everything waiting on the user shows (an ask's head, 6 over it); its
-  message at the column's right, Decline and Accept under it, 8 down and lined up with its right edge, the ask boxes'
-  buttons (Decline words alone, Accept filled), no Copy (the user's call, Dec 24: "chat request shouldnt have copy button"). Answered, it's gone at once, back with why if that couldn't be (the user's
-  calls, Dec 23: "the dot chat request thing should go above the prospective message", "should go left aligned ... sgould
-  look lie all other orange dot indicators look", "chat request doesnt imediatelt disapper", "the accept/reject butotns are
-  not the same style as all other buttons in the app").
-  A message typed by a teammate has Copy next to these controls.
+  its orange dot and "Chat request" at the column's left, as everything waiting on the user shows (an ask's head, 6 over it).
+  Its message is where it'll be once it's accepted, so nothing goes across the chat then: a teammate's at the column's right, as
+  a message is; their agent's, its line and its words opened under it, at its left, as a message between sessions is (at the
+  right too from Dec 23 to 25, where folding it moved its line). Under it, 8 down, Accept and Decline, the ask boxes' buttons
+  (Accept filled, Decline words alone), the main one first, from the message's left edge, as an ask's are from its box's
+  (Andrew's call, Dec 25, shown them there and at its right edge: "move them however they are most consistent with everything
+  else"; at its right edge, the main one last, from Dec 23 till then); under a teammate's message narrower than they are, they
+  end where it does, at the column's right. No Copy (the user's call, Dec 24: "chat request shouldnt have copy button").
+  Answered, it's gone at once, back with why if that couldn't be (the user's calls, Dec 23: "the dot chat request thing should
+  go above the prospective message", "should go left aligned ... sgould look lie all other orange dot indicators look", "chat
+  request doesnt imediatelt disapper", "the accept/reject butotns are not the same style as all other buttons in the app").
   A request sent via an agent starts open so the recipient can read it before deciding. Accept and Decline stay
   visible if it’s folded. Once accepted, its row in the transcript starts folded like any other message between sessions.
   An orange dot marks the task on the board and in the sidebar, the chat tab and the request itself. Arrivals

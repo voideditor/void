@@ -267,13 +267,6 @@
   cursor: text;
 }
 
-/* Its button at its right, a row's all it is (Asks' `inline`): at its last line, as tall as the row has room for. */
-.question-option-other > .asks-buttons {
-  align-self: flex-end;
-  margin-block: -2px;
-  cursor: default;
-}
-
 .question-option-other > :focus {
   outline: 0;
 }

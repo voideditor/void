@@ -246,6 +246,41 @@ async function checkAgentAvatar(item) {
   assert.deepEqual(line, { order: ["avatar", "words", "caret"], apart: true }, "agent avatar first, then its name, the caret last: no icon before them");
 }
 
+// A request's Accept and Decline, 8 under its message, the main one first, from the message's left edge, as an ask's are from its
+// box's (Andrew's call, Dec 25: "move them however they are most consistent with everything else"; at its right edge, the main one
+// last, from Dec 23 till then). Its message is where it'll be once it's accepted: a person's at the column's right (`side`), their
+// agent's line at its left. A person's narrower than the buttons, they end where it does, never past the column.
+async function checkDecision(item, side) {
+  const { usual, short, buttons } = await item.evaluate((el) => {
+    const message = el.querySelector(".message, .chat-message");
+    const words = message.querySelector(".message-text").firstChild;
+    const look = () => {
+      const [column, box, actions] = [el.closest(".messages-inner"), message, el.querySelector(".chat-request-actions")].map((node) => node.getBoundingClientRect());
+      return Object.fromEntries(Object.entries({
+        left: box.left - column.left, right: column.right - box.right, under: actions.top - box.bottom, start: actions.left - box.left, end: box.right - actions.right,
+      }).map(([name, gap]) => [name, Math.round(gap) || 0]));
+    };
+    const usual = look();
+    // The same with a word for its message, put back before it's drawn.
+    const { data } = words;
+    words.data = "ok?";
+    const short = look();
+    words.data = data;
+    return { usual, short, buttons: [...el.querySelectorAll(".chat-request-actions button")].map((b) => b.textContent + (b.classList.contains("primary") ? " (filled)" : "")) };
+  });
+  const seen = JSON.stringify({ usual, short });
+  assert.deepEqual(buttons, ["Accept (filled)", "Decline"]);
+  assert.deepEqual([usual[side], usual.under, usual.start], [0, 8, 0], "under its message, from its left edge: " + seen);
+  if (side === "left") assert.deepEqual([short.left, short.under, short.start], [0, 8, 0], "an agent's short one, the same: " + seen);
+  else assert.ok(short.right === 0 && short.under === 8 && short.start < 0 && short.end === 0, "a message narrower than its buttons, they end where it does: " + seen);
+}
+
+/** How far each of `selectors` in `item` starts from its chat's column. */
+const across = (item, ...selectors) => item.evaluate((el, all) => {
+  const column = el.closest(".messages-inner").getBoundingClientRect().left;
+  return all.map((s) => Math.round(el.querySelector(s).getBoundingClientRect().left - column) || 0);
+}, selectors);
+
 async function checkReceipt(outgoing, status) {
   const label = { sent: "Sent a message to", declined: "Declined ·", revoked: "Revoked ·" }[status];
   await until(async () => await outgoing.getAttribute("data-status") === status, "sender sees " + status);
@@ -407,6 +442,14 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   assert.equal(await item.locator("button.chat-message-toggle").getAttribute("aria-expanded"), "true");
   assert.equal(await item.locator(".chat-message-body:visible").innerText(), text);
   await checkPermissionBody(item);
+  await checkDecision(item, "left");
+  // Folded, its line and its buttons stay where they are across the chat; accepted, its line does.
+  const waitingAt = await across(item, ".chat-message-head", ".button.primary");
+  await item.locator("button.chat-message-toggle").click();
+  await item.locator(".chat-message-body").waitFor({ state: "hidden" });
+  assert.deepEqual(await across(item, ".chat-message-head", ".button.primary"), waitingAt, "folding a request moves nothing across the chat");
+  await item.locator("button.chat-message-toggle").click();
+  await item.locator(".chat-message-body").waitFor();
   const incoming = await host.evaluate(async () => (await window.api.getState()).teammateRequests);
   assert.deepEqual(incoming.map((r) => [r.id, r.senderName, r.viaChat]), [[request.id, "Priya Shah", true]]);
   const remote = (page) => page.evaluate(async ([task, agent]) => (await window.api.remoteTask(task)).find((c) => c.id === agent), [task, agent]);
@@ -443,6 +486,7 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
     "Received a message from Sam Rivera’s agent", "Received a message from Priya Shah’s agent",
   ]);
   assert.equal(await rows.locator(".chat-link").count(), 0);
+  assert.deepEqual(await across(rows.nth(1), ".chat-message-head"), waitingAt.slice(0, 1), "accepted, an agent's message stays where it waited");
   await openRemoteMessage(rows.nth(0), note);
   await openRemoteMessage(rows.nth(1), text);
   await checkCopy(host, rows.nth(1), text);
@@ -697,6 +741,8 @@ async function exercise(cloud) {
   await host.locator(".main-tab " + dot).waitFor();
   // On its sidebar row too, before its title.
   await host.locator(".sidebar .row-main > .row-mark " + dot).waitFor();
+  await queued(first).waitFor();
+  await checkDecision(queued(first), "right");
   await review(first, "Accept");
   await delivered(first, task);
   const avatar = viewer.locator('.remote-task .messages:visible .message-sender[aria-label="Priya Shah"]').first();
@@ -774,7 +820,7 @@ async function exercise(cloud) {
   for (const request of [held, another, withdrawn]) {
     assert.equal(await observer.locator(".messages:visible").getByText(request.text, { exact: true }).count(), 0);
   }
-  // A chat request has Decline and Accept alone, no Copy (the user's call, Dec 24: "chat request shouldnt have copy button").
+  // A chat request has Accept and Decline alone, no Copy (the user's call, Dec 24: "chat request shouldnt have copy button").
   await queued(withdrawn).getByRole("button", { name: "Accept", exact: true }).waitFor();
   assert.equal(await queued(withdrawn).getByRole("button", { name: "Copy", exact: true }).count(), 0, "a chat request has no Copy");
   await outgoing.locator(".message-text").hover();

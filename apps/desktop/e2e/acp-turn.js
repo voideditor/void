@@ -126,6 +126,11 @@ async function reply(id, { prompts, about = {}, seen = () => {}, slowly }) {
     stop: () => stop.abort(),
     chunks: [],
   };
+  // One that waits for what never comes says so, and what it had come to.
+  const stuck = setTimeout(() => {
+    check(false, "stuck, as something it waits for never came", { chat: said(at.chunks), log: log().slice(-8).map((l) => l.method ?? l) });
+    process.exit(1);
+  }, 60_000);
   const { chunks } = await agentChunks({
     thread: { id: "chat", messages: [{ id: "m1", role: "user", text: "Fix the tests.", createdAt: 1 }] },
     ctx: { cwd: WORK, signal: stop.signal, approve: async (_id, tool, summary) => asked.push([tool, summary]) > 0 }, store: {}, steers,
@@ -134,7 +139,9 @@ async function reply(id, { prompts, about = {}, seen = () => {}, slowly }) {
   for await (const chunk of chunks) {
     at.chunks.push(chunk);
     void seen(chunk, at);
+    if (chunk.type === "tool-input-available") fs.writeFileSync(flag(`heard-${chunk.toolCallId}`), "");
   }
+  clearTimeout(stuck);
   const told = log().filter((line) => line.method === "session/prompt").map((line) => line.params.prompt);
   return { chunks: at.chunks, asked, told, words: told.map((prompt) => prompt.map((part) => part.text ?? `[${part.type}]`).join("\n")), log: log(), left: steers.undelivered || queue.length > 0, failed: at.failed };
 }
@@ -144,6 +151,8 @@ const more = (toolCallId, said) => ({ update: { sessionUpdate: "tool_call_update
 /** A call of its own, begun and (its output) ended. */
 const begins = (id, command) => call(id, { title: command, kind: "execute", status: "in_progress", rawInput: { command } });
 const ends = (id, output) => more(id, { status: "completed", rawOutput: output });
+/** One that runs till the check's heard it begin, and sent what it sends then: never over first, however slow the computer. */
+const runs = (id, command, output) => [begins(id, command), { until: flag(`heard-${id}`) }, ends(id, output)];
 const calls = (chunks) => chunks.filter((c) => c.type === "tool-input-available").map((c) => [c.toolName, c.input]);
 /** The words in the chat: what it said, less what it's as if it never did; and where each message went in. */
 function said(chunks) {
@@ -221,7 +230,7 @@ const ASKED = { sent: "Fix the tests." };
     if (chunk.type !== "tool-input-available") return;
     if (chunk.toolCallId === "c1") at.send("Merge it", [], { by: FROM });
     else at.send("Not yet");
-  }, prompts: [[begins("c1", "one"), ends("c1", "1"), { until: "cancel" }], [begins("c2", "two"), ends("c2", "2"), { until: "cancel" }], [{ say: "Right." }]] });
+  }, prompts: [[...runs("c1", "one", "1"), { until: "cancel" }], [...runs("c2", "two", "2"), { until: "cancel" }], [{ say: "Right." }]] });
   const theirs = /From another chat’s agent \("Post-release"\) on behalf of "Andrew", not typed by the user\./;
   check(other.told.length === 3 && !/user (has )?sent|sent by the user/i.test(other.words[1]) && theirs.test(other.words[1].split("</sent-while-you-worked>")[1]) && theirs.test(toldOf(other.words[2])[2].sent), "another chat's message is never said to be the user's, as it goes in or after", other.words);
 
@@ -239,15 +248,15 @@ const ASKED = { sent: "Fix the tests." };
       await until(() => taking === "begun", "its next call");
       setTimeout(() => fs.writeFileSync(flag("ran"), ""), 600);
     },
-    prompts: [[begins("c1", "one"), ends("c1", "1"), { until: flag("taking") }, begins("c2", "two"), { until: flag("ran") }, ends("c2", "2"), { until: "cancel" }], [{ say: "Sure." }]],
+    prompts: [[...runs("c1", "one", "1"), { until: flag("taking") }, begins("c2", "two"), { until: flag("ran") }, ends("c2", "2"), { until: "cancel" }], [{ say: "Sure." }]],
   });
   const done = raced.log.findIndex((l) => l.given?.toolCallId === "c2" && l.given.status === "completed");
   check(raced.told.length === 2 && done >= 0 && raced.log.findIndex((l) => l.method === "session/cancel") > done && /Also refunds$/.test(raced.words[1]) && !raced.left, "a call begun as it was being taken runs on: the message goes in as that one ends, not at the turn's end", raced.log.map((l) => l.method ?? l.given));
 
   // ---- what it says as the message goes in
-  const finished = await reply("gemini-cli", { seen: sendsAt("c1", "Also refunds"), prompts: [[begins("c1", "one"), ends("c1", "1"), { until: "cancel" }, { say: "All tests pass." }, { end: "end_turn" }], [{ say: "Sure." }]] });
+  const finished = await reply("gemini-cli", { seen: sendsAt("c1", "Also refunds"), prompts: [[...runs("c1", "one", "1"), { until: "cancel" }, { say: "All tests pass." }, { end: "end_turn" }], [{ say: "Sure." }]] });
   check(isDeepStrictEqual(said(finished.chunks), ["All tests pass.", "[sent-Also refunds]", "Sure."]), "an answer it had finished by the time it heard stays in the chat", said(finished.chunks));
-  const partial = await reply("gemini-cli", { seen: sendsAt("c1", "Also refunds"), prompts: [[begins("c1", "one"), ends("c1", "1"), { say: "Now I" }, { until: "cancel" }], [{ say: "Sure." }]] });
+  const partial = await reply("gemini-cli", { seen: sendsAt("c1", "Also refunds"), prompts: [[...runs("c1", "one", "1"), { say: "Now I" }, { until: "cancel" }], [{ say: "Sure." }]] });
   check(isDeepStrictEqual(said(partial.chunks), ["[sent-Also refunds]", "Sure."]), "a word or two it had begun is as if it never was: it's told to go on", said(partial.chunks));
 
   const sentNow = (chunk, at) => {
@@ -259,7 +268,7 @@ const ASKED = { sent: "Fix the tests." };
   check(isDeepStrictEqual(said(ended.chunks), ["All tests", " pass.", "[sent-Refunds first]", "Sure."]), "but the end of an answer it had finished all the same is", said(ended.chunks));
 
   // ---- an image, for one that takes only words as it goes; what one of the app's tools gave, an image too
-  const image = await reply("hermes", { seen: sendsAt("c1", "Like this", ["AQID"]), prompts: [[{ call: { name: "look" } }, begins("c1", "one"), ends("c1", "1"), { until: "cancel" }], [{ say: "I see." }]] });
+  const image = await reply("hermes", { seen: sendsAt("c1", "Like this", ["AQID"]), prompts: [[{ call: { name: "look" } }, ...runs("c1", "one", "1"), { until: "cancel" }], [{ say: "I see." }]] });
   check(image.told.length === 2 && isDeepStrictEqual(image.told[1].slice(1), [{ type: "image", mimeType: "image/png", data: "AQID" }, { type: "text", text: "Like this" }]) && !image.left, "what it can't take as it goes, an image, goes in between its calls too", image.words);
   check(/"gave":"shot\.png \(image\/png\)\\n\[an image\]"/.test(image.words[1]) && !image.words[1].includes(PICTURE.slice(0, 40)), "told of a picture one of the app's tools gave it, not given its data as words", image.words[1]);
 
@@ -307,7 +316,7 @@ const ASKED = { sent: "Fix the tests." };
       await until(() => log().some((l) => l.given === "Done."), "its end");
       await new Promise((r) => setTimeout(r, 200));
     },
-    prompts: [[begins("c1", "one"), ends("c1", "1"), { until: flag("taking") }, { say: "Done." }]],
+    prompts: [[...runs("c1", "one", "1"), { until: flag("taking") }, { say: "Done." }]],
   });
   check(late.told.length === 1 && late.left && isDeepStrictEqual(said(late.chunks), ["Done."]), "its turn over as it's being taken: it's the next turn's, and what it said stays", { told: late.told.length, left: late.left, said: said(late.chunks) });
   const stopped = await reply("gemini-cli", {
@@ -318,7 +327,7 @@ const ASKED = { sent: "Fix the tests." };
       at.stop();
       setTimeout(() => fs.writeFileSync(flag("heard"), ""), 300);
     },
-    prompts: [[begins("c1", "one"), ends("c1", "1"), { until: "cancel" }, { until: flag("heard") }]],
+    prompts: [[...runs("c1", "one", "1"), { until: "cancel" }, { until: flag("heard") }]],
   });
   check(stopped.told.length === 1 && stopped.left, "stopped by the user before it hears: it's told nothing more, and the message is the next turn's", { told: stopped.words, left: stopped.left });
   const failed = [cursor, gemini, quick, other, raced, finished, partial, wound, ended, image, writing, both, halted, read, late, stopped].map((r) => r.failed).filter(Boolean);

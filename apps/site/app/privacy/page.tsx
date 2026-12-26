@@ -149,6 +149,7 @@ export default function PrivacyPage() {
             Have a reply fail: a general reason, such as “not signed in” or “rate limited”, and the
             provider’s status code
           </li>
+          <li>Create a team, turn on its sharing, copy its invitation link or join one</li>
           <li>
             Move sessions on the board, start a branch, expand the message box or open a panel, such as
             Changes or Terminal

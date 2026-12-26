@@ -96,7 +96,7 @@ function Says({ trigger, onSave }: { trigger: Trigger; onSave: (text: string) =>
 
 function TriggerRow({ trigger, onChange, onRemove, onRun }: { trigger: Trigger; onChange: (trigger: Trigger) => void; onRemove: () => void; onRun: () => void }) {
   const { name, icon: Icon } = KINDS[trigger.kind];
-  const about = trigger.kind === "schedule" ? `Next: ${nextText(trigger.schedule)}` : "PRs opened from your sessions on this Mac";
+  const about = trigger.kind === "schedule" ? `Next: ${nextText(trigger.schedule)}` : "PRs opened from your sessions on this computer";
   return (
     <div className="setting trigger" data-trigger={trigger.kind}>
       <div className="trigger-head">
@@ -105,7 +105,7 @@ function TriggerRow({ trigger, onChange, onRemove, onRun }: { trigger: Trigger; 
           <span className="setting-name">{name}</span>
           <span className="setting-about">{about}</span>
         </span>
-        {trigger.kind === "schedule" && <IconAction label="Run now" onClick={onRun}><Play size={14} /></IconAction>}
+        {trigger.kind === "schedule" && <IconAction label="Run now" onClick={onRun}><Play size={14} fill="currentColor" /></IconAction>}
         <IconAction label="Remove" onClick={onRemove}><Trash2 size={14} /></IconAction>
         <TriggerPill trigger={trigger} onChange={onChange} />
       </div>

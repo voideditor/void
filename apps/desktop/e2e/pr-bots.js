@@ -49,7 +49,7 @@ async function alone() {
 
   const second = push(feature.tree, "b.md", "do not ship\n\nping @everyone\n");
   const two = await done(second);
-  check(two?.review.state === "failed" && comments().length === 1 && comments()[0].edited === 1 && comments()[0].body.includes("Needs changes"), "a new commit: reviewed again, the same comment written over", { two, comments: comments() });
+  check(two?.review.state === "failed" && comments().length === 1 && comments()[0].edited === 1 && comments()[0].body.includes("· Failed ·"), "a new commit: reviewed again, the same comment written over", { two, comments: comments() });
 
   const slow = push(feature.tree, "c.md", "review slowly\n");
   await until(() => runOf(slow)?.review.state === "running" && fs.existsSync(path.join(data, "threads", `${runOf(slow).chat}.json`)));
@@ -115,7 +115,10 @@ async function alone() {
   check(true, "a run clicked opens its pull request beside it");
   await page.locator(".bot-page .main-tab-item", { hasText: "Learnings" }).click();
   await page.locator(".bot-learning", { hasText: "Notes are in Markdown" }).waitFor();
+  // The same thing learned at each commit since is kept once.
+  check((await page.locator(".bot-learning").count()) === 1, "what it learns again is kept once", read("bot-learnings"));
   await page.locator(".bot-learnings-list").getByRole("button", { name: "Delete" }).click();
+  await page.locator(".alert").getByRole("button", { name: "Delete" }).click();
   await page.locator(".bot-learnings", { hasText: "Nothing learned yet" }).waitFor();
   check(Object.keys(read("bot-learnings", {})).length === 0, "a learning deleted on its page is gone", read("bot-learnings"));
 

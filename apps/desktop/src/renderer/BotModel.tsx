@@ -32,7 +32,7 @@ export function RunBot({ bot, onRun }: { bot: RepoReviewer; onRun: () => void })
       onOpenChange={(open) => open && void refetch()}
       trigger={
         <button type="button" className="button small run-bot">
-          <Play size={14} />
+          <Play size={14} fill="currentColor" />
           Run
         </button>
       }

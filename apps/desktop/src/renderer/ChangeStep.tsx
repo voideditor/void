@@ -46,12 +46,12 @@ export function ChangeStep({ ask, onDone }: { ask: AskOf<"trigger"> | AskOf<"pr-
 
 const triggerSaid = ({ trigger }: AskOf<"trigger">) => ({
   title: "Add a trigger to this session?",
-  what: `${triggerText(trigger)}${trigger.kind === "pull_request" ? ", opened from your sessions on this Mac" : ""}`,
+  what: `${triggerText(trigger)}${trigger.kind === "pull_request" ? ", opened from your sessions on this computer" : ""}`,
   words: trigger.text,
 });
 
-function botSaid({ bot, name, instructions, rule }: AskOf<"pr-bot">) {
+function botSaid({ bot, name, instructions, rule, shared }: AskOf<"pr-bot">) {
   const renamed = bot !== null && name !== bot ? [`Renamed “${name}”`] : [];
-  const what = [...renamed, ...(rule || bot === null ? [`Reviews ${rule ? ruleText(rule).replace(/^All/, "all") : "all PRs"}`] : []), "Shared with your team"].join(" · ");
+  const what = [...renamed, ...(rule || bot === null ? [`Reviews ${rule ? ruleText(rule).replace(/^All/, "all") : "all PRs"}`] : []), ...(shared ? ["Shared with your team"] : [])].join(" · ");
   return { title: bot === null ? `Add the PR bot “${name}”?` : `Change the PR bot “${bot}”?`, what, words: instructions };
 }

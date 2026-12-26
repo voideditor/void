@@ -7,11 +7,13 @@ import { asTyped } from "../shared/instructions";
 import { isSessionRoot } from "../shared/sessions";
 import type { RepoReviewer, Review, ReviewRun } from "../shared/types";
 import { api } from "./api";
+import { useConfirm } from "./ConfirmDialog";
 import { BotModel, BotTrigger, RunBot } from "./BotModel";
 import { ReviewOnboard } from "./ReviewOnboard";
 import { TabItem } from "./ChatTabs";
 import { Find } from "./find/FindBar";
 import { Kept, KeptPlace, KeptViews, useDrawn, useKept, useShown } from "./kept";
+import { revealRow } from "./moved";
 import { useOwnEscape } from "./NameInput";
 import { updateState } from "./queries";
 import { PullRequestView } from "./PullRequestView";
@@ -19,7 +21,7 @@ import { runEntry, RunningList, type Folds } from "./RunningTab";
 import { botPage, type BotTab, type Shell, type View } from "./shell";
 import { renameReview } from "./shellActions";
 import { IconAction } from "./settings/ProjectSettings";
-import type { PrPart } from "./sideTabs";
+import { openRunning, type PrPart } from "./sideTabs";
 import { useTabScrollbar } from "./tabScrollbar";
 import { chatsIn } from "./target";
 import { BotIcon, botColor } from "./ui/BotIcon";
@@ -63,6 +65,12 @@ export function BotPage({ shell, view, crumb }: { shell: Shell; view: Extract<Vi
   if (!bot) return null;
   const picked = open === null ? undefined : runs.find((run) => run.id === open);
   const session = picked?.task ? chatsIn(state.threads, picked.task).find(isSessionRoot) : undefined;
+  /** Its session's page (⌘← comes back here), its column's Background tab on the run's row, which flashes (as a moved row does). */
+  const jumpTo = (threadId: string, run: string) => {
+    shell.setView({ kind: "thread", threadId });
+    shell.openBeside((panes) => openRunning(panes, { kind: "reveal", id: run }), threadId);
+    revealRow(`[data-pane="side"] .running-row[data-running="run:${CSS.escape(run)}"]`);
+  };
   return (
     <div className="bot-page" data-bot={bot.id}>
       <header className="bar page-title">
@@ -88,8 +96,7 @@ export function BotPage({ shell, view, crumb }: { shell: Shell; view: Extract<Vi
             url={picked.pr.url}
             number={picked.pr.number}
             projectId={bot.projectId}
-            // Its session's page (⌘← comes back here).
-            onJump={session && (() => shell.setView({ kind: "thread", threadId: session.id }))}
+            onJump={session && (() => jumpTo(session.id, picked.id))}
             onClose={() => setOpen(null)}
           />
         )}
@@ -105,7 +112,7 @@ const PLACEHOLDER = "Check each pull request for…";
 const SAVE_AFTER = 500;
 
 /**
- * What it checks (docs/design.md, A bot), as a document, Linear's issue's way (the user's call, Dec 19, version C of the bot
+ * What it checks (docs/design.md, A PR bot), as a document, Linear's issue's way (the user's call, Dec 19, version C of the bot
  * page's: "redo the instructions page in a minimalistic descriptions and ui way"): its name as the page's title, its
  * instructions right under it, typed in at once (nothing to click to edit), saved as they're typed (a rest, or the box
  * left, or the page); at the tab's very bottom one line of what it is (when it runs, its model: BotModel, its Onboard me),
@@ -276,7 +283,7 @@ function Runs({ runs, bots, picked, onPick }: { runs: ReviewRun[]; bots: RepoRev
     const found = saidOf(run);
     const { read: _, ...entry } = runEntry(run, bots);
     const commit = run.commit.sha.slice(0, 7);
-    return { ...entry, title: VERDICT_WORD[run.review.state], ...(found && { result: found }), meta: run.by ? `${run.by} · ${commit}` : `Commit: ${commit}`, group: { id: run.pr?.url ?? "", label: `#${run.pr?.number} ${run.pr?.title}` } };
+    return { ...entry, title: VERDICT_WORD[run.review.state], ...(found && { result: found }), meta: run.by ? `${run.by} · ${commit}` : commit, group: { id: run.pr?.url ?? "", label: `#${run.pr?.number} ${run.pr?.title}` } };
   }), [runs, bots]);
   const [folds, setFolds] = useState<Folds>({});
   return <RunningList by="own" entries={entries} folds={folds} picked={picked && `run:${picked}`} onFold={setFolds} onPick={(pick) => onPick(pick.id)} />;
@@ -289,7 +296,12 @@ function Learnings({ bot }: { bot: RepoReviewer }) {
   const client = useQueryClient();
   const query = learningsQuery(bot.id);
   const { data, error } = useQuery(query);
-  const remove = (id: string) => void api.deleteBotLearning(bot.id, id).then((left) => client.setQueryData(query.queryKey, left), (err: unknown) => showError("Couldn’t delete that", err));
+  const confirm = useConfirm();
+  // Asked first: it can't be undone, and a team's is gone for everyone.
+  const remove = async (id: string) => {
+    if (!(await confirm({ title: "Delete this learning?", description: bot.teamId ? "This deletes it for the whole team. It can’t be undone." : "It can’t be undone.", action: "Delete", danger: true }))) return;
+    client.setQueryData(query.queryKey, await api.deleteBotLearning(bot.id, id));
+  };
   if (error) return <div className="bot-learnings"><EmptyState>Couldn’t read what it’s learned</EmptyState></div>;
   if (!data) return <div className="bot-learnings" />;
   if (data.length === 0) return <div className="bot-learnings"><EmptyState>Nothing learned yet. It keeps notes here as it reviews.</EmptyState></div>;
@@ -299,7 +311,7 @@ function Learnings({ bot }: { bot: RepoReviewer }) {
         {data.map((learning) => (
           <li key={learning.id} className="setting">
             <span className="bot-learning">{learning.content}</span>
-            <IconAction label="Delete" onClick={() => remove(learning.id)}><Trash2 size={14} /></IconAction>
+            <IconAction label="Delete" onClick={() => void remove(learning.id).catch((err: unknown) => showError("Couldn’t delete that", err))}><Trash2 size={14} /></IconAction>
           </li>
         ))}
       </ul>

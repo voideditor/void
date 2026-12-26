@@ -67,7 +67,7 @@ const onboarded = new Set<string>();
 let toWrite: string | null = null;
 
 /**
- * A bot's Instructions' Onboard me (docs/design.md, A bot): one text button, the last of the line of what the bot is at its
+ * A bot's Instructions' Onboard me (docs/design.md, A PR bot): one text button, the last of the line of what the bot is at its
  * tab's very bottom (the user's call, Dec 19, version C: no "(recommended)"; "this row shouldnt go between title and
  * instructions"), always there, still (panels.css; "the onboard me shouldnt fade
  * in and out it should just permanently be there"), opening its onboarding. A bot with next to nothing written (under 5

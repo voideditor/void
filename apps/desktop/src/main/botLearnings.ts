@@ -26,6 +26,9 @@ export async function saveLearning(botId: string, given: string, id?: string): P
   const content = given.trim().slice(0, LONGEST);
   if (!content) throw new Error("Say what you learned.");
   const had = await learningsOf(botId);
+  // Learned already: kept once, however often it's come to.
+  const same = had.find((l) => l.id !== id && l.content === content);
+  if (same) return same;
   if (id !== undefined && !had.some((l) => l.id === id)) throw new Error("You have no learning with that id.");
   if (id === undefined && had.length >= MOST_LEARNINGS) throw new Error(`You have ${MOST_LEARNINGS} learnings already. Replace or delete one that matters less.`);
   const saved = { id: id ?? randomUUID(), content, updatedAt: Date.now() };

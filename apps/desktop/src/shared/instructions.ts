@@ -1,4 +1,4 @@
-/** A PR review's instructions as typed (docs/design.md, PR Review): without the `# Instructions` line an earlier version put atop them. */
+/** A PR review's instructions as typed (docs/design.md, PR bots): without the `# Instructions` line an earlier version put atop them. */
 export const asTyped = (instructions: string): string => instructions.replace(/^\s*# Instructions[ \t]*(?:\n+|$)/, "");
 
 /** Next to nothing written (under 5 words: the user's number, Dec 18): too little to check by, or to name its PR review by. */

@@ -725,16 +725,9 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
 }
 
 /*
- * A session's triggers (Triggers.tsx; docs/design.md, Triggers), in a dialog 520 wide, for a schedule's picker beside its name: a card,
- * as Settings' are; taller than the window, it scrolls, its title and buttons in place.
+ * A session's triggers (Triggers.tsx; docs/design.md, Triggers), in a dialog as wide as Invite people's (ui.css): a card, as Settings'
+ * are; taller than the window, it scrolls, its title and buttons in place.
  */
-.alert.triggers {
-  display: flex;
-  flex-direction: column;
-  width: min(520px, calc(100vw - 48px));
-  max-height: calc(100vh - 96px);
-}
-
 .triggers-body {
   /* Out to the dialog's edges, for a field's ring and the scrollbar. */
   margin: 16px -20px 0;

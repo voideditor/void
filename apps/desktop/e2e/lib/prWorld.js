@@ -97,7 +97,9 @@ function prWorld(name) {
       const now = await looks();
       await until(async () => (await looks()) >= now + 3);
     };
-    return { app, page, errors, state, looked };
+    /** The window told of what was asked of the app past it. */
+    const tellWindow = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
+    return { app, page, errors, state, looked, tellWindow };
   };
   return { work, data, main, github, git, save, read, session, push, launch };
 }

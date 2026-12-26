@@ -53,6 +53,8 @@ export interface PrBotProposal {
   name: string;
   instructions?: string;
   rule?: PrRule;
+  /** It's the team's, so it's changed for everyone. */
+  shared?: true;
   reason: string;
 }
 

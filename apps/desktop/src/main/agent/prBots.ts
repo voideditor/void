@@ -77,7 +77,7 @@ export function prBotTools(ctx: ToolContext, { projectId }: Pick<TaskLead, "proj
         const edit = editOf(asked, bot === null);
         if (ctx.signal.aborted || (await ctx.unread?.())) return { shown: false, note: NOT_ASKED };
         const name = edit.name ?? bot?.name ?? "";
-        const answer = await ctx.ask(toolCallId, { kind: "pr-bot", bot: bot?.name ?? null, reason, ...edit, name });
+        const answer = await ctx.ask(toolCallId, { kind: "pr-bot", bot: bot?.name ?? null, reason, ...edit, name, ...((bot ? bot.teamId : await team.isTeams(projectId)) && { shared: true as const }) });
         if (answer !== true) return { skipped: true, note: answer === false ? WROTE_INSTEAD : "The user skipped this. Don't propose it again unless they ask." };
         if (bot) await change(bot, edit);
         else await repoReviewers.add({ projectId, instructions: "", ...edit, name });

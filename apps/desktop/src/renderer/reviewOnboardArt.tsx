@@ -11,9 +11,9 @@ declare module "react" {
 }
 
 /**
- * Onboard me's own marks (BotOnboard, docs/design.md, A bot): drawn for it on a 24 grid, 1.6 wide and rounded as lucide's
+ * Onboard me's own marks (ReviewOnboard, docs/design.md, A PR bot): drawn for it on a 24 grid, 1.6 wide and rounded as lucide's
  * are, but its own (the user's call, Dec 18: "not generic icons but looks good somehow what cursor or devin would do"); each
- * on a tile, lit from above (BotOnboard.css).
+ * on a tile, lit from above (ReviewOnboard.css).
  */
 const GLYPHS = {
   bot: (
@@ -147,7 +147,7 @@ export function Tile({ mark, size }: { mark: Mark; size?: keyof typeof TILE_MARK
   );
 }
 
-/** Its tiles' light, from above (BotOnboard.css), for the marks drawn in a picture. */
+/** Its tiles' light, from above (ReviewOnboard.css), for the marks drawn in a picture. */
 function TileLight({ id }: { id: string }) {
   return (
     <defs>

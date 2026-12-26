@@ -41,7 +41,7 @@ export type View =
   | { kind: "thread"; threadId: string; page?: string }
   | { kind: "agent"; projectId: string; thread: AgentThread }
   | { kind: "remote"; taskId: string; chatId: string | null }
-  // A bot's page (docs/design.md, A bot), on one of its tabs.
+  // A bot's page (docs/design.md, A PR bot), on one of its tabs.
   | { kind: "bot"; projectId: string; botId: string; tab: BotTab }
   | { kind: "making-project"; key: string }
   // All projects defaults to the last project written to. Picking a worktree or attaching a file fixes its target.
@@ -55,7 +55,7 @@ export type BotTab = "runs" | "instructions" | "learnings";
 /** Each bot's page's tab as it was last on: opened again (its row on its board), it's on that one (docs/design.md, As it was left). */
 const botTabs = new Map<string, BotTab>();
 
-/** A bot's page (docs/design.md, A bot), on `tab`: at first, its Runs (the user's call, Dec 22); after, the tab it was last on. */
+/** A bot's page (docs/design.md, A PR bot), on `tab`: at first, its Runs (the user's call, Dec 22); after, the tab it was last on. */
 export function botPage(bot: RepoReviewer, tab: BotTab = botTabs.get(bot.id) ?? "runs"): View {
   botTabs.set(bot.id, tab);
   return { kind: "bot", projectId: bot.projectId, botId: bot.id, tab };

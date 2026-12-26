@@ -246,7 +246,7 @@ async function seed(work) {
     // One comment to a bot and pull request: its latest's.
     if (!summary || reviews.some((r) => r.bot === bot && r.number === number && r.minutes < minutes)) continue;
     const { name } = PR_BOTS.find((b) => b.id === bot);
-    github.comment({ id: 9100 + minutes, pr: number, by: "voideditor", body: `**${name}** · ${status === "passed" ? "Passed" : "Needs changes"} · ${sha.slice(0, 7)}\n\n${summary}.\n\n*PR bot in [Void](https://voideditor.com)*`, at: new Date(ago(minutes)).toISOString() });
+    github.comment({ id: 9100 + minutes, pr: number, by: "voideditor", body: `**${name}** · ${status === "passed" ? "Passed" : "Failed"} · ${sha.slice(0, 7)}\n\n${summary}.\n\n*PR bot in [Void](https://voideditor.com)*`, at: new Date(ago(minutes)).toISOString() });
   }
 
   const json = (name, value) => fs.writeFileSync(path.join(data, `${name}.json`), JSON.stringify(value));

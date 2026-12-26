@@ -16,10 +16,10 @@ import * as team from "./teamPrBots";
 type Posted = Exclude<ReviewRun["comment"], undefined | { failed: string }>;
 
 const LONGEST = 60_000;
-const OUTCOME = { passed: "Passed", failed: "Needs changes" } as const;
-/** Nobody's told of what a bot wrote: a zero width space after each @, and nothing it says is a command to another bot. */
+const OUTCOME = { passed: "Passed", failed: "Failed" } as const;
 /** Cut short, never through a character (a pair of code units): a database takes no half of one. */
 const cut = (text: string, most: number) => text.slice(0, most).replace(/[\uD800-\uDBFF]$/, "");
+/** Nobody's told of what a bot wrote: a zero width space after each @, and nothing it says is a command to another bot. */
 const quiet = (text: string) => text.replaceAll("@", "@\u{200B}").replace(/^\//gm, "\u{200B}/");
 
 /** Its comment, whole: whose it is and how it came out, of which commit, then what it found. */

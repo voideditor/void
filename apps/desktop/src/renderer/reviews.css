@@ -1,5 +1,5 @@
 /*
- * PR reviews (docs/design.md, PR Review; the user's call, Dec 26: "Bring back Repeats and review bots as they were", "rename them
+ * PR reviews (docs/design.md, A PR bot; the user's call, Dec 26: "Bring back Repeats and review bots as they were", "rename them
  * Bot -> PR Review"): their page (BotPage), a review's Transcript (ReviewRunView), their rows in the Background tab and their Runs
  * (RunningTab). Each rule as it was in 0.2.77.
  */
@@ -135,7 +135,7 @@
 }
 
 /*
- * A bot's page (docs/design.md, A bot), in the board's place as a task's is: its title bar, its tab bar, then its tab, in a
+ * A bot's page (docs/design.md, A PR bot), in the board's place as a task's is: its title bar, its tab bar, then its tab, in a
  * column as a chat's: what it checks, a Document (ui.css), to read and change in place; or its runs.
  */
 .bot-page {
@@ -268,7 +268,7 @@
 }
 
 /*
- * Its Onboard me (BotOnboard): a text button, the last of the line at the tab's foot, .button.ghost.small, its mark and words
+ * Its Onboard me (ReviewOnboard): a text button, the last of the line at the tab's foot, .button.ghost.small, its mark and words
  * --muted. Always there, still: no fading in or out (the user's call, Dec 19: "the onboard me shouldnt fade in and out it
  * should just permanently be there"). Pointed at, its words and mark brighten a little (35% of the way from --muted to
  * --text, fading 250ms) with the pointing hand, no background ("just dont give them hover bg when hover", "the fade between
@@ -351,19 +351,6 @@
 }
 
 
-/* A menu's button (MenuButton): one of its entries, so pointed at or keyed to, the film any button in its color has. */
-.menu-button {
-  outline: none;
-  cursor: default;
-}
-
-.menu-button[data-highlighted]:not([data-disabled]) {
-  background-image: linear-gradient(color-mix(in srgb, currentColor 12%, transparent) 0 0);
-}
-
-.menu-button[data-disabled] {
-  opacity: 0.4;
-}
 
 /*
  * Over a row's icon (RowState's: Repeats' arrows), 6 across. A run's own (RunView's), a row's 8: told apart by where it is,

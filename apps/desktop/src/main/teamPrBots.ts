@@ -103,6 +103,12 @@ const fieldsOf = ({ name, instructions, rule, model, effort, fast }: RepoReviewe
   model: model ?? null, effort: effort ?? null, fast: fast ?? null,
 });
 
+/** Whether a bot made in a project now would be the team's. */
+export async function isTeams(projectId: string): Promise<boolean> {
+  const at = sharing();
+  return !!at && !!(await rowOf(at.team, projectId)).row;
+}
+
 /** One put on the team shown's list, by its own id, where its project's on it; else (false) it's this computer's. */
 export async function add(bot: RepoReviewer): Promise<boolean> {
   const at = sharing();
@@ -122,12 +128,13 @@ export async function add(bot: RepoReviewer): Promise<boolean> {
 }
 
 const NOT_REACHED = "Can’t reach Void’s servers right now, so the team’s PR bots can’t be changed.";
+const NOT_SHARING = "Team sharing is off, so the team’s PR bots can’t be changed.";
 /** A team's bot, and the session to change it by; none, it's not a team's. */
 async function teamBot(id: string): Promise<{ bot: RepoReviewer; team: string; s: Session } | null> {
   const bot = (await bots()).find((b) => b.id === id);
   if (!bot?.teamId) return null;
   const at = sharing();
-  if (at?.team !== bot.teamId) throw new Error(NOT_REACHED);
+  if (at?.team !== bot.teamId) throw new Error(cloudSession()?.current === bot.teamId ? NOT_SHARING : NOT_REACHED);
   return { bot, team: bot.teamId, s: at.s };
 }
 

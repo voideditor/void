@@ -31,7 +31,7 @@ const [RAN, NEVER, BLANK, REPEAT] = ["1", "2", "3", "4"].map((n) => `${n.repeat(
   save(`threads/${compacted.id}`, chat);
   const helper = world.session("Helper", "helper", { parentId: watcher.id });
 
-  const { app, page, errors, state, looked } = await world.launch();
+  const { app, page, errors, state, looked, tellWindow } = await world.launch();
   const thread = (id) => read(`threads/${id}`, { messages: [] });
   const told = (id) => thread(id).messages.filter((m) => m.role === "user" && m.app);
   const infoOf = async (id) => (await state()).threads.find((t) => t.id === id);
@@ -131,8 +131,10 @@ const [RAN, NEVER, BLANK, REPEAT] = ["1", "2", "3", "4"].map((n) => `${n.repeat(
   check(!(await infoOf(compacted.id)).selfArchived, "restored, no longer marked");
 
   // ---- by hand: the row's menu, the dialog, the mark; the box
+  await tellWindow();
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).first().click();
   const row = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
+  await row("Compacted").waitFor();
   check((await row("Feature").locator(".trigger-mark").count()) === 1 && (await row("Compacted").locator(".trigger-mark").count()) === 0, "a session with triggers has a mark after its name, one without none");
   await row("Compacted").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Triggers…" }).click();

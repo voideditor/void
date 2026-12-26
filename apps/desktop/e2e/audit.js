@@ -128,12 +128,11 @@ const byId = (id) => saved().find((t) => t.id === id);
     const r = document.querySelector(".kanban .task-row");
     return {
       // A row with no group (these checks' tasks have none): nothing where its group's tag goes, its row not pointed at.
-      noGroup: r?.querySelector(".task-title > .row-group > .group-button[data-empty]")?.checkVisibility({ visibilityProperty: true }) === false,
-      // A task's state is its row's, in its first column (Andrew's call, Dec 25: "i want to keep left"; its last for two days):
-      // its dot alone (the faint idle one with nothing new). No icon by its title but the arrow over its agents' rows and its
-      // group's tag.
-      onRows: [...document.querySelectorAll(".kanban .task-row .task-title svg")].filter((icon) => !icon.closest(".row-expand, .row-group")).length,
-      states: document.querySelectorAll(".kanban .task-row > .task-state:first-child").length,
+      noGroup: r?.querySelector(".task-lead > .group-button[data-empty]")?.checkVisibility({ visibilityProperty: true }) === false,
+      // A task's state is its row's, in its last column, at its right end (the user's calls, Dec 23 and 26): its dot alone (none
+      // with nothing new). No icon by its title but Just me's, right after its change counts, and the arrow over its agents' rows.
+      onRows: [...document.querySelectorAll(".kanban .task-row .task-title svg")].filter((icon) => !icon.closest(".task-share-icon, .row-expand")).length,
+      states: document.querySelectorAll(".kanban .task-row > .task-state:last-child").length,
       rows: document.querySelectorAll(".kanban .task-row").length,
       onHeadings: [...document.querySelectorAll(".kanban-heading")].every((h) => !h.querySelector(".state-icon")),
       rowIcons: [...document.querySelectorAll(".kanban .task-row")].every((r) => !r.querySelector(".task-state > .state-icon")),
@@ -149,7 +148,7 @@ const byId = (id) => saved().find((t) => t.id === id);
       looks.headings.length > 1 &&
       looks.headings[0] !== "rgba(0, 0, 0, 0)" &&
       looks.headings.slice(1).every((bg) => bg === "rgba(0, 0, 0, 0)"),
-    "3. Rows show their group only when set and keep their state in the first column, no status icon. Only the hovered heading is highlighted",
+    "3. Rows show their group only when set and keep their state in the last column, no status icon. Only the hovered heading is highlighted",
     looks,
   );
   // The board's sections top to bottom, no icon on any heading (its rows have theirs: the user's call, Dec 17).
@@ -172,14 +171,14 @@ const byId = (id) => saved().find((t) => t.id === id);
     "45. The board's sections top to bottom, no icon on a heading: Bots, Sessions, Team; a session's dot alone where its state goes",
     { statuses, dots },
   );
-  // A row's menu (right-click, as its ⋯'s): no Status or Priority (the user's call, Dec 21), nor Group (Dec 25: "remove it from
-  // the right click menu and ... menu": its tag's clicked).
+  // A row's menu (right-click, as its ⋯'s): no Status or Priority (the user's call, Dec 21), its Group › right under Rename
+  // (Dec 22: "put group below rename"; Dec 26, back).
   await row(MANAGER.title).click({ button: "right" });
   await page.locator(".menu .menu-item").first().waitFor();
   const rowMenu = await menu();
   await page.keyboard.press("Escape");
   await page.locator(".menu").first().waitFor({ state: "detached" });
-  check(rowMenu.includes("Rename") && !["Priority", "Status", "Group"].some((item) => rowMenu.includes(item)), "A row's menu: no Status, Priority or Group", rowMenu);
+  check(!rowMenu.includes("Priority") && !rowMenu.includes("Status") && rowMenu[rowMenu.indexOf("Rename") + 1] === "Group", "A row's menu: no Status or Priority, its Group right under Rename", rowMenu);
   const placed = await page.evaluate(() => {
     const box = (q) => document.querySelector(q).getBoundingClientRect();
     return {

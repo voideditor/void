@@ -12,7 +12,7 @@ import { Keys } from "./ui/Keys";
  * `detail`: what it's on, at its right, faint (a commit's hash and when, a file's folder and lines); `id`, its own when
  * its label may not be (two commits of one subject).
  * `key`: pressed while its menu's open (a submenu too), it's chosen; a submenu's entry's opens its submenu, the focus in it,
- * as → gives. `keep`: chosen, the menu stays open, its entries
+ * as → gives (Group's G, then a group's number: the user's call, Dec 22). `keep`: chosen, the menu stays open, its entries
  * changed in place. `checked`: the one picked, or on (its background says so, as in every menu: no check). `read`: what it
  * shows, read as it's reached (pointed at, or by the keyboard), so it's drawn whole as it's chosen. `heading`: the name of
  * the group under it (`.menu-label`, docs/design.md). `empty`: a group with nothing in it saying so (No pull requests), in
@@ -29,7 +29,7 @@ export type MenuEntry =
   | { empty: string }
   | "separator";
 
-/** An entry's key by its place in its menu (`i`, from 0): 1 to 9, none past 9 (Open in's editors). */
+/** An entry's key by its place in its menu (`i`, from 0): 1 to 9, none past 9 (Open in's editors, Group's groups). */
 export const numbered = (i: number): { key?: string } => (i < 9 ? { key: String(i + 1) } : {});
 
 type Kit = typeof ContextMenu | typeof DropdownMenu;

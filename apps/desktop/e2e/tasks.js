@@ -545,18 +545,14 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const subNew = await until(async () => (await subRow(proposed.title).locator('.activity-dot[data-activity="new"]').count()) === 1, 3000);
   const ownNew = await page.locator('.project-tasks .row:not(.sub)[data-title="Other work"] .activity-dot[data-activity="new"]').count();
   check(subNew && ownNew === 0, "and its row under the session's in the sidebar blue too, a level in; the session's own row not: each its own state", { subNew, ownNew });
-  // Where its session's is, on the same side of the name and as far from it or from the row's end (0.2.76 had a session's on one
-  // side and its subsessions' on the other).
+  // Where its session's is, at its row's right end, as far from it (the user's calls, Dec 24 and 26: every status rightmost; 0.2.76
+  // had a session's on one side and its subsessions' on the other).
   const statusAt = await page.locator(".project-tasks .row[data-title]").evaluateAll((rows) => rows.map((r) => {
-    const [row, name] = [r, r.querySelector(".label")].map((el) => el.getBoundingClientRect());
-    const marks = [...r.querySelectorAll(".row-mark:has(> *)")].map((mark) => {
-      const { left, right } = mark.getBoundingClientRect();
-      const x = (left + right) / 2;
-      return x < name.left ? `${Math.round(name.left - x)} before its name` : `${Math.round(row.right - x)} from its end`;
-    });
-    return { sub: r.classList.contains("sub"), at: marks.join() };
+    const [row, name, mark] = [r, r.querySelector(".label"), r.querySelector(".row-end > .row-mark")].map((el) => el.getBoundingClientRect());
+    const x = (mark.left + mark.right) / 2;
+    return { sub: r.classList.contains("sub"), at: x < name.left ? `${Math.round(name.left - x)} before its name` : `${Math.round(row.right - x)} from its end` };
   }));
-  check(statusAt.some((s) => s.sub) && statusAt[0].at !== "" && statusAt.every((s) => s.at === statusAt[0].at), "a subsession's status is where its session's is", statusAt);
+  check(statusAt.some((s) => s.sub) && statusAt.every((s) => s.at === statusAt[0].at && s.at.endsWith("from its end")), "a subsession's status is where its session's is, at its row's right end", statusAt);
   await page.locator(`.main-header .main-tab-item[data-place="Agent 1"] .main-tab`).click();
   const seen = await until(async () => (await dots()).split(",").includes("Agent 1:") && (saved(P).seenAt ?? 0) >= saved(P).finishedAt, 5000);
   check(seen, "the tab shown: seen, its dot gone", { tabs: await dots(), seenAt: saved(P).seenAt, finishedAt: saved(P).finishedAt });

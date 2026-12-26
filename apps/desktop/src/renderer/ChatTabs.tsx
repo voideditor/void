@@ -125,12 +125,12 @@ function useTabBar(into: Onto | undefined, agents: readonly AgentTab[], list: Re
 interface TabItemProps extends HTMLAttributes<HTMLDivElement> {
   value: string;
   label: string;
-  /** Before its words: an icon (MainTabs': its state's, `.tab-mark`). */
+  /** At its end, after its words and lines: an icon (MainTabs': its state's, `.tab-mark`), its × over it as it's pointed at. */
   icon?: ReactNode;
   selected: boolean;
   onPick: () => void;
   onClose?: CloseAction;
-  /** Its lines (AgentTab's): at its end, where its × is, which takes their place while it's pointed at. */
+  /** Its lines (AgentTab's): 8 after its words, before its state. */
   lines?: Lines | undefined;
 }
 
@@ -143,14 +143,15 @@ export function TabItem({ value, label, icon, selected, onPick, onClose, lines, 
   return (
     <div {...trigger} className={clsx("main-tab-item", selected && "selected")} onAuxClick={(e) => e.button === 1 && onClose?.()}>
       <Tabs.Trigger value={value} className="main-tab" data-view={value} onMouseDown={(e) => e.preventDefault()} onClick={onPick}>
-        {/* Its state before its words, as its row's in the sidebar is (Andrew's call, Dec 25: "i want to keep left"). */}
-        {icon}
         <span className="label">{label}</span>
+        {lines && <LineCounts className="main-tab-lines" lines={lines} />}
+        {/* Its state at its end, where its × shows as it's pointed at (the user's calls, Dec 24: "the status indicator dot should go
+            on right side of tabs not left"; Dec 26, again), as a sidebar row's status is where its ⋯ shows. */}
+        {icon}
       </Tabs.Trigger>
-      {(onClose !== undefined || lines) && (
+      {onClose !== undefined && (
         <span className="main-tab-end" role="presentation" onClick={pick}>
-          {lines && <LineCounts className="main-tab-lines" lines={lines} />}
-          {onClose !== undefined && <TabClose kind="main" label={label} onClose={onClose} />}
+          <TabClose kind="main" label={label} onClose={onClose} />
         </span>
       )}
     </div>

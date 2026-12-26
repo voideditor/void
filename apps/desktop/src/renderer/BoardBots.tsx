@@ -3,7 +3,7 @@ import type { Bot } from "../shared/types";
 import { RowGroup, type Relabel } from "./GroupMenu";
 import { NameInput } from "./NameInput";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
-import { ActivityDot, BotIcon } from "./stateIcons";
+import { BotIcon } from "./stateIcons";
 import { RowState, RowTime, type Row } from "./TaskRow";
 import { NameIn } from "./ui/NameIn";
 
@@ -23,10 +23,11 @@ interface BotRowProps {
 }
 
 /**
- * A bot on the board (docs/design.md, The board): its session's row, but for its robot before its name (the user's calls, Dec 25:
- * "for bots put the status in the left like everything else"; "bot rows should be able to display tags changes etc, appear
- * basically like a session"): its dot, its group's tag, lines, pull requests, and when it was last sent a message, a run's too. Its dot's idle, and it has
- * none of the rest, till it has a session. Clicked, that.
+ * A bot on the board (docs/design.md, The board): its session's row, but for its robot before its name ("bot rows should be able
+ * to display tags changes etc, appear basically like a session", Dec 25): its group's tag where every row's is, its name, lines,
+ * pull requests, when it was last sent a message (a run's too), and its dot at its right end, as every status is (the user's
+ * call, Dec 26: "make it so status dots always go on the right side in sidebar,projectboard,tabs etc"). Till it has a session,
+ * none of the rest, its dot's place blank. Clicked, that.
  */
 export function BotRow({ bot, session, lines, history, relabel, place, menu, renaming, onRenamed, onOpen }: BotRowProps) {
   const line = (
@@ -45,11 +46,10 @@ export function BotRow({ bot, session, lines, history, relabel, place, menu, ren
         onOpen();
       }}
     >
-      {session ? <RowState row={session} className="task-state" /> : <span className="task-state"><ActivityDot activity={null} /></span>}
+      <RowGroup label={session?.label} relabel={relabel} className="task-lead" />
       <span className="task-title">
         <BotIcon size={14} className="bot-icon" aria-hidden />
         {renaming ? <NameInput className="row-input" label="Name" value={bot.name} onDone={onRenamed} /> : <NameIn id={bot.id} className="label" text={bot.name} />}
-        <RowGroup label={session?.label} relabel={renaming ? undefined : relabel} />
         {lines}
         {place && <span className="task-place">{place}</span>}
       </span>
@@ -62,6 +62,7 @@ export function BotRow({ bot, session, lines, history, relabel, place, menu, ren
       <span className="row-buttons task-more">
         <MoreMenu entries={menu} align="end" />
       </span>
+      {session ? <RowState row={session} className="task-state" /> : <span className="task-state" />}
     </div>
   );
   return <RightClickMenu entries={menu}>{line}</RightClickMenu>;

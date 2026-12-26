@@ -455,21 +455,21 @@ const savedThreads = () => savedChats(DATA);
 
   // ---- a project's row has no state dot, its place before its name kept empty, whatever its chats' state: that's on its Kanban,
   // each task under its state's group (waiting on the user, Needs you, its row saying why; a reply in progress, Working), its dot
-  // where its row starts (Andrew's call, Dec 25: "i want to keep left"; at its right end for two days), faint while it's idle
+  // at its row's right end (the user's calls, Dec 23 and 26), none while it's idle
   /** Each sidebar row's dot's place: what's in it. */
   const dots = () => page.evaluate(() => [...document.querySelectorAll(".tree .row:not(.project-tasks .row)")].map((r) => r.querySelectorAll(".row-main > :not(.mark, .label)").length));
-  /** A task's state on the Kanban shown, by its name: its group, why it waits on you (if it does), and its row's first column. */
+  /** A task's state on the Kanban shown, by its name: its group, why it waits on you (if it does), and its row's last column. */
   const stateOf = (title) =>
-    taskRow(title).evaluate((r) => ({ group: r.closest(".kanban-group")?.dataset.group, status: r.dataset.status ?? null, why: r.querySelector(".task-why")?.textContent ?? null, first: r.firstElementChild?.className, dot: r.querySelector(".task-state > .activity-dot")?.dataset.activity ?? null, idle: !!r.querySelector(".task-state > .status-none") }));
+    taskRow(title).evaluate((r) => ({ group: r.closest(".kanban-group")?.dataset.group, status: r.dataset.status ?? null, why: r.querySelector(".task-why")?.textContent ?? null, last: r.lastElementChild?.className, dot: r.querySelector(".activity-dot")?.dataset.activity ?? null }));
   check(same(await dots(), [0, 0, 0, 0]), "no project's row has a state dot: its place, before its name, stays empty (blog's chat waits on you)", await dots());
   await openKanban("blog");
   const blogState = await stateOf("Blog chat");
   await openKanban("notes");
   const notesStates = { draft: await stateOf("Draft a post"), jot: await stateOf("Jot down ideas") };
-  const ready = { group: "sessions", status: "ready", why: null, first: "task-state", dot: null, idle: true };
+  const ready = { group: "sessions", status: "ready", why: null, last: "task-state", dot: null };
   check(
-    same(blogState, { group: "sessions", status: "needs_you", why: null, first: "task-state", dot: "asking", idle: false }) && same(notesStates, { draft: ready, jot: ready }),
-    "their tasks say it on their Kanbans by the dot at their left, all in Sessions: blog's chat waits on you (orange; no words after its title); notes' are Ready (the faint idle dot: nothing new)",
+    same(blogState, { group: "sessions", status: "needs_you", why: null, last: "task-state", dot: "asking" }) && same(notesStates, { draft: ready, jot: ready }),
+    "their tasks say it on their Kanbans by the dot at their right end, all in Sessions: blog's chat waits on you (orange; no words after its title); notes' are Ready (none: nothing new)",
     { blogState, notesStates },
   );
   await openTask("Refactor the DB");
@@ -508,11 +508,11 @@ const savedThreads = () => savedChats(DATA);
   const picked = await fills();
   await shopRow.hover();
   const pointedAt = await fills();
-  // Pointed at, the row shown is as it was: no lighter (the user's call, Dec 24: "hovering over active element should dakren it not
-  // dim it"), and no darker (Andrew's, #1096; darker for a day).
+  // Pointed at, the row shown darkens: --hover over its --selected (the user's calls, Dec 24: "hovering over active element
+  // should dakren it not dim it"; Dec 26, again).
   check(
-    picked.row !== "rgba(0, 0, 0, 0)" && picked.name === "rgba(0, 0, 0, 0)" && picked.over === "none" && same(pointedAt, picked),
-    "the whole project row is highlighted, as dark pointed at as not",
+    picked.row !== "rgba(0, 0, 0, 0)" && picked.name === "rgba(0, 0, 0, 0)" && picked.over === "none" && pointedAt.row === picked.row && pointedAt.over.startsWith("linear-gradient") && pointedAt.name === picked.name,
+    "the whole project row is highlighted, darker pointed at (its hover over its fill), never lighter",
     { picked, pointedAt },
   );
   const expanded = () => blogRow.locator(".row-expand").getAttribute("aria-expanded");
@@ -641,7 +641,7 @@ const savedThreads = () => savedChats(DATA);
     await page.getByRole("menu").waitFor();
     if (title === "Sketch an idea") {
       const looseMenu = await menuEntries();
-      check(same(looseMenu, ["Rename R", "Archive A", "Delete… D"]), "a chat in No project offers Rename, Archive and Delete in its menu, as a project board's rows do", looseMenu);
+      check(same(looseMenu, ["Rename R", "Group G", "Archive A", "Delete… D"]), "a chat in No project offers Rename, Group, Archive and Delete in its menu, as a project board's rows do", looseMenu);
     }
     await page.getByRole("menuitem", { name: "Delete…" }).click();
     await alert.getByRole("button", { name: "Delete" }).click();
@@ -659,7 +659,7 @@ const savedThreads = () => savedChats(DATA);
     { names: await projectNames(), ...emptied },
   );
 
-  // ---- on the board, a task's ⋯ at its right end, over its time (the user's call, Dec 23: "the ... should go in rightmost column")
+  // ---- on the board, a task's ⋯ at its right end, over its status (the user's call, Dec 23: "the ... should go in rightmost column")
   await openKanban("shop", { done: true });
   await longRow.waitFor();
   const rows = { project: shopRow, task: dbRow, long: longRow };
@@ -669,14 +669,14 @@ const savedThreads = () => savedChats(DATA);
   const centers = {};
   for (const [name, row] of Object.entries({ task: dbRow, long: longRow, login: loginRow })) {
     const more = await box(row.locator(".task-more > button svg"));
-    const time = await box(row.locator(".task-time"));
-    centers[name] = { more: Math.round(more.right), time: Math.round(time.right) };
+    const state = await box(row.locator(".task-state"));
+    centers[name] = { more: Math.round((more.left + more.right) / 2), state: Math.round((state.left + state.right) / 2) };
   }
-  check(new Set(Object.values(centers).map((c) => c.more)).size === 1 && Object.values(centers).every((c) => c.time === c.more), "each task's ⋯ icon lines up with the end of its time, at its row's right end", centers);
+  check(new Set(Object.values(centers).map((c) => c.more)).size === 1 && Object.values(centers).every((c) => c.state === c.more), "each task's ⋯ icon in its status's middle, at its row's right end", centers);
   const projectRights = [];
   for (const name of ["shop", "blog", "notes"]) projectRights.push(Math.round((await box(projectRow(name).locator(".row-buttons > button").last())).right));
   const rowRight = Math.round((await box(shopRow)).right);
-  // 6 in (--end-in: its icon as far in from the end as a session's dot's room from its start).
+  // 6 in (--end-in: its icon as far in from the end as a session's tag from its start).
   check(new Set(projectRights).size === 1 && rowRight - projectRights[0] <= 6, "project + buttons line up at the right edge of the sidebar rows", { projectRights, rowRight });
   check((await page.locator('[aria-label$="purple dot"], .dot').count()) === 0, "no purple dots or their buttons anywhere");
   await away();
@@ -893,9 +893,9 @@ const savedThreads = () => savedChats(DATA);
   await openKanban("notes");
   await outline.click({ button: "right" });
   await page.getByRole("menu").waitFor();
-  // No Priority or Status (the user's call, Dec 21), nor Group (Dec 25: its tag's clicked).
+  // No Priority or Status (the user's call, Dec 21): Group under Rename.
   const outlineMenu = await menuEntries();
-  check(same(outlineMenu, ["Rename R", "Archive A", "Delete… D"]), "a chat without a worktree offers Rename, Archive and Delete", outlineMenu);
+  check(same(outlineMenu, ["Rename R", "Group G", "Archive A", "Delete… D"]), "a chat without a worktree offers Rename, Group, Archive and Delete", outlineMenu);
   await away();
   // Its background is its ::before's, 1 in from its top and bottom.
   const rowLook = await outline.evaluate((el) => getComputedStyle(el, "::before").backgroundColor);
@@ -1079,7 +1079,7 @@ const savedThreads = () => savedChats(DATA);
   // After a reply, the read action first (no Priority or Status: the user's call, Dec 21), before the worktree's.
   const dbMenu = await menuItems();
   check(
-    /^Mark as (un)?read U$/.test(dbMenu[0] ?? "") && same(dbMenu.slice(1), ["Open in", "Copy worktree name W", "Rename R", "Archive A", "Delete… D"]),
+    /^Mark as (un)?read U$/.test(dbMenu[0] ?? "") && same(dbMenu.slice(1), ["Open in", "Copy worktree name W", "Rename R", "Group G", "Archive A", "Delete… D"]),
     "a task's menu shows the read action first, before worktree actions",
     dbMenu,
   );

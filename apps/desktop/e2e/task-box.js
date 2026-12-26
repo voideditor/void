@@ -106,7 +106,7 @@ const titled = (title) => saved().find((t) => t.title === title);
   // no Sessions; a teammate's row in a group shows its tag, not a button (a group's picked on your own sessions alone)
   const order = await inGroup("team");
   const others = await page.locator('.kanban-group:not([data-group="team"], [data-group="bots"])').count();
-  const teammates = { tag: await row("Low thing").locator('.row-group .group-mark .group-icon[data-color="red"]').count(), button: await row("Low thing").locator(".group-button").count() };
+  const teammates = { tag: await row("Low thing").locator('.task-lead .group-mark .group-icon[data-color="red"]').count(), button: await row("Low thing").locator(".group-button").count() };
   check(
     same(order, ["Low thing", "Old shared task", "Private chore"]) && others === 0 && same(teammates, { tag: 1, button: 0 }),
     "teammates' sessions in Team, Ann Lee's newest written to first, then Bo Park's; no Sessions with none of yours, no status groups; a teammate's row in Bugs shows its red tag, not a button",
@@ -186,7 +186,7 @@ const titled = (title) => saved().find((t) => t.title === title);
   // Its tag, a button, red now; clicked, the group picker (every look at once), its look picked out; None (the blank tag, its first
   // look): saved, the picker open (its title None, not to type in) till Escape, the blank tag in its place (shown only while the
   // row's pointed at). Its menu: no Group, Priority or Status.
-  await made.locator('.row-group .group-button .group-icon[data-color="red"]').waitFor({ timeout: 3000 });
+  await made.locator('.task-lead .group-button .group-icon[data-color="red"]').waitFor({ timeout: 3000 });
   await made.locator(".group-button").click();
   await page.locator(".group-picker").waitFor();
   const inIt = await page.locator('.group-picker button[aria-pressed="true"]').evaluateAll((all) => all.map((b) => b.getAttribute("aria-label")));

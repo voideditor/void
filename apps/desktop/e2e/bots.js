@@ -141,7 +141,8 @@ async function exercise(page, world) {
   // ---- Its row: its settings till it has run, then its session.
   const mine = bots().at(-1);
   const mineRow = list.locator(`.bot-row[data-key="${mine.id}"]`);
-  assert.equal(await mineRow.locator(".status-none").count(), 1);
+  // Never run: nothing in its dot's place at its right end (blank, as every idle one: the user's call, Dec 26).
+  assert.equal(await mineRow.locator(":scope > .task-state:last-child > *").count(), 0);
   await mineRow.click();
   await dialog.locator(".first-message:focus").waitFor();
   await run.click();

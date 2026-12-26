@@ -7,9 +7,9 @@ import { showError } from "./ErrorPopups";
 /**
  * A value to copy (a team's invite link), as shadcn's input group with a copy button has it: in a field, cut short at its
  * end, Copy inside it at its right. A click on the field or on Copy copies it, nothing picked out: Copy a check and
- * "Copied" for 1.5s.
+ * "Copied" for 1.5s, and `onCopied` told.
  */
-export function CopyField({ value, label }: { value: string | undefined; label: string }) {
+export function CopyField({ value, label, onCopied }: { value: string | undefined; label: string; onCopied?: () => void }) {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -19,7 +19,10 @@ export function CopyField({ value, label }: { value: string | undefined; label: 
   const copy = () => {
     if (!value) return;
     navigator.clipboard.writeText(value).then(
-      () => setCopied(true),
+      () => {
+        setCopied(true);
+        onCopied?.();
+      },
       (err: unknown) => showError(`Couldn’t copy the ${label.toLowerCase()}`, err),
     );
   };

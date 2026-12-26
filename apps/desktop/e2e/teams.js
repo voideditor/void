@@ -5,13 +5,15 @@
 // to), what only owners can do there for that team's owners alone, all of it there as it opens: a name typed over only once
 // Edit's pressed, in place, Escape putting it back, Enter or a click away saving it (shown at once); Add a member lighting
 // its team's invite link, brought to the page's middle if it's out of sight; New team's field and Create team, nothing made
-// with nothing typed, a name typed making it; each team's projects listed under that team.
+// with nothing typed, a name typed making it; each team's projects listed under that team. Usage data (to a stand-in for
+// PostHog): a team joined, made or shared with and a link copied, once each, with no team's name or ID.
 // Usage: node e2e/teams.js
 const { _electron: electron } = require("playwright-core");
 const fs = require("node:fs");
 const path = require("node:path");
 const { settingsAction } = require("./lib/settingsMenu");
 const { fakeCloud } = require("./fakes/cloud");
+const { fakePostHog } = require("./fakes/posthog");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
@@ -157,13 +159,16 @@ const mutedNow = (page) => page.evaluate(() => {
 (async () => {
   const cloud = await fakeCloud(SEED);
   cloud.signIn(DATA, ME);
+  const posthog = fakePostHog();
+  await new Promise((r) => posthog.server.listen(0, "127.0.0.1", r));
   const errors = [];
-  const app = await electron.launch({
+  const launch = () => electron.launch({
     executablePath: ELECTRON,
     args: [APP, "--hidden", "--mock-ai"],
-    env: { ...process.env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key" },
+    env: { ...process.env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key", VOID_ANALYTICS: "1", VOID_ANALYTICS_HOST: `http://127.0.0.1:${posthog.server.address().port}` },
     timeout: 30000,
   });
+  const app = await launch();
   quiet(app.process().stderr).on("data", (d) => /error|exception/i.test(String(d)) && !/Debugger|task_policy_set/.test(String(d)) && errors.push(`[main] ${d}`));
   const page = await app.firstWindow();
   page.on("console", (msg) => ["error", "warning"].includes(msg.type()) && errors.push(`[${msg.type()}] ${msg.text()}`));
@@ -537,8 +542,32 @@ const mutedNow = (page) => page.evaluate(() => {
   check(same(refreshed, ["Andrew", PEOPLE[0].display_name]), "the owner sees an updated member list without a change in seat count", refreshed);
   check(await page.locator(".team-switcher .label").textContent() === "Design", "joined: the selected team");
 
+  // The team made here, shared with as its invite link's made (the Share dialog).
+  await team(made.id).getByRole("button", { name: "Create link…", exact: true }).click();
+  await page.getByRole("alertdialog", { name: "Share your work with Side B?" }).getByRole("button", { name: "Share", exact: true }).click();
+  await team(made.id).locator(".copy-field").waitFor({ timeout: 10_000 });
+
   check(errors.length === 0, "no errors in the console", errors);
   await app.close();
+
+  // ---- Usage data: each once, in order (Side project's joined as the app first saw it, Design's as it was approved), and
+  // nothing of the teams'. Opened again, the teams it's in aren't joined again.
+  const teamEvents = () => posthog.events.map((e) => e.event).filter((name) => /team|invite/.test(name));
+  const sent = teamEvents();
+  check(same(sent, ["team_joined", "invite_link_copied", "team_created", "team_joined", "team_sharing_on"]), "usage data: teams joined, a link copied, a team made and shared with, once each", sent);
+  const reads = () => cloud.requests.filter((r) => r === "POST rpc/my_orgs").length;
+  const readBefore = reads();
+  const again = await launch();
+  await (await again.firstWindow()).waitForSelector(".team-switcher", { timeout: 20000 });
+  for (let i = 0; i < 200 && reads() === readBefore; i++) await sleep(50);
+  await sleep(500);
+  await again.close();
+  const opens = posthog.events.filter((e) => e.event === "app_opened").length;
+  check(reads() > readBefore && opens === 2 && same(teamEvents(), sent), "opened again, its teams read again: none counted as joined twice", { opens, events: teamEvents() });
+  const all = posthog.bodies.map((b) => b.text).join("\n");
+  const leaks = [ACME, SIDE, accepted, made.id, "Acme", "Side project", "Side B", "/join/"].filter((s) => all.includes(s));
+  check(leaks.length === 0, "no team's name, ID or link in anything sent", leaks);
+  posthog.server.close();
   cloud.close();
   console.log(failures ? `\n${failures} failed` : "\nall passed");
   process.exit(failures ? 1 : 0);

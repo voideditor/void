@@ -174,7 +174,7 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
   const board = { scope: scope.kind, scopeKey, rows, content, filter, context, drawer };
   return (
     <div className={clsx("kanban", incognito && "incognito")}>
-      <BoardHead project={project} menu={menu} filter={content.bots.length + content.sessions.length + content.team.length > 0 && <BoardFilterButton filter={filter} />} />
+      <BoardHead project={project} menu={menu} filter={content.bots.length + content.recurring.length + content.sessions.length + content.team.length > 0 && <BoardFilterButton filter={filter} />} />
       <Find id={`board:${scopeKey}`} region="main" />
       <RightClickMenu entries={project?.needsSetup ? menu : [{ label: "New", submenu: newEntries(projects, actions) }, "separator", ...menu]}>
         <div ref={scroll.ref} className="kanban-scroll" onScroll={scroll.onScroll} onClick={(e) => e.target === e.currentTarget && letGo()}>

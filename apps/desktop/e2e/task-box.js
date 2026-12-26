@@ -123,23 +123,22 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   const everyTask = (await page.evaluate(() => window.api.getState())).threads.map((t) => t.title);
   check(everyTask.includes("Other team's task") && (await row("Other team's task").count()) === 0, "a board shows its team's tasks alone: one made in another team is kept, but not on it", everyTask);
 
-  // ---- Team's filter, at its heading's right end: what each is doing and whose it is (docs/design.md, Filter), every choice at
-  // once, the list changing under it as one's clicked, the picker still open
+  // ---- The board's one filter, in its title bar (docs/design.md, Filter): what each is doing and whose it is, a menu of every
+  // choice in words, the lists changing under it as one's clicked, the menu still open
   const all = await shown();
   const teamCount = () => page.locator('.kanban-group[data-group="team"] .kanban-count').innerText();
-  await page.locator('.kanban-group[data-group="team"] button[aria-label="Filter Team"]').click();
-  const choices = await page.locator(".filter-picker .filter-facet").evaluateAll((facets) => facets.map((f) => [f.getAttribute("aria-label"), ...[...f.querySelectorAll("button[data-choice]")].map((b) => b.getAttribute("aria-label"))]));
-  await page.locator('.filter-picker button[aria-label="Bo Park"]').click();
-  const picked = { shown: await shown(), count: await teamCount(), open: await page.locator(".filter-picker").count() };
+  await page.locator(".kanban .board-bar .board-filter").click();
+  const choices = await page.locator(".menu").first().evaluate((m) => [...m.children].map((c) => (c.classList.contains("menu-label") ? `# ${c.textContent}` : c.classList.contains("menu-separator") ? "---" : c.querySelector(".label")?.textContent)));
+  await page.getByRole("menuitem", { name: "Bo Park", exact: true }).click();
+  const picked = { shown: await shown(), count: await teamCount(), open: await page.locator(".menu").count() };
   check(
-    same(choices, [["Status", "Needs feedback", "Running", "Idle"], ["Creator", "Ann Lee", "Bo Park"]]) && same(picked, { shown: ["Private chore"], count: "1", open: 1 }),
-    "Team's filter: what they're doing, and whose they are; Bo Park picked: only theirs, counted so, the picker still open",
+    same(choices, ["# Status", "Needs feedback", "Interrupted", "New", "Running", "Idle", "---", "# Created by", "You", "Ann Lee", "Bo Park"]) && same(picked, { shown: ["Private chore"], count: "1", open: 1 }),
+    "the board's filter: what they're doing, and whose they are, you first; Bo Park picked: only theirs, counted so, the menu still open",
     { choices, picked },
   );
-  await page.locator(".filter-picker .button", { hasText: "Clear" }).click();
-  check(same(await shown(), all) && (await teamCount()) === "3", "Clear: all again", await shown());
-  await page.keyboard.press("Escape");
-  await page.locator(".filter-picker").waitFor({ state: "detached" });
+  await page.getByRole("menuitem", { name: "Clear", exact: true }).click();
+  await page.locator(".menu").waitFor({ state: "detached" });
+  check(same(await shown(), all) && (await teamCount()) === "3", "Clear: all again, the menu shut", await shown());
 
   // ---- its placeholder, a question (the user's words, Dec 20), nothing of its keys; where its words would be
   const hint = await page.evaluate(() => {

@@ -182,10 +182,10 @@ const byId = (id) => saved().find((t) => t.id === id);
   const placed = await page.evaluate(() => {
     const box = (q) => document.querySelector(q).getBoundingClientRect();
     return {
-      // Its ⋯ in its title bar, at its right; Sessions' filter at its heading's right end, its box 3 in (its icon 8, as a row's ⋯'s).
+      // Its ⋯ in its title bar, at its right, its one filter just before it, 4 apart (docs/design.md, Filter); none at a list's heading.
       inTitleBar: document.querySelectorAll(".kanban .board-bar .board-more").length,
-      filters: [...document.querySelectorAll(".kanban .heading-filter")].map((b) => b.getAttribute("aria-label")),
-      filterRight: Math.round(box(".kanban-tasks").right - box(".heading-filter").right),
+      filters: [...document.querySelectorAll(".kanban .board-bar .board-filter, .kanban .heading-tools [aria-label^='Filter']")].map((b) => b.getAttribute("aria-label")),
+      filterGap: Math.round(box(".board-more").left - box(".kanban .board-filter").right),
       // Its lists 8 under its title bar's line.
       under: Math.round(box(".kanban-tasks").top - box(".board-bar").bottom),
       line: getComputedStyle(document.querySelector(".kanban .board-bar")).borderBottomColor,
@@ -196,8 +196,8 @@ const byId = (id) => saved().find((t) => t.id === id);
     };
   });
   check(
-    placed.inTitleBar === 1 && same(placed.filters, ["Filter Sessions"]) && placed.filterRight === 3 && placed.under === 8 && placed.line !== "rgba(0, 0, 0, 0)" && placed.right === 6,
-    "4. The project's ⋯ at its title bar's right, its line under it as every page's, its lists 8 under; a list with something in it has its filter at its heading's right end",
+    placed.inTitleBar === 1 && same(placed.filters, ["Filter"]) && placed.filterGap === 4 && placed.under === 8 && placed.line !== "rgba(0, 0, 0, 0)" && placed.right === 6,
+    "4. The project's ⋯ at its title bar's right, its one filter just before it, its line under it as every page's, its lists 8 under",
     placed,
   );
   // Force overflow in the short board, then let it fit again. Neither edge of the rows should shift.
@@ -252,7 +252,7 @@ const byId = (id) => saved().find((t) => t.id === id);
     await page.mouse.click(700, rows.y + rows.height + 20);
   };
   await clickRoom();
-  await page.locator(".kanban .heading-filter").first().focus();
+  await page.locator(".kanban .board-filter").focus();
   // Focused, a tooltip opens then or not at all (Radix's, on focus, with no delay; Tip's onFocus stops it unless it's
   // :focus-visible): drawn by the next frames, if it does.
   await frames(2);

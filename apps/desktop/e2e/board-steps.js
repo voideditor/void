@@ -584,12 +584,12 @@ const bots = () => {
         count: group.querySelector(".kanban-count")?.textContent ?? null,
         // Its own, not its rows' (a bot's ⋯): its +, and its filter once there's one.
         buttons: [...group.querySelectorAll("button:not(.kanban-heading)")].filter((b) => !b.closest(".list-item")).map((b) => b.getAttribute("aria-label")),
-        // First, over the sessions (the user's call, Dec 25: "3 categores - Sessions, Team, and Bots", "but bots on top").
+        // Over the sessions (Andrew's call, Dec 25: "but bots on top"), under PR Review (the user's call, Dec 26), first in a repository.
         above: group.previousElementSibling?.dataset.group ?? null,
       };
     });
   const none = await botsGroup();
-  check(same(none, { headingIcon: false, icon: null, count: "0", buttons: ["New bot"], above: null }), "Bots: with none, its heading alone, first, its count 0, its + (New bot)", none);
+  check(same(none, { headingIcon: false, icon: null, count: "0", buttons: ["New bot"], above: "reviews" }), "Bots: with none, its heading alone, under PR Review, its count 0, its + (New bot)", none);
 
   // ---- one made by its +: its onboarding, open on its last page (the others read before), one of its examples picked and
   // started: a bot of the project's, with the example's name and words, nothing triggering it yet, no GitHub asked for: its
@@ -634,7 +634,7 @@ const bots = () => {
     { made, itsSettings, itsWords, bot },
   );
   const withOne = await botsGroup();
-  check(/lucide-bot|bot-icon/.test(withOne?.icon ?? "") && !withOne.headingIcon && withOne?.count === "1" && same(withOne.buttons, ["New bot"]) && withOne.above === null, "Bots, once there's one: its count, its row our robot's head, its + still, no filter of its own (the board's is in its title bar), over the sessions", withOne);
+  check(/lucide-bot|bot-icon/.test(withOne?.icon ?? "") && !withOne.headingIcon && withOne?.count === "1" && same(withOne.buttons, ["New bot"]) && withOne.above === "reviews", "Bots, once there's one: its count, its row our robot's head, its + still, no filter of its own (the board's is in its title bar), under PR Review, over the sessions", withOne);
   // Clicked, never having run: its settings, where what it'll start with is written, not its project's.
   await page.locator(".bot-row").click();
   const botOpened = await until(() => settings.locator(".alert-title").textContent({ timeout: 500 }).catch(() => null), 5000);

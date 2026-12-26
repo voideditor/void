@@ -178,7 +178,7 @@ const bots = () => {
   const prsOf = (title) =>
     row(title).evaluate((r) => ({ label: r.querySelector(".row-pr")?.getAttribute("aria-label") ?? null, words: r.querySelector(".row-pr")?.textContent ?? null, icon: r.querySelector(".row-pr svg")?.getAttribute("class") ?? null }));
   await until(async () => (await prsOf("Fix the totals")).label === "See history", 15000);
-  check(same(await headings(), ["Bots", "Sessions"]), "its groups top to bottom: Bots (none yet: its + makes the first), then Sessions, those not started too (no statuses: the user's call, Dec 21)", await headings());
+  check(same(await headings(), ["PR Review", "Bots", "Sessions"]), "its groups top to bottom: PR Review and Bots (none yet: each one's + makes the first), then Sessions, those not started too (no statuses: the user's call, Dec 21)", await headings());
   // Each row keeps its place as its task changes: newest first by when it was last written to, not by when it was made,
   // started or last changed.
   const order = { titles: await page.locator('.kanban-group[data-group="sessions"] .task-row').evaluateAll((rows) => rows.map((r) => r.dataset.title)), time: await row("Add the receipt").locator(".task-time").innerText() };

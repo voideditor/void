@@ -165,9 +165,8 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
       all.map((c) => ({
         key: c.dataset.running, label: c.querySelector(".label")?.textContent, text: c.textContent,
         mono: c.querySelector(".running-preview") ? getComputedStyle(c.querySelector(".running-preview")).fontFamily : null,
-        // At it, the at-work dot a session's row has (the user's call, Dec 22), first in its row, before its kind's icon and its
-        // words (Andrew's call, Dec 25: "i want to keep left"; at its right end for a day).
-        first: !!c.firstElementChild?.matches(".state-icon"),
+        // At it, the at-work dot a session's row has (the user's call, Dec 22), at its right end, as every status is (Dec 26).
+        last: !!c.lastElementChild?.matches(".state-icon"),
         state: c.querySelector(".state-icon")?.getAttribute("aria-label"), busy: !!c.querySelector('.state-icon > .activity-dot[data-activity="running"]'),
         time: c.querySelector(".list-time")?.textContent, stop: !!c.querySelector('button[aria-label="Stop"]'),
         height: Math.round(c.getBoundingClientRect().height), top: Math.round(c.getBoundingClientRect().top), bottom: Math.round(c.getBoundingClientRect().bottom),
@@ -181,8 +180,8 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
     (await runningTab.innerText()).trim() === "Background" &&
       now?.[0]?.key === `work:${agent}` && now[0].label === "Look around" && now[0].state === "Working" &&
       now[1]?.key === `work:${command}` && now[1].label === "printf" && now[1].state === "Running" && /mono|Menlo|monospace/i.test(now[1].mono ?? "") &&
-      now.every((c) => c.first && c.busy && c.stop && c.text === c.label + c.time && /^\d+s$/.test(c.time ?? "") && c.height === 36) && now[1].top - now[0].bottom === 0 && (await page.locator('.side-body .running-part[data-part="Past"] > .kanban-heading .kanban-count').innerText()) === "0",
-    "Background lists agents and commands under Running in adjacent 36px rows, newest first, with a status icon first, only the program in monospace, duration and Stop. Past shows 0.",
+      now.every((c) => c.last && c.busy && c.stop && c.text === c.label + c.time && /^\d+s$/.test(c.time ?? "") && c.height === 36) && now[1].top - now[0].bottom === 0 && (await page.locator('.side-body .running-part[data-part="Past"] > .kanban-heading .kanban-count').innerText()) === "0",
+    "Background lists agents and commands under Running in adjacent 36px rows, newest first, with only the program in monospace, duration, Stop, then a status icon at its right end. Past shows 0.",
     now,
   );
   // The task's agent stopped (its turn: interrupt_agent), so its count goes and the Background link is the line left.
@@ -255,7 +254,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
     return {
       crumb: document.querySelector(".side-body .sub-bar .crumb")?.textContent,
       title: document.querySelector(".side-body .sub-bar .running-command")?.textContent,
-      state: document.querySelector(".side-body .running-item .run-head > .state-icon:first-child")?.getAttribute("aria-label"),
+      state: document.querySelector(".side-body .running-item .run-head > .state-icon:last-child")?.getAttribute("aria-label"),
       // ← Background one button, Back's arrow in it (no Back of its own beside it).
       back: !!document.querySelector(".side-body .sub-bar > .crumb:first-child > svg.crumb-arrow.lucide-arrow-left") && !document.querySelector(".side-body .sub-bar .bar-back"),
       head: document.querySelector(".side-body .running-item .run-head")?.innerText ?? "",

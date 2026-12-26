@@ -57,6 +57,7 @@
 .icon-button:is(.on, [aria-expanded="true"]),
 .tab:is([data-state="active"], [aria-selected="true"], .selected),
 .list-item.task-row[data-selected]::before,
+.list-item.running-row.selected::before,
 .list-item:is(.selected, [aria-selected="true"], [data-state="active"]),
 .menu-item:is([data-checked], [data-state="checked"]),
 /* Pointed at, the one picked stays as dark: in cmdk's lists too, whose entry come to (--hover) outweighed it, lighter. */
@@ -333,6 +334,7 @@
 .setting input::placeholder,
 .secret-input::placeholder,
 .pr-comment-editor textarea::placeholder,
+.bot-instructions-box::placeholder,
 .pr-choose-input::placeholder {
   color: var(--faint);
 }

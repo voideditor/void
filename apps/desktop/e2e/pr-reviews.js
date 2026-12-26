@@ -362,7 +362,8 @@ const short = (sha) => sha.slice(0, 7);
     );
   await board();
   const rows = await until(async () => {
-    const titles = await page.locator(".kanban .task-row").evaluateAll((all) => all.map((r) => r.dataset.title));
+    // A session's own rows, not its agents' nested under it (.sub).
+    const titles = await page.locator(".kanban .task-row:not(.sub)").evaluateAll((all) => all.map((r) => r.dataset.title));
     return titles.length === 3 && titles;
   }, 10000);
   check(same([...(rows || [])].sort(), ["Plan quietly", "Tidy alone", "Write the notes"]), "the board: the three tasks, no review (nor agent) as a task of its own", rows);
@@ -388,7 +389,7 @@ const short = (sha) => sha.slice(0, 7);
   );
   await page.locator(`${pastCards} .running-kind`).first().hover();
   const kindTip = await page.locator(".tooltip").first().innerText().catch(() => null);
-  check(kindTip === "Bot", "a review's kind, named by its tooltip: Bot", kindTip);
+  check(kindTip === "PR review", "a review's kind, named by its tooltip: PR review", kindTip);
   await page.mouse.move(0, 0);
   // A bot with a long name, as a run keeps it (the user's call, Dec 19: "overflow issues if bot title too long? check on
   // this"): its row's name, made that long here, cut short with an ellipsis, every row inside its box, its commit and when

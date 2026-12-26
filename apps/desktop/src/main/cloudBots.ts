@@ -3,12 +3,11 @@ import { ok } from "./account";
 import { cloudSession } from "./cloud";
 import { gitHubProjects, type Session } from "./cloudSync";
 import { existingProjectRow, projectRow } from "./projectRows";
-import { emit, type Handlers } from "./ipc";
+import { botsChanged } from "./botsChanged";
+import type { Handlers } from "./ipc";
 
 // A team project's PR review bots in the team's cloud (the cloud's runner is off for now: repoReviewers.ts makes each one that
 // runs here), and the windows told when they change.
-
-let botsTimer: ReturnType<typeof setTimeout> | null = null;
 
 function need(): Session {
   const s = cloudSession();
@@ -59,12 +58,5 @@ export async function deleteBot(botId: string): Promise<void> {
 }
 
 /** The windows read the bots again, once for a burst of changes. */
-export function botsChanged(): void {
-  botsTimer ??= setTimeout(() => {
-    botsTimer = null;
-    emit("cloud:bots-changed");
-  }, 500);
-}
-
 /** The project's PR reviews in the team's cloud, listed and deleted from the page (main.ts). */
 export const cloudBotHandlers = { bots: botsOf, deleteBot } satisfies Partial<Handlers>;

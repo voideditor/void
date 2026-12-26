@@ -106,7 +106,7 @@ export function runEntry(run: ReviewRun, bots: readonly RepoReviewer[]): Entry {
     meta: `Commit: ${run.commit.sha.slice(0, 7)}`,
     state: reviewerIcon(run.review),
     kind: <BotIcon color={botColor(run.reviewerId, bots)} />,
-    // Its robot's tooltip, "Bot" (the user's call, Dec 17: "it should say Bot not Reviewer").
+    // Its robot's tooltip, "PR review" (the user's calls, Dec 17: "it should say Bot not Reviewer"; Dec 26: "rename them Bot -> PR Review").
     kindName: "PR review",
     bot: <BotIcon color={botColor(run.reviewerId, bots)} />,
     read: () => readRun(run),

@@ -590,6 +590,7 @@ svg {
 .side-tab-main > .label,
 .pill .pill-label,
 .review-bar .pill-label,
+.bot-onboard > .button > .label,
 .review-totals,
 :is(.changed-file-toggle) > span:not(.file-icon),
 .file-node-name,

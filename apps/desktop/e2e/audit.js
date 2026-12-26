@@ -156,8 +156,8 @@ const byId = (id) => saved().find((t) => t.id === id);
     [...document.querySelectorAll(".kanban-heading")].map((h) => [h.querySelector(".label")?.textContent, h.closest(".kanban-group")?.dataset.group, h.querySelectorAll(".state-icon").length]),
   );
   // Every session of yours in Sessions, whatever it's doing (the user's calls, Dec 21: "all sessions should just go in
-  // Sessions"; Dec 25: "3 categores - Sessions, Team, and Bots", "but bots on top").
-  const GROUPS = { Bots: "bots", Sessions: "sessions", Team: "team" };
+  // Sessions"; Dec 26: PR Review over Bots, Repeats under them; Andrew's, Dec 25: "but bots on top").
+  const GROUPS = { "PR Review": "reviews", Bots: "bots", Repeats: "recurring", Sessions: "sessions", Team: "team" };
   const names = Object.keys(GROUPS);
   // Each dot, and whether it's over an icon.
   const dots = await page.evaluate(() =>
@@ -168,7 +168,7 @@ const byId = (id) => saved().find((t) => t.id === id);
       statuses.every(([name, group, icons]) => GROUPS[name] === group && icons === 0) &&
       statuses.every(([name], i) => i === 0 || names.indexOf(statuses[i - 1][0]) < names.indexOf(name)) &&
       dots.every(([, , overIcon]) => !overIcon),
-    "45. The board's sections top to bottom, no icon on a heading: Bots, Sessions, Team; a session's dot alone where its state goes",
+    "45. The board's sections top to bottom, no icon on a heading: PR Review, Bots, Repeats, Sessions, Team; a session's dot alone where its state goes",
     { statuses, dots },
   );
   // A row's menu (right-click, as its ⋯'s): no Status or Priority (the user's call, Dec 21), its Group › right under Rename

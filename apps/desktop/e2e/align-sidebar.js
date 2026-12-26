@@ -711,7 +711,8 @@ function checkKanban(theme, { rows, headings }) {
       ...(h.count ? offBy([[`${h.group}'s arrow off 4 after its count`, h.caret.x - h.countBox.r, 4]]) : []),
       ...offBy(under.filter((r) => r.icon).map((r) => [`${named(r)}'s icon in its status's place`, r.state.x, r.icon.x])),
       ...offBy(under.filter((r) => r.dot).map((r) => [`${named(r)}'s dot in its status's middle`, r.state.cx, r.dot.cx])),
-      ...(under.some((r) => r.lead) ? offBy(under.filter((r) => r.lead).map((r) => [`${h.group}'s name off ${named(r)}'s tag`, h.label.left, r.lead.x - r.inset])) : [`${h.group}'s rows have no tag`]),
+      // A teammate's row with no group has no tag (nothing to change it with): a group of only those, nothing to line up.
+      ...offBy(under.filter((r) => r.lead).map((r) => [`${h.group}'s name off ${named(r)}'s tag`, h.label.left, r.lead.x - r.inset])),
       ...offPixels([[`${h.group}'s caret`, h.caret]]),
       // What's at its right end, over its rows' ⋯.
       ...(h.plus ? offBy(under.filter((r) => r.buttons.length).map((r) => [`${h.group}'s + off ${named(r)}'s ⋯`, h.plus.cx, r.buttons.at(-1).svg.cx])) : []),

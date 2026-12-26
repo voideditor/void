@@ -1,6 +1,6 @@
 import { REALTIME_SUBSCRIBE_STATES, type RealtimePostgresChangesPayload } from "@supabase/supabase-js";
 import { ok, type Cloud, type TaskRow } from "./account";
-import { botsChanged } from "./cloudBots";
+import { botsChanged } from "./botsChanged";
 import { rateDelay } from "./cloudLimits";
 import type { Session } from "./cloudSync";
 

@@ -352,8 +352,8 @@ const savedThreads = () => savedChats(DATA);
     })),
   );
   check(
-    same(headings.map((h) => h.name), ["Bots", "Sessions"]) && headings.every((h) => h.caret && !h.icon && h.count === h.rows) && (await page.locator(".kanban-bots").count()) === 0,
-    "the board's groups' headings (Bots first, none in it yet): each its name and count, then its caret (the user's call, Dec 24); no PR Reviewers",
+    same(headings.map((h) => h.name), ["PR Review", "Bots", "Sessions"]) && headings.every((h) => h.caret && !h.icon && h.count === h.rows) && (await page.locator(".kanban-bots").count()) === 0,
+    "the board's groups' headings (PR Review, then Bots, none in them yet): each its name and count, then its caret (the user's call, Dec 24); no PR Reviewers",
     headings,
   );
   check((await page.locator(".sidebar .tree .group > .row :is(.line-counts, .row-pr, .pr-step)").count()) === 0, "the sidebar's project headings have no line counts, history or next steps");

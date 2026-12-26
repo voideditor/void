@@ -113,7 +113,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   // 25: "Team should be teammate sessions"): each person's together, A–Z, newest written to first in each; none of yours yet, so
   // no Sessions; a teammate's row in a group shows its tag, not a button (a group's picked on your own sessions alone)
   const order = await inGroup("team");
-  const others = await page.locator('.kanban-group:not([data-group="team"], [data-group="bots"])').count();
+  // Sessions' (none of yours) and Repeats' none; PR Review and Bots, where one can be made, there.
+  const others = await page.locator('.kanban-group:not([data-group="team"], [data-group="bots"], [data-group="reviews"])').count();
   const teammates = { tag: await row("Low thing").locator('.task-lead .group-mark .group-icon[data-color="red"]').count(), button: await row("Low thing").locator(".group-button").count() };
   check(
     same(order, ["Low thing", "Old shared task", "Private chore"]) && others === 0 && same(teammates, { tag: 1, button: 0 }),
@@ -148,15 +149,15 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   });
   check(same(hint, { text: "What should we work on?", read: "What should we work on?", keys: 0, over: true }), "the task box's placeholder: “What should we work on?”, where its words would be, no keys drawn in it", hint);
 
-  // ---- no group picker under it: a session's group is picked on its row (the user's calls, Dec 22: "remove the group picker
-  // thing under the chatbar", "remove the label picker from the board"). No fold-out: no Name, Status or Priority (the user's
-  // call, Dec 21).
+  // ---- one picker of what it makes, Makes (Session or Repeats: below); no group picker under it: a session's group is picked on
+  // its row (the user's calls, Dec 22: "remove the group picker thing under the chatbar", "remove the label picker from the
+  // board"). No fold-out: no Name, Status or Priority (the user's call, Dec 21).
   const bare = {
     kinds: await page.locator('.kanban .composer-actions > [aria-label="Makes"]').count(),
     group: await page.locator('.kanban .composer button[aria-label^="Group"]').count(),
     fold: await page.locator('.kanban .composer [aria-label="Expand"], .kanban .composer-props, .kanban .composer input[aria-label="Name"]').count(),
   };
-  check(same(bare, { kinds: 0, group: 0, fold: 0 }), "the box: a session is all it makes (no kinds to pick), no group picker under it, no fold-out (Name, Status, Priority)", bare);
+  check(same(bare, { kinds: 1, group: 0, fold: 0 }), "the box: its one picker of what it makes (Makes), no group picker under it, no fold-out (Name, Status, Priority)", bare);
   // A line more is only a line (Shift+Enter): nothing opens.
   await page.fill(box, "Write the release notes");
   await page.press(box, "Shift+Enter");

@@ -883,7 +883,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       waiting: "true",
       back: false,
     }) &&
-      filling === "onboard-fill" &&
+      filling === "ro-onboard-fill" &&
       stillFirst === "1 of 3" &&
       firstWait > 3000 &&
       same(second, { step: "2 of 3", title: "PR reviews continuously improve using context from", sub: null, sources: ["Sessions", "Git history", "Teammate sessions", "Memories"], picture: true, next: "Next", ready: false, waiting: "true", back: true }) &&
@@ -1097,7 +1097,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     return asked;
   };
   const asked = await deleting("Cancel");
-  check(same(asked, { title: "Delete “Unit tests”?", words: "This will delete the bot and its instructions. It can't be undone.", buttons: ["Cancel", "Delete"] }) && reviewers().some((r) => r.name === "Unit tests"), "Delete…: asked first, as a task is; Cancel keeps it", asked);
+  check(same(asked, { title: "Delete “Unit tests”?", words: "This will delete the PR review and its instructions. It can't be undone.", buttons: ["Cancel", "Delete"] }) && reviewers().some((r) => r.name === "Unit tests"), "Delete…: asked first, as a task is; Cancel keeps it", asked);
   await deleting("Delete");
   const deleted = await until(async () => !reviewers().some((r) => r.name === "Unit tests") && (await botRow("Unit tests").count()) === 0, 5000);
   check(!!deleted, "Delete: it's off its board and its project");

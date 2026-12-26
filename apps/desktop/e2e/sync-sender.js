@@ -8,6 +8,8 @@ const repo = "github.com/test/sync";
 const pending = (chat) => (chat.pendingTeamSends ?? []).map((entry) => entry.id);
 const reply = (id) => ({ id, role: "assistant", parts: [{ type: "text", text: id }], createdAt: Date.now() });
 const success = (data) => ({ data, error: null });
+/** A session's memories, sent after it (memories.ts moveUp): as each check has it, as import() keeps the first module it gets. */
+let moveUp = async () => {};
 
 function fixture(t) {
   let now = Date.UTC(2026, 11, 18);
@@ -52,7 +54,7 @@ function fixture(t) {
   replace("children", {});
   replace("data", { store });
   replace("ipc", { emit: (name, data) => events.push([name, data.team.id, data.seats]) });
-  replace("memories", { moveUp: async () => {} });
+  replace("memories", { moveUp: (...args) => moveUp(...args) });
   replace("requests", { pendingRequests: () => [] });
   const { sendShared, forgetSent } = require("../dist/main/cloudSync");
   const { noteTeamSend, refreshSyncPlans } = require("../dist/main/teamSync");
@@ -544,6 +546,48 @@ test("what the server refuses is tried ever less often, asking for nothing betwe
   delete hooks.refuse;
   await round();
   assert.equal(ids(a).at(-1), "once more");
+});
+
+test("a memory the team won't take is asked about ever less often, holding up nothing", async (t) => {
+  const { task, send, round, advance, ids } = fixture(t);
+  const a = task("a"), b = task("b");
+  const asked = { a: 0, b: 0 };
+  // One of a's is named as another of theirs on the team is.
+  let refusal = { code: "23505", status: 409 };
+  let answers = Promise.resolve();
+  t.after(() => { moveUp = async () => {}; });
+  moveUp = async (session, project, source) => {
+    assert.deepEqual([session.me, project], [me, { team: "one", id: "project-one", here: "local" }]);
+    asked[source]++;
+    await answers;
+    if (source === "a" && refusal) throw Object.assign(new Error("duplicate key"), refusal);
+  };
+  // No round waits for them, so they're answered once it's over, and what's said of one is the next round's.
+  const rounds = async (count, ...said) => {
+    for (let i = 0; i < count; i++) {
+      const { b: before } = asked;
+      const over = Promise.withResolvers();
+      answers = over.promise;
+      advance(1500);
+      await round(...(i ? [] : said));
+      over.resolve();
+      while (asked.b === before) await new Promise(setImmediate);
+      await new Promise(setImmediate);
+    }
+  };
+  await rounds(1);
+  // Said once. An hour of rounds, and a's own messages still go.
+  await rounds(1, "duplicate key");
+  send(a, "still goes");
+  await rounds(2399);
+  assert.ok(asked.a > 8 && asked.a < 15, `asked ${asked.a} times in an hour`);
+  assert.equal(asked.b, 2401);
+  assert.deepEqual(ids(a), ["still goes"]);
+  refusal = null;
+  advance(3_600_000);
+  const { a: before } = asked;
+  await rounds(3);
+  assert.equal(asked.a - before, 3, "asked about each round again, once they've gone");
 });
 
 test("seeded edits, moves, retries, streams, restarts and visibility changes converge to visible local history", async (t) => {

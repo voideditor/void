@@ -6,7 +6,7 @@
 // supabase/migrations' move_shared_chats, isn't asked again every round: it's said once, the other sessions go on, and it
 // goes once the cloud takes it. Two built apps, hidden, with --mock-ai and scratch data, on a stand-in for the cloud
 // (e2e/fakes/cloud.js) that refuses what the database does.
-// Usage: node e2e/moved-sessions.js
+// Usage: node e2e/team-moves.js
 const { _electron: electron } = require("playwright-core");
 const assert = require("node:assert/strict");
 const { randomUUID: uuid } = require("node:crypto");
@@ -20,7 +20,7 @@ const { TMP } = require("./lib/scratch");
 const [sam, priya, team, project, plan, tests, fix, refunds] = Array.from({ length: 8 }, () => uuid());
 const TITLES = { [plan]: "Plan the work", [tests]: "Write the tests", [fix]: "Fix totals", [refunds]: "Check refunds" };
 const REPO = "github.com/acme/demo";
-const WORK = fs.mkdtempSync(path.join(TMP, "moved-sessions-"));
+const WORK = fs.mkdtempSync(path.join(TMP, "team-moves-"));
 /** What the main process says of sharing, or of a teammate's message, gone wrong. */
 const WRONG = /couldn't (share|check team sync|take down)|Couldn’t (deliver|check chat requests)/;
 const REFUSAL = "couldn't share a task: task_chats.task_id can’t be changed.";

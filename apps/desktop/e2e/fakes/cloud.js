@@ -430,11 +430,11 @@ async function fakeCloud(seed, options = {}) {
         if (row.created_by !== who || !readable.memories(who, row) || row.origin !== "manual" || row.source_task_id !== null)
           throw denied("Publish project memories as yourself without a source task.");
         if (db.memories.some((m) => m.project_id === row.project_id && m.created_by === who && m.name.toLowerCase() === row.name.toLowerCase()))
-          throw Object.assign(new Error("Duplicate memory"), { code: "23505" });
+          throw Object.assign(new Error("Duplicate memory"), { code: "23505", status: 409 });
       }
       if (table === "skills") {
         if (row.created_by !== who || !readable.skills(who, row)) throw Object.assign(new Error("Not your team's project"), { code: "42501" });
-        if (db.skills.some((s) => s.project_id === row.project_id && s.name === row.name)) throw Object.assign(new Error("Duplicate skill"), { code: "23505" });
+        if (db.skills.some((s) => s.project_id === row.project_id && s.name === row.name)) throw Object.assign(new Error("Duplicate skill"), { code: "23505", status: 409 });
       }
       const i = upsert ? db[table].findIndex((r) => keys.every((k) => r[k] === row[k])) : -1;
       if (i < 0) {

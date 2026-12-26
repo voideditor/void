@@ -398,9 +398,10 @@ async function sendTask(s: Session, { root, agents, project, repo }: LocalTask, 
 /** Its memories made on this Mac before its project was on the team's list: up with it now (memories.ts moveUp). */
 function memoriesUp(s: Session, team: string, id: string, root: ThreadHead): void {
   const here = root.projectId;
-  if (!here) return;
-  void import("./memories.js").then(({ moveUp }) => moveUp(s, { team, id, here }, root.id))
-    .catch((err: unknown) => console.error("couldn't move a session's memories to its team:", why(err)));
+  const key = `memories ${root.id}`;
+  if (!here || limits.paused(s.me.id, key)) return;
+  const moved = import("./memories.js").then(({ moveUp }) => moveUp(s, { team, id, here }, root.id));
+  void tried(s.me.id, key, "couldn't move a session's memories to its team:", moved);
 }
 
 async function sendChats(client: Cloud, chats: ThreadInfo[], root: ThreadInfo, { deps, read, plan, shared }: Upload) {

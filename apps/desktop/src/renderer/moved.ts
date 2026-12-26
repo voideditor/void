@@ -46,6 +46,26 @@ export function flash(el: HTMLElement, on: "::before" | "itself" = "::before"): 
   );
 }
 
+/**
+ * A session moved into another section by what was picked for it (Repeats' Never, its schedule ended: docs/design.md, Moved
+ * rows): call before the change. Once its row's drawn in a section other than the one it was in (the change made at once, then
+ * as it's saved), it flashes there, once, and the view goes to it. Nothing else flashes: not a row dragged, nor a board come
+ * back to, its row only drawn now, nor one not drawn on a board in sight as it changed.
+ */
+export function watchMove(key: string): void {
+  const sectionOf = (el: HTMLElement) => el.closest<HTMLElement>("[data-group]")?.dataset.group ?? null;
+  const from = rowOf(key);
+  if (!from) return;
+  const was = sectionOf(from);
+  const until = performance.now() + WATCH;
+  const look = () => {
+    const now = rowOf(key);
+    if (now && sectionOf(now) !== was) return void flash(now);
+    if (performance.now() < until) requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+}
+
 /** `show` what `selector` names, as soon as it's drawn and in sight: what it's in may only be opening. */
 export function whenDrawn(selector: string, show: (el: HTMLElement) => void): void {
   const until = performance.now() + WATCH;

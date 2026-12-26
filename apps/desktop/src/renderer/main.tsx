@@ -92,6 +92,7 @@ async function readFirst(): Promise<Welcome | null> {
     ["Theme", api.getTheme],
     ["Search engine", api.getSearchEngine],
     ["privacy-mode", api.getPrivacyMode],
+    ["cancel-stale-reviews", api.getCancelStaleReviews],
     ["commit-credit", api.getCommitCredit],
     ["caffeinate", api.getCaffeinate],
     ["Default project location", api.getProjectsFolder],

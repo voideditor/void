@@ -67,7 +67,7 @@ async function checkBots(into: ThreadHead, chat: ThreadHead, byId: (id: string) 
  * `chatId`'s move under `intoId` (any chat of yours here, in its project; the user's call, Dec 24: "should allow nesting
  * infinitely deep"), or out (null), a session of its own (the user's call, Dec 22: "any of them should be draggable out"). The
  * agents under it go with it, still its (the user's call, Dec 23: "move this session and its N children to all be nested
- * under …"); never a bot's session (checkBots).
+ * under …"); never one that repeats, nor a bot's session (checkBots).
  */
 export async function moveOf(store: Store, chatId: string, intoId: string | null): Promise<Move> {
   const threads = await store.threads();
@@ -79,6 +79,7 @@ export async function moveOf(store: Store, chatId: string, intoId: string | null
   const from = chat.parentId === undefined ? null : (byId(chat.parentId) ?? null);
   const into = intoId === null ? null : await store.need(intoId);
   if (into) {
+    if (chat.recurringId) throw new Error(`${named(chat)} repeats on a schedule, so it can't move under another session.`);
     checkInto(into, chat, byId, sender);
     await checkBots(into, chat, byId);
   } else if (!from) throw new Error(`${named(chat)} is a session of its own already.`);
@@ -107,6 +108,8 @@ async function switchOf(store: Store, a: string, b: string): Promise<Switch | nu
     checkOwn(t, sender);
     if (await isBots(t)) throw new Error(`${named(t)} is a bot's session, so it can't switch places with another.`);
   }
+  // One that repeats stays a session of its own: it never goes under another.
+  if (chat.recurringId) throw new Error(`${named(chat)} repeats on a schedule, so it can't switch places with another.`);
   const others = agentsUnder(threads.filter((t) => !t.archivedAt && t.id !== next.id), chat.id);
   return { chat: { ...chat }, next: { ...next }, others, over: chat.parentId === undefined ? null : (byId(chat.parentId) ?? null) };
 }

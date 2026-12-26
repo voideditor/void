@@ -198,7 +198,7 @@ async function localChats(ctx: ToolContext, store: Store, f: ChatFilters): Promi
   const window = { since: f.since === undefined ? -Infinity : timeOf(f.since), until: f.until === undefined ? Infinity : timeOf(f.until) };
   const groupOf = labels.length === 0 ? () => null : taskLabels(threads, labels);
   const seen: Seen = { named: new Map(projects.map((p) => [p.id, p])), keyOf, roots, statusOf: statuses(threads, keyOf), groupOf, window };
-  // An earlier version's review's chat is no chat of the user's to read (isHiddenChat). All at once: projects that are
+  // A PR review's chat, or a reviewer agent's from before, is no chat of the user's to read. All at once: projects that are
   // late are waited for together.
   const found = await Promise.all(threads.filter((t) => !isHiddenChat(t)).map((t) => localOf(t, ctx.threadId, f, seen)));
   return found.filter((local) => local !== null);

@@ -9,7 +9,7 @@ import { stateChanged, stated } from "./state";
 export async function nameBot(id: string): Promise<void> {
   const bot = await findBot(id);
   if (!bot || !isNewBot(bot.name) || barelyWritten(bot.instructions)) return;
-  const name = await nameTask(bot.instructions, true);
+  const name = await nameTask(bot.instructions, "bot");
   if (!name || !(await renameIf(id, bot.name, name).catch(() => false))) return;
   await matchSession(id);
   stateChanged();

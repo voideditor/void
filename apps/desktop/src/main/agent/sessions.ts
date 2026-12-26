@@ -22,7 +22,7 @@ async function overOf(ctx: ToolContext, store: Store) {
 /**
  * Sessions proposed to the user (docs/design.md, Agents; main/sessions.ts): a new one, a tab under this chat, made only as they
  * start it, Main's alone to propose (Andrew's call, Dec 23: "propose session should be runnable only by main"); and, by any chat
- * but a background agent, another of their sessions, to move under this chat, the agents under it with it.
+ * but a background agent or a review's, another of their sessions, to move under this chat, the agents under it with it.
  */
 export function sessionTools(ctx: ToolContext, store: Store) {
   const propose_session = tool({

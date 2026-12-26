@@ -3,6 +3,7 @@ import { subtreeOf } from "../shared/sessions";
 import { ownsSession, type AppState, type Bot, type ThreadInfo, type Worktree } from "../shared/types";
 import { api } from "./api";
 import { canRun } from "./botActions";
+import { repeatMenu } from "./repeatMenu";
 import type { BoardActions, LocalRow, MenuContext, Scope } from "./Kanban";
 import { revealOnBoard } from "./moved";
 import { openProject, ownsRow } from "./openProjects";
@@ -133,9 +134,11 @@ export function menuOf(row: Row, context: MenuContext, from: Scope["kind"] | "si
     return own ? [viewOnBoard(row, context.actions)] : [{ note: "This is someone else's session", icon: <UsersRound size={14} aria-hidden /> }];
   }
   const { chat } = row;
+  // One that repeats: when, first (Repeats ›).
+  const repeats: MenuEntry[] = row.repeats ? [{ label: "Repeats", submenu: repeatMenu(chat.id, row.repeats) }] : [];
   // No Group: its tag, right after its title, is clicked to change it (the user's call, Dec 25: "remove it from the right click menu
   // and ... menu").
-  return parts(readOf(row), placeMenu(row, context), renameMenu(chat, context), awayOf(row, context));
+  return parts([...repeats, ...readOf(row)], placeMenu(row, context), renameMenu(chat, context), awayOf(row, context));
 }
 
 /** Those of `rows` under none of the others: archived or deleted, one takes the agents under it with it. */

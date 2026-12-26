@@ -14,7 +14,7 @@ declare module "react" {
   }
 }
 
-/** Where the user's messages are edited (docs/design.md, Editing a message): a chat's, in either view (ThreadView). */
+/** Where the user's messages are edited (docs/design.md, Editing a message): a chat's, in either view (ThreadView); a bot's instructions (BotPage). */
 export interface Editing {
   /** Whether the message `id` is one to edit: one the user typed, as saved. */
   can: (id: string) => boolean;
@@ -28,9 +28,9 @@ export interface Editing {
   /** The message with Undo edit under it: the last the user typed, made by an edit; else null. */
   undoable: string | null;
   undo: (id: string) => Promise<void>;
-  /** Its edit box's action: Send. */
+  /** Its edit box's action: Send; a bot's, Save. */
   action: string;
-  /** Whether its files can be changed as it's edited: in its edit box, ×s on them, files dropped taken. */
+  /** Whether its files can be changed as it's edited (a chat's, not a bot's instructions): in its edit box, ×s on them, files dropped taken. */
   files: boolean;
 }
 
@@ -149,7 +149,7 @@ function EditableBubble({ editing, id, title, text, files, row, before }: UserBu
   const [draft, setDraft] = useState<string | null>(null);
   const [draftFiles, setDraftFiles] = useState<FileUIPart[]>([]);
   const [busy, setBusy] = useState(false);
-  // What it was sent as, shown till the chat's rewound past it.
+  // What it was sent as, shown till it's saved so (a bot's) or the chat's rewound past it (a chat's).
   const [sent, setSent] = useState<{ from: string; to: string; files: FileUIPart[] } | null>(null);
   // The chat row's minimum width while editing, measured before the textarea replaces the bubble.
   const held = useRef<HTMLDivElement>(null);

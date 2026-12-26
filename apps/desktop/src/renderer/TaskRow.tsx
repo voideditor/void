@@ -4,7 +4,7 @@ import { ChevronRight, GitBranch, LoaderCircle } from "lucide-react";
 import { useContext, type MouseEvent, type ReactNode } from "react";
 import type { BoardGroup, TaskStatus } from "../shared/kanban";
 import type { Label } from "../shared/labels";
-import type { AppState, Project, PullRequestSummary, RemoteTask, ThreadInfo, WorktreeStatus } from "../shared/types";
+import type { AppState, Project, PullRequestSummary, Recurring, RemoteTask, ThreadInfo, WorktreeStatus } from "../shared/types";
 import { readAhead } from "./chatMessages";
 import { toggleSession } from "./foldedSessions";
 import type { Statuses } from "./Kanban";
@@ -18,6 +18,7 @@ import { prsQuery, readPr, useReadMenu } from "./queries";
 import { OpeningRemote, readRemote } from "./remoteReads";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import type { ChatState } from "./sessionState";
+import { repeatsMarkOf } from "./reviewIcons";
 import { IconIn, markOf, type Activity } from "./stateIcons";
 import { useNow } from "./clock";
 import { NameIn } from "./ui/NameIn";
@@ -39,7 +40,7 @@ const prAt = (pr: Pick<PullRequestSummary, "state" | "createdAt" | "mergedAt" | 
  * own chat's (sessionState.ts), its dot's; each of its tabs has its own; but a bot's session's, the most pressing of all of its
  * chats' (Kanban.tsx rowsOf), as nothing under it has a row.
  */
-export type Row = { key: string; title: string; group: BoardGroup; status: TaskStatus; at: number; since: number; shared: boolean | null; label: Label | undefined; place: string | null; unread: boolean; history: RowEvent[] } & (
+export type Row = { key: string; title: string; group: BoardGroup; status: TaskStatus; repeats: Recurring | null; at: number; since: number; shared: boolean | null; label: Label | undefined; place: string | null; unread: boolean; history: RowEvent[] } & (
   /**
    * `worktreePath`, where its own chat works; `overPath`, where the chat over it does (an agent's); `agents`, the rows of the
    * agents directly under it, in their bar's order, a level in (Nested).
@@ -167,8 +168,9 @@ export function TaskRow({ row, depth, open, person, menu, renaming, selected, on
       tabIndex={0}
       data-title={row.title}
       data-key={row.key}
-      // Its state, as a check reads it (its group's, or in progress its own): not said on it.
+      // Its state, as a check reads it (its group's, or in progress its own) and how often it repeats: neither said on it.
       data-status={row.group === "in_progress" ? row.status : row.group}
+      data-every={row.repeats?.every}
       data-remote={row.kind === "remote" ? "" : undefined}
       data-selected={selected || undefined}
       // Anywhere on it but its buttons opens it (React passes its menus' clicks up to it, though they're not in it).
@@ -205,7 +207,7 @@ export function TaskRow({ row, depth, open, person, menu, renaming, selected, on
 /**
  * What a session's doing, on its board row and its sidebar row alike, in its place there (`className`), changing in place
  * (IconIn): its dot alone, its own chat's (asking you, cut off by a quit, at work, or new to you: sessionState.ts; none of
- * those, its quiet twin: markOf).
+ * those, its quiet twin: markOf); Repeats, its icon with the dot over it only while it's for you (reviewIcons.tsx repeatsMarkOf).
  */
 export function RowState({ row, className }: { row: Row; className: string }) {
   return <IconIn className={className} {...stateOf(row, useContext(OpeningRemote) === row.key && row.kind === "remote")} />;
@@ -214,8 +216,10 @@ export function RowState({ row, className }: { row: Row; className: string }) {
 /** A row's state's icon, and what it shows (IconIn's `shows`). */
 function stateOf(row: Row, opening: boolean): { shows: string; icon: ReactNode } {
   if (opening) return { shows: "opening", icon: <LoaderCircle className="spin" size={14} aria-label="Opening session" /> };
-  // No statuses (the user's call, Dec 21): every session's its dot alone, what its agents are doing.
-  return markOf(doingOf(row));
+  // No statuses (the user's call, Dec 21): every session's its dot alone, what its agents are doing; Repeats', its icon.
+  const state = doingOf(row);
+  if (row.group !== "recurring" || state === "interrupted") return markOf(state);
+  return repeatsMarkOf(state, row.unread);
 }
 
 /** What a session's doing, as its dot shows it: its own chat's state, or a teammate's as the team's cloud has it; null, idle. */

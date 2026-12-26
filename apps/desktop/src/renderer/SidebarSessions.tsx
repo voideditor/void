@@ -170,7 +170,8 @@ function TaskItem({ row, depth, open, selected, context, renaming, onRenamed, on
   }
   const menu = menuIn(row, context);
   const { lines, history } = rowDetails(row, context);
-  const dragged: Dragged | null = own ? draggedChat({ from: "row", id: own.id, label: row.title, icon: mark, parentId: own.parentId, projectId: own.projectId }, chatsUnder(row)) : null;
+  // One that repeats stays a session of its own.
+  const dragged: Dragged | null = own && !row.repeats ? draggedChat({ from: "row", id: own.id, label: row.title, icon: mark, parentId: own.parentId, projectId: own.projectId }, chatsUnder(row)) : null;
   return (
     <RightClickMenu entries={menu}>
       <Row

@@ -500,7 +500,8 @@ light starts over; another lit, the one before is out at once. The links: the mo
 input box's Add provider, Providers' Add a provider; Invite people…'s New team,
 Team's New team; an error popup's words that say where in Settings (Error popup): a coding agent signed out, its
 "Settings › Providers", its Sign in, its row's (its form's, opened, where it has none); a provider asked for ("Add a provider in Settings to get
-replies."), its "Settings", Add a provider. Checks follow each (`e2e/settings-links.js`). A board's row gone to (View on
+replies."), its "Settings", Add a provider; and a message sent with no provider connected, Add a provider too: it isn't sent, but
+stays in its box, for once one is (Andrew's call, Dec 25; a teammate's agent's needs none here). Checks follow each (`e2e/settings-links.js`). A board's row gone to (View on
 board, Back) and Bots' + (its onboarding closed into it) flash blue instead (Rows gone to). In
 Settings itself, Team's Add a
 member lights its team's invite link (the field) the same way: out of sight (under a fade too), brought to the page's
@@ -2673,7 +2674,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   while the project is active.
   Providers that require an API key include “API” in their names throughout Settings and the model picker
   (OpenAI API, Anthropic API). Each connected provider's row has its logo (Provider icon) 8 before its name, then whose account
-  it is and how it's signed in ("you@work.com · Claude Max", "API key ••••1234"), under them how much of its plan's used (Usage),
+  it is and how it's signed in ("you@work.com · Claude Max", "API key ••••1234", "Signed in by Claude Code's settings": a key or a
+  gateway in its own settings file, used where it has no login of its own, and nothing else from there), under them how much of its plan's used (Usage),
   where its agent says, and Remove provider (a trash) at its
   right, which asks first ("Remove OpenAI API?", "You won't be able to use this provider's models unless you connect it again.", Remove in red), and
   removed, is gone in that frame, its models from every model menu with it (a pill showing one, the same model on another of its

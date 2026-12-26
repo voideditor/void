@@ -257,7 +257,7 @@ async function connected(world, options) {
   return errors;
 }
 
-/** With no provider: the input box's Add provider pill; a failed reply's "Add a provider in Settings…". */
+/** With no provider: the input box's Add provider pill; a message sent, which stays in the box; a failed reply's "Add a provider in Settings…". */
 async function noProvider(world, options) {
   // Never connected, not only lost: one lost stays, disabled (e2e/agent-sign-in.js).
   for (const file of ["api-keys.json", "known-providers.json"]) fs.rmSync(path.join(world.DATA, file));
@@ -268,7 +268,24 @@ async function noProvider(world, options) {
   await page.keyboard.press("Escape");
   await settingsShut(page);
 
-  const line = await failedReply(page, "Hello there", interruptedLine(page, "Add a provider"));
+  const box = page.locator(".thread-composer [role=textbox]");
+  await box.fill("Hello there");
+  await box.press("Enter");
+  await litAt(page, "none connected, a message sent", add);
+  await page.keyboard.press("Escape");
+  await settingsShut(page);
+  check((await box.innerText()).trim() === "Hello there", "none connected, what was sent is still in the box");
+  await box.fill("");
+
+  // A reply asked for all the same (its provider gone as it's sent): refused, its chat saying why.
+  await page.evaluate(async (text) => {
+    const { threads } = await window.api.getState();
+    const { id } = threads.find((t) => t.title === "Add the checkout flow");
+    await window.api.sendMessage(id, text, []);
+    await window.api.reply(id).catch(() => {});
+  }, "Hello there");
+  const line = interruptedLine(page, "Add a provider");
+  await line.waitFor({ timeout: 15000 });
   const words = await said(line);
   check(words.message === "Interrupted: Add a provider in Settings to get replies." && JSON.stringify(words.links) === JSON.stringify(["Settings"]), "no provider: the chat says to add one in Settings, Settings a link", words);
   await follow(page, "the chat's Settings, none connected", line.locator("button.link"), add);

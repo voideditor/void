@@ -119,10 +119,10 @@ export type Levels = Pick<AgentModel, "efforts" | "defaultEffort">;
 
 /**
  * Its program, and how it's signed in ("Claude Max"), as whom (`account`, an email), where it says; `home`, the folder its login's
- * in, for an account added beside the user's own one on this computer; `args`, those an older build kept for it
- * (cli-agents.json), before its own.
+ * in, for an account added beside the user's own one on this computer; `bySettings`, signed in by its own settings, with no
+ * login of its own (claude-settings.ts); `args`, those an older build kept for it (cli-agents.json), before its own.
  */
-export const Found = z.object({ path: z.string(), how: z.string(), account: z.string().optional(), home: z.string().optional(), args: z.array(z.string()).optional() });
+export const Found = z.object({ path: z.string(), how: z.string(), account: z.string().optional(), home: z.string().optional(), bySettings: z.boolean().optional(), args: z.array(z.string()).optional() });
 export type Found = z.infer<typeof Found>;
 
 /** Why an agent isn't here, as far as it's sure: it says it's signed out, or its program isn't on this computer. */

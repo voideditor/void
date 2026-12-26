@@ -1,11 +1,13 @@
 // Your work, brought over from other apps (docs/design.md, Your work), in the built app, hidden, with a mock model (--mock-ai):
 // stand-ins for each app's records under a stand-in home folder. A repository worked in with Claude Code (two sessions, one in
-// a worktree of it, and the notes Claude Code keeps on it) and Codex (a thread), Void's own Claude Code session there (left
-// out), Claude Code's CLAUDE.md and the same words in Gemini CLI's GEMINI.md, Cursor's light theme, and Codex never asking.
-// Getting started shows Your work after signing up, every row checked: the project with its sessions and memory, then the
-// instructions, the theme and Full access. Unchecking the theme and going on brings the rest over: the project, its sessions
-// (each its own, Just me, where it ran, the one Claude Code ran in the checkout going on from its conversation), the memory,
-// the instructions (once), Full access. The board lists the sessions; one opens with its messages, and goes on with the mock
+// a worktree of it, and the notes Claude Code keeps on it) and Codex (a thread, and a block of its handbook about the
+// worktree), Copilot's repository memory of it, Void's own Claude Code session there (left out), Claude Code's CLAUDE.md and the
+// same words in Gemini CLI's GEMINI.md with a fact its save_memory added, Codex's summary of the user, Cursor's light theme, and
+// Codex never asking. Getting started shows Your work after signing up, every row checked: the project with its sessions, the
+// memories (those for every project, then the project's three), then the instructions, the theme and Full access. Unchecking
+// the theme and going on brings the rest over: the project, its sessions (each its own, Just me, where it ran, the one Claude
+// Code ran in the checkout going on from its conversation), its memories, the instructions (once) and the memories for every
+// project after them, Full access. The board lists the sessions; one opens with its messages, and goes on with the mock
 // model; its row has no line counts (its folder's aren't its work). Settings › Import… finds only the theme left (unchecked
 // then), and Instructions has them. Opened again: straight in, everything kept.
 // Usage: node e2e/imports.js [shots-prefix]
@@ -85,7 +87,7 @@ const memory = path.join(HOME, ".claude", "projects", MAIN.replace(/[^a-zA-Z0-9]
 write(path.join(memory, "MEMORY.md"), "- [Release steps](release-steps.md) - how a release goes out\n");
 write(path.join(memory, "release-steps.md"), "---\nname: release-steps\ndescription: How a release goes out\nmetadata:\n  type: project\n---\n\nBump the version, then tag it.\n");
 write(path.join(HOME, ".claude", "CLAUDE.md"), INSTRUCTIONS);
-write(path.join(HOME, ".gemini", "GEMINI.md"), `${INSTRUCTIONS}\n`);
+write(path.join(HOME, ".gemini", "GEMINI.md"), `${INSTRUCTIONS}\n\n## Gemini Added Memories\n- My name is Sam\n`);
 write(path.join(HOME, ".claude.json"), JSON.stringify({ projects: { [MAIN]: {} } }));
 
 // ---- Codex: a thread in the checkout, with its log; and it never asks
@@ -106,9 +108,32 @@ fs.utimesSync(rollout, minutesAgo(15) / 1000, minutesAgo(15) / 1000);
   db.close();
 }
 write(path.join(HOME, ".codex", "config.toml"), 'approval_policy = "never"\nsandbox_mode = "danger-full-access"\n');
+// Its memories: a block of its handbook about the worktree (the repository's), its routing to its own files left behind; and its summary of the user
+write(path.join(HOME, ".codex", "memories", "MEMORY.md"), [
+  "# Task Group: shop checkout",
+  "",
+  "scope: the cart and checkout",
+  `applies_to: cwd=${TREE}; reuse_rule=safe in this repository`,
+  "",
+  "## Task 1: fix the totals, done",
+  "",
+  "### rollout_summary_files",
+  "",
+  `- rollout_summaries/totals.md (cwd=${TREE}, thread_id=${codexId})`,
+  "",
+  "## Reusable knowledge",
+  "",
+  "- Round totals once, at the end [Task 1]",
+  "",
+].join("\n"));
+write(path.join(HOME, ".codex", "memories", "memory_summary.md"), "v1\n\n## User Profile\n\nSam runs the shop.\n\n## What's in Memory\n\n- shop checkout: MEMORY.md\n");
 // ---- Cursor's light theme
 const config = process.platform === "darwin" ? "Library/Application Support" : process.platform === "win32" ? "AppData/Roaming" : ".config";
 write(path.join(HOME, config, "Cursor", "User", "settings.json"), '{ "workbench.colorTheme": "Default Light+" }');
+// ---- Copilot's repository memory of the checkout (VS Code's storage for its workspace)
+const workspace = path.join(HOME, config, "Code", "User", "workspaceStorage", "w1");
+write(path.join(workspace, "workspace.json"), JSON.stringify({ folder: require("node:url").pathToFileURL(MAIN).href }));
+write(path.join(workspace, "GitHub.copilot-chat", "memory-tool", "memories", "repo", "build-commands.md"), "pnpm build, then pnpm test.\n");
 
 const launch = async () => {
   const env = Object.fromEntries(Object.entries({ ...gitEnv, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_PLUGIN_HOME: HOME }).filter(([key]) => !["CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "VOID_FAKE_GOOGLE"].includes(key)));
@@ -153,14 +178,23 @@ const rowsOf = (page) => page.evaluate(() => [...document.querySelectorAll(".imp
     const rows = await rowsOf(page);
     const project = rows.find((r) => r.id === `project:${MAIN}`);
     check(
-      project?.label === "shop" && project.detail === "3 sessions · 1 memory" && project.apps.join(",") === "Codex,Claude Code" && project.checked,
-      "the repository: its three sessions (Void's own left out) and its memory, from Codex (used last) and Claude Code, checked",
+      project?.label === "shop" && project.detail === "3 sessions" && project.apps.join(",") === "Codex,Claude Code" && project.checked,
+      "the repository: its three sessions (Void's own left out), from Codex (used last) and Claude Code, checked",
       rows,
     );
-    const labels = rows.filter((r) => !r.id.startsWith("project:")).map((r) => `${r.label}|${r.detail}|${r.apps.join(",")}|${r.checked}`);
+    const row = (r) => `${r.label}|${r.detail}|${r.apps.join(",")}|${r.checked}`;
+    const remembered = rows.filter((r) => r.id === "every-project-memories" || r.id.startsWith("memories:")).map(row);
+    check(
+      JSON.stringify(remembered) === JSON.stringify(["For every project|2 memories|Codex,Gemini CLI|true", "shop|3 memories|Claude Code,Codex,Copilot|true"]),
+      "Memories: Codex's summary of the user and Gemini CLI's saved fact, for every project; the repository's notes from Claude Code, Codex (the worktree's) and Copilot; each checked",
+      remembered,
+    );
+    const parts = await page.evaluate(() => [...document.querySelectorAll(".import-step .connect-step-part .section-label")].map((h) => h.innerText));
+    check(JSON.stringify(parts) === JSON.stringify(["Projects", "Memories", "Settings"]), "its parts: Projects, Memories, Settings", parts);
+    const labels = rows.filter((r) => r.id === "instructions" || r.id.startsWith("setting:")).map(row);
     check(
       JSON.stringify(labels) === JSON.stringify(["Instructions for every project||Claude Code|true", "Theme|Light|Cursor|true", "Full access||Codex|true"]),
-      "then the instructions (Gemini CLI's same words once), Cursor's theme, Codex's Full access, each checked",
+      "then the instructions (Gemini CLI's same words once, its saved fact apart), Cursor's theme, Codex's Full access, each checked",
       labels,
     );
     await shot(app, "your-work");
@@ -197,9 +231,24 @@ const rowsOf = (page) => page.evaluate(() => [...document.querySelectorAll(".imp
     );
     check(byTitle["Add a coupon field"]?.worktreePath === TREE, "the worktree's, in its worktree", byTitle["Add a coupon field"]?.worktreePath);
     const memories = json("local/memories.json") ?? {};
-    const notes = memories[shop?.id] ?? [];
-    check(notes.length === 1 && notes[0].name === "Release steps" && notes[0].content === "How a release goes out\n\nBump the version, then tag it.", "Claude Code's note, a memory of the project, named as its index names it", notes);
-    check(json("instructions.json")?.text === INSTRUCTIONS, "the instructions for every project, once", json("instructions.json"));
+    const notes = Object.fromEntries((memories[shop?.id] ?? []).map((m) => [m.name, m.content]));
+    check(
+      Object.keys(notes).length === 3 && notes["Release steps"] === "How a release goes out\n\nBump the version, then tag it.",
+      "Claude Code's note, a memory of the project, named as its index names it",
+      notes,
+    );
+    check(
+      notes["shop checkout"]?.startsWith("scope: the cart and checkout") && notes["shop checkout"].includes("Round totals once") && !notes["shop checkout"].includes("rollout_summaries/"),
+      "Codex's block about the worktree, the repository's memory, without its routing to Codex's own files",
+      notes["shop checkout"],
+    );
+    check(notes["Build commands"] === "pnpm build, then pnpm test.", "Copilot's repository memory, the project's", notes["Build commands"]);
+    const told = json("instructions.json")?.text ?? "";
+    check(
+      told === `${INSTRUCTIONS}\n\n## What Codex remembered about you\n\n### User Profile\n\nSam runs the shop.\n\n## What Gemini CLI remembered about you\n\n- My name is Sam`,
+      "the instructions for every project, once, then the memories for every project, each app's under its name",
+      told,
+    );
     check(json("chat-settings.json")?.autoApprove === true, "Full access, as Codex never asks", json("chat-settings.json"));
     check((json("appearance.json")?.theme ?? "dark") === "dark", "the theme left as it was (unchecked)", json("appearance.json"));
 
@@ -241,7 +290,7 @@ const rowsOf = (page) => page.evaluate(() => [...document.querySelectorAll(".imp
     const first = await instructions.locator(".skill-description").innerText();
     await instructions.locator(".skill-trigger").click();
     const typed = await instructions.locator("textarea").inputValue();
-    check(first === "Use pnpm, never npm." && typed === INSTRUCTIONS, "Settings › Instructions: their first line after its name; opened, them", { first, typed });
+    check(first === "Use pnpm, never npm." && typed === told, "Settings › Instructions: their first line after its name; opened, them", { first, typed });
     check(logs.length === 0, "no errors or warnings in the console", logs);
     await app.close();
   }

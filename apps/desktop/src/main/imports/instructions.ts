@@ -3,11 +3,13 @@ import { homedir } from "node:os";
 import path from "node:path";
 import type { ImportApp } from "../../shared/imports";
 import { editorUserDir, list, withDatabase } from "../chats/shared";
+import { savedSection } from "./memories";
 
 /**
  * What the user told every project's agent in another app (docs/design.md, Your work): its own file of instructions in its folder
- * in the home folder (Claude Code's CLAUDE.md, Codex's AGENTS.md, Gemini CLI's GEMINI.md, with what its save_memory added…), a
- * folder of them (Cline's rules), or, in Cursor, its User Rules. Each to go in Void's own (personalInstructions.ts).
+ * in the home folder (Claude Code's CLAUDE.md, Codex's AGENTS.md, Gemini CLI's GEMINI.md…), a folder of them (Cline's rules),
+ * or, in Cursor, its User Rules. Each to go in Void's own (personalInstructions.ts). What Gemini CLI's and Qwen Code's
+ * save_memory added to theirs comes as their memories (memories.ts), not with them.
  */
 
 export interface FoundInstructions {
@@ -39,6 +41,13 @@ const folder = async (dir: string) => {
   return (await Promise.all(names.map((n) => file(path.join(dir, n))))).filter(Boolean).join("\n\n");
 };
 
+/** Gemini CLI's or Qwen Code's file, without what save_memory added (memories.ts everyProjectMemories). */
+async function withoutSaved(name: string, app: "gemini" | "qwen"): Promise<string> {
+  const md = await file(name);
+  const at = savedSection(md, app);
+  return at ? `${md.slice(0, at[0])}${md.slice(at[1])}`.replace(/\n{3,}/g, "\n\n").trim() : md;
+}
+
 /** Cursor's User Rules (Settings › Rules), in its global state. */
 async function cursorRules(): Promise<string> {
   const db = path.join(editorUserDir("Cursor"), "globalStorage", "state.vscdb");
@@ -50,8 +59,8 @@ async function cursorRules(): Promise<string> {
 const SOURCES: [ImportApp, () => Promise<string>][] = [
   ["claude", () => file(path.join(claudeHome(), "CLAUDE.md"))],
   ["codex", () => first([path.join(codexHome(), "AGENTS.override.md"), path.join(codexHome(), "AGENTS.md")])],
-  ["gemini", () => file(path.join(home(), ".gemini", "GEMINI.md"))],
-  ["qwen", () => file(path.join(home(), ".qwen", "QWEN.md"))],
+  ["gemini", () => withoutSaved(path.join(home(), ".gemini", "GEMINI.md"), "gemini")],
+  ["qwen", () => withoutSaved(path.join(home(), ".qwen", "QWEN.md"), "qwen")],
   ["opencode", () => file(path.join(config(), "opencode", "AGENTS.md"))],
   ["amp", () => file(path.join(config(), "amp", "AGENTS.md"))],
   ["cursor", cursorRules],

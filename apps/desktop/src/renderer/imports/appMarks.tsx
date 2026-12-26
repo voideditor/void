@@ -12,27 +12,27 @@ import opencode from "@lobehub/icons-static-svg/icons/opencode.svg?raw";
 import qwen from "@lobehub/icons-static-svg/icons/qwen.svg?raw";
 import roo from "@lobehub/icons-static-svg/icons/roocode.svg?raw";
 import windsurf from "@lobehub/icons-static-svg/icons/windsurf.svg?raw";
-import type { ImportApp } from "../../shared/imports";
+import { IMPORT_APP_NAMES, type ImportApp } from "../../shared/imports";
 import vscode from "../assets/logos/vscode.svg?raw";
 import { untitled } from "../ui/logo";
 
 /** The apps work comes over from, by name and mark (bundled, as Plugins' are: plugins/PluginSources.tsx). */
 export const APPS: Record<ImportApp, { name: string; mark: string }> = {
-  claude: { name: "Claude Code", mark: untitled(claudeCode) },
-  codex: { name: "Codex", mark: untitled(codex) },
-  cursor: { name: "Cursor", mark: untitled(cursor) },
-  copilot: { name: "Copilot", mark: untitled(copilot) },
-  opencode: { name: "OpenCode", mark: untitled(opencode) },
-  gemini: { name: "Gemini CLI", mark: untitled(gemini) },
-  windsurf: { name: "Windsurf", mark: untitled(windsurf) },
-  cline: { name: "Cline", mark: untitled(cline) },
-  roo: { name: "Roo Code", mark: untitled(roo) },
-  kilo: { name: "Kilo Code", mark: untitled(kilo) },
-  kiro: { name: "Kiro", mark: untitled(kiro) },
-  amp: { name: "Amp", mark: untitled(amp) },
-  goose: { name: "Goose", mark: untitled(goose) },
-  qwen: { name: "Qwen Code", mark: untitled(qwen) },
-  vscode: { name: "VS Code", mark: untitled(vscode) },
+  claude: { name: IMPORT_APP_NAMES.claude, mark: untitled(claudeCode) },
+  codex: { name: IMPORT_APP_NAMES.codex, mark: untitled(codex) },
+  cursor: { name: IMPORT_APP_NAMES.cursor, mark: untitled(cursor) },
+  copilot: { name: IMPORT_APP_NAMES.copilot, mark: untitled(copilot) },
+  opencode: { name: IMPORT_APP_NAMES.opencode, mark: untitled(opencode) },
+  gemini: { name: IMPORT_APP_NAMES.gemini, mark: untitled(gemini) },
+  windsurf: { name: IMPORT_APP_NAMES.windsurf, mark: untitled(windsurf) },
+  cline: { name: IMPORT_APP_NAMES.cline, mark: untitled(cline) },
+  roo: { name: IMPORT_APP_NAMES.roo, mark: untitled(roo) },
+  kilo: { name: IMPORT_APP_NAMES.kilo, mark: untitled(kilo) },
+  kiro: { name: IMPORT_APP_NAMES.kiro, mark: untitled(kiro) },
+  amp: { name: IMPORT_APP_NAMES.amp, mark: untitled(amp) },
+  goose: { name: IMPORT_APP_NAMES.goose, mark: untitled(goose) },
+  qwen: { name: IMPORT_APP_NAMES.qwen, mark: untitled(qwen) },
+  vscode: { name: IMPORT_APP_NAMES.vscode, mark: untitled(vscode) },
 };
 
 /** The apps something's from: their marks at a row's right, 8 apart, each named for a screen reader (as a plugin's sources are). */

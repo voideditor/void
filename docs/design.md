@@ -2681,16 +2681,27 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   on this computer and offered, never taken unasked (the user's call, Dec 25: "import memories, sessions in onboarding from
   codex/claude/ALL other providers extensively ... and also settings"). Looked for as getting started opens, it's the step
   after the account's, before Your tools, laid out as that one is: its title ("Your work"), its words ("Bring over your
-  sessions, memories and settings."), then Projects and Settings, each a section label over rows of options (`.import-row`),
-  every one checked: a checkbox, a mark (`Folder`; `ScrollText`, `SunMoon`, `Sparkles`, `ShieldOff`), its name, what it
-  brings in `--muted` ("12 sessions · 3 memories"; "Light"), which gives way before the name does, and the apps it's from as
-  their marks at the right (Your tools' `.plugin-sources`). Projects caps at five rows and scrolls as Your tools' imports do,
-  Deselect all and the count beside Continue past five. Continue brings over what's checked and goes on at once; nothing
-  checked, it just goes on; nothing found, the step isn't shown. Each project is a folder worked in, as the project it's of
+  sessions, memories and settings."), then Projects, Memories and Settings, each a section label over rows of options
+  (`.import-row`), every one checked: a checkbox, a mark (`Folder`; `Brain`; `ScrollText`, `SunMoon`, `Sparkles`, `ShieldOff`),
+  its name, what it brings in `--muted` ("12 sessions"; "3 memories"; "Light"), which gives way before the name does, and the
+  apps it's from as their marks at the right (Your tools' `.plugin-sources`). Memories is a part of its own, never only a
+  count on a project's row (the user's call, Dec 25: "i dont see that on the onboaring"): For every project first, then each
+  project's. Projects and Memories each cap at five rows and scroll as Your tools' imports do, each with its own Deselect all
+  past five, and the count beside Continue. Continue brings over what's checked and goes on at once; nothing checked, it just
+  goes on; nothing found, the step isn't shown. Each project is a folder worked in, as the project it's of
   (a repository's own checkout, a worktree's or a subfolder's too; else the plain folder), never Void's own folders, the home
   folder, a temporary one or a plain one in an app's hidden folder, nor one that's gone. It brings its sessions, its newest
   30 of the last 90 days (300 at most in all; the rest stay in their apps), each a session of its own (Just me), seen, where
-  it ran; and its memories, the notes Claude Code keeps on it, each named as its MEMORY.md names it. Its sessions come over
+  it ran. A project's memories (its row under Memories; checked alone, the project's made for them) are the notes other apps
+  keep on it: Claude Code's memory (each named as its MEMORY.md names it), Codex's handbook (MEMORY.md in its memories or
+  memories_v2 folder: each "# Task Group" about a folder of the project, without its routing to Codex's own files), Copilot's
+  repository memory (VS Code's workspace storage) and Goose's (.goose/memory, a category each); a name two apps both use, the
+  second named for its app too ("Build commands (Copilot)"). For every project is what the user's apps remember about them
+  and put in every prompt there: Codex's summary (memory_summary.md's User Profile, User preferences and General Tips), what
+  Gemini CLI's and Qwen Code's save_memory added (their own section of GEMINI.md, QWEN.md, which their instructions come
+  without), Goose's global memory and Copilot's user memory. It goes in Settings › Instructions after what's there, each
+  app's under its name ("## What Codex remembered about you"). Windsurf's memories are encrypted and Cursor's are on its
+  servers: neither can be read. Its sessions come over
   behind the app, one at a time, each kept under 1 MB: its calls' input and output cut short, its oldest replies only their
   words if it's long. Chats come from Claude Code, Codex (its newer history too), Cursor, Copilot, OpenCode and Gemini CLI;
   instructions for every project from those and Windsurf, Cline, Roo Code, Kilo Code, Kiro, Amp, Goose and Qwen Code, the
@@ -2702,7 +2713,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   in here; else its agent's told what was said. Settings › Import (`Import`, after New projects) is one row, Your other
   apps, what it does under its name (while sessions come over, "Bringing sessions over… 12 of 84"), and Import… at its
   right: it looks only then (never as Settings opens, which would hold up what's clicked first) and shows what's new since in
-  an alert as wide as Invite people's, getting started's rows under Projects and Settings, Cancel and Import; nothing new,
+  an alert as wide as Invite people's, getting started's rows under Projects, Memories and Settings, Cancel and Import; nothing new,
   "Nothing new in your other apps." and Done. Brought over or left (Void's own chats, run through Claude Code here), a chat's
   never offered again.
 - **Instructions** (`InstructionsSettings`; `main/personalInstructions.ts`): Settings › Instructions, after Providers, what

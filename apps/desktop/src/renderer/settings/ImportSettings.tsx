@@ -3,7 +3,7 @@ import { Dialog } from "radix-ui";
 import { useState } from "react";
 import { isEmptyScan, type ImportScan } from "../../shared/imports";
 import { api } from "../api";
-import { afterImport, ProjectRows, scanAgain, SettingRows, useImportProgress, usePicks } from "../imports/ImportList";
+import { afterImport, memoryRowCount, MemoryRows, ProjectRows, scanAgain, SettingRows, useImportProgress, usePicks } from "../imports/ImportList";
 import { DialogClose } from "../ui/DialogClose";
 import { showError } from "../ui/ErrorPopups";
 import { PageLoading } from "../ui/PageLoading";
@@ -74,7 +74,7 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Its projects, then its instructions and settings, each part under its name, as getting started has them. */
+/** Its projects, its memories, then its instructions and settings, each part under its name, as getting started has them. */
 function Found({ scan, picks, going }: { scan: ImportScan; picks: ReturnType<typeof usePicks>; going: boolean }) {
   return (
     <>
@@ -82,6 +82,12 @@ function Found({ scan, picks, going }: { scan: ImportScan; picks: ReturnType<typ
         <section className="connect-step-part">
           <h2 className="connect-step-head section-label">Projects</h2>
           <div className="plugins-list plugin-imports"><ProjectRows scan={scan} picks={picks} disabled={going} /></div>
+        </section>
+      )}
+      {memoryRowCount(scan) > 0 && (
+        <section className="connect-step-part">
+          <h2 className="connect-step-head section-label">Memories</h2>
+          <div className="plugins-list plugin-imports"><MemoryRows scan={scan} picks={picks} disabled={going} /></div>
         </section>
       )}
       {(scan.instructions || scan.settings.length > 0) && (

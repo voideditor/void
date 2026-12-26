@@ -2708,7 +2708,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Codex CLI (npm's `@openai/codex`), each always the one run (`bundledClaude`, `bundledCodex`), whatever else is installed.
   Both work with the app's tools in place of their own, but for one: their web search (the user's call, Dec 24, as Conductor has
   it), which runs on the user's plan, asks nothing, and shows as an API key's model's does ("Searched the web for …", opening to
-  links to what it found; a page Codex opens with it, "Read <site>"). The notes Claude Code keeps for itself about a project stay
+  links to what it found; a page Codex opens with it, "Read <site>"). Codex's runs in a program of its own, which the app comes
+  with too (`codex-tools.ts`). The notes Claude Code keeps for itself about a project stay
   out: no other model has them, and nothing in the app would show they're there.
   New Codex chats keep their resumable history in `$CODEX_HOME/void` (usually `~/.codex/void`), outside the Codex app's
   chat list. Each turn uses the current Codex login in memory. Sign-in and token refresh stay with the original Codex

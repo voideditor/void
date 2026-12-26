@@ -7,7 +7,7 @@ import { CodexHome } from "./codex-home";
 import { CodexMessages } from "./codex-messages";
 import { developer, NOT_ASKED, threadConfig } from "./codex-tools";
 import { notHandled, onServer, within, type Json, type RpcProcess, type Said } from "./rpc";
-import { Calls, messageOf, promptParts, saidBy, signInAgain, type Agent, type AgentEvent, type AgentTurn, type Found, type Placement } from "./types";
+import { Calls, messageOf, promptParts, saidBy, signInAgain, StuckConversation, type Agent, type AgentEvent, type AgentTurn, type Found, type Placement } from "./types";
 
 export { bundledCodex, codexAt } from "./codex-account";
 
@@ -73,6 +73,11 @@ const Asked = z.discriminatedUnion("method", [
 type Asked = z.infer<typeof Asked>;
 type Params<M extends Asked["method"]> = Extract<Asked, { method: M }>["params"];
 const ERRORS = new Map([["unauthorized", SIGNED_OUT], ["modelNotFound", "Codex can't use this model."], ["usageLimitExceeded", "You've hit your ChatGPT plan's Codex limit."]]);
+/**
+ * OpenAI refusing Codex's web search offered directly, as 0.2.76 to 0.2.78 did (codex-tools.ts's appServer). A conversation it was
+ * refused in keeps that offer in its history, so it's refused from then on.
+ */
+const STUCK = /Function 'web\.run' is reserved/;
 
 /** The thread it goes on with: the session's, or (none, or one Codex doesn't have) a new one. */
 async function thread(codex: RpcProcess, turn: AgentTurn & { settings: Record<string, Json> }): Promise<string> {
@@ -87,6 +92,7 @@ async function thread(codex: RpcProcess, turn: AgentTurn & { settings: Record<st
 }
 
 function codexError(cause: unknown): Error {
+  if (cause instanceof StuckConversation) return cause;
   const message = messageOf(cause);
   if (/not (logged|signed) in|unauthorized/i.test(message) && !message.startsWith("Codex isn't")) return new Error(`${SIGNED_OUT} (${message})`);
   return new Error(saidBy("Codex", message));
@@ -94,6 +100,7 @@ function codexError(cause: unknown): Error {
 
 function turnError(error: TurnError | null): Error {
   const message = error?.message.trim() ?? "Codex's turn failed.";
+  if (STUCK.test(message)) return new StuckConversation(`Codex: ${message}`);
   const info = typeof error?.codexErrorInfo === "string" ? ERRORS.get(error.codexErrorInfo) : undefined;
   return new Error(info ? `${info} (${message})` : `Codex: ${message}`);
 }

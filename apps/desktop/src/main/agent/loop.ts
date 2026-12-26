@@ -28,9 +28,9 @@ export const NO_NATIVE: NativeTools = { textEditor: null, webSearch: null };
  * A reply's chunks; and, from a provider's model, the cut-off reply they go on from (if any), the last call's tokens, all its
  * calls' input tokens (and of those, read from and written to the provider's cache), and what to do once it's saved (not
  * failed): its chat's summary begun for the next reply, if it's near its window (compactor.ts's carry); and, the chat left idle
- * (ai.ts), its compaction, if it's big enough (compactIdle).
+ * (ai.ts), its compaction, if it's big enough (compactIdle). `cause`: the last error it gave the words of, whole.
  */
-export type Produced = { chunks: ReadableStream<UIMessageChunk>; resumed?: UIMessage | undefined; usage?: () => number | undefined; tokens?: () => Tokens; carry?: () => Promise<void>; idle?: () => Promise<Compaction | null> };
+export type Produced = { chunks: ReadableStream<UIMessageChunk>; resumed?: UIMessage | undefined; usage?: () => number | undefined; tokens?: () => Tokens; carry?: () => Promise<void>; idle?: () => Promise<Compaction | null>; cause?: () => unknown };
 
 /** A reply's calls' input tokens, and of those, how many its provider read from its cache and wrote to it. */
 export type Tokens = { input: number; cacheRead: number; cacheWrite: number };
@@ -157,6 +157,7 @@ export async function apiChunks({ thread, option, window, ctx, store, reply }: A
   const steering = experimental_createSteering();
   let usage: number | undefined;
   const tokens: Tokens = { input: 0, cacheRead: 0, cacheWrite: 0 };
+  let cause: unknown;
   const providerOptions = replyOptions(option, thread.id);
   const chunks = await replyChunks({
     model: ctx.model,
@@ -176,6 +177,7 @@ export async function apiChunks({ thread, option, window, ctx, store, reply }: A
       tokens.cacheWrite += used.inputTokenDetails.cacheWriteTokens ?? 0;
       await steerIn(steering, reply, { skills, ending: toolCalls.length === 0 });
     },
+    onError: (error) => void (cause = error),
     signal: ctx.signal,
     ...(providerOptions && { providerOptions }),
     resumed,
@@ -193,7 +195,7 @@ export async function apiChunks({ thread, option, window, ctx, store, reply }: A
   // Claude on Anthropic's own API keeps what began a turn cached an hour (providers/caching.ts): a big chat left idle then is compacted.
   const idle = baseProvider(option.provider) === "anthropic" ? async () => sentAsSaved().then((saved) => saved && compactIdle(saved)) : undefined;
   // Compacted since its last call was measured, that call's size isn't the chat's: the next reply measures it again.
-  return { chunks, resumed, usage: () => (compactions.unmeasured ? undefined : usage), tokens: () => tokens, carry: carried, ...(idle && { idle }) };
+  return { chunks, resumed, usage: () => (compactions.unmeasured ? undefined : usage), tokens: () => tokens, cause: () => cause, carry: carried, ...(idle && { idle }) };
 }
 
 /**

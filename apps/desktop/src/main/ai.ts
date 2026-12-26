@@ -11,7 +11,7 @@ import { releaseAttachments } from "./agent/attachments";
 import { apiChunks, historyOf, howItEnded, nativeTools, noReply, NO_NATIVE, type Produced } from "./agent/loop";
 import { promptContext } from "./agent/promptContext";
 import { teamPrompt } from "./agent/team";
-import { providerOf, track, trackReply } from "./analytics";
+import { providerOf, track, trackNotStarted, trackReply } from "./analytics";
 import { isBackgroundChat, onBusy } from "./backgroundChats";
 import { checkpointed } from "./checkpoints";
 import { CliAgents } from "./cli-agents";
@@ -331,6 +331,7 @@ async function startFailed(id: string, entry: Going, err: unknown): Promise<void
   void afterPendingWrites().then(() => sendSteers(id));
   app().onChange();
   if (!said) throw err;
+  trackNotStarted(entry.picked, err);
   emit("ai:chunk", id, null);
   ended(id, "error");
 }
@@ -371,6 +372,7 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
   const { option, effort, fast, ...listed } = await modelFor(thread);
   onItsModel(entry, option?.id);
   if (!option) throw new Error(PROVIDER_WANTED.toReply);
+  entry.picked = option;
   await providers.need(option);
   const via = await providers.agentFor(option);
   const { id } = thread;
@@ -460,13 +462,14 @@ async function run({ thread, option, ctx, entry, produce, start }: Turn & { star
   let steps = 0;
   let plugins: Awaited<ReturnType<typeof pluginTools>> | undefined;
   let tokens: Produced["tokens"];
+  let error: unknown;
   try {
     checkPrompt(entry);
     // One slow to connect is left out of this reply.
     plugins = await pluginTools(approval(ctx, entry, true), ctx.signal);
     checkPrompt(entry);
     [ctx.plugins, ctx.lookups] = [plugins.tools, plugins.lookups];
-    const { chunks, resumed, usage, carry, idle, tokens: count } = await produce();
+    const { chunks, resumed, usage, carry, idle, tokens: count, cause } = await produce();
     tokens = count;
     // Stopped, the calls it had going end with it, saying so (each tool's own work stopped by `ctx.signal`: agent/index.ts).
     const [toPage, toMessage] = endedAsStopped(chunks, entry, thread.id).tee();
@@ -486,6 +489,9 @@ async function run({ thread, option, ctx, entry, produce, start }: Turn & { star
     const { finished, ranOut } = howItEnded(seen, finishReason, steps);
     const kept = await draft.finish({ finished, ranOut, usage: usage?.(), ...(await endTurn(start, seen)) });
     if (!kept) entry.failure ??= noReply(thread, entry.stopped, finishReason);
+    // Whole, if it's what the reply failed with: a tool's error comes the same way.
+    const whole = cause?.();
+    error = whole !== undefined && messageOf(whole) === entry.failure ? whole : entry.failure;
     entry.offline = await cutByConnection(option.id, entry);
     // Its chat's summary begun for the next reply, near its window, before the page hears it's ended (and may send another);
     // and, if it's left idle, its compaction.
@@ -495,11 +501,12 @@ async function run({ thread, option, ctx, entry, produce, start }: Turn & { star
     }
   } catch (err) {
     if (isClosing()) return;
+    error = err;
     await abandon(entry, err);
   } finally {
     plugins?.release();
     await releaseAttachments(ctx).catch((err: unknown) => console.error("Couldn’t remove temporary attachments", err));
     send(null);
-    trackReply(option, { outcome: outcomeOf(entry), steps, began, used: tokens?.() });
+    trackReply(option, { outcome: outcomeOf(entry), steps, began, used: tokens?.(), error });
   }
 }

@@ -5,7 +5,8 @@
 // getting started done, a project added, a chat made in a new worktree, its reply, a message sent to it, a pane chosen from a
 // new tab, then a session made from the board's box, moved and reordered, and a bot's run, neither with a name given.
 // None says what was typed, a name or a path, and only $identify the email. A pane or a status that isn't one is sent
-// nowhere. Settings › Toggles › Analytics, Share
+// nowhere. A reply that fails says why, and one with no provider that it never started, as a reason of the app's own, never the
+// error's words. Settings › Toggles › Analytics, Share
 // till it's set to Don’t share, then sends nothing more, then or the next time the app opens (not even app_opened); at
 // Share again, it does, and an install opened before sends first_open false.
 // Usage: node e2e/analytics.js [shots-prefix]
@@ -296,6 +297,30 @@ const openToggles = async (page) => {
       "opened at Don’t share: no app_opened, nor a pane; at Share again, the next pane's sent, the account's",
       events.slice(at).map((e) => [e.event, e.properties.pane ?? null, e.distinct_id]),
     );
+  }
+
+  // ---- a reply that fails, and one that never starts: why, never in the error's words
+  {
+    const at = events.length;
+    const { app, page, logs } = await launch();
+    await page.waitForSelector(".sidebar");
+    const projectId = await page.evaluate(() => window.api.getState().then((s) => s.projects[0].id));
+    const failing = (text) => page.evaluate(async ({ projectId, text }) => {
+      const { threadId } = await window.api.createThread({ projectId, worktreePath: null, text });
+      await window.api.reply(threadId).catch(() => {});
+      return threadId;
+    }, { projectId, text });
+    const failed = (id) => until(() => page.evaluate((id) => window.api.getState().then((s) => !s.replying.includes(id) && !!s.threads.find((t) => t.id === id)?.failed), id), 30000);
+    check(await failed(await failing("fail")), "a reply failed");
+    await page.evaluate(() => window.api.disconnectProvider("anthropic"));
+    check(await failed(await failing("Hello")), "a reply with no provider never started");
+    check(logs.length === 0, "no errors", logs);
+    await app.close();
+    const sent = events.slice(at);
+    const { seconds, steps, model, ...finished } = props(sent.find((e) => e.event === "reply_finished") ?? { properties: {} });
+    check(JSON.stringify([finished.provider, finished.outcome, finished.reason]) === JSON.stringify(["anthropic", "error", "other"]), "reply_finished: failed, and its reason", finished);
+    check(JSON.stringify(sent.filter((e) => e.event === "reply_not_started").map(props)) === JSON.stringify([{ reason: "no_provider" }]), "reply_not_started: no provider, and nothing finished for it", names(sent));
+    check(sent.filter((e) => e.event === "reply_finished").length === 1 && !JSON.stringify(sent).includes("mock request"), "none of the error's words", names(sent));
   }
 
   server.close();

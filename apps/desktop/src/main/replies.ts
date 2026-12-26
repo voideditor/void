@@ -2,7 +2,7 @@ import type { UIMessage, UIMessageChunk } from "ai";
 import type { StopBy } from "../shared/cutOff";
 import { awaitsReply } from "../shared/messages";
 import { SAID_NO } from "../shared/saidNo";
-import type { Thread } from "../shared/types";
+import type { ModelOption, Thread } from "../shared/types";
 import type { Steered } from "./agent/loop";
 import { messageOf } from "./cli-agents/types";
 import { emit } from "./ipc";
@@ -21,6 +21,8 @@ export interface Going extends Steered {
   since: number | null;
   message: UIMessage | null;
   draft?: ReplyDraft;
+  /** The model it was picked, before it's made: one that can't start is counted by it (analytics.ts). */
+  picked?: ModelOption;
   /** Withdrawn before the first answer: discard any late chunks, including cancellation errors. */
   withdrawn?: boolean;
   /** Stopped explicitly: don't restart automatically for a message from another chat. */

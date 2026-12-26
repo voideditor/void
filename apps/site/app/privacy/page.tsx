@@ -4,7 +4,7 @@ import styles from "../blogs/blog.module.css";
 
 export const metadata: Metadata = {
   title: "Privacy | Void",
-  description: "How Void handles Google sign-in, code, chats, team data and analytics, and how to manage or delete your data.",
+  description: "How Void handles Google sign-in, code, chats, team data and analytics, what we collect, and how to manage or delete your data.",
   alternates: { canonical: `${siteUrl}/privacy` },
 };
 
@@ -42,8 +42,7 @@ export default function PrivacyPage() {
           when you request a download link. Shortly after you sign up, we also email you once to ask how
           you found Void, using your first name if Google gave us one. With desktop analytics on,
           PostHog also receives your Void account ID and email to help us understand how people use
-          Void. You can turn this off in{" "}
-          <strong>Settings → Toggles → Analytics → Don’t share</strong>.
+          Void. You can turn off <strong>Analytics</strong> in <strong>Settings → Toggles</strong>.
         </p>
         <p>
           We do not sell Google user data or use it for advertising. We do not use Google sign-in data
@@ -76,6 +75,12 @@ export default function PrivacyPage() {
           runs on your device. The text you send becomes part of your message.
         </p>
         <p>
+          Void looks for coding agents on your computer, such as Claude Code and Codex, and checks whether
+          they’re signed in. If Claude Code has no login of its own, Void can run it with the key or gateway
+          in its settings file. We don’t receive your provider keys or agent logins unless you explicitly
+          share a key with your team.
+        </p>
+        <p>
           If your team enables cloud pull request reviews, Void processes changes and review instructions
           using Amazon Web Services, including Amazon Bedrock. Review results can appear on GitHub as
           checks and comments visible to people with access to the repository.
@@ -103,23 +108,72 @@ export default function PrivacyPage() {
           Agents can save short project memories as they work. These stay on your computer until you
           share the session with your team. Shared memories are visible to teammates under your name.
           Agents in <strong>Just me</strong> sessions can read project memories but cannot change them.
+          Skills saved to a team project are stored for the team, and teammates and their agents can read them.
         </p>
 
-        <h2>Website and desktop analytics</h2>
+        <h2>Website analytics</h2>
         <p>
           Vercel hosts the site and processes requests, including IP addresses and browser information.
           We use PostHog in the United States to understand usage and improve Void. On public pages,
-          cookies and browser storage help measure visits, referrals, device and browser types, clicks
-          and downloads. When enabled, Google Analytics also measures public page views, referrals
-          and clicks on Download and GitHub. We exclude sign-in, invitation and billing pages from
-          website analytics.
+          cookies and browser storage help us measure:
+        </p>
+        <ul>
+          <li>The pages you visit, how you found us, including campaign tags in the link, and how quickly pages load</li>
+          <li>What you click, including the text of the button or link, and downloads</li>
+          <li>Your browser, device type, operating system, screen size and language</li>
+          <li>
+            Your approximate location, such as city, region and postal code, estimated from your IP
+            address. We’ve set PostHog to discard the IP address itself.
+          </li>
+        </ul>
+        <p>
+          We don’t record your screen or replay visits. When enabled, Google Analytics also measures
+          public page views, referrals and clicks on Download and GitHub. We exclude sign-in, invitation
+          and billing pages from website analytics.
+        </p>
+
+        <h2>Desktop analytics</h2>
+        <p>
+          Desktop analytics is on by default and also uses PostHog. It records when you:
+        </p>
+        <ul>
+          <li>Open the app or finish getting started</li>
+          <li>Connect a model provider: which one, and whether you used a key or signed in</li>
+          <li>Add a project: whether it’s an existing folder, a new project or one from your team</li>
+          <li>Start a session or send a message: whether it has files, a new worktree or a name you chose</li>
+          <li>
+            Get a reply: the provider and model, whether it finished, was stopped or failed, how long it
+            took, and its step and token counts
+          </li>
+          <li>
+            Have a reply fail: a general reason, such as “not signed in” or “rate limited”, and the
+            provider’s status code
+          </li>
+          <li>
+            Move sessions on the board, start a branch, expand the message box or open a panel, such as
+            Changes or Terminal
+          </li>
+        </ul>
+        <p>
+          Each event includes the app version, your operating system and its version, your processor type
+          and a random installation ID or, once you sign in, your Void account ID. When you sign in, we
+          also link your email and earlier activity from that installation to your account.
         </p>
         <p>
-          Desktop analytics is on by default. Events include features used, provider and model names,
-          response times, outcomes and token counts. These events exclude prompt text and source code.
-          Activity tied to a random installation ID can be linked to your account when you sign in.
-          Turning off desktop analytics stops future desktop analytics events. It leaves website
-          analytics and account device registration unchanged.
+          Desktop analytics never includes your prompts, replies, code, commands, or the names of your
+          files, projects or branches. It leaves out the text of error messages, and the names of models
+          you run locally or through a custom provider.
+        </p>
+        <p>
+          To stop it, turn off <strong>Analytics</strong> in <strong>Settings → Toggles</strong>. This
+          leaves website analytics and account device registration unchanged.
+        </p>
+
+        <h2>Other requests the app makes</h2>
+        <p>
+          Void checks GitHub for updates and downloads its list of models from models.dev. It may also
+          contact these sites to check whether you’re online. As with any request, they can see your IP
+          address. Requests to some model providers and coding agents identify the app as Void.
         </p>
 
         <h2>Email, support and billing</h2>

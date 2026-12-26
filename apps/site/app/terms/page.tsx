@@ -13,7 +13,7 @@ export default function TermsPage() {
   return (
     <main className={styles.shell}>
       <h1 className={styles.title}>Terms</h1>
-      <time className={styles.date} dateTime="2026-12-19">Last updated December 19, 2026</time>
+      <time className={styles.date} dateTime="2026-12-25">Last updated December 25, 2026</time>
       <article className={styles.content}>
         <p>
           These terms of service are an agreement between you and Glass Devtools, Inc. (“we” or “us”).
@@ -52,8 +52,20 @@ export default function TermsPage() {
         </p>
         <p>
           Make sure you have permission to use and share the material you give Void, including
-          client code and confidential information. See <a href="/privacy">Privacy</a> for details
-          about how we handle data and how to request deletion.
+          client code and confidential information.
+        </p>
+
+        <h2>Information we collect</h2>
+        <p>
+          We collect account details, information about your signed-in devices, content you share with
+          your team, billing details and usage data. The desktop app sends usage data by default, such as
+          the features, providers and models you use and whether replies succeed. This data doesn’t include
+          your prompts or code. You can turn off <strong>Analytics</strong> in{" "}
+          <strong>Settings → Toggles</strong>.
+        </p>
+        <p>
+          <a href="/privacy">Privacy</a> lists what we collect, who processes it and how to request a
+          copy or deletion.
         </p>
 
         <h2>AI agents and connected services</h2>

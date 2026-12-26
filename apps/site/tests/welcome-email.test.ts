@@ -49,13 +49,13 @@ test("a new account hears from Andrew, in his words, with the welcome email's ow
 
 I'm one of the Void <https://voideditor.com> Devs, and I saw that you recently signed up for the app. I wanted to ask where you found Void, and what you were hoping to get out of it! (was it swarms, or free models, or something else?)
 
-Super curious, even if it's just a few words :)
+Super helpful to the team, even if it's just a few words :)
 
 Best,
 Andrew @ Void`);
   assert.equal(message.html, `<p>Hi Ada,</p>
 <p>I'm one of the <a href="https://voideditor.com">Void</a> Devs, and I saw that you recently signed up for the app. I wanted to ask where you found Void, and what you were hoping to get out of it! (was it swarms, or free models, or something else?)</p>
-<p>Super curious, even if it's just a few words :)</p>
+<p>Super helpful to the team, even if it's just a few words :)</p>
 <p>Best,<br>Andrew @ Void</p>`);
   assert.deepEqual(await calls[2].json(), { p_event_id: account.event_id, p_lease_id: account.lease_id, p_sent: true });
 });

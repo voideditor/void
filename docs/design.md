@@ -2851,7 +2851,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   line a divider's height down (so one scrolled to is) is chosen, or at the page's end, the last. A link into Settings
   shows what it points at in the middle of the page, lit (Lit). Internal prompts shows, read-only, Chat title (what titles a new chat), then the System prompt.
   A chevron (12, `--faint`) before its name turns down as it opens to show the description and prompt.
-  "Skills" is kept for skills proper (files an agent picks up by what they're for). Account: Email (Sign out at its right), then GitHub, one row for all of it (the GitHub CLI on this Mac and the
+  "Skills" is kept for skills proper (files an agent picks up by what they're for). Account: Email (Sign out at its right: "See you again soon, Sam.", then, with any running, "Note that
+  this will stop your 3 running sessions."; the user's call, Dec 26: "logging out should interupt all the sessions". Each stops
+  as by its Stop, with Resume once signed in again, and nothing starts one meanwhile, a bot's schedule, a repeat or a PR review waiting its turn either), then GitHub, one row for all of it (the GitHub CLI on this Mac and the
   GitHub account linked to the Void account, which review bots go by). When connected, the row shows `@login` with
   a Disconnect GitHub icon button at the right. The confirmation reads "We'll unlink Void from your GitHub account.
   You can always reconnect your account later." Disconnect appears in red. Void signs out the GitHub CLI only if Void

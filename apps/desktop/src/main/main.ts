@@ -40,19 +40,19 @@ import { previewHandlers } from "./previews";
 import { prReviewEnded, prReviewHandlers } from "./prReviews";
 import { startReviewAsks } from "./reviewAsks";
 import { flushReplies, recoverReplies } from "./replyDrafts";
-import { resumableOnQuit, stopRepliesOnQuit } from "./replies";
+import { holdReplies, resumableOnQuit, stopRepliesOnQuit } from "./replies";
 import { goOnOnceOnline } from "./backOnline";
 import { rememberCutOff, resumeCutOff, takeCutOff } from "./resumeAfterQuit";
 import { ensureNoProject, projectHandlers, projectWorktreeStatus } from "./projects";
 import * as recurring from "./recurring";
 import { dropOldDefaults } from "./repoReviewers";
-import { reviewRunHandlers } from "./reviewRuns";
 import { reviewHandlers } from "./reviews";
 import { stopLeftovers } from "./runaway";
 import { saveImage } from "./saveImage";
 import { handleShortcuts } from "./shortcuts";
 import { liveProject, stateChanged } from "./state";
 import { clearStatusCache } from "./status";
+import { stopSessions } from "./stopSessions";
 import { onTasksChange, run, stopAllTasks, stopWork, workLog } from "./tasks";
 import { closeTerminals, onCommandRan, smokeShell, terminalHandlers } from "./terminal";
 import { finished, seenByTab, turnEnded } from "./taskLife";
@@ -199,7 +199,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...analytics,
     ...(await appearance(store.dir)),
     // After the theme's applied: the first run's Welcome screen asks for the dark one until it's done.
-    ...(await registerSetup(store.dir)),
+    ...(await registerSetup(store.dir, { stop: stopSessions, allow: () => holdReplies(false) })),
     ...projectHandlers,
     ...threadHandlers,
     ...botHandlers,
@@ -212,7 +212,6 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...gitHubHandlers,
     ...commitCreditHandlers,
     ...reviewHandlers,
-    ...reviewRunHandlers,
     ...prReviewHandlers,
     ...(await caffeinateHandlers()),
     pickAttachments,

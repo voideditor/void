@@ -403,8 +403,8 @@ const gitHubLink = {
   },
 } satisfies Partial<Handlers>;
 
-/** Getting started, shown instead of the app, in the dark theme: call it after the saved theme's applied, before the window opens. */
-export async function registerSetup(dir: string) {
+/** Getting started, shown instead of the app, in the dark theme: call it after the saved theme's applied, before the window opens. `sessions`: the chats' work, stopped as the user signs out, let start again once someone's in. */
+export async function registerSetup(dir: string, sessions: { stop: () => void; allow: () => void }) {
   const suggestedEmail = await emailGiven(dir);
   // Each done once on this computer; it is where its old last step, usage data, was answered.
   const progress = path.join(dir, "getting-started.json");
@@ -422,6 +422,7 @@ export async function registerSetup(dir: string) {
     return { email: account?.email ?? null, connectionsDone, needed, suggestedEmail };
   };
   const signedInState = async () => {
+    sessions.allow();
     await signedIn();
     return state();
   };
@@ -451,6 +452,7 @@ export async function registerSetup(dir: string) {
     ...gitHubLink,
     signOut: async () => {
       await backend.signOut();
+      sessions.stop();
       identify(null);
       accountChanged(null);
       return state();

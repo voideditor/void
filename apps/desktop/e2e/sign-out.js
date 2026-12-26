@@ -1,0 +1,141 @@
+// Signing out stops every running session (main/stopSessions.ts), in the built app, hidden, with the mock model and the
+// stand-in account (--mock-ai). Three sessions run: one replying; one whose reply is over, its command still going in the
+// background; and one idle that waits on two background agents, the quick one done, its report held for the slow one. Sign out's
+// question counts them; signed out, all of it's stopped, and the third isn't woken by the report that comes to it then. Signed
+// in again, nothing has gone on by itself, the first has Resume, and that has it reply.
+// Usage: node e2e/sign-out.js
+const { _electron: electron } = require("playwright-core");
+const { execFileSync } = require("node:child_process");
+const { randomUUID } = require("node:crypto");
+const fs = require("node:fs");
+const path = require("node:path");
+const { TMP } = require("./lib/scratch");
+
+const WORK = path.join(TMP, "sign-out");
+const DATA = path.join(WORK, "data");
+const HOME = path.join(WORK, "home");
+const REPO = path.join(WORK, "demo");
+
+let failures = 0;
+function check(ok, what, got) {
+  console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok || got === undefined ? "" : `\n     got: ${JSON.stringify(got).slice(0, 1200)}`}`);
+  if (!ok) failures++;
+}
+async function until(fn, ms = 15000) {
+  const end = Date.now() + ms;
+  let got;
+  while (Date.now() < end) {
+    got = await fn();
+    if (got) return got;
+    await new Promise((r) => setTimeout(r, 25));
+  }
+  return got;
+}
+
+fs.rmSync(WORK, { recursive: true, force: true });
+for (const dir of [path.join(DATA, "threads"), HOME, REPO]) fs.mkdirSync(dir, { recursive: true });
+const env = { ...process.env, HOME, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
+fs.writeFileSync(path.join(REPO, "README.md"), "# Demo\n");
+for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "init"]]) execFileSync("git", args, { cwd: REPO, env });
+const write = (name, value) => fs.writeFileSync(path.join(DATA, `${name}.json`), JSON.stringify(value));
+write("projects", [{ id: "p-demo", name: "demo", path: REPO }]);
+write("api-keys", { anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } });
+write("chat-settings", { autoApprove: true });
+const at = Date.now() - 60_000;
+const chat = (title) => {
+  const id = randomUUID();
+  write(`threads/${id}`, { id, projectId: "p-demo", worktreePath: REPO, worktreeLabel: "main", title, createdAt: at, updatedAt: at, readAt: at, messages: [] });
+  return { id, title };
+};
+const [replying, command, waiting] = [chat("Replying"), chat("Command"), chat("Waiting")];
+const saved = (id) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${id}.json`), "utf8"));
+const agents = () => fs.readdirSync(path.join(DATA, "threads")).filter((f) => /^[\da-f-]{36}\.json$/.test(f)).map((f) => saved(f.slice(0, -5))).filter((t) => t.role === "background");
+const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
+
+(async () => {
+  const app = await electron.launch({
+    executablePath: require("electron"),
+    args: [path.join(__dirname, ".."), "--hidden", "--mock-ai"],
+    env: { ...env, VOID_DATA_DIR: DATA },
+  });
+  try {
+    const page = await app.firstWindow();
+    page.setDefaultTimeout(15000);
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    const state = () => page.evaluate(() => window.api.getState());
+    const busy = async (id) => (await state()).replying.includes(id);
+    const open = async ({ title }) => {
+      await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
+      await page.locator(`.kanban .task-row[data-title="${title}"]`).click();
+    };
+    const send = async (to, text) => {
+      await open(to);
+      const box = page.locator(`.thread[data-chat="${to.id}"] .thread-composer [role=textbox]`);
+      await box.fill(text);
+      await box.press("Enter");
+    };
+    const signOut = async () => {
+      await page.locator(".sidebar .row-main", { hasText: /^Settings$/ }).click();
+      await page.locator('.page.settings [data-section="account"]').getByRole("button", { name: "Sign out" }).click();
+      return page.getByRole("alertdialog");
+    };
+    await page.waitForSelector(".sidebar .row");
+
+    // ---- one running: the question's words for one
+    await send(replying, tool("bash", { command: "sleep 60.5531" }));
+    await until(async () => (await busy(replying.id)) && (await state()).replyingSince[replying.id]);
+    const one = await signOut();
+    const forOne = await one.locator(".alert-description").innerText();
+    check(forOne === "See you again soon, someone. Note that this will stop your 1 running session.", "one running: the question says it stops it", forOne);
+    await one.getByRole("button", { name: "Cancel" }).click();
+    check(await busy(replying.id), "Cancel leaves it running");
+
+    // ---- three: a reply, a command alone, and background agents alone
+    await send(command, tool("bash", { command: "sleep 60.5532", run_in_background: true }));
+    const running = async (id) => (await state()).work[id]?.some((w) => w.endedAt === null) ?? false;
+    check(await until(async () => !(await busy(command.id)) && (await running(command.id))), "a command goes on in the background, its reply over");
+    await send(waiting, [
+      tool("start_background_agent", { title: "Quick", prompt: "(quiet)" }),
+      tool("start_background_agent", { title: "Slow", prompt: tool("bash", { command: "sleep 60.5533" }) }),
+    ].join("\n"));
+    const held = await until(async () => {
+      const [now, quick, slow] = [await state(), agents().find((t) => t.title === "Quick"), agents().find((t) => t.title === "Slow")];
+      return quick?.messages.at(-1)?.role === "assistant" && !quick.owed && slow?.owed && now.replying.includes(slow.id) && !now.replying.includes(quick.id) && !now.replying.includes(waiting.id);
+    });
+    check(held, "a session idle, one of its background agents done, the other at work", agents().map((t) => [t.title, t.owed, t.messages.length]));
+    const three = await signOut();
+    const forThree = await three.locator(".alert-description").innerText();
+    check(forThree === "See you again soon, someone. Note that this will stop your 3 running sessions.", "three running: the question counts each session once", forThree);
+
+    // ---- signed out: all of it stopped, and nothing started by it
+    await three.getByRole("button", { name: "Sign out" }).click();
+    await page.locator(".welcome").waitFor();
+    check(await until(async () => (await state()).replying.length === 0 && !(await running(command.id)) && !(await running(waiting.id))), "signed out: every reply, command and background agent stopped", await state().then((s) => [s.replying, s.work]));
+    check(await until(() => saved(replying.id).stopped?.by === "you"), "the reply stopped as by its Stop", saved(replying.id).stopped);
+    const reported = await until(() => saved(waiting.id).messages.some((m) => m.app && m.text.includes("Background agent Quick finished")) && saved(waiting.id).stopped?.by === "you");
+    const last = saved(waiting.id).messages.at(-1);
+    check(reported && last.role === "user" && !(await busy(waiting.id)), "the report held for the idle one comes to it, and starts no reply", { stopped: saved(waiting.id).stopped, last });
+
+    // ---- signed in again: nothing's gone on by itself; Resume has it reply
+    await page.locator(".welcome").getByRole("button", { name: "Continue with Google", exact: true }).click();
+    await page.waitForSelector(".sidebar .row");
+    check((await state()).replying.length === 0, "signed in again: nothing's gone on by itself", (await state()).replying);
+    const none = await signOut();
+    const forNone = await none.locator(".alert-description").innerText();
+    check(!forNone.includes("Note that"), "none running: the question says nothing of them", forNone);
+    await none.getByRole("button", { name: "Cancel" }).click();
+    await open(replying);
+    const before = saved(replying.id).messages.length;
+    await page.locator(`.thread[data-chat="${replying.id}"]`).getByRole("button", { name: "Resume" }).click();
+    check(await until(async () => saved(replying.id).messages.length >= before + 2 && saved(replying.id).messages.at(-1).role === "assistant" && !(await busy(replying.id))), "Resume has the stopped one reply again", saved(replying.id).messages.slice(before));
+    check(errors.length === 0, "no errors", errors);
+  } finally {
+    await app.close();
+  }
+  console.log(failures ? `\n${failures} failed` : "\nall passed");
+  process.exit(failures ? 1 : 0);
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

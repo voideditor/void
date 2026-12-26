@@ -39,6 +39,16 @@ export function chatState(chat: ThreadInfo, going: Going, settled = false): Chat
   return isNew(chat) ? "new" : null;
 }
 
+/**
+ * How many sessions signing out would stop (Settings › Account): each with a reply going, one waiting on you too, or work beside
+ * it. A side chat's or a background agent's is its session's.
+ */
+export function runningSessions(state: AppState): number {
+  const going = goingOf(state);
+  const running = state.threads.filter((t) => !t.archivedAt && (going.replying.has(t.id) || besides(t, going)));
+  return new Set(running.map((t) => t.sideOf ?? t.id)).size;
+}
+
 const PRESSING: ChatState[] = ["asking", "interrupted", "new", "running"];
 /** Several chats' states in one: the most pressing, one waiting on you first, one at work last. */
 export const pressing = (states: (ChatState | null)[]): ChatState | null => PRESSING.find((s) => states.includes(s)) ?? null;

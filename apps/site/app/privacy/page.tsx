@@ -12,7 +12,7 @@ export default function PrivacyPage() {
   return (
     <main className={styles.shell}>
       <h1 className={styles.title}>Privacy</h1>
-      <time className={styles.date} dateTime="2026-12-19">Last updated December 19, 2026</time>
+      <time className={styles.date} dateTime="2026-12-25">Last updated December 25, 2026</time>
       <article className={styles.content}>
         <p>
           Glass Devtools, Inc. provides Void, an open source editor for working with AI coding agents.
@@ -39,8 +39,10 @@ export default function PrivacyPage() {
         </p>
         <p>
           We use your account email for service notices sent through Resend and to fill in the address
-          when you request a download link. With desktop analytics on, PostHog also receives your Void
-          account ID and email to help us understand how people use Void. You can turn this off in{" "}
+          when you request a download link. Shortly after you sign up, we also email you once to ask how
+          you found Void, using your first name if Google gave us one. With desktop analytics on,
+          PostHog also receives your Void account ID and email to help us understand how people use
+          Void. You can turn this off in{" "}
           <strong>Settings → Toggles → Analytics → Don’t share</strong>.
         </p>
         <p>
@@ -122,13 +124,13 @@ export default function PrivacyPage() {
 
         <h2>Email, support and billing</h2>
         <p>
-          Resend delivers account emails, team notices and requested download links. To prevent abuse,
-          we count download requests using hashed email and network identifiers. We clear earlier days’
-          counters the next time we accept a download request. Requesting a link doesn’t subscribe
-          you to a mailing list.
+          Resend delivers account emails, the one we send after you sign up, team notices and requested
+          download links. To prevent abuse, we count download requests using hashed email and network
+          identifiers. We clear earlier days’ counters the next time we accept a download request.
+          Requesting a link doesn’t subscribe you to a mailing list.
         </p>
         <p>
-          We use the contact details and messages you send us to respond to support and sales inquiries.
+          We use the contact details and messages you send us to respond to you and improve Void.
           The enterprise form saves your name, work email, role and inquiry in Supabase.
           Stripe collects billing contact and payment details at checkout. We exchange team, payer,
           customer and subscription identifiers, seat counts and payment status with Stripe to manage

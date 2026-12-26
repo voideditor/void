@@ -1,5 +1,6 @@
--- Once the API calls void_private.check_api_request (its old name's count in pg_stat_statements has stopped): the old name
--- goes, and the check no longer takes the lock 20261226010000_api_door.sql added.
+-- Once the API calls void_private.check_api_request: the old name goes, and the check no longer takes the lock
+-- 20261226010000_api_door.sql added. To tell, call both and compare their queryid in pg_stat_statements with the API roles':
+-- the text there stays the old name, as Postgres keeps the first it saw for a function.
 set local lock_timeout = '2s';
 create or replace function void_private.check_api_request() returns void
 language plpgsql security invoker set search_path = '' as $$

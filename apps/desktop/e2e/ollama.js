@@ -53,7 +53,8 @@ async function stand(t, { reads = 131_072, gives = 4_096, holds = Infinity, rati
     chat.answered = true;
     response.on("close", () => void it.left++).writeHead(200, { "content-type": "application/x-ndjson" });
     for (const line of typeof answer === "function" ? answer(asked) : answer) {
-      if (line === "drop") return response.destroy();
+      // Once what's before it is out.
+      if (line === "drop") return setTimeout(() => response.destroy(), 50);
       if (line === "wait") return;
       response.write(`${JSON.stringify(line)}\n`);
     }

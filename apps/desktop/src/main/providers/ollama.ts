@@ -178,7 +178,8 @@ async function send(server: Server, chat: Chat, answer: number | undefined, sign
     const size = context.cloud ? null : sizeFor(tokens, await loaded(server, chat.model), context);
     const options = { ...(size && { num_ctx: size }), ...(answer && { num_predict: answer }) };
     const response = await ask(server, "/api/chat", { ...chat, options, stream: true, truncate: false, shift: false }, signal).catch(async (error: unknown) => {
-      throw signal?.aborted ? error : await unreached(server, error);
+      signal?.throwIfAborted();
+      throw await unreached(server, error);
     });
     if (response.statusCode === 200) return response;
     tokens = await again(server, chat.model, response, { context, tokens, size });
@@ -329,7 +330,8 @@ async function* partsOf(response: IncomingMessage, signal?: AbortSignal): AsyncG
       if (chunk.done) last = chunk;
     }
   } catch (thrown) {
-    if (signal?.aborted) throw thrown;
+    // Stopped, it ends as stopped, not as the connection that dropped for it.
+    signal?.throwIfAborted();
     error = thrown;
   }
   yield* saying.end();

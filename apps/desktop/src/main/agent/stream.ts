@@ -90,7 +90,7 @@ export type ReplyCall = {
   stopWhen: NonNullable<StreamOptions["stopWhen"]>;
   onStepFinish?: NonNullable<StreamOptions["onStepFinish"]>;
   /** Hears the error it fails with, which its chunks give only the words of. */
-  onError: (error: unknown) => void;
+  onError?: (error: unknown) => void;
   signal: AbortSignal;
   providerOptions?: NonNullable<StreamOptions["providerOptions"]>;
   /** A reply cut off, gone on from. */
@@ -119,7 +119,7 @@ export async function replyChunks(o: ReplyCall): Promise<ReadableStream<UIMessag
     generateMessageId: randomUUID,
     sendReasoning: false,
     onError: (error) => {
-      o.onError(error);
+      o.onError?.(error);
       return messageOf(error);
     },
     ...(resumed && { originalMessages: [resumed] }),

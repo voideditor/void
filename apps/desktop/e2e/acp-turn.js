@@ -250,6 +250,14 @@ const ASKED = { sent: "Fix the tests." };
   const partial = await reply("gemini-cli", { seen: sendsAt("c1", "Also refunds"), prompts: [[begins("c1", "one"), ends("c1", "1"), { say: "Now I" }, { until: "cancel" }], [{ say: "Sure." }]] });
   check(isDeepStrictEqual(said(partial.chunks), ["[sent-Also refunds]", "Sure."]), "a word or two it had begun is as if it never was: it's told to go on", said(partial.chunks));
 
+  const sentNow = (chunk, at) => {
+    if (chunk.type === "text-delta" && chunk.delta === "All tests") at.send("Refunds first", [], { now: true });
+  };
+  const wound = await reply("copilot-cli", { seen: sentNow, prompts: [[{ say: "All tests" }, { until: "cancel" }, { say: "Info: Operation cancelled by user" }], [{ say: "Sure." }]] });
+  check(isDeepStrictEqual(said(wound.chunks), ["All tests", "[sent-Refunds first]", "Sure."]), "cut for what's sent now, what it had said stays, and a line it says as it winds down isn't in the chat", said(wound.chunks));
+  const ended = await reply("copilot-cli", { seen: sentNow, prompts: [[{ say: "All tests" }, { until: "cancel" }, { say: " pass." }, { end: "end_turn" }], [{ say: "Sure." }]] });
+  check(isDeepStrictEqual(said(ended.chunks), ["All tests", " pass.", "[sent-Refunds first]", "Sure."]), "but the end of an answer it had finished all the same is", said(ended.chunks));
+
   // ---- an image, for one that takes only words as it goes; what one of the app's tools gave, an image too
   const image = await reply("hermes", { seen: sendsAt("c1", "Like this", ["AQID"]), prompts: [[{ call: { name: "look" } }, begins("c1", "one"), ends("c1", "1"), { until: "cancel" }], [{ say: "I see." }]] });
   check(image.told.length === 2 && isDeepStrictEqual(image.told[1].slice(1), [{ type: "image", mimeType: "image/png", data: "AQID" }, { type: "text", text: "Like this" }]) && !image.left, "what it can't take as it goes, an image, goes in between its calls too", image.words);
@@ -313,7 +321,7 @@ const ASKED = { sent: "Fix the tests." };
     prompts: [[begins("c1", "one"), ends("c1", "1"), { until: "cancel" }, { until: flag("heard") }]],
   });
   check(stopped.told.length === 1 && stopped.left, "stopped by the user before it hears: it's told nothing more, and the message is the next turn's", { told: stopped.words, left: stopped.left });
-  const failed = [cursor, gemini, quick, other, raced, finished, partial, image, writing, both, halted, read, late, stopped].map((r) => r.failed).filter(Boolean);
+  const failed = [cursor, gemini, quick, other, raced, finished, partial, wound, ended, image, writing, both, halted, read, late, stopped].map((r) => r.failed).filter(Boolean);
   check(failed.length === 0, "none of these failed", failed);
 
   console.log(failures ? `\n${failures} failed` : "\nall passed");

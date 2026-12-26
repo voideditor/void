@@ -1,4 +1,7 @@
-import { conductorCopies } from "../which";
+import os from "node:os";
+import path from "node:path";
+import { conductorCopies, pathDirs, programFiles } from "../which";
+import { standIns } from "./types";
 
 /** An agent run over ACP (acp.ts). */
 export interface AcpSpec {
@@ -83,3 +86,20 @@ export const ACP_SPECS: AcpSpec[] = [
   },
   { id: "openhands", name: "OpenHands", programs: ["openhands"], args: ["acp"], how: "OpenHands' providers", login: "openhands" },
 ];
+
+/** Where installers put programs, besides on PATH: the app's own is as it was when it started, before an agent was installed. On Windows, npm's folder and Cursor's. */
+function installed(env: Record<string, string>): string[] {
+  const home = os.homedir();
+  const own = [".local/bin", ".npm-global/bin", ".bun/bin"].map((dir) => path.join(home, dir));
+  if (process.platform !== "win32") return [...own, "/opt/homebrew/bin", "/usr/local/bin"];
+  return [...(env.APPDATA ? [path.join(env.APPDATA, "npm")] : []), ...(env.LOCALAPPDATA ? [path.join(env.LOCALAPPDATA, "cursor-agent")] : []), ...own];
+}
+
+/** Where its program might be: on PATH, where installers put programs, and the spec's own places. */
+export function candidates(spec: Pick<AcpSpec, "programs" | "places">, env: Record<string, string>): string[] {
+  const names = spec.programs.flatMap(programFiles);
+  const checks = standIns(names);
+  if (checks) return checks;
+  const dirs = [...pathDirs(env.PATH), ...installed(env)];
+  return [...names.flatMap((name) => dirs.map((dir) => path.join(dir, name))), ...(spec.places?.() ?? [])];
+}

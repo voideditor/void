@@ -2926,7 +2926,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   new one has a pull request of its own (`.github/dependabot.yml`: Claude Code's the day it's out, Codex's after a week), which the
   checks that run the real ones, on the Mac and Windows, pass or fail (Andrew's ask, Dec 26: "make sure that works and stays
   updated"). The rest are the user's to install: looked for on PATH and where their installers put them, on Windows as the .cmd
-  files they are there (`acp.ts` candidates).
+  files they are there (`acp-specs.ts` candidates).
   Both work with the app's tools in place of their own, but for one: their web search (the user's call, Dec 24, as Conductor has
   it), which runs on the user's plan, asks nothing, and shows as an API key's model's does ("Searched the web for …", opening to
   links to what it found; a page Codex opens with it, "Read <site>"). Codex's runs in a program of its own, which the app comes

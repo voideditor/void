@@ -6,13 +6,13 @@ import { SAID_NO } from "../../shared/saidNo";
 import { NO_IMAGE } from "../agent/stream";
 import { agentIdentity } from "../identity";
 import { userShell } from "../shellEnv";
-import { isProgram, pathDirs, programFiles } from "../which";
+import { isProgram } from "../which";
 import { askFor, describe, failed, outputOf, Text, ToolCall, type Described } from "./acp-calls";
-import { ACP_SPECS, type AcpSpec } from "./acp-specs";
+import { ACP_SPECS, candidates, type AcpSpec } from "./acp-specs";
 import { stdioServer } from "./bridge";
 import { CursorReply, mcpCall, unnamed } from "./cursor";
 import { notHandled, onServer, RpcProcess, within, type Json, type Said } from "./rpc";
-import { agentEnv, Calls, CUT_HEARD_MS, CUT_MS, messageOf, notHere, notSignedIn, promptParts, saidBy, signInAgain, standIns, stopped, type Agent, type AgentModel, type AgentPrompt, type AgentTurn, type CutIn, type Found, type Levels, type PromptPart, type SignIn } from "./types";
+import { agentEnv, Calls, CUT_HEARD_MS, CUT_MS, messageOf, notHere, notSignedIn, promptParts, saidBy, signInAgain, stopped, type Agent, type AgentModel, type AgentPrompt, type AgentTurn, type CutIn, type Found, type Levels, type PromptPart, type SignIn } from "./types";
 
 /**
  * Agents that speak the Agent Client Protocol (agentclientprotocol.com has it all), as the ACP registry, Conductor and
@@ -154,8 +154,11 @@ class AcpTurn {
   private sessionId: string | null = null;
   /** Updates before the prompt (a loaded session's history, replayed) aren't this turn's. */
   private live = false;
-  /** What the user sends now, its session's next prompt: the one going is being cancelled for it (`cutIn`). */
-  private next: { content: Content; begun: (whole: boolean) => void } | null = null;
+  /**
+   * What the user sends now, its session's next prompt: the one going is being cancelled for it (`cutIn`). `late`: what that one's said
+   * since, cut for what's sent now; null, given what was sent as it worked, it says what it says.
+   */
+  private next: { content: Content; begun: (whole: boolean) => void; late: string | null } | null = null;
   /** Its own way to steer (AcpSpec.steer) said it has the message. */
   private heard = false;
   /** The prompt going has begun: it's said or done something, or is over. */
@@ -245,6 +248,7 @@ class AcpTurn {
     const begun = new Promise<boolean>((resolve) => {
       this.next = {
         content,
+        late: between ? null : "",
         begun: (whole) => {
           // Stopped by the user since: what was sent as it worked is its next turn's; what's sent now, in the chat with nothing said to it.
           const given = !turn.signal.aborted || !between;
@@ -275,6 +279,8 @@ class AcpTurn {
         const { next } = this;
         if (!next) return;
         this.next = null;
+        // The end of an answer it had finished by the time it heard is in the chat all the same.
+        if (whole && next.late) this.turn.emit({ type: "text", delta: next.late });
         this.calls.endAll(SAID_NO.stopped);
         next.begun(whole);
         if (this.turn.signal.aborted) return;
@@ -318,6 +324,8 @@ class AcpTurn {
   private said(content: z.infer<typeof Text>): void {
     const delta = content.text ?? "";
     if (this.spec.steer?.said.test(delta)) return void (this.heard = true);
+    // Cut, it says no more, as one that's stopped doesn't (reply.ts emit): a line as it winds down, GitHub Copilot's "Info: Operation cancelled by user".
+    if (typeof this.next?.late === "string") return void (this.next.late += delta);
     if (!this.cursor) return this.turn.emit({ type: "text", delta });
     if (content.type !== "text") this.cursor.activity();
     this.cursor.text(delta);
@@ -399,23 +407,6 @@ async function probeOnce(spec: AcpSpec, found: Found, env: Record<string, string
     await acp.stop();
     fs.rmSync(dir, { recursive: true, force: true });
   }
-}
-
-/** Where installers put programs, besides on PATH: the app's own is as it was when it started, before an agent was installed. On Windows, npm's folder and Cursor's. */
-function installed(env: Record<string, string>): string[] {
-  const home = os.homedir();
-  const own = [".local/bin", ".npm-global/bin", ".bun/bin"].map((dir) => path.join(home, dir));
-  if (process.platform !== "win32") return [...own, "/opt/homebrew/bin", "/usr/local/bin"];
-  return [...(env.APPDATA ? [path.join(env.APPDATA, "npm")] : []), ...(env.LOCALAPPDATA ? [path.join(env.LOCALAPPDATA, "cursor-agent")] : []), ...own];
-}
-
-/** Where its program might be: on PATH, where installers put programs, and the spec's own places. */
-export function candidates(spec: Pick<AcpSpec, "programs" | "places">, env: Record<string, string>): string[] {
-  const names = spec.programs.flatMap(programFiles);
-  const checks = standIns(names);
-  if (checks) return checks;
-  const dirs = [...pathDirs(env.PATH), ...installed(env)];
-  return [...names.flatMap((name) => dirs.map((dir) => path.join(dir, name))), ...(spec.places?.() ?? [])];
 }
 
 /**

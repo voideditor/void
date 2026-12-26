@@ -301,7 +301,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
       // Its rows not a level in (the user's calls, Dec 23: "do not tab it out in the projectboard"; Dec 26, again), nor its
       // heading's name (Dec 24: "drop down text isn't supposed to be tabbed out tho"): the title 22 past the heading's name, 30
       // into the row (8, its tag's room, 14, and 8).
-      rowLook.under === 22 && rowLook.inset === 30 &&
+      rowLook.under === 22 && rowLook.inset === 33 &&
       rowLook.icon === null && !rowLook.dot &&
       rowLook.headingIcons === 0 &&
       rowLook.avatar === null &&

@@ -6,6 +6,7 @@ import { APP_NAME, APP_WEBSITE } from "../identity";
 import type { CatalogFast, CatalogModel, CatalogProvider } from "./catalog";
 import { awsRegion, azureToken, bedrockModels, vertexLocation, vertexProjectFromEnv, type Env } from "./cloud";
 import type { LocalRuntime } from "./local";
+import { ollama } from "./ollama";
 
 /** A provider's connection: the models it has now, and how they're made, signed in as it is (or, a coding agent's, run). */
 
@@ -44,6 +45,9 @@ const ATTRIBUTION = new Map<string, Record<string, string>>([
   ["https://api.cohere.com", COHERE_HEADERS],
 ]);
 
+/** Ollama's models, made by the app's own (ollama.ts), as if a package's. */
+export const OLLAMA = "ollama";
+
 /** The AI SDK packages the app has, so the providers it can talk to: each makes a provider from its settings and ID. */
 const PACKAGES: Partial<Record<string, (settings: Settings, id: string) => Promise<(modelId: string) => ProviderModel>>> = {
   "@ai-sdk/anthropic": async (s) => (await import("@ai-sdk/anthropic")).createAnthropic(s),
@@ -72,6 +76,7 @@ const PACKAGES: Partial<Record<string, (settings: Settings, id: string) => Promi
     const provider = (await import("@openrouter/ai-sdk-provider")).createOpenRouter({ ...s, headers: OPENROUTER_HEADERS });
     return (modelId) => provider.chat(modelId);
   },
+  [OLLAMA]: async (s) => (modelId) => ollama(s, modelId),
 };
 export const PACKAGE_NAMES: ReadonlySet<string> = new Set(Object.keys(PACKAGES));
 
@@ -387,9 +392,9 @@ export const kindOf = (id: string) => own(KINDS, id) ?? KEYED;
 /** Distinguish key-only providers from coding agents and clouds with their own sign-in. */
 export const providerName = (p: CatalogProvider) => kindOf(p.id) === KEYED && !/\bAPI$/i.test(p.name) ? `${p.name} API` : p.name;
 
-const compatible = (provider: string, modelId: string): Entry => ({ option: { id: `${provider}/${modelId}`, provider, label: modelId, efforts: [] }, modelId, npm: "@ai-sdk/openai-compatible" });
+const compatible = (provider: string, modelId: string, npm = "@ai-sdk/openai-compatible"): Entry => ({ option: { id: `${provider}/${modelId}`, provider, label: modelId, efforts: [] }, modelId, npm });
 
-/** Any OpenAI-compatible API the user connected. */
+/** Any OpenAI-compatible API the user connected. One at Ollama's port is an Ollama (on another computer, say), so it's talked to as one. */
 export function custom(id: string, settings: Env, key: (() => Promise<string>) | null): Connected | null {
   const { baseURL, name, models = "" } = settings;
   if (!baseURL) return null;
@@ -398,14 +403,14 @@ export function custom(id: string, settings: Env, key: (() => Promise<string>) |
     models: models
       .split(/[\s,]+/)
       .filter(Boolean)
-      .map((modelId) => compatible(id, modelId)),
+      .map((modelId) => compatible(id, modelId, /:11434(?!\d)/.test(baseURL) ? OLLAMA : undefined)),
     settings: async () => ({ baseURL, ...(key && { apiKey: await key() }) }),
   };
 }
 
 export const fromLocal = (runtime: LocalRuntime): Connected => ({
   status: { id: runtime.id, name: runtime.name, how: "Running on this computer" },
-  models: runtime.models.map((modelId) => compatible(runtime.id, modelId)),
+  models: runtime.models.map((modelId) => compatible(runtime.id, modelId, runtime.id === "ollama" ? OLLAMA : undefined)),
   settings: async () => ({ baseURL: runtime.baseURL }),
 });
 

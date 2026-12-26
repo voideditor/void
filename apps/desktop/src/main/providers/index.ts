@@ -11,9 +11,10 @@ import { readJson, writeJson } from "../store";
 import { caching } from "./caching";
 import { ModelCatalog, type Catalog } from "./catalog";
 import { awsProfiles, hasAzureCli, vertexProject, type Env } from "./cloud";
-import { asAccount, callSettings, custom, fromAgent, fromLocal, KEY, kindOf, make, own, PACKAGE_NAMES, providerName, type Connected, type Entry, type ProviderModel } from "./connections";
+import { asAccount, callSettings, custom, fromAgent, fromLocal, KEY, kindOf, make, OLLAMA, own, PACKAGE_NAMES, providerName, type Connected, type Entry, type ProviderModel } from "./connections";
 import { disabled, KnownProviders, nameOnly, place, whyOff, type Listed } from "./known";
 import { LOCAL_RUNTIMES, localRuntimes } from "./local";
+import { contextWindow } from "./ollama";
 
 export type { ProviderModel } from "./connections";
 
@@ -247,9 +248,11 @@ export class Providers {
     return this.options.agents.learned(via.provider, via.model, levels);
   }
 
-  /** The most tokens a request to the model can be, as the catalog has it; null, unknown. */
+  /** The most tokens a request to the model can be, as the catalog has it, or its Ollama; null, unknown. */
   async windowOf(option: ModelOption): Promise<number | null> {
-    return (await this.find(option))?.entry.window ?? null;
+    const found = await this.find(option);
+    if (found?.entry.npm !== OLLAMA || !("settings" in found.provider)) return found?.entry.window ?? null;
+    return contextWindow(await found.provider.settings(found.entry), found.entry.modelId);
   }
 
   /**

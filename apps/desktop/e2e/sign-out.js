@@ -41,6 +41,8 @@ const write = (name, value) => fs.writeFileSync(path.join(DATA, `${name}.json`),
 write("projects", [{ id: "p-demo", name: "demo", path: REPO }]);
 write("api-keys", { anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } });
 write("chat-settings", { autoApprove: true });
+// Getting started gone through before, so signing in again opens the app, not its AI connections.
+write("getting-started", { connections: true, done: true });
 const at = Date.now() - 60_000;
 const chat = (title) => {
   const id = randomUUID();

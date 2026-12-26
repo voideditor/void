@@ -33,7 +33,7 @@ function mock(name, exports) {
 }
 const never = () => new Promise(() => {});
 const page = new EventEmitter(); // what it's told
-let projects = [{ path: dir, mergeInto: "next" }];
+let projects = [{ path: dir }];
 mock("electron", { app: { isPackaged: false } });
 mock("ipc", { emit: (event) => page.emit(event), stateAnswer: (state) => state });
 mock("ai", { replyingThreads: () => [], stoppingThreads: () => [], steeringThreads: () => [], replyStarts: () => ({}) });
@@ -55,6 +55,7 @@ const { browserTools } = require("../dist/main/agent/browser");
 const { historyTools } = require("../dist/main/agent/history");
 const { messageChatTool } = require("../dist/main/agent/messageChat");
 const { webTools } = require("../dist/main/agent/web");
+const { newestOf } = require("../dist/main/branches");
 const { checkpoint } = require("../dist/main/checkpoints");
 const { Cdp } = require("../dist/main/browserCdp");
 const { git, hasCommit, isRepository, worktreesOf } = require("../dist/main/git");
@@ -64,7 +65,7 @@ const { PluginHub } = require("../dist/main/plugins/hub");
 const { makePreview } = require("../dist/main/previews");
 const { projectHandlers } = require("../dist/main/projects");
 const { loadState } = require("../dist/main/state");
-const { branchFor, defaultBranchOf, diffSince } = require("../dist/main/status");
+const { diffSince } = require("../dist/main/status");
 const { run } = require("../dist/main/tasks");
 const { listedIn } = require("../dist/main/teamProjects");
 const { signal } = new AbortController();
@@ -164,18 +165,12 @@ function fakeGit(t) {
 test("git that's stuck", QUICK, async (t) => {
   const does = fakeGit(t);
   does("exec sleep 60");
-  const worktree = path.join(dir, "worktree");
-  fs.mkdirSync(worktree);
   // An error, not "no": a project taken for one with no repository would have its shared tasks taken off its team, or a message
   // sent to a chat of one the team removed; a folder taken for a plain one, the agent's grep would search its ignored files; and
   // its worktrees as git last listed them, one deleted, moved or chatted in may be another's now.
-  const asked = [git(dir, "status"), hasCommit(dir), isRepository(dir), worktreesOf(dir), repoOf(dir), listedIn("team", [{ id: "stuck", path: dir }]), defaultBranchOf(worktree), diffSince(dir, "HEAD")];
+  const asked = [git(dir, "status"), hasCommit(dir), isRepository(dir), worktreesOf(dir), repoOf(dir), listedIn("team", [{ id: "stuck", path: dir }]), newestOf(dir, "main"), diffSince(dir, "HEAD")];
   await Promise.all(asked.map((answer) => assert.rejects(answer, /git .* timed out after 120 s/)));
-  assert.equal(await branchFor(dir, "next"), "next");
   assert.equal(await checkpoint(dir, "chat"), null);
-  // Going again, it's asked again whose the worktree is: its project's found, and the branch that merges into.
-  does(`echo "${dir}/.git"`);
-  assert.equal(await defaultBranchOf(worktree), "next");
 });
 
 test("the board, with git stuck in one project", QUICK, async (t) => {

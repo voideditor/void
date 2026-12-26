@@ -28,8 +28,6 @@ export interface StoredProject {
    * list in the cloud (and on any list of a team that has its repository). None yet: not sorted into teams, it's in each.
    */
   teams?: string[];
-  /** A local merge target saved by earlier versions. Without one use the repository's default. */
-  mergeInto?: string;
 }
 
 /** The order the sidebar's lists were dragged into, and what else it keeps. */
@@ -164,8 +162,9 @@ export class Store {
   constructor(readonly dir: string) {}
 
   async projects(): Promise<StoredProject[]> {
-    const saved = await readJson<(StoredProject & { gitPermissions?: unknown })[]>(this.file("projects.json"));
-    return saved?.map(({ gitPermissions, ...project }) => project) ?? [];
+    // What earlier versions saved and no screen has any more: a branch saved to merge into went on deciding where work started.
+    const saved = await readJson<(StoredProject & { gitPermissions?: unknown; mergeInto?: unknown })[]>(this.file("projects.json"));
+    return saved?.map(({ gitPermissions, mergeInto, ...project }) => project) ?? [];
   }
 
   saveProjects(projects: StoredProject[]): Promise<void> {

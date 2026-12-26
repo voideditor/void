@@ -11,6 +11,7 @@ import { interrupt, replyingThreads, replyStarts, replyTo, steeringThreads, stop
 import { runningSubagents } from "./backgroundChats";
 import { isAppsWorktree } from "./backgroundWorktrees";
 import { firstBoard } from "./boardKnown";
+import { repoDefaultBranch } from "./branches";
 import { cloudState, projectByRepo, remoteTasks } from "./cloud";
 import { teammateRequests } from "./chatInbox";
 import { projectRepo, repoOf } from "./cloudSync";
@@ -21,7 +22,6 @@ import { emit, stateAnswer } from "./ipc";
 import { lastKnown } from "./lastKnown";
 import { arrange, inPlaces, serialized } from "./layout";
 import { pendingRequests } from "./requests";
-import { branchFor } from "./status";
 import { addSteer, steerOf } from "./steering";
 import type { Layout, StoredProject } from "./store";
 import { stopTasksOf, workOf } from "./tasks";
@@ -122,7 +122,7 @@ export async function ownWorktrees(): Promise<(worktreePath: string) => boolean>
 
 // What git says of each project, for the board alone: one whose git is stuck is shown as it last was, the others as ever.
 const folders = lastKnown(folderAt);
-const bases = lastKnown((dir: string, chosen: string | undefined) => branchFor(dir, chosen));
+const bases = lastKnown((dir: string) => repoDefaultBranch(dir));
 const repos = lastKnown((dir: string) => repoOf(dir));
 
 /** A project's repository as last known, kept between launches too, or by the row it was set up from. */
@@ -141,12 +141,12 @@ export async function boardRepo(project: StoredProject): Promise<string | null> 
  * repository (one's in a worktree), and which worktrees it has (projectWorktrees).
  */
 async function gitOf(project: StoredProject, threads: ThreadInfo[]) {
-  const { path: dir, mergeInto } = project;
+  const { path: dir } = project;
   if (!dir) return { folder: NO_FOLDER, said: true, defaultBranch: null, repo: await boardRepo(project) };
-  const [folder, base, repo] = await Promise.all([folders(dir), bases(dir, mergeInto), boardRepo(project)]);
+  const [folder, base, repo] = await Promise.all([folders(dir), bases(dir), boardRepo(project)]);
   const git = threads.some((t) => t.projectId === project.id && t.worktreePath !== null && t.worktreePath !== dir);
   const unsaid = { git, worktrees: [{ path: dir, label: path.basename(dir), branch: null, isMain: true }], there: true };
-  return { folder: folder ?? unsaid, said: folder !== undefined, defaultBranch: base === undefined ? mergeInto ?? null : base, repo };
+  return { folder: folder ?? unsaid, said: folder !== undefined, defaultBranch: base ?? null, repo };
 }
 
 /**

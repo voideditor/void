@@ -3,11 +3,12 @@ import { compactionShown } from "../shared/compacting";
 import type { Message, Thread } from "../shared/types";
 import { replyTo } from "./ai";
 import { findBot } from "./bots";
+import { newestOf, repoDefaultBranch } from "./branches";
 import { store } from "./data";
 import { slowGit } from "./git";
 import { going } from "./replies";
 import { liveProject, stateChanged, steered } from "./state";
-import { branchFor, fetchMergeBranch, worktreeChanged } from "./status";
+import { worktreeChanged } from "./status";
 import { createThread } from "./threads";
 
 /**
@@ -29,7 +30,7 @@ export async function runBot(bot: Bot): Promise<void> {
  */
 async function startSession(bot: Bot): Promise<void> {
   const project = await liveProject(bot.projectId);
-  const baseBranch = project?.path ? await branchFor(project.path, project.mergeInto) : null;
+  const baseBranch = project?.path ? await repoDefaultBranch(project.path) : null;
   const place = { projectId: bot.projectId, worktreePath: null, ...(!isNewBot(bot.name) && { worktreeName: bot.name }), ...(baseBranch && { baseBranch }) };
   replyTo(await createThread({ ...place, text: bot.instructions, ...settingsOf(bot), botId: bot.id, visibility: "private" }));
 }
@@ -63,11 +64,9 @@ function runText({ messages }: Thread, instructions: string): string {
 async function catchUp({ projectId, worktreePath }: Thread): Promise<void> {
   const project = await liveProject(projectId);
   if (!project?.path || !worktreePath || worktreePath === project.path) return;
-  const base = await branchFor(project.path, project.mergeInto);
+  const base = await repoDefaultBranch(project.path);
   if (!base) return;
-  const { path } = project;
-  const tip = await fetchMergeBranch(path, base, "refresh").catch(() => fetchMergeBranch(path, base, "new-task"));
-  await slowGit(worktreePath, "merge", "--ff-only", "--quiet", tip);
+  await slowGit(worktreePath, "merge", "--ff-only", "--quiet", await newestOf(project.path, base));
   worktreeChanged(worktreePath);
 }
 

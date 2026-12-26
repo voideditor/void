@@ -76,7 +76,6 @@ function repo(name, origin) {
 }
 const DEMO = repo("demo", "acme/demo");
 const BOTH = repo("both", "acme/both");
-git(BOTH, "branch", "release");
 const SIDE_REPO = repo("side", "lee/side");
 const OLD = repo("old", "acme/old");
 const SCRATCH = repo("scratch", null);
@@ -88,7 +87,7 @@ git(WORK, "clone", "-q", "--bare", repo("tool-on-github", null), path.join(GITHU
 const gh = `#!/bin/sh\nif [ "$1" = repo ] && [ "$2" = clone ]; then\n  git clone -q "${GITHUB}/$(basename "$3").git" "$4" && git -C "$4" remote set-url origin "git@github.com:$3.git"\n  exit $?\nfi\necho '[]'\n`;
 fs.writeFileSync(path.join(BIN, "gh"), gh, { mode: 0o755 });
 const STORED = [["p-demo", "demo", DEMO], ["p-both", "both", BOTH], ["p-side", "side", SIDE_REPO], ["p-old", "old", OLD], ["p-scratch", "scratch", SCRATCH], ["p-notes", "notes", NOTES]];
-// The same checkout across teams has a local merge target saved by an earlier version.
+// One with a branch an earlier version saved for its tasks to merge into, which no screen has any more: dropped.
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify(STORED.map(([pid, name, dir]) => ({ id: pid, name, path: dir, ...(dir === BOTH && { mergeInto: "release" }) }))));
 fs.writeFileSync(path.join(DATA, "team.json"), JSON.stringify({ current: ACME }));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
@@ -214,7 +213,7 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
     const marker = setting(label).getByRole("img", { name: scope });
     check((await tipOf(marker, scope)) === scope, `${label} identifies its scope on hover: ${scope}`);
   }
-  check((await shownProject()).defaultBranch === "release", "An owner's checkout uses the saved local branch");
+  check((await shownProject()).defaultBranch === "main" && !("mergeInto" in (await shownProject())), "A branch an earlier version saved to merge into isn't used");
   await shot("team-owner");
   await closeSettings();
 
@@ -244,8 +243,7 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   // ---- Side project: its own list, Lee's tool and lib (not on this computer) last, as new projects go
   check(await shows(SIDE_LIST), "Side project's sidebar: both, side and notes, and Lee's tool and lib", await names());
   await openBoth();
-  check(local().mergeInto === "release" && (await shownProject()).defaultBranch === "release" &&
-    cloud.db.projects.every((p) => !Object.hasOwn(p, "mergeInto")), "The saved branch applies across teams but stays on the local project");
+  check((await shownProject()).defaultBranch === "main" && cloud.db.projects.every((p) => !Object.hasOwn(p, "mergeInto")), "Nor in another team, nor sent to one");
   await page.mouse.move(10, 10);
   await shot("team-member");
   await closeSettings();
@@ -357,8 +355,8 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
     );
     const project = rows[0];
     check(
-      project?.teamScope?.projectId === sideBoth && project.teamScope.userId === ME && project.teamScope.teamId === SIDE && project.mergeInto === "release",
-      "The team association and local merge target survive folder changes",
+      project?.teamScope?.projectId === sideBoth && project.teamScope.userId === ME && project.teamScope.teamId === SIDE,
+      "The team association survives folder changes",
       project,
     );
   }
@@ -431,8 +429,8 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   check(await shows(["demo", "both", "scratch"]), "Acme's: in its order as it was, both by Acme's name for it", await names());
   const back = await shownProject();
   check(
-    back.teamScope?.projectId === acmeBoth && back.mergeInto === "release",
-    "The same checkout returns to Acme's team project and keeps its local branch",
+    back.teamScope?.projectId === acmeBoth,
+    "The same checkout returns to Acme's team project",
     back,
   );
   // tool's board was shown: not Acme's, so Acme's first project's is, its box sending there (not to tool).
@@ -534,8 +532,8 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   check(same(first, ["notes", "both", "scratch", "demo"]) && !said.includes("couldn't read the account's teams"),
     "started again offline: Acme's list as it was kept, from the first, before the servers are given up on", { first, said });
   const restored = await offline.evaluate(() => window.api.getState().then((s) => s.projects.find((p) => p.id === "p-both")));
-  check(restored.teamScope?.projectId === acmeBoth && restored.mergeInto === "release" && !Object.hasOwn(restored, "gitPermissions"),
-    "Offline startup keeps the team association and local branch and ignores legacy Git settings", restored);
+  check(restored.teamScope?.projectId === acmeBoth && !Object.hasOwn(restored, "mergeInto") && !Object.hasOwn(restored, "gitPermissions"),
+    "Offline startup keeps the team association and ignores legacy Git settings", restored);
   await again.close();
   console.log(`\n${failures === 0 ? "all passed" : `${failures} failed`}`);
   process.exit(failures === 0 ? 0 : 1);

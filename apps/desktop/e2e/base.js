@@ -3,8 +3,10 @@
 // pulled), and the task's branch was made off origin's: its work (its lines on its tab, its row and its Changes, and its
 // commits) is its own commit and what it hasn't committed, never origin's two. An agent's that takes main in before its task
 // does, merged in or moved onto it: its own too, never main's nor its task's. And a task made here off another branch: its
-// work starts where it was made (kept), not that branch's commit. Origin's main is a ref made here: no network. Driven
-// through the built app, hidden, with --mock-ai.
+// work starts where it was made (kept), not that branch's commit. Origin's main is a ref made here: no network. Then, with an
+// origin of its own (a folder), where a new session starts (main/branches.ts newestOf): its branch's newest as origin has it
+// now, however far behind the project's folder is, and its folder's copy only while that has a commit origin doesn't, or
+// origin's slow or can't be reached. Driven through the built app, hidden, with --mock-ai.
 // Usage: node e2e/base.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -23,6 +25,9 @@ const TASK = path.join(WORK, "task");
 const PEER = path.join(WORK, "peer");
 const LEAD = path.join(WORK, "lead");
 const HELPER = path.join(WORK, "helper");
+const ORIGIN = path.join(WORK, "origin.git");
+const FOLDER = path.join(WORK, "folder");
+const THEIRS = path.join(WORK, "theirs");
 
 let failures = 0;
 function check(ok, what, got) {
@@ -83,7 +88,21 @@ git(REPO, "worktree", "add", "-q", "-b", "lead", LEAD, "main");
 commit(LEAD, "lead.md", lines(3, "lead"), "Lead");
 git(REPO, "worktree", "add", "-q", "-b", "helper", HELPER, "lead");
 commit(HELPER, "help.md", lines(2, "help"), "Helped");
-fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
+// Another project, its folder a clone of an origin others push to, with a second branch.
+git(WORK, "clone", "-q", "--bare", REPO, ORIGIN);
+git(ORIGIN, "branch", "next", "main");
+git(WORK, "clone", "-q", ORIGIN, FOLDER);
+git(FOLDER, "branch", "-q", "next", "origin/next");
+git(WORK, "clone", "-q", ORIGIN, THEIRS);
+/** A teammate's commit, pushed to origin's `branch`: its newest. */
+function theyPush(branch, file) {
+  git(THEIRS, "fetch", "-q");
+  git(THEIRS, "checkout", "-qB", branch, `origin/${branch}`);
+  commit(THEIRS, file, "theirs\n", `Theirs: ${file}`);
+  git(THEIRS, "push", "-q", "origin", branch);
+  return git(THEIRS, "rev-parse", "HEAD");
+}
+fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }, { id: "p-folder", name: "folder", path: FOLDER }]));
 fs.writeFileSync(path.join(DATA, "sidebar.json"), JSON.stringify({ projects: ["p-demo"], worktrees: {}, agentTabs: {}, archivedWorktrees: [], branches: { [fs.realpathSync(HELPER)]: fs.realpathSync(LEAD) }, pastBranches: {} }));
 
 (async () => {
@@ -190,6 +209,51 @@ fs.writeFileSync(path.join(DATA, "sidebar.json"), JSON.stringify({ projects: ["p
     "a task made off another branch: its work starts where it was made (kept), none at first, then its own alone (+2), not that branch's commit (+4)",
     { made, fork, start: start?.total, after: after?.total },
   );
+
+  // ---- where a new session starts: origin's newest, asked for as it's sent, though the project's folder was never pulled (Dec
+  // 25: 69 of 75 sessions had begun on one of two old versions). The folder's left as it is.
+  const starts = async (text, baseBranch) => {
+    const began = Date.now();
+    const { threadId: chat } = await page.evaluate(([words, branch]) => window.api.createThread({ projectId: "p-folder", worktreePath: null, text: words, ...(branch && { baseBranch: branch }) }), [text, baseBranch]);
+    const took = Date.now() - began;
+    const dir = read(path.join(DATA, "threads", `${chat}.json`))?.worktreePath;
+    const from = await until(() => read(path.join(DATA, "sidebar.json"))?.forks?.[dir] ?? null, 5000);
+    return { head: git(dir, "rev-parse", "HEAD"), from: from?.branch, took };
+  };
+  const at = (ref) => git(FOLDER, "rev-parse", ref);
+  const folder = () => [git(FOLDER, "symbolic-ref", "HEAD"), at("HEAD"), git(FOLDER, "status", "--porcelain")];
+  const was = folder();
+  const newest = theyPush("main", "one.md");
+  const first = await starts("From main");
+  check(first.head === newest && first.from === "main" && same(folder(), was), "a session starts at its branch's newest on origin, the project's folder behind it and left as it was", { first, newest, folder: folder(), was });
+  const nexts = theyPush("next", "two.md");
+  const picked = await starts("From next", "next");
+  check(picked.head === nexts && picked.from === "next" && at("next") !== nexts, "another branch picked, the copy of it here behind too: at origin's newest", { picked, nexts });
+  const latest = theyPush("main", "three.md");
+  const together = await Promise.all(["One", "Two", "Three"].map((text) => starts(text)));
+  check(together.every((s) => s.head === latest), "three started at once: each at the newest", { together, latest });
+
+  // Origin slow: its end of a fetch doesn't answer for a minute. Then not to be reached at all.
+  const known = at("origin/main");
+  theyPush("main", "four.md");
+  const slowly = path.join(BIN, "slow-upload-pack");
+  fs.writeFileSync(slowly, "#!/bin/sh\nexec sleep 60\n", { mode: 0o755 });
+  git(FOLDER, "config", "remote.origin.uploadpack", slowly);
+  const waited = await starts("On a slow connection");
+  const soon = await starts("Another, meanwhile");
+  check(waited.head === known && waited.took >= 4500 && soon.head === known && soon.took < waited.took - 2500, "origin slow: after 5 s, at the newest known here, another started meanwhile not waiting again", { waited, soon, known });
+  git(FOLDER, "config", "--unset", "remote.origin.uploadpack");
+  git(FOLDER, "remote", "set-url", "origin", path.join(WORK, "nowhere.git"));
+  const offline = await starts("Offline", "next");
+  check(offline.head === nexts, "origin not to be reached: at the newest known here", { offline, nexts });
+  git(FOLDER, "remote", "set-url", "origin", ORIGIN);
+
+  commit(FOLDER, "own.md", "own\n", "Not pushed");
+  const mine = await starts("With my commit");
+  check(mine.head === at("main") && mine.head !== at("origin/main"), "the folder has a commit origin doesn't: from the folder's", { mine, main: at("main") });
+  git(FOLDER, "checkout", "-q", "--detach", "HEAD~1");
+  const loose = await starts("On no branch");
+  check(loose.head === at("HEAD") && loose.from === null, "the folder on no branch: from its commit", { loose, head: at("HEAD") });
 
   check(logs.length === 0, "no errors or warnings in the console", logs);
   await app.close();

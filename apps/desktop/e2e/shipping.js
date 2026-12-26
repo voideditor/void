@@ -1,5 +1,5 @@
-// An older project's local branch choice, the context and tools its Main agent receives,
-// and a task going on past its merged pull request. Usage: node e2e/shipping.js
+// A task going on past its merged pull request, from the branch that went into; an older project's saved branch, which no
+// screen has any more and nothing uses; and the context and tools its Main agent receives. Usage: node e2e/shipping.js
 const assert = require("node:assert/strict");
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -30,15 +30,18 @@ git(REPO, "worktree", "add", "-qb", "notes", TASK);
 fs.writeFileSync(path.join(TASK, "notes.md"), "The notes.\n");
 git(TASK, "add", ".");
 git(TASK, "commit", "-qm", "Write the notes");
-// A saved comparison branch from an earlier version, outside this clone's usual fetch refspec.
+// The branch its pull request goes into, outside this clone's usual fetch refspec, and one an earlier version saved to merge into.
 const origin = path.join(WORK, "origin.git");
 git(WORK, "clone", "-q", "--bare", REPO, origin);
 git(REPO, "remote", "add", "-t", "main", "origin", origin);
 git(origin, "branch", "release", "main");
 git(REPO, "fetch", "-q", "origin", "refs/heads/release:refs/remotes/origin/release");
+git(REPO, "fetch", "-q", "origin");
+git(REPO, "remote", "set-head", "origin", "main");
+git(REPO, "branch", "retired");
 
 const projects = path.join(DATA, "projects.json");
-fs.writeFileSync(projects, JSON.stringify([{ id: "p-demo", name: "demo", path: REPO, mergeInto: "release", gitPermissions: { commits: false, push: "allow", prs: false } }]));
+fs.writeFileSync(projects, JSON.stringify([{ id: "p-demo", name: "demo", path: REPO, mergeInto: "retired", gitPermissions: { commits: false, push: "allow", prs: false } }]));
 const at = Date.now() - 30 * 60_000;
 const ROOT = "aaaaaaaa-0000-4000-8000-000000000001";
 const file = path.join(DATA, "threads", `${ROOT}.json`);
@@ -88,7 +91,7 @@ fs.writeFileSync(
     }
   };
 
-  // A task with its own commit is in Sessions. Its project's saved local target still applies without a picker.
+  // A task with its own commit is in Sessions.
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator('.kanban-group[data-group="sessions"] .task-row[data-title="Write the notes"]').waitFor({ timeout: 15000 });
   const status = await page.evaluate(async (folder) => (await window.api.getStatus("p-demo"))[folder], TASK);
@@ -101,48 +104,62 @@ fs.writeFileSync(
   assert.equal(await projectSettings.getByText("Merge into", { exact: true }).count(), 0);
   assert.equal(await projectSettings.locator('[data-section="git"]').count(), 0);
   const state = await page.evaluate(() => window.api.getState());
-  assert.ok(!state.projects.some((p) => "gitPermissions" in p));
-  assert.equal(state.projects.find((p) => p.id === "p-demo").defaultBranch, "release");
-  // Saving the project drops retired permissions, not its existing merge preference.
+  assert.ok(!state.projects.some((p) => "gitPermissions" in p || "mergeInto" in p));
+  assert.equal(state.projects.find((p) => p.id === "p-demo").defaultBranch, "main");
+  // Saving the project drops what earlier versions saved: its permissions, and the branch to merge into.
   await page.evaluate(() => window.api.renameProject("p-demo", "demo"));
   const local = JSON.parse(fs.readFileSync(projects, "utf8")).find((p) => p.id === "p-demo");
-  assert.equal(local.mergeInto, "release");
-  assert.ok(!("gitPermissions" in local));
+  assert.ok(!("gitPermissions" in local) && !("mergeInto" in local));
   await page.keyboard.press("Escape");
   await closeSettingsAfterProject(page);
 
-  // The local comparison branch and retired settings add no publishing instructions to the prompt.
+  // The retired settings add no publishing instructions to the prompt.
   await task.click();
   await page.locator(".page-title .crumb").waitFor({ timeout: 15000 });
   const prompt = await turn("/system");
   assert.ok(prompt.includes(TASK), prompt.slice(0, 600));
   const retired = /user_git_(permissions|preferences)|propose_(commit|push|create_pr|merge_pr)/;
   assert.doesNotMatch(prompt, retired);
-  assert.doesNotMatch(prompt.replaceAll(TASK, ""), /\b(commits?|push|merge|PRs?|pull requests?|gh pr|release)\b|preferred base/i);
+  assert.doesNotMatch(prompt.replaceAll(TASK, ""), /\b(commits?|push|merge|PRs?|pull requests?|gh pr|retired)\b|preferred base/i);
   const tools = await turn("/tools");
   assert.doesNotMatch(tools, retired);
   const offered = tools.split(" ");
   for (const name of ["bash", "ask_user_options", "start_agent"]) assert.ok(offered.includes(name), name);
   assert.ok(!offered.includes("set_task_status"));
 
-  // Continuing a merged task refreshes the saved base even though this clone fetches only main.
-  const merged = git(origin, "commit-tree", "notes^{tree}", "-p", "release", "-m", "Merge notes").toString().trim();
-  git(origin, "update-ref", "refs/heads/release", merged);
-  const now = new Date().toISOString();
-  const pr = { number: 1, title: "Notes", url: "https://github.com/acme/demo/pull/1", state: "MERGED", isDraft: false, author: null, headRefName: "notes", createdAt: now, mergedAt: now, isCrossRepository: false };
-  fs.writeFileSync(path.join(BIN, "gh"), `#!/bin/sh\necho '${JSON.stringify([pr])}'\n`);
-  await turn("Continue after merge");
-  // The end-of-turn PR check runs after the reply. Wait for Git to switch this checkout, not just for the fetch.
-  const deadline = Date.now() + 30000;
-  const continued = () => page.evaluate(async () => (await window.api.getState()).projects.find((p) => p.id === "p-demo").worktrees.some((w) => w.branch === "notes-2"));
-  while (!(await continued())) {
-    if (Date.now() > deadline) throw new Error("The task did not switch to notes-2 after its PR merged");
-    await page.waitForTimeout(100);
-  }
-  assert.equal(git(TASK, "branch", "--show-current").toString().trim(), "notes-2");
-  const refs = git(REPO, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads", "refs/remotes").toString();
-  assert.equal(git(REPO, "rev-parse", "refs/remotes/origin/release").toString().trim(), merged, `Did not refresh ${merged}:\n${refs}`);
-  assert.equal(git(TASK, "rev-parse", "HEAD").toString().trim(), merged, `Did not continue from ${merged}:\n${refs}`);
+  // Merged into release: it goes on from release's newest, with the merge in it, though this clone fetches only main.
+  const merge = (into, from) => {
+    const commit = git(origin, "commit-tree", `${from}^{tree}`, "-p", into, "-m", "Merge the notes").toString().trim();
+    git(origin, "update-ref", `refs/heads/${into}`, commit);
+    return commit;
+  };
+  const prs = [];
+  const mergedPr = (headRefName, baseRefName) => {
+    const now = new Date().toISOString();
+    const number = prs.length + 1;
+    prs.unshift({ number, title: "Notes", url: `https://github.com/acme/demo/pull/${number}`, state: "MERGED", isDraft: false, author: null, baseRefName, headRefName, createdAt: now, mergedAt: now, isCrossRepository: false });
+    fs.writeFileSync(path.join(BIN, "gh"), `#!/bin/sh\necho '${JSON.stringify(prs)}'\n`);
+  };
+  /** Its turn over, it's moved to `branch`: the check comes after the reply, so wait for Git to have switched, not just for the fetch. */
+  const goesOn = async (branch, from) => {
+    await turn(`Go on to ${branch}`);
+    const deadline = Date.now() + 30000;
+    while (!(await page.evaluate(async (name) => (await window.api.getState()).projects.find((p) => p.id === "p-demo").worktrees.some((w) => w.branch === name), branch))) {
+      if (Date.now() > deadline) throw new Error(`The task did not switch to ${branch} after its PR merged`);
+      await page.waitForTimeout(100);
+    }
+    const refs = git(REPO, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads", "refs/remotes").toString();
+    assert.equal(git(TASK, "branch", "--show-current").toString().trim(), branch);
+    assert.equal(git(TASK, "rev-parse", "HEAD").toString().trim(), from, `Did not continue from ${from}:\n${refs}`);
+  };
+  const released = merge("release", "notes");
+  mergedPr("notes", "release");
+  await goesOn("notes-2", released);
+  // Merged into release again, and release gone from origin since, as another pull request's branch goes: from main, the default one.
+  git(origin, "branch", "-D", "release");
+  const main = merge("main", "notes");
+  mergedPr("notes-2", "release");
+  await goesOn("notes-3", main);
   assert.deepEqual(logs, []);
   await app.close();
   console.log("all ok");

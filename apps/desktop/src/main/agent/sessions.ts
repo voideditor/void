@@ -20,10 +20,10 @@ async function overOf(ctx: ToolContext, store: Store) {
 }
 
 /**
- * Sessions proposed to the user (docs/design.md, Agents; main/sessions.ts), by any chat but a background agent, a session's own
- * or an agent alike (the user's calls, Dec 24: "nothing special about swarm manager except for the fact that it owns agents";
- * Dec 26, again over Main's alone): a new one, a tab under this chat, made only as they start it; and another of their
- * sessions, to move under this chat, the agents under it with it.
+ * Sessions proposed to the user (docs/design.md, Agents; main/sessions.ts), by any chat but a background agent or a review's, a
+ * session's own or an agent alike (the user's calls, Dec 24: "nothing special about swarm manager except for the fact that it
+ * owns agents"; Dec 26, again over Main's alone): a new one, a tab under this chat, made only as they start it; and another of
+ * their sessions, to move under this chat, the agents under it with it.
  */
 export function sessionTools(ctx: ToolContext, store: Store) {
   const propose_session = tool({

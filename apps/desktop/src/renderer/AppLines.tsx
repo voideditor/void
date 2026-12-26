@@ -103,7 +103,7 @@ function reportWords(line: string, name: string, ended: string): { title: string
     const end = how.replace(/^finished(?: \(exit code 0\))?$/, "").replace(/^was /, "").replace(/^finished \((exit code \d+)\)$/, "$1").replace(/^failed \((exit code \d+)\)$/, "failed, $1");
     return { title: `Ran ${commandPreview(command)} in the background`, end: end || undefined };
   }
-  if (REVIEWS.test(name)) return { title: "Received reviews from the review bots" };
+  if (REVIEWS.test(name)) return { title: "Received the PR reviews" };
   // CI an agent waited on (main/agent/checks.ts), its line whole: "Checks on #12 finished: 17 passed, 1 failed".
   // A move of this chat's own (main/sessionMoves.ts), its line whole too: "This chat joined “Fix totals”".
   if (line.startsWith("Checks on ") || line.startsWith(THIS_CHAT)) return { title: line };

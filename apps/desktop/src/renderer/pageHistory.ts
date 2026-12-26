@@ -19,8 +19,8 @@ export interface Nav {
 export type Way = "past" | "next";
 
 /**
- * Which page a view shows (docs/design.md, Back and forward): each session's its own, one that's another's tab too; a board's,
- * wherever its box starts a session.
+ * Which page a view shows (docs/design.md, Back and forward): each session's its own, one that's another's tab too; a bot's,
+ * either of its tabs; a board's, wherever its box starts a session.
  */
 function pageOf(view: View): string {
   switch (view.kind) {
@@ -31,6 +31,8 @@ function pageOf(view: View): string {
       return view.chatId ?? view.taskId;
     case "agent":
       return agentKey(view.thread);
+    case "bot":
+      return view.botId;
     case "new":
       return `board:${view.target.projectId ?? ""}`;
     case "all":
@@ -50,6 +52,8 @@ function there(state: AppState, view: View): boolean {
     }
     case "remote":
       return state.remoteTasks.some((t) => t.id === view.taskId);
+    case "bot":
+      return state.repoReviewers.some((r) => r.id === view.botId);
     case "agent":
       return inProject(view.projectId);
     case "new":
@@ -83,7 +87,7 @@ export function usePageHistory(state: AppState, view: View, { nav, navNow, setNa
   useLayoutEffect(() => {
     drawn.current = { state, view, nav };
   });
-  /** The page left for another: the one drawn (a board, say, in the place of a project that's gone), or the one asked for since. */
+  /** The page left for another: the one drawn (a board, say, in the place of a bot that's gone), or the one asked for since. */
   const leaving = useCallback((was: Nav) => (was.view && was !== drawn.current.nav ? was.view : drawn.current.view), []);
   /** A view shown: the same page's, in its place; another's, after it, with nothing to go forward to. */
   const setView = useCallback(

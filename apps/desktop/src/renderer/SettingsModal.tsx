@@ -11,7 +11,7 @@ import { queryClient } from "./queries";
 import { AccountSettings } from "./settings/AccountSettings";
 import { archiveLists, type ArchiveActions } from "./settings/Archives";
 import { ChatSettings, ProviderSettings } from "./settings/AiSettings";
-import { AppearanceSettings, BrowserSettings, CaffeinateSettings, CommitCreditSetting, PrivacySettings, TeammateSettings, UpdateSettings, WorktreeModeSetting } from "./settings/ConfigurationSettings";
+import { AppearanceSettings, BrowserSettings, CaffeinateSettings, CommitCreditSetting, PrivacySettings, ReviewSettings, TeammateSettings, UpdateSettings, WorktreeModeSetting } from "./settings/ConfigurationSettings";
 import { DeleteProject, knowledgeScope, MemorySetting, ProjectGeneralSettings, SettingScope, type ProjectListActions, type ProjectSettingsProps } from "./settings/ProjectSettings";
 import { ProjectSkills } from "./settings/ProjectSkills";
 import { ProjectsSettings } from "./settings/ProjectsSettings";
@@ -253,7 +253,7 @@ function sectionsOf(state: AppState, actions: SettingsActions, providers: ReactN
     ) },
     { id: "projects", label: "New projects", icon: FolderPlus, apart: true, content: <ProjectsSettings /> },
     { id: "providers", label: "Providers", icon: KeyRound, content: providers },
-    { id: "configurations", label: "Toggles", icon: SlidersHorizontal, content: <><AppearanceSettings /><ChatSettings /><WorktreeModeSetting /><CommitCreditSetting /><CaffeinateSettings /><BrowserSettings /><PrivacySettings /></> },
+    { id: "configurations", label: "Toggles", icon: SlidersHorizontal, content: <><AppearanceSettings /><ChatSettings /><WorktreeModeSetting /><ReviewSettings /><CommitCreditSetting /><CaffeinateSettings /><BrowserSettings /><PrivacySettings /></> },
     { id: "internal-prompts", label: "Internal prompts", icon: ScrollText, content: <InternalPromptsSettings /> },
     { id: "sessions", label: "Archived sessions", icon: Archive, apart: true, ...sessions },
     { id: "archived", label: "Archived sidebar items", icon: PanelRight, ...chats },

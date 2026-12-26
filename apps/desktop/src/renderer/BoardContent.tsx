@@ -3,18 +3,19 @@ import { useState, type ReactNode } from "react";
 import { sessionOf } from "../shared/bots";
 import type { AppState, Bot, Project } from "../shared/types";
 import { BotRow } from "./BoardBots";
+import { BoardReviews, newReviewEntry, reviewPlaces } from "./BoardReviews";
 import type { BoardFilter, Choice, Facet, Facts } from "./BoardFilter";
 import { BoardSection, botOf, byTeammate, sectionOf, SeeMore, teammateOf, useGoneTo, useOpenAdded, usePages, type SectionId } from "./BoardSections";
 import { useFoldedSessions } from "./foldedSessions";
 import type { BoardActions, Scope } from "./Kanban";
 import { labelsOf, setLabel } from "./labels";
-import { askBox } from "./NewChat";
+import { askBox, newEntries as boxEntries } from "./NewChat";
 import { changeBot } from "./queries";
 import { MoreMenu, type MenuEntry } from "./RightClickMenu";
 import { botMenuOf, openBot, rowDetails, type BotContext } from "./rowMenus";
 import type { Drawer } from "./SessionRows";
 import { titleOf } from "../shared/labels";
-import { BotIcon, markOf, SessionIcon, stateName, type SessionState } from "./stateIcons";
+import { BotIcon, markOf, stateName, type SessionState } from "./stateIcons";
 import { agentsOf, doingOf, nested, type Row } from "./TaskRow";
 import { Tip } from "./Tip";
 import { Avatar } from "./ui/Avatar";
@@ -27,14 +28,17 @@ export const takesBots = (project: Project): boolean => !project.needsSetup;
 type NewIn = { label: string; id: string; run: () => void };
 const botPlaces = (projects: Project[], newBot: BoardActions["newBot"]): NewIn[] => projects.filter(takesBots).map((p) => ({ label: p.name, id: p.id, run: () => newBot(p.id) }));
 
-/** New › on a board: a session (its box focused), or a bot, in the board's project; on every project's board, in the one picked. */
-export function newEntries(projects: Project[], { newBot }: Pick<BoardActions, "newBot">): MenuEntry[] {
+/**
+ * New › on a board: what its box makes, a session or Repeats (its box focused, making it), a PR review, or a bot, in the board's
+ * project; on every project's board, in the one picked.
+ */
+export function newEntries(projects: Project[], { newBot, newReview }: Pick<BoardActions, "newBot" | "newReview">): MenuEntry[] {
   const places = botPlaces(projects, newBot);
   const bot = { label: "Bot", icon: <BotIcon size={14} /> };
-  const session = { label: "Session", icon: <SessionIcon size={14} />, run: () => askBox() };
+  const made = [...boxEntries((kind) => askBox(kind)), ...newReviewEntry(reviewPlaces(projects, newReview))];
   const [only] = places;
-  if (!only) return [session];
-  return [session, places.length === 1 ? { ...bot, run: only.run } : { ...bot, submenu: places }];
+  if (!only) return made;
+  return [...made, places.length === 1 ? { ...bot, run: only.run } : { ...bot, submenu: places }];
 }
 
 /**
@@ -69,7 +73,7 @@ function NewBot({ places }: { places: NewIn[] }) {
 function NewSession() {
   return (
     <Tip label="New session">
-      <button type="button" className="icon-button small heading-add new-session" aria-label="New session" onClick={() => askBox()}>
+      <button type="button" className="icon-button small heading-add new-session" aria-label="New session" onClick={() => askBox("run")}>
         <Plus size={14} />
       </button>
     </Tip>
@@ -87,6 +91,9 @@ export const contentOf = (state: AppState, projects: Project[], rows: Row[]) => 
       const own = sessionOf(state.threads, bot.id)?.id;
       return { bot, session: rows.find((r) => r.key === own) };
     }),
+  // Its PR reviews, in the order they were made; its sessions that repeat, as yours are.
+  reviews: state.repoReviewers.filter((r) => projects.some((p) => p.id === r.projectId)),
+  recurring: rows.filter((r) => sectionOf(state, r) === "recurring"),
   sessions: rows.filter((r) => sectionOf(state, r) === "sessions"),
   team: byTeammate(state, rows.filter((r) => sectionOf(state, r) === "team")),
 });
@@ -121,10 +128,10 @@ function groupsOf(state: AppState, rows: readonly (Row | undefined)[]): Facet[] 
  * What the board's filter tells its sessions apart by, the same over all of them: their status; the groups yours and your bots'
  * are in (a session's own, not its agents'); and, with teammates' sessions there, whose each is, you first.
  */
-export function boardFacets(state: AppState, { bots, sessions, team }: Content): Facet[] {
+export function boardFacets(state: AppState, { bots, recurring, sessions, team }: Content): Facet[] {
   const people = new Map(team.flatMap((r) => teammateOf(state, r) ?? []).map((p) => [p.id, { key: p.id, name: p.name, icon: <Avatar name={p.name} /> }]));
   const you: Choice = { key: YOURS, name: "You", icon: <Avatar name={state.cloud.me?.name ?? "You"} /> };
-  return [STATUS, ...groupsOf(state, [...bots.map((b) => b.session), ...sessions]), ...(people.size > 0 ? [{ id: "creator" as const, name: "Created by", choices: [you, ...people.values()] }] : [])];
+  return [STATUS, ...groupsOf(state, [...bots.map((b) => b.session), ...recurring, ...sessions]), ...(people.size > 0 ? [{ id: "creator" as const, name: "Created by", choices: [you, ...people.values()] }] : [])];
 }
 
 interface BoardContentProps {
@@ -138,10 +145,12 @@ interface BoardContentProps {
 }
 
 /**
- * What's on a board, top to bottom (Andrew's call, Dec 25: "3 categores - Sessions, Team, and Bots ... but bots on top"): its
- * bots, a row each; your sessions; your teammates', each with the agents under it, as the sidebar nests them. Each section folds;
- * the board's one filter (BoardFilterButton, in its title bar) keeps what it shows in all of them; how many each has, and shows,
- * are sessions. Bots is there with none in it, where one can be made, so the first has a place to be made from.
+ * What's on a board, top to bottom: its PR reviews (the user's call, Dec 26: "add back Bots ... rename them Bot -> PR Review"),
+ * its bots (Andrew's call, Dec 25: "3 categores - Sessions, Team, and Bots ... but bots on top"), a row each; its sessions that
+ * repeat (Repeats, the user's again from Dec 26); your sessions; your teammates', each with the agents under it, as the sidebar
+ * nests them. Each section folds; the board's one filter (BoardFilterButton, in its title bar) keeps what the session sections
+ * show, the bots' by their sessions, never the PR reviews; how many each has, and shows, are sessions. PR Review and Bots are
+ * there with none in them, where one can be made, so the first has a place to be made from.
  */
 export function BoardContent({ scope, scopeKey, rows, content, filter, context, drawer }: BoardContentProps) {
   const { state, projects, actions } = context;
@@ -150,22 +159,23 @@ export function BoardContent({ scope, scopeKey, rows, content, filter, context, 
   const fold = (id: SectionId) => setFolded(new Set(folded.has(id) ? [...folded].filter((f) => f !== id) : [...folded, id]));
   const under = useFoldedSessions();
   const bots = content.bots.filter(({ session }) => filter.keeps(botFacts(session)));
-  const kept = (id: "sessions" | "team") => content[id].filter((r) => filter.keeps(factsOf(state, r)));
-  const [sessions, team] = [kept("sessions"), kept("team")];
+  const kept = (id: "recurring" | "sessions" | "team") => content[id].filter((r) => filter.keeps(factsOf(state, r)));
+  const [recurring, sessions, team] = [kept("recurring"), kept("sessions"), kept("team")];
+  const [renaming, setRenaming] = useState<string | null>(null);
   /** A session's row, and those under it, in the way of nothing: its section open, its filter off if it hides it (unless it's only what Back comes from: it may have been opened out of it), and as far as it. */
   const show = (row: Row, asked: boolean) => {
     const id = sectionOf(state, row);
     if (folded.has(id)) fold(id);
     if (asked && !filter.keeps(factsOf(state, row))) filter.clear();
-    if (id !== "bots") pages.show(id, (id === "team" ? team : sessions).findIndex((r) => r.key === row.key));
+    if (id !== "bots" && id !== "reviews") pages.show(id, { recurring, sessions, team }[id].findIndex((r) => r.key === row.key));
   };
   useGoneTo(rows, show);
   useOpenAdded(scopeKey, itemsOf(state, content, rows), ({ section, row }) => (row ? show(row, true) : folded.has(section) && fold(section)));
-  const shown = { sessions: folded.has("sessions") ? [] : pages.shown("sessions", sessions), team: folded.has("team") ? [] : pages.shown("team", team) };
-  const drawn = { sessions: nested(shown.sessions, under), team: nested(shown.team, under) };
-  const draw = drawer([...drawn.sessions, ...drawn.team]);
+  const shown = { recurring: folded.has("recurring") ? [] : pages.shown("recurring", recurring), sessions: folded.has("sessions") ? [] : pages.shown("sessions", sessions), team: folded.has("team") ? [] : pages.shown("team", team) };
+  const drawn = { recurring: nested(shown.recurring, under), sessions: nested(shown.sessions, under), team: nested(shown.team, under) };
+  const draw = drawer([...drawn.recurring, ...drawn.sessions, ...drawn.team]);
   const section = (id: SectionId, name: string, add?: ReactNode) => ({ id, name, folded: folded.has(id), onFold: () => fold(id), tools: add });
-  const list = (id: "sessions" | "team", all: Row[]) => (
+  const list = (id: "recurring" | "sessions" | "team", all: Row[]) => (
     <>
       {drawn[id].map(draw)}
       {all.length > shown[id].length && <SeeMore onClick={() => pages.more(id)} />}
@@ -174,12 +184,21 @@ export function BoardContent({ scope, scopeKey, rows, content, filter, context, 
   );
   const places = botPlaces(projects, actions.newBot);
   const nameOf = (projectId: string) => (scope === "all" ? (projects.find((p) => p.id === projectId)?.name ?? null) : null);
+  const reviewsIn = reviewPlaces(projects, actions.newReview);
   return (
     <>
+      {(content.reviews.length > 0 || reviewsIn.length > 0) && (
+        <BoardReviews bots={content.reviews} places={reviewsIn} placeOf={nameOf} folded={folded.has("reviews")} onFold={() => fold("reviews")} renaming={renaming} setRenaming={setRenaming} actions={actions} />
+      )}
       {(content.bots.length > 0 || places.length > 0) && (
         <BoardSection {...section("bots", "Bots", <NewBot places={places} />)} count={bots.length}>
           <BotRows bots={bots} nameOf={nameOf} context={context} />
           {content.bots.length > 0 && bots.length === 0 && <NoneMatch what="bots" onClear={filter.clear} />}
+        </BoardSection>
+      )}
+      {content.recurring.length > 0 && (
+        <BoardSection {...section("recurring", "Repeats")} count={recurring.length}>
+          {list("recurring", recurring)}
         </BoardSection>
       )}
       {content.sessions.length > 0 && (
@@ -201,7 +220,8 @@ export function BoardContent({ scope, scopeKey, rows, content, filter, context, 
  * and one you've just made that's under another (⌘↩ in the box, in a worktree that one works in), by that one's. Not one an agent
  * starts: nothing's opened out for those.
  */
-const itemsOf = (state: AppState, { bots }: Content, rows: Row[]): { key: string; section: SectionId; synced: boolean; row?: Row }[] => [
+const itemsOf = (state: AppState, { reviews, bots }: Content, rows: Row[]): { key: string; section: SectionId; synced: boolean; row?: Row }[] => [
+  ...reviews.map((bot) => ({ key: bot.id, section: "reviews" as const, synced: false })),
   ...bots.map(({ bot }) => ({ key: bot.id, section: "bots" as const, synced: false })),
   ...rows.flatMap((row) => {
     if (botOf(state, row)) return [];

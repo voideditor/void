@@ -22,7 +22,7 @@ import { Keys } from "./ui/Keys";
 export type MenuEntry =
   | { label: string; run: () => void; key?: string; danger?: boolean; icon?: ReactNode; keep?: boolean; checked?: boolean; disabled?: boolean; detail?: ReactNode; id?: string; read?: () => void }
   | { label: string; submenu: MenuEntry[]; key?: string; icon?: ReactNode }
-  // Fields of its own in the menu (a bot's schedule): what's typed or picked in it stays in it.
+  // Fields of its own in the menu (a recurring task's schedule, a bot's): what's typed or picked in it stays in it.
   | { panel: ReactNode; id: string }
   | { heading: string }
   | { note: string; icon: ReactNode; detail?: ReactNode; id?: string }
@@ -33,6 +33,22 @@ export type MenuEntry =
 export const numbered = (i: number): { key?: string } => (i < 9 ? { key: String(i + 1) } : {});
 
 type Kit = typeof ContextMenu | typeof DropdownMenu;
+
+/** The menu a panel's in (a right-click one or a ⋯ one): its buttons are that menu's entries (MenuButton). */
+const KitOf = createContext<Kit>(DropdownMenu);
+
+/**
+ * In a menu's panel, a button that does what it says and closes the menu, as its entries do: one of them (pointed at,
+ * --hover's film; Enter picks it too). Repeats' Save, say.
+ */
+export function MenuButton({ label, onSelect }: { label: string; onSelect: () => void }) {
+  const kit = useContext(KitOf);
+  return (
+    <kit.Item className="button primary small menu-button" onSelect={onSelect}>
+      {label}
+    </kit.Item>
+  );
+}
 
 /**
  * Where the pointer left a submenu's entry, heading for it (at the entry's right, or its left), and when; and the submenu's
@@ -262,7 +278,13 @@ function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
   const render = (level: Way) => {
     const item = (entry: MenuEntry, i: number): ReactNode => {
       if (entry === "separator") return <kit.Separator key={i} className="menu-separator" />;
-      if ("panel" in entry) return <div key={entry.id}>{entry.panel}</div>;
+      if ("panel" in entry) {
+        return (
+          <KitOf.Provider key={entry.id} value={kit}>
+            <div>{entry.panel}</div>
+          </KitOf.Provider>
+        );
+      }
       if ("heading" in entry) return <kit.Label key={`heading:${entry.heading}`} className="menu-label">{entry.heading}</kit.Label>;
       if ("note" in entry) {
         return (

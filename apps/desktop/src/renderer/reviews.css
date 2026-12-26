@@ -1,0 +1,415 @@
+/*
+ * PR reviews (docs/design.md, PR Review; the user's call, Dec 26: "Bring back Repeats and review bots as they were", "rename them
+ * Bot -> PR Review"): their page (BotPage), a review's Transcript (ReviewRunView), their rows in the Background tab and their Runs
+ * (RunningTab), a Repeats row's dot over its arrows, Repeats' schedule's Next and Save. Each rule as it was in 0.2.77.
+ */
+
+/* PR reviews' own colors, one to a PR review in its project (ui/BotIcon.tsx botColor): its robot, its badges. */
+:root {
+  --bot-red: #d1242f;
+  --bot-orange: #c4570d;
+  --bot-yellow: #9a6700;
+  --bot-green: #1a7f37;
+  --bot-teal: #0e7c78;
+  --bot-blue: #2f6fed;
+  --bot-purple: #8250df;
+  --bot-pink: #bf3989;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bot-red: #f85149;
+    --bot-orange: #f0883e;
+    --bot-yellow: #d29922;
+    --bot-green: #3fb950;
+    --bot-teal: #39c5bb;
+    --bot-blue: #5b93ff;
+    --bot-purple: #a371f7;
+    --bot-pink: #f778ba;
+  }
+}
+
+/*
+ * A PR review's verdict (docs/design.md, Running): a magnifier, a check (--added) once it passed the commit, a cross
+ * (--removed) once it failed it; its place's (a .state-icon: IconIn), its icon in it in its color.
+ */
+.reviewer-icon {
+  flex: none;
+  color: var(--muted);
+}
+
+.reviewer-icon[data-verdict="passed"] {
+  color: var(--added);
+}
+
+.reviewer-icon[data-verdict="failed"] {
+  color: var(--removed);
+}
+
+/* A bot's robot, by its name wherever it's named (docs/design.md, Bot icon): --muted, as every icon beside words is. */
+.bot-icon {
+  flex: none;
+  color: var(--muted);
+}
+
+.running-row > .list-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * A bot's Runs, no longer than they need be (the user's calls, Dec 18: "when u get to runs its a bit too long"; Dec 19: "the
+ * runs box ought to have a smaller maxwidth ... the rows are still way too big"): a column 462 wide at most, about what a
+ * row's words take (its verdict, what it found, its commit and when, cut short past that: 440) and its robot (14, and its
+ * gap, 8: the user's call, Dec 22), in the page's middle (the user's call, Dec 18: "runs page seems to not be centering the
+ * stuff").
+ */
+.bot-page .running-page > .messages-inner {
+  max-width: 462px;
+}
+
+/* How it came out, a word, always whole: what it found is cut short, where the row runs out of room. */
+.bot-page .running-row > .label {
+  flex-shrink: 0;
+}
+
+/* Which commit (a review's), at its right before when, lined up row to row, as a commit list's ids are. */
+.running-row > .running-meta {
+  flex: none;
+  margin-left: auto;
+}
+
+/* Its when after it in a column of its own, its words at its right, so every row's commit ends where the next one's does. */
+.running-row > .running-meta + .list-time {
+  min-width: 52px;
+  margin-left: 4px;
+  text-align: right;
+}
+
+.running-row > .state-icon:last-child {
+  margin-left: 4px;
+}
+
+/* Picked out (its page open beside the list), as a board's row is: behind it (::before, ui.css), not on it. */
+.list-item.running-row.selected {
+  background: none;
+}
+
+/*
+ * A review's verdict, at the end of its chat (ReviewRunView's Verdict): outlined, --radius-md, 10 by 12 in; its head
+ * "Verdict:" (--muted), then how it came out, its magnifier (its color) and word (500, the text's own color) together, 8
+ * apart as a row's are (a status's icon and words one thing, as everywhere); under it, what it found, a fail's all of it.
+ */
+.review-verdict {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  /* Its words selectable, as a message's are (the user's call, Dec 19: "should be able to select ... the verdict text"). */
+  cursor: auto;
+  user-select: text;
+}
+
+.review-verdict-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.review-verdict-label {
+  color: var(--muted);
+}
+
+.review-verdict-outcome {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: var(--weight-medium);
+}
+
+.review-verdict-said {
+  margin: 0;
+}
+
+/*
+ * A bot's page (docs/design.md, A bot), in the board's place as a task's is: its title bar, its tab bar, then its tab, in a
+ * column as a chat's: what it checks, a Document (ui.css), to read and change in place; or its runs.
+ */
+.bot-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  background: var(--bg);
+}
+
+/* Learnings (BotPage), nothing in it yet: the tab's room, blank. */
+.bot-learnings {
+  flex: 1;
+  min-height: 0;
+}
+
+.bot-instructions {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 40px 24px 16px;
+  /* Pressed anywhere in it, its words typed in, at their end (BotPage): the text cursor over all of it, its buttons aside. */
+  cursor: text;
+}
+
+.bot-instructions button {
+  cursor: default;
+}
+
+.bot-instructions-title,
+.bot-instructions-box,
+.bot-instructions-foot {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+/* Its name, typed in place (BotTitle): a field that looks as the title does, no border, background or outline. */
+.bot-instructions-title {
+  display: block;
+  width: 100%;
+  height: var(--leading-2xl);
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-2xl);
+  line-height: var(--leading-2xl);
+  font-weight: var(--weight-bold);
+}
+
+.bot-instructions-title::placeholder {
+  color: var(--faint);
+}
+
+/*
+ * At the tab's very bottom, 12 under its words, as a box's model sits under what's typed in it (the user's call, Dec 19:
+ * "this row shouldnt go between title and instructions ... either on top or very bottom"): what it is, one line, --muted:
+ * when it runs (its robot and words), its model's picker (BotModel), its Onboard me; each in a control's room, 4 apart, the
+ * first's robot where its name and words start (the line hung its padding past them: what lines up is what's seen). Too
+ * narrow for one line, the rest goes to the next.
+ */
+.bot-instructions-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 4px;
+  margin-top: 12px;
+  translate: -8px 0;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.bot-instructions-box {
+  flex: 1;
+  min-height: 0;
+  margin-top: 12px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--text);
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+  resize: none;
+  user-select: text;
+}
+
+/*
+ * Its Onboard me (BotOnboard): a text button, the last of the line at the tab's foot, .button.ghost.small, its mark and words
+ * --muted. Always there, still: no fading in or out (the user's call, Dec 19: "the onboard me shouldnt fade in and out it
+ * should just permanently be there"). Pointed at, its words and mark brighten a little (35% of the way from --muted to
+ * --text, fading 250ms) with the pointing hand, no background ("just dont give them hover bg when hover", "the fade between
+ * brightness needs to exist"). At once with less motion asked for.
+ */
+.bot-onboard {
+  display: flex;
+}
+
+.bot-onboard > .button {
+  transition: color 250ms ease;
+}
+
+.bot-onboard > .button.ghost {
+  cursor: pointer;
+}
+
+.bot-onboard > .button.ghost:hover {
+  background: none;
+  color: color-mix(in srgb, var(--text) 35%, var(--muted));
+}
+
+/* Under its title bar, beside a run's Transcript as a chat is beside its column: its tab bar, then its tab. */
+.bot-main {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bot-onboard > .button {
+    transition: none;
+  }
+}
+
+/*
+ * A crumb that goes to another page (atop a bot's run's Transcript: Jump to session): its words, cut short, a pixel up as a
+ * crumb's are, then `ArrowUpRight` (14, --muted) 4 after them, a link's (the user's call, Dec 18).
+ */
+.bar.sub-bar > .crumb.go-to {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  top: 0;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.crumb.go-to > .label {
+  position: relative;
+  top: -1px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.crumb.go-to > svg {
+  flex: none;
+  color: var(--muted);
+}
+
+/*
+ * The title after it: cut short with an ellipsis, the project's name kept whole. A bot's, its robot before it, 6 apart (Bot
+ * icon): a review's atop its page in a task's Background tab, words alone, not a link to the bot's page (the user's call, Dec
+ * 22: "too confusing").
+ */
+.bar:is(.page-title, .sub-bar) > :is(.crumb-sep, .bot-icon) + .bar-title {
+  min-width: 0;
+  flex: 0 1 auto;
+  padding-left: 0;
+}
+
+/* 6 before its name, with the bar's gap (4). */
+.bar:is(.page-title, .sub-bar) > .crumb-sep + .bot-icon {
+  margin-right: 2px;
+}
+
+[data-dragging] .new-bot {
+  pointer-events: none;
+}
+
+.schedule-next {
+  display: flex;
+  align-items: center;
+  height: var(--control-md);
+  color: var(--muted);
+}
+
+/* Repeats' Save, at the fields' bottom right (Schedule.tsx, ScheduleDraft). */
+.schedule-save {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: auto;
+}
+
+/* A menu's button (MenuButton): one of its entries, so pointed at or keyed to, the film any button in its color has. */
+.menu-button {
+  outline: none;
+  cursor: default;
+}
+
+.menu-button[data-highlighted]:not([data-disabled]) {
+  background-image: linear-gradient(color-mix(in srgb, currentColor 12%, transparent) 0 0);
+}
+
+.menu-button[data-disabled] {
+  opacity: 0.4;
+}
+
+/*
+ * Over a row's icon (RowState's: Repeats' arrows), 6 across. A run's own (RunView's), a row's 8: told apart by where it is,
+ * not [data-state], which a run's has too, as a tooltip's trigger (Tip).
+ */
+:is(.task-state, .row-mark) > .state-icon > .activity-dot {
+  width: 6px;
+  height: 6px;
+}
+
+/*
+ * A review's first message, the app's own to its bot (ReviewRunView's SentByVoid; the user's call, Dec 19, version 5): where a
+ * message of yours is, but outlined, not filled, its words --muted; what its commit changed under them (--text-sm, its lines
+ * in --added and --removed); "Sent by Void" under its right edge, 4 down, --text-sm in --faint, where a message's Copy is.
+ */
+.void-message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  width: fit-content;
+  max-width: 85%;
+  margin-left: auto;
+  /* All of it selectable, as a message's words are (the user's call, Dec 19: "should be able to select the sent by void part"). */
+  cursor: auto;
+  user-select: text;
+}
+
+.message.void-message-said {
+  max-width: none;
+  border: 1px solid var(--border);
+  background: none;
+  color: var(--muted);
+}
+
+.void-message-files {
+  display: block;
+  margin-top: 6px;
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+.void-message-added {
+  color: var(--added);
+}
+
+.void-message-removed {
+  color: var(--removed);
+}
+
+/*
+ * Under them, 6 down as its files are, the instructions it was asked against as it began (the user's calls, Dec 19: "should
+ * also list instructions here"; "AT THE TIME OF REVIEW"): a tool call's line, Instructions.md, closed at first (no quote's
+ * rule: "the quotation looks like shit"); opened, its body a call's, the words as typed, wrapping as wide as the bubble
+ * already is, so opening it never widens it.
+ */
+.void-message-instructions {
+  margin-top: 6px;
+}
+
+.void-message-instructions > .tool-call-body {
+  contain: inline-size;
+}
+
+.void-message-instructions-text {
+  margin: 0;
+  padding: 8px 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.void-message-from {
+  color: var(--faint);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}

@@ -34,7 +34,7 @@ export function userTools(ctx: ToolContext) {
   return {
     ...askTools(ctx),
     ...envTool(ctx),
-    propose_plugin: proposePlugin(ctx),
+    ...(!ctx.review && !ctx.requestTarget.reviewer && { propose_plugin: proposePlugin(ctx) }),
     show_widget: tool({
       description:
         "Show the user a picture in the chat when it explains something better than words would, like a diagram, a chart, a mockup or a few options side by side. You write it as HTML or SVG, and it appears in your reply right where you call this. For a whole page, or something they'll want to come back to, use start_preview.",

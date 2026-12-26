@@ -3,6 +3,7 @@ import { subtreeOf } from "../shared/sessions";
 import { ownsSession, type AppState, type Bot, type ThreadInfo, type Worktree } from "../shared/types";
 import { api } from "./api";
 import { canRun } from "./botActions";
+import { repeatMenu } from "./repeatMenu";
 import type { BoardActions, LocalRow, MenuContext, Scope } from "./Kanban";
 import { labelMenu } from "./GroupMenu";
 import { revealOnBoard } from "./moved";
@@ -157,9 +158,11 @@ export function menuOf(row: Row, context: MenuContext, from: Scope["kind"] | "si
     return own ? [viewOnBoard(row, context.actions)] : [{ note: "This is someone else's session", icon: <UsersRound size={14} aria-hidden /> }];
   }
   const { chat } = row;
+  // One that repeats: when, first (Repeats ›).
+  const repeats: MenuEntry[] = row.repeats ? [{ label: "Repeats", submenu: repeatMenu(chat.id, row.repeats) }] : [];
   const group = ownsSession(chat, context.accountId) ? [labelMenu(context.labels, [chat])] : [];
   // Group › under Rename (the user's calls, Dec 22: "put group below rename"; Dec 26, back in the menus).
-  return parts(readOf(row), placeMenu(row, context), [...renameMenu(chat, context), ...group], awayOf(row, context));
+  return parts([...repeats, ...readOf(row)], placeMenu(row, context), [...renameMenu(chat, context), ...group], awayOf(row, context));
 }
 
 /** Those of `rows` under none of the others: archived or deleted, one takes the agents under it with it. */

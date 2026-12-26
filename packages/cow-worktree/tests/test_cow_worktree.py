@@ -575,6 +575,13 @@ class CowWorktreeTest(unittest.TestCase):
         self.assertEqual((wt / "node_modules/ro.js").read_bytes(), b"read-only\n")
 
     @unittest.skipUnless(WINDOWS, "Windows")
+    def test_a_destination_in_windows_extended_form(self):
+        dest = self.tmp / "wts" / "topic"
+        wt = self.create("topic", "\\\\?\\" + str(dest))
+        self.assertEqual(wt, dest)
+        self.assertMatchesCommit(wt, "main")
+
+    @unittest.skipUnless(WINDOWS, "Windows")
     def test_windows_removing_never_follows_a_junction(self):
         target = self.tmp / "target"
         target.mkdir()

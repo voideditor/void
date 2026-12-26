@@ -7,7 +7,7 @@ import { z } from "zod";
 import { exec, ExecError } from "../children";
 import { isProgram, pathDirs } from "../which";
 import { codexEnv, initialize } from "./codex-home";
-import { ARGS } from "./codex-tools";
+import { appServer } from "./codex-tools";
 import { RpcProcess, within } from "./rpc";
 import { notHere, notSignedIn, standIns, stopped, type AgentModel, type Found, type Gone, type Look, type SignIn, type Usage } from "./types";
 
@@ -16,6 +16,8 @@ import { notHere, notSignedIn, standIns, stopped, type AgentModel, type Found, t
 /** Its models where they've never been listed. */
 export const FALLBACK: AgentModel[] = [{ id: "gpt-6.2-sol", label: "GPT-6.2-Sol" }, { id: "gpt-6.2-astra", label: "GPT-6.2-Astra" }];
 const ASK_MS = 20_000;
+/** Its programs' first run once they're installed, which the system checks them before. */
+const START_MS = 60_000;
 const MODELS_LISTED = 100;
 const HOUR = 60;
 const DAY = 24 * HOUR;
@@ -42,7 +44,7 @@ const RateLimits = z.object({ rateLimits: z.object({ primary: Window.nullish(), 
 
 /** Asks an app-server of its own, stopped once it's answered. */
 async function asked<T>(found: Pick<Found, "path" | "home">, env: Record<string, string>, ask: (codex: RpcProcess) => Promise<T>): Promise<T> {
-  const codex = new RpcProcess({ name: "Codex", file: found.path, args: ARGS, cwd: os.homedir(), env: codexEnv(env, found.home) });
+  const codex = new RpcProcess({ name: "Codex", file: found.path, args: appServer(false), cwd: os.homedir(), env: codexEnv(env, found.home) });
   try {
     return await within(initialize(codex).then(() => ask(codex)), ASK_MS);
   } finally {
@@ -58,7 +60,7 @@ export async function signIn({ env, home, signal, going, open }: SignIn): Promis
   const file = codexAt(env);
   if (!file) throw notHere("Codex");
   signal.throwIfAborted();
-  const codex = new RpcProcess({ name: "Codex", file, args: ARGS, cwd: os.homedir(), env: codexEnv(env, home) });
+  const codex = new RpcProcess({ name: "Codex", file, args: appServer(false), cwd: os.homedir(), env: codexEnv(env, home) });
   const stop = () => void codex.stop();
   signal.addEventListener("abort", stop, { once: true });
   try {
@@ -163,6 +165,18 @@ export function bundledCodex(): string | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * That the Codex the app comes with runs, and the program beside it that its web search runs in (codex-tools.ts's appServer):
+ * for the smoke test, of the app as it's packaged. Without that program its chats go on, only with no web search.
+ */
+export async function bundledCodexRuns(): Promise<void> {
+  const file = bundledCodex();
+  if (!file) throw new Error("the app has no Codex");
+  const host = path.join(path.dirname(file), path.basename(file).replace("codex", "codex-code-mode-host"));
+  await exec(file, ["--version"], { timeout: START_MS });
+  await exec(host, ["--help"], { timeout: START_MS });
 }
 
 /** Where `codex` might be, as claude-code.ts's candidates are: the one the app comes with first (bundledCodex), then on PATH and where installers put it. */

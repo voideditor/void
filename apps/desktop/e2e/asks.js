@@ -517,6 +517,15 @@ const saved = (t) => JSON.parse(threadFile(t));
     "the chat ends with it as any question: its orange dot and Needs an answer over it, the question, a line to answer on (no number), Skip till something's typed",
     waiting,
   );
+  // Its button in the box's last row, under its field, at its left, as every question's is (Andrew's call, Dec 25: "move them however
+  // they are most consistent with everything else"; asked alone, at its field's right from Dec 23 till then): Skip, words with no
+  // fill, 10 out, as the options' rows are; Send's fill where the question's words start.
+  const buttonAt = () => asks.evaluate((el) => {
+    const [title, field, button] = [".asks-title", ".question-option-other", ".asks-foot .asks-buttons button"].map((s) => el.querySelector(s)?.getBoundingClientRect());
+    return { under: !!button && button.top >= field.bottom, start: button && Math.round((button.left - title.left) * 2) / 2 };
+  });
+  const skipAt = await buttonAt();
+  check(JSON.stringify(skipAt) === JSON.stringify({ under: true, start: -10 }), "Skip in the box's last row, under the field, at its left", skipAt);
   check((await transcript.locator(".reply-pending").count()) === 0, "a text question waiting has no live activity");
   const review = await notified();
   check(review === `${REVIEW} · Plan the API`, "and so does a notification, as a question's: what it asks", review);
@@ -544,6 +553,8 @@ const saved = (t) => JSON.parse(threadFile(t));
   const answerLine = asks.locator(".question-option-other textarea.question-other");
   await answerLine.fill("Looks good");
   check((await asks.locator(".asks-buttons button").allTextContents()).join() === "Send", "typed in, its one button says Send");
+  const sendAt = await buttonAt();
+  check(JSON.stringify(sendAt) === JSON.stringify({ under: true, start: 0 }), "Send in Skip's place, its fill where the question's words start", sendAt);
   await answerLine.press("Enter");
   check(await until(async () => (await asks.count()) === 0, 5000), "answered, it's not waiting any more: the box is gone");
   await replyDone(A);

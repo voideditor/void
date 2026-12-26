@@ -1086,10 +1086,12 @@ diff, gone to the file, or, its turn still going, on what's not committed (Dec 2
 to the diff thing not the raw file"). In an opened run, every row alike, whatever draws it (a call's line, an earlier plan's, an agent's report or message): all of it a click (the user's call, Dec 23: "check all rows behave similarly ... do it in general"), nothing behind it pointed at. The disclosure ends at the caret. A line is part of the reply, not a button: pointed
 at, it keeps its look, with no background and no color change, in an opened run too (filled there for two days, Mathew's). Only its caret shows it opens
 (Andrew's call, Dec 22: "dont like them feeling like buttons ... just normal with no bg"). A picture's `+N`, a button among the
-thumbnails, gets `--hover`. A tool's line, its counts and a plan's steps are the app's, not text: the arrow over them, never
+thumbnails, gets `--hover`. A tool's line and its counts are the app's, not text: the arrow over them, never
 the hand nor the text cursor, and a drag picks out none of their words (the user's call, Dec 22: "dont want the normal
 plain toolcalls to appear as selectable text ... cursor default"); a link in a line keeps a link's hand. Right-click a
-line to copy its input and output. Results, errors and request text can be selected and copied. A drag to select text never
+line to copy its input and output. Results, errors, request text and a plan's steps can be selected and copied: the current
+plan's and an earlier one's, their words, not their icons (the user's call, Dec 25: "make it so things in the plan checklist
+thing are hilightable"; the app's, as a tool's line is, Dec 22 till then). A drag to select text never
 opens a disclosure, follows a link or picks an answer.
 A group of calls scrolls past 360px or half the window height, whichever comes first.
 An individual result, earlier checklist, report or compaction summary scrolls past 240px or 35% of the window height.

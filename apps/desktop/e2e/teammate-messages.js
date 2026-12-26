@@ -246,10 +246,10 @@ async function checkAgentAvatar(item) {
   assert.deepEqual(line, { order: ["avatar", "words", "caret"], apart: true }, "agent avatar first, then its name, the caret last: no icon before them");
 }
 
-// A request's Accept and Decline, 8 under its message, the main one first, from the message's left edge, as an ask's are from its
-// box's (Andrew's call, Dec 25: "move them however they are most consistent with everything else"; at its right edge, the main one
-// last, from Dec 23 till then). Its message is where it'll be once it's accepted: a person's at the column's right (`side`), their
-// agent's line at its left. A person's narrower than the buttons, they end where it does, never past the column.
+// A request's Decline and Accept, 8 under its message, lined up with its right edge, the main one last, as an ask's are at its
+// box's (the user's calls, Dec 23, and Dec 26: "revoke nonstandard ui changes", after a day with Accept first from its left
+// edge). Its message is where it'll be once it's accepted: a person's at the column's right (`side`), their agent's line at its
+// left. A person's narrower than the buttons, they end where it does, never past the column.
 async function checkDecision(item, side) {
   const { usual, short, buttons } = await item.evaluate((el) => {
     const message = el.querySelector(".message, .chat-message");
@@ -269,9 +269,9 @@ async function checkDecision(item, side) {
     return { usual, short, buttons: [...el.querySelectorAll(".chat-request-actions button")].map((b) => b.textContent + (b.classList.contains("primary") ? " (filled)" : "")) };
   });
   const seen = JSON.stringify({ usual, short });
-  assert.deepEqual(buttons, ["Accept (filled)", "Decline"]);
-  assert.deepEqual([usual[side], usual.under, usual.start], [0, 8, 0], "under its message, from its left edge: " + seen);
-  if (side === "left") assert.deepEqual([short.left, short.under, short.start], [0, 8, 0], "an agent's short one, the same: " + seen);
+  assert.deepEqual(buttons, ["Decline", "Accept (filled)"]);
+  assert.deepEqual([usual[side], usual.under, usual.end], [0, 8, 0], "under its message, lined up with its right edge: " + seen);
+  if (side === "left") assert.deepEqual([short.left, short.under, short.end], [0, 8, 0], "an agent's short one, the same: " + seen);
   else assert.ok(short.right === 0 && short.under === 8 && short.start < 0 && short.end === 0, "a message narrower than its buttons, they end where it does: " + seen);
 }
 
@@ -325,9 +325,9 @@ async function caller(cloud, page, who) {
       assert.equal(await ask.locator(".chat-message-toggle").getAttribute("aria-expanded"), "true");
       assert.equal(await ask.locator(".chat-message-body:visible").innerText(), message);
       // In the one box for what waits on the user, as every ask is (docs/design.md, Asks): over it, on nothing, the orange dot and
-      // Message permission (the user's call, Dec 22: "needs an answer should not be part of that box but floating above it freely");
-      // in its last row, at its left, Approve then Reject, the main one first, filled, its fill where the box's words start (Andrew's
-      // calls, Dec 20: "put the buttons as Approve or Reject and put them on left side not right"; Dec 25: "go with B").
+      // Message permission; in its last row, at its right, Reject then Approve, the main one last, filled (the user's calls, Dec 22:
+      // "needs an answer should not be part of that box but floating above it freely", "the <n of N> should go in last row,
+      // skip/select on right in that row").
       const shown = await ask.evaluate((el) => {
         const box = el.querySelector(".asks-box").getBoundingClientRect();
         const head = el.querySelector(".asks-head");
@@ -336,14 +336,13 @@ async function caller(cloud, page, who) {
         const [first, last] = [buttons[0], buttons.at(-1)].map((b) => b?.getBoundingClientRect());
         return {
           head: head?.textContent,
-          // Before its words, as every status is (Andrew's call, Dec 25: "i want to keep left"; after them for a day).
-          dot: !!head?.firstElementChild?.matches('.activity-dot[data-activity="asking"]'),
+          dot: !!head?.querySelector('.activity-dot[data-activity="asking"]'),
           over: !!over && over.bottom <= box.top && Math.abs(over.left - box.left) < 1,
           buttons: buttons.map((b) => b.textContent + (b.classList.contains("primary") ? " (filled)" : "")),
-          atLeft: !!first && !!last && first.right <= last.left && last.left - first.right < 8 && first.left - box.left < 20,
+          atRight: !!first && !!last && first.right <= last.left && last.left - first.right < 8 && box.right - last.right < 20,
         };
       });
-      assert.deepEqual(shown, { head: "Message permission", dot: true, over: true, buttons: ["Approve (filled)", "Reject"], atLeft: true }, JSON.stringify(shown));
+      assert.deepEqual(shown, { head: "Message permission", dot: true, over: true, buttons: ["Reject", "Approve (filled)"], atRight: true }, JSON.stringify(shown));
       assert.equal(await outgoingRows.count(), next + 1, "one approval card, no extra Waiting for you call");
       // Alone in the box: no "‹ 1 of 3 ›", no options to pick.
       assert.equal(await thread.locator(".asks:visible").count(), 1);
@@ -689,7 +688,7 @@ async function exercise(cloud) {
   const review = async (request, decision) => {
     const item = queued(request);
     await item.locator('.message-sender[aria-label="Priya Shah"]').waitFor();
-    await item.locator(`.asks-head > ${dot}:first-child`).waitFor();
+    await item.locator(dot).waitFor();
     assert.equal(await host.getByRole("dialog").count(), 0);
     if (decision === "Accept") await capture(host, "review");
     await item.locator(".message-text").hover();
@@ -739,8 +738,8 @@ async function exercise(cloud) {
   await capture(host, "incoming");
   await taskRow.click();
   await host.locator(".main-tab " + dot).waitFor();
-  // On its sidebar row too, before its title.
-  await host.locator(".sidebar .row-main > .row-mark " + dot).waitFor();
+  // On its sidebar row too, though under its ⋯ while it's the session shown (the user's call, Dec 20).
+  await host.locator(".sidebar .row-end > .row-mark " + dot).waitFor({ state: "attached" });
   await queued(first).waitFor();
   await checkDecision(queued(first), "right");
   await review(first, "Accept");
@@ -890,6 +889,7 @@ async function exercise(cloud) {
   const outgoingLabel = "My AI can message teammates";
   const incomingLabel = "Teammates can message my AI";
   for (const [tabName, label, text, shot] of [
+    ["Toggles", "Interrupt PR reviews", "Should we cancel old PR reviews?", "review-info"],
     ["Team", outgoingLabel, "Ask before your AI sends a message to a teammate’s chat.", "outgoing-info"],
     ["Team", incomingLabel, "Ask before your AI accepts a message from a teammate or their AI.", "teammate-info"],
   ]) {

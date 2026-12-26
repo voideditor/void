@@ -115,6 +115,18 @@ async function run(app, page) {
   await page.keyboard.press("Escape");
   await page.locator(".bot-settings").waitFor({ state: "detached" });
 
+  // ---- a PR review's instructions: the same
+  await page.locator('.kanban .bot-row[data-bot="Code quality"]').click();
+  await page.locator(".bot-page .main-header .main-tab", { hasText: "Instructions" }).click();
+  const told = page.locator(".bot-page .bot-instructions-box");
+  await told.waitFor({ timeout: 5000 });
+  await told.click();
+  await page.keyboard.press("Meta+ArrowDown");
+  const was = await told.inputValue();
+  await typeWords(page, [" Check ", "the ", "docs."]);
+  const review = await presses(page, told, "Meta+z", 3);
+  check(same(review, [`${was} Check the `, `${was} Check `, was]), "a PR review's instructions: a word at a time too, back to what they were", { was, review });
+
   // ---- a box the app sets (a message sent, the box cleared): its history starts again there, what was sent never put back
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
   await box.waitFor({ timeout: 5000 });

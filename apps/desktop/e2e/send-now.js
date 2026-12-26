@@ -150,7 +150,8 @@ async function kind(name) {
   const says = (text) => log.getByText(text, { exact: true }).waitFor().then(() => true, () => false);
   const idle = () => until(async () => (await page.evaluate(async () => (await window.api.getState()).replying.length)) === 0);
   const chat = () => savedChats(data)[0];
-  const sendNow = log.getByRole("button", { name: "Send now", exact: true });
+  // All that's queued: the words under it, Send or Send above. One message's own is its Send now, as it's pointed at.
+  const sendAll = log.locator(".steer-queue-actions").last().getByRole("button", { name: /^Send/ });
   const reading = (n) => until(() => model.pages.length === n);
   try {
     // ---- Enter, as a tool's call runs
@@ -163,7 +164,7 @@ async function kind(name) {
       await page.waitForTimeout(500);
     } else {
       await page.waitForTimeout(WAIT + 1500);
-      check((await queued()) === 1 && (await sendNow.count()) === 1, at("Enter's message stays queued past its wait, its Send now there: the agent has no way to take it as it goes"));
+      check((await queued()) === 1 && (await sendAll.count()) === 1, at("Enter's message stays queued past its wait, there to be sent now: the agent has no way to take it as it goes"));
     }
     check(model.pages[0].open, at("and nothing's stopped for it: the call runs on"));
     model.pages[0].letGo();
@@ -183,8 +184,8 @@ async function kind(name) {
     await page.waitForTimeout(WAIT + 300);
     check((await queued()) === 2 && model.pages[1].open, at("⌘↩'s messages wait for the turn's end"));
     const pressed = Date.now();
-    await sendNow.click();
-    check(await until(() => model.pages[1].gone, 6000), at("Send now cuts the call that was running"));
+    await sendAll.click();
+    check(await until(() => model.pages[1].gone, 6000), at("sent now, they cut the call that was running"));
     check(await says("Answered: First thing, Second thing"), at("and both are answered at once, together"), await log.innerText());
     const took = Date.now() - pressed;
     check(took < 8000, at(`within seconds (${took} ms), the slow page never read`), took);
@@ -199,8 +200,13 @@ async function kind(name) {
     await send(WRITES_SLOWLY);
     check(await says(HALF), at("half a sentence written"));
     await send("Never mind", LATER);
-    await sendNow.click();
-    check((await says("Answered: Never mind")) && (await log.getByText(HALF, { exact: true }).count()) === 1, at("Send now cuts it off as it writes, what it had written kept"), await log.innerText());
+    await send("And after that", LATER);
+    await until(async () => (await queued()) === 2);
+    const one = log.locator(".queued-row", { hasText: "Never mind" });
+    await one.hover();
+    await one.getByRole("button", { name: "Send now", exact: true }).click();
+    check((await says("Answered: Never mind")) && (await log.getByText(HALF, { exact: true }).count()) === 1, at("one message's Send now cuts it off as it writes, what it had written kept"), await log.innerText());
+    check(await says("Answered: And after that"), at("and sends it alone: the other goes once the turn's ended"), await log.innerText());
     await idle();
 
     // ---- Stop, with a message queued: as Send now
@@ -218,7 +224,7 @@ async function kind(name) {
     await idle();
     if (real) {
       const whole = model.asks.at(-1).map(([, words]) => words).join("\n");
-      const order = ["Also check refunds", "First thing", "Second thing", "Never mind", "Stop and do this", "All good"].map((text) => whole.indexOf(`«${text}»`));
+      const order = ["Also check refunds", "First thing", "Second thing", "Never mind", "And after that", "Stop and do this", "All good"].map((text) => whole.indexOf(`«${text}»`));
       check(order.every((place, i) => place >= 0 && (i === 0 || place > order[i - 1])), at("its model has every message, once sent, in order"), model.asks.at(-1));
       const itsOwn = model.asks.at(-1).filter(([who]) => who === "assistant").map(([, words]) => words);
       check(!itsOwn.some((words) => /No response requested/.test(words)), at("and never a reply it didn't write (Claude Code's \"No response requested.\", as a reply's stopped and gone on from)"), itsOwn);

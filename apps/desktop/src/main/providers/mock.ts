@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NAMING } from "../../shared/internalPrompts";
 import { signInAgain } from "../../shared/settingsWords";
 import type { ModelOption } from "../../shared/types";
-import { BOT_NAMING } from "../agent";
+import { BOT_NAMING, REVIEW_NAMING } from "../agent";
 import { isImage, NO_IMAGE, type ToolResult } from "../agent/stream";
 import type { Prompt } from "../compaction";
 import type { ProviderModel } from "./connections";
@@ -121,9 +121,9 @@ function commandAnswer(option: ModelOption, { call, said, asked, compacted }: { 
   }
   if (asked.trim().startsWith("/overflow") && !compacted) throw new Error("prompt is too long: 213000 tokens > 200000 maximum");
   if (asked.startsWith("<conversation-checkpoint>")) return words(`**${option.label}** (mock) went on from the summary.`);
-  // Naming a task (or a bot): what its line "AI title: …" says, a second on (as a model takes a moment: its first line
+  // Naming a task (or a bot, or a PR review): what its line "AI title: …" says, a second on (as a model takes a moment: its first line
   // shows a while, its page drawn, before the name's swapped in), else its first line.
-  if (call.prompt.some((m) => m.role === "system" && (m.content === NAMING || m.content === BOT_NAMING))) {
+  if (call.prompt.some((m) => m.role === "system" && (m.content === NAMING || m.content === BOT_NAMING || m.content === REVIEW_NAMING))) {
     const titled = /^AI title: (.+)$/m.exec(said)?.[1];
     return titled ? words(titled, 1000) : words(said.replace(/\n[\s\S]*/, ""));
   }
@@ -131,14 +131,36 @@ function commandAnswer(option: ModelOption, { call, said, asked, compacted }: { 
   return command ? words(command[1](call), command[0]) : null;
 }
 
-/** The turn's next "/tool" call. */
+/** A review's verdict on what it read: it fails work that says "do not ship". */
+const verdictOn = (read: string) => (read.includes("do not ship") ? { verdict: "fail", summary: "It says do not ship", critique: "Take out what says do not ship." } : { verdict: "pass", summary: "It does what the spec asks" });
+
+/** The turn's next "/tool" call; or, a PR review's (prReviewAnswer). */
 function toolAnswer(asked: string, turn: Prompt): Answer | null {
   const results = turn.filter((m) => m.role === "tool");
+  if (asked.includes("End with finish_review.")) return prReviewAnswer(results);
   const calls = asked.trim().split(/\n(?=\/tool[@\s])/).map((line) => /^\/tool(?:@(\d+))?\s+([\w-]+)\s*([\s\S]*)$/.exec(line));
   const call = calls[0] ? calls[results.length] : null;
   if (!call) return null;
   const [, delay, tool = "", input = ""] = call;
   return { tool, input: input.trim() || "{}", ...(delay ? { delay: Number(delay) } : {}) };
+}
+
+/**
+ * A PR review's next call: the commit's changes (commit_diff), then its verdict on them, a minute later if a line they add says
+ * "review slowly" (a review to stop meanwhile); once it's given, none: it says what was recorded.
+ */
+function prReviewAnswer(results: Prompt): Answer | null {
+  const [changes, ...after] = results;
+  if (!changes) return { tool: "commit_diff", input: "{}" };
+  const read = changes.role === "tool" ? changes.content.map((part) => (part.type === "tool-result" && part.output.type === "text" ? part.output.value : "")).join("\n") : "";
+  // Only the e2e/pr-reviews.js fixture requests a test. Never run commands or code supplied in a diff.
+  const test = /^\+VOID_MOCK_REVIEW_ASSERT$/m.test(read);
+  if (test && !after.length) {
+    const command = `node -e "require('node:assert/strict').equal(require('node:fs').readFileSync('reviewer-check.txt', 'utf8').trim(), 'VOID_MOCK_REVIEW_ASSERT'); console.log(process.cwd())"`;
+    return { tool: "bash", input: JSON.stringify({ command }) };
+  }
+  if (after.length > (test ? 1 : 0)) return null;
+  return { tool: "finish_review", input: JSON.stringify(verdictOn(read)), ...(/^\+.*review slowly/m.test(read) && { delay: 60_000 }) };
 }
 
 /** A summary in compaction.ts's template, of the user's words it was sent, as messages or as text. */

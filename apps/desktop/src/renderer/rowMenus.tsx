@@ -3,7 +3,9 @@ import { subtreeOf } from "../shared/sessions";
 import { ownsSession, type AppState, type Bot, type ThreadInfo, type Worktree } from "../shared/types";
 import { api } from "./api";
 import { canRun } from "./botActions";
+import { repeatMenu } from "./repeatMenu";
 import type { BoardActions, LocalRow, MenuContext, Scope } from "./Kanban";
+import { labelMenu } from "./GroupMenu";
 import { revealOnBoard } from "./moved";
 import { openProject, ownsRow } from "./openProjects";
 import { markRead, markUnread } from "./queries";
@@ -11,7 +13,9 @@ import type { MenuEntry } from "./RightClickMenu";
 import { chatState, goingOf } from "./sessionState";
 import type { Confirm } from "./ConfirmDialog";
 import { openSide } from "./sideTabs";
-import { agentsOf, holds, linesOfRow, RowHistory, type Row } from "./TaskRow";
+import { LineCounts } from "./LineCounts";
+import { linesOf } from "./taskTabs";
+import { agentsOf, holds, RowHistory, type Row, type RowEvent } from "./TaskRow";
 import { report } from "./ui/ErrorPopups";
 
 /* A session's row's menus and what clicking it opens, on the board and in the sidebar alike (Kanban.tsx, Sidebar.tsx). */
@@ -63,10 +67,31 @@ export function openBot(own: ThreadInfo, { state, actions }: BotContext) {
 }
 
 /** The board and sidebar share counts, history and where a history entry opens. */
-export function rowDetails(row: Row, { statuses, actions }: MenuContext) {
+/** A row and the rows of the agents under it, at any depth. */
+const withUnder = (row: Row): Row[] => [row, ...agentsOf(row).flatMap(withUnder)];
+
+/** The pushes and pull requests of `rows`, each pull request once, newest first. */
+function historyOf(rows: readonly Row[]): RowEvent[] {
+  const seen = new Set<string>();
+  const once = (e: RowEvent) => e.kind !== "pr" || (!seen.has(e.pr.url) && !!seen.add(e.pr.url));
+  return rows.flatMap((r) => r.history).filter(once).sort((a, b) => b.at - a.at);
+}
+
+/**
+ * A row's lines and pull requests, as it's drawn: its own; or, with the agents under it hidden (`open` false: folded; a bot's
+ * session's, whose agents have no rows), its own and every one's under it, at any depth, added up, so a folded session never
+ * hides what its agents did (the user's call, Dec 26: it did, a bug). Open, each row says its own (taskTabs.ts linesOf).
+ */
+export function rowDetails(row: Row, { statuses, actions }: Pick<MenuContext, "statuses" | "actions">, open: boolean | null = null) {
+  const rows = open === false ? withUnder(row) : [row];
+  const lines = rows.reduce((all, r) => {
+    const own = r.kind === "local" ? linesOf(statuses, r.worktreePath, r.overPath) : { added: 0, removed: 0 };
+    return { added: all.added + own.added, removed: all.removed + own.removed };
+  }, { added: 0, removed: 0 });
+  const shown = rows.length > 1 ? { ...row, history: historyOf(rows) } : row;
   return {
-    lines: linesOfRow(row, statuses),
-    history: row.history.length > 0 && <RowHistory row={row} onOpen={(url) => openPr(row, url, actions)} />,
+    lines: row.kind === "local" ? <LineCounts lines={lines} /> : null,
+    history: shown.history.length > 0 && <RowHistory row={shown} onOpen={(url) => openPr(row, url, actions)} />,
   };
 }
 
@@ -133,9 +158,11 @@ export function menuOf(row: Row, context: MenuContext, from: Scope["kind"] | "si
     return own ? [viewOnBoard(row, context.actions)] : [{ note: "This is someone else's session", icon: <UsersRound size={14} aria-hidden /> }];
   }
   const { chat } = row;
-  // No Group: its tag, right after its title, is clicked to change it (the user's call, Dec 25: "remove it from the right click menu
-  // and ... menu").
-  return parts(readOf(row), placeMenu(row, context), renameMenu(chat, context), awayOf(row, context));
+  // One that repeats: when, first (Repeats ›).
+  const repeats: MenuEntry[] = row.repeats ? [{ label: "Repeats", submenu: repeatMenu(chat.id, row.repeats) }] : [];
+  const group = ownsSession(chat, context.accountId) ? [labelMenu(context.labels, [chat])] : [];
+  // Group › under Rename (the user's calls, Dec 22: "put group below rename"; Dec 26, back in the menus).
+  return parts([...repeats, ...readOf(row)], placeMenu(row, context), [...renameMenu(chat, context), ...group], awayOf(row, context));
 }
 
 /** Those of `rows` under none of the others: archived or deleted, one takes the agents under it with it. */
@@ -143,7 +170,7 @@ const topmost = (rows: LocalRow[]) => rows.filter((row) => !rows.some((other) =>
 
 /**
  * Right-clicking one of several sessions picked: what its own menu has (but Open in, Rename and what's a worktree's alone),
- * done to all of them: Mark as read or unread, Archive, Delete… (asked about once). Their group, by the tag of any of them.
+ * done to all of them: Mark as read or unread, Group ›, Archive, Delete… (asked about once).
  */
 export function manyMenuOf(rows: Row[], context: MenuContext, confirm: Confirm): MenuEntry[] {
   const local = rows.filter((r): r is LocalRow => r.kind === "local" && ownsSession(r.chat, context.accountId));
@@ -152,7 +179,8 @@ export function manyMenuOf(rows: Row[], context: MenuContext, confirm: Confirm):
   const unread = local.filter((r) => r.unread).map((r) => r.chat.id);
   const unmark: MenuEntry[] = finished.length > 0 ? [{ label: "Mark as unread", key: "u", run: () => markUnread(finished) }] : [];
   const read: MenuEntry[] = unread.length > 0 ? [{ label: "Mark as read", key: "u", run: () => markRead(unread) }] : unmark;
-  return parts(read, [
+  // Group › in its own part, where a single session's (under Rename, which several have none of) is.
+  return parts(read, [labelMenu(context.labels, local.map((r) => r.chat))], [
     { label: `Archive ${local.length}`, key: "a", run: () => topmost(local).forEach((r) => context.actions.archiveSession(r.chat.id)) },
     { label: `Delete ${local.length}…`, key: "d", danger: true, run: () => void deleteAll(local, context.actions, confirm) },
   ]);

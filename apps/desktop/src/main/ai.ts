@@ -6,7 +6,7 @@ import type { AiSettings, ConnectMethod, Effort, Message, ModelOption, OutsideUs
 import { firstModel, settingsOf } from "../shared/chatSettings";
 import { awaitsReply } from "../shared/messages";
 import { NAMING } from "../shared/internalPrompts";
-import { BOT_NAMING, modelChoices, systemPrompt, type ToolContext } from "./agent";
+import { BOT_NAMING, modelChoices, REVIEW_NAMING, systemPrompt, type ToolContext } from "./agent";
 import { releaseAttachments } from "./agent/attachments";
 import { apiChunks, historyOf, howItEnded, nativeTools, noReply, NO_NATIVE, type Produced } from "./agent/loop";
 import { promptContext } from "./agent/promptContext";
@@ -29,11 +29,12 @@ import { pluginHandlers, pluginTools } from "./plugins";
 import { PluginStore } from "./plugins/store";
 import { clearProjectKeys, keyHandlers, projectKeys } from "./projectKeys";
 import { Providers, type ProviderModel } from "./providers";
-import { askedOn, askPage, asking, checkPrompt, endedAsStopped, endedByStop, forward, going, isClosing, modelAsked, NotItsModel, onItsModel, outcomeOf, readReply, replies, saveEnd, saveStop, stopGoing, wasCut, type Going, type ReplyOutcome } from "./replies";
+import { askedOn, askPage, asking, checkPrompt, endedAsStopped, endedByStop, forward, going, isClosing, modelAsked, NotItsModel, onItsModel, outcomeOf, readReply, replies, repliesHeld, saveEnd, saveStop, stopGoing, wasCut, type Going, type ReplyOutcome } from "./replies";
 import { ReplyDraft } from "./replyDrafts";
 import { mockModel } from "./providers/mock";
 import { answerRequest, ask, requestApproval, requestLabel } from "./requests";
 import { fakeEncryptor, safeStorageEncryptor, Secrets } from "./secrets";
+import { sentenceCase } from "./sentenceCase";
 import { shellEnv } from "./shellEnv";
 import { providerSignIn } from "./providerSignIn";
 import { inputsAfter, needsFollowUp, takeSteers } from "./steering";
@@ -85,11 +86,13 @@ export async function interrupt(threadId: string, keepSteers = false): Promise<v
  */
 export function replyTo(threadId: string, model?: string): void {
   if (isClosing()) return;
+  // Signed out (stopSessions.ts): stopped before it starts, as those going were, for the user's Resume.
+  if (repliesHeld()) return void saveStop(app().store, threadId).then(app().onChange, () => {});
   const was = replies.get(threadId);
   // One that's over, settling: it asks for its next itself.
   if (was?.state === "going" && was.over) was.more = true;
   if (was) return;
-  // A background agent's: no window shows it, so the app replies itself; one that can't start (no
+  // A background agent's: no window shows it, so the app replies itself, as it does a PR review's; one that can't start (no
   // model) has failed, which its parent's told of as any reply's end (agent/agents.ts).
   if (isBackgroundChat(threadId)) return void reply(threadId, false, model).catch(() => ended(threadId, "error"));
   askPage(threadId, () => app().store.thread(threadId), () => emit("chat:reply", threadId), () => app().onChange());
@@ -162,22 +165,12 @@ export async function quickAsk(system: string, prompt: string, ms: number, task?
   return (await streamText({ model: await languageModel(option, efforts[option.id] ?? null, false), system, prompt, abortSignal: signal, ...bounds }).text).trim() || null;
 }
 
-/** A short name for a task by what it asks (a bot's, by what it does): the default model's; null with none, or no answer in time. */
-export async function nameTask(text: string, bot = false): Promise<string | null> {
-  const asked = await quickAsk(bot ? BOT_NAMING : NAMING, text.slice(0, 4000), 60_000).catch(() => null);
+/** A short name for a task by what it asks (a bot's, by what it does; a PR review's, by what it checks): the default model's; null with none, or no answer in time. */
+export async function nameTask(text: string, kind: "task" | "bot" | "review" = "task"): Promise<string | null> {
+  const asked = await quickAsk({ task: NAMING, bot: BOT_NAMING, review: REVIEW_NAMING }[kind], text.slice(0, 4000), 60_000).catch(() => null);
   const line = asked?.split("\n").map((l) => l.trim()).find(Boolean) ?? "";
   const name = line.replace(/^["'`*#\s]+|["'`*.\s]+$/g, "").slice(0, 80);
-  return (bot ? sentenceCase(name) : name) || null;
-}
-
-/**
- * A bot's name in sentence case, as asked of the model, should it answer in Title Case (the user's call, Dec 19: "no All
- * Cap Titles, it should be Sentence caps"): its first word capitalized, a later word lowercased where it's only capitalized
- * (Coverage), not where it's more (UI, PR, GitHub).
- */
-export function sentenceCase(name: string): string {
-  const [first = "", ...rest] = name.split(" ");
-  return [first.charAt(0).toUpperCase() + first.slice(1), ...rest.map((word) => (/^[A-Z][a-z]+$/.test(word) ? word.toLowerCase() : word))].join(" ");
+  return (kind !== "task" ? sentenceCase(name) : name) || null;
 }
 
 /** The checks' environment for finding providers: never the developer's own keys. */
@@ -247,7 +240,7 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
     stopReply: interrupt,
     compactChat,
     ownSystemPrompt: async () =>
-      systemPrompt({ cwd: "<worktree>", worktreeLabel: "<branch>", project: "<project>", instructions: null, team: teamPrompt("<project>") }),
+      systemPrompt({ cwd: "<worktree>", worktreeLabel: "<branch>", project: "<project>", instructions: null, review: null, team: teamPrompt("<project>") }),
   } satisfies Partial<Handlers>;
 }
 
@@ -267,7 +260,7 @@ async function threadForReply(id: string): Promise<Thread | null> {
 
 /**
  * Resolves once the reply's streaming; rejects if it can't start (no model, say). Asked by a window's chat, or by the app
- * itself for one no window shows (a background agent's), its chunks sent all the same.
+ * itself for one no window shows (a PR review's: prReviews.ts), its chunks sent all the same.
  */
 export async function reply(id: string, requested = false, model?: string): Promise<void> {
   if (isClosing()) return;
@@ -346,12 +339,19 @@ async function abandon(entry: Going, err: unknown) {
 export const projectEnv = async (thread: Thread): Promise<Record<string, string>> => (await projectKeys(thread, app().envVars, keysChanged))?.values() ?? {};
 export const clearProjectEnv = (projectId: string): Promise<void> => clearProjectKeys(app().envVars, projectId);
 
-/** A background agent has no input of its own: what it asks waits in the chat that started it. */
+/** Reviews and their background helpers wait in the task chat. The review transcript has no input. */
 async function requestDestination(thread: Thread) {
   const { store } = app();
   const window = appWindow();
   const owner = (thread.role === "background" && thread.parentId && (await store.thread(thread.parentId))) || thread;
-  return { requestTarget: { threadId: owner.id }, notify: (what: string) => notifyWaiting(window, owner.id, owner.title, what) };
+  const shownIn = owner.reviewFor ? await store.need(owner.reviewFor) : owner;
+  const notify = (what: string) => notifyWaiting(window, shownIn.id, shownIn.title, owner.reviewFor ? `${owner.title} · ${what}` : what);
+  return { requestTarget: { threadId: shownIn.id, ...(owner.reviewFor && { reviewer: owner.title }) }, notify };
+}
+
+/** A provider may reuse a tool call id across simultaneous reviews in the same task. */
+function requestAddress(ctx: ToolContext, toolCallId: string) {
+  return { ...ctx.requestTarget, id: ctx.requestTarget.reviewer ? `${ctx.threadId}:${toolCallId}` : toolCallId };
 }
 
 /** Asks the user to allow a tool call (offering "always", for a plugin's), unless asking's off: its reply waits on them meanwhile (Going.asking). */
@@ -361,7 +361,7 @@ const approval =
     const chat = await app().store.info(ctx.requestTarget.threadId);
     if (autoApprovedIn(chat, await saved().catch(() => ({})))) return true;
     ctx.notify(`${requestLabel({ kind: "approval", tool })}: ${summary}`);
-    return asking(entry, requestApproval({ ...ctx.requestTarget, id: toolCallId, tool, summary, ...plugin, ...(always && { always }) }, ctx.signal, app().onChange));
+    return asking(entry, requestApproval({ ...requestAddress(ctx, toolCallId), tool, summary, ...plugin, ...(always && { always }) }, ctx.signal, app().onChange));
   };
 
 /** A reply being made: its chat as it began, its model, its tools' context, how it's going, and what makes its chunks. */
@@ -387,7 +387,7 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
     ask: (toolCallId, request) => {
       notify(requestLabel(request));
       // Withdrawn as its call's cut too, for what the user sends now (cli-agents/reply.ts appTools).
-      return asking(entry, ask({ ...ctx.requestTarget, id: toolCallId, ...request }, ctx.signal, onChange));
+      return asking(entry, ask({ ...requestAddress(ctx, toolCallId), ...request }, ctx.signal, onChange));
     },
     native: via ? NO_NATIVE : await nativeTools(option, mockAi),
     plugins: {},

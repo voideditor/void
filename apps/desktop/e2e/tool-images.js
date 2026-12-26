@@ -58,7 +58,7 @@ function bridge() {
   const read = (id) => (id === "chat" ? { version: 1, messages } : null);
   const defaults = { model: null, autoApprove: false, efforts: {}, fast: {} };
   const cloud = { available: false, currentTeam: null, me: null, teams: [] };
-  const state = { projects, cloud, threads, closedBackgroundAgents: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], stopping: [], steering: [], replyingSince: {}, subagents: {}, work: {}, requests: [], bots: [] };
+  const state = { projects, cloud, threads, closedBackgroundAgents: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], stopping: [], steering: [], replyingSince: {}, subagents: {}, work: {}, requests: [], bots: [], recurring: [], repoReviewers: [], reviewRuns: [] };
   navigator.clipboard.write = async ([item]) => {
     window.copied = await createImageBitmap(await item.getType("image/png"));
   };
@@ -213,16 +213,15 @@ async function check(page, app) {
     });
     // Each part off its line named, with how far: a bare list of numbers says nothing of which.
     assert.ok(offsets.length && offsets.every(({ offset }) => Math.abs(offset) <= 0.5), JSON.stringify(offsets.filter(({ offset }) => Math.abs(offset) > 0.5)));
-    // A single image, several in an opened group, or the folded group's +N: on their line, in its middle, ending at its row's right
-    // edge (an opened group's row's, in as its words are), 24 tall (Andrew's call, Dec 24: "its bad to show images on the next
-    // line"; on a row under it, at its left, for a day).
-    const ends = await page.locator(".tool-images").evaluateAll((strips) => strips.map((strip) => {
+    // A single image, several in an opened group, or the folded group's all on a row under their line, at its left (the user's
+    // call, Dec 23: "where images appear on right of collapsible thing instead put them on row below to left").
+    const starts = await page.locator(".tool-images").evaluateAll((strips) => strips.map((strip) => {
       const row = strip.closest(".tool-call, .tool-group");
-      const [line, own] = [row.querySelector(":scope > :is(.tool-call-head, .tool-group-head)"), strip].map((el) => el.getBoundingClientRect());
-      const right = row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).paddingRight);
-      return { right: right - strip.lastElementChild.getBoundingClientRect().right, middle: own.top + own.height / 2 - (line.top + line.height / 2), tall: own.height };
+      const head = row.querySelector(":scope > :is(.tool-call-head, .tool-group-head)");
+      const words = head.querySelector(":is(.tool-call-title, .tool-group-title)");
+      return { left: strip.getBoundingClientRect().left - words.getBoundingClientRect().left, under: strip.getBoundingClientRect().top >= head.getBoundingClientRect().bottom };
     }));
-    assert.ok(ends.length && ends.every((e) => Math.abs(e.right) <= 0.5 && Math.abs(e.middle) <= 1 && e.tall === 24), JSON.stringify(ends));
+    assert.ok(starts.length && starts.every((s) => Math.abs(s.left) <= 2 && s.under), JSON.stringify(starts));
   };
   const selected = async (i) => {
     const image = viewer.locator(".image-viewer-image");
@@ -246,13 +245,13 @@ async function check(page, app) {
   };
   await toggle.waitFor();
   assert.equal(await toggle.getAttribute("aria-expanded"), "false");
-  // Its first three, then a +N for the rest, beside the line, at its right (Andrew's, #1041; every one, on a row under it, from Dec
-  // 23 to 25).
-  assert.deepEqual(await thumbs.locator("img").evaluateAll((imgs) => imgs.map((img) => window.images.indexOf(img.src))), [0, 1, 2]);
-  assert.equal(await group.locator(".tool-images-more").innerText(), "+2");
-  const title = await toggle.boundingBox();
+  // Every picture, never a +N in place of some (the user's call, Dec 23: "don't say +1 etc just show them all since we have the
+  // space"), on a row under the line, at its words' left.
+  assert.deepEqual(await thumbs.locator("img").evaluateAll((imgs) => imgs.map((img) => window.images.indexOf(img.src))), [0, 1, 2, 3, 4]);
+  assert.equal(await group.locator(".tool-images-more").count(), 0);
+  const title = await group.locator(".tool-group-title").first().boundingBox();
   const first = await thumbs.first().boundingBox();
-  assert.ok(first.x >= title.x + title.width && Math.abs(first.y + first.height / 2 - title.y - title.height / 2) <= 1 && first.width === 24 && first.height === 24, JSON.stringify({ title, first }));
+  assert.ok(first.y >= title.y + title.height && Math.abs(first.x - title.x) <= 2, JSON.stringify({ title, first }));
   // Pointed at: nothing behind the line, as at rest (the user's call, Dec 22: "dont like them feeling like buttons ... just
   // normal with no bg"), its words and chevron in their own color (hover never recolors).
   const look = () => toggle.evaluate((el) => {
@@ -269,13 +268,13 @@ async function check(page, app) {
   assert.ok(rest.before !== rest.hover && pointed.before === rest.before && pointed.colors === rest.colors, JSON.stringify({ rest, pointed }));
   await aligned();
   await capture("collapsed");
-  // Its counts in its line, before its caret (the user's calls, Dec 22; tool-lines.js checks where), its pictures at the right;
-  // with room for only its line, the pictures under it, still at the right.
+  // Its counts in its line, before its caret (the user's calls, Dec 22; tool-lines.js checks where); its pictures on a row of
+  // their own under it, at its left, with room beside the line for them or none (Dec 23).
   const mixed = await page.locator(".tool-group").nth(1).evaluate((row) => {
     const box = (selector) => row.querySelector(selector).getBoundingClientRect();
     const measure = () => {
       const head = box(".tool-group-head"), image = box(".tool-thumbnail");
-      return { wrapped: image.top >= head.bottom, right: row.getBoundingClientRect().right - image.right, counts: !!row.querySelector(".tool-group-head > .tool-lines") };
+      return { wrapped: image.top >= head.bottom, left: image.left - box(".tool-group-title").left, counts: !!row.querySelector(".tool-group-head > .tool-lines") };
     };
     const wide = measure();
     row.style.width = `${Math.ceil(box(".tool-group-head").width)}px`;
@@ -283,8 +282,8 @@ async function check(page, app) {
     row.style.removeProperty("width");
     return [wide, narrow];
   });
-  assert.deepEqual(mixed.map((m) => m.wrapped), [false, true], JSON.stringify(mixed));
-  assert.ok(mixed.every(({ right, counts }) => Math.abs(right) <= 0.5 && counts), JSON.stringify(mixed));
+  assert.deepEqual(mixed.map((m) => m.wrapped), [true, true], JSON.stringify(mixed));
+  assert.ok(mixed.every(({ left, counts }) => Math.abs(left) <= 2 && counts), JSON.stringify(mixed));
   await openMenu(thumbs.first().locator("img"));
   await copy(0);
   assert.ok(await viewer.isHidden());
@@ -335,10 +334,9 @@ async function check(page, app) {
   // The rest of a swipe's momentum, once it's closed, never scrolls the chat behind; the next swipe does.
   const scrolls = await second.evaluate((el) => [true, false, true].map((momentum) => el.dispatchEvent(new WheelEvent("wheel", { deltaY: 9, momentum, bubbles: true, cancelable: true }))));
   assert.deepEqual(scrolls, [false, true, true]);
-  console.log("ok the first three thumbnails open the right slides, with keyboard and button navigation and focus restored");
+  console.log("ok the thumbnails open the right slides, with keyboard and button navigation and focus restored");
 
-  // +N, the first past them.
-  await group.locator(".tool-images-more").click();
+  await thumbs.nth(3).click();
   await selected(3);
   await fitted();
   await button("Next image").click();
@@ -350,9 +348,9 @@ async function check(page, app) {
   await selected(4);
   await button("Close").click();
   await viewer.waitFor({ state: "hidden" });
-  // Opened, its rows push the chat up (it keeps to its bottom), so one comes under the still pointer: no fill of its own comes a
-  // frame after (tool-lines.js), nothing for hoverLag to let by.
-  const result = await watch(page, () => toggle.click());
+  // Opened, its rows push the chat up (it keeps to its bottom), so one comes under the still pointer: its row's fill, every
+  // row's on hover (the user's call, Dec 23), the browser's :hover a frame after (hoverLag), not the app's to draw sooner.
+  const result = await watch(page, () => toggle.click(), { hoverLag: true });
   assert.ok(result.ok && result.settled, describe(result).join("\n"));
   const calls = group.locator(".tool-call");
   assert.deepEqual(await calls.evaluateAll((rows) => rows.map((row) => row.querySelectorAll(".tool-thumbnail").length)), [1, 0, 1, 0, 0, 1, 2]);
@@ -386,7 +384,7 @@ async function check(page, app) {
     await aligned();
     const list = group.locator(".tool-group-body");
     // The run scrolls past 360px or half the window, whichever comes first (docs/design.md, Tool activity): its calls a row
-    // each in a box, their pictures beside them (the user's calls, Dec 22; Andrew's, Dec 24).
+    // each in a box, their pictures on rows of their own (the user's calls, Dec 22 and 23), seven with a result open pass it.
     const tall = await list.evaluate((el) => ({ height: el.offsetHeight, most: Math.min(360, innerHeight / 2) }));
     assert.ok(tall.height <= tall.most, JSON.stringify(tall));
     if (await row.locator(".tool-call-output").count()) {

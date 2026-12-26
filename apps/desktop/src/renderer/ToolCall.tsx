@@ -1,6 +1,6 @@
 import { getToolName, type DynamicToolUIPart, type FileUIPart, type ToolUIPart } from "ai";
 import clsx from "clsx";
-import { Blocks, BookOpen, Camera, CircleDashed, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
+import { Blocks, BookOpen, Camera, Circle, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
 import { Sparkles, MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, SquareTerminal, Timer, TriangleAlert, Type, AppWindow, ArrowDownUp, ArrowUpRight, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X, type LucideIcon } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { createContext, use, useContext, type ReactNode } from "react";
@@ -223,11 +223,11 @@ const TOOLS: [string, Describe][] = [
   ["list_team_tasks", () => step(Users, "List", "the team's sessions")], ["read_team_chat", () => step(Users, "Read", "a team chat")], ["search_team_chats", (i) => step(Users, "Look for", `team chats about ${clip(str(i.query))}`, `team chats about ${str(i.query)}`)],
   // A task's agents (an earlier version's names too: start_branch, list_branches, wait_for_branches, message_branch).
   ["start_agent start_branch", (i) => named(GitBranch, `Agent: ${str(i.title)}`)],
-  // An earlier version's review bots, on this computer: looked up with the magnifier, run with a bot's icon.
-  ["list_reviewers", () => step(Search, "Check", "on the review bots")],
+  // The project's PR reviews: looked up with the magnifier, run with their robot (as on the board).
+  ["list_reviewers", () => step(Search, "Check", "on the PR reviews")],
   ["set_reviewer_instructions", (i) => named(FilePen, `Saved instructions for ${str(i.reviewer)}`)],
-  ["run_reviewers", (i) => step(BotIcon, "Run", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? clip(listed(i.reviewers)) : "the review bots", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? listed(i.reviewers) : "the review bots")],
-  // A review's verdict, with its magnifier (as its runs had it).
+  ["run_reviewers", (i) => step(BotIcon, "Run", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? clip(listed(i.reviewers)) : "the PR reviews", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? listed(i.reviewers) : "the PR reviews")],
+  // A review's verdict, with its magnifier (as its runs have it).
   ["finish_review", (i) => (str(i.verdict) === "pass" ? named(SearchCheck, `Passed: ${str(i.summary)}`) : named(SearchX, `Failed: ${str(i.summary)}`))],
   ["set_bot_instructions", (i) => step(FilePen, "Write", `${str(i.bot)}’s instructions`)],
   ["start_preview", preview],
@@ -297,10 +297,15 @@ export const failedCall = (part: Part) => part.state === "output-error" && !said
 
 /** A checklist an agent keeps; one it got wrong shows as a failed call instead. */
 export const isTodo = (part: Part) => tools.get(getToolName(part)) === plan && part.state !== "output-error";
-/** Every step done. Its turn over (`ended`), the last counts as done if it's still going: its agent ended without checking it off. */
-export function planDone(part: Part, ended: boolean): boolean {
-  const todos = todosOf(inputOf(part));
-  return todos.every((t, i) => t.status === "completed" || (ended && t.status === "in_progress" && i === todos.length - 1));
+export const planDone = (part: Part) => todosOf(inputOf(part)).every((t) => t.status === "completed");
+
+/** Its steps with the last done too, if every one before it is and it's still going (ChatPlan checkedOff); else as it is. */
+export function lastStepDone(part: Part): Part {
+  const input = inputOf(part);
+  const todos = todosOf(input);
+  const last = todos.at(-1);
+  if (last?.status !== "in_progress" || !todos.slice(0, -1).every((t) => t.status === "completed")) return part;
+  return { ...part, input: { ...input, todos: [...todos.slice(0, -1), { ...last, status: "completed" }] } };
 }
 
 export function showsToolCall(part: Part): boolean {
@@ -452,7 +457,8 @@ function CallLine({ part, pictures, lines, waiting }: CallRow) {
  * A line with nothing under it: one that reads, writes or edits a file opens it beside the chat, clicked anywhere on it, as a
  * reply's link to it does (the user's call, Dec 22: "the edited X files dropdown thing the rows don't appear clickable ... when I
  * click one IT should open that file"); one that changed it, its lines added and removed after it (`changed`), on its change, in
- * Changes (Dec 23: "when there's +- change it should take you to the diff thing not the raw file"). Else it's words.
+ * Changes (Dec 23: "when there's +- change it should take you to the diff thing not the raw file"). In an opened run of calls,
+ * filled across as it's pointed at. Else it's words.
  */
 function OpensFile({ part, changed, children }: { part: Part; changed: boolean; children: ReactNode }) {
   const openFile = useOpenFile();
@@ -488,6 +494,7 @@ function WorkLine({ part, work, onOpen }: { part: Part; work: WorkItem; onOpen: 
 /** A background agent's tool call to allow, which is in no reply shown: its tool's icon, and what it wants, in words (Asks). */
 export function backgroundCall(request: Approval): { icon: LucideIcon; about: string } {
   const { icon, verb } = tools.get(request.tool)?.({}) ?? named(Blocks, "");
+  if (request.reviewer) return { icon, about: `PR Review · ${request.reviewer}` };
   return { icon, about: request.always ? "A background agent wants to use this:" : `A background agent wants to ${verb?.toLowerCase() ?? request.tool}:` };
 }
 
@@ -513,15 +520,14 @@ const STEP_ICONS: Partial<Record<string, LucideIcon>> = { completed: StepDoneIco
 
 /**
  * Its current step turns while its reply works; waiting on the user or stopped, it's a circled dot (StepDotIcon). One not
- * started is a dashed circle (Andrew's call, Dec 22: "incomplete items are dashed circles instead of being closed circles"; a
- * solid ring for two days, Mathew's).
+ * started is a plain, solid ring (the user's call, Dec 22: "make them ... solid rings"; dashed till then).
  */
 function PlanSteps({ part, state }: { part: Part; state: PlanState }) {
   return (
     <ul className="todo-list">
       {todosOf(inputOf(part)).map((todo, i) => {
         const turning = state === "working" && todo.status === "in_progress";
-        const Icon = turning ? LoaderCircle : STEP_ICONS[todo.status] ?? CircleDashed;
+        const Icon = turning ? LoaderCircle : STEP_ICONS[todo.status] ?? Circle;
         return (
           <li key={i} className={clsx("todo-step", todo.status)}>
             <Icon size={14} className={clsx(turning && "spin")} />

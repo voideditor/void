@@ -237,6 +237,11 @@ export function stopRepliesOnQuit(): void {
   for (const entry of replies.values()) if (entry.state === "going") entry.controller.abort();
 }
 
+/** Signed out (stopSessions.ts): no reply starts till someone's signed in again. */
+let held = false;
+export const repliesHeld = (): boolean => held;
+export const holdReplies = (on: boolean): void => void (held = on);
+
 /** A renderer can still be closing the previous stream or reloading. Only retry the original request,
  * and only while the saved conversation still has something for the renderer to reply to. */
 export function askPage(threadId: string, read: () => Promise<Thread | null>, ask: () => void, changed: () => void): void {

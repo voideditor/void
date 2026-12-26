@@ -46,30 +46,37 @@ async function flushNow(threadId: string): Promise<void> {
   else await sendSteers(threadId);
 }
 
-/**
- * The send-now queue sent now, whatever the agent's doing (the user's ask, Dec 26: every provider "can properly be both steered and
- * 'Send now'ed"): that's cut, a tool's call as it runs too, and it's answered at once, in the same reply, where its agent can be cut
- * into (Steered.cutIn); else the reply's stopped for it, and the next answers it. A reply that ended meanwhile has it already.
- */
-async function sendNow(threadId: string): Promise<void> {
-  if (!(await sendingNow(threadId))) return;
-  const reply = going(threadId);
-  if (!reply) return sendSteers(threadId);
-  if (!reply.stopped && (await reply.cutIn?.())) return;
-  if (going(threadId) === reply) interruptFor(threadId);
-}
-
 /** The send-now queue's wait begun (again), from now. */
 export const sendNowSoon = (threadId: string) => waitToSendNow(threadId, (id) => void flushNow(id));
 
-/** The send-now queue sent with no wait: the agent's waiting on the user (a question of its this message puts away), or stopping. One that takes input has it with what the question says. */
-export const sendNowAtOnce = (threadId: string) => (going(threadId)?.takesInput ? flushNow(threadId) : sendNow(threadId));
+/**
+ * What's being sent now, whatever the agent's doing (the user's ask, Dec 26: every provider "can properly be both steered and 'Send
+ * now'ed"): that's cut, a tool's call as it runs too, and it's answered at once, in the same reply, where its agent can be cut into
+ * (Steered.cutIn); else the reply's stopped for it, and the next answers it, taking in what's left queued as this one would have. A
+ * reply that ended meanwhile has it already.
+ */
+async function cutIn(threadId: string): Promise<void> {
+  const reply = going(threadId);
+  if (!reply) return sendSteers(threadId);
+  if (!reply.stopped && (await reply.cutIn?.())) return;
+  if (going(threadId) !== reply) return;
+  interruptFor(threadId);
+  sendNowSoon(threadId);
+}
+
+/**
+ * The send-now queue sent with no wait: the agent's waiting on the user (a question of its this message puts away), or stopping. One
+ * that takes input as it goes has it with what the question says.
+ */
+export async function sendNowAtOnce(threadId: string): Promise<void> {
+  if (going(threadId)?.takesInput) return flushNow(threadId);
+  if (await sendingNow(threadId)) await cutIn(threadId);
+}
 
 export const queueHandlers = {
   unqueue: (threadId, ids) => takeBack(threadId, ids),
   sendQueued: async (threadId, ids) => {
-    await sendNext(threadId, ids);
-    await sendNow(threadId);
+    if (await sendNext(threadId, ids)) await cutIn(threadId);
   },
   // The send-now queue first pointed at: its wait begun again (the user's call, Dec 23: "send now queue should reset timer again
   // if users mouse moves over the queue the first time it moves over only").

@@ -13,6 +13,7 @@ import { appearance, windowBackground } from "./appearance";
 import { forgetBackgroundWorktrees } from "./backgroundWorktrees";
 import { billingHandlers } from "./billing";
 import { botHandlers } from "./botHandlers";
+import { cloudBotHandlers } from "./cloudBots";
 import { runBot } from "./botRuns";
 import { startBots } from "./bots";
 import { browserHandlers, unpinch } from "./browser";
@@ -36,23 +37,28 @@ import { appWindow, emit, serve, type Handlers } from "./ipc";
 import { liftFromClosed, linkTabs } from "./linkTabs";
 import { pickAttachments, registerAttachmentLinks } from "./pickAttachments";
 import { previewHandlers } from "./previews";
+import { prReviewEnded, prReviewHandlers } from "./prReviews";
+import { startReviewAsks } from "./reviewAsks";
 import { flushReplies, recoverReplies } from "./replyDrafts";
-import { resumableOnQuit, stopRepliesOnQuit } from "./replies";
+import { holdReplies, resumableOnQuit, stopRepliesOnQuit } from "./replies";
 import { goOnOnceOnline } from "./backOnline";
 import { rememberCutOff, resumeCutOff, takeCutOff } from "./resumeAfterQuit";
 import { ensureNoProject, projectHandlers, projectWorktreeStatus } from "./projects";
+import * as recurring from "./recurring";
+import { dropOldDefaults } from "./repoReviewers";
 import { reviewHandlers } from "./reviews";
 import { stopLeftovers } from "./runaway";
 import { saveImage } from "./saveImage";
 import { handleShortcuts } from "./shortcuts";
 import { liveProject, stateChanged } from "./state";
 import { clearStatusCache } from "./status";
+import { stopSessions } from "./stopSessions";
 import { onTasksChange, run, stopAllTasks, stopWork, workLog } from "./tasks";
 import { closeTerminals, onCommandRan, smokeShell, terminalHandlers } from "./terminal";
 import { finished, seenByTab, turnEnded } from "./taskLife";
 import { labelHandlers } from "./labels";
 import { sessionHandlers } from "./sessionMoves";
-import { threadHandlers } from "./threads";
+import { makeRecurring, threadHandlers } from "./threads";
 import { queueHandlers } from "./queues";
 import { editHandlers } from "./edits";
 import { searchHandlers } from "./chatSearch";
@@ -134,6 +140,7 @@ const NAME = "Void";
 /** A chat's reply ended: said in its row, and what waited for its end goes. */
 function replyEnded(threadId: string, outcome: ReplyOutcome): void {
   void finished(threadId).then(stateChanged);
+  void prReviewEnded(threadId).catch((err: unknown) => console.error("A PR review failed:", err));
   // A task's chat may have opened or merged a pull request; its task's chats all done, one merged, it goes on past it (taskLife.ts).
   void turnEnded(threadId, replyingThreads()).then(stateChanged, () => {});
   // The agents' reports held for it as it replied, and its own to its parent, if it has one (agent/reports.ts, agent/agents.ts).
@@ -154,6 +161,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     console.error("Couldn't read the chats the last quit cut off:", err);
     return new Set<string>();
   });
+  recurring.start(makeRecurring);
   startBots(runBot);
   // As a reply starts or ends, the user's asked something or answers, or a background agent starts or ends: the page told,
   // and the computer kept awake for it or let sleep (caffeinate.ts).
@@ -165,6 +173,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
   // Its background agents' chats known, and turns a quit cut off told of (agent/agents.ts), before any reply starts.
   await afterRestart(store, cutOff).catch((err: unknown) => console.error("Agents cut off by the last quit couldn't be told of:", err));
   onReplyEnded(replyEnded);
+  startReviewAsks();
   void sendLeftOver().catch((err: unknown) => console.error("Couldn't send what waited to be steered in:", err));
   onTasksChange(changed);
   // A chat deleted: its checkpoints' refs too (checkpoints.ts), from its worktree's repository, or its project's once that's gone.
@@ -190,10 +199,11 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...analytics,
     ...(await appearance(store.dir)),
     // After the theme's applied: the first run's Welcome screen asks for the dark one until it's done.
-    ...(await registerSetup(store.dir)),
+    ...(await registerSetup(store.dir, { stop: stopSessions, allow: () => holdReplies(false) })),
     ...projectHandlers,
     ...threadHandlers,
     ...botHandlers,
+    ...cloudBotHandlers,
     ...sessionHandlers,
     ...queueHandlers,
     ...labelHandlers,
@@ -202,6 +212,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...gitHubHandlers,
     ...commitCreditHandlers,
     ...reviewHandlers,
+    ...prReviewHandlers,
     ...(await caffeinateHandlers()),
     pickAttachments,
     saveImage,
@@ -422,6 +433,8 @@ void app.whenReady().then(async () => {
   serveChatImages((id) => store.whole(id));
   // No project, a project as any other, there before the window asks for any.
   await ensureNoProject().catch((err: unknown) => console.error("couldn't make No project:", err));
+  // Earlier versions' default PR reviewers, still as they made them: gone (a new project starts with none).
+  await dropOldDefaults().catch((err: unknown) => console.error("couldn't drop the old default reviewers:", err));
   serve(await handlers(analytics), store);
   setMenu();
   createWindow();

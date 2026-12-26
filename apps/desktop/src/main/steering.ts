@@ -81,20 +81,17 @@ export async function addSteer(threadId: string, steer: Steer): Promise<boolean>
 }
 
 /**
- * Which waiting steers a take sends (Steer.queue): at a reply's step (`mid`), another's alone, the user's queues waiting; at its
- * last (`last`), the same, but none if they all ask for nothing (Steer.quiet), as what it takes in then has it go on; as a reply
- * interrupted for the send-now queue ends (`interrupted`), all but the later ones; cut off, or none going (`asking`), all but
- * those that ask for nothing, which wait for the reply that goes on; else all, the send-now ones first.
+ * Which waiting steers a take sends (Steer.queue): at a reply's step (`mid`), another's and what's being sent (Steer.sending), the
+ * user's queues waiting; at its last (`last`), the same, but none if they all ask for nothing (Steer.quiet), as what it takes in then
+ * has it go on; as a reply stopped for what's sent now ends (`interrupted`), the same, the next turn's to answer; cut off, or none
+ * going (`asking`), all but those that ask for nothing, which wait for the reply that goes on; else all, the send-now ones first.
  */
 export type Take = "all" | "mid" | "last" | "interrupted" | "asking";
 
-/**
- * Which steers go (`take`): all; or mid-turn, another's and the user's send-now queue once it's sent (Steer.sending: it goes into
- * the reply, as another's does); or, a reply stopped for that queue, all but the later queue.
- */
+/** Which of them go (`take`). */
 function taking(steers: Steer[], take: Take): Steer[] {
   const mid = (s: Steer) => !s.queue || (s.queue === "now" && !!s.sending);
-  const goes: Record<Take, (s: Steer) => boolean> = { all: () => true, mid, last: mid, interrupted: (s) => s.queue !== "later", asking: (s) => !s.quiet };
+  const goes: Record<Take, (s: Steer) => boolean> = { all: () => true, mid, last: mid, interrupted: mid, asking: (s) => !s.quiet };
   const picked = steers.filter(goes[take]);
   if (take === "last" && picked.every((s) => s.quiet)) return [];
   return [...picked.filter((s) => s.queue !== "later"), ...picked.filter((s) => s.queue === "later")];
@@ -147,12 +144,16 @@ export async function takeBack(threadId: string, ids: string[]): Promise<Steer[]
   return back;
 }
 
-/** The user's own queued messages (`ids`) into the send-now queue, being sent with it at once (the page's send): one change. */
-export async function sendNext(threadId: string, ids: string[]): Promise<void> {
+/** The user's own queued messages (`ids`) sent now (Steer.atOnce), shown sent from now, the rest left queued: whether any's still there to be. */
+export async function sendNext(threadId: string, ids: string[]): Promise<boolean> {
   const wanted = new Set(ids);
-  await store.update(threadId, (thread) => {
-    if (thread.steers) thread.steers = sendingAtOnce(thread.steers, wanted);
-  }).catch(() => {});
+  const any = await store.update(threadId, (thread) => {
+    if (!thread.steers) return false;
+    thread.steers = sendingAtOnce(thread.steers, wanted);
+    return thread.steers.some((s) => wanted.has(s.id));
+  }).catch(() => false);
+  if (any) emit("state:changed");
+  return any;
 }
 
 /** The send-now queue being sent (Steer.sending), shown sent from now: whether there's any of it. */

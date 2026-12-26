@@ -7,6 +7,8 @@ import { isBackgroundWorktree } from "./backgroundWorktrees";
 import { store } from "./data";
 import { archivedFrom, archiveFolder, deleteWorktree, filesTree, git, listWorktrees, moveWorktree, worktreesOf } from "./git";
 import { serialized, sharePending } from "./layout";
+import { forgetTask } from "./prReviews";
+import { stopRepeating } from "./recurring";
 import { editLayout, ownWorktrees, stopChat } from "./state";
 import type { StoredProject } from "./store";
 import { closeTerminal } from "./terminal";
@@ -213,8 +215,9 @@ export async function deletable(projectId: string, worktreePath: string) {
 
 export const NOT_FOUND = "Worktree not found.";
 
-/** A deleted folder's marks gone: its archived mark, what says it was made off another, or others off it, and where its work started. */
+/** A deleted folder's marks gone: its reviews, its archived mark, what says it was made off another, or others off it, and where its work started. */
 async function forgetFolder(where: string, worktree: Worktree | undefined): Promise<void> {
+  await forgetTask(where);
   const home = worktree ? archivedFrom(worktree.path) : null;
   const gone = (p: string) => p === where || p === home;
   await editLayout((layout) => {
@@ -241,13 +244,16 @@ const removeFolder = sharePending(async (projectId: string, where: string): Prom
   return { deleted, failure };
 });
 
-/** Chats deleted, each with what goes with it, their parents told first. */
+/** Chats deleted, each with what goes with it, their parents told first; one that repeats, no longer. */
 async function deleteAll(ids: readonly string[]): Promise<void> {
+  const threads = await store.threads();
+  const chats = ids.flatMap((id) => threads.find((t) => t.id === id) ?? []);
   await toldOf(ids, "deleted");
   for (const id of ids) {
     stopChat(id);
     await store.deleteThread(id);
   }
+  await stopRepeating(chats);
 }
 
 /** `ids`, each with what goes with it: its family (chatFamily). */

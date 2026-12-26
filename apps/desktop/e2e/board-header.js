@@ -1,5 +1,5 @@
 // A board's header, its lists and its empty line (docs/design.md, The board; Empty): every board's lists start as high, a
-// project's, All projects' or No project's; a list has its filter, at its heading's right end, once there's something in it; with
+// project's, All projects' or No project's; a board has its one filter, in its title bar, once there's something on it; with
 // no tasks, nothing written on it (the user's call, Dec 20). A task is shared only in a project on
 // GitHub: in one that isn't (or in no project), its row says nothing; every board's ⋯ has Just me. The task box's New project
 // (on every project's board)
@@ -84,7 +84,12 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOPROJ}.json`), JSON.stringify({ 
   const lists = () => page.evaluate(() => {
     const top = Math.round(document.querySelector(".kanban-tasks").getBoundingClientRect().top - document.querySelector(".kanban .board-bar").getBoundingClientRect().bottom);
     const line = document.querySelector(".kanban .empty-state, .kanban .kanban-empty")?.textContent ?? null;
-    return { top, line, lists: [...document.querySelectorAll(".kanban .kanban-group")].map((g) => [g.querySelector(".kanban-heading > .label").textContent, g.querySelector(".kanban-count").textContent, g.querySelector(".heading-filter")?.getAttribute("aria-label") ?? null]) };
+    return {
+      top, line,
+      filter: document.querySelector(".kanban .board-bar .board-filter")?.getAttribute("aria-label") ?? null,
+      headingFilters: document.querySelectorAll(".kanban .heading-tools [aria-label^='Filter']").length,
+      lists: [...document.querySelectorAll(".kanban .kanban-group")].map((g) => [g.querySelector(".kanban-heading > .label").textContent, g.querySelector(".kanban-count").textContent]),
+    };
   });
   const starts = {};
   for (const name of ["shop", "blog", "No project", "All"]) {
@@ -92,12 +97,12 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOPROJ}.json`), JSON.stringify({ 
     starts[name] = await lists();
   }
   check(Object.values(starts).every((s) => s.top === 8), "every board's lists start as high, 8 under its title bar's line (a project's, All projects', No project's)", starts);
-  check(starts.blog.line === null && JSON.stringify(starts.blog.lists) === JSON.stringify([["Bots", "0", null]]), "a board with nothing on it: Bots, where one can be made, with no filter, and no line written", starts.blog);
-  const filters = (name) => starts[name].lists.map(([list, count, filter]) => [list, count !== "0", filter]);
+  check(starts.blog.line === null && JSON.stringify(starts.blog.lists) === JSON.stringify([["PR Review", "0"], ["Bots", "0"]]) && starts.blog.filter === null, "a board with nothing on it: PR Review and Bots, where one can be made, no filter, and no line written", starts.blog);
+  const some = (name) => starts[name].lists.map(([list, count]) => [list, count !== "0"]);
   check(
-    JSON.stringify(filters("shop")) === JSON.stringify([["Bots", false, null], ["Sessions", true, "Filter Sessions"], ["Team", true, "Filter Team"]]) &&
-      ["No project", "All"].every((name) => filters(name).some(([list, some, filter]) => list === "Sessions" && some && filter === "Filter Sessions")),
-    "a list with something in it has its filter, on every board, No project's and All projects' too",
+    JSON.stringify(some("shop")) === JSON.stringify([["PR Review", false], ["Bots", false], ["Sessions", true], ["Team", true]]) &&
+      ["shop", "No project", "All"].every((name) => starts[name].filter === "Filter" && starts[name].headingFilters === 0),
+    "a board with something on it has its one filter in its title bar, on every board, No project's and All projects' too; none at a list's heading",
     starts,
   );
   // Shared only on GitHub: shop's rows say who sees them, docs' say nothing (its task's only yours); every board's ⋯ has

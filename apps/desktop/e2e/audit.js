@@ -128,12 +128,11 @@ const byId = (id) => saved().find((t) => t.id === id);
     const r = document.querySelector(".kanban .task-row");
     return {
       // A row with no group (these checks' tasks have none): nothing where its group's tag goes, its row not pointed at.
-      noGroup: r?.querySelector(".task-title > .row-group > .group-button[data-empty]")?.checkVisibility({ visibilityProperty: true }) === false,
-      // A task's state is its row's, in its first column (Andrew's call, Dec 25: "i want to keep left"; its last for two days):
-      // its dot alone (the faint idle one with nothing new). No icon by its title but the arrow over its agents' rows and its
-      // group's tag.
-      onRows: [...document.querySelectorAll(".kanban .task-row .task-title svg")].filter((icon) => !icon.closest(".row-expand, .row-group")).length,
-      states: document.querySelectorAll(".kanban .task-row > .task-state:first-child").length,
+      noGroup: r?.querySelector(".task-lead > .group-button[data-empty]")?.checkVisibility({ visibilityProperty: true }) === false,
+      // A task's state is its row's, in its last column, at its right end (the user's calls, Dec 23 and 26): its dot alone (none
+      // with nothing new). No icon by its title but Just me's, right after its change counts, and the arrow over its agents' rows.
+      onRows: [...document.querySelectorAll(".kanban .task-row .task-title svg")].filter((icon) => !icon.closest(".task-share-icon, .row-expand")).length,
+      states: document.querySelectorAll(".kanban .task-row > .task-state:last-child").length,
       rows: document.querySelectorAll(".kanban .task-row").length,
       onHeadings: [...document.querySelectorAll(".kanban-heading")].every((h) => !h.querySelector(".state-icon")),
       rowIcons: [...document.querySelectorAll(".kanban .task-row")].every((r) => !r.querySelector(".task-state > .state-icon")),
@@ -149,7 +148,7 @@ const byId = (id) => saved().find((t) => t.id === id);
       looks.headings.length > 1 &&
       looks.headings[0] !== "rgba(0, 0, 0, 0)" &&
       looks.headings.slice(1).every((bg) => bg === "rgba(0, 0, 0, 0)"),
-    "3. Rows show their group only when set and keep their state in the first column, no status icon. Only the hovered heading is highlighted",
+    "3. Rows show their group only when set and keep their state in the last column, no status icon. Only the hovered heading is highlighted",
     looks,
   );
   // The board's sections top to bottom, no icon on any heading (its rows have theirs: the user's call, Dec 17).
@@ -157,8 +156,8 @@ const byId = (id) => saved().find((t) => t.id === id);
     [...document.querySelectorAll(".kanban-heading")].map((h) => [h.querySelector(".label")?.textContent, h.closest(".kanban-group")?.dataset.group, h.querySelectorAll(".state-icon").length]),
   );
   // Every session of yours in Sessions, whatever it's doing (the user's calls, Dec 21: "all sessions should just go in
-  // Sessions"; Dec 25: "3 categores - Sessions, Team, and Bots", "but bots on top").
-  const GROUPS = { Bots: "bots", Sessions: "sessions", Team: "team" };
+  // Sessions"; Dec 26: PR Review over Bots, Repeats under them; Andrew's, Dec 25: "but bots on top").
+  const GROUPS = { "PR Review": "reviews", Bots: "bots", Repeats: "recurring", Sessions: "sessions", Team: "team" };
   const names = Object.keys(GROUPS);
   // Each dot, and whether it's over an icon.
   const dots = await page.evaluate(() =>
@@ -169,24 +168,24 @@ const byId = (id) => saved().find((t) => t.id === id);
       statuses.every(([name, group, icons]) => GROUPS[name] === group && icons === 0) &&
       statuses.every(([name], i) => i === 0 || names.indexOf(statuses[i - 1][0]) < names.indexOf(name)) &&
       dots.every(([, , overIcon]) => !overIcon),
-    "45. The board's sections top to bottom, no icon on a heading: Bots, Sessions, Team; a session's dot alone where its state goes",
+    "45. The board's sections top to bottom, no icon on a heading: PR Review, Bots, Repeats, Sessions, Team; a session's dot alone where its state goes",
     { statuses, dots },
   );
-  // A row's menu (right-click, as its ⋯'s): no Status or Priority (the user's call, Dec 21), nor Group (Dec 25: "remove it from
-  // the right click menu and ... menu": its tag's clicked).
+  // A row's menu (right-click, as its ⋯'s): no Status or Priority (the user's call, Dec 21), its Group › right under Rename
+  // (Dec 22: "put group below rename"; Dec 26, back).
   await row(MANAGER.title).click({ button: "right" });
   await page.locator(".menu .menu-item").first().waitFor();
   const rowMenu = await menu();
   await page.keyboard.press("Escape");
   await page.locator(".menu").first().waitFor({ state: "detached" });
-  check(rowMenu.includes("Rename") && !["Priority", "Status", "Group"].some((item) => rowMenu.includes(item)), "A row's menu: no Status, Priority or Group", rowMenu);
+  check(!rowMenu.includes("Priority") && !rowMenu.includes("Status") && rowMenu[rowMenu.indexOf("Rename") + 1] === "Group", "A row's menu: no Status or Priority, its Group right under Rename", rowMenu);
   const placed = await page.evaluate(() => {
     const box = (q) => document.querySelector(q).getBoundingClientRect();
     return {
-      // Its ⋯ in its title bar, at its right; Sessions' filter at its heading's right end, its box 3 in (its icon 8, as a row's ⋯'s).
+      // Its ⋯ in its title bar, at its right, its one filter just before it, 4 apart (docs/design.md, Filter); none at a list's heading.
       inTitleBar: document.querySelectorAll(".kanban .board-bar .board-more").length,
-      filters: [...document.querySelectorAll(".kanban .heading-filter")].map((b) => b.getAttribute("aria-label")),
-      filterRight: Math.round(box(".kanban-tasks").right - box(".heading-filter").right),
+      filters: [...document.querySelectorAll(".kanban .board-bar .board-filter, .kanban .heading-tools [aria-label^='Filter']")].map((b) => b.getAttribute("aria-label")),
+      filterGap: Math.round(box(".board-more").left - box(".kanban .board-filter").right),
       // Its lists 8 under its title bar's line.
       under: Math.round(box(".kanban-tasks").top - box(".board-bar").bottom),
       line: getComputedStyle(document.querySelector(".kanban .board-bar")).borderBottomColor,
@@ -197,8 +196,8 @@ const byId = (id) => saved().find((t) => t.id === id);
     };
   });
   check(
-    placed.inTitleBar === 1 && same(placed.filters, ["Filter Sessions"]) && placed.filterRight === 3 && placed.under === 8 && placed.line !== "rgba(0, 0, 0, 0)" && placed.right === 6,
-    "4. The project's ⋯ at its title bar's right, its line under it as every page's, its lists 8 under; a list with something in it has its filter at its heading's right end",
+    placed.inTitleBar === 1 && same(placed.filters, ["Filter"]) && placed.filterGap === 4 && placed.under === 8 && placed.line !== "rgba(0, 0, 0, 0)" && placed.right === 6,
+    "4. The project's ⋯ at its title bar's right, its one filter just before it, its line under it as every page's, its lists 8 under",
     placed,
   );
   // Force overflow in the short board, then let it fit again. Neither edge of the rows should shift.
@@ -253,7 +252,7 @@ const byId = (id) => saved().find((t) => t.id === id);
     await page.mouse.click(700, rows.y + rows.height + 20);
   };
   await clickRoom();
-  await page.locator(".kanban .heading-filter").first().focus();
+  await page.locator(".kanban .board-filter").focus();
   // Focused, a tooltip opens then or not at all (Radix's, on focus, with no delay; Tip's onFocus stops it unless it's
   // :focus-visible): drawn by the next frames, if it does.
   await frames(2);

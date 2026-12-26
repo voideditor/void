@@ -1,5 +1,6 @@
 import { REALTIME_SUBSCRIBE_STATES, type RealtimePostgresChangesPayload } from "@supabase/supabase-js";
 import { ok, type Cloud, type TaskRow } from "./account";
+import { botsChanged } from "./botsChanged";
 import { rateDelay } from "./cloudLimits";
 import type { Session } from "./cloudSync";
 
@@ -56,6 +57,9 @@ function subscribe(client: Cloud, team: string, invalidate: (payload: RealtimePo
   return client.channel(`tasks:${team}`)
     .on<TaskRow>("postgres_changes", { event: "*", schema: "public", table: "tasks", filter: `org_id=eq.${team}` }, invalidate)
     .on<TaskRow>("postgres_changes", { event: "DELETE", schema: "public", table: "tasks" }, invalidate)
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "pr_bot_runs" }, botsChanged)
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "pr_bot_runs" }, botsChanged)
+    .on("postgres_changes", { event: "*", schema: "public", table: "pr_bots", filter: `org_id=eq.${team}` }, botsChanged)
     .subscribe((status) => {
       // Includes the first subscription: the first read could predate the websocket joining.
       if (status === REALTIME_SUBSCRIBE_STATES.SUBSCRIBED) refresh();

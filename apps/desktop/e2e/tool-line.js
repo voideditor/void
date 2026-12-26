@@ -284,7 +284,7 @@ test("answered as its line fades out, a reply's line is straight back; a message
   await lineSays("Running sleep");
   await input.fill("Also check the footer");
   await input.press("Enter");
-  await log.getByRole("button", { name: "Send now", exact: true }).click();
+  await log.locator(".steer-queue-actions").last().getByRole("button", { name: /^Send/ }).click();
   await log.locator(".steers").waitFor();
   const order = await log.locator(".messages-inner").evaluate((inner) => [...inner.children].map((el) => el.className.split(" ")[0]));
   assert.ok(order.indexOf("steers") >= 0 && order.indexOf("steers") < order.indexOf("reply-pending") && order.filter((c) => c === "reply-pending").length === 1, JSON.stringify(order));

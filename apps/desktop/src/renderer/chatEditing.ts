@@ -11,7 +11,8 @@ import { replyGoing, showAs, stopReply } from "./chat";
 import type { useDraft } from "./chatDraft";
 import { heldMessages } from "./making";
 import { openProject } from "./openProjects";
-import { queryClient, sendQueued, stateKey, updateState, useStableCallbacks } from "./queries";
+import { queryClient, stateKey, updateState, useStableCallbacks } from "./queries";
+import { sendQueued } from "./sendQueued";
 import { taskRootOf } from "./shell";
 import type { Resetting } from "./UserBubble";
 

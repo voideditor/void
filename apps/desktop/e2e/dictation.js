@@ -170,6 +170,10 @@ async function check(app) {
       await update(session, { type: "listening" });
       await stop.locator(".lucide-check").waitFor();
       assert.equal(await meter.getAttribute("data-opening"), null);
+      const kind = await page.locator('.new-chat .composer-actions [aria-label="Makes"]').boundingBox();
+      const voice = await stop.boundingBox();
+      assert.equal(voice.x - (kind.x + kind.width), 2);
+      assert.equal(voice.y, kind.y);
     }
     await shot(`${box}-empty-listening`);
     await say(session, "Unsaved", "Unsaved");

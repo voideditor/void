@@ -122,11 +122,11 @@ export function userMessage(sent: Pick<Message, "id" | "createdAt" | "sender" | 
 /** A model ID a chat can keep (main/ai.ts isModel). */
 const isModel = (id: unknown): id is string => typeof id === "string" && id.length > 0 && id.length < 300;
 
-/** The optimistic and saved versions of a new chat share its model settings, visibility, priority, status and bot. */
+/** The optimistic and saved versions of a new chat share its model settings, visibility, priority, status, recurring task and bot. */
 export const givenOf = (
   input: CreateThreadInput,
   inProject: boolean,
-): Pick<Thread, "model" | "effort" | "fast" | "autoApprove" | "visibility" | "priority" | "botId" | "doneAt" | "canceledAt" | "todo" | "shelved"> => ({
+): Pick<Thread, "model" | "effort" | "fast" | "autoApprove" | "visibility" | "priority" | "recurringId" | "botId" | "doneAt" | "canceledAt" | "todo" | "shelved"> => ({
   ...(isModel(input.model) && { model: input.model }),
   ...(input.effort && { effort: input.effort }),
   ...(input.fast && { fast: true }),
@@ -134,5 +134,6 @@ export const givenOf = (
   ...(inProject && input.visibility && { visibility: input.visibility }),
   ...(input.priority && { priority: input.priority }),
   ...(input.status && placedAt(input.status, Date.now(), false)),
+  ...(input.recurringId ? { recurringId: input.recurringId } : {}),
   ...(input.botId ? { botId: input.botId } : {}),
 });

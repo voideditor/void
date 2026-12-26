@@ -1,6 +1,6 @@
 import type { FileUIPart } from "ai";
 import { useEffect, useState } from "react";
-import type { AgentThread, AppCommand, BrowserState, ProjectSetup, TeamProjectLink, ThreadInfo } from "../shared/types";
+import type { AgentThread, AppCommand, BrowserState, ProjectSetup, RepoReviewer, TeamProjectLink, ThreadInfo } from "../shared/types";
 import { api, on, platform } from "./api";
 import { attachmentKey } from "./attachmentFiles";
 import { useBackKeys } from "./backKeys";
@@ -21,7 +21,7 @@ import { addFolder, created, makeProject } from "./projectMaking";
 import { archiveSession, closeTab, deleteSession } from "./sessionActions";
 import type { NewProjectAsk } from "./newProject";
 import { aiSettingsKey, chatOriginQuery, editThread, openWhenRead, putState, queryClient, refreshWorktree, renameProject, setProjectFolder, setUpProject, settingsProject, stateKey, unarchive, updateState, useStableCallbacks } from "./queries";
-import { boxAt, boxOf, showing, type Box, type Shell, type View } from "./shell";
+import { botPage, boxAt, boxOf, showing, type Box, type Shell, type View } from "./shell";
 import { focusSideChat, newSideChat } from "./SideChats";
 import { chooseBrowser, closedSide, closeFile, closeSide, openBrowser, openFile, openSide, showKey, tabsOf, withPanes, type Panes, type SideTab } from "./sideTabs";
 import { boardTarget, type Target } from "./target";
@@ -152,6 +152,18 @@ function projectActions(s: Shell) {
     openAll: () => s.setView({ kind: "all" }),
     openRemote: s.openRemote, goBack: s.goBack, goForward: s.goForward,
     ...botActions(s),
+    /** A PR review's row, clicked: its page (docs/design.md, PR Review). */
+    openReview: (bot: RepoReviewer) => s.setView(botPage(bot)),
+    /** A PR review deleted from its row's ⋯ on the board, asked first, as a task is. */
+    removeReview: (bot: RepoReviewer) =>
+      void (async () => {
+        if (!(await s.confirm({ title: `Delete “${bot.name}”?`, description: "This will delete the PR review and its instructions. It can't be undone.", action: "Delete", danger: true }))) return;
+        await updateState(() => api.deleteRepoReviewer(bot.id), (st) => ({ ...st, repoReviewers: st.repoReviewers.filter((r) => r.id !== bot.id) }));
+      })().catch(report),
+    /** A PR review renamed in its row on the board (renameReview, as its title on its page is). */
+    renameReview,
+    /** A new PR review in a project (its board's PR Review +): its onboarding, over the board (docs/design.md, PR Review). */
+    newReview: (projectId: string) => s.setNewReviewFor(projectId),
     openProjectSettings: (teamId: string | null, link: TeamProjectLink) =>
       void settingsProject(s.state.cloud, teamId, link).then((project) => s.setProjectSettingsFor(project.id), report),
     showProjectInSettings: (projectId: string) => s.settingsAt({ to: "team-project", projectId }),
@@ -315,15 +327,17 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
       const front = tabToClose(s, inBrowser);
       if (front && !covered()) s.closeSideTab(front.key);
     },
-    // The tab in front where the user is: beside the chat, its tab (in Files, the file in front); over a session with other tabs,
-    // the tab shown, as its × does (asking first: its session's archived). One with none, or a teammate's (no tab of it yours to
-    // close), is left for its project's board, nothing archived. Elsewhere (or on a tab with no ×) a page goes back, as Back
-    // does; a board, nowhere.
+    // The tab in front where the user is: beside the chat, its tab (in Files, the file in front), or beside a PR review's page,
+    // its Transcript; over a session with other tabs, the tab shown, as its × does (asking first: its session's archived). One
+    // with none, or a teammate's (no tab of it yours to close), is left for its project's board, nothing archived. Elsewhere
+    // (or on a tab with no ×) a page goes back, as Back does; a board, nowhere.
     "close-tab": (inBrowser) => {
       if (covered()) return;
       const front = tabToClose(s, inBrowser);
       if (front?.kind === "files" && front.active) return void closeFileTab(front.active, s.confirm, (file) => s.updatePanes((p) => closeFile(p, file)));
       if (front) return s.closeSideTab(front.key);
+      const beside = userAt() && document.querySelector<HTMLButtonElement>(".bot-transcript .side-tab-close");
+      if (beside) return beside.click();
       if (s.back && (s.view.kind === "remote" || s.agentChats?.length === 0)) return s.openCrumb("project");
       const shownTab = document.querySelector<HTMLButtonElement>(".main-header .main-tab-item.selected .main-tab-close");
       if (shownTab) shownTab.click();
@@ -358,6 +372,10 @@ const withoutBrowser = (s: Shell, id: string) =>
     if (!Object.values(sides).some(has)) return sides;
     return Object.fromEntries(Object.entries(sides).map(([k, side]) => [k, has(side) ? withPanes(side, closeSide(side.panes, key)) : side]));
   });
+
+/** A PR review renamed, in its row on the board or its title on its page: at once, then saved. */
+export const renameReview = (id: string, name: string) =>
+  void updateState(() => api.renameRepoReviewer(id, name), (st) => ({ ...st, repoReviewers: st.repoReviewers.map((r) => (r.id === id ? { ...r, name } : r)) })).catch(report);
 
 export function useShellActions(s: Shell) {
   // The tab each link opened beside each chat (by the chat's key and the link's address; its page's id, null while it's

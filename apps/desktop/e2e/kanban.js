@@ -141,12 +141,13 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
       toggles: document.querySelectorAll(".panel-toggles").length,
       boxAtBottom: !!composer && window.innerHeight - composer.bottom < 80,
       under: [...(kanban?.querySelectorAll(".composer-footer .composer-options > :is(button, .pill)") ?? [])].map((el) => el.getAttribute("aria-label") ?? el.textContent),
+      makes: kanban?.querySelector('.composer-box .composer-actions > .pill[aria-label="Makes"]')?.textContent,
       eye: kanban?.querySelectorAll(".composer-eye").length,
     };
   });
   check(
-    home.title === "demo" && home.more === 1 && home.tabs === 0 && home.toggles === 0 && home.boxAtBottom && JSON.stringify(home.under) === JSON.stringify(["Worktree"]) && home.eye === 0,
-    "the board shows the project name and ⋯ without tabs or a side column, the box at its bottom with Worktree below it, no group picker (the user's call, Dec 22)",
+    home.title === "demo" && home.more === 1 && home.tabs === 0 && home.toggles === 0 && home.boxAtBottom && JSON.stringify(home.under) === JSON.stringify(["Worktree"]) && home.makes === "Session" && home.eye === 0,
+    "the board shows the project name and ⋯ without tabs or a side column, with Session inside the box and Worktree below it, no group picker (the user's call, Dec 22)",
     home,
   );
   const stateOf = (title) => row(title).evaluate((el) => el.dataset.status ?? null).catch(() => null);
@@ -165,7 +166,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     runs: await page.locator(".kanban .task-run").count(),
   };
   check(
-    JSON.stringify(placed.headings) === JSON.stringify(["Bots", "Sessions"]) && placed.group === "sessions" && JSON.stringify(placed.states) === JSON.stringify(["backlog", "ready"]) && placed.runs === 0,
+    JSON.stringify(placed.headings) === JSON.stringify(["PR Review", "Bots", "Sessions"]) && placed.group === "sessions" && JSON.stringify(placed.states) === JSON.stringify(["backlog", "ready"]) && placed.runs === 0,
     "an unstarted task sits in Sessions with the active one",
     placed,
   );
@@ -245,8 +246,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   const docsShare = await sharing("Write the docs");
   check(
     choreShare.justMe && choreShare.inWho && choreShare.description === null && docsShare.unmarked && docsShare.description === "Shared with team" &&
-      // The time last, 8 in from the row's right end (as its status is from its start).
-      choreShare.timeX === docsShare.timeX && [choreShare, docsShare].every((slot) => slot.gap === 8 && slot.timeWidth === 24 && slot.timeInset === 8),
+      // The time, then its status (14) at the row's right end, 8 past it, 8 in (as its tag from its start).
+      choreShare.timeX === docsShare.timeX && [choreShare, docsShare].every((slot) => slot.gap === 8 && slot.timeWidth === 24 && slot.timeInset === 30),
     "Just me in the who column, where a face would be. Shared tasks announce sharing on the row. Both place the time right after the who column",
     { choreShare, docsShare },
   );
@@ -272,11 +273,10 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await closeSettingsAfterProject(page);
   await row("Write the docs").waitFor();
 
-  // ---- a row's state, title with its group's tag and line counts, history, creator and time (its state first: Andrew's calls, Dec
-  // 24, "can we make it so that the labels and status symbols are swtiched in place again"; Dec 25, "i want to keep left"; its tag
-  // right after its title: "make tags go to the right of the session's text").
-  // An older unstarted task, in Sessions: no icon where its state goes (no statuses: its dot alone, the faint idle one, as
-  // nothing's new on it); ⋯ only on hover, no Run.
+  // ---- a row's group, title with line counts and Just me, history, creator, time and state (its group's tag before its title,
+  // its state at its right end: the user's calls, Dec 23 and 26).
+  // An older unstarted task, in Sessions: no icon where its state goes (no statuses: its dot alone, and nothing's new on
+  // it); ⋯ only on hover, no Run.
   await page.mouse.move(2, 400);
   const rowLook = await page.evaluate(() => {
     const r = [...document.querySelectorAll(".kanban .task-row")].find((el) => el.dataset.title === "Write the docs");
@@ -286,7 +286,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
       under: Math.round(r.querySelector(".task-title > .label").getBoundingClientRect().left - group.querySelector(".kanban-heading .label").getBoundingClientRect().left),
       inset: r.querySelector(".task-title").getBoundingClientRect().left - r.getBoundingClientRect().left,
       icon: r.querySelector(".task-state > .state-icon")?.dataset.state ?? null,
-      idle: !!r.querySelector(".task-state > .status-none"),
+      dot: !!r.querySelector(".task-state > *"),
       headingIcons: group.querySelectorAll(".kanban-heading .state-icon").length,
       avatar: r.querySelector(".task-person .avatar")?.textContent ?? null,
       height: Math.round(r.getBoundingClientRect().height),
@@ -297,11 +297,12 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     };
   });
   check(
-    JSON.stringify(rowLook.columns) === JSON.stringify(["task-state", "task-title", "task-history", "task-person", "task-time", "row-buttons task-more"]) &&
-      // Its rows a level in from their heading (Andrew's call, Dec 24: "items need to acftually look indented"): the title 44 past
-      // the heading's name, 52 into the row (8, a level's 22, its state's room, 14, and 8).
-      rowLook.under === 44 && rowLook.inset === 52 &&
-      rowLook.icon === null && rowLook.idle &&
+    JSON.stringify(rowLook.columns) === JSON.stringify(["task-lead", "task-title", "task-history", "task-person", "task-time", "row-buttons task-more", "task-state"]) &&
+      // Its rows not a level in (the user's calls, Dec 23: "do not tab it out in the projectboard"; Dec 26, again), nor its
+      // heading's name (Dec 24: "drop down text isn't supposed to be tabbed out tho"): the title 22 past the heading's name, 30
+      // into the row (8, its tag's room, 14, and 8).
+      rowLook.under === 22 && rowLook.inset === 30 &&
+      rowLook.icon === null && !rowLook.dot &&
       rowLook.headingIcons === 0 &&
       rowLook.avatar === null &&
       rowLook.height === 36 &&
@@ -309,12 +310,12 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
       rowLook.runs === 0 &&
       rowLook.heading === "Sessions" &&
       rowLook.count === "3",
-    "an unstarted row in Sessions: no icon where its state goes, only the faint idle dot, ⋯ hidden until hover, no Run",
+    "an unstarted row in Sessions: no icon where its state goes, nothing there (nothing's new on it), ⋯ hidden until hover, no Run",
     rowLook,
   );
-  // A row of yours with no group: the blank tag right after its title, where its group's goes, only while the row's pointed at, as something to point
+  // A row of yours with no group: the blank tag where its group's goes, only while the row's pointed at, as something to point
   // at (the user's call, Dec 21: "make it only on hover and not on active"; Dec 23, the dashed tag).
-  const ring = () => row(T.title).evaluate((r) => getComputedStyle(r.querySelector(".task-title > .row-group > .group-button[data-empty]")).visibility);
+  const ring = () => row(T.title).evaluate((r) => getComputedStyle(r.querySelector(".task-lead > .group-button[data-empty]")).visibility);
   let ringAway = null;
   let ringOn = null;
   await until(async () => (ringAway = await ring()) === "hidden", 3000);
@@ -330,16 +331,17 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     const time = r.querySelector(".task-time");
     const state = r.querySelector(".task-state");
     const visible = (el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true });
+    const [dots, slot] = [more.querySelector("svg").getBoundingClientRect(), state.getBoundingClientRect()];
     return {
-      visible: visible(share) && visible(more) && visible(state) && !visible(time),
+      visible: visible(share) && visible(more) && visible(time) && !visible(state),
       inset: r.querySelector(".task-title").getBoundingClientRect().left - r.getBoundingClientRect().left,
       x: share.getBoundingClientRect().left,
-      clear: share.getBoundingClientRect().right < more.getBoundingClientRect().left,
-      aligned: Math.abs(more.querySelector("svg").getBoundingClientRect().right - time.getBoundingClientRect().right) <= 0.5,
+      clear: time.getBoundingClientRect().right < more.getBoundingClientRect().left,
+      aligned: Math.abs(dots.left + dots.width / 2 - (slot.left + slot.width / 2)) <= 0.5,
     };
   });
-  // Its ⋯ at its right end, over its time (the user's call, Dec 23: "the ... should go in rightmost column"), as the sidebar's.
-  check(hover.visible && hover.x === choreShare.x && hover.clear && hover.aligned && hover.inset === rowLook.inset, "on hover ⋯ takes its time's place at the row's right end, and keeps the title, its state and Just me in place", hover);
+  // Its ⋯ at its right end, over its status (the user's call, Dec 23: "the ... should go in rightmost column"), as the sidebar's.
+  check(hover.visible && hover.x === choreShare.x && hover.clear && hover.aligned && hover.inset === rowLook.inset, "on hover ⋯ takes its status's place at the row's right end, and keeps the title, Just me and the time in place", hover);
   await row("Write the docs").hover();
   check(privateHover === (await rowFill("Write the docs")), "private and shared tasks use the same hover background");
 

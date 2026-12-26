@@ -108,7 +108,7 @@ async function startAt(worktreePath: string): Promise<Start | null> {
 
 /**
  * No project: a project as any other, its own local repository in the app's folder (its tasks' worktrees, agents, files and
- * terminal as any project's), made the first time the app runs without it on file; chats
+ * terminal as any project's, and any PR reviewers made for it), made the first time the app runs without it on file; chats
  * saved in none are its (store.ts).
  */
 export async function ensureNoProject(): Promise<void> {

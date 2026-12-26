@@ -13,6 +13,7 @@ const { typedIn } = require("./lib/box");
 const { TMP } = require("./lib/scratch");
 const { RETINA } = require("./lib/retina");
 const { savedChats } = require("./lib/saved");
+const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
 const WORK = path.join(TMP, "task-box");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -68,6 +69,7 @@ for (const t of [
 fs.writeFileSync(path.join(DATA, "labels.json"), JSON.stringify([{ id: "l-bugs", name: "Bugs", color: "red" }]));
 const saved = () => savedChats(DATA);
 const titled = (title) => saved().find((t) => t.title === title);
+const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON.parse(fs.readFileSync(path.join(DATA, "recurring.json"), "utf8")) : []);
 
 (async () => {
   const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai", RETINA], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA } });
@@ -96,6 +98,12 @@ const titled = (title) => saved().find((t) => t.title === title);
   const shown = () => page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => r.dataset.title));
   const inGroup = (group) => page.locator(`.kanban-group[data-group="${group}"] .task-row`).evaluateAll((rows) => rows.map((r) => r.dataset.title));
   const menu = () => page.locator(".menu .menu-item .label").allInnerTexts();
+  /** A pill of the box's picked (Makes: Session or Repeats), its menu shut. */
+  const pick = async (pill, option) => {
+    await page.locator(`.kanban .pill[aria-label="${pill}"]`).click();
+    await page.locator(".select-menu .menu-item", { hasText: option }).click();
+    await page.locator(".select-menu").waitFor({ state: "detached" });
+  };
 
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await row("Low thing").waitFor({ timeout: 15000 });
@@ -105,8 +113,9 @@ const titled = (title) => saved().find((t) => t.title === title);
   // 25: "Team should be teammate sessions"): each person's together, A–Z, newest written to first in each; none of yours yet, so
   // no Sessions; a teammate's row in a group shows its tag, not a button (a group's picked on your own sessions alone)
   const order = await inGroup("team");
-  const others = await page.locator('.kanban-group:not([data-group="team"], [data-group="bots"])').count();
-  const teammates = { tag: await row("Low thing").locator('.row-group .group-mark .group-icon[data-color="red"]').count(), button: await row("Low thing").locator(".group-button").count() };
+  // Sessions' (none of yours) and Repeats' none; PR Review and Bots, where one can be made, there.
+  const others = await page.locator('.kanban-group:not([data-group="team"], [data-group="bots"], [data-group="reviews"])').count();
+  const teammates = { tag: await row("Low thing").locator('.task-lead .group-mark .group-icon[data-color="red"]').count(), button: await row("Low thing").locator(".group-button").count() };
   check(
     same(order, ["Low thing", "Old shared task", "Private chore"]) && others === 0 && same(teammates, { tag: 1, button: 0 }),
     "teammates' sessions in Team, Ann Lee's newest written to first, then Bo Park's; no Sessions with none of yours, no status groups; a teammate's row in Bugs shows its red tag, not a button",
@@ -115,23 +124,22 @@ const titled = (title) => saved().find((t) => t.title === title);
   const everyTask = (await page.evaluate(() => window.api.getState())).threads.map((t) => t.title);
   check(everyTask.includes("Other team's task") && (await row("Other team's task").count()) === 0, "a board shows its team's tasks alone: one made in another team is kept, but not on it", everyTask);
 
-  // ---- Team's filter, at its heading's right end: what each is doing and whose it is (docs/design.md, Filter), every choice at
-  // once, the list changing under it as one's clicked, the picker still open
+  // ---- The board's one filter, in its title bar (docs/design.md, Filter): what each is doing and whose it is, a menu of every
+  // choice in words, the lists changing under it as one's clicked, the menu still open
   const all = await shown();
   const teamCount = () => page.locator('.kanban-group[data-group="team"] .kanban-count').innerText();
-  await page.locator('.kanban-group[data-group="team"] button[aria-label="Filter Team"]').click();
-  const choices = await page.locator(".filter-picker .filter-facet").evaluateAll((facets) => facets.map((f) => [f.getAttribute("aria-label"), ...[...f.querySelectorAll("button[data-choice]")].map((b) => b.getAttribute("aria-label"))]));
-  await page.locator('.filter-picker button[aria-label="Bo Park"]').click();
-  const picked = { shown: await shown(), count: await teamCount(), open: await page.locator(".filter-picker").count() };
+  await page.locator(".kanban .board-bar .board-filter").click();
+  const choices = await page.locator(".menu").first().evaluate((m) => [...m.children].map((c) => (c.classList.contains("menu-label") ? `# ${c.textContent}` : c.classList.contains("menu-separator") ? "---" : c.querySelector(".label")?.textContent)));
+  await page.getByRole("menuitem", { name: "Bo Park", exact: true }).click();
+  const picked = { shown: await shown(), count: await teamCount(), open: await page.locator(".menu").count() };
   check(
-    same(choices, [["Status", "Needs feedback", "Running", "Idle"], ["Creator", "Ann Lee", "Bo Park"]]) && same(picked, { shown: ["Private chore"], count: "1", open: 1 }),
-    "Team's filter: what they're doing, and whose they are; Bo Park picked: only theirs, counted so, the picker still open",
+    same(choices, ["# Status", "Needs feedback", "Interrupted", "New", "Running", "Idle", "---", "# Created by", "You", "Ann Lee", "Bo Park"]) && same(picked, { shown: ["Private chore"], count: "1", open: 1 }),
+    "the board's filter: what they're doing, and whose they are, you first; Bo Park picked: only theirs, counted so, the menu still open",
     { choices, picked },
   );
-  await page.locator(".filter-picker .button", { hasText: "Clear" }).click();
-  check(same(await shown(), all) && (await teamCount()) === "3", "Clear: all again", await shown());
-  await page.keyboard.press("Escape");
-  await page.locator(".filter-picker").waitFor({ state: "detached" });
+  await page.getByRole("menuitem", { name: "Clear", exact: true }).click();
+  await page.locator(".menu").waitFor({ state: "detached" });
+  check(same(await shown(), all) && (await teamCount()) === "3", "Clear: all again, the menu shut", await shown());
 
   // ---- its placeholder, a question (the user's words, Dec 20), nothing of its keys; where its words would be
   const hint = await page.evaluate(() => {
@@ -141,15 +149,15 @@ const titled = (title) => saved().find((t) => t.title === title);
   });
   check(same(hint, { text: "What should we work on?", read: "What should we work on?", keys: 0, over: true }), "the task box's placeholder: “What should we work on?”, where its words would be, no keys drawn in it", hint);
 
-  // ---- no group picker under it: a session's group is picked on its row (the user's calls, Dec 22: "remove the group picker
-  // thing under the chatbar", "remove the label picker from the board"). No fold-out: no Name, Status or Priority (the user's
-  // call, Dec 21).
+  // ---- one picker of what it makes, Makes (Session or Repeats: below); no group picker under it: a session's group is picked on
+  // its row (the user's calls, Dec 22: "remove the group picker thing under the chatbar", "remove the label picker from the
+  // board"). No fold-out: no Name, Status or Priority (the user's call, Dec 21).
   const bare = {
     kinds: await page.locator('.kanban .composer-actions > [aria-label="Makes"]').count(),
     group: await page.locator('.kanban .composer button[aria-label^="Group"]').count(),
     fold: await page.locator('.kanban .composer [aria-label="Expand"], .kanban .composer-props, .kanban .composer input[aria-label="Name"]').count(),
   };
-  check(same(bare, { kinds: 0, group: 0, fold: 0 }), "the box: a session is all it makes (no kinds to pick), no group picker under it, no fold-out (Name, Status, Priority)", bare);
+  check(same(bare, { kinds: 1, group: 0, fold: 0 }), "the box: its one picker of what it makes (Makes), no group picker under it, no fold-out (Name, Status, Priority)", bare);
   // A line more is only a line (Shift+Enter): nothing opens.
   await page.fill(box, "Write the release notes");
   await page.press(box, "Shift+Enter");
@@ -185,8 +193,9 @@ const titled = (title) => saved().find((t) => t.title === title);
   check(!!keyed, "Tab from its row, Enter, 1: in the first group (Bugs), the picker shut", { labelId: saved().find((t) => t.id === sent?.id)?.labelId ?? null, pickers: await page.locator(".group-picker").count() });
   // Its tag, a button, red now; clicked, the group picker (every look at once), its look picked out; None (the blank tag, its first
   // look): saved, the picker open (its title None, not to type in) till Escape, the blank tag in its place (shown only while the
-  // row's pointed at). Its menu: no Group, Priority or Status.
-  await made.locator('.row-group .group-button .group-icon[data-color="red"]').waitFor({ timeout: 3000 });
+  // row's pointed at). Its menu: Group right under Rename (the user's calls, Dec 22: "put group below rename"; Dec 26, back in the
+  // menus), no Priority or Status.
+  await made.locator('.task-lead .group-button .group-icon[data-color="red"]').waitFor({ timeout: 3000 });
   await made.locator(".group-button").click();
   await page.locator(".group-picker").waitFor();
   const inIt = await page.locator('.group-picker button[aria-pressed="true"]').evaluateAll((all) => all.map((b) => b.getAttribute("aria-label")));
@@ -200,9 +209,196 @@ const titled = (title) => saved().find((t) => t.title === title);
   await page.keyboard.press("Escape");
   await page.locator(".menu").waitFor({ state: "detached" });
   check(
-    same(inIt, ["Bugs"]) && !!ungrouped && ring === 1 && rowItems.includes("Rename") && !["Group", "Priority", "Status"].some((item) => rowItems.includes(item)),
-    "a row's tag, clicked: the group picker, Bugs's look picked out; None: saved, the blank tag in its place; its menu: no Group, Priority or Status",
+    same(inIt, ["Bugs"]) && !!ungrouped && ring === 1 && rowItems[rowItems.indexOf("Rename") + 1] === "Group" && !["Priority", "Status"].some((item) => rowItems.includes(item)),
+    "a row's tag, clicked: the group picker, Bugs's look picked out; None: saved, the blank tag in its place; its menu: Group under Rename, no Priority or Status",
     { inIt, ungrouped: !!ungrouped, ring, rowItems },
+  );
+
+  // ---- Repeats: a task as any other (in the board's Repeats group), made now and opened, as a run task is, then asked
+  // its words again on its schedule. Its row a task's (its icon, Repeats', newest first; its menu: Repeats first, its
+  // schedule or Never). Stopping repeats keeps the task. Deleting the task stops repeats too.
+  /** Into a menu's part as a hand goes (a jump straight there closes a submenu, as Radix reads it), then clicked. */
+  const into = async (target) => {
+    await target.waitFor();
+    const at = await target.boundingBox();
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2, { steps: 12 });
+    await target.click();
+  };
+  const schedulePill = page.locator('.kanban .composer-footer .pill[aria-label="How often"]');
+  const panel = page.locator(".menu .schedule").last();
+  /** The schedule's fields, as shown: which period's picked, the week's days on, and its time. */
+  const fieldsOf = () =>
+    panel.evaluate((p) => ({
+      every: [...p.querySelectorAll(".schedule-option")].find((o) => o.dataset.state === "active")?.querySelector(".label")?.textContent ?? null,
+      days: [...p.querySelectorAll(".schedule-day")].filter((d) => d.dataset.state === "on").map((d) => d.getAttribute("aria-label")),
+      at: p.querySelector(".schedule-time")?.value ?? p.querySelector('.schedule-number[aria-label="Minute past the hour"]')?.value ?? null,
+    }));
+  const recur = async (title, period, set = async () => {}) => {
+    await pick("Makes", "Repeats");
+    check(await schedulePill.isVisible(), "Repeats shows its schedule under the box");
+    await schedulePill.click();
+    await panel.waitFor();
+    await panel.locator(".schedule-option", { hasText: period }).click();
+    await set();
+    await page.keyboard.press("Escape");
+    await panel.waitFor({ state: "detached" });
+    await page.fill(box, title);
+    await page.press(box, "Enter");
+    const task = await until(() => titled(title), 15000);
+    const opened = await until(async () => (await page.locator(".page-title .bar-title").textContent().catch(() => null)) === title, 5000);
+    await page.locator(".page-title .crumb").click();
+    await row(title).waitFor({ timeout: 5000 });
+    return { task, opened: !!opened };
+  };
+  // Weekly, today and tomorrow at 9:30 AM: picked in the pill's menu (its time typed); Hourly then keeps its minute (:30),
+  // Weekly again its days and time, as they were.
+  const today = new Date().getDay();
+  const dayName = (day) => new Intl.DateTimeFormat(undefined, { weekday: "long" }).format(new Date(2024, 0, 7 + day));
+  const carried = {};
+  const weekly = await recur("Update dependencies", "Weekly", async () => {
+    await panel.locator(`.schedule-day[aria-label="${dayName((today + 1) % 7)}"]`).click();
+    await panel.locator(".schedule-time").fill("09:30");
+    carried.weekly = await fieldsOf();
+    await panel.locator(".schedule-option", { hasText: "Hourly" }).click();
+    carried.hourly = { ...(await fieldsOf()), pill: (await schedulePill.innerText()).replace(/\s+/g, " ").trim() };
+    // Every 2 hours: its count typed
+    await panel.locator('.schedule-number[aria-label="How many hours"]').fill("2");
+    carried.twoHours = (await schedulePill.innerText()).replace(/\s+/g, " ").trim();
+    await panel.locator(".schedule-option", { hasText: "Weekly" }).click();
+    carried.back = { ...(await fieldsOf()), pill: (await schedulePill.innerText()).replace(/\s+/g, " ").trim() };
+  });
+  const both = [dayName(today), dayName((today + 1) % 7)];
+  check(
+    carried.weekly?.every === "Weekly" && same([...carried.weekly.days].sort(), [...both].sort()) && carried.weekly.at === "09:30" &&
+      carried.hourly.every === "Hourly" && carried.hourly.at === "30" && carried.hourly.days.length === 0 && carried.hourly.pill === "Every hour at 30 minutes past" && carried.twoHours === "Every 2 hours at 30 minutes past" &&
+      same(carried.back.days, carried.weekly.days) && carried.back.at === "09:30" && carried.back.pill.endsWith(" at 9:30 AM"),
+    "its schedule, in the pill's menu: Weekly, two days, 9:30; Hourly keeps its minute (30 minutes past), every 2 hours typed; Weekly again its days and time",
+    carried,
+  );
+  const listed = recurring().find((r) => r.title === "Update dependencies");
+  const nextDay = (() => {
+    const at = new Date();
+    at.setHours(9, 30, 0, 0);
+    if (at.getTime() <= Date.now()) at.setDate(at.getDate() + 1);
+    return at.getTime();
+  })();
+  check(
+    !!listed && listed.every === "week" && listed.hour === 9 && listed.minute === 30 && same([...listed.days].sort(), [today, (today + 1) % 7].sort()) && listed.nextAt === nextDay,
+    "Repeats, weekly on those days at 9:30: kept, next asked at its first 9:30 on one of them",
+    listed,
+  );
+  check(
+    !!weekly.task && weekly.task.projectId === "p-demo" && !weekly.task.unassigned && weekly.task.recurringId === listed?.id && weekly.opened,
+    "and made now, a task started and opened, as any is",
+    weekly.task && { projectId: weekly.task.projectId, unassigned: weekly.task.unassigned, recurringId: weekly.task.recurringId, opened: weekly.opened },
+  );
+  await recur("Check the logs", "Daily");
+  // A PR review on the board too; the window told, as nothing in it made it.
+  await page.evaluate(() => window.api.addRepoReviewer({ projectId: "p-demo", name: "Code quality", instructions: "Check the code quality.", runs: "local" }));
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
+  // Repeats tasks in a group of their own, Repeats, each a task's row, Repeats' icon at its right end, where a session's status
+  // is (nothing says how often).
+  const repeatingOf = () =>
+    page.evaluate(() => {
+      const rows = [...document.querySelectorAll(".kanban .task-row")].filter((r) => r.dataset.every);
+      return {
+        groups: [...new Set(rows.map((r) => r.closest(".kanban-group").dataset.group))],
+        rows: rows.map((r) => `${r.dataset.title} · ${r.dataset.every}`),
+        // Repeats' icon where its status goes; nothing by its title, no tag.
+        status: rows.filter((r) => r.dataset.status && r.querySelector(".task-state > .state-icon")?.dataset.state === "recurring" && ![...r.querySelectorAll(".task-title svg, .tag")].some((icon) => !icon.closest(".task-share-icon"))).length,
+        // Its icon not a button (its schedule's place, not a status to pick: the user's call, Dec 19, "u shouldnt be able to
+        // click on the status for repeats nor bots"), nor a bot's mark.
+        buttons: rows.filter((r) => r.querySelector(".task-state > .task-status")).length,
+        bots: document.querySelectorAll('.kanban-group[data-group="reviews"] .bot-row').length,
+        botButtons: document.querySelectorAll('.kanban-group[data-group="reviews"] .bot-row .task-status').length,
+        recurringGroup: document.querySelectorAll('.kanban-group[data-group="recurring"]').length,
+      };
+    });
+  const section = await until(async () => {
+    const got = await repeatingOf();
+    return got.rows.length === 2 && got.bots === 1 && got;
+  }, 5000);
+  check(
+    !!section && same(section.groups, ["recurring"]) && same(section.rows, ["Check the logs · day", "Update dependencies · week"]) && section.status === 2 && section.buttons === 0 && section.bots > 0 && section.botButtons === 0 && section.recurringGroup === 1,
+    "on the board, in a Repeats group of their own: each a task's row, as any (newest first), Repeats' icon where its status goes, not a button (nor a bot's mark), nothing by its title, no tag",
+    section,
+  );
+  await row("Check the logs").click({ button: "right" });
+  const its = await menu();
+  // Repeats: its schedule (Daily picked, now's time), when it's next asked under it. Hourly picked: changed at once, its
+  // minute kept, next within the hour.
+  await page.getByRole("menuitem", { name: "Repeats" }).hover();
+  await panel.waitFor();
+  const daily = await fieldsOf();
+  const options = await panel.locator(".schedule-option .label").allInnerTexts();
+  const nextLine = await panel.locator(".schedule-next").innerText();
+  // Nothing changed yet: no Save
+  const saveFirst = await page.locator(".menu .menu-button", { hasText: "Save" }).count();
+  const dayMinute = recurring().find((r) => r.title === "Check the logs")?.minute;
+  await into(panel.locator(".schedule-option", { hasText: "Hourly" }));
+  // Picked, held till Save: nothing's changed yet (its row stays put under the menu).
+  await sleep(500);
+  const held = recurring().find((r) => r.title === "Check the logs")?.every === "day" && (await page.locator(".menu .menu-button", { hasText: "Save" }).getAttribute("data-disabled")) === null;
+  await into(page.locator(".menu .menu-button", { hasText: "Save" }));
+  const hour = await until(() => recurring().find((r) => r.title === "Check the logs" && r.every === "hour" && r.minute === dayMinute && r.nextAt > Date.now() && r.nextAt <= Date.now() + 60 * 60_000), 5000);
+  await page.keyboard.press("Escape");
+  check(
+    held && its[0] === "Repeats" && its.indexOf("Group") === its.indexOf("Rename") + 1 && !its.includes("Priority") && !its.includes("Status") && !its.includes("Stop repeating") && its.includes("Delete…") && same(options, ["Never", "Minutes", "Hourly", "Daily", "Weekly", "Monthly"]) && daily.every === "Daily" && /^Next: (Today|Tomorrow) at /.test(nextLine) && !!hour && saveFirst === 0,
+    "its menu: Repeats first, Group under Rename (no Priority or Status), its schedule (its kinds down the left: Never, Minutes, Hourly, Daily picked, Weekly, Monthly; when it's next asked; no Save till something's changed); Hourly picked, nothing changes till Save; saved, its minute kept, next within the hour",
+    { its, options, daily, nextLine, held, hour, saveFirst },
+  );
+  await page.locator(".board-more").click();
+  await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
+  const settings = await followProjectLink(page, "demo");
+  check(recurring().length === 2 && !(await settings.locator('.setting-name:text-is("Repeats")').count()), "Project settings omit Repeats even with active schedules");
+  await page.keyboard.press("Escape");
+  await closeSettingsAfterProject(page);
+
+  const stopRepeating = async (title) => {
+    await row(title).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Repeats" }).hover();
+    await into(panel.locator(".schedule-option", { hasText: "Never" }));
+    await into(page.locator(".menu .menu-button", { hasText: "Save" }));
+  };
+  await stopRepeating("Update dependencies");
+  const stopped = await until(() => recurring().length === 1 && recurring()[0].title === "Check the logs", 5000);
+  await page.keyboard.press("Escape");
+  const kept = await until(async () => !(await row("Update dependencies").getAttribute("data-every")) && (await shown()).includes("Update dependencies"), 5000);
+  check(!!stopped && !!kept, "Stopping one task's schedule keeps its task and the other schedule", recurring());
+  await stopRepeating("Check the logs");
+  const none = await until(() => recurring().length === 0, 5000);
+  // Moved out of Repeats: its row flashes where it went (a film over it, fading).
+  const flashed = await until(() => row("Check the logs").evaluate((r) => r.getAnimations({ subtree: true }).some((a) => a.effect?.pseudoElement === "::before")).catch(() => false), 1200);
+  await page.keyboard.press("Escape");
+  const gone = await until(async () => !(await row("Check the logs").getAttribute("data-every")) && (await shown()).includes("Check the logs") && (await row("Check the logs").evaluate((r) => r.closest(".kanban-group").dataset.group)) !== "recurring", 5000);
+  check(!!none && !!gone && !!flashed, "Repeats › Never, saved: no longer asked again; a task as any, out of Repeats among the others, its row flashing where it went", { left: recurring(), flashed });
+  await row("Check the logs").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Rename" }).waitFor();
+  const stoppedMenu = await menu();
+  check(stoppedMenu.includes("Group") && stoppedMenu.includes("Rename") && !stoppedMenu.includes("Repeats"), "A task loses its Repeats setting when its schedule stops (its menu a task's as any: Rename, Group…)", stoppedMenu);
+  await page.keyboard.press("Escape");
+  await page.locator(".menu").waitFor({ state: "detached" });
+  await recur("Rotate the keys", "Hourly");
+  await row("Rotate the keys").click({ button: "right" });
+  await page.locator(".menu .menu-item", { hasText: "Delete…" }).click();
+  await page.locator(".alert-buttons .button.danger").click();
+  const deleted = await until(() => !titled("Rotate the keys") && recurring().length === 0, 10000);
+  check(!!deleted, "a recurring task deleted, as any task: gone, and not made again", recurring());
+  // Due again (its time come: set so here, then any change to the list runs what's due): asked its words again in its own
+  // chat, and replied to; no task made beside it.
+  const water = await recur("Water the plants", "Hourly");
+  const asked = (t) => (t?.messages ?? []).filter((m) => m.role === "user" && m.text.includes("Water the plants")).length;
+  const before = asked(titled("Water the plants"));
+  fs.writeFileSync(path.join(DATA, "recurring.json"), JSON.stringify(recurring().map((r) => ({ ...r, nextAt: 0 }))));
+  await page.evaluate(() => window.api.deleteRecurring("none"));
+  const again = await until(() => {
+    const t = titled("Water the plants");
+    return asked(t) === before + 1 && t.messages.at(-1)?.role === "assistant" && t;
+  }, 15000);
+  check(
+    !!water.task && !!again && again.id === water.task.id && saved().filter((t) => t.title === "Water the plants").length === 1,
+    "due again: asked its words again in its own chat, and replied to; no other task made",
+    { before, after: asked(titled("Water the plants")), tasks: saved().filter((t) => t.title === "Water the plants").length },
   );
 
   // ---- ⌘↩: sent, and the board stays, its row on it (the user's call, Dec 20: "cmd+enter to send without going to the chat"),
@@ -282,7 +478,7 @@ const titled = (title) => saved().find((t) => t.title === title);
   // submits the item without opening it")
   const inPlace = process.platform === "darwin" ? "Meta+Enter" : "Control+Enter";
   const readyForNext = () => until(() => page.locator(box).evaluate((el) => document.activeElement === el && !el.ariaReadOnly && !el.textContent), 3000);
-  const leftBoard = async () => (await page.locator(".kanban").count()) === 0;
+  const leftBoard = async () => (await page.locator(".kanban").count()) === 0 || (await page.locator(".bot-page").count()) > 0;
   /** A text file dropped on the box, its card shown. */
   const attach = async (name) => {
     await page.locator(box).evaluate((el, name) => {
@@ -309,6 +505,19 @@ const titled = (title) => saved().find((t) => t.title === title);
   // One that fails (its worktree can't be made: the worktrees' folder chosen is gone), sent with Just me: the board still
   // shown, what was typed, the file sent and Just me back in its box together (none of it left to go with the next, shared),
   // its row gone.
+  // Repeats: scheduled and made now, not opened; the box back to Session, a file in it still there (a repeating session takes none).
+  const makes = page.locator('.kanban .composer-actions > [aria-label="Makes"]');
+  await pick("Makes", "Repeats");
+  await page.fill(box, "Sweep stale branches");
+  const keptFile = await attach("kept.txt");
+  await page.press(box, inPlace);
+  const scheduled = !!(await until(() => titled("Sweep stale branches")?.recurringId, 15000));
+  await row("Sweep stale branches").waitFor({ timeout: 5000 });
+  const repeats = { scheduled, ready: !!(await readyForNext()), makes: (await makes.innerText()).trim(), opened: await leftBoard(), file: await keptFile.count() };
+  check(same(repeats, { scheduled: true, ready: true, makes: "Session", opened: false, file: 1 }), "⌘↩ with Repeats: scheduled and made now, not opened; the box empty and focused, back to Session, its file still in it", repeats);
+  await keptFile.hover();
+  await keptFile.locator(".file-card-remove").click();
+  await keptFile.waitFor({ state: "detached" });
   const missing = path.join(WORK, "missing");
   fs.writeFileSync(path.join(DATA, "worktrees.json"), JSON.stringify({ path: missing }));
   await page.fill(box, "Retry this session");

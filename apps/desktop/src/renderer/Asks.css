@@ -51,6 +51,11 @@
   user-select: none;
 }
 
+/* Its dot at its right end, over the box's right edge (a chat request's, the column's): every status dot is rightmost. */
+.asks-head > .activity-dot {
+  margin-left: auto;
+}
+
 .asks-box {
   border: var(--hairline) solid var(--edge);
   border-radius: var(--radius-lg);
@@ -137,11 +142,10 @@
 }
 
 /*
- * Its last row: what answers the one shown at its left, the main one first, its fill where the box's words and numbers start
- * (Andrew's calls, Dec 20: "put them on left side not right, like everything else"; Dec 25, shown both: "go with B"; at its right,
- * the main one last, from Dec 22 till then); with more than one thing asked, "‹ 1 of 3 ›" at its right, its last arrow's mark as
- * far in as the words (the user's call, Dec 22: "the <n of N> should go in last row"). Words with no fill but the main one, a fill
- * as they're pointed at.
+ * Its last row (the user's calls, Dec 22: "the <n of N> should go in last row, skip/select on right in that row"): with more than
+ * one thing asked, "‹ 1 of 3 ›" at its left, its first arrow's mark where the box's words and numbers start; what answers the one
+ * shown at its right, as far in as the words, the main one last. Words with no fill but the main one, a fill as they're pointed
+ * at.
  */
 .asks-foot {
   display: flex;
@@ -156,8 +160,7 @@
   flex: none;
   align-items: center;
   gap: 2px;
-  margin-right: -10px;
-  margin-left: auto;
+  margin-left: -10px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -172,13 +175,9 @@
 .asks-buttons {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 4px;
-}
-
-/* Skip alone (a question's, nothing picked), with no fill to line up: 10 out, as the options' rows are, so its fill as it's pointed
-   at starts where theirs do, its word about where their numbers do. Something picked, Select's fill is where the words start. */
-.asks-foot > .asks-buttons > .button:only-child:not(.primary) {
-  margin-left: -10px;
+  margin-left: auto;
 }
 
 /* What answers an ask, or a teammate's request (.chat-request-actions): the main one filled, the rest words alone in --muted, every
@@ -265,6 +264,13 @@
 /* The whole row is Something else's words', its number and the room around it too: what's typed where an option's words are. */
 .question-option-other {
   cursor: text;
+}
+
+/* Its button at its right, a row's all it is (Asks' `inline`): at its last line, as tall as the row has room for. */
+.question-option-other > .asks-buttons {
+  align-self: flex-end;
+  margin-block: -2px;
+  cursor: default;
 }
 
 .question-option-other > :focus {

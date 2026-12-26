@@ -5,7 +5,9 @@ import { useConfirm } from "../ConfirmDialog";
 import { useConnectGitHub, useGitHub } from "../ConnectGitHub";
 import { showError } from "../ui/ErrorPopups";
 import { showGettingStarted } from "../gettingStarted";
-import { accountQuery, linkedQuery, queryClient } from "../queries";
+import { accountQuery, linkedQuery, queryClient, stateKey } from "../queries";
+import { runningSessions } from "../sessionState";
+import type { AppState } from "../../shared/types";
 import { IconAction, Setting } from "./ProjectSettings";
 import "./Settings.css";
 
@@ -15,6 +17,14 @@ const DISCONNECT = {
   action: "Disconnect",
   danger: true,
 };
+
+/** Sign out's question: them seen off by name, then what it stops, if any session's running (main/stopSessions.ts). */
+function farewell(name: string | undefined): string {
+  const state = queryClient.getQueryData<AppState>(stateKey);
+  const running = state ? runningSessions(state) : 0;
+  const bye = name ? `See you again soon, ${name}.` : "See you again soon.";
+  return running > 0 ? `${bye} Note that this will stop your ${running} running ${running === 1 ? "session" : "sessions"}.` : bye;
+}
 
 /**
  * Settings › Account: the Void account; GitHub (the GitHub CLI here and the account linked, as one). `me`: the account's name,
@@ -27,7 +37,7 @@ export function AccountSettings({ me }: { me: string | null }) {
   const setup = useQuery({ queryKey: ["setup"], queryFn: api.setup }).data;
   const name = me ?? setup?.email?.split("@")[0];
   const signOut = () =>
-    void confirm({ title: "Sign out of Void?", description: name ? `See you again soon, ${name}.` : "See you again soon.", action: "Sign out" }).then((yes) => {
+    void confirm({ title: "Sign out of Void?", description: farewell(name), action: "Sign out" }).then((yes) => {
       if (yes) api.signOut().then(showGettingStarted, (err: unknown) => showError("Couldn’t sign out", err));
     });
   const disconnect = () =>

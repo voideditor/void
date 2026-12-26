@@ -29,7 +29,7 @@ import { pluginHandlers, pluginTools } from "./plugins";
 import { PluginStore } from "./plugins/store";
 import { clearProjectKeys, keyHandlers, projectKeys } from "./projectKeys";
 import { Providers, type ProviderModel } from "./providers";
-import { askedOn, askPage, asking, checkPrompt, endedAsStopped, endedByStop, forward, going, isClosing, modelAsked, NotItsModel, onItsModel, outcomeOf, readReply, replies, saveEnd, saveStop, stopGoing, wasCut, type Going, type ReplyOutcome } from "./replies";
+import { askedOn, askPage, asking, checkPrompt, endedAsStopped, endedByStop, forward, going, isClosing, modelAsked, NotItsModel, onItsModel, outcomeOf, readReply, replies, repliesHeld, saveEnd, saveStop, stopGoing, wasCut, type Going, type ReplyOutcome } from "./replies";
 import { ReplyDraft } from "./replyDrafts";
 import { mockModel } from "./providers/mock";
 import { answerRequest, ask, requestApproval, requestLabel } from "./requests";
@@ -85,6 +85,8 @@ export async function interrupt(threadId: string, keepSteers = false): Promise<v
  */
 export function replyTo(threadId: string, model?: string): void {
   if (isClosing()) return;
+  // Signed out (stopSessions.ts): stopped before it starts, as those going were, for the user's Resume.
+  if (repliesHeld()) return void saveStop(app().store, threadId).then(app().onChange, () => {});
   const was = replies.get(threadId);
   // One that's over, settling: it asks for its next itself.
   if (was?.state === "going" && was.over) was.more = true;

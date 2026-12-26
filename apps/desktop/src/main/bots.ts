@@ -1,6 +1,7 @@
 import { withChange, type Bot, type BotChange, type NewBot, type Trigger } from "../shared/bots";
 import { nextRun } from "../shared/schedule";
 import { dataFile } from "./data";
+import { repliesHeld } from "./replies";
 import { isThreadId } from "./store";
 
 /**
@@ -55,6 +56,8 @@ type Run = (bot: Bot) => Promise<unknown>;
  * a time, not under the file's lock (its session takes the store's).
  */
 async function runDue(run: Run): Promise<void> {
+  // Signed out (stopSessions.ts): one due meanwhile runs once someone's in again, as one due while the app was closed does.
+  if (repliesHeld()) return;
   const due: Bot[] = [];
   const now = Date.now();
   const isDue = (t: Trigger) => t.nextAt <= now;

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { nextRun, scheduleAt } from "../shared/schedule";
 import type { Recurring, Schedule, ThreadHead } from "../shared/types";
 import { dataFile } from "./data";
+import { repliesHeld } from "./replies";
 
 /**
  * The projects' recurring tasks (recurring.json): each a task as any other, that's made, started at once, when it's added,
@@ -69,5 +70,8 @@ export async function stopRepeating(deleted: ThreadHead[]): Promise<void> {
 /** From now on, each made by `making` when it's due. */
 export function start(making: Make): void {
   make = making;
-  setInterval(() => void change((all) => all), 60_000);
+  // Signed out (stopSessions.ts), one due waits till someone's in again.
+  setInterval(() => {
+    if (!repliesHeld()) void change((all) => all);
+  }, 60_000);
 }

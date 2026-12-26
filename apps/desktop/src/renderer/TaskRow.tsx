@@ -7,9 +7,6 @@ import type { Label } from "../shared/labels";
 import type { AppState, Project, PullRequestSummary, Recurring, RemoteTask, ThreadInfo, WorktreeStatus } from "../shared/types";
 import { readAhead } from "./chatMessages";
 import { toggleSession } from "./foldedSessions";
-import type { Statuses } from "./Kanban";
-import { LineCounts } from "./LineCounts";
-import { linesOf } from "./taskTabs";
 import { NameInput } from "./NameInput";
 import { RowGroup, type Relabel } from "./GroupMenu";
 import { PullRequestIcon } from "./PullRequestIcon";
@@ -114,11 +111,6 @@ export function useTeammatePrs(state: AppState, projects: Project[], every: numb
   return useQueries({ queries: ids.map((id) => ({ ...prsQuery(id), refetchInterval: every })), combine: prsByUrl });
 }
 
-/** A chat's lines (+N −M), as its tab has them (taskTabs.ts linesOf): its own, never its agents', whose rows and tabs have theirs. */
-export function linesOfRow(row: Row, statuses: Statuses): ReactNode {
-  return row.kind === "local" ? <LineCounts lines={linesOf(statuses, row.worktreePath, row.overPath)} /> : null;
-}
-
 export function since(at: number, now = Date.now()): string {
   const seconds = Math.max(0, (now - at) / 1000);
   const units: [string, number][] = [["y", 365 * 86400], ["w", 7 * 86400], ["d", 86400], ["h", 3600], ["m", 60]];
@@ -138,7 +130,7 @@ interface TaskRowProps extends Nested {
   onOpen: (e?: MouseEvent) => void;
   /** Its pushes and pull requests, if any. */
   history: ReactNode;
-  /** Its own lines (+N −M: linesOfRow). */
+  /** Its lines (+N −M: rowMenus.tsx rowDetails): its own; folded, its agents' too. */
   lines: ReactNode;
   /** Yours: its group's tag a button, its menu changing it (`labels`, all of them). */
   relabel?: Relabel | undefined;

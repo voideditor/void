@@ -60,14 +60,15 @@ _GIT_LOCAL_ENV = {
 }
 
 
-def _run_git(cwd: str | os.PathLike, *args: str) -> subprocess.CompletedProcess:
-    env = {k: v for k, v in os.environ.items() if k not in _GIT_LOCAL_ENV}
-    return subprocess.run(["git", *args], cwd=cwd, env=env, stdout=subprocess.PIPE,
+def _run_git(cwd: str | os.PathLike, *args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
+    full = {k: v for k, v in os.environ.items() if k not in _GIT_LOCAL_ENV}
+    full.update(env or {})
+    return subprocess.run(["git", *args], cwd=cwd, env=full, stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE, encoding="utf-8", errors="surrogateescape")
 
 
-def _git(cwd: str | os.PathLike, *args: str, check: bool = True) -> str:
-    proc = _run_git(cwd, *args)
+def _git(cwd: str | os.PathLike, *args: str, check: bool = True, env: dict[str, str] | None = None) -> str:
+    proc = _run_git(cwd, *args, env=env)
     if check and proc.returncode != 0:
         raise WorktreeError(f"`git {' '.join(args)}` failed in {cwd}:\n{proc.stderr.strip()}")
     return proc.stdout
@@ -978,31 +979,56 @@ def create_worktree(
     return _post_checkout(dest, lap)
 
 
+def _intent_to_add(src: Path) -> list[str]:
+    """Paths the index has as intent to add (`git add -N`), which `git stash create` refuses to save."""
+    out = _git(src, "--no-optional-locks", "status", "--porcelain=v2", "-z", "--untracked-files=no")
+    return [entry.split(" ", 8)[8] for entry in out.split("\0") if entry.startswith("1 .A ")]
+
+
 def _carry_changes(src: Path, dest: Path, skip: set[str], clone: bool) -> None:
     """The source's uncommitted changes onto `dest`, a worktree at the same commit with none:
     its tracked ones as `git stash` has them, the staged staged, without touching the source
     (`stash create` makes the stash's commits, and no ref); and its untracked files, cloned if
     `clone` (else copied), but what `skip` holds (nested worktrees and repositories, `exclude`s)."""
-    # The stash's commits need a name to be made by, which a machine may have none of.
-    stash = _git(src, "-c", "user.name=cow_worktree", "-c", "user.email=cow_worktree@localhost", "stash", "create").strip()
-    if stash and not _git_ok(dest, "stash", "apply", "-q", "--index", stash):
-        _git(dest, "stash", "apply", "-q", stash)  # what's staged can't be told apart (an intent to add, say): as edits
-    for rel in _git(src, "ls-files", "-z", "--others", "--exclude-standard").split("\0"):
-        # A folder (rel ends in /) is a repository of its own, which git lists so and doesn't look in.
-        if not rel or rel.endswith("/") or any(rel == s or rel.startswith(f"{s}/") for s in skip):
-            continue
-        source, target = src / rel, dest / rel
-        target.parent.mkdir(parents=True, exist_ok=True)
-        if clone:
-            try:
-                _clone(str(source), str(target))
+    intent = set(_intent_to_add(src))
+    temp, env = None, None
+    try:
+        if intent:
+            index = Path(_git(src, "rev-parse", "--path-format=absolute", "--git-path", "index").strip())
+            # A split index needs its shared index in the same directory.
+            temp = index.with_name(f"{index.name}.cow-{uuid.uuid4().hex}")
+            shutil.copyfile(index, temp)
+            env = {"GIT_INDEX_FILE": str(temp)}
+            _git(src, "--literal-pathspecs", "reset", "-q", "--", *intent, env=env)
+        # The stash's commits need a name to be made by, which a machine may have none of.
+        stash = _git(src, "-c", "user.name=cow_worktree", "-c", "user.email=cow_worktree@localhost", "stash", "create",
+                     env=env).strip()
+        if stash and not _git_ok(dest, "stash", "apply", "-q", "--index", stash):
+            _git(dest, "stash", "apply", "-q", stash)
+        untracked = _git(src, "ls-files", "-z", "--others", "--exclude-standard").split("\0")
+        restore = []
+        for rel in [*untracked, *intent]:
+            if not rel or rel.endswith("/") or any(rel == s or rel.startswith(f"{s}/") for s in skip):
                 continue
-            except OSError:
-                _remove(target)
-        if source.is_symlink():
-            os.symlink(os.readlink(source), target)
-        else:
-            shutil.copy2(source, target)
+            if rel in intent:
+                restore.append(rel)
+            source, target = src / rel, dest / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if clone:
+                try:
+                    _clone(str(source), str(target))
+                    continue
+                except OSError:
+                    _remove(target)
+            if source.is_symlink():
+                os.symlink(os.readlink(source), target)
+            else:
+                shutil.copy2(source, target)
+        if restore:
+            _git(dest, "--literal-pathspecs", "add", "-N", "-f", "--", *restore)
+    finally:
+        if temp is not None:
+            temp.unlink(missing_ok=True)
 
 
 def _git_version() -> tuple[int, ...]:

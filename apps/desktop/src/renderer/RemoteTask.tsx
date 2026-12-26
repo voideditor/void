@@ -265,6 +265,7 @@ function RemoteComposer({ task, chat, viewer }: RemoteProps) {
         text={draft.text}
         onTextChange={(text) => update((current) => ({ ...current, text }))}
         onSubmit={submit}
+        answeredElsewhere
         busy={false}
         saving={!!draft.saving}
         error={draft.error ?? null}

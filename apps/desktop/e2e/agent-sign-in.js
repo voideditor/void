@@ -79,12 +79,13 @@ function serve(handle) {
   fs.writeFileSync(path.join(AGENTS, name), `#!${process.execPath}\n${shared}\n${body}\n`, { mode: 0o755 });
 }
 
-// Claude Code: its auth status, as JSON (signed out, it exits 1; `claude-crash`, it crashes); its sign-in opens the browser
+// Claude Code: its auth status, as JSON, asked with none of the user's settings, as its replies are run (signed out, it exits 1; `claude-crash`, it crashes); its sign-in opens the browser
 // itself (`open`, the stand-in), says the page, and waits. Another account's login is in its own folder (CLAUDE_CONFIG_DIR).
 standIn(
   "claude",
   `
 const folder = process.env.CLAUDE_CONFIG_DIR;
+if (args[0] === "--setting-sources=") args.shift();
 const login = folder ? path.join(folder, "login") : path.join(STATE, "claude");
 if (args[0] === "auth" && args[1] === "status") {
   if (has("claude-crash")) process.exit(139);

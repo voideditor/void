@@ -125,9 +125,24 @@ const litIn = (page, selector) =>
 
   let { app, page } = await launch();
 
-  // 1. A new chat with no provider: the message is saved and the reply fails: the chat says why.
+  // 1. A new chat with no provider: it isn't sent. It stays in the box, and Settings opens at Add a provider.
   await pickWorktree(page);
   await send(page, "Hello there");
+  await page.waitForSelector(".page.settings .connect-another[data-linked]", { timeout: 5000 }).catch(() => {});
+  check((await litIn(page, '.page.settings [data-section="providers"] .connect-another'))?.lit === true, "no provider: sending opens Settings, Add a provider lit");
+  check(!fs.existsSync(path.join(DATA, "threads")) || threads().length === 0, "no provider: no chat is made");
+  await page.keyboard.press("Escape");
+  await page.locator(".page.settings").waitFor({ state: "detached", timeout: 5000 });
+  check((await page.locator(".composer [role=textbox]").innerText()).trim() === "Hello there", "no provider: what was typed is still in the box");
+  // One made with none all the same (its provider gone as it's sent): the message is saved and the reply fails, saying why.
+  const made = await page.evaluate(async (branch) => {
+    const [project] = (await window.api.getState()).projects;
+    const { threadId } = await window.api.createThread({ projectId: project.id, worktreePath: project.worktrees.find((w) => w.branch === branch).path, text: "Hello there" });
+    return threadId;
+  }, BRANCH);
+  await page.fill(".composer [role=textbox]", "");
+  await page.evaluate((id) => window.api.reply(id).catch(() => {}), made);
+  await page.locator(".kanban .task-row").first().click();
   const noProvider = await whyFailed(page);
   check(noProvider === "Add a provider in Settings to get replies.", "no provider: the chat says the reply failed, and why", noProvider);
   await shot(app, "1-no-key.png");

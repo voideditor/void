@@ -86,6 +86,16 @@ export function useAiSettings(): AiSettings | undefined {
   return useQuery(aiSettingsQuery).data;
 }
 
+/** Whether there's no provider to reply with, as last read. */
+export const noProviderShown = (): boolean => queryClient.getQueryData(aiSettingsKey)?.models.length === 0;
+
+/** The same, read again now: one may have come since (Ollama started, an agent signed in to). */
+export async function noProviderNow(): Promise<boolean> {
+  const read = await api.getAiSettings().catch(() => null);
+  if (read?.models.length) showAiSettings(read);
+  return read?.models.length === 0;
+}
+
 /** AI settings shown: as an answer has them (a provider connected), or changed (a function of those shown). */
 export function showAiSettings(next: AiSettings | ((settings: AiSettings) => AiSettings)): void {
   aiShown++;

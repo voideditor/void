@@ -6,6 +6,7 @@ import { BOARD_GROUPS, type BoardGroup, type WorkState } from "../shared/kanban"
 import { baseProvider, onFirstAccount } from "../shared/providers";
 import type { ConnectMethod, ModelOption, Pane } from "../shared/types";
 import type { Tokens } from "./agent/loop";
+import { failureOf, type Failure, type FailureReason } from "./failureReason";
 import type { Handlers } from "./ipc";
 import type { ReplyOutcome } from "./replies";
 import { readJson, writeJson } from "./store";
@@ -24,8 +25,13 @@ interface Events {
   board_status_changed: { source: "composer" | "board"; from_status: WorkState; to_status: WorkState };
   board_task_reordered: Record<string, never>;
   message_sent: { kind: "message"; with_files: boolean };
-  /** Its input tokens over all its calls, and of those, read from its provider's cache and written to it (not a coding agent's, which keeps its own). */
-  reply_finished: { provider: string; model?: string; outcome: "done" | "stopped" | "error"; steps: number; seconds: number; input_tokens?: number; cache_read_tokens?: number; cache_write_tokens?: number };
+  /**
+   * Its input tokens over all its calls, and of those, read from its provider's cache and written to it (not a coding agent's,
+   * which keeps its own). Failed, why (failureReason.ts): never in the error's own words.
+   */
+  reply_finished: { provider: string; model?: string; outcome: "done" | "stopped" | "error"; steps: number; seconds: number; input_tokens?: number; cache_read_tokens?: number; cache_write_tokens?: number; reason?: FailureReason; status?: number };
+  /** A reply that never started (no provider, one that's signed out): not among those finished. Its provider, where one was picked. */
+  reply_not_started: { provider?: string; model?: string; reason: FailureReason; status?: number };
   branch_started: Record<string, never>;
   pane_opened: { pane: Pane };
 }
@@ -73,12 +79,18 @@ export function modelOf(option: Pick<ModelOption, "id" | "provider">): { provide
   return provider === "custom" || LOCAL.has(provider) ? { provider } : { provider, model: onFirstAccount(option.id) };
 }
 
-/** A reply's reply_finished: its model, how it ended, its steps and seconds, and (a provider's model's) its input tokens, of those read from its cache and written to it. */
-export function trackReply(option: ModelOption, { outcome: how, steps, began, used }: { outcome: ReplyOutcome; steps: number; began: number; used: Tokens | undefined }): void {
+/** A reply's reply_finished: its model, how it ended (`error`, why it failed), its steps and seconds, and (a provider's model's) its input tokens, of those read from its cache and written to it. */
+export function trackReply(option: ModelOption, { outcome: how, steps, began, used, error }: { outcome: ReplyOutcome; steps: number; began: number; used: Tokens | undefined; error: unknown }): void {
   // One the connection cut off counts as failed, as it did before it could go on by itself.
   const outcome = how === "offline" ? "error" : how;
   const cache = used && { input_tokens: used.input, cache_read_tokens: used.cacheRead, cache_write_tokens: used.cacheWrite };
-  track("reply_finished", { ...modelOf(option), outcome, steps, seconds: Math.round((Date.now() - began) / 1000), ...cache });
+  const failed = (): Failure => (how === "offline" ? { reason: "offline" } : failureOf(error));
+  track("reply_finished", { ...modelOf(option), outcome, steps, seconds: Math.round((Date.now() - began) / 1000), ...cache, ...(outcome === "error" && failed()) });
+}
+
+/** A reply that never started, and why; its model, if it got as far as picking one. */
+export function trackNotStarted(option: ModelOption | undefined, error: unknown): void {
+  track("reply_not_started", { ...(option && modelOf(option)), ...failureOf(error) });
 }
 
 export const providerOf = (id: string): string => (id === "custom" || id.startsWith("custom-") ? "custom" : baseProvider(id));

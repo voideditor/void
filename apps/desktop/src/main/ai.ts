@@ -18,6 +18,7 @@ import { CliAgents } from "./cli-agents";
 import { agentAnswer, agentChunks, agentOnly } from "./cli-agents/reply";
 import { messageOf, type Levels } from "./cli-agents/types";
 import { compactNow } from "./compaction";
+import { untilAborted } from "./compactor";
 import { cutByConnection, noteOnline } from "./connection";
 import { EnvVars } from "./envVars";
 import { compactWhenIdle, notIdle, type IdleChats } from "./idle";
@@ -400,7 +401,7 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
   const failed = (why: string) => void (signedOut(why) && providers.lookAgain(option.provider).catch(() => {}));
   const produce = chat
     ? () => agentChunks({ thread, ctx, store, via: chat, steers: entry, learned: (levels: Levels) => void providers.learned(chat, levels).catch(() => {}), keep: (session) => update(id, (t) => void (t.agentSession = { agent: chat.provider, id: session })), failed })
-    : async () => apiChunks({ thread, option, window: await providers.windowOf(option), ctx, store, reply: entry });
+    : async () => apiChunks({ thread, option, window: await untilAborted(providers.windowOf(option), signal), ctx, store, reply: entry });
   return { thread, option, ctx, entry, produce };
 }
 

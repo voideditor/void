@@ -3,17 +3,20 @@ import { SUMMARY } from "./providers/caching";
 
 /**
  * Compaction, as OpenCode does it (https://github.com/anomalyco/opencode, MIT; its prompt is OpenCode's): once a chat nears its
- * model's window (less 15% of it, at least 16k tokens), the model summarizes it, sent it whole (so the request reuses its prompt
- * cache), and replies go on from the summary with the newest messages beside it; a later one updates it. Rejected as too long,
+ * model's window (less 15% of it, at least 16k tokens of one of 64k or more), the model summarizes it, sent it whole (so the
+ * request reuses its prompt cache), and replies go on from the summary with the newest messages beside it; a later one updates it. Rejected as too long,
  * the chat's compacted once more, sent as text shortened to fit, and the call made again. A reply's compactions, and its
  * summaries begun ahead of time, are compactor.ts's.
  */
 
-/** Tokens of the newest messages kept as they were beside the summary. */
-const KEEP = 15_000;
 const RESERVE_MIN = 16_000;
 const RESERVE_SHARE = 0.15;
+/** Tokens of the newest messages kept as they were beside the summary; of a small window, no more than its reserve, or they'd fill it again at once. */
+const KEEP = 15_000;
+const keepOf = (window: number | null) => Math.min(KEEP, Math.floor((window ?? UNKNOWN_WINDOW) * RESERVE_SHARE));
 const SUMMARY_OUTPUT = 32_000;
+/** The least of a chat worth asking for a summary of, as one that's refused as too long is shortened. */
+const SUMMARY_LEAST = 4_000;
 /** Rejected as too long, the next try aims at this share of the rejected request. */
 export const SHRINK = 0.85;
 /** Characters kept from the start and from the end of a cut tool input, tool output, or user message. */
@@ -119,7 +122,7 @@ export const hasHistory = (messages: ModelMessage[]) => messages.slice(0, messag
 export const estimate = (text: string) => Math.ceil(text.length / 4);
 export const estimateMessages = (messages: ModelMessage[]) => estimate(JSON.stringify(messages));
 /** How full a window may get before its chat's compacted. */
-export const ceiling = (window: number) => window - Math.max(Math.floor(window * RESERVE_SHARE), window >= 2 * RESERVE_MIN ? RESERVE_MIN : 0);
+export const ceiling = (window: number) => window - Math.max(Math.floor(window * RESERVE_SHARE), window >= 4 * RESERVE_MIN ? RESERVE_MIN : 0);
 /** The most a summary request sent as the chat is (past the ceiling, so it's sent unchanged). */
 export const summaryRoom = (window: number) => Math.max(0, window - RESERVE_MIN);
 
@@ -130,7 +133,7 @@ export function errorWords(error: unknown): string {
 }
 
 export const isOverflow = (error: unknown) =>
-  /prompt is too long|context[_ ]length|context window|maximum context|too many (input )?tokens|input is too long|exceeds? the (model'?s )?(maximum )?context|request too large/i.test(errorWords(error));
+  /prompt is too long|context[_ ](?:length|size)|context window|maximum context|too many (input )?tokens|input is too long|exceeds? the (model'?s )?(maximum )?context|request too large/i.test(errorWords(error));
 
 const clip = (text: string) => (text.length <= 2 * CLIP ? text : `${text.slice(0, CLIP)}\n[…]\n${text.slice(-CLIP)}`);
 
@@ -169,8 +172,9 @@ function messageToText(message: ModelMessage, level: Level = 0): string {
     .join("\n");
 }
 
-/** The newest messages within KEEP tokens, as text; all of them fitting, only the latest exchange (none if it's the only one, unless the summary before kept some). */
-export function recentText(messages: ModelMessage[], previousKept: boolean): string {
+/** The newest messages within what's kept (keepOf), as text; all of them fitting, only the latest exchange (none if it's the only one, unless the summary before kept some). */
+export function recentText(messages: ModelMessage[], previousKept: boolean, window: number | null): string {
+  const keep = keepOf(window);
   const texts = messages.flatMap((message) => {
     const text = messageToText(message);
     return text ? [{ user: message.role === "user", text }] : [];
@@ -179,7 +183,7 @@ export function recentText(messages: ModelMessage[], previousKept: boolean): str
   let total = 0;
   let start = texts.length;
   for (const { text } of [...texts].reverse()) {
-    if (total + estimate(text) + 1 > KEEP) break;
+    if (total + estimate(text) + 1 > keep) break;
     total += estimate(text) + 1;
     start--;
   }
@@ -204,7 +208,8 @@ function transcript(messages: ModelMessage[], budget: number): string {
 
 /**
  * The model's summary of `messages`: the chat as it is, then what to write; or (`asText`, or too long for `budget`) the chat as
- * text, shortened to fit. Tools are offered as for a reply, so the request starts as a reply's does and its provider reads the
+ * text, shortened to fit, with no tools, which it calls none of and a small window has no room for; refused as too long all the
+ * same, shortened more. Sent as it is, tools are offered as for a reply, so the request starts as a reply's does and its provider reads the
  * chat from its prompt cache, but none is run: a call to one ends the answer. Nor are they barred (a tool choice of "none"):
  * Anthropic reads none of a request's cached messages for a choice other than the reply's, so it's told in words; only if all
  * it gives twice is a call are tools barred, the chat paid for in full.
@@ -216,7 +221,7 @@ export async function summarize(o: { model: LanguageModel; system: string; tools
   const fits = !o.asText && estimateMessages(whole) + estimate(o.system) <= o.budget;
   const asked: ModelMessage[] = fits ? whole : [{ role: "user", content: `${transcript(o.messages, Math.max(1_000, o.budget - estimate(prompt) - estimate(o.system)))}\n\n${prompt}` }];
   const room = o.window ? Math.max(1_024, Math.min(SUMMARY_OUTPUT, o.window - estimateMessages(asked) - estimate(o.system))) : SUMMARY_OUTPUT;
-  const offered: ToolSet = Object.fromEntries(Object.entries(o.tools).map(([name, { execute: _execute, ...tool }]) => [name, tool]));
+  const offered: ToolSet = fits ? Object.fromEntries(Object.entries(o.tools).map(([name, { execute: _execute, ...tool }]) => [name, tool])) : {};
   // Failed, its provider's error is its caller's (the reply's, or a summary begun ahead given up): not the SDK's "No output", nor logged.
   const write = async (messages: ModelMessage[], barred = false) => {
     const failed: { error?: Error } = {};
@@ -227,7 +232,11 @@ export async function summarize(o: { model: LanguageModel; system: string; tools
       throw failed.error ?? error;
     }
   };
-  const summary = await write(asked);
+  const summary = await write(asked).catch((error: unknown) => {
+    if (o.budget < SUMMARY_LEAST || !isOverflow(error)) throw error;
+    return null;
+  });
+  if (summary === null) return summarize({ ...o, asText: true, budget: Math.floor(o.budget * SHRINK) });
   if (summary.split("\n").some((line) => HEADINGS.includes(line.trim()))) return summary;
   // Once more, told so, if it didn't fill in the template (or only called a tool: that call isn't sent back).
   const again = await write([...asked, ...(summary ? [{ role: "assistant" as const, content: summary }] : []), { role: "user", content: NUDGE }]);
@@ -268,5 +277,5 @@ export async function compactNow(o: { model: LanguageModel; system: string; tool
   const window = o.window ?? UNKNOWN_WINDOW;
   const budget = Math.max(ceiling(window), summaryRoom(window));
   const summary = await summarize({ ...o, tools, messages, update: compaction !== null, budget, asText: false, signal: new AbortController().signal });
-  return { summary, recent: recentText(messages.slice(compaction ? 1 : 0), !!compaction?.recent), kept: 0 };
+  return { summary, recent: recentText(messages.slice(compaction ? 1 : 0), !!compaction?.recent, o.window), kept: 0 };
 }

@@ -1,4 +1,4 @@
-// Compaction, as OpenCode does it (see src/main/compaction.ts): a chat near its model's window (40k
+// Compaction, as OpenCode does it (see src/main/compaction.ts): a chat near its model's window (28k
 // tokens here, from the catalog) is compacted before its next reply's call. The model's sent the chat
 // and asked for a summary in its template; the reply goes on from the summary, with the newest messages
 // as text beside it and the message it answers after it; the reply shows Compacted, which opens to the
@@ -53,7 +53,7 @@ for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "in
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: MAIN }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true }));
-// The catalog: Opus 5.5's window is 40k tokens, so it's compacted at 24k (40k less 16k kept free). Sonnet 5.5's isn't known.
+// The catalog: Opus 5.5's window is 28k tokens, so it's compacted at 24k (28k less 15% kept free). Sonnet 5.5's isn't known.
 // Haiku 5.5's is 200k: compacted at 170k, a summary begun ahead (once a reply's at work) from 144.5k.
 fs.writeFileSync(
   MODELS,
@@ -64,7 +64,7 @@ fs.writeFileSync(
       npm: "@ai-sdk/anthropic",
       env: ["ANTHROPIC_API_KEY"],
       models: {
-        "claude-opus-5-5": { id: "claude-opus-5-5", name: "Claude Opus 5.5", tool_call: true, release_date: "2026-01-01", limit: { context: 40000, output: 8000 } },
+        "claude-opus-5-5": { id: "claude-opus-5-5", name: "Claude Opus 5.5", tool_call: true, release_date: "2026-01-01", limit: { context: 28000, output: 8000 } },
         "claude-sonnet-5-5": { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", tool_call: true, release_date: "2026-01-01" },
         "claude-haiku-5-5": { id: "claude-haiku-5-5", name: "Claude Haiku 5.5", tool_call: true, release_date: "2026-01-01", limit: { context: 200000, output: 8000 } },
       },
@@ -157,8 +157,8 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
     made[0]?.summary,
   );
   check(
-    made[0]?.recent.includes("[User]: Long, part 29") && !made[0].recent.includes("Long, part 0\n") && made[0].recent.length < 15000 * 4 && made[0].kept === 1,
-    "beside it, the newest messages as text (some 15k tokens), and the message the reply answers after it",
+    made[0]?.recent.includes("[User]: Long, part 29") && !made[0].recent.includes("Long, part 0\n") && made[0].recent.length < 28000 * 0.15 * 4 && made[0].kept === 1,
+    "beside it, the newest messages as text (no more than 15% of the window), and the message the reply answers after it",
     { recent: made[0]?.recent.slice(0, 200), length: made[0]?.recent.length, kept: made[0]?.kept },
   );
   check(

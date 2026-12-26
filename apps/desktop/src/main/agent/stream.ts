@@ -15,12 +15,12 @@ type Media = "image" | "pdf";
 /** Remember each provider refusal separately so an unsupported PDF doesn't hide images. */
 const refused = new Map<string, Set<Media>>();
 
-/** Bedrock's "doesn't support the image field", OpenAI's "image_url is only supported by certain models", and the like. */
+/** Bedrock's "doesn't support the image field", OpenAI's "image_url is only supported by certain models", Ollama's "does not support multimodal requests", and the like. */
 function refusedMedia(error: unknown): Media | null {
   const text = errorWords(error);
   if (!/(?:doesn't|does not|not) support|unsupported|only supported|not allowed|remove (?:the )?(?:image|document|file)/i.test(text)) return null;
   if (/\bpdf|\bdocument|non-image file/i.test(text)) return "pdf";
-  if (/\bimage/i.test(text)) return "image";
+  if (/\b(?:image|multimodal)/i.test(text)) return "image";
   return /\bfile (?:part|input|type)|\binput_file/i.test(text) ? "pdf" : null;
 }
 

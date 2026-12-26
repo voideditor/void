@@ -31,10 +31,10 @@ declare
   replacement jsonb;
   displaced text[];
 begin
-  if has_function_privilege('authenticated', 'void_chat_private.project_shared_parts()', 'execute')
+  if has_function_privilege('authenticated', 'void_private.project_shared_parts()', 'execute')
     or has_function_privilege('anon', 'public.replace_shared_turn(uuid,jsonb,text[])', 'execute')
     or not has_function_privilege('authenticated', 'public.replace_shared_turn(uuid,jsonb,text[])', 'execute')
-    or has_function_privilege('authenticated', 'void_chat_private.check_message_sender()', 'execute')
+    or has_function_privilege('authenticated', 'void_private.check_message_sender()', 'execute')
   then raise exception 'Unexpected transcript privileges'; end if;
 
   insert into auth.users(id) values (host), (peer);
@@ -187,13 +187,13 @@ begin
     or not exists (select from public.messages where chat_id = fork and via_chat and sender_id = host and inbox_id is null)
   then raise exception 'Unexpected visible user prompt: %', actual; end if;
   reset role;
-  if (select count(*) from void_plan_private.team_sends where org_id = team) <> 2
-    or not exists (select from void_plan_private.team_sends where org_id = team and sender_id = peer and message_id = item::text and published)
+  if (select count(*) from void_private.team_sends where org_id = team) <> 2
+    or not exists (select from void_private.team_sends where org_id = team and sender_id = peer and message_id = item::text and published)
   then raise exception 'Incorrect billing for first teammate prompt or generated content'; end if;
 
   -- The replacement is the tenth send. Its original turn and an obsolete
   -- reply must survive every rejected attempt, then disappear together.
-  update void_plan_private.team_trials set started_at = now() - interval '169 hours' where org_id = team;
+  update void_private.team_trials set started_at = now() - interval '169 hours' where org_id = team;
   set local role authenticated;
   select id into strict previous from public.messages where chat_id = fork and seq = 0;
   insert into public.messages(id, chat_id, seq, role, parts, done) values
@@ -248,8 +248,8 @@ begin
       and role = 'user' and done and sender_id = host and via_chat and parts = replacement -> 'parts')
   then raise exception 'Admitted edit replaced unrelated history or lost its payload'; end if;
   reset role;
-  if (select count(*) from void_plan_private.team_sends where org_id = team) <> 10
-    or not exists (select from void_plan_private.team_sends where org_id = team and message_id = edit and published)
+  if (select count(*) from void_private.team_sends where org_id = team) <> 10
+    or not exists (select from void_private.team_sends where org_id = team and message_id = edit and published)
   then raise exception 'Admitted edit consumed the wrong reservation'; end if;
 end;
 $$;

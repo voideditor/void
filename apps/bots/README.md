@@ -55,7 +55,7 @@ is limited to 16,000 tokens. The database also declines calls for runs older tha
 projects. A denied reservation or oversized request marks the run and its check skipped, with the reason. A database
 error prevents the model call and follows the worker’s retry policy.
 
-The reservations live in `private.pr_review_budget`. The next queue operation removes expired entries. Queue limits
+The reservations live in `void_private.pr_review_budget`. The next queue operation removes expired entries. Queue limits
 include runs queued during the 31 days before migration that still exist. Paid request counting starts when the new
 worker is deployed. Run credits record the successful review’s token usage. Check AWS billing for actual costs,
 including failed attempts and other services. These request limits do not set an AWS billing ceiling.

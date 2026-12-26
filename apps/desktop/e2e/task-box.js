@@ -193,7 +193,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   check(!!keyed, "Tab from its row, Enter, 1: in the first group (Bugs), the picker shut", { labelId: saved().find((t) => t.id === sent?.id)?.labelId ?? null, pickers: await page.locator(".group-picker").count() });
   // Its tag, a button, red now; clicked, the group picker (every look at once), its look picked out; None (the blank tag, its first
   // look): saved, the picker open (its title None, not to type in) till Escape, the blank tag in its place (shown only while the
-  // row's pointed at). Its menu: no Group, Priority or Status.
+  // row's pointed at). Its menu: Group right under Rename (the user's calls, Dec 22: "put group below rename"; Dec 26, back in the
+  // menus), no Priority or Status.
   await made.locator('.task-lead .group-button .group-icon[data-color="red"]').waitFor({ timeout: 3000 });
   await made.locator(".group-button").click();
   await page.locator(".group-picker").waitFor();
@@ -208,8 +209,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.keyboard.press("Escape");
   await page.locator(".menu").waitFor({ state: "detached" });
   check(
-    same(inIt, ["Bugs"]) && !!ungrouped && ring === 1 && rowItems.includes("Rename") && !["Group", "Priority", "Status"].some((item) => rowItems.includes(item)),
-    "a row's tag, clicked: the group picker, Bugs's look picked out; None: saved, the blank tag in its place; its menu: no Group, Priority or Status",
+    same(inIt, ["Bugs"]) && !!ungrouped && ring === 1 && rowItems[rowItems.indexOf("Rename") + 1] === "Group" && !["Priority", "Status"].some((item) => rowItems.includes(item)),
+    "a row's tag, clicked: the group picker, Bugs's look picked out; None: saved, the blank tag in its place; its menu: Group under Rename, no Priority or Status",
     { inIt, ungrouped: !!ungrouped, ring, rowItems },
   );
 

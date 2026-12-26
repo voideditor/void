@@ -111,6 +111,18 @@ async function checkLocalWrites(fake) {
   assert.deepEqual([moved.content, moved.author, moved.origin, moved.sourceTaskId], ["Revised here", "Lee", "manual", null]);
   assert.notEqual(moved.id, made.id);
   assert.equal((await deleteMemory("chat", moved.id)).name, changed.name);
+
+  // One named as another of yours there stays here. The rest go, then it's thrown, for the sync to ask ever less often.
+  session.shared = [];
+  await writeMemory("chat", { name: "setup notes", content: "Another" }, null);
+  await writeMemory("chat", { name: "Goes up", content: "After it" }, null);
+  session.shared = shared;
+  await assert.rejects(moveUp(session, project, "chat"), /Duplicate memory/);
+  const [left, ...others] = await localMemories("checkout");
+  assert.deepEqual([left.name, others], ["setup notes", []]);
+  const gone = (await memoriesForThread("chat")).find((m) => m.name === "Goes up");
+  assert.doesNotMatch(gone.id, /^local-/);
+  for (const { id } of [left, gone]) await deleteMemory("chat", id);
   assert.equal((await memoriesForThread("chat")).length, 3);
 }
 

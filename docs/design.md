@@ -2312,7 +2312,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   session: its runs go to that chat, which was told what it does. An agent can't ask for a switch (`propose_session_move`).
   Every move changes links alone (the user's call, Dec 22: where chats work "should be
   completely independent and unrelated" to whose they are): each chat works where it did, no folder, branch, copy or git
-  change. A tab dragged along its own bar takes its place there (Tabs), asking nothing. Each other move asks first, in the
+  change. A shared chat moves for its team too (`cloudSync.ts`): it's in the session it's in now, with all its messages, and
+  a teammate's message still waiting there can be accepted as before; a teammate who has it open sees it leave the session it
+  was in. A tab dragged along its own bar takes its place there (Tabs), asking nothing. Each other move asks first, in the
   app's dialog, simply (the user's call, Dec 23: "the modal you show is insane"): its title and one sentence, then Cancel
   or Move, nothing else. Under another: "Move “Write the tests” under “Fix totals”?", "We'll move “Write the tests” under
   “Fix totals”." (with children, the user's words, Dec 23: "We'll make “Write the tests” and its children all nested under

@@ -1,7 +1,8 @@
 import { BOT_COLORS, type PrBot } from "../shared/types";
 import { ok } from "./account";
 import { cloudSession } from "./cloud";
-import { existingProjectRow, gitHubProjects, projectRow, type Session } from "./cloudSync";
+import { gitHubProjects, type Session } from "./cloudSync";
+import { existingProjectRow, projectRow } from "./projectRows";
 import { emit, type Handlers } from "./ipc";
 
 // A team project's PR review bots in the team's cloud (the cloud's runner is off for now: repoReviewers.ts makes each one that

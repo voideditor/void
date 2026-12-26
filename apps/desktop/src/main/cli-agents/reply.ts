@@ -13,7 +13,7 @@ import { worktreeChanged } from "../status";
 import type { Store } from "../store";
 import { serve, type McpContent, type Tool } from "./bridge";
 import { Delivery, SoFar } from "./delivery";
-import { agentPrompt, askedIn } from "./prompts";
+import { agentPrompt, askedIn, wordsOf } from "./prompts";
 import { messageOf, StuckConversation, type AgentEvent, type AgentTurn, type Levels } from "./types";
 
 /**
@@ -185,6 +185,7 @@ async function agentReply({ agent, found, tools, write: put, keepPartial, asked,
     steers, signal: turn.signal, skills, endCalls: tools.cut, unfinished: () => writing, soFar,
     accepted: (message, unsaid) => {
       closeText(unsaid);
+      soFar.sent(message.id, wordsOf(message));
       write({ type: "steering-message", id: message.id, parts: (message.parts ?? [{ type: "text", text: message.text }]).filter((part) => part.type === "text" || part.type === "file") });
     },
   });

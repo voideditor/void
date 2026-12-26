@@ -169,7 +169,7 @@ export class Delivery {
 /** Of how many of its last calls what they gave is kept, to be told of. */
 const GAVE_KEPT = 5;
 
-/** What an agent's turn has come to so far, as the chat has it: what the user asked, and sent since; what it's said; and its calls, its own and the app's. */
+/** What an agent's turn has come to so far, as the chat has it: what it was asked, and sent since; what it's said; and its calls, its own and the app's. */
 export class SoFar {
   private readonly steps = new Map<string, Step>();
   /** Its calls whose results are kept, as they ended. */
@@ -180,7 +180,7 @@ export class SoFar {
   changed = () => {};
 
   constructor(asked: string) {
-    this.steps.set("asked", { user: asked });
+    this.steps.set("asked", { sent: asked });
   }
 
   saw(chunk: UIMessageChunk): void {
@@ -193,10 +193,14 @@ export class SoFar {
       if (step && "you" in step) step.you += chunk.delta;
     }
     if (chunk.type === "text-end" && chunk.providerMetadata?.void?.discarded) this.steps.delete(chunk.id);
-    if (chunk.type === "steering-message") this.steps.set(chunk.id, { user: chunk.parts.map((part) => (part.type === "text" ? part.text : "[a file]")).join("\n") });
     if (chunk.type === "tool-input-available") this.began(chunk.toolCallId, { call: chunk.toolName, input: chunk.input });
     if (chunk.type === "tool-output-available") this.end(chunk.toolCallId, chunk.dynamic ? asText(chunk.output) : "");
     if (chunk.type === "tool-output-error") this.end(chunk.toolCallId, chunk.errorText);
+  }
+
+  /** A message it was sent, in the chat here. */
+  sent(id: string, words: string): void {
+    this.steps.set(id, { sent: words });
   }
 
   /** What one of the app's gave it, as it was given that: an image only said to be one. */

@@ -181,7 +181,7 @@ async function kind(name) {
       const prompts = told().filter((m) => m.method === "session/prompt").map((m) => ({ pid: m.pid, words: m.params.prompt.map((p) => p.text).join("\n") }));
       const next = prompts.find(({ words }) => words.includes("«Also check refunds»"));
       const [first] = prompts.filter(({ pid }) => pid === next?.pid);
-      check(first?.words.includes(`«${SLOW_PAGE}»`) && /haven't stopped you: take it in, and go on/.test(next.words) && next.words.includes("The slow page's words."),
+      check(first?.words.includes(`«${SLOW_PAGE}»`) && /haven't been stopped: take it in, and go on/.test(next.words) && next.words.includes("The slow page's words."),
         at("in the same run of it, told to go on, and what the call gave"), next?.words);
       const own = chat().messages.flatMap((m) => m.parts ?? []).filter((p) => p.toolCallId?.includes("-ls-"));
       check(own.length > 0 && own.every((p) => p.toolName === "`ls`" && p.input.command === "ls" && p.state === "output-available"), at("the calls of its own meanwhile, in the chat with all they were given"), own);

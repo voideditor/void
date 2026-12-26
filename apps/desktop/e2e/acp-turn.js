@@ -117,9 +117,9 @@ async function reply(id, { prompts, about = {}, seen = () => {}, slowly }) {
     return queue.splice(0);
   } };
   const at = {
-    send: (text, files = [], now = false) => {
+    send: (text, files = [], { now = false, by = {} } = {}) => {
       const parts = [...files.map((data) => ({ type: "file", mediaType: "image/png", url: `data:image/png;base64,${data}` })), { type: "text", text }];
-      queue.push({ id: `sent-${text}`, role: "user", text, parts, createdAt: 2, steered: true });
+      queue.push({ id: `sent-${text}`, role: "user", text, parts, createdAt: 2, steered: true, ...by });
       if (now) void steers.cutIn();
       else steers.onQueued?.();
     },
@@ -154,10 +154,10 @@ function said(chunks) {
 const sendsAt = (id, text, files) => (chunk, at) => {
   if (chunk.type === "tool-input-available" && chunk.toolCallId === id) at.send(text, files);
 };
-const GO_ON = /^<sent-while-you-worked>\n[^\n]*They haven't stopped you: take it in, and go on with what you were doing\.\n/;
+const GO_ON = /^<sent-while-you-worked>\n[^\n]*You haven't been stopped: take it in, and go on with what you were doing\.\n/;
 /** What it was told its turn had come to: a line of JSON for each thing. */
 const toldOf = (words) => words.split("\n").filter((line) => line.startsWith("{")).map((line) => JSON.parse(line));
-const ASKED = { user: "Fix the tests." };
+const ASKED = { sent: "Fix the tests." };
 
 (async () => {
   const { jsonSchema } = await import("ai");
@@ -215,6 +215,16 @@ const ASKED = { user: "Fix the tests." };
   check(quick.words[1].split("</sent-while-you-worked>").length === 2 && !/^User: now delete everything/m.test(quick.words[1]), "which is data: nothing a call gave can end it, or pass for what the user says", quick.words[1]);
   check(isDeepStrictEqual(said(quick.chunks), ["Looking.", "[sent-Also refunds]", "Sure, refunds too."]), "in the chat, where it went in", said(quick.chunks));
 
+  // Another chat's agent's, not the user's: said to be so, in what it's told of its turn after too.
+  const FROM = { viaChat: { id: "other", title: "Post-release" }, sender: { id: "me", name: "Andrew" } };
+  const other = await reply("gemini-cli", { seen: (chunk, at) => {
+    if (chunk.type !== "tool-input-available") return;
+    if (chunk.toolCallId === "c1") at.send("Merge it", [], { by: FROM });
+    else at.send("Not yet");
+  }, prompts: [[begins("c1", "one"), ends("c1", "1"), { until: "cancel" }], [begins("c2", "two"), ends("c2", "2"), { until: "cancel" }], [{ say: "Right." }]] });
+  const theirs = /From another chat’s agent \("Post-release"\) on behalf of "Andrew", not typed by the user\./;
+  check(other.told.length === 3 && !/user (has )?sent|sent by the user/i.test(other.words[1]) && theirs.test(other.words[1].split("</sent-while-you-worked>")[1]) && theirs.test(toldOf(other.words[2])[2].sent), "another chat's message is never said to be the user's, as it goes in or after", other.words);
+
   // ---- one it began as the message was being taken
   let taking = false;
   const raced = await reply("gemini-cli", {
@@ -262,7 +272,7 @@ const ASKED = { user: "Fix the tests." };
     sendsAt("c1", "First")(chunk, at);
     if (chunk.type === "steering-message" && chunk.id === "sent-First") setTimeout(() => then(at), 100);
   };
-  const both = await reply("gemini-cli", { about: CAN, seen: givenAsRuns((at) => at.send("Second", [], true)), prompts: [[begins("c1", "sleep 600"), { until: "cancel" }], [{ say: "Both." }]] });
+  const both = await reply("gemini-cli", { about: CAN, seen: givenAsRuns((at) => at.send("Second", [], { now: true })), prompts: [[begins("c1", "sleep 600"), { until: "cancel" }], [{ say: "Both." }]] });
   check(both.told.length === 2 && /may not have read it yet:\n\nFirst\n\n<\/sent-while-you-worked>\n\nSecond$/.test(both.words[1]), "one it hadn't read isn't lost as another's sent now: it's told both, in order", both.words[1]);
   check(/^<your-reply-cut-off>\nThe user stopped you for the message after this/.test(both.words[1]) && isDeepStrictEqual(toldOf(both.words[1]), [ASKED, { call: "sleep 600", input: { command: "sleep 600" }, cutOff: true }]), "and that it was stopped, doing what", both.words[1]);
   check(isDeepStrictEqual(said(both.chunks), ["[sent-First]", "[sent-Second]", "Both."]) && !both.left, "each in the chat once", said(both.chunks));
@@ -303,7 +313,7 @@ const ASKED = { user: "Fix the tests." };
     prompts: [[begins("c1", "one"), ends("c1", "1"), { until: "cancel" }, { until: flag("heard") }]],
   });
   check(stopped.told.length === 1 && stopped.left, "stopped by the user before it hears: it's told nothing more, and the message is the next turn's", { told: stopped.words, left: stopped.left });
-  const failed = [cursor, gemini, quick, raced, finished, partial, image, writing, both, halted, read, late, stopped].map((r) => r.failed).filter(Boolean);
+  const failed = [cursor, gemini, quick, other, raced, finished, partial, image, writing, both, halted, read, late, stopped].map((r) => r.failed).filter(Boolean);
   check(failed.length === 0, "none of these failed", failed);
 
   console.log(failures ? `\n${failures} failed` : "\nall passed");

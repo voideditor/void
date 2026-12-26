@@ -187,7 +187,7 @@ async function together(gitHubApp) {
   // Changed here, it's changed for everyone; deleted, its runs and learnings with it.
   await page.evaluate((bot) => window.api.setRepoReviewerInstructions(bot, "Check it twice."), mine);
   check(cloud.db.pr_bots.find((b) => b.id === mine)?.system_prompt === "Check it twice.", "its instructions changed are the team's", cloud.db.pr_bots);
-  check((await state()).reviewRuns.some((r) => r.by === "Ana Lopez"), "a teammate's review is among its runs, by whom", (await state()).reviewRuns);
+  check(!!(await until(async () => (await state()).reviewRuns.some((r) => r.by === "Ana Lopez"), 15_000)), "a teammate's review is among its runs, by whom", (await state()).reviewRuns);
   await page.evaluate((bot) => window.api.deleteRepoReviewer(bot), mine);
   check(!cloud.db.pr_bots.some((b) => b.id === mine) && !(await state()).repoReviewers.length && !runs().length, "deleted, it's gone for the team, and its runs here", (await state()).repoReviewers);
   check(errors.length === 0, "no errors in the page", errors);

@@ -170,7 +170,11 @@ export async function claim(run: ReviewRun): Promise<"ours" | "taken" | null> {
   const { row } = await rowOf(at.team, at.bot.projectId);
   if (!row) return null;
   const saved = await at.s.client.from("pr_bot_reviews").insert({ id: run.id, bot_id: run.reviewerId, project_id: row.id, org_id: at.team, pr_number: run.pr.number, pr_title: run.pr.title, pr_url: run.pr.url, head_sha: run.commit.sha });
-  if (saved.error?.code === "23505") return "taken";
+  if (saved.error?.code === "23505") {
+    // Theirs is among its runs at once, live changes connected or not.
+    botsChanged();
+    return "taken";
+  }
   if (isOlder(saved.error)) return null;
   ok(saved);
   return "ours";

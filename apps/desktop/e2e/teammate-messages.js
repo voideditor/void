@@ -967,6 +967,22 @@ async function exercise(cloud) {
   assert.equal(await host.locator(".main-tab " + dot).count(), 0);
   console.log("ok   offline catch-up on the owning device with no duplicate prompts");
 
+  // A window that's loading takes no message, and it still says it is as its load finishes. One read then waits only till it's
+  // stopped, with nothing else to wake it (the check every VOID_INBOX_EVERY_MS is two minutes away).
+  const hostWindow = (act) => apps.get(owner).evaluate(({ BrowserWindow }, what) => {
+    const { webContents } = BrowserWindow.getAllWindows()[0];
+    if (what === "loads") webContents.isLoadingMainFrame = () => { globalThis.askedLoading = true; return true; };
+    if (what === "stops") { delete webContents.isLoadingMainFrame; webContents.emit("did-stop-loading"); }
+    return globalThis.askedLoading === true;
+  }, act);
+  await hostWindow("loads");
+  const early = await send("Round the shipping too (quiet)");
+  await until(() => hostWindow("asked"), "the message read while the window loads");
+  assert.equal(early.status, "pending");
+  await hostWindow("stops");
+  await delivered(early, agent);
+  console.log("ok   a message read as the window finishes loading goes once it's stopped");
+
   await checkMessageChat(cloud, host, viewer, observer, delivered);
   await checkRemoteThinking(cloud, viewer);
 

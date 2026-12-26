@@ -25,23 +25,26 @@ import { report, showError } from "./ui/ErrorPopups";
 import { NameIn } from "./ui/NameIn";
 import { TabClose } from "./ui/TabClose";
 import { revealRow } from "./moved";
+import { EmptyState } from "./ui/EmptyState";
 import "./reviews.css";
 
 /**
- * Instructions first, then Runs (the user's call, Dec 23: "instructions should come before runs tab"; Dec 22's was the other
- * way), then Learnings, nothing in it yet (the user's call, Dec 24: "add a tab called Learnings dont have nyting yet in it").
- * It opens on Runs still (Dec 22: Runs "the first (default) tab"), or on whichever was shown last.
+ * Instructions first (the user's call, Dec 23: "instructions should come before runs tab"; Dec 22's was the other way), then
+ * Learnings, nothing in it yet (Dec 24: "add a tab called Learnings dont have nyting yet in it"), then Runs (Dec 26: "learnings
+ * tab should go left of runs too"). It opens on Runs still (Dec 22: Runs "the first (default) tab"), or on whichever was shown
+ * last.
  */
 const TABS: { value: BotTab; label: string; icon?: ReactNode }[] = [
   { value: "instructions", label: "Instructions" },
-  { value: "runs", label: "Runs" },
   { value: "learnings", label: "Learnings" },
+  { value: "runs", label: "Runs" },
 ];
 
 /** Each tab's page (`tab`, a kept one's: BotTab): Runs, the tasks it reviewed; Learnings, empty for now; Instructions, what it checks. */
 function TabPage({ tab, bot, shell, runs, picked, onPick }: { tab: string; bot: RepoReviewer; shell: Shell; runs: ReturnType<typeof runsOf>; picked: string | undefined; onPick: (run: string | null) => void }) {
   if (tab === "runs") return <Runs runs={runs} bots={shell.state.repoReviewers} picked={picked} onPick={onPick} />;
-  if (tab === "learnings") return <div className="bot-learnings" />;
+  // What it's learned, not yet: "Coming soon" in its middle, as an empty pane says what it has none of (the user's call, Dec 26).
+  if (tab === "learnings") return <div className="bot-learnings"><EmptyState>Coming soon</EmptyState></div>;
   return <Instructions key={bot.id} bot={bot} shell={shell} onOpenSettings={() => shell.settingsAt({ to: "add-provider" })} />;
 }
 
@@ -237,7 +240,7 @@ export function KeptBots({ shell, crumb }: { shell: Shell; crumb: ReactNode }) {
   );
 }
 
-/** Its tabs, as a task's are (MainTabs): Instructions, Runs, then Learnings. */
+/** Its tabs, as a task's are (MainTabs): Instructions, Learnings, then Runs. */
 function BotTabs({ tab, onPick }: { tab: BotTab; onPick: (tab: BotTab) => void }) {
   const list = useRef<HTMLDivElement>(null);
   const scrollbar = useTabScrollbar(list);
@@ -248,7 +251,7 @@ function BotTabs({ tab, onPick }: { tab: BotTab; onPick: (tab: BotTab) => void }
   };
   return (
     <Tabs.Root className="main-tabs" value={tab} activationMode="manual" onValueChange={picked}>
-      <Tabs.List ref={list} className="main-tab-list" aria-label="The PR review's instructions, runs and learnings" {...scrollbar.events}>
+      <Tabs.List ref={list} className="main-tab-list" aria-label="The PR review's instructions, learnings and runs" {...scrollbar.events}>
         {TABS.map(({ value, label, icon }) => (
           <TabItem key={value} value={value} label={label} icon={icon} selected={value === tab} onPick={() => onPick(value)} />
         ))}

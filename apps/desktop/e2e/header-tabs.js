@@ -157,6 +157,34 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOTE.id}.json`), JSON.stringify(N
   check(typed === "c" && (await transcript.count()) === 1, "a key typed on the Main agent tab goes to the input box without changing the view", typed);
   await replyBox.fill("");
 
+  // ---- a tab double-clicked: its chat renamed in place, as its sidebar row is (the user's call, Dec 26: "add double click on tab
+  // to rename"): its name picked, Enter keeps what's typed (its tab and its row say so); Escape leaves it as it was.
+  const named = () => main.locator(".label").textContent();
+  const wasNamed = await named();
+  const field = page.locator(".main-tab-list .main-tab-input");
+  await main.dblclick();
+  await field.waitFor({ timeout: 3000 });
+  const opened = await field.evaluate((el) => ({ value: el.value, picked: el === document.activeElement && el.selectionStart === 0 && el.selectionEnd === el.value.length }));
+  await field.fill("Renamed in its tab");
+  await field.press("Enter");
+  const kept = await until(async () => (await field.count()) === 0 && (await named()) === "Renamed in its tab" && (await page.locator('.project-tasks .row[data-title="Renamed in its tab"]').count()) === 1);
+  await main.dblclick();
+  await field.waitFor({ timeout: 3000 });
+  await field.fill("Not kept");
+  await field.press("Escape");
+  const left = await until(async () => (await field.count()) === 0 && (await named()) === "Renamed in its tab");
+  check(
+    opened.value === wasNamed && opened.picked && !!kept && !!left,
+    "a tab double-clicked: its name typed over in place, picked; Enter keeps it (its tab and its sidebar row); Escape leaves it as it was",
+    { wasNamed, opened, kept: await named() },
+  );
+  // Its name back, for what follows.
+  await main.dblclick();
+  await field.waitFor({ timeout: 3000 });
+  await field.fill(wasNamed ?? "");
+  await field.press("Enter");
+  await until(async () => (await named()) === wasNamed);
+
   // ---- the column's +: the task tabs' own (a small icon button, Plus 14): as big, its icon as big, the same gray behind it
   // pointed at. The task's column starts hidden: opened by its button, on a new tab, and the + here.
   const halves = () => page.locator(".side-tabs").evaluateAll((bars) => bars.map((bar) => [...bar.querySelectorAll(".side-tab")].map((t) => t.textContent)));

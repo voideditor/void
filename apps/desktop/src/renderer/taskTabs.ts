@@ -1,6 +1,7 @@
 import { isBots } from "../shared/bots";
 import { ownsSession, type ThreadInfo, type WorktreeStatus } from "../shared/types";
 import { readAhead } from "./chatMessages";
+import { renameThread } from "./queries";
 import type { AgentTab } from "./ChatTabs";
 import { draggedChat, type Dragged, type Onto } from "./sessionDrag";
 import { chatState, goingOf, type ChatState } from "./sessionState";
@@ -47,6 +48,13 @@ function draggedOf(shell: Pick<Shell, "taskRoot" | "state">, chat: ThreadInfo, l
 export const ownTabDrag = (shell: Pick<Shell, "taskRoot" | "page" | "state" | "agentThread" | "thread">): Dragged | null =>
   shell.page ? draggedOf(shell, shell.page, ownTabLabel(shell)) : null;
 
+/**
+ * A tab's chat renamed in place, double-clicked (ChatTabs.tsx TabItem; the user's call, Dec 26: "add double click on tab to
+ * rename"), as its row is in the sidebar: one of yours; a teammate's, none.
+ */
+export const renameOf = ({ state }: Pick<Shell, "state">, chat: ThreadInfo): ((title: string) => void) | undefined =>
+  ownsSession(chat, state.accountId) && !chat.unassigned ? (title) => renameThread(chat.id, title) : undefined;
+
 /** A bar's own tab's name, as its row has it: its chat's title (another coding agent's chat with no session, Chat). */
 export const ownTabLabel = ({ page, agentThread, thread }: Pick<Shell, "page" | "agentThread" | "thread">): string => page?.title ?? (agentThread ? "Chat" : (thread?.title ?? "Chat"));
 
@@ -74,6 +82,7 @@ export function agentTabs(shell: Shell, actions: ShellActions, statuses: Record<
     read: () => readAhead(chat.id),
     onPick: () => openTab(chat.id),
     onClose: closeOf(shell, chat, actions),
+    onRename: renameOf(shell, chat),
   });
   // Each by its own name, as a session is (the user's call, Dec 22: "they all get the name of their session").
   return (agentChats ?? []).map((a) => toTab(a, a.chat.title));

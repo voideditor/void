@@ -711,9 +711,10 @@ behind them till one's pointed at, which has its own fill (the user's call, Dec 
 before i even hovered over them ... in a group when they should be their own buttons ... not have such sharp rounding"); a
 long project name keeps clear of them (`.row-fill`). In the sidebar and on the board, the last one's icon is as far in
 from its row's end as a session's tag is from its start (the user's call, Dec 25: "the ... button on rhs has more space to its
-right than the tag does to the left; namely tag shuld have same amount ot its right/left that the ... has on its right/left"): 11
-in the sidebar (its 24 box 6 in: a session's ⋯, a project's +, All projects' +), 8 on the board (its box 3 in: a row's ⋯, a
-heading's + and filter). Elsewhere it's as far in from the row's end as from the top and bottom of the row's background: (its
+right than the tag does to the left; namely tag shuld have same amount ot its right/left that the ... has on its right/left"): 11,
+its 24 box 6 in, in the sidebar (a session's ⋯, a project's +, All projects' +) and on the board alike (a row's tag and ⋯, a
+PR review's robot, a heading's +: `--board-in`; the user's call, Dec 26: "it should be the same as in sidebar; sidebar when i
+hover clearly buton has more space to left/right than projectboard"; 8 on the board till then, its box 3 in). Elsewhere it's as far in from the row's end as from the top and bottom of the row's background: (its
 height − 24) / 2, so 2 in a changed file's header (28) and 4 in a plugin's (32). On the board, as in the sidebar, ⋯ takes its
 status's place, at its right end, and it's in the same place on a bot's row (the user's call, Dec 23: "the ... should go in
 rightmost column"). An icon alone at a row's end (the team
@@ -761,7 +762,7 @@ tool and shows its input.
 A session on a board, under Sessions or Team, as Linear has one and Claude's list: a row 36 tall at least (`--text-md`), as wide as its
 heading, every row's columns the same, 8 apart, each cell in its own column on the one line. First its group's tag or status
 symbol (Group tag, below), where its heading's name starts (its rows not a level in; an agent's a level in for each level down),
-then its title; at its right end, as far in from it as its tag is from its start (8: Hover buttons), its dot (the user's calls,
+then its title; at its right end, as far in from it as its tag is from its start (11, as a sidebar row's: Hover buttons), its dot (the user's calls,
 Dec 23: the tag "on the left of its title", the dot "at the row's rightmost side"; Dec 26: "make it so status dots always go on
 the right side in sidebar,projectboard,tabs etc; tag goes to left of title in projectboard/sidebar", over Andrew's dot first and
 tag after the title), only while there's something to see (`ActivityDot`, `--dot`, 8 across,
@@ -813,7 +814,7 @@ date are GitHub's, from its repository's PR list (their app shares it while it's
 by hand, so it says nothing of a merge), and only one not listed there is Open, or Merged once their task's Done. The line counts are
 the session's own, as its tab has them (its worktree's work since it was made: Line counts), never its agents' (+N −M, `--text-sm`, `--added`
 and `--removed`, its digits tabular; no tooltip, they say what they are). Then its history, and
-a teammate's Avatar (20, their name its tooltip); yours leave it blank but for the Just me mark on private ones. Last, when you last wrote to it, 8 in from the row's end (24, right-aligned, `--text-sm` in `--faint`, refreshed every 20 s by `useNow`). Its
+a teammate's Avatar (20, their name its tooltip); yours leave it blank but for the Just me mark on private ones. Last, when you last wrote to it, 8 before its dot's place (24, right-aligned, `--text-sm` in `--faint`, refreshed every 20 s by `useNow`). Its
 buttons (See history, its group's tag, its ⋯) show the pointing hand and the row the arrow, so a click on one reads apart
 from a click on the row, which opens the task; its heading's + too, as a sidebar project row's +
 has it (the user's call, Dec 23: "why ... is the new session thing not cursor pointer then the other thing is").
@@ -2196,7 +2197,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   the agents that report to its own chat (`Thread.parentId`, shared/sessions.ts), wherever each works (the user's call, Dec
   22: "we are simply saying one tab reports to the other. Where they work should be completely independent and unrelated"),
   a chat's folder only where it works, never whose it is; each with its ×, which
-  archives it after asking (Dialog). Every tab but the first is dragged along the bar into
+  archives it after asking (Dialog). A tab of a chat of yours, double-clicked, has its name typed over in place, as its sidebar
+  row's is (`TabItem`, `NameInput`; the user's call, Dec 26: "add double click on tab to rename"): its name picked, Enter or a
+  click away keeps what's typed, Escape leaves it as it was, its lines and state where they were; what's pressed in it is its
+  own (no tab picked or dragged); a teammate's, not renamed. Every tab but the first is dragged along the bar into
   another place, a line in `--accent` where it'd go (never before the first), or out of it (Moving sessions); the first, the
   bar's own, dragged, takes its chat and the agents under it, as its row does. Each tab is as a session is (the user's call, Dec 22: "a
   tab is basically a session"): at its end, after its words and lines, what its agent's doing (`tabState`, `chatState`,
@@ -2401,9 +2405,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   and a new one's once it's made (its onboarding, below), unless a session builds it; in the board's place, the sidebar as it was (its project picked
   out). Its title bar a task's (`.page-title`): its crumbs › its name, nothing at its right. Under it,
   three tabs, no +, each as it was left, and the
-  page too, opened again (As it was left: the last 4 PR reviews' kept drawn): Instructions, then Runs (the user's call, Dec 23:
-  "instructions should come before runs tab"; Dec 22's had Runs first), then Learnings, with nothing in it yet (the user's
-  call, Dec 24: "add a tab called Learnings dont have nyting yet in it"); Runs picked as it first opens (Dec 22: "make Runs
+  page too, opened again (As it was left: the last 4 PR reviews' kept drawn): Instructions (the user's call, Dec 23:
+  "instructions should come before runs tab"; Dec 22's had Runs first), then Learnings, which says Coming soon in its middle
+  (`EmptyState`; the user's calls, Dec 24: "add a tab called Learnings dont have nyting yet in it"; Dec 26: "learnings tab should
+  go left of runs too", "should say coming soon"), then Runs; Runs picked as it first opens (Dec 22: "make Runs
   appear as the first (default) tab"; after, the tab it was last on; a new one's opens on its Instructions). Instructions is what it checks, as Linear's issue page is (the user's call, Dec 19, version C of the PR review page's:
   "redo the instructions page in a minimalistic descriptions and ui way"): in a column 720 wide at most in the tab's
   middle, 24 in from its sides at least, 40 under the tab bar, its name, a page's title (`--text-2xl`, 600), typed in place as Linear's

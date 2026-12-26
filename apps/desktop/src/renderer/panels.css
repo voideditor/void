@@ -90,6 +90,21 @@
   cursor: pointer;
 }
 
+/*
+ * Its words typed over (TabItem, double-clicked: the user's call, Dec 26): a field where they were, as wide as what's typed,
+ * the tab following it; the text cursor over it, not the hand.
+ */
+.main-tab.renaming {
+  cursor: text;
+}
+
+.main-tab-input {
+  flex: none;
+  min-width: 2ch;
+  max-width: 200px;
+  field-sizing: content;
+}
+
 /* Its × over its end, the tab's width as it was (no room kept for it: the user's call, Dec 23). */
 .main-tab-end {
   position: relative;

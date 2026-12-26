@@ -1113,9 +1113,9 @@ const savedThreads = () => savedChats(DATA);
   check(same(selectable, ["text", "text"]), "its title and words can be selected and copied", selectable);
   const deleteLook = await alert.getByRole("button", { name: "Delete" }).evaluate((el) => ({
     red: getComputedStyle(el).backgroundColor === getComputedStyle(document.documentElement).getPropertyValue("--danger").trim().replace(/^#(..)(..)(..)$/, (_, r, g, b) => `rgb(${parseInt(r, 16)}, ${parseInt(g, 16)}, ${parseInt(b, 16)})`),
-    focused: document.activeElement?.textContent,
+    focused: el.matches(":focus"),
   }));
-  check(deleteLook.red && deleteLook.focused === "Cancel", "Delete is red, and Cancel has the focus", deleteLook);
+  check(deleteLook.red && deleteLook.focused, "Delete is red and has the focus", deleteLook);
   await shot("delete-worktree.png", { x: 0, y: 0, width: 1200, height: 780 });
   await alert.getByRole("button", { name: "Cancel" }).click();
   await alert.waitFor({ state: "detached" });
@@ -1147,11 +1147,12 @@ const savedThreads = () => savedChats(DATA);
   await alert.waitFor({ state: "detached" });
   check(fs.existsSync(threadFile("Fix login bug")) && JSON.stringify(await chatTabs()) === JSON.stringify(["Add login", "Fix login bug *"]), "Escape keeps it", await chatTabs());
   await closeAgent.click();
-  await alert.getByRole("button", { name: "Archive" }).click();
+  await alert.locator(".alert-buttons .primary:focus", { hasText: "Archive" }).waitFor();
+  await page.keyboard.press("Enter");
   await closeAgent.waitFor({ state: "detached", timeout: 5000 });
   const archivedBug = () => !!JSON.parse(fs.readFileSync(threadFile("Fix login bug"), "utf8")).archivedAt;
   for (let waited = 0; waited < 5000 && !archivedBug(); waited += 50) await page.waitForTimeout(50);
-  check(archivedBug(), "Archive archives it");
+  check(archivedBug(), "Enter activates Archive");
   check((await shows("Add login")) && (await tabsAre(["Add login *"])), "and shows the worktree's other chat, its task's own", await chatTabs());
 
   await blogRow.click({ button: "right" });

@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import type { GitHubAccount } from "../shared/types";
 import { api, on } from "./api";
 import { accountQuery, linkedQuery, queryClient } from "./queries";
+import { focusAlert } from "./ui/alertFocus";
 import { DialogClose } from "./ui/DialogClose";
 import { showError } from "./ui/ErrorPopups";
 import { GitHubMark } from "./ui/GitHubMark";
@@ -146,7 +147,7 @@ export function ConnectGitHubProvider({ children }: { children: ReactNode }) {
       <AlertDialog.Root open={step !== null} onOpenChange={(open) => !open && cancel()}>
         <AlertDialog.Portal>
           <AlertDialog.Overlay className="overlay alert-overlay" />
-          <AlertDialog.Content className="alert">
+          <AlertDialog.Content className="alert" onOpenAutoFocus={focusAlert}>
             <AlertDialog.Title className="alert-title">Connect GitHub</AlertDialog.Title>
             {step && <StepView step={step} connecting={connecting} />}
             <DialogClose onClick={cancel} />

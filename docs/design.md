@@ -1514,7 +1514,9 @@ The × dismisses a confirmation or sign-in prompt like Escape. The image viewer 
 Radix's. Centered on whole pixels, on `--bg`, outlined, `--radius-lg`, `--shadow-lg`, over a dimmed page. While one's
 open (a menu too), what it's over can't be pointed at or clicked: a pane over the page takes the pointer (`ui.css`), never
 `pointer-events: none` on the page, which every element inherits (the page restyled whole as it opens and shuts). An alert is
-400 wide, 20 in: its title (`--text-xl`, 600), what it's asking (`--muted`), then its buttons at the right, 32 tall, Cancel first. Its title and words can be selected and copied, as a message's can. A delete asks by the name you clicked
+400 wide, 20 in: its title (`--text-xl`, 600), what it's asking (`--muted`), then its buttons at the right, 32 tall, Cancel first.
+On open the focus ring goes to the main action, even a red one, so Enter goes ahead. If it asks for typing, the field
+gets focus instead. Escape still cancels. Its title and words can be selected and copied, as a message's can. A delete asks by the name you clicked
 ("Delete “its title”?"). For a closed chat, the message reads "Deletes the chat. Can’t be undone."
 Deleting a session or a worktree lists what goes with it, naming the branch
 ("You're about to delete branch fix-totals, its 2 chats and its agent’s branch. This can't be undone.").
@@ -1528,7 +1530,7 @@ subsessions (the session's own tab, its other tabs; a tab, its children) asks "T
 subsession should become the new leader?", its button, Choose (a chevron after it), a menu of them, by name, opening as it's
 pointed at or clicked: the one picked takes its place (Archive, below See history).
 One that asks for something has it between (`.alert-body`): a command to read (Code), labeled fields, 16 under its words
-and 12 apart. One without a Cancel (`cancelOnBackdrop`) cancels on a click outside, its × taking initial focus.
+and 12 apart. One without a Cancel (`cancelOnBackdrop`) cancels on a click outside.
 
 ### Search chats — `ChatSearch`, `.chat-search`
 

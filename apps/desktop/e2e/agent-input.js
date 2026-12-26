@@ -514,7 +514,7 @@ test("chats and helpers get worktree context without a built-in Git workflow", a
   }
 });
 
-test("a legacy project keeps its local merge target and repository instructions without a publishing policy", async (t) => {
+test("a legacy project keeps its repository instructions, without the branch it was to merge into or a publishing policy", async (t) => {
   const dir = await mkdtemp(path.join(tmpdir(), "void-project-context-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const store = new Store(dir);
@@ -527,12 +527,11 @@ test("a legacy project keeps its local merge target and repository instructions 
   t.mock.method(require("../dist/main/agent/team"), "taskProject", async () => "Demo");
   const thread = { projectId: "project", worktreePath: dir, worktreeLabel: "feature", messages: [] };
   const prompt = systemPrompt(await promptContext(store, thread, { model: "model" }));
-  assert.equal((await store.projects())[0].mergeInto, "release");
   assert.doesNotMatch(prompt, /preferred base|release/);
   assert.match(prompt, /Never commit without my request/);
   assert.match(prompt, /Use the existing PR/);
   assert.doesNotMatch(prompt, /Project settings: commit|Leave this task's work uncommitted/);
-  assert.equal(Object.hasOwn((await store.projects())[0], "gitPermissions"), false);
+  for (const retired of ["gitPermissions", "mergeInto"]) assert.equal(Object.hasOwn((await store.projects())[0], retired), false);
 });
 
 test("a worktree on a share follows its links there, by a whole path or up past its mount point, reached through a link too", async (t) => {

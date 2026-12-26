@@ -53,7 +53,7 @@ git(SHORT, "commit", "-qm", "init");
 fs.writeFileSync(
   path.join(DATA, "projects.json"),
   JSON.stringify([
-    { id: "p-long", name: PROJECT, path: REPO, mergeInto: BRANCH },
+    { id: "p-long", name: PROJECT, path: REPO },
     { id: "p-short", name: "slammys", path: SHORT },
   ]),
 );
@@ -221,7 +221,6 @@ fs.writeFileSync(
   // Asked first, as Delete is (the user's call, Dec 24).
   await page.locator(".alert").getByRole("button", { name: "Disconnect", exact: true }).click();
   await active.getByRole("button", { name: "Add folder…" }).waitFor();
-  check(!(await active.getByText(BRANCH, { exact: true }).count()), "unlinking the folder doesn't reveal the saved merge target");
   check((await active.locator('[data-setting="Environment variables"] .setting-list-name').textContent()) === VAR, "the project's environment variable stays visible");
 
   check(logs.length === 0, "no errors or warnings in the console", logs);

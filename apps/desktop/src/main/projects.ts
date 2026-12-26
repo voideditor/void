@@ -7,6 +7,7 @@ import { shareNext } from "../shared/shareNext";
 import { NO_PROJECT, type AppState, type FolderSetting, type ProjectDestination, type ProjectSetup } from "../shared/types";
 import { track } from "./analytics";
 import { clearProjectEnv } from "./ai";
+import { intoBranches, originBranches, repoDefaultBranch } from "./branches";
 import { findAgentThreads, readAgentThread } from "./chats";
 import { ciConfigs } from "./ci";
 import { cloudSession, cloudState, projectsChanged } from "./cloud";
@@ -19,7 +20,7 @@ import { appWindow, type Handlers } from "./ipc";
 import { arrange, inPlaces, serialized, sharePending } from "./layout";
 import { archiveFolderOf, deleteFolder, folderDeletion } from "./sessionLife";
 import { editLayout, loadState, oneLine, ownWorktrees, projectOf, shownWorktrees, stated, statusWorktrees } from "./state";
-import { branchCommits, defaultBranchOf, intoBranches, isCommit, madeOff, originBranches, projectStatus, reviewDiff, startOf, type Start } from "./status";
+import { branchCommits, isCommit, madeOff, projectStatus, reviewDiff, startOf, type Start } from "./status";
 import type { StoredProject } from "./store";
 import { suggestProjects } from "./suggestions";
 import { attachFolder, checkoutFor, deleteFromTeam, joinTeam, listedIn, renameInTeam, setUpHere, type ProjectLocation } from "./teamProjects";
@@ -99,7 +100,7 @@ async function startAt(worktreePath: string): Promise<Start | null> {
     const worktrees = await shownWorktrees(project);
     const worktree = worktrees.find((w) => w.path === worktreePath);
     if (!worktree) continue;
-    const defaultBranch = await defaultBranchOf(project.path);
+    const defaultBranch = await repoDefaultBranch(project.path);
     return startOf(worktreePath, { fork: worktree.fork, off: madeOff(worktree, worktrees, defaultBranch), defaultBranch, branch: worktree.branch });
   }
   return null;

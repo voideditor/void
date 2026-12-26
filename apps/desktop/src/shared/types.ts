@@ -100,8 +100,6 @@ export interface Project {
   git: boolean;
   /** Current base for comparisons. Null if no base is available. */
   defaultBranch: string | null;
-  /** A local merge target saved by earlier versions. */
-  mergeInto?: string;
   /** The linked project on the team shown. A local checkout can belong to several teams. */
   teamScope?: TeamProjectScope;
   /** Its checkout's label: branch or folder name; null with no folder or its folder gone. */

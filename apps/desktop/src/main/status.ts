@@ -1,15 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { lstat, realpath, rm, stat } from "node:fs/promises";
+import { lstat, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { ChangesScope, CommitSummary, Fork, PullRequestSummary, Worktree, WorktreeStatus } from "../shared/types";
 import { isAppsWorktree } from "./backgroundWorktrees";
+import { branchRefs, repoDefaultBranch } from "./branches";
 import { filesOf } from "./checkpoints";
 import { exec, ExecError, GIT_MS } from "./children";
-import { store } from "./data";
 import { readStart } from "./files";
-import { failing, git, isMaking, listWorktrees, symbolicRef } from "./git";
+import { failing, git, isMaking, listWorktrees } from "./git";
 import { repoPullRequests } from "./github";
 import { emit } from "./ipc";
 import type { StoredProject } from "./store";
@@ -76,7 +76,7 @@ export async function projectStatus(project: StoredProject, shown: Worktree[], f
   // Read the refs after the network request. A branch can advance while GitHub is answering.
   const prs = await repoPullRequests(repo);
   const [defaultBranch, refs, listed] = await Promise.all([
-    branchFor(repo, project.mergeInto), branchRefs(repo), listWorktrees(repo).catch((): Worktree[] => []),
+    repoDefaultBranch(repo), branchRefs(repo), listWorktrees(repo).catch((): Worktree[] => []),
   ]);
   const committed = commitTimes();
   const current = new Map(listed.map((w) => [w.path, w]));
@@ -248,17 +248,6 @@ async function eachUntracked(dir: string, files: string[]): Promise<string> {
   return added.join("");
 }
 
-/** The repository's branches and origin's, each's commit, by its full ref: one call tells which branches origin has as they are here. */
-async function branchRefs(repo: string): Promise<Map<string, string>> {
-  const out = await git(repo, "for-each-ref", "--format=%(objectname) %(refname)", "refs/heads/", "refs/remotes/origin/").catch(() => "");
-  return new Map(
-    out.split("\n").flatMap((line): [string, string][] => {
-      const [sha = "", ref = ""] = line.split(" ");
-      return sha && ref ? [[ref, sha]] : [];
-    }),
-  );
-}
-
 interface MergeInfo {
   pr: PullRequestSummary | undefined;
   others: string[];
@@ -286,97 +275,7 @@ async function mergeState(repo: string, branch: string | null, { pr, others, hea
   return { merge: created && created.commit === head ? "none" : "merged" };
 }
 
-/** The repository's own default branch: origin's HEAD, else the branch of its own checkout. */
-export async function repoDefaultBranch(repo: string): Promise<string | null> {
-  const remoteHead = await symbolicRef(repo, "refs/remotes/origin/HEAD");
-  if (remoteHead) return remoteHead.replace(/^origin\//, "");
-  return (await listWorktrees(repo).catch(() => [])).find((w) => w.isMain)?.branch ?? null;
-}
-
-/** The repository's own checkout that `dir` (it, or one of its worktrees) is of, as its real path. */
-const checkouts = new Map<string, Promise<string>>();
-function checkoutOf(dir: string): Promise<string> {
-  let found = checkouts.get(dir);
-  if (!found) {
-    found = git(dir, "rev-parse", "--path-format=absolute", "--git-common-dir").then((out) => realpath(path.dirname(out.trim())), failing(dir));
-    // Git stuck, it isn't known: asked again next time. Kept as `dir`, its project wouldn't be found, nor the branch that merges into.
-    found.catch(() => checkouts.delete(dir));
-    checkouts.set(dir, found);
-  }
-  return found;
-}
-
-/** The full hash at this exact ref, never a tag or revision matched by Git's shorthand rules. */
-const refHash = async (repo: string, ref: string) => (await git(repo, "show-ref", "--verify", "--hash", ref)).trim();
-
-/** A local branch always wins. A new task can use a cached origin tip only if it's current or origin is unreachable. An error if git's stuck: it may be there. */
-async function branchTip(repo: string, branch: string, checkOrigin = false): Promise<string> {
-  const ref = `refs/heads/${branch}`;
-  const local = await refHash(repo, ref).catch(failing(""));
-  if (local) return local;
-  const cached = await refHash(repo, `refs/remotes/origin/${branch}`).catch(failing(""));
-  if (!cached || !checkOrigin) return cached;
-  const listed = await gitOrigin(repo, "ls-remote", "--heads", "origin", ref).then(({ stdout }) => stdout, () => null);
-  return listed === null || listed.split("\n").includes(`${cached}\t${ref}`) ? cached : "";
-}
-
-/** All tasks in this checkout use the same local merge target, regardless of team. */
-export async function defaultBranchOf(repo: string): Promise<string | null> {
-  return branchFor(repo, (await projectAt(repo))?.mergeInto);
-}
-
-/** Use the chosen branch while it exists locally or on origin (or git's stuck, and can't say), otherwise the repository default. */
-export async function branchFor(repo: string, chosen: string | undefined): Promise<string | null> {
-  if (chosen && (await branchTip(repo, chosen).catch(() => chosen))) return chosen;
-  return repoDefaultBranch(repo);
-}
-
-/** Local and fetched branches. The board already has a row for each checked-out branch. */
-export async function intoBranches(repo: string): Promise<{ branches: string[]; repoDefault: string | null }> {
-  const [repoDefault, refs] = await Promise.all([repoDefaultBranch(repo), branchRefs(repo)]);
-  const names = [...refs.keys()].map((ref) => ref.replace(/^refs\/(heads|remotes\/origin)\//, ""));
-  const rest = [...new Set(names)].filter((name) => name !== "HEAD" && name !== repoDefault).sort((a, b) => a.localeCompare(b));
-  return { branches: repoDefault ? [repoDefault, ...rest] : rest, repoDefault };
-}
-
-const gitOrigin = (cwd: string, ...args: string[]) => exec("git", args, {
-  cwd, timeout: 20_000, maxBuffer: 256 * 1024 * 1024,
-  env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_ASKPASS: "", GCM_INTERACTIVE: "never", SSH_ASKPASS_REQUIRE: "never" },
-});
-
-/** Ask for names only when the picker opens. No origin or offline: the local list already includes fetched branches. */
-export async function originBranches(repo: string): Promise<string[]> {
-  const out = await gitOrigin(repo, "ls-remote", "--heads", "origin").then(({ stdout }) => stdout, () => "");
-  return out.split("\n").map((line) => line.split("\trefs/heads/")[1]).filter((name): name is string => !!name && name !== "HEAD");
-}
-
-/** The branch picked for a merge or a new task, by commit. Continuing a merged task always refreshes origin's tip, even in a single-branch clone. */
-export async function fetchMergeBranch(repo: string, branch: string, when: "new-task" | "refresh"): Promise<string> {
-  const ref = `refs/heads/${branch}`;
-  // Check the full ref: check-ref-format --branch would expand a previous checkout like @{-1}.
-  const valid = typeof branch === "string" && branch !== "HEAD" && !branch.startsWith("-") && await git(repo, "check-ref-format", ref).then(() => true, () => false);
-  if (!valid) throw new Error("Choose a valid Git branch.");
-  if (when === "new-task") {
-    const tip = await branchTip(repo, branch, true);
-    if (tip) return tip;
-  }
-  const remote = `refs/remotes/origin/${branch}`;
-  try {
-    await gitOrigin(repo, "fetch", "--no-tags", "--no-prune", "--no-recurse-submodules", "--no-write-fetch-head", "--refmap=", "origin", `${ref}:${remote}`);
-    return await refHash(repo, remote);
-  } catch {
-    throw new Error(`Couldn’t fetch ${branch} from origin. Check your connection and that the branch still exists.`);
-  }
-}
-
 export const isCommit = (scope: string): boolean => /^[0-9a-f]{7,64}$/i.test(scope);
-
-/** Match the project by the real path of the repository's main checkout. */
-async function projectAt(dir: string): Promise<StoredProject | undefined> {
-  const [checkout, projects] = await Promise.all([checkoutOf(dir), store.projects().catch((): StoredProject[] => [])]);
-  const paths = await Promise.all(projects.map(async (p) => (p.path && !p.removedAt ? realpath(p.path).catch(() => p.path) : null)));
-  return projects.find((_, i) => paths[i] === checkout);
-}
 
 interface StatusBranch {
   refs: Map<string, string>;

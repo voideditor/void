@@ -41,6 +41,8 @@ export interface PullRequestSummary {
   /** Its author's login. */
   author: string;
   headRefName: string;
+  /** The branch it goes into, or went; "", not known. */
+  baseRefName: string;
   createdAt: number;
   /** When it was merged; 0, not merged (or not known). */
   mergedAt: number;
@@ -51,7 +53,6 @@ export interface PullRequestSummary {
 /** A pull request as its page on GitHub shows it. */
 export interface PullRequestDetails extends PullRequestSummary {
   body: string;
-  baseRefName: string;
   additions: number;
   deletions: number;
   /** Its comments and reviews, oldest first. */

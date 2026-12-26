@@ -858,8 +858,8 @@ shared as it was, every other tab linked to it, and the agents the old one start
 its other children under it. A session's new own chat is told, by a line ("This chat leads the session now"). The one
 archived is a tab of the session it was in: restored, it's back there.
 Its pull request merged (its chats' turns all over, its Main agent having merged it; or written to after one merged by hand),
-it goes on at once on a branch of its own off the default branch's newest as origin has it now (0 changes, the repository
-as it is) (its name and
+it goes on at once on a branch of its own off the newest of the branch it was merged into, as origin has it now (0 changes, the
+repository as it is; that branch gone since, as another pull request's goes, off the default one) (its name and
 the next number: `billing-page-2`), its tabs' branches (each one only its chats work in, with nothing left out of it) off that, so its next pull
 request has only what's new (GitHub takes no more commits on a merged one); its earlier branches are kept as its own
 (`Worktree.past`), so their pull requests are still its, in See history.
@@ -1239,6 +1239,21 @@ as the chat's left and come back to (moving on, if more came meanwhile); sending
 A number, or a word, after words (a tab's; a new tab's Browser, how many previews it offers; a menu choice's tag, as
 Providers' Recommended), right after them, on their baseline: plain words, `--text-sm` in `--faint`, its figures all one
 width, never a bubble, which reads as a button (the redesign's, Dec 20; an 18 tall `--bubble` pill till then).
+
+### Where work starts — `newestOf` (main/branches.ts)
+
+A new session starts from its branch's newest commit as origin has it then, fetched as it's sent (Andrew's call, Dec 25).
+Its branch is the one the box's Worktree picker names: the one picked, else the one the project's folder is on. The folder
+has its own copy of each branch, which moves only as someone pulls there: Void never moves it, nor touches its files. Until
+then sessions started from that copy, and 69 of 75 had begun on one of two old versions, up to 104 merges behind.
+It still starts from the folder's copy while that has a commit origin doesn't (work of the user's own, not pushed). With no
+origin, or offline, it starts from the newest there is here: the folder's copy, or origin's as it was last fetched. Origin
+slow, it's waited for 5 s, and the fetch goes on for the next one. The folder on no branch, it starts at the folder's commit.
+What's not committed in the folder never comes along; what git ignores (`node_modules`) is copied from it.
+An agent starts from its session's files as they are, uncommitted changes too (`branchOf`). A bot's session starts from the
+default branch's newest, and is brought up to it before each run (A bot). A session whose pull request merged goes on from
+the newest of the branch it was merged into (Task row), and no setting says otherwise: a project's Merge into, saved before
+Dec 21 and on no screen since, went on sending sessions to a branch no longer used.
 
 ### Line counts — `LineCounts`, `.line-counts` (`startOf`, main/status.ts)
 
@@ -2039,7 +2054,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   other local and origin branches without a row of their own follow. Picking one keeps the draft and starts a new worktree
   from that branch when sent, without switching an existing checkout. The picker reads its local branches as it's
   pointed at or focused, so it opens on them rather than growing under the pointer as they come; it asks origin for
-  names on open and fetches a missing or stale branch only when needed to start a session. Each project remembers the last worktree or
+  names on open. Whichever is picked, the session starts from its newest (Where work starts). Each project remembers the last worktree or
   starting branch picked on this computer, including on All projects, after sending and after a restart. Picking the
   project’s checkout follows its HEAD again. If a picked worktree is gone or on another branch, use the checkout.
   With a choice of branches, the list opens with **Search branches** focused. Match any part of the displayed name,
@@ -2307,7 +2322,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   triggers should always be added to like a normal session"): it has no system prompt of its own, nothing an ordinary session's agent isn't told. Its instructions are written in its settings till it first runs, and sent
   then, as yours: from then on it's told anything else as any session is, by writing to it.
   **It has one session** (his calls, Dec 24: "bots are just 1 session"; "you should maek it 1 session like this"; `Thread.botId`, `sessionOf`), which every run goes to, a schedule's or Run now's
-  (`main/botRuns.ts`): a session as any, its page too, named as its bot is, either renamed renaming both. The first run makes it, in a worktree of its own off the default branch, on the bot's model, effort, fast mode and
+  (`main/botRuns.ts`): a session as any, its page too, named as its bot is, either renamed renaming both. The first run makes it, in a worktree of its own off the default branch's newest (Where work starts), on the bot's model, effort, fast mode and
   Permissions (`settingsOf`). It's there as long as the bot is: no Archive in its row's menu, whose Delete… is the bot's, nor is it moved under another session, or a chat of another's under it or an agent of its; its main tab closed, the tab
   taking its place is the bot's. Gone all the same (deleted from Settings, say), its settings have its instructions again, and its next run starts it anew.
   Each run after the first adds a message, "It’s time for your next run.", with when it ran over it ("Thu, Dec 24, 9:00 AM"). It waits for the turn that's going, and one still waiting isn't sent again: a bot waiting on

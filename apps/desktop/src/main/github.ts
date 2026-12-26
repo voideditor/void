@@ -203,7 +203,8 @@ const Summary = z.object({
   author,
   headRefName: z.string(),
   createdAt: time,
-  // Not every gh (nor every test's) says them: none, 0.
+  // Not every gh (nor every test's) says these: none, "" or 0.
+  baseRefName: z.string().nullish().transform((branch) => branch ?? ""),
   mergedAt: z.string().nullish().transform((iso) => (iso ? Date.parse(iso) : 0)),
   closedAt: z.string().nullish().transform((iso) => (iso ? Date.parse(iso) : 0)),
 });
@@ -250,7 +251,7 @@ const lastListed = new Map<string, PullRequestSummary[]>();
 export function repoPullRequests(repo: string): Promise<PullRequestSummary[]> {
   const cached = listed.get(repo);
   if (cached && Date.now() - cached.at < 60_000) return cached.prs;
-  const fields = "number,title,url,state,isDraft,author,headRefName,createdAt,mergedAt,closedAt,isCrossRepository";
+  const fields = "number,title,url,state,isDraft,author,baseRefName,headRefName,createdAt,mergedAt,closedAt,isCrossRepository";
   const prs = json(Listed, ["pr", "list", "--state", "all", "--limit", "200", "--json", fields], { cwd: repo, timeout: 15_000 }).then(
     (all) => {
       const ours = all.flatMap(({ isCrossRepository, ...pr }) => (isCrossRepository ? [] : [pr])).sort((a, b) => b.createdAt - a.createdAt);

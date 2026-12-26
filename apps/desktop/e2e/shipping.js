@@ -36,6 +36,7 @@ git(WORK, "clone", "-q", "--bare", REPO, origin);
 git(REPO, "remote", "add", "-t", "main", "origin", origin);
 git(origin, "branch", "release", "main");
 git(REPO, "fetch", "-q", "origin", "refs/heads/release:refs/remotes/origin/release");
+git(REPO, "fetch", "-q", "origin");
 git(REPO, "remote", "set-head", "origin", "main");
 git(REPO, "branch", "retired");
 

@@ -386,7 +386,8 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
     approve: async (toolCallId, tool, summary, outside) => (await approval(ctx, entry, false)(toolCallId, tool, summary, outside && { outside })) !== false,
     ask: (toolCallId, request) => {
       notify(requestLabel(request));
-      return asking(entry, ask({ ...ctx.requestTarget, id: toolCallId, ...request }, signal, onChange));
+      // Withdrawn as its call's cut too, for what the user sends now (cli-agents/reply.ts appTools).
+      return asking(entry, ask({ ...ctx.requestTarget, id: toolCallId, ...request }, ctx.signal, onChange));
     },
     native: via ? NO_NATIVE : await nativeTools(option, mockAi),
     plugins: {},

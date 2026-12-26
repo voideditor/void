@@ -204,8 +204,8 @@ export function needsFollowUp(thread: Thread, reply: Going, from: number, steere
 export function appendSteers(thread: Thread, steers = thread.steers): Message[] {
   if (!steers?.length) return [];
   const now = Date.now();
-  // Its queue and whether it was being sent are the steer's, not the message's.
-  const sent = steers.map(({ text, files, queue: _queue, sending: _sending, ...source }) => {
+  // Its queue and how it was being sent are the steer's, not the message's.
+  const sent = steers.map(({ text, files, queue: _queue, sending: _sending, atOnce: _atOnce, ...source }) => {
     const message: Message = { ...userMessage({ ...source, typed: text, files: files ?? [], createdAt: now }), steered: true };
     thread.messages.push(message);
     if (!source.app) noteTeamSend(thread, message);

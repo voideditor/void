@@ -33,7 +33,7 @@ export interface Going extends Steered {
   over?: boolean;
   /** Asked for again as it settled (a message sent meanwhile): another follows. */
   more?: boolean;
-  /** Stopped for a message the user sent (threads.ts interruptFor): its end sends the message, and the next reply answers it. */
+  /** Stopped for a message the user sent (queues.ts interruptFor): its end sends the message, and the next reply answers it. */
   interrupted?: boolean;
   /** Stopped again by the user's Stop as it ended for their message: the message is kept, and no reply follows (ai.ts settle). */
   halted?: boolean;
@@ -283,6 +283,7 @@ export function takingInput(reply: Steered, on: boolean): void {
   if (!!reply.takesInput === on) return;
   reply.takesInput = on;
   emit("state:changed");
+  if (on) reply.onTakesInput?.();
 }
 
 /** Whether a reply's going in the chat: being set up, or streaming. */

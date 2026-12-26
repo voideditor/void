@@ -202,15 +202,17 @@ export interface Steer {
   title?: string;
   /**
    * Which of the user's queues it waits in (the user's call, Dec 23): "now", sent 10 s after the newest of them came (never shown),
-   * the reply going interrupted for them; "later" (⌘↩), once the reply's turn has ended. None: another's (a teammate's, an
-   * agent's, the app's), taken in at the reply's next step.
+   * into the reply going; "later" (⌘↩), once the reply's turn has ended. None: another's (a teammate's, an agent's, the app's),
+   * taken in at the reply's next step.
    */
   queue?: "now" | "later";
   /**
-   * Being sent (main/queues.ts flushNow): its queue's wait over, its send pressed, or written as the agent waited on the user's
-   * answer. Shown sent, the reply stopping for it, nothing to take back.
+   * Being sent (main/queues.ts): its queue's wait over, its Send now pressed (`atOnce`), or written as the agent waited on the
+   * user's answer. Shown sent, nothing to take back.
    */
   sending?: true;
+  /** Sent now (Send now, or Stop with it queued): what the agent's doing is cut for it, shown so from the frame it's pressed. */
+  atOnce?: true;
   createdAt: number;
 }
 

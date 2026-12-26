@@ -1,18 +1,20 @@
+import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
-import type { CanUseTool, Options, Query, SDKMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
+import type { CanUseTool, HookCallback, Options, Query, SDKMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import { app } from "electron";
 import { z } from "zod";
 import { exec, ExecError } from "../children";
+import { SAID_NO } from "../../shared/saidNo";
 import { opt } from "../chats/shared";
 import { agentIdentity } from "../identity";
 import { asText, parseAs } from "../json";
 import { isProgram, pathDirs } from "../which";
 import { settingsSignIn, type SettingsSignIn } from "./claude-settings";
 import { within } from "./rpc";
-import { agentEnv, messageOf, notHere, runSignIn, signInAgain, standIns, type Agent, type AgentModel, type AgentPrompt, type AgentTurn, type Found, type SearchLink, type Usage } from "./types";
+import { agentEnv, CUT_HEARD_MS, messageOf, notHere, runSignIn, signInAgain, standIns, type Agent, type AgentModel, type AgentPrompt, type AgentTurn, type CutIn, type Found, type SearchLink, type Usage } from "./types";
 
 /**
  * Claude Code on the user's Claude plan: their own login, run through Anthropic's Agent SDK. Its own tools are turned off, but
@@ -133,6 +135,21 @@ function permissions(turn: AgentTurn): CanUseTool {
     turn.mcp !== null && (tool === SEARCH || splitName(tool).server === turn.mcp.name) ? { behavior: "allow", updatedInput: input } : { behavior: "deny", message: "Use this app's tools (the void MCP server's)." };
 }
 
+/**
+ * As its web search ends, before its model has what it found: what the user sent meanwhile goes in with that, as it does at the end
+ * of a call of the app's (reply.ts mcpTools).
+ */
+function searchEnding(turn: AgentTurn): Pick<Options, "hooks"> {
+  const { ending } = turn;
+  if (!ending || !turn.mcp) return {};
+  const hook: HookCallback = async () => {
+    await ending();
+    return {};
+  };
+  const hooks = [{ matcher: SEARCH, hooks: [hook] }];
+  return { hooks: { PostToolUse: hooks, PostToolUseFailure: hooks } };
+}
+
 /** What Claude Code's run with for a turn: e2e/claude-code-compaction.js runs the real one with these, against a stand-in API. */
 export function options(found: Found, turn: AgentTurn & { stderr: string[]; abort: AbortController }, by: SettingsSignIn | null = null): Options {
   const { mcp } = turn;
@@ -158,6 +175,7 @@ export function options(found: Found, turn: AgentTurn & { stderr: string[]; abor
     ...(mcp && found.path !== bundledClaude() ? { mcpServersDelivery: "argv" } : {}),
     permissionMode: "default",
     canUseTool: permissions(turn),
+    ...searchEnding(turn),
     includePartialMessages: true,
     abortController: turn.abort,
     stderr: (data: string) => {
@@ -185,13 +203,22 @@ export class ClaudeTurn {
   private readonly searches = new Set<string>();
   /** Its compaction: going (its status says so), ending (its status moved on, its boundary not come yet), made (its summary next). */
   private compacting: "no" | "going" | "ending" | "made" = "no";
+  /** What the user sent now (steerChannel's `cutIn`) that it hasn't answered yet, by the IDs it was written with: each told once it's on to it. */
+  private readonly sentNow = new Map<string, () => void>();
+  private unanswered: NodeJS.Timeout | undefined;
   failure: string | null = null;
   finish: () => void = () => {};
   readonly finished = new Promise<void>((resolve) => (this.finish = resolve));
 
   constructor(private readonly turn: AgentTurn) {}
 
+  /** `id` is being written to it, to cut what it's doing: the result that comes of what's cut isn't the turn's end, but where `placed` is. */
+  cutBy(id: string, placed: () => void): void {
+    this.sentNow.set(id, placed);
+  }
+
   handle(message: SDKMessage): void {
+    clearTimeout(this.unanswered);
     if (message.type === "system") this.turn.emit({ type: "session", id: message.session_id });
     this.compaction(message);
     if (message.type === "stream_event" && !message.parent_tool_use_id) this.streamEvent(message.event);
@@ -234,6 +261,14 @@ export class ClaudeTurn {
 
   private result(message: Extract<SDKMessage, { type: "result" }>): void {
     this.turn.emit({ type: "session", id: message.session_id });
+    // What it was doing ended for what the user sent now, which it answers next (one it answered in the turn going, named by its
+    // result, is answered): if it never does, that's the turn's end after all, and the chat's follow-up answers it.
+    for (const placed of this.sentNow.values()) placed();
+    for (const id of message.user_message_uuids ?? []) this.sentNow.delete(id);
+    if (this.sentNow.size > 0) {
+      this.unanswered = setTimeout(this.finish, UNANSWERED_MS).unref();
+      return;
+    }
     const said = message.subtype === "success" ? message.result : message.errors.join("\n");
     if (message.is_error) this.failure = said || "Claude Code stopped with an error.";
     this.finish();
@@ -267,26 +302,37 @@ export class ClaudeTurn {
     for (const block of content) {
       if (block.type !== "tool_result" || this.inner.has(block.tool_use_id)) continue;
       const links = this.searches.has(block.tool_use_id) ? linksOf(message.tool_use_result) : [];
-      this.turn.emit({ type: "tool-end", id: block.tool_use_id, output: links.length ? links : resultText(block.content), error: block.is_error === true });
+      const found = links.length ? links : resultText(block.content);
+      const error = block.is_error === true;
+      // Its web search, cut for what the user sent now.
+      const cut = error && this.sentNow.size > 0;
+      this.turn.emit({ type: "tool-end", id: block.tool_use_id, output: cut ? SAID_NO.stopped : found, error });
     }
   }
 }
 
 /** After a steer's written: Claude Code's to read before the tool's result it's given with comes (over its MCP server, not its input). */
 const STEER_READ_MS = 50;
+/** How long it has to begin answering what the user sent now, once what that cut has ended. */
+const UNANSWERED_MS = 20_000;
 
 function userContent(prompt: AgentPrompt): SDKUserMessage["message"]["content"] {
   if (typeof prompt === "string") return prompt;
   return prompt.map((part) => part.type === "text" ? part : { type: "image", source: { type: "base64", media_type: part.mimeType, data: part.data } });
 }
 
+/** How Claude Code takes a message mid-turn (`priority`), and the ID its answer names it by. */
+type Sent = Pick<SDKUserMessage, "uuid" | "priority">;
+
 /**
  * A turn's input: its prompt, then the user's steers as they come (`take`), each written as Claude Code takes one mid-turn,
- * into its next model call (`priority: "next"`), with the tool results it's about to send. It stays open until the turn's
- * result (`finished`): Claude Code asks for permissions over it too.
+ * into its next model call (`priority: "next"`), with the tool results it's about to send; and what the user sends now (`cutIn`),
+ * for which it cuts what it's doing and answers that next, in the same process (`priority: "now"`). So its record says a message
+ * came: stopped and gone on from in a new process instead, it adds a reply of its own that it never wrote ("No response
+ * requested."). It stays open until the turn's result (`finished`): Claude Code asks for permissions over it too.
  */
-export function steerChannel(finished: Promise<void>) {
-  const waiting: { prompt: AgentPrompt; written: (sent: boolean) => void }[] = [];
+export function steerChannel(finished: Promise<void>, cutBy: (id: string, placed: () => void) => void = () => {}) {
+  const waiting: { prompt: AgentPrompt; sent: Sent; written: (sent: boolean) => void }[] = [];
   let wake = () => {};
   let over = false;
   void finished.then(() => {
@@ -301,23 +347,33 @@ export function steerChannel(finished: Promise<void>) {
         await new Promise<void>((resolve) => (wake = resolve));
         continue;
       }
-      yield { type: "user", message: { role: "user", content: userContent(steer.prompt) }, parent_tool_use_id: null, priority: "next" };
+      yield { type: "user", message: { role: "user", content: userContent(steer.prompt) }, parent_tool_use_id: null, ...steer.sent };
       steer.written(true);
     }
     for (const steer of waiting.splice(0)) steer.written(false);
   }
   /** Whether it's written: not once the turn's over (nor if it ends before it's taken from its input). */
-  const take = async (prompt: AgentPrompt): Promise<boolean> => {
+  const write = async (prompt: AgentPrompt, how: Sent): Promise<boolean> => {
     if (over) return false;
     const writing = new Promise<boolean>((written) => {
-      waiting.push({ prompt, written });
+      waiting.push({ prompt, sent: how, written });
       wake();
     });
-    const sent = await Promise.race([writing, finished.then(() => false)]);
+    return Promise.race([writing, finished.then(() => false)]);
+  };
+  const take = async (prompt: AgentPrompt): Promise<boolean> => {
+    const sent = await write(prompt, { priority: "next" });
     if (sent) await new Promise((resolve) => setTimeout(resolve, STEER_READ_MS));
     return sent;
   };
-  return { input, take };
+  const cutIn: CutIn = async (prompt, { cut, placed }) => {
+    const uuid = randomUUID();
+    cutBy(uuid, placed);
+    const sent = await write(prompt, { priority: "now", uuid });
+    if (sent) setTimeout(cut, CUT_HEARD_MS);
+    return sent;
+  };
+  return { input, take, cutIn };
 }
 
 /** How long a stopped turn's agent has to end it as asked, before it's ended outright. */
@@ -329,8 +385,8 @@ async function runTurn(found: Found, turn: AgentTurn): Promise<void> {
   const abort = new AbortController();
   const claude = new ClaudeTurn(turn);
   const stderr: string[] = [];
-  const steers = steerChannel(claude.finished);
-  turn.steerable?.(steers.take);
+  const steers = steerChannel(claude.finished, (id, placed) => claude.cutBy(id, placed));
+  turn.steerable?.(steers.take, "tool", steers.cutIn);
   const by = await signInBy(found);
   const q = query({ prompt: steers.input(turn.prompt), options: options(found, { ...turn, stderr, abort }, by) });
   // Stopped, it's asked to end its turn, as a person's Esc in a terminal does, so its own record keeps what it had written. Its

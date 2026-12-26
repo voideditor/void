@@ -118,6 +118,13 @@ export type Steered = {
   undelivered: boolean;
   /** It takes the user's messages as it goes (`takingInput`): the send-now queue goes into it, never stopping it. */
   takesInput?: boolean;
+  /** Told once it does: a queue whose wait was over before goes in then (queues.ts). */
+  onTakesInput?: () => void;
+  /**
+   * What's being sent cuts what it's doing, and is answered at once in the same reply (Send now), where its agent can be cut into:
+   * false, it couldn't, and it's stopped for it instead (queues.ts).
+   */
+  cutIn?: () => Promise<boolean>;
 };
 
 /** A reply being made: its chat as it began, its model and its window, its tools' context, and its steering. */

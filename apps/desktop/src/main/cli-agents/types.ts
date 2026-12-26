@@ -64,6 +64,11 @@ export class Calls<C extends Call = Call> {
   }
 }
 
+/** An agent told to end what it's doing, for what the user sends now (CutIn), has this long to hear that before the app's calls it's waiting on end. */
+export const CUT_HEARD_MS = 50;
+/** And this long to end it, before its turn's stopped for that instead. */
+export const CUT_MS = 5000;
+
 /** The app's tools: an MCP server over streamable HTTP on localhost, which takes `token` as a bearer token. */
 export interface McpServer {
   name: string;
@@ -79,6 +84,12 @@ export const promptParts = (prompt: AgentPrompt): PromptPart[] => typeof prompt 
 /** A queued input has been accepted for delivery. The agent calls place at its position in the stream. */
 export type Placement = { id: string; place: () => void };
 export type TakeInput = (prompt: AgentPrompt, placement: Placement) => Promise<boolean | "queued">;
+/**
+ * Cuts what the turn's doing, and has the agent answer `prompt` next, in the same turn (Send now). It says when to end the app's
+ * calls under way (`cut`: once the agent's been told, so its record says why they ended), and when the agent's on to the prompt
+ * (`placed`): what it says from then on comes after it. False, it couldn't: its turn's stopped for it instead.
+ */
+export type CutIn = (prompt: AgentPrompt, say: { cut: () => void; placed: () => void }) => Promise<boolean>;
 
 export interface AgentTurn {
   cwd: string;
@@ -103,10 +114,13 @@ export interface AgentTurn {
   signal: AbortSignal;
   env: Record<string, string>;
   /**
-   * Register how to send input mid-turn. Codex accepts it immediately, Claude Code with the next tool result.
-   * A false return leaves that message for a follow-up turn.
+   * Register how to send input mid-turn: `take`, as the turn goes, nothing stopped for it (Codex, and an ACP agent that can, accept
+   * it immediately; Claude Code with the next tool result; null, there's no way to, as with Cursor), and `cutIn`. A false return
+   * leaves that message for a follow-up turn.
    */
-  steerable?: (take: TakeInput, when?: "immediate" | "tool") => void;
+  steerable?: (take: TakeInput | null, when?: "immediate" | "tool", cutIn?: CutIn) => void;
+  /** A call of the agent's own tools is ending, its result not with the agent yet: what waits for it goes in then, as at the end of one of the app's. */
+  ending?: () => Promise<void>;
 }
 
 /**

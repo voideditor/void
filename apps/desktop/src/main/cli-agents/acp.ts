@@ -7,40 +7,23 @@ import { NO_IMAGE } from "../agent/stream";
 import { agentIdentity } from "../identity";
 import { asText, parseAs } from "../json";
 import { userShell } from "../shellEnv";
-import { conductorCopies, isProgram, pathDirs } from "../which";
+import { isProgram, pathDirs, programFiles } from "../which";
+import { ACP_SPECS, type AcpSpec } from "./acp-specs";
 import { stdioServer } from "./bridge";
 import { CursorReply } from "./cursor";
 import { notHandled, onServer, RpcProcess, within, type Json, type Said } from "./rpc";
-import { agentEnv, Calls, messageOf, notHere, notSignedIn, promptParts, saidBy, signInAgain, standIns, stopped, type Agent, type AgentModel, type AgentTurn, type Call, type Found, type Levels, type SignIn } from "./types";
+import { agentEnv, Calls, CUT_HEARD_MS, CUT_MS, messageOf, notHere, notSignedIn, promptParts, saidBy, signInAgain, standIns, stopped, type Agent, type AgentModel, type AgentPrompt, type AgentTurn, type Call, type CutIn, type Found, type Levels, type PromptPart, type SignIn } from "./types";
 
 /**
  * Agents that speak the Agent Client Protocol (agentclientprotocol.com has it all), as the ACP registry, Conductor and
  * Paradev run them: the program the user installed and signed in to, started as its ACP server, one per turn, in the
- * chat's worktree. Its own tools stay: ACP has no way to turn them off. Nor can a turn take a message in as it goes (it isn't
- * `steerable`): ACP v1 has only session/cancel, and Cursor speaks v1 even offered v2, whose preview allows it (Dec 22).
+ * chat's worktree. Its own tools stay: ACP has no way to turn them off.
+ *
+ * ACP itself has no way for a turn to take a message in as it goes: v1 has only session/cancel, which what the user sends now
+ * cuts it with, the message its next prompt (`cutIn`). Agents that can all the same say so as they start (STEERING), as OpenCode
+ * does, or have a way of their own (`steer`, Hermes'). Cursor has none (Dec 26: it speaks v1 even offered v2, and a prompt sent as
+ * one goes cancels that one).
  */
-
-interface AcpSpec {
-  id: string;
-  name: string;
-  /** Looked for on PATH and where installers put programs. */
-  programs: string[];
-  /** What starts its ACP server. */
-  args: string[];
-  /** More places its program might be (Conductor's copies), newest first. */
-  places?: () => string[];
-  /** How it's signed in, for Settings ("Google account"). */
-  how: string;
-  /** What signs it in, run in a terminal, where it has no way of its own over ACP: the command its docs give ("cursor-agent login"). */
-  login?: string;
-  /** Variables that'd sign it in some other way than its own login. */
-  drop?: string[];
-  /**
-   * What has it start in a folder it hasn't been told to trust, where it otherwise won't (Cursor, since Dec 2026). Given only in the
-   * empty folder it's looked for in: whether to trust a project's is the user's to say, in the agent.
-   */
-  trust?: string[];
-}
 
 /** Other agents' variables: never passed on. */
 const OTHERS = ["CLAUDE", "ANTHROPIC_", "CODEX_"];
@@ -57,7 +40,15 @@ const Capabilities = z.object({
   _meta: z.object({ antigravity: z.object({ systemPrompt: z.object({ append: z.boolean().optional() }).optional() }).optional() }).optional(),
 });
 type Capabilities = z.infer<typeof Capabilities>;
-const Initialized = z.object({ protocolVersion: z.number(), agentCapabilities: Capabilities.default({}) });
+/**
+ * The way most agents that can take a message into a turn as it goes have, none of ACP's own: said as they start
+ * (`_meta.steering.supported`), asked for with this request, which says what became of it. `promptRequired`: with no turn going,
+ * it's left to the app to send.
+ */
+const STEERING = "_session/steering";
+const Steering = z.object({ steering: z.object({ supported: z.boolean().optional() }).nullish().catch(null) }).nullish().catch(null);
+const Steered = z.object({ outcome: z.string() });
+const Initialized = z.object({ protocolVersion: z.number(), agentCapabilities: Capabilities.default({}), _meta: Steering });
 const ConfigOption = z.object({ id: z.string(), category: z.string().optional(), currentValue: z.string().optional(), options: z.array(z.object({ value: z.string(), name: z.string().optional() })).default([]) });
 type ConfigOption = z.infer<typeof ConfigOption>;
 /** What setting a config option answers: the session's options as they are now, where it says them in a shape we read. */
@@ -87,9 +78,11 @@ function server(spec: AcpSpec, at: { found: Found; cwd: string; env: Record<stri
   return new RpcProcess({ name: spec.name, file: at.found.path, args: at.found.args ?? spec.args, cwd: at.cwd, env: agentEnv(at.env, [...OTHERS, ...(spec.drop ?? [])]) });
 }
 
-async function initialize(acp: RpcProcess): Promise<Capabilities> {
+/** What it can do, and whether a message can go into its turn as it goes the usual way (STEERING). */
+async function initialize(acp: RpcProcess): Promise<{ capabilities: Capabilities; steering: boolean }> {
   const params = { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: agentIdentity() };
-  return (await acp.request({ method: "initialize", params, schema: Initialized })).agentCapabilities;
+  const said = await acp.request({ method: "initialize", params, schema: Initialized });
+  return { capabilities: said.agentCapabilities, steering: said._meta?.steering?.supported === true };
 }
 
 const modelOption = (session: Session) => session.configOptions.find((o) => o.category === "model" || o.id === "model");
@@ -201,12 +194,18 @@ const failed = (call: ToolCall) => {
   return call.status === "failed" || (typeof exit === "number" && exit !== 0);
 };
 
+type Content = PromptPart[];
+
 /** One turn on its own server: the session's updates into events, its asks to the user. */
 class AcpTurn {
   private sessionId: string | null = null;
   /** Updates before the prompt (a loaded session's history, replayed) aren't this turn's. */
   private live = false;
-  private readonly cursor: CursorReply | null;
+  /** What the user sends now, its session's next prompt: the one going is being cancelled for it (`cutIn`). */
+  private next: { content: Content; begun: () => void } | null = null;
+  /** Its own way to steer (AcpSpec.steer) said it has the message. */
+  private heard = false;
+  private cursor: CursorReply | null = null;
   private readonly calls: Calls<Described>;
   /** Calls the user didn't allow: each ends saying so (SAID_NO), whatever the agent says of it. */
   private readonly declined = new Set<string>();
@@ -217,7 +216,6 @@ class AcpTurn {
     found: Found,
     private readonly turn: AgentTurn,
   ) {
-    this.cursor = spec.id === "cursor-agent" ? new CursorReply(turn) : null;
     this.calls = new Calls(turn.emit);
     this.acp = server(spec, { found, cwd: turn.cwd, env: turn.env });
     this.acp.onNotification = (said) => this.updated(said);
@@ -242,10 +240,69 @@ class AcpTurn {
     });
   }
 
+  /** One of its session's prompts, till it's answered. */
+  private async prompt(content: Content): Promise<void> {
+    const { acp, spec, turn, sessionId } = this;
+    const send = () => acp.request({ method: "session/prompt", params: { sessionId, prompt: content }, schema: z.unknown() });
+    this.cursor = spec.id === "cursor-agent" ? new CursorReply(turn) : null;
+    await (this.cursor ? this.cursor.prompt(send) : send());
+  }
+
+  /** A message into the turn going, nothing stopped for it: whether it's in. */
+  private async steer(content: Content, usual: boolean): Promise<boolean> {
+    const { acp, spec, sessionId } = this;
+    if (!this.live || this.next) return false;
+    if (usual) {
+      const params = { sessionId, prompt: content, _meta: { steering: { idleBehavior: "promptRequired" } } };
+      return (await within(acp.request({ method: STEERING, params, schema: Steered }), ASK_MS)).outcome === "injected";
+    }
+    // A command of its own takes words alone: with an image, it's the next turn's.
+    const words = content.flatMap((part) => (part.type === "text" ? [part.text] : []));
+    if (!spec.steer || words.length < content.length) return false;
+    this.heard = false;
+    const params = { sessionId, prompt: [{ type: "text", text: spec.steer.prompt(words.join("\n\n")) }] };
+    await within(acp.request({ method: "session/prompt", params, schema: z.unknown() }), ASK_MS);
+    return this.heard;
+  }
+
+  /** What the user sends now: the prompt going is cancelled, and `content` is its session's next, in this same run. */
+  private async cutIn(content: Content, { cut, placed }: Parameters<CutIn>[1]): Promise<boolean> {
+    if (!this.live || this.turn.signal.aborted) return false;
+    const begun = new Promise<void>((resolve) => {
+      this.next = { content, begun: () => { placed(); resolve(); } };
+    });
+    this.acp.notify({ method: "session/cancel", params: { sessionId: this.sessionId } });
+    setTimeout(cut, CUT_HEARD_MS);
+    const cutting = await within(begun, CUT_MS).then(() => true, () => false);
+    if (!cutting) this.next = null;
+    return cutting;
+  }
+
+  /** Its prompt, then what the user sends now, each cancelling the one before it, till one's answered. */
+  private async answer(first: Content): Promise<void> {
+    this.live = true;
+    try {
+      for (let content = first; ; ) {
+        // Cancelled, it can answer with an error too.
+        await this.prompt(content).catch((error: unknown) => {
+          if (!this.next) throw error;
+        });
+        const { next } = this;
+        if (!next) return;
+        this.next = null;
+        this.calls.endAll(SAID_NO.stopped);
+        content = next.content;
+        next.begun();
+      }
+    } finally {
+      this.live = false;
+    }
+  }
+
   /** Opens the session, picks the model, and sends the prompt: its answer ends the turn. */
   private async converse(): Promise<void> {
     const { acp, spec, turn } = this;
-    const capabilities = await initialize(acp);
+    const { capabilities, steering } = await initialize(acp);
     const { settings, inSystemPrompt } = sessionSettings(turn, capabilities);
     const { id, session, fresh } = await openSession(acp, { spec, turn, capabilities, settings });
     this.sessionId = id;
@@ -253,33 +310,41 @@ class AcpTurn {
     const options = await pickModel(acp, { spec, sessionId: id, session, model: turn.model });
     await pickEffort(acp, { sessionId: id, options, turn, fresh });
     // Where its system prompt can't take it, the app's goes before the conversation's first message.
-    const preface = fresh && !inSystemPrompt && turn.system ? [{ type: "text", text: `<system-instructions>\n${turn.system}\n</system-instructions>` }] : [];
-    const content = promptParts(turn.prompt).map((part) => part.type === "image" && !capabilities.promptCapabilities?.image ? { type: "text", text: NO_IMAGE } : part);
-    const params = { sessionId: id, prompt: [...preface, ...content] };
-    const send = () => acp.request({ method: "session/prompt", params, schema: z.unknown() });
-    this.live = true;
-    if (this.cursor) await this.cursor.prompt(send);
-    else await send();
+    const preface: Content = fresh && !inSystemPrompt && turn.system ? [{ type: "text", text: `<system-instructions>\n${turn.system}\n</system-instructions>` }] : [];
+    const contentOf = (prompt: AgentPrompt): Content => promptParts(prompt).map((part) => (part.type === "image" && !capabilities.promptCapabilities?.image ? { type: "text", text: NO_IMAGE } : part));
+    const answered = this.answer([...preface, ...contentOf(turn.prompt)]);
+    turn.steerable?.(steering || spec.steer ? (prompt) => this.steer(contentOf(prompt), steering) : null, "immediate", (prompt, say) => this.cutIn(contentOf(prompt), say));
+    await answered;
   }
 
   private updated(said: Said): void {
     const note = SessionUpdate.safeParse(said.params);
     if (said.method !== "session/update" || !note.success || !this.live || note.data.sessionId !== this.sessionId) return;
     const update = note.data.update;
-    if (update.sessionUpdate === "agent_message_chunk") {
-      const delta = update.content.text ?? "";
-      if (!this.cursor) return this.turn.emit({ type: "text", delta });
-      if (update.content.type !== "text") this.cursor.activity();
-      return this.cursor.text(delta);
-    }
+    if (update.sessionUpdate === "agent_message_chunk") return this.said(update.content);
     this.cursor?.activity();
-    const parsed = ToolCall.safeParse(update);
-    if (!parsed.success) return;
-    const call = parsed.data;
+    const call = ToolCall.safeParse(update);
+    if (call.success) this.called(call.data);
+  }
+
+  private said(content: z.infer<typeof Text>): void {
+    const delta = content.text ?? "";
+    if (this.spec.steer?.said.test(delta)) return void (this.heard = true);
+    if (!this.cursor) return this.turn.emit({ type: "text", delta });
+    if (content.type !== "text") this.cursor.activity();
+    this.cursor.text(delta);
+  }
+
+  private called(call: ToolCall): void {
     this.start(call);
     if (call.status !== "completed" && call.status !== "failed") return;
-    const ended = this.declined.has(call.toolCallId) ? { output: SAID_NO.declined, error: true } : { output: outputOf(call), error: failed(call) };
-    this.calls.end(call.toolCallId, ended);
+    this.calls.end(call.toolCallId, { output: this.whyNot(call) ?? outputOf(call), error: this.declined.has(call.toolCallId) || failed(call) });
+  }
+
+  /** Why a call gave nothing back, where that's the user's doing: they didn't allow it, or it was cut for what they sent now. */
+  private whyNot(call: ToolCall): string | null {
+    if (this.declined.has(call.toolCallId)) return SAID_NO.declined;
+    return this.next && failed(call) ? SAID_NO.stopped : null;
   }
 
   /** Reports a call's start, once; gives what it is. */
@@ -331,13 +396,21 @@ async function probeOnce(spec: AcpSpec, found: Found, env: Record<string, string
   }
 }
 
-/** Where its program might be: on PATH, where installers put programs, and the spec's own places. */
-function candidates(spec: AcpSpec, env: Record<string, string>): string[] {
-  const checks = standIns(spec.programs);
-  if (checks) return checks;
+/** Where installers put programs, besides on PATH: the app's own is as it was when it started, before an agent was installed. On Windows, npm's folder and Cursor's. */
+function installed(env: Record<string, string>): string[] {
   const home = os.homedir();
-  const dirs = [...pathDirs(env.PATH), path.join(home, ".local/bin"), path.join(home, ".npm-global/bin"), path.join(home, ".bun/bin"), "/opt/homebrew/bin", "/usr/local/bin"];
-  return [...spec.programs.flatMap((name) => dirs.map((dir) => path.join(dir, name))), ...(spec.places?.() ?? [])];
+  const own = [".local/bin", ".npm-global/bin", ".bun/bin"].map((dir) => path.join(home, dir));
+  if (process.platform !== "win32") return [...own, "/opt/homebrew/bin", "/usr/local/bin"];
+  return [...(env.APPDATA ? [path.join(env.APPDATA, "npm")] : []), ...(env.LOCALAPPDATA ? [path.join(env.LOCALAPPDATA, "cursor-agent")] : []), ...own];
+}
+
+/** Where its program might be: on PATH, where installers put programs, and the spec's own places. */
+export function candidates(spec: Pick<AcpSpec, "programs" | "places">, env: Record<string, string>): string[] {
+  const names = spec.programs.flatMap(programFiles);
+  const checks = standIns(names);
+  if (checks) return checks;
+  const dirs = [...pathDirs(env.PATH), ...installed(env)];
+  return [...names.flatMap((name) => dirs.map((dir) => path.join(dir, name))), ...(spec.places?.() ?? [])];
 }
 
 /**
@@ -434,47 +507,5 @@ function acpAgent(spec: AcpSpec): Agent {
   };
 }
 
-/** Every agent in the ACP registry (and Conductor's and Paradev's) that runs from a program the user installs. */
-const SPECS: AcpSpec[] = [
-  {
-    id: "antigravity",
-    name: "Antigravity",
-    programs: ["agy", "antigravity"],
-    // A worker process per session, which HTTP MCP servers need.
-    args: ["acp", "--process-per-session"],
-    places: () => conductorCopies("acp-providers/antigravity", `${process.platform}-${process.arch}/antigravity`),
-    how: "Google account",
-    login: "agy",
-    drop: ["GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENAI_"],
-  },
-  { id: "gemini-cli", name: "Gemini CLI", programs: ["gemini"], args: ["--acp"], how: "Gemini CLI's sign-in", login: "gemini" },
-  { id: "copilot-cli", name: "GitHub Copilot", programs: ["copilot"], args: ["--acp"], how: "GitHub Copilot plan", login: "copilot" },
-  { id: "cursor-agent", name: "Cursor", programs: ["cursor-agent"], args: ["acp"], how: "Cursor plan", login: "cursor-agent login", trust: ["--trust"] },
-  { id: "opencode-cli", name: "OpenCode", programs: ["opencode"], args: ["acp"], places: () => conductorCopies("opencode", "opencode"), how: "OpenCode's providers", login: "opencode auth login" },
-  { id: "muse-code", name: "Muse Code", programs: ["muse"], args: ["acp"], places: () => conductorCopies("muse", "muse"), how: "Meta account", login: "muse" },
-  { id: "droid", name: "Factory Droid", programs: ["droid"], args: ["exec", "--output-format", "acp-daemon"], how: "Factory account", login: "droid" },
-  { id: "amp-cli", name: "Amp", programs: ["amp-acp"], args: [], how: "Amp account" },
-  { id: "qwen-code", name: "Qwen Code", programs: ["qwen"], args: ["--acp"], how: "Qwen Code's sign-in", login: "qwen" },
-  { id: "kimi-cli", name: "Kimi Code", programs: ["kimi"], args: ["acp"], how: "Kimi account", login: "kimi" },
-  { id: "kiro-cli", name: "Kiro", programs: ["kiro-cli"], args: ["acp"], how: "Kiro account", login: "kiro-cli login" },
-  { id: "goose", name: "goose", programs: ["goose"], args: ["acp"], how: "goose's providers", login: "goose configure" },
-  { id: "cline", name: "Cline", programs: ["cline"], args: ["--acp"], how: "Cline account", login: "cline auth" },
-  { id: "mistral-vibe", name: "Mistral Vibe", programs: ["vibe-acp"], args: [], how: "Mistral account", login: "vibe" },
-  { id: "grok-cli", name: "Grok Build", programs: ["grok"], args: ["agent", "stdio"], how: "xAI account", login: "grok" },
-  { id: "devin", name: "Devin", programs: ["devin"], args: ["acp"], how: "Devin account", login: "devin" },
-  { id: "pi-cli", name: "Pi", programs: ["pi-acp"], args: [], how: "Pi's providers" },
-  { id: "auggie", name: "Auggie", programs: ["auggie"], args: ["--acp"], how: "Augment account", login: "auggie login" },
-  { id: "junie", name: "Junie", programs: ["junie"], args: ["--acp=true"], how: "JetBrains account", login: "junie" },
-  { id: "qoder-cli", name: "Qoder", programs: ["qodercli"], args: ["--acp"], how: "Qoder account", login: "qodercli" },
-  { id: "kilo-cli", name: "Kilo", programs: ["kilocode", "kilo"], args: ["acp"], how: "Kilo account", login: "kilocode" },
-  { id: "codebuddy", name: "CodeBuddy", programs: ["codebuddy"], args: ["--acp"], how: "CodeBuddy account", login: "codebuddy" },
-  { id: "gitlab-duo", name: "GitLab Duo", programs: ["duo"], args: ["acp"], how: "GitLab account", login: "duo" },
-  { id: "cortex-code", name: "Cortex Code", programs: ["cortex"], args: ["acp", "serve"], how: "Snowflake account", login: "cortex" },
-  { id: "poolside-cli", name: "Poolside", programs: ["pool"], args: ["acp"], how: "Poolside account", login: "pool" },
-  { id: "stakpak", name: "Stakpak", programs: ["stakpak"], args: ["acp"], how: "Stakpak account", login: "stakpak" },
-  { id: "vtcode", name: "VT Code", programs: ["vtcode"], args: ["acp"], how: "VT Code's providers", login: "vtcode" },
-  { id: "hermes", name: "Hermes", programs: ["hermes"], args: ["acp"], how: "Hermes account", login: "hermes" },
-  { id: "openhands", name: "OpenHands", programs: ["openhands"], args: ["acp"], how: "OpenHands' providers", login: "openhands" },
-];
-
-export const ACP_AGENTS: Agent[] = SPECS.map(acpAgent);
+/** Every agent in acp-specs.ts. */
+export const ACP_AGENTS: Agent[] = ACP_SPECS.map(acpAgent);

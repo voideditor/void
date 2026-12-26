@@ -16,7 +16,7 @@ import { takingInput } from "../replies";
 import { worktreeChanged } from "../status";
 import type { Store } from "../store";
 import { serve, type McpContent, type Tool } from "./bridge";
-import { messageOf, StuckConversation, type AgentEvent, type AgentPrompt, type AgentTurn, type Levels, type PromptPart, type TakeInput } from "./types";
+import { messageOf, StuckConversation, type AgentEvent, type AgentPrompt, type AgentTurn, type CutIn, type Levels, type PromptPart, type TakeInput } from "./types";
 
 /**
  * A reply from an agent's model: one of its turns, its words and tool calls written as the chunks a reply from an API
@@ -35,7 +35,7 @@ type OutputPart = Extract<ModelOutput, { type: "content" }>["value"][number];
  */
 type ChatAgent = AgentModelOf & Pick<AgentTurn, "effort" | "fast" | "learned" | "env">;
 /** `steers`: a chat's turn's steering, which takes in what the user sent as it went (steering.ts); none for a subagent's. `skills`: its project's, for a message that calls one. */
-type AgentReply = Omit<AgentTurn, "mcp" | "emit" | "model" | "steerable"> & ChatAgent & { tools: ToolSet; write: (chunk: UIMessageChunk) => void; keepPartial: (session: string) => Promise<void>; steers?: Steered | undefined; skills?: ProjectSkill[] | undefined };
+type AgentReply = Omit<AgentTurn, "mcp" | "emit" | "model" | "steerable" | "ending"> & ChatAgent & { tools: AppTools; write: (chunk: UIMessageChunk) => void; keepPartial: (session: string) => Promise<void>; steers?: Steered | undefined; skills?: ProjectSkill[] | undefined };
 
 /** A tool's description: its own, or (one made from the chat's context) what it gives with none. */
 function describe(tool: AppTool): string {
@@ -74,21 +74,46 @@ async function contentOf(tool: AppTool, call: { toolCallId: string; input: unkno
 const isAsyncIterable = (value: unknown): value is AsyncIterable<unknown> => typeof value === "object" && value !== null && Symbol.asyncIterator in value;
 
 /**
+ * A chat's tools, and what a call of theirs ends by (`now`): its reply's stop, or what the agent's doing being cut for what the user
+ * sends now (`cut`), the calls after it as ever.
+ */
+type AppTools = { now: () => { tools: ToolSet; signal: AbortSignal }; cut: () => void };
+
+function appTools(ctx: ToolContext, store: Store): AppTools {
+  const stopped = ctx.signal;
+  // What a call stops by is the context's as its tools are made (agent/index.ts stoppable), so those after a cut are made again.
+  const made = () => {
+    const step = new AbortController();
+    const signal = AbortSignal.any([stopped, step.signal]);
+    ctx.signal = signal;
+    return { step, signal, tools: createTools(ctx, store) };
+  };
+  let last = made();
+  return {
+    now: () => last,
+    cut: () => {
+      const { step } = last;
+      last = made();
+      step.abort();
+    },
+  };
+}
+
+/**
  * The app's tools, as an MCP server's: each call written as the app's loop writes it, then run as it runs it; as each ends,
  * before the agent has its result, what the user sent meanwhile (`steer`).
  */
-async function mcpTools(tools: ToolSet, at: { write: (chunk: UIMessageChunk) => void; closeText: () => void; steer: () => Promise<void> }): Promise<Map<string, Tool>> {
+async function mcpTools(tools: AppTools, at: { write: (chunk: UIMessageChunk) => void; closeText: () => void; steer: () => Promise<void> }): Promise<Map<string, Tool>> {
   const { asSchema } = await import("ai");
   const served = new Map<string, Tool>();
-  for (const [name, tool] of Object.entries(tools)) {
-    const execute = tool.execute;
-    if (!execute) continue;
+  for (const [name, tool] of Object.entries(tools.now().tools)) {
+    if (!tool.execute) continue;
     const schema = asSchema(tool.inputSchema);
     const jsonSchema: unknown = await schema.jsonSchema;
     served.set(name, {
       description: describe(tool),
       inputSchema: typeof jsonSchema === "object" && jsonSchema !== null ? jsonSchema : {},
-      call: async (args, signal) => {
+      call: async (args) => {
         const toolCallId = randomUUID();
         at.closeText();
         const call = { toolCallId, toolName: name, ...(tool.title && { title: tool.title }) };
@@ -100,7 +125,8 @@ async function mcpTools(tools: ToolSet, at: { write: (chunk: UIMessageChunk) => 
         const input: unknown = checked.value;
         at.write({ type: "tool-input-available", ...call, input });
         try {
-          let output: unknown = await execute(input, { toolCallId, messages: [], abortSignal: signal, context: {} });
+          const now = tools.now();
+          let output: unknown = await now.tools[name]?.execute?.(input, { toolCallId, messages: [], abortSignal: now.signal, context: {} });
           // A tool that streams its output gives its last.
           if (isAsyncIterable(output)) for await (const part of output) output = part;
           at.write({ type: "tool-output-available", toolCallId, output });
@@ -119,7 +145,7 @@ async function mcpTools(tools: ToolSet, at: { write: (chunk: UIMessageChunk) => 
 }
 
 /** Queue saves and concurrent tools may both request delivery. Keep batches in order, including the handoff at turn end. */
-function delivery({ steers, signal, skills }: Pick<AgentReply, "steers" | "signal" | "skills">, accepted: (message: Message) => void) {
+function delivery({ steers, signal, skills, tools, unfinished }: Pick<AgentReply, "steers" | "signal" | "skills" | "tools"> & { unfinished: () => string }, accepted: (message: Message) => void) {
   const serialize = oneAtATime();
   let take: TakeInput | null = null;
   const steer = () => serialize(async () => {
@@ -138,9 +164,34 @@ function delivery({ steers, signal, skills }: Pick<AgentReply, "steers" | "signa
       if (result === true) accepted(message);
     }
   });
-  const steerable: NonNullable<AgentTurn["steerable"]> = (given, when) => {
+  /**
+   * What's sent now, all of it one prompt, told what it cuts off (`unfinished`), as a next turn's is; each message placed as its
+   * own. Whether the agent's answering it: if not, it's saved with the chat by now, for its follow-up.
+   */
+  const cutWith = (cutIn: CutIn) => serialize(async () => {
+    if (!steers || signal.aborted || steers.undelivered) return false;
+    const messages = await steers.take();
+    if (messages.length === 0) return true;
+    const prompt = promptOf([...cutOffAt(unfinished()), ...messages.flatMap((message) => modelParts(message, inlineImage, skills))]);
+    // The calls under way end once, by the time the agent's on to the prompt: those it makes after are the prompt's.
+    let cutting = true;
+    const cut = () => {
+      if (cutting) tools.cut();
+      cutting = false;
+    };
+    const placed = () => {
+      cut();
+      messages.splice(0).forEach(accepted);
+    };
+    const given = await cutIn(prompt, { cut, placed }).catch(() => false);
+    steers.undelivered = !given;
+    return given;
+  });
+  const steerable: NonNullable<AgentTurn["steerable"]> = (given, when, cutIn) => {
     take = given;
     if (!steers) return;
+    if (cutIn) steers.cutIn = () => cutWith(cutIn);
+    if (!given) return;
     // Its way in said: the user's messages go into it (queues.ts flushNow), never stopping it.
     takingInput(steers, true);
     if (when !== "immediate") return;
@@ -150,6 +201,7 @@ function delivery({ steers, signal, skills }: Pick<AgentReply, "steers" | "signa
   const finish = () => {
     if (steers) {
       delete steers.onQueued;
+      delete steers.cutIn;
       takingInput(steers, false);
     }
     take = null;
@@ -162,11 +214,14 @@ function delivery({ steers, signal, skills }: Pick<AgentReply, "steers" | "signa
 async function agentReply({ agent, found, tools, write, keepPartial, steers, skills, ...turn }: AgentReply): Promise<{ session: string | null }> {
   let session = turn.session;
   let text: string | null = null;
+  /** What it's said so far in the text it's writing. */
+  let writing = "";
   const closeText = (discard = false) => {
     if (text) write({ type: "text-end", id: text, ...(discard && { providerMetadata: { void: { discarded: true } } }) });
     text = null;
+    writing = "";
   };
-  const { steer, steerable, finish } = delivery({ steers, signal: turn.signal, skills }, (message) => {
+  const { steer, steerable, finish } = delivery({ steers, signal: turn.signal, skills, tools, unfinished: () => writing }, (message) => {
     closeText();
     write({ type: "steering-message", id: message.id, parts: (message.parts ?? [{ type: "text", text: message.text }]).filter((part) => part.type === "text" || part.type === "file") });
   });
@@ -210,6 +265,7 @@ async function agentReply({ agent, found, tools, write, keepPartial, steers, ski
           text = randomUUID();
           write({ type: "text-start", id: text });
         }
+        writing += event.delta;
         return write({ type: "text-delta", id: text, delta: event.delta });
       case "text-end":
         return closeText(event.discard);
@@ -227,7 +283,7 @@ async function agentReply({ agent, found, tools, write, keepPartial, steers, ski
   const served = await serve(await mcpTools(tools, { write, closeText, steer }), turn.signal);
   write({ type: "start-step" });
   try {
-    await agent.run(found, { ...turn, mcp: served.mcp, emit, steerable });
+    await agent.run(found, { ...turn, mcp: served.mcp, emit, steerable, ending: steer });
   } catch (error) {
     if (session && session !== turn.session) await keepPartial(session).catch(() => {});
     throw error;
@@ -280,7 +336,9 @@ export async function agentAnswer({ agent, found, model }: AgentModelOf, ask: { 
 export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; store: Store; via: AgentModelOf & Pick<AgentTurn, "effort" | "fast">; steers: Steered; learned: (levels: Levels) => void; keep: (session: string) => Promise<unknown>; failed: (why: string) => void }): Promise<Produced> {
   const { thread, ctx, store, via, steers, learned, keep, failed } = turn;
   const chat: ChatAgent = { ...via, learned, env: await shellEnv() };
-  const tools = createTools(ctx, store);
+  // The reply's own, not a call's (appTools).
+  const { signal } = ctx;
+  const tools = appTools(ctx, store);
   // An account's conversations are its own, in its folder: put on another, the chat starts one there, told what's been said.
   const session = thread.agentSession?.agent === via.provider ? thread.agentSession.id : null;
   const resumed = savedLog(thread.messages.slice(-1)).find((m) => m.role === "assistant");
@@ -301,7 +359,7 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
           steers,
           skills: ctx.skills?.list,
           ephemeral: false,
-          signal: ctx.signal,
+          signal,
           // Native tools receive an approval decision. Void's own tools handle their commands separately.
           approve: ({ id, tool, summary }) => ctx.approve(id ?? randomUUID(), tool, summary).catch(() => false),
           // Keep Cursor's new session only if there's a partial reply for Retry to continue.
@@ -316,11 +374,11 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
         });
       try {
         const done = await reply(session).catch((error: unknown) => {
-          if (!session || ctx.signal.aborted || !(error instanceof StuckConversation)) throw error;
+          if (!session || signal.aborted || !(error instanceof StuckConversation)) throw error;
           return reply(null);
         });
         if (done.session) await keep(done.session);
-        write({ type: "finish", finishReason: ctx.signal.aborted ? "other" : "stop" });
+        write({ type: "finish", finishReason: signal.aborted ? "other" : "stop" });
       } catch (error) {
         failed(messageOf(error));
         write({ type: "error", errorText: messageOf(error) });
@@ -398,10 +456,12 @@ const CUT_OFF_SHOWN = 4000;
  */
 function cutOff(reply: Message | undefined): UIMessage["parts"] {
   if (reply?.role !== "assistant" || reply.finished || reply.ranOut) return [];
-  const words = (reply.parts ?? []).flatMap((p) => replyWords(p)).join("\n").trim() || reply.text.trim();
-  if (!words) return [];
-  return [{ type: "text", text: `<your-reply-cut-off>\nYour last reply was cut off partway. What the user saw of it:\n${words.slice(-CUT_OFF_SHOWN)}\n</your-reply-cut-off>` }];
+  return cutOffAt((reply.parts ?? []).flatMap((p) => replyWords(p)).join("\n").trim() || reply.text.trim());
 }
+
+/** A reply cut off as it had said `words`; none, nothing to tell. */
+const cutOffAt = (words: string): UIMessage["parts"] =>
+  words.trim() ? [{ type: "text", text: `<your-reply-cut-off>\nYour last reply was cut off partway. What the user saw of it:\n${words.trim().slice(-CUT_OFF_SHOWN)}\n</your-reply-cut-off>` }] : [];
 
 function agentPrompt(thread: Thread, goingOn: boolean, skills?: ProjectSkill[]): AgentPrompt {
   const lastReply = thread.messages.map((m) => m.role).lastIndexOf("assistant");

@@ -417,18 +417,17 @@ export const showStopping = (id: string) => save(() => api.getState(), (s) => (s
 export const goingOn = (id: string) => (s: AppState): AppState => (s.stopping.includes(id) ? { ...s, stopping: s.stopping.filter((x) => x !== id) } : s);
 
 /**
- * The user's queued messages `ids` in the chat `id` sent now, into the reply going (main/queues.ts); or as it's stopped (`stop`,
- * the user's Stop: chatEditing.ts stopOrReset), taking none of them in, they're the next turn. Shown so from the frame it's
- * asked, not once the main process has them.
+ * The user's queued messages `ids` in the chat `id` sent now (their Send now, or a Stop: chatEditing.ts stopOrReset), what the
+ * agent's doing cut for them (main/queues.ts): shown so from the frame it's asked, not once the main process has them.
  */
-export const sendQueued = (id: string, ids: readonly string[], stop = false) => {
+export const sendQueued = (id: string, ids: readonly string[]) => {
   const sent = new Set(ids);
   const shown = (s: AppState): AppState => {
     const held = heldMessages(s, id);
     if (!held?.steers?.some((x) => sent.has(x.id) && !x.sending)) return s;
-    return { ...s, ...(stop && { steering: s.steering.filter((x) => x !== id) }), messages: { ...s.messages, [id]: { ...held, steers: sendingAtOnce(held.steers, sent) } } };
+    return { ...s, messages: { ...s.messages, [id]: { ...held, steers: sendingAtOnce(held.steers, sent) } } };
   };
-  return updateState(() => api.sendQueued(id, [...ids], stop).then(() => api.getState()), shown);
+  return updateState(() => api.sendQueued(id, [...ids]).then(() => api.getState()), shown);
 };
 
 export const editThread = (id: string, request: () => Promise<AppState>, change: (thread: ThreadInfo) => ThreadInfo) =>

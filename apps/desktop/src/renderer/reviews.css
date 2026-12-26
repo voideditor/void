@@ -1,7 +1,7 @@
 /*
  * PR reviews (docs/design.md, PR Review; the user's call, Dec 26: "Bring back Repeats and review bots as they were", "rename them
  * Bot -> PR Review"): their page (BotPage), a review's Transcript (ReviewRunView), their rows in the Background tab and their Runs
- * (RunningTab), a Repeats row's dot over its arrows, Repeats' schedule's Next and Save. Each rule as it was in 0.2.77.
+ * (RunningTab). Each rule as it was in 0.2.77.
  */
 
 /* PR reviews' own colors, one to a PR review in its project (ui/BotIcon.tsx botColor): its robot, its badges. */
@@ -146,11 +146,50 @@
   background: var(--bg);
 }
 
-/* Learnings (BotPage), nothing in it yet: the tab's room, blank. */
+/* Learnings (BotPage) with nothing in it: the tab's room, its words in its middle. */
 .bot-learnings {
   display: flex;
   flex: 1;
   min-height: 0;
+}
+
+/* What it's learned, a card of them, in the Instructions' column. */
+.bot-learnings-page {
+  flex: 1;
+  min-height: 0;
+  padding: 24px;
+  overflow-y: auto;
+}
+
+.bot-learnings-list {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+}
+
+.bot-learning {
+  flex: 1;
+  min-width: 0;
+  line-height: var(--leading-md);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+/* Run, at the title bar's right. */
+.bot-tools {
+  display: flex;
+  margin-left: auto;
+}
+
+/* Which pull requests it reviews, on its board row, where a session's lines are. */
+.review-rule {
+  position: relative;
+  /* A pixel up, as a row's name is. */
+  top: -1px;
+  flex: none;
+  color: var(--faint);
+  font-size: var(--text-sm);
 }
 
 .bot-instructions {
@@ -307,23 +346,10 @@
   margin-right: 2px;
 }
 
-[data-dragging] .new-bot {
+[data-dragging] .new-review {
   pointer-events: none;
 }
 
-.schedule-next {
-  display: flex;
-  align-items: center;
-  height: var(--control-md);
-  color: var(--muted);
-}
-
-/* Repeats' Save, at the fields' bottom right (Schedule.tsx, ScheduleDraft). */
-.schedule-save {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: auto;
-}
 
 /* A menu's button (MenuButton): one of its entries, so pointed at or keyed to, the film any button in its color has. */
 .menu-button {

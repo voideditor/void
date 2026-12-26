@@ -6,7 +6,6 @@ import { attachmentKey } from "./attachmentFiles";
 import { useBackKeys } from "./backKeys";
 import { openChatRequest } from "./ChatRequests";
 import { archivedActions, inviteActions, projectDeleteActions } from "./archivedActions";
-import { botActions } from "./botActions";
 import { makeTask } from "./boxTasks";
 import { draftKey, draftOf, setDraft } from "./composerDrafts";
 import { WHY } from "./ConnectGitHub";
@@ -151,18 +150,19 @@ function projectActions(s: Shell) {
     openPendingProject: (key: string) => s.setView({ kind: "making-project", key }),
     openAll: () => s.setView({ kind: "all" }),
     openRemote: s.openRemote, goBack: s.goBack, goForward: s.goForward,
-    ...botActions(s),
-    /** A PR review's row, clicked: its page (docs/design.md, PR Review). */
+    /** A session's triggers, over the page shown (docs/design.md, Triggers). */
+    openTriggers: (threadId: string) => s.setTriggersFor(threadId),
+    /** A PR bot's row, clicked: its page (docs/design.md, PR bots). */
     openReview: (bot: RepoReviewer) => s.setView(botPage(bot)),
-    /** A PR review deleted from its row's ⋯ on the board, asked first, as a task is. */
+    /** A PR bot deleted from its row's ⋯ on the board, asked first, as a task is. */
     removeReview: (bot: RepoReviewer) =>
       void (async () => {
-        if (!(await s.confirm({ title: `Delete “${bot.name}”?`, description: "This will delete the PR review and its instructions. It can't be undone.", action: "Delete", danger: true }))) return;
+        if (!(await s.confirm({ title: `Delete “${bot.name}”?`, description: bot.teamId ? "This deletes it for the whole team, with its instructions and what it learned. It can’t be undone." : "This deletes its instructions and what it learned. It can’t be undone.", action: "Delete", danger: true }))) return;
         await updateState(() => api.deleteRepoReviewer(bot.id), (st) => ({ ...st, repoReviewers: st.repoReviewers.filter((r) => r.id !== bot.id) }));
       })().catch(report),
-    /** A PR review renamed in its row on the board (renameReview, as its title on its page is). */
+    /** A PR bot renamed in its row on the board (renameReview, as its title on its page is). */
     renameReview,
-    /** A new PR review in a project (its board's PR Review +): its onboarding, over the board (docs/design.md, PR Review). */
+    /** A new PR bot in a project (its board's PR bots' +): its onboarding, over the board (docs/design.md, PR bots). */
     newReview: (projectId: string) => s.setNewReviewFor(projectId),
     openProjectSettings: (teamId: string | null, link: TeamProjectLink) =>
       void settingsProject(s.state.cloud, teamId, link).then((project) => s.setProjectSettingsFor(project.id), report),
@@ -327,7 +327,7 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
       const front = tabToClose(s, inBrowser);
       if (front && !covered()) s.closeSideTab(front.key);
     },
-    // The tab in front where the user is: beside the chat, its tab (in Files, the file in front), or beside a PR review's page,
+    // The tab in front where the user is: beside the chat, its tab (in Files, the file in front), or beside a PR bot's page,
     // its Transcript; over a session with other tabs, the tab shown, as its × does (asking first: its session's archived). One
     // with none, or a teammate's (no tab of it yours to close), is left for its project's board, nothing archived. Elsewhere
     // (or on a tab with no ×) a page goes back, as Back does; a board, nowhere.
@@ -373,7 +373,7 @@ const withoutBrowser = (s: Shell, id: string) =>
     return Object.fromEntries(Object.entries(sides).map(([k, side]) => [k, has(side) ? withPanes(side, closeSide(side.panes, key)) : side]));
   });
 
-/** A PR review renamed, in its row on the board or its title on its page: at once, then saved. */
+/** A PR bot renamed, in its row on the board or its title on its page: at once, then saved. */
 export const renameReview = (id: string, name: string) =>
   void updateState(() => api.renameRepoReviewer(id, name), (st) => ({ ...st, repoReviewers: st.repoReviewers.map((r) => (r.id === id ? { ...r, name } : r)) })).catch(report);
 

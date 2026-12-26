@@ -1,6 +1,6 @@
 /**
- * The bots to start from (BotOnboard's Pick a starter bot): instructions to start from, each its name, what it checks in a line, and its
- * instructions, as a bot's are typed: what to check in each commit, and what fails it.
+ * The bots to start from (ReviewOnboard's Pick a starter PR bot): instructions to start from, each its name, what it checks in a line, and its
+ * instructions, as a bot's are typed: what to check in each pull request, by reading it (it runs nothing), and what fails it.
  */
 export interface BotExample {
   name: string;
@@ -13,7 +13,7 @@ export const BOT_EXAMPLES: readonly BotExample[] = [
     name: "Tests",
     says: "Every change has a test that covers it",
     instructions:
-      "Check that every change comes with tests that cover it, and that the tests it touches were run and pass. Fail on a change with no test, or on a test skipped, weakened or failing.",
+      "Check that every change comes with tests that cover it. Fail on a change with no test, or on a test skipped, weakened or deleted without a reason.",
   },
   {
     name: "Code quality",
@@ -31,7 +31,7 @@ export const BOT_EXAMPLES: readonly BotExample[] = [
     name: "UI quality",
     says: "Every screen right in light and dark",
     instructions:
-      "Check that every screen it changes looks right in light and dark: aligned, consistent with the app's style, nothing cut off or overlapping. Run the screenshot tests it touches.",
+      "Check that every screen it changes looks right in light and dark: aligned, consistent with the app's style, nothing cut off or overlapping. Fail on sizes, colors or fonts of its own where the app has them already.",
   },
   {
     name: "No flashes",

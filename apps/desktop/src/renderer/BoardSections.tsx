@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import type { AppState, Bot, ThreadInfo } from "../shared/types";
+import type { AppState, ThreadInfo } from "../shared/types";
 import { useRevealing } from "./moved";
 import { ownsRow } from "./openProjects";
 import { holds, type Row } from "./TaskRow";
@@ -7,13 +7,10 @@ import { Caret } from "./ui/Caret";
 import { holdHover } from "./ui/holdHover";
 
 /**
- * The board's sections, top to bottom (the user's call, Dec 25: "3 categores - Sessions, Team, and Bots", "but bots on top"): each
- * folds. PR Review over them, and Repeats under Bots (the user's call, Dec 26: "Bring back Repeats and review bots as they were").
+ * The board's sections, top to bottom (the user's call, Dec 26: "so just pr bots, my sessions, team sessions"; what repeats, and what were
+ * bots, are sessions with triggers): each folds.
  */
-export type SectionId = "reviews" | "bots" | "recurring" | "sessions" | "team";
-
-/** The bot whose session a row is; none for a person's, or once its bot's deleted (it's its maker's then). */
-export const botOf = (state: AppState, row: Row): Bot | undefined => (row.kind === "local" && row.chat.botId ? state.bots.find((b) => b.id === row.chat.botId) : undefined);
+export type SectionId = "reviews" | "sessions" | "team";
 
 /** The teammate whose session it is; null, yours. */
 export function teammateOf(state: AppState, row: Row): ThreadInfo["creator"] | null {
@@ -23,8 +20,6 @@ export function teammateOf(state: AppState, row: Row): ThreadInfo["creator"] | n
 
 /** The section a session's in. */
 export function sectionOf(state: AppState, row: Row): SectionId {
-  if (botOf(state, row)) return "bots";
-  if (row.group === "recurring") return "recurring";
   return teammateOf(state, row) ? "team" : "sessions";
 }
 

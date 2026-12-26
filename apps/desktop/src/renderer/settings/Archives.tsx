@@ -45,7 +45,7 @@ function sessionRows(threads: ThreadInfo[], byId: (id: string) => ThreadInfo | u
     const nested = chat !== root;
     const earlier = (chat.archivedAt ?? 0) < (root.archivedAt ?? 0);
     const under = parent && parent !== root && parent.title;
-    const note = [earlier && "Archived earlier", under && `Under ${under}`].filter(Boolean).join(" · ");
+    const note = [chat.selfArchived && "Archived itself", earlier && "Archived earlier", under && `Under ${under}`].filter(Boolean).join(" · ");
     rows.push({ chat, nested, note });
     for (const tab of children.get(chat.id)?.sort(byTabOrder) ?? []) add(tab, root);
   }

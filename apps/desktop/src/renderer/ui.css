@@ -55,7 +55,7 @@
  * comment on the line), the number as it was.
  */
 .icon-button:is(.on, [aria-expanded="true"]),
-.tab:is([data-state="active"], [aria-selected="true"], .selected),
+.tab:is([data-state="active"], [data-state="on"], [aria-selected="true"], .selected),
 .list-item.task-row[data-selected]::before,
 .list-item.running-row.selected::before,
 .list-item:is(.selected, [aria-selected="true"], [data-state="active"]),
@@ -890,7 +890,7 @@
   place-items: center;
 }
 
-/* A bot's row (BoardBots.tsx), in a session's columns: its group's tag where every row's is, then its robot, in --muted, 8 before its name. */
+/* A PR bot's row (BoardReviews.tsx), in a session's columns: its robot where every row's group's tag is. */
 .bot-icon {
   flex: none;
   color: var(--muted);
@@ -1562,13 +1562,13 @@ svg.group-icon {
   -webkit-app-region: no-drag;
 }
 
-/* A menu holding a schedule: as wide as it is (wider than a menu's most). */
-.menu:has(> div > .schedule) {
+/* A menu holding a trigger's fields, its schedule or its pull requests: as wide as they are (wider than a menu's most). */
+.menu:has(> div > :is(.schedule, .pr-rule)) {
   max-width: none;
 }
 
 /*
- * A bot's schedule (Schedule.tsx), its trigger's pill's menu, with tabs as Settings has them: down its left, its kinds
+ * A trigger's schedule (Schedule.tsx), its trigger's pill's menu, with tabs as Settings has them: down its left, its kinds
  * (Minutes, Hourly, Daily, Weekly, Monthly), each a row 96 wide, --control-md tall, its words at its left
  * in --text (pointed at --hover, picked --selected); 4 past them (as far as the menu's edge is before them), a line, then the
  * picked one's fields, a line each: its
@@ -2563,8 +2563,8 @@ body[style*="pointer-events: none"]::before {
   margin-top: 16px;
 }
 
-/* Invite people and a bot's settings use the alert layout at the regular dialog layer, below their menus and confirmation alerts. */
-.alert:is(.invite, .bot-settings),
+/* Invite people and a session's triggers use the alert layout at the regular dialog layer, below their menus and confirmation alerts. */
+.alert:is(.invite, .triggers),
 .modal {
   z-index: 41;
   display: flex;
@@ -2572,7 +2572,7 @@ body[style*="pointer-events: none"]::before {
   width: min(560px, calc(100vw - 48px));
 }
 
-.alert:is(.invite, .bot-settings) {
+.alert:is(.invite, .triggers) {
   max-height: calc(100vh - 48px);
 }
 

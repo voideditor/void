@@ -37,7 +37,7 @@ export function projectRow({ client }: Session, team: string, repo: string, name
   return made;
 }
 
-/** The team's project for the repository, if it has one: not made by looking (a PR review's cloud bots: cloudBots.ts). */
+/** The team's project for the repository, if it has one: not made by looking. */
 export async function existingProjectRow({ client }: Session, team: string, repo: string): Promise<string | undefined> {
   const known = rows.get(keyOf(team, repo));
   if (known) return known.cutoff === Infinity ? undefined : known.id;

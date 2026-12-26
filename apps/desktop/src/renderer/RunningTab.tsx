@@ -99,15 +99,14 @@ export function runEntry(run: ReviewRun, bots: readonly RepoReviewer[]): Entry {
     going,
     since: run.at,
     ended: going ? null : run.at,
-    // "Bot: " before its name, "Swarm: " before a swarm's (the user's call, Dec 17: "so i can even follow").
-    title: `PR Review: ${run.reviewer}`,
+    // "PR bot: " before its name (the user's calls, Dec 17: "so i can even follow"; Dec 26).
+    title: `PR bot: ${run.reviewer}`,
     // The commit by its short id alone (no subject: read as a task's, the user's call, Dec 17), at the row's right, before
     // when, lined up row to row (a status's icon and words lead a row; an id's at its end: the user's call, Dec 18).
     meta: `Commit: ${run.commit.sha.slice(0, 7)}`,
     state: reviewerIcon(run.review),
     kind: <BotIcon color={botColor(run.reviewerId, bots)} />,
-    // Its robot's tooltip, "PR review" (the user's calls, Dec 17: "it should say Bot not Reviewer"; Dec 26: "rename them Bot -> PR Review").
-    kindName: "PR review",
+    kindName: "PR bot",
     bot: <BotIcon color={botColor(run.reviewerId, bots)} />,
     read: () => readRun(run),
   };
@@ -240,7 +239,7 @@ const TYPES: { id: Type; label: string; icon: ReactNode }[] = [
   { id: "all", label: "All", icon: <Layers size={14} aria-hidden /> },
   { id: "agent", label: "Background agents", icon: <Sparkles size={14} aria-hidden /> },
   { id: "command", label: "Commands", icon: <SquareTerminal size={14} aria-hidden /> },
-  { id: "bot", label: "PR Review", icon: <BotIcon color={undefined} /> },
+  { id: "bot", label: "PR bots", icon: <BotIcon color={undefined} /> },
 ];
 const isType = (id: string): id is Type => TYPES.some((t) => t.id === id);
 

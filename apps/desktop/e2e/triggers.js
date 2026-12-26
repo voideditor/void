@@ -1,0 +1,179 @@
+// Triggers (docs/design.md, Triggers; main/triggers.ts, main/oldBots.ts): what sends a session messages by itself, a session's own or an
+// agent's. A schedule due says its own words, or that it's time (the first message again, once the chat's been compacted); one due as the chat's
+// at work waits, once. Its project's pull requests, but its own. Set in the row menu's Triggers…, by the mark after a session's name, in the box a
+// session's made in, or proposed by its agent, added only as the user adds it; removed by either. Archived, a session's don't run; an agent
+// can archive its own. The bots and repeating sessions of earlier versions are sessions with them.
+// Usage: node e2e/triggers.js
+const { randomUUID } = require("node:crypto");
+const fs = require("node:fs");
+const path = require("node:path");
+const { prWorld, checks, until, sleep } = require("./lib/prWorld");
+
+const { check, result } = checks();
+const NEXT = "It’s time for your next run.";
+const DAY = 86_400_000;
+const daily = { every: "day", interval: 1, minute: 0, hour: 9, days: [1], date: 1, from: Date.now() };
+const [RAN, NEVER, BLANK, REPEAT] = ["1", "2", "3", "4"].map((n) => `${n.repeat(8)}-${n.repeat(4)}-4${n.repeat(3)}-8${n.repeat(3)}-${n.repeat(12)}`);
+
+(async () => {
+  const world = prWorld("triggers");
+  const { read, save, data, github, push } = world;
+  // Earlier versions' bots: one with its session, one that never ran, one with nothing written; and a repeating session, its own gone.
+  const old = world.session("Old bot", "old-bot", { botId: RAN, visibility: "private" });
+  const bot = (id, name, instructions, nextAt = Date.now() + DAY) => ({ id, projectId: "shop", name, instructions, triggers: [{ id: `${id}-t`, kind: "schedule", schedule: daily, nextAt }] });
+  save("bots", [bot(RAN, "Old bot", "Old bot"), bot(NEVER, "Never ran", "Say hello", Date.now() + 6000), bot(BLANK, "Blank", "")]);
+  save("recurring", [{ ...daily, id: REPEAT, projectId: "shop", title: "Old repeat", text: "Check the logs", visibility: "private", nextAt: Date.now() + DAY }]);
+  const feature = world.session("Feature", "feature");
+  const watcher = world.session("Watcher", "watcher");
+  const compacted = world.session("Compacted", "compacted");
+  const chat = read(`threads/${compacted.id}`);
+  chat.messages.push({ id: randomUUID(), role: "assistant", text: "", createdAt: Date.now() - 1000, finished: true, parts: [{ type: "data-compaction", id: "c", data: { summary: "Did things.", recent: "", kept: 0 } }] });
+  save(`threads/${compacted.id}`, chat);
+  const helper = world.session("Helper", "helper", { parentId: watcher.id });
+
+  const { app, page, errors, state, looked } = await world.launch();
+  const thread = (id) => read(`threads/${id}`, { messages: [] });
+  const told = (id) => thread(id).messages.filter((m) => m.role === "user" && m.app);
+  const infoOf = async (id) => (await state()).threads.find((t) => t.id === id);
+  const named = async (title) => (await state()).threads.find((t) => t.title === title);
+  const idle = (id) => until(async () => !(await state()).replying.includes(id));
+  const set = (id, triggers) => page.evaluate(([chat, all]) => window.api.setTriggers(chat, all), [id, triggers]);
+  const run = (id, trigger) => page.evaluate(([chat, one]) => window.api.runTrigger(chat, one), [id, trigger]);
+
+  // ---- earlier versions'
+  const was = await infoOf(old.id);
+  check(was.triggers?.length === 1 && was.triggers[0].schedule.hour === 9 && !was.triggers[0].text, "a bot's session has its schedule", was.triggers);
+  const never = await named("Never ran");
+  check(never?.unassigned && never.triggers?.length === 1 && never.worktreePath === null, "one that never ran is a session not started", never);
+  check(!(await named("Blank")), "one with nothing written, nothing");
+  check((await named("Old repeat"))?.triggers?.[0].text === "Check the logs", "a repeating session's schedule asks its words again", await named("Old repeat"));
+  check(read("bots").length === 0 && read("recurring").length === 0 && read("before-triggers").bots.length === 3, "each once, what was saved kept beside them", read("before-triggers"));
+  const started = await until(async () => {
+    const t = await infoOf(never.id);
+    return !t.unassigned && t.worktreePath && t;
+  });
+  check(!!started && (await until(() => thread(never.id).messages.some((m) => m.role === "assistant"))), "its first run starts it, with its own first message", started);
+
+  // ---- a schedule's
+  await set(old.id, [{ id: "a", kind: "schedule", schedule: daily }, { id: "b", kind: "schedule", schedule: daily, text: "Look again." }]);
+  await run(old.id, "a");
+  check(!!(await until(() => told(old.id).some((m) => m.text === NEXT && /\d:\d\d [AP]M/.test(m.title)))), "with no words of its own, a run says it's time, when it ran over it", told(old.id));
+  await idle(old.id);
+  await run(old.id, "b");
+  check(!!(await until(() => told(old.id).some((m) => m.text === "Look again."))), "with some, those", told(old.id));
+  await set(compacted.id, [{ id: "a", kind: "schedule", schedule: daily }]);
+  await run(compacted.id, "a");
+  check(!!(await until(() => told(compacted.id).some((m) => m.text === "Compacted"))), "a chat compacted since its first message is told it again", told(compacted.id));
+  await idle(compacted.id);
+  await run(compacted.id, "a");
+  check(!!(await until(() => told(compacted.id).some((m) => m.text === NEXT))), "then that it's time", told(compacted.id));
+
+  // At work, a run waits its turn, once however many come due.
+  await idle(old.id);
+  await page.evaluate((id) => window.api.sendSteer(id, '/tool bash {"command":"sleep 4"}', [], {}), old.id);
+  await until(async () => (await state()).replying.includes(old.id));
+  const before = told(old.id).length;
+  for (let i = 0; i < 3; i++) await run(old.id, "b");
+  check((thread(old.id).steers ?? []).filter((s) => s.text === "Look again.").length === 1, "due as it's at work, it waits, once", thread(old.id).steers);
+  await until(() => told(old.id).length > before);
+  await idle(old.id);
+  check(told(old.id).length === before + 1, "and is told once it's done", told(old.id).slice(before));
+
+  // By the clock: a schedule changed is next due from now; one due runs by itself, and is next as it has it.
+  const each = { ...daily, every: "minute", interval: 1 };
+  await set(helper.id, [{ id: "a", kind: "schedule", schedule: each }]);
+  const due = (await infoOf(helper.id)).triggers[0].nextAt;
+  check(due > Date.now() && due <= Date.now() + 60_000, "an agent's too: next due from when it's set", due - Date.now());
+  check(!!(await until(() => told(helper.id).length === 1, 75_000)), "due, it runs by itself", told(helper.id));
+  check((await infoOf(helper.id)).triggers[0].nextAt > Date.now(), "and is next due a minute on");
+  await page.evaluate((id) => window.api.archiveThread(id, true), helper.id);
+  await sleep(1500);
+  const quiet = told(helper.id).length;
+  check((await infoOf(helper.id)).triggers.length === 1 && told(helper.id).length === quiet, "archived, it keeps them, not run");
+
+  // ---- its project's pull requests, but its own
+  const rule = { types: ["opened", "synchronize"], branches: ["main"] };
+  await set(watcher.id, [{ id: "p", kind: "pull_request", rule, text: "Take a look." }]);
+  await set(feature.id, [{ id: "p", kind: "pull_request", rule }]);
+  await looked();
+  const sha = push(feature.tree, "a.md", "x\n");
+  github.open({ number: 7, title: "Notes", branch: "feature" });
+  const heard = await until(() => told(watcher.id)[0]);
+  check(heard?.title === "PR #7" && heard.text === `Pull request #7 ("Notes") was opened, now at ${sha.slice(0, 7)}: ${github.url(7)}\n\nTake a look.`, "a pull request opened from another session: which, what happened, then its words", heard);
+  await looked();
+  check(told(feature.id).length === 0, "the session that opened it isn't told of its own", told(feature.id));
+
+  // ---- by its agent: proposed, added as the user adds it, removed
+  const ask = (id, tool, input) => page.evaluate(([chat, text]) => window.api.sendSteer(chat, text, [], {}), [id, `/tool ${tool} ${JSON.stringify(input)}`]);
+  const request = (kind) => until(async () => (await state()).requests.find((r) => r.kind === kind));
+  const answer = (id, value) => page.evaluate(([one, said]) => window.api.answerRequest(one, said), [id, value]);
+  await idle(compacted.id);
+  await set(compacted.id, []);
+  await ask(compacted.id, "propose_trigger", { schedule: { every: "week", time: "08:30", days: ["Monday", "Friday"] }, message: "Tidy up.", reason: "You asked." });
+  await answer((await request("trigger")).id, null);
+  await idle(compacted.id);
+  check(!(await infoOf(compacted.id)).triggers, "a trigger its agent proposes, skipped: none", (await infoOf(compacted.id)).triggers);
+  await ask(compacted.id, "propose_trigger", { schedule: { every: "week", time: "08:30", days: ["Monday", "Friday"] }, message: "Tidy up.", reason: "You asked." });
+  await answer((await request("trigger")).id, true);
+  const added = await until(async () => (await infoOf(compacted.id)).triggers?.[0]);
+  check(added?.text === "Tidy up." && added.schedule.hour === 8 && added.schedule.minute === 30 && added.schedule.days.join() === "1,5", "added: as asked", added);
+  await idle(compacted.id);
+  await ask(compacted.id, "remove_trigger", { id: added.id });
+  check(!!(await until(async () => !(await infoOf(compacted.id)).triggers)), "its agent removes it, not asked");
+  await idle(compacted.id);
+  await ask(compacted.id, "archive_self", {});
+  const gone = await until(async () => {
+    const t = await infoOf(compacted.id);
+    return t.archivedAt && t.selfArchived && t;
+  });
+  check(!!gone, "its agent archives it, once its turn's done, and it's marked so");
+  await page.evaluate((id) => window.api.archiveThread(id, false), compacted.id);
+  check(!(await infoOf(compacted.id)).selfArchived, "restored, no longer marked");
+
+  // ---- by hand: the row's menu, the dialog, the mark; the box
+  await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).first().click();
+  const row = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
+  check((await row("Feature").locator(".trigger-mark").count()) === 1 && (await row("Compacted").locator(".trigger-mark").count()) === 0, "a session with triggers has a mark after its name, one without none");
+  await row("Compacted").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Triggers…" }).click();
+  const dialog = page.locator(".alert.triggers");
+  await dialog.locator(".add-row").click();
+  const entries = await page.locator(".menu [role=menuitem]").evaluateAll((all) => all.map((e) => [e.textContent, e.hasAttribute("data-disabled")]));
+  check(JSON.stringify(entries) === JSON.stringify([["Schedule", false], ["PR changes", false], ["SlackComing soon", true], ["DatadogComing soon", true], ["WebhookComing soon", true]]), "Add trigger: a schedule or its pull requests; the rest coming", entries);
+  await page.getByRole("menuitem", { name: "Schedule" }).click();
+  await dialog.locator(".trigger-says").fill("From the dialog.");
+  await dialog.getByRole("button", { name: "Done" }).click();
+  const typed = await until(async () => (await infoOf(compacted.id)).triggers?.find((t) => t.text === "From the dialog."));
+  check(!!typed && typed.nextAt > Date.now(), "a schedule added there, its words saved as it closes", (await infoOf(compacted.id)).triggers);
+  await row("Compacted").locator(".trigger-mark").click();
+  await dialog.getByRole("button", { name: "Remove" }).click();
+  check(!!(await until(async () => !(await infoOf(compacted.id)).triggers?.length)), "removed there, from its mark");
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "detached" });
+  await page.locator('.new-chat [aria-label="Add trigger"]').click();
+  await page.getByRole("menuitem", { name: "PR changes" }).click();
+  check((await page.locator(".box-trigger .pill-label").innerText()) === "All PRs", "the box's trigger, picked, says which");
+  await page.locator(".new-chat [role=textbox]").fill("Keep the docs right");
+  await page.keyboard.press("Enter");
+  const made = await until(async () => (await state()).threads.find((t) => t.asked === "Keep the docs right"));
+  check(made?.triggers?.[0]?.kind === "pull_request" && made.triggers[0].id, "a session sent from it has it", made?.triggers);
+
+  check(errors.length === 0, "no errors in the page", errors);
+  await app.close();
+  // Closed as one's due: it runs as the app opens again, once.
+  await sleep(300);
+  const kept = read(`threads/${old.id}`);
+  kept.triggers = [{ id: "late", kind: "schedule", schedule: { ...daily, from: Date.now() - 5 * DAY }, nextAt: Date.now() - 3 * DAY, text: "Late." }];
+  save(`threads/${old.id}`, kept);
+  const again = await world.launch();
+  await until(() => told(old.id).some((m) => m.text === "Late."));
+  await sleep(2000);
+  check(told(old.id).filter((m) => m.text === "Late.").length === 1, "one due while the app was closed runs once as it opens", told(old.id).slice(-3));
+  check(!fs.existsSync(path.join(data, "bots.json")) || read("bots").length === 0, "nothing's carried over twice");
+  await again.app.close();
+  console.log(result.failures ? `${result.failures} failed` : "all ok");
+  process.exit(result.failures ? 1 : 0);
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

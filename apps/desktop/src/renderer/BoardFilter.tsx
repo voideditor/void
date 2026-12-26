@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Dropdown, type MenuEntry } from "./RightClickMenu";
 
 /** What a board's sessions are told apart by. */
-type FacetId = "status" | "group" | "creator";
+type FacetId = "status" | "group" | "creator" | "trigger";
 /** One of a facet's choices: its icon and its name, as its menu entry has them. */
 export type Choice = { key: string; name: string; icon: ReactNode };
 export type Facet = { id: FacetId; name: string; choices: Choice[] };

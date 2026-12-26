@@ -1,5 +1,5 @@
 import { PUT_AWAY_BY_A_MESSAGE } from "../shared/newChat";
-import { answersTaken, type Approval, type EnvRequest, type KeyScope, type MergeProposal, type MessagePermission, type PluginRequest, type QuestionRequest, type RequestAnswer, type SessionProposal, type UserRequest } from "../shared/types";
+import { answersTaken, type Approval, type EnvRequest, type KeyScope, type MergeProposal, type MessagePermission, type PluginRequest, type PrBotProposal, type QuestionRequest, type RequestAnswer, type SessionProposal, type TriggerProposal, type UserRequest } from "../shared/types";
 
 const pending = new Map<string, { request: UserRequest; resolve: (answer: RequestAnswer) => void }>();
 
@@ -16,14 +16,15 @@ const ALLOW: Record<string, string> = {
   write_file: "Allow a file change",
   edit_file: "Allow a file change",
   str_replace_based_edit_tool: "Allow a file change",
-  set_bot_instructions: "Allow a bot change",
   browser_upload: "Allow an upload",
   browser_open: "Allow opening a file",
   browser_navigate: "Allow opening a file",
 };
 
+const botAsked = ({ bot, name }: PrBotProposal) => (bot === null ? `Add the PR bot “${name}”?` : `Change the PR bot “${bot}”?`);
+
 /** A request in a few words, as its notification says it: one question, what it asks, whichever tool asked it. */
-export function requestLabel(request: { kind: "approval"; tool: string } | MessagePermission | PluginRequest | QuestionRequest | SessionProposal | MergeProposal | { kind: "env"; name: string }): string {
+export function requestLabel(request: { kind: "approval"; tool: string } | MessagePermission | PluginRequest | QuestionRequest | SessionProposal | MergeProposal | TriggerProposal | PrBotProposal | { kind: "env"; name: string }): string {
   switch (request.kind) {
     case "approval":
       return ALLOW[request.tool] ?? "Allow a tool";
@@ -39,6 +40,10 @@ export function requestLabel(request: { kind: "approval"; tool: string } | Messa
       return `Start “${request.title}” under this session?`;
     case "merge":
       return `Move “${request.title}” under this session?`;
+    case "trigger":
+      return "Add a trigger to this session?";
+    case "pr-bot":
+      return botAsked(request);
   }
 }
 
@@ -86,6 +91,8 @@ function taken(request: UserRequest, answer: RequestAnswer): RequestAnswer {
     // Skip's null, as a question's, apart from a message written in the chat instead (questionsAtSend's false).
     case "session":
     case "merge":
+    case "trigger":
+    case "pr-bot":
       return answer === true || null;
     case "questions":
       return answersTaken(request.questions, answer);
@@ -98,7 +105,7 @@ export function answerRequest(id: string, answer: RequestAnswer): void {
 }
 
 /**
- * Capture questions, message drafts and proposals (a plugin, a session, a move) waiting when the user sent a chat message
+ * Capture questions, message drafts and proposals (a plugin, a session, a move, a trigger, a PR bot's change) waiting when the user sent a chat message
  * (`asked`, whether any were). Release them once that message is saved (`skip`): skipped, but with false (Skip's is null), so
  * an agent that asked is told they wrote instead.
  */

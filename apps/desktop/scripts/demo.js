@@ -1,5 +1,5 @@
-// The built app on sample data, to click through: a team of four on two projects, their sessions, and five bots with their session
-// (one has started agents, two review pull requests). Its data is scratch, its team the checks' stand-in for Void's cloud
+// The built app on sample data, to click through: a team of four on two projects, their sessions (three of yours with triggers, one of
+// which has started agents), and three PR bots, the team's, with what they said of its pull requests. Its data is scratch, its team the checks' stand-in for Void's cloud
 // (e2e/fakes/cloud.js), and its replies are the mock AI's: nothing real is read, sent or changed. It runs beside an installed Void.
 // Usage: pnpm --filter @void/desktop build, then node scripts/demo.js   (quit the app to end it)
 const path = require("node:path");
@@ -7,6 +7,7 @@ const fs = require("node:fs");
 const { execFileSync } = require("node:child_process");
 const { randomUUID } = require("node:crypto");
 const { fakeCloud } = require("../e2e/fakes/cloud");
+const { fakeGitHub } = require("../e2e/fakes/github");
 
 const APP = path.join(__dirname, "..");
 const { _electron: electron } = require("playwright-core");
@@ -73,64 +74,58 @@ const hour = (n) => new Date().setMinutes(0, 0, 0) - n * 60 * MINUTE;
 
 // The same each time, as their faces' colors go by them.
 const [SUMMARY, TRIAGE, DEPS] = ["a4f7736c-4f7e-4c27-b8a3-a20b172cff0c", "7ab7a231-f24f-456c-ad3e-825b6c086a40", "a3004b99-6efa-4638-b3cf-0d7121429a25"];
-const [QUALITY, SECURITY] = ["d1aaf55a-e731-4de3-b898-74525b46ba4d", "a007a31a-db4e-43c9-8249-60b856beec4d"];
+const [QUALITY, SECURITY, DOCS] = ["d1aaf55a-e731-4de3-b898-74525b46ba4d", "a007a31a-db4e-43c9-8249-60b856beec4d", "b0c4e8ab-55cd-4fdd-9b0e-0c7c1b1d9a55"];
 const weekdays = { every: "week", interval: 1, minute: 0, hour: 9, days: [1, 2, 3, 4, 5], date: 1 };
 const hourly = { ...weekdays, every: "hour" };
-/** What a bot that reviews pull requests is started with (renderer/botExamples.ts). */
-const REVIEWS = "Review each open pull request that has changed since you last looked. Comment on it saying whether it passes, and what to fix if it doesn't.\n\n";
-const BOTS = [
+const every = (schedule) => ({ id: randomUUID(), kind: "schedule", schedule, nextAt: Date.now() + DAY });
+/** Your sessions with triggers: its name, branch, whether you've seen its last run, triggers, what it was asked first, and its runs: [when, what it said]. */
+const TRIGGERED = [
   {
-    id: SUMMARY, projectId: "shop", name: "Morning summary", autoApprove: true, model: "claude-opus-5-5",
-    instructions: "Read what merged into main since your last run, and every open pull request.\n\nWrite a short summary for the team: what shipped, what’s waiting on a review and on whom, and anything that’s been stuck for more than two days. Keep it under ten lines.",
-    triggers: [{ id: randomUUID(), kind: "schedule", schedule: weekdays, nextAt: Date.now() + DAY }],
+    id: SUMMARY, title: "Morning summary", branch: "morning-summary", how: "new", triggers: [every(weekdays)],
+    asked: "Each weekday, read what merged into main since your last run, and every open pull request.\n\nWrite a short summary for the team: what shipped, what’s waiting on a review and on whom, and anything that’s been stuck for more than two days. Keep it under ten lines.",
+    runs: [
+      [morning(2), "**Shipped:** store pickup (#36) and rotated API keys (#35).\n\n**Waiting on review:** nothing.\n\n**Stuck:** nothing."],
+      [morning(1), "**Shipped:** cached product images (#37). The product page loads about a second faster.\n\n**Waiting on review:** the rate limit (#38), on Priya.\n\n**Stuck:** nothing."],
+      [morning(0), "**Shipped:** nothing merged since yesterday.\n\n**Waiting on review:**\n- Order history page (#40), on Sam. Code quality found a repeated date helper.\n- Fix the sitemap (#41), on you.\n\n**Stuck:** the rate limit (#38) has waited two days. Security found that its new endpoint has no auth check."],
+    ],
   },
   {
-    id: TRIAGE, projectId: "shop", name: "Bug triage", autoApprove: false, model: "claude-opus-5-5",
-    instructions: "Look for new bugs in our GitHub issues. Start an agent for each: find the code it’s in, reproduce it, and if the fix is small, open a pull request.\n\nIf it isn’t, write up the cause and where to look, and ask who should take it.",
-    triggers: [{ id: randomUUID(), kind: "schedule", schedule: hourly, nextAt: Date.now() + DAY }],
+    id: TRIAGE, title: "Bug triage", branch: "bug-triage", how: null, triggers: [every(hourly), { id: randomUUID(), kind: "pull_request", rule: { types: ["opened"], branches: ["main"], paths: ["src/checkout/**"] }, since: Date.now(), text: "If this fixes a bug you’re on, stop work on it and close its session." }],
+    asked: "Look for new bugs in our GitHub issues. Start an agent for each: find the code it’s in, reproduce it, and if the fix is small, open a pull request.\n\nIf it isn’t, write up the cause and where to look, and ask who should take it.",
+    runs: [
+      [hour(25), "One new issue: order emails are sent twice when a payment is retried. I started an agent to fix it."],
+      [hour(1), "Two new issues, and I started an agent for each: the wrong tax for Oregon, and checkout spinning on Safari."],
+      [hour(0), "No new issues. Checkout spins on Safari is reproduced and being fixed. Wrong tax for Oregon needs an answer from you."],
+    ],
   },
   {
-    id: DEPS, projectId: "shop", name: "Dependency updates", autoApprove: true, model: "claude-opus-5-5",
-    instructions: "Update dependencies one at a time, oldest first. Run the tests after each. Open one pull request with everything that passed, and list what you left out and why.",
-    triggers: [{ id: randomUUID(), kind: "schedule", schedule: { ...weekdays, days: [1], hour: 8 }, nextAt: Date.now() + DAY }],
-  },
-  {
-    id: QUALITY, projectId: "shop", name: "Code quality", autoApprove: true, model: "claude-opus-5-5",
-    instructions: `${REVIEWS}Check that the code is as simple as it can be: no duplicated logic, dead code, needless abstraction or complexity. Fail on anything a reader would have to work to follow.`,
-    triggers: [{ id: randomUUID(), kind: "schedule", schedule: hourly, nextAt: Date.now() + DAY }],
-  },
-  {
-    id: SECURITY, projectId: "shop", name: "Security", autoApprove: true, model: "claude-opus-5-5",
-    instructions: `${REVIEWS}Check for secrets or keys committed, user input reaching a query, command or path unchecked, new endpoints without an auth check, and dependencies added with known vulnerabilities. Fail on anything that could expose data or credentials.`,
-    triggers: [{ id: randomUUID(), kind: "schedule", schedule: hourly, nextAt: Date.now() + DAY }],
+    id: DEPS, title: "Dependency updates", branch: "dependency-updates", how: null, triggers: [every({ ...weekdays, days: [1], hour: 8 })],
+    asked: "Update dependencies one at a time, oldest first. Run the tests after each. Open one pull request with everything that passed, and list what you left out and why.",
+    runs: [
+      [monday - 7 * DAY, "Updated 6 packages, and the tests pass. I left out React 20: its types break our forms."],
+      [monday, "Updated 4 packages, and the tests pass. React 20 still breaks our forms, so I left it out again."],
+    ],
   },
 ];
-/** The bots' sessions, one each: its branch, whether you've seen its last run, and its runs: [when, what it said]. */
-const SESSIONS = [
-  [SUMMARY, "morning-summary", "new", [
-    [morning(2), "**Shipped:** store pickup (#36) and rotated API keys (#35).\n\n**Waiting on review:** nothing.\n\n**Stuck:** nothing."],
-    [morning(1), "**Shipped:** cached product images (#37). The product page loads about a second faster.\n\n**Waiting on review:** the rate limit (#38), on Priya.\n\n**Stuck:** nothing."],
-    [morning(0), "**Shipped:** nothing merged since yesterday.\n\n**Waiting on review:**\n- Order history page (#40), on Sam. Code quality found a repeated date helper.\n- Fix the sitemap (#41), on you.\n\n**Stuck:** the rate limit (#38) has waited two days. Security found that its new endpoint has no auth check."],
-  ]],
-  [TRIAGE, "bug-triage", null, [
-    [hour(25), "One new issue: order emails are sent twice when a payment is retried. I started an agent to fix it."],
-    [hour(1), "Two new issues, and I started an agent for each: the wrong tax for Oregon, and checkout spinning on Safari."],
-    [hour(0), "No new issues. Checkout spins on Safari is reproduced and being fixed. Wrong tax for Oregon needs an answer from you."],
-  ]],
-  [DEPS, "dependency-updates", null, [
-    [monday - 7 * DAY, "Updated 6 packages, and the tests pass. I left out React 20: its types break our forms."],
-    [monday, "Updated 4 packages, and the tests pass. React 20 still breaks our forms, so I left it out again."],
-  ]],
-  [QUALITY, "code-quality", null, [
-    [hour(27), "Reviewed #38, Rate limit the API. It passes: the limit is set in one place, and nothing’s repeated."],
-    [hour(20), "Reviewed #40, Order history page. It doesn’t pass: its date formatting repeats what `src/dates.ts` already does. I left a comment saying which helper to use."],
-    [hour(0), "Reviewed #41, Fix the sitemap. It passes."],
-  ]],
-  [SECURITY, "security", null, [
-    [hour(27), "Reviewed #38, Rate limit the API. It doesn’t pass: the new `/limits` endpoint has no auth check, so anyone could read a customer’s limits. I left a comment with the fix."],
-    [hour(20), "Reviewed #40, Order history page. It passes."],
-    [hour(0), "Reviewed #41, Fix the sitemap. It passes."],
-  ]],
+
+const anyPr = { types: ["opened", "synchronize", "ready_for_review", "reopened"], branches: [] };
+/** The team's PR bots: what each checks, which pull requests, and what it's learned. */
+const PR_BOTS = [
+  { id: QUALITY, name: "Code quality", trigger: { ...anyPr, branches: ["main"] }, instructions: "Check that the code is as simple as it can be: no duplicated logic, dead code, needless abstraction or complexity. Fail on anything a reader would have to work to follow.", learned: ["Dates are formatted with the helpers in src/dates.ts, never by hand.", "Generated files under src/api/ aren’t written by people. Don’t review them.", "Money is in cents everywhere but the cart’s total."] },
+  { id: SECURITY, name: "Security", trigger: anyPr, instructions: "Check for secrets or keys committed, user input reaching a query, command or path unchecked, new endpoints without an auth check, and dependencies added with known vulnerabilities. Fail on anything that could expose data or credentials.", learned: ["Every route under /admin is behind requireStaff in the router, so one with no check of its own is fine."] },
+  { id: DOCS, name: "Docs", trigger: { types: ["opened", "ready_for_review"], branches: ["main"], paths: ["docs/**", "README.md"] }, instructions: "Check that every change people will notice is documented: the README, docs and changelog updated.", learned: [] },
+];
+/** Their reviews: the bot, the pull request, how it came out, what it said, how many minutes ago, and the teammate whose computer ran it (none, yours). */
+const REVIEWS = [
+  [QUALITY, 38, "passed", "The limit is set in one place, and nothing’s repeated", 1620, 12],
+  [SECURITY, 38, "failed", "The new /limits endpoint has no auth check", 1615, 12],
+  [QUALITY, 40, "failed", "Its date formatting repeats src/dates.ts", 1200, 11],
+  [SECURITY, 40, "passed", "Nothing new is exposed", 1190, 11],
+  [QUALITY, 42, "canceled", "", 60, null],
+  [QUALITY, 42, "failed", "total() rounds twice", 52, null],
+  [SECURITY, 42, "passed", "Nothing new is exposed", 50, null],
+  [QUALITY, 41, "passed", "Small and clear", 24, 10],
+  [QUALITY, 42, "passed", "Rounds once, where it’s shown", 18, null],
 ];
 /** The agents Add gift cards has started, under it: [title, minutes ago, its branch, how it ended]. */
 const HELPERS = [
@@ -181,13 +176,10 @@ async function seed(work) {
   git(main, "init", "-qb", "main");
   git(main, "add", ".");
   git(main, "commit", "-qm", "init");
-  git(main, "remote", "add", "origin", "git@github.com:acme/shop.git");
-  // A stand-in for GitHub's CLI, with the pull requests above.
-  const later = (minutes) => new Date(Date.now() + 5000 - minutes).toISOString();
-  const prs = PRS.map(([number, title, state, headRefName, at]) => ({ number, title, url: prUrl(number), state, isDraft: false, author: { login: "octo" }, headRefName, createdAt: later(at), ...(state === "MERGED" && { mergedAt: later(at) }), isCrossRepository: false }));
-  fs.writeFileSync(path.join(work, "prs.json"), JSON.stringify(prs));
-  fs.writeFileSync(path.join(bin, "gh"), `#!/bin/sh\nif [ "$1 $2" = "pr list" ]; then cat "${path.join(work, "prs.json")}"; else echo '[]'; fi\n`, { mode: 0o755 });
-
+  const github = fakeGitHub(work, "acme/shop");
+  env.GIT_SSH_COMMAND = github.env.GIT_SSH_COMMAND;
+  git(main, "remote", "add", "origin", github.remote);
+  git(main, "push", "-q", "origin", "main");
   const threads = {};
   const thread = (title, at, how, extra = {}) => {
     const chat = randomUUID();
@@ -219,22 +211,42 @@ async function seed(work) {
     write(own.worktreePath, `src/${branch}.ts`, `export const name = "${title}";\n${"// …\n".repeat(6 * minutes)}`);
     thread(title, ago(minutes), ended, { parentId: parent.id, ...own });
   }
-  for (const [botId, branch, how, runs] of SESSIONS) {
+  for (const { id: chatId, title: name, branch, how, triggers, asked: instructions, runs } of TRIGGERED) {
     const place = treeAt(branch);
-    if (botId === DEPS) write(place.worktreePath, "package.json", packages(2));
+    if (chatId === DEPS) write(place.worktreePath, "package.json", packages(2));
     const at = runs.at(-1)[0];
-    const { name, autoApprove, instructions } = BOTS.find((b) => b.id === botId);
-    // Its instructions, its first message; from then on, each run says it's time (shared/bots.ts NEXT_RUN).
+    // Its instructions, its first message; from then on, each run says it's time (shared/triggers.ts NEXT_RUN).
     const asked = (ran, i) => (i === 0 ? { text: instructions } : { title: RUN_AT.format(ran), text: "It’s time for your next run.", app: true });
     const messages = runs.flatMap(([ran, said], i) => [{ id: randomUUID(), role: "user", ...asked(ran, i), createdAt: ran }, { ...reply(said), createdAt: ran + MINUTE }]);
-    const chat = thread(name, runs[0][0], how, { botId, autoApprove, visibility: "private", ...place, ...(botId === TRIAGE && { labelId: GROUPS[1].id }), updatedAt: at, finishedAt: at + MINUTE, seenAt: how === "new" ? at : Date.now(), messages });
-    if (botId !== TRIAGE) continue;
+    const chat = thread(name, runs[0][0], how, { triggers, visibility: "shared", ...place, ...(chatId === TRIAGE && { labelId: GROUPS[1].id }), updatedAt: at, finishedAt: at + MINUTE, seenAt: how === "new" ? at : Date.now(), messages });
+    if (chatId !== TRIAGE) continue;
     for (const [title, started, on, ended] of STARTED) {
       const own = treeAt(on);
       branches[own.worktreePath] = place.worktreePath;
-      // On its bot's Permissions, as it starts with; the one at work given Full access since, so its command runs (launch).
-      thread(title, started, ended, { parentId: chat, visibility: "private", autoApprove: ended === "working", ...own });
+      thread(title, started, ended, { parentId: chat, ...own });
     }
+  }
+
+  // Its pull requests, each on its branch at a commit of its own (a teammate's too), which the bots reviewed.
+  const heads = {};
+  for (const [number, title, state, branch, minutes] of PRS) {
+    const mine = git(main, "branch", "--list", branch) !== "";
+    if (!mine) git(main, "branch", branch, "main");
+    const tree = git(main, "rev-parse", "main^{tree}");
+    const commit = git(main, "commit-tree", tree, "-p", "main", "-m", title);
+    git(main, "push", "-q", "origin", `${commit}:refs/heads/${branch}`);
+    heads[number] = commit;
+    const at = Date.now() + 5000 - minutes;
+    github.open({ number, title, branch, state, at, ...(state === "MERGED" && { mergedAt: new Date(at).toISOString() }) });
+    if (!mine) git(main, "branch", "-D", branch);
+  }
+  const prOf = (number) => ({ number, title: PRS.find(([n]) => n === number)[1], url: prUrl(number) });
+  const reviews = REVIEWS.map(([bot, number, status, summary, minutes, by], i) => ({ id: id(900 + i), bot, number, status, summary, minutes, by, sha: git(main, "commit-tree", "main^{tree}", "-p", "main", "-m", `${bot} ${i}`) }));
+  for (const { bot, number, status, summary, minutes, sha } of reviews) {
+    // One comment to a bot and pull request: its latest's.
+    if (!summary || reviews.some((r) => r.bot === bot && r.number === number && r.minutes < minutes)) continue;
+    const { name } = PR_BOTS.find((b) => b.id === bot);
+    github.comment({ id: 9100 + minutes, pr: number, by: "voideditor", body: `**${name}** · ${status === "passed" ? "Passed" : "Needs changes"} · ${sha.slice(0, 7)}\n\n${summary}.\n\n*PR bot in [Void](https://voideditor.com)*`, at: new Date(ago(minutes)).toISOString() });
   }
 
   const json = (name, value) => fs.writeFileSync(path.join(data, `${name}.json`), JSON.stringify(value));
@@ -243,7 +255,13 @@ async function seed(work) {
   // As this version saves it: none of an older one's chats to link or to mark seen (main/linkTabs.ts).
   json("sidebar", { projects: ["shop", "mobile"], worktrees: {}, agentTabs: {}, archivedWorktrees: [], branches, linkedTabs: true, seenByTab: true });
   json("labels", GROUPS);
-  json("bots", BOTS);
+  json("review-runs", reviews.filter((r) => r.by === null).map(({ id: run, bot, number, status, summary, minutes, sha }) => {
+    const { name, instructions } = PR_BOTS.find((b) => b.id === bot);
+    const comment = summary && { comment: { id: 9100 + minutes, url: `${prUrl(number)}#issuecomment-${9100 + minutes}`, as: "app" } };
+    return { id: run, reviewerId: bot, reviewer: name, projectId: "shop", task: path.join(work, "home", ".void", "worktrees", "shop", "round-totals"), pr: prOf(number), commit: { sha, subject: "Round totals to cents" }, instructions, review: { state: status, ...(summary && { summary }) }, ...comment, at: ago(minutes), chat: randomUUID() };
+  }));
+  // Every one there as it opens has been seen: none's new to the bots.
+  json("pull-requests", { since: Date.now(), prs: Object.fromEntries(PRS.map(([number, , state]) => [prUrl(number), { sha: heads[number], draft: false, open: state === "OPEN" }])) });
   json("api-keys", { anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } });
   json("chat-settings", { autoApprove: true });
   const models = path.join(work, "models.json");
@@ -262,10 +280,16 @@ async function seed(work) {
     tasks: sessions.map(({ user, title, status, minutes, project, pr, task }) => ({ id: task, org_id: TEAM, project_id: project, creator_id: user, title, status, device_id: randomUUID(), deleted_at: null, rank: null, pr_url: pr ? prUrl(pr) : null, pr_number: pr ?? null, created_at: stamp(minutes), updated_at: stamp(minutes) })),
     task_chats: sessions.map((s) => ({ id: s.task, task_id: s.task, kind: "main", ordinal: 0, title: s.title, branch: null, conversation_id: null })),
     messages: sessions.flatMap((s) => [said(s, "user", 0, s.title), said(s, "assistant", 1, s.status === "working" ? "Looking at how it works now." : s.pr ? `Done, in #${s.pr}. The tests pass.` : "Done. The tests pass.")]),
-  });
+    pr_bots: PR_BOTS.map(({ id: bot, name, trigger, instructions }, i) => ({ id: bot, org_id: TEAM, project_id: SHOP, name, color: ["blue", "red", "green"][i], system_prompt: instructions, enabled: true, trigger, model: "claude-opus-5-5", created_at: stamp(5000 - i) })),
+    pr_bot_learnings: PR_BOTS.flatMap(({ id: bot, learned }) => learned.map((content, i) => ({ id: randomUUID(), bot_id: bot, org_id: TEAM, project_id: SHOP, content, created_at: stamp(3000 - i), updated_at: stamp(3000 - i) }))),
+    pr_bot_reviews: reviews.map(({ id: review, bot, number, status, summary, minutes, by, sha }) => ({
+      id: review, bot_id: bot, project_id: SHOP, org_id: TEAM, reviewer: by === null ? ME : id(by), pr_number: number, pr_title: prOf(number).title, pr_url: prUrl(number), head_sha: sha, status, summary,
+      comment_id: summary ? 9100 + minutes : null, comment_url: summary ? `${prUrl(number)}#issuecomment-${9100 + minutes}` : null, created_at: stamp(minutes), finished_at: stamp(minutes - 1),
+    })),
+  }, { gitHubApp: true });
   cloud.signIn(data, ME);
-  const appEnv = { ...env, PATH: `${bin}:${process.env.PATH}`, VOID_DATA_DIR: data, VOID_MODELS_PATH: models, VOID_PLUGIN_HOME: path.join(work, "home"), VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key" };
-  return { cloud, threads, env: appEnv };
+  const appEnv = { ...env, PATH: `${github.bin}:${bin}:${process.env.PATH}`, VOID_DATA_DIR: data, VOID_MODELS_PATH: models, VOID_PLUGIN_HOME: path.join(work, "home"), VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key" };
+  return { cloud, github, threads, env: appEnv, data, main, git };
 }
 
 /** The app on it, its sessions at work given something to be at. */

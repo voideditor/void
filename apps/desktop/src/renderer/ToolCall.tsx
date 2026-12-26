@@ -1,7 +1,7 @@
 import { getToolName, type DynamicToolUIPart, type FileUIPart, type ToolUIPart } from "ai";
 import clsx from "clsx";
-import { Blocks, BookOpen, Camera, Circle, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
-import { Sparkles, MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, SquareTerminal, Timer, TriangleAlert, Type, AppWindow, ArrowDownUp, ArrowUpRight, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X, type LucideIcon } from "lucide-react";
+import { Archive, Blocks, BookOpen, Camera, Circle, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
+import { Sparkles, MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, SquareTerminal, Timer, TriangleAlert, Type, AppWindow, ArrowDownUp, ArrowUpRight, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X, Zap, type LucideIcon } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { createContext, use, useContext, type ReactNode } from "react";
 import { askedOf } from "../shared/messages";
@@ -75,6 +75,7 @@ const VERBS = {
   Stop: ["Stopping", "Stopped"], "Wait for": ["Waiting for", "Waited for"], Message: ["Messaging", "Messaged"], Update: ["Updating", "Updated"],
   "Hover over": ["Hovering over", "Hovered over"], Drag: ["Dragging", "Dragged"], Scroll: ["Scrolling", "Scrolled"], Press: ["Pressing", "Pressed"],
   Type: ["Typing", "Typed"], Set: ["Setting", "Set"], Upload: ["Uploading", "Uploaded"], Close: ["Closing", "Closed"], Use: ["Using", "Used"],
+  Propose: ["Proposing", "Proposed"], Remove: ["Removing", "Removed"], Archive: ["Archiving", "Archived"],
 } as const;
 type Verb = keyof typeof VERBS;
 
@@ -223,12 +224,16 @@ const TOOLS: [string, Describe][] = [
   ["list_team_tasks", () => step(Users, "List", "the team's sessions")], ["read_team_chat", () => step(Users, "Read", "a team chat")], ["search_team_chats", (i) => step(Users, "Look for", `team chats about ${clip(str(i.query))}`, `team chats about ${str(i.query)}`)],
   // A task's agents (an earlier version's names too: start_branch, list_branches, wait_for_branches, message_branch).
   ["start_agent start_branch", (i) => named(GitBranch, `Agent: ${str(i.title)}`)],
-  // The project's PR reviews: looked up with the magnifier, run with their robot (as on the board).
-  ["list_reviewers", () => step(Search, "Check", "on the PR reviews")],
+  // The project's PR bots: looked up, and a change to one proposed (an earlier version's, run and written by the agent).
+  ["propose_pr_bot_edit", (i) => step(FilePen, "Propose", str(i.bot) ? `a change to ${str(i.bot)}` : `the PR bot ${str(i.name)}`)],
+  ["list_pr_bots list_reviewers", () => step(Search, "Check", "on the PR bots")],
   ["set_reviewer_instructions", (i) => named(FilePen, `Saved instructions for ${str(i.reviewer)}`)],
-  ["run_reviewers", (i) => step(BotIcon, "Run", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? clip(listed(i.reviewers)) : "the PR reviews", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? listed(i.reviewers) : "the PR reviews")],
+  ["run_reviewers", (i) => step(BotIcon, "Run", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? clip(listed(i.reviewers)) : "the PR bots", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? listed(i.reviewers) : "the PR bots")],
   // A review's verdict, with its magnifier (as its runs have it).
   ["finish_review", (i) => (str(i.verdict) === "pass" ? named(SearchCheck, `Passed: ${str(i.summary)}`) : named(SearchX, `Failed: ${str(i.summary)}`))],
+  // A session's own triggers, and archiving itself; an earlier version's bots.
+  ["propose_trigger", () => step(Zap, "Propose", "a trigger")],
+  ["remove_trigger", () => step(Zap, "Remove", "a trigger")], ["archive_self", () => step(Archive, "Archive", "this session")],
   ["set_bot_instructions", (i) => step(FilePen, "Write", `${str(i.bot)}’s instructions`)],
   ["start_preview", preview],
   ["list_agents list_branches", () => step(GitBranch, "Check", "on the agents")],
@@ -494,7 +499,6 @@ function WorkLine({ part, work, onOpen }: { part: Part; work: WorkItem; onOpen: 
 /** A background agent's tool call to allow, which is in no reply shown: its tool's icon, and what it wants, in words (Asks). */
 export function backgroundCall(request: Approval): { icon: LucideIcon; about: string } {
   const { icon, verb } = tools.get(request.tool)?.({}) ?? named(Blocks, "");
-  if (request.reviewer) return { icon, about: `PR Review · ${request.reviewer}` };
   return { icon, about: request.always ? "A background agent wants to use this:" : `A background agent wants to ${verb?.toLowerCase() ?? request.tool}:` };
 }
 

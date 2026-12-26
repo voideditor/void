@@ -1,4 +1,5 @@
 import { Plus } from "lucide-react";
+import { ruleText } from "../shared/triggers";
 import type { Project, RepoReviewer } from "../shared/types";
 import { NameInput } from "./NameInput";
 import { NameIn } from "./ui/NameIn";
@@ -8,31 +9,31 @@ import { BotIcon as Robot } from "./stateIcons";
 import { Tip } from "./Tip";
 import { BotIcon, botColor } from "./ui/BotIcon";
 
-/** Whether a project can have a PR review: a repository's, here (it reviews commits). */
+/** Whether a project can have a PR bot: a repository's, here (it reviews commits). */
 export const takesReviews = (project: Project) => project.git && !project.needsSetup;
 
-/** The projects a new PR review can go in, each an entry that starts its onboarding there. */
+/** The projects a new PR bot can go in, each an entry that starts its onboarding there. */
 export type ReviewPlace = { label: string; id: string; run: () => void };
 export const reviewPlaces = (projects: Project[], newReview: (projectId: string) => void): ReviewPlace[] =>
   projects.filter(takesReviews).map((p) => ({ label: p.name, id: p.id, run: () => newReview(p.id) }));
 
-/** New ›'s PR review: its onboarding, in the board's project; on every project's board, in the one picked. */
+/** New ›'s PR bot: its onboarding, in the board's project; on every project's board, in the one picked. */
 export function newReviewEntry(places: ReviewPlace[]): MenuEntry[] {
   const [only] = places;
   if (!only) return [];
-  const review = { label: "PR review", icon: <Robot size={14} /> };
+  const review = { label: "PR bot", icon: <Robot size={14} /> };
   return [places.length === 1 ? { ...review, run: only.run } : { ...review, submenu: places }];
 }
 
 /**
- * PR Review's +, at its heading's right end (the user's call, Dec 22, tried: "the bot thing has a + icon which starts the
- * onboarding"): a new PR review's onboarding (NewReviewOnboard, drawn back into this as it's closed); on every project's
+ * PR bots' +, at its heading's right end (the user's call, Dec 22, tried: "the bot thing has a + icon which starts the
+ * onboarding"): a new PR bot's onboarding (NewReviewOnboard, drawn back into this as it's closed); on every project's
  * board, a menu of the projects it can go in first, where there are several.
  */
 function NewReview({ places }: { places: ReviewPlace[] }) {
   const [only] = places;
   if (!only) return null;
-  const label = "New PR review";
+  const label = "New PR bot";
   if (places.length > 1) {
     return (
       <MoreMenu className="icon-button small heading-add new-review" label={label} entries={places}>
@@ -50,10 +51,9 @@ function NewReview({ places }: { places: ReviewPlace[] }) {
 }
 
 /**
- * A board's PR Review (docs/design.md, PR Review; the user's call, Dec 26: "rename them Bot -> PR Review"): its projects' PR
- * reviewers, each reviewing every commit in a session here. Its heading as a section's, a + at its end that makes one
- * (`places`); each one's row its own robot, in its color, where a session's tag is, and its ⋯ (`menuOf`) where a session's is.
- * One, clicked, its page (BotPage).
+ * A board's PR bots (docs/design.md, PR bots), each reviewing its project's pull requests as its trigger says. Its heading as a
+ * section's, a + at its end that makes one (`places`); each one's row its own robot, in its color, where a session's tag is,
+ * which pull requests it takes where a session's lines are, and its ⋯ (`menuOf`) where a session's is. One, clicked, its page (BotPage).
  */
 export function BoardReviews({ bots, places, placeOf, folded, onFold, renaming, setRenaming, actions }: {
   bots: RepoReviewer[];
@@ -62,12 +62,12 @@ export function BoardReviews({ bots, places, placeOf, folded, onFold, renaming, 
   placeOf: (projectId: string) => string | null;
   folded: boolean;
   onFold: () => void;
-  /** What's being renamed on the board (a session, or a PR review), by its ID or key, if anything is. */
+  /** What's being renamed on the board (a session, or a PR bot), by its ID or key, if anything is. */
   renaming: string | null;
   setRenaming: (key: string | null) => void;
   actions: { openReview: (bot: RepoReviewer) => void; removeReview: (bot: RepoReviewer) => void; renameReview: (id: string, name: string) => void };
 }) {
-  // A PR review's menu is shared by the ⋯ button and right-click.
+  // A PR bot's menu is shared by the ⋯ button and right-click.
   const menuOf = (bot: RepoReviewer): MenuEntry[] => [
     { label: "Rename", key: "r", run: () => setRenaming(bot.id) },
     "separator",
@@ -78,7 +78,7 @@ export function BoardReviews({ bots, places, placeOf, folded, onFold, renaming, 
     if (name && name !== bot.name) actions.renameReview(bot.id, name);
   };
   return (
-    <BoardSection id="reviews" name="PR Review" count={bots.length} folded={folded} onFold={onFold} tools={<NewReview places={places} />}>
+    <BoardSection id="reviews" name="PR bots" count={bots.length} folded={folded} onFold={onFold} tools={<NewReview places={places} />}>
       {bots.map((bot) => (
         <ReviewRow key={bot.id} bot={bot} color={botColor(bot.id, bots)} place={placeOf(bot.projectId)} menu={menuOf(bot)} renaming={renaming === bot.id} onRenamed={renamed(bot)} onOpen={() => actions.openReview(bot)} />
       ))}
@@ -87,7 +87,7 @@ export function BoardReviews({ bots, places, placeOf, folded, onFold, renaming, 
 }
 
 /**
- * A PR review, a row as a session's is (its robot where a session's tag is, its name where its title is, renamed there as a
+ * A PR bot, a row as a session's is (its robot where a session's tag is, its name where its title is, renamed there as a
  * session's is): but no personal owner, and no status at its end. Its ⋯ shows where a session's time would be.
  */
 function ReviewRow({ bot, color, place, menu, renaming, onRenamed, onOpen }: { bot: RepoReviewer; color: string | undefined; place: string | null; menu: MenuEntry[]; renaming: boolean; onRenamed: (name: string | null) => void; onOpen: () => void }) {
@@ -95,7 +95,7 @@ function ReviewRow({ bot, color, place, menu, renaming, onRenamed, onOpen }: { b
     <div
       className="list-item bot-row review-row"
       role="button"
-      aria-description="Shared with team"
+      aria-description={bot.teamId ? "Shared with team" : undefined}
       tabIndex={0}
       data-key={bot.id}
       data-bot={bot.name}
@@ -112,6 +112,7 @@ function ReviewRow({ bot, color, place, menu, renaming, onRenamed, onOpen }: { b
       </span>
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={bot.name} onDone={onRenamed} /> : <NameIn id={bot.id} className="label" text={bot.name} />}
+        <span className="review-rule">{bot.instructions.trim() ? ruleText(bot.rule) : "Not set up yet"}</span>
         {place && <span className="task-place">{place}</span>}
       </span>
       <span className="task-time" />

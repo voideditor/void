@@ -6,7 +6,6 @@ import { useFoldedSessions } from "./foldedSessions";
 import { rowsOf, type BoardActions, type MenuContext, type Statuses } from "./Kanban";
 import { RowGroup } from "./GroupMenu";
 import { labelsOf, setLabel } from "./labels";
-import { botOf } from "./BoardSections";
 import { NameInput } from "./NameInput";
 import { ownsRow } from "./openProjects";
 import { renameThread, statusQuery } from "./queries";
@@ -30,14 +29,14 @@ const PAGE = 10;
 const NO_STATUSES: Statuses = {};
 const NO_ROWS: TaskRowData[] = [];
 
-/** My sessions, in board order (newest written to first), each with the rows of the agents under it (Kanban rowsOf): not my bots', which are on the bots' own rows. */
+/** My sessions, in board order (newest written to first), each with the rows of the agents under it (Kanban rowsOf). */
 export function useSessions(board: AppState, project: Project, thread: ThreadInfo | null, open: boolean) {
   const statuses = useQuery({ ...statusQuery(project.id), enabled: open }).data ?? NO_STATUSES;
   // Pull requests as GitHub has them, for the user's tasks on another computer (the only shared ones listed here).
   const prs = useTeammatePrs(board, open ? [project] : [], false);
   // The task shown seen, its dot never blue for the frames till that's saved (as on its board).
   const seen = useMemo(() => (open ? seenBeside(board, thread) : null), [open, board, thread]);
-  const rows = useMemo(() => (seen ? rowsOf(seen, "project", [project], { statuses, prs }).filter((row) => ownsRow(row, seen.accountId) && !botOf(seen, row)) : NO_ROWS), [seen, project, statuses, prs]);
+  const rows = useMemo(() => (seen ? rowsOf(seen, "project", [project], { statuses, prs }).filter((row) => ownsRow(row, seen.accountId)) : NO_ROWS), [seen, project, statuses, prs]);
   return { rows: useSameRows(rows), statuses, seen };
 }
 
@@ -175,8 +174,7 @@ function TaskItem({ row, depth, open, selected, context, renaming, onRenamed, on
   const menu = menuIn(row, context);
   // Folded, its agents' lines and pull requests too (rowDetails), as on the board.
   const { lines, history } = rowDetails(row, context, open);
-  // One that repeats stays a session of its own.
-  const dragged: Dragged | null = own && !row.repeats ? draggedChat({ from: "row", id: own.id, label: row.title, icon: mark, parentId: own.parentId, projectId: own.projectId }, chatsUnder(row)) : null;
+  const dragged: Dragged | null = own ? draggedChat({ from: "row", id: own.id, label: row.title, icon: mark, parentId: own.parentId, projectId: own.projectId }, chatsUnder(row)) : null;
   return (
     <RightClickMenu entries={menu}>
       <Row

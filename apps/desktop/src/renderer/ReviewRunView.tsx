@@ -59,7 +59,7 @@ function SentByVoid({ run, asked }: { run: ReviewRun; asked: string }) {
     <div className="void-message">
       <div className="message void-message-said">
         <span className="void-message-ask">
-          Review Commit: {run.commit.sha.slice(0, 7)}, “{run.commit.subject}”, against your instructions.
+          Review {run.pr ? `#${run.pr.number}, “${run.pr.title}”, at ` : "Commit: "}{run.commit.sha.slice(0, 7)}, against your instructions.
         </span>
         {changed && (
           <span className="void-message-files">
@@ -105,7 +105,7 @@ function changedOf(asked: string): { name: string; added: number; removed: numbe
 }
 
 /** For a run that's gone (its task deleted): a query that's never made. */
-const NO_RUN: ReviewRun = { id: "", reviewerId: "", reviewer: "", projectId: "", task: "", commit: { sha: "", subject: "" }, review: { state: "none" }, at: 0, chat: "" };
+const NO_RUN: ReviewRun = { id: "", reviewerId: "", reviewer: "", projectId: "", task: null, commit: { sha: "", subject: "" }, review: { state: "none" }, at: 0, chat: "" };
 
 /** How each verdict came out, as its block says it. */
 const OUTCOME: Partial<Record<Review["state"], string>> = { passed: "Passed", failed: "Failed", canceled: "Canceled" };
@@ -131,7 +131,7 @@ function Verdict({ review }: { review: Review }) {
         </span>
       </div>
       {said && <p className="review-verdict-said">{said}</p>}
-      {review.state === "failed" && review.critique && <Markdown text={review.critique} />}
+      {"critique" in review && review.critique && <Markdown text={review.critique} />}
     </section>
   );
 }

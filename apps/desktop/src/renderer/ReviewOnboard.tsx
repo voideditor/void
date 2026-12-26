@@ -11,17 +11,17 @@ import { updateState } from "./queries";
 import { botPage, type Shell } from "./shell";
 import { projectTarget } from "./target";
 import { DialogClose } from "./ui/DialogClose";
-import { report, showError } from "./ui/ErrorPopups";
+import { showError } from "./ui/ErrorPopups";
 import "./ReviewOnboard.css";
 
 /** How long each of its first two pages is to be read before Next can be pressed (it fills as it's read). */
 const READ_MS = 5000;
 const PAGES = 3;
 const SOURCES: [Mark, string][] = [
-  ["sessions", "Sessions"],
-  ["git", "Git history"],
-  ["team", "Teammate sessions"],
-  ["memories", "Memories"],
+  ["git", "The pull request"],
+  ["code", "The code around it"],
+  ["team", "Your team’s instructions"],
+  ["memories", "What they’ve learned"],
 ];
 /** The bots to start from (botExamples.ts), UI quality first (the user's call: "ui ... etc all other types"), each its mark. */
 const STARTERS: [Mark, BotExample][] = (
@@ -105,7 +105,7 @@ export function ReviewOnboard({ bot, shell }: { bot: RepoReviewer; shell: Shell 
  * nothing's made.
  */
 export function NewReviewOnboard({ projectId, shell }: { projectId: string; shell: Shell }) {
-  const onStart = (start: Start) => void startNew(start, projectId, shell).catch((err: unknown) => showError("Couldn’t make the PR review", err));
+  const onStart = (start: Start) => void startNew(start, projectId, shell).catch((err: unknown) => showError("Couldn’t make the PR bot", err));
   return <Onboarding fresh back={() => shown(".new-review")} onStart={onStart} onClose={() => shell.setNewReviewFor(null)} />;
 }
 
@@ -276,14 +276,14 @@ function PageWords({ page, fresh, pick, onPick }: { page: number; fresh: boolean
     return (
       <>
         <Tile mark="bot" size="badge" />
-        <Dialog.Title className="ro-onboard-title">PR reviews check changes before the code is merged</Dialog.Title>
+        <Dialog.Title className="ro-onboard-title">PR bots review every pull request you open</Dialog.Title>
       </>
     );
   if (page === 1)
     return (
       <>
         <Tile mark="hat" size="badge" />
-        <Dialog.Title className="ro-onboard-title">PR reviews continuously improve using context from</Dialog.Title>
+        <Dialog.Title className="ro-onboard-title">PR bots never run your code. They read</Dialog.Title>
         <ul className="ro-onboard-sources">
           {SOURCES.map(([mark, name], i) => (
             <li key={mark} style={{ "--i": i }}>
@@ -296,7 +296,7 @@ function PageWords({ page, fresh, pick, onPick }: { page: number; fresh: boolean
     );
   return (
     <>
-      <Dialog.Title className="ro-onboard-title">Pick a starter PR review</Dialog.Title>
+      <Dialog.Title className="ro-onboard-title">Pick a starter PR bot</Dialog.Title>
       <Starters fresh={fresh} pick={pick} onPick={onPick} />
     </>
   );
@@ -355,8 +355,8 @@ function NextButton({ ready, label, onPress }: { ready: boolean; label: string; 
 function buildForMe(bot: RepoReviewer, shell: Shell) {
   const target = projectTarget(bot.projectId);
   const now = asTyped(bot.instructions).trim();
-  const text = [`Build the PR review “${bot.name}” with me.`, ...(now ? [`What I've written for it so far:\n\n${now}`] : [])].join("\n\n");
-  makeTask(shell, { target }, { text, files: [], task: { title: "", visibility: "shared", kind: "run" } }).catch(report);
+  const text = [`Build the PR bot “${bot.name}” with me.`, ...(now ? [`What I've written for it so far:\n\n${now}`] : [])].join("\n\n");
+  makeTask(shell, { target }, { text, files: [], task: { title: "", visibility: "shared" } });
 }
 
 /** A new bot, started: made (its example's name and words, else New bot, nothing written), then its session or its page shown. */
@@ -372,7 +372,7 @@ async function startNew(start: Start, projectId: string, shell: Shell): Promise<
 async function startFrom(bot: RepoReviewer, example: BotExample): Promise<void> {
   const now = asTyped(bot.instructions).trim();
   const text = now ? `${now}\n\n${example.instructions}` : example.instructions;
-  await updateState(() => api.setRepoReviewerInstructions(bot.id, text)).catch((err: unknown) => showError("Couldn’t start the PR review from the example", err));
+  await updateState(() => api.setRepoReviewerInstructions(bot.id, text)).catch((err: unknown) => showError("Couldn’t start the PR bot from the example", err));
 }
 
 /** What `selector` finds on the page as it's seen, not in a tab or a page kept behind another. */

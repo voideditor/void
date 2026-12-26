@@ -301,6 +301,7 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
           steers,
           skills: ctx.skills?.list,
           ephemeral: false,
+          shut: ctx.review !== null,
           signal: ctx.signal,
           // Native tools receive an approval decision. Void's own tools handle their commands separately.
           approve: ({ id, tool, summary }) => ctx.approve(id ?? randomUUID(), tool, summary).catch(() => false),

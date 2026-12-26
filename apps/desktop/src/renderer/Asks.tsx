@@ -6,11 +6,12 @@ import { Suspense, useContext, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { waitingFor } from "../shared/messages";
-import type { EnvRequest, KeyScope, MergeProposal, MessagePermission, OutsideUse, PluginRequest, QuestionRequest, RequestAnswer, SessionProposal, UserRequest } from "../shared/types";
+import type { EnvRequest, KeyScope, MergeProposal, MessagePermission, OutsideUse, PluginRequest, PrBotProposal, QuestionRequest, RequestAnswer, SessionProposal, TriggerProposal, UserRequest } from "../shared/types";
 import { platform } from "./api";
 import { OTHER, Options, useAskKeys } from "./AskOptions";
 import { AskPlace, usePage, type Page } from "./AskPager";
 import { Shell } from "./AskShell";
+import { ChangeStep } from "./ChangeStep";
 import { SendMessage } from "./ChatMessage";
 import { ProposalStep } from "./ProposalStep";
 import { Tip } from "./Tip";
@@ -23,7 +24,7 @@ requestIdleCallback(() => void PluginStep.preload());
 
 /** What an agent asked the user and waits on them for (docs/design.md, Asks), and what answers it; `about`, what it's about, where nothing around it says. */
 export type Ask = { key: string; about?: string | undefined } & (
-  | ((QuestionRequest | MessagePermission | PluginRequest | SessionProposal | MergeProposal) & { answer: (answer: RequestAnswer) => void })
+  | ((QuestionRequest | MessagePermission | PluginRequest | SessionProposal | MergeProposal | TriggerProposal | PrBotProposal) & { answer: (answer: RequestAnswer) => void })
   | { kind: "approval"; title: string; input?: string | undefined; always: boolean; outside?: OutsideUse | undefined; answer: (answer: RequestAnswer) => void }
   | (Omit<EnvRequest, "kind"> & { kind: "secret"; answer: (answer: RequestAnswer) => void })
   | { kind: "text"; what: string }
@@ -100,6 +101,9 @@ function Shown({ ask, question, onShow, onDone }: ShownProps) {
     case "session":
     case "merge":
       return <ProposalStep ask={ask} onDone={onDone} />;
+    case "trigger":
+    case "pr-bot":
+      return <ChangeStep ask={ask} onDone={onDone} />;
     case "secret":
       return <SecretStep ask={ask} onDone={onDone} />;
     case "text":
@@ -266,6 +270,8 @@ export function requestAsk(request: UserRequest, part: Part | undefined, onAnswe
     case "questions":
     case "session":
     case "merge":
+    case "trigger":
+    case "pr-bot":
       return { ...request, key, answer };
     case "env":
       return { ...request, kind: "secret", key, answer };

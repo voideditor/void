@@ -1,24 +1,37 @@
-import type { Project, RepoReviewer } from "./types";
-
 /** A PR reviewer's verdict (Thread.review, ReviewRun.review): canceled too, once a newer commit made it stale. */
-export type Review = { state: "running" | "none" | "canceled" } | { state: "passed"; summary: string } | { state: "failed"; summary: string; critique?: string };
+export type Review = { state: "running" | "none" | "canceled" } | { state: "passed"; summary: string; critique?: string } | { state: "failed"; summary: string; critique?: string };
 
-/** A PR reviewer's review of one commit in a task, one of its chats' (main/prReviews.ts), as its task's Background tab and its bot's Runs list it. */
+/** The pull request a review's of. */
+export interface ReviewedPr { number: number; title: string; url: string }
+
+/** A PR bot's review of one commit of a pull request (main/prBotRuns.ts), as its Runs and its session's Background tab list it. */
 export interface ReviewRun {
   id: string;
   /** Its reviewer (a RepoReviewer), and its name then. */
   reviewerId: string;
   reviewer: string;
   projectId: string;
-  /** The task's worktree. */
-  task: string;
+  /** The worktree of the session that opened the pull request; none, one a person ran it on that no session here did, or a teammate's. */
+  task: string | null;
+  /** None on a run from before PR bots reviewed pull requests alone. */
+  pr?: ReviewedPr;
+  /** Its comment on the pull request, once it's there; or why it couldn't be. */
+  comment?: { id: number; url: string; as: "app" | "you" } | { failed: string };
+  /** The teammate whose computer ran it: nothing of it is here but this. */
+  by?: string;
   commit: { sha: string; subject: string };
+  /** Where the pull request's work starts: what the review reads its changes since. */
+  from?: string;
   /** What it was asked to check: its reviewer's instructions as they were when it began (none kept by a run from before runs kept them). */
   instructions?: string;
   /** Its verdict and feedback: reviewing, passed or failed (what it found), none given, or canceled (a newer commit came). */
   review: Review;
   /** When it started (ms since the epoch). */
   at: number;
+  /** The team's database has its commit as this computer's (main/teamPrBots.ts claim): how it comes out is told there. */
+  claimed?: true;
+  /** Its commit was run again since, by hand. */
+  again?: true;
   /** Its review chat: a thread kept out of the state's (Thread.reviewRun); none's made for one canceled before it started. */
   chat: string;
   /**
@@ -27,7 +40,3 @@ export interface ReviewRun {
    */
   app?: { pid: number; since: number };
 }
-
-/** A PR review's merge target: its own choice, otherwise the project's default branch. */
-export const reviewerBranch = (bot: Pick<RepoReviewer, "mergeInto">, project: Pick<Project, "defaultBranch"> | undefined): string | null =>
-  bot.mergeInto ?? project?.defaultBranch ?? null;

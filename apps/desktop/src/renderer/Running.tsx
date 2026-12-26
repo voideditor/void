@@ -8,9 +8,9 @@ export const workIcon = (item: Pick<WorkItem, "kind">): LucideIcon => (item.kind
 
 const counted = (n: number, one: string) => (n === 0 ? null : `${n} ${one}${n === 1 ? "" : "s"}`);
 
-/** What's running, in words: "2 background agents, 1 command and 1 PR review running". */
+/** What's running, in words: "2 background agents, 1 command and 1 PR bot running". */
 function runningWords(work: WorkItem[], bots: number): string {
-  const parts = [counted(work.filter((w) => w.kind === "agent").length, "background agent"), counted(work.filter((w) => w.kind === "command").length, "command"), counted(bots, "PR review")].filter((p) => p !== null);
+  const parts = [counted(work.filter((w) => w.kind === "agent").length, "background agent"), counted(work.filter((w) => w.kind === "command").length, "command"), counted(bots, "PR bot")].filter((p) => p !== null);
   return `${parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0]} running`;
 }
 

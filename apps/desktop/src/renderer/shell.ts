@@ -273,12 +273,10 @@ function useShellState(state: AppState) {
   const [searching, setSearching] = useState(false);
   const [requestToShow, setRequestToShow] = useState<{ id: string }>();
   const [projectSettingsFor, setProjectSettingsFor] = useState<string | null>(null);
-  // The project a new bot's onboarding is open for (BotOnboard's NewBotOnboard).
-  const [newBotFor, setNewBotFor] = useState<string | null>(null);
-  // The project a new PR review's onboarding is open for (ReviewOnboard's NewReviewOnboard).
+  // The project a new PR bot's onboarding is open for (ReviewOnboard's NewReviewOnboard).
   const [newReviewFor, setNewReviewFor] = useState<string | null>(null);
-  // The bot whose settings are open (BotSettings).
-  const [botSettingsFor, setBotSettingsFor] = useState<string | null>(null);
+  // The session whose triggers are open (TriggersDialog).
+  const [triggersFor, setTriggersFor] = useState<string | null>(null);
   // Don't reopen a removed project's settings if that project becomes available later.
   if (projectSettingsFor && !state.projects.some((p) => p.id === projectSettingsFor)) setProjectSettingsFor(null);
   const [makingProjects, setMakingProjects] = useState<{ key: string; name: string }[]>([]);
@@ -317,7 +315,7 @@ function useShellState(state: AppState) {
   useEffect(() => {
     if (shownTab) shownBefore.current = [...shownBefore.current.filter((key) => key !== shownTab), shownTab];
   }, [shownTab]);
-  const dialogs = { settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, inviting, setInviting, searching, setSearching, projectSettingsFor, setProjectSettingsFor, newBotFor, setNewBotFor, newReviewFor, setNewReviewFor, botSettingsFor, setBotSettingsFor };
+  const dialogs = { settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, inviting, setInviting, searching, setSearching, projectSettingsFor, setProjectSettingsFor, newReviewFor, setNewReviewFor, triggersFor, setTriggersFor };
   const shown = { view, viewNow, ...pageHistory, ...located, agentThread, shownKey, shownBefore, makingProjects, setMakingProjects, naming, setNaming, boxPlaces, setBoxPlaces };
   return { state, listedProjects, ...dialogs, ...shown, ...remote, requestToShow, setRequestToShow, sides, setSides, sideKey, sideChats, sideSize: side.size, stateNow, panes, sideShown: side.open && panes.side.length > 0 };
 }
@@ -401,7 +399,7 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
   const showBoard = (target: Target, show: (view: View) => void = s.setView) => (s.boxPlaces.has(draftKey(target)) ? show(boxAt(target)) : startNew(target, show));
   /** A project's board (none: All projects), its box making a Session, focused, folded or out as it was (the user's call, Dec 17). */
   const newTaskIn = (projectId: string | undefined) => {
-    askBox("run", projectId);
+    askBox(projectId);
     // Keep the current board's worktree and attachments when focusing its own composer.
     if (s.board?.kind === "project" && s.board.project.id === projectId) return;
     if (projectId) showBoard(boardTarget(s.state.projects, projectId));

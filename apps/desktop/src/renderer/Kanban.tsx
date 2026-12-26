@@ -1,7 +1,6 @@
 import { useQueries } from "@tanstack/react-query";
 import clsx from "clsx";
 import { useMemo, useState, type ReactNode } from "react";
-import { isBots } from "../shared/bots";
 import { boardGroupOf, taskStatus } from "../shared/kanban";
 import type { Label } from "../shared/labels";
 import { agentsIndex, isSessionRoot, lookup, subtreeOf } from "../shared/sessions";
@@ -15,12 +14,13 @@ import { labelOf } from "./labels";
 import { useBoardScroll } from "./moved";
 import { NameInput } from "./NameInput";
 import { renameProject, STATUS_EVERY, statusQuery } from "./queries";
-import { chatState, goingOf, isNew, pressing, type Going } from "./sessionState";
+import { chatState, goingOf, isNew, type Going } from "./sessionState";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { useSessionRows } from "./SessionRows";
 import { reachLink } from "./settingsLinks";
 import type { ShellActions } from "./shellActions";
 import { historyOf, remoteHistory, useTeammatePrs, type Row } from "./TaskRow";
+import { canTrigger, TriggerMark } from "./Triggers";
 import { Avatar } from "./ui/Avatar";
 
 export type Scope = { kind: "project"; project: Project } | { kind: "all" };
@@ -49,8 +49,6 @@ function tasksOf(state: AppState, project: Project, statuses: Statuses, going: G
     const activity = { replying, background, requests: state.requests, subagents: state.subagents, merge: worktreePath === null ? undefined : statuses[worktreePath]?.merge };
     const request = state.teammateRequests.some((r) => chats.some((t) => t.id === r.chatId));
     const settled = chat.doneAt !== undefined || !!chat.canceledAt;
-    // Whose state its row shows: a bot's session's, all its chats', as they have no rows of their own (a bot isn't in the sidebar).
-    const said = isBots(state.bots, chat) ? chats : [chat];
     return {
       chat,
       worktreePath,
@@ -59,12 +57,12 @@ function tasksOf(state: AppState, project: Project, statuses: Statuses, going: G
       status: request ? "needs_you" as const : taskStatus(chats, activity),
       // Its dot: its own chat's state alone (sessionState.ts), as each of its tabs has its own, on its tab and on its row
       // under this one (the user's call, Dec 22: "just give each one its own state").
-      state: pressing(said.map((t) => chatState(t, going, settled))),
+      state: chatState(chat, going, settled),
       // When you last wrote to it (its own chat, not its agents'), what its row says and the board's ordered by.
       at: chat.sentAt || chat.startedAt || chat.createdAt,
       since: chat.startedAt ?? chat.createdAt,
       // Its own chat new to you (its blue dot); each of its tabs is, or isn't, on its own.
-      unread: said.some(isNew),
+      unread: isNew(chat),
       agents,
     };
   });
@@ -73,8 +71,6 @@ function tasksOf(state: AppState, project: Project, statuses: Statuses, going: G
 /** `statuses`, each worktree's; `prs`, GitHub's pull requests by their URL, a teammate's task's own among them (useTeammatePrs). */
 export function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[], { statuses, prs }: { statuses: Statuses; prs: ReadonlyMap<string, PullRequestSummary> }): Row[] {
   const placeOf = (projectId: string | null) => (scope === "all" ? (projects.find((p) => p.id === projectId)?.name ?? null) : null);
-  // When each recurring task's asked again: its row has it, as long as it repeats.
-  const schedules = new Map(state.recurring.map((r) => [r.id, r]));
   // A project's board, its tasks; every project's, all of them.
   const going = goingOf(state);
   const tasks = projects.flatMap((p) => tasksOf(state, p, statuses, going));
@@ -82,12 +78,10 @@ export function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[
   const rows = new Map<string, LocalRow>();
   for (const { chat, status, agents: _, ...task } of tasks) {
     const { worktreePath, overPath } = task;
-    // Only a project on GitHub has its tasks sent to its team (cloud.ts); any other's, just its maker's. A bot's session never
-    // is yet, so none says so.
-    const shared = !isBots(state.bots, chat) && projects.some((p) => p.id === chat.projectId && p.repo !== null) ? chat.visibility === "shared" : null;
+    // Only a project on GitHub has its tasks sent to its team (cloud.ts); any other's, just its maker's.
+    const shared = projects.some((p) => p.id === chat.projectId && p.repo !== null) ? chat.visibility === "shared" : null;
     const history = worktreePath && worktreePath !== overPath ? historyOf(statuses[worktreePath]) : [];
-    const repeats = (chat.recurringId && schedules.get(chat.recurringId)) || null;
-    rows.set(chat.id, { kind: "local", ...task, chat, agents: [], status, repeats, group: boardGroupOf(status, chat, repeats !== null), key: chat.id, title: chat.title, shared, label: labelOf(state, chat), place: placeOf(chat.projectId), history });
+    rows.set(chat.id, { kind: "local", ...task, chat, agents: [], status, group: boardGroupOf(status, chat), key: chat.id, title: chat.title, shared, label: labelOf(state, chat), place: placeOf(chat.projectId), history });
   }
   for (const { chat, agents } of tasks) {
     const row = rows.get(chat.id);
@@ -102,16 +96,17 @@ export function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[
   for (const row of local) share(row, row.shared);
   const remote = state.remoteTasks
     .filter((t) => projects.some((p) => p.id === t.projectId))
-    .map((task): Row => ({ kind: "remote", task, key: task.id, title: task.title, group: boardGroupOf(task.status), status: task.status, repeats: null, at: task.updatedAt, since: task.createdAt, shared: true, label: undefined, place: placeOf(task.projectId), unread: false, history: remoteHistory(task, prs) }));
+    .map((task): Row => ({ kind: "remote", task, key: task.id, title: task.title, group: boardGroupOf(task.status), status: task.status, at: task.updatedAt, since: task.createdAt, shared: true, label: undefined, place: placeOf(task.projectId), unread: false, history: remoteHistory(task, prs) }));
   // An archived task isn't on the board (Settings has it, to restore). Newest written to first; none dragged.
   return [...local, ...remote].sort((a, b) => b.at - a.at);
 }
 
-/** A task's facts at its title bar's right, as its row on the board has them: who made it. */
-export function TaskFacts({ state, task }: { state: AppState; task: ThreadInfo }) {
+/** A task's facts at its title bar's right, as its row on the board has them: the triggers of the chat its page is (`chat`), and who made it. */
+export function TaskFacts({ state, task, chat, onTriggers }: { state: AppState; task: ThreadInfo; chat: ThreadInfo; onTriggers: (threadId: string) => void }) {
   const person = state.cloud.me?.name ?? task.creator?.name ?? null;
   return (
     <span className="task-facts">
+      <TriggerMark chat={chat} onOpen={canTrigger(chat, state.accountId) ? () => onTriggers(chat.id) : undefined} />
       {person && (
         <span className="pill static" aria-label="Made by">
           <Avatar name={person} />
@@ -125,7 +120,7 @@ export function TaskFacts({ state, task }: { state: AppState; task: ThreadInfo }
 /** Side chats aren't rows and their work never lights up the owner's row on the board or in the sidebar. */
 export const boardState = (state: AppState): AppState => (state.threads.some(isSideChat) ? { ...state, threads: state.threads.filter((t) => !isSideChat(t)) } : state);
 
-export type BoardActions = Pick<ShellActions, "openChat" | "openBesideChat" | "openRemote" | "openBotSettings" | "newBot" | "runBot" | "removeBot" | "openReview" | "newReview" | "removeReview" | "renameReview" | "openSettings" | "showProjectInSettings" | "openKanban" | "archiveSession" | "deleteSession" | "remove">;
+export type BoardActions = Pick<ShellActions, "openChat" | "openBesideChat" | "openRemote" | "openTriggers" | "openReview" | "newReview" | "removeReview" | "renameReview" | "openSettings" | "showProjectInSettings" | "openKanban" | "archiveSession" | "deleteSession" | "remove">;
 
 export type LocalRow = Extract<Row, { kind: "local" }>;
 
@@ -174,7 +169,7 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
   const board = { scope: scope.kind, scopeKey, rows, content, filter, context, drawer };
   return (
     <div className={clsx("kanban", incognito && "incognito")}>
-      <BoardHead project={project} menu={menu} filter={content.bots.length + content.recurring.length + content.sessions.length + content.team.length > 0 && <BoardFilterButton filter={filter} />} />
+      <BoardHead project={project} menu={menu} filter={content.sessions.length + content.team.length > 0 && <BoardFilterButton filter={filter} />} />
       <Find id={`board:${scopeKey}`} region="main" />
       <RightClickMenu entries={project?.needsSetup ? menu : [{ label: "New", submenu: newEntries(projects, actions) }, "separator", ...menu]}>
         <div ref={scroll.ref} className="kanban-scroll" onScroll={scroll.onScroll} onClick={(e) => e.target === e.currentTarget && letGo()}>

@@ -7,7 +7,7 @@ import { useOpenIn } from "./fileMenu";
 import type { BoardActions, Scope, Statuses } from "./Kanban";
 import { labelsOf, setLabel } from "./labels";
 import { renameThread } from "./queries";
-import { manyMenuOf, menuOf, openRow, rowDetails, type BotContext } from "./rowMenus";
+import { manyMenuOf, menuOf, openRow, rowDetails, type RowsContext } from "./rowMenus";
 import { TaskRow, type Nested, type Row } from "./TaskRow";
 
 /** What draws a row, told every one drawn, top to bottom, none folded away under another (what ⇧ picks along). */
@@ -22,7 +22,7 @@ export function useSessionRows({ state, projects, statuses, actions, scope }: { 
   const [renaming, setRenaming] = useState<string | null>(null);
   const selection = useSelection();
   const confirm = useConfirm();
-  const context: BotContext = { state, accountId: state.accountId, labels: labelsOf(state), projects, statuses, actions, openIn: useOpenIn(), rename: setRenaming };
+  const context: RowsContext = { state, accountId: state.accountId, labels: labelsOf(state), projects, statuses, actions, openIn: useOpenIn(), rename: setRenaming };
   const drawer: Drawer = (drawn) => {
     const rows = drawn.map(({ row }) => row);
     const picked = rows.filter((r) => selection.selected.has(r.key));
@@ -49,6 +49,7 @@ export function useSessionRows({ state, projects, statuses, actions, scope }: { 
           openRow(row, context);
         }}
         {...rowDetails(row, context, level.open)}
+        onTriggers={mine(row) ? () => actions.openTriggers(row.key) : undefined}
         relabel={mine(row) ? { labels: context.labels, onChange: (id) => setLabel(relabelled(row), id) } : undefined}
       />
     );

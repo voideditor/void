@@ -4,8 +4,8 @@ export const asTyped = (instructions: string): string => instructions.replace(/^
 /** Next to nothing written (under 5 words: the user's number, Dec 18): too little to check by, or to name its PR review by. */
 export const barelyWritten = (instructions: string): boolean => asTyped(instructions).split(/\s+/).filter(Boolean).length < 5;
 
-/** What a PR review made with nothing written yet is called (the board's PR Review +), till what it checks names it. */
-export const NEW_BOT = "New PR review";
+/** What a PR review made with nothing written yet is called (the board's PR bots' +), till what it checks names it. */
+export const NEW_BOT = "New PR bot";
 
-/** Whether a PR review's still called that (or New PR review 2, another in its project; New bot, as earlier versions named them). */
-export const isNewBot = (name: string): boolean => /^New (?:PR review|bot)(?: \d+)?$/.test(name);
+/** Whether a PR review's still called that (or New PR bot 2, another in its project; New PR review or New bot, as earlier versions named them). */
+export const isNewBot = (name: string): boolean => /^New (?:PR bot|PR review|bot)(?: \d+)?$/.test(name);

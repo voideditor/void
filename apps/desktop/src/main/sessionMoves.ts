@@ -9,7 +9,6 @@ import { store as saved } from "./data";
 import type { Handlers } from "./ipc";
 import { serialized } from "./layout";
 import { currentSender } from "./origin";
-import { findBot } from "./bots";
 import { archiveChat } from "./sessionLife";
 import { checkOwn, named, sessionOf } from "./sessions";
 import { loadState } from "./state";
@@ -53,21 +52,11 @@ function checkInto(into: ThreadHead, chat: ThreadHead, byId: (id: string) => Thr
   checkOwn(into, sender);
 }
 
-const isBots = async ({ botId }: ThreadHead) => botId !== undefined && (await findBot(botId)) !== undefined;
-
-/** A bot's session is its bot's for as long as that's there (docs/design.md, A bot): it moves under no other, and none from another session moves under it, nor under an agent of its. */
-async function checkBots(into: ThreadHead, chat: ThreadHead, byId: (id: string) => ThreadHead | undefined): Promise<void> {
-  if (await isBots(chat)) throw new Error(`${named(chat)} is a bot's session, so it can't move under another session.`);
-  const [from, to] = [sessionIdOf(chat, byId), sessionIdOf(into, byId)];
-  const session = byId(to) ?? into;
-  if (from !== to && (await isBots(session))) throw new Error(`${named(session)} is a bot's session, so no other session can move under it.`);
-}
-
 /**
  * `chatId`'s move under `intoId` (any chat of yours here, in its project; the user's call, Dec 24: "should allow nesting
  * infinitely deep"), or out (null), a session of its own (the user's call, Dec 22: "any of them should be draggable out"). The
  * agents under it go with it, still its (the user's call, Dec 23: "move this session and its N children to all be nested
- * under …"); never one that repeats, nor a bot's session (checkBots).
+ * under …"), and its triggers with it.
  */
 export async function moveOf(store: Store, chatId: string, intoId: string | null): Promise<Move> {
   const threads = await store.threads();
@@ -79,9 +68,7 @@ export async function moveOf(store: Store, chatId: string, intoId: string | null
   const from = chat.parentId === undefined ? null : (byId(chat.parentId) ?? null);
   const into = intoId === null ? null : await store.need(intoId);
   if (into) {
-    if (chat.recurringId) throw new Error(`${named(chat)} repeats on a schedule, so it can't move under another session.`);
     checkInto(into, chat, byId, sender);
-    await checkBots(into, chat, byId);
   } else if (!from) throw new Error(`${named(chat)} is a session of its own already.`);
   const children = subtreeOf(threads.filter((t) => !t.archivedAt), chat.id);
   return { chat, from, into, children };
@@ -95,7 +82,7 @@ type Switch = { chat: ThreadHead; next: ThreadHead; others: ThreadHead[]; over: 
 
 /**
  * What dropping either of two chats on the other switches, one right under the other (the user's call, Dec 25: "switch their
- * places"); null, neither is. Never a bot's session: its runs go to that chat, which was told what the bot does.
+ * places"); null, neither is.
  */
 async function switchOf(store: Store, a: string, b: string): Promise<Switch | null> {
   const threads = await store.threads();
@@ -104,12 +91,7 @@ async function switchOf(store: Store, a: string, b: string): Promise<Switch | nu
   const [chat, next] = x?.parentId === b ? [y, x] : [x, y];
   if (!chat || next?.parentId !== chat.id || !isAgent(next) || isAside(chat) || isHiddenChat(chat)) return null;
   const sender = await currentSender();
-  for (const t of [chat, next]) {
-    checkOwn(t, sender);
-    if (await isBots(t)) throw new Error(`${named(t)} is a bot's session, so it can't switch places with another.`);
-  }
-  // One that repeats stays a session of its own: it never goes under another.
-  if (chat.recurringId) throw new Error(`${named(chat)} repeats on a schedule, so it can't switch places with another.`);
+  for (const t of [chat, next]) checkOwn(t, sender);
   const others = agentsUnder(threads.filter((t) => !t.archivedAt && t.id !== next.id), chat.id);
   return { chat: { ...chat }, next: { ...next }, others, over: chat.parentId === undefined ? null : (byId(chat.parentId) ?? null) };
 }

@@ -150,9 +150,9 @@ function MessagePermission({ account, direction, label, tip }: { account: string
   );
 }
 
-/** Whether a PR review is canceled once its commit's branch has a newer one (main/prReviews.ts): on at first. */
+/** Whether a PR bot's review is canceled once its pull request has a newer commit (main/prBotRuns.ts): on at first. */
 export const ReviewSettings = () => (
-  <SwitchSetting label="Interrupt PR reviews" tip="Should we cancel old PR reviews?" query="cancel-stale-reviews" get={api.getCancelStaleReviews} set={api.setCancelStaleReviews} />
+  <SwitchSetting label="Interrupt PR bots" tip="Should a new commit cancel the review of the old one?" query="cancel-stale-reviews" get={api.getCancelStaleReviews} set={api.setCancelStaleReviews} />
 );
 
 export const CommitCreditSetting = () => (

@@ -725,53 +725,144 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
 }
 
 /*
- * A bot's settings (BotSettings.tsx; docs/design.md, A bot): its parts 16 apart, each under its name, in a card as Settings' are;
- * taller than the window, they scroll, their title and buttons in place.
+ * A session's triggers (Triggers.tsx; docs/design.md, Triggers), in a dialog 520 wide, for a schedule's picker beside its name: a card,
+ * as Settings' are; taller than the window, it scrolls, its title and buttons in place.
  */
-.bot-settings-body {
+.alert.triggers {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  width: min(520px, calc(100vw - 48px));
+  max-height: calc(100vh - 96px);
+}
+
+.triggers-body {
   /* Out to the dialog's edges, for a field's ring and the scrollbar. */
   margin: 16px -20px 0;
   padding: 0 20px;
   overflow-y: auto;
 }
 
-.bot-settings-body > * {
-  flex: none;
+/* A trigger: its row, then what it says under its name. */
+.setting.trigger {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
 }
 
-.bot-settings-head {
-  margin: 0 0 8px;
-  font-size: var(--text-md);
-  font-weight: var(--weight-medium);
-  line-height: var(--leading-md);
+/* What removes it is the row's 12 from what changes it (the user's call, Dec 25: "the icon is too close to the changer"). */
+.trigger-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
-/* What it'll start with: as tall as it is, from three lines to eight, then it scrolls. */
-.first-message {
-  display: block;
-  height: auto;
-  min-height: calc(3 * var(--leading-lg) + 18px);
-  max-height: calc(8 * var(--leading-lg) + 18px);
-  padding: 8px 10px;
-  font: inherit;
-  line-height: var(--leading-lg);
-  field-sizing: content;
-  resize: none;
+.trigger-head > .setting-label {
+  flex: 1;
+  min-width: 0;
 }
 
-/* A trigger's kind's icon, on its name's line, 8 before it: the row's 12, less 4. What removes it is the row's 12 from what changes it (the user's call, Dec 25: "the icon is too close to the changer"), further than Settings' own. */
-.trigger > svg {
+/* Its kind's icon, on its name's line, 8 before it: the row's 12, less 4. */
+.trigger-head > svg {
   flex: none;
   align-self: flex-start;
   margin: 3px -4px 0 0;
   color: var(--muted);
 }
 
+/* What it says: a line, then as tall as it is, to six; under its name (its icon's 14, and 8). */
+.trigger-says {
+  display: block;
+  height: auto;
+  min-height: var(--control-lg);
+  max-height: calc(6 * var(--leading-md) + 14px);
+  width: auto;
+  margin-left: 22px;
+  padding: 5px 10px;
+  font: inherit;
+  line-height: var(--leading-md);
+  field-sizing: content;
+  resize: none;
+}
+
 /* Its + under those icons, its words under their names. */
-.bot-settings .button.add-row {
+.triggers .button.add-row {
   gap: 8px;
+}
+
+/* Each of a session's triggers on a line of its own, in its mark's tooltip. */
+.trigger-tip {
+  display: block;
+}
+
+/* A session's triggers' mark, after its name: as its fold arrow is, a button in --faint. */
+.trigger-mark {
+  flex: none;
+  margin-left: -4px;
+  color: var(--faint);
+}
+
+.trigger-mark:disabled {
+  pointer-events: none;
+}
+
+/* The task box's trigger, once it has one: its bolt, its picker and what takes it off, together. */
+.box-trigger {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  color: var(--muted);
+}
+
+/*
+ * Which pull requests (PrRule.tsx), a trigger's fields in its menu, as a schedule's are: a line each, its word in a column of its own, so
+ * what's picked lines up.
+ */
+.pr-rule {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 440px;
+  padding: 4px;
+}
+
+.pr-rule-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.pr-rule-line > .schedule-word {
+  flex: none;
+  width: 56px;
+  line-height: var(--control-md);
+}
+
+.pr-rule-value {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  min-height: var(--control-md);
+}
+
+.pr-rule-events {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-left: -4px;
+}
+
+.tab.pr-rule-event {
+  height: var(--control-md);
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+}
+
+.input.pr-rule-globs {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  height: var(--control-md);
 }
 

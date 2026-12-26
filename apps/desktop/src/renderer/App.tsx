@@ -11,7 +11,6 @@ import { PanelToggles, useRowWidths } from "./rowLayout";
 import { agentKey, agentTabValue, MainTabs } from "./ChatTabs";
 import { agentTabs, closeOf, linesOf, ownTabDrag, ownTabLabel, renameOf, tabBarOf, tabState } from "./taskTabs";
 import { useIncognito, useIncognitoLeft } from "./incognito";
-import { NewBotOnboard } from "./BotOnboard";
 import { KeptBots } from "./BotPage";
 import { NewReviewOnboard } from "./ReviewOnboard";
 import { boardState, Kanban, TaskFacts, type Scope } from "./Kanban";
@@ -29,7 +28,7 @@ import { openProject } from "./openProjects";
 // After RemoteTask, as the stylesheets go: the chat's before Settings'.
 import { InviteDialog } from "./InviteDialog";
 import { useLinkedPreviews } from "./LinkedPreviews";
-import { BotSettings } from "./BotSettings";
+import { Triggers } from "./Triggers";
 import { ProjectSettingsPage, SettingsModal } from "./SettingsModal";
 import { SetUp } from "./SetUp";
 import { useTeamsRead } from "./settings/ShareSettings";
@@ -220,7 +219,7 @@ function ChatPage(props: PageProps & ChatProps) {
     <OpenAttachment.Provider value={actions.openAttachment}>
       <header className="bar page-title">
         <ChatTitle shell={shell} />
-        {taskRoot && <TaskFacts state={state} task={taskRoot} />}
+        {taskRoot && <TaskFacts state={state} task={taskRoot} chat={shell.page ?? taskRoot} onTriggers={actions.openTriggers} />}
       </header>
       <ChatRow {...props} />
     </OpenAttachment.Provider>
@@ -385,13 +384,11 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
 
 function Dialogs({ shell, shell: { state }, actions }: PageProps) {
   const project = state.projects.find((p) => p.id === shell.projectSettingsFor);
-  const bot = state.bots.find((b) => b.id === shell.botSettingsFor);
   return (
     <>
       <SettingsModal open={shell.settingsOpen} onOpenChange={shell.setSettingsOpen} section={shell.settingsSection} onSectionChange={shell.setSettingsSection} state={state} actions={actions} />
-      {shell.newBotFor !== null && <NewBotOnboard projectId={shell.newBotFor} shell={shell} />}
       {shell.newReviewFor !== null && <NewReviewOnboard projectId={shell.newReviewFor} shell={shell} />}
-      {bot && <BotSettings key={bot.id} bot={bot} state={state} actions={actions} onClose={() => shell.setBotSettingsFor(null)} />}
+      <Triggers shell={shell} />
       {shell.inviting && <InviteDialog cloud={state.cloud} onClose={() => shell.setInviting(false)} onNewTeam={actions.openNewTeam} />}
       {shell.searching && (
         <ChatSearch

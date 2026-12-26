@@ -1,9 +1,10 @@
 import { isSessionRoot } from "../../shared/sessions";
 import type { Thread } from "../../shared/types";
 import { leadOf } from "../lead";
-import { botsOf } from "../reviewAsks";
+import * as repoReviewers from "../repoReviewers";
 import * as reviewRuns from "../reviewRuns";
 import type { Store } from "../store";
+import { takesTriggers } from "../triggers";
 import { instructionsIn } from ".";
 import type { Capabilities, PromptContext } from "./context";
 import { groupOf } from "./groups";
@@ -28,10 +29,10 @@ export async function promptContext(store: Store, thread: Thread, { model }: { m
     cwd ? instructionsIn(cwd) : null,
     leading,
     skillsPrompt(thread, store),
-    leading.then((l) => (l && main ? botsOf(l) : null)).catch(() => null),
+    main && thread.projectId ? repoReviewers.ofProject(thread.projectId).then((all) => all.filter((b) => b.instructions.trim()).map((b) => b.name), () => null) : null,
     // Not read, none said: a reply never fails for it.
     groupOf(store, thread).catch(() => null),
   ]);
   const background = thread.role === "background" ? { readOnly: !!thread.readOnly } : null;
-  return { cwd, worktreeLabel: thread.worktreeLabel, project, instructions, review: null, team, memories, skills, bots, group, main, lead, background };
+  return { cwd, worktreeLabel: thread.worktreeLabel, project, instructions, review: null, team, memories, skills, bots, group, triggers: takesTriggers(thread) && thread.projectId !== null ? (thread.triggers ?? []) : null, main, lead, background };
 }

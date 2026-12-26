@@ -1,3 +1,5 @@
+import type { NewTrigger, PrRule } from "./triggers";
+
 /** A question a reply asks the user, with options to pick from; they can also type their own answer. */
 export interface Question {
   question: string;
@@ -34,6 +36,23 @@ export interface MergeProposal {
   title: string;
   into: string;
   chats: number;
+  reason: string;
+}
+
+/** A trigger an agent proposes for its own session (propose_trigger): added only as the user adds it. */
+export interface TriggerProposal {
+  kind: "trigger";
+  trigger: NewTrigger;
+  reason: string;
+}
+
+/** A change an agent proposes to one of its project's PR bots (propose_pr_bot_edit), or a new one (`bot` null): made only as the user saves it. */
+export interface PrBotProposal {
+  kind: "pr-bot";
+  bot: string | null;
+  name: string;
+  instructions?: string;
+  rule?: PrRule;
   reason: string;
 }
 

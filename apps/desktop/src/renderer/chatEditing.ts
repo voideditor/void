@@ -135,11 +135,12 @@ const RESET_WITHIN_MS = 5000;
 export function stopOrReset(thread: Thread, messages: UIMessage[], resetting: Resetting | null): void {
   const steers = thread.steers ?? [];
   const lone = loneMessage(thread, messages);
-  const queued = steers.filter((s) => localInput(s) && s.queue && !s.sending).map((s) => s.id);
+  const queued = steers.filter((s) => localInput(s) && s.queue).map((s) => s.id);
   if (lone && resetting) void resetting.reset(lone.id, false).catch(() => stopReply(thread.id));
-  // With the user's messages queued, and none being sent (what the agent's doing already cut for them, which Stop halts): they
-  // all go now, as their Send now would have them, answered next; never its Stop then their send.
-  else if (queued.length > 0 && !steers.some((s) => s.sending)) void sendQueued(thread.id, queued).catch(() => stopReply(thread.id));
+  // With the user's messages queued, or sent and waiting for the agent's next step (a long command's end), and none sent now (what
+  // the agent's doing already cut for them, which Stop halts): they all go now, as their Send now would have them, answered next;
+  // never its Stop then their send.
+  else if (queued.length > 0 && !steers.some((s) => s.atOnce)) void sendQueued(thread.id, queued).catch(() => stopReply(thread.id));
   else stopReply(thread.id);
 }
 

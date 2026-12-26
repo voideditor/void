@@ -1,5 +1,5 @@
 import path from "node:path";
-import { stripVTControlCharacters } from "node:util";
+import { isDeepStrictEqual, stripVTControlCharacters } from "node:util";
 import { z } from "zod";
 import { notInstalled, SIGN_IN_STOPPED } from "../../shared/settingsWords";
 import type { SignInWay } from "../../shared/types";
@@ -45,8 +45,9 @@ export class Calls<C extends Call = Call> {
     return call;
   }
 
-  /** Says a call under way again, now that more of it's known: a web search's words, which come as it ends. */
+  /** Says a call under way again, if more of it's known now: a web search's words, which come as it ends; what one said as it was being written is given. */
   known(id: string, call: C): void {
+    if (this.ended.has(id) || isDeepStrictEqual(this.started.get(id), call)) return;
     this.started.set(id, call);
     this.emit({ type: "tool-start", id, ...call });
   }
@@ -55,6 +56,11 @@ export class Calls<C extends Call = Call> {
     if (!this.started.has(id) || this.ended.has(id)) return;
     this.ended.add(id);
     this.emit({ type: "tool-end", id, ...outcome });
+  }
+
+  /** Whether any's under way. */
+  going(): boolean {
+    return [...this.started.keys()].some((id) => !this.ended.has(id));
   }
 
   /** Ends the calls still under way as the turn ends, with `output` ("Done.", or why not, an error). */
@@ -87,9 +93,10 @@ export type TakeInput = (prompt: AgentPrompt, placement: Placement) => Promise<b
 /**
  * Cuts what the turn's doing, and has the agent answer `prompt` next, in the same turn (Send now). It says when to end the app's
  * calls under way (`cut`: once the agent's been told, so its record says why they ended), and when the agent's on to the prompt
- * (`placed`): what it says from then on comes after it. False, it couldn't: its turn's stopped for it instead.
+ * (`placed`): what it says from then on comes after it (`whole`: it had ended what it was doing by itself). `between`: only while it
+ * has no call under way. False, it couldn't: its turn's stopped for it instead, or (`between`) it's tried again as its next calls end.
  */
-export type CutIn = (prompt: AgentPrompt, say: { cut: () => void; placed: () => void }) => Promise<boolean>;
+export type CutIn = (prompt: AgentPrompt, say: { cut: () => void; placed: (whole?: boolean) => void; between: boolean }) => Promise<boolean>;
 
 export interface AgentTurn {
   cwd: string;
@@ -115,12 +122,14 @@ export interface AgentTurn {
   env: Record<string, string>;
   /**
    * Register how to send input mid-turn: `take`, as the turn goes, nothing stopped for it (Codex, and an ACP agent that can, accept
-   * it immediately; Claude Code with the next tool result; null, there's no way to, as with Cursor), and `cutIn`. A false return
-   * leaves that message for a follow-up turn.
+   * it immediately; Claude Code with the next tool result), and `cutIn`. What it can't take (`take` null, as with Cursor, or a false
+   * return) goes in between its calls instead, where it says when they've ended (`rested`), told to go on; else as a follow-up turn.
    */
   steerable?: (take: TakeInput | null, when?: "immediate" | "tool", cutIn?: CutIn) => void;
   /** A call of the agent's own tools is ending, its result not with the agent yet: what waits for it goes in then, as at the end of one of the app's. */
   ending?: () => Promise<void>;
+  /** Its calls have all ended, and it has what they gave. */
+  rested?: () => void;
 }
 
 /**

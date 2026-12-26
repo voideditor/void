@@ -10,7 +10,7 @@ import { isProgram, pathDirs, programFiles } from "../which";
 import { askFor, describe, failed, outputOf, Text, ToolCall, type Described } from "./acp-calls";
 import { ACP_SPECS, type AcpSpec } from "./acp-specs";
 import { stdioServer } from "./bridge";
-import { CursorReply } from "./cursor";
+import { CursorReply, mcpCall, unnamed } from "./cursor";
 import { notHandled, onServer, RpcProcess, within, type Json, type Said } from "./rpc";
 import { agentEnv, Calls, CUT_HEARD_MS, CUT_MS, messageOf, notHere, notSignedIn, promptParts, saidBy, signInAgain, standIns, stopped, type Agent, type AgentModel, type AgentPrompt, type AgentTurn, type CutIn, type Found, type Levels, type PromptPart, type SignIn } from "./types";
 
@@ -21,8 +21,9 @@ import { agentEnv, Calls, CUT_HEARD_MS, CUT_MS, messageOf, notHere, notSignedIn,
  *
  * ACP itself has no way for a turn to take a message in as it goes: v1 has only session/cancel, which what the user sends now
  * cuts it with, the message its next prompt (`cutIn`). Agents that can all the same say so as they start (STEERING), as OpenCode
- * does, or have a way of their own (AcpSpec's `steer` and `joins`: Hermes', an older OpenCode's). Cursor has none (Dec 26: it speaks v1 even offered v2, and a prompt sent as
- * one goes cancels that one).
+ * does, or have a way of their own (AcpSpec's `steer` and `joins`: Hermes', an older OpenCode's). The rest have none that's known, as
+ * Cursor (2026.12.23): it steers in its own terminal, but here a prompt sent as one goes only cancels that one. Theirs is cut the same
+ * way, but as the calls it's making end (`rest`), and told to go on.
  */
 
 /** Other agents' variables: never passed on. */
@@ -31,6 +32,8 @@ const ASK_MS = 30_000;
 /** A prompt that can't join the one going (AcpSpec.joins) is refused by then; one that has is answered as that one ends. */
 const JOINED_MS = 500;
 const CANCEL_MS = 3000;
+/** How long an agent has, its calls ended, to have what they gave in its own record: cancelled before, Cursor's would be without it. */
+const KEPT_MS = 250;
 
 const Capabilities = z.object({
   loadSession: z.boolean().optional(),
@@ -48,6 +51,8 @@ type Capabilities = z.infer<typeof Capabilities>;
 const STEERING = "_session/steering";
 const Steering = z.object({ steering: z.object({ supported: z.boolean().optional() }).nullish().catch(null) }).nullish().catch(null);
 const Steered = z.object({ outcome: z.string() });
+/** How a prompt ended: by itself, or cancelled. */
+const Ended = z.object({ stopReason: z.string() }).nullish().catch(null);
 const Initialized = z.object({ protocolVersion: z.number(), agentCapabilities: Capabilities.default({}), _meta: Steering });
 const ConfigOption = z.object({ id: z.string(), category: z.string().optional(), currentValue: z.string().optional(), options: z.array(z.object({ value: z.string(), name: z.string().optional() })).default([]) });
 type ConfigOption = z.infer<typeof ConfigOption>;
@@ -150,7 +155,7 @@ class AcpTurn {
   /** Updates before the prompt (a loaded session's history, replayed) aren't this turn's. */
   private live = false;
   /** What the user sends now, its session's next prompt: the one going is being cancelled for it (`cutIn`). */
-  private next: { content: Content; begun: () => void } | null = null;
+  private next: { content: Content; begun: (whole: boolean) => void } | null = null;
   /** Its own way to steer (AcpSpec.steer) said it has the message. */
   private heard = false;
   /** The prompt going has begun: it's said or done something, or is over. */
@@ -158,9 +163,12 @@ class AcpTurn {
   private begin = () => {};
   private cursor: CursorReply | null = null;
   private readonly calls: Calls<Described>;
+  /** All that's been said of each call going: some say one as their model's still writing it, and what it's given only as it runs. */
+  private readonly heardOf = new Map<string, ToolCall>();
   /** Calls the user didn't allow: each ends saying so (SAID_NO), whatever the agent says of it. */
   private readonly declined = new Set<string>();
   private readonly acp: RpcProcess;
+  private resting: NodeJS.Timeout | undefined;
 
   constructor(
     private readonly spec: AcpSpec,
@@ -191,13 +199,14 @@ class AcpTurn {
     });
   }
 
-  /** One of its session's prompts, till it's answered. */
-  private async prompt(content: Content): Promise<void> {
+  /** One of its session's prompts, till it's answered: whether by itself, not cancelled. */
+  private async prompt(content: Content): Promise<boolean> {
     const { acp, spec, turn, sessionId } = this;
-    const send = () => acp.request({ method: "session/prompt", params: { sessionId, prompt: content }, schema: z.unknown() });
+    const send = () => acp.request({ method: "session/prompt", params: { sessionId, prompt: content }, schema: Ended });
     this.cursor = spec.id === "cursor-agent" ? new CursorReply(turn) : null;
     this.begun = new Promise((resolve) => (this.begin = resolve));
-    await (this.cursor ? this.cursor.prompt(send) : send()).finally(() => this.begin());
+    const ended = await (this.cursor ? this.cursor.prompt(send) : send()).finally(() => this.begin());
+    return ended?.stopReason !== "cancelled";
   }
 
   /** A message into the turn going, nothing stopped for it: whether it's in. */
@@ -209,7 +218,7 @@ class AcpTurn {
       return (await within(acp.request({ method: STEERING, params, schema: Steered }), ASK_MS)).outcome === "injected";
     }
     if (spec.joins) return this.join(content);
-    // A command of its own takes words alone: with an image, it's the next turn's.
+    // A command of its own takes words alone: with an image, it's one that can't go in so.
     const words = content.flatMap((part) => (part.type === "text" ? [part.text] : []));
     if (!spec.steer || words.length < content.length) return false;
     this.heard = false;
@@ -226,17 +235,31 @@ class AcpTurn {
     return !(await Promise.race([refused, new Promise<boolean>((resolve) => setTimeout(resolve, JOINED_MS, false))]));
   }
 
-  /** What the user sends now: the prompt going is cancelled, and `content` is its session's next, in this same run. */
-  private async cutIn(content: Content, { cut, placed }: Parameters<CutIn>[1]): Promise<boolean> {
-    if (!this.live || this.turn.signal.aborted) return false;
-    const begun = new Promise<void>((resolve) => {
-      this.next = { content, begun: () => { placed(); resolve(); } };
+  /**
+   * What the user sends now, or (`between`) sent as it worked: the prompt going is cancelled, and `content` is its session's next, in
+   * this same run. It's told to go on after the latter, however long it takes to hear: never left off what it was doing.
+   */
+  private async cutIn(content: Content, { cut, placed, between }: Parameters<CutIn>[1]): Promise<boolean> {
+    const { acp, sessionId, turn } = this;
+    if (!this.live || turn.signal.aborted || (between && this.calls.going())) return false;
+    const begun = new Promise<boolean>((resolve) => {
+      this.next = {
+        content,
+        begun: (whole) => {
+          // Stopped by the user since: what was sent as it worked is its next turn's; what's sent now, in the chat with nothing said to it.
+          const given = !turn.signal.aborted || !between;
+          if (given) placed(whole);
+          resolve(given);
+        },
+      };
     });
-    this.acp.notify({ method: "session/cancel", params: { sessionId: this.sessionId } });
+    acp.notify({ method: "session/cancel", params: { sessionId } });
     setTimeout(cut, CUT_HEARD_MS);
-    const cutting = await within(begun, CUT_MS).then(() => true, () => false);
-    if (!cutting) this.next = null;
-    return cutting;
+    if (between) return begun;
+    return within(begun, CUT_MS).catch(() => {
+      this.next = null;
+      return false;
+    });
   }
 
   /** Its prompt, then what the user sends now, each cancelling the one before it, till one's answered. */
@@ -245,15 +268,17 @@ class AcpTurn {
     try {
       for (let content = first; ; ) {
         // Cancelled, it can answer with an error too.
-        await this.prompt(content).catch((error: unknown) => {
+        const whole = await this.prompt(content).catch((error: unknown) => {
           if (!this.next) throw error;
+          return false;
         });
         const { next } = this;
         if (!next) return;
         this.next = null;
         this.calls.endAll(SAID_NO.stopped);
+        next.begun(whole);
+        if (this.turn.signal.aborted) return;
         content = next.content;
-        next.begun();
       }
     } finally {
       this.live = false;
@@ -274,7 +299,8 @@ class AcpTurn {
     const preface: Content = fresh && !inSystemPrompt && turn.system ? [{ type: "text", text: `<system-instructions>\n${turn.system}\n</system-instructions>` }] : [];
     const contentOf = (prompt: AgentPrompt): Content => promptParts(prompt).map((part) => (part.type === "image" && !capabilities.promptCapabilities?.image ? { type: "text", text: NO_IMAGE } : part));
     const answered = this.answer([...preface, ...contentOf(turn.prompt)]);
-    turn.steerable?.(steering || spec.steer || spec.joins ? (prompt) => this.steer(contentOf(prompt), steering) : null, "immediate", (prompt, say) => this.cutIn(contentOf(prompt), say));
+    const take = steering || spec.steer || spec.joins ? (prompt: AgentPrompt) => this.steer(contentOf(prompt), steering) : null;
+    turn.steerable?.(take, "immediate", (prompt, say) => this.cutIn(contentOf(prompt), say));
     await answered;
   }
 
@@ -297,10 +323,23 @@ class AcpTurn {
     this.cursor.text(delta);
   }
 
-  private called(call: ToolCall): void {
+  private called(update: ToolCall): void {
+    const call = { ...this.heardOf.get(update.toolCallId), ...update };
+    this.heardOf.set(call.toolCallId, call);
+    if (this.cursor && unnamed(call)) return;
     this.start(call);
     if (call.status !== "completed" && call.status !== "failed") return;
+    this.heardOf.delete(call.toolCallId);
     this.calls.end(call.toolCallId, { output: this.whyNot(call) ?? outputOf(call), error: this.declined.has(call.toolCallId) || failed(call) });
+    this.rest();
+  }
+
+  /** A call has ended: a moment on, if none's going, what the user sent as it worked can go in (types.ts `rested`). */
+  private rest(): void {
+    clearTimeout(this.resting);
+    this.resting = setTimeout(() => {
+      if (this.live && !this.next && !this.calls.going()) this.turn.rested?.();
+    }, KEPT_MS);
   }
 
   /** Why a call gave nothing back, where that's the user's doing: they didn't allow it, or it was cut for what they sent now. */
@@ -309,16 +348,20 @@ class AcpTurn {
     return this.next && failed(call) ? SAID_NO.stopped : null;
   }
 
-  /** Reports a call's start, once; gives what it is. */
+  /** Reports a call's start, once, and again as it runs, if more of it's been said by then; gives what it is. */
   private start(call: ToolCall): Described {
-    return this.calls.start(call.toolCallId, describe(call, this.turn.mcp?.name ?? null));
+    const described = (this.cursor && mcpCall(call)) ?? describe(call, this.turn.mcp?.name ?? null);
+    const first = this.calls.start(call.toolCallId, described);
+    if (call.status !== "in_progress") return first;
+    this.calls.known(call.toolCallId, described);
+    return described;
   }
 
   private async permission(said: Said): Promise<Json> {
     if (said.method !== "session/request_permission") throw notHandled(said.method);
     this.cursor?.activity();
     const { toolCall, options } = Permission.parse(said.params);
-    const described = this.start(toolCall);
+    const described = this.start({ ...this.heardOf.get(toolCall.toolCallId), ...toolCall });
     // The app's own tools ask the user themselves.
     const allowed = described.server === this.turn.mcp?.name || (await this.turn.approve({ id: toolCall.toolCallId, ...askFor(toolCall, described) }));
     if (!allowed) this.declined.add(toolCall.toolCallId);

@@ -23,6 +23,9 @@ const str = (value: unknown) => (typeof value === "string" ? value : "");
 /** Antigravity names the tool; others' titles do ("Run mcp_void_run_tests"). */
 const toolName = (call: ToolCall) => call.name ?? /^Run (\S+)$/.exec(call.title ?? "")?.[1] ?? call.title ?? call.kind ?? "tool";
 
+/** An MCP tool's name, all of it: a call's title can be the command it runs, which can begin as one of the app's tools' names do, and those the user isn't asked about. */
+const NAME = /^[\w.-]+$/;
+
 /** A call's tool (an MCP tool's without its `mcp_<server>_` prefix, or OpenCode's `<server>_` for the app's, or one called through call_mcp_tool), its server and arguments. */
 export function describe(call: ToolCall, mcp: string | null): Described {
   const name = toolName(call);
@@ -32,9 +35,9 @@ export function describe(call: ToolCall, mcp: string | null): Described {
     return { name: str(input.ToolName), server: str(input.ServerName), input: parseAs(args || "{}", Fields) ?? { arguments: args } };
   }
   const app = mcp && `${mcp.replace(/[^A-Za-z0-9_]/g, "_")}_`;
-  const ours = app && [`mcp_${app}`, app].find((prefix) => name.startsWith(prefix));
+  const ours = app && NAME.test(name) && [`mcp_${app}`, app].find((prefix) => name.startsWith(prefix));
   if (ours) return { name: name.slice(ours.length), server: mcp, input };
-  const [, server = null, tool = name] = /^mcp_([^_]+)_(.+)$/.exec(name) ?? [];
+  const [, server = null, tool = name] = (NAME.test(name) && /^mcp_([^_]+)_(.+)$/.exec(name)) || [];
   return { name: tool, server, input: { ...input, ...diffsOf(call) } };
 }
 

@@ -1,8 +1,9 @@
 // A message sent as the agent works, for every kind of provider (docs/design.md, Sending while a reply goes; the user's ask, Dec 26:
 // "can we make sure all the big providers - claude, codex, cursor, and the others - can properly be both steered and 'Send now'ed"),
 // on the Mac and Windows (.github/workflows/e2e.yml). In the built app, by its box and its buttons: Enter's goes into the reply as it
-// goes, nothing stopped for it, or, where the agent has no way in (Cursor), waits for its turn's end; ⌘↩'s waits for that; Send now,
-// and Stop with messages queued, cut what the agent's doing (a tool's call as it runs, half a sentence), and it answers them next.
+// goes, nothing stopped for it, or, where the agent has no way in (Cursor), between its calls, told to go on; ⌘↩'s waits for its turn's
+// end; Send now, and Stop with messages waiting, cut what the agent's doing (a tool's call as it runs, half a sentence), and it answers
+// them next, and any it had but hadn't got to.
 // Claude Code and Codex are the real ones, those the app comes with, their model a stand-in on this computer (lib/standInModel.js):
 // what's checked is what their model was sent, so an update of either that changes how they take a message fails here. Cursor,
 // OpenCode and Hermes, which can't come with the checks, are stand-ins (lib/standInAcp.js). No account, no credits.
@@ -70,20 +71,21 @@ const hermes = ({ model }) => {
 const apiKey = () => ({ found: null, model: "test" });
 
 /**
- * `steers`: a message can go into its turn as it goes. `real`: its model's the stand-in server's, so what it was sent is known.
+ * `between`: a message can't go into its turn as it goes, but between its calls. `real`: its model's the stand-in server's, so what
+ * it was sent is known. `asks`: the user's asked before its calls, as they are till they say not to: only of its own, never the app's.
  * `named`: only run when it's named, by hand, with a program of this computer's (lib/standInAcp.js has what it does):
  * OPENCODE=<its program> node e2e/send-now.js "OpenCode itself"
  */
 const KINDS = {
-  "Claude Code": { id: "claude-code", steers: true, real: true, set: claudeCode },
-  Codex: { id: "codex", steers: true, real: true, set: codex },
-  Cursor: { id: "cursor-agent", steers: false, set: acp("cursor-agent", "cursor") },
-  OpenCode: { id: "opencode-cli", steers: true, set: acp("opencode", "opencode") },
-  "OpenCode 1": { id: "opencode-cli", steers: true, set: acp("opencode", "opencode1") },
-  Hermes: { id: "hermes", steers: true, set: acp("hermes", "hermes") },
-  "API key": { id: "codex", steers: true, real: true, set: apiKey },
-  "OpenCode itself": { id: "opencode-cli", steers: true, real: true, named: true, set: openCode },
-  "Hermes itself": { id: "hermes", steers: true, real: true, named: true, set: hermes },
+  "Claude Code": { id: "claude-code", real: true, set: claudeCode },
+  Codex: { id: "codex", real: true, set: codex },
+  Cursor: { id: "cursor-agent", between: true, asks: true, set: acp("cursor-agent", "cursor") },
+  OpenCode: { id: "opencode-cli", set: acp("opencode", "opencode") },
+  "OpenCode 1": { id: "opencode-cli", set: acp("opencode", "opencode1") },
+  Hermes: { id: "hermes", set: acp("hermes", "hermes") },
+  "API key": { id: "codex", real: true, set: apiKey },
+  "OpenCode itself": { id: "opencode-cli", real: true, named: true, set: openCode },
+  "Hermes itself": { id: "hermes", real: true, named: true, set: hermes },
 };
 const ALL = Object.keys(KINDS).filter((name) => !KINDS[name].named);
 const only = process.argv.slice(2);
@@ -102,7 +104,7 @@ async function until(fn, ms = 20_000) {
   return false;
 }
 
-async function launch(name, { id, set }) {
+async function launch(name, { id, asks = false, set }) {
   const model = await standInModel();
   const work = fs.mkdtempSync(path.join(TMP, `send-now-${name.replace(/\W/g, "")}-`));
   const [home, data, bin] = ["home", "data", "bin"].map((dir) => path.join(work, dir));
@@ -113,7 +115,7 @@ async function launch(name, { id, set }) {
   save("projects", [{ id: "no-project", name: "No project" }]);
   save("api", {});
   save("cli-agents", { [id]: { found: given.found ?? { path: path.join(bin, "none"), how: "Test" }, models: [{ id: given.model, label: "Test" }] } });
-  save("chat-settings", { autoApprove: true });
+  save("chat-settings", { autoApprove: !asks });
   if (process.platform !== "win32") fs.writeFileSync(path.join(bin, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
   const env = {
     ...process.env, HOME: home, USERPROFILE: home, SHELL: "/bin/sh", ...(process.platform !== "win32" && { PATH: `${bin}:/usr/bin:/bin` }),
@@ -138,7 +140,7 @@ async function launch(name, { id, set }) {
 }
 
 async function kind(name) {
-  const { steers, real, named } = KINDS[name];
+  const { between, real, named } = KINDS[name];
   const { app, page, model, data, work, errors } = await launch(name, KINDS[name]);
   const at = (what) => `${name}: ${what}`;
   const log = page.locator(".messages:not([hidden])");
@@ -148,54 +150,85 @@ async function kind(name) {
     await box.press(key);
   };
   const queued = () => log.locator(".queued").count();
+  const sent = () => until(async () => (await queued()) === 0, 5000);
   const says = (text) => log.getByText(text, { exact: true }).waitFor().then(() => true, () => false);
   const idle = () => until(async () => (await page.evaluate(async () => (await window.api.getState()).replying.length)) === 0);
   const chat = () => savedChats(data)[0];
   // All that's queued: the words under it, Send or Send above. One message's own is its Send now, as it's pointed at.
   const sendAll = log.locator(".steer-queue-actions").last().getByRole("button", { name: /^Send/ });
-  const reading = (n) => until(() => model.pages.length === n);
+  /** A reply going, a call that reads a page under way: that page. */
+  const slow = async (ms) => {
+    const n = model.pages.length;
+    await send(SLOW_PAGE);
+    await until(() => model.pages.length > n, ms);
+    return model.pages[n];
+  };
+  /** What the stand-in agents were sent, and did (STAND_IN_LOG). */
+  const told = () => fs.readFileSync(path.join(work, "agent.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line));
   try {
     // ---- Enter, as a tool's call runs
-    await send(SLOW_PAGE);
     // Hermes takes a while to say its first word.
-    check(await until(() => model.pages.length === 1, named ? 120_000 : 20_000), at("a reply going, a call that reads a page under way"), { asks: model.asks, other: [...model.other], chat: chat()?.failed ?? null });
+    let slowPage = await slow(named ? 120_000 : 20_000);
+    check(!!slowPage, at("a reply going, a call that reads a page under way"), { asks: model.asks, other: [...model.other], chat: chat()?.failed ?? null });
     await send("Also check refunds");
-    if (steers) {
-      check(await until(async () => (await queued()) === 0, 5000), at("Enter's message is sent once its wait's over"));
-      await page.waitForTimeout(500);
-    } else {
-      await page.waitForTimeout(WAIT + 1500);
-      check((await queued()) === 1 && (await sendAll.count()) === 1, at("Enter's message stays queued past its wait, there to be sent now: the agent has no way to take it as it goes"));
-    }
-    check(model.pages[0].open, at("and nothing's stopped for it: the call runs on"));
-    model.pages[0].letGo();
-    check(await says("Answered: Also check refunds"), at(steers ? "it goes in as the call ends, and is answered in the same turn" : "it's sent and answered once the turn's ended"), await log.innerText());
+    check(await sent(), at("Enter's message is sent once its wait's over"));
+    await page.waitForTimeout(700);
+    check(slowPage.open, at("and nothing's stopped for it: the call runs on"));
+    slowPage.letGo();
+    check(await says("Answered: Also check refunds"), at("it goes in as the call ends, and is answered in the same turn"), await log.innerText());
     await idle();
-    if (steers && real) {
+    if (between) {
+      const prompts = told().filter((m) => m.method === "session/prompt").map((m) => ({ pid: m.pid, words: m.params.prompt.map((p) => p.text).join("\n") }));
+      const next = prompts.find(({ words }) => words.includes("«Also check refunds»"));
+      const [first] = prompts.filter(({ pid }) => pid === next?.pid);
+      check(first?.words.includes(`«${SLOW_PAGE}»`) && /haven't stopped you: take it in, and go on/.test(next.words) && next.words.includes("The slow page's words."),
+        at("in the same run of it, told to go on, and what the call gave"), next?.words);
+      const own = chat().messages.flatMap((m) => m.parts ?? []).filter((p) => p.toolCallId?.includes("-ls-"));
+      check(own.length > 0 && own.every((p) => p.toolName === "`ls`" && p.input.command === "ls" && p.state === "output-available"), at("the calls of its own meanwhile, in the chat with all they were given"), own);
+    } else if (real) {
       const asked = model.asks.at(-1).map(([who, words]) => (/refunds/.test(words) ? "refunds" : who));
       check(asked.at(-2) === "result" && asked.at(-1) === "refunds" && model.asks.length === 2, at("its model had it right after the call's result, with nothing asked of it between"), model.asks.at(-1));
     }
 
     // ---- Send now, as a tool's call runs: two queued with ⌘↩
-    await send(SLOW_PAGE);
-    await reading(2);
+    slowPage = await slow();
     await send("First thing", LATER);
     await send("Second thing", LATER);
     await until(async () => (await queued()) === 2);
     await page.waitForTimeout(WAIT + 300);
-    check((await queued()) === 2 && model.pages[1].open, at("⌘↩'s messages wait for the turn's end"));
+    check((await queued()) === 2 && slowPage.open, at("⌘↩'s messages wait for the turn's end"));
     const pressed = Date.now();
     await sendAll.click();
-    check(await until(() => model.pages[1].gone, 6000), at("sent now, they cut the call that was running"));
+    check(await until(() => slowPage.gone, 6000), at("sent now, they cut the call that was running"));
     check(await says("Answered: First thing, Second thing"), at("and both are answered at once, together"), await log.innerText());
     const took = Date.now() - pressed;
     check(took < 8000, at(`within seconds (${took} ms), the slow page never read`), took);
     await idle();
     const bubbles = await log.locator(".user-message .message-text").allTextContents();
     check(bubbles.slice(-2).join() === "«First thing»,«Second thing»", at("each a message of its own in the chat"), bubbles);
-    const parts = chat().messages.flatMap((m) => m.parts ?? []).filter((p) => /web_?fetch|terminal/.test(p.type + (p.toolName ?? "")));
-    check(parts.length === 2 && parts[0].state === "output-available" && /The user stopped this\./.test(parts[1].errorText ?? ""), at("the call that was cut says it was stopped; the one before it, what it read"), parts.map((p) => [p.state, p.errorText ?? p.output]));
+    const parts = chat().messages.flatMap((m) => m.parts ?? []).filter((p) => /web_?fetch|terminal|MCP/.test(p.type + (p.toolName ?? "")));
+    check(parts.length === 2 && parts[0].state === "output-available" && /The user stopped this\./.test(parts[1].errorText ?? ""), at("each call's in the chat once: the one that was cut says it was stopped; the one before it, what it read"), parts.map((p) => [p.type, p.toolName, p.state, p.errorText ?? p.output]));
     check(!chat().stopped && !chat().failed && !chat().steers, at("the chat isn't left stopped, failed, or with anything queued"), { stopped: chat().stopped, failed: chat().failed, steers: chat().steers });
+
+    // ---- one sent with Enter, waiting for the call's end, as another's sent now
+    slowPage = await slow();
+    await send("Already sent");
+    await sent();
+    await page.waitForTimeout(500);
+    await send("Then this", LATER);
+    await until(async () => (await queued()) === 1);
+    await sendAll.click();
+    check((await until(() => slowPage.gone, 6000)) && (await says("Answered: Already sent, Then this")), at("one sent before, not yet taken in, isn't lost as another's sent now: both are answered"), await log.innerText());
+    await idle();
+
+    // ---- Stop, with one sent that's waiting for the call's end: as Send now
+    slowPage = await slow();
+    await send("Do this instead");
+    await sent();
+    await page.waitForTimeout(500);
+    await page.locator('.composer button[aria-label="Stop"]').click();
+    check((await until(() => slowPage.gone, 6000)) && (await says("Answered: Do this instead")), at("Stop, with one sent and not yet taken in, cuts the call, and it's answered"), await log.innerText());
+    await idle();
 
     // ---- Send now, as it writes
     await send(WRITES_SLOWLY);
@@ -211,12 +244,11 @@ async function kind(name) {
     await idle();
 
     // ---- Stop, with a message queued: as Send now
-    await send(SLOW_PAGE);
-    await reading(3);
+    slowPage = await slow();
     await send("Stop and do this", LATER);
     await until(async () => (await queued()) === 1);
     await page.locator('.composer button[aria-label="Stop"]').click();
-    check((await until(() => model.pages[2].gone, 6000)) && (await says("Answered: Stop and do this")), at("Stop with a message queued cuts what it's doing, and it's answered"), await log.innerText());
+    check((await until(() => slowPage.gone, 6000)) && (await says("Answered: Stop and do this")), at("Stop with a message queued cuts what it's doing, and it's answered"), await log.innerText());
     await idle();
 
     // ---- sent now, as it waits on an answer
@@ -238,17 +270,16 @@ async function kind(name) {
     await idle();
     if (real) {
       const whole = model.asks.at(-1).map(([, words]) => words).join("\n");
-      const order = ["Also check refunds", "First thing", "Second thing", "Never mind", "And after that", "Stop and do this", "All good"].map((text) => whole.indexOf(`«${text}»`));
+      const order = ["Also check refunds", "First thing", "Second thing", "Already sent", "Then this", "Do this instead", "Never mind", "And after that", "Stop and do this", "All good"].map((text) => whole.indexOf(`«${text}»`));
       check(order.every((place, i) => place >= 0 && (i === 0 || place > order[i - 1])), at("its model has every message, once sent, in order"), model.asks.at(-1));
       const itsOwn = model.asks.at(-1).filter(([who]) => who === "assistant").map(([, words]) => words);
       check(!itsOwn.some((words) => /No response requested/.test(words)), at("and never a reply it didn't write (Claude Code's \"No response requested.\", as a reply's stopped and gone on from)"), itsOwn);
       check(whole.includes(HALF), at("and knows the half a sentence the user saw"), model.asks.at(-1));
     } else {
-      const told = fs.readFileSync(path.join(work, "agent.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line));
-      const steered = told.flatMap((m) => m.steered ?? []);
-      check(steered.join() === (steers ? "Also check refunds" : ""), at(steers ? "steered the way it takes one" : "never sent a message as its turn went"), steered);
-      const line = told.filter((m) => /^session\/(prompt|cancel)$/.test(m.method ?? "")).map((m) => (m.method === "session/cancel" ? "cancel" : (m.params.prompt.map((p) => p.text).join(" ").match(/«[^»]+»/g) ?? []).join("")));
-      check(!line.some((words, i) => words === "cancel" && !line[i + 1]), at("each turn cut was cancelled, then sent what cut it"), line);
+      const steered = told().flatMap((m) => m.steered ?? []);
+      check(steered.join() === (between ? "" : "Also check refunds,Already sent,Do this instead"), at(between ? "never sent a message as its turn went" : "steered the way it takes one"), steered);
+      const line = told().filter((m) => /^session\/(prompt|cancel)$/.test(m.method ?? "")).map((m) => (m.method === "session/cancel" ? "cancel" : (m.params.prompt.map((p) => p.text).join(" ").match(/«[^»]+»/g) ?? []).join("")));
+      check(!told().some((m) => m.broke) && !line.some((words, i) => words === "cancel" && !line[i + 1]), at("each turn cut was cancelled, then sent what cut it"), line);
     }
     check(errors.length === 0, at("no error in the page"), errors);
   } finally {

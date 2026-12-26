@@ -392,6 +392,7 @@ export interface Api {
   noteFreeze: (freeze: PageFreeze) => Promise<void>;
   trackPane: (pane: Pane) => Promise<void>;
   trackComposerExpanded: () => Promise<void>;
+  trackInviteCopied: () => Promise<void>;
   trackComposerStatus: (from: WorkState, to: WorkState) => Promise<void>;
   getWorktreesFolder: () => Promise<WorktreesFolder>;
   /** Asks for a folder with no path; null goes back to the default. */

@@ -12,13 +12,12 @@
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
-const zlib = require("node:zlib");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
+const { fakePostHog } = require("./fakes/posthog");
 const { TMP, shotPrefix } = require("./lib/scratch");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "analytics");
@@ -67,28 +66,7 @@ const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example
 fs.writeFileSync(path.join(REPO, "README.md"), "# Secret\n");
 for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "init"]]) execFileSync("git", args, { cwd: REPO, env });
 
-// The stand-in for PostHog: every batch it's sent, its events kept in order.
-const events = [];
-const bodies = [];
-const server = http.createServer((req, res) => {
-  const chunks = [];
-  req.on("data", (c) => chunks.push(c));
-  req.on("end", () => {
-    let body = Buffer.concat(chunks);
-    const encoding = `${req.headers["content-encoding"] ?? ""}`;
-    if (encoding.includes("gzip")) body = zlib.gunzipSync(body);
-    else if (encoding.includes("deflate")) body = zlib.inflateSync(body);
-    const text = body.toString("utf8");
-    bodies.push({ url: req.url, text, token: `${req.headers.authorization ?? ""}`.replace(/^Bearer /, "") });
-    try {
-      const parsed = JSON.parse(text);
-      for (const e of parsed.batch ?? [parsed]) events.push(e);
-    } catch {}
-    // As PostHog's capture API answers: each event's result, by its ID; none listed, all taken.
-    res.writeHead(200, { "content-type": "application/json" });
-    res.end(JSON.stringify({ results: {} }));
-  });
-});
+const { events, bodies, server } = fakePostHog();
 
 const launch = async () => {
   const app = await electron.launch({

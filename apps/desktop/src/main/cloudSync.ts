@@ -6,14 +6,15 @@ import { isAside, isHiddenChat, type Team, type Thread, type ThreadHead, type Th
 import { ok, type Cloud } from "./account";
 import { installId } from "./analytics";
 import { runningSubagents } from "./backgroundChats";
-import { rateDelay, sharingBatches, SharingLimits } from "./cloudLimits";
+import { rateDelay, SharingLimits } from "./cloudLimits";
 import { sharedParts, trimmed } from "./sharedTranscript";
 import { store } from "./data";
 import { gitHubProjects } from "./gitHubRepos";
+import { forgetProjectRows, projectCutoff, projectRow } from "./projectRows";
 import { pendingRequests } from "./requests";
+import { rowSync } from "./rowSync";
 import { acknowledgeSends, checkTeamSync, prepareAdmitted, syncRefused, type SyncPlan } from "./teamSync";
 import type { Layout } from "./store";
-import type { TeamProject } from "./teamProjects";
 
 export { gitHubProjects, projectRepo, repoOf } from "./gitHubRepos";
 
@@ -44,30 +45,23 @@ export interface Deps {
 }
 
 type LocalTask = Awaited<ReturnType<typeof sharedTasks>>[number];
-type Query = PromiseLike<{ data: unknown; error: null } | { error: { message: string } }>;
-type Ids = PromiseLike<{ data: { id: string; seq?: number }[]; error: null } | { error: { message: string } }>;
-
-/** The most rows Supabase's API gives at once (its max_rows), so what the cloud has is read a page at a time. */
-const PAGE = 1000;
-/** Rows taken down at once: their ids are in the request's URL, which its gateway takes only so long. */
-const GONE_AT_ONCE = 100;
 
 /**
  * What was last sent of each row, as JSON, so only what changed goes again: tasks, each task's chats, each chat's messages
- * (only a message’s seq for rows already in the cloud at startup, keptOf).
+ * (only a message’s seq for rows already in the cloud at startup, keptOf). A chat that's moved to another task here is under
+ * the one it left till it's sent as the other's, as its row is in the cloud.
  */
 const sentTasks = new Map<string, string>();
 const sentChats = new Map<string, Map<string, string>>();
 const sentMessages = new Map<string, Map<string, string>>();
 /** Each of this computer's shared tasks' rank, as the cloud last had it (sent from here, or dragged by the team). */
 export const sentRanks = new Map<string, string>();
-/** The tasks up from here, as the server last said: null until it's asked again. */
-let lastSharing: Set<string> | null = null;
+/** The tasks up from here, each its team, as the server last said: null until it's asked again. */
+let lastUp: Map<string, string> | null = null;
 /** Each chat's reply going, and when it was first sent: its row's time, so the row changes only as the reply grows. */
 const goingSince = new Map<string, { id: string; at: number }>();
 /** Each chat's version (Store.versionOf) whose messages were all sent: not read from its file again till it changes. */
 const sentVersions = new Map<string, number>();
-const projectRows = new Map<string, { id: Promise<string>; cutoff?: number }>();
 const statuses = new Map<string, { at: number; status: Promise<Record<string, WorktreeStatus>> }>();
 /** What's gone wrong sharing, as it was last said: a round's (""), or a task's (its id). */
 const wrong = new Map<string, unknown>();
@@ -75,6 +69,7 @@ const limits = new SharingLimits();
 let sending: AbortController | null = null;
 const cancelled = new Error("Sharing session changed.");
 const checkSession = () => sending?.signal.throwIfAborted();
+const { readAll, keptOf, clear, sync } = rowSync(checkSession);
 
 export const why = (err: unknown) => (err instanceof Error ? err.message : err);
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -83,10 +78,11 @@ export const isSent = (taskId: string) => sentTasks.has(taskId);
 
 /** Sent again from scratch: all of it (another account's, perhaps, to what it can see), or which tasks are up (another team's). */
 export function forgetSent(all: boolean): void {
-  lastSharing = null;
+  lastUp = null;
   if (!all) return;
   sending?.abort(cancelled);
-  for (const kept of [sentTasks, sentChats, sentMessages, sentRanks, goingSince, sentVersions, projectRows, wrong]) kept.clear();
+  for (const kept of [sentTasks, sentChats, sentMessages, sentRanks, goingSince, sentVersions, wrong]) kept.clear();
+  forgetProjectRows();
 }
 
 /** A restored copy must not take over a different installation's route. Older chats can lack either field. */
@@ -106,7 +102,7 @@ export function availableWorktree(chat: ThreadHead, layout: Layout): boolean {
 
 /** Don't publish a deleted project's tasks into its replacement or wake them with a chat message. */
 export function afterProjectCutoff({ root, repo }: LocalTask, active: string | null, chat: ThreadHead = root): boolean {
-  const cutoff = projectRows.get(`${root.teamId ?? active}\n${repo}`)?.cutoff;
+  const cutoff = projectCutoff(root.teamId ?? active, repo);
   return cutoff === undefined || Math.min(root.createdAt, chat.createdAt) > cutoff;
 }
 
@@ -133,67 +129,6 @@ function forgetChat(id: string): void {
   sentVersions.delete(id);
 }
 
-/**
- * What was last sent of a task's chats, or a chat's messages; as this run first sends them, what the cloud has of them (`read`,
- * a page): sent by a run before, each goes again, or is taken down if it's gone here, as its place may be one here needs (a
- * message's seq: a reply cut off as the app quit, a message since gone, those after it a place on).
- */
-async function keptOf(sent: Map<string, Map<string, string>>, id: string, read: (from: number, to: number) => Ids): Promise<Map<string, string>> {
-  const known = sent.get(id);
-  if (known) return known;
-  const kept = new Map<string, string>();
-  for (let from = 0; ; from += PAGE) {
-    checkSession();
-    const rows = ok(await read(from, from + PAGE - 1));
-    for (const row of rows) kept.set(row.id, row.seq === undefined ? "" : JSON.stringify({ seq: row.seq }));
-    if (rows.length < PAGE) break;
-  }
-  sent.set(id, kept);
-  return kept;
-}
-
-/** Rows as they are here: those gone here taken down first (`remove`), so their places are free, then those changed. */
-async function sync<R extends { id: string }>(kept: Map<string, string>, rows: R[], upsert: (rows: R[]) => Query, remove?: (ids: string[]) => Query): Promise<void> {
-  const ids = new Set(rows.map((row) => row.id));
-  const gone = remove ? [...kept.keys()].filter((id) => !ids.has(id)) : [];
-  for (let i = 0; remove && i < gone.length; i += GONE_AT_ONCE) {
-    const some = gone.slice(i, i + GONE_AT_ONCE);
-    checkSession();
-    ok(await remove(some));
-    for (const id of some) kept.delete(id);
-  }
-  const fresh = rows.filter((row) => kept.get(row.id) !== JSON.stringify(row));
-  for (const batch of sharingBatches(fresh, kept)) {
-    checkSession();
-    ok(await upsert(batch));
-    for (const row of batch) kept.set(row.id, JSON.stringify(row));
-  }
-}
-
-/** Deleting a project replaces its id. Never upload its old chats into the replacement, even after an explicit re-add. */
-export function replaceProjectRow(row: TeamProject): void {
-  const cutoff = row.removed_at ? Infinity : Date.parse(row.deleted_before ?? "");
-  projectRows.set(`${row.org_id}\n${row.repo}`, { id: Promise.resolve(row.id), cutoff });
-}
-
-/** The team's project for the repository, made if it hasn't got one. */
-export function projectRow({ client }: Session, team: string, repo: string, name: string): Promise<string> {
-  const key = `${team}\n${repo}`;
-  const known = projectRows.get(key);
-  if (known) return known.id;
-  const find = () => client.from("projects").select("id").eq("org_id", team).eq("repo", repo);
-  const made = (async () => {
-    const existing = ok(await find().maybeSingle());
-    if (existing) return existing.id;
-    const added = await client.from("projects").insert({ org_id: team, repo, name }).select("id").single();
-    // Someone in the team added it meanwhile: theirs (members can add projects, not change them).
-    return (added.error?.code === "23505" ? ok(await find().single()) : ok(added)).id;
-  })();
-  made.catch(() => { if (projectRows.get(key)?.id === made) projectRows.delete(key); });
-  projectRows.set(key, { id: made });
-  return made;
-}
-
 function statusOf(deps: Deps, projectId: string): Promise<Record<string, WorktreeStatus>> {
   let cached = statuses.get(projectId);
   if (!cached || Date.now() - cached.at > 10_000) {
@@ -215,7 +150,7 @@ declare global {
  * No team to share with, and nothing up to take down. With none, a round still goes to take down what's up: as the app starts
  * with a team that doesn't share (turned off while it was closed), or as the last one stops sharing.
  */
-const idle = ({ shared, unshared }: Session) => !shared?.length && !(unshared?.length && !lastSharing) && !lastSharing?.size;
+const idle = ({ shared, unshared }: Session) => !shared?.length && !(unshared?.length && !lastUp) && !lastUp?.size;
 
 export async function sendShared(s: Session | null, deps: Deps): Promise<void> {
   if (sending || !s?.current || idle(s) || limits.paused(s.me.id, "")) return;
@@ -236,9 +171,10 @@ async function tried(account: string, key: string, what: string, work: Promise<v
   try {
     await work;
     wrong.delete(key);
+    limits.went(account, key);
   } catch (err) {
     if (err === cancelled) return;
-    limits.defer(account, key, err);
+    if (!limits.defer(account, key, err)) limits.refused(account, key, err);
     if (wrong.get(key) !== why(err)) console.error(what, why(err));
     wrong.set(key, why(err));
   }
@@ -256,34 +192,42 @@ async function upload(s: Session, deps: Deps): Promise<void> {
   checkSession();
   // Only to the teams this computer shares with (sharing.ts): another team's sessions stay here.
   const shared = new Set(s.shared);
-  const sharing = new Set(tasks.filter(({ root }) => shared.has(root.teamId ?? active ?? "")).map(({ root }) => root.id));
-  // What's up is the server's to say (one may have stopped being shared while the app was closed): asked as the account
-  // or team changes, then only when one here stops being shared.
-  const ask = !lastSharing || [...lastSharing].some((id) => !sharing.has(id));
-  lastSharing = !ask || (await takeDown(s, sharing)) ? sharing : null;
-  // Paused tasks must stay in sharing above. Otherwise takeDown would delete their shared history.
+  const teamOf = ({ root }: LocalTask) => root.teamId ?? active ?? "";
+  const own = new Map([...shared].map((id) => [id, tasks.filter((task) => teamOf(task) === id && hostedHere(s, task.root))
+    .map((task) => ({ ...task, agents: task.agents.filter((agent) => hostedHere(s, agent) && (!agent.teamId || agent.teamId === id)) }))]));
+  // Paused tasks must stay in here. Otherwise takeDown would delete their shared history.
+  const here: Here = {
+    tasks: new Map(tasks.filter((task) => shared.has(teamOf(task))).map((task) => [task.root.id, teamOf(task)])),
+    chats: new Map([...own].flatMap(([id, ours]) => ours.flatMap(chatsIn).map((chat) => [chat.id, id]))),
+    archived: new Set(threads.filter((t) => t.archivedAt).map((t) => t.id)),
+  };
+  await takeDown(s, here, false);
   const pending = threads.filter((t) => t.pendingTeamSends?.length && hostedHere(s, t));
-  for (const id of shared) {
+  for (const [id, ours] of own) {
     checkSession();
-    const own = tasks.filter(({ root }) => (root.teamId ?? active) === id && hostedHere(s, root))
-      .map((task) => ({ ...task, agents: task.agents.filter((agent) => hostedHere(s, agent) && (!agent.teamId || agent.teamId === id)) }));
-    const waiting = pending.filter((t) => t.teamId === id);
-    if ((!own.length && !waiting.length) || limits.paused(s.me.id, id)) continue;
-    // Its tasks' chats read now (but those paused): what its reservations are made of, and what's sent.
-    const read = await snapshotOf(own.filter((task) => !limits.paused(s.me.id, task.root.id)), snapshot, replying);
+    // One paused is left out till it's tried again: its chats not read, nor its sends asked about each round.
+    const paused = ours.filter((task) => limits.paused(s.me.id, task.root.id));
+    const held = new Set(paused.flatMap(chatsIn).map((chat) => chat.id));
+    const waiting = pending.filter((t) => t.teamId === id && !held.has(t.id));
+    if ((!ours.length && !waiting.length) || limits.paused(s.me.id, id)) continue;
+    // Its tasks' chats read now: what its reservations are made of, and what's sent.
+    const read = await snapshotOf(ours.filter((task) => !paused.includes(task)), snapshot, replying);
     const sends = waiting.map((t) => asRead(t, { read }));
-    await tried(s.me.id, id, "couldn't check team sync:", shareTeam(s, own, sends, { team: id, deps: snapshot, replying, read }));
+    await tried(s.me.id, id, "couldn't check team sync:", shareTeam(s, ours, sends, { team: id, deps: snapshot, replying, read }));
   }
+  await takeDown(s, here, true);
 }
 
+const chatsIn = ({ root, agents }: LocalTask) => [root, ...agents];
+
 async function shareTeam(s: Session, tasks: LocalTask[], sends: ThreadHead[], snapshot: Omit<Upload, "plan" | "shared">) {
-  const shared = new Set(tasks.flatMap(({ root, agents }) => [root.id, ...agents.map((a) => a.id)]));
+  const shared = new Set(tasks.flatMap(chatsIn).map((chat) => chat.id));
   if (!sending) return;
   const plan = await checkTeamSync(s, snapshot.team, sends, { shared, signal: sending.signal });
   if (plan.seats && !plan.accepted.size) return;
   for (const task of tasks) {
     checkSession();
-    const chats = [task.root, ...task.agents].map((t) => asRead(t, snapshot));
+    const chats = chatsIn(task).map((t) => asRead(t, snapshot));
     if (plan.seats && !chats.some((t) => t.pendingTeamSends?.some(({ id }) => plan.accepted.has(id)))) continue;
     if (limits.paused(s.me.id, task.root.id)) continue;
     await tried(s.me.id, task.root.id, "couldn't share a task:", publish(s, task, { ...snapshot, plan, shared }));
@@ -314,14 +258,12 @@ function sentAsIs(chat: ThreadInfo, replying: ReadonlySet<string>): boolean {
  */
 async function snapshotOf(tasks: LocalTask[], deps: Deps, replying: ReadonlySet<string>): Promise<Map<string, Read>> {
   const read = new Map<string, Read>();
-  for (const { root, agents } of tasks) {
-    for (const chat of [root, ...agents]) {
-      const waiting = (chat.pendingTeamSends?.length ?? 0) > 0;
-      if (!waiting && sentMessages.has(chat.id) && sentAsIs(chat, replying)) continue;
-      const whole = await store.whole(chat.id, { keep: false });
-      if (!whole) continue;
-      read.set(chat.id, { version: store.versionOf(chat), rows: messageRows(whole, deps, replying), whole: waiting ? whole : null });
-    }
+  for (const chat of tasks.flatMap(chatsIn)) {
+    const waiting = (chat.pendingTeamSends?.length ?? 0) > 0;
+    if (!waiting && sentMessages.has(chat.id) && sentAsIs(chat, replying)) continue;
+    const whole = await store.whole(chat.id, { keep: false });
+    if (!whole) continue;
+    read.set(chat.id, { version: store.versionOf(chat), rows: messageRows(whole, deps, replying), whole: waiting ? whole : null });
   }
   return read;
 }
@@ -330,56 +272,89 @@ async function publish(s: Session, task: LocalTask, upload: Upload) {
   try {
     await sendTask(s, task, upload);
     checkSession();
-    await acknowledgeSends([task.root, ...task.agents].map((t) => asRead(t, upload)), upload.plan.accepted);
+    await acknowledgeSends(chatsIn(task).map((t) => asRead(t, upload)), upload.plan.accepted);
   } catch (error) {
     if (error === cancelled || syncRefused(s, upload.team, error)) return;
     // A lost response can hide a successful write. Re-read just this subtree before
     // reconciling a later snapshot. Explicit quota refusals never committed.
     if (rateDelay(error) === null && !(error instanceof Error && "code" in error && error.code === "PT413")) {
       forgetTask(task.root.id);
-      for (const agent of task.agents) forgetChat(agent.id);
+      for (const chat of chatsIn(task)) forgetChat(chat.id);
     }
     throw error;
   }
 }
 
+/** A task taken down, or to be read again: the chats still its with it, not one that's gone to another. */
 function forgetTask(id: string) {
   sentTasks.delete(id);
   sentRanks.delete(id);
-  forgetChat(id);
-  for (const chat of sentChats.get(id)?.keys() ?? []) forgetChat(chat);
+  for (const chat of sentChats.get(id)?.keys() ?? [id]) forgetChat(chat);
   sentChats.delete(id);
 }
 
 /**
- * Whether all went. On the teams this computer shares with (sharing.ts), and those whose owners keep them local (nothing of
- * theirs stays up); another team's tasks are left as they are (from a server without the switch, one this computer didn't
- * say yes to: another computer of the account's may share with it).
+ * What's shared from here now: its tasks, each its team; the chats this computer sends, each the team it goes to; and the
+ * chats archived here.
  */
-async function takeDown({ client, me, device, shared = [], unshared = [] }: Session, sharing: Set<string>): Promise<boolean> {
-  const up: { id: string }[] = [];
-  for (let from = 0; ; from += PAGE) {
-    checkSession();
-    const own = client.from("tasks").select("id").eq("creator_id", me.id).in("org_id", [...shared, ...unshared]);
-    const mine = device ? own.or(`device_id.eq.${device},device_id.is.null`) : own.is("device_id", null);
-    const page = ok(await mine.order("id").range(from, from + PAGE - 1));
-    up.push(...page);
-    if (page.length < PAGE) break;
+type Here = { tasks: Map<string, string>; chats: Map<string, string>; archived: Set<string> };
+
+/**
+ * What the server has up from this computer. On the teams it shares with (sharing.ts), and those whose owners keep them local
+ * (nothing of theirs stays up); another team's tasks are left as they are (from a server without the switch, one this
+ * computer didn't say yes to: another computer of the account's may share with it).
+ */
+const tasksUp = ({ client, me, device, shared = [], unshared = [] }: Session) => readAll((from, to) => {
+  const own = client.from("tasks").select("id, org_id").eq("creator_id", me.id).in("org_id", [...shared, ...unshared]);
+  return (device ? own.or(`device_id.eq.${device},device_id.is.null`) : own.is("device_id", null)).order("id").range(from, to);
+});
+
+/**
+ * Takes down what's up that isn't shared now, before a round's sends and again after them (`sent`). What's up is the server's
+ * to say (one may have stopped being shared while the app was closed): asked as the account or team changes, then only when
+ * one here stops being shared.
+ *
+ * A task's chats may be another's here now: it was moved under that one, or closed with an agent in its place. They go there
+ * as that one's sent; taken down with their old task before then, what teammates sent them would be lost, and whose messages
+ * are whose. So it stays up, with them alone, till they've gone, however long that one's paused. But made private, it's down
+ * by the round's end.
+ */
+async function takeDown(s: Session, here: Here, sent: boolean): Promise<void> {
+  const goes = (chat: string, team: string) => here.chats.get(chat) === team;
+  const waits = (id: string, team: string) => goes(id, team) || here.archived.has(id);
+  const emptying = ([id, team]: [string, string]) => {
+    const chats = [...(sentChats.get(id)?.keys() ?? [])];
+    return chats.length > 0 && waits(id, team) && chats.every((chat) => goes(chat, team));
+  };
+  if (!lastUp && sent) return;
+  if (lastUp && [...lastUp].every((task) => here.tasks.has(task[0]) || emptying(task))) {
+    lastUp = new Map([...lastUp, ...here.tasks]);
+    return;
   }
+  const up = new Map(here.tasks);
   let all = true;
-  for (const { id } of up.filter((row) => !sharing.has(row.id))) {
+  for (const { id, org_id: team } of (await tasksUp(s)).filter((row) => !here.tasks.has(row.id))) {
     checkSession();
-    // Even without an acknowledgment a cascading delete may have succeeded.
-    forgetTask(id);
     try {
-      ok(await client.from("tasks").delete().eq("id", id));
+      const chats = await chatsUp(s.client, id);
+      if ((!sent || waits(id, team)) && [...chats.keys()].some((chat) => goes(chat, team))) {
+        await clearChats(s.client, chats, (chat) => !goes(chat, team));
+        up.set(id, team);
+        continue;
+      }
+      // Even without an acknowledgment a cascading delete may have succeeded.
+      forgetTask(id);
+      ok(await s.client.from("tasks").delete().eq("id", id));
     } catch (err) {
+      if (err === cancelled) throw err;
       all = false;
+      // With no answer, what's left of it isn't known: read again.
+      sentChats.delete(id);
       console.error("couldn't take down a task:", why(err));
-      if (limits.defer(me.id, "", err)) return false;
+      if (limits.defer(s.me.id, "", err)) break;
     }
   }
-  return all;
+  lastUp = all ? up : null;
 }
 
 async function bindLegacyTask(root: ThreadHead, team: string) {
@@ -432,10 +407,16 @@ async function sendChats(client: Cloud, chats: ThreadInfo[], root: ThreadInfo, {
   const chatRows = chats.map((chat, i) => ({
     id: chat.id, task_id: root.id, conversation_id: chat.conversationId ?? null, kind: i === 0 ? ("manager" as const) : ("agent" as const), ordinal: i, title: chat.title, branch: branch(chat),
   }));
-  const keptChats = await keptOf(sentChats, root.id, (from, to) => client.from("task_chats").select("id").eq("task_id", root.id).order("id").range(from, to));
-  // One that moved to another of these tasks (a tab dragged off, a session merged) is that one's now, its row its: upserted
-  // there with its new task, never deleted from here (after that, it'd be taken from there too).
-  for (const id of keptChats.keys()) if (shared.has(id) && !chats.some((chat) => chat.id === id)) keptChats.delete(id);
+  const kept = await chatsUp(client, root.id);
+  // One that's come from another of these tasks (moved here, or its session was) has its row moved by this, its messages and
+  // what teammates sent it with it: it's that one's no more. If no answer comes, it may be either's: sent again by whichever has it.
+  const upsertChats = async (rows: typeof chatRows) => {
+    const left = [...sentChats].flatMap(([task, its]) => (task === root.id ? [] : rows.filter((row) => its.has(row.id)).map((row) => ({ its, id: row.id }))));
+    for (const { its, id } of left) its.set(id, "");
+    const sent = await client.from("task_chats").upsert(rows);
+    if (!sent.error) for (const { its, id } of left) its.delete(id);
+    return sent;
+  };
   // Ordinary batches omit via_chat (including before the migration). Mixed batches default it to false, not null.
   const upsert = (rows: ReturnType<typeof messageRows>) => client.from("messages").upsert(rows, { defaultToNull: false });
   // The batch that reaches the limit can contain messages on both sides of it. Only add
@@ -445,28 +426,35 @@ async function sendChats(client: Cloud, chats: ThreadInfo[], root: ThreadInfo, {
       const whole = read.get(chat.id)?.whole;
       const rows = whole ? messageRows(whole, deps, new Set()).filter((message) => message.role === "user" && plan.accepted.has(message.id)) : [];
       if (!whole || !rows.length) continue;
-      await sync(keptChats, chatRows.filter((r) => r.id === chat.id), (batch) => client.from("task_chats").upsert(batch));
-      const kept = await keptMessages(client, chat.id);
-      const fresh = await prepareAdmitted({ client, checkSession }, whole, kept, rows);
-      await sync(kept, fresh, upsert);
+      await sync(kept, chatRows.filter((r) => r.id === chat.id), upsertChats);
+      const said = await messagesUp(client, chat.id);
+      const fresh = await prepareAdmitted({ client, checkSession }, whole, said, rows);
+      await sync(said, fresh, upsert);
     }
     return;
   }
-  await sync(keptChats, chatRows, (rows) => client.from("task_chats").upsert(rows), (ids) => {
-    for (const id of ids) forgetChat(id);
-    return client.from("task_chats").delete().in("id", ids);
-  });
+  // One that's another of these tasks' now is that one's to move: deleted from here, it'd be gone from there too.
+  await clearChats(client, kept, (id) => !shared.has(id));
+  await sync(kept, chatRows, upsertChats);
   for (const chat of chats) {
     // Only those read as the round started: changed since they were all sent.
     const now = read.get(chat.id);
     if (!now) continue;
-    const kept = await keptMessages(client, chat.id);
-    await sync(kept, now.rows, upsert, (ids) => client.from("messages").delete().in("id", ids));
+    const said = await messagesUp(client, chat.id);
+    const ids = new Set(now.rows.map((row) => row.id));
+    await clear(said, (id) => !ids.has(id), (gone) => client.from("messages").delete().in("id", gone));
+    await sync(said, now.rows, upsert);
     sentVersions.set(chat.id, now.version);
   }
 }
 
-const keptMessages = (client: Cloud, id: string) =>
+const chatsUp = (client: Cloud, task: string) =>
+  keptOf(sentChats, task, (from, to) => client.from("task_chats").select("id").eq("task_id", task).order("id").range(from, to));
+const clearChats = (client: Cloud, kept: Map<string, string>, gone: (id: string) => boolean) => clear(kept, gone, (ids) => {
+  for (const id of ids) forgetChat(id);
+  return client.from("task_chats").delete().in("id", ids);
+});
+const messagesUp = (client: Cloud, id: string) =>
   keptOf(sentMessages, id, (from, to) => client.from("messages").select("id,seq").eq("chat_id", id).order("id").range(from, to));
 
 /** A task's rank, as it was dragged here: the cloud's to say from then on, once the team drags it (cloud.ts ownRank). */

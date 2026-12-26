@@ -185,6 +185,18 @@ test("open transcript reconciles on subscribe and reconnect, and follows primary
   assert.equal(client.getChannels().length, 0);
 });
 
+test("a chat moved to another session tells whoever has the one it left open", async (t) => {
+  const { db, client, realtime } = await fixture(t, [task("one"), task("two")]);
+  db.task_chats.push({ id: "chat", task_id: "one" }, { id: "agent", task_id: "one" });
+  let changes = 0;
+  const watch = watchTranscript(client, "one", ["chat", "agent"], () => changes++);
+  await until(() => changes === 1, "transcript subscription");
+  // An update is matched by the row as it is now, so the filter on the session it left says nothing of it.
+  realtime.writing(() => { db.task_chats[1].task_id = "two"; });
+  await until(() => changes === 2, "the chat gone to the other session");
+  await watch.stop();
+});
+
 test("loss of membership clears the cache instead of keeping a stale last-good board", async (t) => {
   const { db, ready, revoked } = await fixture(t);
   const receiver = await ready();

@@ -13,7 +13,7 @@ import { followBoard, readBoard, type Shared } from "./remoteBoard";
 import { keptFile, readKept, type Kept } from "./cloudKept";
 import { watchTranscript } from "./remoteWatch";
 import { refreshSyncPlans } from "./teamSync";
-import { rateDelay } from "./cloudLimits";
+import { rateDelay, ROUND } from "./cloudLimits";
 import { store } from "./data";
 import { emit, type Handlers } from "./ipc";
 import { inviteHandlers } from "./cloudInvites";
@@ -28,9 +28,6 @@ import { forgetDeleted, keepTeamProjects, listedRepos, placeProjects, readTeamPr
 // What's shared with the account's teams (orgs, to the database): this computer's shared tasks, sent as they change
 // (cloudSync.ts), and others' in the team picked, followed live. Supabase's row level security says who
 // reads and writes what.
-
-/** A round of sharing every 1.5 s; for the checks (--mock-ai), as often as VOID_SHARE_EVERY_MS says (cloudSync.ts counts them). */
-const EVERY = (process.argv.includes("--mock-ai") && Number(process.env.VOID_SHARE_EVERY_MS)) || 1500;
 
 let session: Session | null = null;
 let followed: ReturnType<typeof followBoard> | null = null;
@@ -417,7 +414,7 @@ export function registerCloud(deps: Deps) {
   // Signed out, it isn't: the window has getting started, not a board, till someone's in. The checks have no cloud to wait for.
   boardKnownWhen(() => !!session || !!kept || !cloudClient());
   void restart().catch((err: unknown) => console.error("couldn't open the team's board:", why(err)));
-  setInterval(() => void sendShared(session, deps), EVERY);
+  setInterval(() => void sendShared(session, deps), ROUND);
   app.on("browser-window-focus", () => void refreshTeams("focus").catch((err: unknown) => console.error("couldn't read the account's teams:", why(err))));
   return {
     ...registerInbox(need),

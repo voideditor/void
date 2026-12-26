@@ -889,6 +889,7 @@ async function exercise(cloud) {
   const outgoingLabel = "My AI can message teammates";
   const incomingLabel = "Teammates can message my AI";
   for (const [tabName, label, text, shot] of [
+    ["Toggles", "Interrupt PR reviews", "Should we cancel old PR reviews?", "review-info"],
     ["Team", outgoingLabel, "Ask before your AI sends a message to a teammate’s chat.", "outgoing-info"],
     ["Team", incomingLabel, "Ask before your AI accepts a message from a teammate or their AI.", "teammate-info"],
   ]) {

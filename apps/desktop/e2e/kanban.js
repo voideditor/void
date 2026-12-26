@@ -141,12 +141,13 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
       toggles: document.querySelectorAll(".panel-toggles").length,
       boxAtBottom: !!composer && window.innerHeight - composer.bottom < 80,
       under: [...(kanban?.querySelectorAll(".composer-footer .composer-options > :is(button, .pill)") ?? [])].map((el) => el.getAttribute("aria-label") ?? el.textContent),
+      makes: kanban?.querySelector('.composer-box .composer-actions > .pill[aria-label="Makes"]')?.textContent,
       eye: kanban?.querySelectorAll(".composer-eye").length,
     };
   });
   check(
-    home.title === "demo" && home.more === 1 && home.tabs === 0 && home.toggles === 0 && home.boxAtBottom && JSON.stringify(home.under) === JSON.stringify(["Worktree"]) && home.eye === 0,
-    "the board shows the project name and ⋯ without tabs or a side column, the box at its bottom with Worktree below it, no group picker (the user's call, Dec 22)",
+    home.title === "demo" && home.more === 1 && home.tabs === 0 && home.toggles === 0 && home.boxAtBottom && JSON.stringify(home.under) === JSON.stringify(["Worktree"]) && home.makes === "Session" && home.eye === 0,
+    "the board shows the project name and ⋯ without tabs or a side column, with Session inside the box and Worktree below it, no group picker (the user's call, Dec 22)",
     home,
   );
   const stateOf = (title) => row(title).evaluate((el) => el.dataset.status ?? null).catch(() => null);

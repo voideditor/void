@@ -359,8 +359,8 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   const shopMore = await moreMenu(project("shop"));
   await rows("opened project ⋯");
   check(
-    same(shopMore, ["New session N", "New bot B", "Rename R", "Project settings S", "Delete project…"]) && same(shopMore, shopRight),
-    "its ⋯ and right-click menus: New session, New bot (the user's calls, Dec 17), then Rename, Project settings and Delete project…",
+    same(shopMore, ["New session N", "New PR review P", "New bot B", "Rename R", "Project settings S", "Delete project…"]) && same(shopMore, shopRight),
+    "its ⋯ and right-click menus: New session, New PR review, New bot (the user's calls, Dec 17), then Rename, Project settings and Delete project…",
     { shopMore, shopRight },
   );
   await shot("project-menu");
@@ -518,6 +518,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
     "a task's group on its row": await edgeOf(task("Jot it down").getByRole("button", { name: "Group", exact: true }), task("Jot it down")),
     "a bot's ⋯": await edgeOf(bot.getByRole("button", { name: "More" }), bot),
     "the box's worktree": await edgeOf(box.locator('button[aria-label="Worktree"]')),
+    "what the box makes, by Send": await edgeOf(box.locator('.composer-actions > button[aria-label="Makes"]')),
   };
   check(
     same(edges, {
@@ -534,14 +535,16 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
       "a bot's ⋯": "end",
       // At the box's left.
       "the box's worktree": "start",
+      "what the box makes, by Send": "end",
     }),
     "every menu lines up with its button: its right edge for one at the right of what it's in, its left for one at the left (a group picker's first look, the blank tag, under its tag)",
     edges,
   );
 
   // ---- the board's own right-click menu, anywhere on it with none of its own (not a row, nor its box), at the pointer: New ›,
-  // a Session, the box keeping its draft, its description focused; then a Bot, its onboarding (as Bots' + opens it). No
-  // project's board's too.
+  // what its box makes (Session, Repeats, each with Makes' icon, in Makes' order); one picked, the box keeps its draft, with
+  // the chosen type and focus in the description; then a PR review and a Bot, each its onboarding (as PR Review's + and Bots'
+  // + open them). No project's board's too.
   const boxOf = ".kanban .new-chat";
   /** A point on the board `root` (its selector) with nothing on it: under its groups, else in its margin; `on`, nothing there but the board. */
   const emptyOn = (root) =>
@@ -571,8 +574,9 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
     await item.click();
     await menu.first().waitFor({ state: "detached" });
   };
-  /** The board's box as it is: its words, and whether they're focused (once the menu's let the focus go). */
+  /** The board's box as it is: what it makes, its words, and whether they're focused (once the menu's let the focus go). */
   const boxNow = async () => ({
+    makes: await page.locator(`${boxOf} .composer-actions > button[aria-label="Makes"] .pill-label`).innerText().catch(() => null),
     text: await page.locator(`${boxOf} [role=textbox]`).textContent(),
     focused: await page.waitForFunction((sel) => document.activeElement === document.querySelector(`${sel} [role=textbox]`), boxOf, { timeout: 3000 }).then(() => true, () => false),
   });
@@ -586,12 +590,12 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   const root = { on: at.on, entries: await entries(), sub: await page.getByRole("menuitem", { name: "New", exact: true }).getAttribute("aria-haspopup"), dx: Math.round(shown.x - at.x), dy: Math.round(shown.y - at.y) };
   check(same(root, { on: true, entries: projectMenu, sub: "menu", dx: 2, dy: 0 }), "the board right-clicked where it has nothing: its own menu, at the pointer (2 right of it, its top level with it), New first, with a submenu", root);
   await closeMenu();
-  // New ›: a Session (its two bubbles), then a Bot.
+  // New ›: what the box makes, in Makes' order, each with Makes' icon (a Session's two bubbles); then a PR review and a Bot.
   const sub = await openNew(at);
   const kinds = await sub.getByRole("menuitem").evaluateAll((items) => items.map((item) => [item.textContent, [...(item.querySelector("svg")?.classList ?? [])].find((c) => c.startsWith("lucide-")) ?? null]));
   check(
-    same(kinds, [["Session", "lucide-session"], ["Bot", "lucide-bot"]]),
-    "New offers a Session, then a Bot, each with its icon",
+    same(kinds, [["Session", "lucide-session"], ["Repeats", "lucide-repeats"], ["PR review", "lucide-bot"], ["Bot", "lucide-bot"]]),
+    "New offers Session and Repeats with the same icons and order as Makes, then PR review and Bot",
     kinds,
   );
   await page.keyboard.press("Escape");
@@ -602,26 +606,37 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await menu.first().waitFor();
   check(same(await entries(), projectMenu), "a section's heading right-clicked: the board's menu, New (it has none of its own)", await entries());
   await closeMenu();
-  // A Session: the description focused.
-  await pickNew(at, "Session");
-  const picked = await boxNow();
-  check(same(picked, { text: "", focused: true }), "New › Session focuses the description", picked);
+  // Picking a type focuses the description.
+  const picked = {};
+  for (const makes of ["Session", "Repeats"]) {
+    await pickNew(at, makes);
+    picked[makes] = await boxNow();
+    check(same(picked[makes], { makes, text: "", focused: true }), `New › ${makes} picks it and focuses the description`, picked[makes]);
+  }
+  // A PR review: its onboarding over the board, which stays as it was; closed, nothing made (bot-page.js has the rest).
+  await pickNew(at, "PR review");
+  await page.locator(".ro-onboard").waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator(".ro-onboard").waitFor({ state: "detached" });
+  const unmade = { reviews: await page.locator(".kanban .review-row").count(), makes: await page.locator(`${boxOf} .composer-actions > button[aria-label="Makes"] .pill-label`).innerText() };
+  check(same(unmade, { reviews: 0, makes: "Repeats" }), "New › PR review opens its onboarding over the board; closed, none made, the box as it was", unmade);
   // A Bot: its onboarding over the board, which stays as it was; closed, nothing made.
   await pickNew(at, "Bot");
   await page.locator(".onboard").waitFor();
   await page.keyboard.press("Escape");
   await page.locator(".onboard").waitFor({ state: "detached" });
-  const bots = await page.locator(".kanban .bot-row").count();
+  const bots = await page.locator(".kanban .bot-row:not(.review-row)").count();
   check(bots === 1, "New › Bot opens its onboarding over the board; closed, no bot made", bots);
-  // Picked again, what's typed is kept.
+  // Picking a kind keeps what's typed.
   await page.locator(`${boxOf} [role=textbox]`).fill("Add a receipt page");
   await pickNew(await emptyOn(".kanban"), "Session");
+  await pickNew(await emptyOn(".kanban"), "Repeats");
   const typed = await boxNow();
-  check(same(typed, { text: "Add a receipt page", focused: true }), "New › Session keeps the draft and focuses it", typed);
+  check(same(typed, { makes: "Repeats", text: "Add a receipt page", focused: true }), "Switching from Session to Repeats keeps the draft and focus", typed);
   await project("Shop").hover();
   await project("Shop").getByRole("button", { name: "New session" }).click();
   const session = await boxNow();
-  check(same(session, typed), "the current project’s + refocuses the draft", session);
+  check(same(session, { ...typed, makes: "Session" }), "the current project’s + switches to Session and refocuses the draft", session);
   await page.locator(`${boxOf} [role=textbox]`).fill("");
   // No project's board: the same.
   await page.locator(".sidebar-head-label").click();
@@ -630,7 +645,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await page.waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "No project");
   await pickNew(await emptyOn(".kanban"), "Session");
   const noProject = await boxNow();
-  check(same(noProject, { text: "", focused: true }), "New › Session on No project's board: its description focused", noProject);
+  check(same(noProject, { makes: "Session", text: "", focused: true }), "New › Session on No project's board: Session selected, description focused", noProject);
 
   // All projects opens the app's settings instead of a single project's settings page.
   await page.locator(".sidebar-head-label").click();

@@ -8,8 +8,11 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
 
 - **Quiet.** Text and alignment carry the layout, not boxes. A border or a fill marks something you can act on, something
   floating over the page (a menu, a dialog), or a block of content (code, a tool call). Nothing else gets one.
-- **What recurs is a bot's.** An agent asked something on a schedule, or by anything outside, is a bot (A bot): there are no
-  repeating sessions (the user's call, Dec 24: "dont worry about backcompat. repeats become bots").
+- **Recurring is Repeats.** A session asked its words again on a schedule is a repeating one: wherever the app names it
+  (Makes, New ›, the board's section, its icon's name, what's said when one can't be made) it says Repeats, or repeating in a
+  sentence (the user's calls, Dec 17: "rename recurring to repeats everywhere"; Dec 26, back as they were in 0.2.77: "Bring
+  back Repeats and review bots as they were"); the code still says recurring (`kind: "recurring"`, `addRecurring`). A session
+  a project keeps, run by its triggers, is a bot (A bot).
 - **A sidebar session starts with its status.** Its dot in the same 14px icon slot as New's +, every title at one edge.
   Reserve the last 24px for ⋯, 6px from the end. Its group's tag is right after its title, always there (Group tag).
 - **A session's title in the sidebar never ends in an ellipsis.** It fills the space between the status and the
@@ -18,8 +21,9 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
 - **Every session's a session.** What the board and the sidebar list, and the box makes, is a session in every word the app
   shows: New session, Session (New ›) (the user's call, Dec 17: "everywhere
   we call rows a swarm or a task or anything else we should now refer to rows as a session"). The code and this doc still
-  say task (`.task-row`, `TaskRow`, a task's agents). An agent a project keeps is a bot, one that reviews pull requests too:
-  there are no PR reviewers (the user's call, Dec 24: "we should just rmeove pr reviewers and just make it built into bots").
+  say task (`.task-row`, `TaskRow`, a task's agents). An agent a project keeps is a bot (A bot); what reviews its sessions'
+  commits is a PR review, PR Review wherever it's named, the code's `RepoReviewer` (the user's call, Dec 26: "rename them Bot
+  -> PR Review; bot means something different soon").
   Background lists a chat’s background commands and agents.
 - **One way to do each thing.** A pane's actions are in its bar, at the right. Nothing to show is said the same way in
   every pane. A choice from a list looks like a menu's choices, wherever the list is.
@@ -109,7 +113,9 @@ new, and GitHub's for pull requests.
 | `--running` | A session's dot while its agents are at work, breathing |
 
 Pull requests (`--pr-*`, `--banner-*`), files' icons (`--seti-*`) and code (`--tok-*`) keep their own colors: GitHub's,
-VS Code's and GitHub's.
+VS Code's and GitHub's. PR reviews (`--bot-red`, `--bot-orange`, `--bot-yellow`, `--bot-green`, `--bot-teal`, `--bot-blue`,
+`--bot-purple`, `--bot-pink`, in reviews.css) have a color each, one to a PR review in its project (`ui/BotIcon.tsx` `botColor`):
+their robot on the board, their page and their runs.
 Groups' colors (`--label-red`, `--label-orange`, `--label-yellow`, `--label-green`, `--label-teal`, `--label-blue`,
 `--label-purple`, `--label-pink`, `--label-gray`: a rainbow and a warm gray, Open Color's 6s) are a session's group's tag's
 (called a group on screen, never a label; Group tag), the same in light and dark; the status symbols are in `--muted`, but
@@ -314,7 +320,7 @@ In Settings, something on or off whose row's name says what's on is a switch (`S
 20: "the toggle buttons should look like how cursor does them", "make it black and white toggle bg instead of blue"):
 Cursor's, 32 by 18, its knob 14 sliding in 120ms; off, its track `--text` at 20% and its knob white; on, its track
 `--accent` (black, or white in dark) and its knob `--on-accent`. No hover; never dimmed: till it's read it's there but
-unseen. Credit Void on commits and Analytics are switches, both on by default.
+unseen. Interrupt PR reviews, Credit Void on commits and Analytics are switches, all on by default.
 While agents are running offers Caffeinate or Don’t caffeinate in a dropdown (`Picker`, a pill). The pill shows the
 current choice. The same goes for a choice of a few (New worktree mode offers Void's version or Git's default).
 Settings' dropdowns are words alone, no icon in the pill or its list, outlined on `--input` at the row's right,
@@ -323,14 +329,15 @@ and its picker is disabled.
 
 ### Schedule — `ScheduleFields`, `SchedulePill`, `.schedule`
 
-When a bot's schedule runs, as a calendar's repeat is (RFC 5545's RRULE, which Google's, Apple's and Outlook's
-calendars all use: how often, every how many, then when in it), in the menu of its trigger's picker, lined up with its right
+When a recurring task's asked again, or a bot's schedule runs, as a calendar's repeat is (RFC 5545's RRULE, which Google's,
+Apple's and Outlook's calendars all use: how often, every how many, then when in it), in a menu (a task's Repeats), the task
+box's pill for it, or the menu of a bot's trigger's picker, lined up with its right
 (its words, `scheduleText`: "Every 15 minutes", "Every hour at 15 minutes past" (on the hour: "on the hour"; never ":15",
 which reads as a time with its hour cut off), "Every 2 hours at 15 minutes past", "Every day at 9:15 AM", "Every 3 days at
 9:15 AM", "Weekdays at 9:15 AM", "Mon, Wed at 9:15 AM", "Every Monday at 9:15 AM", "Every 2 weeks on Mon, Wed at 9:15 AM",
-"Every month on the 1st at 9:15 AM"), 376 wide, its kinds as tabs down its left as Settings has them:
-Minutes, Hourly, Daily, Weekly, Monthly, each a row 96 wide (`--control-md` tall, its words at its left, `--text`;
-pointed at `--hover`, picked `--selected`), its key at its right as a menu entry's (`--faint`, Keys: 1 to 5),
+"Every month on the 1st at 9:15 AM"), 376 wide, its kinds as tabs down its left as Settings has them: Never (in Repeats
+only), Minutes, Hourly, Daily, Weekly, Monthly, each a row 96 wide (`--control-md` tall, its words at its left, `--text`;
+pointed at `--hover`, picked `--selected`), its key at its right as a menu entry's (`--faint`, Keys: Never 0, then 1 to 5),
 which picks it, pressed anywhere in it but a field. 4 past them (as far as
 the menu's edge is before them), a line, then the picked one's fields, a line each, its word in
 a column of its own so the fields line up: Every [2] hours (a number's field 40 wide: typed, or ↑ ↓ one on, held at its
@@ -339,10 +346,14 @@ starting there, as every 2 hours isn't every 2 days); hourly, At [23] minutes pa
 week's days, round (28 across, each its letter, its name its label, the week starting where this computer's does; one at
 least on); monthly, On day [15] (a shorter month: its last day); daily, weekly and monthly, At a time of day (the system's
 field, its clock button gone: typed, or ↑ ↓ on its hour, minute and AM/PM). Each field's kept as another kind's picked and
-back: hourly to daily keeps the minute, daily to weekly the time, weekly to daily and back the days. As
+back: hourly to daily keeps the minute, daily to weekly the time, weekly to daily and back the days. Under them, in a task's
+Repeats, "Next: Today at 3:15 PM" (Tomorrow, the day's short name within a week, else its date, "Jan 15"), `--muted`. As
 tall as its tabs whatever's picked, so nothing moves. Every so many minutes counts from the minute it was set; the rest
 from the first of its times after it was set (every 2 weeks on Monday and Friday: this week's Friday, then the Monday and
-Friday two weeks on). A new one is every day at the current time. Each change is made at once. What's
+Friday two weeks on). A new one is every day at the current time. In Repeats, what's picked is held till Save
+(`ScheduleDraft`: at the fields' bottom right, a small primary button that appears after a change and closes the menu);
+Escape cancels the edit. Only tasks with an existing schedule have Repeats. In the task box's pill and a bot's trigger,
+each change is made at once. What's
 typed or picked in it stays in it (its menu takes no keys from it but Escape). It's this computer's clock (a change of
 the clocks too); a time that's passed today is tomorrow's.
 
@@ -737,7 +748,8 @@ dot a bit bigger than lucide's, 1.85: the user's call, Dec 20) and upright eyes,
 beside it, the antenna light above: the user's call, Dec 20, "review bot picker and icon dont seem v aligned properly";
 1.5 lower till then) (14), in `--muted`,
 as every icon beside words is (never its own color: nothing tells it from the icons around it), as far before its words as
-an icon in that place is; on the board, between its tag and its name (Bot's row). Only a bot has the robot. Use `Sparkles`
+an icon in that place is; on the board, between its tag and its name (Bot's row). Only a bot has the robot, and a PR review,
+in its own color (`ui/BotIcon.tsx`; Color): where a session's tag is on its row, before its name atop its page and its runs. Use `Sparkles`
 in `--muted` for a background agent everywhere: its calls, messages and reports,
 its row and the filter in Background. A plugin's tool (or any the app doesn't know) has `Blocks`, as a plugin
 with no logo has. Its chat line uses the provider's name, not an MCP tool id: “Using PostHog” while it runs,
@@ -1642,45 +1654,58 @@ Only the input box and its own controls stay fixed. Status, requests, suggestion
 
 ### Running — `Running`, `RunningTab`
 
-Running counts follow the plan. The chat's background agents and commands share a line ("2 background agents and 1
-command running"). Clicking that line opens the Background tab in the side column. A task's agents aren't counted: each
+As in 0.2.77, its PR reviews' rows and filter back (the user's call, Dec 26). Running counts follow the plan. The chat's background agents and commands, and in the Main chat its task's PR reviews
+reviewing, share a line ("2 background agents, 1 command and 1 PR review running"). Clicking that line opens the
+Background tab in the side column, those PR reviews listed under Running with the others. A task's agents aren't counted: each
 tab shows its own at work (A task; the user's call, Dec 22: "remove '2 agents running'").
 The line uses the Background tab's static `Layers` icon before the text, with no spinner or trailing icon, and disappears
 when its count reaches zero.
 
 The Background tab (`Layers`; one to a column, from the New tab or that line): what's run beside the column's chat, its own
-and its side chats' background agents and commands, in a column as a
-chat's, laid out as a board's sections are (the user's call, Dec 17: "do it the same way that tasks work with the same collapsible
-styles"): both kinds together, grouped by
-time: Running (what still goes, newest first), then Past (what's ended, the latest to end first), each a group (`.kanban-group`),
+and its side chats' background agents and commands, and (the task's own chat's column) its task's reviews, in a column as a
+chat's, laid out as a board is (the user's call, Dec 17: "do it the same way that tasks work with the same collapsible
+styles"): all its kinds together, none special (the user's call, Dec 20: "i dont want bots to be special"), grouped by
+time: Running (what still goes: background agents and
+commands, and reviews, newest first), then Past (what's ended, the latest to end first), each a group (`.kanban-group`),
 there with none in it too, each row's kind's icon saying what it is; its heading a row
 (`.kanban-heading`, 36 tall, all of it the button: its name at its left, 8 in, how many (`.kanban-count`, `--faint`, no
 bubble), then its Caret, as a board's heading has them, no icon ("just dropdown"); pointed at, `--hover` behind it), clicked, it folds or opens, none in it too (nothing shows either
 way: "even if its 0 items ... let u click/hover it"). Running starts open and Past starts folded, its count still
-visible. Keep each as it was left across pages, tabs and tasks (As it was left). Over its groups, 8 over the first, its left where their names
+visible. Keep each as it was left across pages, tabs and tasks (As it was left). Following a link from a PR review's
+transcript opens the group containing that review so the row is visible. Over its groups, 8 over the first, its left where their names
 start: its filter by type (`.segmented`, `.running-filter`; the user's call, Dec 20: "add a filter on the top to filter by
 type"): icons alone, each named by its tooltip (the user's call, Dec 20: "the filter should just be icons"): All (the tab's
-`Layers`), Background agents (`Sparkles`, as their rows), Commands (`SquareTerminal`), All at first; one picked, both groups and their counts show that type
-alone, kept as it was left as its folds are.
+`Layers`), Background agents (`Sparkles`, as their rows), Commands (`SquareTerminal`), Bots (a PR review's robot), All at first; one picked, both groups and their counts show that type
+alone, kept as it was left as its folds are. A PR review's robot only ever by a PR review's name or its review ("user should easily be able
+to tell if its a swarm vs a bot ... ideally ... organization tells you"), never by a session's; a background agent has `Sparkles` instead, in
+`--muted` as any icon, never a PR review's own robot (Bot icon): a review's row is its PR review's robot, its name, and the
+commit by its short id alone (its subject, read as a task's name, not there). Its PR review's Runs list it as the same row
+(`runEntry`, drawn by the one `Row`), with words of their own (A PR review), so a change to it here is one there.
 Under each, its rows (`.running-row`), as a board's are: 36 tall, touching, no outline, a name too long for its row cut
-short with an ellipsis, `--hover` behind one pointed at (its
-::before, 1 in), the arrow over it and the hand over its Stop; each a level in
-from its heading, as a board's rows are (the user's call, Dec 17: "these runs should be tabbed out"). Its state icon starts 22 past the
-heading's name (an icon's room, 14, and 8; State icon). Anything at work, an agent or a command, shows the at-work dot a session's
+short with an ellipsis, its commit and when kept in line with the rows' under it (the user's call, Dec 19: "overflow issues
+if bot title too long? check on this"), `--hover` behind one pointed at (its
+::before, 1 in), `--selected` behind the one picked, the arrow over it and the hand over its Stop; each a level in
+from its heading (the user's call, Dec 17: "these runs should be tabbed out"). Its kind's icon starts 22 past the
+heading's name (an icon's room, 14, and 8); its state icon is at its right end, after its time and Stop (State icon: every status
+rightmost, the user's call, Dec 24). Anything at work, an agent, a command or a review, shows the at-work dot a session's
 row has (`ActivityDot`, Task row: flowing and breathing in step with every other), in an icon's room (the user's call,
-Dec 22: "can we use the same pulsing loader for in-progress items that we use in the left sidebar"). Then it's
-`CircleCheck` in `--added` or `CircleX` in `--removed`. An interruption uses `TriangleAlert` in `--warning`.
-Put the status in the icon's tooltip and accessible name, not in the row's text.
-Next, the kind's icon with its tooltip (Background agent, `Sparkles`; Background command, `SquareTerminal`), then what the agent's for, or the command's program name (`programOf`, `--font-mono`,
-`--text-sm`). Show elapsed time (a stopwatch, “14s”) or when it
-ended (“5m ago”), then Stop (`Square`, 12, a small icon button named by its tooltip) while it
-goes, here only (none on its page). Stopped so, its agent's told nothing (it's the user's), and a branch's
+Dec 22: "can we use the same pulsing loader for in-progress items that we use in the left sidebar"). Then an agent's or
+command's is `CircleCheck` in `--added` or `CircleX` in `--removed`. An interruption uses `TriangleAlert` in `--warning`.
+Put the status in the icon's tooltip and accessible name, not in the row's text. A review's icon shows its verdict: `Search`, 14; `SearchCheck` in `--added` once it
+passed the commit, `SearchX` in `--removed` once it failed, `SearchSlash` if canceled for a newer commit.
+Next, the kind's icon with its tooltip (Background agent, `Sparkles`; Background command, `SquareTerminal`; Bot,
+its PR review's robot: Bot icon), then what the agent's for, the command's program name (`programOf`, `--font-mono`,
+`--text-sm`), or “PR Review: ” and the PR review's name. A PR review's commit (“Commit: ” and its short id) lines up at the right
+before the time, as in a PR review's Runs (the user's call, Dec 18). Show elapsed time (a stopwatch, “14s”) or when it
+ended (“5m ago”), then Stop (`Square`, 12, a small icon button named by its tooltip) while a background agent or
+command goes, here only (none on its page). Stopped so, its agent's told nothing (it's the user's), and a branch's
 agent waiting only on it reports to its Main agent as its turn's end would.
 Nothing run at all, "Nothing has run yet" in its middle (Empty). A row
 clicked opens its page in the tab's place (A run), under a bar of its own: ← Background (one button: Back's arrow,
 `ArrowLeft`, 16, `--muted`, 6 before its word, not the tab's icon; the user's call, Dec 22:
 "remoev the background icon ... and replace it with a back button"; no Back of its own beside it: they'd do the same) ›
-its name. Clicked, the list again as it was left (scrolled, folded: As it was left), the row come back from ringed
+its name (a review's, its PR review's robot and name, words alone: not a link to the PR review's page, the user's call, Dec 22: "too
+confusing"). Clicked, the list again as it was left (scrolled, folded: As it was left), the row come back from ringed
 there as a board's is (Rows gone to). A task's agents (Agent 1…) aren't
 here: each is a session of its own, in its tab; nor is a background agent its reply waited on: it's a call in the chat,
 whose line opens its page.
@@ -1902,7 +1927,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   A shared repository's name applies to this team alone.
   On hover, ⋯ then + at the row’s right. The + (New session) opens this project’s board and focuses the
   Session description, keeping its draft. On the open board it keeps the chosen worktree and attachments too.
-  The right-click and ⋯ menus offer New session (N), New bot (B; a project with its folder here), Rename (R), Project settings (S)
+  The right-click and ⋯ menus offer New session (N), New PR review (P; a repository's), New bot (B; a project with its folder here), Rename (R), Project settings (S)
   and Delete project… (except for No project). New session focuses the composer, and keeps
   its draft and expansion state. New bot opens a new bot's onboarding over the page shown (A bot). Project settings opens Settings → Team with the current team’s entire project
   row highlighted. Delete project… opens that project's own settings with Delete project highlighted at the
@@ -1977,12 +2002,23 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   folded, down while open), no icon (the user's calls, Dec 17; the caret after its count from Dec 24, "for sessions/bots it right
   arrow should go on right not left", as a project's is after its name in the sidebar; till then in the icon's room, a Running
   list's part's too). Over its right end (`.heading-tools`), over its rows' ⋯ (Hover buttons): a + that adds to it. The board's one filter, in its title bar, keeps what every section shows (Filter).
-  Its sections are whose the work is, not what state it's in (the user's spec, Dec 24), three of them, the bots first (his call, Dec 25: "3 categores - Sessions, Team, and Bots", "but bots on top"; cards for people and bots, over one list they
-  filtered, for a day):
+  Its sections are whose the work is, not what state it's in (the user's spec, Dec 24), the bots first (his call, Dec 25: "3 categores - Sessions, Team, and Bots", "but bots on top"; cards for people and bots, over one list they
+  filtered, for a day), PR Review over them and Repeats under them (the user's call, Dec 26: "Bring back Repeats and review bots
+  as they were", "rename them Bot -> PR Review"):
+  - **PR Review**: its projects' PR reviews (PR Review), a row each, in the order they were made: its robot, in its color (Bot
+    icon), where a session's tag is, its name where a session's title is (renamed there as a session's is), no personal owner
+    and no status; its ⋯ where a session's time would be: Rename (R), Delete… (D; asked first: "This will delete the PR review and
+    its instructions. It can't be undone."). Clicked, its page (A PR review). There with none in it where one can be made (a
+    repository's here): its + (`.heading-add`, `.new-review`, its tooltip "New PR review") starts a new PR review's onboarding
+    (A PR review), shown as Bots' + is. The board's filter leaves its rows all: they aren't sessions (Filter).
   - **Bots**: a row each (Bot's row), in the order they were made. Its ⋯ and right-click: Run now (N), Settings (S; its settings, over the board: A bot); its session's Mark as read or unread, Open in and Copy worktree name, once it has one;
     Rename (R; typed in place); Delete… (D; asked first: "This deletes its triggers. Its session stays, as yours. It can’t be undone.").
   - **Sessions**: yours, a row each, the agents under it in rows under that, a level in for each level down (Task row), the rows not a level in from their heading, as every section's are: their tags where its name starts (the user's calls, Dec 24: "drop down text isn't supposed to be tabbed out tho"; Dec 26, again, over Andrew's rows a level in). Its + (New session, `.new-session`: the box's
     description focused) is shown as Bots' is.
+  - **Repeats**: your sessions asked their words again on a schedule (Repeats), a row each as a session's, newest written to
+    first, Repeats' icon where its status goes (the dot over it only while it's for you: State icon), its menu's Repeats ›
+    first (Schedule; Never makes it a session as any, its row flashing in Sessions: Moved rows). Never dragged under another
+    session, nor another switched into its place. There only with some in it; nothing to add to it but the box's Repeats.
   - **Team**: your teammates', the same, with nothing to add to it.
 
   Bots is there with none in it where one can be made (a project with its folder here), so the first has a place to be made from: its +
@@ -2314,6 +2350,177 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   only hears of it, and never waits on it: its other agents' reports aren't held for it, nor its own answer to the one over
   it. The user's own turn is new to them as it ends all the same (its blue dot). A turn of the user's begun after the move is
   reported to no one, as in any agent's chat.
+- **PR Review** (`main/repoReviewers.ts`, `main/prReviews.ts`; back as they were in 0.2.77, the user's call, Dec 26: "Bring back
+  Repeats and review bots as they were", "rename them Bot -> PR Review": a bot is the next entry's): a project's own reviewers, each with
+  a name and what it checks, its instructions, each made by its onboarding (its board's PR Review +: A PR review): a new project has none,
+  however it's made (new, an added folder, No project). Earlier versions gave each three (Code quality, UI quality and
+  Flash, "Ensure tests exist (and relevant ones were run) to …"): those still as they were made are gone (one changed
+  stays, the user's; their runs stay their tasks'). The Main agent can use `list_reviewers` to find the project's PR reviews.
+  Reviews start only when it calls `run_reviewers` for all or selected PR reviews: nothing runs one by itself. Its system prompt
+  lists the project's PR reviews, each with the branch the user would have it run before work's merged into (A PR review's When it
+  runs; `botLines`), as a preference the chat or a memory can override. One with nothing written yet isn't among them, nor
+  run with the rest, till it has something to check. Each PR review reviews the task's eligible commits
+  once, with or without a pull request, including commits made before the PR review existed. Archived tasks are excluded.
+  For uncommitted changes, Void makes a snapshot on `refs/void/work/<branch>` using a separate index.
+  This leaves the worktree's index and branch untouched. Identical snapshots reuse the same commit.
+  The Main agent gets verdicts for the exact commits and reviewers it requested.
+  A newer commit or a renamed reviewer cannot replace a result. A request waits up to 30 minutes.
+  The app groups verdicts and findings under “Received the PR reviews” (its report's first line “[agent report] PR reviews finished”) with a magnifier icon. Older “Reviewers finished”
+  reports use the same label. The report starts a turn unless `run_reviewers` used the `wait` option.
+  A task's commits are its chats' (a side chat's are its chat's: it works
+  in its worktree): those on a chat's worktree's branch that the branch it came from hasn't (an agent's, its task's; the
+  task's own, the default branch), nor the default branch here or on origin. A merge tip can be reviewed against its first parent. One reviewer never reviews a
+  commit twice, wherever else it gets to (an agent's branch merged into its task's), its task deleted since too. A review:
+  in a worktree of its own checked out at that commit (the copy-on-write tool's, in the app's folder, never shown as one of
+  the project's), a review chat there, its reviewer's instructions its system prompt; its message names the commit and
+  lists the files it changed (as `git show --stat` does), never its diff: the chat reads that itself (commit_diff, all of
+  it or a few files', "Read the commit's changes"). Reviewers have the usual worktree tools, including the shell, browser
+  and editing tools. Their instructions tell them to run relevant tests, report the results and leave all edits to the
+  Main agent. Any permission requests appear in the manager's chat with the reviewer's name. The reviewer ends with
+  finish_review. Its verdict and feedback are a run of that reviewer on that task (its Background tab's, its PR review's Runs'; an agent's commit, its
+  task's), and its worktree goes once it's done. A review is its app's: an installed copy and a development build can have
+  one data folder open at once, and neither ends the other's reviews. One an app left going as it went (quit, or crashed)
+  is ended, no verdict and its worktree gone, by an app as it opens, or within a look (5s) by one open (a run from before
+  runs said whose app's, only as an app opens). They take turns, the app's in one queue: newest commits first (a chat
+  with many old ones holds up no new one), two at once. With Interrupt PR reviews at Cancel (Settings › Toggles; so
+  at first), a branch's newest commit alone is asked, those under it never (no run); once its branch gets a newer commit
+  (one on top of its own, or its own amended or rebased), a review of it going is stopped within a look (5s), canceled
+  (what its chat read kept, its worktree gone), and each reviewer's that hadn't begun is canceled, never started (a run
+  with no chat), so an ask waiting on it is over; the newer one is reviewed instead. At Don’t cancel, every commit is
+  asked from then on, those under the newest too; a canceled run stays so.
+  Reviewing in the cloud (on every pull request, the team's PR review) is out of the app for now: nothing makes, shows or runs
+  one (those made before are kept, out of sight), and nothing asks for void-swarm's access. They're a task's only
+  reviewers: there are no reviewer agents (one saved to its project from a task's, while tasks had those, is kept as it
+  was, out of sight, never run).
+- **A PR review** (`BotPage`; the user's call, Dec 26, as PR Review): one of a project's PR reviews (its board's PR Review,
+  first), a page as a task's is, titled “PR Review: ” and its name: what its row opens,
+  and a new one's once it's made (its onboarding, below), unless a session builds it; in the board's place, the sidebar as it was (its project picked
+  out). Its title bar a task's (`.page-title`): its crumbs › its name, nothing at its right. Under it,
+  three tabs, no +, each as it was left, and the
+  page too, opened again (As it was left: the last 4 PR reviews' kept drawn): Instructions, then Runs (the user's call, Dec 23:
+  "instructions should come before runs tab"; Dec 22's had Runs first), then Learnings, with nothing in it yet (the user's
+  call, Dec 24: "add a tab called Learnings dont have nyting yet in it"); Runs picked as it first opens (Dec 22: "make Runs
+  appear as the first (default) tab"; after, the tab it was last on; a new one's opens on its Instructions). Instructions is what it checks, as Linear's issue page is (the user's call, Dec 19, version C of the PR review page's:
+  "redo the instructions page in a minimalistic descriptions and ui way"): in a column 720 wide at most in the tab's
+  middle, 24 in from its sides at least, 40 under the tab bar, its name, a page's title (`--text-2xl`, 600), typed in place as Linear's
+  issue title is (the user's call, Dec 19: "you can't edit the title of the bot? fix"): always a field, no mode, no box;
+  Enter or leaving it saves, as the board row's Rename does, Escape puts its name back, emptied its name stays; its name
+  changed elsewhere (the model naming it, a rename on the board) shows while it isn't typed in. Then, 12 down, its words on the
+  page itself (no box, no background, no outline, `--text-lg` on `--leading-lg`), filling the tab, as typed,
+  every line (empty, its placeholder "Check each pull request for…", `--faint`; a
+  `# Instructions` line an earlier version put atop them not shown), typed in at once, nothing to click to edit, pressed
+  anywhere in its tab typing in it at their end (the text cursor over all of it), and saved as they're typed (a rest of
+  half a second, the box left, or the page: nothing asked, no Save), what's typed kept as typed while it's typed in
+  (what's saved is trimmed: a line just begun never cut as it saves; the user's call, Dec 17); no input box. Nothing
+  between its name and its words (the user's call, Dec 19: "this row shouldnt go between title and instructions ... either
+  on top or very bottom"): at the tab's very bottom, 12 under its words and 16 over its edge, as a box's model sits under
+  what's typed in it, one line of what it is, `--muted`, each part in a control's room, 4 apart, their words on one level
+  (a pixel up, as words beside icons are), its robot where its name and words start (too narrow for one line, the rest goes
+  to the next): when it runs (`BotTiming`, a pill and its menu, its robot (14) before its words: Runs before merging into
+  `<branch>`). The picker lists the project's branches, the default first. Pick another to save it on the PR review (`mergeInto`),
+  or pick the default to clear the override. The Main agent's prompt lists each PR review and branch (`botLines`; list_reviewers'
+  runs too). When work is about to merge into that branch the agent asks for reviews with run_reviewers unless the user
+  says otherwise. No automatic triggers. Then its model (the model picker every box has, `ModelPicker`,
+  `BotModel`: the model its reviews reply with, and that model's effort and fast mode, saved as they're picked; a PR review is
+  made with the model a new session starts with, and one made before PR reviews had their own replies with your default too and
+  shows it; on Instructions alone); and its Onboard me (below).
+  One made with nothing written is called New PR review (New PR review 2 with that taken) till it is: 5 words or more, and its tab or
+  its page left (not its box alone: its own name may be what's typed next), or its session having written them. Then the default
+  model names it by what it checks (the user's call, Dec 18, "bots are autonamed ... following similar rules to how it works for
+  sessions"): a word or two, in sentence case, as UI check or Code quality (the user's call, Dec 19: "bot names should be 1
+  or 2 words like UI check; no All Cap Titles, it should be Sentence caps"; a Title Case answer is set right, its later
+  words lowercased where they're only capitalized, UI, PR or GitHub kept as they are; a name typed is kept as typed);
+  renamed meanwhile, its name's kept; the new name swapped in place on its row and its page's title (NameIn).
+  Its Onboard me (`ReviewOnboard`), the last of that line, on Instructions alone: one text button (`.button.ghost.small`: no
+  border or fill), its hat mark and "Onboard me" `--muted`, no "(recommended)" (version C). Always there, still: no fading
+  in or out (the user's call, Dec 19: "the onboard me shouldnt fade in and out it should just permanently be there");
+  pointed at, a little brighter (35% of the way from `--muted` to `--text`, fading 250ms) with the pointing hand, no
+  background; at once with less motion asked for.
+  Pressed, its onboarding (it opens itself, too, as the Instructions of a PR review with under 5 words are come to, but for one it
+  has just made; read once, it opens on its
+  last page from then on): closed (its ×, Escape, a click off it), it's drawn smaller into its Onboard me over 420 ms,
+  its dimming fading with it, and Onboard me rings then, as a moved row does (Moved rows), so where it opens again
+  is seen (the user's call, Dec 19: "if u close out of it it should show the Onboard me thing move back to its location
+  so the user knows they can click it again"; Dec 22, the ring it had till then gone: "same for review bot onboarding
+  close"; at once with less motion asked for), and has the keyboard's focus back, come to with Tab (no ring, as no
+  modal closed leaves one: Keyboard focus);
+  finished (a PR review to start from picked), the same, then that's done ("if u pick an option the same fadeout should appear
+  with the onboarding modal"). It's a dialog of three pages, the one the user picked of four tried (C: "obviously make it light mode
+  in light mode dark mode in dark mode"), centered on whole pixels as every dialog is, 640 wide, one height on all three pages (its last's, the tallest, 462),
+  its Next in the same place on each (the user's call, Dec 19: "the Next button in this flow ought to be in the same
+  vertical place on page 1 and 2 and 3"), the room left on the first two their picture's, drawn bigger to fill it (at
+  least 160 tall), not left empty under it ("instead of having a ton of whitespace ... make ur animation thing bigger
+  instead"), on the app's own colors,
+  lit a little from its top (5% of `--text` into `--bg`), its words centered over its picture, "1 of 3" over them
+  (`--faint`), × at its top right. Its own marks, drawn for it (`botOnboardArt.tsx`: a 24 grid, 1.6 wide, each on a tile
+  lit from above, as Cursor's and Devin's are: "not generic icons"). Page 1, the PR review's mark, "Bots review changes before
+  the code is merged" (nothing under it for now: the user's call, Dec 18, "try leaving out the 'Runs when sessions
+  finish...' desc"), and its picture:
+  a session's branch off main, its commits in turn, each taken to its PR review and checked (`--added`), then
+  merged (6.5s, again and again; the user's call, Dec 18: "i liked the line animation as we originally had it more": an
+  arc over the line, then one dot at a time, were tried and dropped). Spacing its dots out (all at once, at one
+  speed) was tried too and dropped: "no simultanous is bad, jsut do the very orginal way". Any change to its timing was dropped too: "just keep
+  what you orihinall had". Firing rules (halfway, then a quarter of the way) and
+  drawing the dots under the commits were tried after and dropped too: "do it the original way fuckit". Page 2, a graduation hat, "Bots continuously improve using context from" (the user's call, Dec 19: "using your context" was tried and taken back), then Sessions, Git history,
+  Teammate sessions and Memories, two by two, each its mark, rising in turn; its picture, each flowing into the PR review in
+  turn, a ring round it filling. Each of the two is read before its Next can be pressed ("forces you to read each page
+  before clicking next ... cannot goto next page until the button loads, the next button bg slowly fills left to right"):
+  Next (220 wide) fills from its left in `--accent` over 5s, its words turning `--on-accent` as the fill passes, and a
+  press meanwhile does nothing (never dimmed: it's waiting, not off); full, it goes on (→ too, ← back); a page once read
+  is ready at once when gone back to; its words rise in as it's shown, never with a scrollbar ("a scrollbar appears and
+  then disappers ... just dont show scrollbar in that modal ever": it still scrolls, unseen, on a short window). Once its
+  first two pages have been read (Pick a starter PR review reached), ever, on this computer, it opens on Pick a starter PR review,
+  every page ready ("remember if the user has seen the onboarding before, ever"). Page 3, "Pick a starter bot" (the user's words, Dec 20; "Pick a starting bot" till then; “Pick a starter PR review” since Dec 26), no picture: Build
+  for me first (its sparkle, "Recommended", "Builds it with you in a session, from what you've written", ↗; picked at
+  first: its button says Start session), then "Or start from", centered between two
+  `--border` hairlines ("Or start from should be h centered no?"), and the eight PR reviews to start from, two by two, each its
+  mark (UI quality, Tests, Code quality, Security, Accessibility, Performance, Docs, No flashes; picked: Start with its
+  name). Four to a row as tiles, each its mark over its name, was tried and taken out (the user's call, Dec 19: "the new
+  version is so bad just keep it"). Build for me starts a session in the PR review's project, opened, its first message "Build the review bot “name” with
+  me." and what's written for it so far: an ordinary session, as the board's box makes one, with no skill of its own (the
+  user's call, Dec 18: "dont add this skill ... we will add skills and uversally give it to all sessiions in the
+  future"; a Build a PR review skill, added to such a session's system prompt, was tried and taken out). A PR review to start from adds its instructions to the PR review's, after what's there (nothing
+  written over), the dialog closing on the PR review's instructions typed in at their end, yours to change.
+  A new PR review's (`NewReviewOnboard`: its board's PR Review +, New › PR review, its project's New PR review; the user's call, Dec 22,
+  tried) is the same dialog, over whatever page is shown, and the PR review is made only once a way to start it is picked: closed,
+  nothing is, and it's drawn into that +, lit then, where one's in sight. Its last page has one more way, Write my own, right of its Start (`.onboard-own`,
+  quiet as Back is), and its Build for me says "Builds it with you in a session" (nothing's written yet). Build for me makes a New PR review
+  and opens its session; a PR review to start from makes one of its name and words, and Write my own a New PR review with none, each opening
+  its page on its Instructions, typed in at their end ("which links them to the instructions page ... if they do manual").
+  Runs is the sessions it
+  reviewed, each a group under its name, "Session: " before it (as the Background tab's groups are: name, count, Caret; open at first), the one
+  with the latest run first, and under each a row a review of its commits, newest first, a level in from its heading: the
+  very row that review has in its session's Background tab (Running), the PR review's robot 22 past its heading's name, then its
+  words, 8 apart, its verdict's icon, in its color, at its right end (the user's call, Dec 22: "[check | fail looking glass]
+  [bot icon] [thing] exactly as it appears in the other place. make sure those two places are synced"; no robot here till
+  then; every status rightmost from Dec 24).
+  Only its words are this page's own, the PR review's name being the page's: how it came out, in the text's own color, always
+  whole (Passed, Failed, Reviewing, Canceled, No verdict: the label; each row "says
+  Passed or Failed", the user's call, Dec 18), then what it found, where it gave one (a pass's nothing: "just say Passed"),
+  as any detail (`--muted`), cut short where the row runs out of room; and at its right which commit, "Commit: " and its short id (no subject: "leave out the commit
+  description"), then when, in a column of its own (52 wide, its words at its right), so every row's commit ends where
+  the next one's does; its column 462 wide at most, about what a row's words (440) and its robot take, in the page's middle (the user's calls, Dec
+  18: "when u get to runs its a bit too long", "runs page seems to not be centering the stuff"; Dec 19, from 560: "the
+  runs box ought to have a smaller maxwidth ... the rows are still way too big"). Status systems agree on this (Carbon's status indicators, Dynatrace's, SAP Fiori's status labels,
+  NN/g on indicators): a status's icon leads, its color on the icon alone in a
+  list of many (colored words shout), its word there too, never its color alone; an id, at a row's end, lined up as a commit list's are. No
+  button of its own; clicked, its Transcript opens in a column at
+  the page's right, as a task's side column is beside its chat: under the title bar, its tab bar level with the page's
+  (the tabs over the list alone), the split's handle between, down to the page's foot. One tab, Transcript
+  (`ScrollText`), with its ×; under it, in a bar as atop a run's page in a task's Background tab, one link, "Jump to
+  session" (a crumb, `ArrowUpRight` 14 in `--muted` 4 after its words, a link's: the user's
+  call, Dec 18, "write a link icon to their right"), which opens the task's page with its column's Background tab
+  open on its list, not on the run (the user's call, Dec 18: "it should have Background tab open not to the bot
+  though"), the run's row there scrolled to and flashing, as a moved row does (Moved rows); ⌘← returns to the PR review. Which
+  session and which commit, the run's row beside it says (the user's call, Dec 22: "just write 'Jump to session' and delete the
+  second weird link"; "Session: " and its title › "Commit: " and its short id till then, both to the same page, the second
+  with its Changes on that commit). Then what that tab shows of the run (A run), its line, what it found, its
+  review chat, opened at its top (its first message), not scrolled down to its Verdict (the user's call, Dec 18: "dont make
+  it scroll you down to the verdict, start at the top"; a review's run page in a Background tab the same). The list stays, the run's card picked out (`--selected`); another clicked, its Transcript instead; it stays
+  as the tabs change (Instructions beside it), as a task's column does, and as the page is left and come back to (As it
+  was left); its × closes it. A
+  file it names opens beside its task's chat. With none yet, "No runs yet" in its
+  middle (Empty). Deleting the PR review from the board closes its page and returns to the board.
 - **A bot** (`BotSettings`; `main/bots.ts`, `bots.json`): a session a project keeps, as it has people (the user's spec, Dec 24), and what triggers it.
   **What it does is only its session's first message** (his call, Dec 24: "bots shouldnt have a system prmpt it should jsut be their first meessage and they should be persistent, new
   triggers should always be added to like a normal session"): it has no system prompt of its own, nothing an ordinary session's agent isn't told. Its instructions are written in its settings till it first runs, and sent

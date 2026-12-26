@@ -317,7 +317,7 @@ function InviteLink({ team, shared, link, onCreate, onReset }: { team: Team; sha
           <span className="setting-action setting-state" role="img" aria-label="Locked"><Lock size={14} /></span>
         </Tip>
       )}
-      {shared ? <CopyField value={link} label="Invite link" /> : <button type="button" className="button" onClick={onCreate}>Create link…</button>}
+      {shared ? <CopyField value={link} label="Invite link" onCopied={() => void api.trackInviteCopied()} /> : <button type="button" className="button" onClick={onCreate}>Create link…</button>}
     </Setting>
   );
 }

@@ -6,7 +6,7 @@ import path from "node:path";
 import type { CloudState, RemoteTask, Team } from "../shared/types";
 import { cloudClient, currentAccount, ok, onAccountChange, registerDevice, type Cloud, type TaskRow } from "./account";
 import { followInbox, registerInbox } from "./chatInbox";
-import { installId } from "./analytics";
+import { installId, track, trackJoined } from "./analytics";
 import { boardFound, boardKnownWhen } from "./boardKnown";
 import { forgetSent, gitHubProjects, isSent, sendShared, sentRanks, why, type Deps, type Session } from "./cloudSync";
 import { followBoard, readBoard, type Shared } from "./remoteBoard";
@@ -116,6 +116,7 @@ const readTeams = async (client: Cloud): Promise<Team[]> => ok(await client.rpc(
 /** The account's teams, every one, and which this computer shares with (sharing.ts): what's made in the others stays here. */
 function sortedInto(s: Session, sorted: Sorted): void {
   noteSharing(s.unshared ? s : kept, sorted);
+  trackJoined(s.me.id, sorted.teams);
   s.teams = sorted.teams;
   s.shared = sorted.shared;
   s.ask = sorted.ask;
@@ -426,6 +427,7 @@ export function registerCloud(deps: Deps) {
     createTeam: async (name) => {
       const s = need();
       const team = ok(await s.client.rpc("create_team", { name }));
+      track("team_created");
       await teamsWork(async () => {
         if (s !== session) return;
         await resort(s);
@@ -438,7 +440,9 @@ export function registerCloud(deps: Deps) {
     shareTeam: async (team) => {
       const s = need();
       if (!s.teams.some((t) => t.id === team)) throw new Error("You’re not in that team.");
+      const already = s.shared?.includes(team);
       await (s.unshared ? setTeamSharing(s, team, true) : shareWith(s.me.id, team));
+      if (!already) track("team_sharing_on");
       await teamsWork(async () => {
         if (s === session) await sharedNow(s, team);
       });

@@ -4,7 +4,7 @@ import path from "node:path";
 import { PostHog } from "posthog-node";
 import { BOARD_GROUPS, type BoardGroup, type WorkState } from "../shared/kanban";
 import { baseProvider, onFirstAccount } from "../shared/providers";
-import type { ConnectMethod, ModelOption, Pane } from "../shared/types";
+import type { ConnectMethod, ModelOption, Pane, Team } from "../shared/types";
 import type { Tokens } from "./agent/loop";
 import type { Handlers } from "./ipc";
 import type { ReplyOutcome } from "./replies";
@@ -28,6 +28,13 @@ interface Events {
   reply_finished: { provider: string; model?: string; outcome: "done" | "stopped" | "error"; steps: number; seconds: number; input_tokens?: number; cache_read_tokens?: number; cache_write_tokens?: number };
   branch_started: Record<string, never>;
   pane_opened: { pane: Pane };
+  /** By New team: the one every account starts with isn't counted. */
+  team_created: Record<string, never>;
+  /** A team's owner turned its sharing on (the Share dialog), as inviting anyone to it needs. */
+  team_sharing_on: Record<string, never>;
+  invite_link_copied: Record<string, never>;
+  /** First seen in a team someone else owns (trackJoined): once on each computer, so count people, not events. */
+  team_joined: Record<string, never>;
 }
 
 const PANES: readonly string[] = ["changes", "files", "terminal", "browser", "pull_request", "ci", "tests", "side_chat", "running"] satisfies Pane[];
@@ -46,13 +53,15 @@ const SYSTEMS: Partial<Record<NodeJS.Platform, string>> = { darwin: "Mac OS X", 
 
 /**
  * analytics.json: `privacy`, Analytics at Don’t share; `asked`, getting started's old last step answered here; `merged`,
- * the account the install's own ID went into (PostHog merges an ID into one person only).
+ * the account the install's own ID went into (PostHog merges an ID into one person only); `joined`, the teams counted as
+ * joined ("account team"), which are never sent.
  */
 interface Saved {
   id: string;
   privacy: boolean;
   asked?: boolean;
   merged?: string;
+  joined?: string[];
 }
 
 type Person = { id: string; email: string | null };
@@ -79,6 +88,20 @@ export function trackReply(option: ModelOption, { outcome: how, steps, began, us
   const outcome = how === "offline" ? "error" : how;
   const cache = used && { input_tokens: used.input, cache_read_tokens: used.cacheRead, cache_write_tokens: used.cacheWrite };
   track("reply_finished", { ...modelOf(option), outcome, steps, seconds: Math.round((Date.now() - began) / 1000), ...cache });
+}
+
+/**
+ * team_joined for each team the account's in but doesn't own, the first time it's seen here: an invite is accepted on the
+ * site, whose invitation pages have no analytics. One joined with Analytics off is noted too, so it isn't sent later.
+ */
+export function trackJoined(account: string, teams: Team[]): void {
+  if (!sending) return;
+  const counted = saved.joined ?? [];
+  const joined = teams.filter((t) => t.role !== "owner").map((t) => `${account} ${t.id}`).filter((key) => !counted.includes(key));
+  if (joined.length === 0) return;
+  saved.joined = [...counted, ...joined];
+  joined.forEach(() => track("team_joined"));
+  void writeJson(file, saved).catch(() => {});
 }
 
 export const providerOf = (id: string): string => (id === "custom" || id.startsWith("custom-") ? "custom" : baseProvider(id));
@@ -167,6 +190,7 @@ export async function registerAnalytics(dir: string) {
     setPrivacyMode: (on) => setPrivacy(on),
     trackComposerExpanded: () => track("composer_expanded"),
     trackComposerStatus: (from, to) => trackStatusChange("composer", from, to),
+    trackInviteCopied: () => track("invite_link_copied"),
     // Only a pane's name: never anything else the page sends (a path, say).
     trackPane: (pane) => {
       if (isPane(pane)) track("pane_opened", { pane });

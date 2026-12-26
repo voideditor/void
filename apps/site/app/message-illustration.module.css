@@ -1,14 +1,15 @@
-.actions,
-.request {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-/* The request and the answer share the same space, keeping the composer still through the click. */
+/*
+ * A teammate's request, as the app draws one: what it is, over it at the chat's left; their message where it'll stay; and under
+ * it, from its left edge, Accept, then Decline.
+ *
+ * Accepted, the message goes up into the room over it (--up) and the reply comes under it, where the buttons were. The box
+ * below stays still through the click.
+ */
 .incoming {
+  --line: 21px;
+  --up: calc(var(--line) + 6px);
   display: grid;
-  gap: 10px;
+  grid-template: "head head" var(--up) "beside message" auto "under actions" auto / minmax(8%, 1fr) auto;
   transition: opacity 300ms ease, translate 350ms ease-out;
 }
 
@@ -18,40 +19,16 @@
   transition: none;
 }
 
-.message {
-  justify-self: end;
-  color: var(--pane-muted);
-  transition: color 220ms ease;
-}
-
-.incoming[data-accepted] .message {
-  color: var(--pane-text);
-}
-
-.actions,
-.reply {
-  grid-area: 2 / 1;
-  align-self: start;
+.head {
+  grid-area: head;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--line);
   transition: opacity 220ms ease;
 }
 
-.actions {
-  justify-self: end;
-  width: min(284px, 100%);
-  font-size: 12px;
-  color: var(--pane-muted);
-}
-
-.incoming[data-accepted] .actions,
-[data-phase]:not([data-phase="reply"]) .reply {
-  opacity: 0;
-}
-
-.request {
-  margin-right: auto;
-}
-
-.request::before {
+.head::before {
   content: "";
   width: 8px;
   height: 8px;
@@ -59,15 +36,44 @@
   background: #f59a3c;
 }
 
-.decline,
-.accept {
-  padding: 2px 9px;
-  border-radius: 6px;
+.incoming > .message {
+  grid-area: message;
+  max-width: none;
+  transition: translate 350ms cubic-bezier(0.3, 0, 0.2, 1);
 }
 
+.incoming[data-accepted] > .message {
+  translate: 0 calc(-1 * var(--up));
+}
+
+.actions {
+  grid-area: actions;
+  justify-self: start;
+  align-self: start;
+  display: flex;
+  gap: 4px;
+  margin-top: 8px;
+  font-size: 12px;
+  transition: opacity 220ms ease;
+}
+
+.reply {
+  grid-area: 3 / 1 / auto / -1;
+  align-self: start;
+  margin: 16px 0 calc(-1 * var(--up));
+  translate: 0 calc(-1 * var(--up));
+  transition: opacity 220ms ease;
+}
+
+.incoming[data-accepted] :is(.head, .actions),
+[data-phase]:not([data-phase="reply"]) .reply {
+  opacity: 0;
+}
+
+.accept,
 .decline {
-  color: var(--pane-text);
-  box-shadow: inset 0 0 0 1px #363330;
+  padding: 2px 9px;
+  border-radius: 6px;
 }
 
 .accept {
@@ -75,6 +81,10 @@
   background: var(--pane-text);
   color: #191817;
   transition: scale 110ms ease, background 110ms ease;
+}
+
+.decline {
+  color: var(--pane-muted);
 }
 
 [data-phase="click"] .accept {
@@ -103,26 +113,15 @@
 }
 
 @container (max-width: 390px) {
-  .actions,
-  .request {
-    gap: 5px;
-  }
-
-  .decline,
-  .accept {
-    padding-inline: 6px;
-  }
-}
-
-@container (max-width: 300px) {
-  .actions > svg {
-    display: none;
+  .incoming {
+    --line: 20px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .incoming,
-  .message,
+  .incoming > .message,
+  .head,
   .actions,
   .reply,
   .accept {

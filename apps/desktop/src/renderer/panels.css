@@ -90,12 +90,7 @@
   cursor: pointer;
 }
 
-.main-tab:has(+ .main-tab-end > .main-tab-lines) {
-  padding-right: 8px;
-}
-
-/* When present, counts set the width. The × shares their grid cell: over the tab's end, its width as it was (no room kept for
-   it: the user's call, Dec 23). */
+/* Its × over its end, the tab's width as it was (no room kept for it: the user's call, Dec 23). */
 .main-tab-end {
   position: relative;
   display: grid;
@@ -112,12 +107,10 @@
   justify-self: end;
 }
 
-.main-tab-end > .main-tab-lines {
-  --tab-clear: 18px;
-  /* With the end's 4px margin, match the 10px before the tab name. */
-  padding-right: 6px;
+/* Its lines 8 after its words, then its state (.tab-mark), at its end. */
+.main-tab > .main-tab-lines {
+  margin-left: 8px;
   gap: 4px;
-  pointer-events: none;
   font-size: var(--text-xs);
   white-space: nowrap;
 }
@@ -128,16 +121,19 @@
   right: 0;
 }
 
+/* Its × shown (pointed at, or its × come to from the keys), over its state, which makes way for it as a row's does for its ⋯. */
+.main-tab-item:is(:hover, :has(.main-tab-close:focus-visible)):has(> .main-tab-end) > .main-tab > .tab-mark {
+  visibility: hidden;
+}
+
 .side-tab-close,
 .file-tab-close {
   position: absolute;
   right: 4px;
 }
 
-/* The × starts 22px from the edge. Labels end 10px in, counts 4px in, and the file trigger
-   includes its padding and unsaved dot. Clear only the overlap, with a 12px fade before it. */
-.main-tab:has(+ .main-tab-end > .main-tab-close:only-child) > .label,
-.main-tab-lines:has(+ .main-tab-close),
+/* The × starts 22px from the edge. A side tab's label ends 10px in, and the file trigger includes its padding and unsaved
+   dot. Clear only the overlap, with a 12px fade before it. A chat tab fades nothing: its state ends it, under the ×. */
 .side-tab-main:has(+ .side-tab-close) > .label,
 .file-tab-main {
   --tab-fade-end: calc(var(--tab-clear, 12px) + 12px);
@@ -557,32 +553,25 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
 }
 
 /*
- * A chat tab's state (MainTabs: its dot, idle too; interrupted, the triangle), before its words: its room its icon and the 6
- * after it, never empty, so a tab keeps its width as a reply begins and ends; gliding as the triangle comes and goes (IconIn;
- * docs/design.md, State icon), so its words slide, never jump.
+ * A chat tab's state (MainTabs: its dot; interrupted, the triangle), at its end, after its words and lines: the ×'s room, kept
+ * with or without one (the user's calls, Dec 24: "tab dot/x button should be same size, so we have placeholder for status
+ * dot/xbutton, but never replace what should be "blank" with "darkish dot""; Dec 26, again), its icon in its middle as the × is
+ * in its own, which takes its place as the tab's pointed at; 2 after its words, 4 from the tab's end (the ×'s: .main-tab-end). So
+ * a tab never changes width as its state comes and goes, and its words are never under its ×.
  */
 .tab-mark {
   display: grid;
   flex: none;
-  place-items: center start;
-  width: 0;
-  overflow: hidden;
-  transition: width var(--name-fade) ease-in-out;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-left: 2px;
 }
 
-.tab-mark:has(> :is(.activity-dot, .status-none)) {
-  width: calc(var(--dot) + 6px);
+.main-tab:has(> .tab-mark) {
+  padding-right: 4px;
 }
 
-.tab-mark:has(> .interrupted-icon) {
-  width: calc(14px + 6px);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tab-mark {
-    transition: none;
-  }
-}
 /* A background agent or command's page (docs/design.md, A run): a status icon and elapsed time, as in the list. */
 .run-head {
   display: flex;

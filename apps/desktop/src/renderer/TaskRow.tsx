@@ -150,11 +150,11 @@ export function reachRow(row: Row): void {
 }
 
 /**
- * A task's status where its row starts, its title past it (an agent's, both a level in for each level down), its arrow with
- * agents under it, its group's tag right after that, then its lines, which end at the same edge with or without history. Then its
- * pull requests, who made it (or Just me) and when you last wrote to it (Andrew's calls, Dec 22: "i liked it more the original
- * way"; Dec 25: "i want to keep left"; the tag: GroupMenu.tsx RowGroup). The ⋯ covers the time on hover. No Run (the user's call,
- * Dec 18).
+ * A task's group's tag where its heading's name starts, its title past it (an agent's, both a level in for each level down), its
+ * arrow with agents under it, then its lines, which end at the same edge with or without history. Then its pull requests, who
+ * made it (or Just me), when you last wrote to it, and at its right end its dot (the user's calls, Dec 23; Dec 26: "make it so
+ * status dots always go on the right side ... tag goes to left of title"). The ⋯ covers the dot on hover. No Run (the user's
+ * call, Dec 18).
  */
 export function TaskRow({ row, depth, open, person, menu, renaming, selected, onRenamed, onOpen, history, lines, relabel }: TaskRowProps) {
   const read = () => reachRow(row);
@@ -181,12 +181,11 @@ export function TaskRow({ row, depth, open, person, menu, renaming, selected, on
         onOpen();
       }}
     >
-      {/* Where its status goes, as a sidebar row's (RowState). */}
-      <RowState row={row} className="task-state" />
+      {/* Its group, where a sidebar row's is (RowGroup). */}
+      <RowGroup label={row.label} relabel={relabel} className="task-lead" />
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
         {open !== null && !renaming && <RowFold row={row} open={open} />}
-        <RowGroup label={row.label} relabel={renaming ? undefined : relabel} />
         {lines}
         {/* On every project's board, its project's name, at its column's right end, so every row's line up there. */}
         {row.place && <span className="task-place">{row.place}</span>}
@@ -197,6 +196,8 @@ export function TaskRow({ row, depth, open, person, menu, renaming, selected, on
       <span className="row-buttons task-more">
         <MoreMenu entries={menu} align="end" />
       </span>
+      {/* Where its status goes, as a sidebar row's (RowState). */}
+      <RowState row={row} className="task-state" />
     </div>
   );
   return <RightClickMenu entries={menu}>{line}</RightClickMenu>;
@@ -205,7 +206,7 @@ export function TaskRow({ row, depth, open, person, menu, renaming, selected, on
 /**
  * What a session's doing, on its board row and its sidebar row alike, in its place there (`className`), changing in place
  * (IconIn): its dot alone, its own chat's (asking you, cut off by a quit, at work, or new to you: sessionState.ts; none of
- * those, its quiet twin: markOf).
+ * those, its place blank: markOf).
  */
 export function RowState({ row, className }: { row: Row; className: string }) {
   return <IconIn className={className} {...stateOf(row, useContext(OpeningRemote) === row.key && row.kind === "remote")} />;

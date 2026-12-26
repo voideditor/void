@@ -4,8 +4,9 @@
 // or the app quit, before it's taken in, it waits for the reply that goes on, and goes in before Resume's words. A coding agent
 // that takes it, is too late for it or never asks: one turn each time, and what it never read goes with its next. One dragged
 // as it works has that turn's result go to the chat it's under as it ends: once, a line if it's stopped, and new to the user
-// all the same; moved again first, to the one it's under then, or to none. Then two switched: a session dropped on one right under it, and one dropped on the one it's right under, by their rows, or by the one
-// over it dropped on the other's tab bar; asked first, the others under the one on top now, each told; never a bot's session.
+// all the same; moved again first, to the one it's under then, or to none. Then two switched: a session dropped on one right
+// under it, and one dropped on the one it's right under, by their rows, or by the one over it dropped on the other's tab bar;
+// asked first, the others under the one on top now, each told; never a bot's session.
 // Driven through the built app, hidden, --mock-ai: its model calls a tool for "/tool@<ms> <name> <json>" (that long after its
 // step begins), lists what it was sent for "/messages", and else quotes the last thing said to it, a word at a time.
 // Usage: node e2e/session-moves.js
@@ -116,7 +117,11 @@ async function launch() {
     page.evaluate((id) => window.api.getState().then((s) => s.threads.filter((x) => x.parentId === id && !x.archivedAt).sort((a, b) => (a.tabOrder ?? a.createdAt) - (b.tabOrder ?? b.createdAt)).map((x) => x.title)), t.id);
   const move = (t, into) => page.evaluate(([id, to]) => window.api.moveChat(id, to), [t.id, into?.id ?? null]);
   const box = (t) => page.locator(`.thread[data-chat="${t.id}"] .thread-composer [role=textbox]`);
+  // Moved, the chat dragged is shown where it went, unless you've clicked or typed since (sessionDrag.tsx regroup), which no chat
+  // the test opens so is: the next one's opened after that, never before, or it'd be left for that one.
+  let gone = Promise.resolve();
   const show = async (t) => {
+    await gone;
     await page.evaluate((id) => window.dispatchEvent(new CustomEvent("void:open-chat", { detail: id })), t.id);
     await box(t).waitFor();
   };
@@ -135,6 +140,7 @@ async function launch() {
     const dialog = page.getByRole("alertdialog");
     await dialog.waitFor();
     const asked = { lit, title: await dialog.locator(".alert-title").textContent(), words: await dialog.locator(".alert-description").textContent() };
+    if (action !== "Cancel") gone = page.evaluate(() => new Promise((done) => void window.addEventListener("void:open-chat", () => done(null), { once: true })));
     await dialog.getByRole("button", { name: action, exact: true }).click();
     await dialog.waitFor({ state: "detached" });
     return asked;

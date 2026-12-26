@@ -645,8 +645,8 @@ async function browse(url) {
   check((await label.innerText()) === "Used Notes", "the chat line shows just the provider while the saved call keeps the action", await label.innerText());
   result = await ask('/tool mcp__notes__delete_note {"id":3}', { answer: "Always allow" });
   check(result.card?.title === "Notes: Delete a note" && same(JSON.parse(result.card.input), { id: 3 }), "a destructive tool asks first, showing what it's to be given", result.card);
-  // Its main one first (Andrew's call, Dec 25: "go with B").
-  check(same(result.card?.buttons.map((b) => b.trim()), ["Allow", "Always allow", "Deny"]), "Allow, Always allow or Deny (its main one first)", result.card?.buttons);
+  // Its main one last, at the box's right (the user's call, Dec 22: "skip/select on right in that row").
+  check(same(result.card?.buttons.map((b) => b.trim()), ["Deny", "Always allow", "Allow"]), "Deny, Always allow or Allow (its main one last)", result.card?.buttons);
   check(output(result.call) === "Deleted note 3", "allowed, it runs", result.call);
   check(plugins().find((p) => p.id === "notes")?.tools?.delete_note === "allow", "Always allow is kept, for that tool");
   result = await ask('/tool mcp__notes__delete_note {"id":4}');
@@ -719,7 +719,7 @@ async function browse(url) {
       const title = await proposal.locator(".asks-title").textContent();
       const detail = await proposal.locator(".asks-plugin").textContent();
       const buttons = (await proposal.locator(".asks-foot button").allInnerTexts()).map((b) => b.trim());
-      check(title === "Connect Notes?" && detail.includes("io.test/notes") && detail.includes(reason) && same(buttons, ["Connect", "Skip"]), "a web plugin proposal names the plugin, gives the agent's reason and offers Connect or Skip (its main one first)", { title, detail, buttons });
+      check(title === "Connect Notes?" && detail.includes("io.test/notes") && detail.includes(reason) && same(buttons, ["Skip", "Connect"]), "a web plugin proposal names the plugin, gives the agent's reason and offers Skip or Connect (its main one last)", { title, detail, buttons });
       check(!plugins().some((p) => p.id === "notes") && !(await opened()), "no install or sign-in until Connect");
       await shot("proposal");
       await choose("Connect");

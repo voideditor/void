@@ -1,5 +1,5 @@
-// The board's three lists (docs/design.md, The board): Bots, your sessions, then your teammates' A–Z; each ten at first, then fifty
-// more with each See more, and filtered on its own.
+// The board's lists (docs/design.md, The board): Bots, your sessions, then your teammates' A–Z; each ten at first, then fifty
+// more with each See more; the board's one filter, in its title bar, over all of them (Filter).
 // The board first drawn with its team, as the app opens and as it's signed in to again: never every project here and no
 // sessions meanwhile, the window loading till the team's read (the user's call, Dec 23: "it shows as blank and with 2 void projects").
 const { _electron: electron } = require("playwright-core");
@@ -88,21 +88,27 @@ async function exercise(page, release) {
   await theirs.row("Receipts").click({ modifiers: ["Shift"] });
   assert.deepEqual(await picked(), [...mine, "Receipts"]);
   await page.keyboard.press("Escape");
-  /** A choice of a list's filter picked, its picker left as it was. */
-  const filter = async (name, choice) => {
-    await page.getByRole("button", { name: `Filter ${name}` }).click();
-    await page.locator(".filter-picker").getByRole("button", { name: choice, exact: true }).click();
+  /** An entry of the board's one filter (its title bar's, by its ⋯) clicked on or off, its menu shut after. */
+  const filter = async (choice) => {
+    await page.locator(".kanban .board-bar .board-filter").click();
+    await page.getByRole("menuitem", { name: choice, exact: true }).click();
     await page.keyboard.press("Escape");
-    await page.locator(".filter-picker").waitFor({ state: "detached" });
+    await page.locator(".menu").waitFor({ state: "detached" });
   };
-  await filter("Team", "Lee Park");
+  await filter("Lee Park");
   assert.deepEqual([await theirs.titles(), await theirs.count()], [lee, "7"]);
-  assert.deepEqual([(await sessions.titles()).length, await bots.section.locator(".bot-row").count()], [25, 1]);
-  console.log("ok   ⌘ and ⇧ pick along the rows drawn; Team filtered by who made them leaves the other lists alone");
+  // Over the whole board, not a list's: yours and your bot aren't Lee's.
+  assert.deepEqual([await sessions.count(), await bots.section.locator(".bot-row").count()], ["0", 0]);
+  await sessions.section.getByText("No sessions match").waitFor();
+  await bots.section.getByText("No bots match").waitFor();
+  assert.ok((await page.locator(".kanban .board-filter").getAttribute("aria-description")) === "Lee Park", "the filter's button says what's on");
+  await filter("Lee Park");
+  assert.deepEqual([(await sessions.titles()).length, await theirs.count()], [25, "15"]);
+  console.log("ok   ⌘ and ⇧ pick along the rows drawn; the board's one filter, by who made them, over every list, off again");
 
-  // Yours filtered to none (nothing asks you), then folded: View on board, from the sidebar, clears both out of its way.
-  await filter("Sessions", "Needs feedback");
-  assert.deepEqual([await sessions.titles(), await sessions.count()], [[], "0"]);
+  // Filtered to none (nothing asks you or a teammate), then folded: View on board, from the sidebar, clears both out of its way.
+  await filter("Needs feedback");
+  assert.deepEqual([await sessions.titles(), await sessions.count(), await theirs.count()], [[], "0", "0"]);
   await sessions.section.getByText("No sessions match").waitFor();
   await sessions.heading.click();
   await page.locator(".sidebar .row-expand").first().click();
@@ -112,8 +118,8 @@ async function exercise(page, release) {
   await page.locator('.project-tasks .row[data-title="Local"]').click({ button: "right" });
   await page.getByRole("menuitem", { name: "View on board" }).click();
   await flashOf(page, '.kanban-group[data-group="sessions"] .task-row[data-title="Local"]');
-  assert.deepEqual([await sessions.titles(), await theirs.titles()], [mine, lee]);
-  console.log("ok   the sidebar stays personal, ten of yours; View on board clears Sessions' filter and opens it, Team's left as it was");
+  assert.deepEqual([await sessions.titles(), await theirs.titles()], [mine, [...ada, ...lee]]);
+  console.log("ok   the sidebar stays personal, ten of yours; View on board clears the board's filter and opens Sessions");
 }
 
 /** Signed out in Settings, then in again, the team read held till `release`: the loader till then, then the team's board. */

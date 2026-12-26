@@ -56,8 +56,8 @@ export function BoardFilterButton({ filter }: { filter: BoardFilter }) {
   const entries: MenuEntry[] = facets.flatMap((facet, i): MenuEntry[] => [
     ...(i > 0 ? ["separator" as const] : []),
     { heading: facet.name },
-    // Each icon in a room as wide as a face, so every entry's words start at one edge.
-    ...facet.choices.map((choice): MenuEntry => ({ id: `${facet.id}:${choice.key}`, label: choice.name, icon: <span className="menu-icon-room">{choice.icon}</span>, checked: isOn(facet, choice), keep: true, run: () => toggle(facet, choice) })),
+    // Each icon in a room as wide as a face, so every entry's words start at one edge; its words name it, not its icon too.
+    ...facet.choices.map((choice): MenuEntry => ({ id: `${facet.id}:${choice.key}`, label: choice.name, icon: <span className="menu-icon-room" aria-hidden>{choice.icon}</span>, checked: isOn(facet, choice), keep: true, run: () => toggle(facet, choice) })),
   ]);
   if (picked.length > 0) entries.push("separator", { label: "Clear", run: clear });
   const shown = picked.slice(0, SHOWN);

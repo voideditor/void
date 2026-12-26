@@ -21,10 +21,10 @@ declare
 begin
   if has_function_privilege('anon','public.team_sync_limit(uuid)','execute')
     or has_function_privilege('anon','public.reserve_team_messages(uuid,text[])','execute')
-    or has_function_privilege('authenticated','void_plan_private.remaining_sends(uuid)','execute')
-    or has_function_privilege('authenticated','void_plan_private.guard_message_sync()','execute')
-    or has_function_privilege('authenticated','void_plan_private.lock_sends(uuid)','execute')
-    or has_column_privilege('authenticated','void_plan_private.team_sends','published','update')
+    or has_function_privilege('authenticated','void_private.remaining_sends(uuid)','execute')
+    or has_function_privilege('authenticated','void_private.guard_message_sync()','execute')
+    or has_function_privilege('authenticated','void_private.lock_sends(uuid)','execute')
+    or has_column_privilege('authenticated','void_private.team_sends','published','update')
   then raise exception 'Unexpected sync permissions'; end if;
 
   insert into auth.users (id) values (owner_id), (peer_id), (reader_id);
@@ -69,7 +69,7 @@ begin
     select prefix||i, owner_chat, i+3, 'user','[{"text":"hello"}]' from generate_series(1,6)i;
   if public.reserve_team_message(team,prefix||'pending') <> 0 then raise exception 'Eighth denied'; end if;
   reset role;
-  if (select count(*) from void_plan_private.team_sends where org_id = team) <> 8 then
+  if (select count(*) from void_private.team_sends where org_id = team) <> 8 then
     raise exception 'Wrong number of human messages';
   end if;
 
@@ -80,7 +80,7 @@ begin
   insert into public.task_chats(id,task_id,kind) values (peer_chat,peer_chat,'manager');
   insert into public.messages(id,chat_id,seq,role) values (prefix||'peer-reply',peer_chat,3,'assistant');
   reset role;
-  if exists (select from void_plan_private.team_trials where org_id = team) then
+  if exists (select from void_private.team_trials where org_id = team) then
     raise exception 'An assistant or a team join started the trial'; end if;
   set local role authenticated;
   insert into public.messages(id,chat_id,seq,role) values (prefix||'9',peer_chat,0,'user');
@@ -88,7 +88,7 @@ begin
   -- Nine distinct sends before expiry leave one grant. Keep all publication
   -- checks below against the resulting exhausted team.
   reset role;
-  update void_plan_private.team_trials set started_at = now() - interval '169 hours' where org_id = team;
+  update void_private.team_trials set started_at = now() - interval '169 hours' where org_id = team;
   if not found then raise exception 'Direct human upload did not start the trial'; end if;
   set local role service_role;
   if not (public.billing_teams(owner_id)->0) @> '{"trialEndsAt":null,"freeMessagesLeft":1}' then
@@ -171,12 +171,12 @@ begin
   if public.team_sync_limit(other) <> 0 or public.team_sync_limit(team) <> 3 then
     raise exception 'Direct upload blocked or another team gained its trial'; end if;
   reset role;
-  update void_plan_private.team_trials set started_at = now() - interval '169 hours' where org_id = other;
+  update void_private.team_trials set started_at = now() - interval '169 hours' where org_id = other;
   set local role authenticated;
   if public.team_sync_limit(other) <> 2 then raise exception 'Direct upload did not count'; end if;
 
   reset role;
-  if (select count(*) from void_plan_private.team_sends where org_id = team) <> 10 then
+  if (select count(*) from void_private.team_sends where org_id = team) <> 10 then
     raise exception 'Prior message deletion or retries changed usage';
   end if;
   set local role service_role;

@@ -249,12 +249,16 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     };
   });
   check(
-    same(opened, { crumb: "demo", title: "PR Review: Tests", facts: [], backs: 0, tabs: ["Instructions", "Runs", "Learnings"], roomAfter: [0, 0, 0], icons: [[], [], []], picked: "Runs", adds: 0, settings: 0, composer: 0 }),
-    "a bot clicked: its page (not its project's settings): demo › PR Review: Tests, nothing at its right, no Back under it, Instructions, Runs (picked), then Learnings, none with room after its words; no text box",
+    same(opened, { crumb: "demo", title: "PR Review: Tests", facts: [], backs: 0, tabs: ["Instructions", "Learnings", "Runs"], roomAfter: [0, 0, 0], icons: [[], [], []], picked: "Runs", adds: 0, settings: 0, composer: 0 }),
+    "a bot clicked: its page (not its project's settings): demo › PR Review: Tests, nothing at its right, no Back under it, Instructions, Learnings, then Runs (picked), none with room after its words; no text box",
     opened,
   );
   check(same(await pickedOut(), ["demo"]), "a bot's page highlights its project in the sidebar", await pickedOut());
   const botBars = await bars();
+  // ---- its Learnings: nothing learned yet, "Coming soon" in its middle (the user's call, Dec 26)
+  await tab("Learnings").click();
+  const learnings = await page.locator(".bot-page .bot-learnings .empty-state").innerText({ timeout: 3000 }).catch(() => null);
+  check(learnings === "Coming soon", "its Learnings: Coming soon, in its middle", learnings);
   // ---- its Instructions: what it checks, as typed
   await tab("Instructions").click();
   await page.locator(".bot-page .bot-instructions-box").waitFor({ timeout: 3000 });

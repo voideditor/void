@@ -11,9 +11,10 @@ import { readJson, writeJson } from "../store";
 import { caching } from "./caching";
 import { ModelCatalog, type Catalog } from "./catalog";
 import { awsProfiles, hasAzureCli, vertexProject, type Env } from "./cloud";
-import { asAccount, callSettings, custom, fromAgent, fromLocal, KEY, kindOf, make, OLLAMA, own, PACKAGE_NAMES, providerName, type Connected, type Entry, type ProviderModel } from "./connections";
+import { asAccount, callSettings, custom, fromAgent, fromLocal, KEY, kindOf, make, OLLAMA, own, PACKAGE_NAMES, providerName, withFetched, type Connected, type Entry, type ProviderModel } from "./connections";
 import { disabled, KnownProviders, nameOnly, place, whyOff, type Listed } from "./known";
 import { LOCAL_RUNTIMES, localRuntimes } from "./local";
+import { mistralModels } from "./mistral";
 import { contextWindow } from "./ollama";
 
 export type { ProviderModel } from "./connections";
@@ -61,6 +62,7 @@ export class Providers {
   private readonly catalog: ModelCatalog;
   private readonly local: ReturnType<typeof localRuntimes>;
   private readonly known: KnownProviders;
+  private readonly mistral = mistralModels();
   private readonly file: string;
   private envOnce: Promise<Env> | null = null;
   private azureCli: Promise<boolean> | null = null;
@@ -296,7 +298,14 @@ export class Providers {
       const agent = agentOf(id);
       if (agent && isHere(known) && !removedFrom(saved, id)) add(asAccount(id, fromAgent(agent, known)));
     }
-    return found;
+    return this.options.mock || this.options.catalogFixture ? found : Promise.all(found.map((c) => this.fetched(c)));
+  }
+
+  /** With the models Mistral's own API lists that the catalog doesn't have yet. */
+  private async fetched(connected: Connected): Promise<Connected> {
+    const { id, how } = connected.status;
+    if (baseProvider(id) !== "mistral") return connected;
+    return withFetched(connected, (known, signIn) => this.mistral(`${id} ${how}`, known, signIn));
   }
 
   private fromSaved(id: string, { method, settings }: { method: ConnectMethod; settings: Env }, at: { all: Catalog; hints: Env; env: Env }): Connected | null {

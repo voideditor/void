@@ -928,15 +928,17 @@ svg.group-icon {
 }
 
 /*
- * With none, the blank tag only while its row's pointed at or its menu's open. Hidden, not see-through: an opacity changing with
- * the row's :hover held the row's other hover looks (its ⋯'s background, once its menu shut) a frame behind (the boards' jitter
- * sweep); focus leaves it hidden (it keeps the focus once its menu's shut, None picked).
+ * With none, the blank tag only while its row's pointed at or its menu's open, or the keys are going round the row (data-tabbing:
+ * Tab reaches it, Enter its picker). Hidden, not see-through: an opacity changing with the row's :hover held the row's other hover
+ * looks (its ⋯'s background, once its menu shut) a frame behind (the boards' jitter sweep); a click's focus leaves it hidden (it
+ * keeps the focus once its menu's shut, None picked).
  */
 .group-button[data-empty]:not([aria-expanded="true"]) {
   visibility: hidden;
 }
 
-:is(.task-row, .bot-row, .row):hover .group-button[data-empty] {
+:is(.task-row, .bot-row, .row):hover .group-button[data-empty],
+:root[data-tabbing] :is(.task-row, .bot-row, .row):focus-within .group-button[data-empty] {
   visibility: visible;
 }
 

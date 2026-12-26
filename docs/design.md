@@ -2711,7 +2711,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   out. It's looked for again as it's shown (a minute apart at most) and as a chat on it is written to, and is back by itself once
   it's there. Claude Code and Codex
   come with the app (its chip's of each, in its resources), nothing to install: the Agent SDK's Claude Code and OpenAI's
-  Codex CLI (npm's `@openai/codex`), each always the one run (`bundledClaude`, `bundledCodex`), whatever else is installed.
+  Codex CLI (npm's `@openai/codex`), each always the one run (`bundledClaude`, `bundledCodex`), whatever else is installed. Each
+  new one has a pull request of its own (`.github/dependabot.yml`: Claude Code's the day it's out, Codex's after a week), which the
+  checks that run the real ones, on the Mac and Windows, pass or fail (Andrew's ask, Dec 26: "make sure that works and stays
+  updated"). The rest are the user's to install: looked for on PATH and where their installers put them, on Windows as the .cmd
+  files they are there (`acp.ts` candidates).
   Both work with the app's tools in place of their own, but for one: their web search (the user's call, Dec 24, as Conductor has
   it), which runs on the user's plan, asks nothing, and shows as an API key's model's does ("Searched the web for …", opening to
   links to what it found; a page Codex opens with it, "Read <site>"). Codex's runs in a program of its own, which the app comes
@@ -2968,16 +2972,24 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
     call, Dec 23: "it should operate like a stanard cjhat and not need some weird response shit": a reply stopped for it left
     the agent's own record a reply it never wrote, "No response requested.", which it then apologized for; Andrew's too, Dec 25:
     "i dont want interrupt mode only now", over his "lets just do interrupt mode only for now" of Dec 22). Its turn ending
-    before it's taken in, it goes as the next. An agent with no way in as it goes is stopped for it: it stops at once, as
-    Stop stops it, its running calls ending Stopped, and the queue's messages go as the next turn. Its wait is never shown ("the 5 second counter tthing shouldnt be visible to
+    before it's taken in, it goes as the next. An agent with no way in as it goes (Cursor) isn't stopped for it either: it waits
+    on in its queue, its Send now there, till the turn ends. Its wait is never shown ("the 5 second counter tthing shouldnt be visible to
     user"); pointed at for the first time while it waits, the queue's wait begins again ("send now queue should reset timer
     again if users mouse moves over the queue the first time it moves over only").
   - ⌘↩ (Ctrl+Enter off a Mac): the later queue, the canonical one. It goes once the reply's turn has ended, the AI
     completely stopped (Steer.queue "later"); a turn interrupted for the send-now queue isn't that end: it waits for the
     next one's.
+  - Sent now, by **Send now** (below) or Stop with messages queued: both queues, at once, whatever the agent's doing (Andrew's,
+    Dec 26: "does Send now even do anything right now?", as it went in at the next step too; "can we make sure all the big
+    providers - claude, codex, cursor, and the others - can properly be both steered and 'Send now'ed"). What it's doing is cut, a
+    tool's call as it runs too, which ends Stopped, and it answers them next, in the same reply (`Steered.cutIn`), told what it
+    had written if that's cut off: Claude Code by a way of its own (`priority: "now"`), so its record never has a reply it didn't
+    write; Codex by its turn interrupted and the next begun on its thread; an ACP agent by its prompt cancelled and the next sent.
+    An API key's model's reply is stopped, as Stop stops it, and the next answers, as is an agent's that can't be cut into, or
+    isn't within 5 s (`interruptFor`).
   As the queues wait, the reply's shown going on, its activity line saying what it's doing; once the send-now queue goes, its
-  messages are shown sent (Steer.sending) in the same frame, the reply going on; one stopped for them (its agent with no way
-  in) shown stopping in that frame, Thinking into the next turn. The agent
+  messages are shown sent (Steer.sending) in the same frame, the reply going on; sent now (Steer.atOnce), what it was doing is
+  shown stopped in that frame, Thinking till it answers. The agent
   waiting on the user's answer (a question, a message's draft, a plugin), the AI isn't running: Enter's message puts that
   question away and goes at once, shown sent from the frame it's sent, into the reply with what the question then says (the
   user wrote instead, their message next), so the agent reads both together; ⌘↩'s leaves the question up, its turn ending once it's
@@ -2986,8 +2998,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   then the later queue's, all 2 apart, almost on top of each other, one stack; every one grayed, the send-now queue's a little
   (`--dimmed-less`), the later one's more (`--dimmed`) (the user's calls, Dec 23). Under the stack, at its right, one pair of
   small icon buttons, their names their tooltips, each for all of it, both queues', in the order it's shown: **Edit** (`Pencil`
-  14), which takes it all out and puts it back in the input box, and **Send now** (`ArrowUp` 14), which sends it all at once,
-  into the reply as the send-now queue goes. No message has buttons of its own (the user's calls, Dec 23: "just have 1 pair of buttons that
+  14), which takes it all out and puts it back in the input box, and **Send now** (`ArrowUp` 14), which sends it all now
+  (above). No message has buttons of its own (the user's calls, Dec 23: "just have 1 pair of buttons that
   appears after all the queued messages saying Edit or Send", "make them icons with tooltips instead of the words", "apply to
   all of the stacked messages, no individuality options for sending"; Dec 24: "change Send tooltip to say Send now"). Always
   shown ("not just on hover"), where a sent message's Copy and Reset are, 4 under the stack and 4 apart, so it's as tall sent
@@ -2998,15 +3010,16 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   A chat's input box says “Send a message”, and while a reply goes “Send a message, ⌘↩ adds to queue” (the user's calls,
   Dec 22: "instead of steer or reply just say in both cases Send a message, cmd enter adds to queue", "if agent isn't
   running doesn't make sense to say add to queue thing"). A board's task box and a teammate's chat keep their own words:
-  there ⌘↩ queues nothing. Stop with messages queued sends them all now, shown sent at once, the reply stopping for them. The
+  there ⌘↩ queues nothing. Stop with messages queued sends them all now, as Send now does. The
   app quitting, crashing or stopped with messages queued, they count as sent (the user's call, Dec 23): kept as they're
   queued, they're sent as it starts again, in their order (`steering.ts` sendLeftOver), and the reply the quit cut off goes on
   and takes them in (`resumeAfterQuit.ts`).
   Running counts and the activity line follow the latest message immediately. Messages scroll with the conversation and
   use the usual spacing, with no queue animation. If a save fails, the unsent text and files return ahead of your draft.
-  Messages from other chats, agents' reports and the app's own still steer a reply without stopping it: Codex accepts
-  them as soon as its turn starts, Claude Code with its next tool result (`priority: "next"`), API models at the end of a
-  step, and ACP agents on the next turn. What the app tells a chat that asks for nothing (`Message.quiet`: a move's line,
+  Enter's messages, those from other chats, agents' reports and the app's own steer a reply without stopping it: Codex accepts
+  them as soon as its turn starts, Claude Code with its next tool result, its own web search's too (`priority: "next"`), API
+  models at the end of a step, an ACP agent that says it can as it starts (`_session/steering`: OpenCode) at once, Hermes by its
+  own `/steer`, and any other ACP agent (Cursor: ACP itself has no way) on the next turn. What the app tells a chat that asks for nothing (`Message.quiet`: a move's line,
   Moving sessions) goes in the same way, but never has a reply go on, nor starts one: not taken in by its end, it's in the
   chat then, for the next turn; the reply cut off, it waits for the one that goes on with it.
   Each accepted message appears where it joined the conversation. When a reply

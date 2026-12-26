@@ -214,7 +214,7 @@ test("one activity line at the chat's end: Thinking, then the run's call by name
   assert.deepEqual(errors, []);
 });
 
-test("answered as its line fades out, a reply's line is straight back; a message sent as it runs tools waits above it, which says Thinking as the reply stops", async (t) => {
+test("answered as its line fades out, a reply's line is straight back; a message sent now as it runs tools waits above it, which says Thinking as the reply stops", async (t) => {
   const { app, page, errors } = await folderless(t, RETINA);
   const control = await app.evaluateHandle(({ app }) => {
     const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
@@ -278,12 +278,13 @@ test("answered as its line fades out, a reply's line is straight back; a message
   assert.ok(after.slice(at).every((f) => f.line && !f.left && f.opacity === 1), `opaque, alone, from the first frame it's back: ${seen}`);
   await log.locator(".asks").waitFor({ state: "detached" });
 
-  // A run of calls, then a message sent as it works: the reply stops for it, its run in it, no longer live, and its line says
+  // A run of calls, then a message sent now as it works: the reply stops for it, its run in it, no longer live, and its line says
   // Thinking; the message waits between them, and the line stays the chat's last.
   await emit({ type: "tool-start", id: "slow", server: null, name: "bash", input: { command: "sleep 30" } });
   await lineSays("Running sleep");
   await input.fill("Also check the footer");
   await input.press("Enter");
+  await log.getByRole("button", { name: "Send now", exact: true }).click();
   await log.locator(".steers").waitFor();
   const order = await log.locator(".messages-inner").evaluate((inner) => [...inner.children].map((el) => el.className.split(" ")[0]));
   assert.ok(order.indexOf("steers") >= 0 && order.indexOf("steers") < order.indexOf("reply-pending") && order.filter((c) => c === "reply-pending").length === 1, JSON.stringify(order));

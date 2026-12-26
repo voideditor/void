@@ -16,9 +16,13 @@ export function movedUnder(chat: Named, n: number, into: Named): string {
   return `We'll make ${q(chat)} and ${n === 1 ? "its child" : "its children all"} nested under ${q(into)}.`;
 }
 
-/** A chat moved under another (planMove's `move`), or out from under its own, a session of its own (`apart`), its children with it. */
-export function moveQuestion({ chat, from, into, children }: MovePlan): Confirmation {
+/** A chat moved under another (planMove's `move`), or out from under its own, a session of its own (`apart`), its children with it; or two switched (`switch`), the others under the first under the second too. */
+export function moveQuestion({ kind, chat, from, into, children }: MovePlan): Confirmation {
   const n = children.length;
+  if (into && kind === "switch") {
+    const others = n ? ` and its other ${n === 1 ? "child" : "children"}` : "";
+    return { title: `Switch ${q(chat)} and ${q(into)}?`, description: `We'll put ${q(into)} on top, with ${q(chat)}${others} nested under it.`, action: "Switch" };
+  }
   if (into) return { title: `Move ${q(chat)} under ${q(into)}?`, description: movedUnder(chat, n, into), action: "Move" };
   return { title: `Move ${q(chat)} out of ${q(from ?? chat)}?`, description: `We'll make ${q(chat)} its own session${n ? `, with ${n === 1 ? "its child" : "its children"} nested under it` : ""}.`, action: "Move" };
 }

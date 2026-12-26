@@ -26,7 +26,7 @@ for (const name of ["backgroundWorktrees", "children"]) fake(name, {});
 fake("previews", { previewsOf: async () => [] });
 fake("tasks", { stopCommandsOf() {} });
 fake("teamSync", { noteTeamSend: (_, message) => metered.push(message) });
-const { deliver, report, reportsHeld } = require("../dist/main/agent/reports");
+const { deliver, note, report, reportsHeld } = require("../dist/main/agent/reports");
 const fromMain = { fromAgent: { id: "parent", name: "Main" }, parentId: "parent" };
 const { takeSteers } = require("../dist/main/steering");
 
@@ -78,6 +78,19 @@ test("a message during settlement is saved for the next turn, outside the draine
   assert.equal(messages.length, 1);
   assert.equal(messages[0].text, "Next step");
   assert.equal(messages[0].app, true);
+});
+
+test("a move's note joins the reply going, or one asked for, else the chat, and wakes none", async (t) => {
+  for (const [state, joins] of [[{ state: "going" }, true], [{ state: "asked" }, true], [{ state: "going", over: true }, false], [null, false]]) {
+    const { id, saved } = await chat(t);
+    if (state) replies.set(id, state);
+    await note(id, "[agent report] This chat joined “Plan the work”");
+    const { messages, steers = [] } = await saved();
+    assert.deepEqual([steers.length, messages.length], joins ? [1, 0] : [0, 1]);
+    const [it] = joins ? steers : messages;
+    assert.deepEqual([it.app, it.quiet], [true, true]);
+    assert.equal(woken.includes(id), false);
+  }
 });
 
 test("a message cannot override the user's Stop", async (t) => {
@@ -233,6 +246,46 @@ test("a quit cuts off no agent waiting on one that goes on by itself", async (t)
   assert.deepEqual([goes.owed, goes.stopped.by], [true, "quit"]);
   assert.deepEqual([cut.owed, cut.stopped.by], [undefined, "quit"]);
   assert.match((await appLines(main)).join(), /^\[agent report\] Alone was cut off as the app quit/);
+});
+
+test("a turn its chat came under another in is reported there as it ends, once, holding up nothing else of that one's", async (t) => {
+  const { agentTurnEnded, midTurn } = require("../dist/main/agent/agents");
+  const { main, page, tests } = await nested(t);
+  const moved = randomUUID();
+  await data.store.saveThread({ id: moved, parentId: page, title: "Moved in", owed: "moved", messages: [] });
+  replies.set(moved, { state: "going" });
+  const ai = require("../dist/main/ai");
+  const { replyTo } = ai;
+  ai.replyTo = (id) => (replyTo(id), replies.set(id, { state: "asked" }));
+  t.after(() => void (ai.replyTo = replyTo, replies.delete(moved)));
+  const over = async (id, text) => {
+    replies.delete(id);
+    await data.store.update(id, (c) => void c.messages.push(...said(text)));
+    await agentTurnEnded(id, "done");
+  };
+  // Its other agent's result comes as that one ends, and its own answer goes up as it does, the one moved in still at it.
+  await agentTurnEnded(tests, "done");
+  assert.match((await appLines(page)).join(), /^\[agent report\] Tests finished\n/);
+  await over(page, "The page works");
+  assert.match((await appLines(main)).join(), /^\[agent report\] Page finished\n[\s\S]*The page works$/);
+  assert.equal(await midTurn(data.store, await data.store.need(moved)), true);
+  await over(moved, "It's all in");
+  await agentTurnEnded(moved, "done");
+  const heard = await appLines(page);
+  assert.equal(heard.length, 2);
+  assert.match(heard[1], /^\[agent report\] Moved in finished\n[\s\S]*It's all in$/);
+  const { owed } = await data.store.need(moved);
+  assert.deepEqual([owed, await midTurn(data.store, await data.store.need(moved))], [undefined, false]);
+});
+
+test("a quit keeps no agent waiting on one that only came under it, which is reported as it goes on", async (t) => {
+  const { afterRestart } = require("../dist/main/agent/agents");
+  const { main, page, tests } = await nested(t);
+  await data.store.update(tests, (c) => void (c.owed = "moved"));
+  await afterRestart(data.store, new Set([tests]));
+  const [cut, goes] = await Promise.all([page, tests].map((id) => data.store.need(id)));
+  assert.deepEqual([cut.owed, cut.stopped.by, goes.owed, goes.stopped.by], [undefined, "quit", "moved", "quit"]);
+  assert.match((await appLines(main)).join(), /^\[agent report\] Page was cut off as the app quit/);
 });
 
 test("a chat's answer is what it last said, the lines of its own moves and others' past it", async (t) => {

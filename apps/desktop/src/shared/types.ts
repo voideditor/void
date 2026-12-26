@@ -178,6 +178,8 @@ export interface Message {
   steered?: true;
   /** Sent by the app (a bot's schedule's message, say), not typed by the user. */
   app?: true;
+  /** The app's, telling the chat something that asks for nothing (a session moved: main/sessionMoves.ts): no turn starts for it. */
+  quiet?: true;
   createdAt: number;
 }
 
@@ -196,6 +198,8 @@ export interface Steer {
   files?: FileUIPart[];
   /** The app's words (Message.app), steered in as the user's are: its message is the app's too. */
   app?: true;
+  /** It asks for nothing (Message.quiet): taken in at the reply's next step or by the next one, none started or kept going for it. */
+  quiet?: true;
   /** What its message has atop it (Message.title). */
   title?: string;
   /**
@@ -411,8 +415,12 @@ export interface ThreadHead extends CutOff {
    * transfer it.
    */
   parentId?: string;
-  /** A delegated turn still owes its result to the parent (kept so a restart can say it was cut off). */
-  owed?: true;
+  /**
+   * The turn it's at owes its result to the parent (kept so a restart can say it was cut off): one the parent began, and waits
+   * on; or (`moved`) one it was at as the user put it under that one (main/sessionMoves.ts; the user's call, Dec 25), which only
+   * hears how it ended: no other's report held for it, and new to the user as it ends, being their own.
+   */
+  owed?: true | "moved";
   /**
    * Its tab's place among those under the chat it reports to (byTabOrder), that one's own always first: where the user dragged
    * it (its place in the bar, from 0), or when it moved there (main/sessionMoves.ts: after those there then); none, by when

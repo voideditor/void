@@ -131,3 +131,22 @@ test("a busy renderer can recover after more than four requests, and stale timer
   assert.equal(replies.has(chat.id), false);
   assert.equal(changes, 1);
 });
+
+test("what asks for nothing goes in at a step, but never has a reply go on, nor another follow", async () => {
+  const quiet = (id) => ({ id, text: "[agent report] This chat joined “Plan the work”", createdAt: 1, app: true, quiet: true });
+  chat = { id: "chat", messages: [] };
+  append("initial", "Check this");
+  const take = inputsAfter(chat);
+  const ids = async (ending) => (await take(ending)).map((m) => m.id);
+  chat.steers = [quiet("one")];
+  assert.deepEqual(await ids(true), []);
+  assert.deepEqual(await ids(false), ["one"]);
+  // The user's own, for later, doesn't take it along; another chat's, which has the reply go on, does.
+  chat.steers = [quiet("two"), { id: "later", text: "And then this", createdAt: 1, queue: "later" }];
+  assert.deepEqual(await ids(true), []);
+  chat.steers = [quiet("two"), { id: "asked", text: "Is it done?", createdAt: 1, viaChat: { id: "other", title: "Other" } }];
+  assert.deepEqual(await ids(true), ["two", "asked"]);
+  const reply = { id: "reply", role: "assistant", text: "Done.", createdAt: 1 };
+  assert.equal(unanswered({ messages: [reply, { ...quiet("three"), role: "user" }] }, 0), false);
+  assert.equal(unanswered({ messages: [reply, { ...quiet("three"), role: "user", quiet: undefined }] }, 0), true);
+});

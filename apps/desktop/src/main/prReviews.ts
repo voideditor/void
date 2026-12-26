@@ -16,6 +16,7 @@ import { createWorktree, deleteWorktree, git } from "./git";
 import { stillOpen, thisApp, type AppProcess } from "./instances";
 import { emit, type Handlers } from "./ipc";
 import { appMessage, branchName } from "./messages";
+import { repliesHeld } from "./replies";
 import * as repoReviewers from "./repoReviewers";
 import * as reviewRuns from "./reviewRuns";
 import { shownWorktrees } from "./state";
@@ -72,6 +73,7 @@ const settings = dataFile<{ cancelStale?: boolean }>("pr-reviews.json", () => ({
 const cancelsStale = async (): Promise<boolean> => (await settings.read()).cancelStale !== false;
 
 export const prReviewHandlers = {
+  ...reviewRuns.reviewRunHandlers,
   getCancelStaleReviews: cancelsStale,
   setCancelStaleReviews: async (on) => (await settings.change((saved) => ({ ...saved, cancelStale: on }))).cancelStale !== false,
 } satisfies Partial<Handlers>;
@@ -179,6 +181,9 @@ async function workCommit(worktree: string): Promise<string | null> {
 export const pendingReview = (projectId: string, sha: string, reviewer: string): boolean =>
   wanted.get(requestKey(projectId, sha))?.only.includes(reviewer) ?? false;
 
+/** Signed out (stopSessions.ts): the reviews asked and not begun aren't, as a quit leaves them; those going end with their replies. */
+export const dropQueuedReviews = (): void => wanted.clear();
+
 /** From now on; what was being reviewed as an app last quit, settled first. */
 export function startPrReviews(): void {
   void settleLeft(true)
@@ -255,7 +260,7 @@ async function lookOnce(): Promise<void> {
   for (const asked of due) {
     for (const reviewer of askedOf(asked, await repoReviewers.localOf(asked.projectId))) {
       const key = reviewRuns.keyOf(reviewer.id, asked.commit.sha);
-      if (room <= 0 || taken.has(key)) continue;
+      if (room <= 0 || taken.has(key) || repliesHeld()) continue;
       taken.add(key);
       room--;
       await start(asked, reviewer);
@@ -309,6 +314,7 @@ async function begin(repo: string, run: ReviewRun, reviewer: RepoReviewer): Prom
     const now = Date.now();
     const chat: Thread = { id: run.chat, projectId: run.projectId, worktreePath: worktree.path, worktreeLabel: worktree.label, title: `${run.reviewer} · ${short}`, createdAt: now, updatedAt: now, reviewRun: run.id, reviewFor: manager.id, ...inheritedSettings(manager, model), ...(reviewer.model && reviewer.effort && { effort: reviewer.effort }), ...(reviewer.model && reviewer.fast && { fast: true }), messages: [appMessage(text, [], now)] };
     await store.saveThread(chat);
+    if (repliesHeld()) throw new Error("Signed out as it began.");
     await reply(chat.id);
   } catch (err) {
     console.error(`couldn't review ${run.commit.sha}:`, err);

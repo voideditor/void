@@ -46,7 +46,6 @@ import { rememberCutOff, resumeCutOff, takeCutOff } from "./resumeAfterQuit";
 import { ensureNoProject, projectHandlers, projectWorktreeStatus } from "./projects";
 import * as recurring from "./recurring";
 import { dropOldDefaults } from "./repoReviewers";
-import { reviewRunHandlers } from "./reviewRuns";
 import { reviewHandlers } from "./reviews";
 import { stopLeftovers } from "./runaway";
 import { saveImage } from "./saveImage";
@@ -213,7 +212,6 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...gitHubHandlers,
     ...commitCreditHandlers,
     ...reviewHandlers,
-    ...reviewRunHandlers,
     ...prReviewHandlers,
     ...(await caffeinateHandlers()),
     pickAttachments,

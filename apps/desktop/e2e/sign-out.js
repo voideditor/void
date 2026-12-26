@@ -1,8 +1,9 @@
 // Signing out stops every running session (main/stopSessions.ts), in the built app, hidden, with the mock model and the
-// stand-in account (--mock-ai). Three sessions run: one replying; one whose reply is over, its command still going in the
-// background; and one idle that waits on two background agents, the quick one done, its report held for the slow one. Sign out's
-// question counts them; signed out, all of it's stopped, and the third isn't woken by the report that comes to it then. Signed
-// in again, nothing has gone on by itself, the first has Resume, and that has it reply.
+// stand-in account (--mock-ai). Four sessions run: one replying; one whose reply is over, its command still going in the
+// background; one whose PR reviews are at it, two going and one waiting its turn; and one idle that waits on two background
+// agents, the quick one done, its report held for the slow one. Sign out's question counts them; signed out, all of it's
+// stopped, and the idle one isn't woken by the report that comes to it then, nor the review waiting begun. Signed in again,
+// nothing has gone on by itself, the first has Resume, and that has it reply.
 // Usage: node e2e/sign-out.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -37,6 +38,10 @@ for (const dir of [path.join(DATA, "threads"), HOME, REPO]) fs.mkdirSync(dir, { 
 const env = { ...process.env, HOME, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
 fs.writeFileSync(path.join(REPO, "README.md"), "# Demo\n");
 for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "init"]]) execFileSync("git", args, { cwd: REPO, env });
+// A worktree of its own for the session reviewed, its work not committed: the mock reviews it a minute late.
+const REVIEWED = path.join(WORK, "reviewed");
+execFileSync("git", ["worktree", "add", "-qb", "reviewed", REVIEWED], { cwd: REPO, env });
+fs.writeFileSync(path.join(REVIEWED, "notes.md"), "review slowly\n");
 const write = (name, value) => fs.writeFileSync(path.join(DATA, `${name}.json`), JSON.stringify(value));
 write("projects", [{ id: "p-demo", name: "demo", path: REPO }]);
 write("api-keys", { anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } });
@@ -44,12 +49,13 @@ write("chat-settings", { autoApprove: true });
 // Getting started gone through before, so signing in again opens the app, not its AI connections.
 write("getting-started", { connections: true, done: true });
 const at = Date.now() - 60_000;
-const chat = (title) => {
+const chat = (title, worktreePath = REPO, worktreeLabel = "main") => {
   const id = randomUUID();
-  write(`threads/${id}`, { id, projectId: "p-demo", worktreePath: REPO, worktreeLabel: "main", title, createdAt: at, updatedAt: at, readAt: at, messages: [] });
+  write(`threads/${id}`, { id, projectId: "p-demo", worktreePath, worktreeLabel, title, createdAt: at, updatedAt: at, readAt: at, messages: [] });
   return { id, title };
 };
-const [replying, command, waiting] = [chat("Replying"), chat("Command"), chat("Waiting")];
+const [replying, command, waiting, reviewed] = [chat("Replying"), chat("Command"), chat("Waiting"), chat("Reviewed", REVIEWED, "reviewed")];
+const reviews = () => { try { return JSON.parse(fs.readFileSync(path.join(DATA, "review-runs.json"), "utf8")); } catch { return []; } };
 const saved = (id) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${id}.json`), "utf8"));
 const agents = () => fs.readdirSync(path.join(DATA, "threads")).filter((f) => /^[\da-f-]{36}\.json$/.test(f)).map((f) => saved(f.slice(0, -5))).filter((t) => t.role === "background");
 const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
@@ -58,7 +64,7 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   const app = await electron.launch({
     executablePath: require("electron"),
     args: [path.join(__dirname, ".."), "--hidden", "--mock-ai"],
-    env: { ...env, VOID_DATA_DIR: DATA },
+    env: { ...env, VOID_DATA_DIR: DATA, VOID_REVIEW_EVERY_MS: "200" },
   });
   try {
     const page = await app.firstWindow();
@@ -100,7 +106,7 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
     await cancel(one);
     check(await busy(replying.id), "Cancel leaves it running");
 
-    // ---- three: a reply, a command alone, and background agents alone
+    // ---- four: a reply, a command alone, background agents alone, and PR reviews alone
     await send(command, tool("bash", { command: "sleep 60.5532", run_in_background: true }));
     const running = async (id) => (await state()).work[id]?.some((w) => w.endedAt === null) ?? false;
     check(await until(async () => !(await busy(command.id)) && (await running(command.id))), "a command goes on in the background, its reply over");
@@ -113,18 +119,31 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
       return quick?.messages.at(-1)?.role === "assistant" && !quick.owed && slow?.owed && now.replying.includes(slow.id) && !now.replying.includes(quick.id) && !now.replying.includes(waiting.id);
     });
     check(held, "a session idle, one of its background agents done, the other at work", agents().map((t) => [t.title, t.owed, t.messages.length]));
-    const three = await signOut();
-    const forThree = await three.locator(".alert-description").innerText();
-    check(forThree === "See you again soon, someone. Note that this will stop your 3 running sessions.", "three running: the question counts each session once", forThree);
+    for (const name of ["One", "Two", "Three"]) await page.evaluate((name) => window.api.addRepoReviewer({ projectId: "p-demo", name, instructions: "Check it.", runs: "local" }), name);
+    await send(reviewed, tool("run_reviewers", {}));
+    const reviewing = await until(async () => {
+      const now = await state();
+      return reviews().length === 2 && reviews().every((r) => r.review.state === "running" && now.replying.includes(r.chat)) && !now.replying.includes(reviewed.id);
+    }, 30000);
+    check(reviewing, "a session idle, two of its PR reviews going, the third waiting its turn", reviews().map((r) => [r.reviewer, r.review.state]));
+    const four = await signOut();
+    const forAll = await four.locator(".alert-description").innerText();
+    check(forAll === "See you again soon, someone. Note that this will stop your 4 running sessions.", "four running: the question counts each session once", forAll);
 
     // ---- signed out: all of it stopped, and nothing started by it
-    await three.getByRole("button", { name: "Sign out" }).click();
+    await four.getByRole("button", { name: "Sign out" }).click();
     await page.locator(".welcome").waitFor();
     check(await until(async () => (await state()).replying.length === 0 && !(await running(command.id)) && !(await running(waiting.id))), "signed out: every reply, command and background agent stopped", await state().then((s) => [s.replying, s.work]));
     check(await until(() => saved(replying.id).stopped?.by === "you"), "the reply stopped as by its Stop", saved(replying.id).stopped);
     const reported = await until(() => saved(waiting.id).messages.some((m) => m.app && m.text.includes("Background agent Quick finished")) && saved(waiting.id).stopped?.by === "you");
     const last = saved(waiting.id).messages.at(-1);
     check(reported && last.role === "user" && !(await busy(waiting.id)), "the report held for the idle one comes to it, and starts no reply", { stopped: saved(waiting.id).stopped, last });
+
+    const looks = () => app.evaluate(() => globalThis.reviewLooks ?? 0);
+    const told = await until(() => saved(reviewed.id).messages.some((m) => m.app && m.text.startsWith("[agent report] Review bots finished")), 30000);
+    const looked = await looks();
+    await until(async () => (await looks()) >= looked + 2);
+    check(told && reviews().length === 2 && reviews().every((r) => r.review.state === "none") && !(await busy(reviewed.id)), "its PR reviews stopped, the one waiting never begun, and their report starts no reply", { told, runs: reviews().map((r) => [r.reviewer, r.review.state]) });
 
     // ---- signed in again: nothing's gone on by itself; Resume has it reply
     await page.locator(".welcome").getByRole("button", { name: "Continue with Google", exact: true }).click();

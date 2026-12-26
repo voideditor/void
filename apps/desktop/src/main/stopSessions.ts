@@ -1,6 +1,7 @@
 import { stoppedEarly } from "./agent/agents";
 import { interrupt } from "./ai";
 import { store } from "./data";
+import { dropQueuedReviews } from "./prReviews";
 import { going, holdReplies, replies } from "./replies";
 import { stopAllTasks } from "./tasks";
 
@@ -15,12 +16,13 @@ async function stop(id: string): Promise<void> {
 
 /**
  * The user signed out (account.ts; the user's call, Dec 26: "logging out should interupt all the sessions"): every reply stopped,
- * as by its Stop, a background agent's too, and the commands and waits in the background. Nothing starts another till someone's
- * signed in (replies.ts holdReplies): not a parent's reports coming in as its agents stop, nor a bot's schedule. Not waited for:
- * an agent can take a while to end its turn.
+ * as by its Stop, a background agent's and a PR review's too, and the commands and waits in the background. Nothing starts
+ * another till someone's signed in (replies.ts holdReplies): not a parent's reports coming in as its agents stop, a bot's
+ * schedule, a repeating session's, nor a review waiting its turn. Not waited for: an agent can take a while to end its turn.
  */
 export function stopSessions(): void {
   holdReplies(true);
+  dropQueuedReviews();
   stopAllTasks(true);
   for (const id of replies.keys()) void stop(id).catch((err: unknown) => console.error("Couldn't stop a session as you signed out:", err));
 }

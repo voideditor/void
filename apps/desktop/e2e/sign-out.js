@@ -80,6 +80,13 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
       await page.locator('.page.settings [data-section="account"]').getByRole("button", { name: "Sign out" }).click();
       return page.getByRole("alertdialog");
     };
+    /** Sign out's question answered Cancel, and Settings, over the app, closed. */
+    const cancel = async (question) => {
+      await question.getByRole("button", { name: "Cancel" }).click();
+      await question.waitFor({ state: "detached" });
+      await page.click(".page-back");
+      await page.locator(".page.settings").waitFor({ state: "detached" });
+    };
     await page.waitForSelector(".sidebar .row");
 
     // ---- one running: the question's words for one
@@ -88,7 +95,7 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
     const one = await signOut();
     const forOne = await one.locator(".alert-description").innerText();
     check(forOne === "See you again soon, someone. Note that this will stop your 1 running session.", "one running: the question says it stops it", forOne);
-    await one.getByRole("button", { name: "Cancel" }).click();
+    await cancel(one);
     check(await busy(replying.id), "Cancel leaves it running");
 
     // ---- three: a reply, a command alone, and background agents alone
@@ -124,7 +131,7 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
     const none = await signOut();
     const forNone = await none.locator(".alert-description").innerText();
     check(!forNone.includes("Note that"), "none running: the question says nothing of them", forNone);
-    await none.getByRole("button", { name: "Cancel" }).click();
+    await cancel(none);
     await open(replying);
     const before = saved(replying.id).messages.length;
     await page.locator(`.thread[data-chat="${replying.id}"]`).getByRole("button", { name: "Resume" }).click();

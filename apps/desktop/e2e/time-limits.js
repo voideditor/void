@@ -38,7 +38,7 @@ mock("electron", { app: { isPackaged: false } });
 mock("ipc", { emit: (event) => page.emit(event), stateAnswer: (state) => state });
 mock("ai", { replyingThreads: () => [], stoppingThreads: () => [], steeringThreads: () => [], replyStarts: () => ({}) });
 mock("agent/reports", {});
-mock("cloud", { cloudSession: () => null, cloudState: () => ({ currentTeam: "team" }), projectByRepo: new Map(), remoteTasks: () => [] });
+mock("cloud", { cloudSession: () => null, cloudState: () => ({ currentTeam: "team", teams: [] }), projectByRepo: new Map(), remoteTasks: () => [] });
 mock("data", {
   dataFile: (name, empty) => jsonFile(() => path.join(dir, name), empty),
   store: {

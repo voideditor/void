@@ -30,7 +30,7 @@ type Project = StoredProject & { path: string };
 /** A review asked for: `task`, where the session that opened the pull request works; none, run by hand on one no session here did. */
 interface Asked { botId: string; projectId: string; pr: OpenPr; task: string | null; at: number }
 
-/** Those waiting their turn, kept (pr-review-queue.json): a commit's told of once, so one waiting as the app quits, or you sign out, goes on after. */
+/** Those waiting their turn, kept (pr-review-queue.json): a commit's told of once, so one waiting as the app quits goes on after. */
 const queueFile = dataFile<Asked[]>("pr-review-queue.json", () => []);
 /** One to a bot and pull request: a newer commit's takes an older one's place. */
 const wanted = new Map<string, Asked>();
@@ -92,6 +92,12 @@ export const prBotHandlers = {
   openPullRequests: async (projectId) => (await openPullRequests((await projectOf(projectId)).path)).map(({ number, title, url }) => ({ number, title, url })),
   runPrBot: runBot,
 } satisfies Partial<Handlers>;
+
+/** Signed out (stopSessions.ts): the reviews waiting stop as those going do, so none starts by itself once someone's signed in. */
+export function dropQueuedReviews(): void {
+  wanted.clear();
+  void keepQueue().catch((err: unknown) => console.error("couldn't clear the reviews waiting:", err));
+}
 
 /** From now on; what was being reviewed as an app last quit, settled first. */
 export function startPrBots(): void {

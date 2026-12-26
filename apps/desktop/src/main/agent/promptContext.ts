@@ -5,7 +5,7 @@ import * as repoReviewers from "../repoReviewers";
 import * as reviewRuns from "../reviewRuns";
 import type { Store } from "../store";
 import { takesTriggers } from "../triggers";
-import { instructionsIn } from ".";
+import { instructionsAt, instructionsIn } from ".";
 import type { Capabilities, PromptContext } from "./context";
 import { groupOf } from "./groups";
 import { memoryPrompt } from "./memories";
@@ -16,7 +16,7 @@ import { projectNamed, taskProject, teamPrompt } from "./team";
 export async function promptContext(store: Store, thread: Thread, { model }: { model: string }): Promise<PromptContext & Capabilities> {
   const review = thread.reviewRun ? await reviewRuns.access(thread) : null;
   if (review) {
-    const [instructions, skills] = await Promise.all([instructionsIn(review.cwd), skillsPrompt(thread, store)]);
+    const [instructions, skills] = await Promise.all([instructionsAt(review.cwd, review.range.from), skillsPrompt(thread, store)]);
     return { cwd: review.cwd, worktreeLabel: thread.worktreeLabel, instructions, main: false, lead: null, background: null, review, team: null, skills };
   }
   const cwd = thread.worktreePath;

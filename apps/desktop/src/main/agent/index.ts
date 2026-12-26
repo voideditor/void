@@ -8,6 +8,7 @@ import type { Store } from "../store";
 import { backgroundTools, familyTools, leadTools, parentTools } from "./agentTools";
 import { attachmentTools } from "./attachments";
 import { checkTools } from "./checks";
+import { git } from "../git";
 import { realIn, type PromptContext, type ToolContext } from "./context";
 import { editTools, fileTools, searchTools } from "./files";
 import { groupLines } from "./groups";
@@ -112,7 +113,18 @@ export async function instructionsIn(worktree: string): Promise<string | null> {
     const real = await realIn(worktree, path.join(worktree, file));
     return real === null ? "" : (await readFile(real, "utf8")).trim();
   };
-  const read = ["AGENTS.md", "CLAUDE.md", path.join(".claude", "CLAUDE.md")].map(async (file) => ({ file, text: await own(file).catch(() => "") }));
+  return instructionLines(own);
+}
+
+/** They as `commit` has them, for a PR bot: where the pull request starts, so none it adds or changes is one to follow. A link isn't read. */
+export const instructionsAt = (repo: string, commit: string): Promise<string | null> =>
+  instructionLines(async (file) => {
+    const [, blob] = /^100\d+ blob (\w+)\t/.exec(await git(repo, "ls-tree", "--full-tree", commit, file)) ?? [];
+    return blob ? (await git(repo, "cat-file", "blob", blob)).trim() : "";
+  });
+
+async function instructionLines(own: (file: string) => Promise<string>): Promise<string | null> {
+  const read = ["AGENTS.md", "CLAUDE.md", ".claude/CLAUDE.md"].map(async (file) => ({ file, text: await own(file).catch(() => "") }));
   const files = (await Promise.all(read)).filter((f) => f.text);
   if (files.length === 0) return null;
   return [

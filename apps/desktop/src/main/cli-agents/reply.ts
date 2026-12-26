@@ -296,7 +296,8 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
           session: from,
           prompt: agentPrompt(thread, from !== null, ctx.skills?.list),
           system: systemPrompt(ctx),
-          cwd: ctx.cwd ?? noFolder(),
+          // A PR bot's isn't started in the pull request's files: it would take their instructions and settings for its own.
+          cwd: ctx.review ? noFolder() : (ctx.cwd ?? noFolder()),
           tools,
           steers,
           skills: ctx.skills?.list,

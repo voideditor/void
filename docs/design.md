@@ -3185,20 +3185,23 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
     call, Dec 23: "it should operate like a stanard cjhat and not need some weird response shit": a reply stopped for it left
     the agent's own record a reply it never wrote, "No response requested.", which it then apologized for; Andrew's too, Dec 25:
     "i dont want interrupt mode only now", over his "lets just do interrupt mode only for now" of Dec 22). Its turn ending
-    before it's taken in, it goes as the next. An agent with no way in as it goes (Cursor) isn't stopped for it either: it waits
-    on in its queue, its Send now there, till the turn ends. Its wait is never shown ("the 5 second counter tthing shouldnt be visible to
+    before it's taken in, it goes as the next. An agent with no way in as it goes (Cursor) has it all the same as the calls it's
+    making end (Andrew's, Dec 26: "why didnt you make enter have cursor do the right thing?"): never as one runs, its turn ended
+    there and gone on with, told it wasn't stopped (`Delivery`, `main/cli-agents/delivery.ts`). Its wait is never shown ("the 5 second counter tthing shouldnt be visible to
     user"); pointed at for the first time while it waits, the queue's wait begins again ("send now queue should reset timer
     again if users mouse moves over the queue the first time it moves over only").
   - ⌘↩ (Ctrl+Enter off a Mac): the later queue, the canonical one. It goes once the reply's turn has ended, the AI
     completely stopped (Steer.queue "later"); a turn interrupted for the send-now queue isn't that end: it waits for the
     next one's.
-  - Sent now, by a message's **Send now** or its queue's **Send above** (below), or by Stop, which sends all that's queued: at
-    once, whatever the agent's doing (Andrew's,
+  - Sent now, by a message's **Send now** or its queue's **Send above** (below), or by Stop, which sends all that's queued, and
+    what was sent with Enter that the agent has yet to read (it's in a long call): at once, whatever the agent's doing (Andrew's,
     Dec 26: "does Send now even do anything right now?", as it went in at the next step too; "can we make sure all the big
     providers - claude, codex, cursor, and the others - can properly be both steered and 'Send now'ed"). What it's doing is cut, a
     tool's call as it runs too, which ends Stopped, and it answers them next, in the same reply (`Steered.cutIn`), told what it
     had written if that's cut off: Claude Code by a way of its own (`priority: "now"`), so its record never has a reply it didn't
     write; Codex by its turn interrupted and the next begun on its thread; an ACP agent by its prompt cancelled and the next sent.
+    What it had been given and hadn't read goes with it, before it: cut, an agent can lose that. An ACP agent can lose the whole turn
+    (Gemini CLI does), so it's told what that had come to, what it was asked first (`soFarAt`), as is one given Enter's between its calls.
     An API key's model's reply is stopped, as Stop stops it, and the next answers, as is an agent's that can't be cut into, or
     isn't within 5 s (`interruptFor`).
   As the queues wait, the reply's shown going on, its activity line saying what it's doing; once the send-now queue goes, its
@@ -3224,7 +3227,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   A chat's input box says “Send a message”, and while a reply goes “Send a message, ⌘↩ adds to queue” (the user's calls,
   Dec 22: "instead of steer or reply just say in both cases Send a message, cmd enter adds to queue", "if agent isn't
   running doesn't make sense to say add to queue thing"). A board's task box and a teammate's chat keep their own words:
-  there ⌘↩ queues nothing. Stop with messages queued sends them all now, as Send now does. The
+  there ⌘↩ queues nothing. Stop with messages queued, or sent and not read yet, sends them all now, as Send now does; Stop again
+  stops it. The
   app quitting, crashing or stopped with messages queued, they count as sent (the user's call, Dec 23): kept as they're
   queued, they're sent as it starts again, in their order (`steering.ts` sendLeftOver), and the reply the quit cut off goes on
   and takes them in (`resumeAfterQuit.ts`).
@@ -3232,9 +3236,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   use the usual spacing, with no queue animation. If a save fails, the unsent text and files return ahead of your draft.
   Enter's messages, those from other chats, agents' reports and the app's own steer a reply without stopping it: Codex accepts
   them as soon as its turn starts, Claude Code with its next tool result, its own web search's too (`priority: "next"`), API
-  models at the end of a step, an ACP agent that says it can as it starts (`_session/steering`: OpenCode's 2.x) at once, those with
-  a way of their own by that (`acp-specs.ts`: Hermes' `/steer`; OpenCode's 1.x, a prompt sent as one goes), and any other ACP agent
-  (Cursor: ACP itself has no way) on the next turn. What the app tells a chat that asks for nothing (`Message.quiet`: a move's line,
+  models at the end of a step. ACP has no way of its own: an agent that says it can as it starts (`_session/steering`: OpenCode's 2.x)
+  and those known to have a way of their own (`acp-specs.ts`: Hermes' `/steer`; OpenCode's 1.x, a prompt sent as one goes) are given
+  them as a call runs, and read them as that ends; any other (Cursor, Gemini CLI), and what those can't take so (Hermes, an image),
+  between its calls, as above, or, it saying nothing of its calls, on the next turn. What the app tells a chat that asks for nothing (`Message.quiet`: a move's line,
   Moving sessions) goes in the same way, but never has a reply go on, nor starts one: not taken in by its end, it's in the
   chat then, for the next turn; the reply cut off, it waits for the one that goes on with it.
   Each accepted message appears where it joined the conversation. When a reply

@@ -43,6 +43,11 @@ const CUT_OFF = /^<your-reply-cut-off>\n[^\n]*\n([\s\S]*?)\n<\/your-reply-cut-of
 const asked = (prompt) => String(prompt).replace(CUT_OFF, "");
 const toldOf = (prompt) => CUT_OFF.exec(String(prompt))?.[1] ?? null;
 
+/** No reply going, however it ended, and what that saves saved. Asked from here: waitForFunction takes an async function's promise for a yes. */
+async function idle(page) {
+  for (const end = Date.now() + 20_000; await page.evaluate(async () => (await window.api.getState()).replying.length); await new Promise((r) => setTimeout(r, 20))) assert.ok(Date.now() < end, "no reply going");
+}
+
 function savedChat(page, id) {
   return page.evaluate(async (id) => ({ ...(await window.api.getState()).threads.find((t) => t.id === id), ...(await window.api.readChat(id)) }), id);
 }
@@ -162,7 +167,7 @@ test("a message sent now as the reply goes stops it: shown sent as it stops, on 
   await going("Check shipping too").waitFor();
   await page.locator('.composer button[aria-label="Stop"]').click();
   await control.evaluate((c) => c.held.get(2).resolve());
-  await page.waitForFunction(async () => !(await window.api.getState()).replying.length);
+  await idle(page);
   await log.locator(".reply-pending").waitFor({ state: "detached" });
   const saved = await savedChat(page, id);
   assert.deepEqual(await control.evaluate((c) => ({ prompts: c.prompts.length, stopped: c.stopped })), { prompts: 2, stopped: [1, 2] });
@@ -417,7 +422,7 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   }
   await steer("Next turn");
   await log.getByText("Follow-up complete").waitFor();
-  await page.waitForFunction(async () => !(await window.api.getState()).replying.length);
+  await idle(page);
   await log.locator(".reply-pending").waitFor({ state: "detached" });
   assert.equal(await log.locator(".chat-plan").count(), 0, "the completed plan stays in history on the next turn");
   const actual = await control.evaluate(({ prompts, received }) => ({ prompts, received }));
@@ -464,7 +469,7 @@ test("before the first output, another sent now is a message of its own: the rep
   await enter(page, "Include refunds");
   await sendNow(page);
   await log.getByText("Both answered").waitFor();
-  await page.waitForFunction(async () => !(await window.api.getState()).replying.length);
+  await idle(page);
   // Never joined (the user's call, Dec 23: "messages should be indepedent and not concatenated"): a bubble each, its files its own.
   assert.deepEqual(await bubbles.allTextContents(), [first, "Include refunds"]);
   assert.deepEqual(await log.locator(".file-card-name").allTextContents(), ["cart.txt", "refunds.txt"]);
@@ -657,7 +662,7 @@ test("an interrupted save restores the unsent messages and a last-second accepta
     return load("./state").steered(id, "Check the rate", [], {});
   }, id);
   await log.getByText("Late input answered", { exact: true }).waitFor();
-  await page.waitForFunction(async () => !(await window.api.getState()).replying.length);
+  await idle(page);
   await log.locator(".reply-pending").waitFor({ state: "detached" });
   assert.deepEqual(await agent.jsonValue(), { received: ["Check the rate"], prompts: ["Check shipping", "Check the rate"] });
   assert.equal(await log.getByText("Check the rate", { exact: true }).count(), 1);
@@ -702,7 +707,7 @@ test("an agent without live steering gets one ordered follow-up, even for repeat
   assert.deepEqual(await agent.evaluate((a) => a.prompts), ["Initial request"]);
   await agent.evaluate((a) => a.end.resolve());
   await log.getByText("Answered together", { exact: true }).waitFor();
-  await page.waitForFunction(async () => !(await window.api.getState()).replying.length);
+  await idle(page);
   await log.locator(".reply-pending").waitFor({ state: "detached" });
   assert.deepEqual((await agent.evaluate((a) => a.prompts)).map(asked), ["Initial request", [withFiles(each[0], files[0]), each[1], withFiles(each[2], files[1])].join("\n\n")]);
   assert.deepEqual(await bubbles.allTextContents(), ["Initial request", ...each]);
@@ -798,7 +803,7 @@ test("Codex places input at the user item and retracts only the abandoned draft,
   assert.equal(await log.locator(".messages-inner > .reply-pending").count(), 1, "the activity line stays, under the text, till the turn's done");
   await capture(app, page, "-order");
   await server.evaluate((s) => s.notify("turn/completed", { turn: { id: "turn", status: "completed" } }));
-  await page.waitForFunction(async () => !(await window.api.getState()).replying.length);
+  await idle(page);
   await log.locator(".reply-pending").waitFor({ state: "detached" });
   const saved = await page.evaluate(async () => {
     const chats = await Promise.all((await window.api.getState()).threads.map((t) => window.api.readChat(t.id)));
@@ -854,7 +859,7 @@ test("the API loop picks up an interruption after a text-only response with no t
   assert.deepEqual(await log.locator(".user-message .message-text").allTextContents(), [first, next]);
   await api.evaluate((a) => a.hold.resolve());
   await log.getByText("user: /messages", { exact: true }).waitFor();
-  await page.waitForFunction(async () => !(await window.api.getState()).replying.length);
+  await idle(page);
   await log.locator(".reply-pending").waitFor({ state: "detached" });
   assert.deepEqual(await api.evaluate((a) => a.requests), [[first], [first, next]]);
   const saved = await savedChat(page, id);

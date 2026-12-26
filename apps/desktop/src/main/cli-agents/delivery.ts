@@ -139,7 +139,7 @@ export class Delivery {
     };
     // Its way in said: the user's messages go into it (queues.ts flushNow), never stopping it.
     takingInput(steers, true);
-    if (!take || when === "tool") return;
+    if (!take || (when !== "immediate" && when !== "call")) return;
     steers.onQueued = () => void this.steer().catch(failed);
     steers.onQueued(); // Include messages saved while the agent was starting.
   };

@@ -217,9 +217,9 @@ const mutedNow = (page) => page.evaluate(() => {
     await alert.waitFor();
     const prompt = [await alert.locator(".alert-title").textContent(), await alert.locator(".alert-description").textContent()];
     check(same(prompt, [title, description]), `${action} explains whose access will end`, prompt);
-    const cancel = alert.getByRole("button", { name: "Cancel" });
-    check(await cancel.evaluate(ring), `${action} opens over the invite dialog with its own ring on Cancel`);
-    await cancel.click();
+    const primary = alert.locator(".alert-buttons :is(.primary, .danger)");
+    check(await primary.evaluate(ring), `${action} opens over the invite dialog with its own ring on the main action`);
+    await alert.getByRole("button", { name: "Cancel" }).click();
     await alert.waitFor({ state: "detached" });
   };
   const originalLink = await field.inputValue();
@@ -457,6 +457,7 @@ const mutedNow = (page) => page.evaluate(() => {
   const asked = [await ask.locator(".alert-title").textContent(), await ask.locator(".alert-description").textContent()];
   // As GitHub has it: Delete's off till the team's name is typed, exactly.
   const typing = ask.getByRole("textbox");
+  check(await typing.evaluate(ring), "Delete Acme? starts with the ring on the field for the team's name");
   const offAtFirst = await ask.getByRole("button", { name: "Delete" }).isDisabled();
   await typing.fill("Acm");
   const offPartway = await ask.getByRole("button", { name: "Delete" }).isDisabled();

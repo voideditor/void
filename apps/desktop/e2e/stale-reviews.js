@@ -1,4 +1,4 @@
-// Interrupt review bots on (docs/design.md, Review bots; main/prReviews.ts), as the app starts: only a branch's newest
+// Interrupt PR reviews on (docs/design.md, Review bots; main/prReviews.ts), as the app starts: only a branch's newest
 // commit is asked (its Main agent's run_reviewers), and reviewed; those under it, never asked, have no run. Once its branch
 // gets a newer commit (one on top of its own, or its own amended), a review of it going is stopped and canceled, its worktree
 // removed, what it read kept, and each reviewer's that hadn't begun is canceled, never started (no chat), the Main agent
@@ -24,7 +24,7 @@ const REPO = path.join(WORK, "demo");
 const SITE = path.join(WORK, "site");
 const SHOTS = path.join(WORK, "shots");
 const TASK = path.join(HOME, ".void", "worktrees", "demo", "feature");
-const TOOLTIP = "Should we cancel old review bots?";
+const TOOLTIP = "Should we cancel old PR reviews?";
 
 let failures = 0;
 function check(ok, what, got) {
@@ -161,7 +161,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
 
   // ---- on as the app starts; three commits on feature, then a chat there: only the newest is asked, and reviewed by
   // each reviewer; the two under it, never asked, have no run
-  check((await page.evaluate(() => window.api.getCancelStaleReviews())) === true && !fs.existsSync(path.join(DATA, "pr-reviews.json")), "Interrupt review bots at Cancel at first (nothing saved)");
+  check((await page.evaluate(() => window.api.getCancelStaleReviews())) === true && !fs.existsSync(path.join(DATA, "pr-reviews.json")), "Interrupt PR reviews at Cancel at first (nothing saved)");
   const { projectId } = await page.evaluate((dir) => window.api.addProject(dir), REPO);
   // Its three PR reviewers (a new project has none).
   for (const name of ["Code quality", "UI quality", "Flash"]) await page.evaluate(({ projectId, name }) => window.api.addRepoReviewer({ projectId, name, instructions: `Check the ${name.toLowerCase()}.`, runs: "local" }), { projectId, name });
@@ -181,14 +181,14 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await page.locator(".page.settings").waitFor();
   await page.locator(".settings-nav").getByRole("button", { name: "Toggles", exact: true }).click();
-  const row = page.locator(".setting-switch", { hasText: "Interrupt review bots" });
+  const row = page.locator(".setting-switch", { hasText: "Interrupt PR reviews" });
   await row.waitFor();
-  const toggle = row.locator('button.switch[aria-label="Interrupt review bots"]');
+  const toggle = row.locator('button.switch[aria-label="Interrupt PR reviews"]');
   const shown = async () => ((await toggle.getAttribute("data-state")) === "checked" ? "on" : "off");
   await until(async () => (await shown()) === "on", 5000);
-  check((await shown()) === "on", "Settings › Toggles › Interrupt review bots: a switch, on");
+  check((await shown()) === "on", "Settings › Toggles › Interrupt PR reviews: a switch, on");
   const labels = await page.locator('.settings-page [data-section="configurations"] .setting > .setting-label > .setting-name').allInnerTexts();
-  check(labels.includes("New worktree mode") && labels.indexOf("Interrupt review bots") === labels.indexOf("New worktree mode") + 1, "its row right after New worktree mode", labels);
+  check(labels.includes("New worktree mode") && labels.indexOf("Interrupt PR reviews") === labels.indexOf("New worktree mode") + 1, "its row right after New worktree mode", labels);
   const about = await row.locator(".setting-label > .setting-about").textContent();
   check(about === TOOLTIP, `What it does under its label: "${TOOLTIP}"`, about);
   await shot("settings");
@@ -311,7 +311,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   // Its commit by its short id (a row shows no subject: the user's call, Dec 17), looked up by the commit's subject.
   const shortOf = (subject) => runs().find((r) => r.commit.subject === subject)?.commit.sha.slice(0, 7) ?? subject;
   const canceledCard = (subject, name) =>
-    page.locator(pastCards, { has: page.locator('.reviewer-icon[data-verdict="canceled"]') }).filter({ hasText: shortOf(subject) }).filter({ has: page.locator(`.label:text-is("Bot: ${name}")`) }).first();
+    page.locator(pastCards, { has: page.locator('.reviewer-icon[data-verdict="canceled"]') }).filter({ hasText: shortOf(subject) }).filter({ has: page.locator(`.label:text-is("PR Review: ${name}")`) }).first();
   // One stopped as it went (one of the first two at the polish), with its chat.
   await canceledCard("Polish the notes", (polishing || [])[0]?.reviewer ?? "").click();
   // Its page in the tab's place (A run), as pr-reviews.js opens one.
@@ -351,7 +351,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   check(!never.head && never.outcome === "Canceled" && never.messages === 0 && never.loading === 0, "one canceled before it began, opened: no chat (nothing left loading), its Verdict alone: Canceled", never);
   await shot("passed-over-run");
 
-  // Interrupt review bots is on. A snapshot has no moving branch and must not be mistaken for a stale
+  // Interrupt PR reviews is on. A snapshot has no moving branch and must not be mistaken for a stale
   // commit, even across multiple queue passes. Its own verdict should reach the manager, leaving HEAD and index alone.
   const id = await managerOf();
   const snapshotTip = git(TASK, "rev-parse", "HEAD");

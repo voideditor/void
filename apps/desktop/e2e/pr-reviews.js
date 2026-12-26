@@ -1,6 +1,6 @@
 // review bots here (docs/design.md, Review bots; main/prReviews.ts, main/reviewAsks.ts): a new project has none, however
 // it's made, and earlier versions' three defaults are gone where they're still as made (one changed stays). Three made for
-// demo (Code quality, UI quality, Flash): with Interrupt review bots at Don’t cancel (as it's saved here; stale-reviews.js
+// demo (Code quality, UI quality, Flash): with Interrupt PR reviews at Don’t cancel (as it's saved here; stale-reviews.js
 // has it at Cancel), every commit in a task, once its Main agent asks (run_reviewers, which answers at once), gets one
 // review per reviewer, a pull request or not, made before the reviewer was or after (one added later reviews nothing till
 // it's asked): its chats' commits, an agent's branch's too (as its task's), each reviewed in a worktree of its own checked
@@ -381,7 +381,7 @@ const short = (sha) => sha.slice(0, 7);
       listed.slice(0, 4).every((r) => r.verdict === "failed" && r.commit === commitOf(held, "Hold the notes")) &&
       listed.slice(4, 8).every((r) => r.verdict === "passed" && r.commit === commitOf(side, "Add a side note")) &&
       listed.slice(8).every((r) => r.verdict === "passed" && [commitOf(first, "Add the notes"), commitOf(before, "Start the notes")].includes(r.commit)) &&
-      same([...new Set(listed.map((r) => r.name))].sort(), ALL.map((name) => `Bot: ${name}`)) &&
+      same([...new Set(listed.map((r) => r.name))].sort(), ALL.map((name) => `PR Review: ${name}`)) &&
       listed.every((r) => r.key.startsWith("run:") && r.robot && /ago|just now/.test(r.when ?? "")),
     "its Background tab, under Past: its reviews newest first (its agent's commit's too), each its verdict (failed, passed), its bot's robot and name, the commit and when",
     listed,
@@ -396,7 +396,7 @@ const short = (sha) => sha.slice(0, 7);
   const longRows = await page.locator(pastCards).evaluateAll((all) => {
     const label = all[0].querySelector(".label");
     const was = label.textContent;
-    label.textContent = "Bot: Functionality Verification Check With A Name Longer Than Its Row";
+    label.textContent = "PR Review: Functionality Verification Check With A Name Longer Than Its Row";
     const rows = all.map((c, i) => {
       const box = c.getBoundingClientRect();
       const name = c.querySelector(".label");
@@ -431,8 +431,8 @@ const short = (sha) => sha.slice(0, 7);
   }));
   const firstName = listed[0]?.name;
   check(
-    opened.tab === "Background" && opened.crumb === "Background" && opened.title === firstName && /^Bot: /.test(firstName ?? "") && opened.robot && opened.verdict?.outcome === "Failed" && opened.verdict.said === "It says do not ship" && opened.verdict.text.includes("Take out what says do not ship.") && opened.verdict.after && opened.given.includes("Hold the notes") && opened.given.includes("notes.md") && !opened.given.includes("do not ship yet") && opened.calls >= 1 && opened.composer === 0,
-    "a review picked: its page in the side column's Background tab (Background › Bot: its bot, its robot), its review chat from its first message, then at its end its Verdict (Failed, what it found, all of it) (the commit and its files, what it read, its finish_review), nothing to type in",
+    opened.tab === "Background" && opened.crumb === "Background" && opened.title === firstName && /^PR Review: /.test(firstName ?? "") && opened.robot && opened.verdict?.outcome === "Failed" && opened.verdict.said === "It says do not ship" && opened.verdict.text.includes("Take out what says do not ship.") && opened.verdict.after && opened.given.includes("Hold the notes") && opened.given.includes("notes.md") && !opened.given.includes("do not ship yet") && opened.calls >= 1 && opened.composer === 0,
+    "a review picked: its page in the side column's Background tab (Background › PR Review: its bot, its robot), its review chat from its first message, then at its end its Verdict (Failed, what it found, all of it) (the commit and its files, what it read, its finish_review), nothing to type in",
     { ...opened, firstName, given: opened.given.slice(0, 160) },
   );
   // What it did, a line each once its runs of calls are opened (closed at first, as a chat's are): it read the commit's
@@ -453,7 +453,7 @@ const short = (sha) => sha.slice(0, 7);
     const all = await listedRuns();
     return all.length === 4 && all;
   }, 5000)) || (await listedRuns());
-  check(solos.length === 4 && solos.every((r) => r.verdict === "passed" && r.commit === commitOf(lone, "Tidy alone")) && same(solos.map((r) => r.name).sort(), ALL.map((name) => `Bot: ${name}`)), "a task with no pull request: its Background tab, its commit reviewed by all four", solos);
+  check(solos.length === 4 && solos.every((r) => r.verdict === "passed" && r.commit === commitOf(lone, "Tidy alone")) && same(solos.map((r) => r.name).sort(), ALL.map((name) => `PR Review: ${name}`)), "a task with no pull request: its Background tab, its commit reviewed by all four", solos);
   await openTask("Plan quietly");
   // Its page drawn (its tabs with it, from the same state).
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Plan quietly", null, { polling: 25, timeout: 10000 });
@@ -543,7 +543,7 @@ const short = (sha) => sha.slice(0, 7);
   const heldAsk = await until(async () => (await state()).requests.find((q) => q.kind === "approval" && q.tool === "bash" && q.reviewer === `Docs · ${again.slice(0, 7)}`));
   const heldRun = runs().find((r) => r.commit.sha === again && r.reviewer === "Docs");
   await board();
-  await page.locator('.kanban .bot-row[data-bot="Docs"]').click();
+  await page.locator('.kanban .review-row[data-bot="Docs"]').click();
   const verdictIcon = `.bot-page .running-row[data-running="run:${heldRun?.id}"] .reviewer-icon`;
   const shownRunning = await page.locator(`${verdictIcon}[data-verdict="running"]`).waitFor({ timeout: 5000 }).then(() => true, () => false);
   await page.emulateMedia({ reducedMotion: "no-preference" });

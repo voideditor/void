@@ -560,11 +560,11 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   await page.locator(`.main-header .main-tab-item[data-place="Agent 1"] .main-tab`).click();
   const seen = await until(async () => (await dots()).split(",").includes("Agent 1:") && (saved(P).seenAt ?? 0) >= saved(P).finishedAt, 5000);
   check(seen, "the tab shown: seen, its dot gone", { tabs: await dots(), seenAt: saved(P).seenAt, finishedAt: saved(P).finishedAt });
-  // An agent starts agents of its own, under it, and proposes moves (the user's call, Dec 24: "nothing special about swarm
-  // manager except for the fact that it owns agents"); a new session to propose is Main's alone (Andrew's call, Dec 23: "propose
-  // session should be runnable only by main"), and so is what a bot is asked.
+  // An agent starts agents of its own, under it, and proposes sessions and moves (the user's call, Dec 24: "nothing special about
+  // swarm manager except for the fact that it owns agents"); the PR reviews, which review the whole session's work, and what a
+  // bot is asked are Main's alone.
   const offered = (await ask(P, "/tools")).text.split(" ");
-  check(["propose_session_move", "start_agent"].every((name) => offered.includes(name)) && !["propose_session", "set_bot_instructions"].some((name) => offered.includes(name)), "the tab itself is offered propose_session_move and start_agent, never propose_session nor set_bot_instructions, its session's own chat's alone", offered);
+  check(["propose_session", "propose_session_move", "start_agent"].every((name) => offered.includes(name)) && !["run_reviewers", "list_reviewers", "set_reviewer_instructions", "set_bot_instructions"].some((name) => offered.includes(name)), "the tab itself is offered propose_session, propose_session_move and start_agent, never the PR reviews' tools nor set_bot_instructions, its session's own chat's alone", offered);
   await page.locator(`.main-header .main-tab-item[data-place="Main agent"] .main-tab`).click();
   await until(async () => (await shownTab()) === "Main agent");
 

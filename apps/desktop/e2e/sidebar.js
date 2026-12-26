@@ -608,9 +608,18 @@ const savedThreads = () => savedChats(DATA);
     "No project's row opens its Kanban: each chat saved in none a task, newest first, nothing marked (nothing's shared from it); its ⋯ and its list's filter as every board's; its row the selected one",
     noProject,
   );
-  // No group picker in its box, as in none (no status or priority: the user's call, Dec 21; no group picker: Dec 22).
-  const noProjectBox = await page.locator('.kanban .new-chat button[aria-label^="Group"]').count();
-  check(noProjectBox === 0, "No project's box has no group picker, as a project board's has none", noProjectBox);
+  // The same task kinds on No project's box as on a project board's, and no group picker in it, as in none (no status or
+  // priority: the user's call, Dec 21; no group picker: Dec 22).
+  const noProjectBox = { group: await page.locator('.kanban .new-chat button[aria-label^="Group"]').count() };
+  await page.locator('.kanban .pill[aria-label="Makes"]').click();
+  noProjectBox.makes = await page.locator(".select-menu .menu-item .label").allInnerTexts();
+  await page.keyboard.press("Escape");
+  await page.locator(".select-menu").waitFor({ state: "detached" });
+  check(
+    same(noProjectBox, { group: 0, makes: ["Session", "Repeats"] }),
+    "No project's box has the same task kinds as a project board's, and no group picker",
+    noProjectBox,
+  );
   await shot("no-project.png", { x: 0, y: 0, width: 1200, height: 780 });
   await taskRow("Sketch an idea").click();
   const looseShown = await titleIs("Sketch an idea");
@@ -1148,8 +1157,8 @@ const savedThreads = () => savedChats(DATA);
   await blogRow.click({ button: "right" });
   await page.getByRole("menu").waitFor();
   check(
-    JSON.stringify(await menuItems()) === JSON.stringify(["New session N", "New bot B", "Rename R", "Project settings S", "Delete project…"]),
-    "a project's menu has New session, New bot, Rename, Project settings and Delete project…",
+    JSON.stringify(await menuItems()) === JSON.stringify(["New session N", "New PR review P", "New bot B", "Rename R", "Project settings S", "Delete project…"]),
+    "a project's menu has New session, New PR review, New bot, Rename, Project settings and Delete project…",
     await menuItems(),
   );
   await page.getByRole("menuitem", { name: "Delete project…" }).click();

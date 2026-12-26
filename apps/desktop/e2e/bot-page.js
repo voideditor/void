@@ -132,7 +132,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     }
     return got;
   };
-  const botRow = (name) => page.locator(`.kanban .bot-row[data-bot="${name}"]`);
+  const botRow = (name) => page.locator(`.kanban .review-row[data-bot="${name}"]`);
   const boardShown = (name) => until(async () => (await page.locator(".kanban .board-title").count()) === 1 && (await page.locator(".kanban .board-title").innerText()) === name, 5000);
   const openBoard = async () => {
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
@@ -200,14 +200,14 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   // ---- a bot clicked on its board: its page, not its project's settings. Its project › its name and tabs, Runs (picked:
   // the user's call, Dec 22) and Instructions; its project still picked out in the sidebar
   await openBoard();
-  const names = await page.locator(".kanban .bot-row").evaluateAll((all) => all.map((r) => r.dataset.bot));
+  const names = await page.locator(".kanban .review-row").evaluateAll((all) => all.map((r) => r.dataset.bot));
   check(same(names, ["Tests", "Docs"]), "the board's Bots: Tests and Docs", names);
   // Each its robot (Bot icon), in its own color, where a task's group's tag is, its name where a task's title is.
   const robots = await page.evaluate(() => {
     const left = (el) => (el ? Math.round(el.getBoundingClientRect().left) : null);
     const task = document.querySelector(".kanban .task-row");
     return {
-      bots: [...document.querySelectorAll(".kanban .bot-row")].map((r) => ({ icon: left(r.querySelector(".task-title > .bot-icon")), name: left(r.querySelector(".task-title > .label")), color: getComputedStyle(r.querySelector(".bot-icon")).color })),
+      bots: [...document.querySelectorAll(".kanban .review-row")].map((r) => ({ icon: left(r.querySelector(".task-title > .bot-icon")), name: left(r.querySelector(".task-title > .label")), color: getComputedStyle(r.querySelector(".bot-icon")).color })),
       muted: (() => {
         const probe = document.createElement("span");
         probe.style.color = "var(--muted)";
@@ -249,8 +249,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     };
   });
   check(
-    same(opened, { crumb: "demo", title: "Bot: Tests", facts: [], backs: 0, tabs: ["Instructions", "Runs", "Learnings"], roomAfter: [0, 0, 0], icons: [[], [], []], picked: "Runs", adds: 0, settings: 0, composer: 0 }),
-    "a bot clicked: its page (not its project's settings): demo › Bot: Tests, nothing at its right, no Back under it, Instructions, Runs (picked), then Learnings, none with room after its words; no text box",
+    same(opened, { crumb: "demo", title: "PR Review: Tests", facts: [], backs: 0, tabs: ["Instructions", "Runs", "Learnings"], roomAfter: [0, 0, 0], icons: [[], [], []], picked: "Runs", adds: 0, settings: 0, composer: 0 }),
+    "a bot clicked: its page (not its project's settings): demo › PR Review: Tests, nothing at its right, no Back under it, Instructions, Runs (picked), then Learnings, none with room after its words; no text box",
     opened,
   );
   check(same(await pickedOut(), ["demo"]), "a bot's page highlights its project in the sidebar", await pickedOut());
@@ -338,7 +338,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await title.fill("Tests 2");
   await title.press("Enter");
   const renamedTo = await until(() => nameOf() === "Tests 2" && nameOf(), 3000);
-  const crumbSays = await until(() => page.evaluate(() => document.querySelector(".page-title .bar-title")?.textContent === "Bot: Tests 2"), 3000);
+  const crumbSays = await until(() => page.evaluate(() => document.querySelector(".page-title .bar-title")?.textContent === "PR Review: Tests 2"), 3000);
   await title.click();
   await title.fill("Nope");
   await title.press("Escape");
@@ -483,7 +483,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     page: document.querySelector(".page-title .bar-title")?.textContent ?? null,
   }));
   check(
-    same({ ...shown, verdict: shown.verdict && { outcome: shown.verdict.outcome, said: shown.verdict.said, label: shown.verdict.label, after: shown.verdict.after } }, { tab: "Transcript", right: true, cards: 2, picked: ["run:run-totals"], verdict: { outcome: "Failed", said: "Nothing tests the rounding", label: "Verdict:", after: true }, said: true, page: "Bot: Tests" }),
+    same({ ...shown, verdict: shown.verdict && { outcome: shown.verdict.outcome, said: shown.verdict.said, label: shown.verdict.label, after: shown.verdict.after } }, { tab: "Transcript", right: true, cards: 2, picked: ["run:run-totals"], verdict: { outcome: "Failed", said: "Nothing tests the rounding", label: "Verdict:", after: true }, said: true, page: "PR Review: Tests" }),
     "a run clicked: its Transcript at the list's right (its review chat from its first message, Void's: outlined, in plain words, Sent by Void; then at its end its Verdict: Failed, what it found), the list staying, its row picked out, the bot's page still",
     shown,
   );
@@ -628,14 +628,14 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   // two places are synced").
   const inBackground = await rowLook(listRow);
   check(!!inBackground.robot && same(onRuns, inBackground), "the review's row there is the one on its bot's Runs, its words aside: the same verdict's icon and robot, as big, in the same colors and places", { onRuns, inBackground });
-  // The review's row there clicked: its run's page, its review chat (Bot: its bot).
+  // The review's row there clicked: its run's page, its review chat (PR Review: its bot).
   await listRow.click();
   await page.locator('[data-pane="side"] .running-item .run-view .message').first().waitFor({ timeout: 5000 });
   const runOpened = await page.evaluate(() => ({
     run: document.querySelector('[data-pane="side"] .running-item .sub-bar .bar-title')?.textContent ?? null,
     said: document.querySelector('[data-pane="side"] .running-item .run-view .void-message .void-message-ask')?.textContent === "Review Commit: f0e1d2c, “Round totals to cents”, against your instructions." && document.querySelector('[data-pane="side"] .running-item .run-view .void-message-from')?.textContent === "Sent by Void",
   }));
-  check(same(runOpened, { run: "Bot: Tests", said: true }), "the review's row there clicked: its run's page, its review chat (Bot: its bot), its first message Void's, as on the bot's page", runOpened);
+  check(same(runOpened, { run: "PR Review: Tests", said: true }), "the review's row there clicked: its run's page, its review chat (PR Review: its bot), its first message Void's, as on the bot's page", runOpened);
   // There, its bot's robot and name, words alone: not a link to the bot's page (the user's call, Dec 22: "too confusing"); the
   // bar's one button ← Background.
   await checkCrumbSpacing(page.locator('[data-pane="side"] .running-item .sub-bar > .crumb-sep'), "The background task", check);
@@ -643,11 +643,11 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     const bar = document.querySelector('[data-pane="side"] .running-item .sub-bar');
     return { words: bar?.querySelector(":scope > .crumb-sep + .bot-icon + .bar-title")?.textContent ?? null, buttons: [...(bar?.querySelectorAll("button, a") ?? [])].map((b) => b.textContent) };
   });
-  check(same(runBar, { words: "Bot: Tests", buttons: ["Background"] }), "on the run's page there, its bot's robot and name, words alone: no link to the bot's page", runBar);
+  check(same(runBar, { words: "PR Review: Tests", buttons: ["Background"] }), "on the run's page there, its bot's robot and name, words alone: no link to the bot's page", runBar);
   await goBack();
   await page.locator(".bot-page .bot-transcript .run-view .message").first().waitFor({ timeout: 5000 });
   const returned = await page.evaluate(() => ({ page: document.querySelector(".bot-page .page-title .bar-title")?.textContent ?? null, picked: [...document.querySelectorAll(".bot-page .running-row.selected")].map((c) => c.dataset.running) }));
-  check(same(returned, { page: "Bot: Tests", picked: ["run:run-totals"] }), "⌘←: the bot's page, on Runs, the run's Transcript open as it was, its card picked out", returned);
+  check(same(returned, { page: "PR Review: Tests", picked: ["run:run-totals"] }), "⌘←: the bot's page, on Runs, the run's Transcript open as it was, its card picked out", returned);
 
   await page.locator(".bot-page .bot-transcript .side-tab").hover();
   await page.locator('.bot-page .bot-transcript button[aria-label="Close Transcript"]').click();
@@ -711,7 +711,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const viaNext = (await page.locator(".bot-page .page-title .bar-title", { hasText: "Tests" }).count()) === 1 && (await page.locator(".kanban").count()) === 0;
   await page.locator(".sidebar-head-label").click();
   await boardShown("All projects");
-  await page.locator('.kanban .bot-row[data-bot="Tests"]').click();
+  await page.locator('.kanban .review-row[data-bot="Tests"]').click();
   await page.locator(".bot-page .page-title .bar-title", { hasText: "Tests" }).waitFor({ timeout: 5000 });
   await tab("Instructions").click();
   const allCrumbs = await page.locator(".bot-page .page-title .crumb").allInnerTexts();
@@ -747,7 +747,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       const st = button && getComputedStyle(button);
       return {
         words: button?.textContent ?? null,
-        mark: !!button?.querySelector("svg.onboard-mark"),
+        mark: !!button?.querySelector("svg.ro-onboard-mark"),
         shown: st?.visibility === "visible" && Number(st.opacity) === 1 && st.transform === "none",
         hidden: st?.visibility === "hidden",
         quiet: st?.borderTopColor === "rgba(0, 0, 0, 0)" && st?.backgroundColor === "rgba(0, 0, 0, 0)" && st?.color === muted,
@@ -803,22 +803,22 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   // ---- its onboarding (the user's calls, Dec 18: "it opens modal", three pages, "forces you to read each page before
   // clicking next ... cannot goto next page until the button loads, the next button bg slowly fills left to right", then,
   // of four versions, "C", "light mode in light mode dark mode in dark mode"): a dialog, its page's words over its picture:
-  // 1 of 3, Bots review changes before the code is merged; Next filling as it's read (pressed meanwhile, nothing), then on;
-  // 2 of 3, what bots learn from; Back to a page read, its Next full at once; 3 of 3, Pick a starter bot: Build for me
+  // 1 of 3, PR reviews check changes before the code is merged; Next filling as it's read (pressed meanwhile, nothing), then on;
+  // 2 of 3, what bots learn from; Back to a page read, its Next full at once; 3 of 3, Pick a starter PR review: Build for me
   // (recommended, picked at first: Start session) or one of the bots to start from (Start with its name). Started from
   // Tests: its instructions after the bot's, the dialog gone, the bot's instructions typed in at their end.
-  const onboard = page.locator(".onboard");
+  const onboard = page.locator(".ro-onboard");
   const pageLook = () =>
     onboard.evaluate((d) => ({
-      step: d.querySelector(".onboard-step")?.textContent ?? null,
-      title: d.querySelector(".onboard-title")?.textContent ?? null,
-      sub: d.querySelector(".onboard-sub")?.textContent ?? null,
-      sources: [...d.querySelectorAll(".onboard-sources li")].map((li) => li.textContent),
-      picture: !!d.querySelector(".onboard-stage svg.onboard-art"),
-      next: d.querySelector(".onboard-next .onboard-next-label")?.textContent ?? null,
-      ready: d.querySelector(".onboard-next")?.hasAttribute("data-ready") ?? false,
-      waiting: d.querySelector(".onboard-next")?.getAttribute("aria-disabled") ?? null,
-      back: !!d.querySelector(".onboard-back"),
+      step: d.querySelector(".ro-onboard-step")?.textContent ?? null,
+      title: d.querySelector(".ro-onboard-title")?.textContent ?? null,
+      sub: d.querySelector(".ro-onboard-sub")?.textContent ?? null,
+      sources: [...d.querySelectorAll(".ro-onboard-sources li")].map((li) => li.textContent),
+      picture: !!d.querySelector(".ro-onboard-stage svg.ro-onboard-art"),
+      next: d.querySelector(".ro-onboard-next .ro-onboard-next-label")?.textContent ?? null,
+      ready: d.querySelector(".ro-onboard-next")?.hasAttribute("data-ready") ?? false,
+      waiting: d.querySelector(".ro-onboard-next")?.getAttribute("aria-disabled") ?? null,
+      back: !!d.querySelector(".ro-onboard-back"),
     }));
   const openOnboarding = async () => {
     await page.locator(".bot-page .bot-instructions-box").focus();
@@ -827,39 +827,39 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   };
   const readyIn = async () => {
     const t0 = Date.now();
-    await page.locator(".onboard-next[data-ready]").waitFor({ timeout: 8000 });
+    await page.locator(".ro-onboard-next[data-ready]").waitFor({ timeout: 8000 });
     return Date.now() - t0;
   };
   const instructionsBefore = reviewers().find((r) => r.name === "Tests")?.instructions ?? "";
   await openOnboarding();
   const first = await pageLook();
-  const filling = await onboard.evaluate((d) => getComputedStyle(d.querySelector(".onboard-next-fill")).animationName);
+  const filling = await onboard.evaluate((d) => getComputedStyle(d.querySelector(".ro-onboard-next-fill")).animationName);
   // Pressed as it fills (forced: Playwright waits out aria-disabled), nothing.
-  await page.locator(".onboard-next").click({ force: true });
+  await page.locator(".ro-onboard-next").click({ force: true });
   const stillFirst = (await pageLook()).step;
   const firstWait = await readyIn();
-  await page.locator(".onboard-next").click();
+  await page.locator(".ro-onboard-next").click();
   const second = await pageLook();
-  await page.locator(".onboard-back").click();
+  await page.locator(".ro-onboard-back").click();
   const backAgain = await pageLook();
-  await page.locator(".onboard-next").click();
+  await page.locator(".ro-onboard-next").click();
   await readyIn();
-  await page.locator(".onboard-next").click();
+  await page.locator(".ro-onboard-next").click();
   const third = await onboard.evaluate((d) => ({
-    step: d.querySelector(".onboard-step")?.textContent ?? null,
-    title: d.querySelector(".onboard-title")?.textContent ?? null,
-    build: d.querySelector(".onboard-build")?.textContent ?? null,
-    buildPicked: !!d.querySelector(".onboard-build")?.hasAttribute("data-picked"),
-    starters: [...d.querySelectorAll(".onboard-starter")].map((b) => b.textContent),
-    picture: !!d.querySelector(".onboard-stage"),
-    next: d.querySelector(".onboard-next .onboard-next-label")?.textContent ?? null,
-    ready: !!d.querySelector(".onboard-next")?.hasAttribute("data-ready"),
+    step: d.querySelector(".ro-onboard-step")?.textContent ?? null,
+    title: d.querySelector(".ro-onboard-title")?.textContent ?? null,
+    build: d.querySelector(".ro-onboard-build")?.textContent ?? null,
+    buildPicked: !!d.querySelector(".ro-onboard-build")?.hasAttribute("data-picked"),
+    starters: [...d.querySelectorAll(".ro-onboard-starter")].map((b) => b.textContent),
+    picture: !!d.querySelector(".ro-onboard-stage"),
+    next: d.querySelector(".ro-onboard-next .ro-onboard-next-label")?.textContent ?? null,
+    ready: !!d.querySelector(".ro-onboard-next")?.hasAttribute("data-ready"),
     // Write my own: a new bot's alone.
-    own: !!d.querySelector(".onboard-own"),
+    own: !!d.querySelector(".ro-onboard-own"),
   }));
-  await onboard.locator(".onboard-starter", { hasText: "Tests" }).click();
-  const testsLabel = await onboard.locator(".onboard-next .onboard-next-label:not(.on)").textContent();
-  await page.locator(".onboard-next").click();
+  await onboard.locator(".ro-onboard-starter", { hasText: "Tests" }).click();
+  const testsLabel = await onboard.locator(".ro-onboard-next .ro-onboard-next-label:not(.ro-on)").textContent();
+  await page.locator(".ro-onboard-next").click();
   await onboard.waitFor({ state: "detached" });
   const TESTS_EXAMPLE = "Check that every change comes with tests that cover it, and that the tests it touches were run and pass. Fail on a change with no test, or on a test skipped, weakened or failing.";
   const startedFrom = await until(() => reviewers().find((r) => r.name === "Tests")?.instructions === `${instructionsBefore.trim()}\n\n${TESTS_EXAMPLE}`, 5000);
@@ -874,7 +874,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   check(
     same(first, {
       step: "1 of 3",
-      title: "Bots review changes before the code is merged",
+      title: "PR reviews check changes before the code is merged",
       sub: null,
       sources: [],
       picture: true,
@@ -886,12 +886,12 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       filling === "onboard-fill" &&
       stillFirst === "1 of 3" &&
       firstWait > 3000 &&
-      same(second, { step: "2 of 3", title: "Bots continuously improve using context from", sub: null, sources: ["Sessions", "Git history", "Teammate sessions", "Memories"], picture: true, next: "Next", ready: false, waiting: "true", back: true }) &&
+      same(second, { step: "2 of 3", title: "PR reviews continuously improve using context from", sub: null, sources: ["Sessions", "Git history", "Teammate sessions", "Memories"], picture: true, next: "Next", ready: false, waiting: "true", back: true }) &&
       backAgain.step === "1 of 3" &&
       backAgain.ready &&
       same(third, {
         step: "3 of 3",
-        title: "Pick a starter bot",
+        title: "Pick a starter PR review",
         build: "Build for me RecommendedBuilds it with you in a session, from what you've written",
         buildPicked: true,
         starters: ["UI quality", "Tests", "Code quality", "Security", "Accessibility", "Performance", "Docs", "No flashes"],
@@ -903,7 +903,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       testsLabel === "Start with Tests" &&
       !!startedFrom &&
       !!typedIn,
-    "Onboard me: a dialog, 1 of 3 (Bots review changes before the code is merged, its picture, nothing under its title for now), Next filling as it's read (pressed meanwhile, nothing; ready after its 5s); 2 of 3 (what bots learn from: Sessions, Git history, Teammate sessions, Memories); Back to a page read, ready at once; 3 of 3, Pick a starter bot: Build for me (recommended, picked: Start session) or the 8 to start from; Start with Tests adds its instructions after the bot's, the bot's instructions typed in at their end",
+    "Onboard me: a dialog, 1 of 3 (PR reviews check changes before the code is merged, its picture, nothing under its title for now), Next filling as it's read (pressed meanwhile, nothing; ready after its 5s); 2 of 3 (what bots learn from: Sessions, Git history, Teammate sessions, Memories); Back to a page read, ready at once; 3 of 3, Pick a starter PR review: Build for me (recommended, picked: Start session) or the 8 to start from; Start with Tests adds its instructions after the bot's, the bot's instructions typed in at their end",
     { first, filling, stillFirst, firstWait, second, backAgain, third, testsLabel, now: reviewers().find((r) => r.name === "Tests")?.instructions },
   );
 
@@ -911,13 +911,13 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   // starter bot at once, every page ready (Back to them with no wait).
   await openOnboarding();
   const reopened = await pageLook();
-  const reopenedPick = await onboard.evaluate((d) => !!d.querySelector(".onboard-build[data-picked]"));
-  await page.locator(".onboard-back").click();
+  const reopenedPick = await onboard.evaluate((d) => !!d.querySelector(".ro-onboard-build[data-picked]"));
+  await page.locator(".ro-onboard-back").click();
   const backSeen = await pageLook();
-  await page.locator(".onboard-next").click();
+  await page.locator(".ro-onboard-next").click();
   check(
-    reopened.step === "3 of 3" && reopened.title === "Pick a starter bot" && reopened.ready && reopened.back && reopenedPick && backSeen.step === "2 of 3" && backSeen.ready,
-    "seen before, it opens on Pick a starter bot (Build for me picked), every page ready: Back to the one before, its Next full at once",
+    reopened.step === "3 of 3" && reopened.title === "Pick a starter PR review" && reopened.ready && reopened.back && reopenedPick && backSeen.step === "2 of 3" && backSeen.ready,
+    "seen before, it opens on Pick a starter PR review (Build for me picked), every page ready: Back to the one before, its Next full at once",
     { reopened, reopenedPick, backSeen },
   );
 
@@ -930,7 +930,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const drawnInto = (button, by) =>
     page.evaluate(
       ([button, by]) => {
-        const [dialog, into] = [document.querySelector(".onboard"), document.querySelector(button)];
+        const [dialog, into] = [document.querySelector(".ro-onboard"), document.querySelector(button)];
         if (by) document.querySelector(by).click();
         else (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
         const run = dialog?.getAnimations().find((a) => a.id === "into-onboard-me");
@@ -943,13 +943,13 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       },
       [button, by],
     );
-  const intoOnPick = await drawnInto(".bot-onboard > .button", ".onboard-next");
+  const intoOnPick = await drawnInto(".bot-onboard > .button", ".ro-onboard-next");
   check(intoOnPick === true, "Build for me picked: the onboarding drawn into its Onboard me as it closes, as when it's closed", intoOnPick);
   const askedChat = () =>
     fs.readdirSync(path.join(DATA, "threads")).flatMap((f) => {
       try {
         const t = JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8"));
-        return t.messages?.some((m) => m.role === "user" && m.text.startsWith("Build the review bot “Tests” with me.")) ? [t] : [];
+        return t.messages?.some((m) => m.role === "user" && m.text.startsWith("Build the PR review “Tests” with me.")) ? [t] : [];
       } catch {
         return [];
       }
@@ -987,13 +987,13 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   // nothing made. Its Write my own: a New bot, its page on its Instructions, blank, no
   // onboarding over them, typed in at once
   await openBoard();
-  const plus = page.locator(".kanban .new-bot");
+  const plus = page.locator(".kanban .new-review");
   const had = reviewers().length;
   await plus.click();
   await onboard.waitFor({ timeout: 3000 });
-  const intoPlus = await drawnInto(".kanban .new-bot");
+  const intoPlus = await drawnInto(".kanban .new-review");
   await onboard.waitFor({ state: "detached" });
-  const closed = { flashed: await flashOf(page, ".kanban .new-bot").catch(() => null), made: reviewers().length - had };
+  const closed = { flashed: await flashOf(page, ".kanban .new-review").catch(() => null), made: reviewers().length - had };
   check(intoPlus === true && same(closed, { flashed: { duration: 3200, on: "itself", ringed: false }, made: 0 }), "Bots' +: the onboarding over the board; closed, drawn into the +, which flashes blue then, no ring, and no bot made", { intoPlus, closed });
   // Come to with Tab, opened with Enter and closed with Escape, the + has the keys back, with no ring (a modal closed leaves
   // none: main.tsx).
@@ -1004,11 +1004,11 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await onboard.waitFor({ timeout: 3000 });
   await page.keyboard.press("Escape");
   await onboard.waitFor({ state: "detached" });
-  const keyedBack = await until(() => page.evaluate(() => document.activeElement?.matches(".kanban .new-bot") && { outline: getComputedStyle(document.activeElement).outlineStyle, tabbing: document.documentElement.hasAttribute("data-tabbing") }), 3000);
+  const keyedBack = await until(() => page.evaluate(() => document.activeElement?.matches(".kanban .new-review") && { outline: getComputedStyle(document.activeElement).outlineStyle, tabbing: document.documentElement.hasAttribute("data-tabbing") }), 3000);
   check(same(keyedBack, { outline: "none", tabbing: false }), "closed from the keyboard, the + has the keys back, with no ring", keyedBack);
   await plus.click();
-  await page.locator(".onboard-own").click();
-  const madeShown = await until(async () => (await page.locator(".bot-page .page-title .bar-title").textContent().catch(() => null)) === "Bot: New bot", 10000);
+  await page.locator(".ro-onboard-own").click();
+  const madeShown = await until(async () => (await page.locator(".bot-page .page-title .bar-title").textContent().catch(() => null)) === "PR Review: New PR review", 10000);
   await until(() => page.evaluate(() => document.activeElement?.matches(".bot-page .bot-instructions-box")), 3000);
   const blank = (await instructionsOf())?.text;
   // The model names it as its page is left (the user's call, Dec 18: "bots are autonamed ... following similar rules to how it
@@ -1019,12 +1019,12 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const madePage = await page.evaluate(() => ({
     picked: document.querySelector(".bot-page .main-header .main-tab-item.selected .label")?.textContent ?? null,
     crumbs: [...document.querySelectorAll(".bot-page .page-title .crumb")].map((c) => c.textContent),
-    onboardings: document.querySelectorAll(".onboard").length,
+    onboardings: document.querySelectorAll(".ro-onboard").length,
   }));
   await goBack();
   const madeNamed = await until(async () => (await botRow("Copy check").count()) === 1 && reviewers().find((r) => r.id === made?.id)?.name === "Copy check", 10000);
   check(
-    !!madeShown && blank === "" && made?.name === "New bot" && made.projectId === "p-demo" && made.runs.kind === "local" && typeof made.model === "string" && same(madePage, { picked: "Instructions", crumbs: ["demo"], onboardings: 0 }) && !!madeNamed,
+    !!madeShown && blank === "" && made?.name === "New PR review" && made.projectId === "p-demo" && made.runs.kind === "local" && typeof made.model === "string" && same(madePage, { picked: "Instructions", crumbs: ["demo"], onboardings: 0 }) && !!madeNamed,
     "its Write my own: a New bot, its page opened on its Instructions, blank, typed in at once (every line saved as typed), with a new session's model; its page left, named by the model, in sentence case",
     { madeShown, blank, made, madePage, madeNamed },
   );
@@ -1077,7 +1077,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   // Rename: in its row, as a task's is; saved.
   await botMenu("Tests", "⋯");
   await page.getByRole("menuitem", { name: /^Rename/ }).click();
-  const nameField = page.locator(".kanban .bot-row .row-input");
+  const nameField = page.locator(".kanban .review-row .row-input");
   await nameField.waitFor();
   await nameField.fill("Unit tests");
   await nameField.press("Enter");
@@ -1128,7 +1128,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const notForDocs = await onboard.count();
   check(
     overRuns === 0 && autoOpened && autoStep === "3 of 3" && autoInto === true && autoLit === 1 && notForDocs === 0,
-    "a bot with under 5 words written opens on its onboarding as its Instructions are come to, not on its Runs (seen before: on Pick a starter bot); closed (Escape), drawn into its Onboard me, which flashes blue then; one with 5 (Docs) doesn't",
+    "a bot with under 5 words written opens on its onboarding as its Instructions are come to, not on its Runs (seen before: on Pick a starter PR review); closed (Escape), drawn into its Onboard me, which flashes blue then; one with 5 (Docs) doesn't",
     { overRuns, autoOpened, autoStep, autoInto, autoLit, notForDocs },
   );
 

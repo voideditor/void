@@ -16,7 +16,7 @@ import { takingInput } from "../replies";
 import { worktreeChanged } from "../status";
 import type { Store } from "../store";
 import { serve, type McpContent, type Tool } from "./bridge";
-import { messageOf, type AgentEvent, type AgentPrompt, type AgentTurn, type Levels, type PromptPart, type TakeInput } from "./types";
+import { messageOf, StuckConversation, type AgentEvent, type AgentPrompt, type AgentTurn, type Levels, type PromptPart, type TakeInput } from "./types";
 
 /**
  * A reply from an agent's model: one of its turns, its words and tool calls written as the chunks a reply from an API
@@ -289,11 +289,12 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
       let partial = false;
       const write = (chunk: UIMessageChunk) => controller.enqueue(chunk);
       write({ type: "start", messageId: resumed?.id ?? randomUUID(), messageMetadata: { from: thread.messages.length, ...(resumed && { resumes: true }) } });
-      try {
-        const done = await agentReply({
+      /** In the agent's conversation `from`, or (none) a new one, told what's been said. */
+      const reply = (from: string | null) =>
+        agentReply({
           ...chat,
-          session,
-          prompt: agentPrompt(thread, session !== null, ctx.skills?.list),
+          session: from,
+          prompt: agentPrompt(thread, from !== null, ctx.skills?.list),
           system: systemPrompt(ctx),
           cwd: ctx.cwd ?? noFolder(),
           tools,
@@ -312,6 +313,11 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
             if (chunk.type === "tool-output-available" && ctx.cwd) worktreeChanged(ctx.cwd);
             write(chunk);
           },
+        });
+      try {
+        const done = await reply(session).catch((error: unknown) => {
+          if (!session || ctx.signal.aborted || !(error instanceof StuckConversation)) throw error;
+          return reply(null);
         });
         if (done.session) await keep(done.session);
         write({ type: "finish", finishReason: ctx.signal.aborted ? "other" : "stop" });

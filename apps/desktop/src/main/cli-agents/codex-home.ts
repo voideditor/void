@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
 import { agentIdentity } from "../identity";
-import { ARGS, TOKEN_VAR } from "./codex-tools";
+import { appServer, TOKEN_VAR } from "./codex-tools";
 import { RpcProcess, within, type Json } from "./rpc";
 import { agentEnv, signInAgain, type AgentTurn, type Found } from "./types";
 
@@ -69,7 +69,7 @@ export class CodexHome {
     this.separate = !turn.ephemeral && (!turn.session || turn.session.startsWith(PREFIX));
     this.session = this.separate && turn.session ? turn.session.slice(PREFIX.length) : turn.session;
     const original = codexEnv(turn.env, found.home);
-    this.source = { name: "Codex", file: found.path, args: ARGS, cwd: os.homedir(), env: original };
+    this.source = { name: "Codex", file: found.path, args: appServer(false), cwd: os.homedir(), env: original };
     const env = { ...original };
     if (turn.mcp) env[TOKEN_VAR] = turn.mcp.token;
     if (this.separate) {
@@ -79,7 +79,7 @@ export class CodexHome {
       env.CODEX_HOME = home;
       env.CODEX_SQLITE_HOME = home;
     }
-    const args = this.separate ? [...ARGS, "-c", 'cli_auth_credentials_store="ephemeral"'] : ARGS;
+    const args = [...appServer(!!turn.mcp), ...(this.separate ? ["-c", 'cli_auth_credentials_store="ephemeral"'] : [])];
     this.codex = new RpcProcess({ ...this.source, args, cwd: turn.cwd, env });
   }
 

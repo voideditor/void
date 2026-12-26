@@ -225,6 +225,9 @@ export function agentEnv(env: Record<string, string>, drop: string[]): Record<st
   return Object.fromEntries(Object.entries(env).filter(([name]) => !drop.some((prefix) => name.startsWith(prefix))));
 }
 
+/** A conversation its agent has, but can't go on with, whatever's said in it next: the chat starts another, told what's been said (reply.ts). */
+export class StuckConversation extends Error {}
+
 export function messageOf(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause);
 }

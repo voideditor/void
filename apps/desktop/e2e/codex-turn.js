@@ -1,22 +1,30 @@
 // A Codex turn as the app has it (cli-agents/codex.ts, from the build), against a stand-in app-server: what it's run with
-// (its code mode's host off; in its thread's settings its own tools off but its web search, the user's own MCP servers off, the
-// app's server's tools offered directly, and its model told to ask with them); a web search, with what it found, and a page it
+// (its code mode's host on, which its web search runs in; in its thread's settings its own tools off but that, the user's own MCP
+// servers off, the app's server's tools offered directly, and its model told to ask with them); a web search, with what it found, and a page it
 // opened from it; its words, two messages one after the other a paragraph
 // apart, never run together (a question and "Sent the question through the tool." came as "…BothSent …"), and a message
 // after a call; its own questions (none's offered), answered, and when said as its words followed, by telling it to
 // ask with ask_user_options. A turn with no tools (a quick answer) has nothing said of them. New chats and their
 // follow-ups run in Void's own Codex home using the original home's login. Older chats resume in their original
 // home and are marked read there, preserving earlier unread turns. A live turn accepts follow-ups and agent reports
-// in order and tells the app when a message needs another turn.
+// in order and tells the app when a message needs another turn. A conversation OpenAI refuses since its web search was offered
+// directly in it (0.2.76 to 0.2.78) goes on in a new one, told what's been said; one that fails otherwise isn't started again.
 // Usage: node e2e/codex-turn.js   (after a build)
 const fs = require("node:fs");
 const path = require("node:path");
 const { isDeepStrictEqual } = require("node:util");
 const { TMP } = require("./lib/scratch");
-// codex.ts asks Electron whether the app's packaged. Out of Electron its module is only its program's path (codex-pick.js).
+// codex.ts asks Electron whether the app's packaged, and a reply tells its windows of changes. Out of Electron its module is only
+// its program's path (codex-pick.js).
 const electron = require.resolve("electron");
-require.cache[electron] = { id: electron, filename: electron, loaded: true, exports: { app: { isPackaged: false } } };
-const { codex } = require(path.join(__dirname, "..", "dist", "main", "cli-agents", "codex.js"));
+require.cache[electron] = { id: electron, filename: electron, loaded: true, exports: { app: { isPackaged: false }, BrowserWindow: { getAllWindows: () => [] } } };
+const MAIN = path.join(__dirname, "..", "dist", "main");
+const { codex } = require(path.join(MAIN, "cli-agents", "codex.js"));
+/** The chat's own prompt and tools, and the user's shell, which a reply is made with (reply): none of them checked here. */
+const fake = (file, exports) => (require.cache[file] = { id: file, filename: file, loaded: true, exports });
+fake(path.join(MAIN, "agent", "index.js"), { createTools: () => ({}), systemPrompt: () => "You're in Void." });
+fake(path.join(MAIN, "shellEnv.js"), { shellEnv: async () => ({ PATH: process.env.PATH, HOME: WORK, CODEX_HOME: HOME, TEST_LOGIN: "chatgpt" }) });
+const { agentChunks } = require(path.join(MAIN, "cli-agents", "reply.js"));
 
 let failures = 0;
 function check(ok, what, got) {
@@ -36,6 +44,11 @@ fs.writeFileSync(path.join(HOME, "config.toml"), '[mcp_servers.theirs]\ncommand 
 
 const QUESTION = { title: "What are you testing in Void?", options: ["The question UI", "The PR workflow", "Both"] };
 const ASKED = `${QUESTION.title}\n${QUESTION.options.map((o) => `- ${o}`).join("\n")}`;
+// Conversations a turn fails in: one OpenAI refuses for the web search offered directly in it, and one it's too busy for.
+const REFUSED = {
+  stuck: JSON.stringify({ type: "error", error: { message: "Invalid Value: 'tools'. Function 'web.run' is reserved for use by this model and must match the configured schema.", type: "invalid_request_error", param: "tools", code: null }, status: 400 }),
+  busy: "We're currently experiencing high demand.",
+};
 // The stand-in app-server: what it's run with and told, a line each (LOG). Its turn, with the app's tools: its own question
 // asked (item/tool/requestUserInput), then said as its words (request_user_input_async's), then a message streamed, a call
 // of the app's, and a message not streamed; it ends once it's told (turn/steer), or soon. With none, one message.
@@ -62,7 +75,9 @@ function end() {
   note("thread/readState/changed", { threadId: "other", readState: { firstUnread, revision: "other" } });
   note("turn/completed", { turn: { id: "u1", status: "completed", error: null } });
 }
+const REFUSED = ${JSON.stringify(REFUSED)};
 async function play() {
+  if (REFUSED[threadId]) return note("turn/completed", { turn: { id: "u1", status: "failed", error: { message: REFUSED[threadId] } } });
   // Keep this turn open until the last steer, even without a tool call. Time out if steering never registers.
   if (threadId === "live") return setTimeout(end, 5000);
   if (home === ${JSON.stringify(PRIVATE)} && ["refresh", "switch", "rotated"].includes(login)) {
@@ -153,6 +168,20 @@ async function turn(mcp, { session = null, ephemeral = false, steerable, login =
   return { said, saved, calls, parts: parts.filter(Boolean), of: (method) => said.find((entry) => entry.method === method)?.params };
 }
 
+/** A chat's reply, as the app asks for it (reply.ts), going on in `session`: what the stand-in was told, its chunks, and the session it's kept with. */
+async function reply(session) {
+  fs.rmSync(LOG, { force: true });
+  const chat = [["user", "The code word is heron."], ["assistant", "Noted."], ["user", "What was the code word?"]].map(([role, text], i) => ({ id: `m${i}`, role, text, finished: true, createdAt: i }));
+  let kept = null;
+  const { chunks } = await agentChunks({
+    thread: { id: "chat", messages: chat, agentSession: { agent: "codex", id: session } }, ctx: { cwd: WORK, signal: new AbortController().signal, approve: async () => false }, store: {},
+    via: { provider: "codex", agent: codex, found: { path: STAND_IN, how: "ChatGPT plan" }, model: "", effort: null, fast: null }, learned() {}, failed() {}, keep: async (id) => void (kept = id),
+  });
+  const seen = [];
+  for await (const chunk of chunks) seen.push(chunk);
+  return { said: messages(), kept, seen, error: seen.find((c) => c.type === "error")?.errorText };
+}
+
 const messages = () => fs.readFileSync(LOG, "utf8").trim().split("\n").map((line) => JSON.parse(line));
 
 (async () => {
@@ -162,7 +191,8 @@ const messages = () => fs.readFileSync(LOG, "utf8").trim().split("\n").map((line
   check(clientInfo.name === "void" && clientInfo.title === "Void" && clientInfo.version === require("../package.json").version, "Codex receives Void's name and the desktop app's version", clientInfo);
   const helper = said.find((m) => m.home === HOME && m.argv);
   const chat = said.find((m) => m.home === PRIVATE && m.argv);
-  check(chat?.sqlite === PRIVATE && isDeepStrictEqual(chat.argv, ["app-server", "--disable", "code_mode_host", "-c", 'cli_auth_credentials_store="ephemeral"']), "the chat server uses Void's Codex home and database with the code mode host off and credentials in memory", chat);
+  check(chat?.sqlite === PRIVATE && isDeepStrictEqual(chat.argv, ["app-server", "--enable", "code_mode_host", "-c", 'cli_auth_credentials_store="ephemeral"']), "the chat server uses Void's Codex home and database with the code mode host on (its web search runs in it) and credentials in memory", chat);
+  check(isDeepStrictEqual(helper?.argv, ["app-server", "--disable", "code_mode_host"]), "the one asked for the login has its code mode host off", helper);
   check(helper && !helper.hasToolToken && chat?.hasToolToken, "only the chat server receives the app's MCP token", helper);
   const got = said.find((m) => m.method === "getAuthStatus");
   const signedIn = said.find((m) => m.method === "account/login/start");
@@ -172,7 +202,7 @@ const messages = () => fs.readFileSync(LOG, "utf8").trim().split("\n").map((line
   const { config, developerInstructions } = of("thread/start");
   const off = ["shell_tool", "unified_exec", "view_image", "image_generation", "computer_use", "browser_use", "in_app_browser", "apps", "plugins", "goals", "sleep_tool", "tool_suggest", "hooks"].filter((f) => config[`features.${f}`] !== false);
   check(off.length === 0, "its shell, images, browsers, apps, plugins, goals, sleep, tool suggestions and hooks off", off);
-  check(config.web_search === "live" && isDeepStrictEqual(config["features.code_mode"]?.direct_only_tool_namespaces, ["web"]), "its web search on, offered directly: only inside exec otherwise, which runs nothing here", config);
+  check(config.web_search === "live" && !Object.hasOwn(config["features.code_mode"], "direct_only_tool_namespaces"), "its web search on, where Codex has it, inside exec: offered directly, OpenAI refuses it for some models, and every chat on them failed", config);
   check(config["tools.experimental_request_user_input"]?.enabled === false, "its own questions off (request_user_input and its async twin)", config["tools.experimental_request_user_input"]);
   check(config["agents.enabled"] === false, "its subagents off (spawn_agent and the rest)", config["agents.enabled"]);
   check(JSON.stringify(config["features.code_mode"]?.excluded_tool_namespaces) === JSON.stringify(["functions", "clock"]), "its own tools inside exec (apply_patch, its MCP resources', its clock's) off", config["features.code_mode"]);
@@ -249,10 +279,21 @@ const messages = () => fs.readFileSync(LOG, "utf8").trim().split("\n").map((line
   check(received.every((m, i) => m.clientUserMessageId === "input-" + i), "each steer carries its own message ID", received);
   check(isDeepStrictEqual(outcomes, [true, true, true, false]), "without userMessage echoes, place at acknowledgement and follow up only for the rejected message", outcomes);
 
+  const freed = await reply("stuck");
+  const asks = freed.said.filter((m) => ["thread/resume", "thread/start", "turn/start"].includes(m.method));
+  check(isDeepStrictEqual(asks.map((m) => m.method), ["thread/resume", "turn/start", "thread/start", "turn/start"]) && !freed.error, "a conversation OpenAI refuses for the web search it was offered directly goes on in a new one, in the same reply", { asks: asks.map((m) => m.method), error: freed.error });
+  const [first, second] = asks.filter((m) => m.method === "turn/start").map((m) => m.params.input.map((part) => part.text).join("\n"));
+  check(!/heron/.test(first) && /<conversation-so-far>[\s\S]*User: The code word is heron\.[\s\S]*You: Noted\.[\s\S]*<\/conversation-so-far>[\s\S]*What was the code word\?/.test(second), "told what's been said, which the old one knew", { first, second });
+  check(freed.kept === "void:t1" && freed.seen.some((c) => c.type === "text-delta" && c.delta === "Done."), "and the chat's kept with the new one", freed.kept);
+  const busy = await reply("busy");
+  check(busy.error === `Codex: ${REFUSED.busy}` && busy.said.filter((m) => m.method === "turn/start").length === 1 && busy.kept === null, "one that fails otherwise says why, and isn't started again", { error: busy.error, kept: busy.kept });
+
   const quick = await turn(null, { ephemeral: true });
   check(quick.said.every((m) => m.home === HOME) && !quick.of(update), "an ephemeral answer uses the original home without read receipts", quick.of(update));
   const bare = quick.of("thread/start");
   check(bare.developerInstructions === null && !Object.keys(bare.config).some((key) => key.startsWith("mcp_servers.void")) && bare.config.web_search === "disabled", "a turn with no tools (a quick answer): no app's server, nothing said of its tools, no web search", bare);
+  const ran = quick.said.filter((m) => m.argv).map((m) => m.argv);
+  check(ran.length > 0 && ran.every((argv) => isDeepStrictEqual(argv, ["app-server", "--disable", "code_mode_host"])), "and its code mode host off", ran);
   check(JSON.stringify(quick.parts) === JSON.stringify(["Short answer."]), "its one message said as it is", quick.parts);
 
   console.log(failures ? `\n${failures} failed` : "\nall passed");

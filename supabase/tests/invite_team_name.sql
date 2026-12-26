@@ -12,8 +12,8 @@ declare
   state jsonb;
 begin
   if exists (select from pg_proc p where p.oid in
-      ('public.invite_team_name(text)'::regprocedure, 'void_access.invite_team_name(text)'::regprocedure)
-      and (p.prosecdef <> (p.pronamespace = 'void_access'::regnamespace)
+      ('public.invite_team_name(text)'::regprocedure, 'void_private.invite_team_name(text)'::regprocedure)
+      and (p.prosecdef <> (p.pronamespace = 'void_private'::regnamespace)
         or p.provolatile <> 's' or p.proretset or p.prorettype <> 'text'::regtype
         or not coalesce('search_path=""' = any(p.proconfig),false)
         or not has_function_privilege('anon',p.oid,'execute')
@@ -50,9 +50,9 @@ begin
     raise exception 'Guest saw stale data or gained access'; end if;
   reset role;
   if (select count(*) from public.org_members where org_id = team) <> 1
-    or exists (select from void_plan_private.team_trials where org_id = team)
-    or exists (select from void_plan_private.team_billing where org_id = team)
-    or exists (select from void_access.usage_windows where subject = guest_id) then
+    or exists (select from void_private.team_trials where org_id = team)
+    or exists (select from void_private.team_billing where org_id = team)
+    or exists (select from void_private.usage_windows where subject = guest_id) then
     raise exception 'Preview changed membership, billing or usage'; end if;
 
   set local role authenticated;
@@ -78,8 +78,8 @@ begin
     raise exception 'Missing paid team preview'; end if;
   reset role;
   if (select count(*) from public.org_members where org_id = team) <> 2
-    or exists (select from void_plan_private.team_requests where org_id = team)
-    or exists (select from void_plan_private.team_trials where org_id = team and started_at is not null) then
+    or exists (select from void_private.team_requests where org_id = team)
+    or exists (select from void_private.team_trials where org_id = team and started_at is not null) then
     raise exception 'Preview joined, requested a seat or started a trial'; end if;
 
   set local role authenticated;

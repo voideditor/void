@@ -17,10 +17,9 @@ begin
   select id into strict team from public.orgs where created_by = owner_id;
   update public.orgs set sharing = true where created_by in (owner_id, peer_id, third_id);
   if has_function_privilege('anon', 'public.reserve_team_message(uuid,text)', 'execute')
-    or has_function_privilege('anon', 'void_plan_private.reserve_team_message(uuid,text)', 'execute')
-    or has_function_privilege('anon', 'void_access.create_team(text)', 'execute')
-    or to_regprocedure('void_plan_private.create_team(text)') is not null
-    or has_table_privilege('authenticated', 'void_plan_private.team_sends', 'select,insert,update,delete')
+    or has_function_privilege('anon', 'void_private.reserve_team_message(uuid,text)', 'execute')
+    or has_function_privilege('anon', 'void_private.create_team(text)', 'execute')
+    or has_table_privilege('authenticated', 'void_private.team_sends', 'select,insert,update,delete')
     or has_table_privilege('authenticated', 'public.team_subscriptions', 'select,insert,update,delete') then
     raise exception 'Unexpected client access to team plans';
   end if;
@@ -57,7 +56,7 @@ begin
     raise exception 'Tenth send blocked';
   end if;
   reset role;
-  update void_plan_private.team_trials set started_at = now() - interval '169 hours' where org_id = team;
+  update void_private.team_trials set started_at = now() - interval '169 hours' where org_id = team;
   if not found then raise exception 'Legacy RPC did not start the trial'; end if;
   set local role authenticated;
   if public.reserve_team_message(team, 'blocked') is distinct from 2
@@ -90,16 +89,16 @@ begin
     raise exception 'Legacy client blocked during trial';
   end if;
   reset role;
-  update void_plan_private.team_trials set started_at = now() - interval '169 hours' where org_id = second;
+  update void_private.team_trials set started_at = now() - interval '169 hours' where org_id = second;
   set local role authenticated;
   if public.reserve_team_message(second, 'after-trial') is distinct from 2 then
     raise exception 'Legacy client bypassed expired trial';
   end if;
 
   reset role;
-  if not exists (select from pg_trigger where tgrelid='void_plan_private.team_sends'::regclass
+  if not exists (select from pg_trigger where tgrelid='void_private.team_sends'::regclass
       and tgname='meter_inserts' and tgenabled='O') then raise exception 'Reservation meter missing'; end if;
-  if (select count(*) from void_plan_private.team_sends where org_id = team) <> 10 then
+  if (select count(*) from void_private.team_sends where org_id = team) <> 10 then
     raise exception 'Retry or rejected message changed usage';
   end if;
   set local role service_role;
@@ -122,7 +121,7 @@ begin
           raise exception 'Daily creation guardrail bypassed';
         exception when sqlstate 'PT429' then null; end;
         reset role;
-        update void_access.usage_windows set started = started - interval '1 day'
+        update void_private.usage_windows set started = started - interval '1 day'
           where subject = account_id and scope in ('daily orgs creation','daily org_members creation');
         set local role authenticated;
       end if;

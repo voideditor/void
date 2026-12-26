@@ -14,7 +14,7 @@ begin
   if has_function_privilege('authenticated','public.billing_issue_link(uuid,uuid,text)','execute')
     or has_function_privilege('authenticated','public.billing_link(text,text)','execute')
     or has_function_privilege('anon','public.billing_link(text,text)','execute')
-    or has_table_privilege('authenticated','void_plan_private.billing_links','select,insert,update,delete') then
+    or has_table_privilege('authenticated','void_private.billing_links','select,insert,update,delete') then
     raise exception 'Unexpected direct access to billing links'; end if;
   set local role service_role;
   begin
@@ -29,7 +29,7 @@ begin
   if public.billing_link(cookie) is distinct from expected then raise exception 'Missing access'; end if;
   perform public.billing_issue_link(owner_id,team,code);
   reset role;
-  update void_plan_private.billing_links set expires_at = now() - interval '1 second' where org_id = team;
+  update void_private.billing_links set expires_at = now() - interval '1 second' where org_id = team;
   set local role service_role;
   if public.billing_link(code, repeat('d',64)) is not null or public.billing_link(cookie) is not null then
     raise exception 'Expired access'; end if;

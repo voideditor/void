@@ -27,11 +27,11 @@ begin
     (sibling, team, 'Second', 'github.com/test/second', peer),
     (elsewhere, other_team, 'Demo', 'github.com/test/demo', author);
 
-  if has_table_privilege('authenticated', 'void_access.project_keys', 'SELECT,INSERT,UPDATE,DELETE')
+  if has_table_privilege('authenticated', 'void_private.project_keys', 'SELECT,INSERT,UPDATE,DELETE')
      or has_schema_privilege('authenticated', 'vault', 'USAGE')
      or has_schema_privilege('anon', 'vault', 'USAGE')
-     or has_function_privilege('authenticated', 'void_access.lock_key_project(uuid,uuid,boolean)', 'EXECUTE')
-     or exists (select from pg_proc f where f.pronamespace in ('void_access'::regnamespace, 'public'::regnamespace)
+     or has_function_privilege('authenticated', 'void_private.lock_key_project(uuid,uuid,boolean)', 'EXECUTE')
+     or exists (select from pg_proc f where f.pronamespace in ('void_private'::regnamespace, 'public'::regnamespace)
        and f.proname in ('list_project_keys','read_project_keys','save_project_key','remove_project_key')
        and (has_function_privilege('anon',f.oid,'EXECUTE') or (f.pronamespace = 'public'::regnamespace and f.prosecdef)))
     then raise exception 'Unexpected direct access to project credentials'; end if;
@@ -110,7 +110,7 @@ begin
   -- version before making another change.
   perform set_config('request.jwt.claim.sub', peer::text, true);
   reset role;
-  select vault_id into strict secret_id from void_access.project_keys where project_id = project;
+  select vault_id into strict secret_id from void_private.project_keys where project_id = project;
   set local role authenticated;
   perform public.save_project_key(team, project, 'API_KEY', 'fixture two', initial);
   perform set_config('request.jwt.claim.sub', author::text, true);
@@ -127,7 +127,7 @@ begin
   exception when unique_violation then null; end;
   reset role;
   if exists (select from vault.secrets where id = secret_id) then raise exception 'Rotation retained old secret'; end if;
-  select vault_id into strict secret_id from void_access.project_keys where project_id = project;
+  select vault_id into strict secret_id from void_private.project_keys where project_id = project;
   if not exists (select from vault.secrets where id = secret_id and secret <> 'fixture two') then raise exception 'Missing encrypted Vault record'; end if;
   set local role authenticated;
   perform public.remove_project_key(team, project, 'API_KEY', rotated);
@@ -138,7 +138,7 @@ begin
   reset role;
   if exists (select from vault.secrets where id = secret_id) then raise exception 'Removed key still in Vault'; end if;
 
-  select vault_id into strict secret_id from void_access.project_keys where project_id = sibling;
+  select vault_id into strict secret_id from void_private.project_keys where project_id = sibling;
   set local role authenticated;
   -- Inactive keys from legacy clients can be revoked by any member, even
   -- after the person who shared them is removed from the team.
@@ -204,9 +204,9 @@ begin
 
   -- Deleting a team still cascades through every project to Vault.
   reset role;
-  if exists (select from pg_attribute where attrelid = 'void_access.project_keys'::regclass and attname = 'owner_id' and not attisdropped)
+  if exists (select from pg_attribute where attrelid = 'void_private.project_keys'::regclass and attname = 'owner_id' and not attisdropped)
     then raise exception 'Keys still use personal ownership'; end if;
-  select array_agg(vault_id) into secret_ids from void_access.project_keys where org_id = team;
+  select array_agg(vault_id) into secret_ids from void_private.project_keys where org_id = team;
   if cardinality(secret_ids) is distinct from 3 then raise exception 'Missing keys before team deletion'; end if;
   set local role authenticated;
   perform public.delete_org(team);

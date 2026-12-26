@@ -13,12 +13,12 @@ declare
   accepted int;
 begin
   if editor is null then raise exception 'Two test accounts required'; end if;
-  if exists (select from private.pr_review_budget) then raise exception 'Use a fresh scratch database'; end if;
+  if exists (select from void_private.pr_review_budget) then raise exception 'Use a fresh scratch database'; end if;
   if has_function_privilege('anon','public.reserve_pr_review_call(uuid)','execute')
     or has_function_privilege('authenticated','public.reserve_pr_review_call(uuid)','execute')
     or has_function_privilege('authenticated','public.pr_bots_for(text,bigint)','execute')
     or not has_function_privilege('service_role','public.reserve_pr_review_call(uuid)','execute')
-    or has_table_privilege('authenticated','private.pr_review_budget','select,insert,update,delete')
+    or has_table_privilege('authenticated','void_private.pr_review_budget','select,insert,update,delete')
   then raise exception 'Unsafe reviewer privileges'; end if;
   insert into public.orgs (id,name,created_by,sharing) values (team,'Review test',author,true);
   insert into public.org_members (org_id,user_id,role) values (team,author,'owner'),(team,editor,'member');
@@ -63,20 +63,20 @@ begin
   -- 20 runs, two calls each. The next worker must be declined.
   select id into reviewer from public.pr_bot_runs where bot_id=bot and status='queued' order by id limit 1;
   update public.pr_bot_runs set status='running' where id=reviewer;
-  update private.pr_review_budget set first_call=now(), second_call=now()
-    where run_id in (select run_id from private.pr_review_budget where run_id<>reviewer and first_call is null limit 19);
+  update void_private.pr_review_budget set first_call=now(), second_call=now()
+    where run_id in (select run_id from void_private.pr_review_budget where run_id<>reviewer and first_call is null limit 19);
   if public.reserve_pr_review_call(reviewer) then raise exception 'Daily call cap failed'; end if;
-  update private.pr_review_budget set queued_at=now()-interval '25 hours', first_call=now()-interval '25 hours',
+  update void_private.pr_review_budget set queued_at=now()-interval '25 hours', first_call=now()-interval '25 hours',
     second_call=now()-interval '25 hours' where second_call is not null;
-  insert into private.pr_review_budget (run_id,project_id,pr_number,queued_at,first_call,second_call)
+  insert into void_private.pr_review_budget (run_id,project_id,pr_number,queued_at,first_call,second_call)
     select gen_random_uuid(),project,n,now()-interval '48 hours',now()-interval '48 hours',now()-interval '48 hours' from generate_series(1,80) n;
   if public.reserve_pr_review_call(reviewer) then raise exception '31-day call cap failed'; end if;
-  insert into private.pr_review_budget (run_id,project_id,pr_number,queued_at)
+  insert into void_private.pr_review_budget (run_id,project_id,pr_number,queued_at)
     select gen_random_uuid(),project,n,now()-interval '72 hours' from generate_series(1,80) n;
   insert into public.pr_bot_runs (bot_id,project_id,charged_to,repo,pr_number,head_sha)
     values (bot,project,editor,repo_name,21,'other-author');
   if found then raise exception 'Global 31-day queue cap failed'; end if;
-  update private.pr_review_budget set queued_at=now()-interval '32 days', first_call=now()-interval '32 days',
+  update void_private.pr_review_budget set queued_at=now()-interval '32 days', first_call=now()-interval '32 days',
     second_call=now()-interval '32 days' where second_call is not null;
   if not public.reserve_pr_review_call(reviewer) then raise exception 'Expired call reservations still counted'; end if;
   insert into public.pr_bot_runs (bot_id,project_id,charged_to,repo,pr_number,head_sha)

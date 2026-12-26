@@ -20,6 +20,7 @@ import { filesScheme } from "./browserFiles";
 import { caffeinateHandlers, keepAwake } from "./caffeinate";
 import { forget } from "./checkpoints";
 import { exec, startReaper, stopChildren } from "./children";
+import { bundledCodexRuns } from "./cli-agents/codex-account";
 import { registerCloud } from "./cloud";
 import { commitCreditHandlers } from "./commitCredit";
 import { composerDraftHandlers } from "./composerDrafts";
@@ -334,7 +335,7 @@ function createWindow(): BrowserWindow {
   return win;
 }
 
-/** The smoke test's checks of what the app runs here: the terminal's shell, a command, and a worktree made of a repository. */
+/** The smoke test's checks of what the app runs here: the terminal's shell, a command, a worktree made of a repository, and Codex. */
 async function smokeRuns(): Promise<void> {
   const scratch = mkdtempSync(path.join(tmpdir(), "void-smoke-"));
   try {
@@ -348,6 +349,7 @@ async function smokeRuns(): Promise<void> {
     for (const args of [["init", "-q", "-b", "main"], ["add", "."], [...identity, "commit", "-q", "-m", "smoke"]]) await exec("git", args, { cwd: repo });
     const made = await createWorktree(repo, "smoke", { path: path.join(scratch, "worktrees"), custom: false });
     if (!existsSync(path.join(made.path, "README.md"))) throw new Error(`the new worktree (${made.path}) has no README.md`);
+    await bundledCodexRuns();
   } finally {
     try {
       rmSync(scratch, { recursive: true, force: true });

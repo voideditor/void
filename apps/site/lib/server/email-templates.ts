@@ -37,6 +37,29 @@ export function teamEmail(kind: "trial_ending" | "sync_paused", teamName: string
   });
 }
 
+/** Andrew's words to a new account, as he'd type them in Gmail: no heading, button or footer. */
+export function welcomeEmail(name: string | null) {
+  const hi = `Hi ${firstName(name) ?? "there"},`;
+  const asks = " Devs, and I saw that you recently signed up for the app. I wanted to ask where you found Void, and what you were hoping to get out of it! (was it swarms, or free models, or something else?)";
+  const helps = "Super helpful to the team, even if it's just a few words :)";
+  return {
+    subject: "Where did you find Void?",
+    text: [hi, `I'm one of the Void <${siteUrl}>${asks}`, helps, "Best,\nAndrew @ Void"].join("\n\n"),
+    html: [escapeHtml(hi), `I'm one of the <a href="${siteUrl}">Void</a>${asks}`, helps, "Best,<br>Andrew @ Void"]
+      .map(paragraph => `<p>${paragraph}</p>`).join("\n"),
+  };
+}
+
+// Google gives a full name, in whatever case it was typed: "john" and "JOHN" become John, "AJ" and "McKenna" stay.
+// Null for a handle, a title or an initial.
+function firstName(full: string | null) {
+  const first = full?.trim().split(/\s+/)[0] ?? "";
+  if (!/^\p{L}[\p{L}\p{M}'’-]{1,29}$/u.test(first)) return null;
+  const lower = first.toLowerCase();
+  if (first !== lower && (first !== first.toUpperCase() || first.length < 3)) return first;
+  return lower.replace(/(?<![\p{L}\p{M}])[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}]/gu, letter => letter.toUpperCase());
+}
+
 function escapeHtml(value: string) {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;").replaceAll("'", "&#39;");

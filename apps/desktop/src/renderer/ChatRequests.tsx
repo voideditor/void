@@ -67,9 +67,9 @@ export function ChatRequests({ chat, requests, shell }: { chat: Thread; requests
 /**
  * A teammate's request (docs/design.md, Chat requests): over it at the column's left, what it is, as everything waiting on the
  * user is (AskHead); its message where it'll be once it's accepted (theirs at the column's right, their agent's at its left), and
- * under it, from its left edge, Accept and Decline, the ask boxes' buttons, the main one first as theirs is (Andrew's call, Dec
- * 25: "move them however they are most consistent with everything else"). Answered, it's gone at once, as its answer goes;
- * back, with why, if that couldn't be (the user's calls, Dec 23: "chat request doesnt
+ * under it, at its right edge, Decline and Accept, the ask boxes' buttons, the main one last (the user's call, Dec 26: "revoke
+ * nonstandard ui changes"). Answered, it's gone at once, as its answer goes; back, with why, if that couldn't be (the user's
+ * calls, Dec 23: "chat request doesnt
  * imediatelt disapper", "the orangedot/text for it should go left aligned ... sgould look lie all other orange dot
  * indicators", "the accept/reject butotns are not the same style as all other buttons in the app").
  */
@@ -93,10 +93,10 @@ function RequestRow({ request, ref }: { request: TeammateRequest; ref: Ref<HTMLD
       <AskHead what="Chat request" />
       <div className="message-row">
         {request.viaChat ? <IncomingMessage viaChat={request.viaChat} sender={request.senderName} text={request.text} defaultOpen hideCopy /> : <MessageText title={null} text={request.text} sender={request.senderName} />}
-        {/* Accept and Decline alone: no Copy (the user's call, Dec 24: "chat request shouldnt have copy button too"). */}
+        {/* Decline and Accept alone: no Copy (the user's call, Dec 24: "chat request shouldnt have copy button too"). */}
         <div className="chat-request-actions">
-          <button type="button" className="button primary" onClick={() => respond.mutate(true)}>Accept</button>
           <button type="button" className="button" onClick={() => respond.mutate(false)}>Decline</button>
+          <button type="button" className="button primary" onClick={() => respond.mutate(true)}>Accept</button>
         </div>
       </div>
     </div>

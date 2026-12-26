@@ -71,8 +71,8 @@ function AgentName({ id, name }: Pick<AgentLineProps, "id" | "name">) {
   if (work && links) {
     return (
       <button type="button" className="chat-link link cut" onClick={() => links.open(id)}>
-        <ArrowUpRight size={12} className="away" aria-hidden />
         <span className="label">{work.title}</span>
+        <ArrowUpRight size={12} className="away" aria-hidden />
       </button>
     );
   }

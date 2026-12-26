@@ -46,7 +46,7 @@ export function IncomingMessage({ viaChat, sender, ...props }: IncomingProps) {
 
 /**
  * Your agent asking to message a teammate's (docs/design.md, Asks), as every ask is: over its box, Message permission; in it, the
- * line and its words opened; Approve and Reject in its last row, Approve first, filled. Only the checked request provides these
+ * line and its words opened; Reject and Approve in its last row, Approve last, filled. Only the checked request provides these
  * controls. The tool input is never an authorization.
  */
 export function SendMessage({ request, answer }: { request: MessagePermission; answer: (send: boolean) => void }) {
@@ -61,8 +61,8 @@ export function SendMessage({ request, answer }: { request: MessagePermission; a
           <ChatMessage {...destination} title={title} text={text} status="confirm" defaultOpen hideCopy />
         </div>
         <AskFoot>
-          <button type="button" className="button primary" onClick={() => answer(true)}>Approve</button>
           <button type="button" className="button" onClick={() => answer(false)}>Reject</button>
+          <button type="button" className="button primary" onClick={() => answer(true)}>Approve</button>
         </AskFoot>
       </div>
     </div>

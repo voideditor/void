@@ -7,7 +7,8 @@ import type { Label } from "../shared/labels";
 import { agentsIndex, isSessionRoot, lookup, subtreeOf } from "../shared/sessions";
 import { isSideChat, type AppState, type Project, type PullRequestSummary, type ThreadInfo, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
-import { BoardContent, newEntries } from "./BoardContent";
+import { boardFacets, BoardContent, contentOf, newEntries } from "./BoardContent";
+import { BoardFilterButton, useBoardFilter } from "./BoardFilter";
 import { Find } from "./find/FindBar";
 import { setIncognito, useIncognito } from "./incognito";
 import { labelOf } from "./labels";
@@ -162,10 +163,13 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
   const { menu, incognito } = useBoardMenu(project, justMeFor, actions);
   const rows = useMemo(() => rowsOf(state, scope.kind, projects, { statuses, prs }), [state, scope.kind, projects, statuses, prs]);
   const { drawer, letGo, context } = useSessionRows({ state, projects, statuses, actions, scope: scope.kind });
-  const board = { scope: scope.kind, scopeKey, rows, context, drawer };
+  // What's on it, and its one filter over all of it, which its title bar has (BoardFilterButton).
+  const content = useMemo(() => contentOf(state, projects, rows), [state, projects, rows]);
+  const filter = useBoardFilter(scopeKey, useMemo(() => boardFacets(state, content), [state, content]));
+  const board = { scope: scope.kind, scopeKey, rows, content, filter, context, drawer };
   return (
     <div className={clsx("kanban", incognito && "incognito")}>
-      <BoardHead project={project} menu={menu} />
+      <BoardHead project={project} menu={menu} filter={content.bots.length + content.sessions.length + content.team.length > 0 && <BoardFilterButton filter={filter} />} />
       <Find id={`board:${scopeKey}`} region="main" />
       <RightClickMenu entries={project?.needsSetup ? menu : [{ label: "New", submenu: newEntries(projects, actions) }, "separator", ...menu]}>
         <div ref={scroll.ref} className="kanban-scroll" onScroll={scroll.onScroll} onClick={(e) => e.target === e.currentTarget && letGo()}>
@@ -191,11 +195,12 @@ function useBoardStatuses(state: AppState, projects: Project[], every: number | 
   return { statuses, prs: useTeammatePrs(state, projects, every) };
 }
 
-/** A board's title bar, its actions in its ⋯. */
-function BoardHead({ project, menu }: { project: Project | null; menu: MenuEntry[] }) {
+/** A board's title bar: its filter (`filter`), then its actions in its ⋯. */
+function BoardHead({ project, menu, filter }: { project: Project | null; menu: MenuEntry[]; filter: ReactNode }) {
   return (
     <BoardTitle project={project}>
       <div className="board-tools">
+        {filter}
         <MoreMenu className="icon-button board-more" entries={menu} />
       </div>
     </BoardTitle>

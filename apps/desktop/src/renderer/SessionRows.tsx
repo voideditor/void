@@ -48,7 +48,7 @@ export function useSessionRows({ state, projects, statuses, actions, scope }: { 
           if (e && selection.pick(rows.map((r) => r.key), row.key, e)) return;
           openRow(row, context);
         }}
-        {...rowDetails(row, context)}
+        {...rowDetails(row, context, level.open)}
         relabel={mine(row) ? { labels: context.labels, onChange: (id) => setLabel(relabelled(row), id) } : undefined}
       />
     );

@@ -11,7 +11,7 @@ export function returnToBoard(row: string | null, open: () => void) {
   else open();
 }
 
-/** How long a row gone to is looked for, and how long it flashes: slowly, its blue held a moment, then fading over the rest. */
+/** How long a row gone to is looked for, and how long it's ringed: slowly, its ring held a moment, then fading over the rest. */
 const WATCH = 2000;
 const FLASH = 3200;
 
@@ -25,22 +25,24 @@ const rowOf = (key: string): HTMLElement | null => inSight(`.kanban :is(.task-ro
 const flashedAt = new WeakMap<HTMLElement, number>();
 
 /**
- * It there now: the view scrolled to it at once if it's out of it, and a film of --flash over it that fades away (Andrew's
- * calls, Dec 22: "for board we should do blue pang", "same for review bot onboarding close"; a white ring for two days, from Dec
- * 23): a row's or a message's on its ::before, behind its words, where its --hover is; a button with no fill of its own (Bots' +)
- * on `itself`. Null if it flashed just now.
+ * It there now: the view scrolled to it at once if it's out of it, and a ring round it, 2 of --accent (white in the dark),
+ * that fades slowly away, as what a link points at has (Lit, [data-linked]; the user's call, Dec 23: "universally remove the
+ * blue fadeout thing it should just be a white ring type thing that slowly fades instead"): a row's or a message's inside its
+ * ::before, where its --hover is, which its box would clip outside; a button's round it (`itself`, Bots' +). Its fill, words
+ * and outline as they were. Null if it rang just now.
  */
 export function flash(el: HTMLElement, on: "::before" | "itself" = "::before"): Animation | null {
   const now = performance.now();
   if (now - (flashedAt.get(el) ?? -Infinity) < 300) return null;
   flashedAt.set(el, now);
   el.scrollIntoView({ block: "nearest", behavior: "instant" });
-  const color = getComputedStyle(el).getPropertyValue("--flash").trim();
+  const color = getComputedStyle(el).getPropertyValue("--accent").trim();
+  const ring = (c: string) => `${on === "itself" ? "" : "inset "}0 0 0 2px ${c}`;
   return el.animate(
     [
-      { backgroundColor: color, offset: 0 },
-      { backgroundColor: color, offset: 0.2 },
-      { backgroundColor: "transparent", offset: 1 },
+      { boxShadow: ring(color), offset: 0 },
+      { boxShadow: ring(color), offset: 0.2 },
+      { boxShadow: ring("transparent"), offset: 1 },
     ],
     { duration: FLASH, easing: "ease-out", pseudoElement: on === "itself" ? null : on },
   );
@@ -66,7 +68,7 @@ const CLEAR = 24;
 /**
  * A chat's message ⌘K found (docs/design.md, Search chats), once its chat's shown and it's drawn (a long chat's far up are
  * drawn just after the rest): its chat no longer kept at its bottom, the message in the chat's middle (taller than half of it,
- * its top CLEAR under the chat's), at once, and a film of --flash over it that fades, as over a row gone to: a user's, over its
+ * its top CLEAR under the chat's), at once, and a ring round it that fades slowly, as round a row gone to: a user's, round its
  * bubble.
  */
 export function revealMessage(id: string): void {

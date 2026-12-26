@@ -4,6 +4,7 @@ import { ContextMenu, DropdownMenu } from "radix-ui";
 import { cloneElement, createContext, useCallback, useContext, useImperativeHandle, useMemo, useRef, useState, type ComponentProps, type KeyboardEvent, type PointerEvent, type ReactElement, type ReactNode, type Ref } from "react";
 import { NearRows, NearView, runsOf, type Run } from "./near";
 import { MENU_INSET, usePopupBounds, type Align } from "./popups";
+import { Tip } from "./Tip";
 import { useStableCallbacks } from "./queries";
 import { Keys } from "./ui/Keys";
 
@@ -409,7 +410,7 @@ const NONE: MenuEntry[] = [];
  * A menu from `trigger`, or opened from elsewhere (`open`), lined up with its `align` edge. `picker`: a pill's list, as
  * Picker's is (6 under it, at least as wide, the focus back on it once one's picked).
  */
-export function Dropdown({ entries, open, onOpenChange, trigger, align, picker = false, disabled = false }: { entries: Entries; disabled?: boolean; open?: boolean; onOpenChange?: (open: boolean) => void; trigger: ReactElement; align: Align; picker?: boolean }) {
+export function Dropdown({ entries, open, onOpenChange, trigger, align, picker = false, disabled = false, tip }: { entries: Entries; disabled?: boolean; open?: boolean; onOpenChange?: (open: boolean) => void; trigger: ReactElement; align: Align; picker?: boolean; tip?: ReactNode }) {
   const [own, setOwn] = useState(false);
   const shown = open ?? own;
   const made = shown && typeof entries === "function" ? entries() : NONE;
@@ -418,9 +419,11 @@ export function Dropdown({ entries, open, onOpenChange, trigger, align, picker =
     setOwn(next);
     onOpenChange?.(next);
   };
+  // Its tooltip (`tip`), over its trigger, as an icon button's is.
+  const button = <DropdownMenu.Trigger asChild disabled={disabled}>{trigger}</DropdownMenu.Trigger>;
   return (
     <DropdownMenu.Root open={shown} onOpenChange={change}>
-      <DropdownMenu.Trigger asChild disabled={disabled}>{trigger}</DropdownMenu.Trigger>
+      {tip ? <Tip label={tip}>{button}</Tip> : button}
       <DropdownMenu.Portal>
         <DropdownContent align={align} sideOffset={picker ? 6 : 4} {...menu.content} className={clsx(menu.content.className, picker && "pill-menu")}>
           {menu.items}

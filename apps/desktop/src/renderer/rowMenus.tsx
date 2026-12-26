@@ -11,7 +11,9 @@ import type { MenuEntry } from "./RightClickMenu";
 import { chatState, goingOf } from "./sessionState";
 import type { Confirm } from "./ConfirmDialog";
 import { openSide } from "./sideTabs";
-import { agentsOf, holds, linesOfRow, RowHistory, type Row } from "./TaskRow";
+import { LineCounts } from "./LineCounts";
+import { linesOf } from "./taskTabs";
+import { agentsOf, holds, RowHistory, type Row, type RowEvent } from "./TaskRow";
 import { report } from "./ui/ErrorPopups";
 
 /* A session's row's menus and what clicking it opens, on the board and in the sidebar alike (Kanban.tsx, Sidebar.tsx). */
@@ -63,10 +65,31 @@ export function openBot(own: ThreadInfo, { state, actions }: BotContext) {
 }
 
 /** The board and sidebar share counts, history and where a history entry opens. */
-export function rowDetails(row: Row, { statuses, actions }: MenuContext) {
+/** A row and the rows of the agents under it, at any depth. */
+const withUnder = (row: Row): Row[] => [row, ...agentsOf(row).flatMap(withUnder)];
+
+/** The pushes and pull requests of `rows`, each pull request once, newest first. */
+function historyOf(rows: readonly Row[]): RowEvent[] {
+  const seen = new Set<string>();
+  const once = (e: RowEvent) => e.kind !== "pr" || (!seen.has(e.pr.url) && !!seen.add(e.pr.url));
+  return rows.flatMap((r) => r.history).filter(once).sort((a, b) => b.at - a.at);
+}
+
+/**
+ * A row's lines and pull requests, as it's drawn: its own; or, with the agents under it hidden (`open` false: folded; a bot's
+ * session's, whose agents have no rows), its own and every one's under it, at any depth, added up, so a folded session never
+ * hides what its agents did (the user's call, Dec 26: it did, a bug). Open, each row says its own (taskTabs.ts linesOf).
+ */
+export function rowDetails(row: Row, { statuses, actions }: Pick<MenuContext, "statuses" | "actions">, open: boolean | null = null) {
+  const rows = open === false ? withUnder(row) : [row];
+  const lines = rows.reduce((all, r) => {
+    const own = r.kind === "local" ? linesOf(statuses, r.worktreePath, r.overPath) : { added: 0, removed: 0 };
+    return { added: all.added + own.added, removed: all.removed + own.removed };
+  }, { added: 0, removed: 0 });
+  const shown = rows.length > 1 ? { ...row, history: historyOf(rows) } : row;
   return {
-    lines: linesOfRow(row, statuses),
-    history: row.history.length > 0 && <RowHistory row={row} onOpen={(url) => openPr(row, url, actions)} />,
+    lines: row.kind === "local" ? <LineCounts lines={lines} /> : null,
+    history: shown.history.length > 0 && <RowHistory row={shown} onOpen={(url) => openPr(row, url, actions)} />,
   };
 }
 

@@ -1059,58 +1059,6 @@ svg.group-icon {
   user-select: none;
 }
 
-/*
- * A board's section's filter (BoardFilter.tsx; docs/design.md, Filter), as the group picker is: every choice at once, an icon
- * button each (24), a line a facet, its name before them; under them, a menu's line, the whole way across, then what's pointed
- * at or on, and Clear. As wide as eight choices, more going on under them.
- */
-.filter-picker {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  width: calc(56px + 8 * var(--control-sm) + 8px);
-}
-
-.filter-facet {
-  display: grid;
-  grid-template-columns: 56px minmax(0, 1fr);
-  padding: 0 4px;
-}
-
-.filter-name {
-  height: var(--control-sm);
-  padding-left: 4px;
-  color: var(--faint);
-  line-height: var(--control-sm);
-}
-
-.filter-choices {
-  display: flex;
-  flex-wrap: wrap;
-}
-
-/* With some people on, the others' faces step back: a face hides most of what's behind it, which is all that says a dot or a tag is. */
-.filter-choices[data-facet="creator"]:has([aria-pressed="true"]) > [aria-pressed="false"]:not(:hover, :focus-visible) {
-  opacity: 0.35;
-}
-
-.filter-picker > .menu-separator {
-  margin: -3px -4px;
-}
-
-.filter-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  height: var(--control-sm);
-  padding-left: 8px;
-}
-
-.filter-foot > [data-none] {
-  color: var(--muted);
-}
-
 .task-share-icon,
 .task-avatar {
   display: inline-flex;
@@ -1441,13 +1389,12 @@ svg.group-icon {
 }
 
 /* Lit (docs/design.md): what a link sends the user to (a link into Settings, SettingsModal), in the middle of the page, a
-   ring round it (2 of --accent, 2 out from its edge: an outline, so nothing moves) flashing once, 0.9 s in all: on from
-   the start, 0.75 s, then out over 0.15 s (Andrew's calls, Dec 22: "instead of flickering twice ... just have it flicker
-   once", "have it take slightly longer", "dont have an inital pause at all just have it start highlighted"; fading over 3.2 s
-   for two days, from Dec 23); its background, words and own outline as they were. In the keyframes alone, so no rule of its
-   own (a button's outline: none) keeps it off. */
+   ring round it (2 of --accent, 2 out from its edge: an outline, so nothing moves), on from the start (the user's call, Dec
+   22: "dont have an inital pause at all just have it start highlighted"), held a moment, then fading slowly away, 3.2 s in
+   all, as a moved row's ring (moved.ts flash; Dec 23: "a white ring type thing that slowly fades"); its background, words and
+   own outline as they were. In the keyframes alone, so no rule of its own (a button's outline: none) keeps it off. */
 [data-linked] {
-  animation: linked 0.9s ease-in-out;
+  animation: linked 3.2s ease-out;
 }
 
 /* A card's row lit (a team's project, its plan, its owner), the card's whole width: the ring inside it (the card's edges
@@ -1465,7 +1412,7 @@ svg.group-icon {
 
 @keyframes linked {
   from,
-  83.33% {
+  20% {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
@@ -1477,7 +1424,7 @@ svg.group-icon {
 
 @keyframes linked-in {
   from,
-  83.33% {
+  20% {
     outline: 2px solid var(--accent);
     outline-offset: -2px;
   }
@@ -1795,6 +1742,22 @@ svg.group-icon {
   max-height: min(420px, var(--radix-dropdown-menu-content-available-height, var(--radix-context-menu-content-available-height, 100vh)));
   overflow-x: hidden;
   overflow-y: auto;
+}
+
+/*
+ * A long menu's entries, scrolling inside it (up to 420px, or the room there is), under its border and shadow, which stay
+ * put: the "/" skill menu's (SkillMenu), the board filter's. Its menu's room over and under them is theirs (padding, inside it),
+ * so its fades run to the menu's edge.
+ */
+.menu:has(> .menu-scroll) {
+  padding-block: 0;
+}
+
+.menu-scroll {
+  max-height: calc(min(420px, var(--radix-dropdown-menu-content-available-height)) - 2px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding-block: 4px;
 }
 
 /* One of a great many entries (RightClickMenu's LONG), only those near its view drawn: as wide as a menu gets, whichever they are. */

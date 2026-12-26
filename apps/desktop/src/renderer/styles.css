@@ -187,6 +187,7 @@ svg {
 
 .tree,
 .new-chat-agents-list,
+.menu-scroll,
 .invite-team,
 .connect-step-part > .plugins-list,
 .plugin-imports,
@@ -1196,12 +1197,24 @@ svg {
   opacity: 1;
 }
 
-/* On, it's as wide as what's picked, their icons 6 apart before its own, now in the text's color. */
-.heading-filter[data-on] {
+/* An entry's icon in its menu (the board filter's): as wide as a face (20), so their words start at one edge, an icon or none. */
+.menu-icon-room {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+}
+
+/*
+ * The board's filter (BoardFilterButton), by its ⋯: on, it's as wide as what's picked, their icons 6 apart before its own, in
+ * the text's color.
+ */
+.board-filter[data-on] {
   display: flex;
   gap: 6px;
   width: auto;
-  padding: 0 5px;
+  padding: 0 7px;
   color: var(--text);
 }
 
@@ -1792,7 +1805,7 @@ svg.interrupted-icon {
 }
 
 /*
- * A message ⌘K went to (docs/design.md, Search chats): a film of --flash over it that fades, as over a moved row (moved.ts
+ * A message ⌘K went to (docs/design.md, Search chats): a ring round it that fades slowly, as round a moved row (moved.ts
  * flash): a reply's words, a user's bubble (its corners); in a layer of its own, never over what's round it, and never in the
  * way of a click.
  */
@@ -1994,7 +2007,7 @@ svg.interrupted-icon {
 
 /*
  * The user's message sits at the column's right, at most 85% of the column.
- * Reserve the row below it for Copy and Edit, even when hidden.
+ * Reserve the row below it for Copy and Edit (a steer's × in place of Edit), even when hidden.
  */
 .message-row {
   display: grid;
@@ -2016,8 +2029,8 @@ svg.interrupted-icon {
 
 /*
  * A message the user sent has its Copy and Reset right under it (the row below, kept); one with the next of its stack 2 under
- * it (above) has them at its left instead, shown as it's pointed at (the user's call, Dec 23: "buttons should normally go
- * immediately below messages, except if in stack the non-bottommost ones should get it to the left").
+ * it (above) has them at its left instead, shown as it's pointed at, as a queued message's are (the user's call, Dec 23:
+ * "buttons should normally go immediately below messages, except if in stack the non-bottommost ones should get it to the left").
  */
 :is(.messages-inner, .steers) > .user-message:is(:has(+ .user-message), :has(+ .steers > .user-message:first-child)):not(.editing) > .message-row:not(.chat-request, .pending-request, .declined-request) {
   grid-template: "undo copy edit message" auto / auto auto auto auto;
@@ -2154,35 +2167,53 @@ svg.interrupted-icon {
 
 /*
  * The user's messages waiting to be sent (Steers.tsx useSteers; the user's calls, Dec 23): the send-now queue's, then the later
- * one's, each its own bubble at the column's right, all 2 apart, almost on top of each other: one stack, one Edit and one Send
- * under all of it. Every queued bubble grayed: the send-now queue's a little (--dimmed-less), the later one's more (--dimmed).
+ * one's, each its own bubble at the column's right, a queue's 2 apart, almost on top of each other. Pointed at, a message's edit
+ * and send show at its left; under each queue, always, its Edit all and Send all. Every queued bubble grayed: the send-now
+ * queue's a little (--dimmed-less), the later one's more (--dimmed).
  */
-.steer-stack,
 .steer-queue {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
-.steer-queue[data-queue="now"] {
-  opacity: var(--dimmed-less);
-}
-
-.steer-queue[data-queue="later"] {
-  opacity: var(--dimmed);
-}
-
-.queued {
+.queued-row {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
+  gap: 4px;
 }
 
-/* Where a sent message's Copy and Reset are (4 under it, 4 apart), so nothing moves as the stack's sent. Always shown. */
+.queued-row > .message {
+  align-self: auto;
+}
+
+.queued-actions {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  opacity: 0;
+}
+
+.queued-row:is(:hover, :focus-within) > .queued-actions {
+  opacity: 1;
+}
+
+/* Under each queue, its Edit all and Send all (Edit and Send with one): words, always shown. */
 .steer-queue-actions {
   display: flex;
   justify-content: flex-end;
   gap: 4px;
-  margin-top: 2px;
+  margin-top: 4px;
+}
+
+/* Every queued message grayed: the send-now queue's a little less than the later one's. */
+.steer-queue[data-queue="now"] .queued-row > :is(.message, .message-files) {
+  opacity: var(--dimmed-less);
+}
+
+.steer-queue[data-queue="later"] .queued-row > :is(.message, .message-files) {
+  opacity: var(--dimmed);
 }
 
 .steer .message-row > .message-files {
@@ -2216,10 +2247,10 @@ svg.interrupted-icon {
  * should go above the prospective message", "should go left aligned ... sgould look lie all other orange dot indicators look"):
  * over it at the column's left, its dot and "Chat request" as everything waiting on the user has (.asks-head, 6 over what it's
  * for), with as much room over it as between messages; its message where it'll be once it's accepted, theirs at the column's
- * right, their agent's line and its words at its left; Accept and Decline under it, 8 down, the ask boxes' buttons (Accept
- * filled, Decline words alone), 4 apart, from its left edge, the main one first, as an ask's are from its box's (Andrew's call,
- * Dec 25: "move them however they are most consistent with everything else"; at its right edge, the main one last, from Dec 23
- * till then). Under a message of theirs narrower than they are, they end where it does, at the column's right.
+ * right, their agent's line and its words at its left; Decline and Accept under it, 8 down, the ask boxes' buttons (Decline
+ * words alone, Accept filled), 4 apart, lined up with its right edge, the main one last, as an ask's are at its box's (the
+ * user's calls, Dec 23, and Dec 26: "revoke nonstandard ui changes"). Under a message of theirs narrower than they are, they end
+ * where it does, at the column's right.
  */
 .chat-request {
   display: flex;
@@ -2233,7 +2264,7 @@ svg.interrupted-icon {
 
 .chat-request-actions {
   grid-area: actions;
-  justify-self: start;
+  justify-self: end;
   display: flex;
   align-items: center;
   gap: 4px;

@@ -1052,12 +1052,18 @@ svg {
   margin-bottom: auto;
 }
 
-/* Its rows not a level in from their headings (the user's calls, Dec 23: "besides the natural left tabbing from the icon, do not
-   tab it out in the projectboard"; Dec 26, again over a level in): their icons where their headings' names start (8 in: Dec 24,
-   "drop down text isn't supposed to be tabbed out tho"), their titles past them (an icon's room, 14, and 8). */
+/*
+ * Its rows not a level in from their headings (the user's calls, Dec 23: "besides the natural left tabbing from the icon, do not
+ * tab it out in the projectboard"; Dec 26, again over a level in): their icons where their headings' names start (Dec 24,
+ * "drop down text isn't supposed to be tabbed out tho"), their titles past them (an icon's room, 14, and 8). A row's first and
+ * last icons (its tag, its ⋯; a heading's +) as far in from its edges as a sidebar row's (`--board-in`, 11: their 24 boxes 6
+ * in), so a button's room outside it is the sidebar's (the user's call, Dec 26: "it should be the same as in sidebar; sidebar
+ * when i hover clearly buton has more space to left/right than projectboard"; 8 till then, the boxes 3 in).
+ */
 .kanban-tasks,
 .drag-stack {
-  --title-in: calc(var(--inset-row) + 14px + 8px);
+  --board-in: calc(var(--inset-row) + 3px);
+  --title-in: calc(var(--board-in) + 14px + 8px);
 }
 
 /* In a list's place, its filter leaving none of it: a line as tall as a row, its words where the rows' tags start, a link after them. */
@@ -1066,7 +1072,7 @@ svg {
   align-items: center;
   gap: 8px;
   height: 36px;
-  padding-left: var(--inset-row);
+  padding-left: var(--board-in, var(--inset-row));
 }
 
 /* Its words are nothing to point at (.empty); its link is. */
@@ -1137,7 +1143,7 @@ svg {
   align-items: center;
   gap: 8px;
   height: 36px;
-  padding: 0 var(--inset-row);
+  padding: 0 var(--board-in, var(--inset-row));
   font-weight: var(--weight-medium);
   text-align: left;
 }
@@ -1159,7 +1165,7 @@ svg {
 .heading-tools {
   position: absolute;
   top: calc((36px - var(--control-sm)) / 2);
-  right: calc(var(--inset-row) - (var(--control-sm) - 14px) / 2);
+  right: calc(var(--board-in, var(--inset-row)) - (var(--control-sm) - 14px) / 2);
   display: flex;
   gap: 2px;
 }

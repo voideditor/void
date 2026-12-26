@@ -247,7 +247,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   check(
     choreShare.justMe && choreShare.inWho && choreShare.description === null && docsShare.unmarked && docsShare.description === "Shared with team" &&
       // The time, then its status (14) at the row's right end, 8 past it, 8 in (as its tag from its start).
-      choreShare.timeX === docsShare.timeX && [choreShare, docsShare].every((slot) => slot.gap === 8 && slot.timeWidth === 24 && slot.timeInset === 30),
+      choreShare.timeX === docsShare.timeX && [choreShare, docsShare].every((slot) => slot.gap === 8 && slot.timeWidth === 24 && slot.timeInset === 33),
     "Just me in the who column, where a face would be. Shared tasks announce sharing on the row. Both place the time right after the who column",
     { choreShare, docsShare },
   );
@@ -301,7 +301,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
       // Its rows not a level in (the user's calls, Dec 23: "do not tab it out in the projectboard"; Dec 26, again), nor its
       // heading's name (Dec 24: "drop down text isn't supposed to be tabbed out tho"): the title 22 past the heading's name, 30
       // into the row (8, its tag's room, 14, and 8).
-      rowLook.under === 22 && rowLook.inset === 30 &&
+      rowLook.under === 22 && rowLook.inset === 33 &&
       rowLook.icon === null && !rowLook.dot &&
       rowLook.headingIcons === 0 &&
       rowLook.avatar === null &&

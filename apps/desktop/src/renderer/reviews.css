@@ -148,6 +148,7 @@
 
 /* Learnings (BotPage), nothing in it yet: the tab's room, blank. */
 .bot-learnings {
+  display: flex;
   flex: 1;
   min-height: 0;
 }

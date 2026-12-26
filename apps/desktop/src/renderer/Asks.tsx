@@ -2,7 +2,7 @@ import type { UIMessage } from "ai";
 import clsx from "clsx";
 import { UserRound, UsersRound } from "lucide-react";
 import { RadioGroup } from "radix-ui";
-import { Suspense, useContext, useRef, useState } from "react";
+import { Suspense, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { waitingFor } from "../shared/messages";
@@ -14,7 +14,7 @@ import { Shell } from "./AskShell";
 import { SendMessage } from "./ChatMessage";
 import { ProposalStep } from "./ProposalStep";
 import { Tip } from "./Tip";
-import { backgroundCall, describeCall, inputText, type OnAnswer, type Part } from "./ToolCall";
+import { backgroundCall, describeCall, inputText, wordsToAllow, type OnAnswer, type Part } from "./ToolCall";
 import "./Asks.css";
 
 // Keep Plugins and its logos off the chat's loading path, as in SettingsModal.
@@ -141,7 +141,6 @@ interface QuestionsProps {
  * going round to the first, and with none left sends all that's answered. Skip passes the one shown over.
  */
 function Questions({ ask, at, onShow, onDone }: QuestionsProps) {
-  const place = useContext(AskPlace);
   const [given, setGiven] = useState<Given[]>(() => ask.questions.map(() => NOTHING));
   const [skipped, setSkipped] = useState<ReadonlySet<number>>(() => new Set());
   const question = ask.questions[at];
@@ -160,14 +159,10 @@ function Questions({ ask, at, onShow, onDone }: QuestionsProps) {
   // Answered in their own words alone (no options), it's sent.
   const done = question.options.length ? "Select" : "Send";
   const button = <button type="button" className={clsx("button asks-done", answered && "primary")} onClick={() => settle(!answered)}>{answered ? done : "Skip"}</button>;
-  // A row's all it is (words alone, nothing else asked with it: no ‹ 1 of 3 ›): its button at that row's right, not a row of its
-  // own (the user's call, Dec 23: "if its a 1 row thing skip/submit button should go at the riht of the row in that case, not a
-  // new row").
-  const inline = question.options.length === 0 && !place;
   // Enter in Something else: Select. With nothing given, nothing: only Skip skips.
   return (
-    <Shell what="Needs an answer" about={ask.about} title={question.question} onSubmit={() => answered && settle(false)} buttons={inline ? undefined : button}>
-      <Options key={at} question={question} chosen={mine.picked} pick={(to) => change((was) => ({ ...was, picked: to(was.picked) }))} typed={mine.typed} type={(typed) => change((was) => ({ ...was, typed }))} end={inline ? button : undefined} />
+    <Shell what="Needs an answer" about={ask.about} title={question.question} onSubmit={() => answered && settle(false)} buttons={button}>
+      <Options key={at} question={question} chosen={mine.picked} pick={(to) => change((was) => ({ ...was, picked: to(was.picked) }))} typed={mine.typed} type={(typed) => change((was) => ({ ...was, typed }))} />
     </Shell>
   );
 }
@@ -266,15 +261,15 @@ export function requestAsk(request: UserRequest, part: Part | undefined, onAnswe
     case "questions":
     case "session":
     case "merge":
-      return { ...request, key, about: request.reviewer, answer };
+      return { ...request, key, answer };
     case "env":
-      return { ...request, kind: "secret", key, about: request.reviewer, answer };
+      return { ...request, kind: "secret", key, answer };
     case "approval": {
       const always = request.always === true;
       const { outside } = request;
       if (!part) return { kind: "approval", key, about: backgroundCall(request).about, title: request.action ?? request.summary, input: request.input, always, outside, answer };
       const [, title] = describeCall(part, "whole", request);
-      const input = request.input ?? (always ? inputText(part) : undefined);
+      const input = request.input ?? (always ? inputText(part) : wordsToAllow(part));
       return { kind: "approval", key, title: request.action ?? title, input, always, outside, answer };
     }
   }

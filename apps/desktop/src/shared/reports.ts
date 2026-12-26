@@ -29,3 +29,6 @@ export function reportedAs(line: string): { name: string; ended: string } {
   const ended = ENDINGS.find((e) => line.endsWith(` ${e}`));
   return ended ? { name: line.slice(0, -ended.length - 1), ended } : { name: line, ended: "" };
 }
+
+/** Whether a report's first line is a move's: a chat's that came under this one or left it, or this chat's own. */
+export const isMove = (line: string): boolean => line.startsWith(THIS_CHAT) || [MOVED.joined, MOVED.left].some((did) => line.endsWith(` ${did}`));

@@ -55,7 +55,7 @@ export async function nameBranch(worktree: Worktree, name: string): Promise<void
 export function finished(threadId: string): Promise<void> {
   return store
     .update(threadId, (t) => {
-      if (!t.owed) t.finishedAt = Date.now();
+      if (t.owed !== true) t.finishedAt = Date.now();
     })
     .catch(() => {});
 }
@@ -99,8 +99,7 @@ export async function goOnPastMerge(threadId: string): Promise<void> {
  */
 export async function turnEnded(threadId: string, replying: readonly string[]): Promise<void> {
   const thread = await store.thread(threadId);
-  // A review runs in a temporary worktree. The Main agent handles the task's pull request.
-  if (!thread || isAside(thread) || thread.reviewRun || thread.role === "reviewer" || thread.worktreePath === null) return;
+  if (!thread || isAside(thread) || thread.worktreePath === null) return;
   forgetPullRequests();
   worktreeChanged(thread.worktreePath);
   const going = new Set(replying);

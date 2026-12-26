@@ -29,11 +29,8 @@ export function Fold({ className, title, end, open = false, body, children }: { 
   );
 }
 
-/** A report's name as shown: "Review bots" for an earlier version's "Reviewers" too (the user's call, Dec 17: never "Reviewer"). */
-const shownName = (name: string) => (name === "Reviewers" ? "Review bots" : name);
-
 /**
- * An agent's, a command's or the review bots' report, the app's, not the user's. Only its header carries routing data: a
+ * An agent's, a command's or an earlier version's review bots' report, the app's, not the user's. Only its header carries routing data: a
  * link in the answer is never the sender.
  */
 export function AgentReport({ line, body }: { line: string; body: string }) {
@@ -74,15 +71,15 @@ function AgentName({ id, name }: Pick<AgentLineProps, "id" | "name">) {
   if (work && links) {
     return (
       <button type="button" className="chat-link link cut" onClick={() => links.open(id)}>
-        <span className="label">{work.title}</span>
         <ArrowUpRight size={12} className="away" aria-hidden />
+        <span className="label">{work.title}</span>
       </button>
     );
   }
   return <bdi className="label">{agentLabel(name)}</bdi>;
 }
 
-/** The review bots' report's name, an earlier version's too. */
+/** The review bots' report's name, as earlier versions saved it. */
 const REVIEWS = /^Review(?:ers| bots)$/;
 
 /**
@@ -111,7 +108,7 @@ function reportWords(line: string, name: string, ended: string): { title: string
   // A move of this chat's own (main/sessionMoves.ts), its line whole too: "This chat joined “Fix totals”".
   if (line.startsWith("Checks on ") || line.startsWith(THIS_CHAT)) return { title: line };
   const did = ended === SAYS ? "Received a message from" : "Received the result from";
-  return { title: `${did} ${shownName(name).replace(/^Background agent /, "")}`, end: ENDS[ended] };
+  return { title: `${did} ${name.replace(/^Background agent /, "")}`, end: ENDS[ended] };
 }
 
 /** A chat that came under this one, or left it: its name, then that, a sentence ("Fix the login page joined"), never a result received. */

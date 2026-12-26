@@ -88,7 +88,7 @@ function target(tasks: Awaited<ReturnType<typeof sharedTasks>>, row: InboxRow, s
   const valid = (thread: ThreadHead) => {
     if (!matches(thread, row, s)) return false;
     if (!row.via_chat) return true;
-    if (thread.projectId !== task.project.id || thread.readOnly || thread.reviewFor) return false;
+    if (thread.projectId !== task.project.id || thread.readOnly) return false;
     return afterProjectCutoff(task, row.org_id, thread) && availableWorktree(thread.worktreePath ? thread : task.root, task.layout);
   };
   const chat = [task.root, ...task.agents].find(valid);

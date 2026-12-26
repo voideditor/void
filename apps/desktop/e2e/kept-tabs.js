@@ -5,9 +5,8 @@
 // same, dragged to the column's bottom half too; at its top, at its top still as a file over its first changes. Files: a
 // folder open, a file scrolled, another opened, then the first's tab again; an edit undone after another file's tab and back
 // (its editor kept). The Background tab: Past unfolded, a run's page opened and Back, another tab and back. Both halves of a
-// split column, with a slow CI read finishing behind another tab. A bot's page: Runs with a run's Transcript open,
-// Instructions and back, the board and back (its row again): on Runs, the Transcript open. A long chat left partway up, more
-// chats shown since than are kept: at the same message.
+// split column, with a slow CI read finishing behind another tab. A long chat left partway up, more chats shown since than
+// are kept: at the same message.
 // Driven through the built app, hidden, --mock-ai, on lib/world.js's world (a stand-in gh).
 // Usage: node e2e/kept-tabs.js
 const { randomUUID } = require("node:crypto");
@@ -62,8 +61,12 @@ async function run(page, app) {
     check(frames.problems.length === 0 && same(now, was), `${what}: as it was left, from the frame it shows`, { now, was, frames: describe(frames) });
   };
 
-  // ---- a task's column: Changes (its button, then Changes in its new tab), scrolled, a file folded
+  // ---- a background command run and ended first, for the Background tab's Past; then a task's column: Changes (its button,
+  // then Changes in its new tab), scrolled, a file folded
   await openTask("Add the checkout flow");
+  await page.locator(".conversation .thread-composer [role=textbox]").fill('/tool bash {"command": "echo tested", "run_in_background": true}');
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.api.getState().then((s) => !s.replying.length && Object.values(s.work).flat().some((w) => w.background && w.endedAt !== null)));
   await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.locator(".side-body .side-new-option", { hasText: "Changes" }).click();
   await page.locator(".side-body .review .changes .changed-file").first().waitFor();
@@ -184,15 +187,15 @@ async function run(page, app) {
   await sideTab("Changes").click();
   await back("Files again, after another tab", sideTab("Files"), filesPlace, filesWas);
 
-  // ---- Background: open Past (the task's reviews), a run's page and Back; another tab and back
+  // ---- Background: open Past (the command), its page and Back; another tab and back
   await newTab("Background");
   await page.locator('.side-body .running-part[data-part="Past"] > .kanban-heading[aria-expanded="false"]').click();
-  await page.locator('.side-body .running-part[data-part="Past"] .running-row[data-running^="run:"]').first().waitFor();
-  const runningPlace = () => page.evaluate(() => ({ list: !!document.querySelector(".side-body .running-page"), bots: document.querySelector('.side-body .running-part[data-part="Past"] > .kanban-heading')?.getAttribute("aria-expanded") ?? null }));
+  await page.locator('.side-body .running-part[data-part="Past"] .running-row').first().waitFor();
+  const runningPlace = () => page.evaluate(() => ({ list: !!document.querySelector(".side-body .running-page"), past: document.querySelector('.side-body .running-part[data-part="Past"] > .kanban-heading')?.getAttribute("aria-expanded") ?? null }));
   const runningWas = await runningPlace();
-  await page.locator('.side-body .running-part[data-part="Past"] .running-row[data-running^="run:"]').first().click();
+  await page.locator('.side-body .running-part[data-part="Past"] .running-row').first().click();
   await page.locator(".side-body .running-item").waitFor();
-  await back("a run's page, then Back", page.locator(".side-body .sub-bar > .crumb:not(.bot-crumb)"), runningPlace, runningWas);
+  await back("the command's page, then Back", page.locator(".side-body .sub-bar > .crumb"), runningPlace, runningWas);
   await sideTab("Changes").click();
   await back("Background again, after another tab", sideTab("Background"), runningPlace, runningWas);
 
@@ -264,28 +267,6 @@ async function run(page, app) {
   check((await changesPlace())?.top === changesWas.top, "Changes dragged to the bottom half: scrolled as it was", await changesPlace());
   const moved = await closeTab("Changes");
   check(same(moved, { low: ["Background", "CI"], halves: ["files", "ci"] }), "a tab dragged to the bottom half: ⌘W closes it, not the top half's", moved);
-
-  // ---- a bot's page: Runs, a run's Transcript open; Instructions and back; the board and back
-  await showBoard();
-  await page.locator('.kanban .bot-row[data-bot="Code quality"]').click();
-  await page.locator(".bot-page").waitFor();
-  const botTab = (name) => page.locator(".bot-page .main-header .main-tab", { hasText: name });
-  await botTab("Runs").click();
-  await page.locator(".bot-page .running-row").first().click();
-  await page.locator(".bot-page .bot-transcript").waitFor();
-  const botPlace = () =>
-    page.evaluate(() => ({
-      tab: document.querySelector(".bot-page .main-tab[data-state=active] .label")?.textContent ?? null,
-      transcript: !!document.querySelector(".bot-page .bot-transcript"),
-      picked: document.querySelector(".bot-page .running-row.selected")?.dataset.running ?? null,
-    }));
-  const botWas = await botPlace();
-  check(botWas.tab === "Runs" && botWas.transcript && botWas.picked !== null, "a bot's Runs, a run's Transcript open beside them", botWas);
-  await botTab("Instructions").click();
-  await page.locator(".bot-page .bot-main .bot-instructions-box").waitFor();
-  await back("its Instructions, then Runs again", botTab("Runs"), botPlace, botWas);
-  await showBoard();
-  await back("the board, then its row again", page.locator('.kanban .bot-row[data-bot="Code quality"]'), botPlace, botWas);
 
   // ---- a chat left partway up, then more chats shown than are kept (KeptChats.tsx): drawn anew, at the message it was left at
   await openTask("Long talk");

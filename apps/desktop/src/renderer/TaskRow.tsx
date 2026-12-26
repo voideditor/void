@@ -4,7 +4,7 @@ import { ChevronRight, GitBranch, LoaderCircle } from "lucide-react";
 import { useContext, type MouseEvent, type ReactNode } from "react";
 import type { BoardGroup, TaskStatus } from "../shared/kanban";
 import type { Label } from "../shared/labels";
-import type { AppState, Project, PullRequestSummary, Recurring, RemoteTask, ThreadInfo, WorktreeStatus } from "../shared/types";
+import type { AppState, Project, PullRequestSummary, RemoteTask, ThreadInfo, WorktreeStatus } from "../shared/types";
 import { readAhead } from "./chatMessages";
 import { toggleSession } from "./foldedSessions";
 import type { Statuses } from "./Kanban";
@@ -13,12 +13,12 @@ import { linesOf } from "./taskTabs";
 import { NameInput } from "./NameInput";
 import { RowGroup, type Relabel } from "./GroupMenu";
 import { PullRequestIcon } from "./PullRequestIcon";
+import { RowPerson } from "./RowPeople";
 import { prsQuery, readPr, useReadMenu } from "./queries";
 import { OpeningRemote, readRemote } from "./remoteReads";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
-import { RowPerson } from "./RowPeople";
 import type { ChatState } from "./sessionState";
-import { IconIn, markOf, StateIcon, type Activity } from "./stateIcons";
+import { IconIn, markOf, type Activity } from "./stateIcons";
 import { useNow } from "./clock";
 import { NameIn } from "./ui/NameIn";
 
@@ -36,9 +36,10 @@ const prAt = (pr: Pick<PullRequestSummary, "state" | "createdAt" | "mergedAt" | 
  * `status`, its own; `group`, where it shows (boardGroupOf). `shared` null: a task never shared.
  * `unread`: its own chat is new to you. `history`: its pushes and pull requests, newest first. `at`: when you last sent
  * it a message (a teammate's, when it last changed), what the board's ordered by, newest first. A local one's `state`: its
- * own chat's (sessionState.ts), its dot's; each of its tabs has its own.
+ * own chat's (sessionState.ts), its dot's; each of its tabs has its own; but a bot's session's, the most pressing of all of its
+ * chats' (Kanban.tsx rowsOf), as nothing under it has a row.
  */
-export type Row = { key: string; title: string; group: BoardGroup; status: TaskStatus; repeats: Recurring | null; at: number; since: number; shared: boolean | null; label: Label | undefined; place: string | null; unread: boolean; history: RowEvent[] } & (
+export type Row = { key: string; title: string; group: BoardGroup; status: TaskStatus; at: number; since: number; shared: boolean | null; label: Label | undefined; place: string | null; unread: boolean; history: RowEvent[] } & (
   /**
    * `worktreePath`, where its own chat works; `overPath`, where the chat over it does (an agent's); `agents`, the rows of the
    * agents directly under it, in their bar's order, a level in (Nested).
@@ -125,6 +126,7 @@ export function since(at: number, now = Date.now()): string {
 }
 
 interface TaskRowProps extends Nested {
+  /** A teammate's: whose it is. */
   person: string | null;
   menu: MenuEntry[];
   renaming: boolean;
@@ -149,10 +151,10 @@ export function reachRow(row: Row): void {
 
 /**
  * A task's status where its row starts, its title past it (an agent's, both a level in for each level down), its arrow with
- * agents under it, then its lines, which end at the same edge with or without history. Then its pull requests, its group's
- * tag, who made it (or Just me) and when you last wrote to it (Andrew's calls, Dec 22: "i liked it more the original way"; Dec
- * 25, the tags and the dots the other way round for a day: "i want to keep left"). The ⋯ covers the time on hover. No Run (the
- * user's call, Dec 18).
+ * agents under it, its group's tag right after that, then its lines, which end at the same edge with or without history. Then its
+ * pull requests, who made it (or Just me) and when you last wrote to it (Andrew's calls, Dec 22: "i liked it more the original
+ * way"; Dec 25: "i want to keep left"; the tag: GroupMenu.tsx RowGroup). The ⋯ covers the time on hover. No Run (the user's call,
+ * Dec 18).
  */
 export function TaskRow({ row, depth, open, person, menu, renaming, selected, onRenamed, onOpen, history, lines, relabel }: TaskRowProps) {
   const read = () => reachRow(row);
@@ -165,9 +167,8 @@ export function TaskRow({ row, depth, open, person, menu, renaming, selected, on
       tabIndex={0}
       data-title={row.title}
       data-key={row.key}
-      // Its state, as a check reads it (its group's, or in progress its own) and how often it repeats: neither said on it.
+      // Its state, as a check reads it (its group's, or in progress its own): not said on it.
       data-status={row.group === "in_progress" ? row.status : row.group}
-      data-every={row.repeats?.every}
       data-remote={row.kind === "remote" ? "" : undefined}
       data-selected={selected || undefined}
       // Anywhere on it but its buttons opens it (React passes its menus' clicks up to it, though they're not in it).
@@ -185,12 +186,12 @@ export function TaskRow({ row, depth, open, person, menu, renaming, selected, on
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
         {open !== null && !renaming && <RowFold row={row} open={open} />}
+        <RowGroup label={row.label} relabel={renaming ? undefined : relabel} />
         {lines}
         {/* On every project's board, its project's name, at its column's right end, so every row's line up there. */}
         {row.place && <span className="task-place">{row.place}</span>}
       </span>
       <span className="task-history">{history}</span>
-      <RowGroup label={row.label} relabel={relabel} className="task-group" />
       <RowPerson person={person} shared={row.shared} />
       <RowTime at={row.at} />
       <span className="row-buttons task-more">
@@ -204,7 +205,7 @@ export function TaskRow({ row, depth, open, person, menu, renaming, selected, on
 /**
  * What a session's doing, on its board row and its sidebar row alike, in its place there (`className`), changing in place
  * (IconIn): its dot alone, its own chat's (asking you, cut off by a quit, at work, or new to you: sessionState.ts; none of
- * those, its quiet twin: markOf); Repeats, its icon with the dot over it only while it's for you (overOf).
+ * those, its quiet twin: markOf).
  */
 export function RowState({ row, className }: { row: Row; className: string }) {
   return <IconIn className={className} {...stateOf(row, useContext(OpeningRemote) === row.key && row.kind === "remote")} />;
@@ -213,21 +214,12 @@ export function RowState({ row, className }: { row: Row; className: string }) {
 /** A row's state's icon, and what it shows (IconIn's `shows`). */
 function stateOf(row: Row, opening: boolean): { shows: string; icon: ReactNode } {
   if (opening) return { shows: "opening", icon: <LoaderCircle className="spin" size={14} aria-label="Opening session" /> };
-  const state = row.kind === "local" ? row.state : remoteState(row);
-  // No statuses (the user's call, Dec 21): every session's its dot alone, what its agents are doing; Repeats', its icon.
-  if (row.group !== "recurring" || state === "interrupted") return markOf(state);
-  return { shows: "recurring", icon: <StateIcon state={row.group} activity={overOf(row, state)} /> };
+  // No statuses (the user's call, Dec 21): every session's its dot alone, what its agents are doing.
+  return markOf(doingOf(row));
 }
 
-/**
- * The dot over a Repeats row's icon: only one for you, asking you (orange) or new to you (blue), not its agents at work (the
- * user's call, Dec 20: "repeats should be able to have a status (read/unread, orange) which showsup in middle as a dot if
- * present overlayed over status symbol").
- */
-function overOf(row: Row, state: Activity | null): Activity | null {
-  if (state === "asking") return "asking";
-  return row.unread ? "new" : null;
-}
+/** What a session's doing, as its dot shows it: its own chat's state, or a teammate's as the team's cloud has it; null, idle. */
+export const doingOf = (row: Row) => (row.kind === "local" ? row.state : remoteState(row));
 
 /** A teammate's session's, as the team's cloud has its status: one asking them, or at work. */
 function remoteState(row: Row): Activity | null {
@@ -236,7 +228,7 @@ function remoteState(row: Row): Activity | null {
 }
 
 /** When it last changed ("now", "5m"), drawn again as the clock ticks: it never stays "now" while nothing else changes. */
-function RowTime({ at }: { at: number }) {
+export function RowTime({ at }: { at: number }) {
   const now = useNow();
   return <span className="task-time">{since(at, now)}</span>;
 }

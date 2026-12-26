@@ -64,7 +64,7 @@ function scopeOf(thread: Thread): Scope | null {
 }
 
 /** The prompt and the tool set must agree, even for a read-only helper. */
-const writes = (ctx: PromptContext & Partial<Pick<ToolContext, "background">>) => ctx.memories?.writable && !ctx.review && !ctx.background?.readOnly;
+const writes = (ctx: PromptContext & Partial<Pick<ToolContext, "background">>) => ctx.memories?.writable && !ctx.background?.readOnly;
 
 const LISTED_BELOW =
   "This project has memories, which are short notes its agents have left for each other about how to work here. The latest are listed below by name, and list_memories shows what they say and finds the rest.";
@@ -167,7 +167,7 @@ function writers(save: (change: MemoryWrite) => Promise<ProjectMemory>, remove: 
 
 export function memoryTools(ctx: ToolContext) {
   const scope = ctx.memories;
-  if (!scope || ctx.review || !current(scope)) return {};
+  if (!scope || !current(scope)) return {};
   const check = () => {
     ctx.signal.throwIfAborted();
     if (!current(scope)) throw new Error("Your account or team changed. Start a new turn to use project memories.");

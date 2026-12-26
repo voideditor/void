@@ -1,5 +1,6 @@
 import type { FileUIPart, UIMessage } from "ai";
 import { useLayoutEffect, useMemo, useRef } from "react";
+import { isBots } from "../shared/bots";
 import { cutOffOf, type CutOff } from "../shared/cutOff";
 import { RESUME_WORDS, savedLog, withStopped } from "../shared/messages";
 import { localInput, putBackOf } from "../shared/newChat";
@@ -14,11 +15,12 @@ import { queryClient, sendQueued, stateKey, updateState, useStableCallbacks } fr
 import { taskRootOf } from "./shell";
 import type { Resetting } from "./UserBubble";
 
-/** Sending to a session (including one of its agents) only expands its project if the session is mine. */
+/** Sending to a session (including one of its agents) only expands its project if the session is mine, and so listed there: not a bot's. */
 export function openChatProject(chat: Pick<Thread, "id" | "projectId">) {
   const state = queryClient.getQueryData<AppState>(stateKey);
   const info = state?.threads.find((t) => t.id === chat.id);
-  if (state && info && ownsSession(taskRootOf(state, info), state.accountId)) openProject(chat.projectId);
+  const root = state && info && taskRootOf(state, info);
+  if (root && ownsSession(root, state.accountId) && !isBots(state.bots, root)) openProject(chat.projectId);
 }
 
 /** A message the user typed, with words (not an agent's report, a command's output, or files sent alone): one to reset to. */
@@ -199,4 +201,3 @@ function useUndoAtEnd(undo: (() => Promise<void>) | null, shown: number, toEnd: 
     [undo, shown],
   );
 }
-

@@ -1,7 +1,8 @@
+import { isBots } from "../shared/bots";
 import { ownsSession, type ThreadInfo, type WorktreeStatus } from "../shared/types";
 import { readAhead } from "./chatMessages";
 import type { AgentTab } from "./ChatTabs";
-import { draggedChat, type Dragged } from "./sessionDrag";
+import { draggedChat, type Dragged, type Onto } from "./sessionDrag";
 import { chatState, goingOf, type ChatState } from "./sessionState";
 import type { AgentChat, Shell } from "./shell";
 import type { ShellActions } from "./shellActions";
@@ -33,11 +34,12 @@ export function tabState(shell: Pick<Shell, "state" | "thread" | "taskRoot">, ch
 /**
  * A tab dragged (sessionDrag.tsx), any of a session of yours (the user's call, Dec 22: "any of them should be draggable out"),
  * its bar's own too, as its row is: along its bar, its place; out, a session of its own; onto another chat, under it
- * (main/sessionMoves.ts: its link alone, where it works as it was). None for one that repeats: it stays a session of its own.
+ * (main/sessionMoves.ts: its link alone, where it works as it was). None for a bot's session's own: it's its bot's as long as
+ * that's there.
  */
 function draggedOf(shell: Pick<Shell, "taskRoot" | "state">, chat: ThreadInfo, label: string): Dragged | null {
   const root = shell.taskRoot;
-  if (!root || !ownsSession(root, shell.state.accountId) || root.unassigned || chat.recurringId) return null;
+  if (!root || !ownsSession(root, shell.state.accountId) || root.unassigned || isBots(shell.state.bots, chat)) return null;
   return draggedChat({ from: "tab", id: chat.id, label, parentId: chat.parentId, projectId: chat.projectId }, shell.state.threads);
 }
 
@@ -48,9 +50,9 @@ export const ownTabDrag = (shell: Pick<Shell, "taskRoot" | "page" | "state" | "a
 /** A bar's own tab's name, as its row has it: its chat's title (another coding agent's chat with no session, Chat). */
 export const ownTabLabel = ({ page, agentThread, thread }: Pick<Shell, "page" | "agentThread" | "thread">): string => page?.title ?? (agentThread ? "Chat" : (thread?.title ?? "Chat"));
 
-/** The tab bar of a chat of yours (`over`, its own chat): another chat of yours dragged onto it goes under it (sessionDrag.tsx). */
-export function tabBarOf({ taskRoot: root, page, state }: Pick<Shell, "taskRoot" | "page" | "state">): { over: string; projectId: string | null } | undefined {
-  return root && page && ownsSession(root, state.accountId) ? { over: page.id, projectId: page.projectId } : undefined;
+/** The tab bar of a chat of yours (its own chat): another chat of yours dragged onto it goes under it, or switches places with it (sessionDrag.tsx); a bot's session's, none: it'd be in no list. */
+export function tabBarOf({ taskRoot: root, page, state }: Pick<Shell, "taskRoot" | "page" | "state">): Onto | undefined {
+  return root && page && !isBots(state.bots, root) && ownsSession(root, state.accountId) ? { chat: page.id, projectId: page.projectId, over: page.parentId ?? null } : undefined;
 }
 
 /** A tab's ×, the session's own too: its session archived, asked first (sessionActions.ts); none on another account's. */

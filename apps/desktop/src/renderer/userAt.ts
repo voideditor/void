@@ -3,7 +3,7 @@ import type { Panes, Place } from "./sideTabs";
 // Where the user is, for the keys that act there (docs/design.md, The side column): ⌘W and ⌘\ (shellActions.ts), ⌘F and ⌘G
 // (find/state.ts).
 
-/** The half of the column beside the chat they're in (a bot's Transcript is all one: its top); null, anywhere else. */
+/** The half of the column beside the chat they're in; null, anywhere else. */
 let at: Place | null = null;
 export const userAt = (): Place | null => at;
 

@@ -1,12 +1,12 @@
 import clsx from "clsx";
-import { Plus, Search, SearchCheck, SearchSlash, SearchX, type LucideIcon } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { useMemo, useRef, type HTMLAttributes, type MouseEvent, type ReactNode, type RefObject } from "react";
-import type { AgentThread, Review } from "../shared/types";
+import type { AgentThread } from "../shared/types";
 import { LineCounts } from "./LineCounts";
-import { dragFrom, tabBarTarget, useDropSpot, useDropTarget, type Dragged, type DropTarget } from "./sessionDrag";
+import { dragFrom, tabBarTarget, useDropSpot, useDropTarget, type Dragged, type DropTarget, type Onto } from "./sessionDrag";
 import type { ChatState } from "./sessionState";
-import { ActivityDot, IconIn, markOf } from "./stateIcons";
+import { IconIn, markOf } from "./stateIcons";
 import { useShownTabInView, useTabScrollbar } from "./tabScrollbar";
 import { Tip } from "./Tip";
 import { Keys } from "./ui/Keys";
@@ -46,20 +46,6 @@ type Lines = { added: number; removed: number };
 export const agentTabValue = (key: string) => `agent:${key}`;
 
 /**
- * A PR review's verdict (Running, a bot's Runs): a magnifier, checked once it passed the commit, crossed once it failed it,
- * slashed once it's canceled (a newer commit came); while it reviews, the at-work dot a session's row has, in an icon's room
- * (the user's call, Dec 22: "can we use the same pulsing loader for in-progress items that we use in the left sidebar").
- * Its place (IconIn) says which, and its words: where its row stays as it ends (a bot's Runs), the dot fades out over it.
- */
-const VERDICTS: Record<Exclude<Review["state"], "running">, [LucideIcon, string?]> = { none: [Search], passed: [SearchCheck, "Passed"], failed: [SearchX, "Failed"], canceled: [SearchSlash, "Canceled"] };
-export function reviewerIcon(review: Review | undefined) {
-  const verdict = review?.state ?? "none";
-  if (verdict === "running") return <IconIn className="reviewer-icon state-icon" data-verdict={verdict} shows={verdict} icon={<ActivityDot activity="running" />} />;
-  const [Icon, label] = VERDICTS[verdict];
-  return <IconIn className="reviewer-icon state-icon" data-verdict={verdict} role={label ? "img" : undefined} aria-label={label} shows={verdict} icon={<Icon size={14} aria-hidden />} />;
-}
-
-/**
  * Across the chat's header: the session's own tab, first, named as the session is (`label`), then its other tabs, each named
  * as its chat is, then + for another (⌘T).
  */
@@ -68,7 +54,7 @@ export function MainTabs({ view, label, state, lines, read, onChange, onClose, a
    * The bar's own chat (`over`), yours: another chat dropped on the bar goes under it, one of its tabs goes where it's let go
    * among them (sessionDrag.tsx).
    */
-  into?: { over: string; projectId: string | null } | undefined;
+  into?: Onto | undefined;
   /** The bar's own tab dragged: its chat, the agents under it with it (its row's drag). */
   drag?: Dragged | null | undefined;
   /** The bar's own tab's name: its chat's title, as its row has it. */
@@ -126,13 +112,13 @@ function insertAt(spot: number | null, i: number, count: number): "before" | "af
  * The bar as a place a drag ends (sessionDrag.tsx tabBarTarget): its own chat's, yours (`into`), its tabs after its own in their
  * order (`agents`' chats), as the bar draws them (`list`'s).
  */
-function useTabBar(into: { over: string; projectId: string | null } | undefined, agents: readonly AgentTab[], list: RefObject<HTMLDivElement | null>): DropTarget | null {
-  const { over, projectId = null } = into ?? {};
+function useTabBar(into: Onto | undefined, agents: readonly AgentTab[], list: RefObject<HTMLDivElement | null>): DropTarget | null {
+  const { chat, projectId = null, over = null } = into ?? {};
   const order = agents.flatMap((a) => (a.drag ? [a.drag.id] : []));
   const key = order.join(",");
   return useMemo(
-    () => (over ? tabBarTarget(over, projectId, { order: key ? key.split(",") : [], tabs: () => [...(list.current?.querySelectorAll(".main-tab-item") ?? [])] }) : null),
-    [over, projectId, key, list],
+    () => (chat ? tabBarTarget({ chat, projectId, over }, { order: key ? key.split(",") : [], tabs: () => [...(list.current?.querySelectorAll(".main-tab-item") ?? [])] }) : null),
+    [chat, projectId, over, key, list],
   );
 }
 
@@ -148,7 +134,7 @@ interface TabItemProps extends HTMLAttributes<HTMLDivElement> {
   lines?: Lines | undefined;
 }
 
-/** Picked when clicked, not when pressed (as a Radix tab is). A bot's page's tabs are these too (BotPage). */
+/** Picked when clicked, not when pressed (as a Radix tab is). */
 export function TabItem({ value, label, icon, selected, onPick, onClose, lines, ...trigger }: TabItemProps) {
   // Clicked anywhere but its ×, the tab's picked, as its words are.
   const pick = (e: MouseEvent) => {

@@ -85,8 +85,8 @@ export function isWithin<T extends Linked>(chat: T, over: string, byId: (id: str
   return false;
 }
 
-/** What a session's own chat says of its session's row: where it is on the board, and who sees it. */
-const ROW = ["todo", "shelved", "doneAt", "canceledAt", "priority", "rank", "visibility"] as const satisfies readonly (keyof ThreadHead)[];
+/** What a session's own chat says of its session's row: where it is on the board, whose (its bot's), and who sees it. */
+const ROW = ["todo", "shelved", "doneAt", "canceledAt", "priority", "rank", "visibility", "botId"] as const satisfies readonly (keyof ThreadHead)[];
 
 /** `next` in `chat`'s place: reporting where it did, in its place in its bar; a session's own, its row's place and sharing too. */
 function takePlace(next: ThreadHead, chat: ThreadHead): void {
@@ -119,7 +119,27 @@ export function relink(t: ThreadHead, chat: ThreadHead, next: ThreadHead): boole
   }
   if (t.id !== chat.id && !(isAgent(t) && t.parentId === chat.id)) return false;
   Object.assign(t, { parentId: next.id });
-  if (t.id === chat.id) t.tabOrder = Date.now();
+  if (t.id === chat.id) {
+    t.tabOrder = Date.now();
+    // A bot's session's the one in its place now: restored, it's an agent of that one's, as any is.
+    delete t.botId;
+  }
+  return true;
+}
+
+/**
+ * `t`'s link changed in place, as `chat` and `next`, an agent directly under it, switch places (the user's call, Dec 25: "a session
+ * can be dragged into its subsession, or vice versa, to switch their places"): whether it did. As `next` taking `chat`'s place
+ * alone does (relink), the agents under `chat` under it too, but `chat` goes where `next` was among them, owing the one it was
+ * under nothing, and each keeps its own tag, or none.
+ */
+export function switchLinks(t: ThreadHead, chat: ThreadHead, next: ThreadHead): boolean {
+  if (!relink(t, chat, next)) return false;
+  if (t.id === next.id && next.labelId === undefined) delete t.labelId;
+  if (t.id === chat.id) {
+    delete t.owed;
+    t.tabOrder = next.tabOrder ?? next.createdAt;
+  }
   return true;
 }
 

@@ -5,7 +5,8 @@ import { useOpenIn } from "./fileMenu";
 import { useFoldedSessions } from "./foldedSessions";
 import { rowsOf, type BoardActions, type MenuContext, type Statuses } from "./Kanban";
 import { RowGroup } from "./GroupMenu";
-import { labelsOf } from "./labels";
+import { labelsOf, setLabel } from "./labels";
+import { botOf } from "./BoardSections";
 import { NameInput } from "./NameInput";
 import { ownsRow } from "./openProjects";
 import { renameThread, statusQuery } from "./queries";
@@ -29,14 +30,14 @@ const PAGE = 10;
 const NO_STATUSES: Statuses = {};
 const NO_ROWS: TaskRowData[] = [];
 
-/** My sessions, in board order (newest written to first), each with the rows of the agents under it (Kanban rowsOf). */
+/** My sessions, in board order (newest written to first), each with the rows of the agents under it (Kanban rowsOf): not my bots', which are on the bots' own rows. */
 export function useSessions(board: AppState, project: Project, thread: ThreadInfo | null, open: boolean) {
   const statuses = useQuery({ ...statusQuery(project.id), enabled: open }).data ?? NO_STATUSES;
   // Pull requests as GitHub has them, for the user's tasks on another computer (the only shared ones listed here).
   const prs = useTeammatePrs(board, open ? [project] : [], false);
   // The task shown seen, its dot never blue for the frames till that's saved (as on its board).
   const seen = useMemo(() => (open ? seenBeside(board, thread) : null), [open, board, thread]);
-  const rows = useMemo(() => (seen ? rowsOf(seen, "project", [project], { statuses, prs }).filter((row) => ownsRow(row, seen.accountId)) : NO_ROWS), [seen, project, statuses, prs]);
+  const rows = useMemo(() => (seen ? rowsOf(seen, "project", [project], { statuses, prs }).filter((row) => ownsRow(row, seen.accountId) && !botOf(seen, row)) : NO_ROWS), [seen, project, statuses, prs]);
   return { rows: useSameRows(rows), statuses, seen };
 }
 
@@ -122,12 +123,12 @@ const RowTree = memo(function RowTree({ row, depth, tree }: { row: TaskRowData; 
 /**
  * A chat's row and the rows under it (while they're shown): where a drag can end (sessionDrag.tsx), one place, lit whole as
  * it's over any of them but one nested in it, which is its own (the user's call, Dec 23: "visually show it as being draggable
- * into another nest group"). Another chat of yours in its project dropped there goes under this one.
+ * into another nest group"). Another chat of yours in its project dropped there goes under this one, or switches places with it.
  */
 function SessionRows({ row, children }: { row: TaskRowData; children: ReactNode }) {
   const own = row.kind === "local" && !row.chat.unassigned ? row.chat : null;
-  const [id, projectId] = [own?.id, own?.projectId ?? null];
-  const target = useMemo(() => (id ? rowTarget(id, projectId) : null), [id, projectId]);
+  const [id, projectId, over] = [own?.id, own?.projectId ?? null, own?.parentId ?? null];
+  const target = useMemo(() => (id ? rowTarget({ chat: id, projectId, over }) : null), [id, projectId, over]);
   const drop = useDropTarget(`row:${row.key}`, target);
   return (
     <div className="session-rows" {...drop}>
@@ -136,7 +137,7 @@ function SessionRows({ row, children }: { row: TaskRowData; children: ReactNode 
   );
 }
 
-/** View on board, then everything its board row's menu has (Group, Open in, its worktree's name…). */
+/** View on board, then everything its board row's menu has (Open in, its worktree's name, Rename…). */
 function menuIn(row: TaskRowData, context: MenuContext): MenuEntry[] {
   if (row.kind === "remote") return menuOf(row, context, "sidebar");
   return [viewOnBoard(row, context.actions), "separator", ...menuOf(row, context, "sidebar")];
@@ -146,11 +147,10 @@ type ItemProps = Nested & { selected: boolean; context: MenuContext; renaming: b
 
 /**
  * A chat's row, a session's own or an agent's alike, a level in for each level down (`depth`): its status, its title (with
- * agents under it, its arrow right after it, as a project's: `open`, they're shown under it or folded), changes and history,
- * then its group's tag in the fixed slot for ⋯, while that's hidden (Andrew's calls, Dec 22: "i liked it more the original
- * way"; Dec 25, a session's dot at its right and its agents' at their left for a day: "i want to keep left"). Every agent has a
- * tag as a session has (Dec 24), and the same ⋯ menu ("same ... menu for agents"). Double-click one of yours to rename it in
- * place.
+ * agents under it, its arrow right after it, as a project's: `open`, they're shown under it or folded), its group's tag right
+ * after that, there however long the title is (Andrew's calls, Dec 25: "i want to keep left", of the status; "instead of hiding
+ * tags behind ... when hover"), changes and history, then the ⋯ in a slot of its own. Every agent has a tag as a session has (Dec
+ * 24), and the same ⋯ menu ("same ... menu for agents"). Double-click one of yours to rename it in place.
  */
 function TaskItem({ row, depth, open, selected, context, renaming, onRenamed, onRename }: ItemProps) {
   // One of yours here, under way: dragged onto another chat's rows (or the tab bar shown), it moves under that one
@@ -158,21 +158,19 @@ function TaskItem({ row, depth, open, selected, context, renaming, onRenamed, on
   const own = row.kind === "local" && !row.chat.unassigned ? row.chat : null;
   // Where its status goes, as its board row's (RowState).
   const mark = <RowState row={row} className="row-mark" />;
-  // Its group's, changed from its menu: pointed at, the ⋯ is over it.
-  const group = <RowGroup label={row.label} className="row-group" />;
   const level = depth > 0 ? { className: "sub", style: { "--depth": depth } } : {};
   if (renaming && onRename) {
     return (
-      <RenameRow end={<span className="row-end">{group}</span>} {...level}>
+      <RenameRow {...level}>
         {mark}
         <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} />
+        <RowGroup label={row.label} />
       </RenameRow>
     );
   }
   const menu = menuIn(row, context);
   const { lines, history } = rowDetails(row, context);
-  // One that repeats stays a session of its own.
-  const dragged: Dragged | null = own && !row.repeats ? draggedChat({ from: "row", id: own.id, label: row.title, icon: mark, parentId: own.parentId, projectId: own.projectId }, chatsUnder(row)) : null;
+  const dragged: Dragged | null = own ? draggedChat({ from: "row", id: own.id, label: row.title, icon: mark, parentId: own.parentId, projectId: own.projectId }, chatsUnder(row)) : null;
   return (
     <RightClickMenu entries={menu}>
       <Row
@@ -186,13 +184,19 @@ function TaskItem({ row, depth, open, selected, context, renaming, onRenamed, on
         onFocus={() => reachRow(row)}
         {...(onRename && { onDoubleClick: onRename })}
         {...dragFrom(dragged)}
-        {...(open !== null && { after: <RowFold row={row} open={open} /> })}
+        {...(row.kind === "local" && {
+          after: (
+            <>
+              {open !== null && <RowFold row={row} open={open} />}
+              <RowGroup label={row.label} relabel={{ labels: context.labels, onChange: (id) => setLabel([row.chat.id], id) }} />
+            </>
+          ),
+        })}
         end={
           <>
             {lines}
             {history}
             <span className="row-end">
-              {group}
               <span className="row-buttons">
                 <MoreMenu entries={menu} />
               </span>

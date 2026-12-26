@@ -9,7 +9,7 @@ const { TMP } = require("./lib/scratch");
 function bridge() {
   const failure = sessionStorage.recovered ? null : new URLSearchParams(location.search).get("fail");
   const cloud = { available: false, currentTeam: null, me: null, teams: [] };
-  const state = { projects: [], threads: [], cloud, closedBackgroundAgents: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], stopping: [], steering: [], replyingSince: {}, subagents: {}, work: {}, requests: [], recurring: [], repoReviewers: [], reviewRuns: [] };
+  const state = { projects: [], threads: [], cloud, closedBackgroundAgents: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], stopping: [], steering: [], replyingSince: {}, subagents: {}, work: {}, requests: [], bots: [] };
   window.calls = [];
   window.bridge = {
     platform: "darwin", home: "/tmp", on: () => () => {},

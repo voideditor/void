@@ -17,7 +17,8 @@ import type { CommandRan } from "../terminal";
  * them all). One that comes while the chat's replying waits for that reply to end (reportsHeld), and goes then unless the
  * chat's been shown what it says since (check_background); that reply stopped, it waits for the chat's next turn. Nothing
  * undoes a user Stop but the user. Messages from agents (message_agent) go in
- * as soon as the chat's agent accepts input (deliver). Commands run from a reply's ▶ report back to that chat (terminalRan).
+ * as soon as the chat's agent accepts input (deliver), and so does what the app tells it of a move (note), which starts no turn.
+ * Commands run from a reply's ▶ report back to that chat (terminalRan).
  */
 
 /** How much of the end of what a background command printed its report quotes. */
@@ -53,31 +54,37 @@ async function canWake(thread: Thread, from?: Sender): Promise<boolean> {
   return !going(thread.id)?.stopped && (!thread.stopped || (!!from && thread.stopped.by === "parent"));
 }
 
+/** Whether a message waits in the queue of the chat's reply, to be taken in: one that wakes it (`woken`), by one going; a note, by one only asked for too. */
+function joins(chat: string, woken: boolean, isNote: boolean): boolean {
+  const reply = going(chat);
+  return !reply?.over && (isNote ? replyingThreads().includes(chat) : woken && !!reply);
+}
+
 /**
  * Decide while saving, in order with the reply's writes. A live reply takes the app's message from the same durable queue
- * as a user's steer, even during startup or with a CLI that can't steer mid-turn. Settlement drains anything it missed.
+ * as a user's steer, even during startup or with a CLI that can't steer mid-turn. Settlement drains anything it missed. A
+ * `note` goes into that queue too, and wakes nothing (Message.quiet).
  */
-async function post(chat: string, text: string, wake: boolean, from?: Sender) {
+async function post(chat: string, text: string, wake: boolean | "note", from?: Sender) {
+  const quiet = wake === "note" && { quiet: true as const };
   const result = await data.store
     .update(chat, async (thread) => {
-      // A review has a single turn. Late results must not restart it after its worktree has gone.
-      if (thread.archivedAt || thread.reviewRun) throw new Error("This chat is no longer available.");
-      const woken = wake && (await canWake(thread, from));
+      if (thread.archivedAt) throw new Error("This chat is no longer available.");
+      const woken = wake === true && (await canWake(thread, from));
       // Save the instruction and its obligation to report in one write.
       // A previous turn could otherwise finish between the two writes.
       if (woken && from?.parentId) {
         thread.owed = true;
         thread.parentId ??= from.parentId;
       }
-      const reply = going(chat);
       const now = Date.now();
       thread.updatedAt = now;
-      const entry = { id: randomUUID(), text, createdAt: now, app: true as const, ...(from && { fromAgent: from.fromAgent }) };
-      if (woken && reply && !reply.over) {
+      const entry = { id: randomUUID(), text, createdAt: now, app: true as const, ...quiet, ...(from && { fromAgent: from.fromAgent }) };
+      if (joins(chat, woken, !!quiet)) {
         (thread.steers ??= []).push(entry);
         return "queued";
       }
-      thread.messages.push(from ? { ...entry, role: "user" } : appMessage(text, [], now));
+      thread.messages.push(from ? { ...entry, role: "user" } : { ...appMessage(text, [], now), ...quiet });
       return woken ? "wake" : "saved";
     })
     .catch((err: unknown) => {
@@ -114,6 +121,14 @@ export const line = (chat: string, of: string, at: number, text: string): Promis
 
 /** Same delivery in every direction, independent of the completion batch. */
 export const deliver = (chat: string, text: string, from: Sender) => post(chat, text, true, from);
+
+/**
+ * What the user did with `chat` or one it's with (a move: sessionMoves.ts), told as it happens: a reply going takes it in at its
+ * next step, from the saved queue a message from another agent waits in (deliver; the user's call, Dec 25: "cant we reuse
+ * whatever we're doign to "queue" messages to other agents"), so a quit doesn't lose it; with none going, it's in the chat for
+ * its next turn. It starts no turn, and keeps none going (the user's call, Dec 22: "a line").
+ */
+export const note = (chat: string, text: string) => post(chat, text, "note");
 
 /** A chat's reply ended: the reports held as it replied, of what it hasn't been shown since; stopped, they wait for its next turn. */
 export async function reportsHeld(chat: string, outcome: ReplyOutcome): Promise<void> {

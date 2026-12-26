@@ -1071,19 +1071,22 @@ function installRecorder() {
   await show("+, on a task: its agent's tab and chat at once", await click(page.locator('.main-header button[aria-label="New agent"]')), agentShown(1));
   await show("⌘T, on a task: another agent's tab and chat at once", () => shortcut("T", "meta"), agentShown(2));
 
-  // A review bot made (its board's Bots' +, Write my own; its onboarding's first pages read before): once the onboarding has
-  // closed, its page at once, no frame in between.
+  // A bot made (its board's Bots' +, write my own; its onboarding's first pages read before): once the onboarding has closed, its
+  // settings over the board at once, no frame in between.
   await (await click(projectRow("demo")))();
   await page.waitForFunction(...newPage("main", null));
   await page.evaluate(() => localStorage.setItem("bot-onboarding-seen", "1"));
+  await page.locator('.kanban-group[data-group="bots"] > .kanban-heading').hover();
   await page.locator(".kanban .new-bot").click();
   await page.locator(".onboard-own").waitFor();
   await show(
-    "Bots' +, Write my own: a review bot made, its page",
+    "Bots' +, write my own: a bot made, its settings",
     await click(page.locator(".onboard-own")),
-    [() => document.querySelector(".bot-page .page-title .bar-title")?.textContent === "Bot: New bot", null],
+    [() => document.querySelector(".bot-settings .alert-title")?.textContent === "New bot settings", null],
     { bottom: false },
   );
+  await page.keyboard.press("Escape");
+  await page.locator(".bot-settings").waitFor({ state: "detached" });
   // A worktree picked in the Kanban's box (its project's Kanban, from its row; the Kanban stays): one with another agent's chats
   // to go on with, then one without.
   await (await click(projectRow("demo")))();
@@ -1177,8 +1180,8 @@ function installRecorder() {
     const kinds = frames.map(kind);
     const order = kinds.filter((k, i) => k !== kinds[i - 1]).map((k) => k.split(" ")[0]);
     check(
-      // Its box's pills as sent: the kind (Session), then its worktree (main), its folder still there.
-      order.join(" ") === "board chat asks" && frames[0].page.includes(" · main · "),
+      // Its box's pills as sent, its worktree (main) first, its folder still there.
+      order.join(" ") === "board chat asks" && frames[0].page.startsWith("main · "),
       "a task that can't be made: its page at once, whole and still, then its board, its folder found gone: Folder disconnected in its box's place from the frame it's back",
       short(frames.filter((_, i) => kinds[i] === "other" || kinds[i] !== kinds[i - 1] || i === frames.length - 1)),
     );

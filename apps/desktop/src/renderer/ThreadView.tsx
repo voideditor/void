@@ -6,6 +6,7 @@ import { compactionShown, discardedText } from "../shared/compacting";
 import { answeredAs, chatAsk, logOf, questionResult, savedLog, textPrompt, unasked, weave, withAnswers, withStopped, type Fields } from "../shared/messages";
 import type { SettingsChange } from "../shared/chatSettings";
 import { localInput, PUT_AWAY_BY_A_MESSAGE } from "../shared/newChat";
+import { isMove } from "../shared/reports";
 import type { TurnEdits } from "../shared/turnEdits";
 import type { Steer, Thread, UserRequest, WorkItem } from "../shared/types";
 import { api, platform } from "./api";
@@ -86,8 +87,6 @@ interface ThreadViewProps {
   /** Its own settings changed by its pickers (ChatPickers). */
   onSettingsChange: (change: SettingsChange) => void;
   onOpenSettings: () => void;
-  /** On the Main chat only, the number of its task's bots reviewing (its Background tab's Bots going). */
-  runningBots?: number;
   /** What it has running beside its replies (docs/design.md, Running): its background agents and commands. */
   work: WorkItem[];
   /** A background agent's or command's page in the side column's Background tab (A run). */
@@ -104,7 +103,7 @@ interface ThreadViewProps {
   repo?: ChatRepo | null;
 }
 
-export function ThreadView({ thread: saved, requests, pendingMessages, onSend, onSteer, onAnswer, onRun, onOpenFile, onOpenEdits, onSettingsChange, onOpenSettings, runningBots, work, onOpenWork, onOpenRunning, going, stopping, steering, autoFocus = true, restore, repo }: ThreadViewProps) {
+export function ThreadView({ thread: saved, requests, pendingMessages, onSend, onSteer, onAnswer, onRun, onOpenFile, onOpenEdits, onSettingsChange, onOpenSettings, work, onOpenWork, onOpenRunning, going, stopping, steering, autoFocus = true, restore, repo }: ThreadViewProps) {
   const { messages: received, status, error: replyError, sendMessage, setMessages } = useChat({ chat: chatFor(saved), throttle: 50 });
   // Its Chat kept while it's drawn (chat.ts), let go once it isn't and no reply's going in it.
   useLayoutEffect(() => drawChat(saved.id), [saved.id]);
@@ -169,7 +168,7 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
               {pendingMessages}
               {undoReset && <UndoReset onUndo={undoReset} />}
             </ChatLog>
-            <Running bots={runningBots} work={work} onOpen={onOpenRunning} />
+            <Running work={work} onOpen={onOpenRunning} />
             <Interruption thread={thread} replying={replying} />
           </ChatPane>
           <div className="thread-composer">
@@ -449,11 +448,12 @@ function answersShown(part: Part): ReactNode | typeof IN_GROUP {
   return given.length > 0 && <Answered key={part.toolCallId} answers={given} />;
 }
 
-/** Messages, answers and visuals stand on their own. Plans and reports join the calls around them. */
+/** Messages, answers, visuals and a move's line stand on their own. Plans and other reports join the calls around them. */
 function toolShown(part: Part): ReactNode | typeof IN_GROUP {
   const name = getToolName(part);
   const sent = sentMessage(name, part);
   if (sent) return sent;
+  if (name === "agent_report" && isMove(String(inputOf(part).title))) return <ToolGroup key={part.toolCallId} id={part.toolCallId} calls={[part]} />;
   // A text prompt above the reply to it (an earlier version's), or never put to the user: no line of its own.
   if (!showsToolCall(part) || textPrompt(part) || unasked(part)) return null;
   const answered = answersShown(part);

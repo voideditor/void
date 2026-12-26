@@ -1,5 +1,5 @@
 // The sweep e2e/jitter-*.js run, each over a part of the app: on every screen of it (each board, a task's chat, its
-// agents, each tab beside the chat, every section of Settings, a bot's page, the first run's Welcome), every control
+// agents, each tab beside the chat, every section of Settings, the first run's Welcome), every control
 // (crawl.js finds them: whatever the app handles a click on) pointed at, clicked, clicked again to put it back,
 // right-clicked or double-clicked as it takes it, its menu's every item picked and its dialog cancelled, typed in; the
 // shortcuts, each and its undoing; the panes' edges, a tab and a board's row dragged; with every frame watched (frames.js):
@@ -7,8 +7,8 @@
 // flicker planted in the page. Each screen starts from the world as it was made (world.js), the app started on it again. What
 // can't be undone (deleting, archiving, sending, pushing, merging: DENY) isn't done: e2e/flicker.js and others do those. A kind of
 // control is done once, wherever it shows first; a menu's items too. Screens whose controls are in the same place (each
-// board's, a task's chats', each tab beside the chat's, Settings' sections', a bot's) are one group, gone over in turn, as
-// that's what makes a kind's first screen the same every time; groups share no control, so each can run apart (--parts).
+// board's, a task's chats', each tab beside the chat's, Settings' sections') are one group, gone over in turn, as that's
+// what makes a kind's first screen the same every time; groups share no control, so each can run apart (--parts).
 // Settings' sections are three groups, so none runs too long; Project settings a fourth. The controls they share (the
 // sections' list, Back), each goes over in its first section.
 // The signed-in sidebar, shared agent tabs and Settings › Team use a stand-in for Void's cloud (fakes/cloud.js).
@@ -48,13 +48,11 @@ function sharedBoard() {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // What isn't done anywhere: what can't be undone, or starts an agent's work (a task's Status picked In progress, its key after
-// it: an unstarted one's agent starts). And a menu's Session (New › Session, Makes' Session): its
-// words are the box's pill's once it's picked, so the menu shutting as the box eases open reads as the words gone a moment
-// (the same opening as Repeats', which is swept); and the projects' Existing folder and New folder, which make one. Nor New
-// review bot (Bots' +, a project's menu): its onboarding plays as it opens and closes (its words rising in, its Next filling
-// as it's read, itself drawn into the +), so its frames are neither the one before nor the one after; bot-page.js does it.
+// it: an unstarted one's agent starts), as a bot's Run now does. And the projects' Existing folder and New folder, which make
+// one. Nor a new bot (Bots' +, New ›, a project's menu): its onboarding plays as it opens and closes (its words rising in, its
+// Next filling as it's read, itself drawn into the +), so its frames are neither the one before nor the one after.
 // A chat's branches (Switch to …: ChatBranch): one picked sends the chat a message.
-const DENY = "^(session$|new review bot|send|stop|connect|delete|remove|archive|merge|create pr|create|refine|auto-merge|push|review|skip|not now|auto-push|auto-pr|start|run|resume|retry|compact|sign in|add another account|sign out|log out|disconnect|leave|revoke|reset|uninstall|install|update|restart|deny|allow|mark as done|restore|move to|continue in void|existing github repo|new github repo|local|existing folder|new folder|in progress \\d|switch to)\\b";
+const DENY = "^(new bot|bot$|send|stop|connect|delete|remove|archive|merge|create pr|create|refine|auto-merge|push|review|skip|not now|auto-push|auto-pr|start|run|resume|retry|compact|sign in|add another account|sign out|log out|disconnect|leave|revoke|reset|uninstall|install|update|restart|deny|allow|mark as done|restore|move to|continue in void|existing github repo|new github repo|local|existing folder|new folder|in progress \\d|switch to)\\b";
 // The Plugins page's Add too: it adds a plugin (signing in, or running a package's command), which can't be undone here.
 const PLUGINS_DENY = `${DENY.slice(0, -3)}|add)\\b`;
 
@@ -234,25 +232,6 @@ async function sweep(part, names, only = []) {
     // The first run's Welcome screen (on a data folder with nothing in it): its account step, signing up and logging in, a
     // password forgotten; nothing's sent (the account's calls are stubbed), Google's sign-in isn't started.
     { ...screen("welcome", async () => {}, [() => !!document.querySelector(".welcome"), null], [".welcome"]), empty: true, deny: `${DENY.slice(0, -3)}|continue with google|send code|continue)\\b` },
-    // A bot's page: its tabs, its runs (its Instructions picked, Runs again after: left there, the runs would never be done).
-    screen("a bot's page", async () => {
-      await board("shop");
-      await page.locator('.kanban .bot-row[data-bot="Code quality"]').click();
-      await page.locator(".bot-page .main-header .main-tab", { hasText: "Runs" }).click();
-    }, [() => document.querySelector(".bot-page .main-header .main-tab-item.selected .label")?.textContent === "Runs" && !document.querySelector(".page.settings"), null], [".bot-page"], { group: "a bot" }),
-    // A run's Transcript, open at a bot's page's right (its × before Jump to session: done on the page above, it closes it
-    // there): Jump to session, what it shows of the run. Come back to, the page is as it was left, the Transcript open; closed,
-    // opened again.
-    screen("a bot's run", async () => {
-      await board("shop");
-      await page.locator('.kanban .bot-row[data-bot="Code quality"]').click();
-      await page.locator(".bot-page").waitFor();
-      if ((await page.locator(".bot-page .bot-transcript").count()) === 0) {
-        await page.locator(".bot-page .main-header .main-tab", { hasText: "Runs" }).click();
-        await page.locator(".bot-page .running-row").first().click();
-      }
-      await page.locator(".bot-page .bot-transcript .run-view .message").first().waitFor();
-    }, [() => !!document.querySelector(".bot-page .bot-transcript .run-view .message") && !document.querySelector(".page.settings"), null], [".bot-page .bot-transcript"], { group: "a bot" }),
   ];
   // ---- the shortcuts, each and its undoing, as a real key press (before-input-event) does them
   const shortcut = (keyCode, ...modifiers) =>

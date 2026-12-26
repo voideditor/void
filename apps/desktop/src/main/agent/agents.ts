@@ -1,6 +1,6 @@
 import { chatLink } from "../../shared/chatLinks";
 import { byTabOrder } from "../../shared/newChat";
-import { CUT, ENDED, MOVED, THIS_CHAT } from "../../shared/reports";
+import { CUT, ENDED, isMove } from "../../shared/reports";
 import { isAgent, lookup, sessionIdOf, subtreeOf } from "../../shared/sessions";
 import { savedLog } from "../../shared/messages";
 import type { StopBy } from "../../shared/cutOff";
@@ -45,14 +45,17 @@ export function stateOf(chat: ThreadHead): AgentState {
 /** Its turn isn't over: it's at it, or goes on once the connection's back (backOnline.ts), still owing its parent its report. */
 const goesOn = (chat: ThreadHead) => ["working", "offline"].includes(stateOf(chat));
 
-/** Whether a turn `parent` began still goes on (a background agent's, or an agent's under it, at any depth its own to wait on), but one its own turn waits on. */
-const awaits = async (store: Store, parent: string): Promise<boolean> => (await store.threads()).some((t) => t.parentId === parent && t.owed && !t.archivedAt && !waiting.has(t.id));
+/** Whether a turn `parent` began still goes on (a background agent's, or an agent's under it, at any depth its own to wait on), but one its own turn waits on, or one it only hears the end of (Thread.owed's `moved`). */
+const awaits = async (store: Store, parent: string): Promise<boolean> => (await store.threads()).some((t) => t.parentId === parent && t.owed === true && !t.archivedAt && !waiting.has(t.id));
+
+/** Whether a turn of the chat's is yet to end: it's replying (waiting on the user too), it goes on by itself, or it waits on the agents it set working. */
+export const midTurn = async (store: Store, chat: ThreadHead): Promise<boolean> => isBusy(chat.id) || goesOn(chat) || (await awaits(store, chat.id));
 
 /** A stopped child's status line doesn't start a new turn, nor does a move's (sessionMoves.ts), this chat's own or another's. Don't look past any other input. */
 function statusLine(m: Message): boolean {
   if (m.role !== "user" || !m.app || m.fromAgent || !m.text.startsWith("[agent report] ")) return false;
   const [heading = ""] = m.text.slice("[agent report] ".length).split("\n", 1);
-  return heading.startsWith(THIS_CHAT) || [...Object.values(CUT), ...Object.values(MOVED)].some((ending) => heading.endsWith(` ${ending}`));
+  return isMove(heading) || Object.values(CUT).some((ending) => heading.endsWith(` ${ending}`));
 }
 
 /** Saved message text also contains progress before tool calls. Only the final answer goes to the parent. */
@@ -263,7 +266,7 @@ export async function settleParent(store: Store, parent: string): Promise<void> 
 }
 
 /**
- * A turn of a child's its parent began ended (`at`; `by`, who stopped it, if it was stopped): its report (held with the
+ * A turn of a child's it owes its parent (begun by that one, or going as it came under it) ended (`at`; `by`, who stopped it, if it was stopped): its report (held with the
  * others', or its wait's result), its line, or nothing yet if it goes on, or an agent it started does (its answer's the one it
  * gives once that's reported); then its parent, if its own turn waited only on it.
  */
@@ -292,7 +295,7 @@ function claimReport(store: Store, chat: Thread, by: StopBy | null) {
   const last = chat.messages.at(-1)?.id;
   return store.update(chat.id, (now) => {
     if (!now.owed || now.archivedAt || now.parentId !== chat.parentId) return false;
-    if (isBusy(now.id) || now.messages.at(-1)?.id !== last || now.steers?.some((s) => s.app)) return false;
+    if (isBusy(now.id) || now.messages.at(-1)?.id !== last || now.steers?.some((s) => s.app && !s.quiet)) return false;
     if (!by && goesOn(now)) return false;
     delete now.owed;
     return true;
@@ -407,7 +410,7 @@ export async function afterRestart(store: Store, resuming: ReadonlySet<string> =
   const owing = threads.filter((t) => t.owed && !t.archivedAt);
   const waiters = new Set<string>();
   for (const going of owing.filter((t) => resuming.has(t.id) || t.failed?.offline)) {
-    for (let up: ThreadHead | undefined = going; up?.owed && up.parentId && !waiters.has(up.parentId); up = byId(up.parentId)) waiters.add(up.parentId);
+    for (let up: ThreadHead | undefined = going; up?.owed === true && up.parentId && !waiters.has(up.parentId); up = byId(up.parentId)) waiters.add(up.parentId);
   }
   for (const chat of owing.filter((t) => !t.failed?.offline)) {
     if (resuming.has(chat.id)) await store.update(chat.id, (t) => void (t.stopped = { at, by: "quit" }));

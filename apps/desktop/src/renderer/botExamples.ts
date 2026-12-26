@@ -1,6 +1,6 @@
 /**
  * The bots to start from (BotOnboard's Pick a starter bot): instructions to start from, each its name, what it checks in a line, and its
- * instructions, as a bot's are typed: what to check in each commit, and what fails it.
+ * instructions, as a bot's are typed: what to check in each pull request, and what fails it.
  */
 export interface BotExample {
   name: string;
@@ -58,3 +58,9 @@ export const BOT_EXAMPLES: readonly BotExample[] = [
       "Check that every change users or other developers will notice is documented: the README, docs and changelog updated, and a comment saying why wherever the code alone doesn't.",
   },
 ];
+
+/** What each of them reviews. Nothing tells a bot of a pull request yet (docs/design.md, Triggers), so it looks for them each run. */
+const REVIEWS = "Review each open pull request that has changed since you last looked. Comment on it saying whether it passes, and what to fix if it doesn't.";
+
+/** A bot's instructions started from an example: after what's written already (`now`), what it reviews, once, then what it checks. */
+export const startedFrom = (now: string, { instructions }: BotExample): string => [now, now.includes(REVIEWS) ? "" : REVIEWS, instructions].filter(Boolean).join("\n\n");

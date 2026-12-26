@@ -785,22 +785,23 @@
  * stacking rules, often its opposite of what u d think"): on the page's own color, a step back from the card's (lighter than
  * it in light, darker in dark), outlined; small (24, words 12); pointed at, the hand (Dec 20: "also needs cursor").
  */
-.settings-page .button {
+.settings-page .button,
+.bot-settings .settings-card .button {
   height: var(--control-sm);
   padding: 0 8px;
   font-size: var(--text-sm);
 }
 
-.settings-page :is(.button:not(.primary), .setting .pill, .copy-field > .input, .setting input) {
+:is(.settings-page, .bot-settings) :is(.button:not(.primary), .setting .pill, .copy-field > .input, .setting input) {
   border-color: var(--control-line);
   background-color: var(--bg);
 }
 
-.settings-page :is(.button:not(.primary), .setting .pill):is(:hover, [data-state="open"]):not(:disabled) {
+:is(.settings-page, .bot-settings) :is(.button:not(.primary), .setting .pill):is(:hover, [data-state="open"]):not(:disabled) {
   background: linear-gradient(var(--hover), var(--hover)), var(--bg);
 }
 
-.settings-page :is(.button, .pill, .icon-button, .switch, .list-item, .project-settings-link, .plugin-open, .internal-prompt-trigger, .skill-trigger, .link, select) {
+:is(.settings-page, .bot-settings) :is(.button, .pill, .icon-button, .switch, .list-item, .project-settings-link, .plugin-open, .internal-prompt-trigger, .skill-trigger, .link, select) {
   cursor: pointer;
 }
 
@@ -819,13 +820,13 @@
 }
 
 /* What deletes, resets or takes away, right there beside what it's for (never in a menu of one): seen, not only on hover. */
-.settings-page .setting-action {
+:is(.settings-page, .bot-settings) .setting-action {
   opacity: 1;
   color: var(--muted);
 }
 
 /* No background pointed at (the user's call, Dec 20, of Reset link: "should no bg hover effect"), every one alike: the hand. */
-.settings-page .icon-button.setting-action:is(:hover, :active, [data-state="delayed-open"], [data-state="instant-open"]) {
+:is(.settings-page, .bot-settings) .icon-button.setting-action:is(:hover, :active, [data-state="delayed-open"], [data-state="instant-open"]) {
   background: none;
 }
 
@@ -857,14 +858,14 @@
  * (the user's rule, Dec 20: "add a XYZ which goes under a list of things, but this should look different from RHS"): its +
  * on the rows' words' edge (out past its padding and its border, 9), then its words; pointed at, a background behind them.
  */
-.settings-page .button.add-row {
+:is(.settings-page, .bot-settings) .button.add-row {
   gap: 6px;
   margin-left: -9px;
   border-color: transparent;
   background: none;
 }
 
-.settings-page .button.add-row > svg {
+:is(.settings-page, .bot-settings) .button.add-row > svg {
   color: var(--muted);
 }
 

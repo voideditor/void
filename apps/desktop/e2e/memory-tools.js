@@ -74,7 +74,6 @@ test("memory tools are scoped to this team and project, and only agents that cha
     assert.deepEqual(Object.keys(memoryTools(reader)).sort(), ["list_memories"]);
     assert.doesNotMatch(memoryLines(reader).join("\n"), /create_memory|update_memory|delete_memory/);
   }
-  assert.deepEqual(memoryTools({ ...(await ctx()), review: { cwd: "/x" } }), {});
 });
 
 test("an agent writes only for its own shared task, even when the agent itself has no visibility set", async () => {

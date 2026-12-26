@@ -1,8 +1,8 @@
 // A project's tasks in the sidebar (docs/design.md, The sidebar): its arrow right after its name opens it out; all my
-// sessions under it, in its board's order, newest written to first (its dot before the title, faint while it's idle; Repeats'
-// its icon; its group's tag at its end, where its ⋯ shows when it's pointed at); ten
+// sessions under it, in its board's order, newest written to first (its dot before the title, faint while it's idle; its
+// group's tag right after it; its ⋯ at its end when it's pointed at); ten
 // at a time, See more for ten more; a task's ⋯ while it's pointed at, its board row's menu (View on board first: its board,
-// its row shown there; then Mark as unread, Rename, Group, Archive, Delete…); clicked, its page, its row marked (the
+// its row shown there; then Mark as unread, Rename, Archive, Delete…); clicked, its page, its row marked (the
 // project's not, while it's open); one shown from elsewhere past the ten, the list goes as far as it, scrolled to it; one
 // not mine shown (a teammate's), its project's row marked; open kept over a restart. The pointing hand over the sidebar's
 // buttons.
@@ -68,9 +68,6 @@ thread("Todo 1", { todo: true, shelved: true });
 for (let i = 1; i <= 6; i++) thread(`Archived ${i}`, { archivedAt: at + i });
 thread("Archived without a project", { projectId: null, archivedAt: at });
 thread("Sam's unfiled session", { projectId: null, creator });
-// Asked again next week (never while the checks run).
-fs.writeFileSync(path.join(DATA, "recurring.json"), JSON.stringify([{ id: "r-weekly", projectId: "p-demo", title: "Weekly report", text: "Weekly report", every: "week", visibility: "shared", from: at, nextAt: Date.now() + 7 * 86400_000 }]));
-thread("Weekly report", { recurringId: "r-weekly", createdAt: at, updatedAt: at, messages: [{ id: "m-weekly", role: "user", text: "Weekly report", createdAt: at }, { id: "r-weekly", role: "assistant", text: "Done.", createdAt: at + 1 }] });
 
 const launch = async () => {
   const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai", RETINA], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA } });
@@ -97,16 +94,15 @@ const launch = async () => {
   const project = () => page.locator(".tree .group", { has: page.locator('.row-main > .label:text-is("demo")') });
   const arrow = () => project().locator('button[aria-label="Sessions"]');
   /**
-   * The project's tasks as listed: each its mark (Repeats' icon, its dot, "-" the faint idle one: never a blank, Andrew's calls, Dec 22
-   * and 25) and title, * on the one marked.
+   * The project's tasks as listed: each its mark (its dot, "-" the faint idle one: never a blank, Andrew's calls, Dec 22 and
+   * 25) and title, * on the one marked.
    */
   const listed = () =>
     page.evaluate(() =>
       [...document.querySelectorAll(".project-tasks .row:not(.see-more)")].map((r) => {
-        const icon = r.querySelector(".row-mark .state-icon")?.dataset.state;
         const dot = r.querySelector(".row-mark .activity-dot")?.dataset.activity;
         const idle = r.querySelector(".row-mark .status-none") ? "-" : "blank";
-        return `${r.classList.contains("selected") ? "*" : ""}${icon ?? (dot ? `dot:${dot}` : idle)} ${r.querySelector(".label").textContent}`;
+        return `${r.classList.contains("selected") ? "*" : ""}${dot ? `dot:${dot}` : idle} ${r.querySelector(".label").textContent}`;
       }),
     );
   const seeMore = () => page.locator(".project-tasks .see-more").count();
@@ -142,17 +138,17 @@ const launch = async () => {
   check(looks.arrow === "pointer" && looks.more === "pointer" && looks.plus === "pointer", "the pointing hand over a project's arrow and ⋯, and over Projects' +", looks);
 
   // ---- opening the project shows my first ten tasks and See more
-  const sessions = await page.locator('.kanban-group[data-group="sessions"] .task-row').evaluateAll((rows) => rows.map((r) => r.dataset.title));
-  check(sessions[0] === "Started one" && sessions.at(-1) === "Sam's session", "another account's newest session follows mine in Sessions on the board", sessions);
+  const titlesIn = (group) => page.locator(`.kanban-group[data-group="${group}"] .task-row`).evaluateAll((rows) => rows.map((r) => r.dataset.title));
+  const [sessions, team] = [await titlesIn("sessions"), await titlesIn("team")];
+  check(sessions[0] === "Started one" && !sessions.includes("Sam's session") && same(team, ["Sam's session"]), "Sessions on the board is mine alone; another account's, the newest, is in Team", { sessions, team });
   await arrow().click();
   await page.locator(".project-tasks").waitFor();
   const first = await listed();
   const turned = await arrow().evaluate((b) => getComputedStyle(b.querySelector("svg")).rotate);
-  // All of mine, in its board's order, newest written to first (the user's call, Dec 21: all sessions alike): Repeats too
-  // (Weekly report, the newest), Task 8 (not started), Done 1 (where it was made, after Task 18), then Done 2, Canceled 1
-  // and Todo 1. Not Sam's, nor any archived.
+  // All of mine, in its board's order, newest written to first (the user's call, Dec 21: all sessions alike): Task 8 (not
+  // started), Done 1 (where it was made, after Task 18), then Done 2, Canceled 1 and Todo 1. Not Sam's, nor any archived.
   const tasks = Array.from({ length: 20 }, (_, i) => `- Task ${i + 1}`);
-  const active = ["recurring Weekly report", "- Started one", "dot:new Started two", "- Started three", ...tasks.slice(0, 18), "- Done 1", ...tasks.slice(18), "- Done 2", "- Canceled 1", "- Todo 1"];
+  const active = ["- Started one", "dot:new Started two", "- Started three", ...tasks.slice(0, 18), "- Done 1", ...tasks.slice(18), "- Done 2", "- Canceled 1", "- Todo 1"];
   check(
     same(first, active.slice(0, 10)) && (await seeMore()) === 1 && turned === "90deg",
     "Opening the project turns the arrow down and shows ten tasks with one unread dot and See more",
@@ -171,9 +167,9 @@ const launch = async () => {
     "an empty project, opened from the keyboard: nothing under it, no line saying so", { closed, ...none });
   await toggle.click();
 
-  // A session keeps its title and its status (14) left of it in place as its ⋯ shows at its end when it's pointed at, in its
-  // group's tag's place (Andrew's calls, Dec 24: "can we make it so that the labels and status symbols are swtiched in place
-  // again"; Dec 25: "i want to keep left"; the two the other way round for two days).
+  // A session keeps its title and its status (14) left of it in place as its ⋯ shows at its end when it's pointed at (Andrew's
+  // calls, Dec 24: "can we make it so that the labels and status symbols are swtiched in place again"; Dec 25: "i want to keep
+  // left"), and with no group, its blank tag, 6 past its title ("make tags go to the right of the session's text").
   const listRow = page.locator('.project-tasks .row[data-title="Started two"]');
   const rowLook = () =>
     listRow.evaluate((row) => {
@@ -181,15 +177,16 @@ const launch = async () => {
       const title = r(row.querySelector(".row-main > .label"));
       const end = row.querySelector(".row-end");
       const mark = row.querySelector(".row-main > .row-mark");
-      const group = end.querySelector(":scope > .row-group");
+      const group = row.querySelector(":scope > .row-group");
       const more = end.querySelector(".row-buttons");
       return {
         aligned: [...row.parentElement.querySelectorAll(".row-main > .label")].every((label) => r(label).left === title.left),
-        // Its end's icon (its tag's 14, its ⋯'s) as far in from the row's end as its status's room is from its start (the
-        // user's call, Dec 25: "tag shuld have same amount ot its right/left that the ... has on its right/left"): 0 apart.
+        // Its ⋯'s icon (14) as far in from the row's end as its status's room is from its start (the user's call, Dec 25, of its
+        // tag there: "tag shuld have same amount ot its right/left that the ... has on its right/left"): 0 apart.
         end: Math.round(r(row).right - r(end).right + (r(end).width - 14) / 2) - Math.round(r(mark).left - r(row).left),
         status: getComputedStyle(mark).visibility,
         group: getComputedStyle(group).visibility,
+        after: Math.abs(r(group.querySelector("svg")).left - title.right - 6) <= 1,
         more: getComputedStyle(more).visibility,
         separate: r(mark).width === 14 && r(mark).right < title.left && title.right <= r(end).left && r(end).width === 24,
         titleWidth: title.width,
@@ -201,9 +198,9 @@ const launch = async () => {
   const pointed = await rowLook();
   await page.mouse.move(700, 400);
   check(
-    atRest.aligned && atRest.end === 0 && atRest.separate && atRest.status === "visible" && atRest.group === "visible" && atRest.more === "hidden" &&
-      same(pointed, { ...atRest, group: "hidden", more: "visible" }) && !(await listRow.locator(".avatar").count()),
-    "a session's status left of aligned titles, its group's room at its end as far in as the status is from its start, its ⋯ there in its place when it's pointed at, the status staying, no avatar",
+    atRest.aligned && atRest.end === 0 && atRest.separate && atRest.status === "visible" && atRest.after && atRest.group === "hidden" && atRest.more === "hidden" &&
+      same(pointed, { ...atRest, group: "visible", more: "visible" }) && !(await listRow.locator(".avatar").count()),
+    "a session's status left of aligned titles; pointed at, its blank tag right after its title and its ⋯ at its end, as far in as the status is from its start, nothing else moving; no avatar",
     { atRest, pointed },
   );
   // The session shown, the pointer away: no ⋯ (the user's call, Dec 22: "for the left sidebar row that's currently selected, i
@@ -242,7 +239,7 @@ const launch = async () => {
   // away, as a person's is, before a row's pointed at.
   await page.mouse.move(700, 400);
 
-  // The sidebar menu starts with View on board, then its board row's: Mark as unread, Rename, Group, Archive and Delete.
+  // The sidebar menu starts with View on board, then its board row's: Mark as unread, Rename, Archive and Delete.
   // On the board, no Priority or Status (the user's call, Dec 21), nor a Status button on its row.
   const sideRow = (title) => page.locator(".project-tasks .row", { has: page.locator(`.label:text-is("${title}")`) });
   const taskThree = sideRow("Task 3");
@@ -257,15 +254,15 @@ const launch = async () => {
   const shown = await taskThree.locator(".row-buttons").evaluate((el) => getComputedStyle(el).visibility);
   const short = await sideMenu("Task 3");
   await page.keyboard.press("Escape");
-  check(shown === "visible" && same(short.labels, ["View on board", "Mark as unread", "Rename", "Group", "Archive", "Delete…"]) && short.icon, "a task's ⋯ starts with View on board, then its board row's menu", { shown, short });
+  check(shown === "visible" && same(short.labels, ["View on board", "Mark as unread", "Rename", "Archive", "Delete…"]) && short.icon, "a task's ⋯ starts with View on board, then its board row's menu", { shown, short });
   await page.locator(".kanban .task-row", { hasText: "Task 3" }).hover();
   await page.locator('.kanban .task-row[data-title="Task 3"] .row-buttons button[aria-label="More"]').click();
   const boardMenu = await page.locator(".menu .menu-item > .label").allTextContents();
   await page.keyboard.press("Escape");
   const status = await page.evaluate(() => document.querySelector('.kanban .task-row[data-title="Task 3"] .task-state > .task-status')?.getAttribute("aria-label") ?? null);
   check(
-    same(boardMenu, ["Mark as unread", "Rename", "Group", "Archive", "Delete…"]) && status === null,
-    "the task's board menu: Mark as unread, Rename, Group, Archive, Delete… (no Priority or Repeats), and no Status button on its row",
+    same(boardMenu, ["Mark as unread", "Rename", "Archive", "Delete…"]) && status === null,
+    "the task's board menu: Mark as unread, Rename, Archive, Delete… (no Priority; no Group: its tag's clicked), and no Status button on its row",
     { boardMenu, status },
   );
 
@@ -309,25 +306,6 @@ const launch = async () => {
   const fadedIn = lit.length > 0 && lit[0].dot < 0.5 && lit.some((f) => f.dot > 0.05 && f.dot < 0.95);
   const fadedOut = unlit[0]?.was === "new" && unlit[0].ghost > 0.5 && unlit.some((f) => f.was === "new" && f.ghost > 0.05 && f.ghost < 0.95);
   check(fadedIn && fadedOut && unlit.at(-1)?.was === null, "its dot fades in as it's marked unread and out as it's read, never popping; its place let go once faded", { first: lit[0], unlit: unlit.slice(0, 3), last: unlit.at(-1), frames: dotFrames.length });
-
-  // ---- A Repeats row too (the user's call, Dec 20: "repeats should be able to have a status (read/unread, orange) which
-  // showsup in middle as a dot if present overlayed over status symbol"): Mark as unread in its board menu, its blue dot over
-  // its Repeats icon; Mark as read takes it off.
-  const weekly = page.locator('.kanban .task-row[data-title="Weekly report"]');
-  const weeklyMenu = async () => {
-    await weekly.hover();
-    await weekly.locator('.row-buttons button[aria-label="More"]').click();
-    return page.locator(".menu .menu-item > .label").allTextContents();
-  };
-  const overIcon = () => weekly.evaluate((r) => r.querySelector('.task-state .state-icon[data-state="recurring"] > .activity-dot')?.dataset.activity ?? null);
-  const weeklyBefore = { menu: await weeklyMenu(), dot: await overIcon() };
-  await page.locator(".menu .menu-item", { hasText: "Mark as unread" }).click();
-  const weeklyNew = await until(async () => ((await overIcon()) === "new" ? "new" : null), 3000);
-  const weeklyAfter = await weeklyMenu();
-  await page.locator(".menu .menu-item", { hasText: "Mark as read" }).click();
-  const weeklyCleared = await until(async () => ((await overIcon()) === null ? "none" : null), 3000);
-  check(weeklyBefore.dot === null && weeklyBefore.menu.includes("Mark as unread") && weeklyNew === "new" && weeklyAfter.includes("Mark as read") && weeklyCleared === "none",
-    "a Repeats row: Mark as unread in its menu, its blue dot over its Repeats icon; Mark as read takes it off", { before: weeklyBefore, marked: weeklyNew, after: weeklyAfter, cleared: weeklyCleared });
 
   // ---- View on board, from a task's page: its board, its row (past the first ten) scrolled to and flashing blue, as a
   // moved row does, no ring (the user's call, Dec 22: "for board we should do blue pang")
@@ -490,7 +468,7 @@ const launch = async () => {
     });
     return got.marked === "Task 20" && got.inView ? got : null;
   }, 3000);
-  check(!!further && further.rows === 28, "another, further down, opened from its board with its project open: the list goes on as far as it (all 28 of mine), it marked and scrolled into view", further);
+  check(!!further && further.rows === 27, "another, further down, opened from its board with its project open: the list goes on as far as it (all 27 of mine), it marked and scrolled into view", further);
   // ---- one not mine (Sam's session) opened from its board: nothing marked in the sidebar, nor its project (a teammate's
   // session leaves the sidebar be)
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
@@ -511,28 +489,23 @@ const launch = async () => {
   const session = await until(() => page.evaluate(() => (document.activeElement?.matches(".kanban .new-chat [role=textbox]") ? document.querySelector(".kanban .board-title")?.textContent : null)), 3000);
   check(projectMenu[0] === "New session" && session === "demo", "a project's ⋯: New session first, which opens its board, its box focused", { projectMenu, session });
 
-  // ---- a project's New review bot (under New session): its onboarding, over whatever page is shown (a task's here), as its
-  // board's Bots' + opens it (bot-page.js has the rest); closed, that page still, no bot made. The board's box, left
-  // making Repeats first, for what New session does with it after.
+  // ---- a project's New bot (under New session): its onboarding, over whatever page is shown (a task's here), as its board's
+  // Bots' + opens it; closed, that page still, no bot made.
   const pickFromMenu = async (label) => {
     await project().locator(":scope > .row").hover();
     await project().locator(':scope > .row .row-buttons button[aria-label="More"]').click();
     await page.locator(".menu .menu-item", { has: page.locator(`.label:text-is("${label}")`) }).click();
   };
-  await page.locator('.kanban .composer-actions > [aria-label="Makes"]').click();
-  await page.locator(".select-menu .menu-item", { hasText: "Repeats" }).click();
-  await page.locator(".select-menu").waitFor({ state: "detached" });
   await page.locator('.kanban .task-row[data-title="Started one"]').click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Started one");
-  await pickFromMenu("New review bot");
+  await pickFromMenu("New bot");
   await page.locator(".onboard").waitFor();
   const under = await page.locator(".page-title .bar-title").textContent();
   await page.keyboard.press("Escape");
   await page.locator(".onboard").waitFor({ state: "detached" });
-  const unmade = { under, after: await page.locator(".page-title .bar-title").textContent(), bots: (await page.evaluate(() => window.api.getState())).repoReviewers.length };
-  check(same(unmade, { under: "Started one", after: "Started one", bots: 0 }), "New review bot from a task's page: its onboarding over it; closed, that page still, no bot made", unmade);
-  // New session from All projects, this project's box left making Repeats: its board, its box making a Session again, its
-  // description focused.
+  const unmade = { under, after: await page.locator(".page-title .bar-title").textContent(), bots: (await page.evaluate(() => window.api.getState())).bots.length };
+  check(same(unmade, { under: "Started one", after: "Started one", bots: 0 }), "New bot from a task's page: its onboarding over it; closed, that page still, no bot made", unmade);
+  // New session from All projects: its board, its description focused.
   await page.locator(".sidebar-head-label").click();
   await page.waitForFunction(() => document.querySelector(".sidebar-head-label")?.getAttribute("aria-pressed") === "true");
   await pickFromMenu("New session");
@@ -540,13 +513,12 @@ const launch = async () => {
     () =>
       page.evaluate(() => {
         const kanban = document.querySelector(".kanban");
-        const makes = kanban?.querySelector('.composer button[aria-label="Makes"] .pill-label')?.textContent ?? null;
         const focused = !!document.activeElement?.matches(".kanban .new-chat [role=textbox]");
-        return makes === "Session" && focused ? { makes, board: kanban.querySelector(".board-title")?.textContent ?? null } : null;
+        return focused ? { board: kanban.querySelector(".board-title")?.textContent ?? null } : null;
       }),
     3000,
   );
-  check(!!sessionAgain && sessionAgain.board === "demo", "New session from All projects, its box left on Repeats: its board's box making a Session again, focused", sessionAgain);
+  check(!!sessionAgain && sessionAgain.board === "demo", "New session from All projects: its board's box, focused", sessionAgain);
   // + New: the current project's board, its box focused (Andrew's).
   await page.locator('.sidebar-top .row-main .label:text-is("New")').click();
   const fromNew = await until(() => page.evaluate(() => (document.activeElement?.matches(".kanban .new-chat [role=textbox]") ? document.querySelector(".kanban .board-title")?.textContent : null)), 3000);

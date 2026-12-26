@@ -3,9 +3,9 @@
 // menu, newest first; opened beside its chat), its lines since it was made; written to once its pull request merged, a task goes
 // on on a new branch off the default branch, its earlier one's pull request still its; one its agent merges, Merged in the
 // sidebar in seconds; a task opened, nothing beside it
-// till its Changes is opened, and nothing over its input box (what ships its work is its Main agent's); and Bots, its PR
-// reviewers, there with none too, its + making one from an example, its page opened (bot-page.js has the rest of it),
-// then a bot there, in a task's columns: shared, who made it; clicked, its page. And the app's dark until a theme's picked.
+// till its Changes is opened, and nothing over its input box (what ships its work is its Main agent's); and Bots, there with
+// none too, its + making one from an example, its settings opened, then a bot there, in a task's columns; clicked, never having
+// run, its settings. And the app's dark until a theme's picked.
 // Usage: node e2e/board-steps.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -133,8 +133,8 @@ const SIDE = chat(7, "Side Chat 1", { worktreePath: READY, worktreeLabel: "ready
 for (const t of [...TASKS, AGENT, SIDE]) fs.writeFileSync(path.join(DATA, "threads", `${t.id}.json`), JSON.stringify(t));
 fs.writeFileSync(path.join(DATA, "sidebar.json"), JSON.stringify({ projects: ["p-demo"], worktrees: {}, agentTabs: {}, archivedWorktrees: [], branches: { [IN_PR_AGENT]: IN_PR }, pastBranches: { [IN_PR]: ["in-pr-first"] } }));
 const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"), "utf8"));
-const reviewers = () => {
-  const file = path.join(DATA, "repo-reviewers.json");
+const bots = () => {
+  const file = path.join(DATA, "bots.json");
   return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : [];
 };
 
@@ -191,8 +191,8 @@ const reviewers = () => {
   // ---- a started task's state: its dot alone (no group icon: the sidebar's rows' way), blue while its agents finished
   // since it was last shown (--dot-new, flat: the user's call, Dec 23, "colors shouldnt be gradient just simple color"), 8
   // across (Claude's), where its row starts (Andrew's call, Dec 25: "i want to keep left"; at its right end for two days): in
-  // its status's middle, 8 from the row's start; its title 22 past its heading's name, its status under the name (the user's
-  // call, Dec 24: "drop down text isn't supposed to be tabbed out tho"); no state icon by the title
+  // its status's middle, a level in from its heading's name (22 past it, 30 from the row's start: Andrew's call, Dec 24, "items
+  // need to acftually look indented"), its title 22 past that; no state icon by the title
   const states = { receipt: await statusOf("Add the receipt"), totals: await statusOf("Fix the totals") };
   const under = await row("Add the receipt").evaluate((r) => {
     const mine = r.querySelector(".task-state .activity-dot");
@@ -215,15 +215,14 @@ const reviewers = () => {
     };
   });
   check(
-    states.receipt.dot === "new" && !states.receipt.idle && states.totals.dot === null && states.totals.idle && states.receipt.icons === 0 && states.totals.icons === 0 && same(under, { centered: true, start: 8, alone: true, size: 8, titleIn: 22, blue: true }),
-    "an unseen task has a flat blue dot 8 across where its row starts (in its status's middle, 8 from the start), its title 22 past the heading's name. A seen task has the faint idle dot there. Neither has a state icon by its title",
+    states.receipt.dot === "new" && !states.receipt.idle && states.totals.dot === null && states.totals.idle && states.receipt.icons === 0 && states.totals.icons === 0 && same(under, { centered: true, start: 30, alone: true, size: 8, titleIn: 44, blue: true }),
+    "an unseen task has a flat blue dot 8 across a level in from its heading's name (in its status's middle, 30 from the row's start), its title 44 past the name. A seen task has the faint idle dot there. Neither has a state icon by its title",
     { states, under },
   );
 
   // ---- no Run on any row (the user's call, Dec 18: "remove the overlayed playbutton ... just dont have that"): a row of a
   // task not started, pointed at, has no ▶; a message sent to it starts it
   await row("Write the docs").hover();
-  // On rows (the box's Session pill has ▶, what it makes).
   const runs = await page.locator('.kanban .task-row [aria-label="Run"], .kanban .task-row svg.lucide-play').count();
   check(runs === 0, "no Run (▶) on any row, one not started pointed at", runs);
   await page.mouse.move(0, 0);
@@ -251,7 +250,7 @@ const reviewers = () => {
   const justMe = (title) => row(title).locator(":scope > .task-person > .task-share-icon").count();
   // Its work since it was made is its commit's one line (docs/design.md, Line counts).
   const receiptTitle = await row("Add the receipt").locator(".task-title").evaluate((t) => [...t.children].map((c) => (c.matches(".line-counts") ? c.textContent : c.className)));
-  check(same(receiptTitle, ["label", "+1−0"]) && (await justMe("Add the receipt")) === 1, "without history a private task's title is its name, then its lines since it was made (its commit's +1); Just me in its who column", receiptTitle);
+  check(same(receiptTitle, ["label", "row-group", "+1−0"]) && (await justMe("Add the receipt")) === 1, "without history a private task's title is its name, its tag's room right after it, then its lines since it was made (its commit's +1); Just me in its who column", receiptTitle);
   check((await row("Fix the totals").locator(".task-title > .line-counts:last-child").count()) === 1 && (await justMe("Fix the totals")) === 1, "on a private task with changes, the counts end its title; Just me in its who column");
   // Pointed at, no tooltip (its name, See history, for screen readers alone), and never a background, pointed at or its menu
   // open (the user's calls, Dec 21: "the bg on hover for PR/merge history column is bad remove"; Dec 22: "no bg on hover or
@@ -584,26 +583,25 @@ const reviewers = () => {
       return group && {
         // Its heading's none; a bot's row its robot.
         headingIcon: !!group.querySelector(".kanban-heading .state-icon"),
-        icon: group.querySelector(".bot-row .task-state svg")?.getAttribute("class") ?? null,
+        icon: group.querySelector(".bot-row .task-title > svg:first-child")?.getAttribute("class") ?? null,
         count: group.querySelector(".kanban-count")?.textContent ?? null,
-        // Its own, not its rows' (a bot's ⋯): its +.
+        // Its own, not its rows' (a bot's ⋯): its +, and its filter once there's one.
         buttons: [...group.querySelectorAll("button:not(.kanban-heading)")].filter((b) => !b.closest(".list-item")).map((b) => b.getAttribute("aria-label")),
-        // First, over all the sessions' groups (the user's call, Dec 19: "bots and repeats should appear above all the
-        // session dropdowns").
+        // First, over the sessions (the user's call, Dec 25: "3 categores - Sessions, Team, and Bots", "but bots on top").
         above: group.previousElementSibling?.dataset.group ?? null,
       };
     });
   const none = await botsGroup();
-  check(same(none, { headingIcon: false, icon: null, count: "0", buttons: ["New review bot"], above: null }), "Bots: with none, its heading alone, first, its count 0, its + (New review bot)", none);
+  check(same(none, { headingIcon: false, icon: null, count: "0", buttons: ["New bot"], above: null }), "Bots: with none, its heading alone, first, its count 0, its + (New bot)", none);
 
-  // ---- one made by its +: its onboarding, open on its last page (its first two read before), one of its examples picked and
-  // started: a bot of the project's, local, with the example's name and words, no GitHub asked for: its page, once it's made;
-  // back (⌘←), in Bots
+  // ---- one made by its +: its onboarding, open on its last page (the others read before), one of its examples picked and
+  // started: a bot of the project's, with the example's name and words, nothing triggering it yet, no GitHub asked for: its
+  // settings over its board, once it's made; closed, in Bots
   await page.evaluate(() => localStorage.setItem("bot-onboarding-seen", "1"));
   // Its + shows only while its heading's row is pointed at, as Sessions' does (the user's call, Dec 22: "bots and sessions should
   // only have + button visible on hover over that row on projectboard").
   const plusShown = async (group) => {
-    const plus = page.locator(`.kanban .kanban-group[data-group="${group}"] > .heading-add`);
+    const plus = page.locator(`.kanban .kanban-group[data-group="${group}"] > .heading-tools > .heading-add`);
     return (await plus.count()) ? plus.evaluate((el) => getComputedStyle(el).opacity) : null;
   };
   await page.mouse.move(0, 0);
@@ -614,36 +612,38 @@ const reviewers = () => {
   await page.locator(".kanban .new-bot").click();
   await page.locator(".onboard-starter", { hasText: "Tests" }).click();
   await page.locator(".onboard-next").click();
-  const made = await until(() => reviewers().find((r) => r.projectId === "p-demo" && r.name === "Tests"), 10000);
-  const itsPage = await until(() => page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null), 5000);
-  // Back (no button: ⌘← with nothing focused).
-  await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
-  await page.keyboard.press("Meta+ArrowLeft");
+  const made = await until(() => bots().find((b) => b.projectId === "p-demo" && b.name === "Tests"), 10000);
+  const settings = page.locator(".bot-settings");
+  const itsSettings = await until(() => settings.locator(".alert-title").textContent({ timeout: 500 }).catch(() => null), 5000);
+  const itsWords = await settings.locator(".first-message").inputValue();
+  await page.keyboard.press("Escape");
+  await settings.waitFor({ state: "detached" });
   await until(async () => (await page.locator(".bot-row").count()) === 1);
   const bot = await page.evaluate(() => {
     const r = document.querySelector('.kanban-group[data-group="bots"] .bot-row');
     return {
       name: r?.querySelector(".label")?.textContent ?? null,
-      shared: r?.getAttribute("aria-description") ?? null,
-      // A task's columns, empty where it has nothing.
+      // A task's columns, but for those it has nothing for.
       columns: r ? [...r.children].map((c) => c.className) : null,
-      // Where it runs: what it does, "Runs locally" (a verb's -s form, not a command).
-      where: r?.querySelector(".bot-where")?.getAttribute("aria-label") ?? null,
+      // Its session's dot, where every row's is: idle, with none yet.
+      idle: !!r?.querySelector(":scope > .task-state > .status-none"),
       person: !!r?.querySelector(".avatar, .task-person, .task-share-icon"),
       count: document.querySelector('.kanban-group[data-group="bots"] .kanban-count')?.textContent,
     };
   });
   check(
-    made?.runs?.kind === "local" && made.instructions.length > 0 && itsPage === "Bot: Tests" && same(bot, { name: "Tests", shared: "Shared with team", columns: ["task-state", "task-title", "task-time", "row-buttons task-more"], where: null, person: false, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
-    "an example started: a local review bot of the project's, with its name and words, its page opened; back on its board, in Bots, its name alone (no Bot: on a board row), in a task's columns (no where tag: it runs here; shared, no personal owner; its ⋯ at its right end), GitHub not asked for",
-    { made, itsPage, bot },
+    same(made?.triggers, []) && made.instructions.length > 0 && itsSettings === "Tests settings" && itsWords === made.instructions && same(bot, { name: "Tests", columns: ["task-state", "task-title", "row-buttons task-more"], idle: true, person: false, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
+    "an example started: a bot of the project's, with its name and words, its settings opened over its board, its words there; closed, in Bots, its name alone, in a task's columns (no personal owner; its ⋯ at its right end), its dot idle; GitHub not asked for",
+    { made, itsSettings, itsWords, bot },
   );
   const withOne = await botsGroup();
-  check(/lucide-bot|bot-icon/.test(withOne?.icon ?? "") && !withOne.headingIcon && withOne?.count === "1" && same(withOne.buttons, ["New review bot"]) && withOne.above === null, "Bots, once there's one: its count (its arrow where an icon would be), its row our robot's head, its + still, first, over the sessions' groups", withOne);
-  // Clicked, its page, not its project's settings.
+  check(/lucide-bot|bot-icon/.test(withOne?.icon ?? "") && !withOne.headingIcon && withOne?.count === "1" && same(withOne.buttons, ["New bot", "Filter Bots"]) && withOne.above === null, "Bots, once there's one: its count, its row our robot's head, its + still, then its filter, first, over the sessions", withOne);
+  // Clicked, never having run: its settings, where what it'll start with is written, not its project's.
   await page.locator(".bot-row").click();
-  const botOpened = await until(async () => (await page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null)) === "Bot: Tests", 5000);
-  check(!!botOpened && (await page.locator(".page.project-settings").count()) === 0, "a bot clicked: its page, not its project's settings");
+  const botOpened = await until(() => settings.locator(".alert-title").textContent({ timeout: 500 }).catch(() => null), 5000);
+  check(botOpened === "Tests settings" && (await page.locator(".page.project-settings").count()) === 0, "a bot that has never run, clicked: its settings, not its project's", botOpened);
+  await page.keyboard.press("Escape");
+  await settings.waitFor({ state: "detached" });
 
   // ---- a task's agent merges its pull request, its reply going on: its row in the sidebar, Pushed till then, says so in
   // seconds, not once GitHub's list, read just before, is a minute old

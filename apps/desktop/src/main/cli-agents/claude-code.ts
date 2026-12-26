@@ -205,6 +205,8 @@ export class ClaudeTurn {
   private compacting: "no" | "going" | "ending" | "made" = "no";
   /** What the user sent now (steerChannel's `cutIn`) that it hasn't answered yet, by the IDs it was written with: each told once it's on to it. */
   private readonly sentNow = new Map<string, () => void>();
+  /** What that cut has ended: the next result's its answer's. */
+  private cutEnded = false;
   private unanswered: NodeJS.Timeout | undefined;
   failure: string | null = null;
   finish: () => void = () => {};
@@ -215,6 +217,7 @@ export class ClaudeTurn {
   /** `id` is being written to it, to cut what it's doing: the result that comes of what's cut isn't the turn's end, but where `placed` is. */
   cutBy(id: string, placed: () => void): void {
     this.sentNow.set(id, placed);
+    this.cutEnded = false;
   }
 
   handle(message: SDKMessage): void {
@@ -261,11 +264,13 @@ export class ClaudeTurn {
 
   private result(message: Extract<SDKMessage, { type: "result" }>): void {
     this.turn.emit({ type: "session", id: message.session_id });
-    // What it was doing ended for what the user sent now, which it answers next (one it answered in the turn going, named by its
-    // result, is answered): if it never does, that's the turn's end after all, and the chat's follow-up answers it.
+    // What it was doing ended for what the user sent now, which it answers next: named by its answer's result, or, not named, the
+    // one after, with nothing left waiting. If it never answers, that's the turn's end after all, and the chat's follow-up does.
     for (const placed of this.sentNow.values()) placed();
     for (const id of message.user_message_uuids ?? []) this.sentNow.delete(id);
+    if (this.cutEnded && !message.queued_turn_count) this.sentNow.clear();
     if (this.sentNow.size > 0) {
+      this.cutEnded = true;
       this.unanswered = setTimeout(this.finish, UNANSWERED_MS).unref();
       return;
     }

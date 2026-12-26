@@ -25,6 +25,11 @@ export class CodexMessages {
     return ok;
   }
 
+  /** Its turn cut: what it hadn't taken by then, it won't. */
+  cut(): void {
+    this.waiting.clear();
+  }
+
   user(item: { clientId?: string | null | undefined }): void {
     if ("clientId" in item) this.echoesIds = true;
     if (!item.clientId) return;

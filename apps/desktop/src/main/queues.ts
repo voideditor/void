@@ -75,7 +75,8 @@ export async function sendNowAtOnce(threadId: string): Promise<void> {
 export const queueHandlers = {
   unqueue: (threadId, ids) => takeBack(threadId, ids),
   sendQueued: async (threadId, ids) => {
-    if (await sendNext(threadId, ids)) await cutIn(threadId);
+    // Not in a queue any more: its agent has them, and may not have read them (cli-agents/delivery.ts), or has taken them in.
+    if ((await sendNext(threadId, ids)) || going(threadId)?.cutIn) await cutIn(threadId);
   },
   // The send-now queue first pointed at: its wait begun again (the user's call, Dec 23: "send now queue should reset timer again
   // if users mouse moves over the queue the first time it moves over only").

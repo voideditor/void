@@ -162,7 +162,8 @@ class CodexTurn {
   /** What the user sends now: its turn's interrupted, and `prompt` is its thread's next, in this same run. */
   private readonly cutIn: CutIn = async (prompt, { cut, placed }) => {
     const { threadId, turnId, codex } = this;
-    if (!threadId || !turnId || this.turn.signal.aborted) return false;
+    const stoppedByUser = () => this.turn.signal.aborted;
+    if (!threadId || !turnId || stoppedByUser()) return false;
     const ended = new Promise<boolean>((resolve) => (this.cut = () => resolve(true)));
     codex.request({ method: "turn/interrupt", params: { threadId, turnId }, schema: z.unknown() }).catch(() => {});
     setTimeout(cut, CUT_HEARD_MS);
@@ -174,7 +175,13 @@ class CodexTurn {
     this.calls.endAll(SAID_NO.stopped);
     // The next one's end can be read with the answer that says which it is.
     this.turnId = null;
+    this.messages.cut();
     placed();
+    // It's told nothing more, then.
+    if (stoppedByUser()) {
+      this.finish();
+      return true;
+    }
     try {
       await within(this.begin(prompt), ASK_MS);
       return true;

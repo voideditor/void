@@ -121,11 +121,13 @@ export interface AgentTurn {
   signal: AbortSignal;
   env: Record<string, string>;
   /**
-   * Register how to send input mid-turn: `take`, as the turn goes, nothing stopped for it (Codex, and an ACP agent that can, accept
-   * it immediately; Claude Code with the next tool result), and `cutIn`. What it can't take (`take` null, as with Cursor, or a false
-   * return) goes in between its calls instead, where it says when they've ended (`rested`), told to go on; else as a follow-up turn.
+   * Register how to send input mid-turn: `take`, as the turn goes, nothing stopped for it, and `cutIn`. Codex takes it at once; Claude
+   * Code with the next tool result ("tool"); an ACP agent that can as a call of its runs ("call"), read as that ends: before one, it'd
+   * be read no sooner, and be in the chat in the middle of what it's writing. Its turn cut (`cutIn`), an ACP agent can be without all
+   * of that turn: it's told what it came to. What it can't take (`take` null, as with Cursor, or a false return) goes in between its
+   * calls instead, where it says when they've ended (`rested`), told to go on; else as a follow-up turn.
    */
-  steerable?: (take: TakeInput | null, when?: "immediate" | "tool", cutIn?: CutIn) => void;
+  steerable?: (take: TakeInput | null, when?: "immediate" | "tool" | "call", cutIn?: CutIn) => void;
   /** A call of the agent's own tools is ending, its result not with the agent yet: what waits for it goes in then, as at the end of one of the app's. */
   ending?: () => Promise<void>;
   /** Its calls have all ended, and it has what they gave. */

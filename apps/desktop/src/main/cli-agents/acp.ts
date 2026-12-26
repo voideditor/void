@@ -32,7 +32,7 @@ const ASK_MS = 30_000;
 /** A prompt that can't join the one going (AcpSpec.joins) is refused by then; one that has is answered as that one ends. */
 const JOINED_MS = 500;
 const CANCEL_MS = 3000;
-/** How long an agent has, its calls ended, to have what they gave in its own record: cancelled before, Cursor's would be without it. */
+/** How long an agent has, its calls ended, to have what they gave in its own record: cancelled before, Cursor's would be without it (told all the same: prompts.ts soFarAt). */
 const KEPT_MS = 250;
 
 const Capabilities = z.object({
@@ -300,7 +300,7 @@ class AcpTurn {
     const contentOf = (prompt: AgentPrompt): Content => promptParts(prompt).map((part) => (part.type === "image" && !capabilities.promptCapabilities?.image ? { type: "text", text: NO_IMAGE } : part));
     const answered = this.answer([...preface, ...contentOf(turn.prompt)]);
     const take = steering || spec.steer || spec.joins ? (prompt: AgentPrompt) => this.steer(contentOf(prompt), steering) : null;
-    turn.steerable?.(take, "immediate", (prompt, say) => this.cutIn(contentOf(prompt), say));
+    turn.steerable?.(take, "call", (prompt, say) => this.cutIn(contentOf(prompt), say));
     await answered;
   }
 

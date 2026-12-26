@@ -12,8 +12,8 @@ import { shellEnv } from "../shellEnv";
 import { worktreeChanged } from "../status";
 import type { Store } from "../store";
 import { serve, type McpContent, type Tool } from "./bridge";
-import { delivery, LastCalls } from "./delivery";
-import { agentPrompt } from "./prompts";
+import { Delivery, SoFar } from "./delivery";
+import { agentPrompt, askedIn } from "./prompts";
 import { messageOf, StuckConversation, type AgentEvent, type AgentTurn, type Levels } from "./types";
 
 /**
@@ -32,8 +32,8 @@ type OutputPart = Extract<ModelOutput, { type: "content" }>["value"][number];
  * its usual speed), what its turns learn of its levels (`learned`), and the user's environment.
  */
 type ChatAgent = AgentModelOf & Pick<AgentTurn, "effort" | "fast" | "learned" | "env">;
-/** `steers`: a chat's turn's steering, which takes in what the user sent as it went (steering.ts); none for a subagent's. `skills`: its project's, for a message that calls one. */
-type AgentReply = Omit<AgentTurn, "mcp" | "emit" | "model" | "steerable" | "ending" | "rested"> & ChatAgent & { tools: AppTools; write: (chunk: UIMessageChunk) => void; keepPartial: (session: string) => Promise<void>; steers?: Steered | undefined; skills?: ProjectSkill[] | undefined };
+/** `asked`: what the user asked, in words (prompts.ts). `steers`: a chat's turn's steering, which takes in what the user sent as it went (steering.ts); none for a subagent's. `skills`: its project's, for a message that calls one. */
+type AgentReply = Omit<AgentTurn, "mcp" | "emit" | "model" | "steerable" | "ending" | "rested"> & ChatAgent & { tools: AppTools; write: (chunk: UIMessageChunk) => void; keepPartial: (session: string) => Promise<void>; asked: string; steers?: Steered | undefined; skills?: ProjectSkill[] | undefined };
 
 /** A tool's description: its own, or (one made from the chat's context) what it gives with none. */
 function describe(tool: AppTool): string {
@@ -101,7 +101,7 @@ function appTools(ctx: ToolContext, store: Store): AppTools {
  * The app's tools, as an MCP server's: each call written as the app's loop writes it, then run as it runs it; as each ends,
  * before the agent has its result, what the user sent meanwhile (`steer`).
  */
-async function mcpTools(tools: AppTools, at: { write: (chunk: UIMessageChunk) => void; closeText: () => void; steer: () => Promise<void>; calls: LastCalls }): Promise<Map<string, Tool>> {
+async function mcpTools(tools: AppTools, at: { write: (chunk: UIMessageChunk) => void; closeText: () => void; steer: () => Promise<void>; soFar: SoFar }): Promise<Map<string, Tool>> {
   const { asSchema } = await import("ai");
   const served = new Map<string, Tool>();
   for (const [name, tool] of Object.entries(tools.now().tools)) {
@@ -129,7 +129,7 @@ async function mcpTools(tools: AppTools, at: { write: (chunk: UIMessageChunk) =>
           if (isAsyncIterable(output)) for await (const part of output) output = part;
           at.write({ type: "tool-output-available", toolCallId, output });
           const content = await contentOf(tool, { toolCallId, input, output });
-          at.calls.gave(toolCallId, content);
+          at.soFar.gave(toolCallId, content);
           await at.steer();
           return content;
         } catch (error) {
@@ -166,10 +166,10 @@ function compactionPart(write: (chunk: UIMessageChunk) => void, closeText: () =>
 }
 
 /** One of the agent's turns, written as chunks: its conversation's session, to go on with. */
-async function agentReply({ agent, found, tools, write: put, keepPartial, steers, skills, ...turn }: AgentReply): Promise<{ session: string | null }> {
-  const calls = new LastCalls();
+async function agentReply({ agent, found, tools, write: put, keepPartial, asked, steers, skills, ...turn }: AgentReply): Promise<{ session: string | null }> {
+  const soFar = new SoFar(asked);
   const write = (chunk: UIMessageChunk) => {
-    calls.saw(chunk);
+    soFar.saw(chunk);
     put(chunk);
   };
   let session = turn.session;
@@ -181,8 +181,8 @@ async function agentReply({ agent, found, tools, write: put, keepPartial, steers
     text = null;
     writing = "";
   };
-  const { steer, steerable, rested, finish } = delivery({
-    steers, signal: turn.signal, skills, endCalls: tools.cut, unfinished: () => writing, calls,
+  const delivery = new Delivery({
+    steers, signal: turn.signal, skills, endCalls: tools.cut, unfinished: () => writing, soFar,
     accepted: (message, unsaid) => {
       closeText(unsaid);
       write({ type: "steering-message", id: message.id, parts: (message.parts ?? [{ type: "text", text: message.text }]).filter((part) => part.type === "text" || part.type === "file") });
@@ -225,7 +225,8 @@ async function agentReply({ agent, found, tools, write: put, keepPartial, steers
         return compacted(event.state, event.summary);
     }
   };
-  const served = await serve(await mcpTools(tools, { write, closeText, steer, calls }), turn.signal);
+  const { steer, steerable, rested } = delivery;
+  const served = await serve(await mcpTools(tools, { write, closeText, steer, soFar }), turn.signal);
   write({ type: "start-step" });
   try {
     await agent.run(found, { ...turn, mcp: served.mcp, emit, steerable, ending: steer, rested });
@@ -233,7 +234,7 @@ async function agentReply({ agent, found, tools, write: put, keepPartial, steers
     if (session && session !== turn.session) await keepPartial(session).catch(() => {});
     throw error;
   } finally {
-    await finish();
+    await delivery.finish();
     closeText();
     compacted("dropped");
     if (!turn.signal.aborted) for (const id of own) write({ type: "tool-output-error", toolCallId: id, errorText: "It didn't finish.", dynamic: true });
@@ -298,6 +299,7 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
           ...chat,
           session: from,
           prompt: agentPrompt(thread, from !== null, ctx.skills?.list),
+          asked: askedIn(thread),
           system: systemPrompt(ctx),
           cwd: ctx.cwd ?? noFolder(),
           tools,

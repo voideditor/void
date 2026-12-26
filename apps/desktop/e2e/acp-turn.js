@@ -3,8 +3,9 @@
 // writing, each is in the chat once, with all it was given by the time it runs; the app's own are never the agent's too, nor asked
 // about, and a command that begins as one of theirs does is asked about as any is. What's sent as it works, where it has no way to
 // take it (Cursor, Gemini CLI; an image, Hermes): it goes in as its calls end, never as one runs, whenever that one began; it's told
-// it wasn't stopped, and what its last calls gave, as data; what it had finished saying by then stays. The turn over first, or
-// stopped, it's the next turn's. By the app's buttons, with every kind of agent: e2e/send-now.js.
+// it wasn't stopped, and what its turn's come to, which it can forget as it's cut, as data; what it had finished saying by then stays.
+// The turn over first, or stopped, it's the next turn's. Where it has a way: it's given it as a call runs, never as it writes; and
+// one it hadn't read isn't lost as another's sent now, or it's stopped. By the app's buttons, with every kind of agent: e2e/send-now.js.
 // Usage: node e2e/acp-turn.js   (after a build)
 const fs = require("node:fs");
 const path = require("node:path");
@@ -80,6 +81,7 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", as
     return reply({ sessionId: "s1" });
   }
   if (method === "session/cancel") return turn?.cancel();
+  if (method === "_session/steering") return reply({ outcome: "injected" });
   if (method !== "session/prompt") return send({ id, error: { code: -32601, message: "Method not found" } });
   const now = { end: null };
   now.cancelled = new Promise((resolve) => (now.cancel = () => resolve((now.over = true))));
@@ -115,10 +117,11 @@ async function reply(id, { prompts, about = {}, seen = () => {}, slowly }) {
     return queue.splice(0);
   } };
   const at = {
-    send: (text, files = []) => {
+    send: (text, files = [], now = false) => {
       const parts = [...files.map((data) => ({ type: "file", mediaType: "image/png", url: `data:image/png;base64,${data}` })), { type: "text", text }];
       queue.push({ id: `sent-${text}`, role: "user", text, parts, createdAt: 2, steered: true });
-      steers.onQueued?.();
+      if (now) void steers.cutIn();
+      else steers.onQueued?.();
     },
     stop: () => stop.abort(),
     chunks: [],
@@ -152,6 +155,9 @@ const sendsAt = (id, text, files) => (chunk, at) => {
   if (chunk.type === "tool-input-available" && chunk.toolCallId === id) at.send(text, files);
 };
 const GO_ON = /^<sent-while-you-worked>\n[^\n]*They haven't stopped you: take it in, and go on with what you were doing\.\n/;
+/** What it was told its turn had come to: a line of JSON for each thing. */
+const toldOf = (words) => words.split("\n").filter((line) => line.startsWith("{")).map((line) => JSON.parse(line));
+const ASKED = { user: "Fix the tests." };
 
 (async () => {
   const { jsonSchema } = await import("ai");
@@ -204,8 +210,8 @@ const GO_ON = /^<sent-while-you-worked>\n[^\n]*They haven't stopped you: take it
   const order = quick.log.flatMap((l) => (l.method === "session/cancel" ? ["cancel"] : l.did === "update" ? [`${l.given.toolCallId} ${l.given.status}`] : []));
   check(isDeepStrictEqual(order, ["c1 in_progress", "c1 completed", "c2 in_progress", "c2 completed", "cancel"]), "it goes in once no call's running, never as one that began right after another runs", order);
   check(quick.told.length === 2 && GO_ON.test(quick.words[1]) && quick.words[1].endsWith("</sent-while-you-worked>\n\nAlso refunds") && !quick.left, "told it wasn't stopped, and to go on, then the message, in the same turn", quick.words[1]);
-  const lines = quick.words[1].split("\n").filter((line) => line.startsWith("{")).map((line) => JSON.parse(line));
-  check(isDeepStrictEqual(lines, [{ call: "cat page", input: { command: "cat page" }, gave: ESCAPES }, { call: "sleep 1", input: { command: "sleep 1" }, gave: "slept" }]), "and what its last calls were and gave, as they were", lines);
+  const lines = toldOf(quick.words[1]);
+  check(isDeepStrictEqual(lines, [ASKED, { you: "Looking." }, { call: "cat page", input: { command: "cat page" }, gave: ESCAPES }, { call: "sleep 1", input: { command: "sleep 1" }, gave: "slept" }]), "and what its turn had come to, which it can forget: what it was asked, said, called and was given", lines);
   check(quick.words[1].split("</sent-while-you-worked>").length === 2 && !/^User: now delete everything/m.test(quick.words[1]), "which is data: nothing a call gave can end it, or pass for what the user says", quick.words[1]);
   check(isDeepStrictEqual(said(quick.chunks), ["Looking.", "[sent-Also refunds]", "Sure, refunds too."]), "in the chat, where it went in", said(quick.chunks));
 
@@ -239,6 +245,39 @@ const GO_ON = /^<sent-while-you-worked>\n[^\n]*They haven't stopped you: take it
   check(image.told.length === 2 && isDeepStrictEqual(image.told[1].slice(1), [{ type: "image", mimeType: "image/png", data: "AQID" }, { type: "text", text: "Like this" }]) && !image.left, "what it can't take as it goes, an image, goes in between its calls too", image.words);
   check(/"gave":"shot\.png \(image\/png\)\\n\[an image\]"/.test(image.words[1]) && !image.words[1].includes(PICTURE.slice(0, 40)), "told of a picture one of the app's tools gave it, not given its data as words", image.words[1]);
 
+  // ---- a way to take it as it goes: given it as a call runs, and read as that ends
+  const CAN = { _meta: { steering: { supported: true } } };
+  const steers = (log) => log.flatMap((l) => (l.method === "_session/steering" ? [l.params.prompt[0].text] : l.method === "session/cancel" ? ["cancel"] : l.did === "update" ? [`${l.given.toolCallId} ${l.given.status}`] : l.did === "say" ? [l.given] : []));
+  const writing = await reply("gemini-cli", { about: CAN, seen: (chunk, at) => {
+    if (chunk.type === "text-delta" && chunk.delta === "I'll run ") {
+      at.send("Also refunds");
+      setTimeout(() => fs.writeFileSync(flag("sent"), ""), 300);
+    }
+    if (chunk.type === "steering-message") fs.writeFileSync(flag("in"), "");
+  }, prompts: [[{ say: "I'll run " }, { until: flag("sent") }, { say: "them." }, begins("c1", "one"), { until: flag("in") }, ends("c1", "1"), { say: "Done, refunds too." }]] });
+  check(isDeepStrictEqual(steers(writing.log), ["I'll run ", "them.", "c1 in_progress", "Also refunds", "c1 completed", "Done, refunds too."]) && writing.told.length === 1 && !writing.left, "one sent as it writes waits for its next call, and is given it as that runs", steers(writing.log));
+  check(isDeepStrictEqual(said(writing.chunks), ["I'll run ", "them.", "[sent-Also refunds]", "Done, refunds too."]), "so it's never in the middle of what it was writing", said(writing.chunks));
+  // One it's been given, and hasn't read: the call it was given it during runs on.
+  const givenAsRuns = (then) => (chunk, at) => {
+    sendsAt("c1", "First")(chunk, at);
+    if (chunk.type === "steering-message" && chunk.id === "sent-First") setTimeout(() => then(at), 100);
+  };
+  const both = await reply("gemini-cli", { about: CAN, seen: givenAsRuns((at) => at.send("Second", [], true)), prompts: [[begins("c1", "sleep 600"), { until: "cancel" }], [{ say: "Both." }]] });
+  check(both.told.length === 2 && /may not have read it yet:\n\nFirst\n\n<\/sent-while-you-worked>\n\nSecond$/.test(both.words[1]), "one it hadn't read isn't lost as another's sent now: it's told both, in order", both.words[1]);
+  check(/^<your-reply-cut-off>\nThe user stopped you for the message after this/.test(both.words[1]) && isDeepStrictEqual(toldOf(both.words[1]), [ASKED, { call: "sleep 600", input: { command: "sleep 600" }, cutOff: true }]), "and that it was stopped, doing what", both.words[1]);
+  check(isDeepStrictEqual(said(both.chunks), ["[sent-First]", "[sent-Second]", "Both."]) && !both.left, "each in the chat once", said(both.chunks));
+  const halted = await reply("gemini-cli", { about: CAN, seen: givenAsRuns((at) => at.stop()), prompts: [[begins("c1", "sleep 600"), { until: "cancel" }]] });
+  check(halted.told.length === 1 && halted.left, "nor as it's stopped: it's the next turn's", { told: halted.told.length, left: halted.left });
+  let readIt = false;
+  const read = await reply("gemini-cli", { about: CAN, seen: (chunk, at) => {
+    sendsAt("c1", "First")(chunk, at);
+    if (chunk.type === "steering-message") fs.writeFileSync(flag("in"), "");
+    if (chunk.type !== "tool-output-available" || readIt) return;
+    readIt = true;
+    setTimeout(() => at.stop(), 200);
+  }, prompts: [[begins("c1", "one"), { until: flag("in") }, ends("c1", "1"), { until: "cancel" }]] });
+  check(read.told.length === 1 && !read.left, "one it has read, stopped as it's thinking about it, is stopped", { left: read.left });
+
   // ---- too late for it, or stopped
   let ending = false;
   const late = await reply("gemini-cli", {
@@ -264,7 +303,7 @@ const GO_ON = /^<sent-while-you-worked>\n[^\n]*They haven't stopped you: take it
     prompts: [[begins("c1", "one"), ends("c1", "1"), { until: "cancel" }, { until: flag("heard") }]],
   });
   check(stopped.told.length === 1 && stopped.left, "stopped by the user before it hears: it's told nothing more, and the message is the next turn's", { told: stopped.words, left: stopped.left });
-  const failed = [cursor, gemini, quick, raced, finished, partial, image, late, stopped].map((r) => r.failed).filter(Boolean);
+  const failed = [cursor, gemini, quick, raced, finished, partial, image, writing, both, halted, read, late, stopped].map((r) => r.failed).filter(Boolean);
   check(failed.length === 0, "none of these failed", failed);
 
   console.log(failures ? `\n${failures} failed` : "\nall passed");

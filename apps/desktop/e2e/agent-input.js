@@ -34,6 +34,8 @@ const ctx = {
   background: null,
   parent: null,
   review: null,
+  // A session's, with none yet: a side chat's or a background agent's has none to have (null).
+  triggers: [],
   team: null,
   env: {},
   native: { textEditor: null, webSearch: null },
@@ -217,13 +219,18 @@ test("one prompt, the same messaging tools, and role limits enforced by tool ava
     // It's told of start_agent, for work that deserves a session, only where it has it.
     if (tools.start_background_agent) assert.equal(tools.start_background_agent.description.includes("start_agent"), !!context.lead);
     // A new session to propose: any chat's but a background agent's (the user's call, Dec 24: "nothing special about swarm manager
-    // except for the fact that it owns agents"). Main's alone: the project's PR reviews, which review the session's work, its
-    // agents' too, and what its project's bots are asked.
+    // except for the fact that it owns agents"). Its own triggers too. Main's alone: the project's PR bots, seen and proposed changes to;
+    // never run, by any (the user's call, Dec 26: "they should be able to view them, and propose editing them, but not run them").
     assert.equal(!!tools.propose_session, !context.background, "propose_session");
-    for (const name of ["run_reviewers", "list_reviewers", "set_reviewer_instructions", "set_bot_instructions"]) assert.equal(!!tools[name], context.main, name);
+    for (const name of ["propose_trigger", "remove_trigger", "archive_self"]) assert.equal(!!tools[name], !context.background, name);
+    for (const name of ["list_pr_bots", "propose_pr_bot_edit"]) assert.equal(!!tools[name], context.main && !!context.lead, name);
+    for (const gone of ["run_reviewers", "list_reviewers", "set_reviewer_instructions", "set_bot_instructions"]) assert.equal(tools[gone], undefined, gone);
     for (const name of ["propose_session_move", "start_background_agent", "interrupt_agent", "kill_agent", "ask_user_options"]) assert.equal(!!tools[name], !context.background);
     if (context.background?.readOnly) assert.equal(tools.message_chat, undefined);
   }
+  // A side chat's: nothing sends it messages by itself, and it isn't a session to archive.
+  const side = createTools({ ...child, triggers: null }, {});
+  for (const name of ["propose_trigger", "remove_trigger", "archive_self"]) assert.equal(side[name], undefined, name);
 });
 
 test("old chat reports show the words once, preserving Markdown and previews", () => {
@@ -492,7 +499,7 @@ test("forks keep inherited context locally without creating another shared send"
 test("chats and helpers get worktree context without a built-in Git workflow", async () => {
   const { asSchema } = await import("ai");
   const retired = ["user_git_permissions", "user_git_preferences", "propose_commit", "propose_push", "propose_create_pr", "propose_merge_pr", "set_task_status"];
-  const workflow = /\b(commit|commits|push|pushes|merge|merged|PRs?|pull requests?|gh pr)\b|preferred base|run_reviewers|list_reviewers|passing checks|Co-Authored-By|Made with \[Void\]/i;
+  const workflow = /\b(commit|commits|push|pushes|merge|merged|PRs?|pull requests?|gh pr)\b|preferred base|list_pr_bots|passing checks|Co-Authored-By|Made with \[Void\]/i;
   const others = [
     {}, { cwd: null },
     { background: { readOnly: false, branch: null } },
@@ -508,7 +515,7 @@ test("chats and helpers get worktree context without a built-in Git workflow", a
       assert.equal(tools[name], undefined);
       assert.ok(!prompt.includes(name));
     }
-    if (context.lead) assert.ok(tools.bash && tools.list_reviewers && tools.run_reviewers && tools.start_agent && tools.start_background_agent);
+    if (context.lead) assert.ok(tools.bash && tools.list_pr_bots && tools.propose_pr_bot_edit && tools.start_agent && tools.start_background_agent);
     assert.doesNotMatch(tools.bash?.description ?? "", workflow);
     for (const tool of [tools.start_agent, tools.start_background_agent].filter(Boolean)) {
       const schema = await asSchema(tool.inputSchema).jsonSchema;

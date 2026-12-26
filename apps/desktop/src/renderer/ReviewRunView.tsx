@@ -25,7 +25,7 @@ export const readRun = (run: ReviewRun) => queryClient.ensureQueryData(chatQuery
 export function ReviewRunView({ id, cwd, onOpenFile }: { id: string; cwd: string | null; onOpenFile: (file: string, line: number | null) => void }) {
   const run = useAppState()?.reviewRuns.find((r) => r.id === id);
   const { data } = useQuery({ ...chatQuery(run ?? NO_RUN), enabled: !!run });
-  // Its first message is the app's own to its bot (prReviews.ts begin): drawn apart, as Void's (SentByVoid); the rest as a chat's.
+  // Its first message is the app's own to its bot (prBotRuns.ts begin): drawn apart, as Void's (SentByVoid); the rest as a chat's.
   const { asked, messages } = useMemo(() => {
     const all = (data ?? []).map((m): UIMessage => ({ id: m.id, role: m.role, parts: m.parts ?? [{ type: "text", text: m.text }] }));
     const first = all[0];

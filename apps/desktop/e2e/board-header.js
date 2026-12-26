@@ -97,10 +97,10 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOPROJ}.json`), JSON.stringify({ 
     starts[name] = await lists();
   }
   check(Object.values(starts).every((s) => s.top === 8), "every board's lists start as high, 8 under its title bar's line (a project's, All projects', No project's)", starts);
-  check(starts.blog.line === null && JSON.stringify(starts.blog.lists) === JSON.stringify([["PR Review", "0"], ["Bots", "0"]]) && starts.blog.filter === null, "a board with nothing on it: PR Review and Bots, where one can be made, no filter, and no line written", starts.blog);
+  check(starts.blog.line === null && JSON.stringify(starts.blog.lists) === JSON.stringify([["PR bots", "0"]]) && starts.blog.filter === null, "a board with nothing on it: PR bots, where one can be made, no filter, and no line written", starts.blog);
   const some = (name) => starts[name].lists.map(([list, count]) => [list, count !== "0"]);
   check(
-    JSON.stringify(some("shop")) === JSON.stringify([["PR Review", false], ["Bots", false], ["Sessions", true], ["Team", true]]) &&
+    JSON.stringify(some("shop")) === JSON.stringify([["PR bots", false], ["Sessions", true], ["Team", true]]) &&
       ["shop", "No project", "All"].every((name) => starts[name].filter === "Filter" && starts[name].headingFilters === 0),
     "a board with something on it has its one filter in its title bar, on every board, No project's and All projects' too; none at a list's heading",
     starts,

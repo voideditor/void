@@ -137,7 +137,9 @@ async function runDue(): Promise<void> {
     const due = chat.triggers?.filter(isDue) ?? [];
     if (due.length === 0) continue;
     await store.update(chat.id, (t) => void (t.triggers = (t.triggers ?? []).map((one) => (one.kind === "schedule" && isDue(one) ? { ...one, nextAt: nextRun(one.schedule, now) } : one))));
-    for (const trigger of due) await runSchedule(chat.id, trigger).catch((err: unknown) => console.error(`“${chat.title}” didn’t run:`, err));
+    // Several due at once that say the same are one run.
+    const runs = due.filter((t, i) => due.findIndex((other) => other.text === t.text) === i);
+    for (const trigger of runs) await runSchedule(chat.id, trigger).catch((err: unknown) => console.error(`“${chat.title}” didn’t run:`, err));
     stateChanged();
   }
 }

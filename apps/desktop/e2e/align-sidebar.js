@@ -335,8 +335,6 @@ function kanbanRows() {
       lead: box(row.querySelector(":scope > .task-lead .group-icon")),
       // Its state's dot, in its last column, at its right end (RowState's: the user's calls, Dec 23 and 26).
       dot: box(row.querySelector(":scope > .task-state .activity-dot")),
-      // A Repeats row's icon there instead (the user's call, Dec 17: icons on rows, none on headings).
-      icon: box(row.querySelector(":scope > .task-state > .state-icon")),
       title: box(title),
       lines: box(title?.querySelector(":scope > .line-counts")),
       history: box(row.querySelector(":scope > .task-history")),
@@ -368,7 +366,7 @@ function kanbanRows() {
       count: words(heading.querySelector(":scope > .kanban-count")),
       // Its count's own box, its words' rounded up to a whole pixel (ui.css): what its arrow is after.
       countBox: box(heading.querySelector(":scope > .kanban-count")),
-      // What's last at its right end (Bots' +, Sessions'), beside it in its group.
+      // What's last at its right end (PR bots' +, Sessions'), beside it in its group.
       plus: box(heading.closest(".kanban-group")?.querySelector(":scope > .heading-tools > :last-child svg:last-child, :scope > .heading-add svg")),
     };
   });
@@ -705,11 +703,10 @@ function checkKanban(theme, { rows, headings }) {
       // Its rows not a level in (the user's calls, Dec 23: "do not tab it out in the projectboard"; Dec 26, again), nor its name
       // (Dec 24: "drop down text isn't supposed to be tabbed out tho"): its name where their group's tags are (an agent's 22
       // further in for each level down), the tag the usual 8 before their titles (the user's call, Dec 22: "too much space between
-      // leftmost icon and name of session can u reduce?"); their status at their right end, a Repeats icon filling its 14, a dot (8
+      // leftmost icon and name of session can u reduce?"); their status at their right end, a dot (8
       // across) by its middle 7 in. Its arrow 4 after its count (the user's call, Dec 24: "for sessions/bots it right arrow should
       // go on right not left").
       ...(h.count ? offBy([[`${h.group}'s arrow off 4 after its count`, h.caret.x - h.countBox.r, 4]]) : []),
-      ...offBy(under.filter((r) => r.icon).map((r) => [`${named(r)}'s icon in its status's place`, r.state.x, r.icon.x])),
       ...offBy(under.filter((r) => r.dot).map((r) => [`${named(r)}'s dot in its status's middle`, r.state.cx, r.dot.cx])),
       // A teammate's row with no group has no tag (nothing to change it with): a group of only those, nothing to line up.
       ...offBy(under.filter((r) => r.lead).map((r) => [`${h.group}'s name off ${named(r)}'s tag`, h.label.left, r.lead.x - r.inset])),
@@ -1006,8 +1003,7 @@ function checkSettings(theme, page, s) {
     await openKanban("demo");
     checkMenu(theme, "the board's ⋯ menu", await menu(() => page.locator(".board-more").click()));
     checkMenu(theme, "a task's right-click menu", await menu(() => featureRow.click({ button: "right" })));
-    // In the footer, ↩ marks the selected kind.
-    checkMenu(theme, "the box's Makes", await menu(() => page.click('.kanban .composer-actions > button[aria-label="Makes"]')));
+    checkMenu(theme, "the box's Trigger", await menu(() => page.click('.kanban .new-chat button[aria-label="Add trigger"]')));
     checkMenu(
       theme,
       "a project's ⋯ menu",

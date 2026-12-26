@@ -352,8 +352,8 @@ const savedThreads = () => savedChats(DATA);
     })),
   );
   check(
-    same(headings.map((h) => h.name), ["PR Review", "Bots", "Sessions"]) && headings.every((h) => h.caret && !h.icon && h.count === h.rows) && (await page.locator(".kanban-bots").count()) === 0,
-    "the board's groups' headings (PR Review, then Bots, none in them yet): each its name and count, then its caret (the user's call, Dec 24); no PR Reviewers",
+    same(headings.map((h) => h.name), ["PR bots", "Sessions"]) && headings.every((h) => h.caret && !h.icon && h.count === h.rows),
+    "the board's groups' headings (PR bots, none in it yet, then Sessions): each its name and count, then its caret (the user's call, Dec 24)",
     headings,
   );
   check((await page.locator(".sidebar .tree .group > .row :is(.line-counts, .row-pr, .pr-step)").count()) === 0, "the sidebar's project headings have no line counts, history or next steps");
@@ -592,7 +592,7 @@ const savedThreads = () => savedChats(DATA);
   await page.locator(".kanban .new-chat").waitFor({ timeout: 5000 });
   check(same(await selected(), ["blog"]) && (await page.locator(".kanban .board-title").textContent()) === "blog", "New: the shown project's board, its box ready; its row still the selected one", await selected());
 
-  // ---- No project's row opens its Kanban, the chats saved in none its tasks (no PR Reviewers; none shared, so each only on
+  // ---- No project's row opens its Kanban, the chats saved in none its tasks (none shared, so each only on
   // this Mac, and its box with no choice of it); a chat's page goes Back to it; with none left, its row stays, as any project's
   await openKanban("No project");
   const noProject = await page.evaluate(() => ({
@@ -608,16 +608,16 @@ const savedThreads = () => savedChats(DATA);
     "No project's row opens its Kanban: each chat saved in none a task, newest first, nothing marked (nothing's shared from it); its ⋯ and its filter as every board's; its row the selected one",
     noProject,
   );
-  // The same task kinds on No project's box as on a project board's, and no group picker in it, as in none (no status or
+  // The same triggers to add on No project's box as on a project board's, and no group picker in it, as in none (no status or
   // priority: the user's call, Dec 21; no group picker: Dec 22).
   const noProjectBox = { group: await page.locator('.kanban .new-chat button[aria-label^="Group"]').count() };
-  await page.locator('.kanban .pill[aria-label="Makes"]').click();
-  noProjectBox.makes = await page.locator(".select-menu .menu-item .label").allInnerTexts();
+  await page.locator('.kanban .new-chat .pill[aria-label="Add trigger"]').click();
+  noProjectBox.triggers = await page.locator(".menu .menu-item > .label").allInnerTexts();
   await page.keyboard.press("Escape");
-  await page.locator(".select-menu").waitFor({ state: "detached" });
+  await page.locator(".menu").waitFor({ state: "detached" });
   check(
-    same(noProjectBox, { group: 0, makes: ["Session", "Repeats"] }),
-    "No project's box has the same task kinds as a project board's, and no group picker",
+    same(noProjectBox, { group: 0, triggers: ["Schedule", "PR changes", "Slack", "Datadog", "Webhook"] }),
+    "No project's box has the same triggers to add as a project board's, and no group picker",
     noProjectBox,
   );
   await shot("no-project.png", { x: 0, y: 0, width: 1200, height: 780 });
@@ -650,7 +650,7 @@ const savedThreads = () => savedChats(DATA);
     await page.getByRole("menu").waitFor();
     if (title === "Sketch an idea") {
       const looseMenu = await menuEntries();
-      check(same(looseMenu, ["Rename R", "Group G", "Archive A", "Delete… D"]), "a chat in No project offers Rename, Group, Archive and Delete in its menu, as a project board's rows do", looseMenu);
+      check(same(looseMenu, ["Rename R", "Group G", "Triggers… T", "Archive A", "Delete… D"]), "a chat in No project offers Rename, Group, Triggers, Archive and Delete in its menu, as a project board's rows do", looseMenu);
     }
     await page.getByRole("menuitem", { name: "Delete…" }).click();
     await alert.getByRole("button", { name: "Delete" }).click();
@@ -904,7 +904,7 @@ const savedThreads = () => savedChats(DATA);
   await page.getByRole("menu").waitFor();
   // No Priority or Status (the user's call, Dec 21): Group under Rename.
   const outlineMenu = await menuEntries();
-  check(same(outlineMenu, ["Rename R", "Group G", "Archive A", "Delete… D"]), "a chat without a worktree offers Rename, Group, Archive and Delete", outlineMenu);
+  check(same(outlineMenu, ["Rename R", "Group G", "Triggers… T", "Archive A", "Delete… D"]), "a chat without a worktree offers Rename, Group, Triggers, Archive and Delete", outlineMenu);
   await away();
   // Its background is its ::before's, 1 in from its top and bottom.
   const rowLook = await outline.evaluate((el) => getComputedStyle(el, "::before").backgroundColor);
@@ -1088,7 +1088,7 @@ const savedThreads = () => savedChats(DATA);
   // After a reply, the read action first (no Priority or Status: the user's call, Dec 21), before the worktree's.
   const dbMenu = await menuItems();
   check(
-    /^Mark as (un)?read U$/.test(dbMenu[0] ?? "") && same(dbMenu.slice(1), ["Open in", "Copy worktree name W", "Rename R", "Group G", "Archive A", "Delete… D"]),
+    /^Mark as (un)?read U$/.test(dbMenu[0] ?? "") && same(dbMenu.slice(1), ["Open in", "Copy worktree name W", "Rename R", "Group G", "Triggers… T", "Archive A", "Delete… D"]),
     "a task's menu shows the read action first, before worktree actions",
     dbMenu,
   );
@@ -1158,8 +1158,8 @@ const savedThreads = () => savedChats(DATA);
   await blogRow.click({ button: "right" });
   await page.getByRole("menu").waitFor();
   check(
-    JSON.stringify(await menuItems()) === JSON.stringify(["New session N", "New PR review P", "New bot B", "Rename R", "Project settings S", "Delete project…"]),
-    "a project's menu has New session, New PR review, New bot, Rename, Project settings and Delete project…",
+    JSON.stringify(await menuItems()) === JSON.stringify(["New session N", "New PR bot P", "Rename R", "Project settings S", "Delete project…"]),
+    "a project's menu has New session, New PR bot, Rename, Project settings and Delete project…",
     await menuItems(),
   );
   await page.getByRole("menuitem", { name: "Delete project…" }).click();

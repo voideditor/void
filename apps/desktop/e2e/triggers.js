@@ -20,7 +20,12 @@ const [RAN, NEVER, BLANK, REPEAT] = ["1", "2", "3", "4"].map((n) => `${n.repeat(
   const { read, save, data, github, push } = world;
   // Earlier versions' bots: one with its session, one that never ran, one with nothing written; and a repeating session, its own gone.
   const old = world.session("Old bot", "old-bot", { botId: RAN, visibility: "private" });
-  const bot = (id, name, instructions, nextAt = Date.now() + DAY) => ({ id, projectId: "shop", name, instructions, triggers: [{ id: `${id}-t`, kind: "schedule", schedule: daily, nextAt }] });
+  // The default branch has moved on since: a run brings a session with nothing of its own up to it.
+  fs.writeFileSync(path.join(world.main, "new.md"), "new\n");
+  world.git(world.main, "add", ".");
+  world.git(world.main, "commit", "-qm", "newer");
+  world.git(world.main, "push", "-q", "origin", "main");
+  const bot = (id, name, instructions, nextAt = Date.now() + DAY) => ({ id, projectId: "shop", name, instructions, triggers: [{ id: `${id}-t`, kind: "schedule", schedule: daily, nextAt }], model: "claude-opus-5-5", autoApprove: false });
   save("bots", [bot(RAN, "Old bot", "Old bot"), bot(NEVER, "Never ran", "Say hello", Date.now() + 6000), bot(BLANK, "Blank", "")]);
   save("recurring", [{ ...daily, id: REPEAT, projectId: "shop", title: "Old repeat", text: "Check the logs", visibility: "private", nextAt: Date.now() + DAY }]);
   const feature = world.session("Feature", "feature");
@@ -45,6 +50,7 @@ const [RAN, NEVER, BLANK, REPEAT] = ["1", "2", "3", "4"].map((n) => `${n.repeat(
   check(was.triggers?.length === 1 && was.triggers[0].schedule.hour === 9 && !was.triggers[0].text, "a bot's session has its schedule", was.triggers);
   const never = await named("Never ran");
   check(never?.unassigned && never.triggers?.length === 1 && never.worktreePath === null, "one that never ran is a session not started", never);
+  check(never.model === "claude-opus-5-5" && never.autoApprove === false && never.visibility === "private", "with the model, permissions and privacy it had", never);
   check(!(await named("Blank")), "one with nothing written, nothing");
   check((await named("Old repeat"))?.triggers?.[0].text === "Check the logs", "a repeating session's schedule asks its words again", await named("Old repeat"));
   check(read("bots").length === 0 && read("recurring").length === 0 && read("before-triggers").bots.length === 3, "each once, what was saved kept beside them", read("before-triggers"));
@@ -58,6 +64,7 @@ const [RAN, NEVER, BLANK, REPEAT] = ["1", "2", "3", "4"].map((n) => `${n.repeat(
   await set(old.id, [{ id: "a", kind: "schedule", schedule: daily }, { id: "b", kind: "schedule", schedule: daily, text: "Look again." }]);
   await run(old.id, "a");
   check(!!(await until(() => told(old.id).some((m) => m.text === NEXT && /\d:\d\d [AP]M/.test(m.title)))), "with no words of its own, a run says it's time, when it ran over it", told(old.id));
+  check(fs.existsSync(path.join(old.tree, "new.md")), "its worktree is brought up to the default branch first");
   await idle(old.id);
   await run(old.id, "b");
   check(!!(await until(() => told(old.id).some((m) => m.text === "Look again."))), "with some, those", told(old.id));
@@ -165,12 +172,14 @@ const [RAN, NEVER, BLANK, REPEAT] = ["1", "2", "3", "4"].map((n) => `${n.repeat(
   // Closed as one's due: it runs as the app opens again, once.
   await sleep(300);
   const kept = read(`threads/${old.id}`);
-  kept.triggers = [{ id: "late", kind: "schedule", schedule: { ...daily, from: Date.now() - 5 * DAY }, nextAt: Date.now() - 3 * DAY, text: "Late." }];
+  const late = { kind: "schedule", schedule: { ...daily, from: Date.now() - 5 * DAY }, nextAt: Date.now() - 3 * DAY, text: "Late." };
+  // Two of them, saying the same.
+  kept.triggers = [{ id: "late", ...late }, { id: "later", ...late }];
   save(`threads/${old.id}`, kept);
   const again = await world.launch();
   await until(() => told(old.id).some((m) => m.text === "Late."));
   await sleep(2000);
-  check(told(old.id).filter((m) => m.text === "Late.").length === 1, "one due while the app was closed runs once as it opens", told(old.id).slice(-3));
+  check(told(old.id).filter((m) => m.text === "Late.").length === 1, "due while the app was closed, two that say the same are one run as it opens", told(old.id).slice(-3));
   check(!fs.existsSync(path.join(data, "bots.json")) || read("bots").length === 0, "nothing's carried over twice");
   await again.app.close();
   console.log(result.failures ? `${result.failures} failed` : "all ok");

@@ -233,7 +233,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   );
   check(got.sections.every((s) => Math.abs(s.exact - Math.round(s.exact)) < 0.01), "each on a whole pixel", got.sections.map((s) => s.exact));
   check(got.scrolled === 0 && same(got.chosen, ["Account"]), "chosen there, Account, the first, is at the page's top", got);
-  // Account's GitHub, one row (the GitHub CLI here and the account linked, which PR reviewers go by): its @login with More → Disconnect GitHub,
+  // Account's GitHub, one row (the GitHub CLI here and the account linked, which PR bots' comments go by): its @login with More → Disconnect GitHub,
   // which asks first; then Not connected, with Connect (the CLI signed in already, only Void authorized on GitHub: the checks'
   // stand-in at once), its @login again.
   const gitHubRow = page.locator('.page.settings [data-section="account"] .setting', { has: page.locator('.setting-name:text-is("GitHub")') });
@@ -250,9 +250,9 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await gitHubRow.getByRole("button", { name: "Connect" }).click();
   await gitHubRow.locator(".setting-value", { hasText: "@void-tester" }).waitFor({ timeout: 5000 });
   check(same(await gitHubShown(), { value: "@void-tester", buttons: ["Disconnect GitHub"] }) && (await page.getByRole("alertdialog").count()) === 0, "Reconnecting restores the login and Disconnect GitHub", await gitHubShown());
-  // No GitHub Access (void-swarm's repositories): it was for PR reviewers in the cloud, out of the app for now.
+  // No GitHub Access (void-swarm's repositories): it was for PR bots in the cloud, before they ran on members' computers.
   const accountRows = await page.locator('.page.settings [data-section="account"] .setting .setting-name').allInnerTexts();
-  check(same(accountRows, ["Email", "GitHub"]), "Account: Email and GitHub alone (no GitHub Access: the cloud's reviewers are out of the app)", accountRows);
+  check(same(accountRows, ["Email", "GitHub"]), "Account: Email and GitHub alone (no GitHub Access: PR bots run on your computer)", accountRows);
   await shot("providers");
 
   // ---- chosen in the sidebar: scrolled to its top, and chosen
@@ -292,19 +292,19 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     .map((row) => [row.querySelector(".setting-name").textContent, row.querySelector(".switch").getAttribute("data-state"), row.querySelector(".switch").getBoundingClientRect().right === row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).paddingRight)]));
   const setTo = Object.fromEntries(pickers.map(([label, value]) => [label, value]));
   check(
-    same(switches, [["Interrupt PR reviews", "checked", true], ["Credit Void on commits", "checked", true], ["Analytics", "checked", true]]) &&
+    same(switches, [["Interrupt PR bots", "checked", true], ["Credit Void on commits", "checked", true], ["Analytics", "checked", true]]) &&
       // Theme first, at the top of the block (the user's call, Dec 21: "toggle for light mode should go at top of that block").
       same(pickers.map(([label]) => label), ["Theme", "Default model", "Permissions", "New worktree mode", "While agents are running", "Search engine"]) &&
       same([setTo.Permissions, setTo["While agents are running"]], ["Full access", "Caffeinate"]),
-    "PR review interruption, commit credit and analytics default on with switches at the right of their rows",
+    "PR bot interruption, commit credit and analytics default on with switches at the right of their rows",
     { switches, pickers },
   );
   check(pickers.every(([, , atRight, centered, up]) => atRight && centered && up === "-1px"), "each at its row's right; each's arrow in its middle, its words a pixel up", pickers);
 
   // What a setting's for, under its label, the same way on every one (the user's call, Dec 20: "nonuniform way of doing text
   // and descriptions"; an (i) to point at till then).
-  const reviewAbout = await page.locator('.page.settings [data-section="configurations"] .setting:has(.setting-name:text-is("Interrupt PR reviews")) .setting-label > .setting-about').textContent().catch(() => null);
-  check(!!reviewAbout && reviewAbout.length > 10, "Interrupt PR reviews says what it's for under its label", reviewAbout);
+  const reviewAbout = await page.locator('.page.settings [data-section="configurations"] .setting:has(.setting-name:text-is("Interrupt PR bots")) .setting-label > .setting-about').textContent().catch(() => null);
+  check(!!reviewAbout && reviewAbout.length > 10, "Interrupt PR bots says what it's for under its label", reviewAbout);
 
   // ---- About shows the Void version and Check for updates (run from source, it finds none: Up to date); once
   // one's known, that it's ready, with Update (which puts it in: never clicked here) in Check for updates' place
@@ -511,7 +511,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   };
   const PICKERS = ["Default model", "Permissions", "My AI can message teammates", "Teammates can message my AI", "While agents are running", "Theme", "Search engine", "New worktree mode"];
   // Each switch, clicked: off at once and saved so; clicked again, on.
-  for (const [label, read, on] of [["Interrupt PR reviews", "getCancelStaleReviews", true], ["Credit Void on commits", "getCommitCredit", true], ["Analytics", "getPrivacyMode", false]]) {
+  for (const [label, read, on] of [["Interrupt PR bots", "getCancelStaleReviews", true], ["Credit Void on commits", "getCommitCredit", true], ["Analytics", "getPrivacyMode", false]]) {
     const toggle = page.locator(`.page.settings button.switch[aria-label="${label}"]`);
     const state = async () => ({ on: (await toggle.getAttribute("data-state")) === "checked", saved: await page.evaluate((name) => window.api[name](), read) });
     const first = await state();

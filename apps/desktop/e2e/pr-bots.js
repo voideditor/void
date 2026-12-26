@@ -132,6 +132,79 @@ async function alone() {
   await again.app.close();
 }
 
+/** Several bots at once, and what each review keeps to itself: two at a time, those waiting kept over a quit, what's said once a newer commit has come. */
+async function several() {
+  const world = prWorld("pr-bots-several");
+  const { github, read, push, git } = world;
+  const feature = world.session("Feature", "feature");
+  const [A, B, C, BLANK] = [1, 2, 3, 4].map((n) => id(500 + n));
+  const bot = (botId, name, instructions, more = {}) => ({ id: botId, projectId: "shop", name, instructions, rule: ANY, ...more });
+  world.save("repo-reviewers", [
+    bot(A, "One", "Check one."), bot(B, "Two", "Check two."), bot(C, "Three", "Check three."), bot(BLANK, "Blank", ""),
+    // Never shown nor run since: one the old cloud ran, and one from a session's reviewer agent.
+    bot(id(510), "Cloud", "Check.", { runs: { kind: "pr", bot: "x" } }), bot(id(511), "Agent", "Check.", { runs: { kind: "local" }, when: "done" }),
+  ]);
+  let { app, page, state, looked, errors } = await world.launch();
+  const runs = () => read("review-runs", []);
+  const of = (sha) => runs().filter((r) => r.commit.sha === sha);
+  const going = () => runs().filter((r) => r.review.state === "running");
+  const shown = (await state()).repoReviewers.map((b) => b.name);
+  check(shown.join() === "One,Two,Three,Blank" && read("repo-reviewers").length === 6, "the old cloud's and a reviewer agent's are kept, never shown", shown);
+  const made = await page.evaluate(() => window.api.createProject("Fresh", "local"));
+  check(!(await state()).repoReviewers.some((b) => b.projectId === made.projectId), "a new project has none");
+  await looked();
+
+  // Two at a time; the third waits, over a quit too.
+  const slow = push(feature.tree, "a.md", "review slowly\n");
+  github.open({ number: 7, title: "Notes", branch: "feature" });
+  check(!!(await until(() => going().length === 2 && read("pr-review-queue", []).length === 1)), "three bots on a commit: two review, one waits", { going: going().length, queue: read("pr-review-queue") });
+  await looked();
+  check(going().length === 2 && !runs().some((r) => r.reviewerId === BLANK), "never more; one with nothing to check, not at all", runs().map((r) => [r.reviewer, r.review.state]));
+  const { threads, projects } = await state();
+  check(!threads.some((t) => going().some((r) => r.chat === t.id)) && !projects[0].worktrees.some((w) => w.path.includes("review-worktrees")), "a review's chat and worktree aren't the project's");
+  const waiting = read("pr-review-queue")[0].botId;
+  await app.close();
+  ({ app, page, state, looked, errors } = await world.launch());
+  check(!!(await until(() => of(slow).some((r) => r.reviewerId === waiting && r.review.state === "running"))), "quit, the one waiting is reviewed as the app opens again", of(slow));
+
+  // A newer commit: those going are stopped, their chats kept, and it alone is reviewed by all.
+  fs.rmSync(path.join(feature.tree, "a.md"));
+  git(feature.tree, "add", "-A");
+  git(feature.tree, "commit", "-q", "--amend", "--allow-empty", "-m", "amended");
+  git(feature.tree, "push", "-qf", "origin", "feature");
+  const amended = git(feature.tree, "rev-parse", "HEAD");
+  check(!!(await until(() => of(amended).length === 3 && of(amended).every((r) => r.comment))), "a commit pushed over it: reviewed by each", of(amended));
+  const stopped = of(slow).find((r) => r.reviewerId === waiting);
+  check(stopped.review.state === "canceled" && read(`threads/${stopped.chat}`)?.messages.length > 0, "the review of the one it replaced canceled, its chat kept", stopped);
+  check(github.comments().length === 3 && new Set(github.comments().map((c) => c.body.split(" · ")[0])).size === 3, "a comment to each bot", github.comments());
+  const branches = () => git(world.main, "for-each-ref", "--format=%(refname:short)", "refs/heads").split("\n").filter((b) => b.startsWith("review-"));
+  check(!!(await until(() => branches().length === 0 && !git(world.main, "worktree", "list").includes("review-worktrees"))), "nothing of a review's worktree is left in git", branches());
+
+  // With Interrupt PR bots off, an older commit's review goes on; done last, it never writes over the newer one's comment.
+  await page.evaluate((ids) => Promise.all(ids.map((b) => window.api.deleteRepoReviewer(b))), [B, C, BLANK]);
+  await page.evaluate(() => window.api.setCancelStaleReviews(false));
+  const older = push(feature.tree, "b.md", "review slowly\n");
+  await until(() => of(older)[0]?.review.state === "running" && read(`threads/${of(older)[0].chat}`));
+  await page.evaluate((b) => window.api.setRepoReviewerInstructions(b, "Check something else."), A);
+  fs.rmSync(path.join(feature.tree, "b.md"));
+  const newer = push(feature.tree, "c.md", "fine\n");
+  await until(() => of(newer)[0]?.comment);
+  check(of(older)[0].review.state === "running" && of(older)[0].instructions === "Check one." && of(newer)[0].instructions === "Check something else.", "with Interrupt PR bots off, the older goes on, by the instructions it began with", [of(older), of(newer)]);
+  check(!!(await until(() => of(older)[0].review.state === "passed", 90_000)), "and ends");
+  await looked();
+  const said = github.comments().find((c) => c.body.startsWith("**One**"));
+  check(said.body.includes(newer.slice(0, 7)) && !of(older)[0].comment, "it doesn't write over what the newer one's said", said);
+
+  // Its session deleted, nothing's reviewed again.
+  const before = runs().length;
+  await page.evaluate((chat) => window.api.deleteSession(chat), feature.id);
+  await looked();
+  await looked();
+  check(runs().length === before && runs().every((r) => r.task === null), "its session deleted, its runs stay, none made again", runs().map((r) => [r.commit.sha.slice(0, 7), r.task]));
+  check(errors.length === 0, "no errors in the page", errors);
+  await app.close();
+}
+
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const [ME, ANA, TEAM, SHOP] = [id(1), id(2), id(100), id(150)];
 
@@ -197,6 +270,7 @@ async function together(gitHubApp) {
 
 (async () => {
   await alone();
+  await several();
   await together(true);
   await together(false);
   console.log(result.failures ? `${result.failures} failed` : "all ok");

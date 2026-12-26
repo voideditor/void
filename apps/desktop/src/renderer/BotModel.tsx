@@ -17,7 +17,8 @@ export const BotTrigger = ({ bot }: { bot: RepoReviewer }) => <PrRulePill align=
  * requests, anyone's; one picked, reviewed now, its Runs shown (`onRun`). Off till it says what to check.
  */
 export function RunBot({ bot, onRun }: { bot: RepoReviewer; onRun: () => void }) {
-  const { data, isError, refetch } = useQuery({ queryKey: ["open-prs", bot.projectId], queryFn: () => api.openPullRequests(bot.projectId), staleTime: 30_000 });
+  // Asked of GitHub only as its menu opens.
+  const { data, isError, refetch } = useQuery({ queryKey: ["open-prs", bot.projectId], queryFn: () => api.openPullRequests(bot.projectId), enabled: false });
   const none = isError ? "Couldn’t reach GitHub" : "No open pull requests";
   const run = (number: number) => {
     onRun();

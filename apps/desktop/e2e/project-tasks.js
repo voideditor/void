@@ -253,14 +253,14 @@ const launch = async () => {
   const shown = await taskThree.locator(".row-buttons").evaluate((el) => getComputedStyle(el).visibility);
   const short = await sideMenu("Task 3");
   await page.keyboard.press("Escape");
-  check(shown === "visible" && same(short.labels, ["View on board", "Mark as unread", "Rename", "Group", "Archive", "Delete…"]) && short.icon, "a task's ⋯ starts with View on board, then its board row's menu", { shown, short });
+  check(shown === "visible" && same(short.labels, ["View on board", "Mark as unread", "Rename", "Group", "Triggers…", "Archive", "Delete…"]) && short.icon, "a task's ⋯ starts with View on board, then its board row's menu", { shown, short });
   await page.locator(".kanban .task-row", { hasText: "Task 3" }).hover();
   await page.locator('.kanban .task-row[data-title="Task 3"] .row-buttons button[aria-label="More"]').click();
   const boardMenu = await page.locator(".menu .menu-item > .label").allTextContents();
   await page.keyboard.press("Escape");
   const status = await page.evaluate(() => document.querySelector('.kanban .task-row[data-title="Task 3"] .task-state > .task-status')?.getAttribute("aria-label") ?? null);
   check(
-    same(boardMenu, ["Mark as unread", "Rename", "Group", "Archive", "Delete…"]) && status === null,
+    same(boardMenu, ["Mark as unread", "Rename", "Group", "Triggers…", "Archive", "Delete…"]) && status === null,
     "the task's board menu: Mark as unread, Rename, Group, Archive, Delete… (no Priority), and no Status button on its row",
     { boardMenu, status },
   );
@@ -489,8 +489,8 @@ const launch = async () => {
   const session = await until(() => page.evaluate(() => (document.activeElement?.matches(".kanban .new-chat [role=textbox]") ? document.querySelector(".kanban .board-title")?.textContent : null)), 3000);
   check(projectMenu[0] === "New session" && session === "demo", "a project's ⋯: New session first, which opens its board, its box focused", { projectMenu, session });
 
-  // ---- a project's New bot (under New session): its onboarding, over whatever page is shown (a task's here), as its board's
-  // Bots' + opens it; closed, that page still, no bot made.
+  // ---- a project's New PR bot (under New session): its onboarding, over whatever page is shown (a task's here), as its board's
+  // PR bots' + opens it; closed, that page still, no bot made.
   const pickFromMenu = async (label) => {
     await project().locator(":scope > .row").hover();
     await project().locator(':scope > .row .row-buttons button[aria-label="More"]').click();
@@ -498,13 +498,13 @@ const launch = async () => {
   };
   await page.locator('.kanban .task-row[data-title="Started one"]').click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Started one");
-  await pickFromMenu("New bot");
-  await page.locator(".onboard").waitFor();
+  await pickFromMenu("New PR bot");
+  await page.locator(".ro-onboard").waitFor();
   const under = await page.locator(".page-title .bar-title").textContent();
   await page.keyboard.press("Escape");
-  await page.locator(".onboard").waitFor({ state: "detached" });
-  const unmade = { under, after: await page.locator(".page-title .bar-title").textContent(), bots: (await page.evaluate(() => window.api.getState())).bots.length };
-  check(same(unmade, { under: "Started one", after: "Started one", bots: 0 }), "New bot from a task's page: its onboarding over it; closed, that page still, no bot made", unmade);
+  await page.locator(".ro-onboard").waitFor({ state: "detached" });
+  const unmade = { under, after: await page.locator(".page-title .bar-title").textContent(), bots: (await page.evaluate(() => window.api.getState())).repoReviewers.length };
+  check(same(unmade, { under: "Started one", after: "Started one", bots: 0 }), "New PR bot from a task's page: its onboarding over it; closed, that page still, no bot made", unmade);
   // New session from All projects: its board, its description focused.
   await page.locator(".sidebar-head-label").click();
   await page.waitForFunction(() => document.querySelector(".sidebar-head-label")?.getAttribute("aria-pressed") === "true");

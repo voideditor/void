@@ -20,10 +20,10 @@ const projects = JSON.parse(fs.readFileSync(path.join(world.DATA, "projects.json
 const more = Array.from({ length: 10 }, (_, i) => ({ id: `p-more-${i}`, name: `Project ${i + 1}` }));
 fs.writeFileSync(path.join(world.DATA, "projects.json"), JSON.stringify([...projects, ...more]));
 
-// More bots than a short window's board shows.
-const bots = JSON.parse(fs.readFileSync(path.join(world.DATA, "bots.json"), "utf8"));
-const spare = Array.from({ length: 4 }, (_, i) => ({ id: `b-more-${i}`, projectId: "p-shop", name: `Bot ${i + 1}`, instructions: "Look around.", triggers: [] }));
-fs.writeFileSync(path.join(world.DATA, "bots.json"), JSON.stringify([...bots, ...spare]));
+// More PR bots than a short window's board shows.
+const bots = JSON.parse(fs.readFileSync(path.join(world.DATA, "repo-reviewers.json"), "utf8"));
+const spare = Array.from({ length: 4 }, (_, i) => ({ ...bots[0], id: `b-more-${i}`, name: `Bot ${i + 1}`, instructions: "Look around." }));
+fs.writeFileSync(path.join(world.DATA, "repo-reviewers.json"), JSON.stringify([...bots, ...spare]));
 
 const TALL = 900;
 const SHORT = 480;

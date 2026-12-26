@@ -3,7 +3,7 @@
 // (first_open), signed out, from a random ID kept in analytics.json, with no person profile; signed in (the stand-in
 // account), the account's person ($identify: its email, and the install's ID merged in), then the rest by the account's ID:
 // getting started done, a project added, a chat made in a new worktree, its reply, a message sent to it, a pane chosen from a
-// new tab, then a session made from the board's box, moved and reordered, and a bot's run, neither with a name given.
+// new tab, then a session made from the board's box, moved and reordered, and one with a trigger, run once more by it, neither with a name given.
 // None says what was typed, a name or a path, and only $identify the email. A pane or a status that isn't one is sent
 // nowhere. Settings › Toggles › Analytics, Share
 // till it's set to Don’t share, then sends nothing more, then or the next time the app opens (not even app_opened); at
@@ -32,6 +32,8 @@ const PROMPT = "Rename the hidden-orchid module";
 const FOLLOWUP = "Then bring back the velvet-falcon tests";
 const SECOND = "Check the copper-violet module";
 const RUN = "Check the indigo-sparrow tests";
+/** What its trigger says each time it runs. */
+const SAYS = "Look again for an amber-lynx";
 
 let failures = 0;
 function check(ok, what, got) {
@@ -175,12 +177,19 @@ const openToggles = async (page) => {
       await window.api.trackComposerStatus(dir, "done");
       await window.api.trackComposerStatus("todo", dir);
     }, { first: threadId, boxed, dir: REPO });
-    const run = await page.evaluate(async ({ projectId, text }) => {
-      const botId = crypto.randomUUID();
-      await window.api.addBot({ id: botId, projectId, name: "Amber lynx", instructions: text });
-      return (await window.api.runBot(botId)).threads.find((t) => t.botId === botId)?.id ?? null;
-    }, { projectId, text: RUN });
-    check(run && (await until(async () => (await page.evaluate(answers, run)) > 0, 30000)), "a bot's run was made and answered");
+    const run = await page.evaluate(async ({ projectId, text, says }) => {
+      const schedule = { every: "day", interval: 1, minute: 0, hour: 9, days: [1], date: 1 };
+      const { threadId } = await window.api.createThread({ projectId, worktreePath: null, text, triggers: [{ kind: "schedule", schedule, text: says }] });
+      await window.api.reply(threadId);
+      return threadId;
+    }, { projectId, text: RUN, says: SAYS });
+    check(run && (await until(async () => (await page.evaluate(answers, run)) === 1, 30000)), "a session with a trigger was made and answered");
+    // Its schedule's run is the app's to say, no message of the user's: only its reply counts.
+    await page.evaluate(async (id) => {
+      const chat = (await window.api.getState()).threads.find((t) => t.id === id);
+      await window.api.runTrigger(id, chat.triggers[0].id);
+    }, run);
+    check(await until(async () => (await page.evaluate(answers, run)) === 2, 30000), "its trigger ran it once more, and that was answered");
     check(logs.length === 0, "no errors", logs);
     await app.close();
     id = saved().id;
@@ -191,9 +200,9 @@ const openToggles = async (page) => {
       JSON.stringify(names(events)) === JSON.stringify([
         "app_opened", "$identify", "welcome_completed", "project_added", "chat_created", "reply_finished", "message_sent", "reply_finished", "pane_opened",
         "chat_created", "reply_finished", "board_status_changed", "board_status_changed", "board_task_reordered",
-        "chat_created", "reply_finished",
+        "chat_created", "reply_finished", "reply_finished",
       ]),
-      "each action in order, with just the two status changes and one reorder for two ranks",
+      "each action in order, with just the two status changes and one reorder for two ranks, and a trigger's run only its reply",
       names(events),
     );
     const person = events.find((e) => e.event === "$identify");
@@ -205,7 +214,7 @@ const openToggles = async (page) => {
     const made = events.filter((e) => e.event === "chat_created").map(props);
     check(
       JSON.stringify(made) === JSON.stringify([false, false, false].map((has_custom_title) => ({ new_worktree: true, with_files: false, has_custom_title }))),
-      "chat_created: no name typed, so none counts: not an automatic name, or a bot's run's",
+      "chat_created: no name typed, so none counts: not an automatic name, or a session's with a trigger",
       made,
     );
     const changes = events.filter((e) => e.event === "board_status_changed").map(props);
@@ -236,7 +245,7 @@ const openToggles = async (page) => {
     );
     check(bodies.length > 0 && bodies.every((b) => b.token.startsWith("phc_")), "sent with the project's public token", bodies.map((b) => b.token.slice(0, 4)));
     const all = bodies.map((b) => b.text).join("\n");
-    const leaks = [PROMPT, FOLLOWUP, SECOND, RUN, "Amber lynx", threadId, boxed, run, "hidden-orchid", "velvet-falcon", "secret-repo", WORK, os.homedir(), os.userInfo().username].filter((s) => all.includes(s));
+    const leaks = [PROMPT, FOLLOWUP, SECOND, RUN, SAYS, threadId, boxed, run, "hidden-orchid", "velvet-falcon", "secret-repo", WORK, os.homedir(), os.userInfo().username].filter((s) => all.includes(s));
     const emailed = tracked.filter((e) => JSON.stringify(e).includes(EMAIL)).map((e) => e.event);
     check(leaks.length === 0 && emailed.length === 0, "nothing typed, no name or path in anything sent, and the email only on the account's person", { leaks, emailed });
   }

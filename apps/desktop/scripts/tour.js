@@ -1,6 +1,6 @@
 // A tour of the app, to look a design change over (docs/design.md): seeds a repository with worktrees, chats, tests and
 // changes, then opens each screen of the built app (hidden, --mock-ai, scratch data) and captures it, light and dark; then
-// a team's board, a bot's settings and session and a new bot's onboarding, on the demo's sample data (boardScreens); then
+// a team's board, a session's triggers, a PR bot's page and a new one's onboarding, on the demo's sample data (boardScreens); then
 // Settings › Team, signed in to the checks' stand-in for Void's cloud (teamScreens); then the first run's Welcome screen,
 // with nothing set up, once (it's always dark), and the Log in and Sign up forms it opens.
 // Usage: node scripts/tour.js <out-dir> [screen ...]   (all of them without names)
@@ -210,12 +210,14 @@ const shooter = (app, page) => async (name) => {
 };
 
 /**
- * A team's board and what's opened from it, on the demo's sample data (demo.js): the board, its bots, your sessions and your
- * team's (board-lists); Team's filter open, two people picked (board-filter), then Sessions' on too, both shut (board-filtered);
- * every project's (board-all); a bot's settings (bot-settings), a schedule's menu there
- * (bot-schedule, then monthly); a bot's session that's started agents, on the tab of the one waiting on you (bot-session); a new
- * bot's onboarding, a page each (new-bot-1 to new-bot-4), the settings of one started with write my own (new-bot), and its
- * triggers to add (new-bot-triggers).
+ * A team's board and what's opened from it, on the demo's sample data (demo.js): the board, its PR bots, your sessions and your
+ * team's (board-lists); its filter open, two people picked (board-filter), then two statuses instead, shut (board-filtered);
+ * every project's (board-all); a session's triggers (triggers), a schedule's menu there (triggers-schedule, then monthly), a pull
+ * request trigger's (triggers-prs), and what can be added (triggers-add); the box's (box-trigger-menu, then box-trigger, a schedule
+ * picked, its menu open); a session with triggers, its mark in its title bar, and its agents' tabs (triggers-session); a PR bot's page:
+ * its runs (pr-bot-runs), one's pull request beside them (pr-bot-pr), what it can be run on (pr-bot-run), what it's learned
+ * (pr-bot-learnings), what it checks (pr-bot-instructions) and which pull requests (pr-bot-rule); a new one's onboarding, a page each
+ * (new-pr-bot-1 to new-pr-bot-3), and the page of one started with write my own (new-pr-bot).
  */
 async function boardScreens() {
   const demo = require("./demo");
@@ -227,72 +229,135 @@ async function boardScreens() {
   await rest();
   await sleep(500);
   await shot("board-lists");
-  const filter = async (section, names) => {
-    await page.locator(`.kanban-group[data-group="${section}"] .heading-filter`).click();
-    for (const name of names) await page.locator(`.filter-picker button[aria-label="${name}"]`).click();
+  const filter = async (names) => {
+    await page.locator(".kanban .board-bar .board-filter").click();
+    for (const name of names) await page.getByRole("menuitem", { name, exact: true }).click();
   };
+  /** The menu in front shut, what it was opened from left as it is. */
   const shut = async () => {
     await page.keyboard.press("Escape");
-    await page.locator(".filter-picker").waitFor({ state: "detached" });
+    await page.locator(".menu").waitFor({ state: "detached" });
   };
-  await filter("team", ["Ana Lopez", "Sam Rivera"]);
+  await filter(["Ana Lopez", "Sam Rivera"]);
   await rest();
   await sleep(200);
   await shot("board-filter");
-  await shut();
-  await filter("sessions", ["Needs feedback", "New"]);
+  await page.getByRole("menuitem", { name: "Clear", exact: true }).click();
+  await page.locator(".menu").waitFor({ state: "detached" });
+  await filter(["Needs feedback", "New"]);
   await shut();
   await rest();
   await sleep(200);
   await shot("board-filtered");
-  await page.locator('.kanban .bot-row[data-title="Morning summary"]').click({ button: "right" });
-  await page.locator(".menu").getByText("Settings").click();
-  await page.locator(".bot-settings .trigger").waitFor();
+  await filter(["Clear"]);
+  await page.locator(".menu").waitFor({ state: "detached" });
+  // A session's triggers, from the mark after its name: a schedule and its project's pull requests.
+  const row = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
+  const dialog = page.locator(".alert.triggers");
+  await row("Bug triage").locator(".trigger-mark").click();
+  await dialog.waitFor();
   await rest();
-  await shot("bot-settings");
-  await page.locator('.bot-settings .trigger [aria-label="How often"]').click();
+  await shot("triggers");
+  await dialog.locator('.trigger[data-trigger="schedule"] [aria-label="How often"]').click();
   const panel = page.locator(".menu .schedule").last();
   await panel.waitFor();
   await sleep(300);
-  await shot("bot-schedule");
+  await shot("triggers-schedule");
   await panel.locator(".schedule-option", { hasText: "Monthly" }).click();
   await panel.locator('.schedule-number[aria-label="How many months"]').fill("3");
   await sleep(200);
-  await shot("bot-schedule-monthly");
-  await page.keyboard.press("Escape");
-  await page.locator(".menu .schedule").waitFor({ state: "detached" });
-  await page.keyboard.press("Escape");
-  await page.locator(".bot-settings").waitFor({ state: "detached" });
-  await page.locator('.kanban .bot-row[data-title="Bug triage"] [data-activity="asking"]').waitFor();
-  await page.locator('.kanban .bot-row[data-title="Bug triage"]').click();
+  await shot("triggers-schedule-monthly");
+  await shut();
+  await dialog.locator('.trigger[data-trigger="pull_request"] [aria-label="Which pull requests"]').click();
+  await page.locator(".menu .pr-rule").waitFor();
+  await sleep(300);
+  await shot("triggers-prs");
+  await shut();
+  await dialog.locator(".add-row").click();
+  await page.locator(".menu .menu-item").first().waitFor();
+  await rest();
+  await sleep(300);
+  await shot("triggers-add");
+  await shut();
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await dialog.waitFor({ state: "detached" });
+  // The box's: what can be added, then a schedule picked, its menu open.
+  await page.locator('.kanban .new-chat [aria-label="Add trigger"]').click();
+  await page.locator(".menu .menu-item").first().waitFor();
+  await rest();
+  await sleep(300);
+  await shot("box-trigger-menu");
+  await page.locator(".menu .menu-item", { hasText: "Schedule" }).click();
+  await page.locator(".menu").waitFor({ state: "detached" });
+  await page.fill(".kanban .new-chat [role=textbox]", "Check for flaky tests and fix the worst one");
+  await page.locator('.kanban .new-chat [aria-label="How often"]').click();
+  await panel.waitFor();
+  await sleep(300);
+  await shot("box-trigger");
+  await shut();
+  await page.locator('.kanban .new-chat [aria-label="Remove trigger"]').click();
+  await page.fill(".kanban .new-chat [role=textbox]", "");
+  await row("Bug triage").locator(".task-title > .label").click();
   await page.locator(".thread").waitFor();
   await rest();
   await sleep(500);
-  await shot("bot-session");
+  await shot("triggers-session");
+  // A PR bot's page.
   await board("shop");
-  await page.locator('.kanban-group[data-group="bots"] > .kanban-heading').hover();
-  await page.locator(".new-bot").click();
-  await page.locator(".onboard").waitFor();
-  for (const n of [1, 2, 3, 4]) {
+  await page.locator('.kanban .review-row[data-bot="Code quality"]').click();
+  const botTab = (name) => page.locator(".bot-page .main-header .main-tab", { hasText: name });
+  await botTab("Runs").click();
+  await page.locator(".bot-page .running-row").first().waitFor();
+  await rest();
+  await sleep(300);
+  await shot("pr-bot-runs");
+  await page.locator(".bot-page .running-row").first().click();
+  await page.locator(".bot-page .bot-transcript .pr-conversation").waitFor();
+  await rest();
+  await sleep(300);
+  await shot("pr-bot-pr");
+  await page.locator(".bot-page .run-bot").click();
+  await page.locator(".menu .menu-item").first().waitFor();
+  await rest();
+  await sleep(300);
+  await shot("pr-bot-run");
+  await shut();
+  await page.locator(".bot-page .bot-transcript .side-tab").hover();
+  await page.locator('.bot-page .bot-transcript [aria-label^="Close"]').click();
+  await botTab("Learnings").click();
+  await page.locator(".bot-page .bot-learning").first().waitFor();
+  await rest();
+  await sleep(300);
+  await shot("pr-bot-learnings");
+  await botTab("Instructions").click();
+  await page.locator(".bot-page .bot-instructions-box").waitFor();
+  await rest();
+  await sleep(300);
+  await shot("pr-bot-instructions");
+  await page.locator('.bot-page [aria-label="Which pull requests"]').click();
+  const rule = page.locator(".menu .pr-rule");
+  await rule.waitFor();
+  await rule.locator('[aria-label="Files"] .tab', { hasText: "Only" }).click();
+  await rule.locator('[aria-label="Which files"]').fill("src/**");
+  await sleep(300);
+  await shot("pr-bot-rule");
+  await shut();
+  // A new one's onboarding, then its page.
+  await board("shop");
+  await page.locator('.kanban-group[data-group="reviews"] > .kanban-heading').hover();
+  await page.locator(".kanban .new-review").click();
+  await page.locator(".ro-onboard").waitFor();
+  for (const n of [1, 2, 3]) {
     // Its Next full, the page read: as its picture plays, then.
-    await page.locator(".onboard-next[data-ready]").waitFor({ timeout: 10_000 });
+    await page.locator(".ro-onboard-next[data-ready]").waitFor({ timeout: 10_000 });
     await rest();
-    await shot(`new-bot-${n}`);
-    await page.locator(n < 4 ? ".onboard-next" : ".onboard-own").click();
+    await shot(`new-pr-bot-${n}`);
+    await page.locator(n < 3 ? ".ro-onboard-next" : ".ro-onboard-own").click();
   }
-  await page.locator(".bot-settings .first-message:focus").waitFor();
+  await page.locator(".bot-page .bot-instructions-box:focus").waitFor();
   await rest();
   await sleep(300);
-  await shot("new-bot");
-  await page.locator(".bot-settings").getByRole("button", { name: "Add trigger" }).click();
-  await page.locator(".menu").waitFor();
-  await rest();
-  await sleep(300);
-  await shot("new-bot-triggers");
-  await page.keyboard.press("Escape");
-  await page.locator(".menu").waitFor({ state: "detached" });
-  await page.keyboard.press("Escape");
-  await page.locator(".bot-settings").waitFor({ state: "detached" });
+  await shot("new-pr-bot");
   await page.locator(".sidebar-head-label").click();
   await rest();
   await sleep(500);
@@ -496,7 +561,7 @@ async function teamScreens() {
     });
     await page.mouse.click(at.x, at.y, { button: "right" });
     await page.getByRole("menuitem", { name: "New", exact: true }).hover();
-    const bot = page.getByRole("menuitem", { name: "Bot", exact: true });
+    const bot = page.getByRole("menuitem", { name: "PR bot", exact: true });
     await bot.waitFor();
     // Into its submenu as a hand goes (a jump straight there shuts a submenu, as Radix reads it).
     const to = await bot.boundingBox();
@@ -1283,7 +1348,7 @@ async function teamScreens() {
   pluginServer.close();
 
   if (!ONLY.length || ONLY.some((name) => name.startsWith("settings-team") || name === "invite-people")) await teamScreens();
-  if (!ONLY.length || ONLY.some((name) => /^(board-(lists|filter|all)|bot|new-bot)/.test(name))) await boardScreens();
+  if (!ONLY.length || ONLY.some((name) => /^(board-(lists|filter|all)|triggers|box-trigger|pr-bot|new-pr-bot)/.test(name))) await boardScreens();
 
   // The first run, with nothing set up: the Welcome screen. It's dark whatever the theme (the app asks for the dark one while
   // it shows), so it's captured once, as the app's theme draws it (Playwright pins a page to light otherwise).

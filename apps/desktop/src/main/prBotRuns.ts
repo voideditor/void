@@ -28,11 +28,14 @@ const AT_ONCE = 2;
 
 type Project = StoredProject & { path: string };
 /** A review asked for: `task`, where the session that opened the pull request works; none, run by hand on one no session here did. */
-interface Asked { botId: string; project: Project; pr: OpenPr; task: string | null; at: number }
+interface Asked { botId: string; projectId: string; pr: OpenPr; task: string | null; at: number }
 
+/** Those waiting their turn, kept (pr-review-queue.json): a commit's told of once, so one waiting as the app quits, or you sign out, goes on after. */
+const queueFile = dataFile<Asked[]>("pr-review-queue.json", () => []);
 /** One to a bot and pull request: a newer commit's takes an older one's place. */
 const wanted = new Map<string, Asked>();
 const placeOf = (botId: string, url: string) => `${botId} ${url}`;
+const keepQueue = () => queueFile.change(() => [...wanted.values()]);
 /** Reviews being begun: one's stopped once it's begun (its worktree made, its reply going), not before. */
 const beginning = new Map<string, Promise<void>>();
 /** The reviews ended, or ending, since the app opened: each is ended once, by whatever takes it first. */
@@ -51,8 +54,9 @@ const cancelsStale = async (): Promise<boolean> => (await settings.read()).cance
 const going = async () => (await reviewRuns.list()).filter((r) => r.review.state === "running");
 
 /** One asked for (prWatch.ts): in turn, the commit before it on the same pull request passed over. */
-export async function askReview(botId: string, project: Project, { pr, task }: { pr: OpenPr; task: string | null }): Promise<void> {
-  wanted.set(placeOf(botId, pr.url), { botId, project, pr, task, at: Date.now() });
+export async function askReview(botId: string, project: Pick<Project, "id">, { pr, task }: { pr: OpenPr; task: string | null }): Promise<void> {
+  wanted.set(placeOf(botId, pr.url), { botId, projectId: project.id, pr, task, at: Date.now() });
+  await keepQueue();
   if (await cancelsStale()) {
     for (const run of await going()) if (run.reviewerId === botId && run.pr?.url === pr.url && run.commit.sha !== pr.headRefOid) await stop(run, { state: "canceled" });
   }
@@ -89,12 +93,15 @@ export const prBotHandlers = {
   runPrBot: runBot,
 } satisfies Partial<Handlers>;
 
-/** Signed out (stopSessions.ts): the reviews asked and not begun aren't, as a quit leaves them; those going end with their replies. */
-export const dropQueuedReviews = (): void => wanted.clear();
-
 /** From now on; what was being reviewed as an app last quit, settled first. */
 export function startPrBots(): void {
-  void settleLeft(true)
+  void queueFile
+    .read()
+    .then((left) => {
+      // Asked for again since, that's the one.
+      for (const one of left) if (!wanted.has(placeOf(one.botId, one.pr.url))) wanted.set(placeOf(one.botId, one.pr.url), one);
+      return settleLeft(true);
+    })
     .catch((err: unknown) => console.error("couldn't settle the reviews left going:", err))
     .finally(() => setInterval(() => void look(), EVERY));
 }
@@ -123,13 +130,15 @@ async function lookOnce(): Promise<void> {
     if (wanted.get(place) !== one) continue;
     wanted.delete(place);
     const bot = await repoReviewers.find(one.botId);
-    if (!bot || taken.has(reviewRuns.keyOf(bot.id, one.pr.headRefOid))) continue;
-    if (await start(one, bot)) room--;
+    const project = bot && (await projectOf(one.projectId).catch(() => null));
+    if (project && !taken.has(reviewRuns.keyOf(bot.id, one.pr.headRefOid)) && (await start({ ...one, project }, bot))) room--;
+    // Once it has a run of its own, or never will: gone from the queue.
+    await keepQueue();
   }
 }
 
 /** Its run made at once (so it's never started twice), saying it's this app's, then the rest of it as it can be. False, a teammate's computer has it. */
-async function start({ project, pr, task }: Asked, bot: RepoReviewer): Promise<boolean> {
+async function start({ project, pr, task }: Asked & { project: Project }, bot: RepoReviewer): Promise<boolean> {
   const run: ReviewRun = {
     id: randomUUID(), reviewerId: bot.id, reviewer: bot.name, projectId: project.id, task, pr: { number: pr.number, title: pr.title, url: pr.url },
     commit: { sha: pr.headRefOid, subject: "" }, instructions: bot.instructions, review: { state: "running" }, at: Date.now(), chat: randomUUID(), app: thisApp,
@@ -147,7 +156,7 @@ async function start({ project, pr, task }: Asked, bot: RepoReviewer): Promise<b
 }
 
 /** Its worktree checked out at the commit, its chat there told the pull request and its files, and its reply; if any of it fails, it's done. */
-async function begin({ project, pr, task }: Pick<Asked, "project" | "pr" | "task">, run: ReviewRun, bot: RepoReviewer): Promise<void> {
+async function begin({ project, pr, task }: Pick<Asked, "pr" | "task"> & { project: Project }, run: ReviewRun, bot: RepoReviewer): Promise<void> {
   let worktree: Worktree | null = null;
   try {
     const range = await rangeOf(project.path, pr);
@@ -236,6 +245,7 @@ async function settleLeft(starting: boolean): Promise<void> {
 /** A session's folder deleted: what's asked for there forgotten, its reviews going stopped, and no longer said to be its. */
 export async function forgetTask(task: string): Promise<void> {
   for (const [place, one] of wanted) if (one.task === task) wanted.delete(place);
+  await keepQueue();
   const its = (await going()).filter((r) => r.task === task);
   await Promise.all(its.map((run) => stop(run, { state: "canceled" })));
   await reviewRuns.apart(task);

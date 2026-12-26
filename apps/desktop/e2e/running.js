@@ -5,8 +5,8 @@
 // steps as they come); its line in the chat opens it too. Commands show just the program, their full text on click. A state
 // icon instead of a written status. One its reply waited on isn't listed. The New tab offers Background. A command's line
 // opens to what it printed; check_background's to its output. A reply that runs out of steps has Resume in the composer.
-// Its task's bots reviewing are counted in the same line ("1 background agent, 1 command and 1 PR review
-// running"), which opens the tab on them, under Running.
+// PR bots reviewing its pull request are counted in the same line ("1 background agent, 1 command and 1 PR bot
+// running"), which opens the tab on them, under Running. GitHub's a stand-in (fakes/github.js).
 // Replies come from the mock model (--mock-ai), with its steps capped at 6 (VOID_MAX_STEPS).
 // Usage: node e2e/running.js
 const { _electron: electron } = require("playwright-core");
@@ -17,12 +17,12 @@ const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
+const { fakeGitHub } = require("./fakes/github");
 const { TMP } = require("./lib/scratch");
 const { RETINA } = require("./lib/retina");
 const { flashOf } = require("./lib/flash");
 const WORK = path.join(TMP, "running");
 const DATA = path.join(WORK, "data");
-const BIN = path.join(WORK, "bin");
 const MAIN = path.join(WORK, "demo-repo");
 const REPO = path.join(WORK, "demo");
 const HOME = path.join(WORK, "home");
@@ -45,11 +45,11 @@ async function until(fn, ms = 10000) {
 }
 
 fs.rmSync(WORK, { recursive: true, force: true });
-for (const dir of [path.join(DATA, "threads"), BIN, MAIN, HOME]) fs.mkdirSync(dir, { recursive: true });
-fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
-const env = { ...process.env, HOME, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
+for (const dir of [path.join(DATA, "threads"), MAIN, HOME]) fs.mkdirSync(dir, { recursive: true });
+const github = fakeGitHub(WORK, "acme/demo");
+const env = { ...process.env, ...github.env, HOME, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
 fs.writeFileSync(path.join(MAIN, "README.md"), "# Demo\nhello world\n");
-for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "init"], ["worktree", "add", "-q", "-b", "work", REPO]]) execFileSync("git", args, { cwd: MAIN, env });
+for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "init"], ["remote", "add", "origin", github.remote], ["push", "-q", "origin", "main"], ["worktree", "add", "-q", "-b", "work", REPO]]) execFileSync("git", args, { cwd: MAIN, env });
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: MAIN }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true }));
@@ -66,7 +66,7 @@ const view = (file) => tool("str_replace_based_edit_tool", { command: "view", pa
 const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type === `tool-${name}`)?.output;
 
 (async () => {
-  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai", RETINA], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_MAX_STEPS: "6" } });
+  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai", RETINA], env: { ...env, PATH: `${github.bin}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_MAX_STEPS: "6", VOID_PRS_EVERY_MS: "250" } });
   const page = await app.firstWindow();
   await page.waitForSelector(".sidebar .row");
   await page.locator('.kanban .task-row[data-title="Work"]').click();
@@ -209,14 +209,14 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   }
   check(JSON.stringify(tips) === JSON.stringify(["Background agent", "Background command"]) && /\blucide-sparkles\b/.test(kindIcons[0] ?? "") && /\blucide-square-terminal\b/.test(kindIcons[1] ?? ""), "each card's kind and tooltip: Background agent (Sparkles), Background command (SquareTerminal)", { tips, kindIcons });
 
-  // ---- its filter by type, atop its groups, icons alone named by their tooltips: All at first; Background agents, Commands, PR Review
+  // ---- its filter by type, atop its groups, icons alone named by their tooltips: All at first; Background agents, Commands, PR bots
   // each show that type alone, the counts too; All, all again
   const filter = page.locator('.side-body .running-filter[aria-label="Filter by type"]');
   const options = await filter.locator('[role="radio"]').evaluateAll((els) => els.map((el) => ({ name: el.getAttribute("aria-label"), words: el.textContent, icon: !!el.querySelector("svg") })));
   const picked = () => filter.locator('[role="radio"][aria-checked="true"]').getAttribute("aria-label");
   const pickedAtFirst = await picked();
-  check(await filter.locator('[aria-label="Background agents"] .lucide-sparkles').isVisible() && await filter.locator('[aria-label="PR Review"] .bot-icon').isVisible(),
-    "the Background agents filter uses Sparkles; only PR Review uses its robot");
+  check(await filter.locator('[aria-label="Background agents"] .lucide-sparkles').isVisible() && await filter.locator('[aria-label="PR bots"] .bot-icon').isVisible(),
+    "the Background agents filter uses Sparkles; only PR bots uses its robot");
   const shown = async (label) => {
     await filter.getByRole("radio", { name: label, exact: true }).click();
     return until(async () => {
@@ -226,14 +226,14 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
       return { keys, count };
     }, 3000);
   };
-  const byType = { agents: await shown("Background agents"), commands: await shown("Commands"), bots: await shown("PR Review"), all: await shown("All") };
+  const byType = { agents: await shown("Background agents"), commands: await shown("Commands"), bots: await shown("PR bots"), all: await shown("All") };
   check(
-    JSON.stringify(options.map((o) => o.name)) === JSON.stringify(["All", "Background agents", "Commands", "PR Review"]) && options.every((o) => o.words === "" && o.icon) && pickedAtFirst === "All" &&
+    JSON.stringify(options.map((o) => o.name)) === JSON.stringify(["All", "Background agents", "Commands", "PR bots"]) && options.every((o) => o.words === "" && o.icon) && pickedAtFirst === "All" &&
       JSON.stringify(byType.agents) === JSON.stringify({ keys: [`work:${agent}`], count: "1" }) &&
       JSON.stringify(byType.commands) === JSON.stringify({ keys: [`work:${command}`], count: "1" }) &&
       JSON.stringify(byType.bots) === JSON.stringify({ keys: [], count: "0" }) &&
       JSON.stringify(byType.all) === JSON.stringify({ keys: [`work:${agent}`, `work:${command}`], count: "2" }),
-    "its filter by type: All at first; Agents, Commands and PR Review each show that type alone (the counts too); All, all of them again",
+    "its filter by type: All at first; Agents, Commands and PR bots each show that type alone (the counts too); All, all of them again",
     { options, pickedAtFirst, byType },
   );
 
@@ -425,23 +425,23 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   await until(async () => (await resume.count()) === 0 && (await chatPane.locator(".ran-out").count()) === 0, 5000);
   check(!!done && calls === 9 && (await resume.count()) === 0 && (await chatPane.locator(".ran-out").count()) === 0, "Resume: it goes on from where it stopped, to its end (all 9 calls), and Resume and its line go", { calls, ranOut: done?.ranOut });
 
-  // ---- its task's bots reviewing, in the same line as its background agents and commands, which opens the Background tab
+  // ---- PR bots reviewing its pull request, in the same line as its background agents and commands, which opens the Background tab
   // on them under Running, with the others, in view
-  await page.evaluate(() => window.api.addRepoReviewer({ projectId: "p-demo", name: "Code quality", instructions: "Check the code quality.", runs: "local" }));
-  // A commit the mock reviews a minute late, so its review's still going while it's looked at.
+  await page.evaluate(() => window.api.addRepoReviewer({ projectId: "p-demo", name: "Code quality", instructions: "Check the code quality." }));
+  // A pull request the mock reviews a minute late, so its review's still going while it's looked at.
   fs.writeFileSync(path.join(REPO, "notes.md"), "Notes: review slowly\n");
-  for (const args of [["add", "."], ["commit", "-qm", "Write the notes"]]) execFileSync("git", args, { cwd: REPO, env });
-  await ask(tool("run_reviewers", {}));
+  for (const args of [["add", "."], ["commit", "-qm", "Write the notes"], ["push", "-q", "origin", "work"]]) execFileSync("git", args, { cwd: REPO, env });
+  github.open({ number: 1, title: "Write the notes", branch: "work" });
   const says = (text) => until(async () => ((await stripSays().catch(() => null)) === text ? text : null), 20000);
-  const oneBot = await says("1 PR review running");
-  check(!(await replying()) && await until(busy), "a bot reviewing alone keeps the task working");
+  const oneBot = await says("1 PR bot running");
+  check(!(await replying()) && await until(busy), "a PR bot reviewing alone keeps the task working");
   const botLine = await strip.evaluate((s) => ({ lines: s.querySelectorAll(".tool-call-head").length, link: !!s.querySelector("button.running-line > .lucide-layers") }));
-  check(!!oneBot && botLine.lines === 1 && botLine.link, "a bot reviewing: the Background link, 1 PR review running, with its static Layers icon", { said: await stripSays(), botLine });
+  check(!!oneBot && botLine.lines === 1 && botLine.link, "a PR bot reviewing: the Background link, 1 PR bot running, with its static Layers icon", { said: await stripSays(), botLine });
   await ask(tool("bash", { command: "sleep 60.4474", run_in_background: true }));
-  const twoKinds = await says("1 command and 1 PR review running");
+  const twoKinds = await says("1 command and 1 PR bot running");
   await ask(tool("start_background_agent", { title: "Look again", prompt: tool("bash", { command: "sleep 60.4475" }) }));
-  const threeKinds = await says("1 background agent, 1 command and 1 PR review running");
-  check(!!twoKinds && !!threeKinds, "with a command, then a background agent, beside it: one line, 1 command and 1 PR review running, then 1 background agent, 1 command and 1 PR review running", await stripSays());
+  const threeKinds = await says("1 background agent, 1 command and 1 PR bot running");
+  check(!!twoKinds && !!threeKinds, "with a command, then a background agent, beside it: one line, 1 command and 1 PR bot running, then 1 background agent, 1 command and 1 PR bot running", await stripSays());
   await strip.locator(".running-line").click();
   await page.locator('.side-tab.selected[data-side-tab="running"]').waitFor({ timeout: 5000 });
   const botShown = await until(async () => {
@@ -455,7 +455,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
     });
     return got?.verdict === "running" && got;
   }, 5000);
-  check(botShown?.count === "3" && botShown.label === "PR Review: Code quality" && botShown.inView, "the line clicked: the Background tab, the bot reviewing under Running with the agent and command (PR Review: Code quality, its magnifier turning), in view", botShown);
+  check(botShown?.count === "3" && botShown.label === "PR bot: Code quality" && botShown.inView, "the line clicked: the Background tab, the PR bot reviewing under Running with the agent and command (PR bot: Code quality, its magnifier turning), in view", botShown);
 
   await app.close();
   // Its own commands' (their numbers no one else's), so a failure here leaves none running; no one else's.

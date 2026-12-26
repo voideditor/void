@@ -3,9 +3,9 @@
 // menu, newest first; opened beside its chat), its lines since it was made; written to once its pull request merged, a task goes
 // on on a new branch off the default branch, its earlier one's pull request still its; one its agent merges, Merged in the
 // sidebar in seconds; a task opened, nothing beside it
-// till its Changes is opened, and nothing over its input box (what ships its work is its Main agent's); and Bots, there with
-// none too, its + making one from an example, its settings opened, then a bot there, in a task's columns; clicked, never having
-// run, its settings. And the app's dark until a theme's picked.
+// till its Changes is opened, and nothing over its input box (what ships its work is its Main agent's); and PR bots, there with
+// none too, its + making one from an example, its page opened, then a PR bot there, in a task's columns; clicked, its page. And
+// the app's dark until a theme's picked.
 // Usage: node e2e/board-steps.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -134,7 +134,7 @@ for (const t of [...TASKS, AGENT, SIDE]) fs.writeFileSync(path.join(DATA, "threa
 fs.writeFileSync(path.join(DATA, "sidebar.json"), JSON.stringify({ projects: ["p-demo"], worktrees: {}, agentTabs: {}, archivedWorktrees: [], branches: { [IN_PR_AGENT]: IN_PR }, pastBranches: { [IN_PR]: ["in-pr-first"] } }));
 const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"), "utf8"));
 const bots = () => {
-  const file = path.join(DATA, "bots.json");
+  const file = path.join(DATA, "repo-reviewers.json");
   return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : [];
 };
 
@@ -178,7 +178,7 @@ const bots = () => {
   const prsOf = (title) =>
     row(title).evaluate((r) => ({ label: r.querySelector(".row-pr")?.getAttribute("aria-label") ?? null, words: r.querySelector(".row-pr")?.textContent ?? null, icon: r.querySelector(".row-pr svg")?.getAttribute("class") ?? null }));
   await until(async () => (await prsOf("Fix the totals")).label === "See history", 15000);
-  check(same(await headings(), ["PR Review", "Bots", "Sessions"]), "its groups top to bottom: PR Review and Bots (none yet: each one's + makes the first), then Sessions, those not started too (no statuses: the user's call, Dec 21)", await headings());
+  check(same(await headings(), ["PR bots", "Sessions"]), "its groups top to bottom: PR bots (none yet: its + makes the first), then Sessions, those not started too (no statuses: the user's call, Dec 21)", await headings());
   // Each row keeps its place as its task changes: newest first by when it was last written to, not by when it was made,
   // started or last changed.
   const order = { titles: await page.locator('.kanban-group[data-group="sessions"] .task-row').evaluateAll((rows) => rows.map((r) => r.dataset.title)), time: await row("Add the receipt").locator(".task-time").innerText() };
@@ -572,28 +572,28 @@ const bots = () => {
     { offBoard: !!offBoard, reading, back, restoredTo },
   );
 
-  // ---- Bots: none yet (a new project has no bots of its own), its heading there all the same, its + at its end
+  // ---- PR bots: none yet (a new project has none of its own), its heading there all the same, its + at its end
   await page.mouse.move(0, 0);
   const botsGroup = () =>
     page.evaluate(() => {
-      const group = document.querySelector('.kanban-group[data-group="bots"]');
+      const group = document.querySelector('.kanban-group[data-group="reviews"]');
       return group && {
-        // Its heading's none; a bot's row its robot.
+        // Its heading's none; a PR bot's row its robot.
         headingIcon: !!group.querySelector(".kanban-heading .state-icon"),
-        icon: group.querySelector(".bot-row .task-title > svg:first-child")?.getAttribute("class") ?? null,
+        icon: group.querySelector(".review-row .task-lead > svg")?.getAttribute("class") ?? null,
         count: group.querySelector(".kanban-count")?.textContent ?? null,
-        // Its own, not its rows' (a bot's ⋯): its +, and its filter once there's one.
+        // Its own, not its rows' (a PR bot's ⋯): its +.
         buttons: [...group.querySelectorAll("button:not(.kanban-heading)")].filter((b) => !b.closest(".list-item")).map((b) => b.getAttribute("aria-label")),
-        // Over the sessions (Andrew's call, Dec 25: "but bots on top"), under PR Review (the user's call, Dec 26), first in a repository.
-        above: group.previousElementSibling?.dataset.group ?? null,
+        // First, over the sessions (the user's call, Dec 26: "so just pr bots, my sessions, team sessions").
+        over: group.nextElementSibling?.dataset.group ?? null,
       };
     });
   const none = await botsGroup();
-  check(same(none, { headingIcon: false, icon: null, count: "0", buttons: ["New bot"], above: "reviews" }), "Bots: with none, its heading alone, under PR Review, its count 0, its + (New bot)", none);
+  check(same(none, { headingIcon: false, icon: null, count: "0", buttons: ["New PR bot"], over: "sessions" }), "PR bots: with none, its heading alone, over the sessions, its count 0, its + (New PR bot)", none);
 
   // ---- one made by its +: its onboarding, open on its last page (the others read before), one of its examples picked and
-  // started: a bot of the project's, with the example's name and words, nothing triggering it yet, no GitHub asked for: its
-  // settings over its board, once it's made; closed, in Bots
+  // started: a PR bot of the project's, with the example's name and words, on any pull request, no GitHub asked for: its page,
+  // on its Instructions, once it's made; back on the board, in PR bots
   await page.evaluate(() => localStorage.setItem("bot-onboarding-seen", "1"));
   // Its + shows only while its heading's row is pointed at, as Sessions' does (the user's call, Dec 22: "bots and sessions should
   // only have + button visible on hover over that row on projectboard").
@@ -602,45 +602,44 @@ const bots = () => {
     return (await plus.count()) ? plus.evaluate((el) => getComputedStyle(el).opacity) : null;
   };
   await page.mouse.move(0, 0);
-  const plusAtRest = { bots: await plusShown("bots"), sessions: await plusShown("sessions") };
-  await page.locator('.kanban .kanban-group[data-group="bots"] > .kanban-heading').hover();
-  const plusPointed = await plusShown("bots");
-  check(plusAtRest.bots === "0" && plusAtRest.sessions !== "1" && plusPointed === "1", "Bots' + (and Sessions') shows only while its heading's row is pointed at", { plusAtRest, plusPointed });
-  await page.locator(".kanban .new-bot").click();
-  await page.locator(".onboard-starter", { hasText: "Tests" }).click();
-  await page.locator(".onboard-next").click();
+  const plusAtRest = { bots: await plusShown("reviews"), sessions: await plusShown("sessions") };
+  await page.locator('.kanban .kanban-group[data-group="reviews"] > .kanban-heading').hover();
+  const plusPointed = await plusShown("reviews");
+  check(plusAtRest.bots === "0" && plusAtRest.sessions !== "1" && plusPointed === "1", "PR bots' + (and Sessions') shows only while its heading's row is pointed at", { plusAtRest, plusPointed });
+  await page.locator(".kanban .new-review").click();
+  await page.locator(".ro-onboard-starter", { hasText: "Tests" }).click();
+  await page.locator(".ro-onboard-next").click();
   const made = await until(() => bots().find((b) => b.projectId === "p-demo" && b.name === "Tests"), 10000);
-  const settings = page.locator(".bot-settings");
-  const itsSettings = await until(() => settings.locator(".alert-title").textContent({ timeout: 500 }).catch(() => null), 5000);
-  const itsWords = await settings.locator(".first-message").inputValue();
-  await page.keyboard.press("Escape");
-  await settings.waitFor({ state: "detached" });
-  await until(async () => (await page.locator(".bot-row").count()) === 1);
+  const itsPage = () => until(() => page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null), 5000);
+  const madePage = await itsPage();
+  const itsWords = await page.locator(".bot-page .bot-instructions-box").inputValue();
+  await page.locator(".bot-page .page-title .crumb").click();
+  await until(async () => (await page.locator(".kanban .review-row").count()) === 1);
   const bot = await page.evaluate(() => {
-    const r = document.querySelector('.kanban-group[data-group="bots"] .bot-row');
+    const r = document.querySelector('.kanban-group[data-group="reviews"] .review-row');
     return {
       name: r?.querySelector(".label")?.textContent ?? null,
+      // Which pull requests it reviews, where a session's lines are.
+      rule: r?.querySelector(".task-title > .review-rule")?.textContent ?? null,
       // A task's columns, but for those it has nothing for.
       columns: r ? [...r.children].map((c) => c.className) : null,
-      // Its session's dot, at its right end where every row's is: blank, with none yet.
-      dot: !!r?.querySelector(":scope > .task-state > *"),
       person: !!r?.querySelector(".avatar, .task-person, .task-share-icon"),
-      count: document.querySelector('.kanban-group[data-group="bots"] .kanban-count')?.textContent,
+      count: document.querySelector('.kanban-group[data-group="reviews"] .kanban-count')?.textContent,
     };
   });
   check(
-    same(made?.triggers, []) && made.instructions.length > 0 && itsSettings === "Tests settings" && itsWords === made.instructions && same(bot, { name: "Tests", columns: ["task-lead", "task-title", "row-buttons task-more", "task-state"], dot: false, person: false, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
-    "an example started: a bot of the project's, with its name and words, its settings opened over its board, its words there; closed, in Bots, its name alone, in a task's columns (its tag's room first; no personal owner; its ⋯ and its blank dot's place at its right end); GitHub not asked for",
-    { made, itsSettings, itsWords, bot },
+    same(made?.rule, { types: ["opened", "synchronize", "ready_for_review", "reopened"], branches: [] }) && made.instructions.length > 0 && madePage === "PR bot: Tests" && itsWords === made.instructions && same(bot, { name: "Tests", rule: "All PRs", columns: ["task-lead", "task-title", "task-time", "row-buttons task-more"], person: false, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
+    "an example started: a PR bot of the project's, with its name and words, its page opened on them; back on the board, in PR bots, its name and which pull requests it reviews, in a task's columns (its robot first; no personal owner; its ⋯ at its right end); GitHub not asked for",
+    { made, madePage, itsWords, bot },
   );
   const withOne = await botsGroup();
-  check(/lucide-bot|bot-icon/.test(withOne?.icon ?? "") && !withOne.headingIcon && withOne?.count === "1" && same(withOne.buttons, ["New bot"]) && withOne.above === "reviews", "Bots, once there's one: its count, its row our robot's head, its + still, no filter of its own (the board's is in its title bar), under PR Review, over the sessions", withOne);
-  // Clicked, never having run: its settings, where what it'll start with is written, not its project's.
-  await page.locator(".bot-row").click();
-  const botOpened = await until(() => settings.locator(".alert-title").textContent({ timeout: 500 }).catch(() => null), 5000);
-  check(botOpened === "Tests settings" && (await page.locator(".page.project-settings").count()) === 0, "a bot that has never run, clicked: its settings, not its project's", botOpened);
-  await page.keyboard.press("Escape");
-  await settings.waitFor({ state: "detached" });
+  check(/\bbot-icon\b/.test(withOne?.icon ?? "") && !withOne.headingIcon && withOne?.count === "1" && same(withOne.buttons, ["New PR bot"]) && withOne.over === "sessions", "PR bots, once there's one: its count, its row our robot's head, its + still, over the sessions", withOne);
+  // Clicked: its page, not its project's settings.
+  await page.locator(".kanban .review-row").click();
+  const botOpened = await itsPage();
+  check(botOpened === "PR bot: Tests" && (await page.locator(".page.project-settings").count()) === 0, "a PR bot clicked: its page, not its project's settings", botOpened);
+  await page.locator(".bot-page .page-title .crumb").click();
+  await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
 
   // ---- a task's agent merges its pull request, its reply going on: its row in the sidebar, Pushed till then, says so in
   // seconds, not once GitHub's list, read just before, is a minute old

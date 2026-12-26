@@ -5,14 +5,14 @@ import { z } from "zod";
 import { SAID_NO } from "../../shared/saidNo";
 import { NO_IMAGE } from "../agent/stream";
 import { agentIdentity } from "../identity";
-import { asText, parseAs } from "../json";
 import { userShell } from "../shellEnv";
 import { isProgram, pathDirs, programFiles } from "../which";
+import { askFor, describe, failed, outputOf, Text, ToolCall, type Described } from "./acp-calls";
 import { ACP_SPECS, type AcpSpec } from "./acp-specs";
 import { stdioServer } from "./bridge";
 import { CursorReply } from "./cursor";
 import { notHandled, onServer, RpcProcess, within, type Json, type Said } from "./rpc";
-import { agentEnv, Calls, CUT_HEARD_MS, CUT_MS, messageOf, notHere, notSignedIn, promptParts, saidBy, signInAgain, standIns, stopped, type Agent, type AgentModel, type AgentPrompt, type AgentTurn, type Call, type CutIn, type Found, type Levels, type PromptPart, type SignIn } from "./types";
+import { agentEnv, Calls, CUT_HEARD_MS, CUT_MS, messageOf, notHere, notSignedIn, promptParts, saidBy, signInAgain, standIns, stopped, type Agent, type AgentModel, type AgentPrompt, type AgentTurn, type CutIn, type Found, type Levels, type PromptPart, type SignIn } from "./types";
 
 /**
  * Agents that speak the Agent Client Protocol (agentclientprotocol.com has it all), as the ACP registry, Conductor and
@@ -21,16 +21,16 @@ import { agentEnv, Calls, CUT_HEARD_MS, CUT_MS, messageOf, notHere, notSignedIn,
  *
  * ACP itself has no way for a turn to take a message in as it goes: v1 has only session/cancel, which what the user sends now
  * cuts it with, the message its next prompt (`cutIn`). Agents that can all the same say so as they start (STEERING), as OpenCode
- * does, or have a way of their own (`steer`, Hermes'). Cursor has none (Dec 26: it speaks v1 even offered v2, and a prompt sent as
+ * does, or have a way of their own (AcpSpec's `steer` and `joins`: Hermes', an older OpenCode's). Cursor has none (Dec 26: it speaks v1 even offered v2, and a prompt sent as
  * one goes cancels that one).
  */
 
 /** Other agents' variables: never passed on. */
 const OTHERS = ["CLAUDE", "ANTHROPIC_", "CODEX_"];
 const ASK_MS = 30_000;
+/** A prompt that can't join the one going (AcpSpec.joins) is refused by then; one that has is answered as that one ends. */
+const JOINED_MS = 500;
 const CANCEL_MS = 3000;
-/** What the user's asked to allow, by the kind of the agent's own call. */
-const ASKS = new Map([["execute", "Run command"], ["edit", "Edit files"], ["delete", "Edit files"], ["move", "Edit files"]]);
 
 const Capabilities = z.object({
   loadSession: z.boolean().optional(),
@@ -56,14 +56,6 @@ const ConfigSet = z.object({ configOptions: z.array(ConfigOption).optional() }).
 const Models = z.object({ availableModels: z.array(z.object({ modelId: z.string(), name: z.string().optional() })).default([]), currentModelId: z.string().optional() });
 const Session = z.object({ sessionId: z.string().optional(), configOptions: z.array(ConfigOption).default([]), models: Models.nullish() });
 type Session = z.infer<typeof Session>;
-const Text = z.object({ type: z.string(), text: z.string().optional() });
-const ToolCall = z.object({
-  toolCallId: z.string(), name: z.string().optional(), title: z.string().optional(), kind: z.string().optional(), status: z.string().optional(),
-  rawInput: z.unknown().optional(), args: z.unknown().optional(), rawOutput: z.unknown().optional(),
-  // A "diff" part: an edit's file, as it was (none, a new one) and as it is now.
-  content: z.array(z.object({ type: z.string(), content: Text.optional(), path: z.string().optional(), oldText: z.string().nullish().catch(null), newText: z.string().optional().catch((): undefined => {}) })).nullish(),
-});
-type ToolCall = z.infer<typeof ToolCall>;
 const Update = z.discriminatedUnion("sessionUpdate", [
   z.object({ sessionUpdate: z.literal("agent_message_chunk"), content: Text }),
   // A tool update rules out replay even when its details aren't in a shape we display.
@@ -71,8 +63,6 @@ const Update = z.discriminatedUnion("sessionUpdate", [
 ]);
 const SessionUpdate = z.object({ sessionId: z.string(), update: Update });
 const Permission = z.object({ toolCall: ToolCall, options: z.array(z.object({ optionId: z.string(), kind: z.string().optional() })) });
-const Fields = z.record(z.string(), z.unknown()).catch({});
-type Fields = z.infer<typeof Fields>;
 
 function server(spec: AcpSpec, at: { found: Found; cwd: string; env: Record<string, string> }): RpcProcess {
   return new RpcProcess({ name: spec.name, file: at.found.path, args: at.found.args ?? spec.args, cwd: at.cwd, env: agentEnv(at.env, [...OTHERS, ...(spec.drop ?? [])]) });
@@ -152,48 +142,6 @@ function userError(spec: AcpSpec, cause: unknown): Error {
   return new Error(saidBy(spec.name, message));
 }
 
-type Described = Call & { input: Fields };
-
-const str = (value: unknown) => (typeof value === "string" ? value : "");
-/** Antigravity names the tool; others' titles do ("Run mcp_void_run_tests"). */
-const toolName = (call: ToolCall) => call.name ?? /^Run (\S+)$/.exec(call.title ?? "")?.[1] ?? call.title ?? call.kind ?? "tool";
-
-/** A call's tool (an MCP tool's without its `mcp_<server>_` prefix, or one called through call_mcp_tool), its server and arguments. */
-function describe(call: ToolCall, mcp: string | null): Described {
-  const name = toolName(call);
-  const input = Object.fromEntries(Object.entries(Fields.parse(call.rawInput ?? call.args)).filter(([key]) => key !== "toolSummary"));
-  if (name === "call_mcp_tool") {
-    const args = str(input.Arguments);
-    return { name: str(input.ToolName), server: str(input.ServerName), input: parseAs(args || "{}", Fields) ?? { arguments: args } };
-  }
-  const ours = mcp && `mcp_${mcp.replace(/[^A-Za-z0-9_]/g, "_")}_`;
-  if (ours && name.startsWith(ours)) return { name: name.slice(ours.length), server: mcp, input };
-  const [, server = null, tool = name] = /^mcp_([^_]+)_(.+)$/.exec(name) ?? [];
-  return { name: tool, server, input: { ...input, ...diffsOf(call) } };
-}
-
-/** An edit's files as it was and is (its "diff" parts), for its line counts beside its call (renderer/toolLines.ts). */
-function diffsOf(call: ToolCall): { diffs?: { path: string; oldText: string; newText: string }[] } {
-  const diffs = (call.content ?? []).flatMap((part) => (part.type === "diff" && part.newText !== undefined ? [{ path: part.path ?? "", oldText: part.oldText ?? "", newText: part.newText }] : []));
-  return diffs.length ? { diffs } : {};
-}
-
-/** What a finished call gave back: its text, else what it did to files, else its raw output. */
-function outputOf(call: ToolCall): string {
-  const parts = (call.content ?? []).map((part) => (part.type === "diff" && part.path ? `Modified ${part.path}` : (part.content?.text ?? "")));
-  return parts.filter(Boolean).join("\n") || asText(call.rawOutput) || (call.status === "failed" ? "Failed." : "Done.");
-}
-
-function askFor(call: ToolCall, described: Described): { tool: string; summary: string } {
-  if (described.server) return { tool: "Use tool", summary: `${described.server}: ${described.name}` };
-  return { tool: ASKS.get(call.kind ?? "") ?? described.name, summary: str(described.input.CommandLine) || (call.title ?? described.name) };
-}
-
-const failed = (call: ToolCall) => {
-  const exit = Fields.parse(call.rawOutput).exit_code;
-  return call.status === "failed" || (typeof exit === "number" && exit !== 0);
-};
-
 type Content = PromptPart[];
 
 /** One turn on its own server: the session's updates into events, its asks to the user. */
@@ -205,6 +153,9 @@ class AcpTurn {
   private next: { content: Content; begun: () => void } | null = null;
   /** Its own way to steer (AcpSpec.steer) said it has the message. */
   private heard = false;
+  /** The prompt going has begun: it's said or done something, or is over. */
+  private begun = Promise.resolve();
+  private begin = () => {};
   private cursor: CursorReply | null = null;
   private readonly calls: Calls<Described>;
   /** Calls the user didn't allow: each ends saying so (SAID_NO), whatever the agent says of it. */
@@ -245,7 +196,8 @@ class AcpTurn {
     const { acp, spec, turn, sessionId } = this;
     const send = () => acp.request({ method: "session/prompt", params: { sessionId, prompt: content }, schema: z.unknown() });
     this.cursor = spec.id === "cursor-agent" ? new CursorReply(turn) : null;
-    await (this.cursor ? this.cursor.prompt(send) : send());
+    this.begun = new Promise((resolve) => (this.begin = resolve));
+    await (this.cursor ? this.cursor.prompt(send) : send()).finally(() => this.begin());
   }
 
   /** A message into the turn going, nothing stopped for it: whether it's in. */
@@ -256,6 +208,7 @@ class AcpTurn {
       const params = { sessionId, prompt: content, _meta: { steering: { idleBehavior: "promptRequired" } } };
       return (await within(acp.request({ method: STEERING, params, schema: Steered }), ASK_MS)).outcome === "injected";
     }
+    if (spec.joins) return this.join(content);
     // A command of its own takes words alone: with an image, it's the next turn's.
     const words = content.flatMap((part) => (part.type === "text" ? [part.text] : []));
     if (!spec.steer || words.length < content.length) return false;
@@ -263,6 +216,14 @@ class AcpTurn {
     const params = { sessionId, prompt: [{ type: "text", text: spec.steer.prompt(words.join("\n\n")) }] };
     await within(acp.request({ method: "session/prompt", params, schema: z.unknown() }), ASK_MS);
     return this.heard;
+  }
+
+  /** A prompt of its own into the one going (AcpSpec.joins), once that's begun. */
+  private async join(content: Content): Promise<boolean> {
+    await this.begun;
+    if (!this.live || this.next) return false;
+    const refused = this.acp.request({ method: "session/prompt", params: { sessionId: this.sessionId, prompt: content }, schema: z.unknown() }).then(() => false, () => true);
+    return !(await Promise.race([refused, new Promise<boolean>((resolve) => setTimeout(resolve, JOINED_MS, false))]));
   }
 
   /** What the user sends now: the prompt going is cancelled, and `content` is its session's next, in this same run. */
@@ -313,7 +274,7 @@ class AcpTurn {
     const preface: Content = fresh && !inSystemPrompt && turn.system ? [{ type: "text", text: `<system-instructions>\n${turn.system}\n</system-instructions>` }] : [];
     const contentOf = (prompt: AgentPrompt): Content => promptParts(prompt).map((part) => (part.type === "image" && !capabilities.promptCapabilities?.image ? { type: "text", text: NO_IMAGE } : part));
     const answered = this.answer([...preface, ...contentOf(turn.prompt)]);
-    turn.steerable?.(steering || spec.steer ? (prompt) => this.steer(contentOf(prompt), steering) : null, "immediate", (prompt, say) => this.cutIn(contentOf(prompt), say));
+    turn.steerable?.(steering || spec.steer || spec.joins ? (prompt) => this.steer(contentOf(prompt), steering) : null, "immediate", (prompt, say) => this.cutIn(contentOf(prompt), say));
     await answered;
   }
 
@@ -321,6 +282,7 @@ class AcpTurn {
     const note = SessionUpdate.safeParse(said.params);
     if (said.method !== "session/update" || !note.success || !this.live || note.data.sessionId !== this.sessionId) return;
     const update = note.data.update;
+    this.begin();
     if (update.sessionUpdate === "agent_message_chunk") return this.said(update.content);
     this.cursor?.activity();
     const call = ToolCall.safeParse(update);

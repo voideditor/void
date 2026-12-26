@@ -1,6 +1,7 @@
 // A coding agent that speaks ACP (cli-agents/acp.ts), and is none: for checks of what the app says to one, each kind taking a message
 // mid-turn as the real one does (tried Dec 26, 2026). `cursor` (2026.12.15): not at all; a prompt sent as one goes cancels that one.
-// `opencode` (2.4.5): the way most have, said as it starts, _session/steering. `hermes` (0.23.3): a command of its own, /steer, which
+// `opencode` (2.4.5): the way most have, said as it starts, _session/steering. `opencode1` (1.19.6, npm's): a prompt sent as one goes
+// joins it, both answered as it ends; sent before that's begun, it breaks both; and it reports the app's own calls too. `hermes` (0.23.3): a command of its own, /steer, which
 // it answers with a line of its own. It does as standInModel.js's model does for each message, marked «so»: calls the app's web_fetch
 // on the slow page, writes half a sentence, or says it back. What it's sent is logged, a line of JSON each (STAND_IN_LOG).
 // Run by its launcher (launcher, below): a script on the Mac; on Windows a .cmd, as Cursor's and npm's programs are there.
@@ -40,14 +41,24 @@ function run() {
   };
 
   const answer = async (prompt) => {
-    const now = { steered: [], cancelled: null, cancel: null };
+    const now = { steered: [], begun: false, broken: false, over: null, cancelled: null, cancel: null };
     now.cancelled = new Promise((resolve) => (now.cancel = () => resolve(null)));
+    let end = () => {};
+    now.over = new Promise((resolve) => (end = resolve));
     turn = now;
     const said = marked(prompt.map((part) => part.text ?? "").join("\n"));
     const last = said.at(-1);
     try {
       if (last === SLOW_PAGE) {
-        if (!(await read(now))) return "cancelled";
+        // As it starts its first step.
+        await Promise.race([new Promise((resolve) => setTimeout(resolve, 300)), now.cancelled]);
+        if (now.broken) throw new Error("Internal error: OpenCode service failure");
+        now.begun = true;
+        const call = { toolCallId: `call-${Date.now()}`, title: "void_web_fetch" };
+        if (kind === "opencode1") update({ sessionUpdate: "tool_call", ...call, kind: "other", status: "pending" });
+        const page = await read(now);
+        if (kind === "opencode1") update({ sessionUpdate: "tool_call_update", ...call, status: page ? "completed" : "failed", rawOutput: { output: "…" } });
+        if (!page) return "cancelled";
         say(now.steered.length > 0 ? `Answered: ${now.steered.join(", ")}` : "Read it.");
       } else if (last === WRITES_SLOWLY) {
         say(HALF);
@@ -57,6 +68,7 @@ function run() {
       return "end_turn";
     } finally {
       if (turn === now) turn = null;
+      end();
     }
   };
 
@@ -86,8 +98,15 @@ function run() {
           say(`⏩ Steer queued for the active turn: ${words.slice(7, 87)}`);
           return reply({ stopReason: "end_turn" });
         }
+        if (kind === "opencode1" && turn) {
+          const { over, begun } = turn;
+          if (begun) steered(words);
+          else turn.broken = true;
+          await over;
+          return begun ? reply({ stopReason: "end_turn" }) : send({ id, error: { code: -32603, message: "Internal error: OpenCode service failure" } });
+        }
         turn?.cancel();
-        return reply({ stopReason: await answer(params.prompt) });
+        return answer(params.prompt).then((stopReason) => reply({ stopReason }), (err) => send({ id, error: { code: -32603, message: err.message } }));
       }
       case "session/cancel":
         return turn?.cancel();

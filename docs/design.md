@@ -3227,8 +3227,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   use the usual spacing, with no queue animation. If a save fails, the unsent text and files return ahead of your draft.
   Enter's messages, those from other chats, agents' reports and the app's own steer a reply without stopping it: Codex accepts
   them as soon as its turn starts, Claude Code with its next tool result, its own web search's too (`priority: "next"`), API
-  models at the end of a step, an ACP agent that says it can as it starts (`_session/steering`: OpenCode) at once, Hermes by its
-  own `/steer`, and any other ACP agent (Cursor: ACP itself has no way) on the next turn. What the app tells a chat that asks for nothing (`Message.quiet`: a move's line,
+  models at the end of a step, an ACP agent that says it can as it starts (`_session/steering`: OpenCode's 2.x) at once, those with
+  a way of their own by that (`acp-specs.ts`: Hermes' `/steer`; OpenCode's 1.x, a prompt sent as one goes), and any other ACP agent
+  (Cursor: ACP itself has no way) on the next turn. What the app tells a chat that asks for nothing (`Message.quiet`: a move's line,
   Moving sessions) goes in the same way, but never has a reply go on, nor starts one: not taken in by its end, it's in the
   chat then, for the next turn; the reply cut off, it waits for the one that goes on with it.
   Each accepted message appears where it joined the conversation. When a reply

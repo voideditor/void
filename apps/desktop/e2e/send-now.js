@@ -15,7 +15,7 @@ const { _electron: electron } = require("playwright-core");
 const { savedChats } = require("./lib/saved");
 const { TMP } = require("./lib/scratch");
 const { launcher } = require("./lib/standInAcp");
-const { standInModel, SLOW_PAGE, WRITES_SLOWLY, HALF } = require("./lib/standInModel");
+const { standInModel, SLOW_PAGE, WRITES_SLOWLY, ASKS, HALF } = require("./lib/standInModel");
 
 const APP = path.join(__dirname, "..");
 /** Enter's messages wait this long here (10 s in the app). */
@@ -79,6 +79,7 @@ const KINDS = {
   Codex: { id: "codex", steers: true, real: true, set: codex },
   Cursor: { id: "cursor-agent", steers: false, set: acp("cursor-agent", "cursor") },
   OpenCode: { id: "opencode-cli", steers: true, set: acp("opencode", "opencode") },
+  "OpenCode 1": { id: "opencode-cli", steers: true, set: acp("opencode", "opencode1") },
   Hermes: { id: "hermes", steers: true, set: acp("hermes", "hermes") },
   "API key": { id: "codex", steers: true, real: true, set: apiKey },
   "OpenCode itself": { id: "opencode-cli", steers: true, real: true, named: true, set: openCode },
@@ -217,6 +218,19 @@ async function kind(name) {
     await page.locator('.composer button[aria-label="Stop"]').click();
     check((await until(() => model.pages[2].gone, 6000)) && (await says("Answered: Stop and do this")), at("Stop with a message queued cuts what it's doing, and it's answered"), await log.innerText());
     await idle();
+
+    // ---- sent now, as it waits on an answer
+    if (real && !named) {
+      await send(ASKS);
+      const question = log.getByText("Which one?", { exact: true }).first();
+      await question.waitFor();
+      await send("Never mind that", LATER);
+      await until(async () => (await queued()) === 1);
+      check(await question.isVisible(), at("⌘↩'s message leaves its question up"));
+      await sendAll.click();
+      check((await says("Answered: Never mind that")) && (await until(async () => (await page.evaluate(async () => (await window.api.getState()).requests.length)) === 0, 3000)), at("sent now, it puts the question away, and is answered"), await log.innerText());
+      await idle();
+    }
 
     // ---- and it goes on as ever, knowing all of it
     await send("All good");

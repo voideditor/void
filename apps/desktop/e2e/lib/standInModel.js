@@ -1,13 +1,14 @@
 // A model that isn't one, for checks of the real coding agents (Claude Code, Codex) and of the app's own loop: a server on this
 // computer that answers as Anthropic's Messages API and OpenAI's Responses API do. What it answers goes by what the user said last,
 // each of their messages marked «so», which finds it whatever the agent wraps it in: «Read the slow page» calls the app's web_fetch,
-// on a page of this server's that's held open till it's let go (`pages`); «Write slowly» writes half a sentence, then nothing more;
-// anything else is said back ("Answered: …"). Every conversation it's sent is kept (`asks`), as [who, words] lines. No account, no
+// on a page of this server's that's held open till it's let go (`pages`); «Ask me something» asks with its ask_user_options; «Write
+// slowly» writes half a sentence, then nothing more; anything else is said back ("Answered: …"). Every conversation it's sent is kept (`asks`), as [who, words] lines. No account, no
 // credits, nothing leaves this computer.
 const http = require("node:http");
 
 const SLOW_PAGE = "Read the slow page";
 const WRITES_SLOWLY = "Write slowly";
+const ASKS = "Ask me something";
 const HALF = "Half a sentence";
 /** How the app asks for a chat's name (shared/internalPrompts.ts NAMING). */
 const NAMING = "Write an extremely brief title";
@@ -38,7 +39,8 @@ function openaiLines({ input }) {
 function answerTo(lines) {
   const after = lines.slice(lines.findLastIndex(([who]) => who === "assistant" || who === "call") + 1);
   const said = after.filter(([who]) => who === "user").flatMap(([, words]) => marked(words));
-  if (said.at(-1) === SLOW_PAGE) return { call: true };
+  if (said.at(-1) === SLOW_PAGE) return { call: "read" };
+  if (said.at(-1) === ASKS) return { call: "ask" };
   if (said.at(-1) === WRITES_SLOWLY) return { half: true };
   // Half a sentence that was cut off isn't in every agent's record: what was asked before it was, is.
   const asked = said.filter((words) => words !== WRITES_SLOWLY);
@@ -46,16 +48,24 @@ function answerTo(lines) {
   return { say: after.some(([who]) => who === "result") ? "Read it." : "ok" };
 }
 
-const reading = ({ name }, url) => JSON.stringify(OWN.get(name)?.(url) ?? { url, timeout_seconds: 120 });
+const reading = (name, url) => OWN.get(name)?.(url) ?? { url, timeout_seconds: 120 };
+const QUESTION = { questions: [{ question: "Which one?", header: "Pick", options: [{ label: "This" }, { label: "That" }] }] };
 
-/** Anthropic's stream of one answer. `tool`: what reads a page (webFetch). */
-function claudeAnswers(res, body, answer, { id, tool, url }) {
+/** What an answer calls, by the name it was offered by, and what it's given. */
+function callOf(answer, body, url) {
+  const tool = answer.call === "ask" ? offered(body, "ask_user_options") : webFetch(body);
+  return { ...tool, args: JSON.stringify(answer.call === "ask" ? QUESTION : reading(tool.name, url)) };
+}
+
+/** Anthropic's stream of one answer. */
+function claudeAnswers(res, body, answer, { id, url }) {
   const send = (type, data) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
   const usage = { input_tokens: 1000, output_tokens: 10, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 };
   send("message_start", { message: { id: `msg_${id}`, type: "message", role: "assistant", model: body.model, content: [], stop_reason: null, stop_sequence: null, usage } });
   if (answer.call) {
-    send("content_block_start", { index: 0, content_block: { type: "tool_use", id: `toolu_${id}`, name: tool.name, input: {} } });
-    send("content_block_delta", { index: 0, delta: { type: "input_json_delta", partial_json: reading(tool, url) } });
+    const { name, args } = callOf(answer, body, url);
+    send("content_block_start", { index: 0, content_block: { type: "tool_use", id: `toolu_${id}`, name, input: {} } });
+    send("content_block_delta", { index: 0, delta: { type: "input_json_delta", partial_json: args } });
   } else {
     send("content_block_start", { index: 0, content_block: { type: "text", text: "" } });
     send("content_block_delta", { index: 0, delta: { type: "text_delta", text: answer.say ?? HALF } });
@@ -68,13 +78,14 @@ function claudeAnswers(res, body, answer, { id, tool, url }) {
 }
 
 /** OpenAI's, the same. */
-function openaiAnswers(res, _body, answer, { id, tool, url }) {
+function openaiAnswers(res, body, answer, { id, url }) {
   const send = (type, data) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
   const usage = { input_tokens: 100, input_tokens_details: { cached_tokens: 0 }, output_tokens: 10, output_tokens_details: { reasoning_tokens: 0 }, total_tokens: 110 };
   const response = `resp_${id}`;
   send("response.created", { response: { id: response } });
-  const item = answer.call
-    ? { type: "function_call", id: `fc_${id}`, call_id: `call_${id}`, arguments: reading(tool, url), name: tool.name, ...(tool.namespace && { namespace: tool.namespace }) }
+  const call = answer.call && callOf(answer, body, url);
+  const item = call
+    ? { type: "function_call", id: `fc_${id}`, call_id: `call_${id}`, arguments: call.args, name: call.name, ...(call.namespace && { namespace: call.namespace }) }
     : { type: "message", role: "assistant", id: `m_${id}`, content: [{ type: "output_text", text: answer.say ?? HALF }], phase: "final_answer" };
   if (!answer.call) {
     send("response.output_item.added", { output_index: 0, item: { ...item, content: [] } });
@@ -89,21 +100,19 @@ function openaiAnswers(res, _body, answer, { id, tool, url }) {
 /** An agent's own tools that read a page, and what each is given. */
 const OWN = new Map([["webfetch", (url) => ({ url, format: "text", timeout: 120 })], ["terminal", (url) => ({ command: `curl -s ${url}` })]]);
 
-/**
- * What reads the slow page, as it was offered: the app's web_fetch (Claude Code's tools by their whole names, Codex's in a namespace,
- * and among its input), or an agent's own, where the app's are only to be had by searching for them: OpenCode's webfetch, Hermes'
- * terminal.
- */
-function webFetch({ tools = [], input = [] }) {
+/** One of the app's tools, as it was offered: Claude Code's by their whole names, Codex's in a namespace, and among its input. */
+function offered({ tools = [], input = [] }, name) {
   const all = [...tools, ...(Array.isArray(input) ? input : []).filter((i) => i.type === "additional_tools").flatMap((i) => i.tools)];
   for (const t of all) {
-    const own = t.type === "namespace" && t.tools?.find((x) => x.name === "web_fetch");
-    if (own) return { name: own.name, namespace: t.name };
-    if (/(?:^|_)web_fetch$/.test(t.name ?? "")) return { name: t.name };
-    if (OWN.has(t.name)) return { name: t.name };
+    const own = t.type === "namespace" && t.tools?.find((x) => x.name === name);
+    if (own) return { name, namespace: t.name };
+    if (t.name === name || t.name?.endsWith(`_${name}`)) return { name: t.name };
   }
   return null;
 }
+
+/** What reads the slow page: the app's web_fetch, or an agent's own, where the app's are only to be had by searching for them (OpenCode's webfetch, Hermes' terminal). */
+const webFetch = (body) => offered(body, "web_fetch") ?? (body.tools ?? []).find((t) => OWN.has(t.name)) ?? null;
 
 const APIS = [
   { path: "/v1/messages", lines: claudeLines, answers: claudeAnswers },
@@ -142,7 +151,7 @@ async function standInModel() {
       const tool = lines.some(([, words]) => words.includes(NAMING)) ? null : webFetch(body);
       if (tool) asks.push(lines);
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
-      api.answers(res, body, tool ? answerTo(lines) : { say: "Slow pages" }, { id: `${asks.length}_${Date.now()}`, tool, url: `${url}/slow/${pages.length + 1}` });
+      api.answers(res, body, tool ? answerTo(lines) : { say: "Slow pages" }, { id: `${asks.length}_${Date.now()}`, url: `${url}/slow/${pages.length + 1}` });
     });
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -154,4 +163,4 @@ async function standInModel() {
   return { url, asks, pages, other, close };
 }
 
-module.exports = { standInModel, marked, SLOW_PAGE, WRITES_SLOWLY, HALF };
+module.exports = { standInModel, marked, SLOW_PAGE, WRITES_SLOWLY, ASKS, HALF };

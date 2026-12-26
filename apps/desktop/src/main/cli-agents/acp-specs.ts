@@ -26,6 +26,11 @@ export interface AcpSpec {
    * command of the agent's), which it answers at once with a line (`said`) that isn't the turn's words.
    */
   steer?: { prompt: (text: string) => string; said: RegExp };
+  /**
+   * Or a prompt sent as one goes joins it, at its turn's next step, both answered as that ends: OpenCode's 1.x (npm's), which doesn't
+   * say it can be steered, as its 2.x does. Sent before the turn's first step, it breaks both.
+   */
+  joins?: true;
 }
 
 /** Every agent in the ACP registry (and Conductor's and Paradev's) that runs from a program the user installs. */
@@ -44,7 +49,7 @@ export const ACP_SPECS: AcpSpec[] = [
   { id: "gemini-cli", name: "Gemini CLI", programs: ["gemini"], args: ["--acp"], how: "Gemini CLI's sign-in", login: "gemini" },
   { id: "copilot-cli", name: "GitHub Copilot", programs: ["copilot"], args: ["--acp"], how: "GitHub Copilot plan", login: "copilot" },
   { id: "cursor-agent", name: "Cursor", programs: ["cursor-agent"], args: ["acp"], how: "Cursor plan", login: "cursor-agent login", trust: ["--trust"] },
-  { id: "opencode-cli", name: "OpenCode", programs: ["opencode"], args: ["acp"], places: () => conductorCopies("opencode", "opencode"), how: "OpenCode's providers", login: "opencode auth login" },
+  { id: "opencode-cli", name: "OpenCode", programs: ["opencode"], args: ["acp"], places: () => conductorCopies("opencode", "opencode"), how: "OpenCode's providers", login: "opencode auth login", joins: true },
   { id: "muse-code", name: "Muse Code", programs: ["muse"], args: ["acp"], places: () => conductorCopies("muse", "muse"), how: "Meta account", login: "muse" },
   { id: "droid", name: "Factory Droid", programs: ["droid"], args: ["exec", "--output-format", "acp-daemon"], how: "Factory account", login: "droid" },
   { id: "amp-cli", name: "Amp", programs: ["amp-acp"], args: [], how: "Amp account" },

@@ -77,16 +77,18 @@ function matches(thread: ThreadHead, row: InboxRow, s: Host): boolean {
   if (host !== s || thread.archivedAt || thread.id !== row.chat_id || row.device_id !== s.device || row.owner_id !== s.me.id) return false;
   if (thread.unassigned || !hostedHere(s, thread)) return false;
   if (thread.teamId && thread.teamId !== row.org_id) return false;
-  if (thread.id === row.task_id && thread.visibility !== "shared") return false;
   return (thread.conversationId ?? thread.id) === row.conversation_id;
 }
 
-/** Resolve the same local managers and agents the host publishes. Reuse the check inside the serialized write. */
+/**
+ * Resolve the same local managers and agents the host publishes: the chat it was sent to, in the task it's in here now, as one
+ * that's moved is still in the one it left in the cloud till it's sent (cloudSync.ts). Reuse the check inside the serialized write.
+ */
 function target(tasks: Awaited<ReturnType<typeof sharedTasks>>, row: InboxRow, s: Host) {
-  const task = tasks.find(({ root }) => root.id === row.task_id && root.teamId === row.org_id);
+  const task = tasks.find(({ root, agents }) => root.teamId === row.org_id && [root, ...agents].some((t) => t.id === row.chat_id));
   if (!task || task.root.unassigned || !hostedHere(s, task.root)) return;
   const valid = (thread: ThreadHead) => {
-    if (!matches(thread, row, s)) return false;
+    if (!matches(thread, row, s) || (thread.id === task.root.id && thread.visibility !== "shared")) return false;
     if (!row.via_chat) return true;
     if (thread.projectId !== task.project.id || thread.readOnly) return false;
     return afterProjectCutoff(task, row.org_id, thread) && availableWorktree(thread.worktreePath ? thread : task.root, task.layout);

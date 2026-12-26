@@ -3,9 +3,10 @@
 // supabase/migrations say); the functions the app calls; and a session for the app to keep, as signed in (signIn). Not its
 // realtime unless asked (fakeCloud(rows, { realtime: true })). Enough of PostgREST for what the app sends:
 // select with embeds (!inner too) and filters on them, eq, neq, gt(e), lt(e), in, is, (i)like, the full-text searches,
-// or, order, offset, limit; inserts, upserts, updates and deletes, each undone if it breaks a unique key (as checked when
-// it ends: the migrations' are deferred). A table's writes refused, with what's said, as a check sets cloud.refusing; a
-// URL past 16 KB refused, as the API's gateway does.
+// or, order, offset, limit; inserts, upserts, updates and deletes, each undone if it's refused or breaks a unique key (as
+// checked when it ends: the migrations' are deferred). Refused as the database does: what isn't theirs to write, and what a
+// row keeps once it's made. A table's writes refused, with what's said, as a check sets cloud.refusing; a URL past 16 KB
+// refused, as the API's gateway does. What it refused, whichever way, is in cloud.refused.
 // Usage: const cloud = await fakeCloud(rows); launch with VOID_SUPABASE_URL=cloud.url; cloud.signIn(dataDir); cloud.db.
 const http = require("node:http");
 const fs = require("node:fs");
@@ -201,9 +202,11 @@ async function fakeCloud(seed, options = {}) {
   const visible = (table, who) => db[table].filter((r) => readable[table](who, r));
   /** Ever since the app started: every request, as "GET tasks", "POST rpc/my_orgs". */
   const requests = [];
+  /** Every request answered with an error, as { what: "POST task_chats", code, message }. */
+  const refused = [];
   /** Fail writes by table name or a particular read by "GET table.columns". */
   const refusing = {};
-  /** Tables or RPC overloads a migration hasn't added yet. */
+  /** Tables, RPC overloads or triggers ("move_chat") a migration hasn't added yet. */
   const missing = new Set();
 
   /** A row with its embeds (each a row of its own table, as readable), or null if an !inner one has none. */
@@ -236,17 +239,21 @@ async function fakeCloud(seed, options = {}) {
     return rows;
   }
 
-  /** A request's change to the table, all of it or (one of its unique keys broken as it ends) none: Postgres's error. */
+  /** A request's change to the table, all of it or (refused, or one of its unique keys broken as it ends) none: Postgres's error. */
   function atOnce(table, change) {
-    const was = db[table].map((row) => ({ ...row }));
-    const out = change();
-    for (const [name, cols] of Object.entries(UNIQUE[table] ?? {})) {
-      const keys = db[table].map((row) => JSON.stringify(cols.map((col) => row[col])));
-      if (new Set(keys).size === keys.length) continue;
-      db[table] = was;
-      throw Object.assign(new Error(`duplicate key value violates unique constraint "${name}"`), { code: "23505", status: 409 });
+    // With the requests teammates sent, which triggers change.
+    const was = [table, "chat_inbox"].map((name) => [name, db[name].map((row) => ({ ...row }))]);
+    try {
+      const out = change();
+      for (const [name, cols] of Object.entries(UNIQUE[table] ?? {})) {
+        const keys = db[table].map((row) => JSON.stringify(cols.map((col) => row[col])));
+        if (new Set(keys).size !== keys.length) throw Object.assign(new Error(`duplicate key value violates unique constraint "${name}"`), { code: "23505", status: 409 });
+      }
+      return out;
+    } catch (err) {
+      for (const [name, rows] of was) db[name] = rows;
+      throw err;
     }
-    return out;
   }
 
   const DEFAULTS = {
@@ -276,9 +283,17 @@ async function fakeCloud(seed, options = {}) {
     task_chats: (r) => taskOrg(r.task_id),
     messages: (r) => taskOrg(db.task_chats.find((c) => c.id === r.chat_id)?.task_id),
   };
+  const violates = (table) => denied(`new row violates row-level security policy for table "${table}"`);
   const refuseUnshared = (table, rows) => {
-    if (orgOf[table] && rows.some((r) => !sharesOrg(orgOf[table](r)))) throw denied(`new row violates row-level security policy for table "${table}"`);
+    if (orgOf[table] && rows.some((r) => !sharesOrg(orgOf[table](r)))) throw violates(table);
   };
+  /** Whose sessions, chats and messages are whose to write: their creator's, while they're in the team. */
+  const writable = {
+    tasks: (who, r) => r.creator_id === who && member(who, r.org_id),
+    task_chats: (who, r) => db.tasks.some((t) => t.id === r.task_id && writable.tasks(who, t)),
+    messages: (who, r) => db.task_chats.some((c) => c.id === r.chat_id && writable.task_chats(who, c)),
+  };
+  const mayWrite = (table, who, row) => !writable[table] || writable[table](who, row);
   const invalid = (message) => Object.assign(new Error(message), { code: "22023", status: 400 });
   const conversation = (chat) => chat.conversation_id ?? chat.id;
   function closeRequests(table, before, after) {
@@ -291,6 +306,43 @@ async function fakeCloud(seed, options = {}) {
         r.share_decline = false;
       }
     }
+  }
+
+  /**
+   * As supabase/migrations' move_chat: a chat goes to another of its creator's sessions in the same team, what teammates sent
+   * it with it (closed, on another computer's), and to no other; without that migration (`missing`), to none at all.
+   */
+  function moveChat(before, after) {
+    if (before.task_id === after.task_id) return;
+    if (missing.has("move_chat")) throw denied("task_chats.task_id can’t be changed.");
+    const [from, to] = [before, after].map((chat) => db.tasks.find((t) => t.id === chat.task_id));
+    if (!from || from.org_id !== to?.org_id || from.creator_id !== to.creator_id) throw denied("A chat can only move to another of its creator’s sessions in the same team.");
+    for (const r of db.chat_inbox.filter((r) => r.chat_id === before.id)) {
+      if ((from.device_id ?? null) !== (to.device_id ?? null) && ["pending", "accepted"].includes(r.status)) Object.assign(r, { status: "declined", share_decline: false });
+      r.task_id = to.id;
+    }
+  }
+
+  /** What a row keeps once it's made, as supabase/migrations' keep_columns: an update may send it again, not change it. */
+  const KEEPS = { tasks: ["id", "project_id", "org_id", "creator_id"], task_chats: ["id"], messages: ["id", "chat_id"] };
+  /** An update as the database's triggers have it: refused, or what follows from it. */
+  function onUpdate(table, before, after) {
+    const changed = (KEEPS[table] ?? []).find((col) => (before[col] ?? null) !== (after[col] ?? null));
+    if (changed) throw denied(`${table}.${changed} can’t be changed.`);
+    if (table === "task_chats") moveChat(before, after);
+    closeRequests(table, before, after);
+  }
+
+  /** Whose a message is, as supabase/migrations' check_message_sender: a teammate's while what they sent that session is there to show it, or it's up as theirs already. */
+  function attribute(who, row, before) {
+    if (before?.inbox_id) {
+      for (const col of ["inbox_id", "sender_id", "via_chat", "source_chat_id"]) row[col] = before[col];
+      return;
+    }
+    const task = db.task_chats.find((c) => c.id === row.chat_id)?.task_id;
+    const item = row.inbox_id && db.chat_inbox.find((r) => r.id === row.inbox_id && r.task_id === task && r.owner_id === who);
+    if (row.inbox_id && !item) Object.assign(row, { inbox_id: null, sender_id: null, via_chat: false });
+    row.source_chat_id = item?.source_chat_id ?? null;
   }
 
   /** Resolve the route from the chat every time, including when an offline host comes back. */
@@ -367,11 +419,7 @@ async function fakeCloud(seed, options = {}) {
     const keys = params.get("on_conflict")?.split(",") ?? ["id"];
     return (Array.isArray(body) ? body : [body]).map((input) => {
       const row = { ...(DEFAULTS[table]?.(who) ?? {}), ...input };
-      if (table === "messages") {
-        // As in the database trigger, only the inbox can supply a shared origin.
-        const item = row.inbox_id && db.chat_inbox.find((r) => r.id === row.inbox_id && r.chat_id === row.chat_id);
-        row.source_chat_id = item?.source_chat_id ?? null;
-      }
+      if (!mayWrite(table, who, row)) throw violates(table);
       if (table === "tasks" || table === "pr_bots") {
         const owner = db.projects.find((p) => p.id === row.project_id && p.org_id === row.org_id);
         if (!owner || (owner.deleted_before && (owner.removed_at || (table === "tasks" && Date.parse(row.created_at) <= Date.parse(owner.deleted_before))))) {
@@ -382,19 +430,23 @@ async function fakeCloud(seed, options = {}) {
         if (row.created_by !== who || !readable.memories(who, row) || row.origin !== "manual" || row.source_task_id !== null)
           throw denied("Publish project memories as yourself without a source task.");
         if (db.memories.some((m) => m.project_id === row.project_id && m.created_by === who && m.name.toLowerCase() === row.name.toLowerCase()))
-          throw Object.assign(new Error("Duplicate memory"), { code: "23505" });
+          throw Object.assign(new Error("Duplicate memory"), { code: "23505", status: 409 });
       }
       if (table === "skills") {
         if (row.created_by !== who || !readable.skills(who, row)) throw Object.assign(new Error("Not your team's project"), { code: "42501" });
-        if (db.skills.some((s) => s.project_id === row.project_id && s.name === row.name)) throw Object.assign(new Error("Duplicate skill"), { code: "23505" });
+        if (db.skills.some((s) => s.project_id === row.project_id && s.name === row.name)) throw Object.assign(new Error("Duplicate skill"), { code: "23505", status: 409 });
       }
       const i = upsert ? db[table].findIndex((r) => keys.every((k) => r[k] === row[k])) : -1;
       if (i < 0) {
+        if (table === "messages") attribute(who, row);
         db[table].push(row);
         return row;
       }
-      const next = { ...db[table][i], ...input, updated_at: now() };
-      closeRequests(table, db[table][i], next);
+      const before = db[table][i];
+      if (!mayWrite(table, who, before)) throw violates(table);
+      const next = { ...before, ...input, updated_at: now() };
+      if (table === "messages") attribute(who, next, before);
+      onUpdate(table, before, next);
       db[table][i] = next;
       return db[table][i];
     });
@@ -635,7 +687,7 @@ async function fakeCloud(seed, options = {}) {
       return write(name, body, url.searchParams, prefer, who);
     });
     else {
-      rows = read(name, url.searchParams, who);
+      rows = read(name, url.searchParams, who).filter((row) => mayWrite(name, who, row));
       if (req.method === "PATCH") refuseUnshared(name, rows);
       if (name === "memories") rows = rows.filter((row) => row.created_by === who);
       if (req.method === "PATCH") atOnce(name, () => rows.forEach((row) => {
@@ -645,7 +697,7 @@ async function fakeCloud(seed, options = {}) {
           throw Object.assign(new Error("Duplicate skill"), { code: "23505", status: 409 });
         const stamped = name === "skills" ? { updated_by: who } : {};
         const updated = name === "memories" || name === "skills" ? { ...body, ...stamped, version: row.version + 1, updated_at: now() } : body;
-        closeRequests(name, row, { ...row, ...updated });
+        onUpdate(name, row, { ...row, ...updated });
         Object.assign(db[name].find((r) => r === row || r.id === row.id) ?? {}, updated);
         Object.assign(row, updated);
       }));
@@ -664,7 +716,8 @@ async function fakeCloud(seed, options = {}) {
     req.on("data", (d) => (raw += d));
     req.on("end", async () => {
       const url = new URL(req.url, "http://127.0.0.1");
-      requests.push(`${req.method} ${url.pathname.replace(/^\/rest\/v1\//, "")}`);
+      const what = `${req.method} ${url.pathname.replace(/^\/rest\/v1\//, "")}`;
+      requests.push(what);
       let reply;
       try {
         if (req.url.length > 16_384) throw Object.assign(new Error("Request-URI Too Large"), { code: "414", status: 414 });
@@ -677,6 +730,7 @@ async function fakeCloud(seed, options = {}) {
         if (lost) throw Object.assign(new Error(lost), { status: 502 });
       } catch (err) {
         reply = { status: err.status ?? 400, json: { code: err.code ?? "PGRST000", message: err.message, details: null, hint: null } };
+        refused.push({ what, code: reply.json.code, message: err.message });
       }
       res.writeHead(reply.status, { "content-type": "application/json" });
       res.end(reply.json === undefined || req.method === "HEAD" ? "" : JSON.stringify(reply.json));
@@ -721,7 +775,7 @@ async function fakeCloud(seed, options = {}) {
     realtime?.close();
     server.close();
   }
-  return { url, db, requests, refusing, missing, signIn, billing, realtime, close };
+  return { url, db, requests, refused, refusing, missing, signIn, billing, realtime, close };
 }
 
 module.exports = { fakeCloud };

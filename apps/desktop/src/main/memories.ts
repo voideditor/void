@@ -111,21 +111,26 @@ export async function memoriesForThread(threadId: string) {
   return read((await forThread(threadId)).place);
 }
 
-/** A task's local memories move with it when shared. Only the local store needs the source id, not the server. */
+/**
+ * A task's local memories move with it when shared. Only the local store needs the source id, not the server. One named as
+ * another of yours there is stays here, and once the rest are up that's thrown, so cloudSync.ts doesn't ask again every round.
+ */
 export async function moveUp(s: Session, { team, id, here }: { team: string; id: string; here: string }, source: string): Promise<void> {
   const mine = (await localMemories(here)).filter((m) => m.sourceTaskId === source);
   if (!mine.length) return;
   const project = { session: s, team, id };
   const up = new Map<string, number>();
+  let taken: Parameters<typeof ok>[0] | undefined;
   for (const memory of mine) {
     check(project);
     const row = { ...fields(memory.name, memory.content), origin: "manual" as const, org_id: team, project_id: id, created_by: s.me.id, source_task_id: null };
     const result = await s.client.from("memories").insert(row).select("id");
-    if (result.error?.code === "23505") continue;
-    if (ok(result).length) up.set(memory.id, memory.version);
+    if (result.error?.code === "23505") taken = result;
+    else if (ok(result).length) up.set(memory.id, memory.version);
   }
   await dropLocalMemories(here, up);
   if (up.size) memoryChanged(project);
+  if (taken) ok(taken);
 }
 
 /** A private task may read memories, but neither it nor one of its agents can contribute to them. */

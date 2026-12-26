@@ -7,7 +7,7 @@ type SingleKind = "changes" | "ci" | "terminal";
 export type FilesTab = { key: string; kind: "files"; open: string[]; active: string | null; line: number | null; at: number };
 
 /** A background agent or command (in its chat), a review, or the list (null, or a request to reveal a review's row). */
-export type RunningPick = { chat: string; id: string } | null;
+export type RunningPick = { kind: "work"; chat: string; id: string } | { kind: "run"; id: string } | { kind: "reveal"; id: string } | null;
 
 /** A pull request's tab's part in front: its Conversation, or its Files changed (at first). */
 export type PrPart = "conversation" | "files";

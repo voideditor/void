@@ -47,11 +47,9 @@ async function run(app, page) {
   const title = () => page.locator(".page-title .bar-title").textContent();
   await shop.click();
   await row("Pictures").click();
-  // Its run of calls opened: each call's own pictures, beside its line (folded, its first three and +N: tool-images.js).
-  await page.locator(".messages:not([hidden]) .tool-group-head").click();
-  const thumbs = page.locator(".messages:not([hidden]) .tool-group-body .tool-thumbnail img");
+  const thumbs = page.locator(".messages:not([hidden]) .tool-thumbnail img");
   const shown = await page.waitForFunction(() => {
-    const all = [...document.querySelectorAll(".messages:not([hidden]) .tool-group-body .tool-thumbnail img")];
+    const all = [...document.querySelectorAll(".messages:not([hidden]) .tool-thumbnail img")];
     return all.length === 5 && all.every((img) => img.naturalWidth > 0) && all.map((img) => [img.naturalWidth, new URL(img.src).protocol]);
   }, null, { timeout: 10000 }).then((got) => got.jsonValue(), () => null);
   const FROM = "void-chat-image:";

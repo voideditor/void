@@ -22,6 +22,8 @@ export const noteBackgroundChat = (id: string, parent: string): void => void par
 /** One archived or deleted. */
 export const forgetBackgroundChat = (id: string): void => void parents.delete(id);
 export const isBackgroundChat = (id: string): boolean => parents.has(id);
+/** A chat's background agents, oldest first as they were made. */
+export const backgroundChatsOf = (parent: string): string[] => [...parents].flatMap(([id, p]) => (p === parent ? [id] : []));
 
 /** Background agents at work, by their parents' chats: each busy (replying, or about to). */
 export function runningSubagents(): Record<string, number> {

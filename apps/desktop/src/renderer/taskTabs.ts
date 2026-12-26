@@ -34,12 +34,12 @@ export function tabState(shell: Pick<Shell, "state" | "thread" | "taskRoot">, ch
 /**
  * A tab dragged (sessionDrag.tsx), any of a session of yours (the user's call, Dec 22: "any of them should be draggable out"),
  * its bar's own too, as its row is: along its bar, its place; out, a session of its own; onto another chat, under it
- * (main/sessionMoves.ts: its link alone, where it works as it was). None for a bot's session's own: it's its bot's as long as
- * that's there.
+ * (main/sessionMoves.ts: its link alone, where it works as it was). None for one that repeats: it stays a session of its own;
+ * nor for a bot's session's own: it's its bot's as long as that's there.
  */
 function draggedOf(shell: Pick<Shell, "taskRoot" | "state">, chat: ThreadInfo, label: string): Dragged | null {
   const root = shell.taskRoot;
-  if (!root || !ownsSession(root, shell.state.accountId) || root.unassigned || isBots(shell.state.bots, chat)) return null;
+  if (!root || !ownsSession(root, shell.state.accountId) || root.unassigned || chat.recurringId || isBots(shell.state.bots, chat)) return null;
   return draggedChat({ from: "tab", id: chat.id, label, parentId: chat.parentId, projectId: chat.projectId }, shell.state.threads);
 }
 

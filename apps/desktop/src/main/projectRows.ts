@@ -36,3 +36,10 @@ export function projectRow({ client }: Session, team: string, repo: string, name
   rows.set(key, { id: made });
   return made;
 }
+
+/** The team's project for the repository, if it has one: not made by looking (a PR review's cloud bots: cloudBots.ts). */
+export async function existingProjectRow({ client }: Session, team: string, repo: string): Promise<string | undefined> {
+  const known = rows.get(keyOf(team, repo));
+  if (known) return known.cutoff === Infinity ? undefined : known.id;
+  return ok(await client.from("projects").select("id").eq("org_id", team).eq("repo", repo).maybeSingle())?.id;
+}

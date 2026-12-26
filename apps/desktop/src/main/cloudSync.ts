@@ -111,7 +111,7 @@ export async function sharedTasks(threads: ThreadInfo[]) {
   const [layout, projects] = await Promise.all([store.layout(), gitHubProjects()]);
   const byId = lookup(threads);
   return projects.flatMap(({ project, repo }) => {
-    // A side chat is no task's, nor any of its chats (docs/design.md, A side chat); nor is an earlier version's review's (isHiddenChat).
+    // A side chat is no task's, nor any of its chats (docs/design.md, A side chat); nor is a PR review's, or a reviewer agent's from before.
     // Nor an archived task's: archived tasks stay off the team (docs/design.md, Team limits), so it's taken down as it's
     // archived, and sent again as it's restored (the user's call, Dec 21, on one stuck on another copy's board).
     const open = threads.filter((t) => t.projectId === project.id && !t.archivedAt && !inArchivedWorktree(t, layout) && !isAside(t) && !isHiddenChat(t));

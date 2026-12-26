@@ -2,7 +2,7 @@ import type { FileUIPart } from "ai";
 import { flushSync } from "react-dom";
 import { newSettings } from "../shared/chatSettings";
 import { listed } from "../shared/threadInfo";
-import { ownsSession, type AppState, type CreateThreadInput } from "../shared/types";
+import { ownsSession, type AppState, type CreateThreadInput, type RepoReviewer } from "../shared/types";
 import { api } from "./api";
 import { NEW_TAB } from "./ChatTabs";
 import { draftKey, draftOf, isBlank, setDraft } from "./composerDrafts";
@@ -11,11 +11,18 @@ import { setIncognito } from "./incognito";
 import { accountOf, startMaking, startReply, taskBeingMade } from "./making";
 import type { NewTask } from "./NewChat";
 import { openProject } from "./openProjects";
-import { chatOriginQuery, putState, queryClient, stateKey } from "./queries";
+import { chatOriginQuery, putState, queryClient, stateKey, updateState } from "./queries";
 import { chainOf, taskRootOf, type Box, type Shell } from "./shell";
 import { closedSide, tabsOf } from "./sideTabs";
 import type { Target } from "./target";
 import { report } from "./ui/ErrorPopups";
+
+/** An optional prop, left out while it has no value. */
+function some<K extends string, V>(key: K, value: V | null | undefined): Partial<Record<K, V>> {
+  const prop: Partial<Record<K, V>> = {};
+  if (value !== null && value !== undefined) prop[key] = value;
+  return prop;
+}
 
 /**
  * A new task, as it'll be saved (making.ts): IDs for it and its message, the ones it's made with (`made`), so the message
@@ -94,8 +101,59 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = fa
   );
 }
 
-/** A session, of what's typed and attached in a board's box: on every project's board, in the project picked in it (or none). */
-export async function makeTask(s: Shell, { target }: Box, { text, files, task, stay = false }: { text: string; files: FileUIPart[]; task: NewTask; stay?: boolean }): Promise<void> {
+/** What a box makes, of what's typed and attached in it: on every project's board, in the project picked in it (or none). */
+export async function makeTask(s: Shell, { target }: Box, sent: { text: string; files: FileUIPart[]; task: NewTask; stay?: boolean }): Promise<void> {
+  const { text, files, task, stay = false } = sent;
+  const made = { title: task.title, visibility: task.visibility };
   // Its settings as the box shows them: the latest a task's chats start with (shared/chatSettings.ts).
-  startChat(s, target, { ...target, text, files, ...task, ...(s.aiSettings && newSettings(s.aiSettings, "main")) }, stay);
+  const input = { ...target, text, files, ...made, ...(s.aiSettings && newSettings(s.aiSettings, "main")) };
+  switch (task.kind) {
+    case "run":
+      startChat(s, target, input, stay);
+      return;
+    // A recurring task: a task as any other, made now (opened, as one run is), and again on its schedule.
+    case "recurring": {
+      if (!target.projectId) throw new Error("Repeating sessions are a project's: make one on its board.");
+      const { state: next, threadId } = await api.addRecurring({ projectId: target.projectId, text, ...task.schedule, ...made });
+      putState(next);
+      if (threadId) {
+        openProject(target.projectId);
+        if (!stay) s.openThread(threadId);
+      }
+    }
+  }
+}
+
+/** `name`, or with the next number free, one none of `taken` is: a project's PR reviews are asked for by name (main/reviewAsks.ts). */
+function freeName(name: string, taken: string[]): string {
+  const has = new Set(taken.map((t) => t.toLowerCase()));
+  let free = name;
+  for (let n = 2; has.has(free.toLowerCase()); n++) free = `${name} ${n}`;
+  return free;
+}
+
+/**
+ * A PR review in a project, as its onboarding makes it (ReviewOnboard: the board's PR Review +), in its board's PR Review: it reviews
+ * its project's tasks on this computer (none's made in the cloud: that's out of the app for now), with the model a new
+ * session starts with, and that model's effort and fast mode. Given back as it's saved.
+ */
+export async function makeReview(s: Shell, projectId: string, bot: { name: string; instructions: string }): Promise<RepoReviewer> {
+  const botsNow = () => (queryClient.getQueryData<AppState>(stateKey) ?? s.state).repoReviewers.filter((r) => r.projectId === projectId);
+  const before = botsNow();
+  const had = new Set(before.map((r) => r.id));
+  const settings = s.aiSettings && newSettings(s.aiSettings, "main");
+  await updateState(() =>
+    api.addRepoReviewer({
+      projectId,
+      name: freeName(bot.name, before.map((r) => r.name)),
+      instructions: bot.instructions,
+      runs: "local",
+      ...some("model", settings?.model),
+      ...some("effort", settings?.effort),
+      ...(settings?.fast && { fast: true }),
+    }),
+  );
+  const made = botsNow().find((r) => !had.has(r.id));
+  if (!made) throw new Error("Couldn’t make the PR review.");
+  return made;
 }

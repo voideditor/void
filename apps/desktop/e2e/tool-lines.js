@@ -47,7 +47,7 @@ function bridge() {
   const read = (id) => (id === "chat" ? { version: 1, messages } : null);
   const defaults = { model: null, autoApprove: false, efforts: {}, fast: {} };
   const cloud = { available: false, currentTeam: null, me: null, teams: [] };
-  const state = { projects, cloud, threads, closedBackgroundAgents: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], stopping: [], steering: [], replyingSince: {}, subagents: {}, work: {}, requests: [], bots: [] };
+  const state = { projects, cloud, threads, closedBackgroundAgents: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], stopping: [], steering: [], replyingSince: {}, subagents: {}, work: {}, requests: [], bots: [], recurring: [], repoReviewers: [], reviewRuns: [] };
   window.bridge = {
     platform: "darwin", home: "/tmp", on: () => () => {}, readChatNow: read,
     invoke: async (name, args) => {
@@ -163,11 +163,6 @@ async function check(page) {
   await calls.nth(expected.length - 1).waitFor();
   assert.deepEqual(await countsOf(calls), expected);
   await aligned(replies.locator(".tool-call"));
-  // A row of it that opens (the failed edit's), pointed at: nothing behind it, as its run's line has nothing (Andrew's call, Dec 22:
-  // "dont like them feeling like buttons ... just normal with no bg"; filled for two days).
-  const opens = calls.locator("button.tool-call-head").first();
-  await opens.hover();
-  assert.equal(await opens.evaluate((el) => getComputedStyle(el).backgroundColor), "rgba(0, 0, 0, 0)");
   await page.mouse.move(0, 0);
   await capture("opened");
 

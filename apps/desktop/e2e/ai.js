@@ -762,9 +762,8 @@ const litIn = (page, selector) =>
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     return {
       group: row.closest(".kanban-group").dataset.group,
-      first: row.firstElementChild.className,
+      last: row.lastElementChild.className,
       dot: dot?.dataset.activity ?? null,
-      idle: !!row.querySelector(".task-state > .status-none"),
       beacon: !!style && style.backgroundColor !== "rgba(0, 0, 0, 0)" && (reduced ? style.animationName === "none" : style.animationName === "running-pulse"),
       // Before its name: nothing (its state's in its own column).
       before: title.slice(0, title.findIndex((el) => el.matches(".label"))).length,
@@ -773,10 +772,9 @@ const litIn = (page, selector) =>
   });
   check(
     // Its dot its own chat's alone (the user's call, Dec 22: "just give each one its own state"): the reply streams in its
-    // agent's tab, so not on its row, whose dot, where it starts, is the faint idle one, never a blank (Andrew's calls, Dec 25: "i
-    // want to keep left", "always have the idle color"); its status's still Working.
-    working && JSON.stringify(marks) === JSON.stringify({ group: "sessions", first: "task-state", dot: null, idle: true, beacon: false, before: 0, spinners: 0 }),
-    `status: while its agent's reply streams, its session's Working, its row's dot, where it starts, its own chat's (idle, faint), nothing before its title, no spinner (${JSON.stringify(marks)})`,
+    // agent's tab, so not on its row; its status's still Working.
+    working && JSON.stringify(marks) === JSON.stringify({ group: "sessions", last: "task-state", dot: null, beacon: false, before: 0, spinners: 0 }),
+    `status: while its agent's reply streams, its session's Working, its row's dot at its right end its own chat's (none), nothing before its title, no spinner (${JSON.stringify(marks)})`,
   );
   check((await projectRow.locator(".row-main > :not(.label)").count()) === 0, "status: the project's row in the sidebar has none: its name alone");
   const finished = await statusIs("ready", 20000);

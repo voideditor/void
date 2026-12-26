@@ -8,7 +8,7 @@ import { SessionIcon } from "./stateIcons";
  * A new session an agent proposes under its own (propose_session), or another of the user's it proposes moving there
  * (propose_session_move), as a plugin's proposal is (docs/design.md, Asks): its icon and question, a line that names both
  * sessions (`--text-sm`, `--muted`; the user's words, Dec 23), the agent's reason, and a new session's first message as it'll
- * be sent (Code). Start or Move, then Skip, the main one first; no default submit: only a click on it starts or moves one.
+ * be sent (Code). Skip, then Start or Move, the main one last; no default submit: only a click on it starts or moves one.
  */
 export function ProposalStep({ ask, onDone }: { ask: AskOf<"session"> | AskOf<"merge">; onDone: () => void }) {
   const answer = (yes: boolean) => {
@@ -19,8 +19,8 @@ export function ProposalStep({ ask, onDone }: { ask: AskOf<"session"> | AskOf<"m
   const verb = session ? "Start" : "Move";
   const buttons = (
     <>
-      <button type="button" className="button primary" onClick={() => answer(true)}>{verb}</button>
       <button type="button" className="button" onClick={() => answer(false)}>Skip</button>
+      <button type="button" className="button primary" onClick={() => answer(true)}>{verb}</button>
     </>
   );
   const title = (

@@ -7,7 +7,8 @@ import type { Label } from "../shared/labels";
 import { agentsIndex, isSessionRoot, lookup, subtreeOf } from "../shared/sessions";
 import { isSideChat, type AppState, type Project, type PullRequestSummary, type ThreadInfo, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
-import { BoardContent, newEntries } from "./BoardContent";
+import { boardFacets, BoardContent, contentOf, newEntries } from "./BoardContent";
+import { BoardFilterButton, useBoardFilter } from "./BoardFilter";
 import { Find } from "./find/FindBar";
 import { setIncognito, useIncognito } from "./incognito";
 import { labelOf } from "./labels";
@@ -32,10 +33,12 @@ export type Statuses = Record<string, WorktreeStatus>;
  * one's, its row in the sidebar (the user's call, Dec 24: agents "should basiclly be treated as swarm manager").
  */
 function tasksOf(state: AppState, project: Project, statuses: Statuses, going: Going) {
-  const { replying } = going;
+  const { replying, reviewing } = going;
   const open = state.threads.filter((t) => t.projectId === project.id && !t.archivedAt && !isSideChat(t));
   const background = new Set<string>();
-  for (const t of open) if (state.work[t.id]?.some((w) => w.background && w.endedAt === null)) background.add(t.id);
+  for (const t of open) {
+    if ((t.worktreePath && reviewing.has(t.worktreePath)) || state.work[t.id]?.some((w) => w.background && w.endedAt === null)) background.add(t.id);
+  }
   // The agents under each, and the chat over it, the chats gone through once for all of them.
   const under = agentsIndex(open);
   const byId = lookup(open);
@@ -70,6 +73,8 @@ function tasksOf(state: AppState, project: Project, statuses: Statuses, going: G
 /** `statuses`, each worktree's; `prs`, GitHub's pull requests by their URL, a teammate's task's own among them (useTeammatePrs). */
 export function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[], { statuses, prs }: { statuses: Statuses; prs: ReadonlyMap<string, PullRequestSummary> }): Row[] {
   const placeOf = (projectId: string | null) => (scope === "all" ? (projects.find((p) => p.id === projectId)?.name ?? null) : null);
+  // When each recurring task's asked again: its row has it, as long as it repeats.
+  const schedules = new Map(state.recurring.map((r) => [r.id, r]));
   // A project's board, its tasks; every project's, all of them.
   const going = goingOf(state);
   const tasks = projects.flatMap((p) => tasksOf(state, p, statuses, going));
@@ -81,7 +86,8 @@ export function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[
     // is yet, so none says so.
     const shared = !isBots(state.bots, chat) && projects.some((p) => p.id === chat.projectId && p.repo !== null) ? chat.visibility === "shared" : null;
     const history = worktreePath && worktreePath !== overPath ? historyOf(statuses[worktreePath]) : [];
-    rows.set(chat.id, { kind: "local", ...task, chat, agents: [], status, group: boardGroupOf(status, chat), key: chat.id, title: chat.title, shared, label: labelOf(state, chat), place: placeOf(chat.projectId), history });
+    const repeats = (chat.recurringId && schedules.get(chat.recurringId)) || null;
+    rows.set(chat.id, { kind: "local", ...task, chat, agents: [], status, repeats, group: boardGroupOf(status, chat, repeats !== null), key: chat.id, title: chat.title, shared, label: labelOf(state, chat), place: placeOf(chat.projectId), history });
   }
   for (const { chat, agents } of tasks) {
     const row = rows.get(chat.id);
@@ -96,7 +102,7 @@ export function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[
   for (const row of local) share(row, row.shared);
   const remote = state.remoteTasks
     .filter((t) => projects.some((p) => p.id === t.projectId))
-    .map((task): Row => ({ kind: "remote", task, key: task.id, title: task.title, group: boardGroupOf(task.status), status: task.status, at: task.updatedAt, since: task.createdAt, shared: true, label: undefined, place: placeOf(task.projectId), unread: false, history: remoteHistory(task, prs) }));
+    .map((task): Row => ({ kind: "remote", task, key: task.id, title: task.title, group: boardGroupOf(task.status), status: task.status, repeats: null, at: task.updatedAt, since: task.createdAt, shared: true, label: undefined, place: placeOf(task.projectId), unread: false, history: remoteHistory(task, prs) }));
   // An archived task isn't on the board (Settings has it, to restore). Newest written to first; none dragged.
   return [...local, ...remote].sort((a, b) => b.at - a.at);
 }
@@ -119,7 +125,7 @@ export function TaskFacts({ state, task }: { state: AppState; task: ThreadInfo }
 /** Side chats aren't rows and their work never lights up the owner's row on the board or in the sidebar. */
 export const boardState = (state: AppState): AppState => (state.threads.some(isSideChat) ? { ...state, threads: state.threads.filter((t) => !isSideChat(t)) } : state);
 
-export type BoardActions = Pick<ShellActions, "openChat" | "openBesideChat" | "openRemote" | "openBotSettings" | "newBot" | "runBot" | "removeBot" | "openSettings" | "showProjectInSettings" | "openKanban" | "archiveSession" | "deleteSession" | "remove">;
+export type BoardActions = Pick<ShellActions, "openChat" | "openBesideChat" | "openRemote" | "openBotSettings" | "newBot" | "runBot" | "removeBot" | "openReview" | "newReview" | "removeReview" | "renameReview" | "openSettings" | "showProjectInSettings" | "openKanban" | "archiveSession" | "deleteSession" | "remove">;
 
 export type LocalRow = Extract<Row, { kind: "local" }>;
 
@@ -162,10 +168,13 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
   const { menu, incognito } = useBoardMenu(project, justMeFor, actions);
   const rows = useMemo(() => rowsOf(state, scope.kind, projects, { statuses, prs }), [state, scope.kind, projects, statuses, prs]);
   const { drawer, letGo, context } = useSessionRows({ state, projects, statuses, actions, scope: scope.kind });
-  const board = { scope: scope.kind, scopeKey, rows, context, drawer };
+  // What's on it, and its one filter over all of it, which its title bar has (BoardFilterButton).
+  const content = useMemo(() => contentOf(state, projects, rows), [state, projects, rows]);
+  const filter = useBoardFilter(scopeKey, useMemo(() => boardFacets(state, content), [state, content]));
+  const board = { scope: scope.kind, scopeKey, rows, content, filter, context, drawer };
   return (
     <div className={clsx("kanban", incognito && "incognito")}>
-      <BoardHead project={project} menu={menu} />
+      <BoardHead project={project} menu={menu} filter={content.bots.length + content.recurring.length + content.sessions.length + content.team.length > 0 && <BoardFilterButton filter={filter} />} />
       <Find id={`board:${scopeKey}`} region="main" />
       <RightClickMenu entries={project?.needsSetup ? menu : [{ label: "New", submenu: newEntries(projects, actions) }, "separator", ...menu]}>
         <div ref={scroll.ref} className="kanban-scroll" onScroll={scroll.onScroll} onClick={(e) => e.target === e.currentTarget && letGo()}>
@@ -191,11 +200,12 @@ function useBoardStatuses(state: AppState, projects: Project[], every: number | 
   return { statuses, prs: useTeammatePrs(state, projects, every) };
 }
 
-/** A board's title bar, its actions in its ⋯. */
-function BoardHead({ project, menu }: { project: Project | null; menu: MenuEntry[] }) {
+/** A board's title bar: its filter (`filter`), then its actions in its ⋯. */
+function BoardHead({ project, menu, filter }: { project: Project | null; menu: MenuEntry[]; filter: ReactNode }) {
   return (
     <BoardTitle project={project}>
       <div className="board-tools">
+        {filter}
         <MoreMenu className="icon-button board-more" entries={menu} />
       </div>
     </BoardTitle>

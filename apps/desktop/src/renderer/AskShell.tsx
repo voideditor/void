@@ -8,7 +8,7 @@ interface ShellProps {
   title: ReactNode;
   /** Enter in a field. */
   onSubmit?: () => void;
-  /** What answers it, in its last row: the main one first. */
+  /** What answers it, in its last row: the main one last. */
   buttons?: ReactNode;
   children?: ReactNode;
 }

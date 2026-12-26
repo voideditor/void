@@ -396,6 +396,12 @@ async function diffFrom(dir: string, files: string, commit: string): Promise<str
   }
 }
 
-/** A commit's changes against its first parent (the first commit's, all it has). */
-const commitDiff = (worktree: string, sha: string): Promise<string> =>
-  patch(worktree, "diff", `${sha}^1`, sha).catch(() => patch(worktree, "show", "--format=", sha));
+/** A commit's changes against its first parent (the first commit's, all it has); of `paths` alone, given any (git's pathspecs). */
+export function commitDiff(worktree: string, sha: string, paths: string[] = []): Promise<string> {
+  const only = paths.length > 0 ? ["--", ...paths] : [];
+  return patch(worktree, "diff", `${sha}^1`, sha, ...only).catch(() => patch(worktree, "show", "--format=", sha, ...only));
+}
+
+/** The files a commit changed, as `git show --stat` lists them (each path whole, its lines added and removed), the first 300. */
+export const commitFiles = (worktree: string, sha: string): Promise<string> =>
+  git(worktree, "-c", "core.quotePath=false", "show", "--first-parent", "--no-color", "--format=", "--stat=1000", "--stat-graph-width=20", "--stat-count=300", sha).then((out) => out.trimEnd());

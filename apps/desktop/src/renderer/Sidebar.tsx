@@ -9,6 +9,7 @@ import { memo, useMemo, useState, type AnimationEvent, type ReactNode } from "re
 import { NO_PROJECT, type AppState, type CloudState, type Project, type ThreadInfo } from "../shared/types";
 import { api } from "./api";
 import { takesBots } from "./BoardContent";
+import { takesReviews } from "./BoardReviews";
 import { boardState, type BoardActions, type Scope } from "./Kanban";
 import { toggleProject, useOpenProjects } from "./openProjects";
 import { NameInput } from "./NameInput";
@@ -162,6 +163,7 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; selected:
   // New session first: its board, its box making a Session, its description focused (the user's calls, Dec 17).
   const menu: MenuEntry[] = [
     { label: "New session", key: "n", run: () => actions.newTaskIn(project.id) },
+    ...(takesReviews(project) ? [{ label: "New PR review", key: "p", run: () => actions.newReview(project.id) }] : []),
     ...(takesBots(project) ? [{ label: "New bot", key: "b", run: () => actions.newBot(project.id) }] : []),
     "separator",
     { label: "Rename", key: "r", run: () => setRenaming(project.id) },

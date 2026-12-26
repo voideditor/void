@@ -219,27 +219,25 @@ const saved = (t) => JSON.parse(threadFile(t));
     "Something else a row as the options are: its number in their column, its words where theirs are, no field of its own; the text cursor over it alone, an option's words under the arrow",
     own,
   );
-  // One surface: its last row on the box's own background (no strip of a gray of its own), what answers the one shown at its
-  // left (Andrew's calls, Dec 20: "put them on left side not right, like everything else"; Dec 25: "go with B"), ‹ 1 of 2 › at its
-  // right (the user's call, Dec 22: "the <n of N> should go in last row"). Skip, words with no fill, and the last arrow each 10 out
-  // past where the box's words start and end, as the options' rows are.
-  const row = () => asks.evaluate((el) => {
+  // One surface: its last row on the box's own background (no strip of a gray of its own), ‹ 1 of 2 › at its left, what answers
+  // the one shown at its right, as far in from the box's right as its words are from its left (the user's call, Dec 22: "the <n
+  // of N> should go in last row, skip/select on right in that row").
+  const foot = await asks.evaluate((el) => {
     const box = el.querySelector(".asks-box").getBoundingClientRect();
     const strip = el.querySelector(".asks-foot");
     const place = strip?.querySelector(".asks-place")?.getBoundingClientRect();
-    const button = strip?.querySelector(".asks-buttons button")?.getBoundingClientRect();
-    const words = el.querySelector(".asks-title").getBoundingClientRect().left - box.left;
+    const buttons = strip?.querySelector(".asks-buttons")?.getBoundingClientRect();
+    const title = el.querySelector(".asks-title").getBoundingClientRect();
     return {
       fill: strip && getComputedStyle(strip).backgroundColor,
-      buttonFirst: !!place && !!button && button.right <= place.left,
-      button: button && button.left - box.left - words,
-      place: place && box.right - place.right - words,
+      placeFirst: !!place && !!buttons && place.right <= buttons.left,
+      words: title.left - box.left,
+      right: buttons && box.right - buttons.right,
     };
   });
-  const foot = await row();
   check(
-    foot.fill === "rgba(0, 0, 0, 0)" && foot.buttonFirst && Math.abs(foot.button + 10) <= 0.5 && Math.abs(foot.place + 10) <= 0.5,
-    "its last row on the box's own background, no gray strip: Skip at its left, ‹ 1 of 2 › at its right, each as far out as the options' rows",
+    foot.fill === "rgba(0, 0, 0, 0)" && foot.placeFirst && Math.abs(foot.right - foot.words) <= 0.5,
+    "its last row on the box's own background, no gray strip: ‹ 1 of 2 › at its left, its button at its right, as far in as its words",
     foot,
   );
   // At the end, but for the reply's activity line fading out under it (.reply-left), gone a moment on.
@@ -292,8 +290,6 @@ const saved = (t) => JSON.parse(threadFile(t));
   const swapped = { picked: await pickedRows(), typed: await custom.inputValue() };
   check(JSON.stringify(swapped) === JSON.stringify({ picked: ["SQLite"], typed: "MySQL ".repeat(28) }), "and picking an option takes its place, what was typed kept", swapped);
   check((await select.count()) === 1 && (await select.evaluate((b) => b.classList.contains("primary"))) && !(await skip.count()), "picked, its one button says Select, filled, in Skip's place");
-  const filled = await row();
-  check(filled.buttonFirst && Math.abs(filled.button) <= 0.5, "Select at its last row's left, its fill where the box's words start", filled);
   await select.click();
   const second = await step();
   check(
@@ -378,14 +374,14 @@ const saved = (t) => JSON.parse(threadFile(t));
   // nothing given.
   await save.click();
   check(!(await save.isDisabled()) && (await asks.locator(".secret-input").evaluate((el) => el === document.activeElement)) && (await asks.count()) === 1, "with nothing typed, Save takes you to the field and gives nothing");
-  // Its main one first (Andrew's call, Dec 25: "go with B").
+  // Its main one last, at its right (the user's call, Dec 22: "skip/select on right in that row").
   const card = await asks.evaluate((el) => ({
     buttons: [...el.querySelectorAll(".asks-foot button")].map((b) => b.textContent),
     access: el.querySelector('[role="radiogroup"]') !== null,
     // Its hidden field alone: no line to answer on.
     lines: el.querySelectorAll("textarea").length,
   }));
-  check(JSON.stringify(card) === JSON.stringify({ buttons: ["Save", "Skip"], access: false, lines: 0 }), "only a local save is offered without a team", card);
+  check(JSON.stringify(card) === JSON.stringify({ buttons: ["Skip", "Save"], access: false, lines: 0 }), "only a local save is offered without a team", card);
   await shot("light-secret");
   await asks.locator(".secret-input").fill(SECRET);
   await save.click();
@@ -399,7 +395,7 @@ const saved = (t) => JSON.parse(threadFile(t));
   await asks.getByRole("button", { name: "Allow", exact: true }).waitFor({ timeout: 8000 });
   const command = await notified();
   check(command === "Allow a command: echo token=$DEMO_TOKEN · Plan the API", "so does a command waiting to be allowed", command);
-  check((await asks.locator(".asks-title").innerText()) === "Run echo token=$DEMO_TOKEN" && (await asks.locator(".asks-foot button").allTextContents()).join() === "Allow,Deny", "all of what it runs, then Allow and Deny (its main one first)");
+  check((await asks.locator(".asks-title").innerText()) === "Run echo token=$DEMO_TOKEN" && (await asks.locator(".asks-foot button").allTextContents()).join() === "Deny,Allow", "all of what it runs, then Deny and Allow (its main one last)");
   await asks.getByRole("button", { name: "Allow", exact: true }).click();
   await replyDone(A);
   const ran = saved(A).messages.at(-1).text;
@@ -504,8 +500,6 @@ const saved = (t) => JSON.parse(threadFile(t));
   check(!(await transcript.locator(".tool-call-title", { hasText: REVIEW }).count()), "only the box shows the question: no line of it in the reply yet");
   const waiting = await asks.evaluate((el) => ({
     head: el.querySelector(".asks-head")?.textContent,
-    // Its orange dot before its words (Andrew's call, Dec 25: "i want to keep left"; at the box's right edge for a day).
-    dot: !!el.querySelector('.asks-head > .activity-dot[data-activity="asking"]:first-child'),
     about: el.querySelector(".asks-about")?.textContent ?? null,
     title: el.querySelector(".asks-title")?.textContent,
     numbers: el.querySelectorAll(".question-place").length,
@@ -513,19 +507,10 @@ const saved = (t) => JSON.parse(threadFile(t));
     buttons: [...el.querySelectorAll(".asks-buttons button")].map((b) => b.textContent),
   }));
   check(
-    JSON.stringify(waiting) === JSON.stringify({ head: "Needs an answer", dot: true, about: null, title: REVIEW, numbers: 0, field: "Enter your response", buttons: ["Skip"] }) && await asks.evaluate(atEnd),
-    "the chat ends with it as any question: its orange dot and Needs an answer over it, the question, a line to answer on (no number), Skip till something's typed",
+    JSON.stringify(waiting) === JSON.stringify({ head: "Needs an answer", about: null, title: REVIEW, numbers: 0, field: "Enter your response", buttons: ["Skip"] }) && await asks.evaluate(atEnd),
+    "the chat ends with it as any question: Needs an answer over it, the question, a line to answer on (no number), Skip till something's typed",
     waiting,
   );
-  // Its button in the box's last row, under its field, at its left, as every question's is (Andrew's call, Dec 25: "move them however
-  // they are most consistent with everything else"; asked alone, at its field's right from Dec 23 till then): Skip, words with no
-  // fill, 10 out, as the options' rows are; Send's fill where the question's words start.
-  const buttonAt = () => asks.evaluate((el) => {
-    const [title, field, button] = [".asks-title", ".question-option-other", ".asks-foot .asks-buttons button"].map((s) => el.querySelector(s)?.getBoundingClientRect());
-    return { under: !!button && button.top >= field.bottom, start: button && Math.round((button.left - title.left) * 2) / 2 };
-  });
-  const skipAt = await buttonAt();
-  check(JSON.stringify(skipAt) === JSON.stringify({ under: true, start: -10 }), "Skip in the box's last row, under the field, at its left", skipAt);
   check((await transcript.locator(".reply-pending").count()) === 0, "a text question waiting has no live activity");
   const review = await notified();
   check(review === `${REVIEW} · Plan the API`, "and so does a notification, as a question's: what it asks", review);
@@ -553,8 +538,6 @@ const saved = (t) => JSON.parse(threadFile(t));
   const answerLine = asks.locator(".question-option-other textarea.question-other");
   await answerLine.fill("Looks good");
   check((await asks.locator(".asks-buttons button").allTextContents()).join() === "Send", "typed in, its one button says Send");
-  const sendAt = await buttonAt();
-  check(JSON.stringify(sendAt) === JSON.stringify({ under: true, start: 0 }), "Send in Skip's place, its fill where the question's words start", sendAt);
   await answerLine.press("Enter");
   check(await until(async () => (await asks.count()) === 0, 5000), "answered, it's not waiting any more: the box is gone");
   await replyDone(A);

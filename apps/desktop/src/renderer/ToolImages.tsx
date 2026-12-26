@@ -6,8 +6,6 @@ import { LineCounts } from "./LineCounts";
 import type { Lines } from "./toolLines";
 import { MenuOn } from "./RightClickMenu";
 
-const PREVIEWS = 3;
-
 /** Only use bytes the tool returned (or where a saved chat's are: main/chatImages.ts). A path or web address alone may no longer show what the agent saw. */
 function image(data: unknown, mediaType: unknown, filename: string): FileUIPart[] {
   if (typeof data !== "string" || !data || typeof mediaType !== "string" || !mediaType.startsWith("image/")) return [];
@@ -47,7 +45,7 @@ export type Pictures = { gallery: FileUIPart[]; start: number; count: number };
  */
 export const ToolLines = ({ lines }: { lines: Lines | null }) => lines && <LineCounts className="tool-lines" lines={lines} />;
 
-/** Beside a call's or run's line, outside its fold button: its pictures, at the right (Andrew's call, Dec 24: "its bad to show images on the next line"). */
+/** Under a call's or run's line, outside its fold button: its pictures, on a row of their own at the left. */
 export function ToolImages(pictures: Pictures) {
   if (pictures.count === 0) return null;
   return (
@@ -57,13 +55,12 @@ export function ToolImages(pictures: Pictures) {
   );
 }
 
-/** Its first three, then a +N that opens the first past them: beside the line there's room for so many. */
+/** Each of them, never a +N in place of some: they've the row under the line to themselves (the user's call, Dec 23: "don't say +1 etc just show them all since we have the space"). */
 function Thumbnails({ gallery, start, count }: Pictures) {
   if (!count) return null;
-  const more = count - PREVIEWS;
   return (
     <div className="tool-images">
-      {gallery.slice(start, start + Math.min(count, PREVIEWS)).map((file, i) => (
+      {gallery.slice(start, start + count).map((file, i) => (
         <MenuOn key={i} entries={() => imageMenu(file)}>
           <button
             type="button"
@@ -76,17 +73,6 @@ function Thumbnails({ gallery, start, count }: Pictures) {
           </button>
         </MenuOn>
       ))}
-      {more > 0 && (
-        <button
-          type="button"
-          className="tool-images-more"
-          aria-haspopup="dialog"
-          aria-label={`View ${more} more ${more === 1 ? "image" : "images"}`}
-          onClick={(e) => viewFrom(gallery, e.currentTarget, start + PREVIEWS)}
-        >
-          +{more}
-        </button>
-      )}
     </div>
   );
 }

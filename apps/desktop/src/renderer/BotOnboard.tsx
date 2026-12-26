@@ -344,7 +344,7 @@ function NextButton({ ready, label, onPress }: { ready: boolean; label: string; 
  */
 function buildForMe(bot: Bot, shell: Shell) {
   const text = `Build the bot “${bot.name}” with me.\n\nAsk me what it should do, then write its instructions.`;
-  makeTask(shell, { target: projectTarget(bot.projectId) }, { text, files: [], task: { title: "", visibility: isIncognito(shell.justMeFor) ? "private" : "shared" } }).catch(report);
+  makeTask(shell, { target: projectTarget(bot.projectId) }, { text, files: [], task: { kind: "run", title: "", visibility: isIncognito(shell.justMeFor) ? "private" : "shared" } }).catch(report);
 }
 
 /** A new bot, started: made (its example's name and words, else New bot, nothing written), then its session opened, or its settings, over its board: what it'll start with, to write there, and what triggers it. */

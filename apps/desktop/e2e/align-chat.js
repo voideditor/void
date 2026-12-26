@@ -204,11 +204,11 @@ const HELPERS = () => {
       const group = q(".messages .tool-group");
       const row = q(".messages .chat-message.incoming");
       const message = q(".chat-message-head", row), link = q(".chat-link", message), caret = q(".caret", message);
-      // The chat's name cut short (its words, in the link), its arrow kept before it, both before the caret (the user's calls, Dec
-      // 22: links to chats with "link indicator icon simple arrow thing"; Dec 25: "make them start with it instead").
+      // The chat's name cut short (its words, in the link), its arrow kept after it, both before the caret (the user's call, Dec
+      // 22: links to chats with "link indicator icon simple arrow thing").
       const name = q(".label", link);
       row.style.width = "180px";
-      const narrow = name.clientWidth > 0 && name.scrollWidth > name.clientWidth && getComputedStyle(name).textOverflow === "ellipsis" && a.box(q(".away", link)).right <= a.box(name).left + 2 && a.box(name).right <= a.box(caret).left && a.box(caret).right <= a.box(row).right;
+      const narrow = name.clientWidth > 0 && name.scrollWidth > name.clientWidth && getComputedStyle(name).textOverflow === "ellipsis" && a.box(q(".away", link)).right <= a.box(caret).left && a.box(caret).right <= a.box(row).right;
       row.style.removeProperty("width");
       const label = (h) => q(".tool-call-title, .tool-group-title, .chat-message-route", h);
       const body = q(".tool-group-body", group);

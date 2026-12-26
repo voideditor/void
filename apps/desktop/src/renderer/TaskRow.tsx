@@ -4,12 +4,9 @@ import { ChevronRight, GitBranch, LoaderCircle } from "lucide-react";
 import { useContext, type MouseEvent, type ReactNode } from "react";
 import type { BoardGroup, TaskStatus } from "../shared/kanban";
 import type { Label } from "../shared/labels";
-import type { AppState, Project, PullRequestSummary, RemoteTask, ThreadInfo, WorktreeStatus } from "../shared/types";
+import type { AppState, Project, PullRequestSummary, Recurring, RemoteTask, ThreadInfo, WorktreeStatus } from "../shared/types";
 import { readAhead } from "./chatMessages";
 import { toggleSession } from "./foldedSessions";
-import type { Statuses } from "./Kanban";
-import { LineCounts } from "./LineCounts";
-import { linesOf } from "./taskTabs";
 import { NameInput } from "./NameInput";
 import { RowGroup, type Relabel } from "./GroupMenu";
 import { PullRequestIcon } from "./PullRequestIcon";
@@ -18,6 +15,7 @@ import { prsQuery, readPr, useReadMenu } from "./queries";
 import { OpeningRemote, readRemote } from "./remoteReads";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import type { ChatState } from "./sessionState";
+import { repeatsMarkOf } from "./reviewIcons";
 import { IconIn, markOf, type Activity } from "./stateIcons";
 import { useNow } from "./clock";
 import { NameIn } from "./ui/NameIn";
@@ -39,7 +37,7 @@ const prAt = (pr: Pick<PullRequestSummary, "state" | "createdAt" | "mergedAt" | 
  * own chat's (sessionState.ts), its dot's; each of its tabs has its own; but a bot's session's, the most pressing of all of its
  * chats' (Kanban.tsx rowsOf), as nothing under it has a row.
  */
-export type Row = { key: string; title: string; group: BoardGroup; status: TaskStatus; at: number; since: number; shared: boolean | null; label: Label | undefined; place: string | null; unread: boolean; history: RowEvent[] } & (
+export type Row = { key: string; title: string; group: BoardGroup; status: TaskStatus; repeats: Recurring | null; at: number; since: number; shared: boolean | null; label: Label | undefined; place: string | null; unread: boolean; history: RowEvent[] } & (
   /**
    * `worktreePath`, where its own chat works; `overPath`, where the chat over it does (an agent's); `agents`, the rows of the
    * agents directly under it, in their bar's order, a level in (Nested).
@@ -113,11 +111,6 @@ export function useTeammatePrs(state: AppState, projects: Project[], every: numb
   return useQueries({ queries: ids.map((id) => ({ ...prsQuery(id), refetchInterval: every })), combine: prsByUrl });
 }
 
-/** A chat's lines (+N −M), as its tab has them (taskTabs.ts linesOf): its own, never its agents', whose rows and tabs have theirs. */
-export function linesOfRow(row: Row, statuses: Statuses): ReactNode {
-  return row.kind === "local" ? <LineCounts lines={linesOf(statuses, row.worktreePath, row.overPath)} /> : null;
-}
-
 export function since(at: number, now = Date.now()): string {
   const seconds = Math.max(0, (now - at) / 1000);
   const units: [string, number][] = [["y", 365 * 86400], ["w", 7 * 86400], ["d", 86400], ["h", 3600], ["m", 60]];
@@ -137,7 +130,7 @@ interface TaskRowProps extends Nested {
   onOpen: (e?: MouseEvent) => void;
   /** Its pushes and pull requests, if any. */
   history: ReactNode;
-  /** Its own lines (+N −M: linesOfRow). */
+  /** Its lines (+N −M: rowMenus.tsx rowDetails): its own; folded, its agents' too. */
   lines: ReactNode;
   /** Yours: its group's tag a button, its menu changing it (`labels`, all of them). */
   relabel?: Relabel | undefined;
@@ -150,11 +143,11 @@ export function reachRow(row: Row): void {
 }
 
 /**
- * A task's status where its row starts, its title past it (an agent's, both a level in for each level down), its arrow with
- * agents under it, its group's tag right after that, then its lines, which end at the same edge with or without history. Then its
- * pull requests, who made it (or Just me) and when you last wrote to it (Andrew's calls, Dec 22: "i liked it more the original
- * way"; Dec 25: "i want to keep left"; the tag: GroupMenu.tsx RowGroup). The ⋯ covers the time on hover. No Run (the user's call,
- * Dec 18).
+ * A task's group's tag where its heading's name starts, its title past it (an agent's, both a level in for each level down), its
+ * arrow with agents under it, then its lines, which end at the same edge with or without history. Then its pull requests, who
+ * made it (or Just me), when you last wrote to it, and at its right end its dot (the user's calls, Dec 23; Dec 26: "make it so
+ * status dots always go on the right side ... tag goes to left of title"). The ⋯ covers the dot on hover. No Run (the user's
+ * call, Dec 18).
  */
 export function TaskRow({ row, depth, open, person, menu, renaming, selected, onRenamed, onOpen, history, lines, relabel }: TaskRowProps) {
   const read = () => reachRow(row);
@@ -167,8 +160,9 @@ export function TaskRow({ row, depth, open, person, menu, renaming, selected, on
       tabIndex={0}
       data-title={row.title}
       data-key={row.key}
-      // Its state, as a check reads it (its group's, or in progress its own): not said on it.
+      // Its state, as a check reads it (its group's, or in progress its own) and how often it repeats: neither said on it.
       data-status={row.group === "in_progress" ? row.status : row.group}
+      data-every={row.repeats?.every}
       data-remote={row.kind === "remote" ? "" : undefined}
       data-selected={selected || undefined}
       // Anywhere on it but its buttons opens it (React passes its menus' clicks up to it, though they're not in it).
@@ -181,12 +175,11 @@ export function TaskRow({ row, depth, open, person, menu, renaming, selected, on
         onOpen();
       }}
     >
-      {/* Where its status goes, as a sidebar row's (RowState). */}
-      <RowState row={row} className="task-state" />
+      {/* Its group, where a sidebar row's is (RowGroup). */}
+      <RowGroup label={row.label} relabel={relabel} className="task-lead" />
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
         {open !== null && !renaming && <RowFold row={row} open={open} />}
-        <RowGroup label={row.label} relabel={renaming ? undefined : relabel} />
         {lines}
         {/* On every project's board, its project's name, at its column's right end, so every row's line up there. */}
         {row.place && <span className="task-place">{row.place}</span>}
@@ -197,6 +190,8 @@ export function TaskRow({ row, depth, open, person, menu, renaming, selected, on
       <span className="row-buttons task-more">
         <MoreMenu entries={menu} align="end" />
       </span>
+      {/* Where its status goes, as a sidebar row's (RowState). */}
+      <RowState row={row} className="task-state" />
     </div>
   );
   return <RightClickMenu entries={menu}>{line}</RightClickMenu>;
@@ -205,7 +200,7 @@ export function TaskRow({ row, depth, open, person, menu, renaming, selected, on
 /**
  * What a session's doing, on its board row and its sidebar row alike, in its place there (`className`), changing in place
  * (IconIn): its dot alone, its own chat's (asking you, cut off by a quit, at work, or new to you: sessionState.ts; none of
- * those, its quiet twin: markOf).
+ * those, its place blank: markOf); Repeats, its icon with the dot over it only while it's for you (reviewIcons.tsx repeatsMarkOf).
  */
 export function RowState({ row, className }: { row: Row; className: string }) {
   return <IconIn className={className} {...stateOf(row, useContext(OpeningRemote) === row.key && row.kind === "remote")} />;
@@ -214,8 +209,10 @@ export function RowState({ row, className }: { row: Row; className: string }) {
 /** A row's state's icon, and what it shows (IconIn's `shows`). */
 function stateOf(row: Row, opening: boolean): { shows: string; icon: ReactNode } {
   if (opening) return { shows: "opening", icon: <LoaderCircle className="spin" size={14} aria-label="Opening session" /> };
-  // No statuses (the user's call, Dec 21): every session's its dot alone, what its agents are doing.
-  return markOf(doingOf(row));
+  // No statuses (the user's call, Dec 21): every session's its dot alone, what its agents are doing; Repeats', its icon.
+  const state = doingOf(row);
+  if (row.group !== "recurring" || state === "interrupted") return markOf(state);
+  return repeatsMarkOf(state, row.unread);
 }
 
 /** What a session's doing, as its dot shows it: its own chat's state, or a teammate's as the team's cloud has it; null, idle. */

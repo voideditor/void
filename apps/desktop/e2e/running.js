@@ -5,6 +5,8 @@
 // steps as they come); its line in the chat opens it too. Commands show just the program, their full text on click. A state
 // icon instead of a written status. One its reply waited on isn't listed. The New tab offers Background. A command's line
 // opens to what it printed; check_background's to its output. A reply that runs out of steps has Resume in the composer.
+// Its task's bots reviewing are counted in the same line ("1 background agent, 1 command and 1 PR review
+// running"), which opens the tab on them, under Running.
 // Replies come from the mock model (--mock-ai), with its steps capped at 6 (VOID_MAX_STEPS).
 // Usage: node e2e/running.js
 const { _electron: electron } = require("playwright-core");
@@ -163,9 +165,8 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
       all.map((c) => ({
         key: c.dataset.running, label: c.querySelector(".label")?.textContent, text: c.textContent,
         mono: c.querySelector(".running-preview") ? getComputedStyle(c.querySelector(".running-preview")).fontFamily : null,
-        // At it, the at-work dot a session's row has (the user's call, Dec 22), first in its row, before its kind's icon and its
-        // words (Andrew's call, Dec 25: "i want to keep left"; at its right end for a day).
-        first: !!c.firstElementChild?.matches(".state-icon"),
+        // At it, the at-work dot a session's row has (the user's call, Dec 22), at its right end, as every status is (Dec 26).
+        last: !!c.lastElementChild?.matches(".state-icon"),
         state: c.querySelector(".state-icon")?.getAttribute("aria-label"), busy: !!c.querySelector('.state-icon > .activity-dot[data-activity="running"]'),
         time: c.querySelector(".list-time")?.textContent, stop: !!c.querySelector('button[aria-label="Stop"]'),
         height: Math.round(c.getBoundingClientRect().height), top: Math.round(c.getBoundingClientRect().top), bottom: Math.round(c.getBoundingClientRect().bottom),
@@ -179,8 +180,8 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
     (await runningTab.innerText()).trim() === "Background" &&
       now?.[0]?.key === `work:${agent}` && now[0].label === "Look around" && now[0].state === "Working" &&
       now[1]?.key === `work:${command}` && now[1].label === "printf" && now[1].state === "Running" && /mono|Menlo|monospace/i.test(now[1].mono ?? "") &&
-      now.every((c) => c.first && c.busy && c.stop && c.text === c.label + c.time && /^\d+s$/.test(c.time ?? "") && c.height === 36) && now[1].top - now[0].bottom === 0 && (await page.locator('.side-body .running-part[data-part="Past"] > .kanban-heading .kanban-count').innerText()) === "0",
-    "Background lists agents and commands under Running in adjacent 36px rows, newest first, with a status icon first, only the program in monospace, duration and Stop. Past shows 0.",
+      now.every((c) => c.last && c.busy && c.stop && c.text === c.label + c.time && /^\d+s$/.test(c.time ?? "") && c.height === 36) && now[1].top - now[0].bottom === 0 && (await page.locator('.side-body .running-part[data-part="Past"] > .kanban-heading .kanban-count').innerText()) === "0",
+    "Background lists agents and commands under Running in adjacent 36px rows, newest first, with only the program in monospace, duration, Stop, then a status icon at its right end. Past shows 0.",
     now,
   );
   // The task's agent stopped (its turn: interrupt_agent), so its count goes and the Background link is the line left.
@@ -208,13 +209,14 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   }
   check(JSON.stringify(tips) === JSON.stringify(["Background agent", "Background command"]) && /\blucide-sparkles\b/.test(kindIcons[0] ?? "") && /\blucide-square-terminal\b/.test(kindIcons[1] ?? ""), "each card's kind and tooltip: Background agent (Sparkles), Background command (SquareTerminal)", { tips, kindIcons });
 
-  // ---- its filter by type, atop its groups, icons alone named by their tooltips: All at first; Background agents, Commands
+  // ---- its filter by type, atop its groups, icons alone named by their tooltips: All at first; Background agents, Commands, PR Review
   // each show that type alone, the counts too; All, all again
   const filter = page.locator('.side-body .running-filter[aria-label="Filter by type"]');
   const options = await filter.locator('[role="radio"]').evaluateAll((els) => els.map((el) => ({ name: el.getAttribute("aria-label"), words: el.textContent, icon: !!el.querySelector("svg") })));
   const picked = () => filter.locator('[role="radio"][aria-checked="true"]').getAttribute("aria-label");
   const pickedAtFirst = await picked();
-  check(await filter.locator('[aria-label="Background agents"] .lucide-sparkles').isVisible(), "the Background agents filter uses Sparkles");
+  check(await filter.locator('[aria-label="Background agents"] .lucide-sparkles').isVisible() && await filter.locator('[aria-label="PR Review"] .bot-icon').isVisible(),
+    "the Background agents filter uses Sparkles; only PR Review uses its robot");
   const shown = async (label) => {
     await filter.getByRole("radio", { name: label, exact: true }).click();
     return until(async () => {
@@ -224,13 +226,14 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
       return { keys, count };
     }, 3000);
   };
-  const byType = { agents: await shown("Background agents"), commands: await shown("Commands"), all: await shown("All") };
+  const byType = { agents: await shown("Background agents"), commands: await shown("Commands"), bots: await shown("PR Review"), all: await shown("All") };
   check(
-    JSON.stringify(options.map((o) => o.name)) === JSON.stringify(["All", "Background agents", "Commands"]) && options.every((o) => o.words === "" && o.icon) && pickedAtFirst === "All" &&
+    JSON.stringify(options.map((o) => o.name)) === JSON.stringify(["All", "Background agents", "Commands", "PR Review"]) && options.every((o) => o.words === "" && o.icon) && pickedAtFirst === "All" &&
       JSON.stringify(byType.agents) === JSON.stringify({ keys: [`work:${agent}`], count: "1" }) &&
       JSON.stringify(byType.commands) === JSON.stringify({ keys: [`work:${command}`], count: "1" }) &&
+      JSON.stringify(byType.bots) === JSON.stringify({ keys: [], count: "0" }) &&
       JSON.stringify(byType.all) === JSON.stringify({ keys: [`work:${agent}`, `work:${command}`], count: "2" }),
-    "its filter by type: All at first; Agents and Commands each show that type alone (the counts too); All, all of them again",
+    "its filter by type: All at first; Agents, Commands and PR Review each show that type alone (the counts too); All, all of them again",
     { options, pickedAtFirst, byType },
   );
 
@@ -251,7 +254,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
     return {
       crumb: document.querySelector(".side-body .sub-bar .crumb")?.textContent,
       title: document.querySelector(".side-body .sub-bar .running-command")?.textContent,
-      state: document.querySelector(".side-body .running-item .run-head > .state-icon:first-child")?.getAttribute("aria-label"),
+      state: document.querySelector(".side-body .running-item .run-head > .state-icon:last-child")?.getAttribute("aria-label"),
       // ← Background one button, Back's arrow in it (no Back of its own beside it).
       back: !!document.querySelector(".side-body .sub-bar > .crumb:first-child > svg.crumb-arrow.lucide-arrow-left") && !document.querySelector(".side-body .sub-bar .bar-back"),
       head: document.querySelector(".side-body .running-item .run-head")?.innerText ?? "",
@@ -422,9 +425,41 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   await until(async () => (await resume.count()) === 0 && (await chatPane.locator(".ran-out").count()) === 0, 5000);
   check(!!done && calls === 9 && (await resume.count()) === 0 && (await chatPane.locator(".ran-out").count()) === 0, "Resume: it goes on from where it stopped, to its end (all 9 calls), and Resume and its line go", { calls, ranOut: done?.ranOut });
 
+  // ---- its task's bots reviewing, in the same line as its background agents and commands, which opens the Background tab
+  // on them under Running, with the others, in view
+  await page.evaluate(() => window.api.addRepoReviewer({ projectId: "p-demo", name: "Code quality", instructions: "Check the code quality.", runs: "local" }));
+  // A commit the mock reviews a minute late, so its review's still going while it's looked at.
+  fs.writeFileSync(path.join(REPO, "notes.md"), "Notes: review slowly\n");
+  for (const args of [["add", "."], ["commit", "-qm", "Write the notes"]]) execFileSync("git", args, { cwd: REPO, env });
+  await ask(tool("run_reviewers", {}));
+  const says = (text) => until(async () => ((await stripSays().catch(() => null)) === text ? text : null), 20000);
+  const oneBot = await says("1 PR review running");
+  check(!(await replying()) && await until(busy), "a bot reviewing alone keeps the task working");
+  const botLine = await strip.evaluate((s) => ({ lines: s.querySelectorAll(".tool-call-head").length, link: !!s.querySelector("button.running-line > .lucide-layers") }));
+  check(!!oneBot && botLine.lines === 1 && botLine.link, "a bot reviewing: the Background link, 1 PR review running, with its static Layers icon", { said: await stripSays(), botLine });
+  await ask(tool("bash", { command: "sleep 60.4474", run_in_background: true }));
+  const twoKinds = await says("1 command and 1 PR review running");
+  await ask(tool("start_background_agent", { title: "Look again", prompt: tool("bash", { command: "sleep 60.4475" }) }));
+  const threeKinds = await says("1 background agent, 1 command and 1 PR review running");
+  check(!!twoKinds && !!threeKinds, "with a command, then a background agent, beside it: one line, 1 command and 1 PR review running, then 1 background agent, 1 command and 1 PR review running", await stripSays());
+  await strip.locator(".running-line").click();
+  await page.locator('.side-tab.selected[data-side-tab="running"]').waitFor({ timeout: 5000 });
+  const botShown = await until(async () => {
+    const got = await page.evaluate(() => {
+      const list = document.querySelector(".side-body .running-page");
+      const part = document.querySelector('.side-body .running-part[data-part="Running"]');
+      const rows = part ? [...part.querySelectorAll('.running-row[data-running^="run:"]')] : [];
+      if (!list || rows.length !== 1) return null;
+      const [shown, row] = [list.getBoundingClientRect(), rows[0].getBoundingClientRect()];
+      return { count: part.querySelector(".kanban-count")?.textContent, label: rows[0].querySelector(".label")?.textContent, verdict: rows[0].querySelector(".reviewer-icon")?.dataset.verdict, inView: row.top >= shown.top && row.bottom <= shown.bottom };
+    });
+    return got?.verdict === "running" && got;
+  }, 5000);
+  check(botShown?.count === "3" && botShown.label === "PR Review: Code quality" && botShown.inView, "the line clicked: the Background tab, the bot reviewing under Running with the agent and command (PR Review: Code quality, its magnifier turning), in view", botShown);
+
   await app.close();
   // Its own commands' (their numbers no one else's), so a failure here leaves none running; no one else's.
-  for (const mark of ["sleep 60.4471", "sleep 60.4472", "sleep 60.4473"]) {
+  for (const mark of ["sleep 60.4471", "sleep 60.4472", "sleep 60.4473", "sleep 60.4474", "sleep 60.4475"]) {
     try {
       execFileSync("pkill", ["-f", mark]);
     } catch {

@@ -70,7 +70,7 @@ function ChoiceSetting({ label, tip, query, choices, get, set }: { label: string
 }
 
 /**
- * Something on or off whose row's label names what's on (Analytics, Credit Void on commits): a switch, black and white
+ * Something on or off whose row's label names what's on (Analytics, Interrupt PR reviews): a switch, black and white
  * (docs/design.md, On or off; the user's call, Dec 20), `tip` saying more. Its row from the first frame, its switch seen once
  * it's read: nothing under it moves as it comes. `on`: the value its switch on sets.
  */
@@ -149,6 +149,11 @@ function MessagePermission({ account, direction, label, tip }: { account: string
     </Setting>
   );
 }
+
+/** Whether a PR review is canceled once its commit's branch has a newer one (main/prReviews.ts): on at first. */
+export const ReviewSettings = () => (
+  <SwitchSetting label="Interrupt PR reviews" tip="Should we cancel old PR reviews?" query="cancel-stale-reviews" get={api.getCancelStaleReviews} set={api.setCancelStaleReviews} />
+);
 
 export const CommitCreditSetting = () => (
   <SwitchSetting

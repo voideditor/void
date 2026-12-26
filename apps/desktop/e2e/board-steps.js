@@ -171,14 +171,14 @@ const bots = () => {
   // ---- saved unassigned tasks appear alongside started tasks in Sessions
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban").waitFor({ timeout: 15000 });
-  // Its group, and RowState's dot (`idle`, its faint one) and icons.
+  // Its group, and RowState's dot and icons.
   const statusOf = (title) =>
-    row(title).evaluate((r) => ({ group: r.closest(".kanban-group").dataset.group, dot: r.querySelector(".task-state .activity-dot")?.dataset.activity ?? null, idle: !!r.querySelector(".task-state > .status-none"), icons: r.querySelectorAll(".task-title .state-icon, .task-state > .state-icon").length }));
+    row(title).evaluate((r) => ({ group: r.closest(".kanban-group").dataset.group, dot: r.querySelector(".task-state .activity-dot")?.dataset.activity ?? null, icons: r.querySelectorAll(".task-title .state-icon, .task-state > .state-icon").length }));
   // Its history's button: its name (no words: its icon alone) and its icon.
   const prsOf = (title) =>
     row(title).evaluate((r) => ({ label: r.querySelector(".row-pr")?.getAttribute("aria-label") ?? null, words: r.querySelector(".row-pr")?.textContent ?? null, icon: r.querySelector(".row-pr svg")?.getAttribute("class") ?? null }));
   await until(async () => (await prsOf("Fix the totals")).label === "See history", 15000);
-  check(same(await headings(), ["Bots", "Sessions"]), "its groups top to bottom: Bots (none yet: its + makes the first), then Sessions, those not started too (no statuses: the user's call, Dec 21)", await headings());
+  check(same(await headings(), ["PR Review", "Bots", "Sessions"]), "its groups top to bottom: PR Review and Bots (none yet: each one's + makes the first), then Sessions, those not started too (no statuses: the user's call, Dec 21)", await headings());
   // Each row keeps its place as its task changes: newest first by when it was last written to, not by when it was made,
   // started or last changed.
   const order = { titles: await page.locator('.kanban-group[data-group="sessions"] .task-row').evaluateAll((rows) => rows.map((r) => r.dataset.title)), time: await row("Add the receipt").locator(".task-time").innerText() };
@@ -190,9 +190,10 @@ const bots = () => {
 
   // ---- a started task's state: its dot alone (no group icon: the sidebar's rows' way), blue while its agents finished
   // since it was last shown (--dot-new, flat: the user's call, Dec 23, "colors shouldnt be gradient just simple color"), 8
-  // across (Claude's), where its row starts (Andrew's call, Dec 25: "i want to keep left"; at its right end for two days): in
-  // its status's middle, a level in from its heading's name (22 past it, 30 from the row's start: Andrew's call, Dec 24, "items
-  // need to acftually look indented"), its title 22 past that; no state icon by the title
+  // across (Claude's), at its row's right end (the user's calls, Dec 23 and 26): in its status's middle, 8 from the row's end (as
+  // its tag from its start: Dec 25, "tag shuld have same amount ot its right/left that the ... has on its right/left"); its title
+  // 22 past its heading's name, its tag under the name (the user's call, Dec 24: "drop down text isn't supposed to be tabbed out
+  // tho"); no state icon by the title
   const states = { receipt: await statusOf("Add the receipt"), totals: await statusOf("Fix the totals") };
   const under = await row("Add the receipt").evaluate((r) => {
     const mine = r.querySelector(".task-state .activity-dot");
@@ -207,7 +208,7 @@ const bots = () => {
     return {
       // True, or how far its middle is from there.
       centered: Math.abs(slot.left + slot.width / 2 - (dot.left + dot.width / 2)) <= 0.5 || +(dot.left + dot.width / 2 - (slot.left + slot.width / 2)).toFixed(2),
-      start: Math.round(slot.left - r.getBoundingClientRect().left),
+      end: Math.round(r.getBoundingClientRect().right - slot.right),
       alone: r.querySelectorAll(".task-state > :not(.row-buttons)").length === 1 && !r.querySelector(".task-state > :not(.row-buttons) svg"),
       size: Math.round(dot.width),
       titleIn: Math.round(title.left - name.left),
@@ -215,8 +216,8 @@ const bots = () => {
     };
   });
   check(
-    states.receipt.dot === "new" && !states.receipt.idle && states.totals.dot === null && states.totals.idle && states.receipt.icons === 0 && states.totals.icons === 0 && same(under, { centered: true, start: 30, alone: true, size: 8, titleIn: 44, blue: true }),
-    "an unseen task has a flat blue dot 8 across a level in from its heading's name (in its status's middle, 30 from the row's start), its title 44 past the name. A seen task has the faint idle dot there. Neither has a state icon by its title",
+    states.receipt.dot === "new" && states.totals.dot === null && states.receipt.icons === 0 && states.totals.icons === 0 && same(under, { centered: true, end: 8, alone: true, size: 8, titleIn: 22, blue: true }),
+    "an unseen task has a flat blue dot 8 across at its row's right end (in its status's middle, 8 from the end), its title 22 past the heading's name. A seen task has no activity dot. Neither has a state icon by its title",
     { states, under },
   );
 
@@ -250,7 +251,7 @@ const bots = () => {
   const justMe = (title) => row(title).locator(":scope > .task-person > .task-share-icon").count();
   // Its work since it was made is its commit's one line (docs/design.md, Line counts).
   const receiptTitle = await row("Add the receipt").locator(".task-title").evaluate((t) => [...t.children].map((c) => (c.matches(".line-counts") ? c.textContent : c.className)));
-  check(same(receiptTitle, ["label", "row-group", "+1−0"]) && (await justMe("Add the receipt")) === 1, "without history a private task's title is its name, its tag's room right after it, then its lines since it was made (its commit's +1); Just me in its who column", receiptTitle);
+  check(same(receiptTitle, ["label", "+1−0"]) && (await justMe("Add the receipt")) === 1, "without history a private task's title is its name, then its lines since it was made (its commit's +1); Just me in its who column", receiptTitle);
   check((await row("Fix the totals").locator(".task-title > .line-counts:last-child").count()) === 1 && (await justMe("Fix the totals")) === 1, "on a private task with changes, the counts end its title; Just me in its who column");
   // Pointed at, no tooltip (its name, See history, for screen readers alone), and never a background, pointed at or its menu
   // open (the user's calls, Dec 21: "the bg on hover for PR/merge history column is bad remove"; Dec 22: "no bg on hover or
@@ -347,12 +348,12 @@ const bots = () => {
         return {
           open: own.querySelector(".row-expand").getAttribute("aria-expanded"),
           arrow: Math.round(arrow.left - name.right),
-          agent: agent && { in: Math.round(agent.querySelector(words).getBoundingClientRect().left - name.left), counts: agent.querySelector(".line-counts")?.textContent ?? null, idle: !!agent.querySelector(".status-none"), arrow: !!agent.querySelector(".row-expand") },
+          agent: agent && { in: Math.round(agent.querySelector(words).getBoundingClientRect().left - name.left), counts: agent.querySelector(".line-counts")?.textContent ?? null, dot: !!agent.querySelector(".activity-dot"), arrow: !!agent.querySelector(".row-expand") },
         };
       };
       return { sidebar: look(".project-tasks .row", ".row-main > .label"), board: look(".kanban .task-row", ".task-title > .label") };
     });
-  const [openLook, foldedLook] = [{ open: "true", arrow: 0, agent: { in: 22, counts: "+7−0", idle: true, arrow: false } }, { open: "false", arrow: 0, agent: null }];
+  const [openLook, foldedLook] = [{ open: "true", arrow: 0, agent: { in: 22, counts: "+7−0", dot: false, arrow: false } }, { open: "false", arrow: 0, agent: null }];
   const nestedLook = await nesting();
   check(same(nestedLook, { sidebar: openLook, board: openLook }), "on the board, a session's agent is under it just as in the sidebar", nestedLook);
   await row("Fix the totals").locator(".row-expand").click();
@@ -449,8 +450,9 @@ const bots = () => {
   const tabLines = await page.locator(".main-tab-item").evaluateAll((tabs) =>
     tabs.map((t) => [t instanceof HTMLElement ? t.dataset.place : null, t.querySelector(".main-tab-lines .added")?.textContent ?? null, t.querySelector(".main-tab-lines .removed")?.textContent ?? null]),
   );
-  // Its state's dot before its words (Andrew's call, Dec 25: "i want to keep left"; after its counts, where its × goes, for a day),
-  // the counts 8px after the label, ending 10px from the tab edge.
+  // The counts sit 8px after the label, then the tab's state's slot at its end, 2 after them: the ×'s room (18), 4 from the tab
+  // edge, blank or its dot (the user's calls, Dec 24: "the status indicator dot should go on right side of tabs"; "tab dot/x
+  // button should be same size, so we have placeholder for status dot/xbutton"; Dec 26, again).
   const sideBySide = await page.locator(".main-tab-item .main-tab-lines").evaluateAll((all) =>
     all.every((lines) => {
       const said = [...lines.children].map((el) => ({ text: el.textContent, top: el.getBoundingClientRect().top }));
@@ -459,46 +461,41 @@ const bots = () => {
       const style = getComputedStyle(lines);
       const end = lines.querySelector(".removed").getBoundingClientRect().right;
       return style.fontSize === "11px" && style.transform === "none" && said.every((s) => Math.abs(s.top - said[0].top) < 1) &&
-        mark.width > 0 && mark.right <= words.left + 0.5 && Math.abs(box.left - words.right - 8) <= 1 && Math.abs(edge.right - end - 10) <= 1;
+        Math.abs(box.left - words.right - 8) <= 1 && Math.abs(mark.left - end - 2) <= 1 && Math.abs(mark.width - 18) <= 0.5 && Math.abs(edge.right - mark.right - 4) <= 1;
     }),
   );
   const restWidth = (await agentTab.boundingBox()).width;
   await agentTab.hover();
-  // Pointed at, its × over its counts' end, which fades under it; its state's dot as it was.
+  // Pointed at, its × over its state's slot, exactly, which makes way for it; its counts as they were, clear of it.
   const hovered = await until(() => agentTab.evaluate((t) => {
     const lines = t.querySelector(".main-tab-lines");
     const close = t.querySelector(".main-tab-close");
-    const style = getComputedStyle(lines);
-    return style.maskImage.includes("gradient") && style.maskPosition.startsWith("100%") && getComputedStyle(close).opacity === "1" && getComputedStyle(t.querySelector(".tab-mark")).visibility === "visible" &&
-      close.getBoundingClientRect().right === lines.getBoundingClientRect().right;
+    const mark = t.querySelector(".tab-mark");
+    const [x, counts, dot] = [close.getBoundingClientRect(), lines.getBoundingClientRect(), mark.getBoundingClientRect()];
+    return getComputedStyle(close).opacity === "1" && getComputedStyle(mark).visibility === "hidden" && !getComputedStyle(lines).maskImage.includes("gradient") &&
+      Math.abs(x.left - dot.left) <= 0.5 && Math.abs(x.right - dot.right) <= 0.5 && counts.right <= x.left;
   }), 2000);
   const hoverWidth = (await agentTab.boundingBox()).width;
   await page.mouse.move(0, 0);
   check(
     same(tabLines, [["Main agent", "+4", "−0"], ["Agent 1", "+7", "−0"]]) && sideBySide && hovered && Math.abs(hoverWidth - restWidth) < 0.5,
-    "each tab shows its lines since it was made at 11px, its state before its words; pointed at, their end fades under its ×, without changing width",
+    "each tab shows its lines since it was made at 11px, its state after them; pointed at, its × over its state, without changing width",
     { tabLines, sideBySide, hovered, restWidth, hoverWidth },
   );
-  // Idle, each has its dot still, faint, on the same side of its words: on its tab and its row in the sidebar alike, an agent's
-  // as its session's (Andrew's calls, Dec 22: "on tabs, left sidebar, and board - no blank status"; Dec 25: "keep my idle/finished dot").
+  // Idle, nothing in its state's place: on its tab and its row in the sidebar alike, an agent's as its session's (the user's calls,
+  // Dec 17: "no longer put a dot if it should be blank"; Dec 24: "never replace what should be "blank" with "darkish dot""; Dec 26).
   const idle = await page.evaluate(() => {
-    const seen = (el, words) => {
-      const dot = el.querySelector(".status-none");
-      if (!dot) return "none";
-      const [at, before] = [dot, el.querySelector(words)].map((part) => part.getBoundingClientRect());
-      return `${at.left > before.right ? "right" : "left"} ${Math.round(at.width)} ${getComputedStyle(dot).backgroundColor === "rgba(0, 0, 0, 0)" ? "unseen" : "seen"}`;
-    };
-    const all = (selector, words) => [...document.querySelectorAll(selector)].map((el) => seen(el, words));
-    return { tabs: all(".main-tab-item", ".label"), rows: all('.project-tasks .row:is([data-title="Fix the totals"], [data-title="Agent 1"])', ".row-main > .label") };
+    const all = (selector) => [...document.querySelectorAll(selector)].map((el) => el.querySelectorAll(":is(.tab-mark, .row-mark) > *").length);
+    return { tabs: all(".main-tab-item"), rows: all('.project-tasks .row:is([data-title="Fix the totals"], [data-title="Agent 1"])') };
   });
   const idles = [...idle.tabs, ...idle.rows];
-  check(idles.length === 4 && idles.every((dot) => dot === idles[0] && dot.endsWith(" 8 seen")), "idle, a session and its agent alike have a faint dot, on the same side of their names on their tabs and their rows", idle);
-  // The part of the counts clear of the × picks the tab, as its words do.
+  check(idles.length === 4 && idles.every((n) => n === 0), "idle, a session and its agent alike have nothing in their state's place, on their tabs and their rows", idle);
+  // Its counts pick the tab, as its words do.
   await agentTab.locator(".main-tab").click();
   await until(async () => (await page.locator(`.main-tab-item.selected`).getAttribute("data-place")) === "Agent 1", 3000);
-  await page.locator(`.main-tab-item[data-place="Main agent"]`).locator(".main-tab-end").click({ position: { x: 2, y: 10 } });
+  await page.locator(`.main-tab-item[data-place="Main agent"]`).locator(".main-tab-lines").click();
   const pickedByCounts = await until(async () => (await page.locator(`.main-tab-item.selected`).getAttribute("data-place")) === "Main agent", 3000);
-  check(!!pickedByCounts, "clicking the counts beside the × picks the tab", await page.locator(`.main-tab-item.selected`).getAttribute("data-place"));
+  check(!!pickedByCounts, "clicking the counts picks the tab", await page.locator(`.main-tab-item.selected`).getAttribute("data-place"));
   // The session's own tab's ×: asked first as a tab's × is, its button a menu of its other tabs, for which leads next; Cancel keeps it.
   await page.locator(`.main-tab-item[data-place="Main agent"]`).hover();
   await page.locator(`.main-tab-item[data-place="Main agent"]`).locator(".main-tab-close").click();
@@ -587,12 +584,12 @@ const bots = () => {
         count: group.querySelector(".kanban-count")?.textContent ?? null,
         // Its own, not its rows' (a bot's ⋯): its +, and its filter once there's one.
         buttons: [...group.querySelectorAll("button:not(.kanban-heading)")].filter((b) => !b.closest(".list-item")).map((b) => b.getAttribute("aria-label")),
-        // First, over the sessions (the user's call, Dec 25: "3 categores - Sessions, Team, and Bots", "but bots on top").
+        // Over the sessions (Andrew's call, Dec 25: "but bots on top"), under PR Review (the user's call, Dec 26), first in a repository.
         above: group.previousElementSibling?.dataset.group ?? null,
       };
     });
   const none = await botsGroup();
-  check(same(none, { headingIcon: false, icon: null, count: "0", buttons: ["New bot"], above: null }), "Bots: with none, its heading alone, first, its count 0, its + (New bot)", none);
+  check(same(none, { headingIcon: false, icon: null, count: "0", buttons: ["New bot"], above: "reviews" }), "Bots: with none, its heading alone, under PR Review, its count 0, its + (New bot)", none);
 
   // ---- one made by its +: its onboarding, open on its last page (the others read before), one of its examples picked and
   // started: a bot of the project's, with the example's name and words, nothing triggering it yet, no GitHub asked for: its
@@ -625,19 +622,19 @@ const bots = () => {
       name: r?.querySelector(".label")?.textContent ?? null,
       // A task's columns, but for those it has nothing for.
       columns: r ? [...r.children].map((c) => c.className) : null,
-      // Its session's dot, where every row's is: idle, with none yet.
-      idle: !!r?.querySelector(":scope > .task-state > .status-none"),
+      // Its session's dot, at its right end where every row's is: blank, with none yet.
+      dot: !!r?.querySelector(":scope > .task-state > *"),
       person: !!r?.querySelector(".avatar, .task-person, .task-share-icon"),
       count: document.querySelector('.kanban-group[data-group="bots"] .kanban-count')?.textContent,
     };
   });
   check(
-    same(made?.triggers, []) && made.instructions.length > 0 && itsSettings === "Tests settings" && itsWords === made.instructions && same(bot, { name: "Tests", columns: ["task-state", "task-title", "row-buttons task-more"], idle: true, person: false, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
-    "an example started: a bot of the project's, with its name and words, its settings opened over its board, its words there; closed, in Bots, its name alone, in a task's columns (no personal owner; its ⋯ at its right end), its dot idle; GitHub not asked for",
+    same(made?.triggers, []) && made.instructions.length > 0 && itsSettings === "Tests settings" && itsWords === made.instructions && same(bot, { name: "Tests", columns: ["task-lead", "task-title", "row-buttons task-more", "task-state"], dot: false, person: false, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
+    "an example started: a bot of the project's, with its name and words, its settings opened over its board, its words there; closed, in Bots, its name alone, in a task's columns (its tag's room first; no personal owner; its ⋯ and its blank dot's place at its right end); GitHub not asked for",
     { made, itsSettings, itsWords, bot },
   );
   const withOne = await botsGroup();
-  check(/lucide-bot|bot-icon/.test(withOne?.icon ?? "") && !withOne.headingIcon && withOne?.count === "1" && same(withOne.buttons, ["New bot", "Filter Bots"]) && withOne.above === null, "Bots, once there's one: its count, its row our robot's head, its + still, then its filter, first, over the sessions", withOne);
+  check(/lucide-bot|bot-icon/.test(withOne?.icon ?? "") && !withOne.headingIcon && withOne?.count === "1" && same(withOne.buttons, ["New bot"]) && withOne.above === "reviews", "Bots, once there's one: its count, its row our robot's head, its + still, no filter of its own (the board's is in its title bar), under PR Review, over the sessions", withOne);
   // Clicked, never having run: its settings, where what it'll start with is written, not its project's.
   await page.locator(".bot-row").click();
   const botOpened = await until(() => settings.locator(".alert-title").textContent({ timeout: 500 }).catch(() => null), 5000);

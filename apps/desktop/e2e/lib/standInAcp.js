@@ -3,7 +3,8 @@
 // `opencode` (2.4.5): the way most have, said as it starts, _session/steering. `opencode1` (1.19.6, npm's): a prompt sent as one goes
 // joins it, both answered as it ends; sent before that's begun, it breaks both; and it reports the app's own calls too. `hermes` (0.23.3): a command of its own, /steer, which
 // it answers with a line of its own. It does as standInModel.js's model does for each message, marked «so»: calls the app's web_fetch
-// on the slow page, writes half a sentence, or says it back. What it's sent is logged, a line of JSON each (STAND_IN_LOG).
+// on the slow page, writes half a sentence, or says it back. What it's sent is logged, a line of JSON each (STAND_IN_LOG). It signs in
+// in a terminal: run with --sign-in, it waits there for Enter.
 // Run by its launcher (launcher, below): a script on the Mac; on Windows a .cmd, as Cursor's and npm's programs are there.
 const fs = require("node:fs");
 const path = require("node:path");
@@ -18,6 +19,11 @@ function launcher(dir, name, kind, { log, url }) {
     : ["#!/bin/sh", ...Object.entries(env).map(([k, v]) => `export ${k}='${v}'`), `exec '${process.execPath}' '${__filename}' "$@"`];
   fs.writeFileSync(file, lines.join(windows ? "\r\n" : "\n") + "\n", { mode: 0o755 });
   return file;
+}
+
+function signIn() {
+  process.stdout.write("Press Enter to sign in.");
+  process.stdin.once("data", () => process.exit(0));
 }
 
 function run() {
@@ -84,6 +90,7 @@ function run() {
         return reply({
           protocolVersion: 1,
           agentCapabilities: { loadSession: true, mcpCapabilities: { http: true }, promptCapabilities: { image: true } },
+          authMethods: [{ id: "terminal", name: "Terminal", type: "terminal", args: ["--sign-in"] }],
           ...(kind === "opencode" && { _meta: { steering: { supported: true } } }),
         });
       case "session/new":
@@ -126,5 +133,5 @@ function run() {
   }).on("close", () => process.exit(0));
 }
 
-if (require.main === module) run();
+if (require.main === module) process.argv.includes("--sign-in") ? signIn() : run();
 module.exports = { launcher };

@@ -6,6 +6,7 @@
 const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
+const { spawn } = require("node-pty");
 const { TMP } = require("./lib/scratch");
 const { launcher } = require("./lib/standInAcp");
 delete process.env.VOID_AGENT_BIN;
@@ -58,10 +59,30 @@ const alive = (pid) => {
     check(candidates(spec, { LOCALAPPDATA: local, PATH: work }).find(isProgram) === own, "and where Cursor's installer puts it, though the app started before it was on PATH");
   }
 
-  const looked = await ACP_AGENTS.find((agent) => agent.id === "cursor-agent").look({ ...env, PATH: dir }).catch((err) => err.message);
+  const agent = ACP_AGENTS.find(({ id }) => id === "cursor-agent");
+  const looked = await agent.look({ ...env, PATH: dir }).catch((err) => err.message);
   check(looked?.found?.path === cursor && looked.models?.length === 1, "started, it answers over ACP: here, with its models", looked);
   const pids = fs.readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line)).flatMap((m) => m.pid ?? []);
   check(pids.length > 0 && (await until(() => !pids.some(alive))), "and stopped, nothing of it's left running", pids.filter(alive));
+
+  // In a terminal as Settings runs one (providerSignIn.ts): not by the app's own way of starting programs.
+  let shown = "";
+  const terminal = ({ file, args, env: its }) =>
+    new Promise((resolve) => {
+      const pty = spawn(file, args, { name: "xterm-256color", cols: 80, rows: 12, cwd: work, env: its });
+      const late = setTimeout(() => pty.kill(), 20_000);
+      pty.onData((data) => {
+        if (!shown.includes("Press Enter") && (shown + data).includes("Press Enter")) pty.write("\r");
+        shown += data;
+      });
+      pty.onExit(({ exitCode }) => {
+        clearTimeout(late);
+        resolve(exitCode);
+      });
+    });
+  const signing = { env: { ...env, PATH: dir }, signal: new AbortController().signal, going: () => {}, open: async () => {}, terminal };
+  const signedIn = await agent.signIn(signing).then(() => true, (err) => err.message);
+  check(signedIn === true && shown.includes("Press Enter"), "run in a terminal to sign in, and typed in there", { signedIn, shown });
   for (const pid of pids.filter(alive)) spawnSync(windows ? "taskkill" : "kill", windows ? ["/pid", String(pid), "/T", "/F"] : ["-9", String(pid)]);
   console.log(failures ? `\n${failures} failed` : "\nall passed");
   process.exit(failures ? 1 : 0);

@@ -246,7 +246,9 @@ async function sendApproved(s: Host, { id: chat, teamId, route }: Awaited<Return
 }
 
 export function registerInbox(need: () => Session) {
-  app.on("browser-window-created", (_event, window) => window.webContents.on("did-finish-load", refreshInbox));
+  // Once it's stopped loading. As it finishes (did-finish-load) it still says it's loading for a moment, so what was read
+  // meanwhile was put off till the next check, up to 30 s: 4 in 100 restarts on a busy Mac (Dec 25).
+  app.on("browser-window-created", (_event, window) => window.webContents.on("did-stop-loading", refreshInbox));
   app.on("browser-window-focus", refreshInbox);
   // Recover even if a socket silently missed an event. The checks can exercise this without a socket.
   setInterval(refreshInbox, (process.argv.includes("--mock-ai") && Number(process.env.VOID_INBOX_EVERY_MS)) || 30_000);

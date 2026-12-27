@@ -483,14 +483,14 @@ const bots = () => {
     "each tab shows its uncommitted lines at 11px, its state after them; pointed at, its × over its state, without changing width",
     { tabLines, sideBySide, hovered, restWidth, hoverWidth },
   );
-  // Idle, a faint dot in its state's place, still: on its tab and its row in the sidebar alike, an agent's as its session's (Andrew's
-  // call, Dec 26: "make it so that the idle gets a dot instead of not appearing").
+  // Idle, nothing in its state's place: on its tab and its row in the sidebar alike, an agent's as its session's (the user's calls,
+  // Dec 17: "no longer put a dot if it should be blank"; Dec 24: "never replace what should be "blank" with "darkish dot""; Dec 26).
   const idle = await page.evaluate(() => {
-    const all = (selector) => [...document.querySelectorAll(selector)].map((el) => [...el.querySelectorAll(":is(.tab-mark, .row-mark) > *")].map((dot) => `${dot.className} ${dot.getBoundingClientRect().width} ${getComputedStyle(dot).animationName}`).join());
+    const all = (selector) => [...document.querySelectorAll(selector)].map((el) => el.querySelectorAll(":is(.tab-mark, .row-mark) > *").length);
     return { tabs: all(".main-tab-item"), rows: all('.project-tasks .row:is([data-title="Fix the totals"], [data-title="Agent 1"])') };
   });
   const idles = [...idle.tabs, ...idle.rows];
-  check(idles.length === 4 && idles.every((dot) => dot === "status-none 8 none"), "idle, a session and its agent alike have one faint, still dot in their state's place, on their tabs and their rows", idle);
+  check(idles.length === 4 && idles.every((n) => n === 0), "idle, a session and its agent alike have nothing in their state's place, on their tabs and their rows", idle);
   // Its counts pick the tab, as its words do.
   await agentTab.locator(".main-tab").click();
   await until(async () => (await page.locator(`.main-tab-item.selected`).getAttribute("data-place")) === "Agent 1", 3000);

@@ -776,16 +776,16 @@ symbol (Group tag, below), where its heading's name starts (its rows not a level
 then its title; at its right end, as far in from it as its tag is from its start (11, as a sidebar row's: Hover buttons), its dot (the user's calls,
 Dec 23: the tag "on the left of its title", the dot "at the row's rightmost side"; Dec 26: "make it so status dots always go on
 the right side in sidebar,projectboard,tabs etc; tag goes to left of title in projectboard/sidebar", over Andrew's dot first and
-tag after the title), always there (`ActivityDot`, `--dot`, 8 across,
+tag after the title), only while there's something to see (`ActivityDot`, `--dot`, 8 across,
 Claude's): its agents at work, a calm gray (`--running`), breathing from full to
 half and back every 2s, so it's plain it's alive and never near gone (the user's call, Dec 23: "the pulsihng dot is too slow
 and it becomes too invisible"; from Dec 22, to a quarter every 3s: "the pulse animation thing color looks too prominent should
 be less prominent color, and pulse should be slow ... and more visible"; till then silver flowing through a hue shift, a faint
 glow breathing). Every dot at work breathes in step across boards and the sidebar, a dot's first
 frame too. For reduced motion it stays still and full. Asking you, `--dot-asking` (it wins over at work); done since you
-last looked, `--dot-new`; idle, none of those, a faint gray one, still (`.status-none`: `--running` at 25%, fainter than a dot at
-work ever gets), never a blank, on a tab, a sidebar row and a board row alike (Andrew's calls, Dec 22: "no blank status"; Dec 26:
-"make it so that the idle gets a dot instead of not appearing", over Mathew's blank, Dec 17 to 26). One changing changes at once, nothing fading (State icon). A
+last looked, `--dot-new`; none once you've seen it: its place blank, on a tab, a sidebar row and a board row alike (the user's
+calls, Dec 17: "no longer put a dot if it should be blank"; Dec 24: "never replace what should be "blank" with "darkish dot"";
+Dec 26, again, over Andrew's faint idle dot, which he tried once more that day and took out: "remove idle status indicators"). One changing changes at once, nothing fading (State icon). A
 session's dot is its own chat's alone, never merged with its tabs' (the user's call, Dec 22: "just give each one its own
 state. Because the user is able to see each state in the sidebar individually"): each tab has its own state (`chatState`, A
 task), on its tab and on its row under the session's in the sidebar (The sidebar), so one tab at work lights its own tab and
@@ -998,8 +998,8 @@ its right end, over its box's right edge (a chat request's, the column's).
 
 Section headings show a caret without a state icon. Rows show no status's icon: a session's, its dot alone, at its row's
 right end (Task row; its group's status symbol, if it has one, is its group's look, before its title: Group tag). A question,
-approval or plan that needs a response shows `--busy`. A completed task the user has yet to see shows `--unread`. Once
-the user has seen it, the faint idle dot (Task row). Teammates' sessions show only working
+approval or plan that needs a response shows `--busy`. A completed task the user has yet to see shows `--unread`. The slot
+stays empty once the user has seen it (Dec 26, again, over Andrew's faint idle dot). Teammates' sessions show only working
 and waiting states.
 
 A state's icon changes at once where it's seen, nothing fading (the user's calls, Dec 23: "the fadein and out effect of the
@@ -2229,8 +2229,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   its row in the sidebar has it, on every tab, however many (the user's call, Dec 22: "I'm just asking you to add the status
   indicator into the tab"): asking you, the orange dot (`ActivityDot`); cut off by a quit, Interrupted; at work (a reply,
   its background agents, commands or subagents), the breathing dot; new to you (a reply for you ended
-  since the tab was last shown; never the tab shown), `--dot-new`; else the faint idle dot, as a row's (Task row).
-  Its slot is the ×'s (18 across, the dot in its middle as the × is in its own, 2 after its words and lines, 4 from the
+  since the tab was last shown; never the tab shown), `--dot-new`; else nothing, blank, as a row's place is (the user's calls,
+  Dec 17: "no longer put a dot if it should be blank"; Dec 24: "never replace what should be "blank" with "darkish dot""; Dec 26,
+  again). Its slot is the ×'s (18 across, the dot in its middle as the × is in its own, 2 after its words and lines, 4 from the
   tab's end), kept with or without a state (the user's call, Dec 24: "tab dot/x button should be same size, so we have
   placeholder for status dot/xbutton"), so no tab changes width as a reply begins and ends, and its words are never under its ×;
   there at once as it changes (State icon). A turn an agent owed the agent that asked it

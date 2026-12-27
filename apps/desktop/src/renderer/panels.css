@@ -569,8 +569,8 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
 
 /*
  * A chat tab's state (MainTabs: its dot; interrupted, the triangle), at its end, after its words and lines: the ×'s room, kept
- * whatever it shows, idle's faint dot too (the user's call, Dec 24: "tab dot/x button should be same size, so we have placeholder
- * for status dot/xbutton"), its icon in its middle as the × is
+ * with or without one (the user's calls, Dec 24: "tab dot/x button should be same size, so we have placeholder for status
+ * dot/xbutton, but never replace what should be "blank" with "darkish dot""; Dec 26, again), its icon in its middle as the × is
  * in its own, which takes its place as the tab's pointed at; 2 after its words, 4 from the tab's end (the ×'s: .main-tab-end). So
  * a tab never changes width as its state comes and goes, and its words are never under its ×.
  */

@@ -287,7 +287,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
       under: Math.round(r.querySelector(".task-title > .label").getBoundingClientRect().left - group.querySelector(".kanban-heading .label").getBoundingClientRect().left),
       inset: r.querySelector(".task-title").getBoundingClientRect().left - r.getBoundingClientRect().left,
       icon: r.querySelector(".task-state > .state-icon")?.dataset.state ?? null,
-      dot: r.querySelector(".task-state > *")?.className ?? null,
+      dot: !!r.querySelector(".task-state > *"),
       headingIcons: group.querySelectorAll(".kanban-heading .state-icon").length,
       avatar: r.querySelector(".task-person .avatar")?.textContent ?? null,
       height: Math.round(r.getBoundingClientRect().height),
@@ -303,7 +303,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
       // heading's name (Dec 24: "drop down text isn't supposed to be tabbed out tho"): the title 22 past the heading's name, 30
       // into the row (8, its tag's room, 14, and 8).
       rowLook.under === 22 && rowLook.inset === 33 &&
-      rowLook.icon === null && rowLook.dot === "status-none" &&
+      rowLook.icon === null && !rowLook.dot &&
       rowLook.headingIcons === 0 &&
       rowLook.avatar === null &&
       rowLook.height === 36 &&
@@ -311,7 +311,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
       rowLook.runs === 0 &&
       rowLook.heading === "Sessions" &&
       rowLook.count === "3",
-    "an unstarted row in Sessions: no icon where its state goes, its faint idle dot (nothing's new on it), ⋯ hidden until hover, no Run",
+    "an unstarted row in Sessions: no icon where its state goes, nothing there (nothing's new on it), ⋯ hidden until hover, no Run",
     rowLook,
   );
   // A row of yours with no group: the blank tag where its group's goes, only while the row's pointed at, as something to point

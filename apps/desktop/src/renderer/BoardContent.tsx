@@ -48,11 +48,11 @@ export const contentOf = (state: AppState, projects: Project[], rows: Row[]) => 
 export type Content = ReturnType<typeof contentOf>;
 
 const statusOf = (row: Row | undefined): SessionState => (row && doingOf(row)) ?? "idle";
-/** The most pressing first; idle, none of the others, its faint dot. */
+/** The most pressing first; idle, none of the others, its icon's room blank as its dot's is. */
 const STATUS: Facet = {
   id: "status",
   name: "Status",
-  choices: (["asking", "interrupted", "new", "running", "idle"] as const).map((s) => ({ key: s, name: stateName(s), icon: markOf(s === "idle" ? null : s).icon })),
+  choices: (["asking", "interrupted", "new", "running", "idle"] as const).map((s) => ({ key: s, name: stateName(s), icon: s === "idle" ? null : markOf(s).icon })),
 };
 
 /** Whether a session, or an agent under it, has something that sends it messages (docs/design.md, Triggers): what bots and repeating sessions were found by. */

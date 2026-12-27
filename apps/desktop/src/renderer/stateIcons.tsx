@@ -99,14 +99,15 @@ function syncBeacon(dot: HTMLSpanElement | null) {
 }
 
 /**
- * A row's or a tab's dot, Claude's size (8 across): its agents at work (a calm gray, breathing, every dot in step), asking you
- * (orange; it wins over at work), or done since you last looked (blue). Idle, none of those, a faint gray one, still, on the
- * board, in the sidebar and on a tab alike, never a blank (Andrew's calls, Dec 22: "on tabs, left sidebar, and board - no blank
- * status"; Dec 26: "make it so that the idle gets a dot instead of not appearing", over Mathew's blank). A tab's is in its ×'s
- * room (panels.css .tab-mark).
+ * A row's or a tab's dot, Claude's size (8 across), only while there's something to see: its agents at work (a calm gray,
+ * breathing, every dot in step), asking you (orange; it wins over at work), or done since you last looked (blue). Nothing once
+ * you've seen it: its place blank, on the board, in the sidebar and on a tab (the user's calls, Dec 17, after a faint dot
+ * there: "no longer put a dot if it should be blank"; Dec 24, on tabs: "never replace what should be "blank" with "darkish
+ * dot""; Dec 26, again, a faint one tried once more that day), its room kept: a tab's is its ×'s (panels.css .tab-mark), so it never changes width as a reply begins
+ * and ends.
  */
 export function ActivityDot({ activity }: { activity: Activity | null }) {
-  if (!activity) return <span className="status-none" aria-hidden />;
+  if (!activity) return null;
   return (
     <span
       ref={activity === "running" ? syncBeacon : undefined}
@@ -123,5 +124,5 @@ export function InterruptedIcon() {
   return <TriangleAlert size={14} className="interrupted-icon" role="img" aria-label="Interrupted" />;
 }
 
-/** A chat's state's icon (sessionState.ts), on its row and its tab alike, and what it shows (IconIn's `shows`): with none, idle's (""). */
+/** A chat's state's icon (sessionState.ts), on its row and its tab alike, and what it shows (IconIn's `shows`): with none, nothing (""). */
 export const markOf = (state: Activity | "interrupted" | null) => ({ shows: state ?? "", icon: state === "interrupted" ? <InterruptedIcon /> : <ActivityDot activity={state} /> });

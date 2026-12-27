@@ -805,8 +805,8 @@ started (one an older version saved so) starts as a message is sent to it. On th
 right-aligned details are the `+N −M` line counts (3px between the two) and history. On All projects, the project
 name follows by 8px (`--text-sm`, `--faint`, right-aligned, 96px capped at a third of the title column, with an ellipsis
 if needed). Below 180px of title space, the project name disappears to keep the task name visible.
-History is a row button (24) showing the newest event's icon alone, no words or tooltip ("See history" for screen
-readers), `--selected` behind it on hover and while its menu is open, as its ⋯ has, on the board and in the sidebar (Andrew's call,
+History is a row button (24) showing the newest event's icon alone, no words, its tooltip History ("See history" for screen
+readers; Andrew's call, Dec 26), `--selected` behind it on hover and while its menu is open, as its ⋯ has, on the board and in the sidebar (Andrew's call,
 Dec 26: "make it so pr histoyr appears as a button instead of getting no bg when hovered"; none on the board from Dec 21). A push shows the branch picker's
 icon (`GitBranch`, 14, `--muted`; the user's call, Dec 24: "show it as a branch icon, the same one we use elsewhere in the
 branch selector"), even after a PR was opened. A PR shows `PullRequestIcon`: open `--pr-open`, merged
@@ -2390,7 +2390,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   task box's +, for the session it makes (The board).
   **Its mark** (`TriggerMark`, `.trigger-mark`), only with some: `Radio` 12 in `--faint`, in a row button (24, Hover buttons), after
   its name and its fold arrow on its board row, and at its title bar's right, before who made it (the chat the page is, an
-  agent's its own). Not in the sidebar. Its tooltip is when each runs, a line each ("Every hour on the hour", "PRs into main");
+  agent's its own). Not in the sidebar. Its tooltip is Triggers (Andrew's call, Dec 26; when each runs is said to screen readers: "Every hour on the hour", "PRs into main");
   clicked, its triggers.
   **Its triggers** (`TriggersDialog`, `.triggers`) are a dialog over whatever page is shown, 520 wide: "Triggers", "Send “Bug
   triage” a message by itself, while Void is open.", a card of them as Settings' are, then Done, which has the focus. Each is a

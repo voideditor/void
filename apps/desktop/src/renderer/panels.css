@@ -783,11 +783,6 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   gap: 8px;
 }
 
-/* Each of a session's triggers on a line of its own, in its mark's tooltip. */
-.trigger-tip {
-  display: block;
-}
-
 /* A session's triggers' mark, after its name: as its fold arrow is, a button in --faint. */
 .trigger-mark {
   flex: none;

@@ -274,5 +274,5 @@ export function RowHistory({ row, onOpen }: { row: Row; onOpen: (url: string) =>
       <EventIcon event={newest} />
     </button>
   );
-  return <Dropdown entries={entries} {...menu} trigger={button} align="end" />;
+  return <Dropdown entries={entries} {...menu} trigger={button} align="end" tip="History" />;
 }

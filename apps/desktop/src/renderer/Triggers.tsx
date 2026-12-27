@@ -171,12 +171,12 @@ export function TriggersDialog({ chat, onClose }: { chat: ThreadInfo; onClose: (
   );
 }
 
-/** A session's triggers' mark, wherever it's named (its board row, its title bar): its tooltip when each runs; clicked, them (TriggersDialog). None with none. */
+/** A session's triggers' mark, wherever it's named (its board row, its title bar): named Triggers (when each runs, for a screen reader); clicked, them (TriggersDialog). None with none. */
 export function TriggerMark({ chat, onOpen }: { chat: ThreadInfo; onOpen: (() => void) | undefined }) {
   if (!chat.triggers?.length) return null;
   const words = chat.triggers.map(triggerText);
   return (
-    <Tip label={<>{words.map((text, i) => <span key={i} className="trigger-tip">{text}</span>)}</>}>
+    <Tip label="Triggers">
       <button type="button" className="row-button trigger-mark" aria-label="Triggers" aria-description={words.join(", ")} disabled={!onOpen} onClick={onOpen}>
         <TriggerIcon size={12} />
       </button>

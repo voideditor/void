@@ -253,15 +253,15 @@ const bots = () => {
   const receiptTitle = await row("Add the receipt").locator(".task-title").evaluate((t) => [...t.children].map((c) => (c.matches(".line-counts") ? c.textContent : c.className)));
   check(same(receiptTitle, ["label"]) && (await justMe("Add the receipt")) === 1, "without history, all its work committed, a private task's title is its name alone; Just me in its who column", receiptTitle);
   check((await row("Fix the totals").locator(".task-title > .line-counts:last-child").count()) === 1 && (await justMe("Fix the totals")) === 1, "on a private task with changes, the counts end its title; Just me in its who column");
-  // Pointed at, no tooltip (its name, See history, for screen readers alone), and a button's background, pointed at or its menu
+  // Pointed at, its tooltip, History (Andrew's call, Dec 26), and a button's background, pointed at or its menu
   // open (Andrew's call, Dec 26: "make it so pr histoyr appears as a button instead of getting no bg when hovered").
   const boardHistory = row("Fix the totals").locator(".row-pr");
   const background = () => boardHistory.evaluate((el) => getComputedStyle(el).backgroundColor);
   const plain = await background();
   await boardHistory.hover();
   await sleep(700);
-  const historyHover = { tip: await page.locator(".tooltip").count(), background: await background() };
-  check(historyHover.tip === 0 && plain === "rgba(0, 0, 0, 0)" && historyHover.background !== plain, "its history's icon pointed at: no tooltip, a button's background", { plain, ...historyHover });
+  const historyHover = { tip: await page.locator(".tooltip").evaluateAll((all) => all.map((el) => el.firstChild?.textContent ?? "")), background: await background() };
+  check(same(historyHover.tip, ["History"]) && plain === "rgba(0, 0, 0, 0)" && historyHover.background !== plain, "its history's icon pointed at: History, a button's background", { plain, ...historyHover });
   await boardHistory.click();
   const listed = await page.locator(".menu .menu-item .label").allInnerTexts();
   const openBackground = await background();

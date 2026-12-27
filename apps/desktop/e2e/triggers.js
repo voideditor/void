@@ -143,6 +143,10 @@ const [RAN, NEVER, BLANK, REPEAT] = ["1", "2", "3", "4"].map((n) => `${n.repeat(
   const row = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
   await row("Compacted").waitFor();
   check((await row("Feature").locator(".trigger-mark").count()) === 1 && (await row("Compacted").locator(".trigger-mark").count()) === 0, "a session with triggers has a mark after its name, one without none");
+  await row("Feature").locator(".trigger-mark").hover();
+  await page.locator(".tooltip").waitFor();
+  check((await page.locator(".tooltip").evaluate((el) => el.firstChild?.textContent)) === "Triggers", "its mark's tooltip: Triggers");
+  await page.mouse.move(0, 0);
   await row("Compacted").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Triggers…" }).click();
   const dialog = page.locator(".alert.triggers");

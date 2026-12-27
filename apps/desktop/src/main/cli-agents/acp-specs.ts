@@ -20,8 +20,8 @@ export interface AcpSpec {
   /** Variables that'd sign it in some other way than its own login. */
   drop?: string[];
   /**
-   * What has it start in a folder it hasn't been told to trust, where it otherwise won't (Cursor, since Dec 2026). Given only in the
-   * empty folder it's looked for in: whether to trust a project's is the user's to say, in the agent.
+   * What has it start in a folder it hasn't been told to trust, where it otherwise won't (Cursor, since Dec 2026). Given only once it
+   * won't, and only where it may be: in a project's folder as the user has it (projectTrust.ts), in the app's own empty ones always.
    */
   trust?: string[];
   /**

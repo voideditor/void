@@ -29,8 +29,9 @@ export function interruptFor(threadId: string): void {
 /**
  * The send-now queue's wait over (Enter): what's in it goes into the reply going, taken in at its next step as another's message is
  * (its loop's, a tool's result's, or at once: AppState.steering), nothing stopped for it (the user's calls, Dec 23: "it should
- * operate like a stanard cjhat"; Dec 25: "i dont want interrupt mode only now"). One still starting takes it in once it says how. A
- * reply the user stopped is stopped for it; with no reply going, it's sent.
+ * operate like a stanard cjhat"; Dec 25: "i dont want interrupt mode only now"). An agent with no way in as it goes (Cursor's)
+ * leaves it queued, its Send now there, till its turn ends and sends it (ai.ts settle); one still starting takes it in once it says
+ * how. A reply the user stopped is stopped for it; with no reply going, it's sent.
  */
 async function flushNow(threadId: string): Promise<void> {
   const before = going(threadId);

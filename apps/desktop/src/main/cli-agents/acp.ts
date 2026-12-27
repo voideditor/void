@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
 import { SAID_NO } from "../../shared/saidNo";
+import { trustWanted } from "../../shared/settingsWords";
 import { NO_IMAGE } from "../agent/stream";
 import { agentIdentity } from "../identity";
 import { userShell } from "../shellEnv";
@@ -22,8 +23,8 @@ import { agentEnv, Calls, CUT_HEARD_MS, CUT_MS, messageOf, notHere, notSignedIn,
  * ACP itself has no way for a turn to take a message in as it goes: v1 has only session/cancel, which what the user sends now
  * cuts it with, the message its next prompt (`cutIn`). Agents that can all the same say so as they start (STEERING), as OpenCode
  * does, or have a way of their own (AcpSpec's `steer` and `joins`: Hermes', an older OpenCode's). The rest have none that's known, as
- * Cursor (2026.12.23): it steers in its own terminal, but here a prompt sent as one goes only cancels that one. Theirs is cut the same
- * way, but as the calls it's making end (`rest`), and told to go on.
+ * Cursor (2026.12.23): it steers in its own terminal, but here a prompt sent as one goes only cancels that one. What's sent to them
+ * waits for their turn's end (docs/agents.md).
  */
 
 /** Other agents' variables: never passed on. */
@@ -32,8 +33,6 @@ const ASK_MS = 30_000;
 /** A prompt that can't join the one going (AcpSpec.joins) is refused by then; one that has is answered as that one ends. */
 const JOINED_MS = 500;
 const CANCEL_MS = 3000;
-/** How long an agent has, its calls ended, to have what they gave in its own record: cancelled before, Cursor's would be without it (told all the same: prompts.ts soFarAt). */
-const KEPT_MS = 250;
 
 const Capabilities = z.object({
   loadSession: z.boolean().optional(),
@@ -69,8 +68,19 @@ const Update = z.discriminatedUnion("sessionUpdate", [
 const SessionUpdate = z.object({ sessionId: z.string(), update: Update });
 const Permission = z.object({ toolCall: ToolCall, options: z.array(z.object({ optionId: z.string(), kind: z.string().optional() })) });
 
-function server(spec: AcpSpec, at: { found: Found; cwd: string; env: Record<string, string> }): RpcProcess {
-  return new RpcProcess({ name: spec.name, file: at.found.path, args: at.found.args ?? spec.args, cwd: at.cwd, env: agentEnv(at.env, [...OTHERS, ...(spec.drop ?? [])]) });
+/** Its ACP server, started in `cwd`; `trusted`, told to trust that folder. */
+function server(spec: AcpSpec, at: { found: Found; cwd: string; env: Record<string, string>; trusted?: boolean }): RpcProcess {
+  const args = [...(at.found.args ?? spec.args), ...((at.trusted && spec.trust) || [])];
+  return new RpcProcess({ name: spec.name, file: at.found.path, args, cwd: at.cwd, env: agentEnv(at.env, [...OTHERS, ...(spec.drop ?? [])]) });
+}
+
+/** `start`, and again with its folder trusted (AcpSpec.trust), if it won't start in one that isn't, and it `may` be: it's been asked for nothing by then. */
+function trusting<T>(spec: AcpSpec, may: boolean, start: (trusted: boolean) => Promise<T>): Promise<T> {
+  return start(false).catch((cause: unknown) => {
+    if (!spec.trust || !/workspace trust/i.test(messageOf(cause))) throw cause;
+    if (!may) throw new Error(trustWanted(spec.name));
+    return start(true);
+  });
 }
 
 /** What it can do, and whether a message can go into its turn as it goes the usual way (STEERING). */
@@ -154,11 +164,8 @@ class AcpTurn {
   private sessionId: string | null = null;
   /** Updates before the prompt (a loaded session's history, replayed) aren't this turn's. */
   private live = false;
-  /**
-   * What the user sends now, its session's next prompt: the one going is being cancelled for it (`cutIn`). `late`: what that one's said
-   * since, cut for what's sent now; null, given what was sent as it worked, it says what it says.
-   */
-  private next: { content: Content; begun: (whole: boolean) => void; late: string | null } | null = null;
+  /** What the user sends now, its session's next prompt: the one going is being cancelled for it (`cutIn`). `late`: what that one's said since. */
+  private next: { content: Content; begun: () => void; late: string } | null = null;
   /** Its own way to steer (AcpSpec.steer) said it has the message. */
   private heard = false;
   /** The prompt going has begun: it's said or done something, or is over. */
@@ -171,15 +178,15 @@ class AcpTurn {
   /** Calls the user didn't allow: each ends saying so (SAID_NO), whatever the agent says of it. */
   private readonly declined = new Set<string>();
   private readonly acp: RpcProcess;
-  private resting: NodeJS.Timeout | undefined;
 
   constructor(
     private readonly spec: AcpSpec,
     found: Found,
     private readonly turn: AgentTurn,
+    trusted: boolean,
   ) {
     this.calls = new Calls(turn.emit);
-    this.acp = server(spec, { found, cwd: turn.cwd, env: turn.env });
+    this.acp = server(spec, { found, cwd: turn.cwd, env: turn.env, trusted });
     this.acp.onNotification = (said) => this.updated(said);
     this.acp.onRequest = (said) => this.permission(said);
   }
@@ -238,28 +245,22 @@ class AcpTurn {
     return !(await Promise.race([refused, new Promise<boolean>((resolve) => setTimeout(resolve, JOINED_MS, false))]));
   }
 
-  /**
-   * What the user sends now, or (`between`) sent as it worked: the prompt going is cancelled, and `content` is its session's next, in
-   * this same run. It's told to go on after the latter, however long it takes to hear: never left off what it was doing.
-   */
-  private async cutIn(content: Content, { cut, placed, between }: Parameters<CutIn>[1]): Promise<boolean> {
+  /** What the user sends now: the prompt going is cancelled, and `content` is its session's next, in this same run. */
+  private async cutIn(content: Content, { cut, placed }: Parameters<CutIn>[1]): Promise<boolean> {
     const { acp, sessionId, turn } = this;
-    if (!this.live || turn.signal.aborted || (between && this.calls.going())) return false;
+    if (!this.live || turn.signal.aborted) return false;
     const begun = new Promise<boolean>((resolve) => {
       this.next = {
         content,
-        late: between ? null : "",
-        begun: (whole) => {
-          // Stopped by the user since: what was sent as it worked is its next turn's; what's sent now, in the chat with nothing said to it.
-          const given = !turn.signal.aborted || !between;
-          if (given) placed(whole);
-          resolve(given);
+        late: "",
+        begun: () => {
+          placed();
+          resolve(true);
         },
       };
     });
     acp.notify({ method: "session/cancel", params: { sessionId } });
     setTimeout(cut, CUT_HEARD_MS);
-    if (between) return begun;
     return within(begun, CUT_MS).catch(() => {
       this.next = null;
       return false;
@@ -282,7 +283,8 @@ class AcpTurn {
         // The end of an answer it had finished by the time it heard is in the chat all the same.
         if (whole && next.late) this.turn.emit({ type: "text", delta: next.late });
         this.calls.endAll(SAID_NO.stopped);
-        next.begun(whole);
+        next.begun();
+        // Stopped by the user since: what was sent now is in the chat, with nothing said to it.
         if (this.turn.signal.aborted) return;
         content = next.content;
       }
@@ -325,7 +327,7 @@ class AcpTurn {
     const delta = content.text ?? "";
     if (this.spec.steer?.said.test(delta)) return void (this.heard = true);
     // Cut, it says no more, as one that's stopped doesn't (reply.ts emit): a line as it winds down, GitHub Copilot's "Info: Operation cancelled by user".
-    if (typeof this.next?.late === "string") return void (this.next.late += delta);
+    if (this.next) return void (this.next.late += delta);
     if (!this.cursor) return this.turn.emit({ type: "text", delta });
     if (content.type !== "text") this.cursor.activity();
     this.cursor.text(delta);
@@ -339,15 +341,6 @@ class AcpTurn {
     if (call.status !== "completed" && call.status !== "failed") return;
     this.heardOf.delete(call.toolCallId);
     this.calls.end(call.toolCallId, { output: this.whyNot(call) ?? outputOf(call), error: this.declined.has(call.toolCallId) || failed(call) });
-    this.rest();
-  }
-
-  /** A call has ended: a moment on, if none's going, what the user sent as it worked can go in (types.ts `rested`). */
-  private rest(): void {
-    clearTimeout(this.resting);
-    this.resting = setTimeout(() => {
-      if (this.live && !this.next && !this.calls.going()) this.turn.rested?.();
-    }, KEPT_MS);
   }
 
   /** Why a call gave nothing back, where that's the user's doing: they didn't allow it, or it was cut for what they sent now. */
@@ -380,17 +373,12 @@ class AcpTurn {
 }
 
 /** What a new session offers the account: its models, its default first. Throws when the program isn't this agent's ACP server, or isn't signed in. */
-async function probe(spec: AcpSpec, found: Found, env: Record<string, string>): Promise<AgentModel[]> {
-  const { trust, ...rest } = spec;
-  return probeOnce(spec, found, env).catch((cause: unknown) => {
-    if (!trust || !/workspace trust/i.test(messageOf(cause))) throw cause;
-    return probeOnce({ ...rest, args: [...spec.args, ...trust] }, found, env);
-  });
-}
+const probe = (spec: AcpSpec, found: Found, env: Record<string, string>): Promise<AgentModel[]> => trusting(spec, true, (trusted) => probeOnce(spec, { found, env, trusted }));
 
-async function probeOnce(spec: AcpSpec, found: Found, env: Record<string, string>): Promise<AgentModel[]> {
+/** In an empty folder of its own. */
+async function probeOnce(spec: AcpSpec, at: { found: Found; env: Record<string, string>; trusted: boolean }): Promise<AgentModel[]> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `void-${spec.id}-`));
-  const acp = server(spec, { found, cwd: dir, env });
+  const acp = server(spec, { ...at, cwd: dir });
   try {
     const session = await within(initialize(acp).then(() => acp.request({ method: "session/new", params: { cwd: dir, mcpServers: [] }, schema: Session })), ASK_MS);
     const option = modelOption(session);
@@ -497,8 +485,10 @@ function acpAgent(spec: AcpSpec): Agent {
     },
     fallback: [{ id: "", label: "Default" }],
     async run(found, turn) {
-      turn.signal.throwIfAborted();
-      await new AcpTurn(spec, found, turn).run();
+      await trusting(spec, turn.trusts, async (trusted) => {
+        turn.signal.throwIfAborted();
+        await new AcpTurn(spec, found, turn, trusted).run();
+      });
     },
   };
 }

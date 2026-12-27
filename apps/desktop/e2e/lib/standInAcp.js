@@ -1,6 +1,6 @@
 // A coding agent that speaks ACP (cli-agents/acp.ts), and is none: for checks of what the app says to one, each kind taking a message
 // mid-turn as the real one does (tried Dec 26, 2026). `cursor` (2026.12.15 to 12.23, by its code): not at all; a prompt sent as one goes
-// cancels that one. It says each of the app's calls too, titled by its server and tool, which it doesn't say at first, and asks before
+// cancels that one. It won't open a session in a folder it hasn't been told to trust (--trust), which it then keeps. It says each of the app's calls too, titled by its server and tool, which it doesn't say at first, and asks before
 // it's made; and it makes quick ones of its own as one of those runs, which it doesn't say all of at first either. `opencode` (2.4.5): the way most have, said as it starts,
 // _session/steering. `opencode1` (1.19.6, npm's): a prompt sent as one goes joins it, both answered as it ends; sent before that's
 // begun, it breaks both; and it reports the app's own calls too. `hermes` (0.23.3): a command of its own, /steer, which it answers with
@@ -33,7 +33,11 @@ function run() {
   const { marked, SLOW_PAGE, WRITES_SLOWLY, HALF } = require("./standInModel");
   const note = (line) => fs.appendFileSync(log, `${JSON.stringify({ pid: process.pid, ...line })}\n`);
   const send = (message) => process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
-  note({ started: true });
+  const trust = process.argv.includes("--trust");
+  note({ started: true, trust });
+  /** Cursor's own note that it trusts the folder: here, there's one. */
+  const trusted = `${log}.trusted`;
+  if (trust) fs.writeFileSync(trusted, "");
   /** What the app answers what it's asked, by the asking's id. */
   const answers = new Map();
   const ask = (method, params) => new Promise((resolve) => {
@@ -56,7 +60,7 @@ function run() {
     return Promise.race([call.then((r) => r.json()).catch(() => null), now.cancelled]);
   };
 
-  /** The page read, by the app's call, as Cursor says it and what else it does meanwhile; then a moment, as its model has the page: null, cancelled first. */
+  /** The page read, by the app's call, as Cursor says it and what else it does meanwhile: null, cancelled first. */
   const cursorRead = async (now) => {
     const call = { toolCallId: `call-${Date.now()}` };
     const said = (more) => update({ sessionUpdate: "tool_call_update", ...call, ...more });
@@ -77,16 +81,12 @@ function run() {
     const page = await read(now).finally(() => clearInterval(quick));
     if (!page) return null;
     said({ status: "completed", rawOutput: { success: true } });
-    await Promise.race([wait(1500), now.cancelled]);
-    return now.stopped ? null : page;
+    return page;
   };
 
   const answer = async (prompt) => {
-    const now = { steered: [], begun: false, broken: false, stopped: false, over: null, cancelled: null, cancel: null };
-    now.cancelled = new Promise((resolve) => (now.cancel = () => {
-      now.stopped = true;
-      resolve(null);
-    }));
+    const now = { steered: [], begun: false, broken: false, over: null, cancelled: null, cancel: null };
+    now.cancelled = new Promise((resolve) => (now.cancel = () => resolve(null)));
     let end = () => {};
     now.over = new Promise((resolve) => (end = resolve));
     turn = now;
@@ -133,6 +133,7 @@ function run() {
         });
       case "session/new":
       case "session/load":
+        if (kind === "cursor" && !fs.existsSync(trusted)) return send({ id, error: { code: -32600, message: `Invalid request: Workspace Trust Required: ${params.cwd} is not trusted. Run 'agent' in this folder interactively to decide, or start the ACP server with --trust, --yolo, or -f if you trust it.` } });
         mcp = params.mcpServers.find((s) => s.name === "void") ?? null;
         session = params.sessionId ?? `session-${process.pid}`;
         return reply(method === "session/new" ? { sessionId: session } : {});

@@ -28,6 +28,7 @@ import { notifyWaiting } from "./notify";
 import { pluginHandlers, pluginTools } from "./plugins";
 import { PluginStore } from "./plugins/store";
 import { clearProjectKeys, keyHandlers, projectKeys } from "./projectKeys";
+import { projectTrustHandlers } from "./projectTrust";
 import { Providers, type ProviderModel } from "./providers";
 import { askedOn, askPage, asking, checkPrompt, endedAsStopped, endedByStop, forward, going, isClosing, modelAsked, NotItsModel, onItsModel, outcomeOf, readReply, replies, repliesHeld, saveEnd, saveStop, stopGoing, wasCut, type Going, type ReplyOutcome } from "./replies";
 import { ReplyDraft } from "./replyDrafts";
@@ -403,7 +404,7 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
   // Signed out, as its reply found: looked at now, so it's shown so (disabled, its Sign in in Settings), not minutes from now.
   const failed = (why: string) => void (signedOut(why) && providers.lookAgain(option.provider).catch(() => {}));
   const produce = chat
-    ? () => agentChunks({ thread, ctx, store, via: chat, steers: entry, learned: (levels: Levels) => void providers.learned(chat, levels).catch(() => {}), keep: (session) => update(id, (t) => void (t.agentSession = { agent: chat.provider, id: session })), failed })
+    ? async () => agentChunks({ thread, ctx, store, via: chat, trusts: await projectTrustHandlers.getProjectTrust(), steers: entry, learned: (levels: Levels) => void providers.learned(chat, levels).catch(() => {}), keep: (session) => update(id, (t) => void (t.agentSession = { agent: chat.provider, id: session })), failed })
     : async () => apiChunks({ thread, option, window: await untilAborted(providers.windowOf(option), signal), ctx, store, reply: entry });
   return { thread, option, ctx, entry, produce };
 }

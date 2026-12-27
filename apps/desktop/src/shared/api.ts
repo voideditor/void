@@ -222,6 +222,9 @@ export interface Api {
   /** Credit Void on agent commits and the initial commit in new projects. On by default. */
   getCommitCredit: () => Promise<boolean>;
   setCommitCredit: (on: boolean) => Promise<boolean>;
+  /** Whether Cursor's told to trust the projects it works in, which it won't start in otherwise (Settings › Toggles, main/projectTrust.ts): on at first. */
+  getProjectTrust: () => Promise<boolean>;
+  setProjectTrust: (on: boolean) => Promise<boolean>;
   /** Whether the computer's kept awake while an agent's at work (Settings › Toggles, main/caffeinate.ts): on at first. */
   getCaffeinate: () => Promise<boolean>;
   setCaffeinate: (on: boolean) => Promise<boolean>;

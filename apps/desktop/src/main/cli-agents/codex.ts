@@ -79,13 +79,14 @@ const ERRORS = new Map([["unauthorized", SIGNED_OUT], ["modelNotFound", "Codex c
  */
 const STUCK = /Function 'web\.run' is reserved/;
 
-/** The thread it goes on with: the session's, or (none, or one Codex doesn't have) a new one. */
+/** The thread it goes on with: the session's, or (none) a new one. One Codex doesn't have, the chat starts anew, told what's been said (reply.ts). */
 async function thread(codex: RpcProcess, turn: AgentTurn & { settings: Record<string, Json> }): Promise<string> {
   if (turn.session) {
     try {
       return (await codex.request({ method: "thread/resume", params: { threadId: turn.session, ...turn.settings }, schema: Started })).thread.id;
     } catch (error) {
       if (codex.failure || turn.signal.aborted || !/no rollout found|invalid session id|not found/i.test(messageOf(error))) throw error;
+      throw new StuckConversation(messageOf(error));
     }
   }
   return (await codex.request({ method: "thread/start", params: turn.settings, schema: Started })).thread.id;
@@ -251,8 +252,9 @@ class CodexTurn {
   private endItem(item: Item): void {
     this.startItem(item);
     switch (item.type) {
+      // In its thread. Its prompt has no ID of ours (turn/start isn't given one), a steer its own.
       case "userMessage":
-        return;
+        return this.emit({ type: "has", ...(item.clientId && { id: item.clientId }) });
       case "agentMessage":
         return this.endMessage(item);
       case "contextCompaction":

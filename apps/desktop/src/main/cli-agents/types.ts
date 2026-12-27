@@ -12,10 +12,12 @@ import { signal as kill, spawnChild } from "../children";
 
 /**
  * `server`: an MCP tool's server; null for a tool of the agent's own. A compaction, the agent's of its own conversation:
- * started, made (`summary`, where it says it) or dropped (it stopped without making one).
+ * started, made (`summary`, where it says it) or dropped (it stopped without making one). `has`: a message is in its conversation
+ * for good, a stop or not: the one steered in as `id` (Placement), else its turn's prompt. Only an agent that can tell says so.
  */
 export type AgentEvent =
   | { type: "session"; id: string }
+  | { type: "has"; id?: string }
   | { type: "text"; delta: string }
   | { type: "text-end"; discard?: true }
   | { type: "tool-start"; id: string; name: string; server: string | null; input: unknown }
@@ -225,7 +227,7 @@ export function agentEnv(env: Record<string, string>, drop: string[]): Record<st
   return Object.fromEntries(Object.entries(env).filter(([name]) => !drop.some((prefix) => name.startsWith(prefix))));
 }
 
-/** A conversation its agent has, but can't go on with, whatever's said in it next: the chat starts another, told what's been said (reply.ts). */
+/** A conversation its agent can't go on with, whatever's said in it next, or no longer has: the chat starts another, told what's been said (reply.ts). */
 export class StuckConversation extends Error {}
 
 export function messageOf(cause: unknown): string {

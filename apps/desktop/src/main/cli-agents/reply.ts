@@ -34,8 +34,11 @@ type OutputPart = Extract<ModelOutput, { type: "content" }>["value"][number];
  * its usual speed), what its turns learn of its levels (`learned`), and the user's environment.
  */
 type ChatAgent = AgentModelOf & Pick<AgentTurn, "effort" | "fast" | "learned" | "env">;
-/** `steers`: a chat's turn's steering, which takes in what the user sent as it went (steering.ts); none for a subagent's. `skills`: its project's, for a message that calls one. */
-type AgentReply = Omit<AgentTurn, "mcp" | "emit" | "model" | "steerable"> & ChatAgent & { tools: ToolSet; write: (chunk: UIMessageChunk) => void; keepPartial: (session: string) => Promise<void>; steers?: Steered | undefined; skills?: ProjectSkill[] | undefined };
+/**
+ * `steers`: a chat's turn's steering, which takes in what the user sent as it went (steering.ts); none for a subagent's. `skills`:
+ * its project's, for a message that calls one. `has` hears of a message in its conversation: a steer's ID, or none, its prompt.
+ */
+type AgentReply = Omit<AgentTurn, "mcp" | "emit" | "model" | "steerable"> & ChatAgent & { tools: ToolSet; write: (chunk: UIMessageChunk) => void; keepPartial: (session: string) => Promise<void>; steers?: Steered | undefined; skills?: ProjectSkill[] | undefined; has: (id: string | undefined) => void };
 
 /** A tool's description: its own, or (one made from the chat's context) what it gives with none. */
 function describe(tool: AppTool): string {
@@ -158,8 +161,11 @@ function delivery({ steers, signal, skills }: Pick<AgentReply, "steers" | "signa
   return { steer, steerable, finish };
 }
 
+/** A call of the agent's own tool, as it starts. */
+const callOf = ({ id, name, server, input }: Extract<AgentEvent, { type: "tool-start" }>): UIMessageChunk => ({ type: "tool-input-available", toolCallId: id, toolName: server ? `${server}: ${name}` : name, input: input ?? {}, dynamic: true });
+
 /** One of the agent's turns, written as chunks: its conversation's session, to go on with. */
-async function agentReply({ agent, found, tools, write, keepPartial, steers, skills, ...turn }: AgentReply): Promise<{ session: string | null }> {
+async function agentReply({ agent, found, tools, write, keepPartial, steers, skills, has, ...turn }: AgentReply): Promise<{ session: string | null }> {
   let session = turn.session;
   let text: string | null = null;
   const closeText = (discard = false) => {
@@ -204,6 +210,8 @@ async function agentReply({ agent, found, tools, write, keepPartial, steers, ski
       case "session":
         session = event.id;
         return;
+      case "has":
+        return has(event.id);
       case "text":
         if (!event.delta) return;
         if (!text) {
@@ -217,7 +225,7 @@ async function agentReply({ agent, found, tools, write, keepPartial, steers, ski
         if (event.server === "void") return;
         closeText();
         own.add(event.id);
-        return write({ type: "tool-input-available", toolCallId: event.id, toolName: event.server ? `${event.server}: ${event.name}` : event.name, input: event.input ?? {}, dynamic: true });
+        return write(callOf(event));
       case "tool-end":
         return ended(event);
       case "compaction":
@@ -274,10 +282,11 @@ export async function agentAnswer({ agent, found, model }: AgentModelOf, ask: { 
 
 /**
  * A chat's reply from a coding agent: one of its turns, with the chat's system prompt and tools (its background agents chats of
- * their own, agent/agents.ts); its conversation's kept with the chat (`keep`), and the next goes on with it. After a reply that
- * failed partway, it goes on in that one (`resumed`), as an API key's model does (agent/loop.ts). `failed` hears why one did.
+ * their own, agent/agents.ts); its conversation's kept with the chat (`keep`), with which messages it has, and the next goes on
+ * with it. After a reply that failed partway, it goes on in that one (`resumed`), as an API key's model does (agent/loop.ts).
+ * `failed` hears why one did.
  */
-export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; store: Store; via: AgentModelOf & Pick<AgentTurn, "effort" | "fast">; steers: Steered; learned: (levels: Levels) => void; keep: (session: string) => Promise<unknown>; failed: (why: string) => void }): Promise<Produced> {
+export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; store: Store; via: AgentModelOf & Pick<AgentTurn, "effort" | "fast">; steers: Steered; learned: (levels: Levels) => void; keep: (session: string, has: string[]) => Promise<unknown>; failed: (why: string) => void }): Promise<Produced> {
   const { thread, ctx, store, via, steers, learned, keep, failed } = turn;
   const chat: ChatAgent = { ...via, learned, env: await shellEnv() };
   const tools = createTools(ctx, store);
@@ -287,11 +296,14 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
   const chunks = new ReadableStream<UIMessageChunk>({
     start: async (controller) => {
       let partial = false;
+      /** The messages since the last reply that are in its conversation, by ID. */
+      let has = new Set<string>();
       const write = (chunk: UIMessageChunk) => controller.enqueue(chunk);
       write({ type: "start", messageId: resumed?.id ?? randomUUID(), messageMetadata: { from: thread.messages.length, ...(resumed && { resumes: true }) } });
       /** In the agent's conversation `from`, or (none) a new one, told what's been said. */
-      const reply = (from: string | null) =>
-        agentReply({
+      const reply = (from: string | null) => {
+        has = new Set(from === null ? [] : hadOf(thread));
+        return agentReply({
           ...chat,
           session: from,
           prompt: agentPrompt(thread, from !== null, ctx.skills?.list),
@@ -300,13 +312,14 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
           tools,
           steers,
           skills: ctx.skills?.list,
+          has: (id) => (id === undefined ? sinceReply(thread).map((m) => m.id) : [id]).forEach((one) => has.add(one)),
           ephemeral: false,
           signal: ctx.signal,
           // Native tools receive an approval decision. Void's own tools handle their commands separately.
           approve: ({ id, tool, summary }) => ctx.approve(id ?? randomUUID(), tool, summary).catch(() => false),
           // Keep Cursor's new session only if there's a partial reply for Retry to continue.
           keepPartial: async (id) => {
-            if (partial && via.agent.id === "cursor-agent") await keep(id);
+            if (partial && via.agent.id === "cursor-agent") await keep(id, []);
           },
           write: (chunk) => {
             if (chunk.type === "text-delta" || "toolCallId" in chunk) partial = true;
@@ -314,12 +327,13 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
             write(chunk);
           },
         });
+      };
       try {
         const done = await reply(session).catch((error: unknown) => {
           if (!session || ctx.signal.aborted || !(error instanceof StuckConversation)) throw error;
           return reply(null);
         });
-        if (done.session) await keep(done.session);
+        if (done.session) await keep(done.session, [...has]);
         write({ type: "finish", finishReason: ctx.signal.aborted ? "other" : "stop" });
       } catch (error) {
         failed(messageOf(error));
@@ -387,7 +401,6 @@ const wordsOf = (message: Message) =>
     .filter(Boolean)
     .join("\n\n");
 
-/** An agent's turn's prompt: the user's messages since its last reply; with a new conversation, the chat so far quoted before them. */
 /** How much of a reply cut off partway its next turn's told, its end. */
 const CUT_OFF_SHOWN = 4000;
 
@@ -403,12 +416,22 @@ function cutOff(reply: Message | undefined): UIMessage["parts"] {
   return [{ type: "text", text: `<your-reply-cut-off>\nYour last reply was cut off partway. What the user saw of it:\n${words.slice(-CUT_OFF_SHOWN)}\n</your-reply-cut-off>` }];
 }
 
+const lastReplyIn = (thread: Thread) => thread.messages.map((m) => m.role).lastIndexOf("assistant");
+/** The messages sent since the chat's last reply, and which of them its agent's conversation has already, by ID (Thread.agentSession). */
+const sinceReply = (thread: Thread) => thread.messages.slice(lastReplyIn(thread) + 1).filter((m) => m.role === "user");
+const hadOf = (thread: Thread) => sinceReply(thread).flatMap((m) => (thread.agentSession?.has?.includes(m.id) ? [m.id] : []));
+
+/**
+ * An agent's turn's prompt: the messages since its last reply; with a new conversation, the chat so far quoted before them. Going on
+ * in one, never those it has already (hadOf): a turn stopped before its first words leaves no reply after them, and they'd go twice
+ * (the user's report, Dec 26: "sometimes messages get double sent"). None left (Resume), it's told to go on.
+ */
 function agentPrompt(thread: Thread, goingOn: boolean, skills?: ProjectSkill[]): AgentPrompt {
-  const lastReply = thread.messages.map((m) => m.role).lastIndexOf("assistant");
+  const lastReply = lastReplyIn(thread);
+  const had = goingOn ? hadOf(thread) : [];
+  const fresh = sinceReply(thread).filter((m) => !had.includes(m.id));
   // A resumed turn can also start a new CLI session.
-  const now = thread.messages.at(-1)?.role === "assistant"
-    ? [{ type: "text" as const, text: "Go on from where you stopped." }]
-    : thread.messages.slice(lastReply + 1).flatMap((m) => (m.role === "user" ? modelParts(m, inlineImage, skills) : []));
+  const now = fresh.length === 0 ? [{ type: "text" as const, text: "Go on from where you stopped." }] : fresh.flatMap((m) => modelParts(m, inlineImage, skills));
   const before = thread.messages.slice(0, lastReply + 1);
   if (goingOn) return promptOf([...cutOff(thread.messages[lastReply]), ...now]);
   if (before.length === 0) return promptOf(now);

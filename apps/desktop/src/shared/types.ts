@@ -436,8 +436,11 @@ export interface ThreadHead extends CutOff {
   startCall?: string;
   /** A background agent its parent's turn waited on (wait): a call in its parent's reply, no card on its Background tab's list. */
   waited?: true;
-  /** Its conversation in the coding agent its replies last came from (Claude Code, Codex, an ACP agent), which the next goes on with. */
-  agentSession?: { agent: string; id: string };
+  /**
+   * Its conversation in the coding agent its replies last came from (Claude Code, Codex, an ACP agent), which the next goes on with.
+   * `has`: the messages its last turn said are in it, by ID, never sent it again; none from an agent that can't tell.
+   */
+  agentSession?: { agent: string; id: string; has?: string[] };
   /**
    * Its last reset (main/edits.ts resetChat): the messages it took out, from the one reset to on (`previous`), how many were left
    * (`at`), and what went with them; Undo reset brings them back while nothing's been added since.

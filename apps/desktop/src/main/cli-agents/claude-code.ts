@@ -11,7 +11,7 @@ import { agentIdentity } from "../identity";
 import { asText, parseAs } from "../json";
 import { isProgram, pathDirs } from "../which";
 import { within } from "./rpc";
-import { agentEnv, messageOf, notHere, runSignIn, signInAgain, standIns, type Agent, type AgentModel, type AgentPrompt, type AgentTurn, type Found, type SearchLink, type Usage } from "./types";
+import { agentEnv, messageOf, notHere, runSignIn, signInAgain, standIns, StuckConversation, type Agent, type AgentModel, type AgentPrompt, type AgentTurn, type Found, type SearchLink, type Usage } from "./types";
 
 /**
  * Claude Code on the user's Claude plan: their own login, run through Anthropic's Agent SDK. Its own tools are turned off, but
@@ -180,6 +180,8 @@ export class ClaudeTurn {
   private readonly searches = new Set<string>();
   /** Its compaction: going (its status says so), ending (its status moved on, its boundary not come yet), made (its summary next). */
   private compacting: "no" | "going" | "ending" | "made" = "no";
+  /** It's begun on its prompt: with its result, a stopped turn's too, that's in its conversation (e2e/sent-once.js, the real one). */
+  private begun = false;
   failure: string | null = null;
   finish: () => void = () => {};
   readonly finished = new Promise<void>((resolve) => (this.finish = resolve));
@@ -188,6 +190,7 @@ export class ClaudeTurn {
 
   handle(message: SDKMessage): void {
     if (message.type === "system") this.turn.emit({ type: "session", id: message.session_id });
+    if (message.type === "system" && message.subtype === "init") this.begun = true;
     this.compaction(message);
     if (message.type === "stream_event" && !message.parent_tool_use_id) this.streamEvent(message.event);
     if (message.type === "assistant") this.assistant(message);
@@ -229,6 +232,7 @@ export class ClaudeTurn {
 
   private result(message: Extract<SDKMessage, { type: "result" }>): void {
     this.turn.emit({ type: "session", id: message.session_id });
+    if (this.begun) this.turn.emit({ type: "has" });
     const said = message.subtype === "success" ? message.result : message.errors.join("\n");
     if (message.is_error) this.failure = said || "Claude Code stopped with an error.";
     this.finish();
@@ -434,9 +438,9 @@ export const claudeCode: Agent = {
     try {
       await runTurn(found, turn);
     } catch (error) {
-      // A conversation Claude Code no longer has (its first turn failed before it was saved): a new one.
+      // A conversation Claude Code no longer has (its first turn failed before it was saved): a new one, told what's been said.
       if (!turn.session || turn.signal.aborted || !/No conversation found with session ID/i.test(messageOf(error))) throw error;
-      await runTurn(found, { ...turn, session: null });
+      throw new StuckConversation(messageOf(error));
     }
   },
 };

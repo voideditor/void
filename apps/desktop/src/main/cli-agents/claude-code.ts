@@ -1,17 +1,20 @@
+import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
-import type { CanUseTool, Options, Query, SDKMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
+import type { CanUseTool, HookCallback, Options, Query, SDKMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import { app } from "electron";
 import { z } from "zod";
 import { exec, ExecError } from "../children";
+import { SAID_NO } from "../../shared/saidNo";
 import { opt } from "../chats/shared";
 import { agentIdentity } from "../identity";
 import { asText, parseAs } from "../json";
 import { isProgram, pathDirs } from "../which";
+import { settingsSignIn, type SettingsSignIn } from "./claude-settings";
 import { within } from "./rpc";
-import { agentEnv, messageOf, notHere, runSignIn, signInAgain, standIns, type Agent, type AgentModel, type AgentPrompt, type AgentTurn, type Found, type SearchLink, type Usage } from "./types";
+import { agentEnv, CUT_HEARD_MS, messageOf, notHere, runSignIn, signInAgain, standIns, type Agent, type AgentModel, type AgentPrompt, type AgentTurn, type CutIn, type Found, type SearchLink, type Usage } from "./types";
 
 /**
  * Claude Code on the user's Claude plan: their own login, run through Anthropic's Agent SDK. Its own tools are turned off, but
@@ -60,10 +63,14 @@ const isEffort = (effort: string | null): effort is Effort => EFFORTS.some((e) =
 /** The user's environment for its own login, or (`home`) for another account's, which Claude Code keeps in a folder of its own. */
 const loginEnv = (env: Record<string, string>, home: string | undefined): Record<string, string> => ({ ...agentEnv(env, DROP), ...(home && { CLAUDE_CONFIG_DIR: home }) });
 
-function sdkEnv(env: Record<string, string>, { home }: Found): Record<string, string> {
+/** The user's environment, with the sign-in from its settings (`by`), where that's what it's signed in by. */
+function sdkEnv(env: Record<string, string>, { home }: Found, by: SettingsSignIn | null): Record<string, string> {
   const { name, version } = agentIdentity();
-  return { ...loginEnv(env, home), CLAUDE_AGENT_SDK_CLIENT_APP: `${name}/${version}` };
+  return { ...loginEnv(env, home), ...by?.env, CLAUDE_AGENT_SDK_CLIENT_APP: `${name}/${version}` };
 }
+
+/** The sign-in its settings have now, where it's signed in by them: null, by its own login. */
+const signInBy = async ({ bySettings, home }: Found): Promise<SettingsSignIn | null> => (bySettings ? settingsSignIn(home) : null);
 
 /** Every model it offers, in its own picker's order, the default named for the model it is now: "Default (Opus 5.5)". */
 function labels(listed: z.infer<typeof Listed>, fast: boolean): AgentModel[] {
@@ -128,19 +135,34 @@ function permissions(turn: AgentTurn): CanUseTool {
     turn.mcp !== null && (tool === SEARCH || splitName(tool).server === turn.mcp.name) ? { behavior: "allow", updatedInput: input } : { behavior: "deny", message: "Use this app's tools (the void MCP server's)." };
 }
 
+/**
+ * As its web search ends, before its model has what it found: what the user sent meanwhile goes in with that, as it does at the end
+ * of a call of the app's (reply.ts mcpTools).
+ */
+function searchEnding(turn: AgentTurn): Pick<Options, "hooks"> {
+  const { ending } = turn;
+  if (!ending || !turn.mcp) return {};
+  const hook: HookCallback = async () => {
+    await ending();
+    return {};
+  };
+  const hooks = [{ matcher: SEARCH, hooks: [hook] }];
+  return { hooks: { PostToolUse: hooks, PostToolUseFailure: hooks } };
+}
+
 /** What Claude Code's run with for a turn: e2e/claude-code-compaction.js runs the real one with these, against a stand-in API. */
-export function options(found: Found, turn: AgentTurn & { stderr: string[]; abort: AbortController }): Options {
+export function options(found: Found, turn: AgentTurn & { stderr: string[]; abort: AbortController }, by: SettingsSignIn | null = null): Options {
   const { mcp } = turn;
   return {
     cwd: turn.cwd,
     pathToClaudeCodeExecutable: found.path,
-    env: sdkEnv(turn.env, found),
+    env: sdkEnv(turn.env, found, by),
     ...(turn.model === "default" || !turn.model ? {} : { model: turn.model }),
     ...(isEffort(turn.effort) && { effort: turn.effort }),
-    // Its flag settings (none of the user's own are read): fast mode, opted in to as the Agent SDK has it be; the whole window
+    // Its flag settings (none of the user's own are read, but how they sign in, `by`): fast mode, opted in to as the Agent SDK has it be; the whole window
     // before compacting, not the 400K Claude Code otherwise picks for a 1M model (compacting near 367K); and none of the notes it
     // keeps for itself about the project, which no other model has and nothing in the app shows (settingSources leaves those in).
-    settings: { autoCompactWindow: WHOLE_WINDOW, autoMemoryEnabled: false, ...(turn.fast === FAST && { fastMode: true }) },
+    settings: { ...by?.settings, autoCompactWindow: WHOLE_WINDOW, autoMemoryEnabled: false, ...(turn.fast === FAST && { fastMode: true }) },
     ...(turn.session ? { resume: turn.session } : {}),
     // The app's system prompt and tools in place of Claude Code's, but its web search, in a chat (none for a quick answer); none of
     // the user's Claude Code settings (their hooks, permissions or CLAUDE.md: the app's prompt has the worktree's instructions already).
@@ -153,6 +175,7 @@ export function options(found: Found, turn: AgentTurn & { stderr: string[]; abor
     ...(mcp && found.path !== bundledClaude() ? { mcpServersDelivery: "argv" } : {}),
     permissionMode: "default",
     canUseTool: permissions(turn),
+    ...searchEnding(turn),
     includePartialMessages: true,
     abortController: turn.abort,
     stderr: (data: string) => {
@@ -180,13 +203,25 @@ export class ClaudeTurn {
   private readonly searches = new Set<string>();
   /** Its compaction: going (its status says so), ending (its status moved on, its boundary not come yet), made (its summary next). */
   private compacting: "no" | "going" | "ending" | "made" = "no";
+  /** What the user sent now (steerChannel's `cutIn`) that it hasn't answered yet, by the IDs it was written with: each told once it's on to it. */
+  private readonly sentNow = new Map<string, () => void>();
+  /** What that cut has ended: the next result's its answer's. */
+  private cutEnded = false;
+  private unanswered: NodeJS.Timeout | undefined;
   failure: string | null = null;
   finish: () => void = () => {};
   readonly finished = new Promise<void>((resolve) => (this.finish = resolve));
 
   constructor(private readonly turn: AgentTurn) {}
 
+  /** `id` is being written to it, to cut what it's doing: the result that comes of what's cut isn't the turn's end, but where `placed` is. */
+  cutBy(id: string, placed: () => void): void {
+    this.sentNow.set(id, placed);
+    this.cutEnded = false;
+  }
+
   handle(message: SDKMessage): void {
+    clearTimeout(this.unanswered);
     if (message.type === "system") this.turn.emit({ type: "session", id: message.session_id });
     this.compaction(message);
     if (message.type === "stream_event" && !message.parent_tool_use_id) this.streamEvent(message.event);
@@ -229,6 +264,16 @@ export class ClaudeTurn {
 
   private result(message: Extract<SDKMessage, { type: "result" }>): void {
     this.turn.emit({ type: "session", id: message.session_id });
+    // What it was doing ended for what the user sent now, which it answers next: named by its answer's result, or, not named, the
+    // one after, with nothing left waiting. If it never answers, that's the turn's end after all, and the chat's follow-up does.
+    for (const placed of this.sentNow.values()) placed();
+    for (const id of message.user_message_uuids ?? []) this.sentNow.delete(id);
+    if (this.cutEnded && !message.queued_turn_count) this.sentNow.clear();
+    if (this.sentNow.size > 0) {
+      this.cutEnded = true;
+      this.unanswered = setTimeout(this.finish, UNANSWERED_MS).unref();
+      return;
+    }
     const said = message.subtype === "success" ? message.result : message.errors.join("\n");
     if (message.is_error) this.failure = said || "Claude Code stopped with an error.";
     this.finish();
@@ -262,26 +307,37 @@ export class ClaudeTurn {
     for (const block of content) {
       if (block.type !== "tool_result" || this.inner.has(block.tool_use_id)) continue;
       const links = this.searches.has(block.tool_use_id) ? linksOf(message.tool_use_result) : [];
-      this.turn.emit({ type: "tool-end", id: block.tool_use_id, output: links.length ? links : resultText(block.content), error: block.is_error === true });
+      const found = links.length ? links : resultText(block.content);
+      const error = block.is_error === true;
+      // Its web search, cut for what the user sent now.
+      const cut = error && this.sentNow.size > 0;
+      this.turn.emit({ type: "tool-end", id: block.tool_use_id, output: cut ? SAID_NO.stopped : found, error });
     }
   }
 }
 
 /** After a steer's written: Claude Code's to read before the tool's result it's given with comes (over its MCP server, not its input). */
 const STEER_READ_MS = 50;
+/** How long it has to begin answering what the user sent now, once what that cut has ended. */
+const UNANSWERED_MS = 20_000;
 
 function userContent(prompt: AgentPrompt): SDKUserMessage["message"]["content"] {
   if (typeof prompt === "string") return prompt;
   return prompt.map((part) => part.type === "text" ? part : { type: "image", source: { type: "base64", media_type: part.mimeType, data: part.data } });
 }
 
+/** How Claude Code takes a message mid-turn (`priority`), and the ID its answer names it by. */
+type Sent = Pick<SDKUserMessage, "uuid" | "priority">;
+
 /**
  * A turn's input: its prompt, then the user's steers as they come (`take`), each written as Claude Code takes one mid-turn,
- * into its next model call (`priority: "next"`), with the tool results it's about to send. It stays open until the turn's
- * result (`finished`): Claude Code asks for permissions over it too.
+ * into its next model call (`priority: "next"`), with the tool results it's about to send; and what the user sends now (`cutIn`),
+ * for which it cuts what it's doing and answers that next, in the same process (`priority: "now"`). So its record says a message
+ * came: stopped and gone on from in a new process instead, it adds a reply of its own that it never wrote ("No response
+ * requested."). It stays open until the turn's result (`finished`): Claude Code asks for permissions over it too.
  */
-export function steerChannel(finished: Promise<void>) {
-  const waiting: { prompt: AgentPrompt; written: (sent: boolean) => void }[] = [];
+export function steerChannel(finished: Promise<void>, cutBy: (id: string, placed: () => void) => void = () => {}) {
+  const waiting: { prompt: AgentPrompt; sent: Sent; written: (sent: boolean) => void }[] = [];
   let wake = () => {};
   let over = false;
   void finished.then(() => {
@@ -296,23 +352,33 @@ export function steerChannel(finished: Promise<void>) {
         await new Promise<void>((resolve) => (wake = resolve));
         continue;
       }
-      yield { type: "user", message: { role: "user", content: userContent(steer.prompt) }, parent_tool_use_id: null, priority: "next" };
+      yield { type: "user", message: { role: "user", content: userContent(steer.prompt) }, parent_tool_use_id: null, ...steer.sent };
       steer.written(true);
     }
     for (const steer of waiting.splice(0)) steer.written(false);
   }
   /** Whether it's written: not once the turn's over (nor if it ends before it's taken from its input). */
-  const take = async (prompt: AgentPrompt): Promise<boolean> => {
+  const write = async (prompt: AgentPrompt, how: Sent): Promise<boolean> => {
     if (over) return false;
     const writing = new Promise<boolean>((written) => {
-      waiting.push({ prompt, written });
+      waiting.push({ prompt, sent: how, written });
       wake();
     });
-    const sent = await Promise.race([writing, finished.then(() => false)]);
+    return Promise.race([writing, finished.then(() => false)]);
+  };
+  const take = async (prompt: AgentPrompt): Promise<boolean> => {
+    const sent = await write(prompt, { priority: "next" });
     if (sent) await new Promise((resolve) => setTimeout(resolve, STEER_READ_MS));
     return sent;
   };
-  return { input, take };
+  const cutIn: CutIn = async (prompt, { cut, placed }) => {
+    const uuid = randomUUID();
+    cutBy(uuid, placed);
+    const sent = await write(prompt, { priority: "now", uuid });
+    if (sent) setTimeout(cut, CUT_HEARD_MS);
+    return sent;
+  };
+  return { input, take, cutIn };
 }
 
 /** How long a stopped turn's agent has to end it as asked, before it's ended outright. */
@@ -324,9 +390,10 @@ async function runTurn(found: Found, turn: AgentTurn): Promise<void> {
   const abort = new AbortController();
   const claude = new ClaudeTurn(turn);
   const stderr: string[] = [];
-  const steers = steerChannel(claude.finished);
-  turn.steerable?.(steers.take);
-  const q = query({ prompt: steers.input(turn.prompt), options: options(found, { ...turn, stderr, abort }) });
+  const steers = steerChannel(claude.finished, (id, placed) => claude.cutBy(id, placed));
+  turn.steerable?.(steers.take, "tool", steers.cutIn);
+  const by = await signInBy(found);
+  const q = query({ prompt: steers.input(turn.prompt), options: options(found, { ...turn, stderr, abort }, by) });
   // Stopped, it's asked to end its turn, as a person's Esc in a terminal does, so its own record keeps what it had written. Its
   // process ended outright, it loses that, and its next turn finds "No response requested." in its place, as if it had said
   // that (the user's call, Dec 23: "why is it telling user ... some random error they don't even know about"). Ended outright
@@ -366,8 +433,9 @@ async function asked<T>(found: Found, env: Record<string, string>, ask: (session
     await new Promise((resolve) => stop.signal.addEventListener("abort", resolve));
     yield* [];
   }
+  const by = await signInBy(found);
   // Opted in to fast mode, it says whether this sign-in can have it.
-  const options: Options = { pathToClaudeCodeExecutable: found.path, cwd: os.tmpdir(), env: sdkEnv(env, found), settingSources: [], persistSession: false, settings: { fastMode: true } };
+  const options: Options = { pathToClaudeCodeExecutable: found.path, cwd: os.tmpdir(), env: sdkEnv(env, found, by), settingSources: [], persistSession: false, settings: { ...by?.settings, fastMode: true } };
   const session = query({ prompt: idle(), options });
   try {
     return await within(ask(session), ASK_MS);
@@ -399,6 +467,19 @@ async function readUsage(found: Found, env: Record<string, string>): Promise<Usa
   return [...limit("5-hour", limits?.five_hour), ...limit("Weekly", limits?.seven_day), ...(limits?.model_scoped ?? []).filter((m) => (m.utilization ?? 0) > 0).flatMap((m) => limit(`Weekly, ${m.display_name}`, m))];
 }
 
+/**
+ * Whether it's signed in as replies are run, with none of the user's settings (`--setting-sources=`: told of those, it says it's
+ * signed in by a key there that replies would never have): by its own login, else by what its settings sign it in with (`by`).
+ */
+async function status(file: string, env: Record<string, string>, home: string | undefined, by: SettingsSignIn | null) {
+  const args = ["--setting-sources=", ...(by && Object.keys(by.settings).length > 0 ? ["--settings", JSON.stringify(by.settings)] : []), "auth", "status"];
+  // Signed out, it says so and exits 1.
+  const said = await exec(file, args, { env: { ...loginEnv(env, home), ...by?.env }, timeout: ASK_MS }).then((done) => done.stdout, (error: unknown) => (error instanceof ExecError ? error.stdout : ""));
+  const read = parseAs(said, Status);
+  if (!read) throw new Error("Claude Code didn't say whether it's signed in.");
+  return read;
+}
+
 /** How it's signed in: its plan ("Claude Max"), and whose where that's an organization's. */
 function howOf({ subscriptionType: plan, orgName, authMethod }: z.infer<typeof Status>): string {
   if (!plan) return `Signed in (${authMethod ?? "Claude"})`;
@@ -420,12 +501,12 @@ export const claudeCode: Agent = {
   async look(env, home) {
     const file = candidates(env).find(isProgram);
     if (!file) return "missing";
-    // Signed out, it says so and exits 1.
-    const said = await exec(file, ["auth", "status"], { env: loginEnv(env, home), timeout: ASK_MS }).then((done) => done.stdout, (error: unknown) => (error instanceof ExecError ? error.stdout : ""));
-    const status = parseAs(said, Status);
-    if (!status) throw new Error("Claude Code didn't say whether it's signed in.");
-    if (!status.loggedIn) return "signed-out";
-    const found: Found = { path: file, how: howOf(status), ...(status.email && { account: status.email }), ...(home && { home }) };
+    const own = await status(file, env, home, null);
+    // Its own login first: a plan's never swapped for a key in its settings, which costs money.
+    const by = own.loggedIn ? null : await settingsSignIn(home);
+    const now = by ? await status(file, env, home, by) : own;
+    if (!now.loggedIn) return "signed-out";
+    const found: Found = { path: file, how: by ? "Signed in by Claude Code's settings" : howOf(now), ...(now.email && { account: now.email }), ...(home && { home }), ...(by && { bySettings: true }) };
     return { found, models: await listModels(found, env) };
   },
   fallback: FALLBACK,

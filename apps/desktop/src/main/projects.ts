@@ -18,6 +18,7 @@ import { failing, git, projectRoot } from "./git";
 import { createProjectRepo, pullRequest, repoName, repoPullRequests } from "./github";
 import { appWindow, type Handlers } from "./ipc";
 import { arrange, inPlaces, serialized, sharePending } from "./layout";
+import { projectTrustHandlers } from "./projectTrust";
 import { archiveFolderOf, deleteFolder, folderDeletion } from "./sessionLife";
 import { editLayout, loadState, oneLine, ownWorktrees, projectOf, shownWorktrees, stated, statusWorktrees } from "./state";
 import { branchCommits, isCommit, madeOff, projectStatus, reviewDiff, startOf, type Start } from "./status";
@@ -190,6 +191,7 @@ async function shownFolders(): Promise<string[]> {
 }
 
 export const projectHandlers = {
+  ...projectTrustHandlers,
   getState: () => loadState(),
   teamProjects: async (team) => {
     const { me, teams, shared } = cloudState();

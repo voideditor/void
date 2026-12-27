@@ -94,6 +94,7 @@ async function readFirst(): Promise<Welcome | null> {
     ["privacy-mode", api.getPrivacyMode],
     ["cancel-stale-reviews", api.getCancelStaleReviews],
     ["commit-credit", api.getCommitCredit],
+    ["project-trust", api.getProjectTrust],
     ["caffeinate", api.getCaffeinate],
     ["Default project location", api.getProjectsFolder],
     ["Default worktree location", api.getWorktreesFolder],

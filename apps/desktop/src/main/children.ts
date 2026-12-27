@@ -63,9 +63,20 @@ export function stopChildren(): void {
   for (const [pid, { group, stop }] of children) signal(pid, group, stop);
 }
 
+/**
+ * How a program's started: itself; on Windows, a .cmd or .bat (Cursor's, npm's) by cmd.exe, which alone can run one, each word
+ * quoted as it takes them.
+ */
+function startOf(file: string, args: readonly string[]): { file: string; args: readonly string[]; windowsVerbatimArguments?: true } {
+  if (!windows || !/\.(?:cmd|bat)$/i.test(file)) return { file, args };
+  const line = [file, ...args].map((word) => `"${word}"`).join(" ");
+  return { file: process.env.ComSpec ?? "cmd.exe", args: ["/d", "/s", "/c", `"${line}"`], windowsVerbatimArguments: true };
+}
+
 /** spawn, leading a process group of its own (on Windows, the tree it starts), adopted until it exits. */
-export function spawnChild(file: string, args: readonly string[], options: SpawnOptions): ChildProcess {
-  const child = spawn(file, args, { ...options, detached: !windows, windowsHide: true });
+export function spawnChild(program: string, given: readonly string[], options: SpawnOptions): ChildProcess {
+  const { file, args, ...how } = startOf(program, given);
+  const child = spawn(file, args, { ...options, ...how, detached: !windows, windowsHide: true });
   adopt(child.pid, true);
   child.once("exit", () => release(child.pid));
   child.once("error", () => release(child.pid));

@@ -1,5 +1,5 @@
 import path from "node:path";
-import { stripVTControlCharacters } from "node:util";
+import { isDeepStrictEqual, stripVTControlCharacters } from "node:util";
 import { z } from "zod";
 import { notInstalled, SIGN_IN_STOPPED } from "../../shared/settingsWords";
 import type { SignInWay } from "../../shared/types";
@@ -45,8 +45,9 @@ export class Calls<C extends Call = Call> {
     return call;
   }
 
-  /** Says a call under way again, now that more of it's known: a web search's words, which come as it ends. */
+  /** Says a call under way again, if more of it's known now: a web search's words, which come as it ends; what one said as it was being written is given. */
   known(id: string, call: C): void {
+    if (this.ended.has(id) || isDeepStrictEqual(this.started.get(id), call)) return;
     this.started.set(id, call);
     this.emit({ type: "tool-start", id, ...call });
   }
@@ -64,6 +65,11 @@ export class Calls<C extends Call = Call> {
   }
 }
 
+/** An agent told to end what it's doing, for what the user sends now (CutIn), has this long to hear that before the app's calls it's waiting on end. */
+export const CUT_HEARD_MS = 50;
+/** And this long to end it, before its turn's stopped for that instead. */
+export const CUT_MS = 5000;
+
 /** The app's tools: an MCP server over streamable HTTP on localhost, which takes `token` as a bearer token. */
 export interface McpServer {
   name: string;
@@ -79,9 +85,17 @@ export const promptParts = (prompt: AgentPrompt): PromptPart[] => typeof prompt 
 /** A queued input has been accepted for delivery. The agent calls place at its position in the stream. */
 export type Placement = { id: string; place: () => void };
 export type TakeInput = (prompt: AgentPrompt, placement: Placement) => Promise<boolean | "queued">;
+/**
+ * Cuts what the turn's doing, and has the agent answer `prompt` next, in the same turn (Send now). It says when to end the app's
+ * calls under way (`cut`: once the agent's been told, so its record says why they ended), and when the agent's on to the prompt
+ * (`placed`): what it says from then on comes after it. False, it couldn't: its turn's stopped for it instead.
+ */
+export type CutIn = (prompt: AgentPrompt, say: { cut: () => void; placed: () => void }) => Promise<boolean>;
 
 export interface AgentTurn {
   cwd: string;
+  /** Whether it may be told to trust `cwd`, if it won't start in a folder it doesn't (AcpSpec.trust): a project's, as the user has it (projectTrust.ts); one of the app's own, empty, always. */
+  trusts: boolean;
   /** The agent's own ID for the model; "" for its default. */
   model: string;
   effort: string | null;
@@ -103,10 +117,14 @@ export interface AgentTurn {
   signal: AbortSignal;
   env: Record<string, string>;
   /**
-   * Register how to send input mid-turn. Codex accepts it immediately, Claude Code with the next tool result.
-   * A false return leaves that message for a follow-up turn.
+   * Register how to send input mid-turn: `take`, as the turn goes, nothing stopped for it, and `cutIn`. Codex takes it at once; Claude
+   * Code with the next tool result ("tool"); an ACP agent that can as a call of its runs ("call"), read as that ends: before one, it'd
+   * be read no sooner, and be in the chat in the middle of what it's writing. What it can't take (`take` null, as with Cursor, or a
+   * false return) is a follow-up turn's.
    */
-  steerable?: (take: TakeInput, when?: "immediate" | "tool") => void;
+  steerable?: (take: TakeInput | null, when?: "immediate" | "tool" | "call", cutIn?: CutIn) => void;
+  /** A call of the agent's own tools is ending, its result not with the agent yet: what waits for it goes in then, as at the end of one of the app's. */
+  ending?: () => Promise<void>;
 }
 
 /**
@@ -119,10 +137,10 @@ export type Levels = Pick<AgentModel, "efforts" | "defaultEffort">;
 
 /**
  * Its program, and how it's signed in ("Claude Max"), as whom (`account`, an email), where it says; `home`, the folder its login's
- * in, for an account added beside the user's own one on this computer; `args`, those an older build kept for it
- * (cli-agents.json), before its own.
+ * in, for an account added beside the user's own one on this computer; `bySettings`, signed in by its own settings, with no
+ * login of its own (claude-settings.ts); `args`, those an older build kept for it (cli-agents.json), before its own.
  */
-export const Found = z.object({ path: z.string(), how: z.string(), account: z.string().optional(), home: z.string().optional(), args: z.array(z.string()).optional() });
+export const Found = z.object({ path: z.string(), how: z.string(), account: z.string().optional(), home: z.string().optional(), bySettings: z.boolean().optional(), args: z.array(z.string()).optional() });
 export type Found = z.infer<typeof Found>;
 
 /** Why an agent isn't here, as far as it's sure: it says it's signed out, or its program isn't on this computer. */
@@ -159,6 +177,8 @@ export interface Agent {
   name: string;
   /** Marked Recommended where it's offered (Settings › Providers' list): Claude Code and Codex. */
   recommended?: true;
+  /** Its own record can lose a turn that's cut, what it was asked too (Gemini CLI 0.74.1's does, as it writes or thinks): it's told that. */
+  forgets?: true;
   /** It can be signed in to several accounts at once, each one's login in a folder of its own (`home`). */
   accounts?: true;
   /** Its own sign-in: resolves once it's done; rejects with an Error whose message is for the user, or an AbortError, stopped. */

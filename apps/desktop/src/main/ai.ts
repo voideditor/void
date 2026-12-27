@@ -11,7 +11,7 @@ import { releaseAttachments } from "./agent/attachments";
 import { apiChunks, historyOf, howItEnded, nativeTools, noReply, NO_NATIVE, type Produced } from "./agent/loop";
 import { promptContext } from "./agent/promptContext";
 import { teamPrompt } from "./agent/team";
-import { providerOf, track, trackReply } from "./analytics";
+import { providerOf, track, trackNotStarted, trackReply } from "./analytics";
 import { isBackgroundChat, onBusy } from "./backgroundChats";
 import { checkpointed } from "./checkpoints";
 import { CliAgents } from "./cli-agents";
@@ -28,12 +28,14 @@ import { notifyWaiting } from "./notify";
 import { pluginHandlers, pluginTools } from "./plugins";
 import { PluginStore } from "./plugins/store";
 import { clearProjectKeys, keyHandlers, projectKeys } from "./projectKeys";
+import { projectTrustHandlers } from "./projectTrust";
 import { Providers, type ProviderModel } from "./providers";
 import { askedOn, askPage, asking, checkPrompt, endedAsStopped, endedByStop, forward, going, isClosing, modelAsked, NotItsModel, onItsModel, outcomeOf, readReply, replies, repliesHeld, saveEnd, saveStop, stopGoing, wasCut, type Going, type ReplyOutcome } from "./replies";
 import { ReplyDraft } from "./replyDrafts";
 import { mockModel } from "./providers/mock";
 import { answerRequest, ask, requestApproval, requestLabel } from "./requests";
 import { fakeEncryptor, safeStorageEncryptor, Secrets } from "./secrets";
+import { sentenceCase } from "./sentenceCase";
 import { shellEnv } from "./shellEnv";
 import { providerSignIn } from "./providerSignIn";
 import { inputsAfter, needsFollowUp, takeSteers } from "./steering";
@@ -170,16 +172,6 @@ export async function nameTask(text: string, kind: "task" | "bot" | "review" = "
   const line = asked?.split("\n").map((l) => l.trim()).find(Boolean) ?? "";
   const name = line.replace(/^["'`*#\s]+|["'`*.\s]+$/g, "").slice(0, 80);
   return (kind !== "task" ? sentenceCase(name) : name) || null;
-}
-
-/**
- * A bot's name in sentence case, as asked of the model, should it answer in Title Case (the user's call, Dec 19: "no All
- * Cap Titles, it should be Sentence caps"): its first word capitalized, a later word lowercased where it's only capitalized
- * (Coverage), not where it's more (UI, PR, GitHub).
- */
-export function sentenceCase(name: string): string {
-  const [first = "", ...rest] = name.split(" ");
-  return [first.charAt(0).toUpperCase() + first.slice(1), ...rest.map((word) => (/^[A-Z][a-z]+$/.test(word) ? word.toLowerCase() : word))].join(" ");
 }
 
 /** The checks' environment for finding providers: never the developer's own keys. */
@@ -333,6 +325,7 @@ async function startFailed(id: string, entry: Going, err: unknown): Promise<void
   void afterPendingWrites().then(() => sendSteers(id));
   app().onChange();
   if (!said) throw err;
+  trackNotStarted(entry.picked, err);
   emit("ai:chunk", id, null);
   ended(id, "error");
 }
@@ -380,6 +373,7 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
   const { option, effort, fast, ...listed } = await modelFor(thread);
   onItsModel(entry, option?.id);
   if (!option) throw new Error(PROVIDER_WANTED.toReply);
+  entry.picked = option;
   await providers.need(option);
   const via = await providers.agentFor(option);
   const { id } = thread;
@@ -393,7 +387,8 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
     approve: async (toolCallId, tool, summary, outside) => (await approval(ctx, entry, false)(toolCallId, tool, summary, outside && { outside })) !== false,
     ask: (toolCallId, request) => {
       notify(requestLabel(request));
-      return asking(entry, ask({ ...requestAddress(ctx, toolCallId), ...request }, signal, onChange));
+      // Withdrawn as its call's cut too, for what the user sends now (cli-agents/reply.ts appTools).
+      return asking(entry, ask({ ...requestAddress(ctx, toolCallId), ...request }, ctx.signal, onChange));
     },
     native: via ? NO_NATIVE : await nativeTools(option, mockAi),
     plugins: {},
@@ -409,7 +404,7 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
   // Signed out, as its reply found: looked at now, so it's shown so (disabled, its Sign in in Settings), not minutes from now.
   const failed = (why: string) => void (signedOut(why) && providers.lookAgain(option.provider).catch(() => {}));
   const produce = chat
-    ? () => agentChunks({ thread, ctx, store, via: chat, steers: entry, learned: (levels: Levels) => void providers.learned(chat, levels).catch(() => {}), keep: (session) => update(id, (t) => void (t.agentSession = { agent: chat.provider, id: session })), failed })
+    ? async () => agentChunks({ thread, ctx, store, via: chat, trusts: await projectTrustHandlers.getProjectTrust(), steers: entry, learned: (levels: Levels) => void providers.learned(chat, levels).catch(() => {}), keep: (session) => update(id, (t) => void (t.agentSession = { agent: chat.provider, id: session })), failed })
     : async () => apiChunks({ thread, option, window: await untilAborted(providers.windowOf(option), signal), ctx, store, reply: entry });
   return { thread, option, ctx, entry, produce };
 }
@@ -469,13 +464,14 @@ async function run({ thread, option, ctx, entry, produce, start }: Turn & { star
   let steps = 0;
   let plugins: Awaited<ReturnType<typeof pluginTools>> | undefined;
   let tokens: Produced["tokens"];
+  let error: unknown;
   try {
     checkPrompt(entry);
     // One slow to connect is left out of this reply.
     plugins = await pluginTools(approval(ctx, entry, true), ctx.signal);
     checkPrompt(entry);
     [ctx.plugins, ctx.lookups] = [plugins.tools, plugins.lookups];
-    const { chunks, resumed, usage, carry, idle, tokens: count } = await produce();
+    const { chunks, resumed, usage, carry, idle, tokens: count, cause } = await produce();
     tokens = count;
     // Stopped, the calls it had going end with it, saying so (each tool's own work stopped by `ctx.signal`: agent/index.ts).
     const [toPage, toMessage] = endedAsStopped(chunks, entry, thread.id).tee();
@@ -495,6 +491,9 @@ async function run({ thread, option, ctx, entry, produce, start }: Turn & { star
     const { finished, ranOut } = howItEnded(seen, finishReason, steps);
     const kept = await draft.finish({ finished, ranOut, usage: usage?.(), ...(await endTurn(start, seen)) });
     if (!kept) entry.failure ??= noReply(thread, entry.stopped, finishReason);
+    // Whole, if it's what the reply failed with: a tool's error comes the same way.
+    const whole = cause?.();
+    error = whole !== undefined && messageOf(whole) === entry.failure ? whole : entry.failure;
     entry.offline = await cutByConnection(option.id, entry);
     // Its chat's summary begun for the next reply, near its window, before the page hears it's ended (and may send another);
     // and, if it's left idle, its compaction.
@@ -504,11 +503,12 @@ async function run({ thread, option, ctx, entry, produce, start }: Turn & { star
     }
   } catch (err) {
     if (isClosing()) return;
+    error = err;
     await abandon(entry, err);
   } finally {
     plugins?.release();
     await releaseAttachments(ctx).catch((err: unknown) => console.error("Couldn’t remove temporary attachments", err));
     send(null);
-    trackReply(option, { outcome: outcomeOf(entry), steps, began, used: tokens?.() });
+    trackReply(option, { outcome: outcomeOf(entry), steps, began, used: tokens?.(), error });
   }
 }

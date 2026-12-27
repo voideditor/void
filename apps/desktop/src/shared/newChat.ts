@@ -28,12 +28,12 @@ export function queueSteer(queue: Steer[], next: Steer): Steer[] {
 }
 
 /**
- * The user's own queued messages (`ids`) being sent, all at once (Steer.sending): as the window shows them from the frame it's
+ * The user's own queued messages (`ids`) sent now, all at once (Steer.atOnce): as the window shows them from the frame it's
  * asked, and as they're saved. In the order they're shown waiting, the send-now queue's before the later one's.
  */
 export function sendingAtOnce(steers: Steer[], ids: ReadonlySet<string>): Steer[] {
   const asShown = [...steers.filter((s) => s.queue !== "later"), ...steers.filter((s) => s.queue === "later")];
-  return asShown.map((s) => (ids.has(s.id) && localInput(s) ? { ...s, queue: "now", sending: true } : s));
+  return asShown.map((s) => (ids.has(s.id) && localInput(s) ? { ...s, queue: "now", sending: true, atOnce: true } : s));
 }
 
 /** A prompt is still replaceable during Thinking, but never once the model has spoken, called a tool or taken more input. */

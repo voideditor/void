@@ -84,11 +84,9 @@ test("a reply stopped as it thinks: what's sent next goes alone, once, and Resum
   await idle();
   assert.deepEqual((await said()).slice(2), ["Go on from where you stopped."]);
 
-  // Pressed twice, as fast as a hand can: one message.
+  // Enter pressed twice, the second as the first's still being handled: one message.
   await box.fill("Now ship it");
-  await box.evaluate((el) => {
-    for (let i = 0; i < 2; i++) el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, bubbles: true, cancelable: true }));
-  });
+  await Promise.all([page.keyboard.press("Enter"), page.keyboard.press("Enter")]);
   await turns(4);
   await idle();
   assert.deepEqual((await said()).slice(3), ["Now ship it"]);

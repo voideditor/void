@@ -62,6 +62,8 @@ type Drag = { dragged: Dragged; over: string | null; spot: number | null; at: { 
 const BESIDE = 12;
 
 let drag: Drag | null = null;
+/** Let go, what it'd do still being asked of the main process: its cover stays, so nothing under the pointer looks pointed at for the frames till its dialog's there. */
+let settling = false;
 const listeners = new Set<() => void>();
 const targets = new Map<string, DropTarget>();
 
@@ -209,7 +211,8 @@ export function DragLook() {
   const confirm = useConfirm();
   useEffect(() => void (ask = confirm), [confirm]);
   const now = useSyncExternalStore(subscribe, () => drag);
-  if (!now) return null;
+  const waits = useSyncExternalStore(subscribe, () => settling);
+  if (!now) return waits ? createPortal(<div className="drag-cover settling" aria-hidden />, document.body) : null;
   const { dragged, at, size } = now;
   const style = { height: size.height, maxWidth: size.width, transform: `translate(${at.x + BESIDE}px, ${at.y + BESIDE}px)` };
   return createPortal(
@@ -249,12 +252,23 @@ function regroup(request: () => Promise<AppState>, failed: string, shown: () => 
     });
 }
 
+/** Its dialog drawn (or none to come), the cover goes. */
+function settled(): void {
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    settling = false;
+    set(drag);
+  }));
+}
+
 /** A move asked first, by what it'd do (its plan, the main process's: an error says why it can't be); yes, done (regroup). */
 async function asked(plan: () => Promise<MovePlan>, done: (what: MovePlan) => Promise<AppState>, failed: string, shown: () => void): Promise<void> {
+  settling = true;
   const what = await plan().catch((err: unknown) => {
     showError(failed, err);
   });
-  if (what && (await ask(moveQuestion(what)))) regroup(() => done(what), failed, shown);
+  const answer = what && ask(moveQuestion(what));
+  settled();
+  if (what && (await answer)) regroup(() => done(what), failed, shown);
 }
 
 /** A chat dropped on another (its rows in the sidebar, or its tab bar), under it, or switched with it, as asked (MovePlan); or on the sidebar (`into` null), a session of its own. */

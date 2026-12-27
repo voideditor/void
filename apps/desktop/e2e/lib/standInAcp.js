@@ -133,7 +133,10 @@ function run() {
         });
       case "session/new":
       case "session/load":
-        if (kind === "cursor" && !fs.existsSync(trusted)) return send({ id, error: { code: -32600, message: `Invalid request: Workspace Trust Required: ${params.cwd} is not trusted. Run 'agent' in this folder interactively to decide, or start the ACP server with --trust, --yolo, or -f if you trust it.` } });
+        if (kind === "cursor" && !fs.existsSync(trusted)) {
+          note({ refused: true });
+          return send({ id, error: { code: -32600, message: `Invalid request: Workspace Trust Required: ${params.cwd} is not trusted. Run 'agent' in this folder interactively to decide, or start the ACP server with --trust, --yolo, or -f if you trust it.` } });
+        }
         mcp = params.mcpServers.find((s) => s.name === "void") ?? null;
         session = params.sessionId ?? `session-${process.pid}`;
         return reply(method === "session/new" ? { sessionId: session } : {});

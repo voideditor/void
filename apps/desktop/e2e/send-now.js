@@ -186,8 +186,9 @@ async function kind(name) {
     check(await says("Answered: Also check refunds"), at(waits ? "and it's answered then" : "it goes in as the call ends, and is answered in the same turn"), await log.innerText());
     await idle();
     if (waits) {
-      const starts = told().filter((m) => m.started);
-      check(starts.filter((m) => m.trust).length === 1 && starts[1]?.trust, at("in a folder it won't start in till it's told to trust it, it's told to, once"), starts);
+      // Each time it wouldn't (its chat's name is asked of it too, at once), and no other.
+      const trust = () => ({ refused: told().filter((m) => m.refused).length, told: told().filter((m) => m.started && m.trust).length });
+      check((await until(() => trust().refused > 0 && trust().told === trust().refused, 5000)), at("it won't start in a folder it hasn't been told to trust: told to then, and only then"), trust());
       const own = chat().messages.flatMap((m) => m.parts ?? []).filter((p) => p.toolCallId?.includes("-ls-"));
       check(own.length > 0 && own.every((p) => p.toolName === "`ls`" && p.input.command === "ls" && p.state === "output-available"), at("the calls of its own meanwhile, in the chat with all they were given"), own);
     } else if (real) {

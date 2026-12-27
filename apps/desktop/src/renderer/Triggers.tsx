@@ -38,12 +38,8 @@ export function TriggerPill<T extends NewTrigger>({ trigger, onChange }: { trigg
   return <PrRulePill rule={trigger.rule} onChange={(rule) => onChange({ ...trigger, rule })} />;
 }
 
-/** A box's +'s Add trigger ›, what's picked in it `pick`ed once its menu's shut and has let the focus go. */
-export const addTriggerEntry = (pick: (trigger: NewTrigger) => void): MenuEntry => ({
-  label: "Add trigger",
-  icon: <TriggerIcon size={14} />,
-  submenu: newTriggerEntries((trigger) => void window.setTimeout(() => pick(trigger))),
-});
+/** A box's +'s Add trigger ›: what's picked in it is `pick`ed in the frame its menu goes, the focus `pick`'s to put somewhere. */
+export const addTriggerEntry = (pick: (trigger: NewTrigger) => void): MenuEntry => ({ label: "Add trigger", icon: <TriggerIcon size={14} />, submenu: newTriggerEntries(pick) });
 
 /** The task box's trigger, once one's picked in its +: its pill, and a × that takes it off. */
 export function BoxTrigger({ trigger, onChange }: { trigger: NewTrigger; onChange: (trigger: NewTrigger | null) => void }) {

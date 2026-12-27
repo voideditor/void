@@ -42,6 +42,9 @@ export function AttachMenu({ box, disabled, takesFiles, adds = NONE }: {
             if (!event.repeat) event.currentTarget.querySelector<HTMLElement>('[role="menuitem"]')?.click();
           }}
           onCloseAutoFocus={(event) => {
+            // One of `adds` chosen: the focus is where it put it (a dialog's).
+            more.content.onCloseAutoFocus(event);
+            if (event.defaultPrevented) return;
             event.preventDefault();
             fieldOf(box.current)?.focus();
           }}>

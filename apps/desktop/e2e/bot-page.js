@@ -884,8 +884,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   // ---- its onboarding (the user's calls, Dec 18: "it opens modal", three pages, "forces you to read each page before
   // clicking next ... cannot goto next page until the button loads, the next button bg slowly fills left to right", then,
   // of four versions, "C", "light mode in light mode dark mode in dark mode"): a dialog, its page's words over its picture:
-  // 1 of 3, PR bots review every pull request you open; Next filling as it's read (pressed meanwhile, nothing), then on;
-  // 2 of 3, what they read; Back to a page read, its Next full at once; 3 of 3, Pick a starter PR bot: Build for me
+  // 1 of 3, PR bots check changes before the code is merged; Next filling as it's read (pressed meanwhile, nothing), then on;
+  // 2 of 3, what they learn from; Back to a page read, its Next full at once; 3 of 3, Pick a starter PR bot: Build for me
   // (recommended, picked at first: Start session) or one of the bots to start from (Start with its name). Started from
   // Tests: its instructions after the bot's, the dialog gone, the bot's instructions typed in at their end.
   const onboard = page.locator(".ro-onboard");
@@ -955,7 +955,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   check(
     same(first, {
       step: "1 of 3",
-      title: "PR bots review every pull request you open",
+      title: "PR bots check changes before the code is merged",
       sub: null,
       sources: [],
       picture: true,
@@ -967,7 +967,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       filling === "ro-onboard-fill" &&
       stillFirst === "1 of 3" &&
       firstWait > 3000 &&
-      same(second, { step: "2 of 3", title: "PR bots never run your code. They read", sub: null, sources: ["The pull request", "The code around it", "Your team’s instructions", "What they’ve learned"], picture: true, next: "Next", ready: false, waiting: "true", back: true }) &&
+      same(second, { step: "2 of 3", title: "PR bots continuously improve using context from", sub: null, sources: ["Sessions", "Git history", "Teammate sessions", "Memories"], picture: true, next: "Next", ready: false, waiting: "true", back: true }) &&
       backAgain.step === "1 of 3" &&
       backAgain.ready &&
       same(third, {
@@ -984,7 +984,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       testsLabel === "Start with Tests" &&
       !!startedFrom &&
       !!typedIn,
-    "Onboard me: a dialog, 1 of 3 (PR bots review every pull request you open, its picture, nothing under its title for now), Next filling as it's read (pressed meanwhile, nothing; ready after its 5s); 2 of 3 (what they read: the pull request, the code around it, your team's instructions, what they've learned); Back to a page read, ready at once; 3 of 3, Pick a starter PR bot: Build for me (recommended, picked: Start session) or the 8 to start from; Start with Tests adds its instructions after the bot's, the bot's instructions typed in at their end",
+    "Onboard me: a dialog, 1 of 3 (PR bots check changes before the code is merged, its picture, nothing under its title for now), Next filling as it's read (pressed meanwhile, nothing; ready after its 5s); 2 of 3 (what they learn from: sessions, git history, teammate sessions, memories); Back to a page read, ready at once; 3 of 3, Pick a starter PR bot: Build for me (recommended, picked: Start session) or the 8 to start from; Start with Tests adds its instructions after the bot's, the bot's instructions typed in at their end",
     { first, filling, stillFirst, firstWait, second, backAgain, third, testsLabel, now: reviewers().find((r) => r.name === "Tests")?.instructions },
   );
 

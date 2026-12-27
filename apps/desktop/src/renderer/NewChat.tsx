@@ -94,9 +94,10 @@ function useEditor(target: Target, onMoved: () => void) {
   /** What's in it, its board's draft: its words, and its files (as they were, if not given). */
   const write = (typed: string, attached?: FileUIPart[]) => setDraft(key, { text: typed, ...(attached && { files: attached }) });
   // New returns focus to it after its menu closes, keeping the draft.
-  useAsked(target.projectId, () => void window.setTimeout(() => area.current?.querySelector<HTMLElement>(WORDS)?.focus()));
+  const focus = () => void window.setTimeout(() => area.current?.querySelector<HTMLElement>(WORDS)?.focus());
+  useAsked(target.projectId, focus);
   return {
-    area, text, files, trigger, setTrigger, write,
+    area, text, files, trigger, setTrigger, write, focus,
     /** Another place picked for it: what's typed, attached and picked goes with it (a trigger, not to no project: it has none to have). */
     move: (to: Target) => {
       moveDraft(key, draftKey(to));
@@ -164,7 +165,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
           onAttach={(added) => actions.changeFiles((all) => [...all, ...added], filesAt)}
           onError={setError}
           // One a box: it's changed, or taken off, by its pill.
-          adds={target.projectId !== null && !box.trigger ? [addTriggerEntry(box.setTrigger)] : undefined}
+          adds={target.projectId !== null && !box.trigger ? [addTriggerEntry((picked) => (box.setTrigger(picked), box.focus()))] : undefined}
           beside={justMe.pill}
           trailing={
             <div className="composer-settings">

@@ -208,8 +208,7 @@ const bots = () => {
     return {
       // True, or how far its middle is from there.
       centered: Math.abs(slot.left + slot.width / 2 - (dot.left + dot.width / 2)) <= 0.5 || +(dot.left + dot.width / 2 - (slot.left + slot.width / 2)).toFixed(2),
-      // From its end; first in its row (groups off), from its start.
-      end: Math.round(r.firstElementChild.matches(".task-state") ? slot.left - r.getBoundingClientRect().left : r.getBoundingClientRect().right - slot.right),
+      end: Math.round(r.getBoundingClientRect().right - slot.right),
       alone: r.querySelectorAll(".task-state > :not(.row-buttons)").length === 1 && !r.querySelector(".task-state > :not(.row-buttons) svg"),
       size: Math.round(dot.width),
       titleIn: Math.round(title.left - name.left),
@@ -218,7 +217,7 @@ const bots = () => {
   });
   check(
     states.receipt.dot === "new" && states.totals.dot === null && states.receipt.icons === 0 && states.totals.icons === 0 && same(under, { centered: true, end: 11, alone: true, size: 8, titleIn: 22, blue: true }),
-    "an unseen task has a flat blue dot 8 across at its row's right end, or with groups off its start (in its status's middle, 11 in, as a sidebar row's), its title 22 past the heading's name. A seen task has no activity dot. Neither has a state icon by its title",
+    "an unseen task has a flat blue dot 8 across at its row's right end (in its status's middle, 11 in, as a sidebar row's), its title 22 past the heading's name. A seen task has no activity dot. Neither has a state icon by its title",
     { states, under },
   );
 
@@ -254,19 +253,19 @@ const bots = () => {
   const receiptTitle = await row("Add the receipt").locator(".task-title").evaluate((t) => [...t.children].map((c) => (c.matches(".line-counts") ? c.textContent : c.className)));
   check(same(receiptTitle, ["label", "+1−0"]) && (await justMe("Add the receipt")) === 1, "without history a private task's title is its name, then its lines since it was made (its commit's +1); Just me in its who column", receiptTitle);
   check((await row("Fix the totals").locator(".task-title > .line-counts:last-child").count()) === 1 && (await justMe("Fix the totals")) === 1, "on a private task with changes, the counts end its title; Just me in its who column");
-  // Pointed at, no tooltip (its name, See history, for screen readers alone), and never a background, pointed at or its menu
-  // open (the user's calls, Dec 21: "the bg on hover for PR/merge history column is bad remove"; Dec 22: "no bg on hover or
-  // active or any time").
+  // Pointed at, no tooltip (its name, See history, for screen readers alone), and a button's background, pointed at or its menu
+  // open (Andrew's call, Dec 26: "make it so pr histoyr appears as a button instead of getting no bg when hovered").
   const boardHistory = row("Fix the totals").locator(".row-pr");
   const background = () => boardHistory.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const plain = await background();
   await boardHistory.hover();
   await sleep(700);
   const historyHover = { tip: await page.locator(".tooltip").count(), background: await background() };
-  check(historyHover.tip === 0 && historyHover.background === "rgba(0, 0, 0, 0)", "its history's icon pointed at: no tooltip, no background", historyHover);
+  check(historyHover.tip === 0 && plain === "rgba(0, 0, 0, 0)" && historyHover.background !== plain, "its history's icon pointed at: no tooltip, a button's background", { plain, ...historyHover });
   await boardHistory.click();
   const listed = await page.locator(".menu .menu-item .label").allInnerTexts();
   const openBackground = await background();
-  check(openBackground === "rgba(0, 0, 0, 0)", "its history's menu open: still no background", openBackground);
+  check(openBackground === historyHover.background, "its history's menu open: still a button's background", openBackground);
   // A push is only said, its age at its right: nothing to pick (Changes can't show what one push sent; the user's call, Dec 22).
   const pushLine = await page.locator(".menu .menu-item", { hasText: "Pushed" }).evaluate((el) => ({ note: el.matches(".menu-note[data-disabled]"), age: el.querySelector(".menu-value")?.textContent ?? null }));
   check(pushLine.note && !!pushLine.age, "a push in history is a line with its age, nothing to pick", pushLine);

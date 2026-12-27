@@ -467,7 +467,7 @@ const savedThreads = () => savedChats(DATA);
   const blogState = await stateOf("Blog chat");
   await openKanban("notes");
   const notesStates = { draft: await stateOf("Draft a post"), jot: await stateOf("Jot down ideas") };
-  const last = GROUPS_ON ? "task-state" : "row-buttons task-more";
+  const last = "task-state";
   const ready = { group: "sessions", status: "ready", why: null, last, dot: null };
   check(
     same(blogState, { group: "sessions", status: "needs_you", why: null, last, dot: "asking" }) && same(notesStates, { draft: ready, jot: ready }),
@@ -683,12 +683,9 @@ const savedThreads = () => savedChats(DATA);
   for (const [name, row] of Object.entries({ task: dbRow, long: longRow, login: loginRow })) {
     const more = await box(row.locator(".task-more > button svg"));
     const state = await box(row.locator(".task-state"));
-    // With groups off, its status is at its start, its ⋯ as far in from its end (11, and half its 14) as that is from there.
-    const [start, end] = await row.evaluate((r) => [r.getBoundingClientRect().left, r.getBoundingClientRect().right]);
-    const middle = (state.left + state.right) / 2;
-    centers[name] = { more: Math.round((more.left + more.right) / 2), state: Math.round(GROUPS_ON ? middle : end - (middle - start)) };
+    centers[name] = { more: Math.round((more.left + more.right) / 2), state: Math.round((state.left + state.right) / 2) };
   }
-  check(new Set(Object.values(centers).map((c) => c.more)).size === 1 && Object.values(centers).every((c) => c.state === c.more), "each task's ⋯ icon at its row's right end, as far in as what its row starts with", centers);
+  check(new Set(Object.values(centers).map((c) => c.more)).size === 1 && Object.values(centers).every((c) => c.state === c.more), "each task's ⋯ icon in its status's middle, at its row's right end", centers);
   const projectRights = [];
   for (const name of ["shop", "blog", "notes"]) projectRights.push(Math.round((await box(projectRow(name).locator(".row-buttons > button").last())).right));
   const rowRight = Math.round((await box(shopRow)).right);

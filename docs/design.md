@@ -12,8 +12,8 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
   with triggers (Triggers), any session or agent alike, never a kind of its own with a section, a row or a word of its own
   (the user's calls, Dec 26: "remove bots section , somehow let sessions have triggers", "repeats should just be sessions with
   a trigger"). The only bots are PR bots.
-- **A sidebar session starts with its status.** Its dot in the same 14px icon slot as New's +, every title at one edge.
-  Reserve the last 24px for ⋯, 6px from the end. (While groups are off; with them, its tag's there, its status at its end: Group tag.)
+- **A sidebar session ends with its status.** Its dot in the last 24px, 6px from the end, where its ⋯ takes its place. Its
+  group's tag is in the same 14px icon slot as New's +, every title at one edge (Group tag: off for now, its slot empty).
 - **A session's title in the sidebar never ends in an ellipsis.** It fills the space between the status and the
   controls and fades over the last 16px. With its tabs' arrow right after it, it's as wide as its words and fades only when
   it's cut short. Don’t show an overflow tooltip for a clipped sidebar title.
@@ -806,9 +806,8 @@ right-aligned details are the `+N −M` line counts (3px between the two) and hi
 name follows by 8px (`--text-sm`, `--faint`, right-aligned, 96px capped at a third of the title column, with an ellipsis
 if needed). Below 180px of title space, the project name disappears to keep the task name visible.
 History is a row button (24) showing the newest event's icon alone, no words or tooltip ("See history" for screen
-readers; on the board, never a background, pointed at, pressed or its menu open, the users' calls, Dec 21: "the bg on
-hover for PR/merge history column is bad remove", and Dec 22: "no bg on hover or active or any time"; in the sidebar,
-`--selected` on hover and while its menu is open, as its ⋯ has, Andrew's call, Dec 22). A push shows the branch picker's
+readers), `--selected` behind it on hover and while its menu is open, as its ⋯ has, on the board and in the sidebar (Andrew's call,
+Dec 26: "make it so pr histoyr appears as a button instead of getting no bg when hovered"; none on the board from Dec 21). A push shows the branch picker's
 icon (`GitBranch`, 14, `--muted`; the user's call, Dec 24: "show it as a branch icon, the same one we use elsewhere in the
 branch selector"), even after a PR was opened. A PR shows `PullRequestIcon`: open `--pr-open`, merged
 `--pr-merged`, closed `--pr-closed`, draft `--muted`. Clicking always opens history, never pushes.
@@ -892,10 +891,9 @@ request has only what's new (GitHub takes no more commits on a merged one); its 
 
 ### Group tag — `GroupIcon`, `LabelPicker`, `RowGroup` (`GroupMenu.tsx`)
 
-**Off for now** (`GROUPS_ON`, `shared/labels.ts`; the user's call, Dec 26: "can u tempo remove the tags for a bit completely and put the
-status things back on the left"): no tag on any row, no Group in a menu or the filter, and agents aren't told of them; which
-session is in which is kept. A session's status is in its tag's place, first in its row on the board and in the sidebar, its ⋯
-alone at the row's end. Tabs keep theirs at their end. With `GROUPS_ON` true, all of it is as the rest of this guide has it.
+**Off for now** (`GROUPS_ON`, `shared/labels.ts`; the user's call, Dec 26: "can u tempo remove the tags for a bit completely"): no
+tag on any row, its room left empty, no Group in a menu or the filter, and agents aren't told of them; which session is in which
+is kept. With `GROUPS_ON` true, all of it is as the rest of this guide has it.
 
 A session's group (the user's call, Dec 21: "groups should have both a color and a name, only color appears in the rows"):
 one each at most, every project's alike, kept on this computer (`labels.json`; called labels in the code, groups on
@@ -985,8 +983,6 @@ cleared for what it'd hide: a session of yours made meanwhile, or one View on bo
 of it is off.
 
 ### State icon — `RowState`, `.task-state`
-
-While groups are off (Group tag), a session's row starts with its status, on the board and in the sidebar; the rest is as below.
 
 Every status dot (and a state's icon in its place: a run's check, a review's verdict, Interrupted's triangle) is at the
 rightmost part of what it's in, never before its words (the user's calls, Dec 24: "status indicator dot everywhere should
@@ -1939,7 +1935,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   The sidebar lists the current team's projects. GitHub repositories are shared live across the team
   (`main/teamProjects.ts`). Local folders appear only on this computer in the teams they were added to.
   Project names line up with All projects and use regular `--text-sm` in `--muted`, as it does. Click a name to open the
-  board. Only the arrow toggles the session list; pointed at, it brightens, its row's fill as when its row's pointed at,
+  board. Only the arrow toggles the session list; pointed at, it brightens on a button's background, `--selected` (a session's arrow too, on
+  the board as well: Andrew's call, Dec 26, "same for the dropdown caret thing"), its row's fill as when its row's pointed at,
   nothing else changing (the user's call, Dec 24: "hovering down arrow shouldnt change the default behavior should treat it
   a if you're hoveing over the row it lives on"; a turn's Modified N files row's arrow alike; from Dec 23 its row had no fill
   meanwhile). Double-click to rename in place and drag to reorder. A name typed in
@@ -1958,7 +1955,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Hide its sidebar row when you have no unarchived sessions there. On startup open the first visible project,
   or All projects when none are visible.
   Right after a project's name, its arrow (`ChevronRight` 10, very small, in `--muted`, in the middle of a box 24 by 24 to
-  click, as ⋯'s is, with no background of its own; pointed at, its arrow a little brighter, a third of the way to `--text`:
+  click, as ⋯'s is; pointed at, a background as ⋯'s has, its arrow a little brighter, a third of the way to `--text`:
   the user's calls, Dec 17; Dec 25, of a box 16 wide: "way too small (not int terms of how it looks, but in terms of the
   padding and clickable region)", "the icon should be centered in the thing"; its box from where the name's words end, never
   over them, so the chevron's about 10 from them: 6 till then, "too much space between projectname and downarrow") points down
@@ -2516,7 +2513,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   lit from above, as Cursor's and Devin's are: "not generic icons"). Page 1, the robot, "PR bots check changes before the
   code is merged" (nothing under it: the user's call, Dec 18, "try leaving out the 'Runs when sessions
   finish...' desc"), and its picture:
-  a session's branch off main, its commits in turn, each taken to its PR bot and checked (`--added`), then
+  a session's branch off main, its commits in turn, taken to its PR bot by one dot (never one from each at once: the user's call, Dec 26) and each checked (`--added`), then
   merged (6.5s, again and again; the user's call, Dec 18: "i liked the line animation as we originally had it more"). Its timing
   is never changed: every other tried was dropped ("just keep what you orihinall had"). Page 2, a graduation hat, "PR bots
   continuously improve using context from", then Sessions, Git history,

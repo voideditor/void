@@ -126,11 +126,11 @@ const launch = async () => {
   });
   await arrow().hover();
   const hovered = await arrow().evaluate((b) => getComputedStyle(b).backgroundColor);
-  // Very small (10), in the middle of a box as big as its ⋯'s, with no background of its own, pointed at or not (the user's
-  // calls, Dec 17; Dec 25: "way too small (not int terms of how it looks, but in terms of the padding and clickable region)").
+  // Very small (10), in the middle of a box as big as its ⋯'s, with a button's background as it's pointed at (Andrew's call, Dec 26:
+  // "appears as a button instead of getting no bg when hovered"; Dec 25: "way too small (not int terms of how it looks, but in terms of the padding and clickable region)").
   check(
-    looks.expanded === "false" && Math.abs(looks.gap) <= 1 && Math.abs(looks.icon - 7) <= 1 && same(looks.size, [24, 24]) && same(looks.moreSize, looks.size) && hovered === looks.background,
-    "a project's arrow right after its name, as big to click as its ⋯, its chevron in the middle, closed, no background of its own",
+    looks.expanded === "false" && Math.abs(looks.gap) <= 1 && Math.abs(looks.icon - 7) <= 1 && same(looks.size, [24, 24]) && same(looks.moreSize, looks.size) && looks.background === "rgba(0, 0, 0, 0)" && hovered !== looks.background,
+    "a project's arrow right after its name, as big to click as its ⋯, its chevron in the middle, closed, a button's background only as it's pointed at",
     { looks, hovered },
   );
   check(looks.arrow === "pointer" && looks.more === "pointer" && looks.plus === "pointer", "the pointing hand over a project's arrow and ⋯, and over Projects' +", looks);
@@ -175,7 +175,7 @@ const launch = async () => {
       const title = r(row.querySelector(".row-main > .label"));
       const end = row.querySelector(".row-end");
       const lead = row.querySelector(".row-main > .row-mark");
-      const status = groups ? end.querySelector(":scope > .row-mark") : lead;
+      const status = end.querySelector(":scope > .row-mark");
       const group = row.querySelector(":scope > .row-lead .group-button[data-empty]");
       const more = end.querySelector(".row-buttons");
       return {
@@ -199,8 +199,7 @@ const launch = async () => {
   await page.mouse.move(700, 400);
   check(
     atRest.aligned && atRest.end === 0 && atRest.separate && atRest.status === "visible" && atRest.over && atRest.group === (GROUPS_ON ? "hidden" : null) && atRest.more === "hidden" &&
-      // With groups off, its status is in that room, there still while it's pointed at (the user's call, Dec 26).
-      same(pointed, { ...atRest, ...(GROUPS_ON && { status: "hidden", group: "visible" }), more: "visible" }) && !(await listRow.locator(".avatar").count()),
+      same(pointed, { ...atRest, status: "hidden", ...(GROUPS_ON && { group: "visible" }), more: "visible" }) && !(await listRow.locator(".avatar").count()),
     "a session's group's room left of aligned titles (its blank tag there while it's pointed at), its status at its end as far in as that room, its ⋯ there in its place when it's pointed at, no avatar",
     { atRest, pointed },
   );
@@ -212,7 +211,7 @@ const launch = async () => {
   await page.mouse.move(700, 400);
   const endLook = () => shownRow.evaluate((row) => ({
     selected: row.classList.contains("selected"),
-    status: getComputedStyle(row.querySelector(".row-end > .row-mark") ?? row.querySelector(".row-main > .row-mark")).visibility,
+    status: getComputedStyle(row.querySelector(".row-end > .row-mark")).visibility,
     more: getComputedStyle(row.querySelector(".row-end > .row-buttons")).visibility,
   }));
   const shownEnd = await until(async () => {

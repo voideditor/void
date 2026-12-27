@@ -133,7 +133,7 @@ const byId = (id) => saved().find((t) => t.id === id);
       // A task's state is its row's, in its last column, at its right end (the user's calls, Dec 23 and 26): its dot alone (none
       // with nothing new). No icon by its title but Just me's, right after its change counts, and the arrow over its agents' rows.
       onRows: [...document.querySelectorAll(".kanban .task-row .task-title svg")].filter((icon) => !icon.closest(".task-share-icon, .row-expand")).length,
-      states: document.querySelectorAll(".kanban .task-row > .task-state:is(:first-child, :last-child)").length,
+      states: document.querySelectorAll(".kanban .task-row > .task-state:last-child").length,
       rows: document.querySelectorAll(".kanban .task-row").length,
       onHeadings: [...document.querySelectorAll(".kanban-heading")].every((h) => !h.querySelector(".state-icon")),
       rowIcons: [...document.querySelectorAll(".kanban .task-row")].every((r) => !r.querySelector(".task-state > .state-icon")),

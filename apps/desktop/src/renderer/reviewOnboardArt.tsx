@@ -169,11 +169,12 @@ function Glyph({ mark, size }: { mark: Mark; size: number }) {
 }
 
 const COMMITS = [156, 194, 232];
-const dx = (x: number): CSSProperties => ({ "--dx": `${262 - x}px` });
+/** From the first commit, past the others, to the bot. */
+const TO_BOT: CSSProperties = { "--dx": `${262 - 156}px` };
 
 /**
- * Page 1's picture: a session's branch off main, its commits in turn, each taken to its bot and checked, then merged into
- * main (6.5s, again and again).
+ * Page 1's picture: a session's branch off main, its commits in turn, taken to its bot by one dot (the user's call, Dec 26: not one
+ * from each, several going at once) and each checked, then merged into main (6.5s, again and again).
  */
 export function ReviewArt() {
   return (
@@ -193,9 +194,7 @@ export function ReviewArt() {
       {COMMITS.map((x, i) => (
         <circle key={`c${x}`} className={`ro-c ro-c${i}`} cx={x} cy="84" r="5.5" />
       ))}
-      {COMMITS.map((x, i) => (
-        <circle key={`p${x}`} className={`ro-pk ro-pk${i}`} cx={x} cy="84" r="2.6" style={dx(x)} />
-      ))}
+      <circle className="ro-pk" cx={156} cy="84" r="2.6" style={TO_BOT} />
       <g transform="translate(281 84)">
         <circle className="ro-ring" r="22" />
         <rect className="ro-tl" x="-19" y="-19" width="38" height="38" rx="11" fill="url(#ro-onboard-light-1)" />

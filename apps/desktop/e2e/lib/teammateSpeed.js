@@ -5,7 +5,6 @@ const { randomUUID: id } = require("node:crypto");
 const { setTimeout: sleep } = require("node:timers/promises");
 const { fakeCloud } = require("../fakes/cloud");
 const { TMP } = require("./scratch");
-const { GROUPS_ON } = require("../../dist/shared/labels");
 
 const turns = 12;
 function seed(me, sam, team) {
@@ -124,8 +123,8 @@ async function fixture() {
     const more = opening.locator(".row-end .row-buttons button");
     await spinner.waitFor({ state: "visible", timeout: 4000 });
     const [status, title, menu] = await Promise.all([spinner.boundingBox(), opening.locator(".row-main > .label").boundingBox(), more.isVisible()]);
-    check(status && title && (GROUPS_ON ? title.x + title.width <= status.x && !menu : status.x + status.width <= title.x),
-      "the hovered row shows the opening indicator where its status goes, its ⋯ waiting if that's its place", { status, title, menu });
+    check(status && title && title.x + title.width <= status.x && !menu,
+      "the hovered row shows the opening indicator at its right end, its ⋯ waiting for the place", { status, title, menu });
     check(await page.evaluate((title) => window.transcriptShown(title), own.at(-1).title), "a cold read keeps the current transcript visible");
     await sidebar(own[0].title).click();
     await page.waitForFunction((title) => window.transcriptShown(title), own[0].title);

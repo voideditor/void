@@ -317,7 +317,7 @@
   stop-color: var(--onboard-light-bottom);
 }
 
-/* Page 1: the session's commits in, each to the bot and checked, then merged into main (6.5s, again and again). */
+/* Page 1: the session's commits in, one dot to the bot, each checked, then merged into main (6.5s, again and again). */
 .ro-onboard-art .ro-c {
   fill: var(--bg);
   stroke: var(--text);
@@ -327,11 +327,11 @@
   animation: ro-onboard-commit 6.5s infinite both;
 }
 
-.ro-onboard-art :is(.ro-c1, .ro-pk1, .ro-ok1 .ro-okin) {
+.ro-onboard-art :is(.ro-c1, .ro-ok1 .ro-okin) {
   animation-delay: 180ms;
 }
 
-.ro-onboard-art :is(.ro-c2, .ro-pk2, .ro-ok2 .ro-okin) {
+.ro-onboard-art :is(.ro-c2, .ro-ok2 .ro-okin) {
   animation-delay: 360ms;
 }
 
@@ -466,9 +466,15 @@
 }
 
 @keyframes ro-onboard-merge {
+  /* Unseen till it's drawn: its round end would be a speck on main. */
   0%,
   50% {
+    opacity: 0;
     stroke-dashoffset: 1;
+  }
+
+  51% {
+    opacity: 1;
   }
 
   64%,
@@ -491,7 +497,12 @@
 @keyframes ro-onboard-main {
   0%,
   64% {
+    opacity: 0;
     stroke-dashoffset: 1;
+  }
+
+  65% {
+    opacity: 1;
   }
 
   76%,

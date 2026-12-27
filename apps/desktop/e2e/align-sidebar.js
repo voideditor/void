@@ -15,7 +15,6 @@ const { execFileSync } = require("node:child_process");
 const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
-const { GROUPS_ON } = require("../dist/shared/labels");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
@@ -327,13 +326,13 @@ function kanbanRows() {
       group: row.closest(".kanban-group")?.dataset.group,
       row: box(row),
       // Each column's left edge, but for how far in it is.
-      columns: [...row.children].map((el) => box(el).x - (el.matches(".task-lead, .task-title, .task-state:first-child") ? inset : 0)),
+      columns: [...row.children].map((el) => box(el).x - (el.matches(".task-lead, .task-title") ? inset : 0)),
       // Just me, in its who column (the user's call, Dec 19: "the justme move to the who or justme").
       ghost: box(row.querySelector(":scope > .task-person > .task-share-icon svg")),
       background: [getComputedStyle(row).background, fill.background, fill.boxShadow].join(" "),
       label: text(title?.querySelector(":scope > .label")),
-      // Its group's tag (yours with none, the blank one, there while hidden), in its first column (RowGroup's); with groups off, its status.
-      lead: box(row.querySelector(":scope > .task-lead .group-icon, :scope > .task-state:first-child")),
+      // Its group's tag (yours with none, the blank one, there while hidden), in its first column (RowGroup's).
+      lead: box(row.querySelector(":scope > .task-lead .group-icon")),
       // Its state's dot, in its last column, at its right end (RowState's: the user's calls, Dec 23 and 26).
       dot: box(row.querySelector(":scope > .task-state .activity-dot")),
       title: box(title),
@@ -633,11 +632,9 @@ function checkKanban(theme, { rows, headings }) {
     // Its status after its time, at its right end (the user's calls, Dec 23 and 26), as far in from it as its tag (its first
     // column) is from its start, so its ⋯ is too (Dec 25: "tag shuld have same amount ot its right/left that the ... has").
     rows.every((r) => [r.history, r.creator, r.timeCell].every((cell, i) => cell?.w === 24 && cell.x === r.history.x + 32 * i)
-      && r.state?.w === 14 && Math.abs(r.row.r - (r.timeCell.r + 8 + 14) - (r.columns[0] - r.row.x)) < 0.01
-      // With groups off, its status is that first column (the user's call, Dec 26: "put the status things back on the left").
-      && Math.abs(r.state.x - (GROUPS_ON ? r.timeCell.r + 8 : r.columns[0] + r.inset)) < 0.01
+      && r.state?.w === 14 && Math.abs(r.state.x - (r.timeCell.r + 8)) < 0.01 && Math.abs(r.row.r - r.state.r - (r.columns[0] - r.row.x)) < 0.01
       && (!r.prs || r.prs.cx === r.history.cx) && (!r.person || r.person.cx === r.creator.cx)),
-    at("history, who and time columns are centered 32px apart with empty columns reserved; the last 14 (its status's, or its ⋯'s alone) 8 past the time, as far in from the row's end as its first column from its start"),
+    at("history, who and time columns are centered 32px apart with empty columns reserved; the status 8 past the time, as far in from the row's end as its tag from its start"),
     rows.map((r) => [r.name, r.history.cx, r.creator.cx, r.timeCell.cx, r.state?.x, r.state?.r, r.row.r, r.columns[0] - r.row.x]),
   );
   const centered = offCenter(
@@ -680,9 +677,8 @@ function checkKanban(theme, { rows, headings }) {
   );
   check(pixels.length === 0, at("the task rows' who-sees-it icons, avatars and buttons are on whole pixels"), pixels);
   // Its icon in its status's middle, at the row's right end (the user's call, Dec 23: "the ... should go in rightmost column").
-  const lastOf = (r) => r.timeCell.r + 8 + 7;
-  const atEnd = rows.flatMap((r) => r.buttons.flatMap((b) => (Math.abs(b.svg.cx - lastOf(r)) > 0.5 ? [[`${named(r)} ${b.label}`, b.svg.cx, lastOf(r)]] : [])));
-  check(rows.some((r) => r.buttons.length > 0) && atEnd.length === 0, at("each task's ⋯ icon in its last column's middle, at its row's right end"), atEnd);
+  const atEnd = rows.flatMap((r) => r.buttons.flatMap((b) => (r.state && Math.abs(b.svg.cx - r.state.cx) > 0.5 ? [[`${named(r)} ${b.label}`, b.svg.cx, r.state.cx]] : [])));
+  check(rows.some((r) => r.buttons.length > 0) && atEnd.length === 0, at("each task's ⋯ icon in its status's middle, at its row's right end"), atEnd);
   const lefts = (pick) => [...new Set(rows.map(pick).filter((v) => v !== undefined && v !== null).map(r2))];
   const columns = [lefts((r) => r.label && r.label.left - r.inset), ...rows[0].columns.map((_, i) => lefts((r) => r.columns[i]))].filter((l) => l.length > 1).map((l) => `not one edge: ${l}`);
   check(rows.length > 1 && rows.some((r) => r.inset > 0) && columns.length === 0, at("the task rows' names, and each of their columns, start at one edge, an agent's tag and name 22 in for each level down"), { columns, rows: rows.map((r) => [r.name, r2(r.label?.left ?? 0), ...r.columns.map(r2)]) });

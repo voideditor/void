@@ -90,15 +90,6 @@
   background: linear-gradient(var(--hover), var(--hover)), var(--selected);
 }
 
-/* A row's history (its pushes and pull requests, the newest one's icon) in the board's history column: never a background,
-   pointed at, pressed or its menu open, its icon alone (the users' calls, Dec 21: "the bg on hover for PR/merge history
-   column is bad remove"; Dec 22: "no bg on hover or active or any time"). Beside a session in the sidebar, it's as its ⋯ is
-   (Andrew's call, Dec 22: "add it like a normal button there"). */
-.task-history .row-button.row-pr,
-.task-history .row-button.row-pr:is(:hover, :active, :focus-visible, [aria-expanded="true"], [data-state="open"]) {
-  background: none;
-}
-
 /* Words with no room for all of them: on one line, cut short with an ellipsis. */
 .label,
 .task-place,
@@ -799,14 +790,9 @@
   justify-self: end;
 }
 
-/* Its status (its dot), 14, at its right end; with groups off (GROUPS_ON), first in its row, in its tag's place. */
+/* Its status (its dot), 14, at its right end. */
 .task-state {
   grid-column: state;
-}
-
-.task-state:first-child {
-  grid-column: lead;
-  justify-self: end;
 }
 
 .task-state > * {

@@ -20,7 +20,6 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
 const { dragTo } = require("./lib/drag");
-const { GROUPS_ON } = require("../dist/shared/labels");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "tasks");
 const DATA = path.join(WORK, "data");
@@ -549,11 +548,11 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   // Where its session's is, at its row's right end, as far from it (the user's calls, Dec 24 and 26: every status rightmost; 0.2.76
   // had a session's on one side and its subsessions' on the other).
   const statusAt = await page.locator(".project-tasks .row[data-title]").evaluateAll((rows) => rows.map((r) => {
-    const [row, name, mark] = [r, r.querySelector(".label"), r.querySelector(".row-end > .row-mark") ?? r.querySelector(".row-main > .row-mark")].map((el) => el.getBoundingClientRect());
+    const [row, name, mark] = [r, r.querySelector(".label"), r.querySelector(".row-end > .row-mark")].map((el) => el.getBoundingClientRect());
     const x = (mark.left + mark.right) / 2;
     return { sub: r.classList.contains("sub"), at: x < name.left ? `${Math.round(name.left - x)} before its name` : `${Math.round(row.right - x)} from its end` };
   }));
-  check(statusAt.some((s) => s.sub) && statusAt.every((s) => s.at === statusAt[0].at && s.at.endsWith(GROUPS_ON ? "from its end" : "before its name")), "a subsession's status is where its session's is: at its row's right end, or with groups off before its name", statusAt);
+  check(statusAt.some((s) => s.sub) && statusAt.every((s) => s.at === statusAt[0].at && s.at.endsWith("from its end")), "a subsession's status is where its session's is, at its row's right end", statusAt);
   await page.locator(`.main-header .main-tab-item[data-place="Agent 1"] .main-tab`).click();
   const seen = await until(async () => (await dots()).split(",").includes("Agent 1:") && (saved(P).seenAt ?? 0) >= saved(P).finishedAt, 5000);
   check(seen, "the tab shown: seen, its dot gone", { tabs: await dots(), seenAt: saved(P).seenAt, finishedAt: saved(P).finishedAt });

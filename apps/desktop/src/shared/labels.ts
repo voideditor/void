@@ -1,7 +1,6 @@
 /**
- * Groups, shown or not: off for now (the user's call, Dec 26: "can u tempo remove the tags for a bit completely and put the status things
- * back on the left"). Off, no tag, menu, filter or agent's tool has them, and a session's status is where its row starts; what's
- * in which group is kept. On, a tag is where its row starts, its status at its end.
+ * Groups, shown or not: off for now (the user's call, Dec 26: "can u tempo remove the tags for a bit completely"). Off, no tag, menu,
+ * filter or agent's tool has them, a tag's room in a row left empty; what's in which group is kept.
  */
 export const GROUPS_ON: boolean = false;
 

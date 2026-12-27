@@ -221,7 +221,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   await page.reload();
   await page.waitForSelector(".sidebar");
   await showKanban();
-  const rows = await page.locator(".kanban .task-row").evaluateAll((els) => els.map((el) => (el.matches(".sub") ? `${el.previousElementSibling?.dataset.title} › ${el.dataset.title}` : el.dataset.title)).sort());
+  const rows = await page.locator(".kanban .task-row").evaluateAll((els) => els.map((el) => (el.matches(".sub") ? `${el.closest(".session-rows")?.parentElement?.querySelector(":scope > .task-row")?.dataset.title} › ${el.dataset.title}` : el.dataset.title)).sort());
   check(
     JSON.stringify(rows) === JSON.stringify(["Other work", "Plan the work", `Plan the work › ${saved(branchChat).title}`]),
     "the Kanban: each task named for its chat; the task's agent, on its branch, a row under the task's",

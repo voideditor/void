@@ -325,6 +325,39 @@ async function launch() {
     { nested, out },
   );
 
+  // ---- on the board, the same (the user's call, Dec 26: "it should worko n the board too not just left sidebar"): onto a session's
+  // rows, lit as one, asked first; onto Sessions, out again; the board kept, the row shown where it went, its session's opened out
+  await gone;
+  await page.locator(".tree .row-main", { hasText: "demo" }).first().click();
+  const onBoard = (t) => page.locator(`.kanban .task-row[data-title="${t.title}"]`);
+  const onto = async (from, to) => {
+    const boardLit = await dragTo(page, from, to);
+    const dialog = page.getByRole("alertdialog");
+    await dialog.waitFor();
+    const title = await dialog.locator(".alert-title").textContent();
+    await dialog.getByRole("button", { name: "Move", exact: true }).click();
+    await dialog.waitFor({ state: "detached" });
+    return { lit: boardLit, title };
+  };
+  await onBoard(NIGHTLY).locator(".row-expand").click();
+  await onBoard(HELPER).waitFor({ state: "detached" });
+  const under1 = await onto(onBoard(LINKS), onBoard(NIGHTLY));
+  await until(() => saved(LINKS).parentId === NIGHTLY.id);
+  await onBoard(LINKS).waitFor();
+  const kept1 = { sub: await onBoard(LINKS).evaluate((el) => el.matches(".sub")), board: await page.locator(".kanban").isVisible() };
+  const out1 = await onto(onBoard(LINKS), page.locator('.kanban-group[data-group="sessions"] .kanban-heading'));
+  await until(() => !saved(LINKS).parentId);
+  await page.locator(`.kanban .task-row:not(.sub)[data-title="${LINKS.title}"]`).waitFor();
+  check(
+    same([under1, kept1, out1], [
+      { lit: [`board:${NIGHTLY.id}`], title: `Move “${LINKS.title}” under “${NIGHTLY.title}”?` },
+      { sub: true, board: true },
+      { lit: ["board-sessions"], title: `Move “${LINKS.title}” out of “${NIGHTLY.title}”?` },
+    ]) && (await page.locator(".kanban").isVisible()),
+    "on the board, a row dragged onto another's goes under it, and onto Sessions, out again: asked first, the board still shown",
+    { under1, kept1, out1 },
+  );
+
   await app.close();
   console.log(failures === 0 ? "all checks passed" : `${failures} check(s) failed`);
   process.exit(failures === 0 ? 0 : 1);

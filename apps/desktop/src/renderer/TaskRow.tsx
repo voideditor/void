@@ -14,6 +14,7 @@ import { RowPerson } from "./RowPeople";
 import { prsQuery, readPr, useReadMenu } from "./queries";
 import { OpeningRemote, readRemote } from "./remoteReads";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
+import type { dragFrom } from "./sessionDrag";
 import type { ChatState } from "./sessionState";
 import { TriggerMark } from "./Triggers";
 import { IconIn, markOf, type Activity } from "./stateIcons";
@@ -136,6 +137,8 @@ interface TaskRowProps extends Nested {
   relabel?: Relabel | undefined;
   /** Yours: its triggers opened from their mark. */
   onTriggers?: (() => void) | undefined;
+  /** Yours: dragged onto another's rows, it goes under that one (sessionDrag.tsx dragFrom). */
+  drag?: ReturnType<typeof dragFrom> | undefined;
 }
 
 /** What a task's row opens, read as it's reached (pointed at, or come to by the keyboard): its chat; a teammate's, theirs. */
@@ -151,12 +154,13 @@ export function reachRow(row: Row): void {
  * status dots always go on the right side ... tag goes to left of title"). The ⋯ covers the dot on hover. No Run (the user's
  * call, Dec 18).
  */
-export function TaskRow({ row, depth, open, person, menu, renaming, selected, onRenamed, onOpen, history, lines, relabel, onTriggers }: TaskRowProps) {
+export function TaskRow({ row, depth, open, person, menu, renaming, selected, onRenamed, onOpen, history, lines, relabel, onTriggers, drag }: TaskRowProps) {
   const read = () => reachRow(row);
   const line = (
     <div
       className={clsx("list-item task-row", depth > 0 && "sub")}
       style={depth > 0 ? { "--depth": depth } : undefined}
+      {...(!renaming && drag)}
       role="button"
       aria-description={row.shared ? "Shared with team" : undefined}
       tabIndex={0}

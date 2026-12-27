@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import type { AppState, ThreadInfo } from "../shared/types";
 import { useRevealing } from "./moved";
 import { ownsRow } from "./openProjects";
+import type { useDropTarget } from "./sessionDrag";
 import { holds, type Row } from "./TaskRow";
 import { Caret } from "./ui/Caret";
 import { holdHover } from "./ui/holdHover";
@@ -88,17 +89,19 @@ export function useOpenAdded<Item extends { key: string; synced: boolean }>(scop
 }
 
 /** A section: its heading, folding what's in it (`children`), and what's at the heading's right end (`tools`: a + that adds to it, its filter). */
-export function BoardSection({ id, name, count, folded, onFold, tools, children }: {
+export function BoardSection({ id, name, count, folded, onFold, tools, drop, children }: {
   id: SectionId;
   name: string;
   count: number;
   folded: boolean;
   onFold: () => void;
   tools?: ReactNode;
+  /** As a place a drag can end (sessionDrag.tsx). */
+  drop?: ReturnType<typeof useDropTarget>;
   children: ReactNode;
 }) {
   return (
-    <section className="kanban-group" data-group={id}>
+    <section className="kanban-group" data-group={id} {...drop}>
       <button type="button" className="kanban-heading" aria-expanded={!folded} onClick={onFold}>
         <span className="label">{name}</span>
         <span className="kanban-count">{count}</span>

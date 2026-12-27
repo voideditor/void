@@ -847,7 +847,7 @@ filter leaves (Filter), and See more's tens are of sessions too, each with its a
 own chats', not its agents'), else when it was started or made (the user's call, Dec 21: "ordered by the time the user last
 sent a message, and not be draggable or reorderable"). A row keeps its place as its agents work, ask or finish (only its
 dot, its pull requests, its +N −M and its time tell) and rises to the top as you write to it; nothing's dragged into an
-order. In the sidebar, a session's row dragged onto another's moves it under that one, asked first (Moving sessions); a
+order. A session's row dragged onto another's, here as in the sidebar, moves it under that one, asked first (Moving sessions); a
 click opens its own chat, as its dot is its own chat's (its tabs each have a row of their own under it).
 
 ⌘-click picks a session (or takes it back), an agent's row as any; ⇧-click, the rows drawn from the last picked to it, in
@@ -2318,11 +2318,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   "items in the left sidebar can be dragged into other items to become subsessions (tabs), and vice versa", then "any of
   them should be draggable out into the sidebar globally, or to another item in the sidebar to cluster with that group
   instead, it should show a modal showing what they are about to do"): every chat of yours on this computer moves by
-  dragging it, its row in the sidebar or its tab, a session's own and an agent at any depth alike (the user's call, Dec 24:
+  dragging it, its row in the sidebar or on a board (Andrew's call, Dec 26: "it should worko n the board too not just left sidebar") or its tab, a session's own and an agent at any depth alike (the user's call, Dec 24:
   "nothing special about swarm manager except for the fact that it owns agents"). Dropped onto another chat's rows (its own
   and those under it: one place) or onto the tab bar shown, it's moved under that chat, after the tabs there, reporting to
   it (`Thread.parentId`, its one link), as Move on `propose_session_move`'s card moves one; dropped onto the sidebar,
-  anywhere but a chat's rows (its project lit), it's a session of its own, a row in its project, reporting to no one. The
+  anywhere but a chat's rows (its project lit), or onto a board, anywhere but a chat's rows (its Sessions lit), it's a session of its own, a row in its project, reporting to no one. The
   agents under it (the ones it started or took in, and theirs) go with it, still under it, after it (the user's calls, Dec
   23: "move this session and its N children to all be nested under …"; Dec 24: "dragging into nested shouldnt get rid of
   this tag, and shouldnt remove nesting; and also should allow nesting infinitely deep"); its tag and its triggers go with it too, and
@@ -2353,9 +2353,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   what was pressed and no wider; under it, over everything, a cover with the pointer (grabbing), so nothing under that
   looks pointed at. Where it'd go is lit, as a side tab's half is (`--accent` at 10%, outlined in it at 40%): the chat it'd
   go under, one box round its rows, its own and those under it, over whichever of them it is but one nested in it, which is
-  its own (`.session-rows`; the user's call, Dec 23: "visually show it as being draggable into another nest group"), as a
+  its own (`SessionDrop`, `.session-rows`; the user's call, Dec 23: "visually show it as being draggable into another nest group"), as a
   project is; the tab bar it'd join; or, for one leaving, its project. Let go anywhere else, or after Escape, and nothing changes; done, the
-  chat dragged is shown where it went (unless you've clicked or typed meanwhile: it never takes you from what you went to).
+  chat dragged is shown where it went (unless you've clicked or typed meanwhile: it never takes you from what you went to); one
+  dragged on a board, its row there, ringed, what it's under opened out, the board kept. Near a list's top or bottom (40), what's dragged
+  scrolls it, faster the nearer.
   Each move is told by a line, which wakes no one (the user's call, Dec 22, of: nothing; a line; a turn of their own, the
   Main agent leading them; asking on each drop), as it's made: a chat at work takes it in at its reply's next step, from the
   saved queue a message from another agent waits in (Steering a reply; the user's call, Dec 25: "cant we reuse whatever we're

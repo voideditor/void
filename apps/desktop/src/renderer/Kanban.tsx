@@ -19,6 +19,7 @@ import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { useSessionRows } from "./SessionRows";
 import { reachLink } from "./settingsLinks";
 import type { ShellActions } from "./shellActions";
+import { BOARD, useDropTarget } from "./sessionDrag";
 import { historyOf, remoteHistory, useTeammatePrs, type Row } from "./TaskRow";
 import { canTrigger, TriggerMark } from "./Triggers";
 import { Avatar } from "./ui/Avatar";
@@ -97,7 +98,7 @@ export function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[
   const remote = state.remoteTasks
     .filter((t) => projects.some((p) => p.id === t.projectId))
     .map((task): Row => ({ kind: "remote", task, key: task.id, title: task.title, group: boardGroupOf(task.status), status: task.status, at: task.updatedAt, since: task.createdAt, shared: true, label: undefined, place: placeOf(task.projectId), unread: false, history: remoteHistory(task, prs) }));
-  // An archived task isn't on the board (Settings has it, to restore). Newest written to first; none dragged.
+  // An archived task isn't on the board (Settings has it, to restore). Newest written to first, never dragged into an order.
   return [...local, ...remote].sort((a, b) => b.at - a.at);
 }
 
@@ -166,13 +167,14 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
   // What's on it, and its one filter over all of it, which its title bar has (BoardFilterButton).
   const content = useMemo(() => contentOf(state, projects, rows), [state, projects, rows]);
   const filter = useBoardFilter(scopeKey, useMemo(() => boardFacets(state, content), [state, content]));
+  const drop = useDropTarget("board", BOARD);
   const board = { scope: scope.kind, scopeKey, rows, content, filter, context, drawer };
   return (
     <div className={clsx("kanban", incognito && "incognito")}>
       <BoardHead project={project} menu={menu} filter={content.sessions.length + content.team.length > 0 && <BoardFilterButton filter={filter} />} />
       <Find id={`board:${scopeKey}`} region="main" />
       <RightClickMenu entries={project?.needsSetup ? menu : [{ label: "New", submenu: newEntries(projects, actions) }, "separator", ...menu]}>
-        <div ref={scroll.ref} className="kanban-scroll" onScroll={scroll.onScroll} onClick={(e) => e.target === e.currentTarget && letGo()}>
+        <div ref={scroll.ref} className="kanban-scroll" {...drop} onScroll={scroll.onScroll} onClick={(e) => e.target === e.currentTarget && letGo()}>
           <div className="kanban-tasks">
             <BoardContent {...board} />
             {suggestions}

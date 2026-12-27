@@ -142,12 +142,10 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
     return got;
   };
   const row = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
-  /** On the board, by name, the rows of the agents under `title`'s: right after it, each a level in, as in the sidebar. */
+  /** On the board, by name, the rows of the agents under `title`'s: right after it, each a level in, as in the sidebar (SessionDrop). */
   const nestedUnder = (title) =>
     row(title).evaluate((r) => {
-      const names = [];
-      for (let at = r.nextElementSibling; at?.matches(".task-row.sub"); at = at.nextElementSibling) names.push(at.dataset.title);
-      return names;
+      return [...r.parentElement.querySelectorAll(".task-row.sub")].filter((at) => at !== r).map((at) => at.dataset.title);
     });
   const tabs = () => page.locator(`.main-header .main-tab-item`).evaluateAll((els) => els.map((el) => el.dataset.place));
   const shownTab = () => page.locator(`.main-header .main-tab-item.selected`).getAttribute("data-place").catch(() => null);

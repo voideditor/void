@@ -422,10 +422,11 @@ svg {
 
 /*
  * Where it'd go, lit while it's over it, as a side tab's half is (panels.css .side-drop): a session's rows, its own and its
- * tabs' under it, as one (what's dragged goes under that session), a project (a tab leaves for a session of its own there),
+ * tabs' under it, as one (what's dragged goes under that session), a project (a tab leaves for a session of its own there), a board's Sessions the same,
  * the tab bar shown (a session joins it). --accent at 10% over it, outlined in it at 40%.
  */
 .sidebar :is(.group, .session-rows)[data-lit],
+.kanban :is(.kanban-group, .session-rows)[data-lit],
 .main-tabs[data-lit] {
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--accent) 10%, transparent);

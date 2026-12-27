@@ -1,5 +1,5 @@
 import { Plus } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import type { AppState, Project } from "../shared/types";
 import { BoardReviews, newReviewEntry, reviewPlaces } from "./BoardReviews";
 import type { BoardFilter, Choice, Facet, Facts } from "./BoardFilter";
@@ -13,6 +13,7 @@ import type { RowsContext } from "./rowMenus";
 import type { Drawer } from "./SessionRows";
 import { titleOf } from "../shared/labels";
 import { markOf, SessionIcon, stateName, TriggerIcon, type SessionState } from "./stateIcons";
+import { BOARD_SESSIONS, boardTarget, useDropTarget } from "./sessionDrag";
 import { agentsOf, doingOf, nested, type Row } from "./TaskRow";
 import { Tip } from "./Tip";
 import { Avatar } from "./ui/Avatar";
@@ -125,11 +126,14 @@ export function BoardContent({ scope, scopeKey, rows, content, filter, context, 
   const section = (id: SectionId, name: string, add?: ReactNode) => ({ id, name, folded: folded.has(id), onFold: () => fold(id), tools: add });
   const list = (id: "sessions" | "team", all: Row[]) => (
     <>
-      {drawn[id].map(draw)}
+      {draw(drawn[id])}
       {all.length > shown[id].length && <SeeMore onClick={() => pages.more(id)} />}
       {all.length === 0 && <NoneMatch onClear={filter.clear} />}
     </>
   );
+  // An agent dropped on Sessions, round the rows, or anywhere else on the board: a session of its own.
+  const only = scope === "all" ? null : (projects[0]?.id ?? null);
+  const out = useDropTarget(BOARD_SESSIONS, useMemo(() => boardTarget(only), [only]));
   const nameOf = (projectId: string) => (scope === "all" ? (projects.find((p) => p.id === projectId)?.name ?? null) : null);
   const reviewsIn = reviewPlaces(projects, actions.newReview);
   return (
@@ -138,7 +142,7 @@ export function BoardContent({ scope, scopeKey, rows, content, filter, context, 
         <BoardReviews bots={content.reviews} places={reviewsIn} placeOf={nameOf} folded={folded.has("reviews")} onFold={() => fold("reviews")} renaming={renaming} setRenaming={setRenaming} actions={actions} />
       )}
       {content.sessions.length > 0 && (
-        <BoardSection {...section("sessions", "Sessions", (scope === "all" || projects.some((p) => !p.needsSetup)) && <NewSession />)} count={sessions.length}>
+        <BoardSection {...section("sessions", "Sessions", (scope === "all" || projects.some((p) => !p.needsSetup)) && <NewSession />)} count={sessions.length} drop={out}>
           {list("sessions", sessions)}
         </BoardSection>
       )}

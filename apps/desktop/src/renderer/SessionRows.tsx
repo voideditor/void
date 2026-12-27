@@ -8,10 +8,12 @@ import type { BoardActions, Scope, Statuses } from "./Kanban";
 import { labelsOf, setLabel } from "./labels";
 import { renameThread } from "./queries";
 import { manyMenuOf, menuOf, openRow, rowDetails, type RowsContext } from "./rowMenus";
-import { TaskRow, type Nested, type Row } from "./TaskRow";
+import { dragFrom } from "./sessionDrag";
+import { dragOf, dropRows } from "./SessionDrop";
+import { RowState, TaskRow, type Nested, type Row } from "./TaskRow";
 
-/** What draws a row, told every one drawn, top to bottom, none folded away under another (what ⇧ picks along). */
-export type Drawer = (drawn: Nested[]) => (at: Nested) => ReactNode;
+/** What draws a list's rows, told every one drawn on the board, top to bottom, none folded away under another (what ⇧ picks along). */
+export type Drawer = (drawn: Nested[]) => (list: Nested[]) => ReactNode;
 
 /**
  * A board's sessions as rows (docs/design.md, Task row), the agents under each under its own (TaskRow.tsx nested), each picked,
@@ -30,7 +32,7 @@ export function useSessionRows({ state, projects, statuses, actions, scope }: { 
     const mine = (row: Row) => row.kind === "local" && ownsSession(row.chat, state.accountId);
     // A row's group changed: one of several picked, all of them (yours); else its own.
     const relabelled = (row: Row) => (many && selection.selected.has(row.key) ? picked : [row]).flatMap((r) => (r.kind === "local" && mine(r) ? [r.chat.id] : []));
-    return ({ row, ...level }) => (
+    const draw = ({ row, ...level }: Nested) => (
       <TaskRow
         key={row.key}
         row={row}
@@ -51,8 +53,10 @@ export function useSessionRows({ state, projects, statuses, actions, scope }: { 
         {...rowDetails(row, context, level.open)}
         onTriggers={mine(row) ? () => actions.openTriggers(row.key) : undefined}
         relabel={mine(row) ? { labels: context.labels, onChange: (id) => setLabel(relabelled(row), id) } : undefined}
+        drag={mine(row) ? dragFrom(dragOf(row, "board", <RowState row={row} className="row-mark" />)) : undefined}
       />
     );
+    return (list) => dropRows(list, mine, draw);
   };
   return { drawer, letGo: selection.letGo, context };
 }

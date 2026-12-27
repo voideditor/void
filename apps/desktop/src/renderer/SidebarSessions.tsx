@@ -1,5 +1,5 @@
 import { replaceEqualDeep, useQuery } from "@tanstack/react-query";
-import { memo, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { GROUPS_ON } from "../shared/labels";
 import { ownsSession, type AppState, type Project, type ThreadInfo } from "../shared/types";
 import { useOpenIn } from "./fileMenu";
@@ -13,7 +13,8 @@ import { renameThread, statusQuery } from "./queries";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { menuOf, openRow, rowDetails, viewOnBoard } from "./rowMenus";
 import { seenBeside } from "./seen";
-import { dragFrom, draggedChat, rowTarget, useDropTarget, type Dragged } from "./sessionDrag";
+import { dragFrom } from "./sessionDrag";
+import { dragOf, SessionDrop } from "./SessionDrop";
 import { RenameRow, Row } from "./SidebarRow";
 import { agentsOf, holds, reachRow, RowFold, RowState, useTeammatePrs, type Nested, type Row as TaskRowData } from "./TaskRow";
 import { holdHover } from "./ui/holdHover";
@@ -52,9 +53,6 @@ function useSameRows(rows: TaskRowData[]): TaskRowData[] {
   setLast({ rows, same });
   return same;
 }
-
-/** The chats of the agents under a row, at any depth. */
-const chatsUnder = (row: TaskRowData): ThreadInfo[] => agentsOf(row).flatMap((agent) => (agent.kind === "local" ? [agent.chat, ...chatsUnder(agent)] : []));
 
 /** What a project's rows share, drawn at any depth: what their menus act with, which are folded, which is marked, which renamed. */
 type Tree = { context: MenuContext; folded: ReadonlySet<string>; marked: string | null; renaming: string | null; setRenaming: (key: string | null) => void };
@@ -101,7 +99,7 @@ const RowTree = memo(function RowTree({ row, depth, tree }: { row: TaskRowData; 
   const open = agents.length > 0 ? !tree.folded.has(row.key) : null;
   const selected = row.key === tree.marked || (!open && tree.marked !== null && holds(agents, tree.marked));
   return (
-    <SessionRows row={row}>
+    <SessionDrop row={row} from="row">
       <TaskItem
         row={row}
         depth={depth}
@@ -116,26 +114,9 @@ const RowTree = memo(function RowTree({ row, depth, tree }: { row: TaskRowData; 
         onRename={row.kind === "local" ? () => tree.setRenaming(row.key) : undefined}
       />
       {open && agents.map((agent) => <RowTree key={agent.key} row={agent} depth={depth + 1} tree={tree} />)}
-    </SessionRows>
+    </SessionDrop>
   );
 });
-
-/**
- * A chat's row and the rows under it (while they're shown): where a drag can end (sessionDrag.tsx), one place, lit whole as
- * it's over any of them but one nested in it, which is its own (the user's call, Dec 23: "visually show it as being draggable
- * into another nest group"). Another chat of yours in its project dropped there goes under this one, or switches places with it.
- */
-function SessionRows({ row, children }: { row: TaskRowData; children: ReactNode }) {
-  const own = row.kind === "local" && !row.chat.unassigned ? row.chat : null;
-  const [id, projectId, over] = [own?.id, own?.projectId ?? null, own?.parentId ?? null];
-  const target = useMemo(() => (id ? rowTarget({ chat: id, projectId, over }) : null), [id, projectId, over]);
-  const drop = useDropTarget(`row:${row.key}`, target);
-  return (
-    <div className="session-rows" {...drop}>
-      {children}
-    </div>
-  );
-}
 
 /** View on board, then everything its board row's menu has (Group, Open in, its worktree's name…). */
 function menuIn(row: TaskRowData, context: MenuContext): MenuEntry[] {
@@ -154,9 +135,6 @@ type ItemProps = Nested & { selected: boolean; context: MenuContext; renaming: b
  * right side"); the same ⋯ menu on every row (Dec 24: "same ... menu for agents"). Double-click one of yours to rename it in place.
  */
 function TaskItem({ row, depth, open, selected, context, renaming, onRenamed, onRename }: ItemProps) {
-  // One of yours here, under way: dragged onto another chat's rows (or the tab bar shown), it moves under that one
-  // (sessionDrag.tsx); what's dropped on its own is SessionRows'.
-  const own = row.kind === "local" && !row.chat.unassigned ? row.chat : null;
   // Where its status goes, as its board row's (RowState).
   const mark = <RowState row={row} className="row-mark" />;
   // Its group's, over the room its row keeps for an icon, as its board row's (RowGroup).
@@ -175,7 +153,6 @@ function TaskItem({ row, depth, open, selected, context, renaming, onRenamed, on
   const menu = menuIn(row, context);
   // Folded, its agents' lines and pull requests too (rowDetails), as on the board.
   const { lines, history } = rowDetails(row, context, open);
-  const dragged: Dragged | null = own ? draggedChat({ from: "row", id: own.id, label: row.title, icon: mark, parentId: own.parentId, projectId: own.projectId }, chatsUnder(row)) : null;
   return (
     <RightClickMenu entries={menu}>
       <Row
@@ -189,7 +166,8 @@ function TaskItem({ row, depth, open, selected, context, renaming, onRenamed, on
         onPointerEnter={() => reachRow(row)}
         onFocus={() => reachRow(row)}
         {...(onRename && { onDoubleClick: onRename })}
-        {...dragFrom(dragged)}
+        // Dragged onto another chat's rows (or the tab bar shown), it moves under that one; what's dropped on its own is SessionDrop's.
+        {...dragFrom(dragOf(row, "row", mark))}
         {...(open !== null && { after: <RowFold row={row} open={open} /> })}
         end={
           <>

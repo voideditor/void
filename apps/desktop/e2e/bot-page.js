@@ -238,12 +238,12 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
         probe.remove();
         return color;
       })(),
-      task: { icon: left(task?.querySelector(".task-lead")), name: left(task?.querySelector(".task-title > .label")) },
+      task: { icon: left(task?.querySelector(":scope > :is(.task-lead, .task-state:first-child)")), name: left(task?.querySelector(".task-title > .label")) },
     };
   });
   check(
     robots.bots.length === 2 && robots.task.icon !== null && robots.bots.every((b) => b.icon === robots.task.icon && b.name === robots.task.name && b.color === robots.muted) && same(robots.bots.map((b) => b.rule), ["PRs into main", "PRs into release"]),
-    "each bot's row: its robot where a task's group's tag is, in --muted as every icon is, its name where a task's title is, then which pull requests it reviews (one from before: those into the branch it was run before merging into)",
+    "each bot's row: its robot where a task's row starts (its tag, or its status), in --muted as every icon is, its name where a task's title is, then which pull requests it reviews (one from before: those into the branch it was run before merging into)",
     robots,
   );
   // Nothing on it says where it runs (it always runs here): nothing between its name and its ⋯.

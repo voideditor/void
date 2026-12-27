@@ -1003,7 +1003,7 @@ function checkSettings(theme, page, s) {
     await openKanban("demo");
     checkMenu(theme, "the board's ⋯ menu", await menu(() => page.locator(".board-more").click()));
     checkMenu(theme, "a task's right-click menu", await menu(() => featureRow.click({ button: "right" })));
-    checkMenu(theme, "the box's Trigger", await menu(() => page.click('.kanban .new-chat button[aria-label="Add trigger"]')));
+    checkMenu(theme, "the box's +", await menu(() => page.click(".kanban .new-chat .composer-add")));
     checkMenu(
       theme,
       "a project's ⋯ menu",

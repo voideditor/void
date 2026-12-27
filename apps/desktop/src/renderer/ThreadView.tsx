@@ -27,7 +27,7 @@ import { FileLinks } from "./fileLinks";
 import { ChatOf, Markdown } from "./Markdown";
 import { useStableCallbacks } from "./queries";
 import { Interruption, Paused, useResume, useStoppedShown } from "./Resume";
-import { RightClickMenus } from "./RightClickMenu";
+import { RightClickMenus, type MenuEntry } from "./RightClickMenu";
 import { Running, useWorkLinks } from "./Running";
 import { useSteers, waiting, withActivity, withSent } from "./Steers";
 import { activityWords, EndsWithActivity, runOf, type Activity } from "./ActivityLine";
@@ -103,9 +103,11 @@ interface ThreadViewProps {
   restore?: { detail: string; run: () => void } | null;
   /** In a repository's worktree (chatRepo): its branch named under its input box, at its left (ChatBranch). */
   repo?: ChatRepo | null;
+  /** What its box's + adds besides files (a trigger). */
+  adds?: MenuEntry[] | undefined;
 }
 
-export function ThreadView({ thread: saved, requests, pendingMessages, onSend, onSteer, onAnswer, onRun, onOpenFile, onOpenEdits, onSettingsChange, onOpenSettings, runningBots, work, onOpenWork, onOpenRunning, going, stopping, steering, autoFocus = true, restore, repo }: ThreadViewProps) {
+export function ThreadView({ thread: saved, requests, pendingMessages, onSend, onSteer, onAnswer, onRun, onOpenFile, onOpenEdits, onSettingsChange, onOpenSettings, runningBots, work, onOpenWork, onOpenRunning, going, stopping, steering, autoFocus = true, restore, repo, adds }: ThreadViewProps) {
   const { messages: received, status, error: replyError, sendMessage, setMessages } = useChat({ chat: chatFor(saved), throttle: 50 });
   // Its Chat kept while it's drawn (chat.ts), let go once it isn't and no reply's going in it.
   useLayoutEffect(() => drawChat(saved.id), [saved.id]);
@@ -176,7 +178,7 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
           <div className="thread-composer">
             <InputOrArchived restore={restore}>
               <Composer
-                draftId={thread.id} projectId={thread.projectId}
+                draftId={thread.id} projectId={thread.projectId} adds={adds}
                 {...draft.composer}
                 placeholder={replying ? QUEUEING : SEND}
                 onStop={active ? () => stopOrReset(thread, messages, resetting) : undefined}

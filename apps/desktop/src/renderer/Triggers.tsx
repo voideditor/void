@@ -1,4 +1,4 @@
-import { ChartNoAxesColumn, Clock, GitPullRequest, Hash, Play, Plus, Trash2, Webhook, X, Zap, type LucideIcon } from "lucide-react";
+import { ChartNoAxesColumn, Clock, GitPullRequest, Hash, Play, Plus, Trash2, Webhook, X, type LucideIcon } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { anyPullRequest, NEXT_RUN, ruleText, type NewTrigger, type Trigger, type TriggerKind } from "../shared/triggers";
@@ -10,6 +10,7 @@ import { Dropdown, type MenuEntry } from "./RightClickMenu";
 import { newSchedule, nextText, SchedulePill, scheduleText } from "./Schedule";
 import { IconAction } from "./settings/ProjectSettings";
 import type { Shell } from "./shell";
+import { TriggerIcon } from "./stateIcons";
 import { Tip } from "./Tip";
 import { DialogClose } from "./ui/DialogClose";
 import { report } from "./ui/ErrorPopups";
@@ -37,26 +38,18 @@ export function TriggerPill<T extends NewTrigger>({ trigger, onChange }: { trigg
   return <PrRulePill rule={trigger.rule} onChange={(rule) => onChange({ ...trigger, rule })} />;
 }
 
-/** The task box's trigger: + Trigger; once one's picked, its pill and a × that takes it off. */
-export function BoxTrigger({ trigger, onChange }: { trigger: NewTrigger | null; onChange: (trigger: NewTrigger | null) => void }) {
-  if (!trigger) {
-    return (
-      <Dropdown
-        align="end"
-        tip="Send this session a message by itself"
-        entries={newTriggerEntries(onChange)}
-        trigger={
-          <button type="button" className="pill" aria-label="Add trigger">
-            <Zap size={14} />
-            <span className="pill-label">Trigger</span>
-          </button>
-        }
-      />
-    );
-  }
+/** A box's +'s Add trigger ›, what's picked in it `pick`ed once its menu's shut and has let the focus go. */
+export const addTriggerEntry = (pick: (trigger: NewTrigger) => void): MenuEntry => ({
+  label: "Add trigger",
+  icon: <TriggerIcon size={14} />,
+  submenu: newTriggerEntries((trigger) => void window.setTimeout(() => pick(trigger))),
+});
+
+/** The task box's trigger, once one's picked in its +: its pill, and a × that takes it off. */
+export function BoxTrigger({ trigger, onChange }: { trigger: NewTrigger; onChange: (trigger: NewTrigger | null) => void }) {
   return (
     <span className="box-trigger">
-      <Zap size={14} aria-hidden />
+      <TriggerIcon size={14} aria-hidden />
       <TriggerPill trigger={trigger} onChange={onChange} />
       <Tip label="Remove trigger">
         <button type="button" className="icon-button small" aria-label="Remove trigger" onClick={() => onChange(null)}>
@@ -114,6 +107,12 @@ function TriggerRow({ trigger, onChange, onRemove, onRun }: { trigger: Trigger; 
   );
 }
 
+/** One more for a session. When it's next due is the main process's to say (main/triggers.ts). */
+export function addTrigger(chat: Pick<ThreadInfo, "id" | "triggers">, asked: NewTrigger): void {
+  const id = crypto.randomUUID();
+  setTriggers(chat.id, [...(chat.triggers ?? []), asked.kind === "schedule" ? { id, kind: asked.kind, schedule: asked.schedule, nextAt: 0 } : { id, kind: asked.kind, rule: asked.rule, since: 0 }]);
+}
+
 /**
  * A session's triggers, over whatever page they were opened from (its row's ⋯ › Triggers…, its title bar's mark; the user's call, Dec
  * 26: "Triggers should be a new option in settings for a session"), each a row: what kind it is, when it's next due, what changes, runs and removes it, and
@@ -123,11 +122,6 @@ export function TriggersDialog({ chat, onClose }: { chat: ThreadInfo; onClose: (
   const done = useRef<HTMLButtonElement>(null);
   const triggers = chat.triggers ?? [];
   const save = (next: Trigger[]) => setTriggers(chat.id, next);
-  // When it's next due is the main process's to say (main/triggers.ts).
-  const add = (asked: NewTrigger) => {
-    const id = crypto.randomUUID();
-    save([...triggers, asked.kind === "schedule" ? { id, kind: asked.kind, schedule: asked.schedule, nextAt: 0 } : { id, kind: asked.kind, rule: asked.rule, since: 0 }]);
-  };
   const run = (id: string) => {
     onClose();
     void updateState(() => api.runTrigger(chat.id, id)).catch(report);
@@ -160,7 +154,7 @@ export function TriggersDialog({ chat, onClose }: { chat: ThreadInfo; onClose: (
               <div className="setting">
                 <Dropdown
                   align="start"
-                  entries={newTriggerEntries(add)}
+                  entries={newTriggerEntries((asked) => addTrigger(chat, asked))}
                   trigger={
                     <button type="button" className="button add-row">
                       <Plus size={14} />
@@ -181,14 +175,14 @@ export function TriggersDialog({ chat, onClose }: { chat: ThreadInfo; onClose: (
   );
 }
 
-/** A session's triggers' mark, wherever it's named (its board row, its title bar): a bolt, its tooltip when each runs; clicked, them (TriggersDialog). None with none. */
+/** A session's triggers' mark, wherever it's named (its board row, its title bar): its tooltip when each runs; clicked, them (TriggersDialog). None with none. */
 export function TriggerMark({ chat, onOpen }: { chat: ThreadInfo; onOpen: (() => void) | undefined }) {
   if (!chat.triggers?.length) return null;
   const words = chat.triggers.map(triggerText);
   return (
     <Tip label={<>{words.map((text, i) => <span key={i} className="trigger-tip">{text}</span>)}</>}>
       <button type="button" className="row-button trigger-mark" aria-label="Triggers" aria-description={words.join(", ")} disabled={!onOpen} onClick={onOpen}>
-        <Zap size={12} />
+        <TriggerIcon size={12} />
       </button>
     </Tip>
   );

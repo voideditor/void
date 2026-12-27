@@ -4,27 +4,32 @@ import type { RefObject } from "react";
 import { platform } from "./api";
 import { fieldOf, isAttachShortcut, pickFor } from "./FileCards";
 import { usePopupBounds } from "./popups";
+import { useMenu, type MenuEntry } from "./RightClickMenu";
 import { Tip } from "./Tip";
 import { Keys } from "./ui/Keys";
 
 const mac = platform === "darwin";
-const label = "Add file or folder";
 const shortcut = mac ? "Meta+U" : "Control+U";
 
+const NONE: MenuEntry[] = [];
+
 /** Windows and Linux use separate system dialogs for files and directories. */
-export function AttachMenu({ box, disabled, takesFiles }: {
+export function AttachMenu({ box, disabled, takesFiles, adds = NONE }: {
   box: RefObject<HTMLElement | null>;
   disabled: boolean;
   /** No + in a box that doesn't (a teammate's task's). */
   takesFiles: boolean;
+  /** What else it adds, under its files (a trigger). */
+  adds?: MenuEntry[] | undefined;
 }) {
   const bounds = usePopupBounds();
+  const more = useMenu(adds, DropdownMenu);
   if (!takesFiles) return null;
   return (
     <DropdownMenu.Root>
-      <Tip label={label}>
+      <Tip label="Add">
         <DropdownMenu.Trigger asChild>
-          <button type="button" className="icon-button composer-add" aria-label={label} aria-keyshortcuts={shortcut} disabled={disabled}>
+          <button type="button" className="icon-button composer-add" aria-label="Add" aria-keyshortcuts={shortcut} disabled={disabled}>
             <Plus size={16} />
           </button>
         </DropdownMenu.Trigger>
@@ -42,7 +47,7 @@ export function AttachMenu({ box, disabled, takesFiles }: {
           }}>
           <DropdownMenu.Item className="menu-item" aria-keyshortcuts={shortcut} onSelect={() => void pickFor(box.current)}>
             <Paperclip size={14} />
-            <span className="label">{mac ? label : "Add file"}</span>
+            <span className="label">{mac ? "Add file or folder" : "Add file"}</span>
             <Keys keys={mac ? "⌘U" : "Ctrl+U"} className="menu-key" hidden />
           </DropdownMenu.Item>
           {!mac && (
@@ -51,6 +56,7 @@ export function AttachMenu({ box, disabled, takesFiles }: {
               <span className="label">Add folder</span>
             </DropdownMenu.Item>
           )}
+          {more.items}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

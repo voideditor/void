@@ -20,7 +20,7 @@ import { PillMenu, type MenuEntry } from "./RightClickMenu";
 import type { Box, Shell } from "./shell";
 import type { FilesAt, ShellActions } from "./shellActions";
 import { boardTarget, projectTarget, rememberBoardTarget, type Target } from "./target";
-import { BoxTrigger } from "./Triggers";
+import { addTriggerEntry, BoxTrigger } from "./Triggers";
 
 const NEW_WORKTREE = "__new_worktree__";
 
@@ -67,16 +67,27 @@ export type NewTask = { title: string; visibility: Visibility; trigger?: NewTrig
 
 export const firstLine = (text: string) => text.replace(/\n[\s\S]*/, "").trim().slice(0, 80);
 
+/** The trigger picked in each board's box and not sent, by its draft's key: there as its words are when the board's come back to, till the app quits. */
+const triggers = new Map<string, NewTrigger>();
+function keepTrigger(key: string, trigger: NewTrigger | null): void {
+  if (trigger) triggers.set(key, trigger);
+  else triggers.delete(key);
+}
+
 /** The board keeps its draft, its words and files, by project and worktree (composerDrafts.ts). */
 function useEditor(target: Target, onMoved: () => void) {
   const key = draftKey(target);
   const { text, files } = useDraftOf(key);
   const [typedFor, setTypedFor] = useState(key);
   // What'll send it messages (docs/design.md, Triggers): set here, it's the session's as it's made.
-  const [trigger, setTrigger] = useState<NewTrigger | null>(null);
+  const [trigger, showTrigger] = useState(() => triggers.get(key) ?? null);
+  const setTrigger = (picked: NewTrigger | null) => {
+    keepTrigger(key, picked);
+    showTrigger(picked);
+  };
   if (key !== typedFor) {
     setTypedFor(key);
-    setTrigger(null);
+    showTrigger(triggers.get(key) ?? null);
     onMoved();
   }
   const area = useRef<HTMLDivElement>(null);
@@ -86,14 +97,19 @@ function useEditor(target: Target, onMoved: () => void) {
   useAsked(target.projectId, () => void window.setTimeout(() => area.current?.querySelector<HTMLElement>(WORDS)?.focus()));
   return {
     area, text, files, trigger, setTrigger, write,
-    /** Another place picked for it: what's typed and attached goes with it. */
-    move: (to: Target) => moveDraft(key, draftKey(to)),
+    /** Another place picked for it: what's typed, attached and picked goes with it (a trigger, not to no project: it has none to have). */
+    move: (to: Target) => {
+      moveDraft(key, draftKey(to));
+      if (!trigger) return;
+      keepTrigger(key, null);
+      if (to.projectId !== null) keepTrigger(draftKey(to), trigger);
+    },
     type: (typed: string) => write(typed),
   };
 }
 
 /**
- * Its trigger is by its model, in the box. No group picker under it: a session's group is picked on its
+ * Its trigger, added with its +, is by its model. No group picker under it: a session's group is picked on its
  * row, in the board's group column (the user's call, Dec 22: "remove the group picker thing under the chatbar it shoundt be
  * there only in columns").
  */
@@ -147,10 +163,12 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
           onRemoveFile={(file) => actions.changeFiles((all) => all.filter((f) => f !== file), filesAt)}
           onAttach={(added) => actions.changeFiles((all) => [...all, ...added], filesAt)}
           onError={setError}
+          // One a box: it's changed, or taken off, by its pill.
+          adds={target.projectId !== null && !box.trigger ? [addTriggerEntry(box.setTrigger)] : undefined}
           beside={justMe.pill}
           trailing={
             <div className="composer-settings">
-              {target.projectId !== null && <BoxTrigger trigger={box.trigger} onChange={box.setTrigger} />}
+              {box.trigger && <BoxTrigger trigger={box.trigger} onChange={box.setTrigger} />}
               <ModelPicker onChange={setDefaultModel} onOpenSettings={actions.openApiKeys} />
               <PermissionPicker />
             </div>

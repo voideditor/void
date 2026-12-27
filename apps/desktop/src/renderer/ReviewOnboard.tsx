@@ -18,10 +18,10 @@ import "./ReviewOnboard.css";
 const READ_MS = 5000;
 const PAGES = 3;
 const SOURCES: [Mark, string][] = [
-  ["git", "The pull request"],
-  ["code", "The code around it"],
-  ["team", "Your team’s instructions"],
-  ["memories", "What they’ve learned"],
+  ["sessions", "Sessions"],
+  ["git", "Git history"],
+  ["team", "Teammate sessions"],
+  ["memories", "Memories"],
 ];
 /** The bots to start from (botExamples.ts), UI quality first (the user's call: "ui ... etc all other types"), each its mark. */
 const STARTERS: [Mark, BotExample][] = (
@@ -276,14 +276,14 @@ function PageWords({ page, fresh, pick, onPick }: { page: number; fresh: boolean
     return (
       <>
         <Tile mark="bot" size="badge" />
-        <Dialog.Title className="ro-onboard-title">PR bots review every pull request you open</Dialog.Title>
+        <Dialog.Title className="ro-onboard-title">PR bots check changes before the code is merged</Dialog.Title>
       </>
     );
   if (page === 1)
     return (
       <>
         <Tile mark="hat" size="badge" />
-        <Dialog.Title className="ro-onboard-title">PR bots never run your code. They read</Dialog.Title>
+        <Dialog.Title className="ro-onboard-title">PR bots continuously improve using context from</Dialog.Title>
         <ul className="ro-onboard-sources">
           {SOURCES.map(([mark, name], i) => (
             <li key={mark} style={{ "--i": i }}>

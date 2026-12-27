@@ -282,9 +282,9 @@ async function boardScreens() {
   await dialog.getByRole("button", { name: "Done" }).click();
   await dialog.waitFor({ state: "detached" });
   // The box's: what can be added, then a schedule picked, its menu open.
-  await page.locator('.kanban .new-chat [aria-label="Add trigger"]').click();
-  await page.locator(".menu .menu-item").first().waitFor();
-  await rest();
+  await page.locator(".kanban .new-chat .composer-add").click();
+  await page.getByRole("menuitem", { name: "Add trigger" }).hover();
+  await page.getByRole("menuitem", { name: "Schedule" }).waitFor();
   await sleep(300);
   await shot("box-trigger-menu");
   await page.locator(".menu .menu-item", { hasText: "Schedule" }).click();

@@ -1,8 +1,11 @@
-import { createLucideIcon, TriangleAlert } from "lucide-react";
+import { createLucideIcon, Radio, TriangleAlert } from "lucide-react";
 import { Fragment, type ComponentProps, type ReactNode } from "react";
 
 /** What a task's agents are doing, by its row's dot: at work (breathing), asking you, or done since you last looked. */
 export type Activity = "running" | "asking" | "new";
+
+/** A session's triggers', wherever they're named: a signal it's listening for. Never a bolt, which is Fast's (the user's call, Dec 26). */
+export const TriggerIcon = Radio;
 
 /**
  * A bot's robot, our own, drawn as Claude's icons are: a squircle head (17 by 12.5, between a square and an oval, curved all

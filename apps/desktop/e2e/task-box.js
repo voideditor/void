@@ -100,11 +100,13 @@ const triggerOf = (title) => titled(title)?.triggers?.[0];
   const shown = () => page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => r.dataset.title));
   const inGroup = (group) => page.locator(`.kanban-group[data-group="${group}"] .task-row`).evaluateAll((rows) => rows.map((r) => r.dataset.title));
   const menu = () => page.locator(".menu .menu-item .label").allInnerTexts();
-  const addTrigger = page.locator('.kanban .new-chat [aria-label="Add trigger"]');
+  const add = page.locator(".kanban .new-chat .composer-add");
+  const boxTrigger = page.locator(".kanban .composer-settings > .box-trigger");
   /** The box given a schedule, its menu shut. */
   const schedule = async () => {
-    await addTrigger.click();
-    await page.locator(".menu .menu-item", { hasText: "Schedule" }).click();
+    await add.click();
+    await page.getByRole("menuitem", { name: "Add trigger" }).hover();
+    await page.getByRole("menuitem", { name: "Schedule" }).click();
     await page.locator(".menu").waitFor({ state: "detached" });
   };
 
@@ -152,16 +154,16 @@ const triggerOf = (title) => titled(title)?.triggers?.[0];
   });
   check(same(hint, { text: "What should we work on?", read: "What should we work on?", keys: 0, over: true }), "the task box's placeholder: “What should we work on?”, where its words would be, no keys drawn in it", hint);
 
-  // ---- it makes a session, nothing to pick it by; under it, by its model, what'll send it messages (+ Trigger: below); no group
+  // ---- it makes a session, nothing to pick it by; what'll send it messages is added with its + (below); no group
   // picker: a session's group is picked on its row (the user's calls, Dec 22: "remove the group picker thing under the chatbar", "remove the label picker from the
   // board"). No fold-out: no Name, Status or Priority (the user's call, Dec 21).
   const bare = {
     kinds: await page.locator('.kanban .new-chat [aria-label="Makes"]').count(),
-    trigger: await page.locator('.kanban .composer-settings > [aria-label="Add trigger"]').count(),
+    trigger: await boxTrigger.count(),
     group: await page.locator('.kanban .composer button[aria-label^="Group"]').count(),
     fold: await page.locator('.kanban .composer [aria-label="Expand"], .kanban .composer-props, .kanban .composer input[aria-label="Name"]').count(),
   };
-  check(same(bare, { kinds: 0, trigger: 1, group: 0, fold: 0 }), "the box: no picker of what it makes, its trigger under it, no group picker, no fold-out (Name, Status, Priority)", bare);
+  check(same(bare, { kinds: 0, trigger: 0, group: 0, fold: 0 }), "the box: no picker of what it makes, no trigger under it till one's added, no group picker, no fold-out (Name, Status, Priority)", bare);
   // A line more is only a line (Shift+Enter): nothing opens.
   await page.fill(box, "Write the release notes");
   await page.press(box, "Shift+Enter");
@@ -219,7 +221,7 @@ const triggerOf = (title) => titled(title)?.triggers?.[0];
   );
 
   // ---- a trigger picked in the box: a session as any other, in Sessions, made now and opened, then sent a message on its
-  // schedule. Its row a session's, a bolt after its title; its menu's Triggers… changes when, runs it, and takes it off, which
+  // schedule. Its row a session's, their mark after its title; its menu's Triggers… changes when, runs it, and takes it off, which
   // leaves the session.
   const schedulePill = page.locator('.kanban .composer-settings > .box-trigger .pill[aria-label="How often"]');
   const panel = page.locator(".menu .schedule").last();
@@ -232,7 +234,7 @@ const triggerOf = (title) => titled(title)?.triggers?.[0];
     }));
   const recur = async (title, period, set = async () => {}) => {
     await schedule();
-    check((await schedulePill.isVisible()) && (await addTrigger.count()) === 0, "a schedule picked: its pill under the box, in + Trigger's place");
+    check(await schedulePill.isVisible(), "a schedule picked: its pill under the box");
     await schedulePill.click();
     await panel.waitFor();
     await panel.locator(".schedule-option", { hasText: period }).click();
@@ -245,7 +247,7 @@ const triggerOf = (title) => titled(title)?.triggers?.[0];
     const opened = await until(async () => (await page.locator(".page-title .bar-title").textContent().catch(() => null)) === title, 5000);
     await page.locator(".page-title .crumb").click();
     await row(title).waitFor({ timeout: 5000 });
-    return { task, opened: !!opened, cleared: (await addTrigger.count()) === 1 };
+    return { task, opened: !!opened, cleared: (await boxTrigger.count()) === 0 };
   };
   // Weekly, today and tomorrow at 9:30 AM: picked in the pill's menu (its time typed); Hourly then keeps its minute (:30),
   // Weekly again its days and time, as they were.
@@ -290,7 +292,7 @@ const triggerOf = (title) => titled(title)?.triggers?.[0];
     weekly.task && { projectId: weekly.task.projectId, unassigned: weekly.task.unassigned, opened: weekly.opened, cleared: weekly.cleared },
   );
   await recur("Check the logs", "Daily");
-  // Each a session's row in Sessions, a bolt right after its title, which says when; none on a row with no trigger.
+  // Each a session's row in Sessions, their mark right after its title, which says when; none on a row with no trigger.
   const marks = await page.evaluate(() =>
     [...document.querySelectorAll(".kanban .task-row")].flatMap((r) => {
       const mark = r.querySelector(".task-title > .label + .trigger-mark");
@@ -299,7 +301,7 @@ const triggerOf = (title) => titled(title)?.triggers?.[0];
   );
   check(
     same(marks.map(([title, group]) => [title, group]), [["Check the logs", "sessions"], ["Update dependencies", "sessions"]]) && /^Every day at /.test(marks[0][2]) && / at 9:30 AM$/.test(marks[1][2]) && (await page.locator(".kanban .trigger-mark").count()) === 2,
-    "on the board, in Sessions, as any (newest first): a bolt after each one's title, saying when it runs; none on the rest",
+    "on the board, in Sessions, as any (newest first): their mark after each one's title, saying when it runs; none on the rest",
     marks,
   );
   // The board's filter tells them apart, now that there are some.
@@ -338,14 +340,14 @@ const triggerOf = (title) => titled(title)?.triggers?.[0];
     "its menu: Triggers… right after Group (no Priority or Status), its schedule (its kinds down the left, Daily picked) and when it's next due; Hourly picked: saved at once, its minute kept, next within the hour, the dialog still open",
     { its, options, daily, about, hour },
   );
-  // Taken off: the session stays, with no bolt; the other's schedule as it was.
+  // Taken off: the session stays, with no mark; the other's schedule as it was.
   await dialog.getByRole("button", { name: "Remove", exact: true }).click();
   const removed = await until(() => titled("Check the logs") && !triggerOf("Check the logs"), 5000);
   await dialog.locator(".trigger").waitFor({ state: "detached" });
   await dialog.getByRole("button", { name: "Done" }).click();
   await dialog.waitFor({ state: "detached" });
   const left = { rows: (await shown()).includes("Check the logs"), mark: await row("Check the logs").locator(".trigger-mark").count(), other: triggerOf("Update dependencies") };
-  check(!!removed && same(left, { rows: true, mark: 0, other: kept }), "its trigger removed: a session still, with no bolt; the other's schedule as it was", { removed: !!removed, left });
+  check(!!removed && same(left, { rows: true, mark: 0, other: kept }), "its trigger removed: a session still, with no mark; the other's schedule as it was", { removed: !!removed, left });
   await page.locator(".board-more").click();
   await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
   const settings = await followProjectLink(page, "demo");
@@ -359,7 +361,7 @@ const triggerOf = (title) => titled(title)?.triggers?.[0];
   await page.locator(".alert-buttons .button.danger").click();
   const deleted = await until(() => !titled("Rotate the keys"), 10000);
   check(!!deleted, "one with a trigger deleted, as any session: gone, its schedule with it", titled("Rotate the keys"));
-  // Run now, from its bolt: as if it were due. Told so in its own chat, and replied to; no session made beside it.
+  // Run now, from its mark: as if it were due. Told so in its own chat, and replied to; no session made beside it.
   const water = await recur("Water the plants", "Hourly");
   await until(() => titled("Water the plants")?.messages.at(-1)?.role === "assistant", 15000);
   const asked = (t) => (t?.messages ?? []).filter((m) => m.role === "user").map((m) => [m.app === true, m.text]);
@@ -372,7 +374,7 @@ const triggerOf = (title) => titled(title)?.triggers?.[0];
   }, 30000);
   check(
     !!water.task && !!again && again.id === water.task.id && same(asked(again), [[false, "Water the plants"], [true, "It’s time for your next run."]]) && saved().filter((t) => t.title === "Water the plants").length === 1 && (await page.locator(".kanban").count()) === 1,
-    "its bolt opens its triggers, not the session; Run now: told it's time in its own chat, and replied to; no other session made",
+    "its mark opens its triggers, not the session; Run now: told it's time in its own chat, and replied to; no other session made",
     { asked: asked(titled("Water the plants")), sessions: saved().filter((t) => t.title === "Water the plants").length },
   );
 
@@ -483,9 +485,9 @@ const triggerOf = (title) => titled(title)?.triggers?.[0];
   const sweepFile = await attach("sweep.txt");
   await page.press(box, inPlace);
   await row("Sweep stale branches").locator(".trigger-mark").waitFor({ timeout: 5000 });
-  const swept = { ready: !!(await readyForNext()), trigger: await addTrigger.count(), file: await sweepFile.count(), opened: await leftBoard() };
+  const swept = { ready: !!(await readyForNext()), trigger: await boxTrigger.count(), file: await sweepFile.count(), opened: await leftBoard() };
   const scheduled = await until(() => triggerOf("Sweep stale branches")?.kind === "schedule", 15000);
-  check(!!scheduled && same(swept, { ready: true, trigger: 1, file: 0, opened: false }), "⌘↩ with a trigger: made now with it, not opened; the box empty and focused, its trigger and file gone from it", { scheduled, swept });
+  check(!!scheduled && same(swept, { ready: true, trigger: 0, file: 0, opened: false }), "⌘↩ with a trigger: made now with it, not opened; the box empty and focused, its trigger and file gone from it", { scheduled, swept });
   // One that fails (its worktree can't be made: the worktrees' folder chosen is gone), sent with Just me: the board still
   // shown, what was typed, the file sent and Just me back in its box together (none of it left to go with the next, shared),
   // its row gone.

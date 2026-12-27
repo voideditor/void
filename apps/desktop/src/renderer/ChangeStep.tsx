@@ -1,8 +1,7 @@
-import { Zap } from "lucide-react";
 import { ruleText } from "../shared/triggers";
 import type { AskOf } from "./Asks";
 import { Shell } from "./AskShell";
-import { BotIcon } from "./stateIcons";
+import { BotIcon, TriggerIcon } from "./stateIcons";
 import { triggerText } from "./Triggers";
 
 /**
@@ -29,7 +28,7 @@ export function ChangeStep({ ask, onDone }: { ask: AskOf<"trigger"> | AskOf<"pr-
       about={ask.about}
       title={
         <span className="asks-plugin-title">
-          {ask.kind === "trigger" ? <Zap size={16} className="asks-proposal-icon" /> : <BotIcon size={16} className="asks-proposal-icon" />}
+          {ask.kind === "trigger" ? <TriggerIcon size={16} className="asks-proposal-icon" /> : <BotIcon size={16} className="asks-proposal-icon" />}
           <span>{title}</span>
         </span>
       }

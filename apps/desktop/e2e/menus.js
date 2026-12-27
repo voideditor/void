@@ -518,7 +518,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
     "a task's group on its row": await edgeOf(task("Jot it down").getByRole("button", { name: "Group", exact: true }), task("Jot it down")),
     "a PR bot's ⋯": await edgeOf(bot.getByRole("button", { name: "More" }), bot),
     "the box's worktree": await edgeOf(box.locator('button[aria-label="Worktree"]')),
-    "the box's trigger": await edgeOf(box.locator('button[aria-label="Add trigger"]')),
+    "the box's +": await edgeOf(box.locator(".composer-add")),
   };
   check(
     same(edges, {
@@ -535,8 +535,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
       "a PR bot's ⋯": "end",
       // At the box's left.
       "the box's worktree": "start",
-      // At its right, by its model.
-      "the box's trigger": "end",
+      "the box's +": "start",
     }),
     "every menu lines up with its button: its right edge for one at the right of what it's in, its left for one at the left (a group picker's first look, the blank tag, under its tag)",
     edges,

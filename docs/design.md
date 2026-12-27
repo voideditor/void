@@ -573,7 +573,7 @@ as at its left (the lesser of the two: the user's call, Dec 17). Its breadcrumbs
 pane's page's crumbs too) are the body's words, `--text-md` at the regular weight, no bolder nor bigger (the user's call,
 Dec 17); then a chevron (`ChevronRight`, 14, `--faint`), then its title, cut short with an ellipsis before
 the project's name is. At the title bar's
-right, a task's facts (`TaskFacts`), 2 apart: the bolt of the chat its page is, if it has triggers (Triggers), then who made it (a pill only to read: their Avatar and name), pointed at as any pill is. No
+right, a task's facts (`TaskFacts`), 2 apart: the triggers' mark of the chat its page is, if it has triggers (Triggers), then who made it (a pill only to read: their Avatar and name), pointed at as any pill is. No
 priority or status (the user's call, Dec 21).
 Command approvals appear in the conversation (Asks). Submit review is in the PR tab.
 A stopped reply can take a while to end (a coding agent ends its own turn), which the user never waits on: from the frame
@@ -761,7 +761,7 @@ beside it, the antenna light above: the user's call, Dec 20, "review bot picker 
 as every icon beside words is (never a color of its own: nothing tells it from the icons around it). It's where a session's
 tag is on its board row, before its name atop its page, before each of its reviews (Running, its Runs), in New › PR bot,
 before which pull requests it takes at its page's foot, and, 16, on the card of a change to it (Asks). Only a PR bot has the
-robot, never a session, triggers or not: those have a bolt (`Zap`: Triggers). Use `Sparkles`
+robot, never a session, triggers or not: those have a signal (`Radio`: Triggers; never the bolt, `Zap`, which is Fast's alone: the user's call, Dec 26). Use `Sparkles`
 in `--muted` for a background agent everywhere: its calls, messages and reports,
 its row and the filter in Background. A plugin's tool (or any the app doesn't know) has `Blocks`, as a plugin
 with no logo has. Its chat line uses the provider's name, not an MCP tool id: “Using PostHog” while it runs,
@@ -833,7 +833,7 @@ Under a session's row, those of the agents under it, just as in the sidebar (`ne
 board, nested sessions should appear basically exactly the way they do in the sidebar"; till then a session had one row, its
 agents none): each a level in for each level down, at any depth, in their bar's order, its dot and title moved in (22 a level)
 and every other column where it is; a row with agents under it has the sidebar's arrow right after its name, folding them away
-in both at once (`foldedSessions.ts`); no branch drawn to them. One with triggers, an agent's too, has their bolt after that
+in both at once (`foldedSessions.ts`); no branch drawn to them. One with triggers, an agent's too, has their mark after that
 (Triggers), on the board alone. Its background (`--hover`, `--radius-md`) is 1 in from its top and
 bottom, the rows touching. Yours (on your other computers too) are under Sessions; your teammates' under Team, each one's
 together, A–Z by name, no headings of their own nor extra indent (the user's call, Dec 25: "Sessions should be my sessions,
@@ -961,7 +961,7 @@ surprise (one with no icon, Idle, by its name).
 Clicked, a menu, dense as every menu is: a group of entries for each thing to filter by, its name over them as a menu's group's
 (`.menu-label`), each entry its icon (in a room 20 wide, so all their words start at one edge) and its name:
 - **Status**: a session's dot (Task row), the most pressing first: Needs feedback, Interrupted, New, Running, Idle.
-- **Triggers**, once one of your sessions has any: Has a trigger (`Zap`), a session with one or with an agent under it that
+- **Triggers**, once one of your sessions has any: Has a trigger (`Radio`), a session with one or with an agent under it that
   has one, at any depth: how what were bots and repeating sessions are found.
 - **Group**, once some of your sessions are in one: No group (the blank tag), then the groups they're in.
 - **Owner**, once a teammate's session is there: You, then each teammate with a session there, A–Z, by their Avatar (Mathew's
@@ -1325,9 +1325,9 @@ wider than it: an entry's words cut short instead (its label, for what's at its 
 60% of the entry; a file's name as wide as it is first, its folder in what's left, cut first, at its start,
 …/screenshots/iphone-6.3, its lines whole). The sweeps measure each menu they open. A submenu opens the moment its entry's pointed at, and the entry pointed at is the one lit, always: moving on, the next lights at once (only a pointer heading for an open submenu, its line of travel meeting the submenu's near edge, as Amazon's menus judge it, leaves the entries it crosses dark, 300ms at most, so it gets there; one moving down or up the menu never is, however near the submenu it passes; stopped on an entry, 150ms without a move, it lights it). Heading to it, from whichever way the pointer came to its entry and on whichever side it opens, it stays open all the way there: never a click or a wiggle to open it, nor to keep it. One from a button lines up with the button's edge
 on the side of what it's in the button is at: at its right (a sidebar row's ⋯ or a file's, a task row's See history,
-All projects' +, PR bots' + on All projects, the board's filter and its ⋯, the task box's trigger, model and permissions, a
-trigger's picker in its row, a PR bot's Run, a task row's ⋯ and a PR bot row's, at its right end), the button's right edge, the menu opening leftward; at its left (the
-box's worktree and project, + Add trigger, what's at a PR bot's page's foot), its left edge; the team picker, its up/down arrows at its right, its right edge (the user's call, Dec 17). A menu or tooltip comes as near the window's edge as a bar's last button does (6), so
+All projects' +, PR bots' + on All projects, the board's filter and its ⋯, the task box's model and permissions, a
+trigger's picker in its row, a PR bot's Run, a task row's ⋯ and a PR bot row's, at its right end), the button's right edge, the menu opening leftward; at its left (a
+box's +, its worktree and project, + Add trigger, what's at a PR bot's page's foot), its left edge; the team picker, its up/down arrows at its right, its right edge (the user's call, Dec 17). A menu or tooltip comes as near the window's edge as a bar's last button does (6), so
 one from that button lines up with it too. Groups are split by `.menu-separator`, and
 named, if they need it, by a `.menu-label` (in the items' own size and weight, `--faint`; a menu's
 `heading` entry), as the project picker's Suggested is; one with nothing in it says so in its first entry's place, but
@@ -1405,7 +1405,7 @@ names the new branch, as it reads the worktree's own.
 
 ### Add files — `AttachMenu`, `.composer-add`
 
-A chat's input box (“Send a message”; while a reply goes, “Send a message, ⌘↩ adds to queue”) starts its words' line with a + (`Plus`, an `.icon-button`, named Add file or folder), as
+A chat's input box (“Send a message”; while a reply goes, “Send a message, ⌘↩ adds to queue”) starts its words' line with a + (`Plus`, an `.icon-button`, named Add), as
 Claude's does (the user's call, Dec 19: "make it so theres a + button to the left of the placeholder like how claude does it
 too"): at the box's bottom left as Send is at its bottom right, its middle 22 in from the box's edge as Send's is from the
 other, on one line's middle as Send's; the words 6 after it, its +'s room to them the same as to the box's edge (Dec 20).
@@ -1415,6 +1415,9 @@ Andrew's, Dec 20; off a Mac, Add file and Add folder apart, as their pickers are
 Dec 23: "it seems nonstandard, i think the person can take a screnshot"): one's pasted or dropped in. (macOS judges whatever
 Void starts by Void's own permissions, a chat's commands too: a `screencapture` it refuses fails, and nothing asks the user.)
 A folder contributes only its path.
+Under them Add trigger › (`Radio` 14; the user's call, Dec 26: "can we make the + menu have add trigger"), its submenu what can be
+one (Triggers), in the task box, for the session it makes, and in the chat of any session of yours that can have them: added
+there as it's picked, then its triggers open, to say when and what. Not in a side chat's box.
 The picker accepts the same files as a drop, including binary files. Local files over 20 MiB are linked.
 Every input box that takes files has it (the
 user's call, Dec 19: "plus button should be on all chat bars ... not just the agent but also projectboard"): a chat's, and
@@ -1862,7 +1865,7 @@ went: “Started “Fix the flaky login test””, “Moved “Fix login” und
 login””). Sending a message skips a proposal waiting, as it does a plugin's.
 
 A trigger an agent proposes, and a change to a PR bot (`ChangeStep`), are laid out as a session's proposal: the icon (16,
-`--muted`: `Zap`, or the robot) and question (“Add a trigger to this session?”, “Change the PR bot “Code quality”?”, “Add the
+`--muted`: `Radio`, or the robot) and question (“Add a trigger to this session?”, “Change the PR bot “Code quality”?”, “Add the
 PR bot “Docs”?”), a line of what it'd be (`--text-sm`, `--muted`: “Every Monday at 9:00 AM”; “PRs into main, opened from your
 sessions on this Mac”; a PR bot's “Renamed “Docs” · Reviews PRs into main · Shared with your team”, only what changes, then always
 whose it is), the agent's reason (`--text-md`), then the words it'd have, whole (Code, 240 tall at most, then it
@@ -2021,7 +2024,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
     project's name where a session's is; no owner and no status. Its ⋯ where a session's is, and right-click: Rename (R),
     Delete… (D; asked first, its instructions and what it learned going with it, a team's "for the whole team"). Clicked, its
     page (A PR bot). The board's filter leaves its rows all: they aren't sessions (Filter).
-  - **Sessions**: yours, those with triggers among them, their bolt after their name (Triggers), a row each, the agents under it in rows under that, a level in for each level down (Task row), the rows not a level in from their heading, as every section's are: their tags where its name starts (the user's calls, Dec 24: "drop down text isn't supposed to be tabbed out tho"; Dec 26, again, over Andrew's rows a level in). Its + (New session, `.new-session`: the box's
+  - **Sessions**: yours, those with triggers among them, their mark after their name (Triggers), a row each, the agents under it in rows under that, a level in for each level down (Task row), the rows not a level in from their heading, as every section's are: their tags where its name starts (the user's calls, Dec 24: "drop down text isn't supposed to be tabbed out tho"; Dec 26, again, over Andrew's rows a level in). Its + (New session, `.new-session`: the box's
     description focused) is shown as PR bots' is.
   - **Team**: your teammates', the same, with nothing to add to it.
 
@@ -2076,9 +2079,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   why does shift+enter not work in chat the same as it does in projectboard"); only their buttons differ.
   Below the box, the Worktree and Project
   pickers sit on the left. Its trigger, the model and permissions stay together on the right and wrap if space runs out: the
-  trigger a pill, `Zap` 14 and Trigger, whose menu is Add trigger's (Triggers); one picked, the bolt, then its picker (when it
-  runs) and a × (12, a small icon button, "Remove trigger") that takes it off. One a box, for the session it makes; sent,
-  the box has none again. Not for a session in no project. Under the box,
+  trigger there once one's picked in the box's + (Add files), its icon (`Radio` 14), then its picker (when it
+  runs) and a × (12, a small icon button, "Remove trigger") that takes it off. One a box, for the session it makes (its + has no
+  Add trigger while it has one); sent, the box has none again. Kept with its draft as the board's left, or another
+  worktree picked, till the app quits. Not for a session in no project. Under the box,
   its pills' words are quieter than the box, `--muted`, `--text-sm` (the user's call, Dec 20, of the redesign's: "the
   colors/font of all the bottom row options are good"; their words and icons as they were). Every box's
   pills (a board's and a chat's alike) are as wide as their words rounded up to a whole pixel, so the model's picker sits
@@ -2374,9 +2378,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   an agent under one, at any depth (the user's call, Dec 26: "Triggers should be a new option in settings for a session. and it
   should be allowed both on sessions and subsessions (nothing special about a root item)"); not a side chat or a background
   agent. A session with some is a session in all else: its row, its page, its place on the board.
-  Set in three places: its row's menu › Triggers… (T; the board's and the sidebar's), its bolt, and the task box, for the session
-  it makes (The board).
-  **Its bolt** (`TriggerMark`, `.trigger-mark`), only with some: `Zap` 12 in `--faint`, in a row button (24, Hover buttons), after
+  Set in four places: its row's menu › Triggers… (T; the board's and the sidebar's), its mark, its chat's + (Add files), and the
+  task box's +, for the session it makes (The board).
+  **Its mark** (`TriggerMark`, `.trigger-mark`), only with some: `Radio` 12 in `--faint`, in a row button (24, Hover buttons), after
   its name and its fold arrow on its board row, and at its title bar's right, before who made it (the chat the page is, an
   agent's its own). Not in the sidebar. Its tooltip is when each runs, a line each ("Every hour on the hour", "PRs into main");
   clicked, its triggers.
@@ -2503,14 +2507,14 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   instead"), on the app's own colors,
   lit a little from its top (5% of `--text` into `--bg`), its words centered over its picture, "1 of 3" over them
   (`--faint`), × at its top right. Its own marks, drawn for it (`reviewOnboardArt.tsx`: a 24 grid, 1.6 wide, each on a tile
-  lit from above, as Cursor's and Devin's are: "not generic icons"). Page 1, the robot, "PR bots review every pull request you
-  open" (nothing under it: the user's call, Dec 18, "try leaving out the 'Runs when sessions
+  lit from above, as Cursor's and Devin's are: "not generic icons"). Page 1, the robot, "PR bots check changes before the
+  code is merged" (nothing under it: the user's call, Dec 18, "try leaving out the 'Runs when sessions
   finish...' desc"), and its picture:
   a session's branch off main, its commits in turn, each taken to its PR bot and checked (`--added`), then
   merged (6.5s, again and again; the user's call, Dec 18: "i liked the line animation as we originally had it more"). Its timing
-  is never changed: every other tried was dropped ("just keep what you orihinall had"). Page 2, a graduation hat, "PR bots never
-  run your code. They read", then The pull request, The code around it,
-  Your team’s instructions and What they’ve learned, two by two, each its mark, rising in turn; its picture, each flowing into the PR bot in
+  is never changed: every other tried was dropped ("just keep what you orihinall had"). Page 2, a graduation hat, "PR bots
+  continuously improve using context from", then Sessions, Git history,
+  Teammate sessions and Memories, two by two (the user's call, Dec 26: their words as they were), each its mark, rising in turn; its picture, each flowing into the PR bot in
   turn, a ring round it filling. Each of the two is read before its Next can be pressed ("forces you to read each page
   before clicking next ... cannot goto next page until the button loads, the next button bg slowly fills left to right"):
   Next (220 wide) fills from its left in `--accent` over 5s, its words turning `--on-accent` as the fill passes, and a
@@ -3076,7 +3080,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   all its rows, the head's too, a row with only one kind its number in the middle of the two. Hovering or focusing the head or a
   file's row preloads the turn's diff. Clicking a file's row opens Changes directly at that file.
 - **Adding attachments** (`AttachMenu`): a + at the left of the chat field (`Plus` 18, `--text`, on a `--control-lg`
-  icon button) opens Add file or folder (`Paperclip` 14, ⌘U). Windows and Linux offer Add file (Ctrl+U) and Add folder
+  icon button) opens Add file or folder (`Paperclip` 14, ⌘U), and Add trigger under it (Add files). Windows and Linux offer Add file (Ctrl+U) and Add folder
   (`Folder` 14) separately. In the board's multiline box, the + starts the controls row below the text.
   The picker leaves the draft in place. Pasting files or a screenshot into the field or a message edit adds their cards.
   A folder picked or dropped has a `Folder` 16 icon and carries only its path. Its contents stay on disk.

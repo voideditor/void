@@ -159,13 +159,36 @@ const [RAN, NEVER, BLANK, REPEAT] = ["1", "2", "3", "4"].map((n) => `${n.repeat(
   check(!!(await until(async () => !(await infoOf(compacted.id)).triggers?.length)), "removed there, from its mark");
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "detached" });
-  await page.locator('.new-chat [aria-label="Add trigger"]').click();
+  const addTrigger = page.getByRole("menuitem", { name: "Add trigger" });
+  await page.locator(".new-chat .composer-add").click();
+  await addTrigger.hover();
   await page.getByRole("menuitem", { name: "PR changes" }).click();
+  await page.locator(".box-trigger").waitFor();
+  await page.locator(".new-chat .composer-add").click();
+  await page.locator(".menu .menu-item").first().waitFor();
+  check((await addTrigger.count()) === 0, "one a box: its + has no other to add");
+  await page.keyboard.press("Escape");
+  await page.locator(".menu").waitFor({ state: "detached" });
   check((await page.locator(".box-trigger .pill-label").innerText()) === "All PRs", "the box's trigger, picked, says which");
   await page.locator(".new-chat [role=textbox]").fill("Keep the docs right");
+  await row("Compacted").click();
+  await page.locator(".thread").first().waitFor();
+  await page.locator(".page-title .crumb").click();
+  check((await page.locator(".kanban .box-trigger .pill-label").innerText()) === "All PRs", "the board left and come back to, its box's trigger's there, as its words are");
+  await page.locator(".new-chat [role=textbox]").focus();
   await page.keyboard.press("Enter");
   const made = await until(async () => (await state()).threads.find((t) => t.asked === "Keep the docs right"));
   check(made?.triggers?.[0]?.kind === "pull_request" && made.triggers[0].id, "a session sent from it has it", made?.triggers);
+
+  // A chat's own +: added to its session as it's picked, its triggers opened to say when and what.
+  await page.locator(".thread .composer-add").click();
+  await addTrigger.hover();
+  await page.getByRole("menuitem", { name: "Schedule" }).click();
+  await dialog.locator('.trigger[data-trigger="schedule"]').waitFor();
+  const both = await until(async () => ((await infoOf(made.id)).triggers?.length === 2 ? (await infoOf(made.id)).triggers : null));
+  check(both?.[1].kind === "schedule" && both[1].nextAt > Date.now(), "a chat's + adds its session a trigger, and opens them", both);
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await dialog.waitFor({ state: "detached" });
 
   check(errors.length === 0, "no errors in the page", errors);
   await app.close();

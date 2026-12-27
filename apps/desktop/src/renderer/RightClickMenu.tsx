@@ -253,7 +253,7 @@ function chooseByKey(event: KeyboardEvent<HTMLElement>): void {
  * entry's chosen, the focus stays where it put it (a rename's input, say), not on what opened the menu; a picker's
  * (`back`) goes back to it, as a select's does.
  */
-function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
+export function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
   const chosen = useRef(false);
   const [top] = useState<Way>(() => ({ current: null, trail: [] }));
   const long = entries.length > LONG;

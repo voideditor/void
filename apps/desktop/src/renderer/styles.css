@@ -1190,7 +1190,7 @@ svg {
   height: 20px;
 }
 
-/* A bolt there (Has a trigger), as any icon beside words is. */
+/* A trigger's there (Has a trigger), as any icon beside words is. */
 .menu-icon-room > .lucide-zap {
   color: var(--muted);
 }

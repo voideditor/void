@@ -799,7 +799,7 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   pointer-events: none;
 }
 
-/* The task box's trigger, once it has one: its bolt, its picker and what takes it off, together. */
+/* The task box's trigger, once it has one: its icon, its picker and what takes it off, together. */
 .box-trigger {
   display: inline-flex;
   align-items: center;

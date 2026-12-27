@@ -109,8 +109,6 @@ async function check(app) {
   const listen = async (key) => {
     const idle = await geometry();
     assert.ok(idle.controls.includes("Model"));
-    // A trigger's added in a new session's box alone, never a chat's.
-    assert.equal(idle.controls.includes("Add trigger"), await page.locator(".new-chat").isVisible());
     if (key) await input.press(key);
     else await start.click();
     await stop.waitFor();

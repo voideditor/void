@@ -209,7 +209,11 @@
   font-size: var(--text-md);
 }
 
-/* Or start from: centered between two hairlines, as an "or" between a way and its others is (the user's call, Dec 18: "Or start from should be h centered no?"). */
+/*
+ * The line between Build for me and the bots to start from: its words centered between two hairlines, as an "or" between a way
+ * and its others is (the user's call, Dec 18: "Or start from should be h centered no?"), a new bot's write my own a link in them (his
+ * pick, Dec 25, of three places: at the right of Start till then, "doesnt appear in the right place it makes it awkward").
+ */
 .ro-onboard-or {
   display: flex;
   align-items: center;
@@ -226,6 +230,11 @@
   height: 1px;
   background: var(--border);
   content: "";
+}
+
+/* Gray, as in the picture he picked, not a link's blue (his call, Dec 25: "it needs to appear gray like you showed me before"): a step darker than the words before it. */
+.ro-onboard-or .ro-onboard-own {
+  color: var(--muted);
 }
 
 .ro-onboard-starters {
@@ -635,8 +644,8 @@
   padding: 8px 20px 26px;
 }
 
-/* A quiet way at each side of its Next: Back, and a new bot's Write my own. */
-:is(.ro-onboard-back, .ro-onboard-own) {
+/* A quiet way back, before its Next. */
+.ro-onboard-back {
   height: 36px;
   padding: 0 14px;
   border-radius: 9px;
@@ -644,7 +653,7 @@
   cursor: pointer;
 }
 
-:is(.ro-onboard-back, .ro-onboard-own):hover {
+.ro-onboard-back:hover {
   background: var(--hover);
 }
 

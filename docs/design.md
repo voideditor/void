@@ -2535,7 +2535,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   first two pages have been read (Pick a starter PR bot reached), ever, on this computer, it opens on Pick a starter PR bot,
   every page ready ("remember if the user has seen the onboarding before, ever"). Page 3, "Pick a starter PR bot", no picture: Build
   for me first (its sparkle, "Recommended", "Builds it with you in a session, from what you've written", ↗; picked at
-  first: its button says Start session), then "Or start from", centered between two
+  first: its button says Start session), then "Or start from" (a new one's, "Start from one of these, or write my own", below), centered between two
   `--border` hairlines ("Or start from should be h centered no?"), and the eight PR bots to start from, two by two, each its
   mark (UI quality, Tests, Code quality, Security, Accessibility, Performance, Docs, No flashes; picked: Start with its
   name), each asking only for what reading can tell. Four to a row as tiles, each its mark over its name, was tried and taken out (the user's call, Dec 19: "the new
@@ -2546,8 +2546,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   written over), the dialog closing on them typed in at their end, yours to change.
   A new PR bot's (`NewReviewOnboard`: its board's PR bots' +, New › PR bot, its project's New PR bot; the user's call, Dec 22,
   tried) is the same dialog, over whatever page is shown, and the PR bot is made only once a way to start it is picked: closed,
-  nothing is, and it's drawn into that +, lit then, where one's in sight. Its last page has one more way, Write my own, right of its Start (`.ro-onboard-own`,
-  quiet as Back is), and its Build for me says "Builds it with you in a session" (nothing's written yet). Build for me makes a New PR bot
+  nothing is, and it's drawn into that +, lit then, where one's in sight. Its last page has one more way, write my own (`.ro-onboard-own`), the
+  last words of the line over the bots to start from, a link, in `--muted` where links are blue ("it needs to appear gray like you showed me
+  before"; his pick, Dec 25, of three places: at the right of Start till then, "doesnt appear in the right place it makes it awkward"), and its Build for me says "Builds it with you in a session" (nothing's written yet). Build for me makes a New PR bot
   and opens its session; a PR bot to start from makes one of its name and words, and Write my own a New PR bot with none, each opening
   its page on its Instructions, typed in at their end ("which links them to the instructions page ... if they do manual").
   **Learnings** is what it's learned (PR bots), a card as Settings' are of them, oldest first, in Instructions' column (720 at

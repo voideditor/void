@@ -1093,6 +1093,9 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const keyedBack = await until(() => page.evaluate(() => document.activeElement?.matches(".kanban .new-review") && { outline: getComputedStyle(document.activeElement).outlineStyle, tabbing: document.documentElement.hasAttribute("data-tabbing") }), 3000);
   check(same(keyedBack, { outline: "none", tabbing: false }), "closed from the keyboard, the + has the keys back, with no ring", keyedBack);
   await plus.click();
+  // A link in the line over the bots to start from, gray, beside no other way on but Back and Start (the user's pick, Dec 25).
+  const ownLine = await page.locator(".ro-onboard-or").evaluate((el) => ({ words: el.innerText.trim(), link: el.querySelector("button")?.textContent ?? null, nav: el.closest(".ro-onboard").querySelectorAll(".ro-onboard-nav button").length }));
+  check(same(ownLine, { words: "Start from one of these, or write my own", link: "write my own", nav: 2 }), "a new one's: write my own is a link in the line between Build for me and the bots to start from", ownLine);
   await page.locator(".ro-onboard-own").click();
   const madeShown = await until(async () => (await page.locator(".bot-page .page-title .bar-title").textContent().catch(() => null)) === "PR bot: New PR bot", 10000);
   await until(() => page.evaluate(() => document.activeElement?.matches(".bot-page .bot-instructions-box")), 3000);

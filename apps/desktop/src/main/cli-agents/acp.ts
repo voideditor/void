@@ -469,6 +469,7 @@ function acpAgent(spec: AcpSpec): Agent {
   return {
     id: spec.id,
     name: spec.name,
+    forgets: true,
     signIn: (signIn) => signInTo(spec, signIn),
     async look(env) {
       const files = [...new Set(candidates(spec, env))].filter(isProgram);

@@ -32,8 +32,8 @@ type OutputPart = Extract<ModelOutput, { type: "content" }>["value"][number];
  * its usual speed), what its turns learn of its levels (`learned`), and the user's environment.
  */
 type ChatAgent = AgentModelOf & Pick<AgentTurn, "effort" | "fast" | "learned" | "env">;
-/** `asked`: what the turn answers, in words (prompts.ts). `steers`: a chat's turn's steering, which takes in what the user sent as it went (steering.ts); none for a subagent's. `skills`: its project's, for a message that calls one. */
-type AgentReply = Omit<AgentTurn, "mcp" | "emit" | "model" | "steerable" | "ending"> & ChatAgent & { tools: AppTools; write: (chunk: UIMessageChunk) => void; keepPartial: (session: string) => Promise<void>; asked: string; steers?: Steered | undefined; skills?: ProjectSkill[] | undefined };
+/** `asked`: what the turn answers, in words, for an agent that can forget that (types.ts `forgets`). `steers`: a chat's turn's steering, which takes in what the user sent as it went (steering.ts); none for a subagent's. `skills`: its project's, for a message that calls one. */
+type AgentReply = Omit<AgentTurn, "mcp" | "emit" | "model" | "steerable" | "ending"> & ChatAgent & { tools: AppTools; write: (chunk: UIMessageChunk) => void; keepPartial: (session: string) => Promise<void>; asked: string | null; steers?: Steered | undefined; skills?: ProjectSkill[] | undefined };
 
 /** A tool's description: its own, or (one made from the chat's context) what it gives with none. */
 function describe(tool: AppTool): string {
@@ -297,8 +297,8 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
         agentReply({
           ...chat,
           session: from,
-          prompt: agentPrompt(thread, from !== null, ctx.skills?.list),
-          asked: askedIn(thread),
+          prompt: agentPrompt(thread, from !== null, { skills: ctx.skills?.list, forgets: via.agent.forgets }),
+          asked: via.agent.forgets ? askedIn(thread) : null,
           system: systemPrompt(ctx),
           cwd: ctx.cwd ?? noFolder(),
           trusts: trusts || !ctx.cwd,

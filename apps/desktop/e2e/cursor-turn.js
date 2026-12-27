@@ -97,9 +97,9 @@ async function check(page) {
   // Fail on the first turn, before any successful answer could have saved Cursor's session ID.
   await turn("Start work", [["Halfway." + closed]], { text: "Halfway.", failed: true });
   const continuation = await turn(null, [[closed], split], { failed: true });
-  // Told what the user saw of the reply cut off, as every agent going on after one is (cli-agents/reply.ts cutOff): its own
-  // record can lose it.
-  const told = "<your-reply-cut-off>\nYour last reply was cut off partway. What the user saw of it:\nHalfway.\n</your-reply-cut-off>\n\n";
+  // Told what the user saw of the reply cut off, as every agent going on after one is, and what it was answering, as an ACP agent
+  // is (cli-agents/prompts.ts cutOff): its own record can lose them.
+  const told = "<your-reply-cut-off>\nYour last reply was cut off partway. You'd been asked:\nStart work\n\nWhat the user saw of it:\nHalfway.\n</your-reply-cut-off>\n\n";
   assert.deepEqual(continuation, [{ type: "text", text: `${told}Go on from where you stopped.` }]);
   assert.deepEqual(await turn(null, [["Finished."]], { text: "Finished." }), continuation);
   console.log("ok  Partial work is not replayed and survives another failed Resume; a second click still works");

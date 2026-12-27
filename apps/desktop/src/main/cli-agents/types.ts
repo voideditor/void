@@ -120,8 +120,7 @@ export interface AgentTurn {
    * Register how to send input mid-turn: `take`, as the turn goes, nothing stopped for it, and `cutIn`. Codex takes it at once; Claude
    * Code with the next tool result ("tool"); an ACP agent that can as a call of its runs ("call"), read as that ends: before one, it'd
    * be read no sooner, and be in the chat in the middle of what it's writing. What it can't take (`take` null, as with Cursor, or a
-   * false return) is a follow-up turn's. Its turn cut, an ACP agent can forget all of it (Gemini CLI 0.74.1, as it writes), so it's told
-   * what it had been asked.
+   * false return) is a follow-up turn's.
    */
   steerable?: (take: TakeInput | null, when?: "immediate" | "tool" | "call", cutIn?: CutIn) => void;
   /** A call of the agent's own tools is ending, its result not with the agent yet: what waits for it goes in then, as at the end of one of the app's. */
@@ -178,6 +177,8 @@ export interface Agent {
   name: string;
   /** Marked Recommended where it's offered (Settings › Providers' list): Claude Code and Codex. */
   recommended?: true;
+  /** Its own record can lose a turn that's cut, what it was asked too (Gemini CLI 0.74.1's does, as it writes or thinks): it's told that. */
+  forgets?: true;
   /** It can be signed in to several accounts at once, each one's login in a folder of its own (`home`). */
   accounts?: true;
   /** Its own sign-in: resolves once it's done; rejects with an Error whose message is for the user, or an AbortError, stopped. */

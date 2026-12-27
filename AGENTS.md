@@ -4,7 +4,7 @@ The desktop app (Electron, React) is `apps/desktop`; its site is `apps/site`; th
 `packages/cow-worktree`.
 
 Before changing how the app runs Claude Code, Codex, Cursor or any other coding agent, or how messages reach one, read
-[docs/agents.md](docs/agents.md), and keep it true.
+[docs/coding-agents.md](docs/coding-agents.md), and keep it true.
 
 Run the app from source with `pnpm --filter @void/desktop start`, or `node apps/desktop/scripts/dev-sign.mjs` before
 `electron .`: on a Mac with Glass Devtools' Developer ID, it signs the checkout's Electron as Void once, so it and the

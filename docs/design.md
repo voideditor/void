@@ -3190,7 +3190,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
     "i dont want interrupt mode only now", over his "lets just do interrupt mode only for now" of Dec 22). Its turn ending
     before it's taken in, it goes as the next. An agent with no way in as it goes (Cursor) leaves it queued, its Send now there,
     till its turn ends, as Orca, Conductor and T3 Code do (Andrew's call, Dec 26, over ending its turn between its calls and having
-    it go on); which have one, and how, is in [docs/agents.md](agents.md). Its wait is never shown ("the 5 second counter tthing
+    it go on); which have one, and how, is in [docs/coding-agents.md](coding-agents.md). Its wait is never shown ("the 5 second counter tthing
     shouldnt be visible to user"); pointed at for the first time while it waits, the queue's wait begins again ("send now queue
     should reset timer again if users mouse moves over the queue the first time it moves over only").
   - ⌘↩ (Ctrl+Enter off a Mac): the later queue, the canonical one. It goes once the reply's turn has ended, the AI
@@ -3200,7 +3200,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
     what was sent with Enter that the agent has yet to read (it's in a long call): at once, whatever the agent's doing (Andrew's,
     Dec 26: "does Send now even do anything right now?", as it went in at the next step too; "can we make sure all the big
     providers - claude, codex, cursor, and the others - can properly be both steered and 'Send now'ed"). The same for every agent
-    ([docs/agents.md](agents.md)): what it's doing is cut, a tool's call as it runs too, which ends Stopped, and it answers them
+    ([docs/coding-agents.md](coding-agents.md)): what it's doing is cut, a tool's call as it runs too, which ends Stopped, and it answers them
     next, in the same reply (`Steered.cutIn`), told what it had written if that's cut off, and, before them, what it had been given
     and hadn't read: cut, an agent can lose that. An API key's model's reply is stopped, as Stop stops it, and the next answers, as
     is an agent's that isn't cut within 5 s (`interruptFor`).
@@ -3235,7 +3235,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Running counts and the activity line follow the latest message immediately. Messages scroll with the conversation and
   use the usual spacing, with no queue animation. If a save fails, the unsent text and files return ahead of your draft.
   Enter's messages, those from other chats, agents' reports and the app's own steer a reply without stopping it, taken in at its
-  next step where its agent can, else on the next turn ([docs/agents.md](agents.md)). What the app tells a chat that asks for
+  next step where its agent can, else on the next turn ([docs/coding-agents.md](coding-agents.md)). What the app tells a chat that asks for
   nothing (`Message.quiet`: a move's line, Moving sessions) goes in the same way, but never has a reply go on, nor starts one: not taken in by its end, it's in the
   chat then, for the next turn; the reply cut off, it waits for the one that goes on with it.
   Each accepted message appears where it joined the conversation. When a reply

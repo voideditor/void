@@ -24,7 +24,7 @@ import { agentEnv, Calls, CUT_HEARD_MS, CUT_MS, messageOf, notHere, notSignedIn,
  * cuts it with, the message its next prompt (`cutIn`). Agents that can all the same say so as they start (STEERING), as OpenCode
  * does, or have a way of their own (AcpSpec's `steer` and `joins`: Hermes', an older OpenCode's). The rest have none that's known, as
  * Cursor (2026.12.23): it steers in its own terminal, but here a prompt sent as one goes only cancels that one. What's sent to them
- * waits for their turn's end (docs/agents.md).
+ * waits for their turn's end (docs/coding-agents.md).
  */
 
 /** Other agents' variables: never passed on. */

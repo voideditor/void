@@ -1,6 +1,6 @@
 import { replaceEqualDeep, useQuery } from "@tanstack/react-query";
 import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { GROUPS_ON } from "../shared/labels";
+import { GROUPS_ON, STATUS_FIRST } from "../shared/labels";
 import { ownsSession, type AppState, type Project, type ThreadInfo } from "../shared/types";
 import { useOpenIn } from "./fileMenu";
 import { useFoldedSessions } from "./foldedSessions";
@@ -140,11 +140,13 @@ function TaskItem({ row, depth, open, selected, context, renaming, onRenamed, on
   // Its group's, over the room its row keeps for an icon, as its board row's (RowGroup).
   const relabel = row.kind === "local" && ownsSession(row.chat, context.accountId) ? { labels: context.labels, onChange: (id: string | null) => setLabel([row.chat.id], id) } : undefined;
   const lead = GROUPS_ON && <RowGroup label={row.label} relabel={relabel} className="row-lead" />;
+  // Its icon's room: its status (STATUS_FIRST), or its tag's, over it.
+  const icon = STATUS_FIRST ? mark : <span className="row-mark" />;
   const level = depth > 0 ? { className: "sub", style: { "--depth": depth } } : {};
   if (renaming && onRename) {
     return (
-      <RenameRow end={<span className="row-end">{mark}</span>} {...level}>
-        <span className="row-mark" />
+      <RenameRow end={<span className="row-end">{!STATUS_FIRST && mark}</span>} {...level}>
+        {icon}
         {lead}
         <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} />
       </RenameRow>
@@ -157,7 +159,7 @@ function TaskItem({ row, depth, open, selected, context, renaming, onRenamed, on
     <RightClickMenu entries={menu}>
       <Row
         {...level}
-        icon={<span className="row-mark" />}
+        icon={icon}
         lead={lead}
         label={row.title}
         selected={selected}
@@ -174,7 +176,7 @@ function TaskItem({ row, depth, open, selected, context, renaming, onRenamed, on
             {lines}
             {history}
             <span className="row-end">
-              {mark}
+              {!STATUS_FIRST && mark}
               <span className="row-buttons">
                 <MoreMenu entries={menu} />
               </span>

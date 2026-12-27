@@ -17,7 +17,7 @@ const ELECTRON = require("electron");
 const { RETINA } = require("./lib/retina");
 const { TMP, shotPrefix } = require("./lib/scratch");
 const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
-const { GROUPS_ON } = require("../dist/shared/labels");
+const { GROUPS_ON, STATUS_FIRST } = require("../dist/shared/labels");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "kanban");
 const DATA = path.join(WORK, "data");
@@ -298,7 +298,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     };
   });
   check(
-    JSON.stringify(rowLook.columns) === JSON.stringify(["task-lead", "task-title", "task-history", "task-person", "task-time", "row-buttons task-more", "task-state"]) &&
+    JSON.stringify(rowLook.columns) === JSON.stringify([STATUS_FIRST ? "task-state" : "task-lead", "task-title", "task-history", "task-person", "task-time", "row-buttons task-more", ...(STATUS_FIRST ? [] : ["task-state"])]) &&
       // Its rows not a level in (the user's calls, Dec 23: "do not tab it out in the projectboard"; Dec 26, again), nor its
       // heading's name (Dec 24: "drop down text isn't supposed to be tabbed out tho"): the title 22 past the heading's name, 30
       // into the row (8, its tag's room, 14, and 8).
@@ -332,7 +332,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   }
   await row("Private chore").hover();
   const privateHover = await rowFill("Private chore");
-  const hover = await row("Private chore").evaluate((r) => {
+  const hover = await row("Private chore").evaluate((r, first) => {
     const share = r.querySelector(".task-share-icon");
     const more = r.querySelector(".task-more button");
     const time = r.querySelector(".task-time");
@@ -340,13 +340,14 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     const visible = (el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true });
     const [dots, slot] = [more.querySelector("svg").getBoundingClientRect(), state.getBoundingClientRect()];
     return {
-      visible: visible(share) && visible(more) && visible(time) && !visible(state),
+      visible: visible(share) && visible(more) && visible(time) && visible(state) === first,
       inset: r.querySelector(".task-title").getBoundingClientRect().left - r.getBoundingClientRect().left,
       x: share.getBoundingClientRect().left,
       clear: time.getBoundingClientRect().right < more.getBoundingClientRect().left,
-      aligned: Math.abs(dots.left + dots.width / 2 - (slot.left + slot.width / 2)) <= 0.5,
+      // Over its status; that first in its row, as far in from its end as it is from its start.
+      aligned: Math.abs(dots.left + dots.width / 2 - (first ? r.getBoundingClientRect().right - (slot.left + slot.width / 2 - r.getBoundingClientRect().left) : slot.left + slot.width / 2)) <= 0.5,
     };
-  });
+  }, STATUS_FIRST);
   // Its ⋯ at its right end, over its status (the user's call, Dec 23: "the ... should go in rightmost column"), as the sidebar's.
   check(hover.visible && hover.x === choreShare.x && hover.clear && hover.aligned && hover.inset === rowLook.inset, "on hover ⋯ takes its status's place at the row's right end, and keeps the title, Just me and the time in place", hover);
   await row("Write the docs").hover();

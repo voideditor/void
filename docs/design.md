@@ -12,8 +12,8 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
   with triggers (Triggers), any session or agent alike, never a kind of its own with a section, a row or a word of its own
   (the user's calls, Dec 26: "remove bots section , somehow let sessions have triggers", "repeats should just be sessions with
   a trigger"). The only bots are PR bots.
-- **A sidebar session ends with its status.** Its dot in the last 24px, 6px from the end, where its ⋯ takes its place. Its
-  group's tag is in the same 14px icon slot as New's +, every title at one edge (Group tag: off for now, its slot empty).
+- **A sidebar session starts with its status.** Its dot in the same 14px icon slot as New's +, every title at one edge
+  (State icon, `STATUS_FIRST`). Reserve the last 24px for ⋯, 6px from the end.
 - **A session's title in the sidebar never ends in an ellipsis.** It fills the space between the status and the
   controls and fades over the last 16px. With its tabs' arrow right after it, it's as wide as its words and fades only when
   it's cut short. Don’t show an overflow tooltip for a clipped sidebar title.
@@ -892,7 +892,7 @@ request has only what's new (GitHub takes no more commits on a merged one); its 
 ### Group tag — `GroupIcon`, `LabelPicker`, `RowGroup` (`GroupMenu.tsx`)
 
 **Off for now** (`GROUPS_ON`, `shared/labels.ts`; the user's call, Dec 26: "can u tempo remove the tags for a bit completely"): no
-tag on any row, its room left empty, no Group in a menu or the filter, and agents aren't told of them; which session is in which
+tag on any row, its room its status's (State icon), no Group in a menu or the filter, and agents aren't told of them; which session is in which
 is kept. With `GROUPS_ON` true, all of it is as the rest of this guide has it.
 
 A session's group (the user's call, Dec 21: "groups should have both a color and a name, only color appears in the rows"):
@@ -983,6 +983,10 @@ cleared for what it'd hide: a session of yours made meanwhile, or one View on bo
 of it is off.
 
 ### State icon — `RowState`, `.task-state`
+
+For now a session's row starts with its status, on the board and in the sidebar, in its tag's room, its ⋯ alone at its end
+(`STATUS_FIRST`, `shared/labels.ts`; Andrew's call, Dec 26: "try status on the left again"). False, and all of it's as below. Tabs keep
+theirs at their end.
 
 Every status dot (and a state's icon in its place: a run's check, a review's verdict, Interrupted's triangle) is at the
 rightmost part of what it's in, never before its words (the user's calls, Dec 24: "status indicator dot everywhere should

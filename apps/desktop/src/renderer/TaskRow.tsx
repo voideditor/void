@@ -3,7 +3,7 @@ import clsx from "clsx";
 import { ChevronRight, GitBranch, LoaderCircle } from "lucide-react";
 import { useContext, type MouseEvent, type ReactNode } from "react";
 import type { BoardGroup, TaskStatus } from "../shared/kanban";
-import { GROUPS_ON, type Label } from "../shared/labels";
+import { GROUPS_ON, STATUS_FIRST, type Label } from "../shared/labels";
 import type { AppState, Project, PullRequestSummary, RemoteTask, ThreadInfo, WorktreeStatus } from "../shared/types";
 import { readAhead } from "./chatMessages";
 import { toggleSession } from "./foldedSessions";
@@ -180,8 +180,7 @@ export function TaskRow({ row, depth, open, person, menu, renaming, selected, on
         onOpen();
       }}
     >
-      {/* Its group, where a sidebar row's is (RowGroup); its room alone with groups off (GROUPS_ON). */}
-      {GROUPS_ON ? <RowGroup label={row.label} relabel={relabel} className="task-lead" /> : <span className="task-lead" />}
+      <RowLead row={row} relabel={relabel} />
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
         {open !== null && !renaming && <RowFold row={row} open={open} />}
@@ -197,10 +196,16 @@ export function TaskRow({ row, depth, open, person, menu, renaming, selected, on
         <MoreMenu entries={menu} align="end" />
       </span>
       {/* Where its status goes, as a sidebar row's (RowState). */}
-      <RowState row={row} className="task-state" />
+      {!STATUS_FIRST && <RowState row={row} className="task-state" />}
     </div>
   );
   return <RightClickMenu entries={menu}>{line}</RightClickMenu>;
+}
+
+/** What a board row starts with, where a sidebar row's icon is: its status (STATUS_FIRST), or its group; its room alone with groups off (GROUPS_ON). */
+function RowLead({ row, relabel }: Pick<TaskRowProps, "row" | "relabel">) {
+  if (STATUS_FIRST) return <RowState row={row} className="task-state" />;
+  return GROUPS_ON ? <RowGroup label={row.label} relabel={relabel} className="task-lead" /> : <span className="task-lead" />;
 }
 
 /**

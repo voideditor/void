@@ -5,6 +5,12 @@
 export const GROUPS_ON: boolean = false;
 
 /**
+ * Where a session's status is in its row, on the board and in the sidebar: first (tried again: the user's call, Dec 26), in the room
+ * its group's tag has while groups are shown (so false with them), or last, under its ⋯.
+ */
+export const STATUS_FIRST: boolean = true;
+
+/**
  * A group's color (tokens.css, --label-*): flat, the same in light and dark (the user's call, Dec 23: "colors shouldnt be
  * gradient just simple color"); a rainbow, then gray. Its tag's, or its status symbol's.
  */

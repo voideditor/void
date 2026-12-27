@@ -790,9 +790,14 @@
   justify-self: end;
 }
 
-/* Its status (its dot), 14, at its right end. */
+/* Its status (its dot), 14, at its right end; or first in its row (STATUS_FIRST), where a tag goes. */
 .task-state {
   grid-column: state;
+}
+
+.task-state:first-child {
+  grid-column: lead;
+  justify-self: end;
 }
 
 .task-state > * {

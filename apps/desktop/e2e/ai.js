@@ -12,6 +12,7 @@ const { TMP, shotPrefix } = require("./lib/scratch");
 const { removeProvider } = require("./lib/settingsMenu");
 const { quiet } = require("./lib/quiet");
 const { interruptedLine, refusingReplies, resumeButton, whyFailed } = require("./lib/replyFailures");
+const { STATUS_FIRST } = require("../dist/shared/labels");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "ai");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
@@ -773,8 +774,8 @@ const litIn = (page, selector) =>
   check(
     // Its dot its own chat's alone (the user's call, Dec 22: "just give each one its own state"): the reply streams in its
     // agent's tab, so not on its row; its status's still Working.
-    working && JSON.stringify(marks) === JSON.stringify({ group: "sessions", last: "task-state", dot: null, beacon: false, before: 0, spinners: 0 }),
-    `status: while its agent's reply streams, its session's Working, its row's dot at its right end its own chat's (none), nothing before its title, no spinner (${JSON.stringify(marks)})`,
+    working && JSON.stringify(marks) === JSON.stringify({ group: "sessions", last: !STATUS_FIRST ? "task-state" : "row-buttons task-more", dot: null, beacon: false, before: 0, spinners: 0 }),
+    `status: while its agent's reply streams, its session's Working, its row's dot its own chat's (none), nothing before its title, no spinner (${JSON.stringify(marks)})`,
   );
   check((await projectRow.locator(".row-main > :not(.label)").count()) === 0, "status: the project's row in the sidebar has none: its name alone");
   const finished = await statusIs("ready", 20000);

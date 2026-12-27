@@ -238,7 +238,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
         probe.remove();
         return color;
       })(),
-      task: { icon: left(task?.querySelector(".task-lead")), name: left(task?.querySelector(".task-title > .label")) },
+      task: { icon: left(task?.querySelector(":scope > :is(.task-lead, .task-state:first-child)")), name: left(task?.querySelector(".task-title > .label")) },
     };
   });
   check(

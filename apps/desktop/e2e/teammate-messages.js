@@ -739,7 +739,7 @@ async function exercise(cloud) {
   await taskRow.click();
   await host.locator(".main-tab " + dot).waitFor();
   // On its sidebar row too, though under its ⋯ while it's the session shown (the user's call, Dec 20).
-  await host.locator(".sidebar .row-end > .row-mark " + dot).waitFor({ state: "attached" });
+  await host.locator(".sidebar .row-mark " + dot).waitFor({ state: "attached" });
   await queued(first).waitFor();
   await checkDecision(queued(first), "right");
   await review(first, "Accept");

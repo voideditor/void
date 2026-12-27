@@ -17,7 +17,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { RETINA } = require("./lib/retina");
 const { flashOf } = require("./lib/flash");
-const { GROUPS_ON } = require("../dist/shared/labels");
+const { GROUPS_ON, STATUS_FIRST } = require("../dist/shared/labels");
 const WORK = path.join(TMP, "project-tasks");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -170,12 +170,12 @@ const launch = async () => {
   // Dec 26, both again); with no group, its blank tag in that room while it's pointed at.
   const listRow = page.locator('.project-tasks .row[data-title="Started two"]');
   const rowLook = () =>
-    listRow.evaluate((row, groups) => {
+    listRow.evaluate((row, [groups, first]) => {
       const r = (el) => el.getBoundingClientRect();
       const title = r(row.querySelector(".row-main > .label"));
       const end = row.querySelector(".row-end");
       const lead = row.querySelector(".row-main > .row-mark");
-      const status = end.querySelector(":scope > .row-mark");
+      const status = first ? lead : end.querySelector(":scope > .row-mark");
       const group = row.querySelector(":scope > .row-lead .group-button[data-empty]");
       const more = end.querySelector(".row-buttons");
       return {
@@ -192,14 +192,14 @@ const launch = async () => {
         titleWidth: title.width,
         leadLeft: r(lead).left,
       };
-    }, GROUPS_ON);
+    }, [GROUPS_ON, STATUS_FIRST]);
   const atRest = await rowLook();
   await listRow.hover();
   const pointed = await rowLook();
   await page.mouse.move(700, 400);
   check(
     atRest.aligned && atRest.end === 0 && atRest.separate && atRest.status === "visible" && atRest.over && atRest.group === (GROUPS_ON ? "hidden" : null) && atRest.more === "hidden" &&
-      same(pointed, { ...atRest, status: "hidden", ...(GROUPS_ON && { group: "visible" }), more: "visible" }) && !(await listRow.locator(".avatar").count()),
+      same(pointed, { ...atRest, ...(!STATUS_FIRST && { status: "hidden" }), ...(GROUPS_ON && { group: "visible" }), more: "visible" }) && !(await listRow.locator(".avatar").count()),
     "a session's group's room left of aligned titles (its blank tag there while it's pointed at), its status at its end as far in as that room, its ⋯ there in its place when it's pointed at, no avatar",
     { atRest, pointed },
   );
@@ -211,7 +211,7 @@ const launch = async () => {
   await page.mouse.move(700, 400);
   const endLook = () => shownRow.evaluate((row) => ({
     selected: row.classList.contains("selected"),
-    status: getComputedStyle(row.querySelector(".row-end > .row-mark")).visibility,
+    status: getComputedStyle(row.querySelector(".row-end > .row-mark") ?? row.querySelector(".row-main > .row-mark")).visibility,
     more: getComputedStyle(row.querySelector(".row-end > .row-buttons")).visibility,
   }));
   const shownEnd = await until(async () => {

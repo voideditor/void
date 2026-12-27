@@ -24,7 +24,7 @@ interface Delivering {
 const failed = (err: unknown) => console.error("Couldn't deliver queued messages", err);
 
 /**
- * How what the user sends as an agent works reaches it (docs/coding-agents.md, Messages to an agent that's working): into its turn as that
+ * How what the user sends as an agent works reaches it (docs/README_api.md, Messages to an agent that's working): into its turn as that
  * goes, where it can take it (`steer`); or in place of what it's doing, which every agent can have (`cutWith`: Send now). One that
  * can't take it as it goes is left it for its turn's end, queued (queues.ts).
  */

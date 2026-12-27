@@ -1,6 +1,6 @@
-# Coding agents
+# The APIs of the coding agents Void runs
 
-A chat in Void can be answered by a model from a provider's API, or by a coding agent: a program such as Claude Code, Codex or Cursor that runs on the user's computer and uses their own plan. This page explains how Void runs those programs, how a message reaches one that's already working, and how to add another.
+A chat in Void can be answered by a model from a provider's API, or by a coding agent: an app such as Claude Code, Codex or Cursor that runs on the user's computer and uses their own plan. Claude Code and Codex each have an API of their own, and the others share one, called ACP. This page explains how Void uses them: how it starts each app, sends it messages and stops it, and how to add another.
 
 The code is in `apps/desktop/src/main/cli-agents/`. What the user sees is in the [design guide](design.md), under "Sending while a reply goes" and "Providers".
 

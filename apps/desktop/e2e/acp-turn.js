@@ -1,5 +1,5 @@
 // A reply from a coding agent that speaks ACP, as the app has it (cli-agents/acp.ts, reply.ts and delivery.ts, from the build), against
-// a stand-in that does what each check has it do, step by step (docs/coding-agents.md). Its calls: said bit by bit, as Cursor says one its
+// a stand-in that does what each check has it do, step by step (docs/README_api.md). Its calls: said bit by bit, as Cursor says one its
 // model's still writing, each is in the chat once, with all it was given by the time it runs; the app's own are never the agent's too,
 // nor asked about, and a command that begins as one of theirs does is asked about as any is. What's sent as it works: where it has no
 // way to take it (Cursor, Gemini CLI; an image, Hermes), it's never stopped for it, and it's the next turn's; where it has one, it's

@@ -10,14 +10,14 @@ import type { ShellActions } from "./shellActions";
 const NO_LINES = { added: 0, removed: 0 };
 
 /**
- * A chat's lines (docs/design.md, Line counts), its tab's and its row's alike: the work of the worktree it works in (`at`) since
- * that was made (committed or not: status.total, as Changes' All changes counts it), never its agents'. None where the chat over
+ * A chat's lines (docs/design.md, Line counts), its tab's and its row's alike: what isn't committed yet of its work in the worktree
+ * it works in (`at`: status.open; Andrew's call, Dec 26: "by default uncommitted changes, not All changes"), never its agents'. None where the chat over
  * it works too (`over`): that one's tab and row have them (a new agent's there only till its branch is made). None till its
  * status is read (one being made has none).
  */
 export function linesOf(statuses: Record<string, WorktreeStatus> | undefined, at: string | null | undefined, over?: string | null): { added: number; removed: number } {
   const status = at && at !== over ? statuses?.[at] : undefined;
-  return status?.total ?? NO_LINES;
+  return status?.open ?? NO_LINES;
 }
 
 /**

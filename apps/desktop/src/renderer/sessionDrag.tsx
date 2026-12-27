@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import type { MovePlan } from "../shared/moves";
 import { subtreeOf } from "../shared/sessions";
 import type { AppState, ThreadInfo } from "../shared/types";
@@ -62,7 +62,7 @@ type Drag = { dragged: Dragged; over: string | null; spot: number | null; at: { 
 const BESIDE = 12;
 
 let drag: Drag | null = null;
-/** Let go, what it'd do still being asked of the main process: its cover stays, so nothing under the pointer looks pointed at for the frames till its dialog's there. */
+/** Let go, what it'd do still being asked of the main process: it's drawn as it was let go till its dialog takes its place, in one frame. */
 let settling = false;
 const listeners = new Set<() => void>();
 const targets = new Map<string, DropTarget>();
@@ -134,7 +134,7 @@ function scrollNear(x: number, y: number): boolean {
 
 /** Each frame of a drag, its list scrolled near its edge, where it'd go read again as it is. */
 function followEdges(): void {
-  if (!drag) return;
+  if (!drag || settling) return;
   const { at, dragged } = drag;
   if (scrollNear(at.x, at.y)) set({ ...drag, ...targetAt(at.x, at.y, dragged) });
   requestAnimationFrame(followEdges);
@@ -177,8 +177,8 @@ function press(e: ReactPointerEvent<HTMLElement>, dragged: Dragged): void {
     // The click it ends in isn't one.
     dropClick();
     const { over, spot } = canceled || !drag ? { over: null, spot: null } : drag;
-    set(null);
     if (over) targets.get(over)?.drop(dragged, spot);
+    if (!settling) set(null);
   };
   const cancel = () => {
     stop();
@@ -211,8 +211,7 @@ export function DragLook() {
   const confirm = useConfirm();
   useEffect(() => void (ask = confirm), [confirm]);
   const now = useSyncExternalStore(subscribe, () => drag);
-  const waits = useSyncExternalStore(subscribe, () => settling);
-  if (!now) return waits ? createPortal(<div className="drag-cover settling" aria-hidden />, document.body) : null;
+  if (!now) return null;
   const { dragged, at, size } = now;
   const style = { height: size.height, maxWidth: size.width, transform: `translate(${at.x + BESIDE}px, ${at.y + BESIDE}px)` };
   return createPortal(
@@ -252,22 +251,16 @@ function regroup(request: () => Promise<AppState>, failed: string, shown: () => 
     });
 }
 
-/** Its dialog drawn (or none to come), the cover goes. */
-function settled(): void {
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    settling = false;
-    set(drag);
-  }));
-}
-
 /** A move asked first, by what it'd do (its plan, the main process's: an error says why it can't be); yes, done (regroup). */
 async function asked(plan: () => Promise<MovePlan>, done: (what: MovePlan) => Promise<AppState>, failed: string, shown: () => void): Promise<void> {
   settling = true;
   const what = await plan().catch((err: unknown) => {
     showError(failed, err);
   });
-  const answer = what && ask(moveQuestion(what));
-  settled();
+  // Its dialog drawn, and what was dragged gone, before the next frame is.
+  const answer = what && flushSync(() => ask(moveQuestion(what)));
+  settling = false;
+  set(null);
   if (what && (await answer)) regroup(() => done(what), failed, shown);
 }
 

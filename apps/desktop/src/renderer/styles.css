@@ -404,10 +404,6 @@ svg {
   cursor: grabbing;
 }
 
-.drag-cover.settling {
-  cursor: default;
-}
-
 .drag-look {
   position: absolute;
   top: 0;

@@ -249,9 +249,9 @@ const bots = () => {
   check(slots.every((s) => s.x === slots[0].x && s.width === 24 && s.centered && s.gap === 8), "history stays in one column after the title and counts, including on rows with no history", slots);
   // Just me in the who column, where a face would be (the user's call, Dec 19: "the justme move to the who or justme").
   const justMe = (title) => row(title).locator(":scope > .task-person > .task-share-icon").count();
-  // Its work since it was made is its commit's one line (docs/design.md, Line counts).
+  // Its work is all committed (docs/design.md, Line counts: what isn't, alone).
   const receiptTitle = await row("Add the receipt").locator(".task-title").evaluate((t) => [...t.children].map((c) => (c.matches(".line-counts") ? c.textContent : c.className)));
-  check(same(receiptTitle, ["label", "+1−0"]) && (await justMe("Add the receipt")) === 1, "without history a private task's title is its name, then its lines since it was made (its commit's +1); Just me in its who column", receiptTitle);
+  check(same(receiptTitle, ["label"]) && (await justMe("Add the receipt")) === 1, "without history, all its work committed, a private task's title is its name alone; Just me in its who column", receiptTitle);
   check((await row("Fix the totals").locator(".task-title > .line-counts:last-child").count()) === 1 && (await justMe("Fix the totals")) === 1, "on a private task with changes, the counts end its title; Just me in its who column");
   // Pointed at, no tooltip (its name, See history, for screen readers alone), and a button's background, pointed at or its menu
   // open (Andrew's call, Dec 26: "make it so pr histoyr appears as a button instead of getting no bg when hovered").
@@ -275,15 +275,15 @@ const bots = () => {
   const counts = row("Fix the totals").locator(".task-title > .line-counts");
   const inPrWork = await counts.evaluate((el) => ({ text: el.textContent, label: el.getAttribute("aria-label") }));
   check(
-    inPrWork.text === "+4−0" && inPrWork.label === "Changes: 4 lines added, 0 removed",
-    "line counts show the session's own work since it was made (+4: its commit's line, 3 not committed), never its agent's, though that's more (+7)",
+    inPrWork.text === "+3−0" && inPrWork.label === "Changes: 3 lines added, 0 removed",
+    "line counts show what the session hasn't committed (+3, not its commit's line too), never its agent's, though that's more (+7)",
     inPrWork,
   );
   await counts.hover();
   await sleep(900);
   const countsTip = await page.getByRole("tooltip").count();
   await page.mouse.move(0, 0);
-  check(countsTip === 0, "pointed at, +4 −0 has no tooltip (it says what it is)", countsTip);
+  check(countsTip === 0, "pointed at, +3 −0 has no tooltip (it says what it is)", countsTip);
   check((await page.locator('.kanban button[aria-label="Start"], .kanban .task-step, .kanban .pr-step').count()) === 0, "no next step's Start, no next step's column anywhere");
 
   // The same counts and history in the sidebar. Even an owned session keeps the last slot free for ⋯.
@@ -478,8 +478,8 @@ const bots = () => {
   const hoverWidth = (await agentTab.boundingBox()).width;
   await page.mouse.move(0, 0);
   check(
-    same(tabLines, [["Main agent", "+4", "−0"], ["Agent 1", "+7", "−0"]]) && sideBySide && hovered && Math.abs(hoverWidth - restWidth) < 0.5,
-    "each tab shows its lines since it was made at 11px, its state after them; pointed at, its × over its state, without changing width",
+    same(tabLines, [["Main agent", "+3", "−0"], ["Agent 1", "+7", "−0"]]) && sideBySide && hovered && Math.abs(hoverWidth - restWidth) < 0.5,
+    "each tab shows its uncommitted lines at 11px, its state after them; pointed at, its × over its state, without changing width",
     { tabLines, sideBySide, hovered, restWidth, hoverWidth },
   );
   // Idle, a faint dot in its state's place, still: on its tab and its row in the sidebar alike, an agent's as its session's (Andrew's

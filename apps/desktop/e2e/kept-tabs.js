@@ -74,7 +74,7 @@ async function run(page, app) {
   fs.writeFileSync(path.join(world.CHECKOUT, "README.md"), "# Shop, open\n");
   await page.locator('.side-body .changes [data-path="README.md"]').waitFor({ timeout: 15000 });
   // Its tab's line counts, read on their own time, have it too: they'd change in a frame looked at below.
-  await page.locator(".main-tab-item.selected", { hasText: "+24" }).waitFor({ timeout: 30000 });
+  await page.locator(".main-tab-item.selected", { hasText: "+21" }).waitFor({ timeout: 30000 });
   check((await page.locator(".side-body .changes").evaluate((el) => el.scrollTop)) === 0, "Changes at its top, a file over the first changed: at its top still");
   // Far down, it's drawn as it's scrolled to (near.tsx).
   await page.locator('.side-body .changes [data-path="src/receipt.ts"]').evaluate((el) => el.scrollIntoView());

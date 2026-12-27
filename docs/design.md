@@ -822,7 +822,7 @@ note): Changes shows what isn't committed, a branch or a commit, never what one 
 (`#N` and its title) opens in a tab beside the chat named “PR 12” (no #). A teammate’s PR opens on GitHub; its state and
 date are GitHub's, from its repository's PR list (their app shares it while it's open or merged; their task's Done is set
 by hand, so it says nothing of a merge), and only one not listed there is Open, or Merged once their task's Done. The line counts are
-the session's own, as its tab has them (its worktree's work since it was made: Line counts), never its agents' (+N −M, `--text-sm`, `--added`
+the session's own, as its tab has them (what isn't committed in its worktree: Line counts), never its agents' (+N −M, `--text-sm`, `--added`
 and `--removed`, its digits tabular; no tooltip, they say what they are). Then its history, and
 a teammate's Avatar (20, their name its tooltip); yours leave it blank but for the Just me mark on private ones. Last, when you last wrote to it, 8 before its dot's place (24, right-aligned, `--text-sm` in `--faint`, refreshed every 20 s by `useNow`). Its
 buttons (See history, its group's tag, its ⋯) show the pointing hand and the row the arrow, so a click on one reads apart
@@ -1262,8 +1262,11 @@ Dec 21 and on no screen since, went on sending sessions to a branch no longer us
 
 ### Line counts — `LineCounts`, `.line-counts` (`startOf`, main/status.ts)
 
-Every count of a worktree's lines (+N −M: its tab's; its task's row's, in the sidebar and on the board; Changes' among a new
-tab's choices; and Changes' bar on All changes, what it shows first) is its work since it was made, committed or not,
+A session's lines (+N −M: its tab's; its row's, in the sidebar and on the board) are what it hasn't committed (`status.open`;
+Andrew's call, Dec 26: "make it so the changes shown on the left sidebar are by default uncommitted changes, not All changes"; from
+Dec 24, all since it was made): nothing once it's all committed. An agent's, never the uncommitted changes of its task's it was
+copied with, but in a file it's changed too once it's committed some. Changes', among a new
+tab's choices and in its bar on All changes, what it shows first, are its work since it was made, committed or not,
 counted from where it was forked: a task's, from the branch it was made off (the one picked for it, else the checkout's,
 as it was then); an agent's, from its task's branch as it was copied, its task's uncommitted changes too (they aren't its
 work, so a new agent starts at none). Void keeps where each worktree it makes starts (`Worktree.fork`, main/forks.ts: the
@@ -2631,7 +2634,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   files ("4 files": each its icon, name, folder and lines; one picked, it's gone to, opened; none, "No changed files",
   Empty); at its right, 8 in, the lines
   what it shows adds and removes, all told (+N −M, `--text-sm`, `--added` and `--removed`, digits tabular, as few
-  characters as say each, lowercase: 128, 1.2k). Each of a task's tabs (its Main agent's, each agent's) says its worktree's lines since it was made (Line counts: a new agent's, none) at its end, where its × is, once it has
+  characters as say each, lowercase: 128, 1.2k). Each of a task's tabs (its Main agent's, each agent's) says its worktree's uncommitted lines (Line counts: a new agent's, none) at its end, where its × is, once it has
   some: each tab its own worktree's alone (an agent's, its branch's; never its task's, which is the Main agent's), and
   none till that worktree's status is read (one still being made has none, so a new agent never shows another's counts
   first). Both counts share one line at `--text-xs` (11), using tabular digits and the same compact numbers as the board

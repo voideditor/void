@@ -216,10 +216,26 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   await sleep(500);
   const tabCounts = await page.locator('.main-header .main-tab-item[data-place="Agent 1"]').locator(".main-tab-lines").count();
   check(
-    fork?.branch === "checkout" && fork.at === head(TASK) && !!fork.files && same(agentStatus?.total, { added: 0, removed: 0 }) && tabCounts === 0,
+    fork?.branch === "checkout" && fork.at === head(TASK) && !!fork.files && same(agentStatus?.total, { added: 0, removed: 0 }) && same(agentStatus?.open, { added: 0, removed: 0 }) && agentStatus.added > 0 && tabCounts === 0,
     "a new agent's work starts where it was made: off the task's branch, at its commit, with its files as copied; no lines on its tab",
-    { fork, total: agentStatus?.total, tabCounts },
+    { fork, total: agentStatus?.total, open: agentStatus?.open, tabCounts },
   );
+  // What it says isn't committed is its own alone, its task's copied files never (Andrew's call, Dec 26: uncommitted changes, not
+  // all): as it writes, and once it's committed some of it, theirs still there beside it. Put back as it was after.
+  if (agent) {
+    const inIt = (...args) => execFileSync("git", args, { cwd: agent.worktreePath, env, encoding: "utf8" });
+    const openNow = () => page.evaluate(async (dir) => (await window.api.getStatus("p-demo"))[dir]?.open ?? null, agent.worktreePath);
+    const file = path.join(agent.worktreePath, "own.md");
+    fs.writeFileSync(file, "one\ntwo\n");
+    const written = await openNow();
+    inIt("add", "own.md");
+    inIt("commit", "-qm", "Its own", "--", "own.md");
+    fs.appendFileSync(file, "three\n");
+    const later = await openNow();
+    inIt("reset", "-q", "HEAD~1");
+    fs.rmSync(file);
+    check(same([written, later], [{ added: 2, removed: 0 }, { added: 1, removed: 0 }]) && status(agent.worktreePath) === status(TASK), "an agent's uncommitted lines are its own alone, before it's committed any and after, never those it was copied with", { written, later, now: status(agent.worktreePath) });
+  }
   check(floatSeen.rows > 0 && floatSeen.counted === 0, "nor on its row in the sidebar, from + on: its task's lines are its task's row's alone", floatSeen);
   await page.locator(".messages:not([hidden])").waitFor();
   check(agent?.messages.length === 0, "an agent added with + starts with an empty conversation");

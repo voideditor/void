@@ -1236,11 +1236,17 @@ svg {
   margin-left: -4px;
 }
 
-/* A row's dot uses --busy for a question, --unread for a new result and --running, breathing, while at work. With none of those, nothing (ActivityDot). */
-.activity-dot {
+/* A row's dot uses --busy for a question, --unread for a new result and --running, breathing, while at work; idle, a faint one (.status-none: ActivityDot). */
+.activity-dot,
+.status-none {
   width: var(--dot);
   height: var(--dot);
   border-radius: var(--radius-full);
+}
+
+/* Idle: the at-work dot's gray, still, and fainter than that one ever gets (half: running-pulse), so the two never look alike. */
+.status-none {
+  background: color-mix(in srgb, var(--running) 25%, transparent);
 }
 
 .activity-dot[data-activity="asking"] {

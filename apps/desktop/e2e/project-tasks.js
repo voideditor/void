@@ -306,8 +306,8 @@ const launch = async () => {
   const lit = dotFrames.filter((f) => f.dot !== null);
   const unlit = dotFrames.slice(dotFrames.findLastIndex((f) => f.dot !== null) + 1);
   const atOnce = lit.length > 0 && lit.every((f) => f.dot === 1);
-  const goneAtOnce = unlit.length > 0 && unlit.every((f) => f.drawn === 0 && (f.before === "none" || f.before === "normal"));
-  check(atOnce && goneAtOnce, "its dot there at once as it's marked unread, full from its first frame, and gone at once as it's read, nothing fading", { first: lit[0], unlit: unlit.slice(0, 3), frames: dotFrames.length });
+  const goneAtOnce = unlit.length > 0 && unlit.every((f) => f.drawn === 1 && (f.before === "none" || f.before === "normal"));
+  check(atOnce && goneAtOnce, "its dot there at once as it's marked unread, full from its first frame, and its faint idle one alone at once as it is read, nothing fading", { first: lit[0], unlit: unlit.slice(0, 3), frames: dotFrames.length });
 
   // ---- View on board, from a task's page: its board, its row (past the first ten) scrolled to and flashing blue, as a
   // moved row does, no ring (the user's call, Dec 22: "for board we should do blue pang")

@@ -5,10 +5,10 @@
 export const GROUPS_ON: boolean = false;
 
 /**
- * Where a session's status is in its row, on the board and in the sidebar: first (tried again: the user's call, Dec 26), in the room
- * its group's tag has while groups are shown (so false with them), or last, under its ⋯.
+ * Where a session's status is in its row, on the board and in the sidebar: last, under its ⋯ (the user's call, Dec 26, having tried
+ * it first twice), or first, in the room its group's tag has while groups are shown (so never with them).
  */
-export const STATUS_FIRST: boolean = true;
+export const STATUS_FIRST: boolean = false;
 
 /**
  * A group's color (tokens.css, --label-*): flat, the same in light and dark (the user's call, Dec 23: "colors shouldnt be

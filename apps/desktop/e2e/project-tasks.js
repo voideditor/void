@@ -17,6 +17,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { RETINA } = require("./lib/retina");
 const { flashOf } = require("./lib/flash");
+const { GROUPS_ON } = require("../dist/shared/labels");
 const WORK = path.join(TMP, "project-tasks");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -169,12 +170,12 @@ const launch = async () => {
   // Dec 26, both again); with no group, its blank tag in that room while it's pointed at.
   const listRow = page.locator('.project-tasks .row[data-title="Started two"]');
   const rowLook = () =>
-    listRow.evaluate((row) => {
+    listRow.evaluate((row, groups) => {
       const r = (el) => el.getBoundingClientRect();
       const title = r(row.querySelector(".row-main > .label"));
       const end = row.querySelector(".row-end");
       const lead = row.querySelector(".row-main > .row-mark");
-      const status = end.querySelector(":scope > .row-mark");
+      const status = groups ? end.querySelector(":scope > .row-mark") : lead;
       const group = row.querySelector(":scope > .row-lead .group-button[data-empty]");
       const more = end.querySelector(".row-buttons");
       return {
@@ -183,22 +184,23 @@ const launch = async () => {
         // user's call, Dec 25: "tag shuld have same amount ot its right/left that the ... has on its right/left"): 0 apart.
         end: Math.round(r(row).right - r(end).right + (r(end).width - 14) / 2) - Math.round(r(lead).left - r(row).left),
         status: getComputedStyle(status).visibility,
-        group: getComputedStyle(group).visibility,
+        group: group && getComputedStyle(group).visibility,
         // The blank tag's look on its group's room, its middle on that room's.
-        over: Math.abs(r(group.querySelector("svg")).left + r(group.querySelector("svg")).width / 2 - (r(lead).left + 7)) <= 1,
+        over: !groups || Math.abs(r(group.querySelector("svg")).left + r(group.querySelector("svg")).width / 2 - (r(lead).left + 7)) <= 1,
         more: getComputedStyle(more).visibility,
         separate: r(lead).width === 14 && r(lead).right < title.left && title.right <= r(end).left && r(end).width === 24,
         titleWidth: title.width,
         leadLeft: r(lead).left,
       };
-    });
+    }, GROUPS_ON);
   const atRest = await rowLook();
   await listRow.hover();
   const pointed = await rowLook();
   await page.mouse.move(700, 400);
   check(
-    atRest.aligned && atRest.end === 0 && atRest.separate && atRest.status === "visible" && atRest.over && atRest.group === "hidden" && atRest.more === "hidden" &&
-      same(pointed, { ...atRest, status: "hidden", group: "visible", more: "visible" }) && !(await listRow.locator(".avatar").count()),
+    atRest.aligned && atRest.end === 0 && atRest.separate && atRest.status === "visible" && atRest.over && atRest.group === (GROUPS_ON ? "hidden" : null) && atRest.more === "hidden" &&
+      // With groups off, its status is in that room, there still while it's pointed at (the user's call, Dec 26).
+      same(pointed, { ...atRest, ...(GROUPS_ON && { status: "hidden", group: "visible" }), more: "visible" }) && !(await listRow.locator(".avatar").count()),
     "a session's group's room left of aligned titles (its blank tag there while it's pointed at), its status at its end as far in as that room, its ⋯ there in its place when it's pointed at, no avatar",
     { atRest, pointed },
   );
@@ -210,7 +212,7 @@ const launch = async () => {
   await page.mouse.move(700, 400);
   const endLook = () => shownRow.evaluate((row) => ({
     selected: row.classList.contains("selected"),
-    status: getComputedStyle(row.querySelector(".row-end > .row-mark")).visibility,
+    status: getComputedStyle(row.querySelector(".row-end > .row-mark") ?? row.querySelector(".row-main > .row-mark")).visibility,
     more: getComputedStyle(row.querySelector(".row-end > .row-buttons")).visibility,
   }));
   const shownEnd = await until(async () => {
@@ -253,14 +255,14 @@ const launch = async () => {
   const shown = await taskThree.locator(".row-buttons").evaluate((el) => getComputedStyle(el).visibility);
   const short = await sideMenu("Task 3");
   await page.keyboard.press("Escape");
-  check(shown === "visible" && same(short.labels, ["View on board", "Mark as unread", "Rename", "Group", "Triggers…", "Archive", "Delete…"]) && short.icon, "a task's ⋯ starts with View on board, then its board row's menu", { shown, short });
+  check(shown === "visible" && same(short.labels, ["View on board", "Mark as unread", "Rename", ...(GROUPS_ON ? ["Group"] : []), "Triggers…", "Archive", "Delete…"]) && short.icon, "a task's ⋯ starts with View on board, then its board row's menu", { shown, short });
   await page.locator(".kanban .task-row", { hasText: "Task 3" }).hover();
   await page.locator('.kanban .task-row[data-title="Task 3"] .row-buttons button[aria-label="More"]').click();
   const boardMenu = await page.locator(".menu .menu-item > .label").allTextContents();
   await page.keyboard.press("Escape");
   const status = await page.evaluate(() => document.querySelector('.kanban .task-row[data-title="Task 3"] .task-state > .task-status')?.getAttribute("aria-label") ?? null);
   check(
-    same(boardMenu, ["Mark as unread", "Rename", "Group", "Triggers…", "Archive", "Delete…"]) && status === null,
+    same(boardMenu, ["Mark as unread", "Rename", ...(GROUPS_ON ? ["Group"] : []), "Triggers…", "Archive", "Delete…"]) && status === null,
     "the task's board menu: Mark as unread, Rename, Group, Archive, Delete… (no Priority), and no Status button on its row",
     { boardMenu, status },
   );

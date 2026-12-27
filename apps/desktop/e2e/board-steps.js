@@ -208,7 +208,8 @@ const bots = () => {
     return {
       // True, or how far its middle is from there.
       centered: Math.abs(slot.left + slot.width / 2 - (dot.left + dot.width / 2)) <= 0.5 || +(dot.left + dot.width / 2 - (slot.left + slot.width / 2)).toFixed(2),
-      end: Math.round(r.getBoundingClientRect().right - slot.right),
+      // From its end; first in its row (groups off), from its start.
+      end: Math.round(r.firstElementChild.matches(".task-state") ? slot.left - r.getBoundingClientRect().left : r.getBoundingClientRect().right - slot.right),
       alone: r.querySelectorAll(".task-state > :not(.row-buttons)").length === 1 && !r.querySelector(".task-state > :not(.row-buttons) svg"),
       size: Math.round(dot.width),
       titleIn: Math.round(title.left - name.left),
@@ -217,7 +218,7 @@ const bots = () => {
   });
   check(
     states.receipt.dot === "new" && states.totals.dot === null && states.receipt.icons === 0 && states.totals.icons === 0 && same(under, { centered: true, end: 11, alone: true, size: 8, titleIn: 22, blue: true }),
-    "an unseen task has a flat blue dot 8 across at its row's right end (in its status's middle, 11 from the end, as a sidebar row's), its title 22 past the heading's name. A seen task has no activity dot. Neither has a state icon by its title",
+    "an unseen task has a flat blue dot 8 across at its row's right end, or with groups off its start (in its status's middle, 11 in, as a sidebar row's), its title 22 past the heading's name. A seen task has no activity dot. Neither has a state icon by its title",
     { states, under },
   );
 

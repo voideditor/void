@@ -522,9 +522,10 @@ async function teamScreens() {
   // A task's row pointed at, its ⋯ over its time, its group's blank tag toward its right end (it's in none); then two
   // picked (⌘-clicked), to act on together.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("rows-"))) {
-    await page.locator(".kanban .task-row:has(.group-button[data-empty])").first().hover();
+    await page.locator(".kanban .task-row").first().hover();
     await sleep(300);
     await shot("rows-hover");
+    if (require("../dist/shared/labels").GROUPS_ON) {
     // A group's tag clicked: its picker, every look at once (the blank tag, none, and a tag in each color; the status symbols),
     // a look pointed at, no tooltip; then its own look clicked, its title under them there to change (the field unfocused).
     await page.locator(".kanban .task-row .group-button:not([data-empty])").first().click();
@@ -537,6 +538,7 @@ async function teamScreens() {
     await shot("rows-group-title");
     await page.keyboard.press("Escape");
     await page.locator(".group-picker").waitFor({ state: "detached" });
+    }
     const mod = process.platform === "darwin" ? "Meta" : "Control";
     for (const row of await page.locator(".kanban .task-row").all().then((rows) => rows.slice(0, 2))) await row.click({ modifiers: [mod] });
     await page.mouse.move(0, 400);

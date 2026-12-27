@@ -1,4 +1,5 @@
 import { ArrowUpRight, UsersRound } from "lucide-react";
+import { GROUPS_ON } from "../shared/labels";
 import { ownsSession, type AppState, type ThreadInfo, type Worktree } from "../shared/types";
 import { api } from "./api";
 import type { BoardActions, LocalRow, MenuContext, Scope } from "./Kanban";
@@ -126,7 +127,7 @@ export function menuOf(row: Row, context: MenuContext, from: Scope["kind"] | "si
   }
   const { chat } = row;
   const triggers: MenuEntry[] = canTrigger(chat, context.accountId) ? [{ label: "Triggers…", key: "t", run: () => context.actions.openTriggers(chat.id) }] : [];
-  const group = ownsSession(chat, context.accountId) ? [labelMenu(context.labels, [chat])] : [];
+  const group = GROUPS_ON && ownsSession(chat, context.accountId) ? [labelMenu(context.labels, [chat])] : [];
   // Group › under Rename (the user's calls, Dec 22: "put group below rename"; Dec 26, back in the menus).
   return parts(readOf(row), placeMenu(row, context), [...renameMenu(chat, context), ...group, ...triggers], awayOf(row, context));
 }
@@ -146,7 +147,7 @@ export function manyMenuOf(rows: Row[], context: MenuContext, confirm: Confirm):
   const unmark: MenuEntry[] = finished.length > 0 ? [{ label: "Mark as unread", key: "u", run: () => markUnread(finished) }] : [];
   const read: MenuEntry[] = unread.length > 0 ? [{ label: "Mark as read", key: "u", run: () => markRead(unread) }] : unmark;
   // Group › in its own part, where a single session's (under Rename, which several have none of) is.
-  return parts(read, [labelMenu(context.labels, local.map((r) => r.chat))], [
+  return parts(read, GROUPS_ON ? [labelMenu(context.labels, local.map((r) => r.chat))] : [], [
     { label: `Archive ${local.length}`, key: "a", run: () => topmost(local).forEach((r) => context.actions.archiveSession(r.chat.id)) },
     { label: `Delete ${local.length}…`, key: "d", danger: true, run: () => void deleteAll(local, context.actions, confirm) },
   ]);

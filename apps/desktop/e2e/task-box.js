@@ -15,6 +15,7 @@ const { TMP } = require("./lib/scratch");
 const { RETINA } = require("./lib/retina");
 const { savedChats } = require("./lib/saved");
 const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
+const { GROUPS_ON } = require("../dist/shared/labels");
 const WORK = path.join(TMP, "task-box");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -122,8 +123,8 @@ const triggerOf = (title) => titled(title)?.triggers?.[0];
   const others = await page.locator('.kanban-group:not([data-group="team"], [data-group="reviews"])').count();
   const teammates = { tag: await row("Low thing").locator('.task-lead .group-mark .group-icon[data-color="red"]').count(), button: await row("Low thing").locator(".group-button").count() };
   check(
-    same(order, ["Low thing", "Old shared task", "Private chore"]) && others === 0 && same(teammates, { tag: 1, button: 0 }),
-    "teammates' sessions in Team, Ann Lee's newest written to first, then Bo Park's; no Sessions with none of yours, no status groups; a teammate's row in Bugs shows its red tag, not a button",
+    same(order, ["Low thing", "Old shared task", "Private chore"]) && others === 0 && same(teammates, { tag: GROUPS_ON ? 1 : 0, button: 0 }),
+    "teammates' sessions in Team, Ann Lee's newest written to first, then Bo Park's; no Sessions with none of yours, no status groups; a teammate's row in Bugs shows its red tag (none with groups off), not a button",
     { order, others, teammates },
   );
   const everyTask = (await page.evaluate(() => window.api.getState())).threads.map((t) => t.title);
@@ -190,6 +191,7 @@ const triggerOf = (title) => titled(title)?.triggers?.[0];
   // ---- a row's group, on your own session: its tag, right after its title, no menu's (Andrew's calls, Dec 25: "make tags go to
   // the right of the session's text and be configurable by clicking on it", "remove it from the right click menu and ... menu").
   // From the keys alone: Tab from its row to its blank tag, Enter its picker, 1 the first group (Bugs), the picker shut.
+  if (GROUPS_ON) {
   await made.focus();
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
@@ -219,6 +221,7 @@ const triggerOf = (title) => titled(title)?.triggers?.[0];
     "a row's tag, clicked: the group picker, Bugs's look picked out; None: saved, the blank tag in its place; its menu: Group under Rename, no Priority or Status",
     { inIt, ungrouped: !!ungrouped, ring, rowItems },
   );
+  }
 
   // ---- a trigger picked in the box: a session as any other, in Sessions, made now and opened, then sent a message on its
   // schedule. Its row a session's, their mark after its title; its menu's Triggers… changes when, runs it, and takes it off, which
@@ -336,7 +339,7 @@ const triggerOf = (title) => titled(title)?.triggers?.[0];
   await page.keyboard.press("Escape");
   await panel.waitFor({ state: "detached" });
   check(
-    its.indexOf("Triggers…") === its.indexOf("Group") + 1 && its.indexOf("Group") === its.indexOf("Rename") + 1 && !its.includes("Priority") && !its.includes("Status") && its.includes("Delete…") && same(options, ["Minutes", "Hourly", "Daily", "Weekly", "Monthly"]) && daily.every === "Daily" && /^Next: (Today|Tomorrow) at /.test(about) && !!hour && (await dialog.count()) === 1,
+    its.indexOf("Triggers…") === its.indexOf(GROUPS_ON ? "Group" : "Rename") + 1 && its.includes("Group") === GROUPS_ON && !its.includes("Priority") && !its.includes("Status") && its.includes("Delete…") && same(options, ["Minutes", "Hourly", "Daily", "Weekly", "Monthly"]) && daily.every === "Daily" && /^Next: (Today|Tomorrow) at /.test(about) && !!hour && (await dialog.count()) === 1,
     "its menu: Triggers… right after Group (no Priority or Status), its schedule (its kinds down the left, Daily picked) and when it's next due; Hourly picked: saved at once, its minute kept, next within the hour, the dialog still open",
     { its, options, daily, about, hour },
   );

@@ -3,7 +3,7 @@ import clsx from "clsx";
 import { ChevronRight, GitBranch, LoaderCircle } from "lucide-react";
 import { useContext, type MouseEvent, type ReactNode } from "react";
 import type { BoardGroup, TaskStatus } from "../shared/kanban";
-import type { Label } from "../shared/labels";
+import { GROUPS_ON, type Label } from "../shared/labels";
 import type { AppState, Project, PullRequestSummary, RemoteTask, ThreadInfo, WorktreeStatus } from "../shared/types";
 import { readAhead } from "./chatMessages";
 import { toggleSession } from "./foldedSessions";
@@ -149,7 +149,7 @@ export function reachRow(row: Row): void {
  * arrow with agents under it, then its lines, which end at the same edge with or without history. Then its pull requests, who
  * made it (or Just me), when you last wrote to it, and at its right end its dot (the user's calls, Dec 23; Dec 26: "make it so
  * status dots always go on the right side ... tag goes to left of title"). The ⋯ covers the dot on hover. No Run (the user's
- * call, Dec 18).
+ * call, Dec 18). With groups off (GROUPS_ON), its dot's in its tag's place, and its ⋯ alone at its end.
  */
 export function TaskRow({ row, depth, open, person, menu, renaming, selected, onRenamed, onOpen, history, lines, relabel, onTriggers }: TaskRowProps) {
   const read = () => reachRow(row);
@@ -176,8 +176,8 @@ export function TaskRow({ row, depth, open, person, menu, renaming, selected, on
         onOpen();
       }}
     >
-      {/* Its group, where a sidebar row's is (RowGroup). */}
-      <RowGroup label={row.label} relabel={relabel} className="task-lead" />
+      {/* Its group, or with none shown its status, where a sidebar row's is. */}
+      {GROUPS_ON ? <RowGroup label={row.label} relabel={relabel} className="task-lead" /> : <RowState row={row} className="task-state" />}
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
         {open !== null && !renaming && <RowFold row={row} open={open} />}
@@ -192,8 +192,7 @@ export function TaskRow({ row, depth, open, person, menu, renaming, selected, on
       <span className="row-buttons task-more">
         <MoreMenu entries={menu} align="end" />
       </span>
-      {/* Where its status goes, as a sidebar row's (RowState). */}
-      <RowState row={row} className="task-state" />
+      {GROUPS_ON && <RowState row={row} className="task-state" />}
     </div>
   );
   return <RightClickMenu entries={menu}>{line}</RightClickMenu>;

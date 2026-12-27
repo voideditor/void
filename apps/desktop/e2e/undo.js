@@ -8,6 +8,7 @@
 // Usage: node e2e/undo.js
 const { typedIn } = require("./lib/box");
 const { seed, launch } = require("./lib/world");
+const { GROUPS_ON } = require("../dist/shared/labels");
 
 let failures = 0;
 function check(ok, what, got) {
@@ -86,6 +87,7 @@ async function run(app, page) {
 
   // ---- an input (a group's title, in its row's group picker: its tag on the board, shown while its row's pointed at; the box
   // has none: the user's call, Dec 22, "remove the group picker thing under the chatbar"): the same
+  if (GROUPS_ON) {
   const row = page.locator(".kanban .task-row").first();
   await row.hover();
   await row.locator("button.group-button").click();
@@ -101,6 +103,7 @@ async function run(app, page) {
   check(same(named, ["Release ", ""]), "an input (a group's title): a word at a time too", named);
   await page.keyboard.press("Escape");
   await name.waitFor({ state: "detached", timeout: 3000 });
+  }
 
   // ---- a trigger's message, in its session's triggers (saved as it rests, still typed in): the same
   await page.locator('.kanban .task-row[data-title="Morning summary"] .trigger-mark').click();

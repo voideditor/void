@@ -13,6 +13,7 @@ const { TMP } = require("./lib/scratch");
 const { checkCrumbSpacing } = require("./lib/crumbs");
 const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
 const { savedChats } = require("./lib/saved");
+const { GROUPS_ON } = require("../dist/shared/labels");
 const WORK = path.join(TMP, "audit");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -128,11 +129,11 @@ const byId = (id) => saved().find((t) => t.id === id);
     const r = document.querySelector(".kanban .task-row");
     return {
       // A row with no group (these checks' tasks have none): nothing where its group's tag goes, its row not pointed at.
-      noGroup: r?.querySelector(".task-lead > .group-button[data-empty]")?.checkVisibility({ visibilityProperty: true }) === false,
+      noGroup: r?.querySelector(".task-lead > .group-button[data-empty]")?.checkVisibility({ visibilityProperty: true }) !== true,
       // A task's state is its row's, in its last column, at its right end (the user's calls, Dec 23 and 26): its dot alone (none
       // with nothing new). No icon by its title but Just me's, right after its change counts, and the arrow over its agents' rows.
       onRows: [...document.querySelectorAll(".kanban .task-row .task-title svg")].filter((icon) => !icon.closest(".task-share-icon, .row-expand")).length,
-      states: document.querySelectorAll(".kanban .task-row > .task-state:last-child").length,
+      states: document.querySelectorAll(".kanban .task-row > .task-state:is(:first-child, :last-child)").length,
       rows: document.querySelectorAll(".kanban .task-row").length,
       onHeadings: [...document.querySelectorAll(".kanban-heading")].every((h) => !h.querySelector(".state-icon")),
       rowIcons: [...document.querySelectorAll(".kanban .task-row")].every((r) => !r.querySelector(".task-state > .state-icon")),
@@ -178,7 +179,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   const rowMenu = await menu();
   await page.keyboard.press("Escape");
   await page.locator(".menu").first().waitFor({ state: "detached" });
-  check(!rowMenu.includes("Priority") && !rowMenu.includes("Status") && rowMenu[rowMenu.indexOf("Rename") + 1] === "Group", "A row's menu: no Status or Priority, its Group right under Rename", rowMenu);
+  check(!rowMenu.includes("Priority") && !rowMenu.includes("Status") && rowMenu[rowMenu.indexOf("Rename") + 1] === (GROUPS_ON ? "Group" : "Triggers…"), "A row's menu: no Status or Priority, its Group, while there are groups, right under Rename", rowMenu);
   const placed = await page.evaluate(() => {
     const box = (q) => document.querySelector(q).getBoundingClientRect();
     return {

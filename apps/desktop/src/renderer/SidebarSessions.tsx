@@ -1,5 +1,6 @@
 import { replaceEqualDeep, useQuery } from "@tanstack/react-query";
 import { memo, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { GROUPS_ON } from "../shared/labels";
 import { ownsSession, type AppState, type Project, type ThreadInfo } from "../shared/types";
 import { useOpenIn } from "./fileMenu";
 import { useFoldedSessions } from "./foldedSessions";
@@ -150,7 +151,7 @@ type ItemProps = Nested & { selected: boolean; context: MenuContext; renaming: b
  * the text just like at root level"; Dec 26: "tag goes to left of title in projectboard/sidebar"), its title (with agents under
  * it, its arrow right after it, as a project's: `open`, they're shown under it or folded), changes and history, then its status in
  * the fixed slot for ⋯, while that's hidden (Dec 23: the dot "at the row's rightmost side"; Dec 26: "status dots always go on the
- * right side"); the same ⋯ menu on every row (Dec 24: "same ... menu for agents"). Double-click one of yours to rename it in place.
+ * right side"); the same ⋯ menu on every row (Dec 24: "same ... menu for agents"). With groups off (GROUPS_ON), its status is in its tag's place. Double-click one of yours to rename it in place.
  */
 function TaskItem({ row, depth, open, selected, context, renaming, onRenamed, onRename }: ItemProps) {
   // One of yours here, under way: dragged onto another chat's rows (or the tab bar shown), it moves under that one
@@ -160,12 +161,14 @@ function TaskItem({ row, depth, open, selected, context, renaming, onRenamed, on
   const mark = <RowState row={row} className="row-mark" />;
   // Its group's, over the room its row keeps for an icon, as its board row's (RowGroup).
   const relabel = row.kind === "local" && ownsSession(row.chat, context.accountId) ? { labels: context.labels, onChange: (id: string | null) => setLabel([row.chat.id], id) } : undefined;
-  const lead = <RowGroup label={row.label} relabel={relabel} className="row-lead" />;
+  const lead = GROUPS_ON && <RowGroup label={row.label} relabel={relabel} className="row-lead" />;
+  // Its icon's room: its tag's, over it, or its status.
+  const icon = GROUPS_ON ? <span className="row-mark" /> : mark;
   const level = depth > 0 ? { className: "sub", style: { "--depth": depth } } : {};
   if (renaming && onRename) {
     return (
-      <RenameRow end={<span className="row-end">{mark}</span>} {...level}>
-        <span className="row-mark" />
+      <RenameRow end={<span className="row-end">{GROUPS_ON && mark}</span>} {...level}>
+        {icon}
         {lead}
         <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} />
       </RenameRow>
@@ -179,7 +182,7 @@ function TaskItem({ row, depth, open, selected, context, renaming, onRenamed, on
     <RightClickMenu entries={menu}>
       <Row
         {...level}
-        icon={<span className="row-mark" />}
+        icon={icon}
         lead={lead}
         label={row.title}
         selected={selected}
@@ -195,7 +198,7 @@ function TaskItem({ row, depth, open, selected, context, renaming, onRenamed, on
             {lines}
             {history}
             <span className="row-end">
-              {mark}
+              {GROUPS_ON && mark}
               <span className="row-buttons">
                 <MoreMenu entries={menu} />
               </span>

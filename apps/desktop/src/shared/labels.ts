@@ -1,4 +1,11 @@
 /**
+ * Groups, shown or not: off for now (the user's call, Dec 26: "can u tempo remove the tags for a bit completely and put the status things
+ * back on the left"). Off, no tag, menu, filter or agent's tool has them, and a session's status is where its row starts; what's
+ * in which group is kept. On, a tag is where its row starts, its status at its end.
+ */
+export const GROUPS_ON: boolean = false;
+
+/**
  * A group's color (tokens.css, --label-*): flat, the same in light and dark (the user's call, Dec 23: "colors shouldnt be
  * gradient just simple color"); a rainbow, then gray. Its tag's, or its status symbol's.
  */

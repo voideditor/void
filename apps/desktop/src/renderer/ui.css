@@ -799,9 +799,14 @@
   justify-self: end;
 }
 
-/* Its status (its dot), 14, at its right end. */
+/* Its status (its dot), 14, at its right end; with groups off (GROUPS_ON), first in its row, in its tag's place. */
 .task-state {
   grid-column: state;
+}
+
+.task-state:first-child {
+  grid-column: lead;
+  justify-self: end;
 }
 
 .task-state > * {

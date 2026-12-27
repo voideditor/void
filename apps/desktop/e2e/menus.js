@@ -16,6 +16,7 @@ const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
 const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
 const { quiet } = require("./lib/quiet");
+const { GROUPS_ON } = require("../dist/shared/labels");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "menus");
 const DATA = path.join(WORK, "data");
@@ -197,13 +198,13 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   const capped = await page.evaluate(() => ((m) => m && { max: getComputedStyle(m).maxHeight, scroll: getComputedStyle(m).overflowY })(document.querySelector(".menu")));
   check(capped?.max === "420px" && capped.scroll === "auto", "a menu's at most 420 tall, scrolled inside past that", capped);
   check(
-    same(frontMore, ["Open in", "Copy worktree name W", "Rename R", "Group G", "Triggers… T", "Archive A", "Delete… D"]) && same(frontMore, frontRight),
+    same(frontMore, ["Open in", "Copy worktree name W", "Rename R", ...(GROUPS_ON ? ["Group G"] : []), "Triggers… T", "Archive A", "Delete… D"]) && same(frontMore, frontRight),
     "⋯ and right-click show the same menu (no Status or Priority: Group › under Rename, then Triggers…)",
     { frontMore, frontRight },
   );
   const sections = await menu.evaluate((el) => [...el.children].map((c) => (c.classList.contains("menu-separator") ? "—" : c.querySelector(".label")?.textContent)));
   check(
-    same(sections, ["Open in", "Copy worktree name", "—", "Rename", "Group", "Triggers…", "—", "Archive", "Delete…"]),
+    same(sections, ["Open in", "Copy worktree name", "—", "Rename", ...(GROUPS_ON ? ["Group"] : []), "Triggers…", "—", "Archive", "Delete…"]),
     "worktree actions have the first section, followed by Rename, Group and Triggers, then Archive and Delete",
     sections,
   );
@@ -228,18 +229,21 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
     });
   const litSince = (t0) => page.evaluate((t) => window.__lit.map(([at, label]) => ({ ms: Math.round(at - t), label })), t0);
   const menus = () => page.getByRole("menu").count();
-  const [group, openIn, rename] = [await entryAt("Group"), await entryAt("Open in"), await entryAt("Rename")];
+  const [group, openIn, rename] = [GROUPS_ON && (await entryAt("Group")), await entryAt("Open in"), await entryAt("Rename")];
   /** Open in's submenu open (its editors, then Finder, always there). */
   const openInShown = () => page.waitForFunction(() => document.querySelectorAll('[role="menu"]').length === 2 && document.querySelectorAll('[role="menu"]')[1].textContent.includes("Finder"));
   /** Group's submenu open (its picker, always there). */
   const groupShown = () => page.waitForFunction(() => document.querySelectorAll('[role="menu"]').length === 2 && !!document.querySelectorAll('[role="menu"]')[1].querySelector(".group-picker"));
+  let t0;
+  if (GROUPS_ON) {
   await page.mouse.move(group.x, group.y);
   await groupShown();
-  let t0 = await watchLit();
+  t0 = await watchLit();
   await page.mouse.move(rename.x, rename.y, { steps: 3 });
   await page.waitForFunction(() => document.querySelector('[role="menuitem"][data-highlighted] > .label')?.textContent === "Rename", null, { timeout: 2000 }).catch(() => {});
   const stopped = (await litSince(t0)).find((l) => l.label === "Rename");
   check(!!stopped && stopped.ms <= 200, "up from Group, its submenu open, to Rename, and stopped: Rename lights at once (not 300ms on)", { stopped, lit: await litSince(t0) });
+  }
   await page.mouse.move(openIn.x, openIn.y, { steps: 4 });
   await openInShown();
   t0 = await watchLit();
@@ -247,6 +251,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await sleep(150);
   const passed = (await litSince(t0)).map((l) => l.label);
   check(passed.includes("Copy worktree name") && passed.at(-1) === "Rename", "down from Open in, its submenu open, to Rename: the entry passed lights as it's passed", passed);
+  if (GROUPS_ON) {
   await page.mouse.move(group.x, group.y, { steps: 4 });
   await groupShown();
   const groupMenu = await page.getByRole("menu").nth(1).boundingBox();
@@ -259,6 +264,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   const acrossGroup = (await litSince(t0)).map((l) => l.label);
   const still = await page.getByRole("menu").nth(1).locator(".group-picker").count().catch(() => 0);
   check(!acrossGroup.includes("Triggers…") && !acrossGroup.includes("Archive") && (await menus()) === 2 && still === 1, "heading across to Group's submenu over Triggers…: that stays dark, the submenu open, the pointer in it", { acrossGroup, still });
+  }
   await page.mouse.move(rename.x, rename.y, { steps: 4 });
   await page.waitForFunction(() => document.querySelectorAll('[role="menu"]').length === 1);
   await page.mouse.move(700, 400);
@@ -297,8 +303,8 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
     await task("Plan the store").click({ button: "right", position: at });
     await menu.first().waitFor();
     const trigger = page.getByRole("menuitem", { name: "Open in" });
-    const [root, openIn, group] = [await menu.first().boundingBox(), await trigger.boundingBox(), await page.getByRole("menuitem", { name: "Group", exact: true }).boundingBox()];
-    // On Group, at the menu's side.
+    const [root, openIn, group] = [await menu.first().boundingBox(), await trigger.boundingBox(), await page.getByRole("menuitem", { name: GROUPS_ON ? "Group" : "Rename", exact: true }).boundingBox()];
+    // On Group (with groups off, Rename, in its place), at the menu's side.
     await page.mouse.move(from === "left" ? root.x + 14 : root.x + root.width - 14, group.y + group.height / 2, { steps: 4 });
     await page.mouse.move(from === "left" ? openIn.x + openIn.width * 0.7 : openIn.x + openIn.width * 0.3, openIn.y + openIn.height / 2, { steps: 10 });
     // Its own submenu, once it's open: the one its entry controls.
@@ -325,7 +331,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
       check(got.open === 1 && !!got.first && same(got.lit, [got.first]), `a row's Open in, its menu opened at the row's ${where}, reached off Group from its ${from}: its own submenu opens (at its ${got.side}) and stays open all the way to its first entry, which lights`, got);
     }
   check(
-    same(await rightClickMenu(task("Jot it down")), ["Rename R", "Group G", "Triggers… T", "Archive A", "Delete… D"]),
+    same(await rightClickMenu(task("Jot it down")), ["Rename R", ...(GROUPS_ON ? ["Group G"] : []), "Triggers… T", "Archive A", "Delete… D"]),
     "a chat without a worktree offers Rename, Group, Triggers, Archive and Delete (no Status or Priority)",
     await entries(),
   );
@@ -335,7 +341,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   // "add it back", and Dec 19: "u should always have the ability to delete a row if it belongs to you"); each does it to its
   // chat and never the checkout.
   check(
-    same(await rightClickMenu(task("Tidy the readme")), ["Open in", "Copy worktree name W", "Rename R", "Group G", "Triggers… T", "Archive A", "Delete… D"]),
+    same(await rightClickMenu(task("Tidy the readme")), ["Open in", "Copy worktree name W", "Rename R", ...(GROUPS_ON ? ["Group G"] : []), "Triggers… T", "Archive A", "Delete… D"]),
     "a session in the repository's own checkout offers Group, Triggers…, Archive and Delete…",
     await entries(),
   );
@@ -515,7 +521,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
     "the board's ⋯": await edgeOf(page.locator('.board-tools button[aria-label="More"]')),
     "the board's filter": await edgeOf(page.locator('.board-tools button[aria-label="Filter"]')),
     "a task's ⋯": await edgeOf(task("Jot it down").getByRole("button", { name: "More" }), task("Jot it down")),
-    "a task's group on its row": await edgeOf(task("Jot it down").getByRole("button", { name: "Group", exact: true }), task("Jot it down")),
+    ...(GROUPS_ON && { "a task's group on its row": await edgeOf(task("Jot it down").getByRole("button", { name: "Group", exact: true }), task("Jot it down")) }),
     "a PR bot's ⋯": await edgeOf(bot.getByRole("button", { name: "More" }), bot),
     "the box's worktree": await edgeOf(box.locator('button[aria-label="Worktree"]')),
     "the box's +": await edgeOf(box.locator(".composer-add")),
@@ -530,7 +536,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
       "a task's ⋯": "end",
       // At the row's start, before its title (the user's calls, Dec 23 and 26), its picker's first look (the blank tag) right under
       // it (the user's call, Dec 23: "the none tag is fully haligned with the tag buton").
-      "a task's group on its row": "under",
+      ...(GROUPS_ON && { "a task's group on its row": "under" }),
       // At its right end too, as a task's.
       "a PR bot's ⋯": "end",
       // At the box's left.

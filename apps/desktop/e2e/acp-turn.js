@@ -242,7 +242,8 @@ const sendsAt = (id, text, files) => (chunk, at) => {
     if (chunk.type === "steering-message" && chunk.id === "sent-First") setTimeout(() => then(at), 100);
   };
   const both = await reply("gemini-cli", { about: CAN, seen: givenAsRuns((at) => at.send("Second", [], { now: true }), FROM), prompts: [[begins("c1", "sleep 600"), { until: "cancel" }], [{ say: "Both." }]] });
-  check(both.told.length === 2 && /^<sent-while-you-worked>\nThis came while you were working, and you may not have read it yet:\n\n[^]*First\n\n<\/sent-while-you-worked>\n\nSecond$/.test(both.words[1]), "one it hadn't read isn't lost as another's sent now: it's told both, in order", both.words[1]);
+  const ASKED = "<your-reply-cut-off>\nYour last reply was cut off partway. You'd been asked:\nFix the tests.";
+  check(both.told.length === 2 && both.words[1].startsWith(`${ASKED}\n</your-reply-cut-off>\n\n<sent-while-you-worked>`) && /\n<sent-while-you-worked>\nThis came while you were working, and you may not have read it yet:\n\n[^]*First\n\n<\/sent-while-you-worked>\n\nSecond$/.test(both.words[1]), "one it hadn't read isn't lost as another's sent now: it's told both, in order", both.words[1]);
   check(/From another chat’s agent \("Post-release"\) on behalf of "Andrew", not typed by the user\./.test(both.words[1]), "and whose it was, if not the user's", both.words[1]);
   check(isDeepStrictEqual(said(both.chunks), ["[sent-First]", "[sent-Second]", "Both."]) && !both.left, "each in the chat once", said(both.chunks));
   const halted = await reply("gemini-cli", { about: CAN, seen: givenAsRuns((at) => at.stop()), prompts: [[begins("c1", "sleep 600"), { until: "cancel" }]] });
@@ -262,10 +263,16 @@ const sendsAt = (id, text, files) => (chunk, at) => {
     if (chunk.type === "text-delta" && chunk.delta === "All tests") at.send("Refunds first", [], { now: true });
   };
   const wound = await reply("copilot-cli", { seen: sentNow, prompts: [[{ say: "All tests" }, { until: "cancel" }, { say: "Info: Operation cancelled by user" }], [{ say: "Sure." }]] });
-  check(wound.told.length === 2 && wound.words[1] === "<your-reply-cut-off>\nYour last reply was cut off partway. What the user saw of it:\nAll tests\n</your-reply-cut-off>\n\nRefunds first", "cut as it writes, it's told what it had written, as after a Stop, then what cut it", wound.words[1]);
+  check(wound.told.length === 2 && wound.words[1] === `${ASKED}\n\nWhat the user saw of it:\nAll tests\n</your-reply-cut-off>\n\nRefunds first`, "cut as it writes, it's told what it had been asked, which it can forget (Gemini CLI), and had written, then what cut it", wound.words[1]);
   check(isDeepStrictEqual(said(wound.chunks), ["All tests", "[sent-Refunds first]", "Sure."]), "what it had said stays in the chat, and a line it says as it winds down isn't in it", said(wound.chunks));
   const ended = await reply("copilot-cli", { seen: sentNow, prompts: [[{ say: "All tests" }, { until: "cancel" }, { say: " pass." }, { end: "end_turn" }], [{ say: "Sure." }]] });
   check(isDeepStrictEqual(said(ended.chunks), ["All tests", " pass.", "[sent-Refunds first]", "Sure."]), "but the end of an answer it had finished all the same is", said(ended.chunks));
+
+  const again = await reply("copilot-cli", { seen: (chunk, at) => {
+    sentNow(chunk, at);
+    if (chunk.type === "text-delta" && chunk.delta === "Refunds") at.send("Then docs", [], { now: true });
+  }, prompts: [[{ say: "All tests" }, { until: "cancel" }], [{ say: "Refunds" }, { until: "cancel" }], [{ say: "Docs." }]] });
+  check(again.told.length === 3 && again.words[2] === `${ASKED}\n\nRefunds first\n\nWhat the user saw of it:\nRefunds\n</your-reply-cut-off>\n\nThen docs`, "cut again for another, it's told both it had been asked", again.words[2]);
 
   // ---- a folder it won't start in till it's told to trust it (Cursor)
   const HI = [[{ say: "Hi." }]];
@@ -283,7 +290,7 @@ const sendsAt = (id, text, files) => (chunk, at) => {
   const other = await reply("gemini-cli", { untrusted: true, prompts: HI });
   check(isDeepStrictEqual(starts(other.log), [false]) && /^Gemini CLI: .*Workspace Trust Required/.test(other.failed ?? ""), "another agent that says so, with no way known to tell it, has its own words shown", seenOf(other));
 
-  const failed = [cursor, gemini, waits, image, writing, late, both, halted, read, wound, ended, trusted, willing, own].map((r) => r.failed).filter(Boolean);
+  const failed = [cursor, gemini, waits, image, writing, late, both, halted, read, wound, ended, again, trusted, willing, own].map((r) => r.failed).filter(Boolean);
   check(failed.length === 0, "none of these failed", failed);
 
   console.log(failures ? `\n${failures} failed` : "\nall passed");

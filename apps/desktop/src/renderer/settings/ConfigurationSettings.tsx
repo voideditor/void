@@ -169,7 +169,7 @@ export const CommitCreditSetting = () => (
 export function ProjectTrustSetting() {
   const cursor = useAiSettings()?.providers.some((provider) => provider.id === "cursor-agent");
   if (!cursor) return null;
-  return <SwitchSetting label="Trust projects in Cursor" tip="Let Cursor start in your projects, and run the hooks they come with." query="project-trust" get={api.getProjectTrust} set={api.setProjectTrust} />;
+  return <SwitchSetting label="Trust projects in Cursor" tip="Let Cursor start in your projects and run their hooks." query="project-trust" get={api.getProjectTrust} set={api.setProjectTrust} />;
 }
 
 /** Whether the computer's kept awake while an agent's at work (main/caffeinate.ts): Caffeinate at first. */

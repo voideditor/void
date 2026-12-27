@@ -4,7 +4,7 @@ import type { Message, ProjectSkill } from "../../shared/types";
 import { modelParts, type Steered } from "../agent/loop";
 import { oneAtATime } from "../layout";
 import { takingInput } from "../replies";
-import { cutOffAt, promptOf, unreadAt } from "./prompts";
+import { cutOffAt, promptOf, unreadAt, wordsOf } from "./prompts";
 import type { AgentTurn, CutIn, TakeInput } from "./types";
 
 interface Delivering {
@@ -13,6 +13,8 @@ interface Delivering {
   skills: ProjectSkill[] | undefined;
   /** Ends the app's calls under way (reply.ts appTools). */
   endCalls: () => void;
+  /** What its turn answers, in words (prompts.ts askedIn). */
+  asked: string;
   /** What it's said so far in the text it's writing. */
   unfinished: () => string;
   /** A message is in its conversation, here. */
@@ -30,8 +32,10 @@ export class Delivery {
   /** Queue saves and concurrent tools may both request delivery. Keep batches in order, including the handoff at turn end. */
   private readonly serialize = oneAtATime();
   private take: TakeInput | null = null;
-  /** It's given a message only as a call of its runs (types.ts `steerable`). */
-  private duringCalls = false;
+  /** It's given a message only as a call of its runs, and can forget a turn that's cut, all of it (types.ts `steerable`): an ACP agent. */
+  private acp = false;
+  /** What its turn's been asked, for one that forgets: what it answers, and each sent now since. */
+  private asked: string;
   /** The calls under way, its own and the app's, as the chat has them. */
   private readonly calls = new Set<string>();
   /** How much it's said and done: texts begun, and calls. */
@@ -42,7 +46,9 @@ export class Delivery {
    */
   private readonly unread = new Map<Message, number | null>();
 
-  constructor(private readonly reply: Delivering) {}
+  constructor(private readonly reply: Delivering) {
+    this.asked = reply.asked;
+  }
 
   private readonly partsOf = (message: Message) => modelParts(message, inlineImage, this.reply.skills);
 
@@ -52,7 +58,7 @@ export class Delivery {
     if (chunk.type === "tool-input-available" && !this.calls.has(chunk.toolCallId)) {
       this.done++;
       this.calls.add(chunk.toolCallId);
-      if (this.duringCalls) this.steer().catch(failed);
+      if (this.acp) this.steer().catch(failed);
     }
     if (chunk.type !== "tool-output-available" && chunk.type !== "tool-output-error") return;
     this.calls.delete(chunk.toolCallId);
@@ -63,7 +69,7 @@ export class Delivery {
   /** What's waiting, into its turn as that goes, nothing stopped for it. */
   readonly steer = () => this.serialize(async () => {
     const { take, unread, calls, reply: { steers, signal, accepted } } = this;
-    if (!take || !steers || signal.aborted || steers.undelivered || (this.duringCalls && calls.size === 0)) return;
+    if (!take || !steers || signal.aborted || steers.undelivered || (this.acp && calls.size === 0)) return;
     for (const message of await steers.take()) {
       unread.set(message, null);
       const place = () => {
@@ -97,7 +103,8 @@ export class Delivery {
       const unread = [...this.unread];
       // What asks for nothing is in the chat now, for its next turn: nothing's cut for it.
       if (unread.length === 0 && messages.every((message) => message.quiet)) return true;
-      const about = [...cutOffAt(unfinished()), ...unreadAt(unread.map(([message]) => this.partsOf(message)))];
+      const about = [...cutOffAt(unfinished(), this.acp ? this.asked : ""), ...unreadAt(unread.map(([message]) => this.partsOf(message)))];
+      const asked = [this.asked, ...unread.map(([message]) => wordsOf(message)), ...messages.map(wordsOf)].join("\n\n");
       // The calls under way end once, by the time the agent's on to the prompt: those it makes after are the prompt's.
       let cutting = true;
       const cut = () => {
@@ -111,6 +118,7 @@ export class Delivery {
       };
       const given = await cutIn(promptOf([...about, ...messages.flatMap(this.partsOf)]), { cut, placed }).catch(() => false);
       steers.undelivered = !given;
+      this.asked = asked;
       return given;
     });
   }
@@ -118,7 +126,7 @@ export class Delivery {
   readonly steerable: NonNullable<AgentTurn["steerable"]> = (take, when, cutIn) => {
     const { steers } = this.reply;
     this.take = take;
-    this.duringCalls = when === "call";
+    this.acp = when === "call";
     if (!steers) return;
     if (cutIn) steers.cutIn = () => this.cutWith(cutIn);
     // With no way in as it goes, the user's messages stay queued, their Send now there, till its turn ends (queues.ts flushNow).

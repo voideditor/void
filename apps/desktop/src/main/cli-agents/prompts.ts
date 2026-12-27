@@ -54,7 +54,7 @@ function replyWords(part: ReplyPart, plan?: ReplyPart): string[] {
 }
 
 /** The transcript quoted when starting afresh stays text-only. Don't send every old screenshot again. Whose it is, if it isn't the user's, in it (modelParts). */
-const wordsOf = (message: Message) =>
+export const wordsOf = (message: Message) =>
   modelParts(message, inlineImage)
     .flatMap((part) => {
       if (part.type === "file") return [NO_IMAGE];
@@ -76,13 +76,21 @@ function cutOff(reply: Message | undefined): UIMessage["parts"] {
   return cutOffAt((reply.parts ?? []).flatMap((p) => replyWords(p)).join("\n").trim() || reply.text.trim());
 }
 
-/** A reply cut off as it had said `words`; none, nothing to tell. */
-export const cutOffAt = (words: string): UIMessage["parts"] =>
-  words.trim() ? [{ type: "text", text: `<your-reply-cut-off>\nYour last reply was cut off partway. What the user saw of it:\n${words.trim().slice(-CUT_OFF_SHOWN)}\n</your-reply-cut-off>` }] : [];
+/** A reply cut off as it had said `words`, and what it was answering (`asked`), for an agent that can forget that too (delivery.ts); neither, nothing to tell. */
+export function cutOffAt(words: string, asked = ""): UIMessage["parts"] {
+  const about = [asked.trim() && `You'd been asked:\n${asked.trim().slice(0, CUT_OFF_SHOWN)}`, words.trim() && `What the user saw of it:\n${words.trim().slice(-CUT_OFF_SHOWN)}`].filter(Boolean);
+  return about.length === 0 ? [] : [{ type: "text", text: `<your-reply-cut-off>\nYour last reply was cut off partway. ${about.join("\n\n")}\n</your-reply-cut-off>` }];
+}
 
 /** Before what's sent now: what was sent as it worked, a message each, which it had but hadn't read (delivery.ts), and can lose as it's cut. */
 export const unreadAt = (messages: UIMessage["parts"][]): UIMessage["parts"] =>
   messages.length === 0 ? [] : [{ type: "text", text: "<sent-while-you-worked>\nThis came while you were working, and you may not have read it yet:" }, ...messages.flat(), { type: "text", text: "</sent-while-you-worked>" }];
+
+/** What a turn answers, in words: the messages since its last reply, a reply it goes on with aside. */
+export function askedIn({ messages }: Pick<Thread, "messages">): string {
+  const before = messages.at(-1)?.role === "assistant" ? messages.slice(0, -1) : messages;
+  return before.slice(before.map((m) => m.role).lastIndexOf("assistant") + 1).map(wordsOf).filter(Boolean).join("\n\n");
+}
 
 /** An agent's turn's prompt: the user's messages since its last reply; with a new conversation, the chat so far quoted before them. */
 export function agentPrompt(thread: Thread, goingOn: boolean, skills?: ProjectSkill[]): AgentPrompt {

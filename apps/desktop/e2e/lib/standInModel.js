@@ -12,8 +12,8 @@ const ASKS = "Ask me something";
 const HALF = "Half a sentence";
 /** How the app asks for a chat's name (shared/internalPrompts.ts NAMING). */
 const NAMING = "Write an extremely brief title";
-/** Those said: not what an agent's only told it was, a line of JSON each (cli-agents/prompts.ts soFarAt). */
-const marked = (text) => [...text.replace(/^\{".*$/gm, "").matchAll(/«([^»]+)»/g)].map((m) => m[1]);
+/** Those said: not what an agent's only told it had been asked (cli-agents/prompts.ts cutOffAt). */
+const marked = (text) => [...text.replace(/<your-reply-cut-off>[^]*?<\/your-reply-cut-off>/g, "").matchAll(/«([^»]+)»/g)].map((m) => m[1]);
 
 const textOf = (content) => (typeof content === "string" ? content : (content ?? []).map((b) => b.text ?? (Array.isArray(b.content) || typeof b.content === "string" ? textOf(b.content) : "")).join("\n"));
 

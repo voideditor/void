@@ -1361,7 +1361,7 @@ wider than it: an entry's words cut short instead (its label, for what's at its 
 on the side of what it's in the button is at: at its right (a sidebar row's ⋯ or a file's, a task row's See history,
 All projects' +, PR bots' + on All projects, the board's filter and its ⋯, the task box's model and permissions, a
 title bar's triggers' mark, a PR bot's Run, a task row's ⋯ and a PR bot row's, at its right end), the button's right edge, the menu opening leftward; at its left (a
-box's +, its worktree and project, + Triggers, what's at a PR bot's page's foot, a board row's triggers' mark), its left edge; the team picker, its up/down arrows at its right, its right edge (the user's call, Dec 17). A menu or tooltip comes as near the window's edge as a bar's last button does (6), so
+box's +, its worktree and project, + Triggers, what's at a PR bot's page's foot, a board row's triggers' mark, the team picker, its arrow after its name: Andrew's call, Dec 28), its left edge. A menu or tooltip comes as near the window's edge as a bar's last button does (6), so
 one from that button lines up with it too. Groups are split by `.menu-separator`, and
 named, if they need it, by a `.menu-label` (in the items' own size and weight, `--faint`; a menu's
 `heading` entry), as the project picker's Suggested is; one with nothing in it says so in its first entry's place, but

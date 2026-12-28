@@ -1,7 +1,8 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { AppState, ThreadInfo } from "../shared/types";
 import { useRevealing } from "./moved";
 import { ownsRow } from "./openProjects";
+import { savedIds, saveIds } from "./savedIds";
 import type { useDropTarget } from "./sessionDrag";
 import { holds, type Row } from "./TaskRow";
 import { FoldHeading } from "./ui/ExpandButton";
@@ -12,6 +13,24 @@ import { holdHover } from "./ui/holdHover";
  * bots, are sessions with triggers): each folds.
  */
 export type SectionId = "reviews" | "sessions" | "team";
+
+/** Which sections are folded, each board's its own (`board`, whose): kept on this computer as they're left, as folded sessions are (the user's call, Dec 27). */
+const FOLDED = "board-folded-sections";
+let left = savedIds(FOLDED);
+
+export function useFoldedSections(board: string) {
+  const [all, setAll] = useState(left);
+  useEffect(() => {
+    if (all === left) return;
+    left = all;
+    saveIds(FOLDED, all);
+  }, [all]);
+  const keyOf = (id: SectionId) => `${board}:${id}`;
+  const has = (id: SectionId) => all.has(keyOf(id));
+  /** Folded, or opened. */
+  const toggle = (id: SectionId) => setAll(new Set(has(id) ? [...all].filter((key) => key !== keyOf(id)) : [...all, keyOf(id)]));
+  return { has, toggle, open: (id: SectionId) => has(id) && toggle(id) };
+}
 
 /** The teammate whose session it is; null, yours. */
 export function teammateOf(state: AppState, row: Row): ThreadInfo["creator"] | null {

@@ -3,7 +3,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import type { AppState, Project } from "../shared/types";
 import { BoardReviews, newReviewEntry, reviewPlaces } from "./BoardReviews";
 import type { Choice, Facet, Facts, Filtering } from "./Filter";
-import { BoardSection, byTeammate, sectionOf, SeeMore, teammateOf, useGoneTo, useOpenAdded, usePages, type SectionId } from "./BoardSections";
+import { BoardSection, byTeammate, sectionOf, SeeMore, teammateOf, useGoneTo, useOpenAdded, useFoldedSections, usePages, type SectionId } from "./BoardSections";
 import { useFoldedSessions } from "./foldedSessions";
 import type { BoardActions, Scope } from "./Kanban";
 import { labelsOf } from "./labels";
@@ -105,25 +105,24 @@ interface BoardContentProps {
 export function BoardContent({ scope, scopeKey, rows, content, filter, context, drawer }: BoardContentProps) {
   const { state, projects, actions } = context;
   const pages = usePages(scopeKey);
-  const [folded, setFolded] = useState<ReadonlySet<SectionId>>(() => new Set());
-  const fold = (id: SectionId) => setFolded(new Set(folded.has(id) ? [...folded].filter((f) => f !== id) : [...folded, id]));
+  const folded = useFoldedSections(scopeKey);
   const under = useFoldedSessions();
   const kept = (id: "sessions" | "team") => content[id].filter((r) => filter.keeps(factsOf(state, r)));
   const [sessions, team] = [kept("sessions"), kept("team")];
   const [renaming, setRenaming] = useState<string | null>(null);
-  /** A session's row, and those under it, in the way of nothing: its section open, its filter off if it hides it (unless it's only what Back comes from: it may have been opened out of it), and as far as it. */
+  /** A session's row, and those under it, in the way of nothing: its section open and its filter off if they hide it (unless it's only what Back comes from: they're as they were left), and as far as it. */
   const show = (row: Row, asked: boolean) => {
     const id = sectionOf(state, row);
-    if (folded.has(id)) fold(id);
+    if (asked) folded.open(id);
     if (asked && !filter.keeps(factsOf(state, row))) filter.clear();
     if (id !== "reviews") pages.show(id, { sessions, team }[id].findIndex((r) => r.key === row.key));
   };
   useGoneTo(rows, show);
-  useOpenAdded(scopeKey, itemsOf(state, content, rows), ({ section, row }) => (row ? show(row, true) : folded.has(section) && fold(section)));
+  useOpenAdded(scopeKey, itemsOf(state, content, rows), ({ section, row }) => (row ? show(row, true) : folded.open(section)));
   const shown = { sessions: folded.has("sessions") ? [] : pages.shown("sessions", sessions), team: folded.has("team") ? [] : pages.shown("team", team) };
   const drawn = { sessions: nested(shown.sessions, under), team: nested(shown.team, under) };
   const draw = drawer([...drawn.sessions, ...drawn.team]);
-  const section = (id: SectionId, name: string, add?: ReactNode) => ({ id, name, folded: folded.has(id), onFold: () => fold(id), tools: add });
+  const section = (id: SectionId, name: string, add?: ReactNode) => ({ id, name, folded: folded.has(id), onFold: () => folded.toggle(id), tools: add });
   const list = (id: "sessions" | "team", all: Row[]) => (
     <>
       {draw(drawn[id])}
@@ -139,7 +138,7 @@ export function BoardContent({ scope, scopeKey, rows, content, filter, context, 
   return (
     <>
       {(content.reviews.length > 0 || reviewsIn.length > 0) && (
-        <BoardReviews bots={content.reviews} places={reviewsIn} placeOf={nameOf} folded={folded.has("reviews")} onFold={() => fold("reviews")} renaming={renaming} setRenaming={setRenaming} actions={actions} />
+        <BoardReviews bots={content.reviews} places={reviewsIn} placeOf={nameOf} folded={folded.has("reviews")} onFold={() => folded.toggle("reviews")} renaming={renaming} setRenaming={setRenaming} actions={actions} />
       )}
       {content.sessions.length > 0 && (
         <BoardSection {...section("sessions", "Sessions", (scope === "all" || projects.some((p) => !p.needsSetup)) && <NewSession />)} count={sessions.length} drop={out}>
@@ -161,7 +160,7 @@ export function BoardContent({ scope, scopeKey, rows, content, filter, context, 
  * opened out for those.
  */
 const itemsOf = (state: AppState, { reviews }: Content, rows: Row[]): { key: string; section: SectionId; synced: boolean; row?: Row }[] => [
-  ...reviews.map((bot) => ({ key: bot.id, section: "reviews" as const, synced: false })),
+  ...reviews.map((bot) => ({ key: bot.id, section: "reviews" as const, synced: bot.teamId !== undefined })),
   ...rows.flatMap((row) => {
     const made = agentsOf(row).filter((agent) => agent.kind === "local" && agent.chat.making);
     return [row, ...made].map(({ key }) => ({ key, section: sectionOf(state, row), synced: row.kind === "remote", row }));

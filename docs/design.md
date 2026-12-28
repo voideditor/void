@@ -373,8 +373,8 @@ goes to it at once if it's out of view (no smooth scroll), and a ring round it, 
 row's fill, which its box would clip outside), holds a moment and fades away over 3.2 s, ease-out, slowly enough to follow
 (the user's calls, Dec 23: "universally remove the blue fadeout thing it should just be a white ring type thing that slowly
 fades instead"; Dec 26, again over a blue film: "revoke nonstandard ui changes"), not ringed as a link into Settings is
-(Lit). It waits for the row to be visible: on a board, what's in its way is cleared first, its section opened if it's folded,
-the board's filter cleared if that hides it (Filter), its See more gone on to. An agent's is its own, under its session's.
+(Lit). It waits for the row to be visible: on a board, View on board clears what's in its way first, its section opened if it's folded,
+the board's filter cleared if that hides it (Filter); Back leaves both as they were. Its See more's gone on to. An agent's is its own, under its session's.
 A newer reveal cancels the previous one, and puts out its ring. In the Background
 tab, the row of the page come back from rings the same (Running). PR bots' + does as a new one's onboarding is closed into it
 (A PR bot), round the button itself: it has no row's fill. Nothing else does (the user's call, Dec 19: "simplify/fix this
@@ -2032,7 +2032,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   column's margin: its name (500) at its left, 8 in, and its count (`--faint`), then its arrow right after it, no icon (the user's
   calls, Dec 17; the arrow after its count from Dec 24, "for sessions/bots it right arrow should go on right not left"). The arrow alone
   folds or opens its section (`FoldHeading`: What folds; Andrew's call, Dec 27, "expand with an expand button just like all other items
-  instead of whole thing being clickable"). Over its right end (`.heading-tools`), over its rows' ⋯ (Hover buttons): a + that adds to it. The board's one filter, in its title bar, keeps what every section shows (Filter).
+  instead of whole thing being clickable"), each board's its own, kept on this computer as it's left, a restart too, as folded sessions are
+  (`useFoldedSections`; the user's call, Dec 27: "why does the expansion/compression state of the items on the board not save"). Over its right end (`.heading-tools`), over its rows' ⋯ (Hover buttons): a + that adds to it. The board's one filter, in its title bar, keeps what every section shows (Filter).
   Its sections are whose the work is, not what state it's in (the user's spec, Dec 24), three of them (the user's call, Dec 26:
   "so just pr bots, my sessions, team sessions"):
   - **PR bots**: its projects' (PR bots), a row each (`.review-row`), in the order they were made: its robot (Bot icon) where a

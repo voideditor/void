@@ -211,6 +211,25 @@ const [RAN, NEVER, BLANK, REPEAT] = ["1", "2", "3", "4"].map((n) => `${n.repeat(
   await page.keyboard.press("Escape");
   await page.locator(".menu").first().waitFor({ state: "detached" });
 
+  // A board's sections folded stay so (the user's call, Dec 27): a session opened and left, another board, the app opened again.
+  /** Which of the board's sections are open, by its page. */
+  const openOn = (of) => of.locator(".kanban .kanban-group").evaluateAll((all) => Object.fromEntries(all.map((g) => [g.dataset.group, g.querySelector(".row-expand").ariaExpanded === "true"])));
+  await page.locator(".page-title .crumb").click();
+  await page.locator('.kanban-group[data-group="reviews"] .kanban-heading > .row-expand').click();
+  await row("Compacted").click();
+  await page.locator(".thread").first().waitFor();
+  await page.locator(".page-title .crumb").click();
+  await row("Compacted").waitFor();
+  const back = await openOn(page);
+  await page.locator('.kanban-group[data-group="sessions"] .kanban-heading > .row-expand').click();
+  await page.locator(".sidebar-head").getByText("All projects").click();
+  await page.locator('.kanban .board-title', { hasText: "All projects" }).waitFor();
+  const every = await openOn(page);
+  await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).first().click();
+  await page.locator('.kanban .board-title', { hasText: "shop" }).waitFor();
+  const shop = await openOn(page);
+  check(!back.reviews && back.sessions && Object.values(every).every(Boolean) && !shop.reviews && !shop.sessions, "a board's sections stay folded, a session opened and left, or another board, which has its own", { back, every, shop });
+
   check(errors.length === 0, "no errors in the page", errors);
   await app.close();
   // Closed as one's due: it runs as the app opens again, once.
@@ -225,6 +244,10 @@ const [RAN, NEVER, BLANK, REPEAT] = ["1", "2", "3", "4"].map((n) => `${n.repeat(
   await sleep(2000);
   check(told(old.id).filter((m) => m.text === "Late.").length === 1, "due while the app was closed, two that say the same are one run as it opens", told(old.id).slice(-3));
   check(!fs.existsSync(path.join(data, "bots.json")) || read("bots").length === 0, "nothing's carried over twice");
+  await again.page.locator(".tree .row-main", { has: again.page.locator('.label:text-is("shop")') }).first().click();
+  await again.page.locator(".kanban .kanban-heading").first().waitFor();
+  const reopened = await openOn(again.page);
+  check(!reopened.reviews && !reopened.sessions, "and as the app's opened again", reopened);
   await again.app.close();
   console.log(result.failures ? `${result.failures} failed` : "all ok");
   process.exit(result.failures ? 1 : 0);

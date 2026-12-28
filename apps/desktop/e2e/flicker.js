@@ -589,9 +589,9 @@ function installRecorder() {
     // Files: two opened from the tree; the one in front closed by its ×, the other then by ⌘W (the column has the focus).
     await (await click(sideTab("files")))();
     await page.waitForFunction(...front("files"));
-    const editing = (file) => [(file) => document.querySelector(".file-tab.selected .label")?.textContent === file && !!document.querySelector(".file-editor .cm-content .cm-line"), file];
+    const editing = (file) => [(file) => document.querySelector(".file-tab.selected .label")?.textContent === file && !!document.querySelector(".file-editor .cm-content .cm-line, .markdown-file h1"), file];
     for (const file of ["README.md", "AGENTS.md"]) await show(`${label}: ${file}, opened from the tree beside the chat`, await click(page.locator(`.file-node[data-path="${file}"]`)), editing(file));
-    const closed = (file) => !document.querySelector('[aria-label="Close AGENTS.md"]') && document.querySelector(".file-tab.selected .label")?.textContent === file && !!document.querySelector(".file-editor .cm-content .cm-line");
+    const closed = (file) => !document.querySelector('[aria-label="Close AGENTS.md"]') && document.querySelector(".file-tab.selected .label")?.textContent === file && !!document.querySelector(".file-editor .cm-content .cm-line, .markdown-file h1");
     await show(`${label}: the file in front's ×, the one before it in front`, await click(page.locator('.file-tab button[aria-label="Close AGENTS.md"]')), [closed, "README.md"]);
     await show(`${label}: ⌘W, on the file in front`, () => shortcut("W", "meta"), () => !document.querySelector(".file-tab") && !!document.querySelector(".file-editor-pane .empty-state"));
     // Each tab closed while it's in front: its × (the browser's, ⌘W), the one after it in front, until the column closes.

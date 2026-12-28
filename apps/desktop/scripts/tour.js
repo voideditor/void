@@ -42,7 +42,7 @@ const write = (root, file, text) => {
   fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
   fs.writeFileSync(path.join(root, file), text);
 };
-write(MAIN, "README.md", "# Shop\n\nA small storefront.\n");
+write(MAIN, "README.md", "# Shop\n\nA small **storefront**. Its totals are in `src/cart.ts`.\n\n## Run it\n\n1. Install it\n2. Start it\n\n```ts\nexport const port = 3000;\n```\n\n| Setting | What it is |\n| --- | --- |\n| `PORT` | The port it's on |\n\n- [x] Cart\n- [ ] Checkout\n");
 write(MAIN, "package.json", JSON.stringify({ name: "shop", scripts: { test: "node --test" } }, null, 2) + "\n");
 write(MAIN, "src/cart.ts", "export function total(items: { price: number }[]) {\n  return items.reduce((sum, item) => sum + item.price, 0);\n}\n");
 write(MAIN, "src/checkout.ts", "export function checkout() {\n  return 'todo';\n}\n");
@@ -799,6 +799,13 @@ async function teamScreens() {
   await shot("side-split");
   await open("Files");
   await shot("side-files");
+  // A Markdown file as it reads, then its source.
+  await page.locator('.file-node[data-path="README.md"]').click();
+  await page.locator(".markdown-file h1").waitFor();
+  await shot("side-markdown");
+  await page.locator('.file-bar button[aria-label="View source"]').click();
+  await page.locator(".code-editor .cm-content").waitFor();
+  await shot("side-markdown-source");
   // A file's menu, its Open in open beside it.
   await page.locator('.file-node[data-path="src"]').click();
   await page.locator('.file-node[data-path="src/cart.ts"]').click({ button: "right" });

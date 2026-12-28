@@ -1,10 +1,14 @@
 import type { ThreadInfo } from "../shared/types";
+import { isMarkdown } from "./markdownPieces";
 
 /** A kind of tab beside the chat that opens once: another of it shows that one instead. */
 type SingleKind = "changes" | "ci" | "terminal";
 
-/** The Files tab: the files open in it (absolute paths), and the one in front, shown at `line` again each time `at` changes. */
-export type FilesTab = { key: string; kind: "files"; open: string[]; active: string | null; line: number | null; at: number };
+/**
+ * The Files tab: the files open in it (absolute paths), and the one in front, shown at `line` again each time `at` changes; and
+ * its Markdown files shown as their `source`, not as they read (docs/design.md, A Markdown file).
+ */
+export type FilesTab = { key: string; kind: "files"; open: string[]; active: string | null; line: number | null; at: number; source?: string[] };
 
 /** A background agent or command (in its chat), a review, or the list (null, or a request to reveal a review's row). */
 export type RunningPick = { kind: "work"; chat: string; id: string } | { kind: "run"; id: string } | { kind: "reveal"; id: string } | null;
@@ -130,8 +134,24 @@ function withFiles(panes: Panes, change: (tab: FilesTab) => FilesTab): Panes {
   return inHalf(panes, was.key, (half) => ({ side: half.side.map((t) => (t.key === tab.key ? tab : t)), shown: tab.key }));
 }
 
-export const openFile = (panes: Panes, path: string, line: number | null): Panes =>
-  withFiles(panes, (tab) => ({ ...tab, open: tab.open.includes(path) ? tab.open : [...tab.open, path], active: path, line, at: ++opened }));
+/** A Markdown file's source shown, or the file as it reads. */
+const withSource = (tab: FilesTab, path: string, on: boolean): FilesTab => {
+  const others = (tab.source ?? []).filter((p) => p !== path);
+  return { ...tab, source: on ? [...others, path] : others };
+};
+
+/**
+ * Opens a file in front, at a `line` if it's given one. A Markdown file opened to `edit` shows its source; else it's as it was,
+ * or as it reads, which has no lines to go to.
+ */
+export const openFile = (panes: Panes, path: string, line: number | null, edit = false): Panes =>
+  withFiles(panes, (was) => {
+    const tab = edit && isMarkdown(path) ? withSource(was, path, true) : was;
+    const reads = isMarkdown(path) && !tab.source?.includes(path);
+    return { ...tab, open: tab.open.includes(path) ? tab.open : [...tab.open, path], active: path, line: reads ? null : line, at: ++opened };
+  });
+
+export const showSource = (panes: Panes, path: string, on: boolean): Panes => withFiles(panes, (tab) => ({ ...withSource(tab, path, on), line: null }));
 
 export const showFile = (panes: Panes, path: string): Panes => withFiles(panes, (tab) => ({ ...tab, active: path, line: null }));
 
@@ -140,7 +160,7 @@ export function closeFile(panes: Panes, path: string): Panes {
   return withFiles(panes, (tab) => {
     const i = tab.open.indexOf(path);
     const open = tab.open.filter((p) => p !== path);
-    return { ...tab, open, active: tab.active === path ? (open.at(i) ?? open.at(i - 1) ?? null) : tab.active, line: null };
+    return { ...withSource(tab, path, false), open, active: tab.active === path ? (open.at(i) ?? open.at(i - 1) ?? null) : tab.active, line: null };
   });
 }
 

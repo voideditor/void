@@ -9,14 +9,16 @@ import { Tip } from "./Tip";
 /** Where a chat's replies find the files they mention, and what clicking one does. */
 interface FileLinkTarget {
   worktree: string;
+  /** In a file (MarkdownFile), the folder it's in: its links' addresses start from there. Its `code`'s paths, as a reply's, from the worktree. */
+  folder?: string | undefined;
   open: (file: string, line: number | null) => void;
 }
 
 const FileLinkContext = createContext<FileLinkTarget | null>(null);
 
 /** Inside, replies link the files they mention in the chat's worktree; with no worktree, they don't. */
-export function FileLinks({ worktree, onOpen, children }: { worktree: string | null; onOpen?: (file: string, line: number | null) => void; children: ReactNode }) {
-  const target = useMemo(() => (worktree && onOpen ? { worktree, open: onOpen } : null), [worktree, onOpen]);
+export function FileLinks({ worktree, folder, onOpen, children }: { worktree: string | null; folder?: string | undefined; onOpen?: (file: string, line: number | null) => void; children: ReactNode }) {
+  const target = useMemo(() => (worktree && onOpen ? { worktree, folder, open: onOpen } : null), [worktree, folder, onOpen]);
   return <FileLinkContext.Provider value={target}>{children}</FileLinkContext.Provider>;
 }
 
@@ -50,13 +52,19 @@ export function decoded(href: string): string {
   }
 }
 
-/** What a reply links: the files among the paths it mentions (in `code` and as link targets), by each path as written. */
+/** The path a link's address names, from its file's folder if it's in one; a heading in that file (`guide.md#setup`) left out. */
+export function linkedPath(href: string, folder: string | undefined): string {
+  const path = decoded(href).replace(/#(?!L\d)[^#]*$/, "");
+  return folder && parseFileRef(path) && !/^(?:[/~\\]|file:|[a-z]:[/\\])/i.test(path) ? `${folder}/${path}` : path;
+}
+
+/** What a reply links: the files among the paths it mentions (in `code` and as link targets), by each path as written (a link's, linkedPath). */
 export function useFileLinks(text: string): { target: FileLinkTarget; found: Record<string, FoundFile> } | null {
   const target = useContext(FileLinkContext);
   const paths = useMemo(() => {
     if (!target) return [];
     const written = [...text.matchAll(/(?<!`)`([^`\n]+)`(?!`)/g)].map(([, code = ""]) => code);
-    const linked = [...text.matchAll(/\]\(<?([^)\s>]+)>?\)/g)].map(([, href = ""]) => decoded(href));
+    const linked = [...text.matchAll(/\]\(<?([^)\s>]+)>?\)/g)].map(([, href = ""]) => linkedPath(href, target.folder));
     return [...new Set([...written, ...linked].flatMap((ref) => parseFileRef(ref)?.path ?? []))].sort();
   }, [target, text]);
   const { data } = useQuery({

@@ -212,9 +212,9 @@ const shooter = (app, page) => async (name) => {
 /**
  * A team's board and what's opened from it, on the demo's sample data (demo.js): the board, its PR bots, your sessions and your
  * team's (board-lists); its filter open, two people picked (board-filter), then two statuses instead, shut (board-filtered);
- * every project's (board-all); a session's triggers' menu, a row each (triggers), a schedule's unfolded there (triggers-schedule, then
- * monthly), a pull request trigger's too (triggers-prs), one alone, its fields right there (triggers-one), and what adds one, with none
- * (triggers-add); the box's (box-trigger-menu, then box-trigger, a schedule picked, its menu open); a session with triggers, its mark in its title bar, and its agents' tabs (triggers-session); a PR bot's page:
+ * every project's (board-all); a session's triggers' menu, a row each (triggers), a schedule's open there (triggers-schedule; how it
+ * repeats, its choices: triggers-schedule-repeat; every 3 months, Custom's: triggers-schedule-monthly), a pull request trigger's instead
+ * (triggers-prs), one alone, its fields right there (triggers-one), and what adds one, with none (triggers-add); the box's (box-trigger-menu, then box-trigger, a schedule picked, its menu open); a session with triggers, its mark in its title bar, and its agents' tabs (triggers-session); a PR bot's page:
  * its runs (pr-bot-runs), one's pull request beside them (pr-bot-pr), what it can be run on (pr-bot-run), what it's learned
  * (pr-bot-learnings), what it checks (pr-bot-instructions) and which pull requests (pr-bot-rule); a new one's onboarding, a page each
  * (new-pr-bot-1 to new-pr-bot-3), and the page of one started with write my own (new-pr-bot).
@@ -265,8 +265,22 @@ async function boardScreens() {
   await rest();
   await sleep(300);
   await shot("triggers-schedule");
-  await panel.locator('.schedule-option[aria-label="Months"]').click();
+  /** A picker's choice picked: its list opened from its pill, the one named clicked. */
+  const pick = async (label, option) => {
+    await panel.locator(`[aria-label="${label}"]`).click();
+    await page.getByRole("option", { name: option, exact: true }).click();
+    await page.getByRole("option").first().waitFor({ state: "detached" });
+  };
+  await panel.locator('[aria-label="Repeat"]').click();
+  await page.getByRole("option", { name: "Weekdays", exact: true }).waitFor();
+  await sleep(300);
+  await shot("triggers-schedule-repeat");
+  await page.keyboard.press("Escape");
+  await page.getByRole("option").first().waitFor({ state: "detached" });
+  await pick("Repeat", "Every month");
+  await pick("Repeat", "Custom…");
   await panel.locator('[aria-label="How many months"]').fill("3");
+  await rest();
   await sleep(200);
   await shot("triggers-schedule-monthly");
   await entry("PRs into main").click();
@@ -348,6 +362,7 @@ async function boardScreens() {
   await page.locator('.bot-page [aria-label="Which pull requests"]').click();
   const rule = page.locator(".menu .pr-rule");
   await rule.waitFor();
+  await rule.locator(".fields-more").click();
   await rule.locator('[aria-label="Files"] .tab', { hasText: "Only" }).click();
   await rule.locator('[aria-label="Which files"]').fill("src/**");
   await page.keyboard.press("Enter");

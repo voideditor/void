@@ -41,8 +41,10 @@
 .file-node:not(.folder):is(:hover, [data-state="open"]),
 .file-tab:is(:hover, [data-state="open"]),
 .pr-list-item:hover,
-.toggle:hover,
+.schedule-day:hover,
+.fields-more:hover,
 .chip-remove:hover,
+.chip.suggested:hover,
 .stepper-arrows > button:hover:enabled {
   background: var(--hover);
 }
@@ -74,8 +76,7 @@
 .side-tab.selected,
 .settings-nav-item[data-state="active"],
 .file-node.selected,
-.file-tab.selected,
-.toggle[aria-pressed="true"] {
+.file-tab.selected {
   background: var(--selected);
 }
 
@@ -1155,60 +1156,14 @@ svg.group-icon {
   color: var(--text);
 }
 
-/* Among a menu's fields (a trigger's): 24 tall, its tabs 20, 6 in, on one line. */
-.segmented.small {
-  align-self: center;
-  flex: none;
-  border-radius: var(--radius-sm);
-}
-
-/* A schedule's kinds fill the line after its count, as wide each as the others. */
-.segmented.small.schedule-every {
-  flex: 1;
-}
-
-.segmented.small > .tab {
-  min-height: var(--control-xs);
-  padding: 0 6px;
-  border-radius: var(--radius-xs);
-  white-space: nowrap;
-}
-
 /*
- * A toggle (docs/design.md, Toggle): something on or off among others like it (a week's days, what happens to a pull request), or
- * by an icon (drafts too). Off, its words or icon --muted; on, --text on --selected. 24 tall, 6 in; round, a day's letter;
- * icon, 24 square.
- */
-.toggle {
-  position: relative;
-  display: grid;
-  flex: none;
-  place-items: center;
-  height: var(--control-sm);
-  padding: 0 6px;
-  border-radius: var(--radius-sm);
-  color: var(--muted);
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.toggle[aria-pressed="true"] {
-  color: var(--text);
-}
-
-.toggle.icon {
-  width: var(--control-sm);
-  padding: 0;
-}
-
-/*
- * A stepper (ui/Stepper.tsx): a number's field, 24 tall, its digits in its middle, typed; at its right, inside its outline, an
- * arrow up over an arrow down (10, a half of it each), one on a click. Outlined --accent while it's typed in, as a field.
+ * A stepper (ui/Stepper.tsx): a number's field, 28 tall as any field, its digits in its middle, typed; at its right, inside its
+ * outline, an arrow up over an arrow down (10, a half of it each), one on a click. Outlined --accent while it's typed in, as a field.
  */
 .stepper {
   display: inline-flex;
   flex: none;
-  height: var(--control-sm);
+  height: var(--control-md);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--input);
@@ -1232,7 +1187,7 @@ svg.group-icon {
 .stepper-arrows {
   display: flex;
   flex-direction: column;
-  width: 14px;
+  width: 16px;
 }
 
 .stepper-arrows > button {
@@ -1247,7 +1202,7 @@ svg.group-icon {
 }
 
 /*
- * Chips (ui/Chips.tsx): a few short values in one field, 24 tall, more lines as they need them. Each a chip (20 tall, on --bubble,
+ * Chips (ui/Chips.tsx): a few short values in one field, 28 tall as any field, more lines as they need them. Each a chip (20 tall, on --bubble,
  * --radius-xs, in --font-mono --text-sm: a branch or a glob, as typed), its × (10, in 16) at its end, --hover behind it pointed at;
  * after them, what's typed, the field's placeholder there with none. Outlined --accent while it's typed in, as a field.
  */
@@ -1258,8 +1213,8 @@ svg.group-icon {
   align-items: center;
   gap: 2px;
   min-width: 0;
-  min-height: var(--control-sm);
-  padding: 1px;
+  min-height: var(--control-md);
+  padding: 3px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--input);
@@ -1326,6 +1281,16 @@ svg.group-icon {
 
 .chips-input::placeholder {
   color: var(--faint);
+}
+
+/* One offered, not there yet: outlined, a + before it, at the field's end. */
+.chip.suggested {
+  gap: 4px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
 }
 
 /*
@@ -1742,66 +1707,100 @@ svg.group-icon {
 }
 
 /*
- * A menu's fields (docs/design.md, Fields in a menu: a trigger's schedule, Schedule.tsx, or its pull requests, PrRule.tsx): 336 wide
- * whatever they are, a line each, 24 tall, 4 apart; each line's icon (14, --muted: what the line's about) in a column of its own, 8
- * in, as a menu entry's is, its fields 8 after it, 6 apart; the words between them --muted.
+ * A menu's fields (docs/design.md, Fields in a menu: a trigger's schedule, Schedule.tsx, or its pull requests, PrRule.tsx): 344 wide
+ * whatever they are, a line each, as tall as a field (28), 6 apart; each line's name (--muted) in a column of its own, 48 wide, its
+ * fields 8 after it, 8 apart; the words between them --muted. Its fields are the app's own: fields, a picker (outlined, as a
+ * setting's), a segmented control, checkboxes, a switch.
  */
 .fields {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  width: 336px;
-  padding: 2px var(--inset-row) 4px;
+  gap: 6px;
+  width: 344px;
+  padding: 4px var(--inset-row) 8px;
 }
 
 .fields-line {
   display: flex;
   align-items: center;
-  gap: 6px;
-  min-height: var(--control-sm);
+  gap: 8px;
+  min-height: var(--control-md);
 }
 
-.fields-icon {
-  display: grid;
+.fields-line.top {
+  align-items: flex-start;
+}
+
+.fields-label {
   flex: none;
-  place-items: center;
-  width: 14px;
-  height: 14px;
-  margin-right: 2px;
+  width: 48px;
   color: var(--muted);
+  line-height: var(--control-md);
 }
 
 .fields-words {
   color: var(--muted);
-  white-space: nowrap;
 }
 
-.fields .input {
+/* What a field does, under it. */
+.fields-about {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+/* A picker among them: outlined, as a setting's is, its words in --text, as wide as its longest choice needs, its chevron at its end. */
+.fields .pill {
+  justify-content: space-between;
+  min-width: 136px;
+  padding: 0 6px 0 8px;
+  border: 1px solid var(--border);
+  background: var(--input);
+  color: var(--text);
+}
+
+.fields .pill-chevron {
+  color: var(--muted);
+}
+
+/* What shows the rest of them (More options): a line that only folds, its caret after its words, where their names are. */
+.fields-more {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
   height: var(--control-sm);
+  margin-left: -6px;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
 }
 
-/* A schedule's kinds, as wide each as the others; its days, at the line's end. */
-.schedule-every > .tab {
-  flex: 1;
-  justify-content: center;
-}
-
+/* A week's days: round, 28 across, each its letter; on, the accent's own (--on-accent on --accent), as a checkbox checked is. */
 .schedule-days {
   display: flex;
-  gap: 2px;
-  margin-left: auto;
+  gap: 4px;
 }
 
-.toggle.schedule-day {
-  width: var(--control-sm);
-  padding: 0;
+.schedule-day {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--control-md);
+  height: var(--control-md);
   border-radius: var(--radius-full);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.schedule-day[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .input.schedule-time {
   flex: none;
-  width: 92px;
-  padding: 0 6px;
+  width: 104px;
   font: inherit;
 }
 
@@ -2018,9 +2017,8 @@ svg.group-icon {
   border-radius: var(--radius-xs);
 }
 
-/* What an entry's tooltip is on (Picker's `tip`), or a toggle's or a tab's among others (`.tip-over`): all of it, over what's in it. */
-.menu-item-tip,
-.tip-over {
+/* What an entry's tooltip is on (Picker's `tip`): all of it, over what's in it. */
+.menu-item-tip {
   position: absolute;
   inset: 0;
 }

@@ -227,19 +227,11 @@ still be pointed at.
 
 For a short, mutually exclusive choice, put small tabs in a single group on `--bubble`, with 2px around and
 between them. The selected option uses `--raised` behind `--text`. The other options use `--muted`.
-Use a horizontal radio group so the arrow keys change the selection. `.small`, among a menu's fields (Fields in a menu): 24 tall,
-its tabs 20, 6 in, `--radius-sm` round it and `--radius-xs` in it.
-
-### Toggle — `.toggle`
-
-Something on or off among others like it (a week's days, what happens to a pull request), or said by an icon (a rule's drafts): 24
-tall, 6 in, `--radius-sm`; off, its words or icon `--muted`; on, `--text` on `--selected` (`aria-pressed`); pointed at, `--hover`.
-`.icon`: 24 square, an icon (14), named by its tooltip. A day's is round, its letter. Several are a toggle group, the arrow keys going
-round it, one stop for Tab.
+Use a horizontal radio group so the arrow keys change the selection.
 
 ### Stepper — `Stepper`, `.stepper`
 
-A small number (every how many, a minute past the hour, a month's day), as macOS has them: a field 24 tall, its digits in its middle
+A small number (every how many, a minute past the hour, a month's day), as macOS has them: a field 28 tall, its digits in its middle
 (typed, kept while they're not a number in its range yet), and inside its outline at its right an arrow up over an arrow down
 (chevrons, 10, in half its height each, `--muted`, `--hover` behind one pointed at, `--faint` at its end): clicked, or ↑ ↓ pressed in
 the field, one on, held at its ends (or round them: a minute past the hour). The arrows are the pointer's alone (no Tab stop; a
@@ -251,17 +243,22 @@ A few short values in one field (a rule's branches, its files' globs): each a ch
 `--font-mono` `--text-sm`, as typed), its × (10, in 16) at its end, `--hover` behind it pointed at; after them, what's typed, as wide
 as it is, the field's placeholder there with none (what none means: "Any branch"). Enter, a comma or a space makes what's typed a
 chip, as does leaving the field (or its menu shutting); Backspace in an empty field takes the last off (the keys' way: a chip's × is
-the pointer's); each once. 24 tall, more lines as its chips need them. Outlined `--accent` while it's typed in, as a field.
+the pointer's); each once. 28 tall as any field, more lines as its chips need them. Outlined `--accent` while it's typed in, as a field.
+While it's empty it can offer the value most would type (`suggest`: a project's main branch), a chip not there yet at its end
+(outlined, `--muted`, a `Plus` 10 before it, "Add main"): clicked, it's the field's.
 
 ### Fields in a menu — `.fields`, `FieldsLine`
 
-A thing's settings right in its menu (a trigger's schedule, which pull requests): 336 wide whatever's in them, a line each, 24 tall
-(every control in them `--control-sm`), 4 apart. No column of names (Andrew's call, Dec 28: "much more infomation dense ... replacing
-text with icons"): each line starts with an icon (14, `--muted`) in a column of its own, 8 in, where a menu entry's icon is, saying
-what the line's about, its tooltip its name (Repeats every, Into branches, Files changed); none where the fields say it themselves.
-Its fields 8 after it, 6 apart; a word between them (at, on day, past the hour) `--muted`. Nothing in them moves as an option's
-picked: a line's there whatever's picked, what's in it changing in place. Keys typed in them stay in them (their menu takes none
-but Escape). A tooltip in a menu never holds Escape: one press shuts the menu, a tooltip showing or not (`escapeAgain`).
+A thing's settings right in its menu (a trigger's schedule, which pull requests): 344 wide whatever's in them, a line each, as tall as
+a field (28), 6 apart. Each line has its name, a plain word (`--muted`) in a column of its own, 48 wide (Repeat, At, Into, When): never
+an icon that needs a tooltip to be read (Andrew's call, Dec 28: "too info dense need to be more user friendly"; icons at each line's
+start for a day). Its fields 8 after it, 8 apart, the app's own at their usual size: a field, a picker (a pill outlined on `--input`,
+its words `--text`, its chevron at its end, as a setting's), a segmented control, checkboxes with their words, a switch with its
+words; a word between them (day, minutes past the hour) `--muted`; what a field does, where its name can't say, under it in `--text-sm`
+`--muted`. What most set is there at once; the rest is under **More options**, a line that only folds, its caret after its words,
+where the names are: open already where something under it is set, so nothing set is out of sight. Keys typed in them stay in them
+(their menu takes none but Escape). A picker's list opens over its menu, which stays open under it. A tooltip in a menu never holds
+Escape: one press shuts the menu, a tooltip showing or not (`escapeAgain`).
 
 ### Icon button — `.icon-button`
 
@@ -359,48 +356,54 @@ and its picker is disabled.
 
 ### Schedule — `ScheduleFields`, `SchedulePill`, `.schedule`
 
-When a trigger's schedule runs (Triggers), as a calendar's repeat is (RFC 5545's RRULE, which Google's,
-Apple's and Outlook's calendars all use: how often, every how many, then when in it), under its trigger's row in its session's
-triggers' menu (Triggers), and in the task box in the menu of its picker, a pill, lined up with its right
+When a trigger's schedule runs (Triggers), as a calendar's repeat is (Apple's Calendar and Reminders: how it repeats, picked from the
+few ways most do, anything else Custom), under its trigger's row in its session's triggers' menu (Triggers), and in the task box in
+the menu of its picker, a pill, lined up with its right
 (its words, `scheduleText`: "Every 15 minutes", "Every hour at 15 minutes past" (on the hour: "on the hour"; never ":15",
 which reads as a time with its hour cut off), "Every 2 hours at 15 minutes past", "Every day at 9:15 AM", "Every 3 days at
 9:15 AM", "Weekdays at 9:15 AM", "Mon, Wed at 9:15 AM", "Every Monday at 9:15 AM", "Every 2 weeks on Mon, Wed at 9:15 AM",
-"Every month on the 1st at 9:15 AM"). Two lines of fields (Fields in a menu; Andrew's call, Dec 28: a column of five tabs, 376 by
-148, till then), read as it's said:
-- **Every** (`Repeat`, "Repeats every"): how many, a stepper (minutes 1 to 59, 15 at first; hours to 23; days to 31; weeks to 52;
-  months to 12; 1 at first, a kind picked again starting there, as every 2 hours isn't every 2 days), then its kind, a small
-  segmented control filling the line: Min, Hour, Day, Week, Month (named Minutes, Hours… to a screen reader), the arrow keys going
-  round it. No keys of their own (1 to 5 till then): several schedules can be open in one menu.
-- **at**: hourly, a minute, a stepper (↑ ↓ round the hour), "past the hour"; daily, weekly and monthly, a time of day (the system's
-  field, its clock button gone: typed, or ↑ ↓ on its hour, minute and AM/PM), always in the same place; weekly, the week's days at the
-  line's end, round toggles (24 across, each its letter, its name its label, the week starting where this computer's does; one at
-  least on); monthly, "on day" and a stepper (a shorter month: its last day). Every so many minutes has nothing more to set: its
-  next three times there instead ("at 9:19, 9:34, 9:49 AM…").
+"Every month on the 1st at 9:15 AM"). Its fields (Fields in a menu; Andrew's calls, Dec 28: a column of five tabs till then; then
+two lines of icons, steppers and a five-way control, "too info dense"), a line each by name:
+- **Repeat**: a picker: Every hour, Every day, Weekdays, Every week, Every month, Custom…. The common ones are one pick: Weekdays is
+  Monday to Friday; Every week, a day of it (today's, from Weekdays).
+- **Every** (Custom alone): how many, a stepper, then of what, a picker: minutes, hours, days, weeks, months (minutes 1 to 59;
+  hours to 23; days to 31; weeks to 52; months to 12). Its count's kept as what it's of changes, but minutes from one: every 15.
+  Every so many minutes has nothing more to set.
+- **On**: every week (and Custom's weeks), the week's days, round, 28 across, 4 apart, each its letter, its name its label, the
+  week starting where this computer's does; on, `--on-accent` on `--accent`, as a checkbox checked; off, `--muted`; one at least on.
+  Every month (and Custom's months), "day" and a stepper (a shorter month: its last day). Weekdays has none: its days are said.
+- **At**: every hour, a minute, a stepper (↑ ↓ round the hour), "minutes past the hour"; else a time of day (the system's field,
+  its clock button gone: typed, or ↑ ↓ on its hour, minute and AM/PM).
 
-Each field's kept as another kind's picked and back: hourly to daily keeps the minute, daily to weekly the time, weekly to daily
-and back the days. As tall whatever's picked, so nothing moves. Every so many minutes counts from the minute it was set; the rest
-from the first of its times after it was set (every 2 weeks on Monday and Friday: this week's Friday, then the Monday and
-Friday two weeks on). A new one is every day at the current time. Each change is made at once: no Save. It's this computer's clock
-(a change of the clocks too); a time that's passed today is tomorrow's.
+Each field's kept as another way's picked and back: every hour to every day keeps the minute, every day to every week the time.
+A line more or fewer as a way with more or fewer to set is picked (every week's days), nothing else moving. Every so many minutes
+counts from the minute it was set; the rest from the first of its times after it was set (every 2 weeks on Monday and Friday: this
+week's Friday, then the Monday and Friday two weeks on). A new one is every day at 9:00 AM, the commonest, done in the click that
+adds it (at the minute it was made till Dec 28). Each change is made at once: no Save. It's this computer's clock (a change of the
+clocks too); a time that's passed today is tomorrow's.
 
 ### Which pull requests — `PrRulePill`, `.pr-rule` (`PrRule.tsx`)
 
 Which pull requests set off a trigger, or a PR bot, as a GitHub Actions workflow's `on: pull_request` says it (the user's
 call, Dec 26: "ok copy gh actions"): under its trigger's row in its session's triggers' menu, and in the menu of a pill that says it
 short (`ruleText`: "All PRs", "PRs into main", "PRs into main or release/**"; past two, "PRs into 3 branches"; the task box's, and a PR
-bot's). Three lines of fields (Fields in a menu; Andrew's call, Dec 28: five lines with a column of names, 440 wide, till then):
-- **Runs on** (`types`; `GitPullRequest` in a menu of its own, a pill's or a PR bot's mark's; no icon under a trigger's row, which has it): Opened, Commit (`synchronize`;
-  "New commit pushed"), Ready (`ready_for_review`; "Marked ready for review") and Reopened, each a toggle, one at least on; their
-  whole names a screen reader's. At the line's end, **drafts** (`GitPullRequestDraft`, an icon toggle, "Includes drafts", off at
-  first): whether those count on a draft.
-- **Into** (`branches`; `GitBranch`, "Into branches"): chips, "Any branch" with none. Globs: `*` within a folder, `**` across them.
-- **Files** (`paths`, `paths-ignore`; `FileDiff`, "Files changed"): Only or All but, a small segmented control, then their globs,
-  chips, "Any file" with none (with none, either's any file). What each does is its tooltip ("Runs if any of these changed", "Skips
-  PRs that only change these": the user, Dec 27, "waht does 'Files' mean?"; a line of words under them till Dec 28). One or the
-  other, as GitHub has it.
+bot's) or of a PR bot's mark. Its fields (Fields in a menu; Andrew's calls, Dec 28: five lines all on show till then; then three
+lines of icons and toggles, "too info dense"), a line each by name, what most rules go by there at once:
+- **Into** (`branches`): chips, "Any branch" with none, its project's main branch offered while there's none ("+ main": most rules
+  are into it, one click). Globs: `*` within a folder, `**` across them.
+- **When** (`types`): Opened and New commits (`synchronize`), a checkbox each with its words.
+
+Under **More options**:
+- **Also** (`types`): Ready for review and Reopened, checkboxes; of the four, one at least on.
+- **Files** (`paths`, `paths-ignore`): Any, Only or All but, a segmented control; with either of the last two, their globs, chips
+  ("src/**, docs/"), on a line under it, and under them what it does: "Runs if any of these change." or "Skips one that only changes
+  these." (the user, Dec 27: "waht does 'Files' mean?"). One or the other, as GitHub has it.
+- **Drafts**: a switch, off at first, then "Include drafts": whether those count on a draft.
 
 A new one is every event, into any branch, any file, all but drafts. A chip's saved as it's made, the rest as it's picked, each as
-it'll come back (`ruleFrom`: a glob once).
+it'll come back (`ruleFrom`: a glob once). Under a trigger's row, what a rule takes past its branches is said in whole words
+(`ruleAbout`): "When one is opened or gets new commits" (every event), "When one is opened", "… · only if it changes src/** ·
+drafts too".
 
 ### Rows gone to — `revealOnBoard`, `revealRow`
 
@@ -2456,24 +2459,28 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   agent's its own). Not in the sidebar. Its tooltip says what it is, Triggers (Andrew's call, Dec 28: "a 1-2 word tooltip on it that says what it is"; when each runs is said to screen readers: "Every hour on the hour", "PRs into main"). A teammate's has the icon and tooltip, no button;
   yours, clicked, its triggers' menu.
   **Its triggers are a menu** (`triggerEntries`, `TriggerList`; Andrew's calls, Dec 27: "make triggers for sessions a dropdown instead, adn simplify
-  triggers", a dialog till then; Dec 28: "make the trigger menus much more infomation dense ... using different buttons, replacing
-  text with icons", a menu of rows each with a submenu of its fields till then, up to 450 wide), its mark's and its row's menu's
-  submenu alike: all of them in the one menu, 336 wide whatever's in it, so nothing moves as they're added, unfolded or changed.
-  **A row each** (`.trigger-row`), a menu's entry: its kind's icon, when it runs ("Every day at 9:00 AM", "PRs into main"), its caret
-  right after (Caret), then at its right, `--faint`: a schedule's next run, the day where its words have the time ("Today",
-  "Tomorrow", "Mon", "Jan 4"), the time where they don't ("3:15 PM"), whole in its tooltip ("Runs next Mon Jan 4 at 9:15 AM"); a pull
-  request rule's, what it narrows ("Opened, new commit · only src/** · drafts too"), cut short. Where there's no room for a next
-  run whole, it's left out, never cut. Clicked (or Enter), it unfolds its fields right under it (Schedule, Which pull requests), and
-  folds them again: no submenu. One alone opens unfolded; several, folded, to read down; one added is unfolded. At the row's end
-  Remove (`Trash2`, a small icon button), there while the row's pointed at, the keys are in its trigger, or it's unfolded; Delete on
-  the row removes it too. ↑ and ↓ go through the rows and what adds one; Tab goes on through a trigger and round it: its row, Remove,
-  each of its fields (a group of toggles or tabs one stop), its row again.
-  **What adds one**, after a line, in a line of its own (alone, with no triggers yet): Schedule (`ClockPlus`) and PR changes
-  (`GitPullRequestCreate`), entries side by side; at its end those coming, their icons alone, off (below). One added stays in the menu,
-  unfolded, to say when; each change is saved as it's made, shown at once as it'll come back (a schedule changed counts from now).
-  None are offered past 20. Nothing else: nothing runs one now, and what it says isn't there to write ("*never* show Run
-  now and don't show the customizable inputs like It's time for your next run").
-  The task box's is the same list for the one trigger of the session it makes: none, what adds one; one, its row and fields.
+  triggers", a dialog till then; Dec 28: all of them in the one menu, no submenu each; then, of that menu packed tight with icons,
+  "too info dense need to be more user friendly"), its mark's and its row's menu's submenu alike: all of them in the one menu, 354
+  wide whatever's in it (long enough to scroll too; it scrolls past 460, a little more than a menu of entries: two triggers and a
+  rule with all its options fit), each said in plain words, nothing in it an icon to work out or words cut short.
+  **A row each** (`.trigger-row`), a menu's entry of two lines: its kind's icon, level with the first; when it runs ("Every day at
+  9:00 AM", "PRs into main"), its caret right after (Caret); under that, `--text-sm` `--muted`, on as many lines as it takes: a
+  schedule's next run, said as that ("Next run tomorrow at 9:00 AM", "Next run Mon at 9:00 AM", "Next run Jan 4 at 9:00 AM"), or what
+  a pull request rule takes ("When one is opened or gets new commits · only if it changes src/**"). Clicked (or Enter), it opens its
+  fields right under it, from where its words start (Schedule, Which pull requests), and shuts them again: no submenu. **One open at
+  a time**: another clicked, that one's open instead. One alone opens open; several, shut, to read down; one added is the one open.
+  At the row's end Remove (`Trash2`, a small icon button), there while the row's pointed at, the keys are in its trigger, or it's
+  open; Delete on the row removes it too, the keys then on the row after it. ↑ and ↓ go through the rows and what adds one; Tab goes
+  on through a trigger and round it: its row, Remove, each of its fields (a group of tabs one stop), its row again.
+  **What adds one**, after a line: two buttons side by side, as a button is (outlined, 28 tall, their words in their middle, a `Plus`
+  14 before them), never mistaken for a trigger's row: Schedule and PR changes (entries of the menu, for its keys). One added is
+  whole in that click (every day at 9:00 AM; every pull request) and open, to change; each change is saved as it's made, shown at
+  once as it'll come back (a schedule changed counts from now). None are offered past 20. Under them, `--text-sm` `--faint`, what's
+  coming, in words (below). With none yet, over them, what a trigger is (`--text-sm` `--muted`): "A trigger runs a session again by
+  itself: at set times, or when a pull request changes." Nothing else: nothing runs one now, and what it says isn't there to write
+  ("*never* show Run now and don't show the customizable inputs like It's time for your next run").
+  The task box's is the same list for the one trigger of the session it makes: none, what adds one; one, its row and fields (under
+  a schedule's words, "Starts when sent, then tomorrow at 9:00 AM").
   - **Schedule** (`Clock`): its fields a schedule's (Schedule). It runs on this computer
     while the app's open; due while it was closed, or while signed out, it runs once, within a minute. First the session's worktree is brought up to its project's default branch, fetched, if it has
     nothing of its own there: one session goes on for months, on the code as it is now.
@@ -2482,10 +2489,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
     waiting on it; what happened while the app was closed is seen as it next opens, several pushes between looks as one. One
     opened before the trigger was made isn't new to it. A chat's never told of pull requests from the branch it works on: it'd
     answer each push with another.
-  - **Slack** (`Hash`), **Datadog** (`ChartNoAxesColumn`) and **Webhook** (`Webhook`) are placeholders in the menu (the user's calls,
-    Dec 24: "just leave placeholders for webhooks and slack"; Dec 26, Datadog too): their icons alone at the end of the line that
-    adds one, off, each named by its tooltip ("Slack is coming soon"; "Slack, coming soon" to a screen reader). A row each, "Coming
-    soon" at its right, till Dec 28.
+  - **Slack**, **Datadog** and **webhooks** are placeholders (the user's calls, Dec 24: "just leave placeholders for webhooks and
+    slack"; Dec 26, Datadog too): a line of words under what adds one, "Slack, Datadog and webhooks are coming soon." (a greyed row
+    each till Dec 28, then three icons with tooltips, which had to be pointed at to be read).
 
   **What it says** is the app's words: a schedule's "It’s time for your next run."; a pull request's which one it is and what
   happened to it. One an agent added can have a message of its own, and so has a

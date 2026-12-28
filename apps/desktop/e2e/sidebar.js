@@ -626,11 +626,11 @@ const savedThreads = () => savedChats(DATA);
   await page.locator(".kanban .new-chat .composer-add").click();
   await page.getByRole("menuitem", { name: "Triggers" }).hover();
   await page.getByRole("menuitem", { name: "PR changes" }).waitFor();
-  noProjectBox.triggers = await page.locator(".menu").last().locator("[role=menuitem]").evaluateAll((all) => all.map((e) => e.getAttribute("aria-label") ?? e.textContent));
+  noProjectBox.triggers = await page.locator(".menu").last().locator("[role=menuitem]").allInnerTexts();
   await page.keyboard.press("Escape");
   await page.locator(".menu").waitFor({ state: "detached" });
   check(
-    same(noProjectBox, { group: 0, triggers: ["Schedule", "PR changes", "Slack, coming soon", "Datadog, coming soon", "Webhook, coming soon"] }),
+    same(noProjectBox, { group: 0, triggers: ["Schedule", "PR changes"] }),
     "No project's box has the same triggers to add as a project board's, and no group picker",
     noProjectBox,
   );

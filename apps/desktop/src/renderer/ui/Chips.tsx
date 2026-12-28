@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 /** What's typed as the values it names: a comma or a space between them. */
@@ -8,9 +8,10 @@ const valuesIn = (text: string) => text.split(/[\s,]+/).filter(Boolean);
  * A few short values in one field (docs/design.md, Chips: a rule's branches, its files' globs), each a chip with a × that takes
  * it off; one more typed after them, made a chip by Enter, a comma or a space, or as the field's left (its menu shut too: gone
  * with no blur, so kept as it goes). Backspace in an empty field takes the last off (the keys' way: a chip's × is the pointer's).
- * `label` names the field.
+ * `label` names the field. `suggest`: the value most would type (a project's main branch), offered at the field's end while it's empty: a
+ * click adds it.
  */
-export function Chips({ label, placeholder, value, onValue }: { label: string; placeholder: string; value: readonly string[]; onValue: (value: string[]) => void }) {
+export function Chips({ label, placeholder, value, suggest, onValue }: { label: string; placeholder: string; value: readonly string[]; suggest?: string | null | undefined; onValue: (value: string[]) => void }) {
   const [typed, setTyped] = useState("");
   const field = useRef<HTMLInputElement>(null);
   /** `text`'s values after the ones there are, each once. */
@@ -60,6 +61,12 @@ export function Chips({ label, placeholder, value, onValue }: { label: string; p
         onBlur={keep}
         onKeyDown={keys}
       />
+      {suggest && value.length === 0 && typed === "" && (
+        <button type="button" className="chip suggested" aria-label={`Add ${suggest}`} onClick={() => onValue([suggest])}>
+          <Plus size={10} />
+          <span className="chip-label">{suggest}</span>
+        </button>
+      )}
     </div>
   );
 }

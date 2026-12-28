@@ -110,6 +110,10 @@ async function alone() {
   // Its trigger's icon after its name, as a session's (the user's call, Dec 27), its menu changing it there, saved.
   const mark = row.locator(".trigger-mark");
   const before = await mark.getAttribute("aria-description");
+  // Pointed at, what it is (Andrew's call, Dec 28: "a 1-2 word tooltip on it that says what it is").
+  await mark.hover();
+  const tip = await page.getByRole("tooltip").textContent({ timeout: 3000 }).catch(() => null);
+  check(tip === "Triggers", "its trigger's icon pointed at: its tooltip says what it is", tip);
   await mark.click();
   await page.locator('.pr-rule [aria-label="Branches"]').fill("main");
   // Its menu shut as it's typed: what's typed is saved.

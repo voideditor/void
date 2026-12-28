@@ -8,7 +8,7 @@ import { Dropdown, type MenuEntry } from "./RightClickMenu";
 import { newSchedule, ScheduleFields, SchedulePill, scheduleText } from "./Schedule";
 import { TriggerIcon } from "./stateIcons";
 import { Tip } from "./Tip";
-import { TriggerButton } from "./ui/TriggerButton";
+import { TriggerButton, TriggerSign } from "./ui/TriggerButton";
 
 /* What sends a session messages (docs/design.md, Triggers): a schedule, or its project's pull requests. Any session's, an agent's alike. */
 
@@ -109,7 +109,7 @@ export function triggerEntries(chat: Triggered): MenuEntry[] {
 export function TriggerMark({ chat, canChange, align = "start" }: { chat: ThreadInfo; canChange: boolean; align?: Align }) {
   if (!chat.triggers?.length) return null;
   const words = chat.triggers.map(triggerText).join(", ");
-  if (!canChange) return <TriggerButton words={words} disabled />;
+  if (!canChange) return <TriggerSign words={words} />;
   return <Dropdown align={align} entries={() => triggerEntries(chat)} trigger={<TriggerButton words={words} />} />;
 }
 

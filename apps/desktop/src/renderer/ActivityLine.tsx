@@ -4,7 +4,7 @@ import { Collapsible } from "radix-ui";
 import { useEffect, useState, type ReactNode, type TransitionEvent } from "react";
 import { compactionShown } from "../shared/compacting";
 import { ActivityAtEnd, OpenRuns, useRunOpen } from "./activity";
-import { chevron } from "./AppLines";
+import { Caret } from "./ui/Caret";
 import { useShown } from "./kept";
 import { arrived } from "./runWords";
 import { describeCall, groupLine, running, useRows, type GroupItem, type Part } from "./ToolCall";
@@ -96,7 +96,7 @@ export function ActivityLine({ id, calls, words, atOnce = false, leaving = false
         <VoidBraille small />
         <WordsIn key={held.at} words={held.now.words} before={was} at={held.at} fade={LINE_FADE} className="tool-group-title" onFaded={held.faded} />
         <ToolLines lines={lines} />
-        {opens && chevron}
+        {opens && <Caret />}
       </Collapsible.Trigger>
       <ToolImages gallery={gallery} start={0} count={gallery.length} />
       {open && opens && <Collapsible.Content className="tool-group-body">{rows.map(groupLine)}</Collapsible.Content>}

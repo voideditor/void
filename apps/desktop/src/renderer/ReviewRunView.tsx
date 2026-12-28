@@ -1,6 +1,5 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { UIMessage } from "ai";
-import { ChevronRight } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { useMemo } from "react";
 import { asTyped } from "../shared/instructions";
@@ -11,6 +10,7 @@ import { Markdown } from "./Markdown";
 import { queryClient, useAppState } from "./queries";
 import { RunView } from "./RunView";
 import { MessageList } from "./ThreadView";
+import { Caret } from "./ui/Caret";
 
 /** A review's chat as saved: read again once it's done (its verdict in, its reply saved), as it stays from then on. */
 const chatQuery = (run: ReviewRun) => queryOptions({ queryKey: ["review-chat", run.id, run.review.state], queryFn: () => api.reviewChat(run.id) });
@@ -83,7 +83,7 @@ function InstructionsFile({ text }: { text: string }) {
     <Collapsible.Root className="tool-call void-message-instructions">
       <Collapsible.Trigger className="tool-call-head">
         <span className="tool-call-title">Instructions.md</span>
-        <ChevronRight size={12} className="tool-call-chevron" />
+        <Caret />
       </Collapsible.Trigger>
       <Collapsible.Content className="tool-call-body">
         <p className="void-message-instructions-text">{text}</p>

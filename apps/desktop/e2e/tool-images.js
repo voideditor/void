@@ -355,7 +355,7 @@ async function check(page, app) {
   const calls = group.locator(".tool-call");
   assert.deepEqual(await calls.evaluateAll((rows) => rows.map((row) => row.querySelectorAll(".tool-thumbnail").length)), [1, 0, 1, 0, 0, 1, 2]);
   const imageCalls = page.locator(".tool-call:has(.tool-thumbnail)");
-  assert.equal(await imageCalls.locator("button.tool-call-head, .tool-call-chevron, .tool-call-body").count(), 0);
+  assert.equal(await imageCalls.locator("button.tool-call-head, .caret, .tool-call-body").count(), 0);
   await aligned();
   await capture("expanded");
   await openMenu(calls.nth(2).locator(".tool-thumbnail img"));

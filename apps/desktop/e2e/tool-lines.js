@@ -75,13 +75,13 @@ const countsOf = (rows) => rows.evaluateAll((els, inLine) => els.map((el) => {
 
 /**
  * Each one's counts in its line, 8 after its words, on its words' baseline (not at the right, and in its fold button: the user's
- * calls, Dec 22); its caret (where it has one) close after them, its box 2 on: 6 to the chevron shut, counting the 4 of its 12
- * at its left (the user's call, Dec 22: "> often has way too much space to its left").
+ * calls, Dec 22); its caret (where it has one) close after them, its box 2 on, as in every line that folds
+ * (the user's call, Dec 22: "> often has way too much space to its left").
  */
 async function aligned(rows) {
   const offsets = await rows.locator(IN_LINE).evaluateAll((counts) => counts.map((el) => {
     const words = el.parentElement.querySelector(".tool-group-title, .tool-call-title");
-    const caret = el.nextElementSibling?.matches(".tool-call-chevron") ? el.nextElementSibling.getBoundingClientRect().left - el.getBoundingClientRect().right : 2;
+    const caret = el.nextElementSibling?.matches(".caret") ? el.nextElementSibling.getBoundingClientRect().left - el.getBoundingClientRect().right : 2;
     // Where its words sit: a box with no height put on their baseline.
     const baseline = (line) => {
       const probe = document.createElement("span");

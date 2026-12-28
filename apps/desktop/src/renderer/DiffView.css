@@ -100,10 +100,6 @@
   font-size: var(--text-md);
 }
 
-.changed-file-header:is(:hover:not([data-fold-hover="off"]), [data-fold-hover="on"], :has([aria-haspopup][aria-expanded="true"])) {
-  background: linear-gradient(var(--hover) 0 0) var(--sidebar);
-}
-
 /* Its ↗ and ⋯ only while it's pointed at, tabbed to, or its menu's open: a click on it never leaves them showing. */
 .changed-file-header .row-button {
   opacity: 0;
@@ -125,10 +121,6 @@
   text-align: left;
 }
 
-.changed-file-chevron {
-  color: var(--muted);
-}
-
 /* Its name, then its folder: with too little room for both, the folder wraps onto a second line, which doesn't show, so it goes whole. */
 .changed-file-path {
   display: flex;
@@ -144,6 +136,14 @@
   display: flex;
   min-width: 0;
   white-space: pre;
+}
+
+/* Right after its name, its folder after it: its box 2 on, in the row's middle (the name's a pixel up). */
+.changed-file-name > .caret {
+  position: relative;
+  top: 1px;
+  align-self: center;
+  margin-left: 2px;
 }
 
 /* Too long, a name's start gives way with an ellipsis; its end stays. */

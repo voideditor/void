@@ -726,8 +726,12 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   color: var(--faint);
 }
 
-.trigger-mark:disabled {
-  pointer-events: none;
+/* A teammate's, not yours to change: as big as the button, nothing to click. */
+.trigger-sign {
+  display: grid;
+  place-items: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
 }
 
 /* The task box's trigger, once it has one: its icon, its picker and what takes it off, together. */

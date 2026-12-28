@@ -3,8 +3,8 @@
   overflow: hidden;
 }
 
-/* In from the column's edges as Changes' rows are, with as much room before its chevron as after its last part. Pointed at, or
-   while its right-click menu is open, --hover behind it (ui.css). */
+/* In from the column's edges as Changes' rows are, with as much room before its icon as after its last part. A file pointed at, or
+   while its right-click menu is open, --hover behind it; a folder, which only folds, none (ui.css, .caret). */
 .file-node {
   display: flex;
   align-items: center;
@@ -21,12 +21,13 @@
   color: var(--muted);
 }
 
-.file-node-chevron {
+.file-node > :first-child {
   margin-left: 8px;
 }
 
-.file-node-chevron.leaf {
-  visibility: hidden;
+/* Its box 2 after its folder's name. */
+.file-node > .caret {
+  margin-left: -3px;
 }
 
 /* Lifted a pixel (styles.css): its lowercase letters' middle on its icons' and dot's, in the row's middle. */

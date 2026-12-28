@@ -82,9 +82,9 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled):hover,
   user-select: text;
 }
 
-/* Its caret close after what's before it (the user's call, Dec 22: "> often has way too much space to its left"): 6 between
-   shut, 5 open, counting the room the chevron has in its own box (4 of its 12 at its left; turned down, 3). */
-:is(.tool-call-head, .tool-group-head, .chat-message-head) > :is(.tool-call-chevron, .caret) {
+/* Its caret close after what's before it (the user's call, Dec 22: "> often has way too much space to its left"): its box 2 on, as in
+   every line that folds. */
+:is(.tool-call-head, .tool-group-head, .chat-message-head) > :is(.tool-call-away, .caret) {
   margin-left: -5px;
   color: inherit;
 }
@@ -208,7 +208,8 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled):hover,
 /*
  * Its rows alike, whatever draws one (a call's line, an earlier plan's, a report's, a message's) and however deep its line is
  * in it (the user's call, Dec 23: "check all rows behave similarly ... do it in general"): what a row opens to in as far as its
- * words, 4 under that before the next; its line across the whole row, all of it a click, filled as it's pointed at.
+ * words, 4 under that before the next; its line across the whole row, all of it a click. One that opens a file or goes somewhere is
+ * filled as it's pointed at; one that only folds isn't (Caret; Andrew's call, Dec 28: "no bg effect on hover").
  */
 .tool-group-body > * {
   flex: none;
@@ -228,7 +229,7 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled):hover,
   border-radius: var(--radius-sm);
 }
 
-.tool-group-body :is(button.tool-call-head, .chat-message-head:has(.chat-message-toggle)):hover {
+.tool-group-body button.tool-call-head:not([aria-expanded]):hover {
   background: var(--hover);
 }
 

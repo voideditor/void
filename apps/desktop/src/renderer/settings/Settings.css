@@ -511,7 +511,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 0 0 12px 18px;
+  padding: 0 0 12px;
 }
 
 /* Shut, nothing: Radix keeps it there, hidden, where its padding would leave a gap under its name. */
@@ -522,8 +522,12 @@
 
 .internal-prompt-name,
 .skill-name {
-  flex: 1;
   min-width: 0;
+}
+
+/* Right after its name, its box 2 on. */
+:is(.internal-prompt-trigger, .skill-trigger) > .caret {
+  margin-left: -4px;
 }
 
 /* A whole pixel tall a line, so the sections under Internal prompts, taller than the page, start on whole pixels. */

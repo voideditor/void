@@ -115,10 +115,12 @@ const launch = async () => {
     const arrowButton = row.querySelector(".row-expand");
     return {
       expanded: arrowButton.getAttribute("aria-expanded"),
-      // Its box (24 wide, as ⋯'s) 2 after the words, so its background, 2 in, is 4 from them; its icon (10, very small) centered in it, 7 on.
+      // Its box (22 by 24) right after the words, its background (16 square) 2 from them; its icon (10, very small) centered in that, 5 on.
       gap: Math.round(arrowButton.getBoundingClientRect().left - row.querySelector(".row-main > .label").getBoundingClientRect().right),
       icon: Math.round(arrowButton.querySelector("svg").getBoundingClientRect().left - row.querySelector(".row-main > .label").getBoundingClientRect().right),
       size: [arrowButton.offsetWidth, arrowButton.offsetHeight],
+      // What's filled as it's pointed at: its box less its clear border.
+      fill: [arrowButton.clientWidth, arrowButton.clientHeight],
       moreSize: [row.querySelector(".row-buttons button").offsetWidth, row.querySelector(".row-buttons button").offsetHeight],
       background: getComputedStyle(arrowButton).backgroundColor,
       arrow: getComputedStyle(arrowButton).cursor,
@@ -128,11 +130,11 @@ const launch = async () => {
   });
   await arrow().hover();
   const hovered = await arrow().evaluate((b) => getComputedStyle(b).backgroundColor);
-  // Very small (10), in the middle of a box as big as its ⋯'s, with a button's background as it's pointed at (Andrew's call, Dec 26:
-  // "appears as a button instead of getting no bg when hovered"; Dec 25: "way too small (not int terms of how it looks, but in terms of the padding and clickable region)").
+  // Very small (10), a click about as big as its ⋯'s, with a background close round it as it's pointed at (Andrew's calls, Dec 28:
+  // "much smaller tighter bg hover effect"; Dec 25: "way too small (not int terms of how it looks, but in terms of the padding and clickable region)").
   check(
-    looks.expanded === "false" && Math.abs(looks.gap - 2) <= 1 && Math.abs(looks.icon - 9) <= 1 && same(looks.size, [24, 24]) && same(looks.moreSize, looks.size) && looks.background === "rgba(0, 0, 0, 0)" && hovered !== looks.background,
-    "a project's arrow right after its name, as big to click as its ⋯, its chevron in the middle, closed, a button's background only as it's pointed at",
+    looks.expanded === "false" && Math.abs(looks.gap) <= 1 && Math.abs(looks.icon - 5) <= 1 && same(looks.size, [22, 24]) && same(looks.fill, [16, 16]) && same(looks.moreSize, [24, 24]) && looks.background === "rgba(0, 0, 0, 0)" && hovered !== looks.background,
+    "a project's arrow right after its name, about as big to click as its ⋯, closed, a background 16 square round its chevron only as it's pointed at",
     { looks, hovered },
   );
   check(looks.arrow === "pointer" && looks.more === "pointer" && looks.plus === "pointer", "the pointing hand over a project's arrow and ⋯, and over Projects' +", looks);

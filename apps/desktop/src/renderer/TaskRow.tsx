@@ -253,18 +253,22 @@ function runsOf(history: RowEvent[]): { event: RowEvent; pushes: number }[] {
   return runs;
 }
 
+const pushesWord = (n: number) => (n === 1 ? "1 push" : `${n} pushes`);
+
 /**
- * Show the newest event's icon on the history button. The menu lists the same events in order, pushes one after another
- * as one line ("Pushed 3 times", the newest's age): a pull request opens the PR; a push is only said, nothing to pick (the
+ * Show the newest event's icon on the history button and, for pushes, how many right after it, both the button (Andrew's call,
+ * Dec 28: "just put the number 18 to the immediate right"); a pull request's icon alone, as a number by it reads as its own. The menu
+ * lists the same events in order, pushes one after another as one line ("3 pushes", the newest's age): a pull request opens the PR; a push is only said, nothing to pick (the
  * user's call, Dec 22: Changes shows what isn't committed, a branch or a commit, never what one push sent).
  */
 export function RowHistory({ row, onOpen }: { row: Row; onOpen: (url: string) => void }) {
   const { menu, entry, loading } = useReadMenu();
   const { history } = row;
-  const [newest] = history;
+  const runs = runsOf(history);
+  const [newest] = runs;
   if (!newest) return null;
-  const entries = runsOf(history).map(({ event, pushes }, index): MenuEntry => {
-    if (event.kind === "push") return { id: `push ${event.at} ${index}`, note: pushes > 1 ? `Pushed ${pushes} times` : "Pushed", icon: <EventIcon event={event} />, detail: since(event.at) };
+  const entries = runs.map(({ event, pushes }, index): MenuEntry => {
+    if (event.kind === "push") return { id: `push ${event.at} ${index}`, note: pushesWord(pushes), icon: <EventIcon event={event} />, detail: since(event.at) };
     const { url, number, title } = event.pr;
     const show = () => onOpen(url);
     const pick = row.kind === "remote" ? { run: show } : entry(url, () => readPr(url, row.chat.projectId), show);
@@ -272,8 +276,9 @@ export function RowHistory({ row, onOpen }: { row: Row; onOpen: (url: string) =>
     return { id: url, label: `#${number} ${title}`, icon, detail: since(event.at), ...pick };
   });
   const button = (
-    <button type="button" className="row-button row-pr" aria-label="See history">
-      <EventIcon event={newest} />
+    <button type="button" className="row-button row-pr" aria-label="See history" aria-description={newest.event.kind === "push" ? pushesWord(newest.pushes) : undefined}>
+      <EventIcon event={newest.event} />
+      {newest.event.kind === "push" && <span className="row-pushes">{newest.pushes}</span>}
     </button>
   );
   return <Dropdown entries={entries} {...menu} trigger={button} align="end" />;

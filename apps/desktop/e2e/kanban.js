@@ -299,10 +299,9 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   });
   check(
     JSON.stringify(rowLook.columns) === JSON.stringify([...(STATUS_FIRST ? ["task-state"] : []), ...(GROUPS_ON ? ["task-lead"] : []), "task-title", "task-history", "task-person", "task-time", "row-buttons task-more", ...(STATUS_FIRST ? [] : ["task-state"])]) &&
-      // Its rows not a level in (the user's calls, Dec 23: "do not tab it out in the projectboard"; Dec 26, again), nor its
-      // heading's name (Dec 24: "drop down text isn't supposed to be tabbed out tho"): the title where the heading's name is,
-      // 11 in (Dec 27: "not left indent the items"); with groups on, past its tag's room (14, and 8).
-      rowLook.under === (GROUPS_ON || STATUS_FIRST ? 22 : 0) && rowLook.inset === (GROUPS_ON || STATUS_FIRST ? 33 : 11) &&
+      // Its rows slightly in from their heading's name, 12 (Andrew's call, Dec 28: "tabbed out slightly from the dropdown"), so
+      // 23 from the row's start; with groups on, past its tag's room (14, and 8).
+      rowLook.under === (GROUPS_ON || STATUS_FIRST ? 34 : 12) && rowLook.inset === (GROUPS_ON || STATUS_FIRST ? 45 : 23) &&
       rowLook.icon === null && !rowLook.dot &&
       rowLook.headingIcons === 0 &&
       rowLook.avatar === null &&

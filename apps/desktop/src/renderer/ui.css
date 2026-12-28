@@ -17,7 +17,7 @@
 .bar:is(.page-title, .sub-bar) > .crumb:hover,
 .bar.page-title.board-bar > .board-title[data-renames]:hover,
 .tab:hover,
-.list-item:not(.task-row, .bot-row, .running-row, .kanban-more):is(:hover, :has([aria-haspopup][aria-expanded="true"])):not(:disabled),
+.list-item:not(.task-row, .bot-row, .running-row, .kanban-more, .folds):is(:hover, :has([aria-haspopup][aria-expanded="true"])):not(:disabled),
 .list-item:is(.task-row, .bot-row, .running-row, .kanban-more):is(:hover, :focus-visible, [data-hover-held], [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
 .menu-item[data-state="open"]:not([data-highlighted]),
 .menu-item[data-highlighted],
@@ -29,8 +29,6 @@
    (the user's call, Dec 24: "hovering down arrow shouldnt change the default behavior"). */
 .row:where(:hover, [data-hover-held], [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
 .archived li:hover,
-.kanban-heading:hover::before,
-.kanban-group:has(> .heading-tools > :is(:hover, [aria-expanded="true"])) > .kanban-heading::before,
 .send:hover:not(:disabled),
 .main-tab-item:hover,
 .side-tab:hover,
@@ -40,7 +38,7 @@
 .connect-method:hover,
 .question-option:hover,
 .run-button:hover,
-.file-node:is(:hover, [data-state="open"]),
+.file-node:not(.folder):is(:hover, [data-state="open"]),
 .file-tab:is(:hover, [data-state="open"]),
 .pr-list-item:hover,
 .schedule-option:hover,
@@ -148,14 +146,14 @@
 }
 
 /* Disabled; or aria-disabled, when a tooltip says why, so it can still be pointed at: 40%, as is Back while it's off, and
-   a changed file's chevron or buttons while they are. */
+   a changed file's caret or buttons while they are. */
 .button:disabled,
 .button[aria-disabled="true"],
 .setting[aria-disabled="true"],
 .setting[data-disabled] > :not(.setting-label),
 .page-back[aria-disabled="true"],
 .main-tab-item:hover .main-tab-close:disabled,
-.changed-file-toggle[data-disabled] .changed-file-chevron,
+.changed-file-toggle[data-disabled] .caret,
 .changed-file-header .row-button:disabled {
   opacity: 0.4;
 }
@@ -746,7 +744,7 @@
 
 /*
  * The board's sessions' and bots' rows share a grid: its group's tag, its title (a bot's, its robot first), then its history, who
- * (a face, or Just me: "the justme move to the who or justme") and time, each a button's width even when empty, and at its right
+ * (a face, or Just me: "the justme move to the who or justme") and time, each a button's width even when empty (its history's 44, for how many pushes), and at its right
  * end its status (the user's calls, Dec 23: the tag "on the left of its title", the dot "at the row's rightmost side"; Dec 26,
  * both again), its ⋯ over it, as far in from its end as its tag is from its start (the user's call, Dec 25: "the ... button on
  * rhs has more space to its right than the tag does to the left; namely tag shuld have same amount ot its right/left that the ...
@@ -759,11 +757,11 @@
   display: grid;
   grid-template-columns:
     [lead] auto [title] minmax(0, 1fr)
-    [history] var(--control-sm) [person] var(--control-sm) [time] var(--control-sm) [state] 14px;
+    [history] 44px [person] var(--control-sm) [time] var(--control-sm) [state] 14px;
   gap: 8px;
   height: auto;
   min-height: 36px;
-  padding: 0 var(--board-in, var(--inset-row));
+  padding: 0 var(--board-in, var(--inset-row)) 0 var(--row-in, var(--inset-row));
   border-radius: var(--radius-md);
 }
 
@@ -867,7 +865,7 @@
 
 /* Its arrow as far after its name as in the sidebar (styles.css .row-expand): these rows' gap taken back. */
 .task-title > .row-expand {
-  margin-left: -6px;
+  margin-left: -8px;
 }
 
 /*
@@ -893,6 +891,11 @@
 .task-person {
   display: grid;
   place-items: center;
+}
+
+/* Every row's history's icon at one edge, how many pushes after it. */
+.task-history {
+  justify-items: start;
 }
 
 /* A PR bot's row (BoardReviews.tsx), in a session's columns: its robot where every row's group's tag is. */
@@ -1191,7 +1194,6 @@ svg.group-icon {
 }
 
 /* Suppress hover highlights and row buttons while dragging a task. */
-[data-dragging] .kanban-heading:hover::before,
 [data-dragging] .list-item:is(.task-row, .kanban-more):hover::before {
   background: none;
 }
@@ -1249,26 +1251,25 @@ svg.group-icon {
 }
 
 /*
- * A chevron that turns as what it's on opens or closes (docs/design.md, Caret): a project's caret, after its name, an
- * internal prompt's, a tool call's, a changed file's (in --muted), a folder's, pointing right while it's closed and down while it's
- * open.
+ * What says a line folds, one everywhere (docs/design.md, Caret; Andrew's call, Dec 28): right after its name, pointing right while what
+ * it opens is closed and down while it's open. A line that only folds is all a click, and pointed at has no background: its caret,
+ * and its words where they're gray, a step less dim. Only an arrow that's a button of its own has one (styles.css .row-expand).
  */
-.caret,
-.internal-prompt-chevron,
-.skill-chevron,
-.tool-call-chevron,
-.changed-file-chevron,
-.file-node-chevron {
+.caret {
+  flex: none;
   color: var(--muted);
 }
 
 .caret.open,
-.internal-prompt[data-state="open"] .internal-prompt-chevron,
-.skill[data-state="open"] .skill-chevron,
-:is(.tool-call, .tool-group, .todo, .compacted, .agent-report, .terminal-ran)[data-state="open"] > :is(.tool-call-head, .tool-group-head) > .tool-call-chevron,
-.changed-file[data-state="open"] .changed-file-chevron,
-.file-node-chevron.open {
-  transform: rotate(90deg);
+[aria-expanded="true"] > .caret,
+[aria-expanded="true"] .changed-file-name > .caret {
+  rotate: 90deg;
+}
+
+.kanban-heading:hover,
+:is(.kanban-heading, .plugin-open, .internal-prompt-trigger, .skill-trigger, .file-node.folder):hover:not(:disabled) > .caret,
+.changed-file-toggle:hover .caret {
+  color: color-mix(in srgb, var(--muted), var(--text) 35%);
 }
 
 /* A group of rows' name, over them: as dark as they are; its line its size's, so what's under it stays on whole pixels. */

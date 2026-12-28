@@ -180,7 +180,7 @@ const mutedNow = (page) => page.evaluate(() => {
     window.copied = [];
     navigator.clipboard.writeText = async (text) => void window.copied.push(text);
   });
-  check((await reply.locator(".tool-call-chevron").count()) === 0 && (await reply.locator(".tool-call-body").count()) === 0, "a call with only text to show doesn't open to it");
+  check((await reply.locator(".caret").count()) === 0 && (await reply.locator(".tool-call-body").count()) === 0, "a call with only text to show doesn't open to it");
   await reply.locator(".tool-call-head").click({ button: "right" });
   const callMenu = await page.locator(".menu .menu-item .label").allInnerTexts();
   await page.locator(".menu .menu-item", { hasText: "Copy output" }).click();
@@ -197,7 +197,7 @@ const mutedNow = (page) => page.evaluate(() => {
     marks: [...el.querySelectorAll("svg, canvas")].map((mark) => mark.getAttribute("class")),
   }));
   check(
-    groupHead.title === "Read 2 files, looked for **/*.txt" && groupHead.first === "tool-group-title" && groupHead.marks.length === 1 && groupHead.marks[0].includes("tool-call-chevron"),
+    groupHead.title === "Read 2 files, looked for **/*.txt" && groupHead.first === "tool-group-title" && groupHead.marks.length === 1 && groupHead.marks[0].includes("caret"),
     "calls in a row show as one line saying what they did, its words first: no icon before them, its caret after",
     groupHead,
   );
@@ -205,13 +205,13 @@ const mutedNow = (page) => page.evaluate(() => {
   await reply.locator(".tool-group-head").click();
   const rowTitles = await reply.locator(".tool-call-title").allTextContents();
   check(JSON.stringify(rowTitles) === JSON.stringify(["Read README.md", "Read app.txt", "Looked for **/*.txt"]), "opened, a line for each, files by their names", rowTitles);
-  check((await reply.locator(".tool-group-body .tool-call-chevron").count()) === 0 && (await reply.locator(".tool-group-body .tool-call-body").count()) === 0, "with no raw text to open to");
+  check((await reply.locator(".tool-group-body .caret").count()) === 0 && (await reply.locator(".tool-group-body .tool-call-body").count()) === 0, "with no raw text to open to");
   const looks = await reply.locator(".tool-group-head").evaluate((el) => ({ border: getComputedStyle(el).borderTopWidth, background: getComputedStyle(el).backgroundColor }));
   check(looks.border === "0px" && looks.background === "rgba(0, 0, 0, 0)", "a plain line: no box around it", looks);
   // Pointed at, a line that opens is less dim, its caret with it, and still has no background.
   const lineLooks = () => reply.locator(".tool-group-head").evaluate((el) => {
     const { color, backgroundColor } = getComputedStyle(el);
-    return { color, background: backgroundColor, caret: getComputedStyle(el.querySelector(".tool-call-chevron")).color };
+    return { color, background: backgroundColor, caret: getComputedStyle(el.querySelector(".caret")).color };
   });
   await page.mouse.move(0, 0);
   const dim = await lineLooks();

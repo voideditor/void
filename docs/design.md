@@ -727,8 +727,7 @@ heading's caret: `--board-in`; the user's call, Dec 26: "it should be the same a
 hover clearly buton has more space to left/right than projectboard"; 8 on the board till then, its box 3 in). Elsewhere it's as far in from the row's end as from the top and bottom of the row's background: (its
 height − 24) / 2, so 2 in a changed file's header (28) and 4 in a plugin's (32). On the board, as in the sidebar, ⋯ takes its
 status's place, at its right end, and it's in the same place on a PR bot's row (the user's call, Dec 23: "the ... should go in
-rightmost column"). An icon alone at a row's end (the team
-switcher's chevron) is placed by the same rule, its middle on the ⋯' column. Buttons with an action of their own
+rightmost column"). Buttons with an action of their own
 show the pointing hand.
 
 ### Add a comment — `.commentable`
@@ -772,9 +771,8 @@ tool and shows its input.
 
 A session on a board, under Sessions or Team, as Linear has one and Claude's list: a row 36 tall at least (`--text-md`), as wide as its
 heading, every row's columns the same, 8 apart, each cell in its own column on the one line. First its group's tag or status
-symbol, with groups on (Group tag, below), where its heading's name starts (its rows not a level in; an agent's a level in for each level
-down); with groups off, nothing and no room for it, its title there (the user's call, Dec 27: "not left indent the items in the
-board/left besides obviously the symmetric px"). Then its title and, right after it, its line counts; at its right end, as far in from it as its first thing is from its start (11, as a sidebar row's: Hover buttons), its dot (the user's calls,
+symbol, with groups on (Group tag, below), 12 in from where its heading's name starts (Andrew's call, Dec 28: "tabbed out slightly from the dropdown"; an agent's a level in for each level
+down); with groups off, nothing and no room for it, its title there. Then its title and, right after it, its line counts; at its right end, as far in from it as its heading's name is from its start (11, as a sidebar row's: Hover buttons), its dot (the user's calls,
 Dec 23: the tag "on the left of its title", the dot "at the row's rightmost side"; Dec 26: "make it so status dots always go on
 the right side in sidebar,projectboard,tabs etc; tag goes to left of title in projectboard/sidebar", over Andrew's dot first and
 tag after the title), only while there's something to see (`ActivityDot`, `--dot`, 8 across,
@@ -809,8 +807,10 @@ over the text"; right-aligned till then). History is right-aligned. On All proje
 name is a column between those and what's at the right (the user's call, Dec 27: "a column between text and the right aligned stuff"):
 `--text-sm`, `--faint`, every row's at one left edge, 96px capped at a quarter of the title column, with an ellipsis if needed. Below
 240px of title space, it disappears to keep the task name visible.
-History is a row button (24) showing the newest event's icon alone, no words and no tooltip ("See history" for screen
-readers; Andrew's call, Dec 27: "remove the Triggers and history tooltips"), `--selected` behind it on hover and while its menu is open, as its ⋯ has, on the board and in the sidebar (Andrew's call,
+History is a row button (24 tall) showing the newest event's icon and, for pushes, how many right after it, 3 on (`--text-sm`, `--muted`), icon and number one
+button (Andrew's call, Dec 28: "just put the number 18 to the immediate right"); a PR's icon alone, as a number by it would read as the PR's. On the board its column is 44 wide,
+its icons at one edge. No tooltip ("See history" for screen
+readers, and how many; Andrew's call, Dec 27: "remove the Triggers and history tooltips"), `--selected` behind it on hover and while its menu is open, as its ⋯ has, on the board and in the sidebar (Andrew's call,
 Dec 26: "make it so pr histoyr appears as a button instead of getting no bg when hovered"; none on the board from Dec 21). A push shows the branch picker's
 icon (`GitBranch`, 14, `--muted`; the user's call, Dec 24: "show it as a branch icon, the same one we use elsewhere in the
 branch selector"), even after a PR was opened. A PR shows `PullRequestIcon`: open `--pr-open`, merged
@@ -821,7 +821,7 @@ session"; on the session's row too from Dec 20, when agents had none). Show each
 closed, otherwise when it was opened. A PR takes precedence over a push with the same timestamp. PRs are read again as an
 agent's command that may have changed one ends (a push, `gh pr merge`), as a reply ends, and as you come back to the window,
 else once a minute while their project's shown; GitHub not reached, they stay as last read. Pushes one after another
-are one line (“Pushed 3 times”, the newest's age). A push is only said, in `--muted`, nothing to point at or pick (a menu
+are one line (“3 pushes”, the newest's age). A push is only said, in `--muted`, nothing to point at or pick (a menu
 note): Changes shows what isn't committed, a branch or a commit, never what one push sent (the user's call, Dec 22). A PR
 (`#N` and its title) opens in a tab beside the chat named “PR 12” (no #). A teammate’s PR opens on GitHub; its state and
 date are GitHub's, from its repository's PR list (their app shares it while it's open or merged; their task's Done is set
@@ -1086,18 +1086,17 @@ says “Ran tools” with `Wrench` (`renderer/runWords.ts`).
 Tool labels use `--muted`, its words first: no icon before them (the user's calls, Dec 22: "Remove the icon to the left of
 Edited... etc those colapsible lines", "dont start with a link or number or icon; instead start with an action word"); how
 it is, after them: a failed call's `TriangleAlert`, a call going (outside a chat whose activity line says so) its spinner,
-else nothing. Its caret close after what's before it, 6 shut and 5 open counting the chevron's own room (the user's call,
+else nothing. Its caret close after what's before it, its box 2 on (Caret; the user's call,
 Dec 22: "> often has way too much space to its left"), always the line's last ("the rightarrow > should always appear
 rightmost of everything"). Center the caret in the line and lift the words 1.5px so their lowercase letters line up
 with it, open or closed. Opened, a run of calls is in a box under its line, never along a rule (a hairline of `--edge`,
-`--radius-lg`, 4 in: "for dropdown subitems never use quote lines |"): a row each, one that opens filled across with
-`--hover` as it's pointed at, what it opens to under it, as far in as its words; what a call, a report or a message opens to
+`--radius-lg`, 4 in: "for dropdown subitems never use quote lines |"): a row each, what one opens to under it, as far in as its words; what a call, a report or a message opens to
 is in a box too (a hairline of `--edge`, `--radius-md`), no line inside it. A call that reads, writes or edits a file, with
 nothing under it, opens that file beside the chat clicked anywhere on its line, as a reply's link to it does (the user's call,
 Dec 22: "the edited X files dropdown thing the rows don't appear clickable ... when I click one IT should open that file"); one
 that changed it, its lines added and removed after its words, opens its change instead: Changes beside the chat on its turn's
 diff, gone to the file, or, its turn still going, on what's not committed (Dec 23: "when there's +- change it should take you
-to the diff thing not the raw file"). In an opened run, every row alike, whatever draws it (a call's line, an earlier plan's, an agent's report or message): filled across with `--hover` as it's pointed at, all of it a click (the user's call, Dec 23: "check all rows behave similarly ... do it in general"). The disclosure ends at the caret. A line is part of the reply, not a button: pointed
+to the diff thing not the raw file"). In an opened run, every row alike, whatever draws it (a call's line, an earlier plan's, an agent's report or message): all of it a click (the user's call, Dec 23: "check all rows behave similarly ... do it in general"), one that opens a file filled across with `--hover` as it's pointed at, one that only folds with nothing behind it (Caret; Andrew's call, Dec 28). The disclosure ends at the caret. A line is part of the reply, not a button: pointed
 at, it has no background (the user's call, Dec 22: "dont like them feeling like buttons ... just normal with no bg"), but one
 a click does something on is a step less dim, its words, icons and caret together (`--muted` 35% of the way to `--text`;
 Andrew's call, Dec 27: "Ran commands and its icon should all get slightly less dimm when hovered, to indicate that row is
@@ -1154,7 +1153,7 @@ fold for the image. Click its thumbnail to see it at full size. Right-click the 
 Right-click the tool label for the call's input and output.
 
 A call that changes files (an edit, a write, a patch: the app's tools, Claude Code's, Codex's, OpenCode's, Cursor's, an ACP
-agent's) shows the lines it changed in its line, 8 after its words and 7 before its caret, inside its fold button, never
+agent's) shows the lines it changed in its line, 8 after its words, right before its caret, inside its fold button, never
 at the right (the user's calls, Dec 22: "put after the ran tools thing instead of right aligning it", then in the line
 before the caret): `LineCounts` (+N −M, `--text-sm`, `--added` and `--removed`, its digits tabular, as a task's row
 has them, a pixel up onto its words' baseline). Its thumbnails stay on their row under it. A write counts all its
@@ -1210,21 +1209,29 @@ Void looks up the name using the viewer’s current access.
 
 ### Caret — `Caret`
 
-What folds has a caret (`ui/Caret.tsx`): a chevron 12 wide in `--muted` (every chevron's gray, a folder's icon's and a
-tool's too), pointing right while it's folded and down while it's open, turned at once, after its name. In a chat, what
+What folds has a caret (`ui/Caret.tsx`), one everywhere, working the same everywhere (Andrew's call, Dec 28: "should work consistently
+everywhere"): a chevron 10 wide in `--muted`, pointing right while it's folded and down while it's open, turned at once.
+**Where**: right after its name, its box 2 on ("immediate right of all leftmost text, never on right side unless extreme exception"),
+before any detail that follows the name (a changed file's folder, a skill's description, a plugin's state), after a heading's count.
+Never before the name, nor at the row's end. An arrow that opens a menu follows its words too (a pill's, the team switcher's); a menu's
+entry's own, to a submenu, is at its right, as every menu's is.
+**What's clicked**: a line that does nothing else is all a click, wherever on it (a heading, a tool's line, a folder, a changed file, a
+plugin, a skill, an internal prompt), its caret no button of its own; pointed at, it has no background ("no bg effect on hover"): its
+caret, and its words where they're gray, are a step less dim (`--muted` 35% of the way to `--text`). A row that does something else
+clicked folds by its arrow alone (`ExpandButton`, below), the only one with a background of its own.
+In a chat, what
 opens (a run of tool calls, a compaction, an agent's report, what a command the user ran from a reply printed; a command's
 line, to what it printed, its exit code after it where that isn't 0; check_background's, to its output or report) has the same
 chevron after its words, turning down as it opens (a background agent's or background command's line has an arrow there
 instead, `ArrowUpRight`, and opens its page in the side column's Background tab: A run). Use the program name for
 command previews throughout (`programOf`, usually the first word: `npm` for `cd app && FOO=1 npm test`), in `--font-mono`.
 A heading over rows (`FoldHeading`: a board's section, Running and Past, a PR bot's Runs' groups) is all a button that folds them,
-`--hover` behind it pointed at, its caret none of its own (the user's call, Dec 27: "click anywhere not just the caret and dont make the
+its caret none of its own (the user's call, Dec 27: "click anywhere not just the caret and dont make the
 caret a button"). It looks as a project's row does in the sidebar (Dec 27: "styled exactly like the project items in the left
-sidebar"): its name 12, regular, `--muted`, its count 4 after it (`--faint`), its caret 10. But its caret is at its far right, over
-its rows' dots and ⋯ (Dec 27: "put the board colapse headers' carets to the very right").
-A row that does something else clicked folds what's under it by one button everywhere (`ExpandButton`, `.row-expand`: `ChevronRight` 10 in a 24 button, right after
-the name (a session's triggers' mark, if it has one, between them), its background 4 past what's before it, `--selected` 2 in from its box as it's pointed at, pointing down while it's open; Andrew's calls, Dec 26 and 27: "it needs to
-appear just like any other collapsible item"): a project, a session, a
+sidebar"): its name 12, regular, `--muted`, its count 4 after it (`--faint`), then its caret (at its far right for a day, till Andrew's call of Dec 28).
+A row that does something else clicked folds what's under it by one button everywhere (`ExpandButton`, `.row-expand`: the Caret in a button 22 by 24, right after
+the name (a session's triggers' mark, if it has one, between them), its background, as it's pointed at, `--selected`, 16 square close round the caret, 2 past what's before it, the room round that a click too; Andrew's calls, Dec 27: "it needs to
+appear just like any other collapsible item"; Dec 28: "much smaller tighter bg hover effect/size (not icon size but button size)"): a project, a session, a
 turn's Modified files. It alone folds; a row's fill shows as any part of the row's pointed at, its arrow too, and a click on the rest does what
 the row does. Anything new that folds a row's own uses it. While the reply waits for a
 summary, its activity line says Compacting (Waiting for a reply); with no line (a run's page), Compacting stands alone with a
@@ -1702,9 +1709,9 @@ time: Running (what still goes: background agents and
 commands, and reviews, newest first), then Past (what's ended, the latest to end first), each a group (`.kanban-group`),
 there with none in it too, each row's kind's icon saying what it is; its heading a row
 (`FoldHeading`, 36 tall: its name at its left, 8 in, how many (`.kanban-count`, `--faint`, no
-bubble), its caret at its far right, as a board's heading has them (Caret), no icon ("just dropdown"); pointed at, `--hover` behind it), all of it folding or opening it, none in it too (nothing shows either
+bubble), then its caret, as a board's heading has them (Caret), no icon ("just dropdown")), all of it folding or opening it, none in it too (nothing shows either
 way: "even if its 0 items ... let u click/hover it"). Running starts open and Past starts folded, its count still
-visible. Keep each as it was left across pages, tabs and tasks (As it was left). At each heading's right end, before its caret, always there: its own
+visible. Keep each as it was left across pages, tabs and tasks (As it was left). At each heading's right end, over its rows' states, always there: its own
 filter (Dec 27: "both running and past should have a filter icon"), by type (the user's call, Dec 20: "add a filter on the top to filter by type"), a board's (Filter; Andrew's call, Dec 27: "put a filter
 icon on the right", over a row of icons atop the groups till then): Background agents (`Sparkles`, as their rows), Commands (`SquareTerminal`) and
 PR bots (their robot), any number on, their icons in its button; its group and its count show those alone, kept as it was left while the app's open. The robot is only ever by a PR bot's name or its review ("user should easily be able
@@ -1976,11 +1983,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   **No project** has a repository in the app's folder and holds unfiled sessions. It stays in the composer picker.
   Hide its sidebar row when you have no unarchived sessions there. On startup open the first visible project,
   or All projects when none are visible.
-  Right after a project's name, its arrow (`ChevronRight` 10, very small, in `--muted`, in the middle of a box 24 by 24 to
-  click, as ⋯'s is; pointed at, a background as ⋯'s has, its arrow a little brighter, a third of the way to `--text`:
-  the user's calls, Dec 17; Dec 25, of a box 16 wide: "way too small (not int terms of how it looks, but in terms of the
+  Right after a project's name, its arrow (`ExpandButton`: Caret; very small, in a box 22 by 24 to
+  click; pointed at, a background 16 square, its arrow a little brighter, a third of the way to `--text`:
+  the user's calls, Dec 17; Dec 28; Dec 25, of a box 16 wide: "way too small (not int terms of how it looks, but in terms of the
   padding and clickable region)", "the icon should be centered in the thing"; its box from where the name's words end, never
-  over them, so the chevron's about 10 from them: 6 till then, "too much space between projectname and downarrow") points down
+  over them) points down
   while the list is open. The sidebar lists all your sessions, including those on your other computers, in
   board order: newest written to first (the user's call, Dec 21). Teammates’ sessions and PR bots stay on the board. Archived sessions
   are in Settings. With none, nothing shows under it and nothing says so (the user's call, Dec 20: "just dont say these
@@ -2034,13 +2041,13 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   PR bots' and sessions' rows keep their own menus. With nothing on it, nothing is written on it (the user's call, Dec 20). Under it,
   scrolled, a column at most 760 wide in the middle (`--bar-width`, its box's: the user's call, Dec 20, of the redesign's
   board, its rows' places "look way better"; 1100 till then; 32 in at least, as a chat's: Dec 19, "the bar for
-  projectboard looks different location from agent slightly fix"), its sections from the top, each with a heading as wide as its rows and 36px tall. The heading is transparent at
-  rest; pointed at, `--hover` inset 1px from the top and bottom, as a row. No room between sections, nor between a heading
+  projectboard looks different location from agent slightly fix"), its sections from the top, each with a heading as wide as its rows and 36px tall. The heading has no
+  background, pointed at or not (Caret). No room between sections, nor between a heading
   and its rows: headings and rows all 36 tall, touching, every line as far from the next (the user's call, Dec 17). Nothing of a heading's out in the
-  column's margin: its name at its left, 8 in, its count after it, as a project's in the sidebar, and its caret at its far right (Caret), no icon (the user's
+  column's margin: its name at its left, 8 in, its count after it, as a project's in the sidebar, then its caret (Caret), no icon (the user's
   call, Dec 17). All of it folds or opens its section (`FoldHeading`: Caret; Dec 27),
   each board's its own, kept on this computer as it's left, a restart too, as folded sessions are
-  (`useFoldedSections`; the user's call, Dec 27: "why does the expansion/compression state of the items on the board not save"). Before its caret, 4 apart (`.heading-tools`): a + that adds to it. The board's one filter, in its title bar, keeps what every section shows (Filter).
+  (`useFoldedSections`; the user's call, Dec 27: "why does the expansion/compression state of the items on the board not save"). At its right end, over its rows' ⋯ (`.heading-tools`): a + that adds to it. The board's one filter, in its title bar, keeps what every section shows (Filter).
   Its sections are whose the work is, not what state it's in (the user's spec, Dec 24), three of them (the user's call, Dec 26:
   "so just pr bots, my sessions, team sessions"):
   - **PR bots**: its projects' (PR bots), a row each (`.review-row`), in the order they were made: its robot (Bot icon) where a
@@ -2051,13 +2058,13 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
     project's name where a session's is; no owner and no status. Its ⋯ where a session's is, and right-click: Rename (R),
     Delete… (D; asked first, its instructions and what it learned going with it, a team's "for the whole team"). Clicked, its
     page (A PR bot). The board's filter leaves its rows all: they aren't sessions (Filter).
-  - **Sessions**: yours, those with triggers among them, their mark after their name (Triggers), a row each, the agents under it in rows under that, a level in for each level down (Task row), the rows not a level in from their heading, as every section's are: their tags where its name starts (the user's calls, Dec 24: "drop down text isn't supposed to be tabbed out tho"; Dec 26, again, over Andrew's rows a level in). Its + (New session, `.new-session`: the box's
+  - **Sessions**: yours, those with triggers among them, their mark after their name (Triggers), a row each, the agents under it in rows under that, a level in for each level down (Task row), the rows slightly in from their heading, 12, as every section's are (Andrew's call, Dec 28: "rows on projectboard should be tabbed out slightly from the dropdown"; not at all from Dec 24). Its + (New session, `.new-session`: the box's
     description focused, and the box lit (Lit), as from New › Session: the user's call, Dec 27, "make the + in Sessions highlght the input box thing") is shown as PR bots' is.
   - **Team**: your teammates', the same, with nothing to add to it.
 
   PR bots is there with none in it where one can be made (a repository's here), so the first has a place to be made from: its +
   (`.heading-add`, `.new-review`: a small icon button, `Plus` 14, its tooltip "New PR bot"; shown only while its
-  heading's row is pointed at, its menu's open, it has the focus or an onboarding's drawn back into it, the heading's `--hover` kept while it's pointed at: the user's
+  heading's row is pointed at, its menu's open, it has the focus or an onboarding's drawn back into it: the user's
   call, Dec 22, "bots and sessions should only have + button visible on hover over that row on projectboard"), which starts a new one's onboarding (A PR bot; on All
   projects, with several projects, from a menu of them; "the bot thing has a + icon which starts the onboarding").
   Sessions and Team are there only with some in them. A folded
@@ -2409,8 +2416,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   task box's +, for the session it makes (The board).
   **Its mark** (`TriggerMark`, `.trigger-mark`), only with some: `Radio` 12 in `--faint`, in a row button (24, Hover buttons), between
   its name and its fold arrow on its board row (the user's call, Dec 27: "between the text and the expand/collapse caret instead of after"), and at its title bar's right, before who made it (the chat the page is, an
-  agent's its own). Not in the sidebar. No tooltip (Andrew's call, Dec 27; when each runs is said to screen readers: "Every hour on the hour", "PRs into main");
-  clicked, its triggers' menu.
+  agent's its own). Not in the sidebar. Its tooltip says what it is, Triggers (Andrew's call, Dec 28: "a 1-2 word tooltip on it that says what it is"; when each runs is said to screen readers: "Every hour on the hour", "PRs into main"). A teammate's has the icon and tooltip, no button;
+  yours, clicked, its triggers' menu.
   **Its triggers are a menu** (`triggerEntries`; Andrew's call, Dec 27: "make triggers for sessions a dropdown instead, adn simplify
   triggers"; a dialog till then), its mark's and its row's menu's submenu alike. With none, what can be one: Schedule, PR changes,
   and those coming. With one, the fields that say when it runs right there (Schedule, Which pull requests), a line, then Add
@@ -2660,7 +2667,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   The × appears after them, over the tab's state. Clicking the counts selects the tab.
   The bar is always there (its totals empty while they're read, its changes read as the column opens), and another scope
   picked keeps what was shown till its changes are read: nothing blanks or moves. Among a new tab's choices, Changes says
-  its worktree's lines since it was made (+N −M, Line counts) right after its word, as a row's indicators follow its words. A changed file's row, pointed at, has `--hover` over its fill, its ↗ and ⋯
+  its worktree's lines since it was made (+N −M, Line counts) right after its word, as a row's indicators follow its words. A changed file's row (its icon, its name, its caret, its folder), pointed at, has no fill of its own over the one it has (Caret), its ↗ and ⋯
   shown only then (or its menu open), their room kept; a file's name cut short keeps its end ("che…kout.ts"). Its row sticks
   at the top while its lines are scrolled past under it; folded from there, the view goes to it, its row at the view's top
   (under what's stuck over it), never left as far down as it was, in some file after it: the same in every view of changes
@@ -2846,7 +2853,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   chosen is scrolled to 24 down, just under the page's top fade. Its sections' list follows the page: the one across the
   line a divider's height down (so one scrolled to is) is chosen, or at the page's end, the last. A link into Settings
   shows what it points at in the middle of the page, lit (Lit). Internal prompts shows, read-only, Chat title (what titles a new chat), then the System prompt.
-  A chevron (12, `--faint`) before its name turns down as it opens to show the description and prompt.
+  Its caret after its name (Caret), it opens to the description and prompt.
   "Skills" is kept for skills proper (files an agent picks up by what they're for). Account: Email (Sign out at its right: "See you again soon, Sam.", then, with any running, "Note that
   this will stop your 3 running sessions."; the user's call, Dec 26: "logging out should interupt all the sessions". Each stops
   as by its Stop, with Resume once signed in again, and nothing starts one meanwhile, a session's trigger or a PR bot's review waiting its turn either), then GitHub, one row for all of it (the GitHub CLI on this Mac and the
@@ -3239,10 +3246,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   the later one's (but for a turn interrupted for the send-now queue: the later one waits). An edit leaves pending messages for
   the replacement reply. Archived chats save them without replying.
 - **The team switcher**: once there's an account, at the sidebar's top, a row with the team picked's letter (`.mark`) and
-  name, and `ChevronsUpDown` (14, `--muted`: as All projects' +, on the same line, 9 in from the row's end, as from its background's top and bottom) at its right; it opens a menu under it, its right edge at the row's, as wide as what's in it (200 at least, not the row's width) of the account's teams (Owner, `--faint`, beside
+  name, and `ChevronDown` (12, `--muted`) right after the name (Andrew's call, Dec 28: Caret; `ChevronsUpDown` at the row's right till then); it opens a menu under it, its left edge at the row's, as wide as what's in it (200 at least, not the row's width) of the account's teams (Owner, `--faint`, beside
   those they own; the one picked by its background) and, after a separator, Invite people…, which opens its dialog
   (Invite people). Another picked, the one before it stays, its board too, till that one's is read; after 0.4s, `LoaderCircle`
-  (14, spinning) is in the arrows' place till then. The team picked is whose shared tasks the Kanban shows, where tasks shared from then on go, and the one its
+  (12, spinning) is in the arrow's place till then. The team picked is whose shared tasks the Kanban shows, where tasks shared from then on go, and the one its
   invite link joins. Without the server (offline, or it down), however long, the account stays signed in and its teams are
   shown as they were last kept, till it's reached again: only signing out, or the server refusing the sign-in, takes them
   away (the user's call, Dec 23: "why doesnt it say the team in topleft anymore", after an hour without it).

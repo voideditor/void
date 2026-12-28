@@ -72,6 +72,11 @@
   text-align: left;
 }
 
+/* Its caret's box 2 after its name. */
+.plugin-open > .caret {
+  margin-left: -6px;
+}
+
 /* Its ⋯ as far in from the row's end as from its top and bottom (docs/design.md, Hover buttons). */
 .plugin-end {
   display: flex;

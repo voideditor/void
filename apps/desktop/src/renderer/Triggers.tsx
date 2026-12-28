@@ -14,6 +14,7 @@ import { TriggerIcon } from "./stateIcons";
 import { Tip } from "./Tip";
 import { DialogClose } from "./ui/DialogClose";
 import { report } from "./ui/ErrorPopups";
+import { TriggerButton } from "./ui/TriggerButton";
 
 /* What sends a session messages (docs/design.md, Triggers): a schedule, or its project's pull requests. Any session's, an agent's alike. */
 
@@ -174,12 +175,9 @@ export function TriggersDialog({ chat, onClose }: { chat: ThreadInfo; onClose: (
 /** A session's triggers' mark, wherever it's named (its board row, its title bar): named Triggers (when each runs, for a screen reader); clicked, them (TriggersDialog). None with none. */
 export function TriggerMark({ chat, onOpen }: { chat: ThreadInfo; onOpen: (() => void) | undefined }) {
   if (!chat.triggers?.length) return null;
-  const words = chat.triggers.map(triggerText);
   return (
     <Tip label="Triggers">
-      <button type="button" className="row-button trigger-mark" aria-label="Triggers" aria-description={words.join(", ")} disabled={!onOpen} onClick={onOpen}>
-        <TriggerIcon size={12} />
-      </button>
+      <TriggerButton words={chat.triggers.map(triggerText).join(", ")} disabled={!onOpen} onClick={onOpen} />
     </Tip>
   );
 }

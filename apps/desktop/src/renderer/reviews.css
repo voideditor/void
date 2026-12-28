@@ -182,8 +182,8 @@
   margin-left: auto;
 }
 
-/* Which pull requests it reviews, on its board row, where a session's lines are. */
-.review-rule {
+/* One with nothing to check by yet, on its board row, where its trigger's icon would be. */
+.review-unset {
   position: relative;
   /* A pixel up, as a row's name is. */
   top: -1px;

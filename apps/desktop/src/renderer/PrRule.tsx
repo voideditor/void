@@ -1,6 +1,6 @@
 import { ChevronDown } from "lucide-react";
 import { RadioGroup, ToggleGroup } from "radix-ui";
-import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactElement, type ReactNode } from "react";
 import { PR_EVENTS, ruleText, type PrEvent, type PrRule } from "../shared/triggers";
 import { Dropdown } from "./RightClickMenu";
 import { Switch } from "./ui/Switch";
@@ -16,13 +16,22 @@ const ownKeys = (e: KeyboardEvent) => e.key !== "Escape" && e.stopPropagation();
 
 const globsIn = (text: string) => text.split(/[\s,]+/).filter(Boolean);
 
-/** Globs typed, a comma or a space between them: shown as typed till it's left, saved as they're whole. */
+/** Globs typed, a comma or a space between them: shown as typed till it's left, or its menu's shut, and saved then, or by Enter. */
 function Globs({ label, placeholder, value, onValue }: { label: string; placeholder: string; value: readonly string[]; onValue: (globs: string[]) => void }) {
   const [typed, setTyped] = useState<string | null>(null);
-  const done = () => {
+  const save = () => {
     if (typed !== null && globsIn(typed).join() !== value.join()) onValue(globsIn(typed));
+  };
+  const done = () => {
+    save();
     setTyped(null);
   };
+  // Its menu shut as it's typed (Escape, a click outside): gone with no blur, so saved as it goes.
+  const latest = useRef(save);
+  useEffect(() => {
+    latest.current = save;
+  });
+  useEffect(() => () => latest.current(), []);
   return <input className="input pr-rule-globs" aria-label={label} placeholder={placeholder} spellCheck={false} value={typed ?? value.join(", ")} onChange={(e) => setTyped(e.target.value)} onBlur={done} onKeyDown={(e) => e.key === "Enter" && done()} />;
 }
 
@@ -87,16 +96,22 @@ function PrRuleFields({ rule, onChange }: { rule: PrRule; onChange: (rule: PrRul
   );
 }
 
+type RuleMenuProps = { rule: PrRule; align?: "start" | "end"; onChange: (rule: PrRule) => void };
+
+/** Which pull requests, changed in a menu from `trigger`. */
+export const PrRuleMenu = ({ rule, align = "end", tip, trigger, onChange }: RuleMenuProps & { tip?: string; trigger: ReactElement }) => (
+  <Dropdown align={align} tip={tip} entries={[{ id: "pr-rule", panel: <PrRuleFields rule={rule} onChange={onChange} /> }]} trigger={trigger} />
+);
+
 /** A pull request trigger's pill: a picker saying which (ruleText), its menu its fields. A session's in its row, a PR bot's at its page's foot. */
-export function PrRulePill({ rule, icon, align = "end", onChange }: { rule: PrRule; icon?: ReactNode; align?: "start" | "end"; onChange: (rule: PrRule) => void }) {
+export function PrRulePill({ icon, ...menu }: RuleMenuProps & { icon?: ReactNode }) {
   return (
-    <Dropdown
-      align={align}
-      entries={[{ id: "pr-rule", panel: <PrRuleFields rule={rule} onChange={onChange} /> }]}
+    <PrRuleMenu
+      {...menu}
       trigger={
         <button type="button" className="pill" aria-label="Which pull requests">
           {icon}
-          <span className="pill-label">{ruleText(rule)}</span>
+          <span className="pill-label">{ruleText(menu.rule)}</span>
           <ChevronDown size={12} className="pill-chevron" />
         </button>
       }

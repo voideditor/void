@@ -778,7 +778,7 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   gap: 8px;
 }
 
-/* A session's triggers' mark, after its name: as its fold arrow is, a button in --faint. */
+/* What triggers a session or a PR bot (TriggerButton), after its name: as its fold arrow is, a button in --faint. */
 .trigger-mark {
   flex: none;
   margin-left: -4px;

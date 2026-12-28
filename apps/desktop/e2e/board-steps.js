@@ -620,8 +620,8 @@ const bots = () => {
     const r = document.querySelector('.kanban-group[data-group="reviews"] .review-row');
     return {
       name: r?.querySelector(".label")?.textContent ?? null,
-      // Which pull requests it reviews, where a session's lines are.
-      rule: r?.querySelector(".task-title > .review-rule")?.textContent ?? null,
+      // What triggers it, an icon after its name, as a session's.
+      rule: r?.querySelector(".task-title > .label + .trigger-mark")?.getAttribute("aria-description") ?? null,
       // A task's columns, but for those it has nothing for.
       columns: r ? [...r.children].map((c) => c.className) : null,
       person: !!r?.querySelector(".avatar, .task-person, .task-share-icon"),

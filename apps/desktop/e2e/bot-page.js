@@ -229,7 +229,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     const left = (el) => (el ? Math.round(el.getBoundingClientRect().left) : null);
     const task = document.querySelector(".kanban .task-row");
     return {
-      bots: [...document.querySelectorAll(".kanban .review-row")].map((r) => ({ icon: left(r.querySelector(".task-lead > .bot-icon")?.parentElement), name: left(r.querySelector(".task-title > .label")), rule: r.querySelector(".task-title > .review-rule")?.textContent, color: getComputedStyle(r.querySelector(".bot-icon")).color })),
+      bots: [...document.querySelectorAll(".kanban .review-row")].map((r) => ({ icon: left(r.querySelector(".task-lead > .bot-icon")?.parentElement), name: left(r.querySelector(".task-title > .label")), rule: r.querySelector(".task-title > .label + .trigger-mark")?.getAttribute("aria-description"), color: getComputedStyle(r.querySelector(".bot-icon")).color })),
       muted: (() => {
         const probe = document.createElement("span");
         probe.style.color = "var(--muted)";
@@ -243,7 +243,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   });
   check(
     robots.bots.length === 2 && robots.task.icon !== null && robots.bots.every((b) => b.icon === robots.task.icon && b.name === robots.task.name && b.color === robots.muted) && same(robots.bots.map((b) => b.rule), ["PRs into main", "PRs into release"]),
-    "each bot's row: its robot where a task's group's tag is, in --muted as every icon is, its name where a task's title is, then which pull requests it reviews (one from before: those into the branch it was run before merging into)",
+    "each bot's row: its robot where a task's group's tag is, in --muted as every icon is, its name where a task's title is, then its trigger's icon, which pull requests said to a screen reader (one from before: those into the branch it was run before merging into)",
     robots,
   );
   // Nothing on it says where it runs (it always runs here): nothing between its name and its ⋯.

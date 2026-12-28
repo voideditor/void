@@ -2,7 +2,10 @@ import { Plus } from "lucide-react";
 import { ruleText } from "../shared/triggers";
 import type { Project, RepoReviewer } from "../shared/types";
 import { NameInput } from "./NameInput";
+import { PrRuleMenu } from "./PrRule";
+import { setReviewerRule } from "./queries";
 import { NameIn } from "./ui/NameIn";
+import { TriggerButton } from "./ui/TriggerButton";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { BoardSection } from "./BoardSections";
 import { BotIcon as Robot } from "./stateIcons";
@@ -53,7 +56,7 @@ function NewReview({ places }: { places: ReviewPlace[] }) {
 /**
  * A board's PR bots (docs/design.md, PR bots), each reviewing its project's pull requests as its trigger says. Its heading as a
  * section's, a + at its end that makes one (`places`); each one's row its own robot, in its color, where a session's tag is,
- * which pull requests it takes where a session's lines are, and its ⋯ (`menuOf`) where a session's is. One, clicked, its page (BotPage).
+ * what triggers it after its name, as a session's (the user's call, Dec 27: "just add a trigger icon like eveywhere else"), and its ⋯ (`menuOf`) where a session's is. One, clicked, its page (BotPage).
  */
 export function BoardReviews({ bots, places, placeOf, folded, onFold, renaming, setRenaming, actions }: {
   bots: RepoReviewer[];
@@ -112,7 +115,11 @@ function ReviewRow({ bot, color, place, menu, renaming, onRenamed, onOpen }: { b
       </span>
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={bot.name} onDone={onRenamed} /> : <NameIn id={bot.id} className="label" text={bot.name} />}
-        <span className="review-rule">{bot.instructions.trim() ? ruleText(bot.rule) : "Not set up yet"}</span>
+        {bot.instructions.trim() ? (
+          <PrRuleMenu align="start" tip="Triggers" rule={bot.rule} onChange={(rule) => setReviewerRule(bot.id, rule)} trigger={<TriggerButton words={ruleText(bot.rule)} />} />
+        ) : (
+          <span className="review-unset">Not set up yet</span>
+        )}
         {place && <span className="task-place">{place}</span>}
       </span>
       <span className="task-time" />

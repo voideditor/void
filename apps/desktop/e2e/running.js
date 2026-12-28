@@ -338,7 +338,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   // ---- the crumb, back to the list: under Running, what goes (the command, its Stop); under Past, what's ended (the agent,
   // Stopped, when, no Stop). Stop on the command's row ends it, and nothing's running
   await page.locator(".side-body .sub-bar .crumb").click();
-  await pastFold.locator(".kanban-count", { hasText: "1" }).waitFor();
+  await pastFold.locator("..").locator(".kanban-count", { hasText: "1" }).waitFor();
   check((await pastOpen()) === "false" && !(await cards("Past")).length, "Past counts a stopped agent without opening");
   await pastFold.click();
   const order = await until(async () => {

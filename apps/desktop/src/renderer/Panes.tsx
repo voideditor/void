@@ -18,7 +18,7 @@ import { RunningTab } from "./RunningTab";
 import type { SideActions } from "./shellActions";
 import type { Column, KeptTabs } from "./SideChats";
 import { DropZone, NAMES, SideDrag, SideTabs, useDragging, type Kind } from "./SideTabBar";
-import { chooseRunning, chooseSide, choosePullRequest, closeFile, isKept, openFile, openRunning, openSide, pickPrPart, showFile, type KeptTab, type Panes, type Place, type SideTab } from "./sideTabs";
+import { chooseRunning, chooseSide, choosePullRequest, closeFile, isKept, openFile, openRunning, openSide, pickPrPart, showFile, showSource, type KeptTab, type Panes, type Place, type SideTab } from "./sideTabs";
 import { TerminalView } from "./TerminalView";
 import { LineCounts } from "./LineCounts";
 
@@ -122,7 +122,7 @@ function keptView(tab: KeptTab, { column, cwd, projectId, actions, owner, turn, 
     case "changes":
       return (
         cwd !== null && (
-          <DiffView key={cwd} cwd={cwd} projectId={projectId} asked={tab.at !== undefined && (tab.commit || tab.file) ? { commit: tab.commit, at: tab.at, turn: tab.turn, file: tab.file } : undefined} latest={turn} onEdit={(file, line) => open(file, (p) => openFile(p, file, line))} onOpenPr={(url) => update((p) => openSide(p, "pr", url))} />
+          <DiffView key={cwd} cwd={cwd} projectId={projectId} asked={tab.at !== undefined && (tab.commit || tab.file) ? { commit: tab.commit, at: tab.at, turn: tab.turn, file: tab.file } : undefined} latest={turn} onEdit={(file, line) => open(file, (p) => openFile(p, file, line, true))} onOpenPr={(url) => update((p) => openSide(p, "pr", url))} />
         )
       );
     case "ci":
@@ -133,7 +133,8 @@ function keptView(tab: KeptTab, { column, cwd, projectId, actions, owner, turn, 
           key={cwd ?? ""}
           cwd={cwd}
           tab={tab}
-          onOpen={(file) => open(file, (p) => openFile(p, file, null))}
+          onOpen={(file, line) => open(file, (p) => openFile(p, file, line))}
+          onSource={(file, on) => update((p) => showSource(p, file, on))}
           onShow={(file) => (isAttachment(file) ? update((p) => showFile(p, file)) : open(file, (p) => showFile(p, file)))}
           onClose={(file) => update((p) => closeFile(p, file))}
         />

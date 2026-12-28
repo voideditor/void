@@ -10,8 +10,10 @@ import { replyGoing, showAs, stopReply } from "./chat";
 import type { useDraft } from "./chatDraft";
 import { heldMessages } from "./making";
 import { openProject } from "./openProjects";
-import { queryClient, sendQueued, stateKey, updateState, useStableCallbacks } from "./queries";
+import { queryClient, stateKey, updateState, useStableCallbacks } from "./queries";
+import { sendQueued } from "./sendQueued";
 import { taskRootOf } from "./shell";
+import { shownIds } from "./Steers";
 import type { Resetting } from "./UserBubble";
 
 /** Sending to a session (including one of its agents) only expands its project if the session is mine, and so listed there. */
@@ -133,12 +135,32 @@ const RESET_WITHIN_MS = 5000;
 export function stopOrReset(thread: Thread, messages: UIMessage[], resetting: Resetting | null): void {
   const steers = thread.steers ?? [];
   const lone = loneMessage(thread, messages);
-  const queued = steers.filter((s) => localInput(s) && s.queue && !s.sending).map((s) => s.id);
+  const had = unread(thread, messages).filter((id) => !stoppedFor.has(id));
+  const waiting = [...steers.filter((s) => localInput(s) && s.queue).map((s) => s.id), ...had];
   if (lone && resetting) void resetting.reset(lone.id, false).catch(() => stopReply(thread.id));
-  // With the user's messages queued, and none being sent (the reply already stopping for them, which Stop halts): they all go
-  // now, as their queues' sends would, the reply stopping for them, answered next; never its Stop then their send.
-  else if (queued.length > 0 && !steers.some((s) => s.sending)) void sendQueued(thread.id, queued, true).catch(() => stopReply(thread.id));
-  else stopReply(thread.id);
+  // With the user's messages queued, or sent and waiting for the agent's next step (a long command's end), and none sent now (what
+  // the agent's doing already cut for them, which Stop halts): they all go now, as their Send now would have them, answered next;
+  // never its Stop then their send.
+  else if (waiting.length > 0 && !steers.some((s) => s.atOnce)) {
+    for (const id of had) stoppedFor.add(id);
+    void sendQueued(thread.id, waiting).catch(() => stopReply(thread.id));
+  } else stopReply(thread.id);
+}
+
+/** Messages a Stop here has sent now, their agent having had them already: Stop again halts it (a queued one's says so: Steer.atOnce). */
+const stoppedFor = new Set<string>();
+
+/**
+ * The user's messages sent as the reply goes that its agent has but hasn't read, as the page can tell: a call under way as each was
+ * sent still is, and it reads them as its calls end (main/cli-agents/delivery.ts). One the reply doesn't have yet is waiting for that.
+ */
+function unread(thread: Thread, messages: UIMessage[]): string[] {
+  const live = messages.at(-1);
+  if (live?.role !== "assistant") return [];
+  const call = live.parts.findIndex((p) => "toolCallId" in p && (p.state === "input-streaming" || p.state === "input-available"));
+  if (call < 0) return [];
+  const read = shownIds([...messages.slice(0, -1), { ...live, parts: live.parts.slice(0, call) }]);
+  return thread.messages.filter((m) => m.steered && localInput(m) && !read.has(m.id)).map((m) => m.id);
 }
 
 /**

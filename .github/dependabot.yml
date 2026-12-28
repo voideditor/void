@@ -4,16 +4,22 @@
 # replaces the last. Looked for each weekday (daily) at noon Pacific: every SDK that brought a new model from May to December
 # 2026 came out on a weekday, by about 11 in the morning. With no wait once it's out (Dependabot's own is 3 days): a model's
 # wanted the day it's announced.
-# Codex isn't here: it asks OpenAI which models there are, and its license is copied by hand (apps/desktop/scripts/codex.mjs).
+# Codex comes with the app too, with the program its web search runs in, from the same package (apps/desktop/scripts/codex.mjs). It
+# asks OpenAI which models there are, but OpenAI can keep one from a Codex older than it takes. A new Codex comes out every few days:
+# a pull request for one that's been out a week, and what was wrong with it found by then. What the app needs of either is checked
+# with the real program, on the Mac and Windows, on each (e2e/send-now.js, e2e/codex-real.js, e2e/claude-code-steering.js).
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     allow:
       - dependency-name: "@anthropic-ai/claude-agent-sdk"
+      - dependency-name: "@openai/codex"
     schedule:
       interval: daily
       time: "12:00"
       timezone: America/Los_Angeles
     cooldown:
-      default-days: 0
+      default-days: 7
+      exclude:
+        - "@anthropic-ai/claude-agent-sdk"

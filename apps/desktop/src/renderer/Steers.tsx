@@ -7,7 +7,7 @@ import { api } from "./api";
 import { IncomingMessage } from "./ChatMessage";
 import { FileCards } from "./FileCards";
 import { MessageText } from "./MessageText";
-import { sendQueued } from "./queries";
+import { sendQueued } from "./sendQueued";
 import { Tip } from "./Tip";
 import { showError } from "./ui/ErrorPopups";
 import { UserBubble } from "./UserBubble";

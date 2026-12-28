@@ -79,12 +79,13 @@ function serve(handle) {
   fs.writeFileSync(path.join(AGENTS, name), `#!${process.execPath}\n${shared}\n${body}\n`, { mode: 0o755 });
 }
 
-// Claude Code: its auth status, as JSON (signed out, it exits 1; `claude-crash`, it crashes); its sign-in opens the browser
+// Claude Code: its auth status, as JSON, asked with none of the user's settings, as its replies are run (signed out, it exits 1; `claude-crash`, it crashes); its sign-in opens the browser
 // itself (`open`, the stand-in), says the page, and waits. Another account's login is in its own folder (CLAUDE_CONFIG_DIR).
 standIn(
   "claude",
   `
 const folder = process.env.CLAUDE_CONFIG_DIR;
+if (args[0] === "--setting-sources=") args.shift();
 const login = folder ? path.join(folder, "login") : path.join(STATE, "claude");
 if (args[0] === "auth" && args[1] === "status") {
   if (has("claude-crash")) process.exit(139);
@@ -252,6 +253,9 @@ ${acp("cursor", [{ type: "terminal", id: "login", name: "Log in", args: ["--logi
   check(await isConnected("Gemini CLI", "Gemini CLI's sign-in"), "approved, Gemini CLI's connected", await connected());
 
   // ---- Cursor (ACP): signs in only in a terminal, shown in Settings, typed in: Enter, and it's connected
+  // Toggles' switch for trusting projects in it (main/projectTrust.ts), there once it's a provider.
+  const trust = page.locator('.page.settings button.switch[aria-label="Trust projects in Cursor"]');
+  const untold = await trust.count();
   await choose("Cursor");
   await signIn("Cursor");
   const terminal = form("Cursor").locator(".run-terminal");
@@ -261,6 +265,15 @@ ${acp("cursor", [{ type: "terminal", id: "login", name: "Log in", args: ["--logi
   await shot("cursor-terminal");
   await page.keyboard.press("Enter");
   check(await isConnected("Cursor", "Cursor plan"), "Enter typed in it: signed in, Cursor's connected", await connected());
+  const trusts = async () => ({ on: (await trust.getAttribute("data-state")) === "checked", saved: await page.evaluate(() => window.api.getProjectTrust()) });
+  await trust.waitFor();
+  const atFirst = await trusts();
+  await trust.click();
+  const off = await until(async () => { const now = await trusts(); return !now.on && !now.saved && now; }, 5000);
+  await shot("cursor-trust-off");
+  await trust.click();
+  const back = await until(async () => { const now = await trusts(); return now.on && now.saved && now; }, 5000);
+  check(untold === 0 && atFirst.on && atFirst.saved && !!off && !!back, "Trust projects in Cursor: in Toggles once Cursor's connected, on; clicked, off and saved so; clicked again, on", { untold, atFirst, off, back });
 
   // ---- signed in already: removed, then Sign in connects it at once, nothing opened
   const pages = opened().length;

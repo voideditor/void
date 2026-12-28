@@ -4,7 +4,7 @@
 // pnpm.supportedArchitectures). Of its package, its program and its code mode's host, which its web search runs in and which it
 // looks for beside itself (vendor/<its target>/bin): not ripgrep or voice, which the app doesn't use (its own tools are off).
 // Beside them, its license (Apache-2.0) and notice, which go wherever it does: npm's packages leave them out, so they're its
-// repository's (build/codex, at rust-v0.173.0). Run by dist.mjs before electron-builder; a chip whose is missing fails there, and
+// repository's (build/codex), which e2e/codex-real.js checks are still its version's. Run by dist.mjs before electron-builder; a chip whose is missing fails there, and
 // one without the host here.
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { createRequire } from "node:module";

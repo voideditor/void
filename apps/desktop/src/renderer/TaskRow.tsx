@@ -199,10 +199,10 @@ export function TaskRow({ row, depth, open, person, menu, renaming, selected, on
   return <RightClickMenu entries={menu}>{line}</RightClickMenu>;
 }
 
-/** What a board row starts with, where a sidebar row's icon is: its status (STATUS_FIRST), or its group; its room alone with groups off (GROUPS_ON). */
+/** What a board row starts with, where a sidebar row's icon is: its status (STATUS_FIRST), or its group; nothing, nor any room for one, with groups off (GROUPS_ON; the user's call, Dec 27: "not left indent the items"). */
 function RowLead({ row, relabel }: Pick<TaskRowProps, "row" | "relabel">) {
   if (STATUS_FIRST) return <RowState row={row} className="task-state" />;
-  return GROUPS_ON ? <RowGroup label={row.label} relabel={relabel} className="task-lead" /> : <span className="task-lead" />;
+  return GROUPS_ON && <RowGroup label={row.label} relabel={relabel} className="task-lead" />;
 }
 
 /**

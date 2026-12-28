@@ -140,8 +140,9 @@ function TaskItem({ row, depth, open, selected, context, renaming, onRenamed, on
   // Its group's, over the room its row keeps for an icon, as its board row's (RowGroup).
   const relabel = row.kind === "local" && ownsSession(row.chat, context.accountId) ? { labels: context.labels, onChange: (id: string | null) => setLabel([row.chat.id], id) } : undefined;
   const lead = GROUPS_ON && <RowGroup label={row.label} relabel={relabel} className="row-lead" />;
-  // Its icon's room: its status (STATUS_FIRST), or its tag's, over it.
-  const icon = STATUS_FIRST ? mark : <span className="row-mark" />;
+  // Its icon's room: its status (STATUS_FIRST), or its tag's, over it; none with neither.
+  const tagged = GROUPS_ON ? <span className="row-mark" /> : null;
+  const icon = STATUS_FIRST ? mark : tagged;
   const level = depth > 0 ? { className: "sub", style: { "--depth": depth } } : {};
   if (renaming && onRename) {
     return (

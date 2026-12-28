@@ -106,9 +106,11 @@ const triggerOf = (title) => titled(title)?.triggers?.[0];
   /** The box given a schedule, its menu shut. */
   const schedule = async () => {
     await add.click();
-    await page.getByRole("menuitem", { name: "Add trigger" }).hover();
+    await page.getByRole("menuitem", { name: "Triggers" }).hover();
     await page.getByRole("menuitem", { name: "Schedule" }).click();
-    await page.locator(".menu").waitFor({ state: "detached" });
+    await page.locator(".menu .schedule").waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator(".menu").first().waitFor({ state: "detached" });
   };
 
   await page.locator(".tree .row-main", { hasText: "demo" }).click();

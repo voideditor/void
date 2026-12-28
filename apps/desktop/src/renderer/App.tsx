@@ -28,7 +28,7 @@ import { openProject } from "./openProjects";
 // After RemoteTask, as the stylesheets go: the chat's before Settings'.
 import { InviteDialog } from "./InviteDialog";
 import { useLinkedPreviews } from "./LinkedPreviews";
-import { addTrigger, addTriggerEntry, canTrigger } from "./Triggers";
+import { canTrigger, triggerEntries, triggersEntry } from "./Triggers";
 import { ProjectSettingsPage, SettingsModal } from "./SettingsModal";
 import { SetUp } from "./SetUp";
 import { useTeamsRead } from "./settings/ShareSettings";
@@ -219,7 +219,7 @@ function ChatPage(props: PageProps & ChatProps) {
     <OpenAttachment.Provider value={actions.openAttachment}>
       <header className="bar page-title">
         <ChatTitle shell={shell} />
-        {taskRoot && <TaskFacts state={state} task={taskRoot} chat={shell.page ?? taskRoot} shell={shell} />}
+        {taskRoot && <TaskFacts state={state} task={taskRoot} chat={shell.page ?? taskRoot} />}
       </header>
       <ChatRow {...props} />
     </OpenAttachment.Provider>
@@ -374,8 +374,8 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
               onOpenSettings={actions.openApiKeys}
               restore={restoreOf(state, chat)}
               repo={chatRepo(state.projects, chat)}
-              // Added as picked, then its mark's menu opens, to say when.
-              adds={canTrigger(chat, state.accountId) && !chat.making ? [addTriggerEntry((trigger) => (addTrigger(chat, trigger), actions.openTriggers(chat.id)))] : undefined}
+              // Its triggers, added and changed in its + (the user's call, Dec 27).
+              adds={canTrigger(chat, state.accountId) && !chat.making ? [triggersEntry(triggerEntries(chat))] : undefined}
             />
           </Suspense>
         );

@@ -35,17 +35,22 @@ function Globs({ label, placeholder, value, onValue }: { label: string; placehol
   return <input className="input pr-rule-globs" aria-label={label} placeholder={placeholder} spellCheck={false} value={typed ?? value.join(", ")} onChange={(e) => setTyped(e.target.value)} onBlur={done} onKeyDown={(e) => e.key === "Enter" && done()} />;
 }
 
-function Line({ word, children }: { word: string; children: ReactNode }) {
+function Line({ word, about, children }: { word: string; /** What a switch in it does, after it. */ about?: string; children: ReactNode }) {
   return (
     <div className="pr-rule-line">
       <span className="schedule-word">{word}</span>
-      <div className="pr-rule-value">{children}</div>
+      <div className="pr-rule-value">
+        {children}
+        {about && <span className="pr-rule-about">{about}</span>}
+      </div>
     </div>
   );
 }
 
 type Files = "any" | "only" | "not";
 const FILES: [Files, string][] = [["any", "Any"], ["only", "Only"], ["not", "All but"]];
+/** What each does with the files typed under it (the user, Dec 27, of Files: "only run when these files changed?"). */
+const FILES_DO = { only: "Runs if the pull request changes any of these.", not: "Skips a pull request that only changes these." };
 
 export function PrRuleFields({ rule, onChange }: { rule: PrRule; onChange: (rule: PrRule) => void }) {
   const { paths, pathsIgnore, drafts, ...rest } = rule;
@@ -86,11 +91,14 @@ export function PrRuleFields({ rule, onChange }: { rule: PrRule; onChange: (rule
       </Line>
       {files !== "any" && (
         <Line word="">
-          <Globs label="Which files" placeholder="src/**, docs/" value={globs} onValue={(to) => onChange(withFiles(files, to))} />
+          <div className="pr-rule-files">
+            <Globs label="Which files" placeholder="src/**, docs/" value={globs} onValue={(to) => onChange(withFiles(files, to))} />
+            <span className="pr-rule-about">{FILES_DO[files]}</span>
+          </div>
         </Line>
       )}
-      <Line word="Drafts">
-        <Switch label="Drafts too" checked={!!drafts} onChange={(on) => onChange({ ...rest, ...(paths && { paths }), ...(pathsIgnore && { pathsIgnore }), ...(on && { drafts: true as const }) })} />
+      <Line word="Drafts" about="Include drafts">
+        <Switch label="Include drafts" checked={!!drafts} onChange={(on) => onChange({ ...rest, ...(paths && { paths }), ...(pathsIgnore && { pathsIgnore }), ...(on && { drafts: true as const }) })} />
       </Line>
     </div>
   );

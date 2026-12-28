@@ -287,12 +287,14 @@ async function boardScreens() {
   await shut();
   // The box's: what can be added, then a schedule picked, its menu open.
   await page.locator(".kanban .new-chat .composer-add").click();
-  await page.getByRole("menuitem", { name: "Add trigger" }).hover();
+  await page.getByRole("menuitem", { name: "Triggers" }).hover();
   await page.getByRole("menuitem", { name: "Schedule" }).waitFor();
   await sleep(300);
   await shot("box-trigger-menu");
   await page.locator(".menu .menu-item", { hasText: "Schedule" }).click();
-  await page.locator(".menu").waitFor({ state: "detached" });
+  await panel.waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator(".menu").first().waitFor({ state: "detached" });
   await page.fill(".kanban .new-chat [role=textbox]", "Check for flaky tests and fix the worst one");
   await page.locator('.kanban .new-chat [aria-label="How often"]').click();
   await panel.waitFor();
@@ -953,15 +955,15 @@ async function teamScreens() {
     await until(async () => !(await replying(CHAT)), 30000);
   }
 
-  // A session an agent proposes (propose_session): its icon and question, what it'd be, why, its first message; Skip or
-  // Start. Then another of the user's moved under this one (propose_session_move), Fix totals: its chats nested here. Skipped.
+  // A session an agent would start for you (start_session): its icon and question, what it'd be, when it runs again, why, its first
+  // message; Skip or Start. Then another of yours moved under this one (move_session), Fix totals: its chats nested here. Skipped.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("chat-proposal"))) {
     await openTask("Add the checkout flow");
     await page.locator(".thread-composer [role=textbox]").waitFor();
     const card = page.locator(".messages:not([hidden]) .messages-inner > .asks:last-child:visible");
     const proposals = [
-      ["chat-proposal", "propose_session", { title: "Fix the flaky login test", prompt: "The login test fails one run in five. Find why and fix it, then run it ten times.", reason: "It's apart from the checkout work." }],
-      ["chat-proposal-move", "propose_session_move", { session: TOTALS, reason: "Both change how totals round, so they should land together." }],
+      ["chat-proposal", "start_session", { under: "none", trigger: { schedule: { every: "day", time: "09:00" } }, title: "Fix the flaky login test", prompt: "The login test fails one run in five. Find why and fix it, then run it ten times.", reason: "It's apart from the checkout work." }],
+      ["chat-proposal-move", "move_session", { session: TOTALS, reason: "Both change how totals round, so they should land together." }],
     ];
     for (const [name, tool, input] of proposals) {
       await page.fill(".thread-composer [role=textbox]", `/tool ${tool} ${JSON.stringify(input)}`);

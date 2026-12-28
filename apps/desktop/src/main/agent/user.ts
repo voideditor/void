@@ -34,7 +34,7 @@ export function userTools(ctx: ToolContext) {
   return {
     ...askTools(ctx),
     ...envTool(ctx),
-    propose_plugin: proposePlugin(ctx),
+    connect_plugin: connectPlugin(ctx),
     show_widget: tool({
       description:
         "Show the user a picture in the chat when it explains something better than words would, like a diagram, a chart, a mockup or a few options side by side. You write it as HTML or SVG, and it appears in your reply right where you call this. For a whole page, or something they'll want to come back to, use start_preview.",
@@ -112,7 +112,7 @@ function askTools(ctx: ToolContext) {
 }
 
 /** The card uses Plugins' own Add flow. Neither Full access nor an answer to this call can install anything. */
-function proposePlugin(ctx: ToolContext) {
+function connectPlugin(ctx: ToolContext) {
   return tool({
     description: "Suggest a plugin from Void's catalog when it would help with what the user asked for. They see a card with your reason, and you wait while they connect it or skip it. Void handles the setup, so don't ask for passwords or keys yourself. If they skip it, don't suggest it again.",
     inputSchema: z.strictObject({

@@ -624,7 +624,7 @@ const savedThreads = () => savedChats(DATA);
   // priority: the user's call, Dec 21; no group picker: Dec 22).
   const noProjectBox = { group: await page.locator('.kanban .new-chat button[aria-label^="Group"]').count() };
   await page.locator(".kanban .new-chat .composer-add").click();
-  await page.getByRole("menuitem", { name: "Add trigger" }).hover();
+  await page.getByRole("menuitem", { name: "Triggers" }).hover();
   await page.getByRole("menuitem", { name: "PR changes" }).waitFor();
   noProjectBox.triggers = await page.locator(".menu").last().locator(".menu-item > .label").allInnerTexts();
   await page.keyboard.press("Escape");

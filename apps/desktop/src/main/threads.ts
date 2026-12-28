@@ -60,7 +60,7 @@ async function saveChat(id: string, input: CreateThreadInput) {
   const { text, files } = messageInput(input.text, input.files);
   const messageId = newId(input.messageId, "message");
   const names = namesOf(input, text, files);
-  const who = await origin();
+  const who = await origin(input);
   // None picked: No project's, as any project's (made, or back, if it isn't there).
   const projectId = input.projectId ?? (await noProject());
   const project = await liveProject(projectId);

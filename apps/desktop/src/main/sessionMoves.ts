@@ -19,7 +19,7 @@ import type { Store } from "./store";
  * moved under it, reporting to it, the agents under it going with it, still its; one dropped on the sidebar, a session of its
  * own; one dropped on the one it's right under, or on one right under it, the two switched; a tab dragged along its bar, its
  * place there. Every chat moves alike, a session's own or an agent at any depth (the user's call, Dec 24: "nothing special about
- * swarm manager except for the fact that it owns agents"), as Move on propose_session_move's card moves one (an agent switches
+ * swarm manager except for the fact that it owns agents"), as move_session moves one (an agent switches
  * none). Each asked first by what it'd do (its plan, the dialog's), then done; the chat it moved, the agents under it, and the
  * chats it left and joined, told by a line. A move changes links alone (shared/sessions.ts), a chat's tag and everything else
  * kept: no folder, branch or file, every chat working where it did.
@@ -215,7 +215,7 @@ async function tellApart({ chat, from, children }: Pick<Move, "chat" | "from" | 
 
 /**
  * A chat that moved told, and the agents under it, and the chats it left and joined, a line each (the user's call, Dec 22);
- * but `except`, the chat that proposed it (propose_session_move), which its tool's answer tells.
+ * but `except`, the chat whose agent moved it (move_session), which its tool's answer tells.
  */
 async function tellMoved(store: Store, { chat, from, into, children, going }: Move & { going: boolean }, except?: string): Promise<void> {
   const kids = children.length ? `, ${list(children.map((t) => named(t)))} under it` : "";

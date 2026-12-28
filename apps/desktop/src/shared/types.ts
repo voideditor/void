@@ -10,8 +10,8 @@ import type { WorkItem } from "./work";
 import type { EnvRequest, KeyScope } from "./keys";
 export { canShareKey, type EnvRequest, type KeyScope, type TeamKeyInfo } from "./keys";
 import type { ProviderStatus } from "./providers";
-import type { MergeProposal, PrBotProposal, QuestionRequest, SessionProposal, TriggerProposal } from "./questions";
-export { answersTaken, type MergeProposal, type PrBotProposal, type Question, type QuestionRequest, type SessionProposal, type TriggerProposal } from "./questions";
+import type { Proposal, QuestionRequest } from "./questions";
+export { answersTaken, type PrBotProposal, type Proposal, type Question, type QuestionRequest } from "./questions";
 import type { TurnEdits } from "./turnEdits";
 import type { ChatMessages, ThreadInfo } from "./threadInfo";
 import type { Worktree } from "./worktrees";
@@ -241,7 +241,7 @@ export type OutsideUse = { verb: string; path: string };
  * a new session or move another under its own, add a trigger to its session, or change a PR bot.
  */
 export type UserRequest = { id: string; threadId: string } &
-  ({ kind: "approval"; tool: string; summary: string; always?: boolean; action?: string; input?: string; outside?: OutsideUse } | MessagePermission | QuestionRequest | EnvRequest | PluginRequest | SessionProposal | MergeProposal | TriggerProposal | PrBotProposal);
+  ({ kind: "approval"; tool: string; summary: string; always?: boolean; action?: string; input?: string; outside?: OutsideUse } | MessagePermission | QuestionRequest | EnvRequest | PluginRequest | Proposal);
 
 /** A tool call waiting for the user to allow it. `id` is the tool call's. */
 export type Approval = Extract<UserRequest, { kind: "approval" }>;
@@ -415,7 +415,7 @@ export interface ThreadHead extends CutOff {
    * Whom it reports to, its one link (shared/sessions.ts; docs/design.md, Agents): an agent's, the chat it's a tab under, any
    * chat but a side chat or a background agent, at any depth (the user's call, Dec 24: "nothing special about swarm manager
    * except for the fact that it owns agents which should report to it as a result of its hierarchy, and this may continue
-   * recursively"), set as it's started (start_agent, +) or moved there; a background agent's, the chat it helps. None: a
+   * recursively"), set as it's started (start_session, +) or moved there; a background agent's, the chat it helps. None: a
    * session's own chat (or a side chat: `sideOf`). Never where it works (the user's call, Dec 22). Sending messages doesn't
    * transfer it.
    */
@@ -497,7 +497,7 @@ export interface Schedule {
 export type Role = "reviewer" | "side" | "background";
 
 /**
- * A background agent closed on its own (its parent's kill_agent), its parent open: Settings' Archived sidebar items lists it with the
+ * A background agent closed on its own (its parent's archive_agent), its parent open: Settings' Archived sidebar items lists it with the
  * chats closed, to restore (its card back in its parent's Background tab) or delete. One closed with its parent (its task
  * archived) isn't listed: it comes back with its parent.
  */
@@ -643,6 +643,8 @@ export interface CreateThreadInput extends OwnSettings {
   files?: FileUIPart[];
   /** Shared with the team, or kept on this Mac: the eye by the input box, as it was when it was sent. */
   visibility?: Visibility;
+  /** The team it's in, if it isn't the one shown now: an agent's session's (start_session). */
+  teamId?: string;
   /** Its name; else its message's first line. */
   title?: string;
   priority?: Priority;

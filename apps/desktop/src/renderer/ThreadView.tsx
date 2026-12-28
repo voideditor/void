@@ -154,7 +154,7 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
     }
     await send(typed);
   };
-  const asks = useChatAsks({ thread, messages, replying, requests, onAnswer });
+  const asks = useChatAsks({ thread, messages, replying, requests, onAnswer, onSay: (text) => void send(text, true).catch(() => {}) });
   const resume = useResume(useStoppedShown(thread, !!stopping), { replying, draft, reply, scroll });
   const working = replying && !asks.waiting;
   // Run from this chat's replies: what it printed comes back to it.
@@ -213,6 +213,8 @@ interface ChatAsksOptions {
   replying: boolean;
   requests: UserRequest[];
   onAnswer: OnAnswer;
+  /** An earlier version's question answered: said as a message. */
+  onSay: (text: string) => void;
 }
 
 /**
@@ -220,7 +222,8 @@ interface ChatAsksOptions {
  * answered here (`given`, by its call): what its call will return (answeredAs), the chat shown with it (withAnswers) from the
  * frame its step goes.
  */
-function useChatAsks({ thread, messages, replying, requests, onAnswer }: ChatAsksOptions) {
+function useChatAsks({ thread, messages, replying, requests, onAnswer, onSay }: ChatAsksOptions) {
+  const { say } = useStableCallbacks({ say: onSay });
   const last = messages.at(-1);
   const live = last?.role === "assistant" ? last : null;
   const log = useMemo(() => logOf(thread, live), [thread, live]);
@@ -238,12 +241,12 @@ function useChatAsks({ thread, messages, replying, requests, onAnswer }: ChatAsk
     for (const request of requests) {
       const ask = requestAsk(request, calls.get(request.id), answer);
       // Choice and text questions together (docs/design.md, Asks); approvals, plugin proposals, secrets and messages after them.
-      if (ask.kind === "questions" || ask.kind === "text") questions.push(ask);
+      if (ask.kind === "questions") questions.push(ask);
       else actions.push(ask);
     }
-    questions.push(...waitingAsk(log, replying));
+    questions.push(...waitingAsk(log, replying, say));
     return { questions, actions, waiting: questions.length > 0 || actions.length > 0 };
-  }, [requests, calls, answer, log, replying]);
+  }, [requests, calls, answer, log, replying, say]);
   return { ...asks, given };
 }
 

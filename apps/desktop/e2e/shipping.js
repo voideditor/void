@@ -124,7 +124,7 @@ fs.writeFileSync(
   const tools = await turn("/tools");
   assert.doesNotMatch(tools, retired);
   const offered = tools.split(" ");
-  for (const name of ["bash", "ask_user_options", "start_agent", "list_pr_bots", "propose_pr_bot_edit", "propose_trigger"]) assert.ok(offered.includes(name), name);
+  for (const name of ["bash", "ask_user_options", "start_session", "list_pr_bots", "edit_pr_bot", "add_trigger"]) assert.ok(offered.includes(name), name);
   // PR bots come to a pull request by themselves: no agent runs them.
   assert.ok(!offered.includes("run_reviewers"));
   assert.ok(!offered.includes("set_task_status"));

@@ -758,18 +758,13 @@
   --row-bg: 34px;
   display: grid;
   grid-template-columns:
-    [lead] calc(var(--title-in, 52px) - var(--board-in, var(--inset-row)) - 8px + var(--depth, 0) * (14px + 8px)) [title] minmax(0, 1fr)
+    [lead] auto [title] minmax(0, 1fr)
     [history] var(--control-sm) [person] var(--control-sm) [time] var(--control-sm) [state] 14px;
   gap: 8px;
   height: auto;
   min-height: 36px;
   padding: 0 var(--board-in, var(--inset-row));
   border-radius: var(--radius-md);
-}
-
-/* A PR bot's robot is part of its name, so it starts where a session's title does, its name after it (the user's call, Dec 27: "tabbed out as if they were part of the text, not part of the area to the left"). */
-.bot-row {
-  --depth: 1;
 }
 
 .list-item:is(.task-row, .bot-row) > * {
@@ -790,19 +785,24 @@
   height: var(--control-sm);
 }
 
-.task-lead {
+.task-lead,
+.task-state:first-child {
   grid-column: lead;
-  justify-self: end;
+  margin-left: calc(var(--depth, 0) * (14px + 8px));
+}
+
+.task-lead ~ .task-title {
+  --lead-in: calc(14px + 8px);
+}
+
+/* With nothing before it, no room for it either (the user's call, Dec 27: "not left indent the items ... besides the symmetric px"): the grid's gap taken back. */
+.task-title:first-child {
+  margin-left: calc(var(--depth, 0) * (14px + 8px) - 8px);
 }
 
 /* Its status (its dot), 14, at its right end; or first in its row (STATUS_FIRST), where a tag goes. */
 .task-state {
   grid-column: state;
-}
-
-.task-state:first-child {
-  grid-column: lead;
-  justify-self: end;
 }
 
 .task-state > * {
@@ -871,11 +871,11 @@
 
 /*
  * Its project's name on every project's board, a column of its own between its title and what's right-aligned (the user's call, Dec 27),
- * every row's at one left edge: 96, a quarter of a title's cell on a narrow board (one not a level in, whatever its own's in); before room for its line counts (80), there or not.
+ * every row's at one left edge: 96, a quarter of a title's cell on a narrow board (one with nothing before its title, not a level in, whatever its own has); before room for its line counts (80), there or not.
  */
 .task-place {
   flex: 0 0 96px;
-  max-width: round(down, (100% + var(--depth, 0) * (14px + 8px)) / 4, 1px);
+  max-width: round(down, (100% + var(--lead-in, 0px) + var(--depth, 0) * (14px + 8px)) / 4, 1px);
   color: var(--faint);
   font-size: var(--text-sm);
 }

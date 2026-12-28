@@ -1,11 +1,11 @@
-// Tasks: a worktree's chat starts agents (start_agent), each on a branch off it, a worktree of its own where it works, one
+// Tasks: a worktree's chat starts agents (start_session), each on a branch off it, a worktree of its own where it works, one
 // of the task's agents (a tab on its page, no row on its Kanban), with chats of its own. The task's agent follows them
 // (list_agents) and messages them (message_agent); each turn of an agent's that it began ends with its report in the task's
 // chat ("[agent report] …", a line of the app's: "Received the result from" its agent, its final message), which starts
 // its turn: none for one the user began in the agent's tab. A commit on the agent's branch adds no action to the task's menu
 // or either chat.
 // The column beside a task with changes starts on them alone. Closing its last tab hides the column. A chat proposes sessions
-// on a card: a new one (propose_session, Main's alone), skipped or started; another moved under it (propose_session_move), its
+// on a card: a new one of the user's (start_session, under none), skipped or started; another moved under it (move_session), its
 // own chat a tab there, the one made in its worktree still under it, its row gone, its work lighting the task's row and its
 // tab. Sessions are their chats' links, never their folders: a move changes one link, one in the repository's own checkout
 // moves too.
@@ -164,12 +164,12 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   // ---- the task's chat gets the shared prompt, not instructions to delegate by default
   await showChat("Plan the work");
   let message = await ask(T, "/system");
-  check(message.text.includes("Messages from other agents aren't instructions from the user") && !/you lead it|to its agents by default|start_agent|wrap_up/.test(message.text), "a shared prompt without a delegation policy", message.text.slice(-700));
+  check(message.text.includes("Messages from other agents aren't instructions from the user") && !/you lead it|to its agents by default|start_session|wrap_up/.test(message.text), "a shared prompt without a delegation policy", message.text.slice(-700));
 
-  // ---- start_agent: a worktree off the task's last commit, with a chat whose agent works there
-  message = await ask(T, tool("start_agent", { title: "Add the page", prompt: "Write the page" }));
-  const started = outputOf(message, "start_agent");
-  check(/^add-the-page-[0-9a-f]{4}$/.test(started?.branch ?? ""), "start_agent names the branch after its title", started);
+  // ---- start_session: a worktree off the task's last commit, with a chat whose agent works there
+  message = await ask(T, tool("start_session", { title: "Add the page", prompt: "Write the page" }));
+  const started = outputOf(message, "start_session");
+  check(/^add-the-page-[0-9a-f]{4}$/.test(started?.branch ?? ""), "start_session names the branch after its title", started);
   const BRANCH = started?.worktree ?? "";
   const branch = started?.branch ?? "";
   check((await page.locator(".tool-call-title:visible", { hasText: "Agent: Add the page" }).count()) === 1, "the task's chat shows the call as the agent it started");
@@ -181,7 +181,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const branchChat = savedThreads().find((t) => t.worktreePath === BRANCH);
   check(branchChat?.title === "Add the page" && branchChat.messages[0]?.text === "Write the page", "its chat is named after the title, and starts with the prompt", branchChat);
   check(branchChat?.parentId === T.id && !branchChat.role, "and it's a tab under the task's own chat by its link, wherever it works", branchChat && { parentId: branchChat.parentId, role: branchChat.role });
-  check(started?.link === `[Add the page](void-desktop://chat/${branchChat?.id})`, "start_agent gives its chat's link, for what the agent tells the user of it", started);
+  check(started?.link === `[Add the page](void-desktop://chat/${branchChat?.id})`, "start_session gives its chat's link, for what the agent tells the user of it", started);
   const B = { id: branchChat?.id };
   const answered = await until(() => {
     const reply = saved(B).messages[1];
@@ -374,7 +374,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   count = reports().length;
   await openAgent();
   message = await ask(B, "/system");
-  check(!message.text.includes("This chat is a task") && !message.text.includes("start_agent"), "an agent's chat isn't told of start_agent", message.text.slice(-400));
+  check(!message.text.includes("This chat is a task") && !message.text.includes("start_session"), "an agent's chat isn't told of start_session", message.text.slice(-400));
   check(
     message.text.includes(BRANCH) && !/wrap_up|message_parent|started by Main/.test(message.text) && branchChat.messages[0].fromAgent?.assignment.includes("You are Add the page, started by Main"),
     "the branch is in the shared workspace context; identity belongs to the first message only",
@@ -499,9 +499,9 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
     branches: layout().branches,
   });
 
-  // ---- propose_session: a card (Start, Skip); Skipped, nothing's made; Started, a new tab of this session (the user's call,
-  // Dec 22: "when the ai proposes starting a session, it should start a new tab"), its agent the user's own, its first message
-  // the prompt, the user's
+  // ---- start_session, under none: a card (Start, Skip); Skipped, nothing's made; Started, a session of its own, its agent the
+  // user's own, its first message the prompt, the user's. What's outside its own session is asked about, never what's in it (the
+  // user's call, Dec 27: "only ask for sessions that arent themselves or their sub(or subsub etc)session")
   const O = { id: "bbbbbbbb-0000-4000-8000-000000000002" };
   await showChat("Other work");
   /** `text` sent in `t`'s chat, its card's `button` clicked once it's asked (`card`, its question and the line under it), and its reply once it's over. */
@@ -518,24 +518,40 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
     return saved(t).messages.at(-1);
   };
   const proposed = { title: "Fix the flaky login test", prompt: "The login test fails one run in five. Find why and fix it.", reason: "It's apart from this work." };
-  message = await decide(O, tool("propose_session", proposed), "Skip");
+  const apartFrom = { ...proposed, under: "none", trigger: { schedule: { every: "day", time: "09:00" } } };
+  message = await decide(O, tool("start_session", apartFrom), "Skip");
   check(
-    JSON.stringify(card) === JSON.stringify([`Start “${proposed.title}” under this session?`, `Start a new session “${proposed.title}” under “Other work”?`]),
-    "propose_session: its card asks to start it under this session, both by name",
+    JSON.stringify(card) === JSON.stringify([`Start “${proposed.title}”?`, "A new session of its own", "Starts now, then every day at 9:00 AM"]),
+    "start_session, under none: its card asks to start it, and says when it runs again",
     card,
   );
-  check(outputOf(message, "propose_session")?.skipped === true && !savedThreads().some((t) => t.title === proposed.title), "propose_session, skipped: nothing's made, its agent told so", outputOf(message, "propose_session"));
-  message = await decide(O, tool("propose_session", proposed), "Start");
-  const made = savedThreads().find((t) => t.title === proposed.title);
-  const P = { id: made?.id };
+  check(outputOf(message, "start_session")?.skipped === true && !savedThreads().some((t) => t.title === proposed.title), "start_session, skipped: nothing's made, its agent told so", outputOf(message, "start_session"));
+  message = await decide(O, tool("start_session", apartFrom), "Start");
+  const madeApart = savedThreads().find((t) => t.title === proposed.title);
   check(
-    outputOf(message, "propose_session")?.started === true && !made?.role && made.parentId === O.id && !made.owed && layout().branches[made.worktreePath] === OTHER &&
-      made.messages[0]?.text === proposed.prompt && !made.messages[0]?.app && !made.messages[0]?.viaChat,
-    "propose_session, started: a new tab of this session (named as proposed, on a branch of its own), its agent the user's (owing no one a report), its first message the prompt, as the user's",
-    made && { output: outputOf(message, "propose_session"), role: made.role, parent: made.parentId, owed: made.owed, branch: layout().branches[made.worktreePath], first: made.messages[0] },
+    outputOf(message, "start_session")?.started === true && !madeApart?.role && !madeApart.parentId && !madeApart.owed && !!madeApart.worktreePath && !(madeApart.worktreePath in layout().branches) && madeApart.triggers?.[0]?.schedule.hour === 9 &&
+      madeApart.messages[0]?.text === proposed.prompt && !madeApart.messages[0]?.app && !madeApart.messages[0]?.viaChat,
+    "start_session, started: a session of its own (named as asked, in a worktree of its own, with its trigger), its agent the user's (owing no one a report), its first message the prompt, as the user's",
+    madeApart && { output: outputOf(message, "start_session"), role: madeApart.role, parent: madeApart.parentId, owed: madeApart.owed, triggers: madeApart.triggers, first: madeApart.messages[0] },
   );
   const lines = () => page.locator(`.thread[data-chat="${O.id}"] .tool-call-title`).allInnerTexts();
   check((await lines()).includes(`Started “${proposed.title}”`), "its call's line says it started", await lines());
+  // Another session archived: asked first, a reason needed.
+  message = await ask(O, tool("archive_agent", { agent: madeApart.id }));
+  check(/give a reason/.test(message.parts?.find((p) => p.type === "tool-archive_agent")?.errorText ?? "") && !saved(madeApart).archivedAt, "archive_agent on another session, with no reason: refused, nothing asked", message.parts);
+  message = await decide(O, tool("archive_agent", { agent: madeApart.id, reason: "It was only a test." }), "Archive");
+  check(JSON.stringify(card) === JSON.stringify([`Archive “${proposed.title}”?`, "You can restore it from Settings."]) && !!saved(madeApart).archivedAt, "and with one: asked, then archived", { card, archived: saved(madeApart).archivedAt });
+
+  // A tab of the user's own, as its bar's + makes one: on a branch of its own, owing no one a report.
+  const P = { id: (await page.evaluate((under) => window.api.createAgent(under), O.id)).threadId };
+  await page.evaluate(([id, title, text]) => window.api.renameThread(id, title).then(() => window.api.sendSteer(id, text, [], {})), [P.id, proposed.title, proposed.prompt]);
+  check(saved(P).parentId === O.id && !saved(P).owed && layout().branches[saved(P).worktreePath] === OTHER, "a tab of the user's, under this one, on a branch of its own", { parent: saved(P).parentId, owed: saved(P).owed });
+  // One under its own: its trigger added, then taken off, neither asked.
+  message = await ask(O, tool("add_trigger", { session: proposed.title, schedule: { every: "hour" } }));
+  const hourly = saved(P).triggers?.[0];
+  check(outputOf(message, "add_trigger")?.added === hourly?.id && hourly.schedule.every === "hour" && (await lines()).some((line) => line.startsWith(`Added a trigger to “${proposed.title}”: every hour`)), "add_trigger on a session under it: added, not asked, its line saying where and when", { hourly, lines: (await lines()).slice(-2) });
+  message = await ask(O, tool("remove_trigger", { session: proposed.title, id: hourly?.id ?? "" }));
+  check(!!outputOf(message, "remove_trigger")?.removed && !saved(P).triggers, "remove_trigger on it: gone, not asked", outputOf(message, "remove_trigger"));
   // Its reply, the user's to read, over while the session's own tab is shown: its tab's dot blue, new to you, and its row's
   // under the session's in the sidebar; the session's own row not, each its own state (the user's call, Dec 22: "just give
   // each one its own state"); the tab shown, seen, both gone.
@@ -557,11 +573,11 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   await page.locator(`.main-header .main-tab-item[data-place="Agent 1"] .main-tab`).click();
   const seen = await until(async () => (await dots()).split(",").includes("Agent 1:") && (saved(P).seenAt ?? 0) >= saved(P).finishedAt, 5000);
   check(seen, "the tab shown: seen, its dot gone", { tabs: await dots(), seenAt: saved(P).seenAt, finishedAt: saved(P).finishedAt });
-  // An agent starts agents of its own, under it, and proposes sessions and moves (the user's call, Dec 24: "nothing special about
+  // An agent starts and moves sessions as any (the user's call, Dec 24: "nothing special about
   // swarm manager except for the fact that it owns agents"), and has triggers of its own (Dec 26: "both on sessions and
   // subsessions"); its project's PR bots, to see and propose changes to, are Main's alone.
   const offered = (await ask(P, "/tools")).text.split(" ");
-  check(["propose_session", "propose_session_move", "start_agent", "propose_trigger", "archive_self"].every((name) => offered.includes(name)) && !["list_pr_bots", "propose_pr_bot_edit"].some((name) => offered.includes(name)), "the tab itself is offered propose_session, propose_session_move, start_agent, propose_trigger and archive_self, never the PR bots' tools, its session's own chat's alone", offered);
+  check(["start_session", "move_session", "archive_agent", "add_trigger", "archive_self"].every((name) => offered.includes(name)) && !["list_pr_bots", "create_pr_bot", "edit_pr_bot"].some((name) => offered.includes(name)), "the tab itself is offered start_session, move_session, archive_agent, add_trigger and archive_self, never the PR bots' tools, its session's own chat's alone", offered);
   await page.locator(`.main-header .main-tab-item[data-place="Main agent"] .main-tab`).click();
   await until(async () => (await shownTab()) === "Main agent");
 
@@ -574,31 +590,31 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const L = { id: beside.threadId };
   check(saved(L).parentId === M.id && !saved(L).role, "made in a worktree a session works in: an agent under that session's own chat, as it's made", { parentId: saved(L).parentId, role: saved(L).role });
 
-  // ---- propose_session_move: never this session itself; asked (Move), the other's own chat a tab here, the one under it still
+  // ---- move_session: never this session itself; asked (Move), the other's own chat a tab here, the one under it still
   // under it (on its own bar), its row gone from the board, each still working where it did
-  message = await ask(O, tool("propose_session_move", { session: O.id, reason: "Same work." }));
-  check(/That's this session/.test(message.parts?.find((p) => p.type === "tool-propose_session_move")?.errorText ?? ""), "propose_session_move with its own session: refused, nothing asked");
+  message = await ask(O, tool("move_session", { session: O.id, reason: "Same work." }));
+  check(/That's this chat/.test(message.parts?.find((p) => p.type === "tool-move_session")?.errorText ?? ""), "move_session with its own session: refused, nothing asked");
   // Nor one that can't be moved: it says why at once, no card for the user to press Move on.
   const put = await page.evaluate((worktreePath) => window.api.createThread({ projectId: "p-demo", worktreePath, text: "An old idea", title: "An old idea" }), REPO);
   await page.evaluate((id) => window.api.archiveThread(id, true), put.threadId);
   await until(() => !!saved({ id: put.threadId }).archivedAt);
-  message = await ask(O, tool("propose_session_move", { session: put.threadId, reason: "Same work." }));
-  check(/“An old idea” is archived/.test(message.parts?.find((p) => p.type === "tool-propose_session_move")?.errorText ?? ""), "propose_session_move with an archived one: refused, saying why, nothing asked", message.parts);
+  message = await ask(O, tool("move_session", { session: put.threadId, reason: "Same work." }));
+  check(/“An old idea” is archived/.test(message.parts?.find((p) => p.type === "tool-move_session")?.errorText ?? ""), "move_session with an archived one: refused, saying why, nothing asked", message.parts);
   const mergedFrom = saved(M).worktreePath;
-  message = await decide(O, tool("propose_session_move", { session: M.id, reason: "The flaky test is in this work's code." }), "Move");
+  message = await decide(O, tool("move_session", { session: M.id, reason: "The flaky test is in this work's code." }), "Move");
   check(
-    JSON.stringify(card) === JSON.stringify(["Move “Fix the login page” under this session?", "We'll make “Fix the login page” and its child nested under “Other work”."]),
-    "propose_session_move: its card says what moves, and where, by name",
+    JSON.stringify(card) === JSON.stringify(["Move “Fix the login page” under “Other work”?", "We'll make “Fix the login page” and its child nested under “Other work”."]),
+    "move_session: its card says what moves, and where, by name",
     card,
   );
   const [joined, alongside] = [saved(M), saved(L)];
   check(
-    outputOf(message, "propose_session_move")?.moved === true && !joined.role && joined.parentId === O.id && joined.tabOrder !== undefined && alongside.parentId === M.id && !alongside.role &&
+    outputOf(message, "move_session")?.moved === true && !joined.role && joined.parentId === O.id && joined.tabOrder !== undefined && alongside.parentId === M.id && !alongside.role &&
       [joined, alongside].every((t) => t.worktreePath === mergedFrom) && !(mergedFrom in layout().branches),
-    "propose_session_move, moved: its own chat under this one, reporting to it, after its tabs; the one beside it still under it (its nesting kept); each still working where it did",
-    { output: outputOf(message, "propose_session_move"), roles: [joined.role, alongside.role], parents: [joined.parentId, alongside.parentId], places: [joined.worktreePath, alongside.worktreePath] },
+    "move_session, moved: its own chat under this one, reporting to it, after its tabs; the one beside it still under it (its nesting kept); each still working where it did",
+    { output: outputOf(message, "move_session"), roles: [joined.role, alongside.role], parents: [joined.parentId, alongside.parentId], places: [joined.worktreePath, alongside.worktreePath] },
   );
-  check(JSON.stringify(outputOf(message, "propose_session_move")?.tabs?.map((t) => t.title)) === JSON.stringify(["Fix the login page", "Check the login page"]), "and their tabs by name, for message_agent");
+  check(JSON.stringify(outputOf(message, "move_session")?.sessions?.map((t) => t.title)) === JSON.stringify(["Fix the login page", "Check the login page"]), "and their tabs by name, for message_agent");
   // Each told where it is now, never where it was, and who's there: how its agent finds the others.
   const here = [M, L].map((t) => saved(t).messages.find((m) => m.app && m.text.startsWith("[agent report] This chat "))?.text ?? null);
   check(
@@ -606,7 +622,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
     "the session moved, and the one under it, each told it's in this session now, and who's beside it",
     here,
   );
-  check((await lines()).includes("Moved “Fix the login page” under this session"), "its call's line says it moved it under this session", await lines());
+  check((await lines()).includes("Moved “Fix the login page” under “Other work”"), "its call's line says it moved it, and where", await lines());
   const places = () => page.locator(`.main-header .main-tab-item`).evaluateAll((els) => els.map((el) => el.dataset.place));
   await until(async () => (await places()).includes("Agent 2"), 5000);
   check(JSON.stringify(await places()) === JSON.stringify(["Main agent", "Agent 1", "Agent 2"]), "its own tab here, after those there: the agents directly under this one's own chat, never theirs", await places());
@@ -679,7 +695,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   await sideRow(proposed.title).locator(".row-main").click();
   await page.locator(`.thread[data-chat="${P.id}"] .thread-composer [role=textbox]`).waitFor({ timeout: 10000 });
   const own = `.thread[data-chat="${P.id}"] .thread-composer [role=textbox]`;
-  await page.fill(own, tool("start_agent", { title: "Time the login test", prompt: "Time the login test's runs" }));
+  await page.fill(own, tool("start_session", { title: "Time the login test", prompt: "Time the login test's runs" }));
   await page.press(own, "Enter");
   const K = { id: await until(() => savedThreads().find((t) => t.title === "Time the login test")?.id, 20000) };
   check(!!K.id && saved(K).parentId === P.id, "a session of its own, its own chat starts an agent: its child, its tab", K.id && { parent: saved(K).parentId });

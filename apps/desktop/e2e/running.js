@@ -153,8 +153,8 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   check(scrolled?.away && scrolled.afterPlan && scrolled.visible, "The Background link follows the checklist, scrolls out of view with the chat and returns at the bottom", scrolled);
 
   // ---- the task's agent: its tab's dot says it's at work, not a count in the Main agent's chat (the user's call, Dec 22)
-  await ask(tool("start_agent", { title: "Draft a page", prompt: tool("bash", { command: "sleep 60.4473" }) }));
-  const branch = resultOf("start_agent");
+  await ask(tool("start_session", { title: "Draft a page", prompt: tool("bash", { command: "sleep 60.4473" }) }));
+  const branch = resultOf("start_session");
   const tabLit = await until(() => page.locator(`.main-header .main-tab-item[data-place="Agent 1"] .activity-dot${dot}`).isVisible(), 5000);
   const background = strip.locator(".running-line");
   check(tabLit && (await strip.locator('[role="status"]').count()) === 0 && (await strip.allInnerTexts()).length === 1 && (await background.innerText()) === "1 background agent and 1 command running",

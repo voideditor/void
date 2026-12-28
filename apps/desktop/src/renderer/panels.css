@@ -783,6 +783,27 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   border-radius: var(--radius-sm);
 }
 
+.pr-rule-files {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.pr-rule-files > .pr-rule-globs {
+  flex: none;
+}
+
+/* What a field or a switch does, by it. */
+.pr-rule-about {
+  color: var(--muted);
+}
+
+.pr-rule-value > .pr-rule-about {
+  margin-left: 8px;
+}
+
 .input.pr-rule-globs {
   flex: 1;
   width: auto;

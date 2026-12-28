@@ -348,7 +348,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       into: el.querySelector('input[aria-label="Branches"]').value,
       files: el.querySelector('[aria-label="Files"] [data-state="checked"]')?.textContent ?? null,
       which: el.querySelector('input[aria-label="Which files"]')?.value ?? null,
-      drafts: el.querySelector('[aria-label="Drafts too"]').getAttribute("data-state"),
+      drafts: el.querySelector('[aria-label="Include drafts"]').getAttribute("data-state"),
     }));
   await rulePill.click();
   await rule.waitFor();
@@ -359,7 +359,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await rule.locator('[aria-label="Files"] .tab:text-is("Only")').click();
   await rule.locator('input[aria-label="Which files"]').fill("src/**");
   await rule.locator('input[aria-label="Which files"]').press("Enter");
-  await rule.locator('[aria-label="Drafts too"]').click();
+  await rule.locator('[aria-label="Include drafts"]').click();
   const CHANGED = { types: ["opened", "synchronize", "ready_for_review"], branches: ["main", "release/**"], paths: ["src/**"], drafts: true };
   const ruleSaved = await until(() => same(ruleOf(), CHANGED), 5000);
   const ruleAfter = { fields: await fieldsNow(), pill: (await rulePill.locator(".pill-label").textContent())?.trim() };
@@ -368,7 +368,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await rule.locator('input[aria-label="Branches"]').fill("main");
   await rule.locator('input[aria-label="Branches"]').press("Enter");
   await rule.locator('[aria-label="Files"] .tab:text-is("Any")').click();
-  await rule.locator('[aria-label="Drafts too"]').click();
+  await rule.locator('[aria-label="Include drafts"]').click();
   const ruleBack = await until(() => same(ruleOf(), RULE), 5000);
   await page.keyboard.press("Escape");
   await rule.waitFor({ state: "detached" });
@@ -1004,7 +1004,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
 
   // Build for me: an ordinary session in its project, opened, its first message asking its Main agent to build the bot with
   // you (its name, what's written for it so far), and no skill of its own in its system prompt (the user's call, Dec 18:
-  // "dont add this skill"); it proposes the instructions (propose_pr_bot_edit), and they're the bot's once you save them. Picked, the onboarding's drawn into
+  // "dont add this skill"); it proposes the instructions (edit_pr_bot), and they're the bot's once you save them. Picked, the onboarding's drawn into
   // its Onboard me as it closes, as when it's closed (the user's call, Dec 19: "if u pick an option the same fadeout should
   // appear with the onboarding modal"), then the session's made.
   /** The onboarding closed (`by` a button of its own, else Escape): whether it's drawn into `button`, caught at its end (paused), so it's checked alike however busy the machine is. */
@@ -1045,14 +1045,14 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const promptRead = await until(() => askedChat()?.messages.find((m) => m.role === "assistant" && m.text.includes("Be concise."))?.text, 15000);
   const noSkill = !!promptRead && !/building a review bot/i.test(promptRead);
   await until(async () => !(await page.evaluate(() => window.api.getState())).replying.includes(sessionMade?.id), 15000);
-  await page.fill(".thread-composer [role=textbox]", '/tool propose_pr_bot_edit {"bot":"Tests","instructions":"Check the totals round to cents.","reason":"It is what you asked for."}');
+  await page.fill(".thread-composer [role=textbox]", '/tool edit_pr_bot {"bot":"Tests","instructions":"Check the totals round to cents.","reason":"It is what you asked for."}');
   await page.press(".thread-composer [role=textbox]", "Enter");
   const proposal = page.locator(".asks-shown", { hasText: "Change the PR bot “Tests”?" });
   await proposal.waitFor({ timeout: 15000 });
   const unsaved = reviewers().find((r) => r.name === "Tests")?.instructions !== "Check the totals round to cents.";
   await proposal.getByRole("button", { name: "Save" }).click();
   const savedBySession = await until(() => reviewers().find((r) => r.name === "Tests")?.instructions === "Check the totals round to cents.", 15000);
-  const savedLine = await until(() => page.locator(".messages:not([hidden]) .tool-call", { hasText: "Proposed a change to Tests" }).count(), 5000);
+  const savedLine = await until(() => page.locator(".messages:not([hidden]) .tool-call", { hasText: "Changed the PR bot “Tests”" }).count(), 5000);
   check(
     !!sessionMade &&
       sessionMade.projectId === "p-demo" &&

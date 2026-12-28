@@ -275,8 +275,6 @@ function useShellState(state: AppState) {
   const [projectSettingsFor, setProjectSettingsFor] = useState<string | null>(null);
   // The project a new PR bot's onboarding is open for (ReviewOnboard's NewReviewOnboard).
   const [newReviewFor, setNewReviewFor] = useState<string | null>(null);
-  // The session whose triggers' menu is open from its title bar's mark (TriggerMark).
-  const [triggersFor, setTriggersFor] = useState<string | null>(null);
   // Don't reopen a removed project's settings if that project becomes available later.
   if (projectSettingsFor && !state.projects.some((p) => p.id === projectSettingsFor)) setProjectSettingsFor(null);
   const [makingProjects, setMakingProjects] = useState<{ key: string; name: string }[]>([]);
@@ -315,7 +313,7 @@ function useShellState(state: AppState) {
   useEffect(() => {
     if (shownTab) shownBefore.current = [...shownBefore.current.filter((key) => key !== shownTab), shownTab];
   }, [shownTab]);
-  const dialogs = { settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, inviting, setInviting, searching, setSearching, projectSettingsFor, setProjectSettingsFor, newReviewFor, setNewReviewFor, triggersFor, setTriggersFor };
+  const dialogs = { settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, inviting, setInviting, searching, setSearching, projectSettingsFor, setProjectSettingsFor, newReviewFor, setNewReviewFor };
   const shown = { view, viewNow, ...pageHistory, ...located, agentThread, shownKey, shownBefore, makingProjects, setMakingProjects, naming, setNaming, boxPlaces, setBoxPlaces };
   return { state, listedProjects, ...dialogs, ...shown, ...remote, requestToShow, setRequestToShow, sides, setSides, sideKey, sideChats, sideSize: side.size, stateNow, panes, sideShown: side.open && panes.side.length > 0 };
 }

@@ -101,10 +101,10 @@ const threads = () => savedChats(DATA);
   check((await page.locator('.thread-composer [aria-label="Mode"], .thread-composer .composer-options button:not([aria-label="Branch"])').count()) === 0, "tasks have no view switch");
 
   // ---- a new agent begins with the prompt its parent sent
-  await page.fill(".thread-composer [role=textbox]", '/tool start_agent {"title":"Draft the intro","prompt":"Draft the intro."}');
+  await page.fill(".thread-composer [role=textbox]", '/tool start_session {"title":"Draft the intro","prompt":"Draft the intro."}');
   await page.press(".thread-composer [role=textbox]", "Enter");
   const agent = await until(() => threads().find((t) => (!!t.parentId && !t.role) && t.title === "Draft the intro" && t.messages.length));
-  check(agent?.messages[0].text === "Draft the intro." && !("mode" in agent), "start_agent saves its prompt verbatim", agent);
+  check(agent?.messages[0].text === "Draft the intro." && !("mode" in agent), "start_session saves its prompt verbatim", agent);
 
   check(logs.length === 0, "no errors or warnings in the console", logs);
   await app.close();

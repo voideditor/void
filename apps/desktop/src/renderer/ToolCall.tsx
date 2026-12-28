@@ -15,7 +15,7 @@ import { pluginCall, pluginProvider, proposalLabel } from "./plugins/toolName";
 import { isProposal, proposalLine } from "./proposalLines";
 import { MenuOn, type MenuEntry } from "./RightClickMenu";
 import { arrived, runWords, type Said } from "./runWords";
-import { BotIcon, StepDoneIcon, StepDotIcon, TriggerIcon } from "./stateIcons";
+import { BotIcon, StepDoneIcon, StepDotIcon } from "./stateIcons";
 import { imagesOf, ToolImages, ToolLines, type Pictures } from "./ToolImages";
 import { addedUp, callLines, type Lines } from "./toolLines";
 import { isRecord, isString, outputText, shownOutput, str } from "./ToolOutput";
@@ -75,7 +75,7 @@ const VERBS = {
   Stop: ["Stopping", "Stopped"], "Wait for": ["Waiting for", "Waited for"], Message: ["Messaging", "Messaged"], Update: ["Updating", "Updated"],
   "Hover over": ["Hovering over", "Hovered over"], Drag: ["Dragging", "Dragged"], Scroll: ["Scrolling", "Scrolled"], Press: ["Pressing", "Pressed"],
   Type: ["Typing", "Typed"], Set: ["Setting", "Set"], Upload: ["Uploading", "Uploaded"], Close: ["Closing", "Closed"], Use: ["Using", "Used"],
-  Propose: ["Proposing", "Proposed"], Remove: ["Removing", "Removed"], Archive: ["Archiving", "Archived"],
+  Archive: ["Archiving", "Archived"],
 } as const;
 type Verb = keyof typeof VERBS;
 
@@ -222,18 +222,18 @@ const TOOLS: [string, Describe][] = [
   ["search_chats", (i) => step(MessagesSquare, "Search", clip(`${whose(i)}chats`, 60), `for "${str(i.query)}" in ${whose(i)}chats`)],
   // An earlier version's team tools: list_chats, search_chats and read_chat read the team's chats now.
   ["list_team_tasks", () => step(Users, "List", "the team's sessions")], ["read_team_chat", () => step(Users, "Read", "a team chat")], ["search_team_chats", (i) => step(Users, "Look for", `team chats about ${clip(str(i.query))}`, `team chats about ${str(i.query)}`)],
-  // A task's agents (an earlier version's names too: start_branch, list_branches, wait_for_branches, message_branch).
+  // An earlier version's session under its own (start_session's now), and a task's agents (names of theirs too: start_branch, list_branches, wait_for_branches, message_branch).
   ["start_agent start_branch", (i) => named(GitBranch, `Agent: ${str(i.title)}`)],
-  // The project's PR bots: looked up, and a change to one proposed (an earlier version's, run and written by the agent).
-  ["propose_pr_bot_edit", (i) => step(FilePen, "Propose", str(i.bot) ? `a change to ${str(i.bot)}` : `the PR bot ${str(i.name)}`)],
+  // The project's PR bots: looked up (an earlier version's, run and written by the agent).
+  // An earlier version's: a change to one, or a new one.
+  ["propose_pr_bot_edit", (i) => named(FilePen, str(i.bot) ? `Proposed a change to ${str(i.bot)}` : `Proposed the PR bot ${str(i.name)}`)],
   ["list_pr_bots list_reviewers", () => step(Search, "Check", "on the PR bots")],
   ["set_reviewer_instructions", (i) => named(FilePen, `Saved instructions for ${str(i.reviewer)}`)],
   ["run_reviewers", (i) => step(BotIcon, "Run", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? clip(listed(i.reviewers)) : "the PR bots", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? listed(i.reviewers) : "the PR bots")],
   // A review's verdict, with its magnifier (as its runs have it).
   ["finish_review", (i) => (str(i.verdict) === "pass" ? named(SearchCheck, `Passed: ${str(i.summary)}`) : named(SearchX, `Failed: ${str(i.summary)}`))],
-  // A session's own triggers, and archiving itself; an earlier version's bots.
-  ["propose_trigger", () => step(TriggerIcon, "Propose", "a trigger")],
-  ["remove_trigger", () => step(TriggerIcon, "Remove", "a trigger")], ["archive_self", () => step(Archive, "Archive", "this session")],
+  // Archiving itself; an earlier version's bots.
+  ["archive_self", () => step(Archive, "Archive", "this session")],
   ["set_bot_instructions", (i) => step(FilePen, "Write", `${str(i.bot)}’s instructions`)],
   ["start_preview", preview],
   ["list_agents list_branches", () => step(GitBranch, "Check", "on the agents")],
@@ -253,9 +253,9 @@ type View = "short" | "whole" | "waiting" | "doing";
 
 function otherCall(name: string, part: Part, view: View): Step {
   const result = part.state === "output-available" && isRecord(part.output) ? part.output : {};
-  if (isProposal(name)) return named(...proposalLine(name, inputOf(part), result));
+  if (isProposal(name)) return named(...proposalLine(name, inputOf(part), result, { waiting: view === "waiting", failed: part.state === "output-error" }));
   const requested = str(inputOf(part).name);
-  if (name === "propose_plugin") return running(part) && view !== "waiting" ? step(Blocks, "Check", `for ${clip(pluginProvider(requested))}`) : named(Blocks, proposalLabel(requested, result));
+  if (name === "connect_plugin" || name === "propose_plugin") return running(part) && view !== "waiting" ? step(Blocks, "Check", `for ${clip(pluginProvider(requested))}`) : named(Blocks, proposalLabel(requested, result));
   const plugin = pluginCall(name, part.title);
   if (!plugin) return named(Blocks, part.title || name);
   return view === "whole" ? named(Blocks, plugin.action) : step(Blocks, "Use", clip(plugin.provider));
@@ -321,7 +321,7 @@ export function showsToolCall(part: Part): boolean {
 
 // An ask can reach the transcript before its request arrives. Other tools wait only while the user is asked to allow them.
 export const PendingRequests = createContext<readonly UserRequest[]>([]);
-// propose_plugin checks the registry first and may never ask. Wait only once its card arrives.
+// connect_plugin checks the registry first and may never ask. Wait only once its card arrives.
 const ASK_TOOLS = new Set(["ask_user_options", "ask_user", "ask_user_text", "wait_for_user", "ask_user_env_var", "request_env_var"]);
 const needsInput = (part: Part, requests: readonly UserRequest[]) =>
   running(part) && (ASK_TOOLS.has(getToolName(part)) || requests.some((r) => r.id === part.toolCallId));

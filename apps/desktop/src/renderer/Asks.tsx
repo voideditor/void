@@ -6,12 +6,11 @@ import { Suspense, useContext, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { waitingFor } from "../shared/messages";
-import type { EnvRequest, KeyScope, MergeProposal, MessagePermission, OutsideUse, PluginRequest, PrBotProposal, QuestionRequest, RequestAnswer, SessionProposal, TriggerProposal, UserRequest } from "../shared/types";
+import type { EnvRequest, KeyScope, MessagePermission, OutsideUse, PluginRequest, Proposal, QuestionRequest, RequestAnswer, UserRequest } from "../shared/types";
 import { platform } from "./api";
 import { OTHER, Options, useAskKeys } from "./AskOptions";
 import { AskPlace, usePage, type Page } from "./AskPager";
 import { Shell } from "./AskShell";
-import { ChangeStep } from "./ChangeStep";
 import { SendMessage } from "./ChatMessage";
 import { ProposalStep } from "./ProposalStep";
 import { Tip } from "./Tip";
@@ -24,10 +23,9 @@ requestIdleCallback(() => void PluginStep.preload());
 
 /** What an agent asked the user and waits on them for (docs/design.md, Asks), and what answers it; `about`, what it's about, where nothing around it says. */
 export type Ask = { key: string; about?: string | undefined } & (
-  | ((QuestionRequest | MessagePermission | PluginRequest | SessionProposal | MergeProposal | TriggerProposal | PrBotProposal) & { answer: (answer: RequestAnswer) => void })
+  | ((QuestionRequest | MessagePermission | PluginRequest | Proposal) & { answer: (answer: RequestAnswer) => void })
   | { kind: "approval"; title: string; input?: string | undefined; always: boolean; outside?: OutsideUse | undefined; answer: (answer: RequestAnswer) => void }
   | (Omit<EnvRequest, "kind"> & { kind: "secret"; answer: (answer: RequestAnswer) => void })
-  | { kind: "text"; what: string }
 );
 
 export type AskOf<K extends Ask["kind"]> = Extract<Ask, { kind: K }>;
@@ -100,14 +98,12 @@ function Shown({ ask, question, onShow, onDone }: ShownProps) {
       return <Suspense fallback={null}><PluginStep ask={ask} onDone={onDone} /></Suspense>;
     case "session":
     case "merge":
-      return <ProposalStep ask={ask} onDone={onDone} />;
     case "trigger":
+    case "archive":
     case "pr-bot":
-      return <ChangeStep ask={ask} onDone={onDone} />;
+      return <ProposalStep ask={ask} onDone={onDone} />;
     case "secret":
       return <SecretStep ask={ask} onDone={onDone} />;
-    case "text":
-      return <TextStep ask={ask} />;
   }
 }
 
@@ -255,39 +251,27 @@ function SecretStep({ ask, onDone }: { ask: AskOf<"secret">; onDone: () => void 
   );
 }
 
-/** An earlier version's question, with no line of its own: shown as it was asked, the chat's input box answers it. */
-function TextStep({ ask }: { ask: AskOf<"text"> }) {
-  return <Shell what="Needs an answer" about={ask.about} title={ask.what} />;
-}
-
 /** A request of main's as an ask. For a plugin tool show the actual action and input from its server, even when called through use_plugin. */
 export function requestAsk(request: UserRequest, part: Part | undefined, onAnswer: OnAnswer): Ask {
   const answer = (value: RequestAnswer) => onAnswer(request.id, value);
   const { id: key } = request;
-  switch (request.kind) {
-    case "message":
-    case "plugin":
-    case "questions":
-    case "session":
-    case "merge":
-    case "trigger":
-    case "pr-bot":
-      return { ...request, key, answer };
-    case "env":
-      return { ...request, kind: "secret", key, answer };
-    case "approval": {
-      const always = request.always === true;
-      const { outside } = request;
-      if (!part) return { kind: "approval", key, about: backgroundCall(request).about, title: request.action ?? request.summary, input: request.input, always, outside, answer };
-      const [, title] = describeCall(part, "whole", request);
-      const input = request.input ?? (always ? inputText(part) : wordsToAllow(part));
-      return { kind: "approval", key, title: request.action ?? title, input, always, outside, answer };
-    }
-  }
+  if (request.kind === "env") return { ...request, kind: "secret", key, answer };
+  if (request.kind !== "approval") return { ...request, key, answer };
+  const always = request.always === true;
+  const { outside } = request;
+  if (!part) return { kind: "approval", key, about: backgroundCall(request).about, title: request.action ?? request.summary, input: request.input, always, outside, answer };
+  const [, title] = describeCall(part, "whole", request);
+  const input = request.input ?? (always ? inputText(part) : wordsToAllow(part));
+  return { kind: "approval", key, title: request.action ?? title, input, always, outside, answer };
 }
 
-/** An earlier version's last reply ended with ask_user_text and nothing has been said since: its question. */
-export function waitingAsk(log: UIMessage[], replying: boolean): Ask[] {
+/** An earlier version's last reply ended with ask_user_text and nothing has been said since: its question, answered as any is, the answer sent as a message (`say`). */
+export function waitingAsk(log: UIMessage[], replying: boolean, say: (text: string) => void): Ask[] {
   const waiting = replying ? null : waitingFor(log);
-  return waiting ? [{ kind: "text", ...waiting }] : [];
+  if (!waiting) return [];
+  const answer = (given: RequestAnswer) => {
+    const text = typeof given === "object" && given !== null && !("value" in given) ? given[waiting.what] : undefined;
+    if (text) say(text);
+  };
+  return [{ kind: "questions", key: waiting.key, questions: [{ question: waiting.what, header: "", options: [] }], answer }];
 }

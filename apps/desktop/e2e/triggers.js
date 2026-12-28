@@ -1,7 +1,7 @@
 // Triggers (docs/design.md, Triggers; main/triggers.ts, main/oldBots.ts): what sends a session messages by itself, a session's own or an
 // agent's. A schedule due says its own words, or that it's time (the first message again, once the chat's been compacted); one due as the chat's
 // at work waits, once. Its project's pull requests, but its own. Set in the row menu's Triggers ›, by the mark after a session's name, in the box a
-// session's made in, or proposed by its agent, added only as the user adds it; removed by either. Archived, a session's don't run; an agent
+// session's made in, or added by its agent, another session's only as the user says so; removed by either. Archived, a session's don't run; an agent
 // can archive its own. The bots and repeating sessions of earlier versions are sessions with them.
 // Usage: node e2e/triggers.js
 const { randomUUID } = require("node:crypto");
@@ -110,23 +110,34 @@ const [RAN, NEVER, BLANK, REPEAT] = ["1", "2", "3", "4"].map((n) => `${n.repeat(
   await looked();
   check(told(feature.id).length === 0, "the session that opened it isn't told of its own", told(feature.id));
 
-  // ---- by its agent: proposed, added as the user adds it, removed
+  // ---- by its agent: its own, added and removed, not asked; another session's, only as the user says so (the user's call, Dec 27)
   const ask = (id, tool, input) => page.evaluate(([chat, text]) => window.api.sendSteer(chat, text, [], {}), [id, `/tool ${tool} ${JSON.stringify(input)}`]);
   const request = (kind) => until(async () => (await state()).requests.find((r) => r.kind === kind));
   const answer = (id, value) => page.evaluate(([one, said]) => window.api.answerRequest(one, said), [id, value]);
   await idle(compacted.id);
   await set(compacted.id, []);
-  await ask(compacted.id, "propose_trigger", { schedule: { every: "week", time: "08:30", days: ["Monday", "Friday"] }, message: "Tidy up.", reason: "You asked." });
-  await answer((await request("trigger")).id, null);
-  await idle(compacted.id);
-  check(!(await infoOf(compacted.id)).triggers, "a trigger its agent proposes, skipped: none", (await infoOf(compacted.id)).triggers);
-  await ask(compacted.id, "propose_trigger", { schedule: { every: "week", time: "08:30", days: ["Monday", "Friday"] }, message: "Tidy up.", reason: "You asked." });
-  await answer((await request("trigger")).id, true);
+  const mornings = { schedule: { every: "week", time: "08:30", days: ["Monday", "Friday"] }, message: "Tidy up." };
+  await ask(compacted.id, "add_trigger", mornings);
   const added = await until(async () => (await infoOf(compacted.id)).triggers?.[0]);
-  check(added?.text === "Tidy up." && added.schedule.hour === 8 && added.schedule.minute === 30 && added.schedule.days.join() === "1,5", "added: as asked", added);
+  check(added?.text === "Tidy up." && added.schedule.hour === 8 && added.schedule.minute === 30 && added.schedule.days.join() === "1,5", "its agent adds one, as asked, not asked about", added);
   await idle(compacted.id);
   await ask(compacted.id, "remove_trigger", { id: added.id });
-  check(!!(await until(async () => !(await infoOf(compacted.id)).triggers)), "its agent removes it, not asked");
+  check(!!(await until(async () => !(await infoOf(compacted.id)).triggers)), "and removes it, not asked");
+  await idle(compacted.id);
+  const had = (await infoOf(feature.id)).triggers.length;
+  await ask(compacted.id, "add_trigger", { ...mornings, session: feature.id, reason: "You asked." });
+  const card = await request("trigger");
+  await answer(card.id, null);
+  await idle(compacted.id);
+  check(card.session === "Feature" && !card.remove && (await infoOf(feature.id)).triggers.length === had, "another session's: asked, by its name; skipped, none", card);
+  await ask(compacted.id, "add_trigger", { ...mornings, session: feature.id, reason: "You asked." });
+  await answer((await request("trigger")).id, true);
+  const theirs = await until(async () => (await infoOf(feature.id)).triggers.find((t) => t.text === "Tidy up."));
+  await idle(compacted.id);
+  await ask(compacted.id, "remove_trigger", { session: feature.id, id: theirs?.id ?? "", reason: "Done." });
+  const removing = await request("trigger");
+  await answer(removing.id, true);
+  check(!!theirs && removing.remove === true && !!(await until(async () => (await infoOf(feature.id)).triggers.length === had)), "added as you add it, and removed as you remove it", { theirs, removing });
   await idle(compacted.id);
   await ask(compacted.id, "archive_self", {});
   const gone = await until(async () => {
@@ -181,16 +192,25 @@ const [RAN, NEVER, BLANK, REPEAT] = ["1", "2", "3", "4"].map((n) => `${n.repeat(
   await item("Remove").click();
   check(!!(await until(async () => !(await infoOf(compacted.id)).triggers?.length)) && (await row("Compacted").locator(".trigger-mark").count()) === 0, "the last removed, its mark gone");
   await page.locator(".menu").first().waitFor({ state: "detached" });
-  const addTrigger = page.getByRole("menuitem", { name: "Add trigger" });
-  await page.locator(".new-chat .composer-add").click();
-  await addTrigger.hover();
-  await page.getByRole("menuitem", { name: "PR changes" }).click();
-  await page.locator(".box-trigger").waitFor();
-  await page.locator(".new-chat .composer-add").click();
-  await page.locator(".menu .menu-item").first().waitFor();
-  check((await addTrigger.count()) === 0, "one a box: its + has no other to add");
+  // A new session's, before it's made: set in its box's +, changed there too, its pill saying which (the user's call, Dec 27: "so the user
+  // can add triggers before they even created the chat, and edit them from the existing chat").
+  const triggersIn = page.getByRole("menuitem", { name: "Triggers" });
+  const openPlus = async (at) => {
+    await page.locator(`${at} .composer-add`).click();
+    await triggersIn.hover();
+  };
+  await openPlus(".new-chat");
+  await item("PR changes").click();
+  await page.locator(".menu .pr-rule").waitFor();
+  const boxFields = await inLast();
+  await page.locator('.menu .pr-rule [aria-label="Branches"]').fill("main");
+  await page.keyboard.press("Enter");
+  const boxPill = await until(async () => (await page.locator(".box-trigger .pill-label").innerText()) === "PRs into main");
+  await page.locator('.menu .pr-rule [aria-label="Branches"]').fill("");
+  await page.keyboard.press("Enter");
   await page.keyboard.press("Escape");
-  await page.locator(".menu").waitFor({ state: "detached" });
+  await page.locator(".menu").first().waitFor({ state: "detached" });
+  check(JSON.stringify(boxFields) === JSON.stringify(["fields", "Remove"]) && !!boxPill, "the box's + sets its trigger, and changes it in the same menu", { boxFields, boxPill });
   check((await page.locator(".box-trigger .pill-label").innerText()) === "All PRs", "the box's trigger, picked, says which");
   await page.locator(".new-chat [role=textbox]").fill("Keep the docs right");
   await row("Compacted").click();
@@ -202,13 +222,15 @@ const [RAN, NEVER, BLANK, REPEAT] = ["1", "2", "3", "4"].map((n) => `${n.repeat(
   const made = await until(async () => (await state()).threads.find((t) => t.asked === "Keep the docs right"));
   check(made?.triggers?.[0]?.kind === "pull_request" && made.triggers[0].id, "a session sent from it has it", made?.triggers);
 
-  // A chat's own +: added to its session as it's picked, its triggers' menu opened from its title bar's mark, to say when.
-  await page.locator(".thread .composer-add").click();
-  await addTrigger.hover();
-  await page.getByRole("menuitem", { name: "Schedule" }).click();
+  // A chat's own +: its session's triggers, changed there and one more added.
+  await openPlus(".thread");
+  await page.locator(".menu .pr-rule").waitFor();
+  const inChat = await inLast();
+  await item("Add trigger").hover();
+  await item("Schedule").click();
   await item("All PRs").waitFor();
   const both = await until(async () => ((await infoOf(made.id)).triggers?.length === 2 ? (await infoOf(made.id)).triggers : null));
-  check(both?.[1].kind === "schedule" && both[1].nextAt > Date.now(), "a chat's + adds its session a trigger, and opens them", both);
+  check(JSON.stringify(inChat) === JSON.stringify(["fields", "Add trigger", "Remove"]) && both?.[1].kind === "schedule" && both[1].nextAt > Date.now(), "a chat's + has its session's triggers, to change and add to", { inChat, both });
   await page.keyboard.press("Escape");
   await page.locator(".menu").first().waitFor({ state: "detached" });
 

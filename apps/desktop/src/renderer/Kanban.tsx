@@ -18,7 +18,6 @@ import { chatState, goingOf, isNew, type Going } from "./sessionState";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { useSessionRows } from "./SessionRows";
 import { reachLink } from "./settingsLinks";
-import type { Shell } from "./shell";
 import type { ShellActions } from "./shellActions";
 import { BOARD, useDropTarget } from "./sessionDrag";
 import { historyOf, remoteHistory, useTeammatePrs, type Row } from "./TaskRow";
@@ -104,11 +103,11 @@ export function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[
 }
 
 /** A task's facts at its title bar's right, as its row on the board has them: the triggers of the chat its page is (`chat`), and who made it. */
-export function TaskFacts({ state, task, chat, shell }: { state: AppState; task: ThreadInfo; chat: ThreadInfo; shell: Pick<Shell, "triggersFor" | "setTriggersFor"> }) {
+export function TaskFacts({ state, task, chat }: { state: AppState; task: ThreadInfo; chat: ThreadInfo }) {
   const person = state.cloud.me?.name ?? task.creator?.name ?? null;
   return (
     <span className="task-facts">
-      <TriggerMark key={chat.id} chat={chat} canChange={canTrigger(chat, state.accountId)} align="end" open={shell.triggersFor === chat.id} onOpenChange={(open) => shell.setTriggersFor(open ? chat.id : null)} />
+      <TriggerMark key={chat.id} chat={chat} canChange={canTrigger(chat, state.accountId)} align="end" />
       {person && (
         <span className="pill static" aria-label="Made by">
           <Avatar name={person} />

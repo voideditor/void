@@ -4,7 +4,7 @@
 // while the Main agent works on comes once that turn ends, not into it; a turn the user stopped leaves it a line, which starts
 // no turn; the Main agent stopped with one waiting, it's left in its chat for its next turn, which it doesn't start. A
 // message to a busy agent (message_agent) goes in at its next tool call; interrupt_agent stops its turn (and a background agent it
-// waited on), what it set going going on, no report; kill_agent stops all of it and archives it; an agent's message to its
+// waited on), what it set going going on, no report; archive_agent stops all of it and archives it; an agent's message to its
 // Main agent (message_agent) starts its turn. Another chat reads a report as the app's, not the
 // user's; reports aren't user bubbles. (tasks.js checks its words and its line in the chat; previews.js, none after a turn
 // the user began in the agent's tab.)
@@ -96,7 +96,7 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   await page.click('.kanban .new-chat button[aria-label="Worktree"]');
   await page.getByRole("option", { name: "work", exact: true }).click();
   await page.waitForFunction(() => document.querySelector('.kanban .new-chat button[aria-label="Worktree"]')?.textContent.includes("work"));
-  const first = `${tool("start_agent", { title: "Quick one", prompt: "Say hi" })}\n${tool("start_agent", { title: "Slow one", prompt: LONG })}`;
+  const first = `${tool("start_session", { title: "Quick one", prompt: "Say hi" })}\n${tool("start_session", { title: "Slow one", prompt: LONG })}`;
   await send(first);
   const M = (await until(() => threads().find((t) => t.messages[0]?.text === first), "the task")).id;
   const agent = (title) => threads().find((t) => (!!t.parentId && !t.role) && t.title === title);
@@ -195,7 +195,7 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   check(same(kinds(slowTurns), ["reply", "message", "reply"]) && slowTurns[1].text.endsWith("And this now") && slowTurns[2].text.includes("> And this now"), "taken in at its next tool call: the same turn goes on from it", slowTurns.map((m) => `${m.role}:${m.text.slice(0, 40)}`));
   check(reports().length === had + 1 && reports().at(-1).text.includes("> And this now"), "one report after, its final message on the message", reports().slice(had).map((m) => m.text.slice(0, 200)));
 
-  // ---- interrupt_agent: its turn stops (a background agent it waited on too), what it set going goes on, no report; kill_agent: it
+  // ---- interrupt_agent: its turn stops (a background agent it waited on too), what it set going goes on, no report; archive_agent: it
   // and all under it stopped, and closed (archived)
   had = reports().length;
   const helped = `${tool("start_background_agent", { title: "Slow helper", prompt: LONG })}\n${tool("start_background_agent", { title: "Think it over", prompt: LONG, wait: true })}`;
@@ -213,10 +213,10 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   check(stoppedOut?.stopped === true && !(await replying(slow.id)) && (await replying(helper?.id)) && !(await replying(waited?.id)), "interrupt_agent stops its turn, and the background agent it waited on; the one it set going goes on", { stoppedOut: stoppedOut?.agent?.state, helper: await replying(helper?.id), waited: await replying(waited?.id) });
   check(reports().length === had && saved(slow.id).stopped?.by === "parent", "no report of the turn it stopped; it's marked stopped by its parent", { reports: reports().slice(had).map((m) => m.text.slice(0, 60)), stopped: saved(slow.id).stopped });
   turn2 = saved(M).messages.length;
-  await send(tool("kill_agent", { agent: "Slow one" }));
+  await send(tool("archive_agent", { agent: "Slow one" }));
   await until(async () => saved(M).messages.length >= turn2 + 2 && !(await replying(M)), "the Main agent's turn that killed it");
-  const killedOut = saved(M).messages.at(-1).parts?.find((p) => p.type === "tool-kill_agent")?.output;
-  check(killedOut?.killed?.includes("Slow one") && killedOut.killed.includes("Slow helper") && !!saved(slow.id).archivedAt && !!saved(helper.id).archivedAt && !(await replying(helper.id)), "kill_agent stops it and all under it, and archives them", killedOut);
+  const killedOut = saved(M).messages.at(-1).parts?.find((p) => p.type === "tool-archive_agent")?.output;
+  check(killedOut?.archived?.includes("Slow one") && killedOut.archived.includes("Slow helper") && !!saved(slow.id).archivedAt && !!saved(helper.id).archivedAt && !(await replying(helper.id)), "archive_agent stops it and all under it, and archives them", killedOut);
   const lines = await page.locator(".messages:not([hidden]) .tool-call-title", { hasText: "Slow one" }).allTextContents();
   check(lines.includes("Stopped Slow one") && lines.includes("Closed Slow one"), "their lines in the Main agent's chat", lines);
 

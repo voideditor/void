@@ -692,7 +692,7 @@ async function browse(url) {
 
   // ---- A proposal in a chat. An uncurated title isn't enough; its exact registry name brings up a card, not an install.
   await newChat();
-  const propose = (name, reason) => `/tool propose_plugin ${JSON.stringify({ name, reason })}`;
+  const propose = (name, reason) => `/tool connect_plugin ${JSON.stringify({ name, reason })}`;
   const proposal = page.locator(".asks:has(.asks-plugin)");
   const choose = (name) => proposal.getByRole("button", { name, exact: true }).click();
   const read = "Read the project files.";

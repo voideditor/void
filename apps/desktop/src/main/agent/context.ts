@@ -5,7 +5,7 @@ import { lstat, readlink, realpath } from "node:fs/promises";
 import path from "node:path";
 import type { Label } from "../../shared/labels";
 import { SAID_NO } from "../../shared/saidNo";
-import type { BotLearning, EnvRequest, KeyScope, MemoryScope, MergeProposal, MessagePermission, OutsideUse, PluginRequest, PrBotProposal, ProjectSkill, QuestionRequest, RequestAnswer, Review, ReviewedPr, SessionProposal, Trigger, TriggerProposal } from "../../shared/types";
+import type { BotLearning, EnvRequest, KeyScope, MemoryScope, MessagePermission, OutsideUse, PluginRequest, ProjectSkill, Proposal, QuestionRequest, RequestAnswer, Review, ReviewedPr, Trigger } from "../../shared/types";
 import type { ProviderModel } from "../providers";
 
 /** What the system prompt says that's the chat's. */
@@ -73,8 +73,8 @@ export interface ToolContext extends PromptContext, Capabilities {
   signal: AbortSignal;
   /** Asks the user before something that changes their machine, or reaches outside the worktree (`outside`); false if they decline. */
   approve: (toolCallId: string, tool: string, summary: string, outside?: OutsideUse) => Promise<boolean>;
-  /** A message, questions, a proposal (a plugin, a session, a move), a reply in their own words or a secret, waited for even with Full access. */
-  ask: (toolCallId: string, request: QuestionRequest | MessagePermission | PluginRequest | SessionProposal | MergeProposal | TriggerProposal | PrBotProposal | EnvRequest) => Promise<RequestAnswer>;
+  /** A message, questions, a proposal (a plugin, or what's outside its own session: reach.ts), a reply in their own words or a secret, waited for even with Full access. */
+  ask: (toolCallId: string, request: QuestionRequest | MessagePermission | PluginRequest | Proposal | EnvRequest) => Promise<RequestAnswer>;
   env: EnvAccess | null;
   native: NativeTools;
   plugins: ToolSet;
@@ -82,7 +82,7 @@ export interface ToolContext extends PromptContext, Capabilities {
   notify: (what: string) => void;
   /** Whether the user's sent the chat messages its reply hasn't taken in yet (steers waiting): written without seeing what it's said since. */
   unread?: () => Promise<boolean>;
-  /** The models a chat can be on, every one the user has (start_agent's and start_background_agent's model). */
+  /** The models a chat can be on, every one the user has (start_session's and start_background_agent's model). */
   chatModels: ModelChoice[];
 }
 

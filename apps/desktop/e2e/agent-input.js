@@ -241,22 +241,20 @@ test("one prompt, the same messaging tools, and role limits enforced by tool ava
     assert.equal(schema.safeParse({ agent: "Main", message: "Which color?" }).success, true);
     assert.equal(schema.safeParse({ message: "Which color?" }).success, false);
     assert.equal(schema.safeParse({ agent: "Main", message: " " }).success, false);
-    assert.equal(!!tools.start_agent, !!context.lead);
-    // It's told of start_agent, for work that deserves a session, only where it has it.
-    if (tools.start_background_agent) assert.equal(tools.start_background_agent.description.includes("start_agent"), !!context.lead);
-    // A new session to propose: any chat's but a background agent's (the user's call, Dec 24: "nothing special about swarm manager
-    // except for the fact that it owns agents"). Its own triggers too. Main's alone: the project's PR bots, seen and proposed changes to;
-    // never run, by any (the user's call, Dec 26: "they should be able to view them, and propose editing them, but not run them").
-    assert.equal(!!tools.propose_session, !context.background, "propose_session");
-    for (const name of ["propose_trigger", "remove_trigger", "archive_self"]) assert.equal(!!tools[name], !context.background, name);
-    for (const name of ["list_pr_bots", "propose_pr_bot_edit"]) assert.equal(!!tools[name], context.main && !!context.lead, name);
-    for (const gone of ["run_reviewers", "list_reviewers", "set_reviewer_instructions", "set_bot_instructions"]) assert.equal(tools[gone], undefined, gone);
-    for (const name of ["propose_session_move", "start_background_agent", "interrupt_agent", "kill_agent", "ask_user_options"]) assert.equal(!!tools[name], !context.background);
+    // It's told of start_session, for work that deserves a session.
+    if (tools.start_background_agent) assert.ok(tools.start_background_agent.description.includes("start_session"));
+    // Sessions started, moved and archived, and triggers: any chat's but a background agent's (the user's calls, Dec 24: "nothing special
+    // about swarm manager except for the fact that it owns agents"; Dec 27: "any session should be able to propose it for any other
+    // session"). Main's alone: the project's PR bots, seen, made and changed as the user says so; never run, by any (Dec 26).
+    for (const name of ["start_session", "move_session", "add_trigger", "remove_trigger", "archive_self"]) assert.equal(!!tools[name], !context.background, name);
+    for (const name of ["list_pr_bots", "create_pr_bot", "edit_pr_bot"]) assert.equal(!!tools[name], context.main && !!context.lead, name);
+    for (const gone of ["run_reviewers", "list_reviewers", "set_reviewer_instructions", "set_bot_instructions", "start_agent", "kill_agent", "propose_session", "propose_session_move", "propose_trigger", "propose_pr_bot_edit", "propose_plugin"]) assert.equal(tools[gone], undefined, gone);
+    for (const name of ["connect_plugin", "start_background_agent", "interrupt_agent", "archive_agent", "ask_user_options"]) assert.equal(!!tools[name], !context.background);
     if (context.background?.readOnly) assert.equal(tools.message_chat, undefined);
   }
   // A side chat's: nothing sends it messages by itself, and it isn't a session to archive.
   const side = createTools({ ...child, triggers: null }, {});
-  for (const name of ["propose_trigger", "remove_trigger", "archive_self"]) assert.equal(side[name], undefined, name);
+  for (const name of ["add_trigger", "remove_trigger", "archive_self"]) assert.equal(side[name], undefined, name);
 });
 
 test("old chat reports show the words once, preserving Markdown and previews", () => {
@@ -541,10 +539,12 @@ test("chats and helpers get worktree context without a built-in Git workflow", a
       assert.equal(tools[name], undefined);
       assert.ok(!prompt.includes(name));
     }
-    if (context.lead) assert.ok(tools.bash && tools.list_pr_bots && tools.propose_pr_bot_edit && tools.start_agent && tools.start_background_agent);
+    if (context.lead) assert.ok(tools.bash && tools.list_pr_bots && tools.edit_pr_bot && tools.start_session && tools.start_background_agent);
     assert.doesNotMatch(tools.bash?.description ?? "", workflow);
-    for (const tool of [tools.start_agent, tools.start_background_agent].filter(Boolean)) {
+    for (const tool of [tools.start_session, tools.start_background_agent].filter(Boolean)) {
       const schema = await asSchema(tool.inputSchema).jsonSchema;
+      // What its trigger can wait for: pull requests, which it only hears of.
+      delete schema.properties.trigger;
       assert.doesNotMatch(JSON.stringify([tool.description, schema]), workflow);
     }
   }
@@ -619,7 +619,7 @@ test("API and CLI models get plain chat prompts and tool schemas", async () => {
   // A PR bot's review: what a pull request says can have it do nothing but read, learn and give its verdict.
   assert.deepEqual(Object.keys(createTools({ ...ctx, review }, {})).filter((name) => name !== "read_skill").sort(), ["delete_learning", "finish_review", "glob", "grep", "pr_diff", "read_file", "save_learning"]);
   for (const [name, field] of Object.entries({
-    start_agent: "items", start_background_agent: "items", message_agent: "items",
+    start_session: "items", start_background_agent: "items", message_agent: "items",
     ask_user_text: "id", ask_user_options: "id", ask_user_env_var: "id", show_widget: "id",
   })) {
     assert.equal((await asSchema(chatTools[name].inputSchema).jsonSchema).properties[field], undefined, name);
@@ -632,22 +632,22 @@ test("plugin proposals take only a name and reason; use_plugin is available befo
   const { tools: plugins } = await pluginTools(async () => false, ctx.signal);
   const tools = (role) => createTools({ ...ctx, plugins, ...role }, {});
   const chat = tools({ cwd: null });
-  const proposal = await asSchema(chat.propose_plugin.inputSchema).jsonSchema;
+  const proposal = await asSchema(chat.connect_plugin.inputSchema).jsonSchema;
   assert.deepEqual(Object.keys(proposal.properties).sort(), ["name", "reason"]);
   assert.deepEqual([...proposal.required].sort(), ["name", "reason"]);
   const input = { name: "Notes", reason: "Find duplicate meeting notes." };
   for (const invalid of [{ name: " " }, { reason: " " }, { url: "https://example.com" }, { command: "run" }]) {
-    assert.equal(chat.propose_plugin.inputSchema.safeParse({ ...input, ...invalid }).success, false);
+    assert.equal(chat.connect_plugin.inputSchema.safeParse({ ...input, ...invalid }).success, false);
   }
   const use = await asSchema(chat.use_plugin.inputSchema).jsonSchema;
   assert.deepEqual(Object.keys(use.properties).sort(), ["input", "name", "tool"]);
   assert.deepEqual(use.required, ["name"]);
   const helper = tools({ background: { readOnly: false } });
-  assert.equal(helper.propose_plugin, undefined);
+  assert.equal(helper.connect_plugin, undefined);
   assert.ok(helper.use_plugin);
   for (const role of [{ background: { readOnly: true } }, { review }]) {
     const reader = tools(role);
-    assert.equal(reader.propose_plugin, undefined);
+    assert.equal(reader.connect_plugin, undefined);
     assert.equal(reader.use_plugin, undefined);
   }
 });
@@ -694,7 +694,7 @@ test("a pending proposal pins the listing shown; answering alone cannot report a
     assert.throws(() => proposedListing("io.example/other", listing));
     return true;
   };
-  const tool = createTools({ ...ctx, ask: respond }, {}).propose_plugin;
+  const tool = createTools({ ...ctx, ask: respond }, {}).connect_plugin;
   const result = await tool.execute({ name, reason: "Read the files." }, { toolCallId: "add" });
   assert.equal(result.added, false);
   assert.throws(() => proposedListing(name, listing));

@@ -165,7 +165,7 @@ export interface Api {
   archiveLeader: (threadId: string, next: string) => Promise<AppState>;
   /**
    * A chat dragged (docs/design.md, Moving sessions): under another (`into`), or out, a session of its own (null), the agents
-   * under it with it; what it'd do, its dialog's (`planMove`), then done, as Move on propose_session_move's card does it, each told by a line.
+   * under it with it; what it'd do, its dialog's (`planMove`), then done, as Move on move_session's card does it, each told by a line.
    */
   planMove: (chat: string, into: string | null) => Promise<MovePlan>;
   moveChat: (chat: string, into: string | null) => Promise<AppState>;

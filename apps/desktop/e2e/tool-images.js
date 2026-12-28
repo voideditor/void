@@ -58,7 +58,7 @@ function bridge() {
   const read = (id) => (id === "chat" ? { version: 1, messages } : null);
   const defaults = { model: null, autoApprove: false, efforts: {}, fast: {} };
   const cloud = { available: false, currentTeam: null, me: null, teams: [] };
-  const state = { projects, cloud, threads, closedBackgroundAgents: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], stopping: [], steering: [], replyingSince: {}, subagents: {}, work: {}, requests: [], bots: [], recurring: [], repoReviewers: [], reviewRuns: [] };
+  const state = { projects, cloud, threads, closedBackgroundAgents: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], stopping: [], steering: [], replyingSince: {}, subagents: {}, work: {}, requests: [], repoReviewers: [], reviewRuns: [] };
   navigator.clipboard.write = async ([item]) => {
     window.copied = await createImageBitmap(await item.getType("image/png"));
   };
@@ -253,19 +253,19 @@ async function check(page, app) {
   const first = await thumbs.first().boundingBox();
   assert.ok(first.y >= title.y + title.height && Math.abs(first.x - title.x) <= 2, JSON.stringify({ title, first }));
   // Pointed at: nothing behind the line, as at rest (the user's call, Dec 22: "dont like them feeling like buttons ... just
-  // normal with no bg"), its words and chevron in their own color (hover never recolors).
+  // normal with no bg"), its words and chevron a step less dim, all alike (Dec 27: "should all get slightly less dimm when hovered").
   const look = () => toggle.evaluate((el) => {
     const probe = document.createElement("span");
     probe.style.backgroundColor = "var(--hover)";
     document.body.append(probe);
     const hover = getComputedStyle(probe).backgroundColor;
     probe.remove();
-    return { before: getComputedStyle(el, "::before").backgroundColor, hover, colors: [el, ...el.querySelectorAll("*")].map((c) => getComputedStyle(c).color).join() };
+    return { behind: [getComputedStyle(el).backgroundColor, getComputedStyle(el, "::before").backgroundColor], hover, colors: [...new Set([el, ...el.querySelectorAll("*")].map((c) => getComputedStyle(c).color))] };
   });
   const rest = await look();
   await toggle.hover();
   const pointed = await look();
-  assert.ok(rest.before !== rest.hover && pointed.before === rest.before && pointed.colors === rest.colors, JSON.stringify({ rest, pointed }));
+  assert.ok(!rest.behind.includes(rest.hover) && pointed.behind.join() === rest.behind.join() && rest.colors.length === 1 && pointed.colors.length === 1 && pointed.colors[0] !== rest.colors[0], JSON.stringify({ rest, pointed }));
   await aligned();
   await capture("collapsed");
   // Its counts in its line, before its caret (the user's calls, Dec 22; tool-lines.js checks where); its pictures on a row of

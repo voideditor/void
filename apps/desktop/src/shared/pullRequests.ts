@@ -14,9 +14,11 @@ export interface WorktreeStatus {
   removed: number;
   /**
    * Its lines since its work started, committed or not (docs/design.md, Line counts: main/status.ts startOf): what the Changes
-   * tab's All changes shows, and what every count of it on screen says (its tab, its task's row, New tab's Changes).
+   * tab's All changes shows, and what New tab's Changes says.
    */
   total: { added: number; removed: number };
+  /** Those of its uncommitted lines that are its own work, not an agent's copy of its task's: what its tab and its row say. */
+  open: { added: number; removed: number };
   merge: MergeState;
   /** Its branch is on origin as it is here: nothing of its commits left to push. False for one never pushed, or with no origin. */
   pushed: boolean;

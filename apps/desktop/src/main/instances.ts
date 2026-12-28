@@ -3,7 +3,7 @@ import { exec } from "./children";
 /**
  * Apps with one data folder open: an installed copy and a development build can have it open at once (on macOS, where nothing
  * stops a second one; the checks', hidden, anywhere). What's going in it is the app's that started it, a reply (replyDrafts.ts)
- * or a review (prReviews.ts): another app leaves it be while that one's open, and takes it up once it's gone.
+ * or a review (prBotRuns.ts): another app leaves it be while that one's open, and takes it up once it's gone.
  */
 export interface AppProcess {
   pid: number;

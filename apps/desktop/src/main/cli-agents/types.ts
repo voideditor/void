@@ -109,6 +109,8 @@ export interface AgentTurn {
   system: string;
   /** None for a turn that only answers (a quick question). */
   mcp: McpServer | null;
+  /** Only the app's tools, not the agent's own web search: a PR bot's review, which reads a pull request and nothing else. */
+  shut?: boolean;
   /** Not kept in the agent's history (a subagent's). */
   ephemeral: boolean;
   /** Asks the user before a call of the agent's own tools that changes their machine. */

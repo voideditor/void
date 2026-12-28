@@ -74,12 +74,6 @@
   overflow-y: auto;
 }
 
-/* An earlier version's chat text question, answered in the input box (no line of its own): its last line as far from the box's
-   bottom as its first is from its top. */
-.asks-body:only-child:has(> .asks-about + .asks-title:last-child) {
-  padding-block: 12px;
-}
-
 .asks-about,
 .asks-title {
   cursor: auto;
@@ -359,6 +353,13 @@
 
 .asks-plugin-source {
   color: var(--muted);
+}
+
+/* When it'd run by itself, by its trigger's icon. */
+.asks-runs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 /* A message in it (one to send): its line, and its words opened under it, in their box. */

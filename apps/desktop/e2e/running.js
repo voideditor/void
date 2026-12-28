@@ -5,8 +5,8 @@
 // steps as they come); its line in the chat opens it too. Commands show just the program, their full text on click. A state
 // icon instead of a written status. One its reply waited on isn't listed. The New tab offers Background. A command's line
 // opens to what it printed; check_background's to its output. A reply that runs out of steps has Resume in the composer.
-// Its task's bots reviewing are counted in the same line ("1 background agent, 1 command and 1 PR review
-// running"), which opens the tab on them, under Running.
+// PR bots reviewing its pull request are counted in the same line ("1 background agent, 1 command and 1 PR bot
+// running"), which opens the tab on them, under Running. GitHub's a stand-in (fakes/github.js).
 // Replies come from the mock model (--mock-ai), with its steps capped at 6 (VOID_MAX_STEPS).
 // Usage: node e2e/running.js
 const { _electron: electron } = require("playwright-core");
@@ -17,12 +17,13 @@ const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
+const { fakeGitHub } = require("./fakes/github");
 const { TMP } = require("./lib/scratch");
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const { RETINA } = require("./lib/retina");
 const { flashOf } = require("./lib/flash");
 const WORK = path.join(TMP, "running");
 const DATA = path.join(WORK, "data");
-const BIN = path.join(WORK, "bin");
 const MAIN = path.join(WORK, "demo-repo");
 const REPO = path.join(WORK, "demo");
 const HOME = path.join(WORK, "home");
@@ -45,11 +46,11 @@ async function until(fn, ms = 10000) {
 }
 
 fs.rmSync(WORK, { recursive: true, force: true });
-for (const dir of [path.join(DATA, "threads"), BIN, MAIN, HOME]) fs.mkdirSync(dir, { recursive: true });
-fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
-const env = { ...process.env, HOME, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
+for (const dir of [path.join(DATA, "threads"), MAIN, HOME]) fs.mkdirSync(dir, { recursive: true });
+const github = fakeGitHub(WORK, "acme/demo");
+const env = { ...process.env, ...github.env, HOME, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
 fs.writeFileSync(path.join(MAIN, "README.md"), "# Demo\nhello world\n");
-for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "init"], ["worktree", "add", "-q", "-b", "work", REPO]]) execFileSync("git", args, { cwd: MAIN, env });
+for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "init"], ["remote", "add", "origin", github.remote], ["push", "-q", "origin", "main"], ["worktree", "add", "-q", "-b", "work", REPO]]) execFileSync("git", args, { cwd: MAIN, env });
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: MAIN }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true }));
@@ -66,7 +67,7 @@ const view = (file) => tool("str_replace_based_edit_tool", { command: "view", pa
 const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type === `tool-${name}`)?.output;
 
 (async () => {
-  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai", RETINA], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_MAX_STEPS: "6" } });
+  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai", RETINA], env: { ...env, PATH: `${github.bin}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_MAX_STEPS: "6", VOID_PRS_EVERY_MS: "250" } });
   const page = await app.firstWindow();
   await page.waitForSelector(".sidebar .row");
   await page.locator('.kanban .task-row[data-title="Work"]').click();
@@ -125,6 +126,15 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   const commandLine = lines.find((l) => l.work === command);
   check(lines.length === 2 && lines.every((l) => !l.spins && l.arrow && !l.agent && !l.command) && commandLine?.text === "Running printf",
     "their lines in the chat: their words first, no icon before them, an arrow for the page and only the program for the command", lines);
+  // Each goes to the Background tab: a button's fill as it's pointed at, as the line counting them has.
+  const fillOf = async (line) => {
+    await line.hover();
+    return line.evaluate((el) => getComputedStyle(el).backgroundColor);
+  };
+  const fills = [await fillOf(chatPane.locator(".tool-call[data-work] > .tool-call-head").last()), await fillOf(strip.locator(".running-line"))];
+  await page.mouse.move(0, 0);
+  const unfilled = await strip.locator(".running-line").evaluate((el) => getComputedStyle(el).backgroundColor);
+  check(fills.every((fill) => fill !== "rgba(0, 0, 0, 0)" && fill === fills[0]) && unfilled === "rgba(0, 0, 0, 0)", "pointed at, their lines and the one counting them fill as a button does", { fills, unfilled });
 
   // A long checklist scrolls internally. The Background link below it scrolls with the chat.
   await ask(tool("todo_write", { todos: Array.from({ length: 24 }, (_, i) => ({ content: `Check item ${i + 1}`, status: "pending" })) }));
@@ -143,8 +153,8 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   check(scrolled?.away && scrolled.afterPlan && scrolled.visible, "The Background link follows the checklist, scrolls out of view with the chat and returns at the bottom", scrolled);
 
   // ---- the task's agent: its tab's dot says it's at work, not a count in the Main agent's chat (the user's call, Dec 22)
-  await ask(tool("start_agent", { title: "Draft a page", prompt: tool("bash", { command: "sleep 60.4473" }) }));
-  const branch = resultOf("start_agent");
+  await ask(tool("start_session", { title: "Draft a page", prompt: tool("bash", { command: "sleep 60.4473" }) }));
+  const branch = resultOf("start_session");
   const tabLit = await until(() => page.locator(`.main-header .main-tab-item[data-place="Agent 1"] .activity-dot${dot}`).isVisible(), 5000);
   const background = strip.locator(".running-line");
   check(tabLit && (await strip.locator('[role="status"]').count()) === 0 && (await strip.allInnerTexts()).length === 1 && (await background.innerText()) === "1 background agent and 1 command running",
@@ -189,15 +199,15 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   // Its heading: its name, how many, its caret turned down (open).
   const heading = await page.locator('.side-body .running-part[data-part="Running"] > .kanban-heading').evaluate((h) => ({ text: h.textContent, count: h.querySelector(".kanban-count")?.textContent, open: h.getAttribute("aria-expanded") }));
   check(heading.text === "Running2" && heading.count === "2" && heading.open === "true", "its heading: its name, how many, open", heading);
-  // Past starts folded, even with no rows. Its heading still opens and closes it.
+  // Past starts folded, even with no rows. It still opens and closes.
   const pastFold = page.locator('.side-body .running-part[data-part="Past"] > .kanban-heading');
   const pastOpen = () => pastFold.getAttribute("aria-expanded");
   const initial = await pastOpen();
   await pastFold.click();
   const opened = await pastOpen();
   await pastFold.click();
-  check(initial === "false" && opened === "true" && (await pastOpen()) === "false" && (await pastFold.locator(".caret").count()) === 1 && !(await cards("Past")).length,
-    "Past starts folded; even empty, its caret opens and folds it", { initial, opened });
+  check(initial === "false" && opened === "true" && (await pastOpen()) === "false" && !(await cards("Past")).length,
+    "Past starts folded; even empty, its arrow opens and folds it", { initial, opened });
   // Each kind's icon, named by its tooltip: Sparkles for the agent, SquareTerminal for the command.
   const kindIcons = await Promise.all([`work:${agent}`, `work:${command}`].map((key) => page.locator(`.side-body .running-row[data-running="${key}"] .running-kind svg`).first().getAttribute("class")));
   const tips = [];
@@ -209,32 +219,41 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   }
   check(JSON.stringify(tips) === JSON.stringify(["Background agent", "Background command"]) && /\blucide-sparkles\b/.test(kindIcons[0] ?? "") && /\blucide-square-terminal\b/.test(kindIcons[1] ?? ""), "each card's kind and tooltip: Background agent (Sparkles), Background command (SquareTerminal)", { tips, kindIcons });
 
-  // ---- its filter by type, atop its groups, icons alone named by their tooltips: All at first; Background agents, Commands, PR Review
-  // each show that type alone, the counts too; All, all again
-  const filter = page.locator('.side-body .running-filter[aria-label="Filter by type"]');
-  const options = await filter.locator('[role="radio"]').evaluateAll((els) => els.map((el) => ({ name: el.getAttribute("aria-label"), words: el.textContent, icon: !!el.querySelector("svg") })));
-  const picked = () => filter.locator('[role="radio"][aria-checked="true"]').getAttribute("aria-label");
-  const pickedAtFirst = await picked();
-  check(await filter.locator('[aria-label="Background agents"] .lucide-sparkles').isVisible() && await filter.locator('[aria-label="PR Review"] .bot-icon').isVisible(),
-    "the Background agents filter uses Sparkles; only PR Review uses its robot");
-  const shown = async (label) => {
-    await filter.getByRole("radio", { name: label, exact: true }).click();
-    return until(async () => {
-      if ((await picked()) !== label) return false;
-      const keys = (await cards("Running")).map((c) => c.key);
-      const count = await page.locator('.side-body .running-part[data-part="Running"] > .kanban-heading .kanban-count').innerText();
-      return { keys, count };
-    }, 3000);
-  };
-  const byType = { agents: await shown("Background agents"), commands: await shown("Commands"), bots: await shown("PR Review"), all: await shown("All") };
+  // ---- its filter by type, a board's (Filter.tsx), at each heading's right end (Andrew's calls, Dec 27: "put a filter icon on the
+  // right", "both running and past should have a filter icon"), just before its caret, each its own section's: a menu of each kind by its rows' icon, any number on, their icons in its button, the counts too; Clear, all again
+  const filter = page.locator('.side-body .running-part[data-part="Running"] > .heading-tools > .filter-button');
+  const atRight = await filter.evaluate((el) => Math.round(el.closest(".running-part").querySelector(".kanban-heading > .caret").getBoundingClientRect().left - el.getBoundingClientRect().right));
+  await filter.click();
+  const menu = page.locator(".menu");
+  await menu.waitFor();
+  const options = await menu.locator(".menu-item").evaluateAll((els) => els.map((el) => ({ name: el.querySelector(".label")?.textContent, icon: el.querySelector("svg")?.getAttribute("class") ?? "" })));
+  const pick = (name) => page.getByRole("menuitem", { name, exact: true }).click();
+  const shown = async () => ({ keys: (await cards("Running")).map((c) => c.key), count: await page.locator('.side-body .running-part[data-part="Running"] > .kanban-heading .kanban-count').innerText(), on: await filter.getAttribute("aria-description") });
+  await pick("Background agents");
+  const byType = { agents: await shown() };
+  await pick("Commands");
+  byType.both = await shown();
+  const pastFilter = await page.locator('.side-body .running-part[data-part="Past"] > .heading-tools > .filter-button').evaluateAll((all) => all.map((el) => el.getAttribute("aria-description")));
+  await pick("Background agents");
+  byType.commands = await shown();
+  await pick("Commands");
+  await pick("PR bots");
+  byType.bots = await shown();
+  await pick("Clear");
+  await menu.waitFor({ state: "detached" });
+  byType.all = await shown();
+  const [one, two] = [`work:${agent}`, `work:${command}`];
   check(
-    JSON.stringify(options.map((o) => o.name)) === JSON.stringify(["All", "Background agents", "Commands", "PR Review"]) && options.every((o) => o.words === "" && o.icon) && pickedAtFirst === "All" &&
-      JSON.stringify(byType.agents) === JSON.stringify({ keys: [`work:${agent}`], count: "1" }) &&
-      JSON.stringify(byType.commands) === JSON.stringify({ keys: [`work:${command}`], count: "1" }) &&
-      JSON.stringify(byType.bots) === JSON.stringify({ keys: [], count: "0" }) &&
-      JSON.stringify(byType.all) === JSON.stringify({ keys: [`work:${agent}`, `work:${command}`], count: "2" }),
-    "its filter by type: All at first; Agents, Commands and PR Review each show that type alone (the counts too); All, all of them again",
-    { options, pickedAtFirst, byType },
+    atRight >= 4 && atRight <= 8 && same(pastFilter, [null]) && same(options.map((o) => o.name), ["Background agents", "Commands", "PR bots"]) && options[0].icon.includes("lucide-sparkles") && options[1].icon.includes("lucide-square-terminal") && options[2].icon.includes("bot-icon") &&
+      same(byType, {
+        agents: { keys: [one], count: "1", on: "Background agents" },
+        both: { keys: [one, two], count: "2", on: "Background agents, Commands" },
+        commands: { keys: [two], count: "1", on: "Commands" },
+        bots: { keys: [], count: "0", on: "PR bots" },
+        all: { keys: [one, two], count: "2", on: null },
+      }),
+    "its filter, at its right: each kind by its icon, any of them on, their rows alone and the counts too; Clear, all of them again; Past's its own, not on with it",
+    { atRight, pastFilter, options, byType },
   );
 
   // ---- the command's card clicked: its page in the tab, Back and Background › the command, how it stands (no Stop: that's on its
@@ -329,7 +348,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   // ---- the crumb, back to the list: under Running, what goes (the command, its Stop); under Past, what's ended (the agent,
   // Stopped, when, no Stop). Stop on the command's row ends it, and nothing's running
   await page.locator(".side-body .sub-bar .crumb").click();
-  await pastFold.locator(".kanban-count", { hasText: "1" }).waitFor();
+  await pastFold.locator("..").locator(".kanban-count", { hasText: "1" }).waitFor();
   check((await pastOpen()) === "false" && !(await cards("Past")).length, "Past counts a stopped agent without opening");
   await pastFold.click();
   const order = await until(async () => {
@@ -425,23 +444,23 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   await until(async () => (await resume.count()) === 0 && (await chatPane.locator(".ran-out").count()) === 0, 5000);
   check(!!done && calls === 9 && (await resume.count()) === 0 && (await chatPane.locator(".ran-out").count()) === 0, "Resume: it goes on from where it stopped, to its end (all 9 calls), and Resume and its line go", { calls, ranOut: done?.ranOut });
 
-  // ---- its task's bots reviewing, in the same line as its background agents and commands, which opens the Background tab
+  // ---- PR bots reviewing its pull request, in the same line as its background agents and commands, which opens the Background tab
   // on them under Running, with the others, in view
-  await page.evaluate(() => window.api.addRepoReviewer({ projectId: "p-demo", name: "Code quality", instructions: "Check the code quality.", runs: "local" }));
-  // A commit the mock reviews a minute late, so its review's still going while it's looked at.
+  await page.evaluate(() => window.api.addRepoReviewer({ projectId: "p-demo", name: "Code quality", instructions: "Check the code quality." }));
+  // A pull request the mock reviews a minute late, so its review's still going while it's looked at.
   fs.writeFileSync(path.join(REPO, "notes.md"), "Notes: review slowly\n");
-  for (const args of [["add", "."], ["commit", "-qm", "Write the notes"]]) execFileSync("git", args, { cwd: REPO, env });
-  await ask(tool("run_reviewers", {}));
+  for (const args of [["add", "."], ["commit", "-qm", "Write the notes"], ["push", "-q", "origin", "work"]]) execFileSync("git", args, { cwd: REPO, env });
+  github.open({ number: 1, title: "Write the notes", branch: "work" });
   const says = (text) => until(async () => ((await stripSays().catch(() => null)) === text ? text : null), 20000);
-  const oneBot = await says("1 PR review running");
-  check(!(await replying()) && await until(busy), "a bot reviewing alone keeps the task working");
+  const oneBot = await says("1 PR bot running");
+  check(!(await replying()) && await until(busy), "a PR bot reviewing alone keeps the task working");
   const botLine = await strip.evaluate((s) => ({ lines: s.querySelectorAll(".tool-call-head").length, link: !!s.querySelector("button.running-line > .lucide-layers") }));
-  check(!!oneBot && botLine.lines === 1 && botLine.link, "a bot reviewing: the Background link, 1 PR review running, with its static Layers icon", { said: await stripSays(), botLine });
+  check(!!oneBot && botLine.lines === 1 && botLine.link, "a PR bot reviewing: the Background link, 1 PR bot running, with its static Layers icon", { said: await stripSays(), botLine });
   await ask(tool("bash", { command: "sleep 60.4474", run_in_background: true }));
-  const twoKinds = await says("1 command and 1 PR review running");
+  const twoKinds = await says("1 command and 1 PR bot running");
   await ask(tool("start_background_agent", { title: "Look again", prompt: tool("bash", { command: "sleep 60.4475" }) }));
-  const threeKinds = await says("1 background agent, 1 command and 1 PR review running");
-  check(!!twoKinds && !!threeKinds, "with a command, then a background agent, beside it: one line, 1 command and 1 PR review running, then 1 background agent, 1 command and 1 PR review running", await stripSays());
+  const threeKinds = await says("1 background agent, 1 command and 1 PR bot running");
+  check(!!twoKinds && !!threeKinds, "with a command, then a background agent, beside it: one line, 1 command and 1 PR bot running, then 1 background agent, 1 command and 1 PR bot running", await stripSays());
   await strip.locator(".running-line").click();
   await page.locator('.side-tab.selected[data-side-tab="running"]').waitFor({ timeout: 5000 });
   const botShown = await until(async () => {
@@ -455,7 +474,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
     });
     return got?.verdict === "running" && got;
   }, 5000);
-  check(botShown?.count === "3" && botShown.label === "PR Review: Code quality" && botShown.inView, "the line clicked: the Background tab, the bot reviewing under Running with the agent and command (PR Review: Code quality, its magnifier turning), in view", botShown);
+  check(botShown?.count === "3" && botShown.label === "PR bot: Code quality" && botShown.inView, "the line clicked: the Background tab, the PR bot reviewing under Running with the agent and command (PR bot: Code quality, its magnifier turning), in view", botShown);
 
   await app.close();
   // Its own commands' (their numbers no one else's), so a failure here leaves none running; no one else's.

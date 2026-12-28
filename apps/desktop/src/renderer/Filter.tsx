@@ -1,43 +1,48 @@
+import clsx from "clsx";
 import { ListFilter } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Dropdown, type MenuEntry } from "./RightClickMenu";
 
-/** What a board's sessions are told apart by. */
-type FacetId = "status" | "group" | "creator";
+/** What a list's rows are told apart by: a board's sessions, and (`type`) what the Background tab lists. */
+type FacetId = "status" | "group" | "creator" | "trigger" | "type";
 /** One of a facet's choices: its icon and its name, as its menu entry has them. */
 export type Choice = { key: string; name: string; icon: ReactNode };
 export type Facet = { id: FacetId; name: string; choices: Choice[] };
-/** What a session is, by each facet: several, for one that has the agents' under it too (its status). */
-export type Facts = Readonly<Record<FacetId, readonly string[]>>;
+/** What a row is, by each of its list's facets: several, for a session that has the agents' under it too (its status). */
+export type Facts = Readonly<Partial<Record<FacetId, readonly string[]>>>;
 /** What's picked: of each facet, any of these; none of one, whatever it is. */
 type Filter = Readonly<Partial<Record<FacetId, readonly string[]>>>;
 
-/** Each board's filter, by its key, as it was left since the app opened: back from a session, it's still on. */
+/** Each list's filter, by its key, as it was left since the app opened: back from a session, a board's is still on. */
 let left: Readonly<Record<string, Filter>> = {};
 
-export type BoardFilter = ReturnType<typeof useBoardFilter>;
+export type Filtering = ReturnType<typeof useFilter>;
 
 /**
- * A board's one filter (docs/design.md, Filter), over every section of it at once (the user's call, Dec 26: "just add 1 global
- * filter", in place of one at each heading). Only what `facets` still offers is on: a person or a group gone, so is its pick.
+ * A list's one filter (docs/design.md, Filter; `list`, whose), over every section of it at once (the user's call, Dec 26: "just add 1
+ * global filter", in place of one at each heading): a board's, or one of the Background tab's two (Running's, Past's). Only what `facets` still offers is on: a person or a group gone, so is its pick.
  */
-export function useBoardFilter(board: string, facets: readonly Facet[]) {
+export function useFilter(list: string, facets: readonly Facet[]) {
   const [all, setAll] = useState(left);
-  useEffect(() => void (left = all), [all]);
-  const set = (next: Filter) => setAll((was) => ({ ...was, [board]: next }));
-  const picksOf = (facet: Facet) => facet.choices.filter((c) => all[board]?.[facet.id]?.includes(c.key));
+  // Its own alone: another list's (the Background tab has one a heading) may have changed since.
+  const own = all[list];
+  useEffect(() => {
+    if (own) left = { ...left, [list]: own };
+  }, [list, own]);
+  const set = (next: Filter) => setAll((was) => ({ ...was, [list]: next }));
+  const picksOf = (facet: Facet) => facet.choices.filter((c) => all[list]?.[facet.id]?.includes(c.key));
   const toggle = (facet: Facet, choice: Choice) => {
     const was = picksOf(facet).map((c) => c.key);
-    set({ ...all[board], [facet.id]: was.includes(choice.key) ? was.filter((k) => k !== choice.key) : [...was, choice.key] });
+    set({ ...all[list], [facet.id]: was.includes(choice.key) ? was.filter((k) => k !== choice.key) : [...was, choice.key] });
   };
   return {
     facets,
     picked: facets.flatMap(picksOf),
-    /** Whether it leaves a session in: of each facet with picks, one of them is what it is. */
+    /** Whether it leaves a row in: of each facet with picks, one of them is what it is. */
     keeps: (facts: Facts) =>
       facets.every((facet) => {
         const picks = picksOf(facet);
-        return picks.length === 0 || picks.some((c) => facts[facet.id].includes(c.key));
+        return picks.length === 0 || picks.some((c) => facts[facet.id]?.includes(c.key));
       }),
     isOn: (facet: Facet, choice: Choice) => picksOf(facet).includes(choice),
     toggle,
@@ -46,11 +51,12 @@ export function useBoardFilter(board: string, facets: readonly Facet[]) {
 }
 
 /**
- * The board's filter, in its title bar beside its ⋯ (the user's call, Dec 26: "put it on the very top"): an icon button, the
+ * A list's filter, at its top right: a board's in its title bar beside its ⋯ (the user's call, Dec 26: "put it on the very top"), the
+ * Background tab's over each heading's end (Dec 27: "both running and past should have a filter icon"; `small`, as what's there is). An icon button, the
  * icons of what's picked before its own; clicked, a menu of every choice, a group a facet, each in words with its icon, on or
  * off as it's clicked, the menu staying open; Clear under them while any is on.
  */
-export function BoardFilterButton({ filter }: { filter: BoardFilter }) {
+export function FilterButton({ filter, small = false }: { filter: Filtering; small?: boolean }) {
   const { facets, picked, isOn, toggle, clear } = filter;
   if (facets.every((f) => f.choices.length === 0)) return null;
   const entries: MenuEntry[] = facets.flatMap((facet, i): MenuEntry[] => [
@@ -67,7 +73,7 @@ export function BoardFilterButton({ filter }: { filter: BoardFilter }) {
       tip="Filter"
       entries={entries}
       trigger={
-        <button type="button" className="icon-button board-filter" aria-label="Filter" aria-description={picked.map((c) => c.name).join(", ") || undefined} data-on={picked.length > 0 || undefined}>
+        <button type="button" className={clsx("icon-button filter-button", small && "small")} aria-label="Filter" aria-description={picked.map((c) => c.name).join(", ") || undefined} data-on={picked.length > 0 || undefined}>
           {shown.map((c) => (
             // One with no icon (Idle), its name.
             <span key={c.key} className="filter-pick">{c.icon ?? c.name}</span>

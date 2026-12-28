@@ -12,6 +12,7 @@ import { FileCards, useFileTarget } from "./FileCards";
 import { MessageField } from "./MessageField";
 import { typingName } from "./NameInput";
 import { noProviderNow, noProviderShown } from "./queries";
+import type { MenuEntry } from "./RightClickMenu";
 import { followLink } from "./settingsLinks";
 import { useSkillMenu } from "./SkillMenu";
 import { Tip } from "./Tip";
@@ -68,11 +69,12 @@ export interface ComposerProps {
   /** Files dropped on the window while this box is the one they're for (Attachments, useFileTarget); `onError` says why some weren't, or clears. */
   onAttach: ((files: FileUIPart[]) => void) | null;
   onError: (message: string | null) => void;
+  /** What its + adds besides files (AttachMenu). */
+  adds?: MenuEntry[] | undefined;
   /** The task box's, opened out: atop the box, its title (`head`); along its bottom, left of Send, its pickers (`props`, there while it's out). Just me, first of its buttons, opened out or not (`beside`). */
   head?: ReactNode;
   props?: ReactNode;
   beside?: ReactNode;
-  kindPicker?: ReactNode;
   /** Under the box, at its left (pickers) and at its right (the model's). */
   children?: ReactNode;
   trailing: ReactNode;
@@ -223,7 +225,7 @@ export function Composer(composer: ComposerProps) {
         {head && <label className="composer-head" onKeyDown={onEnter}>{head}</label>}
         <FileCards className="composer-files" files={files} onRemove={onRemoveFile} />
         {/* The picker would take the focus, which ends dictation. */}
-        <AttachMenu box={box} disabled={busy || voice.active} takesFiles={!!onAttach} />
+        <AttachMenu box={box} disabled={busy || voice.active} takesFiles={!!onAttach} adds={composer.adds} />
         {voice.meter}
         <MessageField
           ref={input}
@@ -253,7 +255,6 @@ export function Composer(composer: ComposerProps) {
         {props && <div className="composer-props">{props}</div>}
         <div className="composer-actions">
           {beside}
-          {composer.kindPicker}
           {voice.button}
           <SendButton ready={ready} busy={busy} onStop={empty ? onStop : undefined} onResume={empty ? composer.onResume : undefined} />
         </div>

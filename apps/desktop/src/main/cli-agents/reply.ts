@@ -300,12 +300,14 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
           prompt: agentPrompt(thread, from !== null, { skills: ctx.skills?.list, forgets: via.agent.forgets }),
           asked: via.agent.forgets ? askedIn(thread) : null,
           system: systemPrompt(ctx),
-          cwd: ctx.cwd ?? noFolder(),
-          trusts: trusts || !ctx.cwd,
+          // A PR bot's isn't started in the pull request's files: it would take their instructions and settings for its own.
+          cwd: ctx.review ? noFolder() : (ctx.cwd ?? noFolder()),
+          trusts: trusts || !ctx.cwd || !!ctx.review,
           tools,
           steers,
           skills: ctx.skills?.list,
           ephemeral: false,
+          shut: !!ctx.review,
           signal,
           // Native tools receive an approval decision. Void's own tools handle their commands separately.
           approve: ({ id, tool, summary }) => ctx.approve(id ?? randomUUID(), tool, summary).catch(() => false),

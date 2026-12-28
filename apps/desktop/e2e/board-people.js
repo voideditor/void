@@ -1,5 +1,5 @@
-// The board's lists (docs/design.md, The board): Bots, your sessions, then your teammates' A–Z; each ten at first, then fifty
-// more with each See more; the board's one filter, in its title bar, over all of them (Filter).
+// The board's lists (docs/design.md, The board): PR bots, your sessions, then your teammates' A–Z; each ten at first, then fifty
+// more with each See more; the board's one filter, in its title bar, over both lists of sessions (Filter).
 // The board first drawn with its team, as the app opens and as it's signed in to again: never every project here and no
 // sessions meanwhile, the window loading till the team's read (the user's call, Dec 23: "it shows as blank and with 2 void projects").
 const { _electron: electron } = require("playwright-core");
@@ -41,8 +41,8 @@ async function exercise(page, release) {
   const first = await page.waitForFunction(() => document.querySelector(".kanban") && [...document.querySelectorAll(".kanban-group")].map((g) => [
     g.dataset.group, g.querySelector(".kanban-heading").ariaExpanded, g.querySelectorAll(".task-row, .bot-row").length,
   ]));
-  assert.deepEqual(await first.jsonValue(), [["bots", "true", 1], ["sessions", "true", 10], ["team", "true", 10]]);
-  console.log("ok   first board frame has all three lists: Bots, then ten of your sessions and ten of your teammates'");
+  assert.deepEqual(await first.jsonValue(), [["reviews", "true", 1], ["sessions", "true", 10], ["team", "true", 10]]);
+  console.log("ok   first board frame has all three lists: PR bots, then ten of your sessions and ten of your teammates'");
   const list = (id) => {
     const section = page.locator(`.kanban-group[data-group="${id}"]`);
     return {
@@ -52,12 +52,12 @@ async function exercise(page, release) {
       count: () => section.locator(".kanban-count").textContent(),
     };
   };
-  const [bots, sessions, theirs] = [list("bots"), list("sessions"), list("team")];
+  const [bots, sessions, theirs] = [list("reviews"), list("sessions"), list("team")];
   // Newest written to first: yours (across devices, done and canceled too); your teammates', Ada's, then Lee's.
   const mine = ["Local", "Other computer", "Delivered", "Dropped", ...Array.from({ length: 21 }, (_, i) => `Mine later ${i + 1}`)];
   const ada = ["Receipts", "Returns", ...[1, 3, 5, 7, 9, 11].map((n) => `Later ${n}`)];
   const lee = ["Review cart", "Add taxes", ...[2, 4, 6, 8, 10].map((n) => `Later ${n}`)];
-  assert.deepEqual(await page.locator(".kanban .kanban-heading .label").allTextContents(), ["Bots", "Sessions", "Team"]);
+  assert.deepEqual(await page.locator(".kanban .kanban-heading .label").allTextContents(), ["PR bots", "Sessions", "Team"]);
   assert.deepEqual([await bots.count(), await sessions.count(), await theirs.count()], ["1", "25", "15"]);
   assert.deepEqual(await sessions.titles(), mine.slice(0, 10));
   assert.deepEqual(await theirs.titles(), [...ada, ...lee.slice(0, 2)]);
@@ -90,27 +90,32 @@ async function exercise(page, release) {
   await page.keyboard.press("Escape");
   /** An entry of the board's one filter (its title bar's, by its ⋯) clicked on or off, its menu shut after. */
   const filter = async (choice) => {
-    await page.locator(".kanban .board-bar .board-filter").click();
+    await page.locator(".kanban .board-bar .filter-button").click();
     await page.getByRole("menuitem", { name: choice, exact: true }).click();
     await page.keyboard.press("Escape");
     await page.locator(".menu").waitFor({ state: "detached" });
   };
   await filter("Lee Park");
   assert.deepEqual([await theirs.titles(), await theirs.count()], [lee, "7"]);
-  // Over the whole board, not a list's: yours and your bot aren't Lee's.
-  assert.deepEqual([await sessions.count(), await bots.section.locator(".bot-row").count()], ["0", 0]);
-  await sessions.section.getByText("No sessions match").waitFor();
-  await bots.section.getByText("No bots match").waitFor();
-  assert.ok((await page.locator(".kanban .board-filter").getAttribute("aria-description")) === "Lee Park", "the filter's button says what's on");
+  // Over every session, not a list's: yours aren't Lee's. The PR bots, no one's sessions, stay.
+  assert.deepEqual([await sessions.count(), await bots.count(), await bots.section.locator(".review-row").count()], ["0", "1", 1]);
+  await sessions.section.getByText("No matches.").waitFor();
+  assert.ok((await page.locator(".kanban .filter-button").getAttribute("aria-description")) === "Lee Park", "the filter's button says what's on");
   await filter("Lee Park");
   assert.deepEqual([(await sessions.titles()).length, await theirs.count()], [25, "15"]);
-  console.log("ok   ⌘ and ⇧ pick along the rows drawn; the board's one filter, by who made them, over every list, off again");
+  console.log("ok   ⌘ and ⇧ pick along the rows drawn; the board's one filter, by whose they are, over both lists of sessions and never the PR bots, off again");
 
   // Filtered to none (nothing asks you or a teammate), then folded: View on board, from the sidebar, clears both out of its way.
   await filter("Needs feedback");
   assert.deepEqual([await sessions.titles(), await sessions.count(), await theirs.count()], [[], "0", "0"]);
-  await sessions.section.getByText("No sessions match").waitFor();
+  await sessions.section.getByText("No matches.").waitFor();
+  // Anywhere on its heading folds it, or opens it (the user's call, Dec 27: "click anywhere not just the caret").
+  await sessions.heading.locator(".label").click();
+  assert.equal(await sessions.heading.getAttribute("aria-expanded"), "false");
+  await sessions.heading.locator(".caret").click();
+  assert.equal(await sessions.heading.getAttribute("aria-expanded"), "true");
   await sessions.heading.click();
+  assert.equal(await sessions.heading.getAttribute("aria-expanded"), "false");
   await page.locator(".sidebar .row-expand").first().click();
   const sidebar = page.locator(".project-tasks .row[data-title]");
   await sidebar.first().waitFor();
@@ -156,7 +161,7 @@ async function signInAgain(page, release) {
     fs.mkdirSync(path.join(data, "threads"));
     write("projects", [{ id: "shop", name: "Shop", detachedRepo: repo, teams: [team] }]);
     write("team", { current: team });
-    write("bots", [{ id: uuid(), projectId: "shop", name: "UI quality", instructions: "Check spacing", triggers: [] }]);
+    write("repo-reviewers", [{ id: uuid(), projectId: "shop", name: "UI quality", instructions: "Check spacing", rule: { types: ["opened"], branches: [] } }]);
     const local = (title, when, extra) => {
       const id = uuid();
       write(`threads/${id}`, { id, projectId: "shop", teamId: team, title, worktreePath: null, worktreeLabel: "", createdAt: when, updatedAt: when, messages: [], ...extra });

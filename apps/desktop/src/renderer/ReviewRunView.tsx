@@ -25,7 +25,7 @@ export const readRun = (run: ReviewRun) => queryClient.ensureQueryData(chatQuery
 export function ReviewRunView({ id, cwd, onOpenFile }: { id: string; cwd: string | null; onOpenFile: (file: string, line: number | null) => void }) {
   const run = useAppState()?.reviewRuns.find((r) => r.id === id);
   const { data } = useQuery({ ...chatQuery(run ?? NO_RUN), enabled: !!run });
-  // Its first message is the app's own to its bot (prReviews.ts begin): drawn apart, as Void's (SentByVoid); the rest as a chat's.
+  // Its first message is the app's own to its bot (prBotRuns.ts begin): drawn apart, as Void's (SentByVoid); the rest as a chat's.
   const { asked, messages } = useMemo(() => {
     const all = (data ?? []).map((m): UIMessage => ({ id: m.id, role: m.role, parts: m.parts ?? [{ type: "text", text: m.text }] }));
     const first = all[0];
@@ -59,7 +59,7 @@ function SentByVoid({ run, asked }: { run: ReviewRun; asked: string }) {
     <div className="void-message">
       <div className="message void-message-said">
         <span className="void-message-ask">
-          Review Commit: {run.commit.sha.slice(0, 7)}, “{run.commit.subject}”, against your instructions.
+          Review {run.pr ? `#${run.pr.number}, “${run.pr.title}”, at ` : "Commit: "}{run.commit.sha.slice(0, 7)}, against your instructions.
         </span>
         {changed && (
           <span className="void-message-files">
@@ -105,7 +105,7 @@ function changedOf(asked: string): { name: string; added: number; removed: numbe
 }
 
 /** For a run that's gone (its task deleted): a query that's never made. */
-const NO_RUN: ReviewRun = { id: "", reviewerId: "", reviewer: "", projectId: "", task: "", commit: { sha: "", subject: "" }, review: { state: "none" }, at: 0, chat: "" };
+const NO_RUN: ReviewRun = { id: "", reviewerId: "", reviewer: "", projectId: "", task: null, commit: { sha: "", subject: "" }, review: { state: "none" }, at: 0, chat: "" };
 
 /** How each verdict came out, as its block says it. */
 const OUTCOME: Partial<Record<Review["state"], string>> = { passed: "Passed", failed: "Failed", canceled: "Canceled" };
@@ -131,7 +131,7 @@ function Verdict({ review }: { review: Review }) {
         </span>
       </div>
       {said && <p className="review-verdict-said">{said}</p>}
-      {review.state === "failed" && review.critique && <Markdown text={review.critique} />}
+      {"critique" in review && review.critique && <Markdown text={review.critique} />}
     </section>
   );
 }

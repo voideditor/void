@@ -1,29 +1,31 @@
 import { useEffect, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import type { MovePlan } from "../shared/moves";
 import { subtreeOf } from "../shared/sessions";
 import type { AppState, ThreadInfo } from "../shared/types";
 import { api } from "./api";
 import { useConfirm, type Confirm } from "./ConfirmDialog";
+import { unfoldSessions } from "./foldedSessions";
+import { revealOnBoard } from "./moved";
 import { moveQuestion } from "./MovePreview";
 import { updateState } from "./queries";
 import { DRAG, dropClick } from "./sortableTabs";
 import { showError } from "./ui/ErrorPopups";
 
 /**
- * Moving sessions (docs/design.md, Moving sessions; the user's calls, Dec 22): every chat of yours, its row in the sidebar or its
- * tab, dragged by the pointer (a few pixels first: a click's a click), what's dragged following beside it (DragLook), where
+ * Moving sessions (docs/design.md, Moving sessions; the user's calls, Dec 22): every chat of yours, its row in the sidebar or on a
+ * board (his call, Dec 26: "it should worko n the board too not just left sidebar") or its tab, dragged by the pointer (a few pixels first: a click's a click), what's dragged following beside it (DragLook), where
  * it'd go lit (`data-lit`): onto another chat's rows (its own and those under it, lit as one), or onto the tab bar shown, under
  * that one, at any depth (the user's call, Dec 24: "should allow nesting infinitely deep"); onto the one it's right under, or
  * one right under it, and the two switch places (his call, Dec 25: "dragged into its subsession, or vice versa"); onto the
- * sidebar, a session of its own; along its own bar, its place among the tabs there. Never onto itself or an agent deeper under
+ * sidebar, or a board's Sessions, a session of its own; along its own bar, its place among the tabs there. Never onto itself or an agent deeper under
  * it. Each but that last asks first, by what it'd do (MovePreview). Let go anywhere else, or after Escape, and nothing changes.
  * Not the browser's own drag: a tab's press is kept from picking it (it's picked as it's clicked), which would keep that from
  * starting.
  */
 export type Dragged = {
-  /** Where it's dragged from, which its look as it follows the pointer is (DragLook). */
-  from: "row" | "tab";
+  /** Where it's dragged from, which its look as it follows the pointer is (DragLook): its row in the sidebar or on a board, or its tab. */
+  from: "row" | "board" | "tab";
   /** Its chat: a session's own, or an agent's at any depth. */
   id: string;
   /** The chat it reports to (none: a session's own). */
@@ -60,6 +62,8 @@ type Drag = { dragged: Dragged; over: string | null; spot: number | null; at: { 
 const BESIDE = 12;
 
 let drag: Drag | null = null;
+/** Let go, what it'd do still being asked of the main process: it's drawn as it was let go till its dialog takes its place, in one frame. */
+let settling = false;
 const listeners = new Set<() => void>();
 const targets = new Map<string, DropTarget>();
 
@@ -80,10 +84,12 @@ function placeFor(key: string | undefined, dragged: Dragged): string | null {
   return answer && key ? key : null;
 }
 
+/** What's under the point (x, y), under the drag's own cover. */
+const underCover = (x: number, y: number): Element | null => document.elementsFromPoint(x, y).find((el) => !el.closest(".drag-cover")) ?? null;
+
 /** The place under the point (x, y) what's dragged would go to, and where along it: the innermost place there decides; none, nowhere. */
 function targetAt(x: number, y: number, dragged: Dragged): Pick<Drag, "over" | "spot"> {
-  const under = document.elementsFromPoint(x, y).find((el) => !el.closest(".drag-cover"));
-  const over = placeFor(under?.closest<HTMLElement>("[data-drop]")?.dataset.drop, dragged);
+  const over = placeFor(underCover(x, y)?.closest<HTMLElement>("[data-drop]")?.dataset.drop, dragged);
   return { over, spot: over ? (targets.get(over)?.spot?.(dragged, x) ?? null) : null };
 }
 
@@ -110,8 +116,34 @@ export const useDropSpot = (key: string): number | null => useSyncExternalStore(
 /** What starts `dragged`'s drag on its element, as it's pressed and moved: none for null. */
 export const dragFrom = (dragged: Dragged | null) => (dragged ? { onPointerDown: (e: ReactPointerEvent<HTMLElement>) => press(e, dragged) } : {});
 
+/** How near a list's top or bottom what's dragged scrolls it, faster the nearer. */
+const EDGE = 40;
+
+/** The list under the point (x, y) scrolled, near its edge. Whether it was. */
+function scrollNear(x: number, y: number): boolean {
+  for (let el = underCover(x, y); el; el = el.parentElement) {
+    if (el.scrollHeight <= el.clientHeight || !/auto|scroll/.test(getComputedStyle(el).overflowY)) continue;
+    const { top, bottom } = el.getBoundingClientRect();
+    const was = el.scrollTop;
+    if (y - top < EDGE) el.scrollTop -= Math.ceil((EDGE - (y - top)) / 4);
+    else if (bottom - y < EDGE) el.scrollTop += Math.ceil((EDGE - (bottom - y)) / 4);
+    return el.scrollTop !== was;
+  }
+  return false;
+}
+
+/** Each frame of a drag, its list scrolled near its edge, where it'd go read again as it is. */
+function followEdges(): void {
+  if (!drag || settling) return;
+  const { at, dragged } = drag;
+  if (scrollNear(at.x, at.y)) set({ ...drag, ...targetAt(at.x, at.y, dragged) });
+  requestAnimationFrame(followEdges);
+}
+
 /** A plain press of the main button (⌘- and ⇧-clicks pick rows): moved a few pixels, the drag starts; let go, it's dropped. */
 function press(e: ReactPointerEvent<HTMLElement>, dragged: Dragged): void {
+  // React passes its menus' presses up to it, though they're not in it.
+  if (!(e.target instanceof Element) || !e.currentTarget.contains(e.target)) return;
   if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || drag) return;
   const source = e.currentTarget;
   const pointer = e.pointerId;
@@ -127,6 +159,7 @@ function press(e: ReactPointerEvent<HTMLElement>, dragged: Dragged): void {
       getSelection()?.removeAllRanges();
       const box = source.getBoundingClientRect();
       drag = { dragged, over: null, spot: null, at, size: { width: box.width, height: box.height } };
+      requestAnimationFrame(followEdges);
     }
     if (drag) set({ ...drag, at, ...targetAt(at.x, at.y, dragged) });
   };
@@ -144,8 +177,8 @@ function press(e: ReactPointerEvent<HTMLElement>, dragged: Dragged): void {
     // The click it ends in isn't one.
     dropClick();
     const { over, spot } = canceled || !drag ? { over: null, spot: null } : drag;
-    set(null);
     if (over) targets.get(over)?.drop(dragged, spot);
+    if (!settling) set(null);
   };
   const cancel = () => {
     stop();
@@ -194,18 +227,22 @@ export function DragLook() {
   );
 }
 
-/**
- * What a drop asked of the main process, then the chat dragged shown where it went: unless you've clicked or typed since,
- * which that would take you from. Failed, why.
- */
-function regroup(request: () => Promise<AppState>, failed: string, shown: string): void {
+/** The chat dragged shown where it went, under `into`: opened; one dragged on a board, its row there, the board kept. */
+function showMoved({ from, id }: Dragged, into: string | null): void {
+  if (from !== "board") return void window.dispatchEvent(new CustomEvent("void:open-chat", { detail: id }));
+  if (into) unfoldSessions([into]);
+  revealOnBoard(id, () => {});
+}
+
+/** What a drop asked of the main process, then `shown`, unless you've clicked or typed since, which that would take you from. Failed, why. */
+function regroup(request: () => Promise<AppState>, failed: string, shown: () => void): void {
   let away = false;
   const went = () => void (away = true);
   window.addEventListener("pointerdown", went, true);
   window.addEventListener("keydown", went, true);
   void updateState(request)
     .then(
-      () => !away && window.dispatchEvent(new CustomEvent("void:open-chat", { detail: shown })),
+      () => !away && shown(),
       (err: unknown) => showError(failed, err),
     )
     .finally(() => {
@@ -215,16 +252,21 @@ function regroup(request: () => Promise<AppState>, failed: string, shown: string
 }
 
 /** A move asked first, by what it'd do (its plan, the main process's: an error says why it can't be); yes, done (regroup). */
-async function asked(plan: () => Promise<MovePlan>, done: (what: MovePlan) => Promise<AppState>, failed: string, shown: string): Promise<void> {
+async function asked(plan: () => Promise<MovePlan>, done: (what: MovePlan) => Promise<AppState>, failed: string, shown: () => void): Promise<void> {
+  settling = true;
   const what = await plan().catch((err: unknown) => {
     showError(failed, err);
   });
-  if (what && (await ask(moveQuestion(what)))) regroup(() => done(what), failed, shown);
+  // Its dialog drawn, and what was dragged gone, before the next frame is.
+  const answer = what && flushSync(() => ask(moveQuestion(what)));
+  settling = false;
+  set(null);
+  if (what && (await answer)) regroup(() => done(what), failed, shown);
 }
 
 /** A chat dropped on another (its rows in the sidebar, or its tab bar), under it, or switched with it, as asked (MovePlan); or on the sidebar (`into` null), a session of its own. */
 const moveChat = (d: Dragged, into: string | null) =>
-  void asked(() => api.planMove(d.id, into), (what) => (what.kind === "switch" && what.into ? api.switchChats(what.chat.id, what.into.id) : api.moveChat(d.id, into)), "Couldn’t move that chat", d.id);
+  void asked(() => api.planMove(d.id, into), (what) => (what.kind === "switch" && what.into ? api.switchChats(what.chat.id, what.into.id) : api.moveChat(d.id, into)), "Couldn’t move that chat", () => showMoved(d, into));
 
 /** The agents under a chat (their chats) in a new order along its bar: shown so at once (each its place, `tabOrder`), then saved. */
 function orderTabs(over: string, ids: string[]): void {
@@ -249,6 +291,16 @@ export const projectTarget = (projectId: string): DropTarget => ({
 
 /** The sidebar's own room, round its projects: an agent's project's. */
 export const SIDEBAR: DropTarget = { accepts: (d) => d.over !== null && `project:${d.projectId}`, drop: (d) => moveChat(d, null) };
+
+/** A board's Sessions, round its rows (`projectId`, its project's board; none, every project's): an agent dropped there, a session of its own. */
+export const boardTarget = (projectId: string | null): DropTarget => ({
+  accepts: (d) => d.over !== null && (projectId === null || d.projectId === projectId),
+  drop: (d) => moveChat(d, null),
+});
+
+/** The rest of a board: its Sessions'. */
+export const BOARD_SESSIONS = "board-sessions";
+export const BOARD: DropTarget = { accepts: () => BOARD_SESSIONS, drop: () => {} };
 
 /** Where along a bar's tabs (its own chat's first) the point x is: before the first whose middle's past it; never before the own one. */
 function placeAt(tabs: readonly Element[], x: number): number {

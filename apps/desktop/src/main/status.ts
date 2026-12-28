@@ -116,15 +116,17 @@ export async function projectStatus(project: StoredProject, shown: Worktree[], f
       // How its branch began, read once for both that may ask: where its work starts, and whether it's merged.
       let began: Promise<Began | null> | undefined;
       const first = () => (began ??= w.branch ? beganAt(w.path, w.branch, statusGit) : Promise.resolve(null));
-      const [lines, total, merge, committedAt, pushes] = await Promise.all([
+      const fromStart = startOf(w.path, { fork: w.fork, off, defaultBranch, branch: w.branch }, { refs, head, first }).then((start) => linesOwn(w.path, start, { head, loose, uncommitted }));
+      const [lines, total, open, merge, committedAt, pushes] = await Promise.all([
         uncommitted,
-        startOf(w.path, { fork: w.fork, off, defaultBranch, branch: w.branch }, { refs, head, first }).then((start) => linesOwn(w.path, start, { head, loose, uncommitted })),
+        fromStart,
+        linesOpen(w.path, w.fork, { head, uncommitted, total: fromStart }),
         mergeState(repo, branch, { pr: own[0], others: [...taskBranches, ...background], head, defaultBranch, refs, first }),
         committed(w.path, head),
         pushesOf(w.path, [...mine].filter((b): b is string => !!b && refs.has(`refs/remotes/origin/${b}`)), since),
       ]);
       const pushed = !!branch && head !== undefined && refs.get(`refs/remotes/origin/${branch}`) === head;
-      const status = { ...lines, total, ...merge, pushed, pushes, prs: ownPrs, activeAt: Math.max(committedAt, since) };
+      const status = { ...lines, total, open, ...merge, pushed, pushes, prs: ownPrs, activeAt: Math.max(committedAt, since) };
       lastStatus.set(w.path, { at: read, refs: at, status });
       return [[w.path, status]];
     }),
@@ -178,6 +180,24 @@ function linesOwn(dir: string, start: Start | null, { head, loose, uncommitted }
   const { commits: [commit], files } = start;
   if (files) return filesOf(dir).then(async ({ tree }) => counted(await statusGit(dir, "diff", files, tree, "--numstat", "-z"))).catch(() => linesSince(dir, commit, loose));
   return commit === head ? uncommitted : linesSince(dir, commit, loose);
+}
+
+/**
+ * Its own uncommitted lines (docs/design.md, Line counts). An agent starts with a copy of its task's, which aren't its work: with
+ * nothing committed since, its lines since then; else those of the files it's changed since.
+ */
+async function linesOpen(dir: string, fork: Worktree["fork"], { head, uncommitted, total }: { head: string | undefined; uncommitted: Promise<Lines>; total: Promise<Lines> }): Promise<Lines> {
+  if (!fork?.files) return uncommitted;
+  if (head === fork.at) return total;
+  const { files } = fork;
+  return filesOf(dir)
+    .then(async ({ tree }) => {
+      const names = (await statusGit(dir, "diff", "--name-only", "--no-renames", "-z", files, tree)).split("\0").filter(Boolean);
+      const changed = new Set(names);
+      const all = await statusGit(dir, "diff", "--numstat", "--no-renames", "-z", "HEAD", tree);
+      return counted(all.split("\0").filter((record) => changed.has(record.split("\t").slice(2).join("\t"))).join("\0"));
+    })
+    .catch(() => uncommitted);
 }
 
 /**

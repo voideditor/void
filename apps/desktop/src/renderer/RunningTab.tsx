@@ -1,10 +1,11 @@
 import clsx from "clsx";
-import { ArrowLeft, ChevronDown, Layers, Sparkles, Square, SquareTerminal } from "lucide-react";
+import { ArrowLeft, ChevronDown, Sparkles, Square, SquareTerminal } from "lucide-react";
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { Popover, RadioGroup } from "radix-ui";
+import { Popover } from "radix-ui";
 import type { AppState, RepoReviewer, ReviewRun, WorkItem } from "../shared/types";
 import { api } from "./api";
+import { FilterButton, useFilter, type Facet, type Filtering } from "./Filter";
 import { reviewerIcon } from "./reviewIcons";
 import { Kept } from "./kept";
 import { CopyButton } from "./Markdown";
@@ -21,10 +22,10 @@ import { commandPreview } from "./ToolCall";
 import { ago } from "./time";
 import { BotIcon, botColor } from "./ui/BotIcon";
 import { NameIn } from "./ui/NameIn";
-import { Caret } from "./ui/Caret";
 import { CrumbSeparator } from "./ui/CrumbSeparator";
 import { EmptyState } from "./ui/EmptyState";
 import { report } from "./ui/ErrorPopups";
+import { FoldHeading } from "./ui/ExpandButton";
 
 type Pick = Exclude<RunningPick, null | { kind: "reveal" }>;
 type OpenFile = (file: string, line: number | null) => void;
@@ -38,7 +39,7 @@ interface Entry {
   key: string;
   pick: Pick;
   /** Its type, which the Background tab's filter picks by: a background agent, a background command, or a bot's review. */
-  type: Exclude<Type, "all">;
+  type: "agent" | "command" | "bot";
   listed: boolean;
   going: boolean;
   since: number;
@@ -99,15 +100,14 @@ export function runEntry(run: ReviewRun, bots: readonly RepoReviewer[]): Entry {
     going,
     since: run.at,
     ended: going ? null : run.at,
-    // "Bot: " before its name, "Swarm: " before a swarm's (the user's call, Dec 17: "so i can even follow").
-    title: `PR Review: ${run.reviewer}`,
+    // "PR bot: " before its name (the user's calls, Dec 17: "so i can even follow"; Dec 26).
+    title: `PR bot: ${run.reviewer}`,
     // The commit by its short id alone (no subject: read as a task's, the user's call, Dec 17), at the row's right, before
     // when, lined up row to row (a status's icon and words lead a row; an id's at its end: the user's call, Dec 18).
     meta: `Commit: ${run.commit.sha.slice(0, 7)}`,
     state: reviewerIcon(run.review),
     kind: <BotIcon color={botColor(run.reviewerId, bots)} />,
-    // Its robot's tooltip, "PR review" (the user's calls, Dec 17: "it should say Bot not Reviewer"; Dec 26: "rename them Bot -> PR Review").
-    kindName: "PR review",
+    kindName: "PR bot",
     bot: <BotIcon color={botColor(run.reviewerId, bots)} />,
     read: () => readRun(run),
   };
@@ -174,22 +174,18 @@ function Row({ entry, picked, onOpen }: { entry: Entry; picked: boolean; onOpen:
 
 /** A group of the list: its id (its fold's), its name, its rows, and whether it's open. */
 type Group = { id: string; label: string; entries: Entry[]; open: boolean };
-type PartProps = { group: Group; picked: string | undefined; onFold: (open: boolean) => void; onPick: (pick: Pick) => void };
+type PartProps = { group: Group; /** At its heading's right end: its filter. */ tools: ReactNode; picked: string | undefined; onFold: (open: boolean) => void; onPick: (pick: Pick) => void };
 
 /**
  * A part of the list, as a board's group is (Kanban): its heading a row as tall as its rows, its name and how many
- * (`.kanban-count`, no bubble), then its caret (no icon, the user's call, Dec 17; its caret after them, Dec 24: "for
- * sessions/bots it right arrow should go on right not left"); clicked, it folds or opens, none in it too (pointed at and
- * clicked as any: the user's call, Dec 17).
+ * (`.kanban-count`, no bubble), its caret at its far right, no icon (the user's calls, Dec 17 and 27); clicked, it folds or opens, none
+ * in it too (Dec 17).
  */
-function Part({ group: { label, entries, open }, picked, onFold, onPick }: PartProps) {
+function Part({ group: { label, entries, open }, tools, picked, onFold, onPick }: PartProps) {
   return (
     <section className="kanban-group running-part" data-part={label}>
-      <button type="button" className="kanban-heading" aria-expanded={open} onClick={() => onFold(!open)}>
-        <span className="label">{label}</span>
-        <span className="kanban-count">{entries.length}</span>
-        <Caret open={open} />
-      </button>
+      <FoldHeading name={label} count={entries.length} open={open} onToggle={() => onFold(!open)} />
+      {tools && <div className="heading-tools">{tools}</div>}
       {open && entries.length > 0 && (
         <div className="kanban-rows running-rows">
           {entries.map((e) => (
@@ -234,50 +230,38 @@ function groupsOf(listed: Entry[], by: GroupBy, folds: Folds): Group[] {
   return [...groups.values()];
 }
 
-/** Which types the Background tab shows (its filter, atop its list): all of them, or one. */
-type Type = "all" | "agent" | "command" | "bot";
-const TYPES: { id: Type; label: string; icon: ReactNode }[] = [
-  { id: "all", label: "All", icon: <Layers size={14} aria-hidden /> },
-  { id: "agent", label: "Background agents", icon: <Sparkles size={14} aria-hidden /> },
-  { id: "command", label: "Commands", icon: <SquareTerminal size={14} aria-hidden /> },
-  { id: "bot", label: "PR Review", icon: <BotIcon color={undefined} /> },
-];
-const isType = (id: string): id is Type => TYPES.some((t) => t.id === id);
+/** What the Background tab's filter tells its rows apart by (the user's call, Dec 20: "filter by type"): each its rows' own icon. */
+const TYPES: Facet[] = [{
+  id: "type",
+  name: "Type",
+  choices: [
+    { key: "agent", name: "Background agents", icon: <Sparkles size={14} /> },
+    { key: "command", name: "Commands", icon: <SquareTerminal size={14} /> },
+    { key: "bot", name: "PR bots", icon: <BotIcon color={undefined} /> },
+  ],
+}];
 
-/**
- * The Background tab's filter, by type (a segmented control of icons alone, atop its groups, each named by its tooltip; the
- * user's call, Dec 20): All (the tab's own Layers), or Background agents (Sparkles, as their rows), Commands or Bots alone.
- */
-function TypeFilter({ type, onType }: { type: Type; onType: (type: Type) => void }) {
-  return (
-    <RadioGroup.Root className="segmented running-filter" orientation="horizontal" aria-label="Filter by type" value={type} onValueChange={(next) => isType(next) && onType(next)}>
-      {TYPES.map((t) => (
-        <Tip key={t.id} label={t.label}>
-          <RadioGroup.Item className="tab" value={t.id} aria-label={t.label}>
-            {t.icon}
-          </RadioGroup.Item>
-        </Tip>
-      ))}
-    </RadioGroup.Root>
-  );
-}
+/** Each group's filter, by its id: the Background tab's two (the user's call, Dec 27: "both running and past should have a filter icon"). */
+type Filters = Readonly<Record<string, Filtering>>;
+const UNFILTERED: Filters = {};
 
-type ListProps = { entries: Entry[]; by: GroupBy; filter?: { type: Type; onType: (type: Type) => void }; folds: Folds; picked?: string | undefined; onFold: (folds: Folds) => void; onPick: (pick: Pick) => void; empty?: string };
+type ListProps = { entries: Entry[]; by: GroupBy; filters?: Filters; folds: Folds; picked?: string | undefined; onFold: (folds: Folds) => void; onPick: (pick: Pick) => void; empty?: string };
 
 /**
  * Its groups, each folding, a row each, opening its page: the Background tab's by time (Running, then Past, there with
  * none in them too); a bot's Runs (BotPage) by task, the one in its Transcript `picked`, none yet `empty`.
  */
-export function RunningList({ entries, by, filter, folds, picked, onFold, onPick, empty = "No runs yet" }: ListProps) {
-  const listed = entries.filter((e) => e.listed && (!filter || filter.type === "all" || e.type === filter.type));
+export function RunningList({ entries, by, filters = UNFILTERED, folds, picked, onFold, onPick, empty = "No runs yet" }: ListProps) {
+  const listed = entries.filter((e) => e.listed);
   if (by === "own" && listed.length === 0) return <EmptyState>{empty}</EmptyState>;
   return (
     <div className="messages running-page">
       <div className="messages-inner">
-        {filter && <TypeFilter type={filter.type} onType={filter.onType} />}
-        {groupsOf(listed, by, folds).map((group) => (
-          <Part key={group.id} group={group} picked={picked} onFold={(open) => onFold({ ...folds, [group.id]: open })} onPick={onPick} />
-        ))}
+        {groupsOf(listed, by, folds).map((group) => {
+          const filter = filters[group.id];
+          const kept = filter ? { ...group, entries: group.entries.filter((e) => filter.keeps({ type: [e.type] })) } : group;
+          return <Part key={group.id} group={kept} tools={filter && <FilterButton filter={filter} small />} picked={picked} onFold={(open) => onFold({ ...folds, [group.id]: open })} onPick={onPick} />;
+        })}
       </div>
     </div>
   );
@@ -335,7 +319,7 @@ export function RunningTab({ owner, runs, pick: requested, cwd, onPick, onOpenFi
   const state = useAppState();
   const entries = useMemo(() => (state ? entriesOf(state, owner, runs ?? []) : []), [state, owner, runs]);
   const [folds, setFolds] = useState<Folds>({ past: false });
-  const [type, setType] = useState<Type>("all");
+  const filters = { running: useFilter(`background:${owner}:running`, TYPES), past: useFilter(`background:${owner}:past`, TYPES) };
   // A review's Jump to session reveals its row even if its group is folded or filtered out. Do this once per request,
   // so the user can immediately fold it again. Opening the tab normally leaves both choices alone.
   const [revealed, setRevealed] = useState<RunningPick>(null);
@@ -343,8 +327,9 @@ export function RunningTab({ owner, runs, pick: requested, cwd, onPick, onOpenFi
     const run = runs?.find((r) => r.id === requested.id);
     if (run) {
       setRevealed(requested);
-      setFolds({ ...folds, [run.review.state === "running" ? "running" : "past"]: true });
-      if (type !== "bot") setType("all");
+      const group = run.review.state === "running" ? "running" : "past";
+      setFolds({ ...folds, [group]: true });
+      if (!filters[group].keeps({ type: ["bot"] })) filters[group].clear();
     }
   }
   const pick = requested?.kind === "reveal" ? null : requested;
@@ -358,7 +343,7 @@ export function RunningTab({ owner, runs, pick: requested, cwd, onPick, onOpenFi
       ids={page ? ["list", page] : ["list"]}
       shown={page ?? "list"}
       view={(id) =>
-        id === "list" ? <RunningList by="time" filter={{ type, onType: setType }} entries={entries} folds={folds} onFold={setFolds} onPick={onPick} /> : pick && <RunningItem pick={pick} entry={entries.find((e) => e.key === id)} cwd={cwd} onBack={() => back(id)} onOpenFile={onOpenFile} />
+        id === "list" ? <RunningList by="time" filters={filters} entries={entries} folds={folds} onFold={setFolds} onPick={onPick} /> : pick && <RunningItem pick={pick} entry={entries.find((e) => e.key === id)} cwd={cwd} onBack={() => back(id)} onOpenFile={onOpenFile} />
       }
     />
   );

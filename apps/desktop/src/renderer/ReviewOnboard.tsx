@@ -11,7 +11,7 @@ import { updateState } from "./queries";
 import { botPage, type Shell } from "./shell";
 import { projectTarget } from "./target";
 import { DialogClose } from "./ui/DialogClose";
-import { report, showError } from "./ui/ErrorPopups";
+import { showError } from "./ui/ErrorPopups";
 import "./ReviewOnboard.css";
 
 /** How long each of its first two pages is to be read before Next can be pressed (it fills as it's read). */
@@ -67,7 +67,7 @@ const onboarded = new Set<string>();
 let toWrite: string | null = null;
 
 /**
- * A bot's Instructions' Onboard me (docs/design.md, A bot): one text button, the last of the line of what the bot is at its
+ * A bot's Instructions' Onboard me (docs/design.md, A PR bot): one text button, the last of the line of what the bot is at its
  * tab's very bottom (the user's call, Dec 19, version C: no "(recommended)"; "this row shouldnt go between title and
  * instructions"), always there, still (panels.css; "the onboard me shouldnt fade
  * in and out it should just permanently be there"), opening its onboarding. A bot with next to nothing written (under 5
@@ -105,7 +105,7 @@ export function ReviewOnboard({ bot, shell }: { bot: RepoReviewer; shell: Shell 
  * nothing's made.
  */
 export function NewReviewOnboard({ projectId, shell }: { projectId: string; shell: Shell }) {
-  const onStart = (start: Start) => void startNew(start, projectId, shell).catch((err: unknown) => showError("Couldn’t make the PR review", err));
+  const onStart = (start: Start) => void startNew(start, projectId, shell).catch((err: unknown) => showError("Couldn’t make the PR bot", err));
   return <Onboarding fresh back={() => shown(".new-review")} onStart={onStart} onClose={() => shell.setNewReviewFor(null)} />;
 }
 
@@ -179,7 +179,7 @@ async function drawInto(content: HTMLElement | null, overlay: HTMLElement | null
  * ("remember if the user has seen the onboarding before, ever, and if thats the case just bring them to pick a starting
  * bot page"). Then a bot to start from: Build for me (a session that builds it with you, from
  * what's written: an ordinary session, only its first message written for you), or one of the examples, its words added
- * to the bot's (yours to change); a new bot's (`fresh`), Write my own too, right of its Start. `back`: the button it's
+ * to the bot's (yours to change); a new bot's (`fresh`), write my own too, a link in the line between them. `back`: the button it's
  * drawn into as it's closed. `onStart`: told what was picked, once it has closed.
  */
 function Onboarding({ fresh = false, back, onStart, onClose }: { fresh?: boolean; back: () => HTMLElement | null; onStart: (start: Start) => void; onClose: () => void }) {
@@ -239,7 +239,7 @@ function Onboarding({ fresh = false, back, onStart, onClose }: { fresh?: boolean
             <div className="ro-onboard-step">
               {page + 1} of {PAGES}
             </div>
-            <PageWords page={page} fresh={fresh} pick={pick} onPick={setPick} />
+            <PageWords page={page} pick={pick} onPick={setPick} onOwn={fresh ? () => start("own") : null} />
           </div>
           {page < PAGES - 1 && <div className="ro-onboard-stage">{page === 0 ? <ReviewArt /> : <ContextArt marks={SOURCES.map(([mark]) => mark)} />}</div>}
           <div className="ro-onboard-nav">
@@ -249,11 +249,6 @@ function Onboarding({ fresh = false, back, onStart, onClose }: { fresh?: boolean
               </button>
             )}
             <NextButton key={page} ready={ready} label={label} onPress={forward} />
-            {fresh && page === PAGES - 1 && (
-              <button type="button" className="ro-onboard-own" onClick={() => start("own")}>
-                Write my own
-              </button>
-            )}
           </div>
           <Dialog.Close asChild>
             <DialogClose />
@@ -270,20 +265,27 @@ function labelOf(page: number, pick: string): string {
   return pick === BUILD ? "Start session" : `Start with ${pick}`;
 }
 
+interface StartersProps {
+  pick: string;
+  onPick: (pick: string) => void;
+  /** Write my own: started at once, nothing picked. A new bot's alone (null, one there already). */
+  onOwn: (() => void) | null;
+}
+
 /** A page's words: its mark, its title, and what it says, lists or offers. */
-function PageWords({ page, fresh, pick, onPick }: { page: number; fresh: boolean; pick: string; onPick: (pick: string) => void }) {
+function PageWords({ page, ...starters }: StartersProps & { page: number }) {
   if (page === 0)
     return (
       <>
         <Tile mark="bot" size="badge" />
-        <Dialog.Title className="ro-onboard-title">PR reviews check changes before the code is merged</Dialog.Title>
+        <Dialog.Title className="ro-onboard-title">PR bots check changes before the code is merged</Dialog.Title>
       </>
     );
   if (page === 1)
     return (
       <>
         <Tile mark="hat" size="badge" />
-        <Dialog.Title className="ro-onboard-title">PR reviews continuously improve using context from</Dialog.Title>
+        <Dialog.Title className="ro-onboard-title">PR bots continuously improve using context from</Dialog.Title>
         <ul className="ro-onboard-sources">
           {SOURCES.map(([mark, name], i) => (
             <li key={mark} style={{ "--i": i }}>
@@ -296,14 +298,14 @@ function PageWords({ page, fresh, pick, onPick }: { page: number; fresh: boolean
     );
   return (
     <>
-      <Dialog.Title className="ro-onboard-title">Pick a starter PR review</Dialog.Title>
-      <Starters fresh={fresh} pick={pick} onPick={onPick} />
+      <Dialog.Title className="ro-onboard-title">Pick a starter PR bot</Dialog.Title>
+      <Starters {...starters} />
     </>
   );
 }
 
-/** Page 3's choices: Build for me (recommended, picked at first), or a bot to start from. A new bot has nothing written to build from. */
-function Starters({ fresh, pick, onPick }: { fresh: boolean; pick: string; onPick: (pick: string) => void }) {
+/** Page 3's choices: Build for me (recommended, picked at first), or a bot to start from; or, for a new one, by the link in the line between, your own words. A new bot has nothing written to build from. */
+function Starters({ pick, onPick, onOwn }: StartersProps) {
   return (
     <>
       <button type="button" className="ro-onboard-build" data-picked={pick === BUILD || undefined} onClick={() => onPick(BUILD)}>
@@ -312,11 +314,22 @@ function Starters({ fresh, pick, onPick }: { fresh: boolean; pick: string; onPic
           <b>
             Build for me <span className="ro-onboard-rec">Recommended</span>
           </b>
-          <small>{fresh ? "Builds it with you in a session" : "Builds it with you in a session, from what you've written"}</small>
+          <small>{onOwn ? "Builds it with you in a session" : "Builds it with you in a session, from what you've written"}</small>
         </span>
         <MarkIcon mark="link" size={16} />
       </button>
-      <div className="ro-onboard-or">Or start from</div>
+      <div className="ro-onboard-or">
+        {onOwn ? (
+          <span>
+            Start from one of these, or{" "}
+            <button type="button" className="link ro-onboard-own" onClick={onOwn}>
+              write my own
+            </button>
+          </span>
+        ) : (
+          "Or start from"
+        )}
+      </div>
       <div className="ro-onboard-starters">
         {STARTERS.map(([mark, s]) => (
           <button key={s.name} type="button" className="ro-onboard-starter" data-picked={pick === s.name || undefined} onClick={() => onPick(s.name)}>
@@ -355,8 +368,8 @@ function NextButton({ ready, label, onPress }: { ready: boolean; label: string; 
 function buildForMe(bot: RepoReviewer, shell: Shell) {
   const target = projectTarget(bot.projectId);
   const now = asTyped(bot.instructions).trim();
-  const text = [`Build the PR review “${bot.name}” with me.`, ...(now ? [`What I've written for it so far:\n\n${now}`] : [])].join("\n\n");
-  makeTask(shell, { target }, { text, files: [], task: { title: "", visibility: "shared", kind: "run" } }).catch(report);
+  const text = [`Build the PR bot “${bot.name}” with me.`, ...(now ? [`What I've written for it so far:\n\n${now}`] : [])].join("\n\n");
+  makeTask(shell, { target }, { text, files: [], task: { title: "", visibility: "shared" } });
 }
 
 /** A new bot, started: made (its example's name and words, else New bot, nothing written), then its session or its page shown. */
@@ -372,7 +385,7 @@ async function startNew(start: Start, projectId: string, shell: Shell): Promise<
 async function startFrom(bot: RepoReviewer, example: BotExample): Promise<void> {
   const now = asTyped(bot.instructions).trim();
   const text = now ? `${now}\n\n${example.instructions}` : example.instructions;
-  await updateState(() => api.setRepoReviewerInstructions(bot.id, text)).catch((err: unknown) => showError("Couldn’t start the PR review from the example", err));
+  await updateState(() => api.setRepoReviewerInstructions(bot.id, text)).catch((err: unknown) => showError("Couldn’t start the PR bot from the example", err));
 }
 
 /** What `selector` finds on the page as it's seen, not in a tab or a page kept behind another. */

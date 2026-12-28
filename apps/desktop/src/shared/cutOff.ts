@@ -1,4 +1,4 @@
-/** Who stopped an agent's turn: you (its Stop, its card's), its parent (interrupt_agent, kill_agent), or the app quitting. */
+/** Who stopped an agent's turn: you (its Stop, its card's), its parent (interrupt_agent, archive_agent), or the app quitting. */
 export type StopBy = "you" | "parent" | "quit";
 
 /** How a chat's last reply was cut off, if it was, till its next one starts (docs/design.md, Interrupted): fields of its own (ThreadHead). */

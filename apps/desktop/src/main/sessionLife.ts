@@ -7,8 +7,7 @@ import { isBackgroundWorktree } from "./backgroundWorktrees";
 import { store } from "./data";
 import { archivedFrom, archiveFolder, deleteWorktree, filesTree, git, listWorktrees, moveWorktree, worktreesOf } from "./git";
 import { serialized, sharePending } from "./layout";
-import { forgetTask } from "./prReviews";
-import { stopRepeating } from "./recurring";
+import { forgetTask } from "./prBotRuns";
 import { editLayout, ownWorktrees, stopChat } from "./state";
 import type { StoredProject } from "./store";
 import { closeTerminal } from "./terminal";
@@ -156,7 +155,10 @@ export async function archiveChat(threadId: string, archived: boolean): Promise<
   for (const t of chats) {
     const thread = await store.update(t.id, (c) => {
       if (archived) c.archivedAt ??= now;
-      else delete c.archivedAt;
+      else {
+        delete c.archivedAt;
+        delete c.selfArchived;
+      }
       return c;
     });
     if (!archived && thread.role === "background" && thread.parentId) noteBackgroundChat(thread.id, thread.parentId);
@@ -244,16 +246,13 @@ const removeFolder = sharePending(async (projectId: string, where: string): Prom
   return { deleted, failure };
 });
 
-/** Chats deleted, each with what goes with it, their parents told first; one that repeats, no longer. */
+/** Chats deleted, each with what goes with it, their parents told first. */
 async function deleteAll(ids: readonly string[]): Promise<void> {
-  const threads = await store.threads();
-  const chats = ids.flatMap((id) => threads.find((t) => t.id === id) ?? []);
   await toldOf(ids, "deleted");
   for (const id of ids) {
     stopChat(id);
     await store.deleteThread(id);
   }
-  await stopRepeating(chats);
 }
 
 /** `ids`, each with what goes with it: its family (chatFamily). */

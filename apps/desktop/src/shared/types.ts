@@ -1,17 +1,17 @@
 import type { FileUIPart, UIMessage } from "ai";
-import type { Bot } from "./bots";
 import type { OwnSettings } from "./chatSettings";
 import type { CutOff } from "./cutOff";
 import type { WorkState } from "./kanban";
 import type { LabelsState } from "./labels";
 import type { Review, ReviewRun } from "./reviewRuns";
 import type { CloudState, MessagePermission, RemoteTask, TeammateRequest, TeammateSource } from "./teams";
+import type { NewTrigger, PrRule, Trigger } from "./triggers";
 import type { WorkItem } from "./work";
 import type { EnvRequest, KeyScope } from "./keys";
 export { canShareKey, type EnvRequest, type KeyScope, type TeamKeyInfo } from "./keys";
 import type { ProviderStatus } from "./providers";
-import type { MergeProposal, QuestionRequest, SessionProposal } from "./questions";
-export { answersTaken, type MergeProposal, type Question, type QuestionRequest, type SessionProposal } from "./questions";
+import type { Proposal, QuestionRequest } from "./questions";
+export { answersTaken, type PrBotProposal, type Proposal, type Question, type QuestionRequest } from "./questions";
 import type { TurnEdits } from "./turnEdits";
 import type { ChatMessages, ThreadInfo } from "./threadInfo";
 import type { Worktree } from "./worktrees";
@@ -22,10 +22,10 @@ export type { Api, Bridge, Events, Holding, PageCall, StateDelta } from "./api";
 export type { ChatMessages, ThreadInfo } from "./threadInfo";
 /** Providers: how one's signed in to, how it's doing, and how much of its account's plan is used (shared/providers.ts). */
 export type { ConnectField, ConnectMethod, ConnectOption, Off, ProviderChoice, ProviderStatus, SignInWay, UsageLimit } from "./providers";
-/** A PR reviewer's review of a commit, and its verdict (shared/reviewRuns.ts). */
-export type { Review, ReviewRun } from "./reviewRuns";
-/** A project's bots and what triggers them (shared/bots.ts). */
-export type { Bot, BotChange, NewBot, Trigger } from "./bots";
+/** A PR bot's review of a pull request's commit, and its verdict (shared/reviewRuns.ts). */
+export type { Review, ReviewedPr, ReviewRun } from "./reviewRuns";
+/** What sends a session messages, and sets off a PR bot (shared/triggers.ts). */
+export type { NewTrigger, PrRule, Trigger } from "./triggers";
 /** A chat's background agents and commands, and what one did (shared/work.ts). */
 export type { WorkItem, WorkLog } from "./work";
 /** A project's worktrees, and where each one's work starts (shared/worktrees.ts). */
@@ -237,11 +237,11 @@ export type PluginRequest = { kind: "plugin"; server: RegistryServer; reason: st
 export type OutsideUse = { verb: string; path: string };
 
 /**
- * A tool call waiting for the user to approve it, answer questions, add a plugin, provide a secret for project commands, or
- * start a new session or move another under its own.
+ * A tool call waiting for the user to approve it, answer questions, add a plugin, provide a secret for project commands, start
+ * a new session or move another under its own, add a trigger to its session, or change a PR bot.
  */
-export type UserRequest = { id: string; threadId: string; reviewer?: string } &
-  ({ kind: "approval"; tool: string; summary: string; always?: boolean; action?: string; input?: string; outside?: OutsideUse } | MessagePermission | QuestionRequest | EnvRequest | PluginRequest | SessionProposal | MergeProposal);
+export type UserRequest = { id: string; threadId: string } &
+  ({ kind: "approval"; tool: string; summary: string; always?: boolean; action?: string; input?: string; outside?: OutsideUse } | MessagePermission | QuestionRequest | EnvRequest | PluginRequest | Proposal);
 
 /** A tool call waiting for the user to allow it. `id` is the tool call's. */
 export type Approval = Extract<UserRequest, { kind: "approval" }>;
@@ -390,10 +390,10 @@ export interface ThreadHead extends CutOff {
   priority?: Priority;
   /** Its label (Label's id): its group's look (a tag or a status symbol) before its title on its rows; unset, or a label since deleted, none. */
   labelId?: string;
-  /** A recurring task (its id): asked its words again every hour, day or week; on the board, in Repeats. */
-  recurringId?: string;
-  /** The bot whose session it is (docs/design.md, A bot; shared/bots.ts sessionOf): on the board under the bot, not under who made it. */
-  botId?: string;
+  /** What sends it messages (docs/design.md, Triggers): its schedules, its project's pull requests; none, only you and its agents do. */
+  triggers?: Trigger[];
+  /** It archived itself (archive_self), its work done: Settings' Archived sessions says so. */
+  selfArchived?: true;
   /**
    * Where it is on its board, as it was dragged there: a fractional index (fractional-indexing's), compared as text; unset,
    * not dragged yet (it shows over those that have been, newest first). A shared task's is its team's, in the cloud too.
@@ -415,7 +415,7 @@ export interface ThreadHead extends CutOff {
    * Whom it reports to, its one link (shared/sessions.ts; docs/design.md, Agents): an agent's, the chat it's a tab under, any
    * chat but a side chat or a background agent, at any depth (the user's call, Dec 24: "nothing special about swarm manager
    * except for the fact that it owns agents which should report to it as a result of its hierarchy, and this may continue
-   * recursively"), set as it's started (start_agent, +) or moved there; a background agent's, the chat it helps. None: a
+   * recursively"), set as it's started (start_session, +) or moved there; a background agent's, the chat it helps. None: a
    * session's own chat (or a side chat: `sideOf`). Never where it works (the user's call, Dec 22). Sending messages doesn't
    * transfer it.
    */
@@ -449,12 +449,10 @@ export interface ThreadHead extends CutOff {
   role?: Role;
   /** A side chat's (role "side"): the chat it was made beside, whose column it's a tab of and whose worktree it works in. */
   sideOf?: string;
-  /** A PR review chat's verdict, as finish_review gives it, till its run has it (main/prReviews.ts). */
+  /** A PR review chat's verdict, as finish_review gives it, till its run has it (main/prBotRuns.ts). */
   review?: Review;
-  /** A PR reviewer's review chat (main/prReviews.ts): its run (ReviewRun's id). Never in the state's threads: its run's page shows it (the Background tab's, a PR review's Runs'). */
+  /** A PR reviewer's review chat (main/prBotRuns.ts): its run (ReviewRun's id). Never in the state's threads: its run's page shows it (the Background tab's, a PR review's Runs'). */
   reviewRun?: string;
-  /** Visible Main agent chat for this review's permission requests. */
-  reviewFor?: string;
 }
 
 /** A chat whole, as its file has it: its own fields, its messages, and its steers (what the user sent while its reply went). */
@@ -467,11 +465,11 @@ export type SeenUpTo = { message: string; parts: number };
 export type Priority = "urgent" | "high" | "medium" | "low";
 export const PRIORITIES: readonly Priority[] = ["urgent", "high", "medium", "low"];
 
-/** How often a recurring task is asked again, or a bot's schedule runs: every so many minutes, hours, days, weeks or months (its Schedule says when in them). */
+/** How often a schedule runs: every so many minutes, hours, days, weeks or months (its Schedule says when in them). */
 export type Every = "minute" | "hour" | "day" | "week" | "month";
 
 /**
- * When a recurring task's asked again, or a bot's schedule runs, as a calendar's repeat is (RFC 5545's RRULE: FREQ, INTERVAL, BYMINUTE, BYHOUR, BYDAY,
+ * When a trigger's schedule runs, as a calendar's repeat is (RFC 5545's RRULE: FREQ, INTERVAL, BYMINUTE, BYHOUR, BYDAY,
  * BYMONTHDAY): every `interval` (missing, 1) `every`s, counted from `from` (when it was set; missing, now); an hour's at
  * `minute` past it; a day's, a week's and a month's at `hour`:`minute` too (0 to 23, this computer's clock); a week's on
  * `days` (0 Sunday to 6 Saturday, one at least); a month's on its `date` (1 to 31; a shorter month, its last day; missing,
@@ -488,20 +486,6 @@ export interface Schedule {
   from?: number;
 }
 
-/** A task made again and again in its project, on its schedule: each time, its task asked its words again (made, if it's gone). */
-export interface Recurring extends Schedule {
-  id: string;
-  projectId: string;
-  title: string;
-  text: string;
-  priority?: Priority;
-  /** Where its task starts on its board, made (the box's Status); In progress (Repeats) if not given. */
-  status?: WorkState;
-  visibility: Visibility;
-  /** When it's next asked (ms since the epoch). */
-  nextAt: number;
-}
-
 /**
  * A chat's part in its task (Thread.role), past what every chat is (a session's, or an agent under the chat it reports to,
  * `parentId`: shared/sessions.ts): a side chat (a plain chat in
@@ -513,7 +497,7 @@ export interface Recurring extends Schedule {
 export type Role = "reviewer" | "side" | "background";
 
 /**
- * A background agent closed on its own (its parent's kill_agent), its parent open: Settings' Archived sidebar items lists it with the
+ * A background agent closed on its own (its parent's archive_agent), its parent open: Settings' Archived sidebar items lists it with the
  * chats closed, to restore (its card back in its parent's Background tab) or delete. One closed with its parent (its task
  * archived) isn't listed: it comes back with its parent.
  */
@@ -532,21 +516,21 @@ export const ownsSession = (thread: Pick<Thread, "creator">, userId: string | un
 export const isSideChat = (thread: Pick<Thread, "role">): boolean => thread.role === "side";
 
 /**
- * A project's PR reviewer (docs/design.md, PR reviewers): it reviews each commit in its project's tasks, a pull request or
- * not, here, in a worktree of its own (local); or every pull request in the team's cloud (pr: its bot), which is off for now
- * (none's made, those made before are listed).
+ * A project's PR bot (docs/design.md, PR bots): it reviews the project's pull requests, as its trigger (`rule`) says, on the
+ * computer of whoever's session opened each, and comments what it found. The team's, once the project's on a team's list (`teamId`:
+ * main/teamPrBots.ts); till then this computer's.
  */
 export interface RepoReviewer {
   id: string;
   projectId: string;
   name: string;
   instructions: string;
-  runs: { kind: "local" } | { kind: "pr"; bot: string };
-  /**
-   * One saved from a task's reviewer agent (its Save to project, while tasks had those), when that reviewed: kept as it was,
-   * but never run (main/repoReviewers.ts localOf) nor shown (state.ts). None: a PR reviewer, reviewing every commit.
-   */
-  when?: "done" | "pr";
+  /** Which pull requests it reviews, and when. */
+  rule: PrRule;
+  /** When it was made (ms since the epoch): it's told of nothing opened before. None, from before that was kept. */
+  since?: number;
+  /** The team whose it is; none, this computer's own. */
+  teamId?: string;
   /** Its priority, as a task's (its row's ⋯, on the board); none, none. */
   priority?: Priority;
   /** The model its reviews reply with (picked on its page, or the box's it was made in); none (made before bots had their own), your default chat model. */
@@ -554,22 +538,14 @@ export interface RepoReviewer {
   /** That model's effort and fast mode for its reviews; none, the model's own. */
   effort?: Effort;
   fast?: true;
-  /** The Main agent is asked to run this bot before merging into this branch (unset: the project default). Not an automatic trigger. */
-  mergeInto?: string;
 }
 
 /** A PR reviewer's color: its robot's, its badges', and its comments' tag ("[red-bot]: …"), one bot to a color in a project. */
 export const BOT_COLORS = ["red", "orange", "yellow", "green", "teal", "blue", "purple", "pink"] as const;
 export type BotColor = (typeof BOT_COLORS)[number];
 
-/** A project's PR reviewer (the team's, in the cloud): it reviews every pull request its members open in the project's repository. */
-export interface PrBot {
-  id: string;
-  name: string;
-  color: BotColor;
-  systemPrompt: string;
-  enabled: boolean;
-}
+/** Something a PR bot has learned (docs/design.md, PR bots): its own memory, apart from the project's, which only it and its page have. */
+export interface BotLearning { id: string; content: string; updatedAt: number }
 
 /** How a new project's made: its folder and a private repository on the user's GitHub; or its folder only (local). */
 export type NewProjectKind = "github" | "local";
@@ -621,13 +597,9 @@ export interface AppState extends LabelsState {
   cloud: CloudState;
   /** Tasks shared with the team picked from elsewhere, to show (read only) on their projects' Kanbans. */
   remoteTasks: RemoteTask[];
-  /** The projects' bots, oldest first. */
-  bots: Bot[];
-  /** The projects' recurring tasks. */
-  recurring: Recurring[];
-  /** The projects' PR reviewers that run here. */
+  /** The projects' PR bots. */
   repoReviewers: RepoReviewer[];
-  /** The projects' PR reviewers' reviews of their tasks' commits, oldest first. */
+  /** The PR bots' reviews, this computer's and the team's, oldest first. */
   reviewRuns: ReviewRun[];
 }
 
@@ -671,15 +643,15 @@ export interface CreateThreadInput extends OwnSettings {
   files?: FileUIPart[];
   /** Shared with the team, or kept on this Mac: the eye by the input box, as it was when it was sent. */
   visibility?: Visibility;
+  /** The team it's in, if it isn't the one shown now: an agent's session's (start_session). */
+  teamId?: string;
   /** Its name; else its message's first line. */
   title?: string;
   priority?: Priority;
   /** Where it starts on its board (the box's Status, opened out): In progress if not given. */
   status?: WorkState;
-  /** The recurring task making it. */
-  recurringId?: string;
-  /** The bot whose session it is. */
-  botId?: string;
+  /** What sends it messages from then on, set in its box. */
+  triggers?: NewTrigger[];
 }
 
 /** How hard a model thinks before it answers: not at all ("none", for models that can skip it) up to its most ("max"). */

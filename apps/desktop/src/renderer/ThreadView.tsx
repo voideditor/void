@@ -27,7 +27,7 @@ import { FileLinks } from "./fileLinks";
 import { ChatOf, Markdown } from "./Markdown";
 import { useStableCallbacks } from "./queries";
 import { Interruption, Paused, useResume, useStoppedShown } from "./Resume";
-import { RightClickMenus } from "./RightClickMenu";
+import { RightClickMenus, type MenuEntry } from "./RightClickMenu";
 import { Running, useWorkLinks } from "./Running";
 import { useSteers, waiting, withActivity, withSent } from "./Steers";
 import { activityWords, EndsWithActivity, runOf, type Activity } from "./ActivityLine";
@@ -103,9 +103,11 @@ interface ThreadViewProps {
   restore?: { detail: string; run: () => void } | null;
   /** In a repository's worktree (chatRepo): its branch named under its input box, at its left (ChatBranch). */
   repo?: ChatRepo | null;
+  /** What its box's + adds besides files (a trigger). */
+  adds?: MenuEntry[] | undefined;
 }
 
-export function ThreadView({ thread: saved, requests, pendingMessages, onSend, onSteer, onAnswer, onRun, onOpenFile, onOpenEdits, onSettingsChange, onOpenSettings, runningBots, work, onOpenWork, onOpenRunning, going, stopping, steering, autoFocus = true, restore, repo }: ThreadViewProps) {
+export function ThreadView({ thread: saved, requests, pendingMessages, onSend, onSteer, onAnswer, onRun, onOpenFile, onOpenEdits, onSettingsChange, onOpenSettings, runningBots, work, onOpenWork, onOpenRunning, going, stopping, steering, autoFocus = true, restore, repo, adds }: ThreadViewProps) {
   const { messages: received, status, error: replyError, sendMessage, setMessages } = useChat({ chat: chatFor(saved), throttle: 50 });
   // Its Chat kept while it's drawn (chat.ts), let go once it isn't and no reply's going in it.
   useLayoutEffect(() => drawChat(saved.id), [saved.id]);
@@ -152,7 +154,7 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
     }
     await send(typed);
   };
-  const asks = useChatAsks({ thread, messages, replying, requests, onAnswer });
+  const asks = useChatAsks({ thread, messages, replying, requests, onAnswer, onSay: (text) => void send(text, true).catch(() => {}) });
   const resume = useResume(useStoppedShown(thread, !!stopping), { replying, draft, reply, scroll });
   const working = replying && !asks.waiting;
   // Run from this chat's replies: what it printed comes back to it.
@@ -176,7 +178,7 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
           <div className="thread-composer">
             <InputOrArchived restore={restore}>
               <Composer
-                draftId={thread.id} projectId={thread.projectId}
+                draftId={thread.id} projectId={thread.projectId} adds={adds}
                 {...draft.composer}
                 placeholder={replying ? QUEUEING : SEND}
                 onStop={active ? () => stopOrReset(thread, messages, resetting) : undefined}
@@ -211,6 +213,8 @@ interface ChatAsksOptions {
   replying: boolean;
   requests: UserRequest[];
   onAnswer: OnAnswer;
+  /** An earlier version's question answered: said as a message. */
+  onSay: (text: string) => void;
 }
 
 /**
@@ -218,7 +222,8 @@ interface ChatAsksOptions {
  * answered here (`given`, by its call): what its call will return (answeredAs), the chat shown with it (withAnswers) from the
  * frame its step goes.
  */
-function useChatAsks({ thread, messages, replying, requests, onAnswer }: ChatAsksOptions) {
+function useChatAsks({ thread, messages, replying, requests, onAnswer, onSay }: ChatAsksOptions) {
+  const { say } = useStableCallbacks({ say: onSay });
   const last = messages.at(-1);
   const live = last?.role === "assistant" ? last : null;
   const log = useMemo(() => logOf(thread, live), [thread, live]);
@@ -236,12 +241,12 @@ function useChatAsks({ thread, messages, replying, requests, onAnswer }: ChatAsk
     for (const request of requests) {
       const ask = requestAsk(request, calls.get(request.id), answer);
       // Choice and text questions together (docs/design.md, Asks); approvals, plugin proposals, secrets and messages after them.
-      if (ask.kind === "questions" || ask.kind === "text") questions.push(ask);
+      if (ask.kind === "questions") questions.push(ask);
       else actions.push(ask);
     }
-    questions.push(...waitingAsk(log, replying));
+    questions.push(...waitingAsk(log, replying, say));
     return { questions, actions, waiting: questions.length > 0 || actions.length > 0 };
-  }, [requests, calls, answer, log, replying]);
+  }, [requests, calls, answer, log, replying, say]);
   return { ...asks, given };
 }
 

@@ -275,7 +275,7 @@ function useShellState(state: AppState) {
   const [projectSettingsFor, setProjectSettingsFor] = useState<string | null>(null);
   // The project a new PR bot's onboarding is open for (ReviewOnboard's NewReviewOnboard).
   const [newReviewFor, setNewReviewFor] = useState<string | null>(null);
-  // The session whose triggers are open (TriggersDialog).
+  // The session whose triggers' menu is open from its title bar's mark (TriggerMark).
   const [triggersFor, setTriggersFor] = useState<string | null>(null);
   // Don't reopen a removed project's settings if that project becomes available later.
   if (projectSettingsFor && !state.projects.some((p) => p.id === projectSettingsFor)) setProjectSettingsFor(null);

@@ -1,6 +1,6 @@
 // Triggers (docs/design.md, Triggers; main/triggers.ts, main/oldBots.ts): what sends a session messages by itself, a session's own or an
 // agent's. A schedule due says its own words, or that it's time (the first message again, once the chat's been compacted); one due as the chat's
-// at work waits, once. Its project's pull requests, but its own. Set in the row menu's Triggers…, by the mark after a session's name, in the box a
+// at work waits, once. Its project's pull requests, but its own. Set in the row menu's Triggers ›, by the mark after a session's name, in the box a
 // session's made in, or proposed by its agent, added only as the user adds it; removed by either. Archived, a session's don't run; an agent
 // can archive its own. The bots and repeating sessions of earlier versions are sessions with them.
 // Usage: node e2e/triggers.js
@@ -137,7 +137,7 @@ const [RAN, NEVER, BLANK, REPEAT] = ["1", "2", "3", "4"].map((n) => `${n.repeat(
   await page.evaluate((id) => window.api.archiveThread(id, false), compacted.id);
   check(!(await infoOf(compacted.id)).selfArchived, "restored, no longer marked");
 
-  // ---- by hand: the row's menu, the dialog, the mark; the box
+  // ---- by hand: the row's menu, the mark's, the box
   await tellWindow();
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).first().click();
   const row = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
@@ -148,21 +148,38 @@ const [RAN, NEVER, BLANK, REPEAT] = ["1", "2", "3", "4"].map((n) => `${n.repeat(
   check((await page.locator(".tooltip").evaluate((el) => el.firstChild?.textContent)) === "Triggers", "its mark's tooltip: Triggers");
   await page.mouse.move(0, 0);
   await row("Compacted").click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Triggers…" }).click();
-  const dialog = page.locator(".alert.triggers");
-  await dialog.locator(".add-row").click();
-  const entries = await page.locator(".menu [role=menuitem]").evaluateAll((all) => all.map((e) => [e.textContent, e.hasAttribute("data-disabled")]));
-  check(JSON.stringify(entries) === JSON.stringify([["Schedule", false], ["PR changes", false], ["SlackComing soon", true], ["DatadogComing soon", true], ["WebhookComing soon", true]]), "Add trigger: a schedule or its pull requests; the rest coming", entries);
-  await page.getByRole("menuitem", { name: "Schedule" }).click();
-  await dialog.locator(".trigger-says").fill("From the dialog.");
-  await dialog.getByRole("button", { name: "Done" }).click();
-  const typed = await until(async () => (await infoOf(compacted.id)).triggers?.find((t) => t.text === "From the dialog."));
-  check(!!typed && typed.nextAt > Date.now(), "a schedule added there, its words saved as it closes", (await infoOf(compacted.id)).triggers);
-  await row("Compacted").locator(".trigger-mark").click();
-  await dialog.getByRole("button", { name: "Remove" }).click();
-  check(!!(await until(async () => !(await infoOf(compacted.id)).triggers?.length)), "removed there, from its mark");
+  await page.getByRole("menuitem", { name: "Triggers" }).hover();
+  const item = (name) => page.getByRole("menuitem", { name, exact: true });
+  await item("Schedule").waitFor();
+  /** The last menu open: its entries, the fields in it said as such. */
+  const inLast = () => page.locator(".menu").last().evaluate((m) => [...m.children].flatMap((c) => (c.matches("[role=separator]") ? [] : [c.querySelector(".schedule, .pr-rule") ? "fields" : [...c.querySelectorAll(".label, .menu-value")].map((l) => l.textContent).join(" ")])));
+  const entries = await page.locator(".menu").last().locator("[role=menuitem]").evaluateAll((all) => all.map((e) => [e.textContent, e.hasAttribute("data-disabled")]));
+  check(JSON.stringify(entries) === JSON.stringify([["Schedule", false], ["PR changes", false], ["SlackComing soon", true], ["DatadogComing soon", true], ["WebhookComing soon", true]]), "with none, a schedule or its pull requests to add; the rest coming", entries);
+  await item("Schedule").click();
+  await page.locator(".menu .schedule").waitFor();
+  const one = await inLast();
+  const typed = await until(async () => (await infoOf(compacted.id)).triggers?.[0]);
+  check(JSON.stringify(one) === JSON.stringify(["fields", "Add trigger", "Remove"]) && typed?.kind === "schedule" && typed.nextAt > Date.now(), "a schedule added, its fields in the same menu, with nothing to run it or say (the user's call, Dec 27)", { one, typed });
   await page.keyboard.press("Escape");
-  await dialog.waitFor({ state: "detached" });
+  await page.locator(".menu").first().waitFor({ state: "detached" });
+  // Two of them, from the mark: a row each, its fields beside it.
+  await row("Compacted").locator(".trigger-mark").click();
+  await item("Add trigger").hover();
+  await item("PR changes").click();
+  await item("All PRs").hover();
+  await page.locator('.menu .pr-rule [aria-label="Branches"]').fill("main");
+  await page.keyboard.press("Enter");
+  await item("PRs into main").waitFor();
+  const [rows, fields] = [await page.locator(".menu").first().locator(":scope > [role=menuitem] > .label").allInnerTexts(), await inLast()];
+  const saved = await until(async () => { const all = (await infoOf(compacted.id)).triggers; return all?.[1]?.rule.branches[0] === "main" && all; });
+  check(rows.length === 3 && rows[0].startsWith("Every day at ") && rows[1] === "PRs into main" && rows[2] === "Add trigger" && JSON.stringify(fields) === JSON.stringify(["fields", "Remove"]) && saved?.length === 2,
+    "several, a row each saying when, its fields beside it as they're changed", { rows, fields, saved });
+  await item("Remove").click();
+  check(!!(await until(async () => (await infoOf(compacted.id)).triggers?.length === 1)), "one removed there, the other kept", (await infoOf(compacted.id)).triggers);
+  await row("Compacted").locator(".trigger-mark").click();
+  await item("Remove").click();
+  check(!!(await until(async () => !(await infoOf(compacted.id)).triggers?.length)) && (await row("Compacted").locator(".trigger-mark").count()) === 0, "the last removed, its mark gone");
+  await page.locator(".menu").first().waitFor({ state: "detached" });
   const addTrigger = page.getByRole("menuitem", { name: "Add trigger" });
   await page.locator(".new-chat .composer-add").click();
   await addTrigger.hover();
@@ -184,15 +201,15 @@ const [RAN, NEVER, BLANK, REPEAT] = ["1", "2", "3", "4"].map((n) => `${n.repeat(
   const made = await until(async () => (await state()).threads.find((t) => t.asked === "Keep the docs right"));
   check(made?.triggers?.[0]?.kind === "pull_request" && made.triggers[0].id, "a session sent from it has it", made?.triggers);
 
-  // A chat's own +: added to its session as it's picked, its triggers opened to say when and what.
+  // A chat's own +: added to its session as it's picked, its triggers' menu opened from its title bar's mark, to say when.
   await page.locator(".thread .composer-add").click();
   await addTrigger.hover();
   await page.getByRole("menuitem", { name: "Schedule" }).click();
-  await dialog.locator('.trigger[data-trigger="schedule"]').waitFor();
+  await item("All PRs").waitFor();
   const both = await until(async () => ((await infoOf(made.id)).triggers?.length === 2 ? (await infoOf(made.id)).triggers : null));
   check(both?.[1].kind === "schedule" && both[1].nextAt > Date.now(), "a chat's + adds its session a trigger, and opens them", both);
-  await dialog.getByRole("button", { name: "Done" }).click();
-  await dialog.waitFor({ state: "detached" });
+  await page.keyboard.press("Escape");
+  await page.locator(".menu").first().waitFor({ state: "detached" });
 
   check(errors.length === 0, "no errors in the page", errors);
   await app.close();

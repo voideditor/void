@@ -2559,8 +2559,8 @@ body[style*="pointer-events: none"]::before {
   margin-top: 16px;
 }
 
-/* Invite people and a session's triggers use the alert layout at the regular dialog layer, below their menus and confirmation alerts. */
-.alert:is(.invite, .triggers),
+/* Invite people uses the alert layout at the regular dialog layer, below its menus and confirmation alerts. */
+.alert.invite,
 .modal {
   z-index: 41;
   display: flex;
@@ -2568,7 +2568,7 @@ body[style*="pointer-events: none"]::before {
   width: min(560px, calc(100vw - 48px));
 }
 
-.alert:is(.invite, .triggers) {
+.alert.invite {
   max-height: calc(100vh - 48px);
 }
 

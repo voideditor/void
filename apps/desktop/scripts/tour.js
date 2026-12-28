@@ -212,8 +212,8 @@ const shooter = (app, page) => async (name) => {
 /**
  * A team's board and what's opened from it, on the demo's sample data (demo.js): the board, its PR bots, your sessions and your
  * team's (board-lists); its filter open, two people picked (board-filter), then two statuses instead, shut (board-filtered);
- * every project's (board-all); a session's triggers (triggers), a schedule's menu there (triggers-schedule, then monthly), a pull
- * request trigger's (triggers-prs), and what can be added (triggers-add); the box's (box-trigger-menu, then box-trigger, a schedule
+ * every project's (board-all); a session's triggers' menu (triggers), a schedule's fields there (triggers-schedule, then monthly), a pull
+ * request trigger's (triggers-prs), what can be added (triggers-add), and one alone (triggers-one); the box's (box-trigger-menu, then box-trigger, a schedule
  * picked, its menu open); a session with triggers, its mark in its title bar, and its agents' tabs (triggers-session); a PR bot's page:
  * its runs (pr-bot-runs), one's pull request beside them (pr-bot-pr), what it can be run on (pr-bot-run), what it's learned
  * (pr-bot-learnings), what it checks (pr-bot-instructions) and which pull requests (pr-bot-rule); a new one's onboarding, a page each
@@ -253,13 +253,14 @@ async function boardScreens() {
   await page.locator(".menu").waitFor({ state: "detached" });
   // A session's triggers, from the mark after its name: a schedule and its project's pull requests.
   const row = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
-  const dialog = page.locator(".alert.triggers");
-  await row("Bug triage").locator(".trigger-mark").click();
-  await dialog.waitFor();
-  await rest();
-  await shot("triggers");
-  await dialog.locator('.trigger[data-trigger="schedule"] [aria-label="How often"]').click();
   const panel = page.locator(".menu .schedule").last();
+  const entry = (name) => page.getByRole("menuitem", { name, exact: true });
+  await row("Bug triage").locator(".trigger-mark").click();
+  await entry("Add trigger").waitFor();
+  await rest();
+  await sleep(300);
+  await shot("triggers");
+  await entry("Every hour on the hour").hover();
   await panel.waitFor();
   await sleep(300);
   await shot("triggers-schedule");
@@ -267,20 +268,23 @@ async function boardScreens() {
   await panel.locator('.schedule-number[aria-label="How many months"]').fill("3");
   await sleep(200);
   await shot("triggers-schedule-monthly");
-  await shut();
-  await dialog.locator('.trigger[data-trigger="pull_request"] [aria-label="Which pull requests"]').click();
+  await entry("PRs into main").hover();
   await page.locator(".menu .pr-rule").waitFor();
   await sleep(300);
   await shot("triggers-prs");
-  await shut();
-  await dialog.locator(".add-row").click();
-  await page.locator(".menu .menu-item").first().waitFor();
-  await rest();
+  await entry("Add trigger").hover();
+  await entry("Schedule").waitFor();
   await sleep(300);
   await shot("triggers-add");
+  await page.keyboard.press("Escape");
+  await page.locator(".menu").first().waitFor({ state: "detached" });
+  // One alone: its fields right there.
+  await row("Morning summary").locator(".trigger-mark").click();
+  await panel.waitFor();
+  await rest();
+  await sleep(300);
+  await shot("triggers-one");
   await shut();
-  await dialog.getByRole("button", { name: "Done" }).click();
-  await dialog.waitFor({ state: "detached" });
   // The box's: what can be added, then a schedule picked, its menu open.
   await page.locator(".kanban .new-chat .composer-add").click();
   await page.getByRole("menuitem", { name: "Add trigger" }).hover();

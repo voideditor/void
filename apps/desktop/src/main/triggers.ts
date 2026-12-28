@@ -105,14 +105,14 @@ async function catchUp({ projectId, worktreePath }: Pick<Thread, "projectId" | "
   worktreeChanged(worktreePath);
 }
 
-/** A schedule's run, due now or asked for (Run now). */
+/** A schedule's run, due now or asked for (runTrigger). */
 async function runSchedule(threadId: string, trigger: Trigger): Promise<void> {
   const chat = await store.need(threadId);
   if (!chat.unassigned && !going(threadId)) await catchUp(chat).catch((err: unknown) => console.error("A session's worktree couldn't be brought up to date:", err));
   await fire(threadId, RUN_AT.format(Date.now()), (now) => runText(now, trigger.text));
 }
 
-/** Run now, from its triggers: as if this one were due. Of pull requests, there's none to say which, so only a schedule's. */
+/** As if this one were due: the checks', as no button runs one (the user's call, Dec 27: "never show Run now"). Of pull requests, there's none to say which, so only a schedule's. */
 export async function runTrigger(threadId: string, triggerId: string): Promise<void> {
   const trigger = (await store.need(threadId)).triggers?.find((t) => t.id === triggerId);
   if (trigger?.kind !== "schedule") throw new Error("That trigger was removed.");

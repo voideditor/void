@@ -18,6 +18,7 @@ import { chatState, goingOf, isNew, type Going } from "./sessionState";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { useSessionRows } from "./SessionRows";
 import { reachLink } from "./settingsLinks";
+import type { Shell } from "./shell";
 import type { ShellActions } from "./shellActions";
 import { BOARD, useDropTarget } from "./sessionDrag";
 import { historyOf, remoteHistory, useTeammatePrs, type Row } from "./TaskRow";
@@ -103,11 +104,11 @@ export function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[
 }
 
 /** A task's facts at its title bar's right, as its row on the board has them: the triggers of the chat its page is (`chat`), and who made it. */
-export function TaskFacts({ state, task, chat, onTriggers }: { state: AppState; task: ThreadInfo; chat: ThreadInfo; onTriggers: (threadId: string) => void }) {
+export function TaskFacts({ state, task, chat, shell }: { state: AppState; task: ThreadInfo; chat: ThreadInfo; shell: Pick<Shell, "triggersFor" | "setTriggersFor"> }) {
   const person = state.cloud.me?.name ?? task.creator?.name ?? null;
   return (
     <span className="task-facts">
-      <TriggerMark chat={chat} onOpen={canTrigger(chat, state.accountId) ? () => onTriggers(chat.id) : undefined} />
+      <TriggerMark key={chat.id} chat={chat} canChange={canTrigger(chat, state.accountId)} align="end" open={shell.triggersFor === chat.id} onOpenChange={(open) => shell.setTriggersFor(open ? chat.id : null)} />
       {person && (
         <span className="pill static" aria-label="Made by">
           <Avatar name={person} />
@@ -121,7 +122,7 @@ export function TaskFacts({ state, task, chat, onTriggers }: { state: AppState; 
 /** Side chats aren't rows and their work never lights up the owner's row on the board or in the sidebar. */
 export const boardState = (state: AppState): AppState => (state.threads.some(isSideChat) ? { ...state, threads: state.threads.filter((t) => !isSideChat(t)) } : state);
 
-export type BoardActions = Pick<ShellActions, "openChat" | "openBesideChat" | "openRemote" | "openTriggers" | "openReview" | "newReview" | "removeReview" | "renameReview" | "openSettings" | "showProjectInSettings" | "openKanban" | "archiveSession" | "deleteSession" | "remove">;
+export type BoardActions = Pick<ShellActions, "openChat" | "openBesideChat" | "openRemote" | "openReview" | "newReview" | "removeReview" | "renameReview" | "openSettings" | "showProjectInSettings" | "openKanban" | "archiveSession" | "deleteSession" | "remove">;
 
 export type LocalRow = Extract<Row, { kind: "local" }>;
 

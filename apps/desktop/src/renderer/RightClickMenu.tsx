@@ -10,7 +10,7 @@ import { Keys } from "./ui/Keys";
 
 /**
  * `detail`: what it's on, at its right, faint (a commit's hash and when, a file's folder and lines); `id`, its own when
- * its label may not be (two commits of one subject).
+ * its label may not be (two commits of one subject) or changes while it's shown (a trigger's).
  * `key`: pressed while its menu's open (a submenu too), it's chosen; a submenu's entry's opens its submenu, the focus in it,
  * as → gives (Group's G, then a group's number: the user's call, Dec 22). `keep`: chosen, the menu stays open, its entries
  * changed in place. `checked`: the one picked, or on (its background says so, as in every menu: no check). `read`: what it
@@ -21,13 +21,16 @@ import { Keys } from "./ui/Keys";
  */
 export type MenuEntry =
   | { label: string; run: () => void; key?: string; danger?: boolean; icon?: ReactNode; keep?: boolean; checked?: boolean; disabled?: boolean; detail?: ReactNode; id?: string; read?: () => void }
-  | { label: string; submenu: MenuEntry[]; key?: string; icon?: ReactNode }
+  | { label: string; submenu: MenuEntry[]; key?: string; icon?: ReactNode; id?: string }
   // Fields of its own in the menu (a trigger's schedule): what's typed or picked in it stays in it.
   | { panel: ReactNode; id: string }
   | { heading: string }
   | { note: string; icon: ReactNode; detail?: ReactNode; id?: string }
   | { empty: string }
   | "separator";
+
+/** What an entry's told apart by in its menu, as it's drawn. */
+const drawnAs = ({ id, label }: { id?: string; label: string }) => id ?? label;
 
 /** An entry's key by its place in its menu (`i`, from 0): 1 to 9, none past 9 (Open in's editors, Group's groups). */
 export const numbered = (i: number): { key?: string } => (i < 9 ? { key: String(i + 1) } : {});
@@ -284,10 +287,10 @@ export function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
           </div>
         );
       }
-      if ("submenu" in entry) return <SubEntry key={entry.label} entry={entry} kit={kit} level={level} render={render} />;
+      if ("submenu" in entry) return <SubEntry key={drawnAs(entry)} entry={entry} kit={kit} level={level} render={render} />;
       return (
         <kit.Item
-          key={entry.id ?? entry.label}
+          key={drawnAs(entry)}
           onPointerMove={steady(level)}
           onPointerLeave={steady(level, false)}
           className={clsx("menu-item", entry.danger && "danger")}

@@ -719,65 +719,6 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   color: var(--removed);
 }
 
-/*
- * A session's triggers (Triggers.tsx; docs/design.md, Triggers), in a dialog as wide as Invite people's (ui.css): a card, as Settings'
- * are; taller than the window, it scrolls, its title and buttons in place.
- */
-.triggers-body {
-  /* Out to the dialog's edges, for a field's ring and the scrollbar. */
-  margin: 16px -20px 0;
-  padding: 0 20px;
-  overflow-y: auto;
-}
-
-/* A trigger: its row, then what it says under its name. */
-.setting.trigger {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
-}
-
-/* What removes it is the row's 12 from what changes it (the user's call, Dec 25: "the icon is too close to the changer"). */
-.trigger-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.trigger-head > .setting-label {
-  flex: 1;
-  min-width: 0;
-}
-
-/* Its kind's icon, on its name's line, 8 before it: the row's 12, less 4. */
-.trigger-head > svg {
-  flex: none;
-  align-self: flex-start;
-  margin: 3px -4px 0 0;
-  color: var(--muted);
-}
-
-/* What it says: a line, then as tall as it is, to six; under its name (its icon's 14, and 8). */
-.trigger-says {
-  display: block;
-  height: auto;
-  min-height: var(--control-lg);
-  max-height: calc(6 * var(--leading-md) + 14px);
-  width: auto;
-  margin-left: 22px;
-  padding: 5px 10px;
-  font: inherit;
-  line-height: var(--leading-md);
-  field-sizing: content;
-  resize: none;
-}
-
-/* Its + under those icons, its words under their names. */
-.triggers .button.add-row {
-  gap: 8px;
-}
-
 /* What triggers a session or a PR bot (TriggerButton), after its name: as its fold arrow is, a button in --faint. */
 .trigger-mark {
   flex: none;

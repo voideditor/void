@@ -94,7 +94,7 @@ export interface Api {
   setTaskRanks: (ranks: { id: string; rank: string }[]) => Promise<AppState>;
   /** A session's triggers, all of them, as they now are (docs/design.md, Triggers): when each next runs is worked out from its schedule. */
   setTriggers: (threadId: string, triggers: (NewTrigger & { id: string })[]) => Promise<AppState>;
-  /** One of its schedules run now, as if it were due. */
+  /** One of its schedules run now, as if it were due: the checks' alone, no button does. */
   runTrigger: (threadId: string, triggerId: string) => Promise<AppState>;
   /** A new agent under `under` (its tab bar's +): a plain chat reporting to it; `id`, the page's for it, which shows it at once. */
   createAgent: (under: string, id?: string) => Promise<{ state: AppState; threadId: string }>;

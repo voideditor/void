@@ -48,7 +48,7 @@ function sharedBoard() {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // What isn't done anywhere: what can't be undone, or starts an agent's work (a task's Status picked In progress, its key after
-// it: an unstarted one's agent starts), as a PR bot's Run and a trigger's Run now do. And a menu's Session (New › Session): the
+// it: an unstarted one's agent starts), as a PR bot's Run does. And a menu's Session (New › Session): the
 // board's box focused, nothing drawn to see; and the projects' Existing folder and New folder, which make one. Nor a new PR bot
 // (PR bots' +, New ›, a project's menu): its onboarding plays as it opens and closes (its words rising in, its Next filling as
 // it's read, itself drawn into the +), so its frames are neither the one before nor the one after; bot-page.js does it. The

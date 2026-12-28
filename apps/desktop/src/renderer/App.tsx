@@ -28,7 +28,7 @@ import { openProject } from "./openProjects";
 // After RemoteTask, as the stylesheets go: the chat's before Settings'.
 import { InviteDialog } from "./InviteDialog";
 import { useLinkedPreviews } from "./LinkedPreviews";
-import { addTrigger, addTriggerEntry, canTrigger, Triggers } from "./Triggers";
+import { addTrigger, addTriggerEntry, canTrigger } from "./Triggers";
 import { ProjectSettingsPage, SettingsModal } from "./SettingsModal";
 import { SetUp } from "./SetUp";
 import { useTeamsRead } from "./settings/ShareSettings";
@@ -219,7 +219,7 @@ function ChatPage(props: PageProps & ChatProps) {
     <OpenAttachment.Provider value={actions.openAttachment}>
       <header className="bar page-title">
         <ChatTitle shell={shell} />
-        {taskRoot && <TaskFacts state={state} task={taskRoot} chat={shell.page ?? taskRoot} onTriggers={actions.openTriggers} />}
+        {taskRoot && <TaskFacts state={state} task={taskRoot} chat={shell.page ?? taskRoot} shell={shell} />}
       </header>
       <ChatRow {...props} />
     </OpenAttachment.Provider>
@@ -374,7 +374,7 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
               onOpenSettings={actions.openApiKeys}
               restore={restoreOf(state, chat)}
               repo={chatRepo(state.projects, chat)}
-              // Added as picked, then its triggers open, to say when and what.
+              // Added as picked, then its mark's menu opens, to say when.
               adds={canTrigger(chat, state.accountId) && !chat.making ? [addTriggerEntry((trigger) => (addTrigger(chat, trigger), actions.openTriggers(chat.id)))] : undefined}
             />
           </Suspense>
@@ -390,7 +390,6 @@ function Dialogs({ shell, shell: { state }, actions }: PageProps) {
     <>
       <SettingsModal open={shell.settingsOpen} onOpenChange={shell.setSettingsOpen} section={shell.settingsSection} onSectionChange={shell.setSettingsSection} state={state} actions={actions} />
       {shell.newReviewFor !== null && <NewReviewOnboard projectId={shell.newReviewFor} shell={shell} />}
-      <Triggers shell={shell} />
       {shell.inviting && <InviteDialog cloud={state.cloud} onClose={() => shell.setInviting(false)} onNewTeam={actions.openNewTeam} />}
       {shell.searching && (
         <ChatSearch

@@ -198,19 +198,19 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   const capped = await page.evaluate(() => ((m) => m && { max: getComputedStyle(m).maxHeight, scroll: getComputedStyle(m).overflowY })(document.querySelector(".menu")));
   check(capped?.max === "420px" && capped.scroll === "auto", "a menu's at most 420 tall, scrolled inside past that", capped);
   check(
-    same(frontMore, ["Open in", "Copy worktree name W", "Rename R", ...(GROUPS_ON ? ["Group G"] : []), "Triggers… T", "Archive A", "Delete… D"]) && same(frontMore, frontRight),
-    "⋯ and right-click show the same menu (no Status or Priority: Group › under Rename, then Triggers…)",
+    same(frontMore, ["Open in", "Copy worktree name W", "Rename R", ...(GROUPS_ON ? ["Group G"] : []), "Triggers T", "Archive A", "Delete… D"]) && same(frontMore, frontRight),
+    "⋯ and right-click show the same menu (no Status or Priority: Group › under Rename, then Triggers)",
     { frontMore, frontRight },
   );
   const sections = await menu.evaluate((el) => [...el.children].map((c) => (c.classList.contains("menu-separator") ? "—" : c.querySelector(".label")?.textContent)));
   check(
-    same(sections, ["Open in", "Copy worktree name", "—", "Rename", ...(GROUPS_ON ? ["Group"] : []), "Triggers…", "—", "Archive", "Delete…"]),
+    same(sections, ["Open in", "Copy worktree name", "—", "Rename", ...(GROUPS_ON ? ["Group"] : []), "Triggers", "—", "Archive", "Delete…"]),
     "worktree actions have the first section, followed by Rename, Group and Triggers, then Archive and Delete",
     sections,
   );
   // Its entries light as the pointer reaches them, however fast: none kept dark for an open submenu but by a pointer heading
   // across to it (docs/design.md, Menus). Stopped on the entry above one whose submenu's open, it lights in a moment; down the
-  // menu past one, the next lights as it's passed; heading across to Group's submenu, the entry crossed (Triggers…, right
+  // menu past one, the next lights as it's passed; heading across to Group's submenu, the entry crossed (Triggers, right
   // under Group) stays dark, it open; so too to the board's New ›.
   const entryAt = async (label) => {
     const b = await menu.first().locator(":scope > .menu-item", { has: page.locator(`.label:text-is("${label}")`) }).boundingBox();
@@ -256,14 +256,14 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await groupShown();
   const groupMenu = await page.getByRole("menu").nth(1).boundingBox();
   const right = groupMenu.x > group.x;
-  // 40 down: over Triggers… on the way, then in the submenu (its picker).
+  // 40 down: over Triggers on the way, then in the submenu (its picker).
   const intoGroup = { x: right ? groupMenu.x + 24 : groupMenu.x + groupMenu.width - 24, y: group.y + 40 };
   t0 = await watchLit();
   await page.mouse.move(intoGroup.x, intoGroup.y, { steps: 10 });
   await sleep(150);
   const acrossGroup = (await litSince(t0)).map((l) => l.label);
   const still = await page.getByRole("menu").nth(1).locator(".group-picker").count().catch(() => 0);
-  check(!acrossGroup.includes("Triggers…") && !acrossGroup.includes("Archive") && (await menus()) === 2 && still === 1, "heading across to Group's submenu over Triggers…: that stays dark, the submenu open, the pointer in it", { acrossGroup, still });
+  check(!acrossGroup.includes("Triggers") && !acrossGroup.includes("Archive") && (await menus()) === 2 && still === 1, "heading across to Group's submenu over Triggers: that stays dark, the submenu open, the pointer in it", { acrossGroup, still });
   }
   await page.mouse.move(rename.x, rename.y, { steps: 4 });
   await page.waitForFunction(() => document.querySelectorAll('[role="menu"]').length === 1);
@@ -331,7 +331,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
       check(got.open === 1 && !!got.first && same(got.lit, [got.first]), `a row's Open in, its menu opened at the row's ${where}, reached off Group from its ${from}: its own submenu opens (at its ${got.side}) and stays open all the way to its first entry, which lights`, got);
     }
   check(
-    same(await rightClickMenu(task("Jot it down")), ["Rename R", ...(GROUPS_ON ? ["Group G"] : []), "Triggers… T", "Archive A", "Delete… D"]),
+    same(await rightClickMenu(task("Jot it down")), ["Rename R", ...(GROUPS_ON ? ["Group G"] : []), "Triggers T", "Archive A", "Delete… D"]),
     "a chat without a worktree offers Rename, Group, Triggers, Archive and Delete (no Status or Priority)",
     await entries(),
   );
@@ -341,8 +341,8 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   // "add it back", and Dec 19: "u should always have the ability to delete a row if it belongs to you"); each does it to its
   // chat and never the checkout.
   check(
-    same(await rightClickMenu(task("Tidy the readme")), ["Open in", "Copy worktree name W", "Rename R", ...(GROUPS_ON ? ["Group G"] : []), "Triggers… T", "Archive A", "Delete… D"]),
-    "a session in the repository's own checkout offers Group, Triggers…, Archive and Delete…",
+    same(await rightClickMenu(task("Tidy the readme")), ["Open in", "Copy worktree name W", "Rename R", ...(GROUPS_ON ? ["Group G"] : []), "Triggers T", "Archive A", "Delete… D"]),
+    "a session in the repository's own checkout offers Group, Triggers, Archive and Delete…",
     await entries(),
   );
   await menu.getByRole("menuitem", { name: "Delete…" }).click();

@@ -8,7 +8,7 @@ import { revealOnBoard } from "./moved";
 import { openProject, ownsRow } from "./openProjects";
 import { markRead, markUnread } from "./queries";
 import type { MenuEntry } from "./RightClickMenu";
-import { canTrigger } from "./Triggers";
+import { canTrigger, triggerEntries } from "./Triggers";
 import type { Confirm } from "./ConfirmDialog";
 import { openSide } from "./sideTabs";
 import { LineCounts } from "./LineCounts";
@@ -126,7 +126,7 @@ export function menuOf(row: Row, context: MenuContext, from: Scope["kind"] | "si
     return own ? [viewOnBoard(row, context.actions)] : [{ note: "This is someone else's session", icon: <UsersRound size={14} aria-hidden /> }];
   }
   const { chat } = row;
-  const triggers: MenuEntry[] = canTrigger(chat, context.accountId) ? [{ label: "Triggers…", key: "t", run: () => context.actions.openTriggers(chat.id) }] : [];
+  const triggers: MenuEntry[] = canTrigger(chat, context.accountId) ? [{ label: "Triggers", key: "t", submenu: triggerEntries(chat) }] : [];
   const group = GROUPS_ON && ownsSession(chat, context.accountId) ? [labelMenu(context.labels, [chat])] : [];
   // Group › under Rename (the user's calls, Dec 22: "put group below rename"; Dec 26, back in the menus).
   return parts(readOf(row), placeMenu(row, context), [...renameMenu(chat, context), ...group, ...triggers], awayOf(row, context));

@@ -105,19 +105,6 @@ async function run(app, page) {
   await name.waitFor({ state: "detached", timeout: 3000 });
   }
 
-  // ---- a trigger's message, in its session's triggers (saved as it rests, still typed in): the same
-  await page.locator('.kanban .task-row[data-title="Morning summary"] .trigger-mark').click();
-  const says = page.locator(".alert.triggers .trigger-says");
-  await says.waitFor({ timeout: 5000 });
-  await says.click();
-  await page.keyboard.press("Meta+ArrowDown");
-  const before = await says.inputValue();
-  await typeWords(page, [" Check ", "the ", "docs."]);
-  const trigger = await presses(page, says, "Meta+z", 3);
-  check(same(trigger, [`${before} Check the `, `${before} Check `, before]), "a trigger's message: a word at a time too, back to what it was", { before, trigger });
-  await page.keyboard.press("Escape");
-  await page.locator(".alert.triggers").waitFor({ state: "detached" });
-
   // ---- a PR bot's instructions: the same
   await page.locator('.kanban .review-row[data-bot="Code quality"]').click();
   await page.locator(".bot-page .main-header .main-tab", { hasText: "Instructions" }).click();

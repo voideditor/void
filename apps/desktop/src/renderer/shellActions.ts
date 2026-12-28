@@ -150,7 +150,7 @@ function projectActions(s: Shell) {
     openPendingProject: (key: string) => s.setView({ kind: "making-project", key }),
     openAll: () => s.setView({ kind: "all" }),
     openRemote: s.openRemote, goBack: s.goBack, goForward: s.goForward,
-    /** A session's triggers, over the page shown (docs/design.md, Triggers). */
+    /** A session's triggers, from its title bar's mark, on its page (docs/design.md, Triggers). */
     openTriggers: (threadId: string) => s.setTriggersFor(threadId),
     /** A PR bot's row, clicked: its page (docs/design.md, PR bots). */
     openReview: (bot: RepoReviewer) => s.setView(botPage(bot)),

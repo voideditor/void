@@ -132,8 +132,8 @@ interface TaskRowProps extends Nested {
   lines: ReactNode;
   /** Yours: its group's tag a button, its menu changing it (`labels`, all of them). */
   relabel?: Relabel | undefined;
-  /** Yours: its triggers opened from their mark. */
-  onTriggers?: (() => void) | undefined;
+  /** Yours: its triggers changed from their mark. */
+  canRetrigger: boolean;
   /** Yours: dragged onto another's rows, it goes under that one (sessionDrag.tsx dragFrom). */
   drag?: ReturnType<typeof dragFrom> | undefined;
 }
@@ -151,7 +151,7 @@ export function reachRow(row: Row): void {
  * status dots always go on the right side ... tag goes to left of title"). The ⋯ covers the dot on hover. No Run (the user's
  * call, Dec 18).
  */
-export function TaskRow({ row, depth, open, person, menu, renaming, selected, onRenamed, onOpen, history, lines, relabel, onTriggers, drag }: TaskRowProps) {
+export function TaskRow({ row, depth, open, person, menu, renaming, selected, onRenamed, onOpen, history, lines, relabel, canRetrigger, drag }: TaskRowProps) {
   const read = () => reachRow(row);
   const line = (
     <div
@@ -181,7 +181,7 @@ export function TaskRow({ row, depth, open, person, menu, renaming, selected, on
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
         {open !== null && !renaming && <RowFold row={row} open={open} />}
-        {row.kind === "local" && <TriggerMark chat={row.chat} onOpen={onTriggers} />}
+        {row.kind === "local" && <TriggerMark chat={row.chat} canChange={canRetrigger} />}
         {lines}
         {/* On every project's board, its project's name, at its column's right end, so every row's line up there. */}
         {row.place && <span className="task-place">{row.place}</span>}

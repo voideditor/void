@@ -146,12 +146,21 @@ async function check(page) {
   });
   assert.deepEqual(look, { added: true, removed: true, tabular: true });
   await aligned(group);
-  // Pointed at, it stays as it is: no background, nor a new color (a line of the reply, not a button: the user's call, Dec 22);
-  // the arrow over it, and its words not text to select (the app's, not text: Dec 22).
-  const drawn = () => toggle.evaluate((el) => [el, el.querySelector(".tool-group-title")].map((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).color, getComputedStyle(e, "::before").content]));
+  // Pointed at, its words are a step less dim (the user's call, Dec 27), with no background (a line of the reply, not a button:
+  // Dec 22), its counts in their own colors; the arrow over it, and its words not text to select (the app's, not text: Dec 22).
+  const drawn = () => toggle.evaluate((el) => {
+    const both = [el, el.querySelector(".tool-group-title")];
+    return {
+      behind: both.map((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e, "::before").content]),
+      counts: [".added", ".removed"].map((c) => getComputedStyle(el.querySelector(c)).color),
+      words: both.map((e) => getComputedStyle(e).color),
+    };
+  });
   const rest = await drawn();
   await counts.hover();
-  assert.deepEqual(await drawn(), rest);
+  const pointed = await drawn();
+  assert.deepEqual([pointed.behind, pointed.counts], [rest.behind, rest.counts]);
+  assert.ok(pointed.words[0] !== rest.words[0] && pointed.words[1] === pointed.words[0], JSON.stringify({ rest, pointed }));
   assert.deepEqual(await counts.evaluate((el) => [el, el.closest(".tool-group-head").querySelector(".tool-group-title")].map((e) => [getComputedStyle(e).cursor, getComputedStyle(e).userSelect])), [["default", "none"], ["default", "none"]]);
   await capture("folded-pointed");
   await page.mouse.move(0, 0);

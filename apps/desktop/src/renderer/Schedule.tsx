@@ -1,7 +1,7 @@
 import { ChevronDown } from "lucide-react";
 import { Tabs, ToggleGroup } from "radix-ui";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
-import { COUNTS, countOf, nextRun, scheduleAt } from "../shared/schedule";
+import { COUNTS, countOf, scheduleAt } from "../shared/schedule";
 import type { Every, Schedule } from "../shared/types";
 import { Dropdown } from "./RightClickMenu";
 import { Keys } from "./ui/Keys";
@@ -34,7 +34,6 @@ const WEEK = (() => {
 const dayName = (day: number, weekday: "narrow" | "short" | "long") => new Intl.DateTimeFormat(undefined, { weekday }).format(new Date(2024, 0, 7 + day));
 const timeOf = (hour: number, minute: number) => new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(2024, 0, 1, hour, minute));
 const two = (n: number) => String(n).padStart(2, "0");
-const DATE = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
 
 /** A month's day in words: 1st, 2nd, 3rd, 22nd. */
 const ORDINALS = new Intl.PluralRules("en-US", { type: "ordinal" });
@@ -77,15 +76,6 @@ export function scheduleText(schedule: Schedule): string {
   if (every === "week") return `${weekWords(schedule.days, n)} ${at}`;
   if (every === "month") return `${often} on the ${nth(schedule.date ?? 1)} ${at}`;
   return `${often} ${at}`;
-}
-
-/** When it next runs, from now: "Today at 3:15 PM", "Tomorrow at 9:00 AM", "Wed at 9:00 AM"; a week off or more, "Jan 15 at 9:00 AM". */
-export function nextText(schedule: Schedule): string {
-  const next = new Date(nextRun(schedule, Date.now()));
-  const ahead = Math.round((new Date(next).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86_400_000);
-  const at = timeOf(next.getHours(), next.getMinutes());
-  if (ahead < 2) return `${ahead === 1 ? "Tomorrow" : "Today"} at ${at}`;
-  return `${ahead < 7 ? dayName(next.getDay(), "short") : DATE.format(next)} at ${at}`;
 }
 
 /** Keys typed in it stay in it: the menu it's in would take them (its letters, its arrows, Tab), all but Escape, which closes it. */
@@ -205,7 +195,7 @@ function PeriodFields({ schedule, onChange }: { schedule: Schedule; onChange: (s
 }
 
 /** Its fields, in a menu: each change at once (`onChange`). */
-function ScheduleFields({ schedule, onChange }: { schedule: Schedule; onChange: (schedule: Schedule) => void }) {
+export function ScheduleFields({ schedule, onChange }: { schedule: Schedule; onChange: (schedule: Schedule) => void }) {
   // Each tab's key, as a menu's entries have them: 1 to 5.
   const keyOf = (period: string) => String(PERIODS.findIndex(([p]) => p === period) + 1);
   const pick = (picked: string) => {

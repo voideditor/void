@@ -224,7 +224,7 @@ const triggerOf = (title) => titled(title)?.triggers?.[0];
   }
 
   // ---- a trigger picked in the box: a session as any other, in Sessions, made now and opened, then sent a message on its
-  // schedule. Its row a session's, their mark after its title; its menu's Triggers… changes when, runs it, and takes it off, which
+  // schedule. Its row a session's, their mark after its title; its menu's Triggers › changes when, and takes it off, which
   // leaves the session.
   const schedulePill = page.locator('.kanban .composer-settings > .box-trigger .pill[aria-label="How often"]');
   const panel = page.locator(".menu .schedule").last();
@@ -314,21 +314,15 @@ const triggerOf = (title) => titled(title)?.triggers?.[0];
   await page.getByRole("menuitem", { name: "Clear", exact: true }).click();
   await page.locator(".menu").waitFor({ state: "detached" });
   check(same(triggered, ["Check the logs", "Update dependencies"]), "the board's filter: Has a trigger, those alone", triggered);
-  // Its menu's Triggers…, right after Group: its schedule (Daily picked, now's time), when it's next due under its name. Hourly
-  // picked: changed at once, its minute kept, next within the hour.
-  const dialog = page.locator(".alert.triggers");
-  const openTriggers = async (title) => {
-    await row(title).click({ button: "right" });
-    const items = await menu();
-    await page.locator(".menu .menu-item", { hasText: "Triggers…" }).click();
-    await dialog.locator('.trigger[data-trigger="schedule"]').waitFor();
-    return items;
-  };
-  const its = await openTriggers("Check the logs");
-  const about = await dialog.locator(".trigger .setting-about").innerText();
-  const dayMinute = triggerOf("Check the logs")?.schedule.minute;
-  await dialog.locator('.pill[aria-label="How often"]').click();
+  // Its menu's Triggers ›, right after Group: its schedule's fields right there (Daily picked, now's time), nothing to run it or say
+  // (the user's call, Dec 27). Hourly picked: changed at once, its minute kept, next within the hour.
+  const inMenu = (el) => [...el.closest(".menu").querySelectorAll(":scope > .menu-item > .label")].map((l) => l.textContent);
+  await row("Check the logs").click({ button: "right" });
+  const its = await menu();
+  await page.locator(".menu .menu-item", { hasText: "Triggers" }).hover();
   await panel.waitFor();
+  const under = await panel.evaluate(inMenu);
+  const dayMinute = triggerOf("Check the logs")?.schedule.minute;
   const daily = await fieldsOf();
   const options = await panel.locator(".schedule-option .label").allInnerTexts();
   await panel.locator(".schedule-option", { hasText: "Hourly" }).click();
@@ -336,19 +330,15 @@ const triggerOf = (title) => titled(title)?.triggers?.[0];
     const now = triggerOf("Check the logs");
     return now?.schedule.every === "hour" && now.schedule.minute === dayMinute && now.nextAt > Date.now() && now.nextAt <= Date.now() + 60 * 60_000 && now;
   }, 5000);
-  await page.keyboard.press("Escape");
-  await panel.waitFor({ state: "detached" });
   check(
-    its.indexOf("Triggers…") === its.indexOf(GROUPS_ON ? "Group" : "Rename") + 1 && its.includes("Group") === GROUPS_ON && !its.includes("Priority") && !its.includes("Status") && its.includes("Delete…") && same(options, ["Minutes", "Hourly", "Daily", "Weekly", "Monthly"]) && daily.every === "Daily" && /^Next: (Today|Tomorrow) at /.test(about) && !!hour && (await dialog.count()) === 1,
-    "its menu: Triggers… right after Group (no Priority or Status), its schedule (its kinds down the left, Daily picked) and when it's next due; Hourly picked: saved at once, its minute kept, next within the hour, the dialog still open",
-    { its, options, daily, about, hour },
+    its.indexOf("Triggers") === its.indexOf(GROUPS_ON ? "Group" : "Rename") + 1 && its.includes("Group") === GROUPS_ON && !its.includes("Priority") && !its.includes("Status") && its.includes("Delete…") && same(options, ["Minutes", "Hourly", "Daily", "Weekly", "Monthly"]) && daily.every === "Daily" && same(under, ["Add trigger", "Remove"]) && !!hour && (await panel.isVisible()),
+    "its menu: Triggers › right after Group (no Priority or Status), its schedule's fields (its kinds down the left, Daily picked), Add trigger and Remove alone under them; Hourly picked: saved at once, its minute kept, next within the hour, the menu still open",
+    { its, options, daily, under, hour },
   );
   // Taken off: the session stays, with no mark; the other's schedule as it was.
-  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Remove", exact: true }).click();
   const removed = await until(() => titled("Check the logs") && !triggerOf("Check the logs"), 5000);
-  await dialog.locator(".trigger").waitFor({ state: "detached" });
-  await dialog.getByRole("button", { name: "Done" }).click();
-  await dialog.waitFor({ state: "detached" });
+  await page.locator(".menu").first().waitFor({ state: "detached" });
   const left = { rows: (await shown()).includes("Check the logs"), mark: await row("Check the logs").locator(".trigger-mark").count(), other: triggerOf("Update dependencies") };
   check(!!removed && same(left, { rows: true, mark: 0, other: kept }), "its trigger removed: a session still, with no mark; the other's schedule as it was", { removed: !!removed, left });
   await page.locator(".board-more").click();
@@ -364,20 +354,26 @@ const triggerOf = (title) => titled(title)?.triggers?.[0];
   await page.locator(".alert-buttons .button.danger").click();
   const deleted = await until(() => !titled("Rotate the keys"), 10000);
   check(!!deleted, "one with a trigger deleted, as any session: gone, its schedule with it", titled("Rotate the keys"));
-  // Run now, from its mark: as if it were due. Told so in its own chat, and replied to; no session made beside it.
+  // Its mark opens its menu, not the session. Due, it's told so in its own chat, and replied to; no session made beside it.
   const water = await recur("Water the plants", "Hourly");
   await until(() => titled("Water the plants")?.messages.at(-1)?.role === "assistant", 15000);
   const asked = (t) => (t?.messages ?? []).filter((m) => m.role === "user").map((m) => [m.app === true, m.text]);
   await row("Water the plants").locator(".trigger-mark").click();
-  await dialog.getByRole("button", { name: "Run now" }).click();
-  await dialog.waitFor({ state: "detached" });
+  await panel.waitFor();
+  await page.keyboard.press("Escape");
+  await panel.waitFor({ state: "detached" });
+  await page.evaluate(async (title) => {
+    const { threads } = await window.api.getState();
+    const chat = threads.find((t) => t.title === title);
+    await window.api.runTrigger(chat.id, chat.triggers[0].id);
+  }, "Water the plants");
   const again = await until(() => {
     const t = titled("Water the plants");
     return asked(t).length === 2 && t.messages.at(-1)?.role === "assistant" && t;
   }, 30000);
   check(
     !!water.task && !!again && again.id === water.task.id && same(asked(again), [[false, "Water the plants"], [true, "It’s time for your next run."]]) && saved().filter((t) => t.title === "Water the plants").length === 1 && (await page.locator(".kanban").count()) === 1,
-    "its mark opens its triggers, not the session; Run now: told it's time in its own chat, and replied to; no other session made",
+    "its mark opens its triggers' menu, not the session; due: told it's time in its own chat, and replied to; no other session made",
     { asked: asked(titled("Water the plants")), sessions: saved().filter((t) => t.title === "Water the plants").length },
   );
 

@@ -47,7 +47,7 @@ function Line({ word, children }: { word: string; children: ReactNode }) {
 type Files = "any" | "only" | "not";
 const FILES: [Files, string][] = [["any", "Any"], ["only", "Only"], ["not", "All but"]];
 
-function PrRuleFields({ rule, onChange }: { rule: PrRule; onChange: (rule: PrRule) => void }) {
+export function PrRuleFields({ rule, onChange }: { rule: PrRule; onChange: (rule: PrRule) => void }) {
   const { paths, pathsIgnore, drafts, ...rest } = rule;
   const said = paths ? "only" : "not";
   const [files, setFiles] = useState<Files>(paths ?? pathsIgnore ? said : "any");

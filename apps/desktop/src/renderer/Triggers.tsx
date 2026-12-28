@@ -26,26 +26,26 @@ export const triggerPhrase = (trigger: NewTrigger): string => {
 };
 
 /** What changes when the task box's runs: its schedule's picker, or its pull requests'. */
-function TriggerPill<T extends NewTrigger>({ trigger, onChange }: { trigger: T; onChange: (trigger: T) => void }) {
+function TriggerPill<T extends NewTrigger>({ trigger, projectId, onChange }: { trigger: T; projectId: string | null; onChange: (trigger: T) => void }) {
   if (trigger.kind === "schedule") return <SchedulePill schedule={trigger.schedule} onChange={(schedule) => onChange({ ...trigger, schedule })} />;
-  return <PrRulePill rule={trigger.rule} onChange={(rule) => onChange({ ...trigger, rule })} />;
+  return <PrRulePill rule={trigger.rule} projectId={projectId} onChange={(rule) => onChange({ ...trigger, rule })} />;
 }
 
 /** Triggers ›, in a row's menu and a box's +: `entries`, its session's, or the new one's. */
 export const triggersEntry = (entries: MenuEntry[]): MenuEntry => ({ label: "Triggers", icon: <TriggerIcon size={14} />, submenu: entries });
 
 /** The task box's, for the session it makes, in its + as a session's are in its own: none, what can be one; one, its row and fields. One a box. */
-export function boxTriggerEntries(trigger: NewTrigger | null, onChange: (trigger: NewTrigger | null) => void): MenuEntry[] {
-  const list = <TriggerList triggers={trigger ? [{ ...trigger, id: "box" }] : []} most={1} newId={() => "box"} onAdd={(_, asked) => onChange(asked)} onChange={(_, next) => onChange(next)} onRemove={() => onChange(null)} />;
+export function boxTriggerEntries(trigger: NewTrigger | null, projectId: string | null, onChange: (trigger: NewTrigger | null) => void): MenuEntry[] {
+  const list = <TriggerList triggers={trigger ? [{ ...trigger, id: "box" }] : []} projectId={projectId} most={1} newId={() => "box"} onAdd={(_, asked) => onChange(asked)} onChange={(_, next) => onChange(next)} onRemove={() => onChange(null)} />;
   return [{ id: "triggers", panel: list }];
 }
 
 /** The task box's trigger, once one's picked in its + (boxTriggerEntries): its pill, and a × that takes it off. */
-export function BoxTrigger({ trigger, onChange }: { trigger: NewTrigger; onChange: (trigger: NewTrigger | null) => void }) {
+export function BoxTrigger({ trigger, projectId, onChange }: { trigger: NewTrigger; projectId: string | null; onChange: (trigger: NewTrigger | null) => void }) {
   return (
     <span className="box-trigger">
       <TriggerIcon size={14} aria-hidden />
-      <TriggerPill trigger={trigger} onChange={onChange} />
+      <TriggerPill trigger={trigger} projectId={projectId} onChange={onChange} />
       <Tip label="Remove trigger">
         <button type="button" className="icon-button small" aria-label="Remove trigger" onClick={() => onChange(null)}>
           <X size={12} />
@@ -73,10 +73,12 @@ function kept(id: string, asked: NewTrigger, was: Trigger | undefined, now: numb
 
 /** A session's triggers, read as they are now (its menu may have been made before they changed), each change saved as it's made. */
 function SessionTriggers({ chatId }: { chatId: string }) {
-  const all = useAppState()?.threads.find((t) => t.id === chatId)?.triggers ?? [];
+  const chat = useAppState()?.threads.find((t) => t.id === chatId);
+  const all = chat?.triggers ?? [];
   return (
     <TriggerList
       triggers={all}
+      projectId={chat?.projectId}
       most={MOST}
       newId={() => crypto.randomUUID()}
       onAdd={(id, asked) => setTriggers(chatId, [...all, kept(id, asked, undefined, Date.now())])}

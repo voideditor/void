@@ -1,4 +1,4 @@
-import { countOf, nextRun } from "../shared/schedule";
+import { countOf } from "../shared/schedule";
 import type { Every, Schedule } from "../shared/types";
 
 /** A schedule in words (docs/design.md, Schedule): when it runs, when it next does, and its parts' names. */
@@ -61,47 +61,19 @@ export function scheduleText(schedule: Schedule): string {
   return `${often} ${at}`;
 }
 
-/** When one set at `now` next runs, and then: its next `count` times (ms). One saved counts from when it was set (its `from`). */
-export function nextRuns(schedule: Schedule, now: number, count: number): number[] {
-  const set = { ...schedule, from: schedule.from ?? now };
-  const times: number[] = [];
-  for (let at = now; times.length < count; ) {
-    at = nextRun(set, at);
-    times.push(at);
-  }
-  return times;
-}
-
 const DAY = 24 * 3600_000;
 /** How many days on from `now`'s `at`'s is, by the calendar. */
 const daysOn = (at: number, now: number) => Math.round((new Date(at).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / DAY);
 const WEEKDAY = new Intl.DateTimeFormat(undefined, { weekday: "short" });
 const DATE = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
 
-/** The day a time's on, from `now`: "Today", "Tomorrow", within the week its name ("Mon"), past that its date ("Jan 4"). */
+/** The day a time's on, from `now`: "today", "tomorrow", within the week its name ("Mon"), past that its date ("Jan 4"). */
 function dayWords(at: number, now: number): string {
   const on = daysOn(at, now);
-  if (on <= 0) return "Today";
-  if (on === 1) return "Tomorrow";
+  if (on <= 0) return "today";
+  if (on === 1) return "tomorrow";
   return (on < 7 ? WEEKDAY : DATE).format(at);
 }
 
-/**
- * When a schedule next runs, in a word or two beside what says how often: one with a time of day, the day ("Today",
- * "Tomorrow", "Mon", "Jan 4": its sentence has the time); every so many minutes or hours, the time ("3:15 PM"; "Tomorrow
- * 12:15 AM" past midnight).
- */
-export function nextWords(every: Every, at: number, now: number): string {
-  if (every !== "minute" && every !== "hour") return dayWords(at, now);
-  return daysOn(at, now) > 0 ? `${dayWords(at, now)} ${TIME.format(at)}` : TIME.format(at);
-}
-
-/** The same whole, for its tooltip: "Runs next Mon Jan 4 at 9:15 AM". */
-export const nextWhole = (at: number): string => `Runs next ${WEEKDAY.format(at)} ${DATE.format(at)} at ${TIME.format(at)}`;
-
-/** A few times in a row, the day's half said once where they share it: "3:15, 3:30, 3:45 PM". */
-export function timesWords(times: readonly number[]): string {
-  const said = times.map((at) => TIME.format(at));
-  const half = (text: string) => /\s?[AP]M$/i.exec(text)?.[0] ?? "";
-  return said.map((text, i) => (i < said.length - 1 && half(text) !== "" && half(text) === half(said[i + 1] ?? "") ? text.slice(0, -half(text).length) : text)).join(", ");
-}
+/** When a schedule next runs, after "Next run": "today at 3:15 PM", "tomorrow at 9:00 AM", "Mon at 9:00 AM", "Jan 4 at 9:00 AM". */
+export const nextWords = (at: number, now: number): string => `${dayWords(at, now)} at ${TIME.format(at)}`;

@@ -171,11 +171,11 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
           onAttach={(added) => actions.changeFiles((all) => [...all, ...added], filesAt)}
           onError={setError}
           // One a box: it's changed, or taken off, by its pill.
-          adds={target.projectId !== null ? [triggersEntry(boxTriggerEntries(box.trigger, box.setTrigger))] : undefined}
+          adds={target.projectId !== null ? [triggersEntry(boxTriggerEntries(box.trigger, target.projectId, box.setTrigger))] : undefined}
           beside={justMe.pill}
           trailing={
             <div className="composer-settings">
-              {box.trigger && <BoxTrigger trigger={box.trigger} onChange={box.setTrigger} />}
+              {box.trigger && <BoxTrigger trigger={box.trigger} projectId={target.projectId} onChange={box.setTrigger} />}
               <ModelPicker onChange={setDefaultModel} onOpenSettings={actions.openApiKeys} />
               <PermissionPicker />
             </div>

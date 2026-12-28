@@ -344,20 +344,27 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const rule = page.locator(".menu .pr-rule");
   const fieldsNow = () =>
     rule.evaluate((el) => {
-      // A field's chips, each as typed.
-      const chips = (label) => [...el.querySelector(`input[aria-label="${label}"]`).closest(".chips").querySelectorAll(".chip-label")].map((c) => c.textContent);
+      // A field's chips, each as typed; null where the field isn't there (its files', with Any).
+      const chips = (label) => {
+        const field = el.querySelector(`input[aria-label="${label}"]`);
+        return field ? [...field.closest(".chips").querySelectorAll(".chip:not(.suggested) .chip-label")].map((c) => c.textContent) : null;
+      };
       return {
-        on: [...el.querySelectorAll('.pr-rule-event[aria-pressed="true"]')].map((b) => b.getAttribute("aria-label")),
+        names: [...el.querySelectorAll(".fields-label")].map((l) => l.textContent).filter(Boolean),
+        on: [...el.querySelectorAll('.pr-rule-event .checkbox[data-state="checked"]')].map((b) => b.getAttribute("aria-label")),
         into: chips("Branches"),
         files: el.querySelector('[aria-label="Files"] [aria-checked="true"]')?.textContent ?? null,
         which: chips("Which files"),
-        drafts: el.querySelector('[aria-label="Include drafts"]').getAttribute("aria-pressed"),
+        drafts: el.querySelector('[aria-label="Include drafts"]')?.getAttribute("data-state") ?? null,
       };
     });
   await rulePill.click();
   await rule.waitFor();
+  // At first its branch and the two things most rules go by; the rest under More options.
+  const ruleShort = await fieldsNow();
+  await rule.locator(".fields-more").click();
   const ruleFirst = await fieldsNow();
-  await rule.locator('.pr-rule-event[aria-label="Reopened"]').click();
+  await rule.locator('.checkbox[aria-label="Reopened"]').click();
   // One typed again is kept once: main's there already.
   await rule.locator('input[aria-label="Branches"]').fill("main, release/**");
   await rule.locator('input[aria-label="Branches"]').press("Enter");
@@ -368,19 +375,20 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const CHANGED = { types: ["opened", "synchronize", "ready_for_review"], branches: ["main", "release/**"], paths: ["src/**"], drafts: true };
   const ruleSaved = await until(() => same(ruleOf(), CHANGED), 5000);
   const ruleAfter = { fields: await fieldsNow(), pill: (await rulePill.locator(".pill-label").textContent())?.trim() };
-  // Back as it was: Backspace in a field with nothing typed takes its last chip off; with no files, any.
-  await rule.locator('.pr-rule-event[aria-label="Reopened"]').click();
+  // Back as it was: Backspace in a field with nothing typed takes its last chip off; Any, its files with it.
+  await rule.locator('.checkbox[aria-label="Reopened"]').click();
   await rule.locator('input[aria-label="Branches"]').press("Backspace");
-  await rule.locator('input[aria-label="Which files"]').press("Backspace");
+  await rule.locator('[aria-label="Files"] .tab:text-is("Any")').click();
   await rule.locator('[aria-label="Include drafts"]').click();
   const ruleBack = await until(() => same(ruleOf(), RULE), 5000);
   await page.keyboard.press("Escape");
   await rule.waitFor({ state: "detached" });
   check(
-    same(ruleFirst, { on: ["Opened", "New commit", "Ready for review", "Reopened"], into: ["main"], files: "Only", which: [], drafts: "false" }) &&
-      !!ruleSaved && same(ruleAfter, { fields: { on: ["Opened", "New commit", "Ready for review"], into: ["main", "release/**"], files: "Only", which: ["src/**"], drafts: "true" }, pill: "PRs into main or release/**" }) && !!ruleBack,
-    "which pull requests: its events, branches, files and drafts, each saved as it's changed, its pill saying which; changed back, as it was",
-    { ruleFirst, ruleAfter, now: ruleOf() },
+    same(ruleShort, { names: ["Into", "When"], on: ["Opened", "New commits"], into: ["main"], files: null, which: null, drafts: null }) &&
+      same(ruleFirst, { names: ["Into", "When", "Also", "Files", "Drafts"], on: ["Opened", "New commits", "Ready for review", "Reopened"], into: ["main"], files: "Any", which: null, drafts: "unchecked" }) &&
+      !!ruleSaved && same(ruleAfter, { fields: { names: ["Into", "When", "Also", "Files", "Drafts"], on: ["Opened", "New commits", "Ready for review"], into: ["main", "release/**"], files: "Only", which: ["src/**"], drafts: "checked" }, pill: "PRs into main or release/**" }) && !!ruleBack,
+    "which pull requests: its branches and what happens at once, the rest under More options, each by name, each saved as it's changed, its pill saying which; changed back, as it was",
+    { ruleShort, ruleFirst, ruleAfter, now: ruleOf() },
   );
 
   // ---- its model in the line at its Instructions' foot, under its words as a box's is under what's typed in it (the model

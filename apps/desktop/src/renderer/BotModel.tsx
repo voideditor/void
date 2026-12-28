@@ -10,7 +10,7 @@ import { BotIcon } from "./ui/BotIcon";
 import { showError } from "./ui/ErrorPopups";
 
 /** Which pull requests it reviews, first at the foot of its Instructions tab, its robot before it (docs/design.md, PR bots). */
-export const BotTrigger = ({ bot }: { bot: RepoReviewer }) => <PrRulePill align="start" icon={<BotIcon color={undefined} size={14} />} rule={bot.rule} onChange={(rule) => setReviewerRule(bot.id, rule)} />;
+export const BotTrigger = ({ bot }: { bot: RepoReviewer }) => <PrRulePill align="start" icon={<BotIcon color={undefined} size={14} />} rule={bot.rule} projectId={bot.projectId} onChange={(rule) => setReviewerRule(bot.id, rule)} />;
 
 /**
  * Run, at its title bar's right (the user's call, Dec 26: "can also manually trigger if really want"): a menu of its project's open pull

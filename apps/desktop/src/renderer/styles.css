@@ -700,7 +700,7 @@ svg {
   color: color-mix(in srgb, var(--muted), var(--text) 35%);
 }
 
-:is(.row, .task-row) .row-expand:hover {
+:is(.row, .task-row, .kanban-heading) .row-expand:hover {
   background-color: var(--selected);
 }
 
@@ -1143,7 +1143,8 @@ svg {
  * A group's heading is as wide and tall as its rows. Its name and count, then its caret (the user's call, Dec 24: "for
  * sessions/bots it right arrow should go on right not left"), the name at its left, 8 in, where its rows' icons are, not a
  * level in (the user's call, Dec 24: "drop down text isn't supposed to be tabbed out tho"). No room over or under it:
- * headings and rows all 36 tall, touching, every line as far from the next (the user's call, Dec 17). Click to fold or open.
+ * headings and rows all 36 tall, touching, every line as far from the next (the user's call, Dec 17). Its arrow folds or opens it,
+ * a board's section's alone (`.row-expand`, as a row's); a list's part's (RunningTab), all of it does.
  */
 .kanban-heading {
   display: flex;
@@ -1197,7 +1198,7 @@ svg {
 }
 
 /* A trigger's there (Has a trigger), as any icon beside words is. */
-.menu-icon-room > .lucide-zap {
+.menu-icon-room > .lucide-radio {
   color: var(--muted);
 }
 

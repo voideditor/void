@@ -39,14 +39,14 @@ async function exercise(page, release) {
   assert.equal(await page.locator(".kanban").count(), 0, "no board before the team is known");
   release();
   const first = await page.waitForFunction(() => document.querySelector(".kanban") && [...document.querySelectorAll(".kanban-group")].map((g) => [
-    g.dataset.group, g.querySelector(".kanban-heading").ariaExpanded, g.querySelectorAll(".task-row, .bot-row").length,
+    g.dataset.group, g.querySelector(".kanban-heading > .row-expand").ariaExpanded, g.querySelectorAll(".task-row, .bot-row").length,
   ]));
   assert.deepEqual(await first.jsonValue(), [["reviews", "true", 1], ["sessions", "true", 10], ["team", "true", 10]]);
   console.log("ok   first board frame has all three lists: PR bots, then ten of your sessions and ten of your teammates'");
   const list = (id) => {
     const section = page.locator(`.kanban-group[data-group="${id}"]`);
     return {
-      section, heading: section.locator(".kanban-heading"), more: section.locator(".kanban-more"),
+      section, heading: section.locator(".kanban-heading"), arrow: section.locator(".kanban-heading > .row-expand"), more: section.locator(".kanban-more"),
       row: (title) => section.locator(`.task-row[data-title="${title}"]`),
       titles: () => section.locator(".task-title .label").allTextContents(),
       count: () => section.locator(".kanban-count").textContent(),
@@ -109,7 +109,11 @@ async function exercise(page, release) {
   await filter("Needs feedback");
   assert.deepEqual([await sessions.titles(), await sessions.count(), await theirs.count()], [[], "0", "0"]);
   await sessions.section.getByText("No sessions match").waitFor();
-  await sessions.heading.click();
+  // Its arrow folds it, as a row's does, not the rest of its heading (the user's call, Dec 27).
+  await sessions.heading.locator(".label").click();
+  assert.equal(await sessions.arrow.getAttribute("aria-expanded"), "true");
+  await sessions.arrow.click();
+  assert.equal(await sessions.arrow.getAttribute("aria-expanded"), "false");
   await page.locator(".sidebar .row-expand").first().click();
   const sidebar = page.locator(".project-tasks .row[data-title]");
   await sidebar.first().waitFor();

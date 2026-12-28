@@ -1,10 +1,10 @@
+import { ChevronRight } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { AppState, ThreadInfo } from "../shared/types";
 import { useRevealing } from "./moved";
 import { ownsRow } from "./openProjects";
 import type { useDropTarget } from "./sessionDrag";
 import { holds, type Row } from "./TaskRow";
-import { Caret } from "./ui/Caret";
 import { holdHover } from "./ui/holdHover";
 
 /**
@@ -88,7 +88,7 @@ export function useOpenAdded<Item extends { key: string; synced: boolean }>(scop
   for (const item of items) if (!item.synced && !seen.keys.has(item.key)) show(item);
 }
 
-/** A section: its heading, folding what's in it (`children`), and what's at the heading's right end (`tools`: a + that adds to it, its filter). */
+/** A section: its heading, an arrow after its name folding what's in it (`children`), as a row's folds its agents' (the user's call, Dec 27: "expand with an expand button just like all other items instead of whole thing being clickable"), and what's at the heading's right end (`tools`: a + that adds to it, its filter). */
 export function BoardSection({ id, name, count, folded, onFold, tools, drop, children }: {
   id: SectionId;
   name: string;
@@ -102,11 +102,13 @@ export function BoardSection({ id, name, count, folded, onFold, tools, drop, chi
 }) {
   return (
     <section className="kanban-group" data-group={id} {...drop}>
-      <button type="button" className="kanban-heading" aria-expanded={!folded} onClick={onFold}>
+      <div className="kanban-heading">
         <span className="label">{name}</span>
         <span className="kanban-count">{count}</span>
-        <Caret open={!folded} />
-      </button>
+        <button type="button" className="row-expand" aria-label={name} aria-expanded={!folded} onClick={onFold}>
+          <ChevronRight size={10} />
+        </button>
+      </div>
       <div className="heading-tools">{tools}</div>
       {!folded && children}
     </section>

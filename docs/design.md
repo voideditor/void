@@ -1208,7 +1208,7 @@ line, to what it printed, its exit code after it where that isn't 0; check_backg
 chevron after its words, turning down as it opens (a background agent's or background command's line has an arrow there
 instead, `ArrowUpRight`, and opens its page in the side column's Background tab: A run). Use the program name for
 command previews throughout (`programOf`, usually the first word: `npm` for `cd app && FOO=1 npm test`), in `--font-mono`.
-On the board the caret comes before the heading and the heading keeps its `--hover` fill. While the reply waits for a
+A board's section folds by an arrow of its own instead, a row's (`.row-expand`: The board). While the reply waits for a
 summary, its activity line says Compacting (Waiting for a reply); with no line (a run's page), Compacting stands alone with a
 spinning `LoaderCircle` and no caret. Once ready, Compacted joins adjacent tools
 in the reply, in order, or stays on its own if there are none. It opens to the summary when the agent provides one.
@@ -2019,13 +2019,14 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   PR bots' and sessions' rows keep their own menus. With nothing on it, nothing is written on it (the user's call, Dec 20). Under it,
   scrolled, a column at most 760 wide in the middle (`--bar-width`, its box's: the user's call, Dec 20, of the redesign's
   board, its rows' places "look way better"; 1100 till then; 32 in at least, as a chat's: Dec 19, "the bar for
-  projectboard looks different location from agent slightly fix"), its sections from the top, each with a heading as wide as its rows and 36px tall. The heading is transparent at
-  rest. On hover, it shows `--hover` inset 1px from the top and bottom. No room between sections, nor between a heading
-  and its rows: headings and rows all 36 tall, touching, every line as far from the next (the user's call, Dec 17). Each heading is a button that folds or opens its section, nothing of it out in the
-  column's margin: its name (500) at its left, 8 in, and its count (`--faint`), then its caret 4 after it (Caret: right while it's
-  folded, down while open), no icon (the user's calls, Dec 17; the caret after its count from Dec 24, "for sessions/bots it right
-  arrow should go on right not left", as a project's is after its name in the sidebar; till then in the icon's room, a Running
-  list's part's too). Over its right end (`.heading-tools`), over its rows' ⋯ (Hover buttons): a + that adds to it. The board's one filter, in its title bar, keeps what every section shows (Filter).
+  projectboard looks different location from agent slightly fix"), its sections from the top, each with a heading as wide as its rows and 36px tall. The heading has no
+  background, pointed at or not: it isn't a button. No room between sections, nor between a heading
+  and its rows: headings and rows all 36 tall, touching, every line as far from the next (the user's call, Dec 17). Nothing of a heading's out in the
+  column's margin: its name (500) at its left, 8 in, and its count (`--faint`), then its arrow right after it, no icon (the user's
+  calls, Dec 17; the arrow after its count from Dec 24, "for sessions/bots it right arrow should go on right not left"). The arrow alone
+  folds or opens its section, a row's (`.row-expand`, `ChevronRight` 10 in a 24 button, `--selected` behind it pointed at: Andrew's
+  call, Dec 27, "expand with an expand button just like all other items instead of whole thing being clickable"; the whole heading till
+  then, as a Running list's part's still is). Over its right end (`.heading-tools`), over its rows' ⋯ (Hover buttons): a + that adds to it. The board's one filter, in its title bar, keeps what every section shows (Filter).
   Its sections are whose the work is, not what state it's in (the user's spec, Dec 24), three of them (the user's call, Dec 26:
   "so just pr bots, my sessions, team sessions"):
   - **PR bots**: its projects' (PR bots), a row each (`.review-row`), in the order they were made: its robot (Bot icon) where a
@@ -2040,7 +2041,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 
   PR bots is there with none in it where one can be made (a repository's here), so the first has a place to be made from: its +
   (`.heading-add`, `.new-review`: a small icon button, `Plus` 14, its tooltip "New PR bot"; shown only while its
-  heading's row is pointed at, its menu's open, it has the focus or an onboarding's drawn back into it, the heading's `--hover` kept while it's pointed at: the user's
+  heading's row is pointed at, its menu's open, it has the focus or an onboarding's drawn back into it: the user's
   call, Dec 22, "bots and sessions should only have + button visible on hover over that row on projectboard"), which starts a new one's onboarding (A PR bot; on All
   projects, with several projects, from a menu of them; "the bot thing has a + icon which starts the onboarding").
   Sessions and Team are there only with some in them. A folded

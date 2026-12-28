@@ -352,7 +352,7 @@ function kanbanRows() {
     };
   });
   const headings = [...document.querySelectorAll(".kanban .kanban-heading")].map((heading) => {
-    const caret = heading.querySelector(":scope > .caret");
+    const caret = heading.querySelector(":scope > .row-expand > svg");
     const b = box(heading);
     return {
       group: heading.closest(".kanban-group")?.dataset.group,
@@ -708,9 +708,9 @@ function checkKanban(theme, { rows, headings }) {
       // (Dec 24: "drop down text isn't supposed to be tabbed out tho"): its name where their group's tags are (an agent's 22
       // further in for each level down), the tag the usual 8 before their titles (the user's call, Dec 22: "too much space between
       // leftmost icon and name of session can u reduce?"); their status at their right end, a dot (8
-      // across) by its middle 7 in. Its arrow 4 after its count (the user's call, Dec 24: "for sessions/bots it right arrow should
-      // go on right not left").
-      ...(h.count ? offBy([[`${h.group}'s arrow off 4 after its count`, h.caret.x - h.countBox.r, 4]]) : []),
+      // across) by its middle 7 in. Its arrow right after its count, 7 in its button, as a row's after its name (the user's calls, Dec 24: "for
+      // sessions/bots it right arrow should go on right not left"; Dec 27, a button of its own).
+      ...(h.count ? offBy([[`${h.group}'s arrow off 7 after its count`, h.caret.x - h.countBox.r, 7]]) : []),
       ...offBy(under.filter((r) => r.dot).map((r) => [`${named(r)}'s dot in its status's middle`, r.state.cx, r.dot.cx])),
       // A teammate's row with no group has no tag (nothing to change it with): a group of only those, nothing to line up.
       ...offBy(under.filter((r) => r.lead).map((r) => [`${h.group}'s name off ${named(r)}'s tag`, h.label.left, r.lead.x - r.inset])),
@@ -720,7 +720,7 @@ function checkKanban(theme, { rows, headings }) {
       ...(h.count ? offBy([[`${h.group}'s count off its name's baseline`, h.count.baseline, h.label.baseline]]) : [`${h.group}'s count missing`]),
     ];
   });
-  check(shown.length > 0 && heads.length === 0, at("each group's heading: no icon, its name, its count on its name's baseline, then its caret 4 after it on its name's capitals' middle, in its middle; as tall and wide as its rows; its name over their tags, their icons and dots at their end"), heads);
+  check(shown.length > 0 && heads.length === 0, at("each group's heading: no icon, its name, its count on its name's baseline, then its caret 7 after it on its name's capitals' middle, in its middle; as tall and wide as its rows; its name over their tags, their icons and dots at their end"), heads);
 }
 
 /**

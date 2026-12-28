@@ -37,9 +37,31 @@ button:is(.tool-call-head, .tool-group-head),
 }
 
 /*
- * Pointed at, a line that opens stays as it is, no background nor a new color: it's a line of the reply, not a button (the
- * user's call, Dec 22: "dont like them feeling like buttons ... just normal with no bg"). Its caret says it opens.
+ * Pointed at, a line a click does something on is a step less dim, all of it that's gray, its words, icons and caret, with no
+ * background (Andrew's call, Dec 27: "Ran commands and its icon should all get slightly less dimm when hovered"; Dec 22:
+ * "just normal with no bg"). One with nothing to open stays as it is.
  */
+button:is(.tool-call-head, .tool-group-head):not(:disabled):hover,
+.chat-message-head:has(.chat-message-toggle):hover {
+  color: color-mix(in srgb, var(--muted), var(--text) 35%);
+}
+
+/*
+ * A background agent's or command's line, and the one that counts those running, go to the Background tab: a button's, filled
+ * as it's pointed at (Andrew's call, Dec 27: "show bg color in the bg when hovered like a button"). Its words stay where every
+ * line's are: the fill goes 6 past them and 1 over and under, all a reply's box draws (styles.css).
+ */
+.tool-call-button {
+  max-width: calc(100% + 12px);
+  margin: -1px -6px;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+}
+
+.tool-call-button:hover {
+  background: var(--hover);
+}
+
 :is(.tool-call-head, .tool-group-head):focus-visible > :is(.tool-call-title, .tool-group-title),
 .chat-message-toggle:focus-visible {
   text-decoration: underline;
@@ -64,6 +86,7 @@ button:is(.tool-call-head, .tool-group-head),
    shut, 5 open, counting the room the chevron has in its own box (4 of its 12 at its left; turned down, 3). */
 :is(.tool-call-head, .tool-group-head, .chat-message-head) > :is(.tool-call-chevron, .caret) {
   margin-left: -5px;
+  color: inherit;
 }
 
 /*
@@ -200,7 +223,7 @@ button:is(.tool-call-head, .tool-group-head),
   width: calc(100% + 16px);
   max-width: none;
   min-height: var(--control-md);
-  margin-inline: -8px;
+  margin: 0 -8px;
   padding: 4px 8px;
   border-radius: var(--radius-sm);
 }

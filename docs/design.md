@@ -1094,8 +1094,12 @@ Dec 22: "the edited X files dropdown thing the rows don't appear clickable ... w
 that changed it, its lines added and removed after its words, opens its change instead: Changes beside the chat on its turn's
 diff, gone to the file, or, its turn still going, on what's not committed (Dec 23: "when there's +- change it should take you
 to the diff thing not the raw file"). In an opened run, every row alike, whatever draws it (a call's line, an earlier plan's, an agent's report or message): filled across with `--hover` as it's pointed at, all of it a click (the user's call, Dec 23: "check all rows behave similarly ... do it in general"). The disclosure ends at the caret. A line is part of the reply, not a button: pointed
-at, it keeps its look, with no background and no color change. Only its caret shows it opens (the user's call, Dec 22:
-"dont like them feeling like buttons ... just normal with no bg"). A tool's line, its counts and a plan's steps are the app's, not text: the arrow over them, never
+at, it has no background (the user's call, Dec 22: "dont like them feeling like buttons ... just normal with no bg"), but one
+a click does something on is a step less dim, its words, icons and caret together (`--muted` 35% of the way to `--text`;
+Andrew's call, Dec 27: "Ran commands and its icon should all get slightly less dimm when hovered, to indicate that row is
+hovered"); one with nothing to open stays as it is. A background agent's or command's line, and the one counting those running
+(Running), go to the Background tab, so they're buttons (`.tool-call-button`): `--hover` behind them too, `--radius-sm`, 6 past
+their words, which stay in line with the others' (his call, Dec 27: "show bg color in the bg when hovered like a button"). A tool's line, its counts and a plan's steps are the app's, not text: the arrow over them, never
 the hand nor the text cursor, and a drag picks out none of their words (the user's call, Dec 22: "dont want the normal
 plain toolcalls to appear as selectable text ... cursor default"); a link in a line keeps a link's hand. Right-click a
 line to copy its input and output. Results, errors and request text can be selected and copied. A drag to select text never
@@ -1168,8 +1172,8 @@ An agent’s `message_chat` gets its own full-width row from the first part of t
 before it and never folds into the next one. The receiving chat shows the same row, not a human bubble or an agent
 report.
 
-- The header fits its contents like a tool group, with the same height and alignment, and nothing on hover: the arrow
-  over it, as over a tool's line. It starts with what happened, “Sent a message to”, “Received a message from”, no icon
+- The header fits its contents like a tool group, with the same height and alignment, a step less dim pointed at, the
+  arrow over it, as over a tool's line. It starts with what happened, “Sent a message to”, “Received a message from”, no icon
   before it (Tool activity); a report, “Received the result from Fix totals” or “Received a message from Fix totals”, how its
   turn ended other than by finishing after it (“failed”, “stopped”); a command's, “Ran npm test in the background”; in older
   chats, whose agents ran reviews, “Received the PR reviews”. An underlined chat name opens that
@@ -1677,8 +1681,8 @@ Running counts follow the plan. The chat's background agents and commands, and i
 pull requests its session opened, share a line ("2 background agents, 1 command and 1 PR bot running"). Clicking that line
 opens the Background tab in the side column, those reviews listed under Running with the others. A task's agents aren't counted: each
 tab shows its own at work (A task; the user's call, Dec 22: "remove '2 agents running'").
-The line uses the Background tab's static `Layers` icon before the text, with no spinner or trailing icon, and disappears
-when its count reaches zero.
+The line uses the Background tab's static `Layers` icon before the text, with no spinner or trailing icon, is a button as it's
+pointed at (`.tool-call-button`, Tool activity), and disappears when its count reaches zero.
 
 The Background tab (`Layers`; one to a column, from the New tab or that line): what's run beside the column's chat, its own
 and its side chats' background agents and commands, and (the task's own chat's column) PR bots' reviews of its pull requests, in a column as a

@@ -218,7 +218,7 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   const killedOut = saved(M).messages.at(-1).parts?.find((p) => p.type === "tool-archive_agent")?.output;
   check(killedOut?.archived?.includes("Slow one") && killedOut.archived.includes("Slow helper") && !!saved(slow.id).archivedAt && !!saved(helper.id).archivedAt && !(await replying(helper.id)), "archive_agent stops it and all under it, and archives them", killedOut);
   const lines = await page.locator(".messages:not([hidden]) .tool-call-title", { hasText: "Slow one" }).allTextContents();
-  check(lines.includes("Stopped Slow one") && lines.includes("Closed Slow one"), "their lines in the Main agent's chat", lines);
+  check(lines.includes("Stopped Slow one") && lines.includes("Archived “Slow one”"), "their lines in the Main agent's chat", lines);
 
   // ---- the very same tool to Main, separate from completion
   had = reports().length;

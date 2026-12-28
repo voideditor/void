@@ -15,6 +15,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
 const { flashOf } = require("./lib/flash");
+const { GROUPS_ON, STATUS_FIRST } = require("../dist/shared/labels");
 const WORK = path.join(TMP, "board-steps");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");

@@ -791,10 +791,6 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   min-width: 0;
 }
 
-.pr-rule-files > .pr-rule-globs {
-  flex: none;
-}
-
 /* What a field or a switch does, by it. */
 .pr-rule-about {
   color: var(--muted);
@@ -809,5 +805,10 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   width: auto;
   min-width: 0;
   height: var(--control-md);
+}
+
+.pr-rule-files > .input.pr-rule-globs {
+  flex: none;
+  width: 100%;
 }
 

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { scheduleAt } from "../../shared/schedule";
 import { PR_EVENTS, ruleFrom, ruleText, type NewTrigger, type Trigger } from "../../shared/triggers";
+import type { Schedule } from "../../shared/types";
 
 /* A trigger as an agent's tools take one (add_trigger, start_session) and say one (docs/design.md, Triggers). */
 
@@ -42,8 +43,17 @@ export function triggerOf({ schedule, pull_requests: prs, message }: Asked): New
   };
 }
 
+/** A schedule for an agent: "every week on Monday, Friday at 08:30"; its next run has the rest (its minute, its date). */
+function scheduleSaid({ every, interval = 1, days, hour, minute, date }: Schedule): string {
+  const often = interval === 1 ? `every ${every}` : `every ${interval} ${every}s`;
+  if (every === "minute" || every === "hour") return often;
+  const at = ` at ${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+  if (every === "week") return `${often} on ${days.map((d) => DAYS[d]).join(", ")}${at}`;
+  return `${often}${every === "month" ? ` on day ${date ?? 1}` : ""}${at}`;
+}
+
 /** One in a line, for an agent. */
-export const triggerSaid = (t: Trigger): string => (t.kind === "schedule" ? `every ${t.schedule.interval ?? 1} ${t.schedule.every}(s), next at ${new Date(t.nextAt).toString()}` : `${ruleText(t.rule)} (${t.rule.types.join(", ")})`);
+export const triggerSaid = (t: Trigger): string => (t.kind === "schedule" ? `${scheduleSaid(t.schedule)}, next at ${new Date(t.nextAt).toString()}` : `${ruleText(t.rule)} (${t.rule.types.join(", ")})`);
 
 /** A session's, each with the id remove_trigger takes: what list_agents and list_chats say of one. None, nothing said. */
 export const triggersOf = ({ triggers }: { triggers?: readonly Trigger[] | null | undefined }): { triggers?: { id: string; when: string }[] } => (triggers?.length ? { triggers: triggers.map((t) => ({ id: t.id, when: triggerSaid(t) })) } : {});

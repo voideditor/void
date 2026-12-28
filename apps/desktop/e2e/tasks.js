@@ -172,7 +172,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   check(/^add-the-page-[0-9a-f]{4}$/.test(started?.branch ?? ""), "start_session names the branch after its title", started);
   const BRANCH = started?.worktree ?? "";
   const branch = started?.branch ?? "";
-  check((await page.locator(".tool-call-title:visible", { hasText: "Agent: Add the page" }).count()) === 1, "the task's chat shows the call as the agent it started");
+  check((await page.locator(".tool-call-title:visible", { hasText: "Started “Add the page”" }).count()) === 1, "the task's chat shows the call as the agent it started");
   check(fs.existsSync(BRANCH) && git(BRANCH, "rev-parse", "HEAD") === git(TASK, "rev-parse", "HEAD"), "its worktree starts at the task's last commit", BRANCH);
   check(BRANCH === path.join(HOME, ".void", "worktrees", "demo", branch), "in the worktrees folder, under its repository's name", BRANCH);
   check(git(BRANCH, "branch", "--show-current") === branch && git(TASK, "branch", "--show-current") === "task", "on a branch of its own; the task stays on its");

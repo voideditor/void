@@ -242,7 +242,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     };
   });
   check(
-    robots.bots.length === 2 && robots.task.icon !== null && robots.bots.every((b) => b.icon === robots.task.name && b.name === robots.task.name + 22 && b.color === robots.muted) && same(robots.bots.map((b) => b.rule), ["PRs into main", "PRs into release"]),
+    robots.bots.length === 2 && robots.task.name !== null && robots.bots.every((b) => b.icon === robots.task.name && b.name === robots.task.name + 22 && b.color === robots.muted) && same(robots.bots.map((b) => b.rule), ["PRs into main", "PRs into release"]),
     "each bot's row: its robot where a task's title starts, in --muted as every icon is, its name after it, then its trigger's icon, which pull requests said to a screen reader (one from before: those into the branch it was run before merging into)",
     robots,
   );

@@ -1,3 +1,4 @@
+import clsx from "clsx";
 import { Plus } from "lucide-react";
 import { ruleText } from "../shared/triggers";
 import type { Project, RepoReviewer } from "../shared/types";
@@ -96,7 +97,7 @@ export function BoardReviews({ bots, places, placeOf, folded, onFold, renaming, 
 function ReviewRow({ bot, color, place, menu, renaming, onRenamed, onOpen }: { bot: RepoReviewer; color: string | undefined; place: string | null; menu: MenuEntry[]; renaming: boolean; onRenamed: (name: string | null) => void; onOpen: () => void }) {
   const line = (
     <div
-      className="list-item bot-row review-row"
+      className={clsx("list-item bot-row review-row", place && "placed")}
       role="button"
       aria-description={bot.teamId ? "Shared with team" : undefined}
       tabIndex={0}

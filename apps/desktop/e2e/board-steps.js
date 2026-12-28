@@ -15,7 +15,6 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
 const { flashOf } = require("./lib/flash");
-const { GROUPS_ON, STATUS_FIRST } = require("../dist/shared/labels");
 const WORK = path.join(TMP, "board-steps");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -218,8 +217,8 @@ const bots = () => {
     };
   });
   check(
-    states.receipt.dot === "new" && states.totals.dot === null && states.receipt.icons === 0 && states.totals.icons === 0 && same(under, { centered: true, end: 11, alone: true, size: 8, titleIn: GROUPS_ON || STATUS_FIRST ? 22 : 0, blue: true }),
-    "an unseen task has a flat blue dot 8 across at its row's right end (in its status's middle, 11 in, as a sidebar row's), its title where the heading's name is (22 past it with groups on). A seen task has no activity dot. Neither has a state icon by its title",
+    states.receipt.dot === "new" && states.totals.dot === null && states.receipt.icons === 0 && states.totals.icons === 0 && same(under, { centered: true, end: 11, alone: true, size: 8, titleIn: 22, blue: true }),
+    "an unseen task has a flat blue dot 8 across at its row's right end (in its status's middle, 11 in, as a sidebar row's), its title 22 past the heading's name. A seen task has no activity dot. Neither has a state icon by its title",
     { states, under },
   );
 
@@ -240,20 +239,23 @@ const bots = () => {
   );
   const slots = await page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => {
     const box = (selector) => r.querySelector(selector)?.getBoundingClientRect();
-    const history = box(":scope > .task-history");
+    const marks = box(":scope > .task-marks");
+    const there = [...r.querySelectorAll(":scope > .task-marks > :not(:empty)")].map((el) => el.getBoundingClientRect()).reverse();
     const icon = box(".task-history .row-pr svg");
-    const end = box(".task-title");
+    const [end, time] = [box(".task-title"), box(":scope > .task-time")];
     const [title, counts] = [box(".task-title > .label"), box(".task-title > .line-counts")];
     return {
-      x: history.left, width: history.width, centered: !icon || icon.left + icon.width / 2 === history.left + history.width / 2,
-      gap: history.left - end.right,
+      // Its history and who's, each 24 while it's there, 8 apart, the last 8 before its time.
+      packed: there.every((el, i) => el.width === 24 && el.right === time.left - 8 - 32 * i),
+      centered: !icon || icon.left + icon.width / 2 === there.at(-1).left + 12,
+      gap: marks.left - end.right,
       // Its counts right after its title, or its arrow (the user's call, Dec 28).
       after: !counts || (counts.left - title.right >= 8 && counts.left - title.right < 48),
     };
   }));
-  check(slots.every((s) => s.x === slots[0].x && s.width === 24 && s.centered && s.gap === 8 && s.after), "history stays in one column after the title's, its counts right after the title, including on rows with no history", slots);
+  check(slots.every((s) => s.packed && s.centered && s.gap === 8 && s.after), "a row's history and who's are against its time, with no room kept for one that isn't there (the user's call, Dec 28), its counts right after the title", slots);
   // Just me in the who column, where a face would be (the user's call, Dec 19: "the justme move to the who or justme").
-  const justMe = (title) => row(title).locator(":scope > .task-person > .task-share-icon").count();
+  const justMe = (title) => row(title).locator(":scope > .task-marks > .task-person > .task-share-icon").count();
   // Its work is all committed (docs/design.md, Line counts: what isn't, alone).
   const receiptTitle = await row("Add the receipt").locator(".task-title").evaluate((t) => [...t.children].map((c) => (c.matches(".line-counts") ? c.textContent : c.className)));
   check(same(receiptTitle, ["label"]) && (await justMe("Add the receipt")) === 1, "without history, all its work committed, a private task's title is its name alone; Just me in its who column", receiptTitle);

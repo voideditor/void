@@ -745,8 +745,8 @@
 }
 
 /*
- * The board's sessions' and bots' rows share a grid: its group's tag, its title (a bot's, its robot first), then its history, who
- * (a face, or Just me: "the justme move to the who or justme") and time, each a button's width even when empty, and at its right
+ * The board's sessions' and bots' rows share a grid: its group's tag, its title (a bot's, its robot first), then its history and who
+ * (a face, or Just me: "the justme move to the who or justme"), each a button's width while it's there (.task-marks), its time, and at its right
  * end its status (the user's calls, Dec 23: the tag "on the left of its title", the dot "at the row's rightmost side"; Dec 26,
  * both again), its ⋯ over it, as far in from its end as its tag is from its start (the user's call, Dec 25: "the ... button on
  * rhs has more space to its right than the tag does to the left; namely tag shuld have same amount ot its right/left that the ...
@@ -758,13 +758,23 @@
   --row-bg: 34px;
   display: grid;
   grid-template-columns:
-    [lead] auto [title] minmax(0, 1fr)
-    [history] var(--control-sm) [person] var(--control-sm) [time] var(--control-sm) [state] 14px;
+    [lead] calc(var(--title-in, 52px) - var(--board-in, var(--inset-row)) - 8px + var(--depth, 0) * (14px + 8px)) [title] minmax(0, 1fr)
+    [marks] var(--marks, auto) [time] var(--control-sm) [state] 14px;
   gap: 8px;
   height: auto;
   min-height: 36px;
   padding: 0 var(--board-in, var(--inset-row));
   border-radius: var(--radius-md);
+}
+
+/* On every project's board, room for both marks on every row, so its project's name (.task-place) is at one left edge. */
+.list-item.placed {
+  --marks: calc(2 * var(--control-sm) + 8px);
+}
+
+/* A PR bot's robot is part of its name, so it starts where a session's title does, its name after it (the user's call, Dec 27: "tabbed out as if they were part of the text, not part of the area to the left"). */
+.bot-row {
+  --depth: 1;
 }
 
 .list-item:is(.task-row, .bot-row) > * {
@@ -788,16 +798,7 @@
 .task-lead,
 .task-state:first-child {
   grid-column: lead;
-  margin-left: calc(var(--depth, 0) * (14px + 8px));
-}
-
-.task-lead ~ .task-title {
-  --lead-in: calc(14px + 8px);
-}
-
-/* With nothing before it, no room for it either (the user's call, Dec 27: "not left indent the items ... besides the symmetric px"): the grid's gap taken back. */
-.task-title:first-child {
-  margin-left: calc(var(--depth, 0) * (14px + 8px) - 8px);
+  justify-self: end;
 }
 
 /* Its status (its dot), 14, at its right end; or first in its row (STATUS_FIRST), where a tag goes. */
@@ -819,12 +820,12 @@
   background: var(--selected);
 }
 
-.task-history {
-  grid-column: history;
-}
-
-.task-person {
-  grid-column: person;
+/* Its pull requests, then who's, 8 apart, against its time: with one of them, that's where it is, no room kept for the other (the user's call, Dec 28: "dont give user icon its own column"). */
+.task-marks {
+  grid-column: marks;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .task-time {
@@ -872,11 +873,11 @@
 
 /*
  * Its project's name on every project's board, a column of its own before what's right-aligned (the user's call, Dec 27), every row's at
- * one left edge: 96, a quarter of a title's cell on a narrow board (one with nothing before its title, not a level in, whatever its own has).
+ * one left edge: 96, a quarter of a title's cell on a narrow board (one not a level in, whatever its own's in).
  */
 .task-place {
   flex: 0 0 96px;
-  max-width: round(down, (100% + var(--lead-in, 0px) + var(--depth, 0) * (14px + 8px)) / 4, 1px);
+  max-width: round(down, (100% + var(--depth, 0) * (14px + 8px)) / 4, 1px);
   margin-left: auto;
   color: var(--faint);
   font-size: var(--text-sm);
@@ -892,7 +893,12 @@
 .task-history,
 .task-person {
   display: grid;
+  flex: 0 0 var(--control-sm);
   place-items: center;
+}
+
+.task-marks > :empty {
+  display: none;
 }
 
 /* A PR bot's row (BoardReviews.tsx), in a session's columns: its robot where every row's group's tag is. */
@@ -1200,7 +1206,7 @@ svg.group-icon {
   visibility: hidden;
 }
 
-[data-dragging] .task-row:hover > :is(.task-time, .task-person) {
+[data-dragging] .task-row:hover > :is(.task-time, .task-marks) {
   visibility: visible;
 }
 

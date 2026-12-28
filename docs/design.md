@@ -673,8 +673,8 @@ that board and turns off once the task is sent, or once the board's left for ano
 Dec 18: "if i navigate away to other page it should turn just me off"; held only while the app's open). While its board shows in Just me, the whole window is violet
 (`.app.incognito`: the page, the sidebar a shade deeper, the lines, the input box, hover and picked rows all of that hue,
 nothing plain white or black) and the task box says it (its Just me pill); nothing at the board's top does.
-On a GitHub board, only Just me tasks show an icon (`User`, 14 wide, `--muted`), in a row's who column, where a face
-would be (the user's call, Dec 19, the board's columns: "the justme move to the who or justme").
+On a GitHub board, only Just me tasks show an icon (`User`, 14 wide, `--muted`), before a row's time, where a face
+would be (the user's call, Dec 19: "the justme move to the who or justme").
 Shared rows have the accessible description "Shared with team". Both use the normal row background.
 
 ### Tabs — `.tab`, `.tab-bar`
@@ -771,10 +771,10 @@ tool and shows its input.
 ### Task row — `.task-row`
 
 A session on a board, under Sessions or Team, as Linear has one and Claude's list: a row 36 tall at least (`--text-md`), as wide as its
-heading, every row's columns the same, 8 apart, each cell in its own column on the one line. First its group's tag or status
-symbol, with groups on (Group tag, below), where its heading's name starts (its rows not a level in; an agent's a level in for each level
-down); with groups off, nothing and no room for it, its title there (the user's call, Dec 27: "not left indent the items in the
-board/left besides obviously the symmetric px"). Then its title and, right after it, its line counts; at its right end, as far in from it as its first thing is from its start (11, as a sidebar row's: Hover buttons), its dot (the user's calls,
+heading, everything on the one line, 8 apart. First its group's tag or status
+symbol, with groups on (Group tag, below), where its heading's name starts (an agent's a level in for each level
+down); with groups off, its room alone, so a title is always 22 past its heading's name (the user's call, Dec 28: "reindent the things
+again"; level with it for a day from Dec 27, as a sidebar row's title still is with its project's). Then its title and, right after it, its line counts; at its right end, as far in from it as its tag's room is from its start (11, as a sidebar row's: Hover buttons), its dot (the user's calls,
 Dec 23: the tag "on the left of its title", the dot "at the row's rightmost side"; Dec 26: "make it so status dots always go on
 the right side in sidebar,projectboard,tabs etc; tag goes to left of title in projectboard/sidebar", over Andrew's dot first and
 tag after the title), only while there's something to see (`ActivityDot`, `--dot`, 8 across,
@@ -799,13 +799,15 @@ A yellow `TriangleAlert` (14px, `--warning`, “Interrupted”) replaces the dot
 on an open task until the chat continues. A pending request for attention takes priority. Opening the row leads
 to the chat that needs attention or was interrupted. No icon on a section's heading. On
 hover or with the menu open, ⋯ takes its status's place, at its right end (the user's call, Dec 23: "the ... should go in
-rightmost column"; till then over its time), its time and Just me still shown. History, who (a face, or Just me) and time each
-have a 24px column, even when empty, their centers 32px apart; its status a 14px one, 8 past the time's. The title takes the
+rightmost column"; till then over its time), its time and Just me still shown. Its time has a 24px column, its status a 14px one 8 past it. History and who (a face, or Just me)
+are 24 each, 8 apart, right against the time (`.task-marks`), with no room kept for one that isn't there: with nobody to show, history is
+where they'd be (the user's call, Dec 28: "if the user icon is absent move items to the irght, dont give user icon its own column"; a column
+each till then). On All projects a row keeps room for both, so its project's name is under the others'. The title takes the
 remaining space and truncates with an ellipsis. No Run on a row (the user's call, Dec 18: "remove the overlayed playbutton ... just dont have that"): a task not
 started (one an older version saved so) starts as a message is sent to it. On the board and in the sidebar, the
 `+N −M` line counts (3px between the two) come right after the title (after its arrow, if it has one), 8 past it, always whole: a long
 title's cut short before they are (the user's call, Dec 28: "on the left side of that gap area instead of the right ... prioritize it
-over the text"; right-aligned till then). History is right-aligned. On All projects, the project
+over the text"; right-aligned till then). On All projects, the project
 name is a column between those and what's at the right (the user's call, Dec 27: "a column between text and the right aligned stuff"):
 `--text-sm`, `--faint`, every row's at one left edge, 96px capped at a quarter of the title column, with an ellipsis if needed. Below
 240px of title space, it disappears to keep the task name visible.
@@ -1220,8 +1222,8 @@ command previews throughout (`programOf`, usually the first word: `npm` for `cd 
 A heading over rows (`FoldHeading`: a board's section, Running and Past, a PR bot's Runs' groups) is all a button that folds them,
 `--hover` behind it pointed at, its caret none of its own (the user's call, Dec 27: "click anywhere not just the caret and dont make the
 caret a button"). It looks as a project's row does in the sidebar (Dec 27: "styled exactly like the project items in the left
-sidebar"): its name 12, regular, `--muted`, its count 4 after it (`--faint`), its caret 10. But its caret is at its far right, over
-its rows' dots and ⋯ (Dec 27: "put the board colapse headers' carets to the very right").
+sidebar"): its name 12, regular, `--muted`, its count 4 after it (`--faint`), its caret 10, 9 after that
+(Dec 28: "back to the right consistently spaced like before"; at its far right for a day).
 A row that does something else clicked folds what's under it by one button everywhere (`ExpandButton`, `.row-expand`: `ChevronRight` 10 in a 24 button, right after
 the name (a session's triggers' mark, if it has one, between them), its background 4 past what's before it, `--selected` 2 in from its box as it's pointed at, pointing down while it's open; Andrew's calls, Dec 26 and 27: "it needs to
 appear just like any other collapsible item"): a project, a session, a
@@ -1702,9 +1704,9 @@ time: Running (what still goes: background agents and
 commands, and reviews, newest first), then Past (what's ended, the latest to end first), each a group (`.kanban-group`),
 there with none in it too, each row's kind's icon saying what it is; its heading a row
 (`FoldHeading`, 36 tall: its name at its left, 8 in, how many (`.kanban-count`, `--faint`, no
-bubble), its caret at its far right, as a board's heading has them (Caret), no icon ("just dropdown"); pointed at, `--hover` behind it), all of it folding or opening it, none in it too (nothing shows either
+bubble), then its caret, as a board's heading has them (Caret), no icon ("just dropdown"); pointed at, `--hover` behind it), all of it folding or opening it, none in it too (nothing shows either
 way: "even if its 0 items ... let u click/hover it"). Running starts open and Past starts folded, its count still
-visible. Keep each as it was left across pages, tabs and tasks (As it was left). At each heading's right end, before its caret, always there: its own
+visible. Keep each as it was left across pages, tabs and tasks (As it was left). At each heading's right end, always there: its own
 filter (Dec 27: "both running and past should have a filter icon"), by type (the user's call, Dec 20: "add a filter on the top to filter by type"), a board's (Filter; Andrew's call, Dec 27: "put a filter
 icon on the right", over a row of icons atop the groups till then): Background agents (`Sparkles`, as their rows), Commands (`SquareTerminal`) and
 PR bots (their robot), any number on, their icons in its button; its group and its count show those alone, kept as it was left while the app's open. The robot is only ever by a PR bot's name or its review ("user should easily be able
@@ -2037,10 +2039,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   projectboard looks different location from agent slightly fix"), its sections from the top, each with a heading as wide as its rows and 36px tall. The heading is transparent at
   rest; pointed at, `--hover` inset 1px from the top and bottom, as a row. No room between sections, nor between a heading
   and its rows: headings and rows all 36 tall, touching, every line as far from the next (the user's call, Dec 17). Nothing of a heading's out in the
-  column's margin: its name at its left, 8 in, its count after it, as a project's in the sidebar, and its caret at its far right (Caret), no icon (the user's
+  column's margin: its name at its left, 8 in, its count and its caret after it, as a project's in the sidebar (Caret), no icon (the user's
   call, Dec 17). All of it folds or opens its section (`FoldHeading`: Caret; Dec 27),
   each board's its own, kept on this computer as it's left, a restart too, as folded sessions are
-  (`useFoldedSections`; the user's call, Dec 27: "why does the expansion/compression state of the items on the board not save"). Before its caret, 4 apart (`.heading-tools`): a + that adds to it. The board's one filter, in its title bar, keeps what every section shows (Filter).
+  (`useFoldedSections`; the user's call, Dec 27: "why does the expansion/compression state of the items on the board not save"). Over its right end (`.heading-tools`), over its rows' ⋯ (Hover buttons): a + that adds to it. The board's one filter, in its title bar, keeps what every section shows (Filter).
   Its sections are whose the work is, not what state it's in (the user's spec, Dec 24), three of them (the user's call, Dec 26:
   "so just pr bots, my sessions, team sessions"):
   - **PR bots**: its projects' (PR bots), a row each (`.review-row`), in the order they were made: its robot (Bot icon) where a
@@ -2051,7 +2053,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
     project's name where a session's is; no owner and no status. Its ⋯ where a session's is, and right-click: Rename (R),
     Delete… (D; asked first, its instructions and what it learned going with it, a team's "for the whole team"). Clicked, its
     page (A PR bot). The board's filter leaves its rows all: they aren't sessions (Filter).
-  - **Sessions**: yours, those with triggers among them, their mark after their name (Triggers), a row each, the agents under it in rows under that, a level in for each level down (Task row), the rows not a level in from their heading, as every section's are: their tags where its name starts (the user's calls, Dec 24: "drop down text isn't supposed to be tabbed out tho"; Dec 26, again, over Andrew's rows a level in). Its + (New session, `.new-session`: the box's
+  - **Sessions**: yours, those with triggers among them, their mark after their name (Triggers), a row each, the agents under it in rows under that, a level in for each level down (Task row), their titles 22 past their heading's name, as every section's are, a tag's room before them where its name starts (Task row). Its + (New session, `.new-session`: the box's
     description focused, and the box lit (Lit), as from New › Session: the user's call, Dec 27, "make the + in Sessions highlght the input box thing") is shown as PR bots' is.
   - **Team**: your teammates', the same, with nothing to add to it.
 

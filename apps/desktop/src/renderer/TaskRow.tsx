@@ -155,7 +155,7 @@ export function TaskRow({ row, depth, open, person, menu, renaming, selected, on
   const read = () => reachRow(row);
   const line = (
     <div
-      className={clsx("list-item task-row", depth > 0 && "sub")}
+      className={clsx("list-item task-row", depth > 0 && "sub", row.place && "placed")}
       style={depth > 0 ? { "--depth": depth } : undefined}
       {...(!renaming && drag)}
       role="button"
@@ -186,8 +186,10 @@ export function TaskRow({ row, depth, open, person, menu, renaming, selected, on
         {/* On every project's board, its project's name, a column between those and what's at the right. */}
         {row.place && <span className="task-place">{row.place}</span>}
       </span>
-      <span className="task-history">{history}</span>
-      <RowPerson person={person} shared={row.shared} />
+      <span className="task-marks">
+        <span className="task-history">{history}</span>
+        <RowPerson person={person} shared={row.shared} />
+      </span>
       <RowTime at={row.at} />
       <span className="row-buttons task-more">
         <MoreMenu entries={menu} align="end" />
@@ -199,7 +201,7 @@ export function TaskRow({ row, depth, open, person, menu, renaming, selected, on
   return <RightClickMenu entries={menu}>{line}</RightClickMenu>;
 }
 
-/** What a board row starts with, where a sidebar row's icon is: its status (STATUS_FIRST), or its group; nothing, nor any room for one, with groups off (GROUPS_ON; the user's call, Dec 27: "not left indent the items"). */
+/** What a board row starts with, where a sidebar row's icon is: its status (STATUS_FIRST), or its group; with groups off (GROUPS_ON), nothing, its room kept (ui.css). */
 function RowLead({ row, relabel }: Pick<TaskRowProps, "row" | "relabel">) {
   if (STATUS_FIRST) return <RowState row={row} className="task-state" />;
   return GROUPS_ON && <RowGroup label={row.label} relabel={relabel} className="task-lead" />;

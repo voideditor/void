@@ -326,10 +326,12 @@ function kanbanRows() {
       name: row.dataset.title.slice(0, 30),
       group: row.closest(".kanban-group")?.dataset.group,
       row: box(row),
-      // Each column's left edge, but for how far in it is.
-      columns: [...row.children].map((el) => box(el).x - (el.matches(".task-lead, .task-title, .task-state:first-child") ? inset : 0)),
+      // Each column's left edge, but for how far in it is; its marks' (its history, who's: as wide as what's there), its right.
+      columns: [...row.children].map((el) => (el.matches(".task-marks") ? box(el).r : box(el).x - (el.matches(".task-lead, .task-title, .task-state:first-child") ? inset : 0))),
+      // Where its tag's room (14, 8 before its title) starts, a tag there or not, but for how far in it is.
+      start: box(title).x - 14 - 8 - inset,
       // Just me, in its who column (the user's call, Dec 19: "the justme move to the who or justme").
-      ghost: box(row.querySelector(":scope > .task-person > .task-share-icon svg")),
+      ghost: box(row.querySelector(":scope > .task-marks > .task-person > .task-share-icon svg")),
       background: [getComputedStyle(row).background, fill.background, fill.boxShadow].join(" "),
       label: text(title?.querySelector(":scope > .label")),
       // Its group's tag (yours with none, the blank one, there while hidden), in its first column (RowGroup's); with groups off, its status.
@@ -338,12 +340,14 @@ function kanbanRows() {
       dot: box(row.querySelector(":scope > .task-state .activity-dot")),
       title: box(title),
       lines: box(title?.querySelector(":scope > .line-counts")),
-      history: box(row.querySelector(":scope > .task-history")),
-      creator: box(row.querySelector(":scope > .task-person")),
+      // Neither has any room of its own with nothing in it (the user's call, Dec 28: "dont give user icon its own column").
+      marks: box(row.querySelector(":scope > .task-marks")),
+      history: box(row.querySelector(":scope > .task-marks > .task-history:not(:empty)")),
+      creator: box(row.querySelector(":scope > .task-marks > .task-person:not(:empty)")),
       added: text(title?.querySelector(":scope > .line-counts .added")),
-      prs: box(row.querySelector(":scope > .task-history .row-pr svg")),
-      person: box(row.querySelector(":scope > .task-person .avatar")),
-      personName: text(row.querySelector(":scope > .task-person .label")),
+      prs: box(row.querySelector(":scope > .task-marks > .task-history .row-pr svg")),
+      person: box(row.querySelector(":scope > .task-marks > .task-person .avatar")),
+      personName: text(row.querySelector(":scope > .task-marks > .task-person .label")),
       time: words(row.querySelector(":scope > .task-time")),
       // Its time's cell (its ⋯ not over it: over its status, at the far right).
       timeCell: box(row.querySelector(":scope > .task-time")),
@@ -361,7 +365,9 @@ function kanbanRows() {
       // Its edges and height, its rows' too.
       edges: { x: b.x, r: b.r, h: b.h },
       caret: box(caret),
-      // No icon of its own; its caret at its far right.
+      // Its count's own box, its words' rounded up to a whole pixel (ui.css): what its caret is after.
+      countBox: box(heading.querySelector(":scope > .kanban-count")),
+      // No icon of its own; its caret after its count.
       icons: heading.querySelectorAll(":scope > .state-icon").length,
       label: words(heading.querySelector(":scope > .label")),
       count: words(heading.querySelector(":scope > .kanban-count")),
@@ -623,20 +629,21 @@ function checkKanban(theme, { rows, headings }) {
   );
   const counts = rows.filter((r) => r.lines);
   check(
-    counts.some((r) => !r.prs) && counts.every((r) => r.lines.x >= r.label.box.r + 8 && r.lines.x < r.label.box.r + 48 && r.lines.r <= r.title.r) && rows.every((r) => r.title.r + 8 === r.history.x),
-    at("line counts right after the title (or its arrow), whole; the title's cell ends 8px before the history column, including when it is empty"),
-    counts.map((r) => [r.name, r.label.box.r, r.lines.x, r.lines.r, r.ghost, r.history, r.title.r]),
+    counts.some((r) => !r.prs) && counts.every((r) => r.lines.x >= r.label.box.r + 8 && r.lines.x < r.label.box.r + 48 && r.lines.r <= r.title.r) && rows.every((r) => r.title.r + 8 === r.marks.x),
+    at("line counts right after the title (or its arrow), whole; the title's cell ends 8px before its history and who's, including with neither"),
+    counts.map((r) => [r.name, r.label.box.r, r.lines.x, r.lines.r, r.ghost, r.marks, r.title.r]),
   );
   check(
     // Its status after its time, at its right end (the user's calls, Dec 23 and 26), as far in from it as its tag (its first
     // column) is from its start, so its ⋯ is too (Dec 25: "tag shuld have same amount ot its right/left that the ... has").
-    rows.every((r) => [r.history, r.creator, r.timeCell].every((cell, i) => cell?.w === 24 && cell.x === r.history.x + 32 * i)
-      && r.state?.w === 14 && Math.abs(r.row.r - (r.timeCell.r + 8 + 14) - (r.columns[0] - r.row.x)) < 0.01
+    rows.some((r) => r.history && !r.creator) && rows.some((r) => r.history && r.creator) &&
+    rows.every((r) => [r.timeCell, r.creator, r.history].filter(Boolean).every((cell, i) => cell.w === 24 && cell.x === r.timeCell.x - 32 * i)
+      && r.state?.w === 14 && Math.abs(r.row.r - (r.timeCell.r + 8 + 14) - (r.start - r.row.x)) < 0.01
       // With groups off, its status is that first column (the user's call, Dec 26: "put the status things back on the left").
-      && Math.abs(r.state.x - (!STATUS_FIRST ? r.timeCell.r + 8 : r.columns[0] + r.inset)) < 0.01
-      && (!r.prs || r.prs.cx === r.history.cx) && (!r.person || r.person.cx === r.creator.cx)),
-    at("history, who and time columns are centered 32px apart with empty columns reserved; the last 14 (its status's, or its ⋯'s alone) 8 past the time, as far in from the row's end as its first column from its start"),
-    rows.map((r) => [r.name, r.history.cx, r.creator.cx, r.timeCell.cx, r.state?.x, r.state?.r, r.row.r, r.columns[0] - r.row.x]),
+      && Math.abs(r.state.x - (!STATUS_FIRST ? r.timeCell.r + 8 : r.start + r.inset)) < 0.01
+      && (!r.prs || r.prs.cx === r.history?.cx) && (!r.person || r.person.cx === r.creator?.cx)),
+    at("history, who and time are centered 32px apart, history where who'd be on a row with nobody; the last 14 (its status's, or its ⋯'s alone) 8 past the time, as far in from the row's end as its tag's room from its start"),
+    rows.map((r) => [r.name, r.history?.cx, r.creator?.cx, r.timeCell.cx, r.state?.x, r.state?.r, r.row.r, r.start - r.row.x]),
   );
   const centered = offCenter(
     rows.flatMap((r) => [
@@ -706,19 +713,20 @@ function checkKanban(theme, { rows, headings }) {
       // (Dec 24: "drop down text isn't supposed to be tabbed out tho"): its name where their group's tags are (an agent's 22
       // further in for each level down), the tag the usual 8 before their titles (the user's call, Dec 22: "too much space between
       // leftmost icon and name of session can u reduce?"); their status at their right end, a dot (8
-      // across) by its middle 7 in. Its caret at its far right, over their dots and ⋯ (the user's call, Dec 27: "to the very right").
-      ...offBy(under.filter((r) => r.dot).map((r) => [`${h.group}'s caret off ${named(r)}'s dot`, h.caret.cx, r.dot.cx])),
-      ...offBy(under.filter((r) => r.buttons.length).map((r) => [`${h.group}'s caret off ${named(r)}'s ⋯`, h.caret.cx, r.buttons.at(-1).svg.cx])),
+      // across) by its middle 7 in. Its caret 9 after its count, as a project's is after its name (the user's calls, Dec 27; Dec 28: "back to the right").
+      ...(h.count ? offBy([[`${h.group}'s caret off 9 after its count`, h.caret.x - h.countBox.r, 9]]) : []),
       ...offBy(under.filter((r) => r.dot).map((r) => [`${named(r)}'s dot in its status's middle`, r.state.cx, r.dot.cx])),
       // A teammate's row with no group has no tag (nothing to change it with): a group of only those, nothing to line up.
       ...offBy(under.filter((r) => r.lead).map((r) => [`${h.group}'s name off ${named(r)}'s tag`, h.label.left, r.lead.x - r.inset])),
+      // Their titles 22 past its name, a tag before them or not (the user's call, Dec 28: "reindent the things again").
+      ...offBy(under.map((r) => [`${named(r)}'s title off 22 past ${h.group}'s name`, r.label.left - r.inset - h.label.left, 22])),
       ...offPixels([[`${h.group}'s caret`, h.caret]]),
-      // What adds to it 23 before its caret: its button's 24 box 4 before a dot's room (14).
-      ...(h.plus ? offBy([[`${h.group}'s + off 23 before its caret`, h.caret.cx - h.plus.cx, 23]]) : []),
+      // What's at its right end, over its rows' ⋯.
+      ...(h.plus ? offBy(under.filter((r) => r.buttons.length).map((r) => [`${h.group}'s + off ${named(r)}'s ⋯`, h.plus.cx, r.buttons.at(-1).svg.cx])) : []),
       ...(h.count ? offBy([[`${h.group}'s count off its name's baseline`, h.count.baseline, h.label.baseline]]) : [`${h.group}'s count missing`]),
     ];
   });
-  check(shown.length > 0 && heads.length === 0, at("each group's heading: no icon, its name, its count on its name's baseline, its caret at its far right over their dots and ⋯, on its name's middle, in its middle; as tall and wide as its rows; its name over their tags, their icons and dots at their end"), heads);
+  check(shown.length > 0 && heads.length === 0, at("each group's heading: no icon, its name, its count on its name's baseline, then its caret 9 after it on its name's middle, in its middle; as tall and wide as its rows; its name over their tags, their titles 22 past it, their icons and dots at their end"), heads);
 }
 
 /**

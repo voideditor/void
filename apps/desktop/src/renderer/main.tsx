@@ -27,7 +27,7 @@ import { installUserAt } from "./userAt";
 import "./styles.css";
 
 document.documentElement.dataset.platform = platform;
-// Whether a session's row starts with a tag or its status, on the board and in the sidebar: with neither, no room for one (styles.css).
+// Whether a session's row starts with a tag or its status: with neither, a sidebar row has no room for one (styles.css).
 document.documentElement.toggleAttribute("data-row-icons", GROUPS_ON || STATUS_FIRST);
 on("window:full-screen", (full) => document.documentElement.toggleAttribute("data-full-screen", full));
 installFreezeLog();

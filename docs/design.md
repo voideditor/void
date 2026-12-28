@@ -722,7 +722,7 @@ long project name keeps clear of them (`.row-fill`). In the sidebar and on the b
 from its row's end as a session's tag is from its start (the user's call, Dec 25: "the ... button on rhs has more space to its
 right than the tag does to the left; namely tag shuld have same amount ot its right/left that the ... has on its right/left"): 11,
 its 24 box 6 in, in the sidebar (a session's ⋯, a project's +, All projects' +) and on the board alike (a row's tag and ⋯, a
-PR bot's robot, a heading's +: `--board-in`; the user's call, Dec 26: "it should be the same as in sidebar; sidebar when i
+heading's +: `--board-in`; the user's call, Dec 26: "it should be the same as in sidebar; sidebar when i
 hover clearly buton has more space to left/right than projectboard"; 8 on the board till then, its box 3 in). Elsewhere it's as far in from the row's end as from the top and bottom of the row's background: (its
 height − 24) / 2, so 2 in a changed file's header (28) and 4 in a plugin's (32). On the board, as in the sidebar, ⋯ takes its
 status's place, at its right end, and it's in the same place on a PR bot's row (the user's call, Dec 23: "the ... should go in
@@ -2040,7 +2040,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Its sections are whose the work is, not what state it's in (the user's spec, Dec 24), three of them (the user's call, Dec 26:
   "so just pr bots, my sessions, team sessions"):
   - **PR bots**: its projects' (PR bots), a row each (`.review-row`), in the order they were made: its robot (Bot icon) where a
-    session's tag is, its name where a session's title is (renamed there as a session's is), then its trigger's
+    session's title starts, then its name, 8 after it (the user's call, Dec 27: "tabbed out as if they were part of the text, not part
+    of the area to the left"; renamed there as a session's is), then its trigger's
     icon, a session's (`TriggerButton`: Triggers; Andrew's call, Dec 27, "insted of writing which prs the bot is triggerd by, just add a trigger
     icon like eveywhere else"), its menu which pull requests (`PrRuleMenu`), changed there ("Not set up yet", `--text-sm`, `--faint`, till it says what to check), and on All projects its
     project's name where a session's is; no owner and no status. Its ⋯ where a session's is, and right-click: Rename (R),

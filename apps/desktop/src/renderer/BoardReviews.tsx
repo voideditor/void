@@ -55,7 +55,7 @@ function NewReview({ places }: { places: ReviewPlace[] }) {
 
 /**
  * A board's PR bots (docs/design.md, PR bots), each reviewing its project's pull requests as its trigger says. Its heading as a
- * section's, a + at its end that makes one (`places`); each one's row its own robot, in its color, where a session's tag is,
+ * section's, a + at its end that makes one (`places`); each one's row its own robot, in its color, where a session's title starts,
  * what triggers it after its name, as a session's (the user's call, Dec 27: "just add a trigger icon like eveywhere else"), and its ⋯ (`menuOf`) where a session's is. One, clicked, its page (BotPage).
  */
 export function BoardReviews({ bots, places, placeOf, folded, onFold, renaming, setRenaming, actions }: {
@@ -90,7 +90,7 @@ export function BoardReviews({ bots, places, placeOf, folded, onFold, renaming, 
 }
 
 /**
- * A PR bot, a row as a session's is (its robot where a session's tag is, its name where its title is, renamed there as a
+ * A PR bot, a row as a session's is (its robot where a session's title starts, then its name, renamed there as a
  * session's is): but no personal owner, and no status at its end. Its ⋯ shows where a session's time would be.
  */
 function ReviewRow({ bot, color, place, menu, renaming, onRenamed, onOpen }: { bot: RepoReviewer; color: string | undefined; place: string | null; menu: MenuEntry[]; renaming: boolean; onRenamed: (name: string | null) => void; onOpen: () => void }) {

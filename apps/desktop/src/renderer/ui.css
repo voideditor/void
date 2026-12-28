@@ -767,6 +767,11 @@
   border-radius: var(--radius-md);
 }
 
+/* A PR bot's robot is part of its name, so it starts where a session's title does, its name after it (the user's call, Dec 27: "tabbed out as if they were part of the text, not part of the area to the left"). */
+.bot-row {
+  --depth: 1;
+}
+
 .list-item:is(.task-row, .bot-row) > * {
   grid-row: 1;
 }

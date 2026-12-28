@@ -224,7 +224,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await openBoard();
   const names = await page.locator(".kanban .review-row").evaluateAll((all) => all.map((r) => r.dataset.bot));
   check(same(names, ["Tests", "Docs"]), "the board's PR bots: Tests and Docs", names);
-  // Each its robot (Bot icon), where a task's group's tag is, its name where a task's title is, then which pull requests.
+  // Each its robot (Bot icon) where a task's title starts, its name 8 after it (the user's call, Dec 27), then which pull requests.
   const robots = await page.evaluate(() => {
     const left = (el) => (el ? Math.round(el.getBoundingClientRect().left) : null);
     const task = document.querySelector(".kanban .task-row");
@@ -242,8 +242,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     };
   });
   check(
-    robots.bots.length === 2 && robots.task.icon !== null && robots.bots.every((b) => b.icon === robots.task.icon && b.name === robots.task.name && b.color === robots.muted) && same(robots.bots.map((b) => b.rule), ["PRs into main", "PRs into release"]),
-    "each bot's row: its robot where a task's group's tag is, in --muted as every icon is, its name where a task's title is, then its trigger's icon, which pull requests said to a screen reader (one from before: those into the branch it was run before merging into)",
+    robots.bots.length === 2 && robots.task.icon !== null && robots.bots.every((b) => b.icon === robots.task.name && b.name === robots.task.name + 22 && b.color === robots.muted) && same(robots.bots.map((b) => b.rule), ["PRs into main", "PRs into release"]),
+    "each bot's row: its robot where a task's title starts, in --muted as every icon is, its name after it, then its trigger's icon, which pull requests said to a screen reader (one from before: those into the branch it was run before merging into)",
     robots,
   );
   // Nothing on it says where it runs (it always runs here): nothing between its name and its ⋯.

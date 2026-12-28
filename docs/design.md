@@ -722,7 +722,7 @@ long project name keeps clear of them (`.row-fill`). In the sidebar and on the b
 from its row's end as a session's tag is from its start (the user's call, Dec 25: "the ... button on rhs has more space to its
 right than the tag does to the left; namely tag shuld have same amount ot its right/left that the ... has on its right/left"): 11,
 its 24 box 6 in, in the sidebar (a session's ⋯, a project's +, All projects' +) and on the board alike (a row's tag and ⋯, a
-heading's +: `--board-in`; the user's call, Dec 26: "it should be the same as in sidebar; sidebar when i
+heading's caret: `--board-in`; the user's call, Dec 26: "it should be the same as in sidebar; sidebar when i
 hover clearly buton has more space to left/right than projectboard"; 8 on the board till then, its box 3 in). Elsewhere it's as far in from the row's end as from the top and bottom of the row's background: (its
 height − 24) / 2, so 2 in a changed file's header (28) and 4 in a plugin's (32). On the board, as in the sidebar, ⋯ takes its
 status's place, at its right end, and it's in the same place on a PR bot's row (the user's call, Dec 23: "the ... should go in
@@ -1215,7 +1215,8 @@ command previews throughout (`programOf`, usually the first word: `npm` for `cd 
 A heading over rows (`FoldHeading`: a board's section, Running and Past, a PR bot's Runs' groups) is all a button that folds them,
 `--hover` behind it pointed at, its caret none of its own (the user's call, Dec 27: "click anywhere not just the caret and dont make the
 caret a button"). It looks as a project's row does in the sidebar (Dec 27: "styled exactly like the project items in the left
-sidebar"): its name 12, regular, `--muted`, its count 4 after it (`--faint`), its caret 10, 9 after that.
+sidebar"): its name 12, regular, `--muted`, its count 4 after it (`--faint`), its caret 10. But its caret is at its far right, over
+its rows' dots and ⋯ (Dec 27: "put the board colapse headers' carets to the very right").
 A row that does something else clicked folds what's under it by one button everywhere (`ExpandButton`, `.row-expand`: `ChevronRight` 10 in a 24 button, right after
 the name (a session's triggers' mark, if it has one, between them), its background 4 past what's before it, `--selected` 2 in from its box as it's pointed at, pointing down while it's open; Andrew's calls, Dec 26 and 27: "it needs to
 appear just like any other collapsible item"): a project, a session, a
@@ -1695,9 +1696,9 @@ time: Running (what still goes: background agents and
 commands, and reviews, newest first), then Past (what's ended, the latest to end first), each a group (`.kanban-group`),
 there with none in it too, each row's kind's icon saying what it is; its heading a row
 (`FoldHeading`, 36 tall: its name at its left, 8 in, how many (`.kanban-count`, `--faint`, no
-bubble), then its caret, as a board's heading has them (Caret), no icon ("just dropdown"); pointed at, `--hover` behind it), all of it folding or opening it, none in it too (nothing shows either
+bubble), its caret at its far right, as a board's heading has them (Caret), no icon ("just dropdown"); pointed at, `--hover` behind it), all of it folding or opening it, none in it too (nothing shows either
 way: "even if its 0 items ... let u click/hover it"). Running starts open and Past starts folded, its count still
-visible. Keep each as it was left across pages, tabs and tasks (As it was left). At its first heading's right end, always there: its
+visible. Keep each as it was left across pages, tabs and tasks (As it was left). At its first heading's right end, before its caret, always there: its
 filter, by type (the user's call, Dec 20: "add a filter on the top to filter by type"), a board's (Filter; Andrew's call, Dec 27: "put a filter
 icon on the right", over a row of icons atop the groups till then): Background agents (`Sparkles`, as their rows), Commands (`SquareTerminal`) and
 PR bots (their robot), any number on, their icons in its button; both groups and their counts show those alone, kept as it was left while the app's open. The robot is only ever by a PR bot's name or its review ("user should easily be able
@@ -2033,10 +2034,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   projectboard looks different location from agent slightly fix"), its sections from the top, each with a heading as wide as its rows and 36px tall. The heading is transparent at
   rest; pointed at, `--hover` inset 1px from the top and bottom, as a row. No room between sections, nor between a heading
   and its rows: headings and rows all 36 tall, touching, every line as far from the next (the user's call, Dec 17). Nothing of a heading's out in the
-  column's margin: its name at its left, 8 in, its count and its caret after it, as a project's in the sidebar (Caret), no icon (the user's
+  column's margin: its name at its left, 8 in, its count after it, as a project's in the sidebar, and its caret at its far right (Caret), no icon (the user's
   call, Dec 17). All of it folds or opens its section (`FoldHeading`: Caret; Dec 27),
   each board's its own, kept on this computer as it's left, a restart too, as folded sessions are
-  (`useFoldedSections`; the user's call, Dec 27: "why does the expansion/compression state of the items on the board not save"). Over its right end (`.heading-tools`), over its rows' ⋯ (Hover buttons): a + that adds to it. The board's one filter, in its title bar, keeps what every section shows (Filter).
+  (`useFoldedSections`; the user's call, Dec 27: "why does the expansion/compression state of the items on the board not save"). Before its caret, 4 apart (`.heading-tools`): a + that adds to it. The board's one filter, in its title bar, keeps what every section shows (Filter).
   Its sections are whose the work is, not what state it's in (the user's spec, Dec 24), three of them (the user's call, Dec 26:
   "so just pr bots, my sessions, team sessions"):
   - **PR bots**: its projects' (PR bots), a row each (`.review-row`), in the order they were made: its robot (Bot icon) where a

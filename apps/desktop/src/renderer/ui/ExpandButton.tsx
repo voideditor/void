@@ -17,7 +17,7 @@ export function ExpandButton({ label, about, open, onToggle }: { label: string; 
 /**
  * A heading over rows it folds (a board's section, a part of the Background tab's list or a bot's Runs): a row as tall as theirs, looking
  * as a project's does in the sidebar (the user's call, Dec 27: "styled exactly like the project items in the left sidebar"), how many after
- * its name. All of it a button, its caret none of its own (Dec 27: "click anywhere not just the caret").
+ * its name, but its caret at its far right. All of it a button, its caret none of its own (Dec 27: "click anywhere not just the caret").
  */
 export function FoldHeading({ name, count, open, onToggle }: { name: string; count: number; open: boolean; onToggle: () => void }) {
   return (

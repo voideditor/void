@@ -1137,7 +1137,7 @@ svg {
 /*
  * A group's heading (FoldHeading) is as wide and tall as its rows, and looks as a project's row does in the sidebar (the user's call,
  * Dec 27): its name at its left, 8 in, where its rows' icons are, not a level in (Dec 24: "drop down text isn't supposed to be tabbed
- * out tho"), 12, regular, in --muted; its count 4 after it, in --faint; its caret as far after that as a project's is after its name (9).
+ * out tho"), 12, regular, in --muted; its count 4 after it, in --faint; its caret at its far right, over its rows' dots and ⋯ (Dec 27: "to the very right").
  * No room over or under it: headings and rows all 36 tall, touching, every line as far from the next (the user's call, Dec 17). All of it
  * folds or opens it; pointed at, a row's fill.
  */
@@ -1153,14 +1153,14 @@ svg {
   text-align: left;
 }
 
-/* 9 after its words, as a project's (.row-expand: its box's 2 and 7). */
+/* At its far right, in the middle of its rows' dots' room (14). */
 .kanban-heading > .caret {
   flex: none;
-  margin-left: 3px;
+  margin: 0 2px 0 auto;
 }
 
 /*
- * What's at a heading's right end, small icon buttons over it, 2 apart, the last over its rows' ⋯, as a project's row has its +: a + that adds to its section (Bots' a bot, Sessions' a session), then
+ * What's at a heading's right end, small icon buttons over it, 2 apart, the last 4 before its caret: a + that adds to its section (Bots' a bot, Sessions' a session), then
  * its filter, last, so every section's is under the one over it. The filter's always there (what it leaves out would be missed
  * otherwise); the + only while its heading's row is pointed at, as a row's ⋯ is (the user's call, Dec 22: "bots and sessions should
  * only have + button visible on hover over that row on projectboard"), its menu's open, it has the focus (an onboarding closed from
@@ -1175,7 +1175,7 @@ svg {
 .heading-tools {
   position: absolute;
   top: calc((36px - var(--control-sm)) / 2);
-  right: calc(var(--board-in, var(--inset-row)) - (var(--control-sm) - 14px) / 2);
+  right: calc(var(--board-in, var(--inset-row)) + 14px + 4px);
   display: flex;
   gap: 2px;
 }

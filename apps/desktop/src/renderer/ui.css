@@ -855,13 +855,14 @@
   width: calc-size(max-content, round(up, size, 1px));
 }
 
-/* At its right end: its project's name, on every project's board, then its line counts. */
-.task-title > :nth-child(1 of .line-counts, .task-place) {
-  margin-left: auto;
+/* Its line counts right after its title, whole: the title's cut short first (the user's call, Dec 27: "on the left side of that gap area
+   instead of the right ... prioritize it over the text"). */
+.task-title > .line-counts {
+  flex: none;
 }
 
-.task-title > .line-counts {
-  justify-content: flex-end;
+.task-title > .row-expand + .line-counts {
+  margin-left: -4px;
 }
 
 /* Its arrow as far after its name as in the sidebar (styles.css .row-expand): these rows' gap taken back. */
@@ -870,33 +871,21 @@
 }
 
 /*
- * Its project's name on every project's board, a column of its own between its title and what's right-aligned (the user's call, Dec 27),
- * every row's at one left edge: 96, a quarter of a title's cell on a narrow board (one with nothing before its title, not a level in, whatever its own has); before room for its line counts (80), there or not.
+ * Its project's name on every project's board, a column of its own before what's right-aligned (the user's call, Dec 27), every row's at
+ * one left edge: 96, a quarter of a title's cell on a narrow board (one with nothing before its title, not a level in, whatever its own has).
  */
 .task-place {
   flex: 0 0 96px;
   max-width: round(down, (100% + var(--lead-in, 0px) + var(--depth, 0) * (14px + 8px)) / 4, 1px);
+  margin-left: auto;
   color: var(--faint);
   font-size: var(--text-sm);
-}
-
-.task-place + .line-counts {
-  min-width: 80px;
-}
-
-.task-place:last-child {
-  margin-right: calc(80px + 8px);
 }
 
 /* At the board's narrowest, keep the task name visible beside its counts. */
 @container task-title (width < 240px) {
   .task-place {
     display: none;
-  }
-
-  .task-place + .line-counts {
-    min-width: 0;
-    margin-left: auto;
   }
 }
 

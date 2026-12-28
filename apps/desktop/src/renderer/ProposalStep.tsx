@@ -34,8 +34,8 @@ function started({ title, into, trigger, prompt }: Of<"session">): Said {
 function moved(ask: Of<"merge">): Said {
   const under = ask.chats - 1;
   const icon = <Merge {...ICON} />;
-  if (ask.into !== null) return { icon, title: `Move ${q(ask.title)} under ${q(ask.into)}?`, what: movedUnder(ask, under, { title: ask.into }), yes: "Move" };
-  return { icon, title: `Make ${q(ask.title)} its own session?`, what: `We'll make ${q(ask.title)} its own session${under ? `, with ${under === 1 ? "its child" : "its children"} nested under it` : ""}.`, yes: "Move" };
+  if (ask.into !== null) return { icon, title: `Move ${q(ask.title)} under ${q(ask.into)}?`, what: under ? movedUnder(ask, under, { title: ask.into }) : undefined, yes: "Move" };
+  return { icon, title: `Make ${q(ask.title)} its own session?`, what: under ? `With ${under === 1 ? "its child" : "its children"} nested under it.` : undefined, yes: "Move" };
 }
 
 const triggered = ({ remove, session, trigger }: Of<"trigger">): Said => ({

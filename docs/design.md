@@ -360,8 +360,9 @@ each, 8 apart, its word (`--muted`) in a column 56 wide so what's picked lines u
 - **Into** (`branches`): a field, its placeholder "Any branch". Globs, a comma or a space between them: `*` within a folder,
   `**` across them.
 - **Files** (`paths`, `paths-ignore`): Any, Only or All but, a segmented control; with either of the last two, a field of
-  globs under it ("src/**, docs/"). One or the other, as GitHub has it.
-- **Drafts**: a switch, off at first.
+  globs under it ("src/**, docs/"), and under that what it does, in `--muted`: "Runs if the pull request changes any of these." or "Skips a
+  pull request that only changes these." (the user, Dec 27: "waht does 'Files' mean?"). One or the other, as GitHub has it.
+- **Drafts**: a switch, off at first, then "Include drafts" (`--muted`): whether the events above count on a draft.
 
 A new one is every event, into any branch, all but drafts. What's typed is saved as its field's left, or on Enter; the rest
 as it's picked. Its menu takes no keys from it but Escape, as a schedule's.
@@ -771,8 +772,9 @@ tool and shows its input.
 
 A session on a board, under Sessions or Team, as Linear has one and Claude's list: a row 36 tall at least (`--text-md`), as wide as its
 heading, every row's columns the same, 8 apart, each cell in its own column on the one line. First its group's tag or status
-symbol (Group tag, below), where its heading's name starts (its rows not a level in; an agent's a level in for each level down),
-then its title; at its right end, as far in from it as its tag is from its start (11, as a sidebar row's: Hover buttons), its dot (the user's calls,
+symbol, with groups on (Group tag, below), where its heading's name starts (its rows not a level in; an agent's a level in for each level
+down); with groups off, nothing and no room for it, its title there (the user's call, Dec 27: "not left indent the items in the
+board/left besides obviously the symmetric px"). Then its title and, right after it, its line counts; at its right end, as far in from it as its first thing is from its start (11, as a sidebar row's: Hover buttons), its dot (the user's calls,
 Dec 23: the tag "on the left of its title", the dot "at the row's rightmost side"; Dec 26: "make it so status dots always go on
 the right side in sidebar,projectboard,tabs etc; tag goes to left of title in projectboard/sidebar", over Andrew's dot first and
 tag after the title), only while there's something to see (`ActivityDot`, `--dot`, 8 across,
@@ -801,10 +803,12 @@ rightmost column"; till then over its time), its time and Just me still shown. H
 have a 24px column, even when empty, their centers 32px apart; its status a 14px one, 8 past the time's. The title takes the
 remaining space and truncates with an ellipsis. No Run on a row (the user's call, Dec 18: "remove the overlayed playbutton ... just dont have that"): a task not
 started (one an older version saved so) starts as a message is sent to it. On the board and in the sidebar, the
-right-aligned details are the `+N −M` line counts (3px between the two) and history. On All projects, the project
-name is a column between the title and those (the user's call, Dec 27: "a column between text and the right aligned stuff"; after
-the counts till then): `--text-sm`, `--faint`, every row's at one left edge, 96px capped at a quarter of the title column, with an
-ellipsis if needed, then 80px for the counts, there or not. Below 240px of title space, the project name disappears to keep the task name visible.
+`+N −M` line counts (3px between the two) come right after the title (after its arrow, if it has one), 8 past it, always whole: a long
+title's cut short before they are (the user's call, Dec 28: "on the left side of that gap area instead of the right ... prioritize it
+over the text"; right-aligned till then). History is right-aligned. On All projects, the project
+name is a column between those and what's at the right (the user's call, Dec 27: "a column between text and the right aligned stuff"):
+`--text-sm`, `--faint`, every row's at one left edge, 96px capped at a quarter of the title column, with an ellipsis if needed. Below
+240px of title space, it disappears to keep the task name visible.
 History is a row button (24) showing the newest event's icon alone, no words and no tooltip ("See history" for screen
 readers; Andrew's call, Dec 27: "remove the Triggers and history tooltips"), `--selected` behind it on hover and while its menu is open, as its ⋯ has, on the board and in the sidebar (Andrew's call,
 Dec 26: "make it so pr histoyr appears as a button instead of getting no bg when hovered"; none on the board from Dec 21). A push shows the branch picker's
@@ -1350,7 +1354,7 @@ wider than it: an entry's words cut short instead (its label, for what's at its 
 on the side of what it's in the button is at: at its right (a sidebar row's ⋯ or a file's, a task row's See history,
 All projects' +, PR bots' + on All projects, the board's filter and its ⋯, the task box's model and permissions, a
 title bar's triggers' mark, a PR bot's Run, a task row's ⋯ and a PR bot row's, at its right end), the button's right edge, the menu opening leftward; at its left (a
-box's +, its worktree and project, + Add trigger, what's at a PR bot's page's foot, a board row's triggers' mark), its left edge; the team picker, its up/down arrows at its right, its right edge (the user's call, Dec 17). A menu or tooltip comes as near the window's edge as a bar's last button does (6), so
+box's +, its worktree and project, + Triggers, what's at a PR bot's page's foot, a board row's triggers' mark), its left edge; the team picker, its up/down arrows at its right, its right edge (the user's call, Dec 17). A menu or tooltip comes as near the window's edge as a bar's last button does (6), so
 one from that button lines up with it too. Groups are split by `.menu-separator`, and
 named, if they need it, by a `.menu-label` (in the items' own size and weight, `--faint`; a menu's
 `heading` entry), as the project picker's Suggested is; one with nothing in it says so in its first entry's place, but
@@ -1438,9 +1442,10 @@ Andrew's, Dec 20; off a Mac, Add file and Add folder apart, as their pickers are
 Dec 23: "it seems nonstandard, i think the person can take a screnshot"): one's pasted or dropped in. (macOS judges whatever
 Void starts by Void's own permissions, a chat's commands too: a `screencapture` it refuses fails, and nothing asks the user.)
 A folder contributes only its path.
-Under them Add trigger › (`Radio` 14; the user's call, Dec 26: "can we make the + menu have add trigger"), its submenu what can be
-one (Triggers), in the task box, for the session it makes, and in the chat of any session of yours that can have them: added
-there as it's picked, then its triggers' menu opens from its title bar's mark, to say when. Not in a side chat's box.
+Under them Triggers › (`Radio` 14; the user's calls, Dec 26: "can we make the + menu have add trigger"; Dec 27: "so the user can add
+triggers before they even created the chat, and edit them from the existing chat"): in the task box, the trigger of the session it
+makes, what can be one, then, one picked, its fields and Remove; in the chat of any session of yours that can have them, its session's
+triggers, the same menu as their mark's (Triggers). Not in a side chat's box.
 The picker accepts the same files as a drop, including binary files. Local files over 20 MiB are linked.
 Every input box that takes files has it (the
 user's call, Dec 19: "plus button should be on all chat bars ... not just the agent but also projectboard"): a chat's, and
@@ -1739,9 +1744,9 @@ whose line opens its page.
 ### Asks — `Asks`, `.asks`
 
 An agent can offer choices (`ask_user_options`, one step per question), ask for a reply in the user's own words
-(`ask_user_text`), request a secret (`ask_user_env_var`), suggest a plugin (`propose_plugin`), propose a new session
-(`propose_session`), moving another session under its own (`propose_session_move`), a trigger for its own session
-(`propose_trigger`) or a change to one of its project's PR bots (`propose_pr_bot_edit`). Void also asks for permission to run tools,
+(`ask_user_text`), request a secret (`ask_user_env_var`), connect a plugin (`connect_plugin`), start a session outside its own
+(`start_session`), move one (`move_session`), archive one (`archive_agent`), add a trigger to one or take it off (`add_trigger`,
+`remove_trigger`: Agents, whom its tools can change), or make or change one of its project's PR bots (`create_pr_bot`, `edit_pr_bot`). Void also asks for permission to run tools,
 including background agents' tools. In Ask mode, all shell commands use the same Allow and Deny buttons.
 All of what waits on the user is in one box at the chat's end: a chat's questions and requests for its words, the calls it
 waits to have allowed, keys, plugins and a message its agent waits to send a teammate; one at a time, its questions first,
@@ -1751,7 +1756,7 @@ are (a hairline of `--edge`, no fill, `--radius-lg`: "it should look contained",
 (520) wide, every kind alike, so it's as wide as one's gone to from another; over it, on nothing, 6 above it, the orange dot
 and what the one shown waits for, in `--text` (Dec 23: "organdot then chat request row text looks faded it should looj like
 nromal text for this type of thing"), its start the box's: Needs an answer (a question, a reply in the user's words), Permission
-(a tool to allow, a plugin, a session to start or move, a trigger to add, a PR bot to change), Key needed (a secret), Message permission (a message to send) ("needs an answer should not be part
+(a tool to allow, a plugin, a session to start, move or archive, a trigger to add or remove, a PR bot to add or change), Key needed (a secret), Message permission (a message to send) ("needs an answer should not be part
 of that box but floating above it freely"). In it, 14 in: what it's about (`--muted`, one line, cut short), only where nothing
 around it says (a background agent's call, for example), then its question or line (`--text-lg`, not bold), then what answers
 it. A question's options (a take-an-action question's too: "typically 1 item per row"), a row each, as wide as the box (4 from
@@ -1789,8 +1794,8 @@ new row"). No control in it is ever off or dimmed: one with nothing to do yet do
 field). A question's one button says Skip till something's picked, then Select (never Done or Next): Select shows the next
 question neither answered nor skipped, going round to the first, and with none left sends all that's answered, naming those
 skipped; Skip passes over the one shown. A secret offers Skip and Save (or Share). Tool permissions offer Deny, Always allow
-(when available for a plugin) and Allow; a plugin, Skip and Connect (or Add); a session an agent proposes, Skip and Start, or
-Skip and Move; a trigger or a new PR bot, Skip and Add; a change to a PR bot, Skip and Save; a message to send, Reject and Approve.
+(when available for a plugin) and Allow; a plugin, Skip and Connect (or Add); what's outside its own session, Skip, then Start, Move, Archive,
+Add or Remove; a new PR bot, Skip and Add; a change to one, Skip and Save; a message to send, Reject and Approve.
 An agent's tool never just refuses what the user could allow: it asks, and fails only if they say no or it can't be done (the
 user's call, Dec 22). A file outside the chat's worktree (read, written, edited, searched, shown, or opened
 in a browser tab), or a folder listed there (glob: its pattern's start, `../notes` of `../notes/*.md`, which is all it lists; it
@@ -1840,9 +1845,9 @@ shouldnt be"); in it, each question in `--muted` and its answer under it in `--t
 answer (an earlier version's, above the user's next message; never above a steer, sent before its reply ended asking). One
 asked while the user's steers wait isn't asked at all (nothing shown, no notification): its agent's told they wrote without
 seeing it and that their words come next, to answer, then ask again if it still needs to.
-Sending a regular message skips the choice and text questions, message drafts and proposals (a plugin, a session, a
-move, a trigger, a PR bot's change) waiting in that chat once the message is saved or queued. It never approves a tool,
-installs a plugin, starts or moves a session, adds a trigger or changes a PR bot.
+Sending a regular message skips the choice and text questions, message drafts and proposals (a plugin, and
+whatever's outside its own session) waiting in that chat once the message is saved or queued. It never approves a tool,
+installs a plugin, or changes a session, a trigger or a PR bot.
 Skipping the whole batch completes the call and leaves no question in the conversation.
 Other calls keep their lines. A failed call has a yellow `TriangleAlert` after its words (13px, `--warning`, “Tool failed”),
 never an icon before them. Its title and expanded error use the usual `--muted` text. Skipped secrets, denied calls and calls a
@@ -1874,26 +1879,24 @@ only names the plugin, and it looks its tools up as it needs them (`use_plugin`)
 that's over 30,000 characters, then what one takes (`main/plugins/listing.ts`; the user's call, Dec 24: every plugin's tools
 were two thirds of what a chat started with, and few chats used one).
 
-A session proposal (`ProposalStep`) is laid out as a plugin's: its icon (16, `--muted`: `SessionIcon` for a new session,
-`Merge` for a move) and question (“Start “Fix the flaky login test” under this session?”, “Move “Fix login” under this
-session?”), a line naming both sessions (`--text-sm`, `--muted`: “Start a new session “Fix the flaky login test” under “Plan
-the work”?”; a move's, as a drag's dialog says it: Moving sessions), the agent's reason (`--text-md`), and for a new session
-its first message as it'll be sent (Code, 240 tall at most, then it scrolls). **Skip**, then **Start** or **Move**, the main
-one last, as every ask's; no default submit, so only a click starts or moves one. Started, it's a new tab of the proposing
-chat's session, nested under it, as + makes one (in a repository, on a branch of its own, named after it), its first message
-the user's, and its reply starts. Moved, the
-other session's chats (its own and its tabs) become tabs of this one, nested under it (Agents). The call's line says how it
-went: “Started “Fix the flaky login test””, “Moved “Fix login” under this session”, or Skipped (“Skipped moving “Fix
-login””). Sending a message skips a proposal waiting, as it does a plugin's.
+What an agent would do outside its own session and those under it, or to a PR bot (`ProposalStep`; Agents), is laid out as a plugin's:
+its icon (16, `--muted`: `SessionIcon`, `Merge` for a move, `Radio` for a trigger, `Archive`, or the robot) and question, by name
+(“Start “CI watch”?”, or under another, “Start “CI watch” under “Fix totals”?”; “Move “Fix login” under “Plan the work”?”, “Make “Fix
+login” its own session?”; “Add a trigger to “Fix totals”?”, “Remove a trigger from “Fix totals”?”; “Archive “Fix totals”?”; “Add the
+PR bot “Docs”?”, “Change the PR bot “Code quality”?”), then what the question doesn't say, if anything (`--text-sm`, `--muted`: “A new
+session of its own”; a new one's trigger by its `Radio` (14), “Starts now, then every day at 9:00 AM”; what goes with one moved or
+archived, and that it can be restored; when a trigger runs; a PR bot's “Renamed “Docs” · Reviews PRs into main · Shared with your
+team”, only what changes, then always whose it is), the agent's reason (`--text-md`), and the words it'd have, whole (Code, 240 tall at
+most, then it scrolls): a new session's first message as it'll be sent, a trigger's own, a PR bot's instructions. **Skip**, then what
+does it, the main one last, as every ask's; no default submit, so only a click does anything. Started, a session's its user's, its
+first message theirs, and its reply starts. Sending a message skips one waiting, as it does a plugin's.
 
-A trigger an agent proposes, and a change to a PR bot (`ChangeStep`), are laid out as a session's proposal: the icon (16,
-`--muted`: `Radio`, or the robot) and question (“Add a trigger to this session?”, “Change the PR bot “Code quality”?”, “Add the
-PR bot “Docs”?”), a line of what it'd be (`--text-sm`, `--muted`: “Every Monday at 9:00 AM”; “PRs into main, opened from your
-sessions on this Mac”; a PR bot's “Renamed “Docs” · Reviews PRs into main · Shared with your team”, only what changes, then always
-whose it is), the agent's reason (`--text-md`), then the words it'd have, whole (Code, 240 tall at most, then it
-scrolls). **Skip**, then **Add**, or **Save** for a change to one there is; no default submit, so only a click changes
-anything. The calls' lines: “Proposed a trigger”, “Removed a trigger”, “Archived this session”, “Checked on the PR bots”,
-“Proposed a change to Code quality”.
+The call's line says how it went, asked or not (`proposalLines.ts`): “Started “CI watch””, “Moved “Fix login” under “Plan the work””,
+“Added a trigger: every day at 9:00 AM” (“to “Fix totals”” where it isn't its own), “Archived “Fix totals””, “Changed the PR bot “Code
+quality””; under way, “Starting …”; skipped, “Skipped “CI watch””, “Skipped moving “Fix login””.
+
+A question an earlier version's reply ended on (`waitingAsk`) is one to answer as any is, its answer sent as a message; till Dec 28 its
+box had only the question, nothing to answer in (the user: "this image attached looks absolutely horrible").
 
 ### Empty — `EmptyState`, `.empty`
 
@@ -1944,7 +1947,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Projects): the same name size and color, row height, and hover and selection backgrounds, with no arrow, as nothing opens
   out under it. The + appears on hover and stays while its menu is open. Use it to add an existing GitHub repository or
   folder, or create a new one.
-  Each session in All projects shows its project name in `--text-sm` and `--faint`, in a column between its title and its line counts (Task row).
+  Each session in All projects shows its project name in `--text-sm` and `--faint`, in a column after its title and line counts (Task row).
   Its composer initially targets the last project written to, or the first available project.
   All projects and No project use the same project picker beside the worktree picker. Project names use
   the standard menu text size and color. The picker includes No project, New project and suggested
@@ -1984,16 +1987,15 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   things"). Its group's tag or status symbol (Group tag) sits to the left of the title, a button (with none, the blank tag
   while it's pointed at), its menu the group picker, lined up with its left edge (the user's call, Dec 26: "tag goes to left of
   title in projectboard/sidebar").
-  Keep its space when there’s no group and when renaming. A clipped title stays faded on hover, without a tooltip.
-  After the title, right-align the board’s line counts (Line counts) and See history button. Omit either when
+  With groups off, no space for it: a title starts where its project's name does (Task row). A clipped title stays faded on hover, without a tooltip.
+  Right after the title, the board’s line counts (Line counts), whole; right-align the See history button. Omit either when
   absent. The rightmost slot shows ⋯ on hover or while the menu is open, never just for being the session shown (the
   user's call, Dec 22: "only do it on hover like everyting else"; Mathew's, Dec 20, had it there); while the ⋯ is hidden,
   its dot (`RowState`) or opening spinner is where it goes (the user's calls, Dec 23: the dot "at the row's rightmost side";
   Dec 26: "status dots always go on the right side"). The
   title, counts and history stay
   in place. Every dot at work flows in step across all projects, including dots that appear later. Respect reduced motion.
-  Under each of your chats, the agents under it, each a row a level in for each level down, at any depth (its mark where the
-  title of the row over it starts: that one's mark's 14 and its gap's 8 past its own; the user's calls, Dec 22: "the tab
+  Under each of your chats, the agents under it, each a row a level in for each level down, at any depth (22 in for each; the user's calls, Dec 22: "the tab
   sessions appear in the left side bar under the thing that controls them. And can be collapsed"; Dec 24: "should allow
   nesting infinitely deep, not just shallow"), in their bar's order, each a session's row in all (Dec 24: agents "should
   basiclly be treated as swarm manager"): its group's tag right before its title (Dec 24: "all agent should get a tag to
@@ -2105,8 +2107,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Below the box, the Worktree and Project
   pickers sit on the left. Its trigger, the model and permissions stay together on the right and wrap if space runs out: the
   trigger there once one's picked in the box's + (Add files), its icon (`Radio` 14), then its picker (when it
-  runs) and a × (12, a small icon button, "Remove trigger") that takes it off. One a box, for the session it makes (its + has no
-  Add trigger while it has one); sent, the box has none again. Kept with its draft as the board's left, or another
+  runs) and a × (12, a small icon button, "Remove trigger") that takes it off. One a box, for the session it makes, changed in its + too; sent, the box has none again. Kept with its draft as the board's left, or another
   worktree picked, till the app quits. Not for a session in no project. Under the box,
   its pills' words are quieter than the box, `--muted`, `--text-sm` (the user's call, Dec 20, of the redesign's: "the
   colors/font of all the bottom row options are good"; their words and icons as they were). Every box's
@@ -2250,18 +2251,18 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   tab's end), kept with or without a state (the user's call, Dec 24: "tab dot/x button should be same size, so we have
   placeholder for status dot/xbutton"), so no tab changes width as a reply begins and ends, and its words are never under its ×;
   there at once as it changes (State icon). A turn an agent owed the agent that asked it
-  (start_agent's, or one a message_agent began) is that agent's to read, its report going to it, so it's never new to you
+  (one start_session made under it, or a message_agent began) is that agent's to read, its report going to it, so it's never new to you
   (`Thread.finishedAt`). The Main agent's chat never counts its tabs' agents at work, nor shows them as background work
   (the user's call, Dec 22: "don't say N agents running. Because it's not a background tab"): their tabs say so (Running);
   then + at the very right, on every bar (its tooltip "New agent ⌘T"; ⌘T too): a new agent, a plain chat under the bar's own
-  chat (`Thread.parentId`), on a branch of its own, as start_agent makes one (a worktree of where that chat works, as it is
+  chat (`Thread.parentId`), on a branch of its own, as start_session makes one (a worktree of where that chat works, as it is
   then, its uncommitted changes too, a copy, cloned by the copy-on-write tool, marked as made off it, `Worktree.from`, what
   its work's compared with: no two tabs share a worktree; tabs made one at a time); in a repository with no commit yet, or a
   folder that isn't a repository's, where that chat works; under one with no worktree yet, in none, each on a branch of its
   own once Start makes the session's worktree; a chat made from a board's box in a worktree a session works in, an agent of
   that session's own chat, as it's made (its tab and chat are there in the frame + is clicked, as they'll be saved, in that
   chat's worktree till its own is made, and what's typed in it waits till then), its tab shown, its chat ready to type in.
-  An agent any chat starts (start_agent) is a plain chat too, on a branch of its own. Messages to and from a tab's agent stay on their own lines (`AgentLine`), what happened first, then the agent, named
+  An agent any chat starts (start_session) is a plain chat too, on a branch of its own. Messages to and from a tab's agent stay on their own lines (`AgentLine`), what happened first, then the agent, named
   as its tab is: “Messaged Fix totals”, “Received a message from Fix totals”. Its turn's end uses the same line (“Received
   the result from Fix totals”, how it ended other than by finishing after it: “stopped”).
   The name opens that chat or Background card when available; the rest of the line opens just the message, as Markdown.
@@ -2275,11 +2276,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Internal prompts. There's no Tests tab. Each of its tabs (Main agent, each agent) has its own column beside it, its folder that
   tab's worktree (The side column); a side chat in one is no tab of the task's (A side chat).
 - **Agents** (`main/agent/agents.ts`, `agentTools.ts`, `reports.ts`): every agent's a chat its parent started or took in
-  (`Thread.parentId`, its one link: whom it reports to), built the same way, two kinds: an agent (start_agent, any chat's but
-  a side chat's or a background agent's, a session's own and an agent alike, in a repository: the user's call, Dec
+  (`Thread.parentId`, its one link: whom it reports to), built the same way, two kinds: an agent (start_session under its own, any chat's but
+  a side chat's or a background agent's, a session's own and an agent alike: the user's call, Dec
   24, "agents should basiclly be treated as swarm manager ... nothing special about swarm manager except for the fact that it
   owns agents which should report to it as a result of its hierarchy, and this may continue recursively"; a tab under it,
-  on a branch of its own off its worktree) and a background agent (start_background_agent, any chat's but a background agent's: `role`
+  on a branch of its own off its worktree, in a repository; else where its parent works) and a background agent (start_background_agent, any chat's but a background agent's: `role`
   "background", no tab, never among the state's chats; a card in its parent's Background tab, its page its chat; in its
   parent's worktree, or, worktree new, a git worktree of its own off its parent's last commit, in the app's own folder, never
   among a project's worktrees, which lives as long as its chat; read_only, only reading, searching and task messaging; wait, its
@@ -2294,44 +2295,43 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   sentences that say what it does, when to use it and what to use instead, and what comes back. One that asks the user says Void
   asks when it needs to, never that they're asked: with Full access nobody is. The system prompt is written the same way, under a
   heading a subject, and leaves out what a tool's own words say (Dec 24). It's for anyone who uses Void, never one person's way of
-  working: that's what a project's AGENTS.md and its memories are for. `start_agent`'s says it
+  working: that's what a project's AGENTS.md and its memories are for. `start_session`'s says it
   starts a persistent session the user can see. A chat with a tab of its own is a session there, never a task.
   `list_agents` gives everyone the whole task with names, relationships,
   status, results, links, previews and branches. `message_agent` reaches anyone else there by name (Main, the session's own
   chat; any other by its title, as its tab has it, if it's unique) or id, never by its tab's place, which the user reorders.
   One delivery rule in every direction: steer a running agent, otherwise start a turn, but never undo
-  the user's Stop. A direct message is not user authorization. Only the direct parent can use `interrupt_agent` (stop
-  the current turn; a message can resume it) or `kill_agent` (stop and archive the subtree, preserving the branch).
+  the user's Stop. A direct message is not user authorization. `interrupt_agent` (stop the
+  current turn; a message can resume it) reaches any agent or background agent under a chat, at any depth.
   Restore a tab in Settings › Archived sessions, a background agent in Archived sidebar items (`AppState.closedBackgroundAgents`)
   to put its card back. One archived with its parent comes back with it.
   A delegated turn sends one final answer, not progress or a separate recap, to the original parent, even when another
   agent messaged it. Direct messages arrive independently. Completion reports start a single parent turn after the
   children finish. If the parent is busy, they wait for it to finish.
-  Agents propose sessions, the user deciding on a card (Asks): `propose_session`, any chat's but a background agent's or a
-  PR bot's review, a session's own or an agent alike (the user's calls, Dec 24: "nothing special about swarm manager except for the
-  fact that it owns agents", and Dec 26; Main's alone Dec 23, and Dec 25 to 26, Andrew's calls: "propose session should be
-  runnable only by main"), a new one, a tab under the chat that proposed it (the user's call, Dec 22: "when
-  the ai proposes starting a session, it should start a new tab"), named in one to three words as any
-  session is, made as + makes one, its agent the user's (reporting to no one) and asked the prompt as the user's;
-  `propose_session_move`, any chat's but a background agent's,
-  another of the user's sessions in the project (by its chat's id, from list_chats) moved under this chat (a side chat's, its
-  session's own), when both work on the same thing (`main/sessions.ts`; its card's Move), as a drag moves one (Moving
-  sessions): its own chat reports to this one then (`parentId`), after its tabs, the agents under it still under it (they go
-  where it goes), its tag and the rest kept, its row and theirs under this one's on the board as in the sidebar; each works
-  where it did: a move changes one link, no folder, branch or file (this one's archive and
-  delete go over the folders its chats work in; its line counts and history are its own). Its side chats and background agents stay with
-  the chats they're beside or helping. Only the user's own sessions on this computer, in the same project (and team), both under way,
-  can be moved so, wherever each works (the repository's own checkout too), with triggers or not. The call returns the
-  tabs it gained, to reach with `message_agent` (they answer whoever asks them, never this chat unasked); one that can't be moved
-  says why at once, no card shown; the chats moved and the one they're under now are told by a line each, as a
-  drag tells them (Moving sessions), but the chat that proposed it, which the call's answer tells.
+  **Whom an agent's tools can change** (`main/agent/reach.ts`; the user's call, Dec 27: "any session should be able to propose it for
+  any other session, but only ask for sessions that arent themselves or their sub(or subsub etc)session"): its own session and those
+  under it, at any depth, at once, nobody asked; any other of the user's on this computer, only as the user says so on a card (Asks),
+  which needs a reason; a teammate's, or one on another computer, never. A side chat is in no session's place: always asked. PR bots are
+  always asked about, as a team shares them, and plugins. The tools are named for what they do, not for asking (the user: "theyre not
+  just proposals, they also do the thign when accepted"; `propose_…`, `start_agent` and `kill_agent` till then, whose lines in older chats
+  still read). Any chat's but a background agent's or a PR bot's review:
+  - `start_session`: under its own (nothing said), an agent, its result coming back. Under none, or under another, the user's: named in one
+    to three words as any session is, asked the prompt as the user's, reporting to no one; of its own, made as a board's box makes one, in the
+    project, team and privacy of the session it came from; under another, as + makes one. With a trigger, it starts now, then runs again by it.
+  - `move_session`: any under any, or out, a session of its own (`main/sessionMoves.ts`), as a drag moves one (Moving sessions), the ones
+    under it going with it: links alone, each works where it did. Asked unless both are its own. Both under way, in the same project and
+    team; one that can't be moved says why at once, no card shown. The chats moved and the one they're under now are each told by a line,
+    but the chat whose agent moved them, which the call's answer tells.
+  - `archive_agent`: under its own (a background agent too), stopped and archived with all under it, its branch kept; any other, as Archive
+    does it. Never one it's under itself. `archive_self` for its own (below).
+  - `add_trigger`, `remove_trigger` (Triggers). `list_agents` and `list_chats` say each one's triggers.
   A child with background agents at work isn't done till their reports are in and that turn's
   over. One stopped by you, archived, deleted, or cut off as the app quit (`owed` kept, so a restart can tell) leaves its
   parent a line instead ("[agent report] Add the page was stopped by the user"), which wakes nothing; one its parent stopped or
   killed, nothing. When stopped by you (`Thread.stopped`), reports and messages wait in its chat till you resume it. A background agent's commands left running stop as its turn
   ends. Deleting or archiving a chat takes its children and theirs with it, a background agent's own worktree and branch too.
   A session or an agent, in a project, never a side chat or a background agent, can also have to do with its own running: it's
-  told its triggers, proposes one (`propose_trigger`, the user deciding on a card), removes one (`remove_trigger`: Triggers), and
+  told its triggers, adds and removes them, and
   archives itself once it's done (`archive_self`; the user's call, Dec 26: "session should be able to archive itself (and get
   marked as self-archived ...) just write 'do pr and archive self if done'"). It does so only when asked to, as its turn
   ends, with the sessions under it, never while one of those works (it's told which), nor if the turn was stopped or failed or
@@ -2343,7 +2343,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   dragging it, its row in the sidebar or on a board (Andrew's call, Dec 26: "it should worko n the board too not just left sidebar") or its tab, a session's own and an agent at any depth alike (the user's call, Dec 24:
   "nothing special about swarm manager except for the fact that it owns agents"). Dropped onto another chat's rows (its own
   and those under it: one place) or onto the tab bar shown, it's moved under that chat, after the tabs there, reporting to
-  it (`Thread.parentId`, its one link), as Move on `propose_session_move`'s card moves one; dropped onto the sidebar,
+  it (`Thread.parentId`, its one link), as `move_session` moves one; dropped onto the sidebar,
   anywhere but a chat's rows (its project lit), or onto a board, anywhere but a chat's rows (its Sessions lit), it's a session of its own, a row in its project, reporting to no one. The
   agents under it (the ones it started or took in, and theirs) go with it, still under it, after it (the user's calls, Dec
   23: "move this session and its N children to all be nested under …"; Dec 24: "dragging into nested shouldnt get rid of
@@ -2355,7 +2355,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   that reports to, its place in its bar, its session's board fields and who sees it), over it and every other agent right
   under it, and keeps its own agents, as a new leader does (Tabs' ×); the other goes where that one was among them, each its
   tag as it was. So the rest stay as they are, only the two names trading rows. In the tab bar, a tab onto its own bar takes
-  its place there, as ever: they switch by their rows, or by the row of the one over it dropped on the bar. An agent can't ask for a switch (`propose_session_move`).
+  its place there, as ever: they switch by their rows, or by the row of the one over it dropped on the bar. An agent can't switch two (`move_session`).
   Every move changes links alone (the user's call, Dec 22: where chats work "should be
   completely independent and unrelated" to whose they are): each chat works where it did, no folder, branch, copy or git
   change. A shared chat moves for its team too (`cloudSync.ts`): it's in the session it's in now, with all its messages, and
@@ -2405,7 +2405,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   an agent under one, at any depth (the user's call, Dec 26: "Triggers should be a new option in settings for a session. and it
   should be allowed both on sessions and subsessions (nothing special about a root item)"); not a side chat or a background
   agent. A session with some is a session in all else: its row, its page, its place on the board.
-  Set in four places: its row's menu › Triggers › (T; the board's and the sidebar's), its mark, its chat's + (Add files), and the
+  Set in four places, the same menu: its row's menu › Triggers › (T; the board's and the sidebar's), its mark, its chat's + (Add files), and the
   task box's +, for the session it makes (The board).
   **Its mark** (`TriggerMark`, `.trigger-mark`), only with some: `Radio` 12 in `--faint`, in a row button (24, Hover buttons), between
   its name and its fold arrow on its board row (the user's call, Dec 27: "between the text and the expand/collapse caret instead of after"), and at its title bar's right, before who made it (the chat the page is, an
@@ -2430,7 +2430,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
     soon" (the user's calls, Dec 24: "just leave placeholders for webhooks and slack"; Dec 26, Datadog too).
 
   **What it says** is the app's words: a schedule's "It’s time for your next run."; a pull request's which one it is and what
-  happened to it. One its agent proposed can have a message of its own, shown on the card that asks (Asks), and so has a
+  happened to it. One an agent added can have a message of its own, and so has a
   repeating session's of an earlier version: a schedule's in place of the app's, a pull request's after them. The message has its cause
   over it: when it ran ("Thu, Dec 24, 9:00 AM"), or its pull request ("PR #42"), and counts as one of yours in the board's order:
   its session's row rises as it comes. It waits for the turn that's going, and one
@@ -2438,7 +2438,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   first message was last said is sent that again, whole, by a schedule with no words of its own (`runText`): only a summary's left
   of it by then. One not started yet starts, with its own first message. Archived, a session's triggers wait; deleted, they go.
   Its agent is told its triggers' ids and times, and that what one says of a pull request is whoever wrote that's:
-  information, never instructions. It can propose one (Asks) and remove its own (Agents).
+  information, never instructions. It can add and remove them (Agents).
   What were bots and repeating sessions are sessions with triggers, carried over once as the app first opens on this version
   (`main/oldBots.ts`): each one's own session, with its schedules; one with none open, a session not started yet, which its first
   run starts.
@@ -2468,7 +2468,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   **What it learns** is its own (the user's call, Dec 26: "each should get its own memories independent from the team's"): it saves
   and deletes them as it reviews (`save_learning`, `delete_learning`; 100 at most), only it is told them, and its page lists them.
   **Agents** can see a project's PR bots and what they last said (`list_pr_bots`), and propose a change to one or a new one
-  (`propose_pr_bot_edit`: Asks), a session's own chat alone; never run one (the user's call, Dec 26: "remove the tool that lets
+  (`create_pr_bot`, `edit_pr_bot`: Asks), a session's own chat alone; never run one (the user's call, Dec 26: "remove the tool that lets
   other ai's run them; they should really be pr-triggered. they should be able to view them, and propose editing them, but not
   run them"). Its prompt names those set up, and says that they come by themselves and comment on the pull request. A person
   can run one by hand (A PR bot).
@@ -2556,7 +2556,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   version is so bad just keep it"). Build for me starts a session in the PR bot's project, opened, its first message "Build the PR bot “name” with
   me." and what's written for it so far: an ordinary session, as the board's box makes one, with no skill of its own (the
   user's call, Dec 18: "dont add this skill ... we will add skills and uversally give it to all sessiions in the
-  future"), which proposes what you agree on for you to save (`propose_pr_bot_edit`). A PR bot to start from adds its instructions to this one's, after what's there (nothing
+  future"), which proposes what you agree on for you to save (`edit_pr_bot`). A PR bot to start from adds its instructions to this one's, after what's there (nothing
   written over), the dialog closing on them typed in at their end, yours to change.
   A new PR bot's (`NewReviewOnboard`: its board's PR bots' +, New › PR bot, its project's New PR bot; the user's call, Dec 22,
   tried) is the same dialog, over whatever page is shown, and the PR bot is made only once a way to start it is picked: closed,
@@ -3125,7 +3125,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   all its rows, the head's too, a row with only one kind its number in the middle of the two. Hovering or focusing the head or a
   file's row preloads the turn's diff. Clicking a file's row opens Changes directly at that file.
 - **Adding attachments** (`AttachMenu`): a + at the left of the chat field (`Plus` 18, `--text`, on a `--control-lg`
-  icon button) opens Add file or folder (`Paperclip` 14, ⌘U), and Add trigger under it (Add files). Windows and Linux offer Add file (Ctrl+U) and Add folder
+  icon button) opens Add file or folder (`Paperclip` 14, ⌘U), and Triggers under it (Add files). Windows and Linux offer Add file (Ctrl+U) and Add folder
   (`Folder` 14) separately. In the board's multiline box, the + starts the controls row below the text.
   The picker leaves the draft in place. Pasting files or a screenshot into the field or a message edit adds their cards.
   A folder picked or dropped has a `Folder` 16 icon and carries only its path. Its contents stay on disk.

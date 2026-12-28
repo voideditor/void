@@ -739,9 +739,14 @@ svg {
   visibility: hidden;
 }
 
-/* Changes and history take only the space they need, ahead of the fixed menu slot. */
+/* Its changes right after its title, whole: the title's cut short first, as on the board (ui.css). Its history takes only the space it needs, ahead of the fixed menu slot. */
 .project-tasks .row > .line-counts {
-  margin-right: 4px;
+  flex: none;
+  margin-inline: 8px 4px;
+}
+
+.project-tasks .row > .row-expand + .line-counts {
+  margin-left: 4px;
 }
 
 .project-tasks .row > .row-pr {

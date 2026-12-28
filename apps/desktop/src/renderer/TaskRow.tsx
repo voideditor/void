@@ -182,9 +182,9 @@ export function TaskRow({ row, depth, open, person, menu, renaming, selected, on
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
         {row.kind === "local" && <TriggerMark chat={row.chat} canChange={canRetrigger} />}
         {open !== null && !renaming && <RowFold row={row} open={open} />}
-        {/* On every project's board, its project's name, a column between its title and what's at the right. */}
-        {row.place && <span className="task-place">{row.place}</span>}
         {lines}
+        {/* On every project's board, its project's name, a column between those and what's at the right. */}
+        {row.place && <span className="task-place">{row.place}</span>}
       </span>
       <span className="task-history">{history}</span>
       <RowPerson person={person} shared={row.shared} />

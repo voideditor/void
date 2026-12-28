@@ -445,15 +445,15 @@ const byId = (id) => saved().find((t) => t.id === id);
     { allMenu, justMeOn, projectId: drafted?.projectId, visibility: drafted?.visibility, offAgain },
   );
   check((await page.locator(".sidebar-head-label").getAttribute("aria-pressed")) === "true" && (await page.locator(".tree .row.selected").count()) === 0, "18. Projects clicked: every project's tasks, Projects picked out, no project");
-  // Each row's project, a column between its title and its line counts (the user's call, Dec 27): every row's at one left edge.
+  // Each row's project, a column after its title and its line counts (the user's calls, Dec 27 and 28): every row's at one left edge.
   const places = await page.locator(".kanban .task-row .task-place").evaluateAll((tags) =>
     tags.map((tag) => {
       const [title, counts] = [".label", ".line-counts"].map((part) => tag.parentElement.querySelector(`:scope > ${part}`)?.getBoundingClientRect());
       const place = tag.getBoundingClientRect();
-      return { left: Math.round(place.left), between: title.right <= place.left && (!counts || counts.left >= place.right) };
+      return { left: Math.round(place.left), between: title.right <= place.left && (!counts || (counts.left >= title.right && counts.right <= place.left)) };
     }),
   );
-  check(places.length > 1 && places.every((p) => p.between && p.left === places[0].left), "54. On every project's board, each row's project in a column between its title and its line counts", places);
+  check(places.length > 1 && places.every((p) => p.between && p.left === places[0].left), "54. On every project's board, each row's project in a column after its title and its line counts", places);
   // All projects defaults to the last project written to. A choice opens its own board with the draft.
   const projectPill = page.locator('.kanban .composer button[aria-label="Project"]');
   // (Each pill's hidden <select>, Radix's, left out.)

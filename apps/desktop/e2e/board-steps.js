@@ -217,8 +217,8 @@ const bots = () => {
     };
   });
   check(
-    states.receipt.dot === "new" && states.totals.dot === null && states.receipt.icons === 0 && states.totals.icons === 0 && same(under, { centered: true, end: 11, alone: true, size: 8, titleIn: 22, blue: true }),
-    "an unseen task has a flat blue dot 8 across at its row's right end (in its status's middle, 11 in, as a sidebar row's), its title 22 past the heading's name. A seen task has no activity dot. Neither has a state icon by its title",
+    states.receipt.dot === "new" && states.totals.dot === null && states.receipt.icons === 0 && states.totals.icons === 0 && same(under, { centered: true, end: 11, alone: true, size: 8, titleIn: GROUPS_ON || STATUS_FIRST ? 22 : 0, blue: true }),
+    "an unseen task has a flat blue dot 8 across at its row's right end (in its status's middle, 11 in, as a sidebar row's), its title where the heading's name is (22 past it with groups on). A seen task has no activity dot. Neither has a state icon by its title",
     { states, under },
   );
 
@@ -241,13 +241,16 @@ const bots = () => {
     const box = (selector) => r.querySelector(selector)?.getBoundingClientRect();
     const history = box(":scope > .task-history");
     const icon = box(".task-history .row-pr svg");
-    const end = box(".task-title > .task-share-icon") ?? box(".task-title > .line-counts") ?? box(".task-title");
+    const end = box(".task-title");
+    const [title, counts] = [box(".task-title > .label"), box(".task-title > .line-counts")];
     return {
       x: history.left, width: history.width, centered: !icon || icon.left + icon.width / 2 === history.left + history.width / 2,
       gap: history.left - end.right,
+      // Its counts right after its title, or its arrow (the user's call, Dec 28).
+      after: !counts || (counts.left - title.right >= 8 && counts.left - title.right < 48),
     };
   }));
-  check(slots.every((s) => s.x === slots[0].x && s.width === 24 && s.centered && s.gap === 8), "history stays in one column after the title and counts, including on rows with no history", slots);
+  check(slots.every((s) => s.x === slots[0].x && s.width === 24 && s.centered && s.gap === 8 && s.after), "history stays in one column after the title's, its counts right after the title, including on rows with no history", slots);
   // Just me in the who column, where a face would be (the user's call, Dec 19: "the justme move to the who or justme").
   const justMe = (title) => row(title).locator(":scope > .task-person > .task-share-icon").count();
   // Its work is all committed (docs/design.md, Line counts: what isn't, alone).

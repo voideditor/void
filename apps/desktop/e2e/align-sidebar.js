@@ -623,8 +623,8 @@ function checkKanban(theme, { rows, headings }) {
   );
   const counts = rows.filter((r) => r.lines);
   check(
-    counts.some((r) => !r.prs) && counts.every((r) => r.lines.x >= r.label.box.r + 8 && r.lines.r === r.title.r && r.title.r + 8 === r.history.x),
-    at("line counts end 8px before the history column, including when it is empty"),
+    counts.some((r) => !r.prs) && counts.every((r) => r.lines.x >= r.label.box.r + 8 && r.lines.x < r.label.box.r + 48 && r.lines.r <= r.title.r) && rows.every((r) => r.title.r + 8 === r.history.x),
+    at("line counts right after the title (or its arrow), whole; the title's cell ends 8px before the history column, including when it is empty"),
     counts.map((r) => [r.name, r.label.box.r, r.lines.x, r.lines.r, r.ghost, r.history, r.title.r]),
   );
   check(

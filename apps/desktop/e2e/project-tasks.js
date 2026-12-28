@@ -177,6 +177,8 @@ const launch = async () => {
       const title = r(row.querySelector(".row-main > .label"));
       const end = row.querySelector(".row-end");
       const lead = row.querySelector(".row-main > .row-mark");
+      // With no tag nor status before it, its title's what's first: 8 in, where its project's name is (the user's call, Dec 27).
+      const start = lead ? r(lead).left : title.left + 3;
       const status = first ? lead : end.querySelector(":scope > .row-mark");
       const group = row.querySelector(":scope > .row-lead .group-button[data-empty]");
       const more = end.querySelector(".row-buttons");
@@ -184,15 +186,15 @@ const launch = async () => {
         aligned: [...row.parentElement.querySelectorAll(".row-main > .label")].every((label) => r(label).left === title.left),
         // Its end's icon (its status's 14, its ⋯'s) as far in from the row's end as its group's room is from its start (the
         // user's call, Dec 25: "tag shuld have same amount ot its right/left that the ... has on its right/left"): 0 apart.
-        end: Math.round(r(row).right - r(end).right + (r(end).width - 14) / 2) - Math.round(r(lead).left - r(row).left),
+        end: Math.round(r(row).right - r(end).right + (r(end).width - 14) / 2) - Math.round(start - r(row).left),
         status: getComputedStyle(status).visibility,
         group: group && getComputedStyle(group).visibility,
         // The blank tag's look on its group's room, its middle on that room's.
         over: !groups || Math.abs(r(group.querySelector("svg")).left + r(group.querySelector("svg")).width / 2 - (r(lead).left + 7)) <= 1,
         more: getComputedStyle(more).visibility,
-        separate: r(lead).width === 14 && r(lead).right < title.left && title.right <= r(end).left && r(end).width === 24,
+        separate: (!lead || (r(lead).width === 14 && r(lead).right < title.left)) && title.right <= r(end).left && r(end).width === 24,
         titleWidth: title.width,
-        leadLeft: r(lead).left,
+        leadLeft: start,
       };
     }, [GROUPS_ON, STATUS_FIRST]);
   const atRest = await rowLook();

@@ -4,7 +4,7 @@ import { ContextMenu, DropdownMenu } from "radix-ui";
 import { cloneElement, createContext, useCallback, useContext, useImperativeHandle, useMemo, useRef, useState, type ComponentProps, type KeyboardEvent, type PointerEvent, type ReactElement, type ReactNode, type Ref } from "react";
 import { NearRows, NearView, runsOf, type Run } from "./near";
 import { MENU_INSET, usePopupBounds, type Align } from "./popups";
-import { Tip } from "./Tip";
+import { Tip, tipTook } from "./Tip";
 import { useStableCallbacks } from "./queries";
 import { Keys } from "./ui/Keys";
 
@@ -36,6 +36,27 @@ const drawnAs = ({ id, label }: { id?: string; label: string }) => id ?? label;
 export const numbered = (i: number): { key?: string } => (i < 9 ? { key: String(i + 1) } : {});
 
 type Kit = typeof ContextMenu | typeof DropdownMenu;
+
+/** The menu a panel's in (a right-click menu's parts, or a ⋯ one's), so what's in the panel can be entries of it (PanelItem). */
+const KitIn = createContext<Kit>(DropdownMenu);
+
+/**
+ * An entry of a panel's own, among its fields (a trigger's row, what adds one): a menu's entry as any other, lit as it's
+ * pointed at, come to by ↑ and ↓ and what's typed, picked by a click or Enter (`onPick`), its menu staying open.
+ */
+export function PanelItem({ className, onPick, ...props }: Omit<ComponentProps<typeof DropdownMenu.Item>, "onSelect"> & { onPick?: () => void }) {
+  const kit = useContext(KitIn);
+  return (
+    <kit.Item
+      {...props}
+      className={clsx("menu-item", className)}
+      onSelect={(event) => {
+        event.preventDefault();
+        onPick?.();
+      }}
+    />
+  );
+}
 
 /**
  * Where the pointer left a submenu's entry, heading for it (at the entry's right, or its left), and when; and the submenu's
@@ -252,6 +273,17 @@ function chooseByKey(event: KeyboardEvent<HTMLElement>): void {
 }
 
 /**
+ * Escape with a tooltip showing in a menu shuts the tooltip alone (Radix gives the key to what's in front, and no more): said
+ * again once the tooltip's gone (two frames: it's left Radix's count of what's in front by then), it shuts the menu, as it would
+ * with none showing (docs/design.md, Menu). A menu's content's `onKeyDown`.
+ */
+export function escapeAgain(event: KeyboardEvent<HTMLElement>): void {
+  if (event.key !== "Escape" || !tipTook(event.nativeEvent)) return;
+  const menu = event.currentTarget;
+  requestAnimationFrame(() => requestAnimationFrame(() => menu.isConnected && document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))));
+}
+
+/**
  * A menu's entries and its content's props, for a right-click menu and a ⋯ one alike (Radix's parts are the same). Once an
  * entry's chosen, the focus stays where it put it (a rename's input, say), not on what opened the menu; a picker's
  * (`back`) goes back to it, as a select's does.
@@ -267,7 +299,9 @@ export function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
       if (entry === "separator") return <kit.Separator key={i} className="menu-separator" />;
       if ("panel" in entry) {
         return (
-          <div key={entry.id}>{entry.panel}</div>
+          <div key={entry.id}>
+            <KitIn.Provider value={kit}>{entry.panel}</KitIn.Provider>
+          </div>
         );
       }
       if ("heading" in entry) return <kit.Label key={`heading:${entry.heading}`} className="menu-label">{entry.heading}</kit.Label>;
@@ -319,6 +353,7 @@ export function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
   const content = {
     className: clsx("menu", long && "long-menu"),
     onKeyDown(event: KeyboardEvent<HTMLElement>) {
+      escapeAgain(event);
       if (!event.metaKey && !event.ctrlKey && !event.altKey && event.key.length === 1) chooseByKey(event);
     },
     // Before the entry the focus is on takes it (Radix's, going by the entries there are then).

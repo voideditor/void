@@ -7,7 +7,7 @@ import { agentsIndex, isSessionRoot, lookup, subtreeOf } from "../shared/session
 import { isSideChat, type AppState, type Project, type PullRequestSummary, type ThreadInfo, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
 import { boardFacets, BoardContent, contentOf, newEntries } from "./BoardContent";
-import { BoardFilterButton, useBoardFilter } from "./BoardFilter";
+import { FilterButton, useFilter } from "./Filter";
 import { Find } from "./find/FindBar";
 import { setIncognito, useIncognito } from "./incognito";
 import { labelOf } from "./labels";
@@ -164,14 +164,14 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
   const { menu, incognito } = useBoardMenu(project, justMeFor, actions);
   const rows = useMemo(() => rowsOf(state, scope.kind, projects, { statuses, prs }), [state, scope.kind, projects, statuses, prs]);
   const { drawer, letGo, context } = useSessionRows({ state, projects, statuses, actions, scope: scope.kind });
-  // What's on it, and its one filter over all of it, which its title bar has (BoardFilterButton).
+  // What's on it, and its one filter over all of it, which its title bar has (FilterButton).
   const content = useMemo(() => contentOf(state, projects, rows), [state, projects, rows]);
-  const filter = useBoardFilter(scopeKey, useMemo(() => boardFacets(state, content), [state, content]));
+  const filter = useFilter(scopeKey, useMemo(() => boardFacets(state, content), [state, content]));
   const drop = useDropTarget("board", BOARD);
   const board = { scope: scope.kind, scopeKey, rows, content, filter, context, drawer };
   return (
     <div className={clsx("kanban", incognito && "incognito")}>
-      <BoardHead project={project} menu={menu} filter={content.sessions.length + content.team.length > 0 && <BoardFilterButton filter={filter} />} />
+      <BoardHead project={project} menu={menu} filter={content.sessions.length + content.team.length > 0 && <FilterButton filter={filter} />} />
       <Find id={`board:${scopeKey}`} region="main" />
       <RightClickMenu entries={project?.needsSetup ? menu : [{ label: "New", submenu: newEntries(projects, actions) }, "separator", ...menu]}>
         <div ref={scroll.ref} className="kanban-scroll" {...drop} onScroll={scroll.onScroll} onClick={(e) => e.target === e.currentTarget && letGo()}>

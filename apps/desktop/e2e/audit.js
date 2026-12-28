@@ -185,8 +185,8 @@ const byId = (id) => saved().find((t) => t.id === id);
     return {
       // Its ⋯ in its title bar, at its right, its one filter just before it, 4 apart (docs/design.md, Filter); none at a list's heading.
       inTitleBar: document.querySelectorAll(".kanban .board-bar .board-more").length,
-      filters: [...document.querySelectorAll(".kanban .board-bar .board-filter, .kanban .heading-tools [aria-label^='Filter']")].map((b) => b.getAttribute("aria-label")),
-      filterGap: Math.round(box(".board-more").left - box(".kanban .board-filter").right),
+      filters: [...document.querySelectorAll(".kanban .board-bar .filter-button, .kanban .heading-tools [aria-label^='Filter']")].map((b) => b.getAttribute("aria-label")),
+      filterGap: Math.round(box(".board-more").left - box(".kanban .filter-button").right),
       // Its lists 8 under its title bar's line.
       under: Math.round(box(".kanban-tasks").top - box(".board-bar").bottom),
       line: getComputedStyle(document.querySelector(".kanban .board-bar")).borderBottomColor,
@@ -253,7 +253,7 @@ const byId = (id) => saved().find((t) => t.id === id);
     await page.mouse.click(700, rows.y + rows.height + 20);
   };
   await clickRoom();
-  await page.locator(".kanban .board-filter").focus();
+  await page.locator(".kanban .filter-button").focus();
   // Focused, a tooltip opens then or not at all (Radix's, on focus, with no delay; Tip's onFocus stops it unless it's
   // :focus-visible): drawn by the next frames, if it does.
   await frames(2);

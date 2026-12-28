@@ -90,7 +90,7 @@ async function exercise(page, release) {
   await page.keyboard.press("Escape");
   /** An entry of the board's one filter (its title bar's, by its ⋯) clicked on or off, its menu shut after. */
   const filter = async (choice) => {
-    await page.locator(".kanban .board-bar .board-filter").click();
+    await page.locator(".kanban .board-bar .filter-button").click();
     await page.getByRole("menuitem", { name: choice, exact: true }).click();
     await page.keyboard.press("Escape");
     await page.locator(".menu").waitFor({ state: "detached" });
@@ -100,7 +100,7 @@ async function exercise(page, release) {
   // Over every session, not a list's: yours aren't Lee's. The PR bots, no one's sessions, stay.
   assert.deepEqual([await sessions.count(), await bots.count(), await bots.section.locator(".review-row").count()], ["0", "1", 1]);
   await sessions.section.getByText("No sessions match").waitFor();
-  assert.ok((await page.locator(".kanban .board-filter").getAttribute("aria-description")) === "Lee Park", "the filter's button says what's on");
+  assert.ok((await page.locator(".kanban .filter-button").getAttribute("aria-description")) === "Lee Park", "the filter's button says what's on");
   await filter("Lee Park");
   assert.deepEqual([(await sessions.titles()).length, await theirs.count()], [25, "15"]);
   console.log("ok   ⌘ and ⇧ pick along the rows drawn; the board's one filter, by whose they are, over both lists of sessions and never the PR bots, off again");

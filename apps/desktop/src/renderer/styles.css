@@ -1193,16 +1193,16 @@ svg {
   height: 20px;
 }
 
-/* A trigger's there (Has a trigger), as any icon beside words is. */
-.menu-icon-room > .lucide-radio {
+/* An icon there, as any beside words is; a group's look and Interrupted's triangle, their own colors. */
+.menu-icon-room > svg:not(.group-icon, .interrupted-icon) {
   color: var(--muted);
 }
 
 /*
- * The board's filter (BoardFilterButton), by its ⋯: on, it's as wide as what's picked, their icons 6 apart before its own, in
+ * A list's filter (FilterButton: a board's, by its ⋯; the Background tab's): on, it's as wide as what's picked, their icons 6 apart before its own, in
  * the text's color.
  */
-.board-filter[data-on] {
+.filter-button[data-on] {
   display: flex;
   gap: 6px;
   width: auto;

@@ -230,7 +230,7 @@ async function boardScreens() {
   await sleep(500);
   await shot("board-lists");
   const filter = async (names) => {
-    await page.locator(".kanban .board-bar .board-filter").click();
+    await page.locator(".kanban .board-bar .filter-button").click();
     for (const name of names) await page.getByRole("menuitem", { name, exact: true }).click();
   };
   /** The menu in front shut, what it was opened from left as it is. */
@@ -690,15 +690,17 @@ async function teamScreens() {
     // Past starts folded. Open it for the stopped items below.
     const past = page.locator('.side-body .running-part[data-part="Past"] > .kanban-heading > .row-expand');
     if ((await past.getAttribute("aria-expanded")) === "false") await past.click();
-    // Its filter by type: Background agents alone (its tooltip showing), then Commands alone, then All again.
-    for (const [type, name] of [["Background agents", "agents"], ["Commands", "commands"]]) {
-      await page.locator(`.side-body .running-filter [role="radio"][aria-label="${type}"]`).click();
-      await page.locator(`.side-body .running-filter [role="radio"][aria-label="${type}"][aria-checked="true"]`).waitFor();
-      await page.locator(`.side-body .running-filter [role="radio"][aria-label="${type}"]`).hover();
-      await sleep(900);
-      await shot(`running-filter-${name}`);
-    }
-    await page.locator('.side-body .running-filter [role="radio"][aria-label="All"]').click();
+    // Its filter by type: its menu, Background agents on, then shut, its icon in the button; then all again.
+    const typeFilter = page.locator(".side-body .running-part > .heading-tools > .filter-button");
+    await typeFilter.click();
+    await page.getByRole("menuitem", { name: "Background agents", exact: true }).click();
+    await sleep(300);
+    await shot("running-filter-menu");
+    await page.keyboard.press("Escape");
+    await sleep(300);
+    await shot("running-filter-agents");
+    await typeFilter.click();
+    await page.getByRole("menuitem", { name: "Clear", exact: true }).click();
     await page.locator('.side-body .running-row[data-running^="work:"]').first().click();
     // Its calls: a line, or a run of them, closed (as a chat's: the user's call, Dec 22).
     await page.locator(".side-body .running-item .run-view :is(.tool-call, .tool-group)").first().waitFor();

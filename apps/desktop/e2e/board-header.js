@@ -86,7 +86,7 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOPROJ}.json`), JSON.stringify({ 
     const line = document.querySelector(".kanban .empty-state, .kanban .kanban-empty")?.textContent ?? null;
     return {
       top, line,
-      filter: document.querySelector(".kanban .board-bar .board-filter")?.getAttribute("aria-label") ?? null,
+      filter: document.querySelector(".kanban .board-bar .filter-button")?.getAttribute("aria-label") ?? null,
       headingFilters: document.querySelectorAll(".kanban .heading-tools [aria-label^='Filter']").length,
       lists: [...document.querySelectorAll(".kanban .kanban-group")].map((g) => [g.querySelector(".kanban-heading > .label").textContent, g.querySelector(".kanban-count").textContent]),
     };

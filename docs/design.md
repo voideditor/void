@@ -954,9 +954,9 @@ enter shouldnt close it it should just unfocus the tagname"; elsewhere; Escape; 
 Opened from the keys (Enter on its tag, which Tab comes to from its row, the blank one too), its picked look's focused, the arrows
 going round them, Enter picking one (the focus staying on it); the numbers, 0 (none) and the tags' 1 to 9, pick one and shut it.
 
-### Filter — `BoardFilterButton` (`BoardFilter.tsx`)
+### Filter — `FilterButton` (`Filter.tsx`)
 
-What a board shows, picked once for all of it (the user's call, Dec 26: "get rid of the fact that filter is on every dropdown
+One for every list that has one, at its top right: a board's, below, and the Background tab's (Running), a menu alike. What a board shows, picked once for all of it (the user's call, Dec 26: "get rid of the fact that filter is on every dropdown
 and just add 1 global filter"; one at each section's heading for a day, Andrew's, Dec 25). Its button is in the board's title
 bar, just before its ⋯ (an icon button, `ListFilter` 14, its tooltip Filter), there whenever the board has a session.
 With some on, their icons are in it, 6 apart, four at most, then +N, then its own, in `--text`: what's left out is never a
@@ -1690,11 +1690,10 @@ there with none in it too, each row's kind's icon saying what it is; its heading
 (`FoldHeading`, 36 tall: its name at its left, 8 in, how many (`.kanban-count`, `--faint`, no
 bubble), then its arrow, as a board's heading has them, no icon ("just dropdown"); pointed at, `--hover` behind it), its arrow folding or opening it, none in it too (nothing shows either
 way: "even if its 0 items ... let u click/hover it"). Running starts open and Past starts folded, its count still
-visible. Keep each as it was left across pages, tabs and tasks (As it was left). Over its groups, 8 over the first, its left where their names
-start: its filter by type (`.segmented`, `.running-filter`; the user's call, Dec 20: "add a filter on the top to filter by
-type"): icons alone, each named by its tooltip (the user's call, Dec 20: "the filter should just be icons"): All (the tab's
-`Layers`), Background agents (`Sparkles`, as their rows), Commands (`SquareTerminal`), PR bots (their robot), All at first; one picked, both groups and their counts show that type
-alone, kept as it was left as its folds are. The robot is only ever by a PR bot's name or its review ("user should easily be able
+visible. Keep each as it was left across pages, tabs and tasks (As it was left). At its first heading's right end, always there: its
+filter, by type (the user's call, Dec 20: "add a filter on the top to filter by type"), a board's (Filter; Andrew's call, Dec 27: "put a filter
+icon on the right", over a row of icons atop the groups till then): Background agents (`Sparkles`, as their rows), Commands (`SquareTerminal`) and
+PR bots (their robot), any number on, their icons in its button; both groups and their counts show those alone, kept as it was left while the app's open. The robot is only ever by a PR bot's name or its review ("user should easily be able
 to tell if its a swarm vs a bot ... ideally ... organization tells you"), never by a session's; a background agent has `Sparkles` instead, in
 `--muted` as any icon, never the robot (Bot icon): a review's row is its PR bot's robot, its name, and the
 commit by its short id alone (its subject, read as a task's name, not there). Its PR bot's Runs list it as the same row

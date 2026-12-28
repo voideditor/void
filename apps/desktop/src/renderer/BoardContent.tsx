@@ -2,7 +2,7 @@ import { Plus } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import type { AppState, Project } from "../shared/types";
 import { BoardReviews, newReviewEntry, reviewPlaces } from "./BoardReviews";
-import type { BoardFilter, Choice, Facet, Facts } from "./BoardFilter";
+import type { Choice, Facet, Facts, Filtering } from "./Filter";
 import { BoardSection, byTeammate, sectionOf, SeeMore, teammateOf, useGoneTo, useOpenAdded, usePages, type SectionId } from "./BoardSections";
 import { useFoldedSessions } from "./foldedSessions";
 import type { BoardActions, Scope } from "./Kanban";
@@ -91,7 +91,7 @@ interface BoardContentProps {
   scopeKey: string;
   rows: Row[];
   content: Content;
-  filter: BoardFilter;
+  filter: Filtering;
   context: RowsContext;
   drawer: Drawer;
 }
@@ -99,7 +99,7 @@ interface BoardContentProps {
 /**
  * What's on a board, top to bottom (the user's call, Dec 26: "so just pr bots, my sessions, team sessions"): its PR bots; your sessions;
  * your teammates', each with the agents under it, as the sidebar nests them. Each section folds; the board's one filter
- * (BoardFilterButton, in its title bar) keeps what the session sections show, never the PR bots; how many each has, and shows, are
+ * (FilterButton, in its title bar) keeps what the session sections show, never the PR bots; how many each has, and shows, are
  * sessions. PR bots is there with none in it, where one can be made, so the first has a place to be made from.
  */
 export function BoardContent({ scope, scopeKey, rows, content, filter, context, drawer }: BoardContentProps) {

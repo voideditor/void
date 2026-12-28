@@ -19,6 +19,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { fakeGitHub } = require("./fakes/github");
 const { TMP } = require("./lib/scratch");
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const { RETINA } = require("./lib/retina");
 const { flashOf } = require("./lib/flash");
 const WORK = path.join(TMP, "running");
@@ -209,32 +210,40 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   }
   check(JSON.stringify(tips) === JSON.stringify(["Background agent", "Background command"]) && /\blucide-sparkles\b/.test(kindIcons[0] ?? "") && /\blucide-square-terminal\b/.test(kindIcons[1] ?? ""), "each card's kind and tooltip: Background agent (Sparkles), Background command (SquareTerminal)", { tips, kindIcons });
 
-  // ---- its filter by type, atop its groups, icons alone named by their tooltips: All at first; Background agents, Commands, PR bots
-  // each show that type alone, the counts too; All, all again
-  const filter = page.locator('.side-body .running-filter[aria-label="Filter by type"]');
-  const options = await filter.locator('[role="radio"]').evaluateAll((els) => els.map((el) => ({ name: el.getAttribute("aria-label"), words: el.textContent, icon: !!el.querySelector("svg") })));
-  const picked = () => filter.locator('[role="radio"][aria-checked="true"]').getAttribute("aria-label");
-  const pickedAtFirst = await picked();
-  check(await filter.locator('[aria-label="Background agents"] .lucide-sparkles').isVisible() && await filter.locator('[aria-label="PR bots"] .bot-icon').isVisible(),
-    "the Background agents filter uses Sparkles; only PR bots uses its robot");
-  const shown = async (label) => {
-    await filter.getByRole("radio", { name: label, exact: true }).click();
-    return until(async () => {
-      if ((await picked()) !== label) return false;
-      const keys = (await cards("Running")).map((c) => c.key);
-      const count = await page.locator('.side-body .running-part[data-part="Running"] > .kanban-heading .kanban-count').innerText();
-      return { keys, count };
-    }, 3000);
-  };
-  const byType = { agents: await shown("Background agents"), commands: await shown("Commands"), bots: await shown("PR bots"), all: await shown("All") };
+  // ---- its filter by type, a board's (Filter.tsx), at its first heading's right end (Andrew's call, Dec 27: "put a filter icon on the
+  // right"): a menu of each kind by its rows' icon, any number on, their icons in its button, the counts too; Clear, all again
+  const filter = page.locator('.side-body .running-part[data-part="Running"] > .heading-tools > .filter-button');
+  const atRight = await filter.evaluate((el) => Math.round(el.closest(".running-part").getBoundingClientRect().right - el.getBoundingClientRect().right));
+  await filter.click();
+  const menu = page.locator(".menu");
+  await menu.waitFor();
+  const options = await menu.locator(".menu-item").evaluateAll((els) => els.map((el) => ({ name: el.querySelector(".label")?.textContent, icon: el.querySelector("svg")?.getAttribute("class") ?? "" })));
+  const pick = (name) => page.getByRole("menuitem", { name, exact: true }).click();
+  const shown = async () => ({ keys: (await cards("Running")).map((c) => c.key), count: await page.locator('.side-body .running-part[data-part="Running"] > .kanban-heading .kanban-count').innerText(), on: await filter.getAttribute("aria-description") });
+  await pick("Background agents");
+  const byType = { agents: await shown() };
+  await pick("Commands");
+  byType.both = await shown();
+  await pick("Background agents");
+  byType.commands = await shown();
+  await pick("Commands");
+  await pick("PR bots");
+  byType.bots = await shown();
+  await pick("Clear");
+  await menu.waitFor({ state: "detached" });
+  byType.all = await shown();
+  const [one, two] = [`work:${agent}`, `work:${command}`];
   check(
-    JSON.stringify(options.map((o) => o.name)) === JSON.stringify(["All", "Background agents", "Commands", "PR bots"]) && options.every((o) => o.words === "" && o.icon) && pickedAtFirst === "All" &&
-      JSON.stringify(byType.agents) === JSON.stringify({ keys: [`work:${agent}`], count: "1" }) &&
-      JSON.stringify(byType.commands) === JSON.stringify({ keys: [`work:${command}`], count: "1" }) &&
-      JSON.stringify(byType.bots) === JSON.stringify({ keys: [], count: "0" }) &&
-      JSON.stringify(byType.all) === JSON.stringify({ keys: [`work:${agent}`, `work:${command}`], count: "2" }),
-    "its filter by type: All at first; Agents, Commands and PR bots each show that type alone (the counts too); All, all of them again",
-    { options, pickedAtFirst, byType },
+    atRight >= 0 && atRight <= 6 && same(options.map((o) => o.name), ["Background agents", "Commands", "PR bots"]) && options[0].icon.includes("lucide-sparkles") && options[1].icon.includes("lucide-square-terminal") && options[2].icon.includes("bot-icon") &&
+      same(byType, {
+        agents: { keys: [one], count: "1", on: "Background agents" },
+        both: { keys: [one, two], count: "2", on: "Background agents, Commands" },
+        commands: { keys: [two], count: "1", on: "Commands" },
+        bots: { keys: [], count: "0", on: "PR bots" },
+        all: { keys: [one, two], count: "2", on: null },
+      }),
+    "its filter, at its right: each kind by its icon, any of them on, their rows alone and the counts too; Clear, all of them again",
+    { atRight, options, byType },
   );
 
   // ---- the command's card clicked: its page in the tab, Back and Background › the command, how it stands (no Stop: that's on its

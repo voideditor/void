@@ -134,7 +134,7 @@ const triggerOf = (title) => titled(title)?.triggers?.[0];
   // choice in words, the lists changing under it as one's clicked, the menu still open
   const all = await shown();
   const teamCount = () => page.locator('.kanban-group[data-group="team"] .kanban-count').innerText();
-  await page.locator(".kanban .board-bar .board-filter").click();
+  await page.locator(".kanban .board-bar .filter-button").click();
   const choices = await page.locator(".menu").first().evaluate((m) => [...m.children].map((c) => (c.classList.contains("menu-label") ? `# ${c.textContent}` : c.classList.contains("menu-separator") ? "---" : c.querySelector(".label")?.textContent)));
   await page.getByRole("menuitem", { name: "Bo Park", exact: true }).click();
   const picked = { shown: await shown(), count: await teamCount(), open: await page.locator(".menu").count() };
@@ -308,7 +308,7 @@ const triggerOf = (title) => titled(title)?.triggers?.[0];
     marks,
   );
   // The board's filter tells them apart, now that there are some.
-  await page.locator(".kanban .board-bar .board-filter").click();
+  await page.locator(".kanban .board-bar .filter-button").click();
   await page.getByRole("menuitem", { name: "Has a trigger", exact: true }).click();
   const triggered = await shown();
   await page.getByRole("menuitem", { name: "Clear", exact: true }).click();

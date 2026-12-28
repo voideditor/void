@@ -107,7 +107,7 @@ export function useOpenAdded<Item extends { key: string; synced: boolean }>(scop
   for (const item of items) if (!item.synced && !seen.keys.has(item.key)) show(item);
 }
 
-/** A section: its heading, all of it folding what's in it (`children`), its caret at its far right, and before that what adds to it (`tools`: a +). */
+/** A section: its heading, all of it folding what's in it (`children`), and at its right end what adds to it (`tools`: a +). */
 export function BoardSection({ id, name, count, folded, onFold, tools, drop, children }: {
   id: SectionId;
   name: string;

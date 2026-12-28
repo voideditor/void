@@ -574,12 +574,11 @@ svg {
  * Words beside icons, a pixel up: centered in their line, their capitals are, so their lowercase
  * letters' middle is a pixel under the icons'. Up a pixel, it's on it, and the icons stay in the
  * middle of the row's or item's background. A task's other words with it, on its title's baseline,
- * and a new tab's counts, on their choices'; a dialog's title, on its close button's middle. Not a
- * board's group's heading: its name's capitals (Needs you, Ready) are what the eye centers its caret
- * and icon on, as their line has them.
+ * and a new tab's counts, on their choices'; a dialog's title, on its close button's middle.
  */
 :is(.row-main, .menu-item, .settings-nav-item, .page-back, .new-chat-agent, .archived li) > :is(.label, .menu-key, .menu-value, .where),
 :is(.list-item, .task-title, .run-head, .plugin-open) > :is(.label, .list-detail, .list-time),
+.kanban-heading > :is(.label, .kanban-count),
 .internal-prompt-trigger > .internal-prompt-name,
 .skill-trigger > .skill-name,
 .block-head > .label,
@@ -1136,10 +1135,11 @@ svg {
 }
 
 /*
- * A group's heading (FoldHeading) is as wide and tall as its rows: its name and count at its left, 8 in, where its rows' icons are, not
- * a level in (the user's call, Dec 24: "drop down text isn't supposed to be tabbed out tho"), its caret at its far right, over its
- * rows' dots and ⋯ (Dec 27: "on the very right side"; after its count from Dec 24). No room over or under it: headings and rows all
- * 36 tall, touching, every line as far from the next (the user's call, Dec 17). All of it folds or opens it; pointed at, a row's fill.
+ * A group's heading (FoldHeading) is as wide and tall as its rows, and looks as a project's row does in the sidebar (the user's call,
+ * Dec 27): its name at its left, 8 in, where its rows' icons are, not a level in (Dec 24: "drop down text isn't supposed to be tabbed
+ * out tho"), 12, regular, in --muted; its count 4 after it, in --faint; its caret as far after that as a project's is after its name (9).
+ * No room over or under it: headings and rows all 36 tall, touching, every line as far from the next (the user's call, Dec 17). All of it
+ * folds or opens it; pointed at, a row's fill.
  */
 .kanban-heading {
   display: flex;
@@ -1148,18 +1148,19 @@ svg {
   gap: 6px;
   height: 36px;
   padding: 0 var(--board-in, var(--inset-row));
-  font-weight: var(--weight-medium);
+  color: var(--muted);
+  font-size: var(--text-sm);
   text-align: left;
 }
 
-/* In the middle of a dot's room (14). */
+/* 9 after its words, as a project's (.row-expand: its box's 2 and 7). */
 .kanban-heading > .caret {
   flex: none;
-  margin: 0 1px 0 auto;
+  margin-left: 3px;
 }
 
 /*
- * What's at a heading's right end, small icon buttons over it, 2 apart, the last 4 before its caret: a + that adds to its section (Bots' a bot, Sessions' a session), then
+ * What's at a heading's right end, small icon buttons over it, 2 apart, the last over its rows' ⋯, as a project's row has its +: a + that adds to its section (Bots' a bot, Sessions' a session), then
  * its filter, last, so every section's is under the one over it. The filter's always there (what it leaves out would be missed
  * otherwise); the + only while its heading's row is pointed at, as a row's ⋯ is (the user's call, Dec 22: "bots and sessions should
  * only have + button visible on hover over that row on projectboard"), its menu's open, it has the focus (an onboarding closed from
@@ -1174,7 +1175,7 @@ svg {
 .heading-tools {
   position: absolute;
   top: calc((36px - var(--control-sm)) / 2);
-  right: calc(var(--board-in, var(--inset-row)) + 14px + 4px);
+  right: calc(var(--board-in, var(--inset-row)) - (var(--control-sm) - 14px) / 2);
   display: flex;
   gap: 2px;
 }

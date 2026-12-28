@@ -352,9 +352,19 @@ const savedThreads = () => savedChats(DATA);
       rows: String(h.closest(".kanban-group").querySelectorAll(".task-row:not(.sub), .bot-row").length),
     })),
   );
+  // Styled as a project's in the sidebar (the user's call, Dec 27: "exactly like the project items in the left sidebar").
+  const [projectLook, headingLook] = await page.evaluate(() =>
+    [[".tree .group > .row", ".row-main > .label", ".row-expand > svg"], [".kanban .kanban-heading", ".label", ".caret"]].map(([row, words, caret]) => {
+      const el = document.querySelector(row);
+      const { fontSize, fontWeight, color } = getComputedStyle(el.querySelector(words));
+      const svg = el.querySelector(caret);
+      return { fontSize, fontWeight, color, caret: getComputedStyle(svg).color, size: svg.getAttribute("width") };
+    }),
+  );
+  check(same(headingLook, projectLook), "a heading's name and caret look as a project's in the sidebar", { headingLook, projectLook });
   check(
     same(headings.map((h) => h.name), ["PR bots", "Sessions"]) && headings.every((h) => h.caret && !h.icon && h.count === h.rows),
-    "the board's groups' headings (PR bots, none in it yet, then Sessions): each a button, its name and count, then its caret at its right end (the user's call, Dec 27)",
+    "the board's groups' headings (PR bots, none in it yet, then Sessions): each a button, its name and count, then its caret (the user's call, Dec 27)",
     headings,
   );
   check((await page.locator(".sidebar .tree .group > .row :is(.line-counts, .row-pr, .pr-step)").count()) === 0, "the sidebar's project headings have no line counts, history or next steps");

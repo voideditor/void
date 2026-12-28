@@ -152,7 +152,7 @@ const byId = (id) => saved().find((t) => t.id === id);
     "3. Rows show their group only when set and keep their state in the last column, no status icon. Only the hovered heading is highlighted",
     looks,
   );
-  // All of it folds it, its caret at its far right no button of its own (the user's call, Dec 27).
+  // All of it folds it, its caret no button of its own (the user's call, Dec 27).
   const heading = page.locator(".kanban-heading").first();
   const foldedBy = [];
   for (const at of [heading.locator(".label"), heading.locator(".caret")]) {

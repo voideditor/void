@@ -361,7 +361,9 @@ function kanbanRows() {
       // Its edges and height, its rows' too.
       edges: { x: b.x, r: b.r, h: b.h },
       caret: box(caret),
-      // No icon of its own; its arrow after its count.
+      // Its count's own box, its words' rounded up to a whole pixel (ui.css): what its caret is after.
+      countBox: box(heading.querySelector(":scope > .kanban-count")),
+      // No icon of its own; its caret after its count.
       icons: heading.querySelectorAll(":scope > .state-icon").length,
       label: words(heading.querySelector(":scope > .label")),
       count: words(heading.querySelector(":scope > .kanban-count")),
@@ -691,9 +693,9 @@ function checkKanban(theme, { rows, headings }) {
     const under = rows.filter((r) => r.group === h.group);
     const middle = (h.background.y + h.background.b) / 2;
     return [
-      // On its name's capitals' middle (Needs you, Ready: what the eye goes by), not its lowercase letters' as a row's.
+      // On its name's lowercase letters' middle, as a row's: it looks as a project's row in the sidebar (the user's call, Dec 27).
       ...(h.icons ? [`${h.group}'s heading has an icon`] : []),
-      ...offBy([[`${h.group}'s caret off its name's capitals' middle`, h.caret.cy, h.label.capMid]]),
+      ...offCenter([[`${h.group}'s caret off its name's middle`, h.caret, h.label]]),
       ...offBy([[`${h.group}'s caret off its middle`, h.caret.cy, middle]], 0.01),
       ...offBy(
         under.flatMap((r) => [
@@ -706,19 +708,18 @@ function checkKanban(theme, { rows, headings }) {
       // (Dec 24: "drop down text isn't supposed to be tabbed out tho"): its name where their group's tags are (an agent's 22
       // further in for each level down), the tag the usual 8 before their titles (the user's call, Dec 22: "too much space between
       // leftmost icon and name of session can u reduce?"); their status at their right end, a dot (8
-      // across) by its middle 7 in. Its caret at its far right, over their dots (the user's call, Dec 27: "on the very right side").
-      ...offBy(under.filter((r) => r.dot).map((r) => [`${h.group}'s caret off ${named(r)}'s dot`, h.caret.cx, r.dot.cx])),
+      // across) by its middle 7 in. Its caret 9 after its count, as a project's is after its name (the user's call, Dec 27).
+      ...(h.count ? offBy([[`${h.group}'s caret off 9 after its count`, h.caret.x - h.countBox.r, 9]]) : []),
       ...offBy(under.filter((r) => r.dot).map((r) => [`${named(r)}'s dot in its status's middle`, r.state.cx, r.dot.cx])),
       // A teammate's row with no group has no tag (nothing to change it with): a group of only those, nothing to line up.
       ...offBy(under.filter((r) => r.lead).map((r) => [`${h.group}'s name off ${named(r)}'s tag`, h.label.left, r.lead.x - r.inset])),
       ...offPixels([[`${h.group}'s caret`, h.caret]]),
-      // Its rows' ⋯ under its caret too; what adds to it 23 before that, its button's 24 box 4 before a dot's room (14).
-      ...offBy(under.filter((r) => r.buttons.length).map((r) => [`${h.group}'s caret off ${named(r)}'s ⋯`, h.caret.cx, r.buttons.at(-1).svg.cx])),
-      ...(h.plus ? offBy([[`${h.group}'s + off 23 before its caret`, h.caret.cx - h.plus.cx, 23]]) : []),
+      // What's at its right end, over its rows' ⋯.
+      ...(h.plus ? offBy(under.filter((r) => r.buttons.length).map((r) => [`${h.group}'s + off ${named(r)}'s ⋯`, h.plus.cx, r.buttons.at(-1).svg.cx])) : []),
       ...(h.count ? offBy([[`${h.group}'s count off its name's baseline`, h.count.baseline, h.label.baseline]]) : [`${h.group}'s count missing`]),
     ];
   });
-  check(shown.length > 0 && heads.length === 0, at("each group's heading: no icon, its name, its count on its name's baseline, its caret at its far right over their dots and ⋯, on its name's capitals' middle, in its middle; as tall and wide as its rows; its name over their tags, their icons and dots at their end"), heads);
+  check(shown.length > 0 && heads.length === 0, at("each group's heading: no icon, its name, its count on its name's baseline, then its caret 9 after it on its name's middle, in its middle; as tall and wide as its rows; its name over their tags, their icons and dots at their end"), heads);
 }
 
 /**

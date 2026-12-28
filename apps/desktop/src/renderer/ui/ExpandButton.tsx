@@ -15,16 +15,16 @@ export function ExpandButton({ label, about, open, onToggle }: { label: string; 
 }
 
 /**
- * A heading over rows it folds (a board's section, a part of the Background tab's list or a bot's Runs): a row as tall as theirs, its
- * name and how many, its caret at its far right. All of it a button, its caret none of its own (the user's call, Dec 27: "put the
- * collapse things on the very right side ... click anywhere not just the caret").
+ * A heading over rows it folds (a board's section, a part of the Background tab's list or a bot's Runs): a row as tall as theirs, looking
+ * as a project's does in the sidebar (the user's call, Dec 27: "styled exactly like the project items in the left sidebar"), how many after
+ * its name. All of it a button, its caret none of its own (Dec 27: "click anywhere not just the caret").
  */
 export function FoldHeading({ name, count, open, onToggle }: { name: string; count: number; open: boolean; onToggle: () => void }) {
   return (
     <button type="button" className="kanban-heading" aria-expanded={open} onClick={onToggle}>
       <span className="label">{name}</span>
       <span className="kanban-count">{count}</span>
-      <Caret open={open} />
+      <Caret open={open} size={10} />
     </button>
   );
 }

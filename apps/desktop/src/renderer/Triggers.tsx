@@ -92,8 +92,8 @@ export function triggerEntries(chat: Triggered): MenuEntry[] {
 export function TriggerMark({ chat, canChange, align = "start", ...shown }: { chat: ThreadInfo; canChange: boolean; align?: Align; open?: boolean; onOpenChange?: (open: boolean) => void }) {
   if (!chat.triggers?.length) return null;
   const words = chat.triggers.map(triggerText).join(", ");
-  if (!canChange) return <Tip label="Triggers"><TriggerButton words={words} disabled /></Tip>;
-  return <Dropdown align={align} tip="Triggers" entries={() => triggerEntries(chat)} trigger={<TriggerButton words={words} />} {...shown} />;
+  if (!canChange) return <TriggerButton words={words} disabled />;
+  return <Dropdown align={align} entries={() => triggerEntries(chat)} trigger={<TriggerButton words={words} />} {...shown} />;
 }
 
 /** Whether a session's triggers are the user's to change: its own or an agent's, not a side chat's. */

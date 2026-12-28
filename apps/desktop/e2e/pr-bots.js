@@ -110,9 +110,6 @@ async function alone() {
   // Its trigger's icon after its name, as a session's (the user's call, Dec 27), its menu changing it there, saved.
   const mark = row.locator(".trigger-mark");
   const before = await mark.getAttribute("aria-description");
-  await mark.hover();
-  await page.locator(".tooltip").waitFor();
-  const tip = await page.locator(".tooltip").evaluate((el) => el.firstChild?.textContent);
   await mark.click();
   await page.locator('.pr-rule [aria-label="Branches"]').fill("main");
   // Its menu shut as it's typed: what's typed is saved.
@@ -121,7 +118,7 @@ async function alone() {
   await page.locator(".menu").waitFor({ state: "detached" });
   const words = await mark.getAttribute("aria-description");
   await rule({});
-  check(before === "All PRs" && tip === "Triggers" && !!branches && words === "PRs into main" && (await page.locator(".kanban").isVisible()), "its board row has its trigger's icon, which changes it there", { before, tip, branches, words });
+  check(before === "All PRs" && !!branches && words === "PRs into main" && (await page.locator(".kanban").isVisible()), "its board row has its trigger's icon, which changes it there", { before, branches, words });
   await row.click();
   await page.locator(".bot-page .running-row").first().waitFor();
   await page.locator(".bot-page .running-row").first().click();

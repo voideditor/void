@@ -805,8 +805,8 @@ right-aligned details are the `+N −M` line counts (3px between the two) and hi
 name is a column between the title and those (the user's call, Dec 27: "a column between text and the right aligned stuff"; after
 the counts till then): `--text-sm`, `--faint`, every row's at one left edge, 96px capped at a quarter of the title column, with an
 ellipsis if needed, then 80px for the counts, there or not. Below 240px of title space, the project name disappears to keep the task name visible.
-History is a row button (24) showing the newest event's icon alone, no words, its tooltip History ("See history" for screen
-readers; Andrew's call, Dec 26), `--selected` behind it on hover and while its menu is open, as its ⋯ has, on the board and in the sidebar (Andrew's call,
+History is a row button (24) showing the newest event's icon alone, no words and no tooltip ("See history" for screen
+readers; Andrew's call, Dec 27: "remove the Triggers and history tooltips"), `--selected` behind it on hover and while its menu is open, as its ⋯ has, on the board and in the sidebar (Andrew's call,
 Dec 26: "make it so pr histoyr appears as a button instead of getting no bg when hovered"; none on the board from Dec 21). A push shows the branch picker's
 icon (`GitBranch`, 14, `--muted`; the user's call, Dec 24: "show it as a branch icon, the same one we use elsewhere in the
 branch selector"), even after a PR was opened. A PR shows `PullRequestIcon`: open `--pr-open`, merged
@@ -2409,7 +2409,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   task box's +, for the session it makes (The board).
   **Its mark** (`TriggerMark`, `.trigger-mark`), only with some: `Radio` 12 in `--faint`, in a row button (24, Hover buttons), between
   its name and its fold arrow on its board row (the user's call, Dec 27: "between the text and the expand/collapse caret instead of after"), and at its title bar's right, before who made it (the chat the page is, an
-  agent's its own). Not in the sidebar. Its tooltip is Triggers (Andrew's call, Dec 26; when each runs is said to screen readers: "Every hour on the hour", "PRs into main");
+  agent's its own). Not in the sidebar. No tooltip (Andrew's call, Dec 27; when each runs is said to screen readers: "Every hour on the hour", "PRs into main");
   clicked, its triggers' menu.
   **Its triggers are a menu** (`triggerEntries`; Andrew's call, Dec 27: "make triggers for sessions a dropdown instead, adn simplify
   triggers"; a dialog till then), its mark's and its row's menu's submenu alike. With none, what can be one: Schedule, PR changes,

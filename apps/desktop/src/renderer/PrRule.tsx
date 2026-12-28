@@ -99,8 +99,8 @@ export function PrRuleFields({ rule, onChange }: { rule: PrRule; onChange: (rule
 type RuleMenuProps = { rule: PrRule; align?: "start" | "end"; onChange: (rule: PrRule) => void };
 
 /** Which pull requests, changed in a menu from `trigger`. */
-export const PrRuleMenu = ({ rule, align = "end", tip, trigger, onChange }: RuleMenuProps & { tip?: string; trigger: ReactElement }) => (
-  <Dropdown align={align} tip={tip} entries={[{ id: "pr-rule", panel: <PrRuleFields rule={rule} onChange={onChange} /> }]} trigger={trigger} />
+export const PrRuleMenu = ({ rule, align = "end", trigger, onChange }: RuleMenuProps & { trigger: ReactElement }) => (
+  <Dropdown align={align} entries={[{ id: "pr-rule", panel: <PrRuleFields rule={rule} onChange={onChange} /> }]} trigger={trigger} />
 );
 
 /** A pull request trigger's pill: a picker saying which (ruleText), its menu its fields. A session's in its row, a PR bot's at its page's foot. */

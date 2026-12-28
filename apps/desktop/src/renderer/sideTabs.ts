@@ -140,11 +140,15 @@ const withSource = (tab: FilesTab, path: string, on: boolean): FilesTab => {
   return { ...tab, source: on ? [...others, path] : others };
 };
 
-/** Opens a file in front. A Markdown file opened at a line, or to `edit`, shows its source; else it's as it was, or as it reads. */
-export const openFile = (panes: Panes, path: string, line: number | null, edit = line !== null): Panes =>
+/**
+ * Opens a file in front, at a `line` if it's given one. A Markdown file opened to `edit` shows its source; else it's as it was,
+ * or as it reads, which has no lines to go to.
+ */
+export const openFile = (panes: Panes, path: string, line: number | null, edit = false): Panes =>
   withFiles(panes, (was) => {
     const tab = edit && isMarkdown(path) ? withSource(was, path, true) : was;
-    return { ...tab, open: tab.open.includes(path) ? tab.open : [...tab.open, path], active: path, line, at: ++opened };
+    const reads = isMarkdown(path) && !tab.source?.includes(path);
+    return { ...tab, open: tab.open.includes(path) ? tab.open : [...tab.open, path], active: path, line: reads ? null : line, at: ++opened };
   });
 
 export const showSource = (panes: Panes, path: string, on: boolean): Panes => withFiles(panes, (tab) => ({ ...withSource(tab, path, on), line: null }));

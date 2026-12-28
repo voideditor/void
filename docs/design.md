@@ -2693,7 +2693,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   pane, 24 in at its sides. At the right of the open files' tabs, 2 in from the bar's end, a small icon button switches it: `Code`
   ("View source") to its source, in the editor, and `Eye` ("Preview") back; no other file has one. Each file has its own, kept while
   it's open, each side as it was left (its scroll, its edits' undo); closed and opened again, it's as it reads. Opened to edit
-  (Changes' Edit file) or at a line, it shows its source. As it reads, it has its unsaved edits, ⌘S saves them, and ⌘F finds in its
+  (Changes' Edit file), it shows its source (the user's call, Dec 27: "edit file should go to code"); from a link, one to a line too,
+  it's as it reads, or as it was left if it's open (in its source, it goes to that line). As it reads, it has its unsaved edits, ⌘S saves them, and ⌘F finds in its
   words. A link in it starts from the file's own folder and opens in Files, one to a heading goes to it, and a path in `code` is a
   link, as written, where the worktree has that file. The settings a file starts with (`---`) are a block of YAML; its comments don't
   show; other HTML shows as written. A long one is cut into pieces between its blocks (`markdownPieces.ts`), only those near the view

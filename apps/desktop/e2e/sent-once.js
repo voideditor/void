@@ -200,6 +200,41 @@ test("a message taken in as a reply goes, which is then stopped, isn't in the ne
   assert.ok(next.endsWith("</your-reply-cut-off>\n\nNow ship it") && !next.includes("Use blue"), next);
 });
 
+/** What the user sends now, to an agent that says it has it (`tells`) or can't say, which is then stopped before a word to it; then another. */
+async function sentNow(tells) {
+  const { agent, prompts } = scripted([async (turn) => {
+    turn.emit({ type: "has" });
+    turn.steerable(null, undefined, async (prompt, { cut, placed, had }) => {
+      assert.equal(prompt, "Use blue");
+      cut();
+      placed();
+      if (tells) had();
+      return true;
+    });
+    await stopped(turn);
+  }]);
+  const chat = chatWith(agent);
+  chat.add("user", "Fix the header");
+  const left = [{ id: "now", role: "user", text: "Use blue", createdAt: 2, steered: true }];
+  const steers = { undelivered: false, take: async () => {
+    chat.thread.messages.push(...left);
+    return left.splice(0);
+  } };
+  await chat.reply({ steers, during: async (stop) => {
+    while (!steers.cutIn) await new Promise((r) => setTimeout(r, 5));
+    assert.equal(await steers.cutIn(), true);
+    stop();
+  } });
+  chat.add("user", "Now ship it");
+  await chat.reply();
+  return prompts()[1];
+}
+
+test("sent now, then stopped before a word to it: not sent again, but where the agent can't say it has it", async () => {
+  assert.equal(await sentNow(true), "Now ship it");
+  assert.equal(await sentNow(false), "Use blue\n\nNow ship it");
+});
+
 // ---- the real Claude Code
 
 const KEY = "sk-ant-api03-void-e2e-not-a-real-key";

@@ -40,6 +40,8 @@ git(REPO, "init", "-qb", "main");
 git(REPO, "add", ".");
 git(REPO, "commit", "-qm", "init");
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
+// A provider to answer what's sent: with none, it stays in the box.
+fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }, { id: "p-empty", name: "empty" }]));
 const at = Date.now() - 3 * 3600_000;
 let n = 0;

@@ -2,8 +2,8 @@ name: e2e
 
 # The desktop app's checks (AGENTS.md, Checks) on every pull request: lint and types on Linux, there in a minute; every e2e
 # test (apps/desktop/e2e/run.js), split across Macs (--shard: shares about as long as each other, by e2e/times.json), each
-# running its share as many at once as it has cores, each failed one run again alone. speed.js has its own workflow,
-# speed.yml, on a Mac with nothing else running. Hidden, --mock-ai, scratch data: no real model is called. e2e-result is the
+# running its share as many at once as it has cores, each failed one run again alone; and on Windows, those of what's Windows'
+# own there: the coding agents. speed.js has its own workflow, speed.yml, on a Mac with nothing else running. Hidden, --mock-ai, scratch data: no real model is called. e2e-result is the
 # one check for a merge to wait on: it fails unless they all passed. By hand, some checks only, split the same way:
 # gh workflow run e2e.yml --ref <branch> -f checks="tasks jitter-boards›the boards". A failed share's logs and screenshots
 # are its artifact (gh run download <run>). A newer push to the same branch, or the same checks asked for again on it, stops
@@ -131,9 +131,50 @@ jobs:
           retention-days: 14
           overwrite: true
 
+  windows:
+    # The coding agents on Windows: found and started as they're installed there, sent messages as they work, and stopped, the real
+    # Claude Code and Codex the app comes with among them. The rest of the app is checked on the Macs.
+    name: e2e on Windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        shell: bash
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm --filter @void/desktop rebuild electron node-pty
+          (cd apps/desktop && node -e 'require("electron")')
+
+      - name: Build
+        run: pnpm --filter @void/desktop build
+
+      - name: e2e
+        shell: bash
+        working-directory: apps/desktop
+        env:
+          VOID_E2E_TMP: ${{ runner.temp }}\e2e
+        run: |
+          failed=()
+          for check in agent-programs codex-real claude-code-steering send-now; do
+            echo "== $check"
+            node "e2e/$check.js" || failed+=("$check")
+          done
+          [ ${#failed[@]} = 0 ] || { echo "failed: ${failed[*]}"; exit 1; }
+
   e2e-result:
     # One name a merge can wait on, however many shares there are.
-    needs: [checks, e2e]
+    needs: [checks, e2e, windows]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -142,6 +183,7 @@ jobs:
         env:
           CHECKS_RESULT: ${{ needs.checks.result }}
           E2E_RESULT: ${{ needs.e2e.result }}
+          WINDOWS_RESULT: ${{ needs.windows.result }}
         run: |
-          echo "lint and types: $CHECKS_RESULT; e2e: $E2E_RESULT"
-          [ "$CHECKS_RESULT" = success ] && [ "$E2E_RESULT" = success ]
+          echo "lint and types: $CHECKS_RESULT; e2e: $E2E_RESULT; on Windows: $WINDOWS_RESULT"
+          [ "$CHECKS_RESULT" = success ] && [ "$E2E_RESULT" = success ] && [ "$WINDOWS_RESULT" = success ]

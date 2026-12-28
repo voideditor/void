@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { ChevronRight, Folder, FolderOpen } from "lucide-react";
+import { ChevronRight, Code, Eye, Folder, FolderOpen } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { createContext, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
@@ -19,6 +19,8 @@ import { useConfirm } from "./ConfirmDialog";
 import { closeFileTab, draftOf, setDraft, useDrafts } from "./fileDrafts";
 import { useFileMenu } from "./fileMenu";
 import { Kept, useDrawn, useShown } from "./kept";
+import { MarkdownFile } from "./MarkdownFile";
+import { isMarkdown } from "./markdownPieces";
 import { RightClickMenu } from "./RightClickMenu";
 import { Tip } from "./Tip";
 import { TabClose } from "./ui/TabClose";
@@ -68,34 +70,58 @@ interface FilesViewProps {
   /** The worktree, whose files the explorer lists; null without one: attachments only. */
   cwd: string | null;
   tab: FilesTab;
-  /** Opens a file (absolute) in front. */
-  onOpen: (file: string) => void;
+  /** Opens a file (absolute) in front, at a line if a link to it says one. */
+  onOpen: (file: string, line: number | null) => void;
   onShow: (file: string) => void;
+  /** Shows a Markdown file's source, or the file as it reads. */
+  onSource: (file: string, on: boolean) => void;
   onClose: (file: string) => void;
 }
 
 /** A save that failed: the file, and why. */
 type Failed = { file: string; message: string };
 
+/** An open file's name, as its tab says it. */
+const nameOf = (file: string): string => (isAttachment(file) ? (attachmentOf(file)?.filename ?? "Attachment") : (file.split("/").pop() ?? file));
+
+type Opened = Pick<FilesViewProps, "cwd" | "tab" | "onOpen"> & { failed: Failed | null };
+
 /** An open file: an attachment, read-only; or one of the worktree's, to edit, at its line if it was opened at one in front. */
-function fileView(file: string, tab: FilesTab, failed: Failed | null): ReactNode {
-  if (isAttachment(file)) return <AttachmentView file={attachmentOf(file)} />;
+function fileView(file: string, { cwd, tab, onOpen, failed }: Opened): ReactNode {
+  const reads = isMarkdown(nameOf(file)) ? { cwd, source: !!tab.source?.includes(file), onOpen } : null;
+  if (isAttachment(file)) return <AttachmentView file={attachmentOf(file)} reads={reads} />;
   const front = file === tab.active;
-  return <OpenFile file={file} line={front ? tab.line : null} at={front ? tab.at : 0} error={failed?.file === file ? failed.message : null} />;
+  return <OpenFile file={file} line={front ? tab.line : null} at={front ? tab.at : 0} error={failed?.file === file ? failed.message : null} reads={reads} />;
+}
+
+/** How a Markdown file shows: its `source`, or as it reads, its links opening files of `cwd`'s. Null for any other file. */
+type Reads = (Pick<FilesViewProps, "cwd" | "onOpen"> & { source: boolean }) | null;
+
+/**
+ * A file's text in its editor (`children`), or a Markdown file's as it reads, each kept as it was left while the other shows:
+ * where it's scrolled, its edits' undo.
+ */
+function FileText({ text, folder, reads, children }: { text: string; folder?: string; reads: Reads; children: ReactNode }) {
+  const shown = !reads || reads.source ? "source" : "read";
+  const drawn = useDrawn<"source" | "read">(shown);
+  if (!reads) return children;
+  const read = text.trim() ? <MarkdownFile text={text} cwd={reads.cwd} folder={folder} onOpen={reads.onOpen} /> : <EmptyState>Empty file</EmptyState>;
+  return <Kept ids={drawn} shown={shown} view={(part) => (part === "source" ? children : read)} />;
 }
 
 /**
  * The file in front (none: says so), and those shown before it that are still open, each kept as it was left while another's
  * in front (Kept): where it's scrolled, what's picked in it, its edits' undo.
  */
-function OpenFiles({ tab, failed }: { tab: FilesTab; failed: Failed | null }) {
+function OpenFiles(props: Opened) {
+  const { tab } = props;
   const drawn = useDrawn(tab.active, tab.open);
   if (!tab.active) return <EmptyState>No file open</EmptyState>;
-  return <Kept ids={drawn} shown={tab.active} view={(file) => fileView(file, tab, failed)} />;
+  return <Kept ids={drawn} shown={tab.active} view={(file) => fileView(file, props)} />;
 }
 
 /** The Files tab: the worktree's files, beside those open (and attachments opened there), each a tab over its editor. */
-export function FilesView({ cwd, tab, onOpen, onShow, onClose }: FilesViewProps) {
+export function FilesView({ cwd, tab, onOpen, onShow, onSource, onClose }: FilesViewProps) {
   useEffect(() => void CodeEditor.preload(), []);
   // Polled, but not while it fails (docs/design.md, Error popup), nor while it's kept out of sight.
   const shown = useShown();
@@ -113,8 +139,13 @@ export function FilesView({ cwd, tab, onOpen, onShow, onClose }: FilesViewProps)
   const inWorktree = (file: string) => (cwd && file.startsWith(`${cwd}/`) ? file.slice(cwd.length + 1) : file);
   const open = (
     <>
-      <FileTabs tab={tab} name={inWorktree} onShow={onShow} onClose={onClose} />
-      <OpenFiles tab={tab} failed={failed} />
+      {tab.open.length > 0 && (
+        <div className="file-bar">
+          <FileTabs tab={tab} name={inWorktree} onShow={onShow} onClose={onClose} />
+          {tab.active && isMarkdown(nameOf(tab.active)) && <SourceButton file={tab.active} source={!!tab.source?.includes(tab.active)} onSource={onSource} />}
+        </div>
+      )}
+      <OpenFiles cwd={cwd} tab={tab} onOpen={onOpen} failed={failed} />
     </>
   );
   if (cwd === null) return <div className="files file-editor-pane" onKeyDown={onKeyDown}>{open}</div>;
@@ -122,7 +153,7 @@ export function FilesView({ cwd, tab, onOpen, onShow, onClose }: FilesViewProps)
     <div className="files" onKeyDown={onKeyDown}>
       <Group orientation="horizontal" className="files-split">
         <Panel id="file-tree" defaultSize="36%" minSize="120px" className="file-tree-pane">
-          {files.isLoading ? <PageLoading label="Listing the files" /> : <Explorer entries={tree} selected={tab.active ? inWorktree(tab.active) : null} onOpen={(path) => onOpen(`${cwd}/${path}`)} />}
+          {files.isLoading ? <PageLoading label="Listing the files" /> : <Explorer entries={tree} selected={tab.active ? inWorktree(tab.active) : null} onOpen={(path) => onOpen(`${cwd}/${path}`, null)} />}
         </Panel>
         <Separator className="split-handle" />
         <Panel id="file-editor" minSize="160px" className="file-editor-pane">{open}</Panel>
@@ -154,7 +185,7 @@ function useSave(cwd: string | null) {
 }
 
 /** An attachment, read-only: an image as itself, text in the editor, anything else said to be binary. */
-function AttachmentView({ file }: { file: FileUIPart | null }) {
+function AttachmentView({ file, reads }: { file: FileUIPart | null; reads: Reads }) {
   const image = file && previewImage(file.mediaType);
   const text = useMemo(() => (file && !image ? attachmentText(file) : null), [file, image]);
   if (!file) return null;
@@ -165,7 +196,8 @@ function AttachmentView({ file }: { file: FileUIPart | null }) {
       </RightClickMenu>
     </div>
   );
-  return text === null ? <EmptyState>Binary file</EmptyState> : <Editor file={file.filename ?? "attachment.txt"} text={text} line={null} at={0} readOnly onChange={() => {}} />;
+  if (text === null) return <EmptyState>Binary file</EmptyState>;
+  return <FileText text={text} reads={reads}><Editor file={file.filename ?? "attachment.txt"} text={text} line={null} at={0} readOnly onChange={() => {}} /></FileText>;
 }
 
 /**
@@ -244,13 +276,12 @@ function FileTabs({ tab, name, onShow, onClose }: { tab: FilesTab; name: (file: 
   const confirm = useConfirm();
   const fileMenu = useFileMenu();
   const close = (file: string) => void closeFileTab(file, confirm, onClose);
-  if (tab.open.length === 0) return null;
   return (
-    <Tabs.Root value={tab.active ?? ""} activationMode="manual" onValueChange={onShow}>
+    <Tabs.Root className="file-tab-room" value={tab.active ?? ""} activationMode="manual" onValueChange={onShow}>
       <Tabs.List className="file-tabs" aria-label="Open files">
         {tab.open.map((file) => {
           const attachment = isAttachment(file);
-          const label = attachment ? (attachmentOf(file)?.filename ?? "Attachment") : (file.split("/").pop() ?? file);
+          const label = nameOf(file);
           return (
             <RightClickMenu key={file} entries={attachment ? [] : fileMenu(file, name(file))} disabled={attachment}>
               <div
@@ -274,8 +305,20 @@ function FileTabs({ tab, name, onShow, onClose }: { tab: FilesTab; name: (file: 
   );
 }
 
+/** At the open files' right, a Markdown file in front: its source shown (Code), or the file as it reads (Eye). */
+function SourceButton({ file, source, onSource }: { file: string; source: boolean; onSource: FilesViewProps["onSource"] }) {
+  const label = source ? "Preview" : "View source";
+  return (
+    <Tip label={label}>
+      <button type="button" className="icon-button small file-source" aria-label={label} onClick={() => onSource(file, !source)}>
+        {source ? <Eye size={14} /> : <Code size={14} />}
+      </button>
+    </Tip>
+  );
+}
+
 /** The file in front: as it is on disk (read again every few seconds), or with the user's edits, which ⌘S in the tab saves. */
-function OpenFile({ file, line, at, error: saveError }: { file: string; line: number | null; at: number; error: string | null }) {
+function OpenFile({ file, line, at, error: saveError, reads }: { file: string; line: number | null; at: number; error: string | null; reads: Reads }) {
   // Read again while it's in front, not while it's kept behind another (or its tab out of sight).
   const { data, error, refetch } = useQuery({ ...fileQuery(file), refetchInterval: (query) => (query.state.status === "error" ? false : 4000), refetchOnWindowFocus: true, enabled: useShown() });
   const draft = useDrafts().get(file) ?? null;
@@ -284,5 +327,10 @@ function OpenFile({ file, line, at, error: saveError }: { file: string; line: nu
   if (!data) return error ? null : <PageLoading label="Opening the file" />;
   if (data.kind === "binary") return <EmptyState>Binary file</EmptyState>;
   if (data.kind === "too-big") return <EmptyState>Too big to show ({Math.round(data.size / 1024 / 1024)} MB)</EmptyState>;
-  return <Editor file={file} text={draft ?? data.text} line={line} at={at} onChange={(text) => setDraft(file, text === data.text ? null : text)} />;
+  const text = draft ?? data.text;
+  return (
+    <FileText text={text} folder={file.slice(0, file.lastIndexOf("/"))} reads={reads}>
+      <Editor file={file} text={text} line={line} at={at} onChange={(next) => setDraft(file, next === data.text ? null : next)} />
+    </FileText>
+  );
 }

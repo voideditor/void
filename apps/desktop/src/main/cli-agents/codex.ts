@@ -7,7 +7,7 @@ import { CodexHome } from "./codex-home";
 import { CodexMessages } from "./codex-messages";
 import { developer, NOT_ASKED, threadConfig } from "./codex-tools";
 import { notHandled, onServer, within, type Json, type RpcProcess, type Said } from "./rpc";
-import { Calls, messageOf, promptParts, saidBy, signInAgain, StuckConversation, type Agent, type AgentEvent, type AgentTurn, type Found, type Placement } from "./types";
+import { Calls, CUT_HEARD_MS, CUT_MS, messageOf, promptParts, saidBy, signInAgain, StuckConversation, type Agent, type AgentEvent, type AgentTurn, type CutIn, type Found, type Placement } from "./types";
 
 export { bundledCodex, codexAt } from "./codex-account";
 
@@ -134,6 +134,10 @@ class CodexTurn {
   private readonly done = new Promise<void>((resolve, reject) => Object.assign(this, { finish: resolve, fail: reject }));
   private readonly home: CodexHome;
   private readonly codex: RpcProcess;
+  /** Its turn's being cut for what the user sends now (`cutIn`): told as it ends, which isn't the run's end. */
+  private cut: (() => void) | null = null;
+  /** Its prompt's in its thread: the turn's, or what the user sent now since. */
+  private had = () => this.emit({ type: "has" });
 
   constructor(
     found: Found,
@@ -156,6 +160,46 @@ class CodexTurn {
     const sent = this.codex.request({ method: "turn/steer", params, schema: z.object({ turnId: z.string() }) });
     const ok = await within(sent, ASK_MS).then((ack) => ack.turnId === turnId, () => false);
     return placement ? this.messages.acknowledged(placement.id, ok) : ok;
+  }
+
+  /** What the user sends now: its turn's interrupted, and `prompt` is its thread's next, in this same run. */
+  private readonly cutIn: CutIn = async (prompt, { cut, placed, had }) => {
+    const { threadId, turnId, codex } = this;
+    const stoppedByUser = () => this.turn.signal.aborted;
+    if (!threadId || !turnId || stoppedByUser()) return false;
+    const ended = new Promise<boolean>((resolve) => (this.cut = () => resolve(true)));
+    codex.request({ method: "turn/interrupt", params: { threadId, turnId }, schema: z.unknown() }).catch(() => {});
+    setTimeout(cut, CUT_HEARD_MS);
+    // Its run ended first, or it won't: its end is the run's (again).
+    const over = this.done.then(() => false, () => false);
+    const stopped = await within(Promise.race([over, ended]), CUT_MS).catch(() => false);
+    this.cut = null;
+    if (!stopped) return false;
+    this.calls.endAll(SAID_NO.stopped);
+    // The next one's end can be read with the answer that says which it is.
+    this.turnId = null;
+    this.messages.cut();
+    placed();
+    this.had = had;
+    // It's told nothing more, then.
+    if (stoppedByUser()) {
+      this.finish();
+      return true;
+    }
+    try {
+      await within(this.begin(prompt), ASK_MS);
+      return true;
+    } catch {
+      this.finish();
+      return false;
+    }
+  };
+
+  /** A turn on its thread: its service tier as the user has it here, fast or (null) its usual speed, whatever Codex's own config says. */
+  private async begin(prompt: AgentTurn["prompt"]): Promise<void> {
+    const { codex, threadId, turn } = this;
+    const params = { threadId, input: inputOf(prompt), model: turn.model || null, effort: turn.effort, serviceTier: turn.fast, summary: "detailed" };
+    this.turnId = (await codex.request({ method: "turn/start", params, schema: Begun })).turn.id;
   }
 
   async run(): Promise<void> {
@@ -186,12 +230,8 @@ class CodexTurn {
     }
     this.threadId = await thread(codex, { ...turn, session: this.home.session, settings });
     turn.emit({ type: "session", id: this.home.sessionId(this.threadId) });
-    const input = inputOf(turn.prompt);
-    // Its service tier as the user has it here, fast or (null) its usual speed, whatever Codex's own config says.
-    const params = { threadId: this.threadId, input, model: turn.model || null, effort: turn.effort, serviceTier: turn.fast, summary: "detailed" };
-    const begun = await codex.request({ method: "turn/start", params, schema: Begun });
-    this.turnId = begun.turn.id;
-    turn.steerable?.((prompt, placement) => this.steer(prompt, placement), "immediate");
+    await this.begin(turn.prompt);
+    turn.steerable?.((prompt, placement) => this.steer(prompt, placement), "immediate", this.cutIn);
     await this.done;
     // Codex publishes its local unread marker before turn/completed. Only acknowledge this reply, never
     // earlier unread turns or a newer manual mark. A revision conflict must leave the reply intact.
@@ -203,8 +243,8 @@ class CodexTurn {
   }
 
   private emit(event: AgentEvent): void {
-    // Stopped, only how what was under way ended.
-    if (this.turn.signal.aborted && event.type !== "tool-end") return;
+    // Stopped, only how what was under way ended, and what's in its thread.
+    if (this.turn.signal.aborted && event.type !== "tool-end" && event.type !== "has") return;
     this.turn.emit(event);
   }
 
@@ -254,7 +294,7 @@ class CodexTurn {
     switch (item.type) {
       // In its thread. Its prompt has no ID of ours (turn/start isn't given one), a steer its own.
       case "userMessage":
-        return this.emit({ type: "has", ...(item.clientId && { id: item.clientId }) });
+        return item.clientId ? this.emit({ type: "has", id: item.clientId }) : this.had();
       case "agentMessage":
         return this.endMessage(item);
       case "contextCompaction":
@@ -307,6 +347,7 @@ class CodexTurn {
 
   private endTurn(turn: z.infer<typeof Completed>): void {
     if (this.turnId !== null && turn.id !== this.turnId) return;
+    if (this.cut) return this.cut();
     if (turn.status === "failed") this.fail(turnError(turn.error ?? this.lastError));
     else this.finish();
   }

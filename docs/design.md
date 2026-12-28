@@ -320,7 +320,7 @@ In Settings, something on or off whose row's name says what's on is a switch (`S
 20: "the toggle buttons should look like how cursor does them", "make it black and white toggle bg instead of blue"):
 Cursor's, 32 by 18, its knob 14 sliding in 120ms; off, its track `--text` at 20% and its knob white; on, its track
 `--accent` (black, or white in dark) and its knob `--on-accent`. No hover; never dimmed: till it's read it's there but
-unseen. Interrupt PR reviews, Credit Void on commits and Analytics are switches, all on by default.
+unseen. Interrupt PR reviews, Credit Void on commits, Trust projects in Cursor and Analytics are switches, all on by default.
 While agents are running offers Caffeinate or Don’t caffeinate in a dropdown (`Picker`, a pill). The pill shows the
 current choice. The same goes for a choice of a few (New worktree mode offers Void's version or Git's default).
 Settings' dropdowns are words alone, no icon in the pill or its list, outlined on `--input` at the row's right,
@@ -510,7 +510,8 @@ light starts over; another lit, the one before is out at once. The links: the mo
 input box's Add provider, Providers' Add a provider; Invite people…'s New team,
 Team's New team; an error popup's words that say where in Settings (Error popup): a coding agent signed out, its
 "Settings › Providers", its Sign in, its row's (its form's, opened, where it has none); a provider asked for ("Add a provider in Settings to get
-replies."), its "Settings", Add a provider. Checks follow each (`e2e/settings-links.js`). A board's row gone to (View on
+replies."), its "Settings", Add a provider; and a message sent with no provider connected, Add a provider too: it isn't sent, but
+stays in its box, for once one is (Andrew's call, Dec 25; a teammate's agent's needs none here). Checks follow each (`e2e/settings-links.js`). A board's row gone to (View on
 board, Back) and Bots' + (its onboarding closed into it) ring the same, by the app (Rows gone to). In
 Settings itself, Team's Add a
 member lights its team's invite link (the field) the same way: out of sight (under a fade too), brought to the page's
@@ -1508,7 +1509,7 @@ matter, and a space finds any run of space, a line's end too. It finds what's sh
 box. As what's found changes (a reply coming in), it keeps up, the match picked staying picked and the view where the user
 has it. Each tab's find is its own (a chat's, each agent's, a board's, each tab beside it), kept as it was left: shown again,
 it's open or not as it was, with what was typed and the match picked; a tab's parts (a pull request's Conversation and Files
-changed, Files' open files) share their tab's. Files finds in its open file, all of it (CodeMirror's text, not what's drawn),
+changed, Files' open files) share their tab's. Files finds in its open file, all of it (CodeMirror's text, not what's drawn; a Markdown file as it reads, its words),
 Changes and a pull request's files in all their names and lines, drawn or not (what's gone to is drawn; not a line's numbers),
 the terminal in all it keeps (xterm's search), a browser tab in its page (Chromium's own find and lights).
 
@@ -2692,6 +2693,17 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   tab has the words' own size and an × as gray as every tab's. What a chat's agent opens beside it (a terminal, a page) opens in its own
   tab's column, wherever the user is. Its side chats are always among its tabs: after a restart, or reopened from Settings ›
   Archived sidebar items, they're back in it.
+- **A Markdown file** (`.md`, `.markdown`; `MarkdownFile`) opens in Files as it reads (the user's call, Dec 26: "can we make md files
+  get opened as markdown rendered, and have an option to switch"), its words as a reply's, 720 wide at most, in the middle of its
+  pane, 24 in at its sides. At the right of the open files' tabs, 2 in from the bar's end, a small icon button switches it: `Code`
+  ("View source") to its source, in the editor, and `Eye` ("Preview") back; no other file has one. Each file has its own, kept while
+  it's open, each side as it was left (its scroll, its edits' undo); closed and opened again, it's as it reads. Opened to edit
+  (Changes' Edit file), it shows its source (the user's call, Dec 27: "edit file should go to code"); from a link, one to a line too,
+  it's as it reads, or as it was left if it's open (in its source, it goes to that line). As it reads, it has its unsaved edits, ⌘S saves them, and ⌘F finds in its
+  words. A link in it starts from the file's own folder and opens in Files, one to a heading goes to it, and a path in `code` is a
+  link, as written, where the worktree has that file. The settings a file starts with (`---`) are a block of YAML; its comments don't
+  show; other HTML shows as written. A long one is cut into pieces between its blocks (`markdownPieces.ts`), only those near the view
+  drawn (Nothing freezes). An attached one opens the same, its source read-only. One with nothing in it says "Empty file" (Empty).
 - **A preview** (`main/previews.ts`, an agent's start_preview): what an agent made for the user to look at, a page they open
   from its link (Link), which opens the chat whose agent made it at once, its page coming in front in that chat's column: a page of its own (its HTML, kept in the app's folder,
   `previews/<id>.html`, never in the repository) or an HTML file of the work's (with what's in its folder), served by the app
@@ -2889,7 +2901,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   while the project is active.
   Providers that require an API key include “API” in their names throughout Settings and the model picker
   (OpenAI API, Anthropic API). Each connected provider's row has its logo (Provider icon) 8 before its name, then whose account
-  it is and how it's signed in ("you@work.com · Claude Max", "API key ••••1234"), under them how much of its plan's used (Usage),
+  it is and how it's signed in ("you@work.com · Claude Max", "API key ••••1234", "Signed in by Claude Code's settings": a key or a
+  gateway in its own settings file, used where it has no login of its own, and nothing else from there), under them how much of its plan's used (Usage),
   where its agent says, and Remove provider (a trash) at its
   right, which asks first ("Remove OpenAI API?", "You won't be able to use this provider's models unless you connect it again.", Remove in red), and
   removed, is gone in that frame, its models from every model menu with it (a pill showing one, the same model on another of its
@@ -2925,7 +2938,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   out. It's looked for again as it's shown (a minute apart at most) and as a chat on it is written to, and is back by itself once
   it's there. Claude Code and Codex
   come with the app (its chip's of each, in its resources), nothing to install: the Agent SDK's Claude Code and OpenAI's
-  Codex CLI (npm's `@openai/codex`), each always the one run (`bundledClaude`, `bundledCodex`), whatever else is installed.
+  Codex CLI (npm's `@openai/codex`), each always the one run (`bundledClaude`, `bundledCodex`), whatever else is installed. Each
+  new one has a pull request of its own (`.github/dependabot.yml`: Claude Code's the day it's out, Codex's after a week), which the
+  checks that run the real ones, on the Mac and Windows, pass or fail (Andrew's ask, Dec 26: "make sure that works and stays
+  updated"). The rest are the user's to install: looked for on PATH and where their installers put them, on Windows as the .cmd
+  files they are there (`acp-specs.ts` candidates).
   Both work with the app's tools in place of their own, but for one: their web search (the user's call, Dec 24, as Conductor has
   it), which runs on the user's plan, asks nothing, and shows as an API key's model's does ("Searched the web for …", opening to
   links to what it found; a page Codex opens with it, "Read <site>"). Codex's runs in a program of its own, which the app comes
@@ -2939,6 +2956,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   choice of Ask or Full access, as in the task box (A chat’s settings).
   **Credit Void on commits** is on by default. Turn it off to stop adding `void-editor` as a
   co-author on agent commits and the first commit in new projects.
+  **Trust projects in Cursor**, under it, on by default, is there only once Cursor's a provider. Cursor won't start in a folder it
+  hasn't been told to trust, and each session has a new one: on, it's told to trust a project's (Andrew's call, Dec 26, as Orca
+  does), which lets it run the hooks the project comes with. Off, a chat on Cursor says where to turn it on.
   Then While agents are running, Caffeinate (at first) or Don’t caffeinate: caffeinating, the
   computer doesn't sleep on its own while an agent's at work (its reply going and not waiting on the user, or a background
   agent of its), as `caffeinate` keeps a Mac awake; its screen still sleeps (`main/caffeinate.ts`). Then Search engine
@@ -3184,16 +3204,25 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
     call, Dec 23: "it should operate like a stanard cjhat and not need some weird response shit": a reply stopped for it left
     the agent's own record a reply it never wrote, "No response requested.", which it then apologized for; Andrew's too, Dec 25:
     "i dont want interrupt mode only now", over his "lets just do interrupt mode only for now" of Dec 22). Its turn ending
-    before it's taken in, it goes as the next. An agent with no way in as it goes is stopped for it: it stops at once, as
-    Stop stops it, its running calls ending Stopped, and the queue's messages go as the next turn. Its wait is never shown ("the 5 second counter tthing shouldnt be visible to
-    user"); pointed at for the first time while it waits, the queue's wait begins again ("send now queue should reset timer
-    again if users mouse moves over the queue the first time it moves over only").
+    before it's taken in, it goes as the next. An agent with no way in as it goes (Cursor) leaves it queued, its Send now there,
+    till its turn ends, as Orca, Conductor and T3 Code do (Andrew's call, Dec 26, over ending its turn between its calls and having
+    it go on); which have one, and how, is in [docs/README_api.md](README_api.md). Its wait is never shown ("the 5 second counter tthing
+    shouldnt be visible to user"); pointed at for the first time while it waits, the queue's wait begins again ("send now queue
+    should reset timer again if users mouse moves over the queue the first time it moves over only").
   - ⌘↩ (Ctrl+Enter off a Mac): the later queue, the canonical one. It goes once the reply's turn has ended, the AI
     completely stopped (Steer.queue "later"); a turn interrupted for the send-now queue isn't that end: it waits for the
     next one's.
+  - Sent now, by a message's **Send now** or its queue's **Send above** (below), or by Stop, which sends all that's queued, and
+    what was sent with Enter that the agent has yet to read (it's in a long call): at once, whatever the agent's doing (Andrew's,
+    Dec 26: "does Send now even do anything right now?", as it went in at the next step too; "can we make sure all the big
+    providers - claude, codex, cursor, and the others - can properly be both steered and 'Send now'ed"). The same for every agent
+    ([docs/README_api.md](README_api.md)): what it's doing is cut, a tool's call as it runs too, which ends Stopped, and it answers them
+    next, in the same reply (`Steered.cutIn`), told what it had written if that's cut off, and, before them, what it had been given
+    and hadn't read: cut, an agent can lose that. An API key's model's reply is stopped, as Stop stops it, and the next answers, as
+    is an agent's that isn't cut within 5 s (`interruptFor`).
   As the queues wait, the reply's shown going on, its activity line saying what it's doing; once the send-now queue goes, its
-  messages are shown sent (Steer.sending) in the same frame, the reply going on; one stopped for them (its agent with no way
-  in) shown stopping in that frame, Thinking into the next turn. The agent
+  messages are shown sent (Steer.sending) in the same frame, the reply going on; sent now (Steer.atOnce), what it was doing is
+  shown stopped in that frame, Thinking till it answers. The agent
   waiting on the user's answer (a question, a message's draft, a plugin), the AI isn't running: Enter's message puts that
   question away and goes at once, shown sent from the frame it's sent, into the reply with what the question then says (the
   user wrote instead, their message next), so the agent reads both together; ⌘↩'s leaves the question up, its turn ending once it's
@@ -3202,10 +3231,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   then the later queue's, a queue's 2 apart, almost on top of each other; every one grayed, the send-now queue's a little
   (`--dimmed-less`), the later one's more (`--dimmed`) (the user's calls, Dec 23). Both queues alike ("visually sendnow stack
   buttons same as sendlater"): each message, pointed at, has its × (`X`, Cancel) at its left, which takes it out of its queue
-  and puts it back in the input box, and its send (`ArrowUp`), which sends it at once, into the reply as the send-now queue goes ("instead
+  and puts it back in the input box, and its **Send now** (`ArrowUp`), which sends it now (above), it alone ("instead
   of edit button should be x button"). Under each queue, always shown, words for all that's queued above them, both queues'
   as far as there (small ghost buttons, `--hover` behind them pointed at): **Cancel above**, which takes all of it out and puts
-  it back in the box, and **Send above**, which sends all of it at once; with one message above, **Cancel** and **Send**
+  it back in the box, and **Send above**, which sends all of it now; with one message above, **Cancel** and **Send**
   ("instead of saying send all/cancel all it should say send/cancel above ... By above I mean the whole stack of sendnow then
   sendlater queues", "should always be visible not just on hover and be buttons with bg hover effect"). Back in the box, it
   goes above what's typed there, never over it (all of it in the order it came, a blank line between). Nothing to reorder.
@@ -3214,16 +3243,16 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   A chat's input box says “Send a message”, and while a reply goes “Send a message, ⌘↩ adds to queue” (the user's calls,
   Dec 22: "instead of steer or reply just say in both cases Send a message, cmd enter adds to queue", "if agent isn't
   running doesn't make sense to say add to queue thing"). A board's task box and a teammate's chat keep their own words:
-  there ⌘↩ queues nothing. Stop with messages queued sends them all now, shown sent at once, the reply stopping for them. The
+  there ⌘↩ queues nothing. Stop with messages queued, or sent and not read yet, sends them all now, as Send now does; Stop again
+  stops it. The
   app quitting, crashing or stopped with messages queued, they count as sent (the user's call, Dec 23): kept as they're
   queued, they're sent as it starts again, in their order (`steering.ts` sendLeftOver), and the reply the quit cut off goes on
   and takes them in (`resumeAfterQuit.ts`).
   Running counts and the activity line follow the latest message immediately. Messages scroll with the conversation and
   use the usual spacing, with no queue animation. If a save fails, the unsent text and files return ahead of your draft.
-  Messages from other chats, agents' reports and the app's own still steer a reply without stopping it: Codex accepts
-  them as soon as its turn starts, Claude Code with its next tool result (`priority: "next"`), API models at the end of a
-  step, and ACP agents on the next turn. What the app tells a chat that asks for nothing (`Message.quiet`: a move's line,
-  Moving sessions) goes in the same way, but never has a reply go on, nor starts one: not taken in by its end, it's in the
+  Enter's messages, those from other chats, agents' reports and the app's own steer a reply without stopping it, taken in at its
+  next step where its agent can, else on the next turn ([docs/README_api.md](README_api.md)). What the app tells a chat that asks for
+  nothing (`Message.quiet`: a move's line, Moving sessions) goes in the same way, but never has a reply go on, nor starts one: not taken in by its end, it's in the
   chat then, for the next turn; the reply cut off, it waits for the one that goes on with it.
   Each accepted message appears where it joined the conversation. When a reply
   finishes, stops or fails, the remaining messages go in order into one follow-up, each its own, the send-now queue's before

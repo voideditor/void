@@ -44,6 +44,8 @@ const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example
 fs.writeFileSync(path.join(REPO, "README.md"), "# Demo\nhello world\n");
 for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "init"]]) execFileSync("git", args, { cwd: REPO, env });
 fs.writeFileSync(path.join(REPO, "README.md"), "# Demo\nhello there\nand a new line\n");
+// A provider to answer what's sent: with none, it stays in the box.
+fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
 
 const server = http.createServer((req, res) => {

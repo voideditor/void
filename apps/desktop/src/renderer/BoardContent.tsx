@@ -171,9 +171,9 @@ const itemsOf = (state: AppState, { reviews }: Content, rows: Row[]): { key: str
 function NoneMatch({ onClear }: { onClear: () => void }) {
   return (
     <p className="empty kanban-empty">
-      No sessions match
+      No matches.
       <button type="button" className="link" onClick={onClear}>
-        Clear
+        Clear filters
       </button>
     </p>
   );

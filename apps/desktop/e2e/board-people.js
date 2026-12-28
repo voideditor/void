@@ -99,7 +99,7 @@ async function exercise(page, release) {
   assert.deepEqual([await theirs.titles(), await theirs.count()], [lee, "7"]);
   // Over every session, not a list's: yours aren't Lee's. The PR bots, no one's sessions, stay.
   assert.deepEqual([await sessions.count(), await bots.count(), await bots.section.locator(".review-row").count()], ["0", "1", 1]);
-  await sessions.section.getByText("No sessions match").waitFor();
+  await sessions.section.getByText("No matches.").waitFor();
   assert.ok((await page.locator(".kanban .filter-button").getAttribute("aria-description")) === "Lee Park", "the filter's button says what's on");
   await filter("Lee Park");
   assert.deepEqual([(await sessions.titles()).length, await theirs.count()], [25, "15"]);
@@ -108,7 +108,7 @@ async function exercise(page, release) {
   // Filtered to none (nothing asks you or a teammate), then folded: View on board, from the sidebar, clears both out of its way.
   await filter("Needs feedback");
   assert.deepEqual([await sessions.titles(), await sessions.count(), await theirs.count()], [[], "0", "0"]);
-  await sessions.section.getByText("No sessions match").waitFor();
+  await sessions.section.getByText("No matches.").waitFor();
   // Its arrow folds it, as a row's does, not the rest of its heading (the user's call, Dec 27).
   await sessions.heading.locator(".label").click();
   assert.equal(await sessions.arrow.getAttribute("aria-expanded"), "true");

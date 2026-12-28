@@ -975,8 +975,9 @@ left whole, with every agent's row under it: by its own state and triggers or th
 agent waiting on you is never left out for its session's sake; by its own group and its own maker alone. PR bots aren't
 sessions: it leaves them all.
 
-Each section's count is of what it leaves. A section it leaves nothing of says so where its rows would be: "No sessions
-match", then Clear, a link. Each board keeps its own while the app's open: back from a session, it's as it was left. It's
+Each section's count is of what it leaves. A section it leaves nothing of says so where its rows would be: "No
+matches." then Clear filters, a link, its words where the rows' titles start (the user's call, Dec 27: "indented properly and say No
+matches. Clear filters"). Each board keeps its own while the app's open: back from a session, it's as it was left. It's
 cleared for what it'd hide: a session of yours made meanwhile, or one View on board goes to; not for the one Back comes from
 (opened from New, it's been read since). A teammate or a group with nothing there any more isn't offered, so what was picked
 of it is off.
@@ -1212,7 +1213,7 @@ chevron after its words, turning down as it opens (a background agent's or backg
 instead, `ArrowUpRight`, and opens its page in the side column's Background tab: A run). Use the program name for
 command previews throughout (`programOf`, usually the first word: `npm` for `cd app && FOO=1 npm test`), in `--font-mono`.
 Rows, and headings over rows, fold by one button everywhere (`ExpandButton`, `.row-expand`: `ChevronRight` 10 in a 24 button, right after
-the name (a session's triggers' mark, if it has one, between them), `--selected` 2 in from its box as it's pointed at, pointing down while it's open; Andrew's calls, Dec 26 and 27: "it needs to
+the name (a session's triggers' mark, if it has one, between them), its background 4 past what's before it, `--selected` 2 in from its box as it's pointed at, pointing down while it's open; Andrew's calls, Dec 26 and 27: "it needs to
 appear just like any other collapsible item"): a project, a session, a board's section, Running and Past, a PR bot's Runs' groups, a
 turn's Modified files. It alone folds; a row's fill shows as any part of the row's pointed at, its arrow too, and a click on the rest does what
 the row does. On a heading (`FoldHeading`) a click on the rest does nothing, so it has no fill, only its arrow does (the user's call,
@@ -2029,7 +2030,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   projectboard looks different location from agent slightly fix"), its sections from the top, each with a heading as wide as its rows and 36px tall. The heading has
   no background, pointed at or not (What folds). No room between sections, nor between a heading
   and its rows: headings and rows all 36 tall, touching, every line as far from the next (the user's call, Dec 17). Nothing of a heading's out in the
-  column's margin: its name (500) at its left, 8 in, and its count (`--faint`), then its arrow right after it, no icon (the user's
+  column's margin: its name (500) at its left, 8 in, its count (`--faint`), then its arrow, 6 between each and the arrow's background (Dec 27: "this doesnt look spaced right"), no icon (the user's
   calls, Dec 17; the arrow after its count from Dec 24, "for sessions/bots it right arrow should go on right not left"). The arrow alone
   folds or opens its section (`FoldHeading`: What folds; Andrew's call, Dec 27, "expand with an expand button just like all other items
   instead of whole thing being clickable"), each board's its own, kept on this computer as it's left, a restart too, as folded sessions are

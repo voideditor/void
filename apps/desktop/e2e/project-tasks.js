@@ -115,7 +115,7 @@ const launch = async () => {
     const arrowButton = row.querySelector(".row-expand");
     return {
       expanded: arrowButton.getAttribute("aria-expanded"),
-      // Its box (24 wide, as ⋯'s) right after the words, never over them; its icon (10, very small) centered in it, 7 on.
+      // Its box (24 wide, as ⋯'s) 2 after the words, so its background, 2 in, is 4 from them; its icon (10, very small) centered in it, 7 on.
       gap: Math.round(arrowButton.getBoundingClientRect().left - row.querySelector(".row-main > .label").getBoundingClientRect().right),
       icon: Math.round(arrowButton.querySelector("svg").getBoundingClientRect().left - row.querySelector(".row-main > .label").getBoundingClientRect().right),
       size: [arrowButton.offsetWidth, arrowButton.offsetHeight],
@@ -131,7 +131,7 @@ const launch = async () => {
   // Very small (10), in the middle of a box as big as its ⋯'s, with a button's background as it's pointed at (Andrew's call, Dec 26:
   // "appears as a button instead of getting no bg when hovered"; Dec 25: "way too small (not int terms of how it looks, but in terms of the padding and clickable region)").
   check(
-    looks.expanded === "false" && Math.abs(looks.gap) <= 1 && Math.abs(looks.icon - 7) <= 1 && same(looks.size, [24, 24]) && same(looks.moreSize, looks.size) && looks.background === "rgba(0, 0, 0, 0)" && hovered !== looks.background,
+    looks.expanded === "false" && Math.abs(looks.gap - 2) <= 1 && Math.abs(looks.icon - 9) <= 1 && same(looks.size, [24, 24]) && same(looks.moreSize, looks.size) && looks.background === "rgba(0, 0, 0, 0)" && hovered !== looks.background,
     "a project's arrow right after its name, as big to click as its ⋯, its chevron in the middle, closed, a button's background only as it's pointed at",
     { looks, hovered },
   );

@@ -857,9 +857,14 @@
   justify-content: flex-end;
 }
 
-/* Its arrow right after its name, as in the sidebar: no gap before it (its box has room of its own). */
-:is(.task-title, .kanban-heading) > .row-expand {
-  margin-left: -8px;
+/* Its arrow as far after its name as in the sidebar (styles.css .row-expand): these rows' gap taken back. */
+.task-title > .row-expand {
+  margin-left: -6px;
+}
+
+/* A heading's name, count and arrow's background evenly apart, 6 (the user's call, Dec 27: "this doesnt look spaced right"). */
+.kanban-heading > .row-expand {
+  margin-left: -2px;
 }
 
 /* Keep room for the name and its changes on a narrow All projects board. */

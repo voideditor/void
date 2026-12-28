@@ -684,7 +684,8 @@ svg {
   place-items: center;
   width: var(--control-sm);
   height: var(--control-sm);
-  /* Its background 2 in all round, so it never touches the name before it; all of it a click. */
+  /* Its background 2 in all round, all of it a click; and 4 past the words before it, as a row button's is (.trigger-mark). */
+  margin-left: 2px;
   border: 2px solid transparent;
   border-radius: var(--radius-sm);
   background-clip: padding-box;
@@ -1066,13 +1067,13 @@ svg {
   --title-in: calc(var(--board-in) + 14px + 8px);
 }
 
-/* In a list's place, its filter leaving none of it: a line as tall as a row, its words where the rows' tags start, a link after them. */
+/* In a list's place, its filter leaving none of it: a line as tall as a row, its words where the rows' titles start, as See more's, then a link. */
 .kanban-empty {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   height: 36px;
-  padding-left: var(--board-in, var(--inset-row));
+  padding-left: var(--title-in);
 }
 
 /* Its words are nothing to point at (.empty); its link is. */
@@ -1143,7 +1144,7 @@ svg {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   height: 36px;
   padding: 0 var(--board-in, var(--inset-row));
   font-weight: var(--weight-medium);

@@ -1209,7 +1209,11 @@ line, to what it printed, its exit code after it where that isn't 0; check_backg
 chevron after its words, turning down as it opens (a background agent's or background command's line has an arrow there
 instead, `ArrowUpRight`, and opens its page in the side column's Background tab: A run). Use the program name for
 command previews throughout (`programOf`, usually the first word: `npm` for `cd app && FOO=1 npm test`), in `--font-mono`.
-A board's section folds by an arrow of its own instead, a row's (`.row-expand`: The board). While the reply waits for a
+Rows, and headings over rows, fold by one button everywhere (`ExpandButton`, `.row-expand`: `ChevronRight` 10 in a 24 button, right after
+the name, `--selected` 2 in from its box as it's pointed at, pointing down while it's open; Andrew's calls, Dec 26 and 27: "it needs to
+appear just like any other collapsible item"): a project, a session, a board's section, Running and Past, a PR bot's Runs' groups, a
+turn's Modified files. It alone folds; the row's fill shows as any part of the row's pointed at, its arrow too, and a click on the rest does what
+the row does (on a heading, nothing: `FoldHeading`). Anything new that folds a row's own uses it. While the reply waits for a
 summary, its activity line says Compacting (Waiting for a reply); with no line (a run's page), Compacting stands alone with a
 spinning `LoaderCircle` and no caret. Once ready, Compacted joins adjacent tools
 in the reply, in order, or stays on its own if there are none. It opens to the summary when the agent provides one.
@@ -1683,8 +1687,8 @@ styles"): all its kinds together, none special (the user's call, Dec 20: "i dont
 time: Running (what still goes: background agents and
 commands, and reviews, newest first), then Past (what's ended, the latest to end first), each a group (`.kanban-group`),
 there with none in it too, each row's kind's icon saying what it is; its heading a row
-(`.kanban-heading`, 36 tall, all of it the button: its name at its left, 8 in, how many (`.kanban-count`, `--faint`, no
-bubble), then its Caret, as a board's heading has them, no icon ("just dropdown"); pointed at, `--hover` behind it), clicked, it folds or opens, none in it too (nothing shows either
+(`FoldHeading`, 36 tall: its name at its left, 8 in, how many (`.kanban-count`, `--faint`, no
+bubble), then its arrow, as a board's heading has them, no icon ("just dropdown"); pointed at, `--hover` behind it), its arrow folding or opening it, none in it too (nothing shows either
 way: "even if its 0 items ... let u click/hover it"). Running starts open and Past starts folded, its count still
 visible. Keep each as it was left across pages, tabs and tasks (As it was left). Over its groups, 8 over the first, its left where their names
 start: its filter by type (`.segmented`, `.running-filter`; the user's call, Dec 20: "add a filter on the top to filter by
@@ -2020,14 +2024,13 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   PR bots' and sessions' rows keep their own menus. With nothing on it, nothing is written on it (the user's call, Dec 20). Under it,
   scrolled, a column at most 760 wide in the middle (`--bar-width`, its box's: the user's call, Dec 20, of the redesign's
   board, its rows' places "look way better"; 1100 till then; 32 in at least, as a chat's: Dec 19, "the bar for
-  projectboard looks different location from agent slightly fix"), its sections from the top, each with a heading as wide as its rows and 36px tall. The heading has no
-  background, pointed at or not: it isn't a button. No room between sections, nor between a heading
+  projectboard looks different location from agent slightly fix"), its sections from the top, each with a heading as wide as its rows and 36px tall. The heading is transparent at
+  rest. On hover, it shows `--hover` inset 1px from the top and bottom, as a row. No room between sections, nor between a heading
   and its rows: headings and rows all 36 tall, touching, every line as far from the next (the user's call, Dec 17). Nothing of a heading's out in the
   column's margin: its name (500) at its left, 8 in, and its count (`--faint`), then its arrow right after it, no icon (the user's
   calls, Dec 17; the arrow after its count from Dec 24, "for sessions/bots it right arrow should go on right not left"). The arrow alone
-  folds or opens its section, a row's (`.row-expand`, `ChevronRight` 10 in a 24 button, `--selected` behind it pointed at: Andrew's
-  call, Dec 27, "expand with an expand button just like all other items instead of whole thing being clickable"; the whole heading till
-  then, as a Running list's part's still is). Over its right end (`.heading-tools`), over its rows' ⋯ (Hover buttons): a + that adds to it. The board's one filter, in its title bar, keeps what every section shows (Filter).
+  folds or opens its section (`FoldHeading`: What folds; Andrew's call, Dec 27, "expand with an expand button just like all other items
+  instead of whole thing being clickable"). Over its right end (`.heading-tools`), over its rows' ⋯ (Hover buttons): a + that adds to it. The board's one filter, in its title bar, keeps what every section shows (Filter).
   Its sections are whose the work is, not what state it's in (the user's spec, Dec 24), three of them (the user's call, Dec 26:
   "so just pr bots, my sessions, team sessions"):
   - **PR bots**: its projects' (PR bots), a row each (`.review-row`), in the order they were made: its robot (Bot icon) where a
@@ -2042,7 +2045,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 
   PR bots is there with none in it where one can be made (a repository's here), so the first has a place to be made from: its +
   (`.heading-add`, `.new-review`: a small icon button, `Plus` 14, its tooltip "New PR bot"; shown only while its
-  heading's row is pointed at, its menu's open, it has the focus or an onboarding's drawn back into it: the user's
+  heading's row is pointed at, its menu's open, it has the focus or an onboarding's drawn back into it, the heading's `--hover` kept while it's pointed at: the user's
   call, Dec 22, "bots and sessions should only have + button visible on hover over that row on projectboard"), which starts a new one's onboarding (A PR bot; on All
   projects, with several projects, from a menu of them; "the bot thing has a + icon which starts the onboarding").
   Sessions and Team are there only with some in them. A folded
@@ -3082,10 +3085,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   part. Not where files changed between them (no turn's): a card each.
   The card is a box under the reply (a hairline of `--edge`, `--radius-lg`, no fill), open from the start, no line inside it
   (the user's calls, Dec 22: "should start autoexpanded ...", "no dividder line"). Its head's arrow, right after its words,
-  the sidebar's project arrow (`.row-expand`, `ChevronRight` 10, `--muted`, no fill of its own, a little brighter pointed at,
+  the sidebar's project arrow (`.row-expand`, `ExpandButton`: What folds,
   pointing down while open), folds all under the head away and back; only it does (the user's call, Dec 23: "a little
   dropdown arrow to the immediate right of modified N files text and clicking just that arrow should collapse/expand
-  everything below it. No bg hover effect for it use same arrow we use type styles in sidebar").
+  everything below it ... use same arrow we use type styles in sidebar"; its background from Dec 27, as every other's).
   Every row is one button, 30 tall at least, 4 in from the box's edge, its words 10 in, filled across with `--hover` as it's
   pointed at ("EVERY row should be interactible (clcik anywhere = interact) with a bg hover effect"): its head, “Modified 3
   files” (what was done first, in `--text`, never bold; the user's call, Dec 23: "Changed X files -> Modified X files"), and the

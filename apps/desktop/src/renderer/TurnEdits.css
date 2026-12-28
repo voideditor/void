@@ -47,7 +47,7 @@
 }
 
 /* A row's fill pointed at, its arrow too, as a sidebar row's (the user's call, Dec 24: hovering the arrow "should treat it a if
-   you're hoveing over the row it lives on"; the arrow's own, its brightening: .row-expand). */
+   you're hoveing over the row it lives on"; the arrow's own over it: .row-expand). */
 :is(.turn-edits-head, .turn-edits-file, .turn-edits-more):hover,
 .turn-edits-more[data-hover-held] {
   background: var(--hover);

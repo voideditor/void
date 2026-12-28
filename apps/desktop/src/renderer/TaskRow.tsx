@@ -1,6 +1,6 @@
 import { useQueries } from "@tanstack/react-query";
 import clsx from "clsx";
-import { ChevronRight, GitBranch, LoaderCircle } from "lucide-react";
+import { GitBranch, LoaderCircle } from "lucide-react";
 import { useContext, type MouseEvent, type ReactNode } from "react";
 import type { BoardGroup, TaskStatus } from "../shared/kanban";
 import { GROUPS_ON, STATUS_FIRST, type Label } from "../shared/labels";
@@ -19,6 +19,7 @@ import type { ChatState } from "./sessionState";
 import { TriggerMark } from "./Triggers";
 import { IconIn, markOf, type Activity } from "./stateIcons";
 import { useNow } from "./clock";
+import { ExpandButton } from "./ui/ExpandButton";
 import { NameIn } from "./ui/NameIn";
 
 /** A pull request a task made (its branch's, its earlier branches'), as its row lists it. */
@@ -70,11 +71,7 @@ export function nested(rows: readonly Row[], folded: ReadonlySet<string>, depth 
 
 /** Its arrow, right after its name, in the sidebar and on the board alike: its agents' rows under it folded away, or shown again. */
 export function RowFold({ row, open }: Pick<Nested, "row"> & { open: boolean }) {
-  return (
-    <button type="button" className="row-expand" aria-label="Tabs" aria-description={row.title} aria-expanded={open} onClick={() => toggleSession(row.key)}>
-      <ChevronRight size={10} />
-    </button>
-  );
+  return <ExpandButton label="Tabs" about={row.title} open={open} onToggle={() => toggleSession(row.key)} />;
 }
 
 /**

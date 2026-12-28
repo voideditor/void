@@ -1,10 +1,10 @@
-import { ChevronRight } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { AppState, ThreadInfo } from "../shared/types";
 import { useRevealing } from "./moved";
 import { ownsRow } from "./openProjects";
 import type { useDropTarget } from "./sessionDrag";
 import { holds, type Row } from "./TaskRow";
+import { FoldHeading } from "./ui/ExpandButton";
 import { holdHover } from "./ui/holdHover";
 
 /**
@@ -102,13 +102,7 @@ export function BoardSection({ id, name, count, folded, onFold, tools, drop, chi
 }) {
   return (
     <section className="kanban-group" data-group={id} {...drop}>
-      <div className="kanban-heading">
-        <span className="label">{name}</span>
-        <span className="kanban-count">{count}</span>
-        <button type="button" className="row-expand" aria-label={name} aria-expanded={!folded} onClick={onFold}>
-          <ChevronRight size={10} />
-        </button>
-      </div>
+      <FoldHeading name={name} count={count} open={!folded} onToggle={onFold} />
       <div className="heading-tools">{tools}</div>
       {!folded && children}
     </section>

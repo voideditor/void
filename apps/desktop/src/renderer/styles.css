@@ -677,10 +677,9 @@ svg {
 }
 
 /*
- * A project's arrow, and a session's: very small (10, the user's call, Dec 17: "arrow should be very small even smaller"), 24 to
+ * What folds a row's or a heading's own (ExpandButton), one everywhere: very small (10, the user's call, Dec 17: "arrow should be very small even smaller"), 24 to
  * click, --muted; pointed at, a button's background, as its row's ⋯ has (Andrew's call, Dec 26, over none from Dec 17), and
- * the arrow a little brighter, a third of the way to --text, its row's fill as when its row is pointed at (Dec 24). A turn's
- * Modified files' has no background (the user's call, Dec 23: "No bg hover effect for it").
+ * the arrow a little brighter, a third of the way to --text, its row's fill as when its row is pointed at (Dec 24).
  * Never pressed: open is its arrow pointing down.
  */
 .row-expand {
@@ -697,11 +696,8 @@ svg {
 }
 
 .row-expand:hover {
-  color: color-mix(in srgb, var(--muted), var(--text) 35%);
-}
-
-:is(.row, .task-row, .kanban-heading) .row-expand:hover {
   background-color: var(--selected);
+  color: color-mix(in srgb, var(--muted), var(--text) 35%);
 }
 
 .row-expand[aria-expanded="true"] > svg {
@@ -1143,8 +1139,8 @@ svg {
  * A group's heading is as wide and tall as its rows. Its name and count, then its caret (the user's call, Dec 24: "for
  * sessions/bots it right arrow should go on right not left"), the name at its left, 8 in, where its rows' icons are, not a
  * level in (the user's call, Dec 24: "drop down text isn't supposed to be tabbed out tho"). No room over or under it:
- * headings and rows all 36 tall, touching, every line as far from the next (the user's call, Dec 17). Its arrow folds or opens it,
- * a board's section's alone (`.row-expand`, as a row's); a list's part's (RunningTab), all of it does.
+ * headings and rows all 36 tall, touching, every line as far from the next (the user's call, Dec 17). Its arrow folds or opens it
+ * (ExpandButton, as a row's); pointed at, a row's fill.
  */
 .kanban-heading {
   display: flex;
@@ -1236,11 +1232,6 @@ svg {
 .state-icon > *,
 .task-state > * {
   grid-area: 1 / 1;
-}
-
-/* A heading's arrow (12), 4 after its count, as a project's is right after its name in the sidebar. */
-.kanban-heading > .caret {
-  margin-left: -4px;
 }
 
 /* A row's dot uses --busy for a question, --unread for a new result and --running, breathing, while at work. With none of those, nothing (ActivityDot). */

@@ -3,7 +3,7 @@ import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import clsx from "clsx";
-import { ChevronRight, ChevronsUpDown, Download, LoaderCircle, MessagesSquare, Plus, Settings } from "lucide-react";
+import { ChevronsUpDown, Download, LoaderCircle, MessagesSquare, Plus, Settings } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { memo, useMemo, useState, type AnimationEvent, type ReactNode } from "react";
 import { NO_PROJECT, type AppState, type CloudState, type Project, type ThreadInfo } from "../shared/types";
@@ -27,6 +27,7 @@ import { ProjectTasks, useSessions } from "./SidebarSessions";
 import { syncIconAnimation } from "./stateIcons";
 import { Tip } from "./Tip";
 import { showError } from "./ui/ErrorPopups";
+import { ExpandButton } from "./ui/ExpandButton";
 import { useLate } from "./ui/useLate";
 
 type SidebarActions = Pick<ShellActions, "openKanban" | "openSettings" | "openShare" | "openChatRequests" | "newTask" | "newTaskIn" | "askNewProject" | "nameProject" | "openPendingProject" | "openAll" | "reachProjectDelete" | "showProjectDelete" | "goBack" | "goForward"> & BoardActions;
@@ -193,11 +194,7 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; selected:
             selected={selected}
             dragProps={{ ...sortable.attributes, ...sortable.listeners }}
             fill={sortable.listeners}
-            after={
-              <button type="button" className="row-expand" aria-label="Sessions" aria-description={project.name} aria-expanded={open} onClick={onToggle}>
-                <ChevronRight size={10} />
-              </button>
-            }
+            after={<ExpandButton label="Sessions" about={project.name} open={open} onToggle={onToggle} />}
             onClick={() => actions.openKanban(project.id)}
             onDoubleClick={() => setRenaming(project.id)}
             buttons={

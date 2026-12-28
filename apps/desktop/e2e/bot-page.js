@@ -508,7 +508,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       };
     }),
   );
-  const parts = await page.locator(".bot-page .running-part > .kanban-heading").evaluateAll((all) => all.map((f) => [f.closest(".running-part")?.dataset.part, f.getAttribute("aria-expanded")]));
+  const parts = await page.locator(".bot-page .running-part > .kanban-heading").evaluateAll((all) => all.map((f) => [f.closest(".running-part")?.dataset.part, f.querySelector(".row-expand")?.getAttribute("aria-expanded")]));
   // Its column 462 wide at most (440 and its robot), in the page's middle (the user's calls, Dec 18; Dec 19: "the runs box
   // ought to have a smaller maxwidth ... the rows are still way too big").
   const runsColumn = await page.evaluate(() => {

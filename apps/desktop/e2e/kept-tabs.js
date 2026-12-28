@@ -189,9 +189,9 @@ async function run(page, app) {
 
   // ---- Background: open Past (the task's reviews), a run's page and Back; another tab and back
   await newTab("Background");
-  await page.locator('.side-body .running-part[data-part="Past"] > .kanban-heading[aria-expanded="false"]').click();
+  await page.locator('.side-body .running-part[data-part="Past"] > .kanban-heading > .row-expand[aria-expanded="false"]').click();
   await page.locator('.side-body .running-part[data-part="Past"] .running-row[data-running^="run:"]').first().waitFor();
-  const runningPlace = () => page.evaluate(() => ({ list: !!document.querySelector(".side-body .running-page"), bots: document.querySelector('.side-body .running-part[data-part="Past"] > .kanban-heading')?.getAttribute("aria-expanded") ?? null }));
+  const runningPlace = () => page.evaluate(() => ({ list: !!document.querySelector(".side-body .running-page"), bots: document.querySelector('.side-body .running-part[data-part="Past"] > .kanban-heading > .row-expand')?.getAttribute("aria-expanded") ?? null }));
   const runningWas = await runningPlace();
   await page.locator('.side-body .running-part[data-part="Past"] .running-row[data-running^="run:"]').first().click();
   await page.locator(".side-body .running-item").waitFor();

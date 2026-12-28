@@ -147,8 +147,9 @@ const byId = (id) => saved().find((t) => t.id === id);
       looks.onHeadings &&
       looks.rowIcons &&
       looks.headings.length > 1 &&
-      looks.headings.every((bg) => bg === "rgba(0, 0, 0, 0)"),
-    "3. Rows show their group only when set and keep their state in the last column, no status icon. No heading's highlighted, pointed at or not (its arrow's its button)",
+      looks.headings[0] !== "rgba(0, 0, 0, 0)" &&
+      looks.headings.slice(1).every((bg) => bg === "rgba(0, 0, 0, 0)"),
+    "3. Rows show their group only when set and keep their state in the last column, no status icon. Only the hovered heading is highlighted",
     looks,
   );
   // The board's sections top to bottom, no icon on any heading (its rows have theirs: the user's call, Dec 17).

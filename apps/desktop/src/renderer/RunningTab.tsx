@@ -21,10 +21,10 @@ import { commandPreview } from "./ToolCall";
 import { ago } from "./time";
 import { BotIcon, botColor } from "./ui/BotIcon";
 import { NameIn } from "./ui/NameIn";
-import { Caret } from "./ui/Caret";
 import { CrumbSeparator } from "./ui/CrumbSeparator";
 import { EmptyState } from "./ui/EmptyState";
 import { report } from "./ui/ErrorPopups";
+import { FoldHeading } from "./ui/ExpandButton";
 
 type Pick = Exclude<RunningPick, null | { kind: "reveal" }>;
 type OpenFile = (file: string, line: number | null) => void;
@@ -177,18 +177,13 @@ type PartProps = { group: Group; picked: string | undefined; onFold: (open: bool
 
 /**
  * A part of the list, as a board's group is (Kanban): its heading a row as tall as its rows, its name and how many
- * (`.kanban-count`, no bubble), then its caret (no icon, the user's call, Dec 17; its caret after them, Dec 24: "for
- * sessions/bots it right arrow should go on right not left"); clicked, it folds or opens, none in it too (pointed at and
- * clicked as any: the user's call, Dec 17).
+ * (`.kanban-count`, no bubble), then its arrow (no icon, the user's call, Dec 17; its arrow after them, Dec 24: "for
+ * sessions/bots it right arrow should go on right not left"), which folds or opens it, none in it too (the user's call, Dec 17).
  */
 function Part({ group: { label, entries, open }, picked, onFold, onPick }: PartProps) {
   return (
     <section className="kanban-group running-part" data-part={label}>
-      <button type="button" className="kanban-heading" aria-expanded={open} onClick={() => onFold(!open)}>
-        <span className="label">{label}</span>
-        <span className="kanban-count">{entries.length}</span>
-        <Caret open={open} />
-      </button>
+      <FoldHeading name={label} count={entries.length} open={open} onToggle={() => onFold(!open)} />
       {open && entries.length > 0 && (
         <div className="kanban-rows running-rows">
           {entries.map((e) => (

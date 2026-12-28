@@ -180,8 +180,8 @@ export function TaskRow({ row, depth, open, person, menu, renaming, selected, on
       <RowLead row={row} relabel={relabel} />
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
-        {open !== null && !renaming && <RowFold row={row} open={open} />}
         {row.kind === "local" && <TriggerMark chat={row.chat} canChange={canRetrigger} />}
+        {open !== null && !renaming && <RowFold row={row} open={open} />}
         {lines}
         {/* On every project's board, its project's name, at its column's right end, so every row's line up there. */}
         {row.place && <span className="task-place">{row.place}</span>}

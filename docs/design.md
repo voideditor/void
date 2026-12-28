@@ -831,8 +831,8 @@ Under a session's row, those of the agents under it, just as in the sidebar (`ne
 board, nested sessions should appear basically exactly the way they do in the sidebar"; till then a session had one row, its
 agents none): each a level in for each level down, at any depth, in their bar's order, its dot and title moved in (22 a level)
 and every other column where it is; a row with agents under it has the sidebar's arrow right after its name, folding them away
-in both at once (`foldedSessions.ts`); no branch drawn to them. One with triggers, an agent's too, has their mark after that
-(Triggers), on the board alone. Its background (`--hover`, `--radius-md`) is 1 in from its top and
+in both at once (`foldedSessions.ts`); no branch drawn to them. One with triggers, an agent's too, has their mark between
+its name and that arrow (Triggers), on the board alone. Its background (`--hover`, `--radius-md`) is 1 in from its top and
 bottom, the rows touching. Yours (on your other computers too) are under Sessions; your teammates' under Team, each one's
 together, A–Z by name, no headings of their own nor extra indent (the user's call, Dec 25: "Sessions should be my sessions,
 Team should be teammate sessions"; one list, a line between the two, from Dec 22). Each section shows ten at first, then See more (`.kanban-more`, the user's call, Dec 22): a row as
@@ -1212,7 +1212,7 @@ chevron after its words, turning down as it opens (a background agent's or backg
 instead, `ArrowUpRight`, and opens its page in the side column's Background tab: A run). Use the program name for
 command previews throughout (`programOf`, usually the first word: `npm` for `cd app && FOO=1 npm test`), in `--font-mono`.
 Rows, and headings over rows, fold by one button everywhere (`ExpandButton`, `.row-expand`: `ChevronRight` 10 in a 24 button, right after
-the name, `--selected` 2 in from its box as it's pointed at, pointing down while it's open; Andrew's calls, Dec 26 and 27: "it needs to
+the name (a session's triggers' mark, if it has one, between them), `--selected` 2 in from its box as it's pointed at, pointing down while it's open; Andrew's calls, Dec 26 and 27: "it needs to
 appear just like any other collapsible item"): a project, a session, a board's section, Running and Past, a PR bot's Runs' groups, a
 turn's Modified files. It alone folds; a row's fill shows as any part of the row's pointed at, its arrow too, and a click on the rest does what
 the row does. On a heading (`FoldHeading`) a click on the rest does nothing, so it has no fill, only its arrow does (the user's call,
@@ -2400,8 +2400,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   agent. A session with some is a session in all else: its row, its page, its place on the board.
   Set in four places: its row's menu › Triggers › (T; the board's and the sidebar's), its mark, its chat's + (Add files), and the
   task box's +, for the session it makes (The board).
-  **Its mark** (`TriggerMark`, `.trigger-mark`), only with some: `Radio` 12 in `--faint`, in a row button (24, Hover buttons), after
-  its name and its fold arrow on its board row, and at its title bar's right, before who made it (the chat the page is, an
+  **Its mark** (`TriggerMark`, `.trigger-mark`), only with some: `Radio` 12 in `--faint`, in a row button (24, Hover buttons), between
+  its name and its fold arrow on its board row (the user's call, Dec 27: "between the text and the expand/collapse caret instead of after"), and at its title bar's right, before who made it (the chat the page is, an
   agent's its own). Not in the sidebar. Its tooltip is Triggers (Andrew's call, Dec 26; when each runs is said to screen readers: "Every hour on the hour", "PRs into main");
   clicked, its triggers' menu.
   **Its triggers are a menu** (`triggerEntries`; Andrew's call, Dec 27: "make triggers for sessions a dropdown instead, adn simplify

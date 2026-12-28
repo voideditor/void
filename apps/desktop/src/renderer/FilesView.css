@@ -3,8 +3,8 @@
   overflow: hidden;
 }
 
-/* In from the column's edges as Changes' rows are, with as much room before its icon as after its last part. A file pointed at, or
-   while its right-click menu is open, --hover behind it; a folder, which only folds, none (ui.css, .caret). */
+/* In from the column's edges as Changes' rows are, with as much room before its icon as after its last part. Pointed at, or
+   while its right-click menu is open, --hover behind it (ui.css). */
 .file-node {
   display: flex;
   align-items: center;

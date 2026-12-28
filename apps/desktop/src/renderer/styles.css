@@ -302,14 +302,16 @@ svg {
  */
 .sidebar-head,
 .row,
-.list-item:is(.task-row, .bot-row, .running-row, .kanban-more) {
+.list-item:is(.task-row, .bot-row, .running-row, .kanban-more),
+.kanban-heading {
   position: relative;
   isolation: isolate;
 }
 
 .sidebar-head::before,
 .row::before,
-.list-item:is(.task-row, .bot-row, .running-row, .kanban-more)::before {
+.list-item:is(.task-row, .bot-row, .running-row, .kanban-more)::before,
+.kanban-heading::before {
   content: "";
   position: absolute;
   inset: 1px 0;
@@ -317,7 +319,8 @@ svg {
   border-radius: 7px;
 }
 
-.list-item:is(.task-row, .bot-row, .running-row, .kanban-more)::before {
+.list-item:is(.task-row, .bot-row, .running-row, .kanban-more)::before,
+.kanban-heading::before {
   border-radius: var(--radius-md);
 }
 
@@ -674,7 +677,7 @@ svg {
 /*
  * What folds what's under a row that does something else clicked (ExpandButton), one everywhere: very small (10, the user's call, Dec 17: "arrow should be very small even smaller"), 24 tall to
  * click, --muted; pointed at, a background 16 square close round it (Andrew's call, Dec 28: "much smaller tighter ... not icon size but
- * button size"; 20 from Dec 26), and the arrow a little brighter, a third of the way to --text, its row's fill as when its row is pointed at (Dec 24).
+ * button size"; 20 from Dec 26), the arrow as dark as it was (Dec 28: "nothing should have color change on hover"), its row's fill as when its row is pointed at (Dec 24).
  * Never pressed: open is its arrow pointing down.
  */
 .row-expand {
@@ -693,7 +696,6 @@ svg {
 
 .row-expand:hover {
   background-color: var(--selected);
-  color: color-mix(in srgb, var(--muted), var(--text) 35%);
 }
 
 .row-expand > .caret {
@@ -1162,7 +1164,7 @@ svg {
  * Dec 27): its name at its left, 8 in, 12, regular, in --muted; its count 4 after it, in --faint; its caret right after that (Andrew's
  * call, Dec 28: "immediate right of all leftmost text, never on right side"; at its far right for a day).
  * No room over or under it: headings and rows all 36 tall, touching, every line as far from the next (the user's call, Dec 17). All of it
- * folds or opens it; pointed at, no fill, a step less dim (ui.css .caret).
+ * folds or opens it; pointed at, a row's fill (Andrew's call, Dec 28).
  */
 .kanban-heading {
   display: flex;
@@ -1188,7 +1190,8 @@ svg {
  * otherwise); the + only while its heading's row is pointed at, as a row's ⋯ is (the user's call, Dec 22: "bots and sessions should
  * only have + button visible on hover over that row on projectboard"), its menu's open, it has the focus (an onboarding closed from
  * the keyboard hands it back, with no ring), or an onboarding's drawn back into it (data-landing); hidden by its opacity, so it's
- * there to be tabbed to and clicked where it is. Beside the heading's own button, not in it.
+ * there to be tabbed to and clicked where it is. Beside the heading's own button, not in it: the heading's background stays while
+ * they're pointed at, as a row's does (ui.css).
  */
 .kanban-group:has(> .heading-tools) {
   position: relative;

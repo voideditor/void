@@ -146,12 +146,13 @@ async function check(page) {
   });
   assert.deepEqual(look, { added: true, removed: true, tabular: true });
   await aligned(group);
-  // Pointed at, its words are a step less dim (the user's call, Dec 27), with no background (a line of the reply, not a button:
-  // Dec 22), its counts in their own colors; the arrow over it, and its words not text to select (the app's, not text: Dec 22).
+  // Pointed at, a background behind it, its words and its counts in the colors they had (Andrew's call, Dec 28: "nothing should have
+  // color change on hover"); the arrow over it, and its words not text to select (the app's, not text: Dec 22).
   const drawn = () => toggle.evaluate((el) => {
     const both = [el, el.querySelector(".tool-group-title")];
+    const before = getComputedStyle(el, "::before");
     return {
-      behind: both.map((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e, "::before").content]),
+      behind: before.content === "none" ? null : before.backgroundColor,
       counts: [".added", ".removed"].map((c) => getComputedStyle(el.querySelector(c)).color),
       words: both.map((e) => getComputedStyle(e).color),
     };
@@ -159,8 +160,8 @@ async function check(page) {
   const rest = await drawn();
   await counts.hover();
   const pointed = await drawn();
-  assert.deepEqual([pointed.behind, pointed.counts], [rest.behind, rest.counts]);
-  assert.ok(pointed.words[0] !== rest.words[0] && pointed.words[1] === pointed.words[0], JSON.stringify({ rest, pointed }));
+  assert.deepEqual([pointed.words, pointed.counts], [rest.words, rest.counts]);
+  assert.ok(rest.behind === null && pointed.behind !== null && pointed.behind !== "rgba(0, 0, 0, 0)", JSON.stringify({ rest, pointed }));
   assert.deepEqual(await counts.evaluate((el) => [el, el.closest(".tool-group-head").querySelector(".tool-group-title")].map((e) => [getComputedStyle(e).cursor, getComputedStyle(e).userSelect])), [["default", "none"], ["default", "none"]]);
   await capture("folded-pointed");
   await page.mouse.move(0, 0);

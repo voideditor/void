@@ -1131,13 +1131,11 @@ nothing under it, opens that file beside the chat clicked anywhere on its line, 
 Dec 22: "the edited X files dropdown thing the rows don't appear clickable ... when I click one IT should open that file"); one
 that changed it, its lines added and removed after its words, opens its change instead: Changes beside the chat on its turn's
 diff, gone to the file, or, its turn still going, on what's not committed (Dec 23: "when there's +- change it should take you
-to the diff thing not the raw file"). In an opened run, every row alike, whatever draws it (a call's line, an earlier plan's, an agent's report or message): all of it a click (the user's call, Dec 23: "check all rows behave similarly ... do it in general"), one that opens a file filled across with `--hover` as it's pointed at, one that only folds with nothing behind it (Caret; Andrew's call, Dec 28). The disclosure ends at the caret. A line is part of the reply, not a button: pointed
-at, it has no background (the user's call, Dec 22: "dont like them feeling like buttons ... just normal with no bg"), but one
-a click does something on is a step less dim, its words, icons and caret together (`--muted` 35% of the way to `--text`;
-Andrew's call, Dec 27: "Ran commands and its icon should all get slightly less dimm when hovered, to indicate that row is
-hovered"); one with nothing to open stays as it is. A background agent's or command's line, and the one counting those running
-(Running), go to the Background tab, so they're buttons (`.tool-call-button`): `--hover` behind them too, `--radius-sm`, 6 past
-their words, which stay in line with the others' (his call, Dec 27: "show bg color in the bg when hovered like a button"). A tool's line, its counts and a plan's steps are the app's, not text: the arrow over them, never
+to the diff thing not the raw file"). In an opened run, every row alike, whatever draws it (a call's line, an earlier plan's, an agent's report or message): all of it a click (the user's call, Dec 23: "check all rows behave similarly ... do it in general"), filled across with `--hover` as it's pointed at. The disclosure ends at the caret. One a click does something on has `--hover` behind it as it's pointed
+at, as every row that folds (Caret; Andrew's call, Dec 28; none from Dec 22, a step less dim from Dec 27), `--radius-sm`, 6 past its words and 1 over and under, its
+words, icons and caret as they were; one with nothing to open stays as it is. A background agent's or command's line, and the one counting those running
+(Running), go to the Background tab, so they're buttons (`.tool-call-button`): the same behind them,
+their words staying in line with the others' (his call, Dec 27: "show bg color in the bg when hovered like a button"). A tool's line, its counts and a plan's steps are the app's, not text: the arrow over them, never
 the hand nor the text cursor, and a drag picks out none of their words (the user's call, Dec 22: "dont want the normal
 plain toolcalls to appear as selectable text ... cursor default"); a link in a line keeps a link's hand. Right-click a
 line to copy its input and output. Results, errors and request text can be selected and copied. A drag to select text never
@@ -1210,7 +1208,7 @@ An agent’s `message_chat` gets its own full-width row from the first part of t
 before it and never folds into the next one. The receiving chat shows the same row, not a human bubble or an agent
 report.
 
-- The header fits its contents like a tool group, with the same height and alignment, a step less dim pointed at, the
+- The header fits its contents like a tool group, with the same height, alignment and background pointed at, the
   arrow over it, as over a tool's line. It starts with what happened, “Sent a message to”, “Received a message from”, no icon
   before it (Tool activity); a report, “Received the result from Fix totals” or “Received a message from Fix totals”, how its
   turn ended other than by finishing after it (“failed”, “stopped”); a command's, “Ran npm test in the background”; in older
@@ -1251,8 +1249,9 @@ before any detail that follows the name (a changed file's folder, a skill's desc
 Never before the name, nor at the row's end. An arrow that opens a menu follows its words too (a pill's, the team switcher's); a menu's
 entry's own, to a submenu, is at its right, as every menu's is.
 **What's clicked**: a line that does nothing else is all a click, wherever on it (a heading, a tool's line, a folder, a changed file, a
-plugin, a skill, an internal prompt), its caret no button of its own; pointed at, it has no background ("no bg effect on hover"): its
-caret, and its words where they're gray, are a step less dim (`--muted` 35% of the way to `--text`). A row that does something else
+plugin, a skill, an internal prompt), its caret no button of its own; pointed at, it has a row's `--hover` behind it, as any row a click
+does something on. Its words and caret stay as dark as they were: nothing changes color pointed at (Andrew's call, Dec 28: "the dropdown
+button and typically nothing should have color change on hover"). A row that does something else
 clicked folds by its arrow alone (`ExpandButton`, below), the only one with a background of its own.
 In a menu, a line that folds is an entry of it (a trigger's row: Triggers): lit as every entry is, pointed at or come to by the keys.
 In a chat, what
@@ -2021,7 +2020,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Hide its sidebar row when you have no unarchived sessions there. On startup open the first visible project,
   or All projects when none are visible.
   Right after a project's name, its arrow (`ExpandButton`: Caret; very small, in a box 22 by 24 to
-  click; pointed at, a background 16 square, its arrow a little brighter, a third of the way to `--text`:
+  click; pointed at, a background 16 square, its arrow as dark as it was:
   the user's calls, Dec 17; Dec 28; Dec 25, of a box 16 wide: "way too small (not int terms of how it looks, but in terms of the
   padding and clickable region)", "the icon should be centered in the thing"; its box from where the name's words end, never
   over them) points down

@@ -100,6 +100,10 @@
   font-size: var(--text-md);
 }
 
+.changed-file-header:is(:hover:not([data-fold-hover="off"]), [data-fold-hover="on"], :has([aria-haspopup][aria-expanded="true"])) {
+  background: linear-gradient(var(--hover) 0 0) var(--sidebar);
+}
+
 /* Its ↗ and ⋯ only while it's pointed at, tabbed to, or its menu's open: a click on it never leaves them showing. */
 .changed-file-header .row-button {
   opacity: 0;

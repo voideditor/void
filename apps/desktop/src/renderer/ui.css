@@ -17,7 +17,7 @@
 .bar:is(.page-title, .sub-bar) > .crumb:hover,
 .bar.page-title.board-bar > .board-title[data-renames]:hover,
 .tab:hover,
-.list-item:not(.task-row, .bot-row, .running-row, .kanban-more, .folds):is(:hover, :has([aria-haspopup][aria-expanded="true"])):not(:disabled),
+.list-item:not(.task-row, .bot-row, .running-row, .kanban-more):is(:hover, :has([aria-haspopup][aria-expanded="true"])):not(:disabled),
 .list-item:is(.task-row, .bot-row, .running-row, .kanban-more):is(:hover, :focus-visible, [data-hover-held], [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
 .menu-item[data-state="open"]:not([data-highlighted]),
 .menu-item[data-highlighted],
@@ -29,6 +29,9 @@
    (the user's call, Dec 24: "hovering down arrow shouldnt change the default behavior"). */
 .row:where(:hover, [data-hover-held], [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
 .archived li:hover,
+.kanban-heading:hover::before,
+.kanban-group:has(> .heading-tools > :is(:hover, [aria-expanded="true"])) > .kanban-heading::before,
+:is(.internal-prompt-trigger, .skill-trigger):hover,
 .send:hover:not(:disabled),
 .main-tab-item:hover,
 .side-tab:hover,
@@ -38,7 +41,7 @@
 .connect-method:hover,
 .question-option:hover,
 .run-button:hover,
-.file-node:not(.folder):is(:hover, [data-state="open"]),
+.file-node:is(:hover, [data-state="open"]),
 .file-tab:is(:hover, [data-state="open"]),
 .pr-list-item:hover,
 .toggle:hover,
@@ -1367,6 +1370,7 @@ svg.group-icon {
 }
 
 /* Suppress hover highlights and row buttons while dragging a task. */
+[data-dragging] .kanban-heading:hover::before,
 [data-dragging] .list-item:is(.task-row, .kanban-more):hover::before {
   background: none;
 }
@@ -1425,8 +1429,8 @@ svg.group-icon {
 
 /*
  * What says a line folds, one everywhere (docs/design.md, Caret; Andrew's call, Dec 28): right after its name, pointing right while what
- * it opens is closed and down while it's open. A line that only folds is all a click, and pointed at has no background: its caret,
- * and its words where they're gray, a step less dim. Only an arrow that's a button of its own has one (styles.css .row-expand).
+ * it opens is closed and down while it's open. A line that only folds is all a click, and pointed at has a row's --hover behind it,
+ * its words and caret as they were. Only an arrow that's a button of its own has a background of its own (styles.css .row-expand).
  */
 .caret {
   flex: none;
@@ -1437,12 +1441,6 @@ svg.group-icon {
 [aria-expanded="true"] > .caret,
 [aria-expanded="true"] .changed-file-name > .caret {
   rotate: 90deg;
-}
-
-.kanban-heading:hover,
-:is(.kanban-heading, .plugin-open, .internal-prompt-trigger, .skill-trigger, .file-node.folder):hover:not(:disabled) > .caret,
-.changed-file-toggle:hover .caret {
-  color: color-mix(in srgb, var(--muted), var(--text) 35%);
 }
 
 /* A group of rows' name, over them: as dark as they are; its line its size's, so what's under it stays on whole pixels. */

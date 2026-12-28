@@ -130,12 +130,13 @@ const launch = async () => {
   });
   await arrow().hover();
   const hovered = await arrow().evaluate((b) => getComputedStyle(b).backgroundColor);
+  const colors = await arrow().evaluate((b) => { const hot = getComputedStyle(b).color; const probe = document.createElement("span"); probe.style.color = "var(--muted)"; b.append(probe); const muted = getComputedStyle(probe).color; probe.remove(); return [hot, muted]; });
   // Very small (10), a click about as big as its ⋯'s, with a background close round it as it's pointed at (Andrew's calls, Dec 28:
   // "much smaller tighter bg hover effect"; Dec 25: "way too small (not int terms of how it looks, but in terms of the padding and clickable region)").
   check(
-    looks.expanded === "false" && Math.abs(looks.gap) <= 1 && Math.abs(looks.icon - 5) <= 1 && same(looks.size, [22, 24]) && same(looks.fill, [16, 16]) && same(looks.moreSize, [24, 24]) && looks.background === "rgba(0, 0, 0, 0)" && hovered !== looks.background,
-    "a project's arrow right after its name, about as big to click as its ⋯, closed, a background 16 square round its chevron only as it's pointed at",
-    { looks, hovered },
+    looks.expanded === "false" && Math.abs(looks.gap) <= 1 && Math.abs(looks.icon - 5) <= 1 && same(looks.size, [22, 24]) && same(looks.fill, [16, 16]) && same(looks.moreSize, [24, 24]) && looks.background === "rgba(0, 0, 0, 0)" && hovered !== looks.background && colors[0] === colors[1],
+    "a project's arrow right after its name, about as big to click as its ⋯, closed, a background 16 square round its chevron only as it's pointed at, the chevron as dark as it was",
+    { looks, hovered, colors },
   );
   check(looks.arrow === "pointer" && looks.more === "pointer" && looks.plus === "pointer", "the pointing hand over a project's arrow and ⋯, and over Projects' +", looks);
 

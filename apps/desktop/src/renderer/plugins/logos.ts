@@ -5,6 +5,7 @@ import {
   siGooglechrome, siGrafana, siHuggingface, siLinear, siNeon, siNetlify, siNotion, siPagerduty, siPlanetscale, siPostman,
   siPosthog, siPrisma, siRailway, siResend, siSentry, siStripe, siSupabase, siUpstash, siVercel, siZapier,
 } from "simple-icons";
+import atomicMail from "../assets/logos/atomic-mail.svg?raw";
 import datadogDark from "../assets/logos/datadog-dark.svg?raw";
 import exaDark from "../assets/logos/exa-dark.svg?raw";
 import exa from "../assets/logos/exa.svg?raw";
@@ -48,7 +49,7 @@ const bundled = (light: string, dark?: string): BundledLogo => {
 
 /**
  * Bundled plugin logos, by slug: Simple Icons' (CC0), a brand color that's near black (it'd vanish on dark) in the
- * text's instead; Exa's logomark (its own, from its logo kit).
+ * text's instead; Atomic Mail’s and Exa’s own logomarks.
  */
 export const LOGOS: Record<string, BundledLogo> = {
   ...Object.fromEntries(
@@ -59,6 +60,7 @@ export const LOGOS: Record<string, BundledLogo> = {
       siPosthog, siPrisma, siRailway, siResend, siSentry, siStripe, siSupabase, siUpstash, siVercel, siZapier,
     ].map((icon) => [icon.slug, bundled(mark(icon.path, luminance(icon.hex) < 0.05 ? "currentColor" : `#${icon.hex}`), DARK[icon.slug])]),
   ),
+  atomicmail: bundled(atomicMail),
   exa: bundled(exa, exaDark),
   openai: bundled(openai),
   robinhood: bundled(mark(siRobinhood.path, "currentColor"), mark(siRobinhood.path, `#${siRobinhood.hex}`)),

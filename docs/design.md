@@ -802,8 +802,9 @@ have a 24px column, even when empty, their centers 32px apart; its status a 14px
 remaining space and truncates with an ellipsis. No Run on a row (the user's call, Dec 18: "remove the overlayed playbutton ... just dont have that"): a task not
 started (one an older version saved so) starts as a message is sent to it. On the board and in the sidebar, the
 right-aligned details are the `+N −M` line counts (3px between the two) and history. On All projects, the project
-name follows by 8px (`--text-sm`, `--faint`, right-aligned, 96px capped at a third of the title column, with an ellipsis
-if needed). Below 180px of title space, the project name disappears to keep the task name visible.
+name is a column between the title and those (the user's call, Dec 27: "a column between text and the right aligned stuff"; after
+the counts till then): `--text-sm`, `--faint`, every row's at one left edge, 96px capped at a quarter of the title column, with an
+ellipsis if needed, then 80px for the counts, there or not. Below 240px of title space, the project name disappears to keep the task name visible.
 History is a row button (24) showing the newest event's icon alone, no words, its tooltip History ("See history" for screen
 readers; Andrew's call, Dec 26), `--selected` behind it on hover and while its menu is open, as its ⋯ has, on the board and in the sidebar (Andrew's call,
 Dec 26: "make it so pr histoyr appears as a button instead of getting no bg when hovered"; none on the board from Dec 21). A push shows the branch picker's
@@ -1943,7 +1944,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Projects): the same name size and color, row height, and hover and selection backgrounds, with no arrow, as nothing opens
   out under it. The + appears on hover and stays while its menu is open. Use it to add an existing GitHub repository or
   folder, or create a new one.
-  Each session in All projects shows its project name in `--text-sm` and `--faint` at the right of the title.
+  Each session in All projects shows its project name in `--text-sm` and `--faint`, in a column between its title and its line counts (Task row).
   Its composer initially targets the last project written to, or the first available project.
   All projects and No project use the same project picker beside the worktree picker. Project names use
   the standard menu text size and color. The picker includes No project, New project and suggested
@@ -2049,7 +2050,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
     Delete… (D; asked first, its instructions and what it learned going with it, a team's "for the whole team"). Clicked, its
     page (A PR bot). The board's filter leaves its rows all: they aren't sessions (Filter).
   - **Sessions**: yours, those with triggers among them, their mark after their name (Triggers), a row each, the agents under it in rows under that, a level in for each level down (Task row), the rows not a level in from their heading, as every section's are: their tags where its name starts (the user's calls, Dec 24: "drop down text isn't supposed to be tabbed out tho"; Dec 26, again, over Andrew's rows a level in). Its + (New session, `.new-session`: the box's
-    description focused) is shown as PR bots' is.
+    description focused, and the box lit (Lit), as from New › Session: the user's call, Dec 27, "make the + in Sessions highlght the input box thing") is shown as PR bots' is.
   - **Team**: your teammates', the same, with nothing to add to it.
 
   PR bots is there with none in it where one can be made (a repository's here), so the first has a place to be made from: its +

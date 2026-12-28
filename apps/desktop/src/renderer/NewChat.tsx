@@ -21,11 +21,12 @@ import type { Box, Shell } from "./shell";
 import type { FilesAt, ShellActions } from "./shellActions";
 import { boardTarget, projectTarget, rememberBoardTarget, type Target } from "./target";
 import { addTriggerEntry, BoxTrigger } from "./Triggers";
+import { light } from "./ui/light";
 
 const NEW_WORKTREE = "__new_worktree__";
 
 /** The board's box shown, to ask (`useAsked`), and its project; and whether the one about to be drawn is asked (askBox). */
-let asking: { projectId: string | null; ask: () => void } | null = null;
+let asking: { projectId: string | null; ask: (lit: boolean) => void } | null = null;
 let waiting = false;
 
 /**
@@ -33,23 +34,24 @@ let waiting = false;
  * description focused, what's typed in it kept, folded or out as it was, never opened out (the user's call, Dec 17: "it should not
  * open expanded mode but instead just focus the chat and choose the correct setting"). The box shown, if it's that project's (its
  * board's, or All projects' with it picked); else the one drawn next, as its board shows, takes it as it's drawn (none drawn then,
- * it's forgotten).
+ * it's forgotten). Asked for from its own board (New › Session, Sessions' +), it's lit too, as what a link goes to is (the user's call, Dec
+ * 27: "make the + in Sessions highlght the input box thing").
  */
 export function askBox(projectId?: string): void {
-  if (asking && (projectId === undefined || asking.projectId === projectId)) return asking.ask();
+  if (asking && (projectId === undefined || asking.projectId === projectId)) return asking.ask(projectId === undefined);
   waiting = true;
   window.setTimeout(() => {
     waiting = false;
   });
 }
 
-/** How the box shown is asked (askBox): `asked` told, while it's shown; its project, which it's asked for. */
-function useAsked(projectId: string | null, asked: () => void) {
+/** How the box shown is asked (askBox): `asked` told, while it's shown, and whether to light it; its project, which it's asked for. */
+function useAsked(projectId: string | null, asked: (lit: boolean) => void) {
   const latest = useEffectEvent(asked);
   useEffect(() => {
-    const mine = { projectId, ask: () => latest() };
+    const mine = { projectId, ask: latest };
     asking = mine;
-    if (waiting) latest();
+    if (waiting) latest(false);
     return () => {
       if (asking === mine) asking = null;
     };
@@ -95,7 +97,11 @@ function useEditor(target: Target, onMoved: () => void) {
   const write = (typed: string, attached?: FileUIPart[]) => setDraft(key, { text: typed, ...(attached && { files: attached }) });
   // New returns focus to it after its menu closes, keeping the draft.
   const focus = () => void window.setTimeout(() => area.current?.querySelector<HTMLElement>(WORDS)?.focus());
-  useAsked(target.projectId, focus);
+  useAsked(target.projectId, (lit) => {
+    focus();
+    const drawn = area.current?.querySelector<HTMLElement>(".composer-box");
+    if (lit && drawn) light(drawn);
+  });
   return {
     area, text, files, trigger, setTrigger, write, focus,
     /** Another place picked for it: what's typed, attached and picked goes with it (a trigger, not to no project: it has none to have). */

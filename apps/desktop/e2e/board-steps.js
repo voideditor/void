@@ -607,6 +607,12 @@ const bots = () => {
   await page.locator('.kanban .kanban-group[data-group="reviews"] > .kanban-heading').hover();
   const plusPointed = await plusShown("reviews");
   check(plusAtRest.bots === "0" && plusAtRest.sessions !== "1" && plusPointed === "1", "PR bots' + (and Sessions') shows only while its heading's row is pointed at", { plusAtRest, plusPointed });
+  // Sessions' +: the box focused, and lit (the user's call, Dec 27).
+  await page.locator('.kanban .kanban-group[data-group="sessions"] > .kanban-heading').hover();
+  await page.locator(".kanban .new-session").click();
+  const boxLit = await until(() => page.evaluate(() => !!document.activeElement?.closest(".new-chat [role=textbox]") && !!document.querySelector(".new-chat .composer-box[data-linked]")), 3000);
+  check(!!boxLit, "Sessions' + puts you in the box, and lights it");
+  await page.locator('.kanban .kanban-group[data-group="reviews"] > .kanban-heading').hover();
   await page.locator(".kanban .new-review").click();
   await page.locator(".ro-onboard-starter", { hasText: "Tests" }).click();
   await page.locator(".ro-onboard-next").click();

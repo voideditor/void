@@ -855,7 +855,7 @@
   width: calc-size(max-content, round(up, size, 1px));
 }
 
-/* Right-align the details together: line counts, then project name. */
+/* At its right end: its project's name, on every project's board, then its line counts. */
 .task-title > :nth-child(1 of .line-counts, .task-place) {
   margin-left: auto;
 }
@@ -869,19 +869,34 @@
   margin-left: -6px;
 }
 
-/* Keep room for the name and its changes on a narrow All projects board. */
+/*
+ * Its project's name on every project's board, a column of its own between its title and what's right-aligned (the user's call, Dec 27),
+ * every row's at one left edge: 96, a quarter of a title's cell on a narrow board (one not a level in, whatever its own's in); before room for its line counts (80), there or not.
+ */
 .task-place {
   flex: 0 0 96px;
-  max-width: round(down, 100% / 3, 1px);
-  text-align: right;
+  max-width: round(down, (100% + var(--depth, 0) * (14px + 8px)) / 4, 1px);
   color: var(--faint);
   font-size: var(--text-sm);
 }
 
+.task-place + .line-counts {
+  min-width: 80px;
+}
+
+.task-place:last-child {
+  margin-right: calc(80px + 8px);
+}
+
 /* At the board's narrowest, keep the task name visible beside its counts. */
-@container task-title (width < 180px) {
+@container task-title (width < 240px) {
   .task-place {
     display: none;
+  }
+
+  .task-place + .line-counts {
+    min-width: 0;
+    margin-left: auto;
   }
 }
 

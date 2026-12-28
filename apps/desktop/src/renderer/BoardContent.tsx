@@ -26,7 +26,7 @@ export const newEntries = (projects: Project[], { newReview }: Pick<BoardActions
 ];
 
 /**
- * Sessions' + (docs/design.md, The board): the board's box, its description focused, as New › Session does (askBox); shown, as
+ * Sessions' + (docs/design.md, The board): the board's box, its description focused and the box lit, as New › Session does (askBox); shown, as
  * PR bots' is, only while its heading's row is pointed at (styles.css, .heading-add).
  */
 function NewSession() {

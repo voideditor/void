@@ -20,11 +20,15 @@ export type Filtering = ReturnType<typeof useFilter>;
 
 /**
  * A list's one filter (docs/design.md, Filter; `list`, whose), over every section of it at once (the user's call, Dec 26: "just add 1
- * global filter", in place of one at each heading): a board's, or the Background tab's. Only what `facets` still offers is on: a person or a group gone, so is its pick.
+ * global filter", in place of one at each heading): a board's, or one of the Background tab's two (Running's, Past's). Only what `facets` still offers is on: a person or a group gone, so is its pick.
  */
 export function useFilter(list: string, facets: readonly Facet[]) {
   const [all, setAll] = useState(left);
-  useEffect(() => void (left = all), [all]);
+  // Its own alone: another list's (the Background tab has one a heading) may have changed since.
+  const own = all[list];
+  useEffect(() => {
+    if (own) left = { ...left, [list]: own };
+  }, [list, own]);
   const set = (next: Filter) => setAll((was) => ({ ...was, [list]: next }));
   const picksOf = (facet: Facet) => facet.choices.filter((c) => all[list]?.[facet.id]?.includes(c.key));
   const toggle = (facet: Facet, choice: Choice) => {
@@ -48,7 +52,7 @@ export function useFilter(list: string, facets: readonly Facet[]) {
 
 /**
  * A list's filter, at its top right: a board's in its title bar beside its ⋯ (the user's call, Dec 26: "put it on the very top"), the
- * Background tab's over its first heading's end (Dec 27: "put a filter icon on the right"; `small`, as what's there is). An icon button, the
+ * Background tab's over each heading's end (Dec 27: "both running and past should have a filter icon"; `small`, as what's there is). An icon button, the
  * icons of what's picked before its own; clicked, a menu of every choice, a group a facet, each in words with its icon, on or
  * off as it's clicked, the menu staying open; Clear under them while any is on.
  */

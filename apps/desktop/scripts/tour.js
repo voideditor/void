@@ -695,7 +695,7 @@ async function teamScreens() {
     const past = page.locator('.side-body .running-part[data-part="Past"] > .kanban-heading');
     if ((await past.getAttribute("aria-expanded")) === "false") await past.click();
     // Its filter by type: its menu, Background agents on, then shut, its icon in the button; then all again.
-    const typeFilter = page.locator(".side-body .running-part > .heading-tools > .filter-button");
+    const typeFilter = page.locator(".side-body .running-part[data-part=\"Running\"] > .heading-tools > .filter-button");
     await typeFilter.click();
     await page.getByRole("menuitem", { name: "Background agents", exact: true }).click();
     await sleep(300);

@@ -1699,10 +1699,10 @@ there with none in it too, each row's kind's icon saying what it is; its heading
 (`FoldHeading`, 36 tall: its name at its left, 8 in, how many (`.kanban-count`, `--faint`, no
 bubble), its caret at its far right, as a board's heading has them (Caret), no icon ("just dropdown"); pointed at, `--hover` behind it), all of it folding or opening it, none in it too (nothing shows either
 way: "even if its 0 items ... let u click/hover it"). Running starts open and Past starts folded, its count still
-visible. Keep each as it was left across pages, tabs and tasks (As it was left). At its first heading's right end, before its caret, always there: its
-filter, by type (the user's call, Dec 20: "add a filter on the top to filter by type"), a board's (Filter; Andrew's call, Dec 27: "put a filter
+visible. Keep each as it was left across pages, tabs and tasks (As it was left). At each heading's right end, before its caret, always there: its own
+filter (Dec 27: "both running and past should have a filter icon"), by type (the user's call, Dec 20: "add a filter on the top to filter by type"), a board's (Filter; Andrew's call, Dec 27: "put a filter
 icon on the right", over a row of icons atop the groups till then): Background agents (`Sparkles`, as their rows), Commands (`SquareTerminal`) and
-PR bots (their robot), any number on, their icons in its button; both groups and their counts show those alone, kept as it was left while the app's open. The robot is only ever by a PR bot's name or its review ("user should easily be able
+PR bots (their robot), any number on, their icons in its button; its group and its count show those alone, kept as it was left while the app's open. The robot is only ever by a PR bot's name or its review ("user should easily be able
 to tell if its a swarm vs a bot ... ideally ... organization tells you"), never by a session's; a background agent has `Sparkles` instead, in
 `--muted` as any icon, never the robot (Bot icon): a review's row is its PR bot's robot, its name, and the
 commit by its short id alone (its subject, read as a task's name, not there). Its PR bot's Runs list it as the same row

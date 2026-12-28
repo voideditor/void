@@ -174,7 +174,7 @@ function Row({ entry, picked, onOpen }: { entry: Entry; picked: boolean; onOpen:
 
 /** A group of the list: its id (its fold's), its name, its rows, and whether it's open. */
 type Group = { id: string; label: string; entries: Entry[]; open: boolean };
-type PartProps = { group: Group; /** At its heading's right end: the list's filter, at the first's. */ tools: ReactNode; picked: string | undefined; onFold: (open: boolean) => void; onPick: (pick: Pick) => void };
+type PartProps = { group: Group; /** At its heading's right end: its filter. */ tools: ReactNode; picked: string | undefined; onFold: (open: boolean) => void; onPick: (pick: Pick) => void };
 
 /**
  * A part of the list, as a board's group is (Kanban): its heading a row as tall as its rows, its name and how many
@@ -241,21 +241,27 @@ const TYPES: Facet[] = [{
   ],
 }];
 
-type ListProps = { entries: Entry[]; by: GroupBy; filter?: Filtering; folds: Folds; picked?: string | undefined; onFold: (folds: Folds) => void; onPick: (pick: Pick) => void; empty?: string };
+/** Each group's filter, by its id: the Background tab's two (the user's call, Dec 27: "both running and past should have a filter icon"). */
+type Filters = Readonly<Record<string, Filtering>>;
+const UNFILTERED: Filters = {};
+
+type ListProps = { entries: Entry[]; by: GroupBy; filters?: Filters; folds: Folds; picked?: string | undefined; onFold: (folds: Folds) => void; onPick: (pick: Pick) => void; empty?: string };
 
 /**
  * Its groups, each folding, a row each, opening its page: the Background tab's by time (Running, then Past, there with
  * none in them too); a bot's Runs (BotPage) by task, the one in its Transcript `picked`, none yet `empty`.
  */
-export function RunningList({ entries, by, filter, folds, picked, onFold, onPick, empty = "No runs yet" }: ListProps) {
-  const listed = entries.filter((e) => e.listed && (!filter || filter.keeps({ type: [e.type] })));
+export function RunningList({ entries, by, filters = UNFILTERED, folds, picked, onFold, onPick, empty = "No runs yet" }: ListProps) {
+  const listed = entries.filter((e) => e.listed);
   if (by === "own" && listed.length === 0) return <EmptyState>{empty}</EmptyState>;
   return (
     <div className="messages running-page">
       <div className="messages-inner">
-        {groupsOf(listed, by, folds).map((group, i) => (
-          <Part key={group.id} group={group} tools={i === 0 && filter && <FilterButton filter={filter} small />} picked={picked} onFold={(open) => onFold({ ...folds, [group.id]: open })} onPick={onPick} />
-        ))}
+        {groupsOf(listed, by, folds).map((group) => {
+          const filter = filters[group.id];
+          const kept = filter ? { ...group, entries: group.entries.filter((e) => filter.keeps({ type: [e.type] })) } : group;
+          return <Part key={group.id} group={kept} tools={filter && <FilterButton filter={filter} small />} picked={picked} onFold={(open) => onFold({ ...folds, [group.id]: open })} onPick={onPick} />;
+        })}
       </div>
     </div>
   );
@@ -313,7 +319,7 @@ export function RunningTab({ owner, runs, pick: requested, cwd, onPick, onOpenFi
   const state = useAppState();
   const entries = useMemo(() => (state ? entriesOf(state, owner, runs ?? []) : []), [state, owner, runs]);
   const [folds, setFolds] = useState<Folds>({ past: false });
-  const filter = useFilter(`background:${owner}`, TYPES);
+  const filters = { running: useFilter(`background:${owner}:running`, TYPES), past: useFilter(`background:${owner}:past`, TYPES) };
   // A review's Jump to session reveals its row even if its group is folded or filtered out. Do this once per request,
   // so the user can immediately fold it again. Opening the tab normally leaves both choices alone.
   const [revealed, setRevealed] = useState<RunningPick>(null);
@@ -321,8 +327,9 @@ export function RunningTab({ owner, runs, pick: requested, cwd, onPick, onOpenFi
     const run = runs?.find((r) => r.id === requested.id);
     if (run) {
       setRevealed(requested);
-      setFolds({ ...folds, [run.review.state === "running" ? "running" : "past"]: true });
-      if (!filter.keeps({ type: ["bot"] })) filter.clear();
+      const group = run.review.state === "running" ? "running" : "past";
+      setFolds({ ...folds, [group]: true });
+      if (!filters[group].keeps({ type: ["bot"] })) filters[group].clear();
     }
   }
   const pick = requested?.kind === "reveal" ? null : requested;
@@ -336,7 +343,7 @@ export function RunningTab({ owner, runs, pick: requested, cwd, onPick, onOpenFi
       ids={page ? ["list", page] : ["list"]}
       shown={page ?? "list"}
       view={(id) =>
-        id === "list" ? <RunningList by="time" filter={filter} entries={entries} folds={folds} onFold={setFolds} onPick={onPick} /> : pick && <RunningItem pick={pick} entry={entries.find((e) => e.key === id)} cwd={cwd} onBack={() => back(id)} onOpenFile={onOpenFile} />
+        id === "list" ? <RunningList by="time" filters={filters} entries={entries} folds={folds} onFold={setFolds} onPick={onPick} /> : pick && <RunningItem pick={pick} entry={entries.find((e) => e.key === id)} cwd={cwd} onBack={() => back(id)} onOpenFile={onOpenFile} />
       }
     />
   );

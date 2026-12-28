@@ -219,8 +219,8 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   }
   check(JSON.stringify(tips) === JSON.stringify(["Background agent", "Background command"]) && /\blucide-sparkles\b/.test(kindIcons[0] ?? "") && /\blucide-square-terminal\b/.test(kindIcons[1] ?? ""), "each card's kind and tooltip: Background agent (Sparkles), Background command (SquareTerminal)", { tips, kindIcons });
 
-  // ---- its filter by type, a board's (Filter.tsx), at its first heading's right end (Andrew's call, Dec 27: "put a filter icon on the
-  // right"), just before its caret: a menu of each kind by its rows' icon, any number on, their icons in its button, the counts too; Clear, all again
+  // ---- its filter by type, a board's (Filter.tsx), at each heading's right end (Andrew's calls, Dec 27: "put a filter icon on the
+  // right", "both running and past should have a filter icon"), just before its caret, each its own section's: a menu of each kind by its rows' icon, any number on, their icons in its button, the counts too; Clear, all again
   const filter = page.locator('.side-body .running-part[data-part="Running"] > .heading-tools > .filter-button');
   const atRight = await filter.evaluate((el) => Math.round(el.closest(".running-part").querySelector(".kanban-heading > .caret").getBoundingClientRect().left - el.getBoundingClientRect().right));
   await filter.click();
@@ -233,6 +233,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   const byType = { agents: await shown() };
   await pick("Commands");
   byType.both = await shown();
+  const pastFilter = await page.locator('.side-body .running-part[data-part="Past"] > .heading-tools > .filter-button').evaluateAll((all) => all.map((el) => el.getAttribute("aria-description")));
   await pick("Background agents");
   byType.commands = await shown();
   await pick("Commands");
@@ -243,7 +244,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   byType.all = await shown();
   const [one, two] = [`work:${agent}`, `work:${command}`];
   check(
-    atRight >= 4 && atRight <= 8 && same(options.map((o) => o.name), ["Background agents", "Commands", "PR bots"]) && options[0].icon.includes("lucide-sparkles") && options[1].icon.includes("lucide-square-terminal") && options[2].icon.includes("bot-icon") &&
+    atRight >= 4 && atRight <= 8 && same(pastFilter, [null]) && same(options.map((o) => o.name), ["Background agents", "Commands", "PR bots"]) && options[0].icon.includes("lucide-sparkles") && options[1].icon.includes("lucide-square-terminal") && options[2].icon.includes("bot-icon") &&
       same(byType, {
         agents: { keys: [one], count: "1", on: "Background agents" },
         both: { keys: [one, two], count: "2", on: "Background agents, Commands" },
@@ -251,8 +252,8 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
         bots: { keys: [], count: "0", on: "PR bots" },
         all: { keys: [one, two], count: "2", on: null },
       }),
-    "its filter, at its right: each kind by its icon, any of them on, their rows alone and the counts too; Clear, all of them again",
-    { atRight, options, byType },
+    "its filter, at its right: each kind by its icon, any of them on, their rows alone and the counts too; Clear, all of them again; Past's its own, not on with it",
+    { atRight, pastFilter, options, byType },
   );
 
   // ---- the command's card clicked: its page in the tab, Back and Background › the command, how it stands (no Stop: that's on its

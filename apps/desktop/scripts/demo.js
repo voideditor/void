@@ -77,7 +77,9 @@ const [SUMMARY, TRIAGE, DEPS] = ["a4f7736c-4f7e-4c27-b8a3-a20b172cff0c", "7ab7a2
 const [QUALITY, SECURITY, DOCS] = ["d1aaf55a-e731-4de3-b898-74525b46ba4d", "a007a31a-db4e-43c9-8249-60b856beec4d", "b0c4e8ab-55cd-4fdd-9b0e-0c7c1b1d9a55"];
 const weekdays = { every: "week", interval: 1, minute: 0, hour: 9, days: [1, 2, 3, 4, 5], date: 1 };
 const hourly = { ...weekdays, every: "hour" };
-const every = (schedule) => ({ id: randomUUID(), kind: "schedule", schedule, nextAt: Date.now() + DAY });
+// Next due when its schedule says (the built app's own reckoning), so its menu says the same.
+const { nextRun } = require("../dist/shared/schedule.js");
+const every = (schedule) => ({ id: randomUUID(), kind: "schedule", schedule, nextAt: nextRun(schedule, Date.now()) });
 /** Your sessions with triggers: its name, branch, whether you've seen its last run, triggers, what it was asked first, and its runs: [when, what it said]. */
 const TRIGGERED = [
   {

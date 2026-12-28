@@ -1,107 +1,114 @@
-import { ChevronDown } from "lucide-react";
-import { RadioGroup, ToggleGroup } from "radix-ui";
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactElement, type ReactNode } from "react";
-import { PR_EVENTS, ruleText, type PrEvent, type PrRule } from "../shared/triggers";
+import { ChevronDown, FileDiff, GitBranch, GitPullRequest, GitPullRequestDraft } from "lucide-react";
+import { RadioGroup, Toggle, ToggleGroup } from "radix-ui";
+import { useState, type ReactElement, type ReactNode } from "react";
+import { PR_EVENTS, ruleFrom, ruleText, type PrEvent, type PrRule } from "../shared/triggers";
 import { Dropdown } from "./RightClickMenu";
-import { Switch } from "./ui/Switch";
+import { FieldsLine, ownKeys } from "./ui/Fields";
+import { Tip } from "./Tip";
+import { Chips } from "./ui/Chips";
 
 /**
- * Which pull requests set off a trigger (docs/design.md, Triggers), as a GitHub Actions workflow says it (the user's call, Dec 26: "ok
- * copy gh actions"), in words: what happens to one, the branch it's to be merged into, the files it changes, and whether drafts too.
+ * Which pull requests set off a trigger (docs/design.md, Which pull requests), as a GitHub Actions workflow says it (the user's call,
+ * Dec 26: "ok copy gh actions"), in three lines: what happens to one (and whether drafts too), the branches it's to be merged
+ * into (none typed, any), and the files it changes (none typed, any).
  */
-const EVENTS: Record<PrEvent, string> = { opened: "Opened", synchronize: "New commit", ready_for_review: "Ready for review", reopened: "Reopened" };
 
-/** Keys typed in it stay in it: the menu it's in would take them, all but Escape, which closes it. */
-const ownKeys = (e: KeyboardEvent) => e.key !== "Escape" && e.stopPropagation();
+/** Each event: its word on its toggle, its name whole (a screen reader's), and what its word's short for, in its tooltip. */
+const EVENTS: Record<PrEvent, { word: string; name: string; tip?: string }> = {
+  opened: { word: "Opened", name: "Opened" },
+  synchronize: { word: "Commit", name: "New commit", tip: "New commit pushed" },
+  ready_for_review: { word: "Ready", name: "Ready for review", tip: "Marked ready for review" },
+  reopened: { word: "Reopened", name: "Reopened" },
+};
 
-const globsIn = (text: string) => text.split(/[\s,]+/).filter(Boolean);
+type Files = "only" | "not";
+/** What each does with the files typed after it (the user, Dec 27, of Files: "only run when these files changed?"), in its tooltip. With none typed, any file. */
+const FILES: [Files, string, string][] = [
+  ["only", "Only", "Runs if any of these changed"],
+  ["not", "All but", "Skips PRs that only change these"],
+];
 
-/** Globs typed, a comma or a space between them: shown as typed till it's left, or its menu's shut, and saved then, or by Enter. */
-function Globs({ label, placeholder, value, onValue }: { label: string; placeholder: string; value: readonly string[]; onValue: (globs: string[]) => void }) {
-  const [typed, setTyped] = useState<string | null>(null);
-  const save = () => {
-    if (typed !== null && globsIn(typed).join() !== value.join()) onValue(globsIn(typed));
-  };
-  const done = () => {
-    save();
-    setTyped(null);
-  };
-  // Its menu shut as it's typed (Escape, a click outside): gone with no blur, so saved as it goes.
-  const latest = useRef(save);
-  useEffect(() => {
-    latest.current = save;
-  });
-  useEffect(() => () => latest.current(), []);
-  return <input className="input pr-rule-globs" aria-label={label} placeholder={placeholder} spellCheck={false} value={typed ?? value.join(", ")} onChange={(e) => setTyped(e.target.value)} onBlur={done} onKeyDown={(e) => e.key === "Enter" && done()} />;
-}
-
-function Line({ word, about, children }: { word: string; /** What a switch in it does, after it. */ about?: string; children: ReactNode }) {
+/** What happens to a pull request: each a toggle, one at least on (with none, it'd never run). */
+function Events({ rule, onChange }: { rule: PrRule; onChange: (rule: PrRule) => void }) {
   return (
-    <div className="pr-rule-line">
-      <span className="schedule-word">{word}</span>
-      <div className="pr-rule-value">
-        {children}
-        {about && <span className="pr-rule-about">{about}</span>}
-      </div>
-    </div>
+    <ToggleGroup.Root type="multiple" className="pr-rule-events" aria-label="Runs on" value={rule.types} onValueChange={(on) => on.length > 0 && onChange({ ...rule, types: PR_EVENTS.filter((event) => on.includes(event)) })}>
+      {PR_EVENTS.map((event) => {
+        const { word, name, tip } = EVENTS[event];
+        return (
+          <ToggleGroup.Item key={event} value={event} className="toggle pr-rule-event" aria-label={name}>
+            {word}
+            {/* Over all of it, not on the toggle itself: a tooltip's trigger there would take its state and its focus. */}
+            {tip && <Tip label={tip}><span className="tip-over" aria-hidden /></Tip>}
+          </ToggleGroup.Item>
+        );
+      })}
+    </ToggleGroup.Root>
   );
 }
 
-type Files = "any" | "only" | "not";
-const FILES: [Files, string][] = [["any", "Any"], ["only", "Only"], ["not", "All but"]];
-/** What each does with the files typed under it (the user, Dec 27, of Files: "only run when these files changed?"). */
-const FILES_DO = { only: "Runs if the pull request changes any of these.", not: "Skips a pull request that only changes these." };
-
 export function PrRuleFields({ rule, onChange }: { rule: PrRule; onChange: (rule: PrRule) => void }) {
   const { paths, pathsIgnore, drafts, ...rest } = rule;
-  const said = paths ? "only" : "not";
-  const [files, setFiles] = useState<Files>(paths ?? pathsIgnore ? said : "any");
+  // Picked before a file's typed, it's kept here: a rule with no files has neither.
+  const [files, setFiles] = useState<Files>(pathsIgnore ? "not" : "only");
   const globs = paths ?? pathsIgnore ?? [];
+  // As it's saved (ruleFrom: each glob once, trimmed), so what's shown is what comes back.
+  const change = (next: PrRule) => onChange(ruleFrom(next));
   /** The files' globs, as the way picked has them: one or the other, as GitHub has it. */
   const withFiles = (how: Files, to: string[]): PrRule => ({ ...rest, ...(drafts && { drafts }), ...(how === "only" && to.length > 0 && { paths: to }), ...(how === "not" && to.length > 0 && { pathsIgnore: to }) });
   return (
-    <div className="pr-rule" onKeyDown={ownKeys}>
-      <Line word="Runs on">
-        {/* One at least on: with none, it'd never run. */}
-        <ToggleGroup.Root type="multiple" className="pr-rule-events" aria-label="Runs on" value={rule.types} onValueChange={(on) => on.length > 0 && onChange({ ...rule, types: PR_EVENTS.filter((event) => on.includes(event)) })}>
-          {PR_EVENTS.map((event) => (
-            <ToggleGroup.Item key={event} value={event} className="tab pr-rule-event">
-              {EVENTS[event]}
-            </ToggleGroup.Item>
-          ))}
-        </ToggleGroup.Root>
-      </Line>
-      <Line word="Into">
-        <Globs label="Branches" placeholder="Any branch" value={rule.branches} onValue={(branches) => onChange({ ...rule, branches })} />
-      </Line>
-      <Line word="Files">
+    <div className="fields pr-rule" role="group" aria-label="Which pull requests" onKeyDown={ownKeys}>
+      <FieldsLine icon={<GitPullRequest size={14} />} about="Runs on" kind>
+        <Events rule={rule} onChange={change} />
+        <Tip label="Includes drafts">
+          <Toggle.Root className="toggle icon pr-rule-drafts" aria-label="Include drafts" pressed={!!drafts} onPressedChange={(on) => change({ ...rest, ...(paths && { paths }), ...(pathsIgnore && { pathsIgnore }), ...(on && { drafts: true as const }) })}>
+            <GitPullRequestDraft size={14} />
+          </Toggle.Root>
+        </Tip>
+      </FieldsLine>
+      <FieldsLine icon={<GitBranch size={14} />} about="Into branches">
+        <Chips label="Branches" placeholder="Any branch" value={rule.branches} onValue={(branches) => change({ ...rule, branches })} />
+      </FieldsLine>
+      <FieldsLine icon={<FileDiff size={14} />} about="Files changed">
         <RadioGroup.Root
-          className="segmented"
+          className="segmented small pr-rule-files"
           orientation="horizontal"
           aria-label="Files"
           value={files}
           onValueChange={(next) => {
-            const how = FILES.find(([id]) => id === next)?.[0] ?? "any";
-            setFiles(how);
-            onChange(withFiles(how, globs));
+            const picked = FILES.find(([id]) => id === next)?.[0] ?? "only";
+            setFiles(picked);
+            change(withFiles(picked, globs));
           }}
         >
-          {FILES.map(([id, label]) => <RadioGroup.Item key={id} className="tab" value={id}>{label}</RadioGroup.Item>)}
+          {FILES.map(([id, label, tip]) => (
+            <RadioGroup.Item key={id} className="tab" value={id}>
+              {label}
+              <Tip label={tip}><span className="tip-over" aria-hidden /></Tip>
+            </RadioGroup.Item>
+          ))}
         </RadioGroup.Root>
-      </Line>
-      {files !== "any" && (
-        <Line word="">
-          <div className="pr-rule-files">
-            <Globs label="Which files" placeholder="src/**, docs/" value={globs} onValue={(to) => onChange(withFiles(files, to))} />
-            <span className="pr-rule-about">{FILES_DO[files]}</span>
-          </div>
-        </Line>
-      )}
-      <Line word="Drafts" about="Include drafts">
-        <Switch label="Include drafts" checked={!!drafts} onChange={(on) => onChange({ ...rest, ...(paths && { paths }), ...(pathsIgnore && { pathsIgnore }), ...(on && { drafts: true as const }) })} />
-      </Line>
+        <Chips label="Which files" placeholder="Any file" value={globs} onValue={(to) => change(withFiles(files, to))} />
+      </FieldsLine>
     </div>
   );
+}
+
+/** The words of an event among others: "opened", "new commit". */
+const said = (event: PrEvent) => EVENTS[event].name.toLowerCase();
+
+/**
+ * What a rule narrows past its branches (ruleText says those), beside them in a trigger's row: its events where they aren't all
+ * of them, its files, and drafts: "Opened, new commit · only src/** · drafts too". Nothing narrowed, nothing.
+ */
+export function ruleAbout({ types, paths, pathsIgnore, drafts }: PrRule): string {
+  const globs = paths ?? pathsIgnore ?? [];
+  const [first] = globs;
+  const parts = [
+    types.length < PR_EVENTS.length ? types.map(said).join(", ") : "",
+    first === undefined ? "" : `${paths ? "only" : "all but"} ${globs.length > 1 ? `${globs.length} paths` : first}`,
+    drafts ? "drafts too" : "",
+  ].filter(Boolean).join(" · ");
+  return parts.charAt(0).toUpperCase() + parts.slice(1);
 }
 
 type RuleMenuProps = { rule: PrRule; align?: "start" | "end"; onChange: (rule: PrRule) => void };
@@ -111,7 +118,7 @@ export const PrRuleMenu = ({ rule, align = "end", trigger, onChange }: RuleMenuP
   <Dropdown align={align} entries={[{ id: "pr-rule", panel: <PrRuleFields rule={rule} onChange={onChange} /> }]} trigger={trigger} />
 );
 
-/** A pull request trigger's pill: a picker saying which (ruleText), its menu its fields. A session's in its row, a PR bot's at its page's foot. */
+/** A pull request trigger's pill: a picker saying which (ruleText), its menu its fields. The task box's, and a PR bot's at its page's foot. */
 export function PrRulePill({ icon, ...menu }: RuleMenuProps & { icon?: ReactNode }) {
   return (
     <PrRuleMenu

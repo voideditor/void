@@ -743,76 +743,114 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
 }
 
 /*
- * Which pull requests (PrRule.tsx), a trigger's fields in its menu, as a schedule's are: a line each, its word in a column of its own, so
- * what's picked lines up.
+ * Which pull requests (PrRule.tsx), a menu's fields as a schedule's are (ui.css .fields): what happens to one, each a toggle, and at the
+ * line's end whether drafts too, its icon; the branches it's into, chips; its files, Only or All but, then their globs, chips.
  */
-.pr-rule {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: 440px;
-  padding: 4px;
-}
-
-.pr-rule-line {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-
-.pr-rule-line > .schedule-word {
-  flex: none;
-  width: 56px;
-  line-height: var(--control-md);
-}
-
-.pr-rule-value {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  min-width: 0;
-  min-height: var(--control-md);
-}
-
 .pr-rule-events {
   display: flex;
-  flex-wrap: wrap;
   gap: 2px;
-  margin-left: -4px;
 }
 
-.tab.pr-rule-event {
-  height: var(--control-md);
-  padding: 0 8px;
-  border-radius: var(--radius-sm);
+.pr-rule-drafts {
+  margin-left: auto;
 }
 
-.pr-rule-files {
+/* Under a trigger's row, whose icon it'd say again: its room kept, so its line starts where the others' fields do. */
+.trigger-fields .fields-kind > svg {
+  visibility: hidden;
+}
+
+/*
+ * A session's triggers (TriggerList.tsx), in their menu: a row each, a menu's entry (its kind's icon, when it runs, its caret
+ * right after, then at its right, --faint, when it next runs or what it narrows, gone where there's no room for it whole: a line under
+ * it, unseen), its Remove over its end; its fields under it, unfolded. Then, after a line, what adds one, entries in a line.
+ */
+.trigger-list {
+  width: 336px;
+}
+
+.trigger-head {
+  position: relative;
+}
+
+.menu-item.trigger-row {
+  padding-right: calc(var(--control-sm) + 4px);
+}
+
+.trigger-words {
   display: flex;
   flex: 1;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
+  min-width: 0;
+  height: var(--control-sm);
+  overflow: hidden;
+}
+
+.trigger-words > * {
+  height: var(--control-sm);
+}
+
+.trigger-name {
+  display: flex;
+  align-items: center;
   gap: 4px;
   min-width: 0;
+  max-width: 100%;
 }
 
-/* What a field or a switch does, by it. */
-.pr-rule-about {
-  color: var(--muted);
+.trigger-name > .label {
+  position: relative;
+  top: -1px;
 }
 
-.pr-rule-value > .pr-rule-about {
-  margin-left: 8px;
-}
-
-.input.pr-rule-globs {
-  flex: 1;
-  width: auto;
+.trigger-about {
+  position: relative;
+  top: -1px;
+  flex: 1 1 120px;
   min-width: 0;
-  height: var(--control-md);
+  overflow: hidden;
+  color: var(--faint);
+  line-height: var(--control-sm);
+  text-align: right;
+  text-overflow: ellipsis;
 }
 
-.pr-rule-files > .input.pr-rule-globs {
-  flex: none;
-  width: 100%;
+/* When it next runs: whole, or not there. */
+.trigger-about.next {
+  flex: 1 0 auto;
 }
 
+/* There while its row's pointed at, the keys are in its trigger, or it's unfolded. */
+.trigger-remove {
+  position: absolute;
+  top: 0;
+  right: 0;
+  visibility: hidden;
+}
+
+.trigger-head:is(:hover, :focus-within) > .trigger-remove,
+.trigger[data-open] .trigger-remove {
+  visibility: visible;
+}
+
+.trigger-fields > .fields {
+  padding-bottom: 6px;
+}
+
+.trigger-add {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.trigger-coming {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.trigger-coming > .menu-item {
+  padding: 0 5px;
+}

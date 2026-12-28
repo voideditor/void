@@ -47,9 +47,9 @@ const lines = Array.from({ length: 300 }, (_, i) => (i + 1 === 250 ? "export con
 lines[9] = `export const long = "${"a long line that wraps ".repeat(12)}";`;
 fs.mkdirSync(path.join(REPO, "src"));
 fs.writeFileSync(path.join(REPO, "src/app.ts"), `${lines.join("\n")}\n`);
-fs.writeFileSync(path.join(REPO, "README.md"), "# Demo\n\nSet PORT to change the port.\n");
+fs.writeFileSync(path.join(REPO, "README.md"), "# Demo\n\nSet PORT to change the port. The [guide](docs/guide.md#guide) says more.\n\n");
 fs.mkdirSync(path.join(REPO, "docs"));
-fs.writeFileSync(path.join(REPO, "docs/guide.md"), "# Guide\n\nOne.\nTwo.\nThree.\n");
+fs.writeFileSync(path.join(REPO, "docs/guide.md"), "# Guide\n\nOne.\nTwo.\nThree.\n\n[The port](../src/app.ts#L250), [the end](#the-end)\n\n" + "More.\n\n".repeat(80) + "## The end\n");
 fs.mkdirSync(path.join(REPO, "assets"));
 fs.writeFileSync(path.join(REPO, "assets/logo.png"), Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64"));
 git(REPO, "init", "-qb", "main");
@@ -257,7 +257,7 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   // Another file opens beside it, in a tab of its own; this one again goes back to its line.
   await links.nth(1).click();
   await until(async () => JSON.stringify(await fileTabs()) === '["app.ts","README.md *"]');
-  await page.locator(".code-editor .cm-content").waitFor();
+  await page.locator(".markdown-file h1").waitFor();
   check(JSON.stringify(await fileTabs()) === '["app.ts","README.md *"]' && (await page.locator(".code-editor .cm-marked-line").count()) === 0, "a link to a file opens it in a tab beside, with no line to stand out", await fileTabs());
   await links.first().click();
   await until(async () => JSON.stringify(await fileTabs()) === '["app.ts *","README.md"]');
@@ -273,7 +273,41 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   await until(async () => (await page.locator(".tooltip").count()) === 0, 2000);
   await links.nth(1).click();
   fs.appendFileSync(path.join(FEATURE, "README.md"), "Added since.\n");
-  check(!!(await until(async () => (await page.locator(".code-editor .cm-line", { hasText: "Added since." }).count()) === 1, 9000)), "a file's tab shows it as it changes");
+  check(!!(await until(async () => (await page.locator(".markdown-file p", { hasText: "Added since." }).count()) === 1, 9000)), "a file's tab shows it as it changes");
+
+  // ---- a Markdown file's own links (docs/design.md, A Markdown file): from the folder it's in, to a file as it reads, to a
+  // line in one, and to a heading of its own; one a reply links at a line is as it reads too, going there only in its source
+  const read = page.locator(".markdown-file");
+  await read.locator(".file-link", { hasText: "guide" }).click();
+  await read.locator("h1", { hasText: "Guide" }).waitFor({ timeout: 5000 });
+  check((await fileTabs()).includes("guide.md *"), "a link in a Markdown file opens the file it names, as it reads", await fileTabs());
+  await read.locator("a", { hasText: "the end" }).click();
+  const atEnd = () => read.evaluate((el) => el.scrollTop > 0 && el.querySelector("h2").getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom + 1);
+  check(!!(await until(atEnd, 3000)), "one to its own heading goes to it");
+  await read.locator(".file-link", { hasText: "The port" }).click();
+  check(!!(await until(async () => (await fileTabs()).includes("app.ts *") && (await inView()), 5000)), "one from its folder, at a line, opens that file there", await fileTabs());
+  await links.nth(2).click();
+  await read.locator("h1", { hasText: "Guide" }).waitFor({ timeout: 5000 });
+  check((await fileTabs()).includes("guide.md *") && (await page.locator(".code-editor").count()) === 0, "a Markdown file linked at a line is as it reads", await fileTabs());
+  await page.locator('.file-bar button[aria-label="View source"]').click();
+  await page.locator(".code-editor .cm-content").waitFor();
+  await links.nth(2).click();
+  await target.filter({ hasText: "One." }).waitFor({ timeout: 5000 });
+  check((await read.count()) === 0, "in its source already, it goes to the line there");
+  await page.locator('.file-tab button[aria-label="Close guide.md"]').click();
+  await links.nth(1).click();
+  await until(async () => (await fileTabs()).includes("README.md *"));
+  // Changes' Edit file goes to its source (the user's call, Dec 27: "edit file should go to code").
+  await read.waitFor({ timeout: 5000 });
+  await page.click('.side-tabs button[aria-label="New tab"]');
+  await page.locator(".side-new-option", { hasText: "Changes" }).click();
+  await page.locator('.changes [data-path="README.md"] button[aria-label="Edit file"]').click();
+  await page.locator(".code-editor .cm-line", { hasText: "Added since." }).waitFor({ timeout: 5000 });
+  check((await shownSideTab()) === "Files" && (await fileTabs()).includes("README.md *") && (await read.count()) === 0, "Edit file, in Changes, opens a Markdown file's source", await fileTabs());
+  await page.locator('.side-tab[data-side-tab="changes"]').hover();
+  await page.locator('.side-tab[data-side-tab="changes"] .side-tab-close').click();
+  await page.locator('.file-bar button[aria-label="Preview"]').click();
+  await read.waitFor({ timeout: 5000 });
 
   // ---- a web link opens in a browser tab of its own beside the chat; ⌘-clicked, in the system's browser (here, a stand-in)
   await app.evaluate(({ shell }) => {

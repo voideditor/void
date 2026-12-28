@@ -1504,7 +1504,7 @@ matter, and a space finds any run of space, a line's end too. It finds what's sh
 box. As what's found changes (a reply coming in), it keeps up, the match picked staying picked and the view where the user
 has it. Each tab's find is its own (a chat's, each agent's, a board's, each tab beside it), kept as it was left: shown again,
 it's open or not as it was, with what was typed and the match picked; a tab's parts (a pull request's Conversation and Files
-changed, Files' open files) share their tab's. Files finds in its open file, all of it (CodeMirror's text, not what's drawn),
+changed, Files' open files) share their tab's. Files finds in its open file, all of it (CodeMirror's text, not what's drawn; a Markdown file as it reads, its words),
 Changes and a pull request's files in all their names and lines, drawn or not (what's gone to is drawn; not a line's numbers),
 the terminal in all it keeps (xterm's search), a browser tab in its page (Chromium's own find and lights).
 
@@ -2688,6 +2688,17 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   tab has the words' own size and an × as gray as every tab's. What a chat's agent opens beside it (a terminal, a page) opens in its own
   tab's column, wherever the user is. Its side chats are always among its tabs: after a restart, or reopened from Settings ›
   Archived sidebar items, they're back in it.
+- **A Markdown file** (`.md`, `.markdown`; `MarkdownFile`) opens in Files as it reads (the user's call, Dec 26: "can we make md files
+  get opened as markdown rendered, and have an option to switch"), its words as a reply's, 720 wide at most, in the middle of its
+  pane, 24 in at its sides. At the right of the open files' tabs, 2 in from the bar's end, a small icon button switches it: `Code`
+  ("View source") to its source, in the editor, and `Eye` ("Preview") back; no other file has one. Each file has its own, kept while
+  it's open, each side as it was left (its scroll, its edits' undo); closed and opened again, it's as it reads. Opened to edit
+  (Changes' Edit file), it shows its source (the user's call, Dec 27: "edit file should go to code"); from a link, one to a line too,
+  it's as it reads, or as it was left if it's open (in its source, it goes to that line). As it reads, it has its unsaved edits, ⌘S saves them, and ⌘F finds in its
+  words. A link in it starts from the file's own folder and opens in Files, one to a heading goes to it, and a path in `code` is a
+  link, as written, where the worktree has that file. The settings a file starts with (`---`) are a block of YAML; its comments don't
+  show; other HTML shows as written. A long one is cut into pieces between its blocks (`markdownPieces.ts`), only those near the view
+  drawn (Nothing freezes). An attached one opens the same, its source read-only. One with nothing in it says "Empty file" (Empty).
 - **A preview** (`main/previews.ts`, an agent's start_preview): what an agent made for the user to look at, a page they open
   from its link (Link), which opens the chat whose agent made it at once, its page coming in front in that chat's column: a page of its own (its HTML, kept in the app's folder,
   `previews/<id>.html`, never in the repository) or an HTML file of the work's (with what's in its folder), served by the app

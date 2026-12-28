@@ -6,7 +6,7 @@ import remarkGfm from "remark-gfm";
 import { linkedChat, linkedPreview } from "../shared/chatLinks";
 import { api, platform } from "./api";
 import type * as CodeHighlight from "./codeHighlight";
-import { decoded, FileLink, parseFileRef, useFileLinks } from "./fileLinks";
+import { decoded, FileLink, linkedPath, parseFileRef, useFileLinks } from "./fileLinks";
 import { Tip } from "./Tip";
 import { useAppState } from "./queries";
 import { crumbsOf, taskOf } from "./chatCrumbs";
@@ -122,9 +122,11 @@ export function CopyButton({ text, className, what = "the code", tip = true }: {
 }
 
 function Code({ children, node: _node, ...props }: ComponentProps<"code"> & ExtraProps) {
+  // A file's own words stay as it has them (MarkdownFile); a reply's path is its file's name.
+  const asWritten = useContext(Reply).links?.target.folder !== undefined;
   const code = <code {...props}>{children}</code>;
   // Code spans only: a block's text ends in a newline.
-  return typeof children === "string" && !children.includes("\n") ? <FileOf path={children} plain={code}><code {...props}>{fileName(children)}</code></FileOf> : code;
+  return typeof children === "string" && !children.includes("\n") ? <FileOf path={children} plain={code}><code {...props}>{asWritten ? children : fileName(children)}</code></FileOf> : code;
 }
 
 /** Inside a reply's link: an image there is its words alone, in that link (a link in a link, or in a button, is none). */
@@ -140,13 +142,14 @@ function Anchor(props: ComponentProps<"a"> & ExtraProps) {
  * beside the chat; to a file the worktree has; or to the web.
  */
 function LinkTo({ children, href, node: _node, ...props }: ComponentProps<"a"> & ExtraProps) {
+  const folder = useContext(Reply).links?.target.folder;
   const chat = href ? linkedChat(href) : null;
   const preview = href ? linkedPreview(href) : null;
   if (preview) return <PreviewLink chat={preview.chat} id={preview.id}>{children}</PreviewLink>;
   const link = <a href={href} {...props} className="link">{children}</a>;
   // Its words the path itself: shown as a file's name, as a code span's are.
   const named = typeof children === "string" && href && parseFileRef(children)?.path === parseFileRef(decoded(href))?.path ? fileName(children) : children;
-  if (!chat) return href ? <FileOf path={decoded(href)} plain={link}>{named}</FileOf> : link;
+  if (!chat) return href ? <FileOf path={linkedPath(href, folder)} plain={link}>{named}</FileOf> : link;
   return <ChatLink chat={chat}>{children}</ChatLink>;
 }
 

@@ -404,7 +404,7 @@ const RECORDER = `(() => {
       choices: !!document.querySelector(".side-body .side-new"),
       changes: code ? (code.querySelector("span[class*=tok-]") ? "colored" : "plain") : null,
       tree: document.querySelector(".files .file-tree") ? document.querySelectorAll(".files .file-node").length : null,
-      editor: document.querySelector(".file-editor .cm-content")?.textContent.slice(0, 20) ?? null,
+      editor: document.querySelector(".file-editor .cm-content, .markdown-file")?.textContent.slice(0, 20) ?? null,
     };
   };
   {

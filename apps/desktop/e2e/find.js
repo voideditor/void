@@ -223,6 +223,13 @@ async function run(app, page) {
     return current?.textContent === "value11" && at && box && at.top >= box.top && at.bottom <= box.bottom;
   }, null, { timeout: 5000 }).then(() => true, () => false);
   check(far, "the last, far down the file, scrolled to and lit");
+  // A Markdown file as it reads: in its words, not the files' names beside it.
+  await page.locator(`${SIDE} .file-node[data-path="README.md"]`).click();
+  await page.locator(`${SIDE} .markdown-file h1`).waitFor();
+  await page.locator(`${SIDE} .find-input`).fill("storefront");
+  check(await countIs(SIDE, "1/1"), "a Markdown file, as it reads: its words", await count(SIDE));
+  await page.locator(`${SIDE} .find-input`).fill("README.md");
+  check(await countIs(SIDE, "0/0"), "and only its own", await count(SIDE));
 
   // ---- the terminal: what it printed
   await page.click('.side-tabs button[aria-label="New tab"]');

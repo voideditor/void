@@ -584,7 +584,7 @@ const bots = () => {
         icon: group.querySelector(".review-row .task-lead > svg")?.getAttribute("class") ?? null,
         count: group.querySelector(".kanban-count")?.textContent ?? null,
         // Its own, not its rows' (a PR bot's ⋯): its +.
-        buttons: [...group.querySelectorAll("button:not(.row-expand)")].filter((b) => !b.closest(".list-item")).map((b) => b.getAttribute("aria-label")),
+        buttons: [...group.querySelectorAll("button:not(.row-expand, .kanban-heading)")].filter((b) => !b.closest(".list-item")).map((b) => b.getAttribute("aria-label")),
         // First, over the sessions (the user's call, Dec 26: "so just pr bots, my sessions, team sessions").
         over: group.nextElementSibling?.dataset.group ?? null,
       };

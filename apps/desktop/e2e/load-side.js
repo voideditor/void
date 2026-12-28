@@ -300,7 +300,7 @@ for (let b = 0; b < 12; b++) {
   within("Background, its 6 commands running", [await choose("running", "Background")], FIRST);
   const rows = await page.locator(`.side-body ${DRAWN.running}`).count();
   const past = page.locator('.side-body .running-part[data-part="Past"]');
-  await past.locator(".kanban-heading > .row-expand").click();
+  await past.locator(".kanban-heading").click();
   const agents = await past.locator(".running-row").count();
   check(rows === commands.length && agents === 12, "its 6 commands under Running and 12 finished agents under Past", { rows, agents });
   await idle();

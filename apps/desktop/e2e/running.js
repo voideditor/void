@@ -197,10 +197,10 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   // The task's agent stopped (its turn: interrupt_agent), so its count goes and the Background link is the line left.
   await ask(tool("interrupt_agent", { agent: branch.id }));
   // Its heading: its name, how many, its caret turned down (open).
-  const heading = await page.locator('.side-body .running-part[data-part="Running"] > .kanban-heading').evaluate((h) => ({ text: h.textContent, count: h.querySelector(".kanban-count")?.textContent, open: h.querySelector(".row-expand")?.getAttribute("aria-expanded") }));
+  const heading = await page.locator('.side-body .running-part[data-part="Running"] > .kanban-heading').evaluate((h) => ({ text: h.textContent, count: h.querySelector(".kanban-count")?.textContent, open: h.getAttribute("aria-expanded") }));
   check(heading.text === "Running2" && heading.count === "2" && heading.open === "true", "its heading: its name, how many, open", heading);
-  // Past starts folded, even with no rows. Its arrow still opens and closes it.
-  const pastFold = page.locator('.side-body .running-part[data-part="Past"] > .kanban-heading > .row-expand');
+  // Past starts folded, even with no rows. It still opens and closes.
+  const pastFold = page.locator('.side-body .running-part[data-part="Past"] > .kanban-heading');
   const pastOpen = () => pastFold.getAttribute("aria-expanded");
   const initial = await pastOpen();
   await pastFold.click();
@@ -373,7 +373,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   // How it was left (Running and Past open) stays as a page is opened and its crumb takes it back.
   await page.locator(`.side-body .running-row[data-running="work:${agent}"]`).click();
   await page.locator(".side-body .sub-bar > .crumb").click();
-  const kept = await page.evaluate(() => [...document.querySelectorAll(".side-body .running-part > .kanban-heading > .row-expand")].map((h) => h.getAttribute("aria-expanded")));
+  const kept = await page.evaluate(() => [...document.querySelectorAll(".side-body .running-part > .kanban-heading")].map((h) => h.getAttribute("aria-expanded")));
   check(JSON.stringify(kept) === JSON.stringify(["true", "true"]), "how the list was left (Running and Past open) stays as a page is opened and its crumb takes it back", kept);
 
   // ---- the New tab offers Running; one open already, it shows, and the new tab goes

@@ -1,8 +1,9 @@
 import { ChevronRight } from "lucide-react";
+import { Caret } from "./Caret";
 
 /**
- * What folds or opens a row's or a heading's own (docs/design.md, What folds): one everywhere, right after its name (a project's and a
- * session's in the sidebar and on the board, a section's, a list's part's, a turn's Modified files). It alone does it: the rest
+ * What folds or opens what's under a row that does something else clicked (docs/design.md, Caret): one everywhere, right after its name (a
+ * project's and a session's in the sidebar and on the board, a turn's Modified files). It alone does it: the rest
  * of the row does whatever that does. Pointed at, a button's background, over the row's own fill if it has one (styles.css .row-expand).
  */
 export function ExpandButton({ label, about, open, onToggle }: { label: string; about?: string; open: boolean; onToggle: () => void }) {
@@ -13,13 +14,17 @@ export function ExpandButton({ label, about, open, onToggle }: { label: string; 
   );
 }
 
-/** A heading over rows it folds (a board's section, a part of the Background tab's list or a bot's Runs): a row as tall as theirs, its name, how many, then its arrow, the one thing on it to click or to light. */
+/**
+ * A heading over rows it folds (a board's section, a part of the Background tab's list or a bot's Runs): a row as tall as theirs, its
+ * name and how many, its caret at its far right. All of it a button, its caret none of its own (the user's call, Dec 27: "put the
+ * collapse things on the very right side ... click anywhere not just the caret").
+ */
 export function FoldHeading({ name, count, open, onToggle }: { name: string; count: number; open: boolean; onToggle: () => void }) {
   return (
-    <div className="kanban-heading">
+    <button type="button" className="kanban-heading" aria-expanded={open} onClick={onToggle}>
       <span className="label">{name}</span>
       <span className="kanban-count">{count}</span>
-      <ExpandButton label={name} open={open} onToggle={onToggle} />
-    </div>
+      <Caret open={open} />
+    </button>
   );
 }

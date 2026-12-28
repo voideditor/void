@@ -692,7 +692,7 @@ async function teamScreens() {
     await sleep(400);
     await shot("running-tab");
     // Past starts folded. Open it for the stopped items below.
-    const past = page.locator('.side-body .running-part[data-part="Past"] > .kanban-heading > .row-expand');
+    const past = page.locator('.side-body .running-part[data-part="Past"] > .kanban-heading');
     if ((await past.getAttribute("aria-expanded")) === "false") await past.click();
     // Its filter by type: its menu, Background agents on, then shut, its icon in the button; then all again.
     const typeFilter = page.locator(".side-body .running-part > .heading-tools > .filter-button");

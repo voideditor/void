@@ -302,14 +302,16 @@ svg {
  */
 .sidebar-head,
 .row,
-.list-item:is(.task-row, .bot-row, .running-row, .kanban-more) {
+.list-item:is(.task-row, .bot-row, .running-row, .kanban-more),
+.kanban-heading {
   position: relative;
   isolation: isolate;
 }
 
 .sidebar-head::before,
 .row::before,
-.list-item:is(.task-row, .bot-row, .running-row, .kanban-more)::before {
+.list-item:is(.task-row, .bot-row, .running-row, .kanban-more)::before,
+.kanban-heading::before {
   content: "";
   position: absolute;
   inset: 1px 0;
@@ -317,7 +319,8 @@ svg {
   border-radius: 7px;
 }
 
-.list-item:is(.task-row, .bot-row, .running-row, .kanban-more)::before {
+.list-item:is(.task-row, .bot-row, .running-row, .kanban-more)::before,
+.kanban-heading::before {
   border-radius: var(--radius-md);
 }
 
@@ -1133,12 +1136,10 @@ svg {
 }
 
 /*
- * A group's heading is as wide and tall as its rows. Its name and count, then its caret (the user's call, Dec 24: "for
- * sessions/bots it right arrow should go on right not left"), the name at its left, 8 in, where its rows' icons are, not a
- * level in (the user's call, Dec 24: "drop down text isn't supposed to be tabbed out tho"). No room over or under it:
- * headings and rows all 36 tall, touching, every line as far from the next (the user's call, Dec 17). Its arrow folds or opens it
- * (ExpandButton, as a row's), nothing else of it: so only the arrow has a background pointed at, never the heading (the user's
- * call, Dec 27: "actually dont have a bg").
+ * A group's heading (FoldHeading) is as wide and tall as its rows: its name and count at its left, 8 in, where its rows' icons are, not
+ * a level in (the user's call, Dec 24: "drop down text isn't supposed to be tabbed out tho"), its caret at its far right, over its
+ * rows' dots and ⋯ (Dec 27: "on the very right side"; after its count from Dec 24). No room over or under it: headings and rows all
+ * 36 tall, touching, every line as far from the next (the user's call, Dec 17). All of it folds or opens it; pointed at, a row's fill.
  */
 .kanban-heading {
   display: flex;
@@ -1151,14 +1152,20 @@ svg {
   text-align: left;
 }
 
+/* In the middle of a dot's room (14). */
+.kanban-heading > .caret {
+  flex: none;
+  margin: 0 1px 0 auto;
+}
+
 /*
- * What's at a heading's right end, small icon buttons over it, 2 apart, the last over its rows' ⋯, its icon as far in from its end
- * as a heading's name is from its start (8: its 24 box 3 in): a + that adds to its section (Bots' a bot, Sessions' a session), then
+ * What's at a heading's right end, small icon buttons over it, 2 apart, the last 4 before its caret: a + that adds to its section (Bots' a bot, Sessions' a session), then
  * its filter, last, so every section's is under the one over it. The filter's always there (what it leaves out would be missed
  * otherwise); the + only while its heading's row is pointed at, as a row's ⋯ is (the user's call, Dec 22: "bots and sessions should
  * only have + button visible on hover over that row on projectboard"), its menu's open, it has the focus (an onboarding closed from
  * the keyboard hands it back, with no ring), or an onboarding's drawn back into it (data-landing); hidden by its opacity, so it's
- * there to be tabbed to and clicked where it is. Beside the heading, not in it.
+ * there to be tabbed to and clicked where it is. Beside the heading's own button, not in it: the heading's background stays while
+ * they're pointed at, as a row's does (ui.css).
  */
 .kanban-group:has(> .heading-tools) {
   position: relative;
@@ -1167,7 +1174,7 @@ svg {
 .heading-tools {
   position: absolute;
   top: calc((36px - var(--control-sm)) / 2);
-  right: calc(var(--board-in, var(--inset-row)) - (var(--control-sm) - 14px) / 2);
+  right: calc(var(--board-in, var(--inset-row)) + 14px + 4px);
   display: flex;
   gap: 2px;
 }

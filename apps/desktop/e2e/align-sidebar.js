@@ -352,7 +352,7 @@ function kanbanRows() {
     };
   });
   const headings = [...document.querySelectorAll(".kanban .kanban-heading")].map((heading) => {
-    const caret = heading.querySelector(":scope > .row-expand > svg");
+    const caret = heading.querySelector(":scope > .caret");
     const b = box(heading);
     return {
       group: heading.closest(".kanban-group")?.dataset.group,
@@ -365,8 +365,6 @@ function kanbanRows() {
       icons: heading.querySelectorAll(":scope > .state-icon").length,
       label: words(heading.querySelector(":scope > .label")),
       count: words(heading.querySelector(":scope > .kanban-count")),
-      // Its count's own box, its words' rounded up to a whole pixel (ui.css): what its arrow is after.
-      countBox: box(heading.querySelector(":scope > .kanban-count")),
       // What's last at its right end (PR bots' +, Sessions'), beside it in its group.
       plus: box(heading.closest(".kanban-group")?.querySelector(":scope > .heading-tools > :last-child svg:last-child, :scope > .heading-add svg")),
     };
@@ -708,19 +706,19 @@ function checkKanban(theme, { rows, headings }) {
       // (Dec 24: "drop down text isn't supposed to be tabbed out tho"): its name where their group's tags are (an agent's 22
       // further in for each level down), the tag the usual 8 before their titles (the user's call, Dec 22: "too much space between
       // leftmost icon and name of session can u reduce?"); their status at their right end, a dot (8
-      // across) by its middle 7 in. Its arrow after its count, its button's background as far from it as its name is, 6, so it's 11 past it (the user's calls, Dec 24: "for
-      // sessions/bots it right arrow should go on right not left"; Dec 27, a button of its own).
-      ...(h.count ? offBy([[`${h.group}'s arrow off 11 after its count`, h.caret.x - h.countBox.r, 11]]) : []),
+      // across) by its middle 7 in. Its caret at its far right, over their dots (the user's call, Dec 27: "on the very right side").
+      ...offBy(under.filter((r) => r.dot).map((r) => [`${h.group}'s caret off ${named(r)}'s dot`, h.caret.cx, r.dot.cx])),
       ...offBy(under.filter((r) => r.dot).map((r) => [`${named(r)}'s dot in its status's middle`, r.state.cx, r.dot.cx])),
       // A teammate's row with no group has no tag (nothing to change it with): a group of only those, nothing to line up.
       ...offBy(under.filter((r) => r.lead).map((r) => [`${h.group}'s name off ${named(r)}'s tag`, h.label.left, r.lead.x - r.inset])),
       ...offPixels([[`${h.group}'s caret`, h.caret]]),
-      // What's at its right end, over its rows' ⋯.
-      ...(h.plus ? offBy(under.filter((r) => r.buttons.length).map((r) => [`${h.group}'s + off ${named(r)}'s ⋯`, h.plus.cx, r.buttons.at(-1).svg.cx])) : []),
+      // Its rows' ⋯ under its caret too; what adds to it 23 before that, its button's 24 box 4 before a dot's room (14).
+      ...offBy(under.filter((r) => r.buttons.length).map((r) => [`${h.group}'s caret off ${named(r)}'s ⋯`, h.caret.cx, r.buttons.at(-1).svg.cx])),
+      ...(h.plus ? offBy([[`${h.group}'s + off 23 before its caret`, h.caret.cx - h.plus.cx, 23]]) : []),
       ...(h.count ? offBy([[`${h.group}'s count off its name's baseline`, h.count.baseline, h.label.baseline]]) : [`${h.group}'s count missing`]),
     ];
   });
-  check(shown.length > 0 && heads.length === 0, at("each group's heading: no icon, its name, its count on its name's baseline, then its caret 11 after it on its name's capitals' middle, in its middle; as tall and wide as its rows; its name over their tags, their icons and dots at their end"), heads);
+  check(shown.length > 0 && heads.length === 0, at("each group's heading: no icon, its name, its count on its name's baseline, its caret at its far right over their dots and ⋯, on its name's capitals' middle, in its middle; as tall and wide as its rows; its name over their tags, their icons and dots at their end"), heads);
 }
 
 /**

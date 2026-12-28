@@ -213,15 +213,15 @@ const [RAN, NEVER, BLANK, REPEAT] = ["1", "2", "3", "4"].map((n) => `${n.repeat(
 
   // A board's sections folded stay so (the user's call, Dec 27): a session opened and left, another board, the app opened again.
   /** Which of the board's sections are open, by its page. */
-  const openOn = (of) => of.locator(".kanban .kanban-group").evaluateAll((all) => Object.fromEntries(all.map((g) => [g.dataset.group, g.querySelector(".row-expand").ariaExpanded === "true"])));
+  const openOn = (of) => of.locator(".kanban .kanban-group").evaluateAll((all) => Object.fromEntries(all.map((g) => [g.dataset.group, g.querySelector(".kanban-heading").ariaExpanded === "true"])));
   await page.locator(".page-title .crumb").click();
-  await page.locator('.kanban-group[data-group="reviews"] .kanban-heading > .row-expand').click();
+  await page.locator('.kanban-group[data-group="reviews"] .kanban-heading').click();
   await row("Compacted").click();
   await page.locator(".thread").first().waitFor();
   await page.locator(".page-title .crumb").click();
   await row("Compacted").waitFor();
   const back = await openOn(page);
-  await page.locator('.kanban-group[data-group="sessions"] .kanban-heading > .row-expand').click();
+  await page.locator('.kanban-group[data-group="sessions"] .kanban-heading').click();
   await page.locator(".sidebar-head").getByText("All projects").click();
   await page.locator('.kanban .board-title', { hasText: "All projects" }).waitFor();
   const every = await openOn(page);

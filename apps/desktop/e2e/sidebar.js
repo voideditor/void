@@ -346,7 +346,7 @@ const savedThreads = () => savedChats(DATA);
     [...document.querySelectorAll(".kanban .kanban-group > .kanban-heading")].map((h) => ({
       name: h.querySelector(".label")?.textContent,
       count: h.querySelector(".kanban-count")?.textContent ?? null,
-      caret: !!h.querySelector(":scope > .kanban-count + button.row-expand:last-child"),
+      caret: h.matches("button[aria-expanded]") && !!h.querySelector(":scope > .kanban-count + svg.caret:last-child"),
       icon: !!h.querySelector(".state-icon"),
       // Its sessions, not their agents under them.
       rows: String(h.closest(".kanban-group").querySelectorAll(".task-row:not(.sub), .bot-row").length),
@@ -354,7 +354,7 @@ const savedThreads = () => savedChats(DATA);
   );
   check(
     same(headings.map((h) => h.name), ["PR bots", "Sessions"]) && headings.every((h) => h.caret && !h.icon && h.count === h.rows),
-    "the board's groups' headings (PR bots, none in it yet, then Sessions): each its name and count, then its arrow, a button (the user's calls, Dec 24 and 27)",
+    "the board's groups' headings (PR bots, none in it yet, then Sessions): each a button, its name and count, then its caret at its right end (the user's call, Dec 27)",
     headings,
   );
   check((await page.locator(".sidebar .tree .group > .row :is(.line-counts, .row-pr, .pr-step)").count()) === 0, "the sidebar's project headings have no line counts, history or next steps");

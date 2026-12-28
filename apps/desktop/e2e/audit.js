@@ -137,8 +137,8 @@ const byId = (id) => saved().find((t) => t.id === id);
       rows: document.querySelectorAll(".kanban .task-row").length,
       onHeadings: [...document.querySelectorAll(".kanban-heading")].every((h) => !h.querySelector(".state-icon")),
       rowIcons: [...document.querySelectorAll(".kanban .task-row")].every((r) => !r.querySelector(".task-state > .state-icon")),
-      // A heading's background is its ::before's, 1 in from its top and bottom, as its rows' are.
-      headings: [...document.querySelectorAll(".kanban-heading")].map((h) => getComputedStyle(h, "::before").backgroundColor),
+      // A heading has no background, pointed at or not: its arrow alone is a button (the user's call, Dec 27).
+      headings: [...document.querySelectorAll(".kanban-heading")].flatMap((h) => [h, [h, "::before"]].map((of) => getComputedStyle(...[of].flat()).backgroundColor)),
     };
   });
   check(
@@ -146,12 +146,24 @@ const byId = (id) => saved().find((t) => t.id === id);
       looks.rows > 0 && looks.onRows === 0 && looks.states === looks.rows &&
       looks.onHeadings &&
       looks.rowIcons &&
-      looks.headings.length > 1 &&
-      looks.headings[0] !== "rgba(0, 0, 0, 0)" &&
-      looks.headings.slice(1).every((bg) => bg === "rgba(0, 0, 0, 0)"),
-    "3. Rows show their group only when set and keep their state in the last column, no status icon. Only the hovered heading is highlighted",
+      looks.headings.length > 2 &&
+      looks.headings.every((bg) => bg === "rgba(0, 0, 0, 0)"),
+    "3. Rows show their group only when set and keep their state in the last column, no status icon. A heading pointed at has no background",
     looks,
   );
+  // Its arrow alone folds it, and alone lights.
+  const heading = page.locator(".kanban-heading").first();
+  const arrow = heading.locator(".row-expand");
+  const folding = { was: await arrow.getAttribute("aria-expanded") };
+  await heading.locator(".label").click();
+  await heading.click({ position: { x: 300, y: 18 } });
+  folding.words = await arrow.getAttribute("aria-expanded");
+  await arrow.hover();
+  folding.lit = await arrow.evaluate((el) => getComputedStyle(el).backgroundColor);
+  await arrow.click();
+  folding.arrow = await arrow.getAttribute("aria-expanded");
+  await arrow.click();
+  check(folding.words === folding.was && folding.arrow !== folding.was && folding.lit !== "rgba(0, 0, 0, 0)", "3. A heading folds by its arrow alone, which lights as it's pointed at", folding);
   // The board's sections top to bottom, no icon on any heading (its rows have theirs: the user's call, Dec 17).
   const statuses = await page.evaluate(() =>
     [...document.querySelectorAll(".kanban-heading")].map((h) => [h.querySelector(".label")?.textContent, h.closest(".kanban-group")?.dataset.group, h.querySelectorAll(".state-icon").length]),

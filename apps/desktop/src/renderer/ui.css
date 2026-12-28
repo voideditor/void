@@ -29,8 +29,6 @@
    (the user's call, Dec 24: "hovering down arrow shouldnt change the default behavior"). */
 .row:where(:hover, [data-hover-held], [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
 .archived li:hover,
-.kanban-heading:hover::before,
-.kanban-group:has(> .heading-tools > :is(:hover, [aria-expanded="true"])) > .kanban-heading::before,
 .send:hover:not(:disabled),
 .main-tab-item:hover,
 .side-tab:hover,
@@ -1182,7 +1180,6 @@ svg.group-icon {
 }
 
 /* Suppress hover highlights and row buttons while dragging a task. */
-[data-dragging] .kanban-heading:hover::before,
 [data-dragging] .list-item:is(.task-row, .kanban-more):hover::before {
   background: none;
 }

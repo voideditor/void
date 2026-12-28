@@ -302,16 +302,14 @@ svg {
  */
 .sidebar-head,
 .row,
-.list-item:is(.task-row, .bot-row, .running-row, .kanban-more),
-.kanban-heading {
+.list-item:is(.task-row, .bot-row, .running-row, .kanban-more) {
   position: relative;
   isolation: isolate;
 }
 
 .sidebar-head::before,
 .row::before,
-.list-item:is(.task-row, .bot-row, .running-row, .kanban-more)::before,
-.kanban-heading::before {
+.list-item:is(.task-row, .bot-row, .running-row, .kanban-more)::before {
   content: "";
   position: absolute;
   inset: 1px 0;
@@ -319,8 +317,7 @@ svg {
   border-radius: 7px;
 }
 
-.list-item:is(.task-row, .bot-row, .running-row, .kanban-more)::before,
-.kanban-heading::before {
+.list-item:is(.task-row, .bot-row, .running-row, .kanban-more)::before {
   border-radius: var(--radius-md);
 }
 
@@ -1139,7 +1136,8 @@ svg {
  * sessions/bots it right arrow should go on right not left"), the name at its left, 8 in, where its rows' icons are, not a
  * level in (the user's call, Dec 24: "drop down text isn't supposed to be tabbed out tho"). No room over or under it:
  * headings and rows all 36 tall, touching, every line as far from the next (the user's call, Dec 17). Its arrow folds or opens it
- * (ExpandButton, as a row's); pointed at, a row's fill.
+ * (ExpandButton, as a row's), nothing else of it: so only the arrow has a background pointed at, never the heading (the user's
+ * call, Dec 27: "actually dont have a bg").
  */
 .kanban-heading {
   display: flex;
@@ -1159,8 +1157,7 @@ svg {
  * otherwise); the + only while its heading's row is pointed at, as a row's ⋯ is (the user's call, Dec 22: "bots and sessions should
  * only have + button visible on hover over that row on projectboard"), its menu's open, it has the focus (an onboarding closed from
  * the keyboard hands it back, with no ring), or an onboarding's drawn back into it (data-landing); hidden by its opacity, so it's
- * there to be tabbed to and clicked where it is. Beside the heading's own button, not in it: the heading's background stays while
- * they're pointed at, as a row's does (ui.css).
+ * there to be tabbed to and clicked where it is. Beside the heading, not in it.
  */
 .kanban-group:has(> .heading-tools) {
   position: relative;

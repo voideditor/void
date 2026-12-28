@@ -3,7 +3,7 @@ import { ChevronRight } from "lucide-react";
 /**
  * What folds or opens a row's or a heading's own (docs/design.md, What folds): one everywhere, right after its name (a project's and a
  * session's in the sidebar and on the board, a section's, a list's part's, a turn's Modified files). It alone does it: the rest
- * of the row does whatever that does. Pointed at, a button's background, the row's own fill under it (styles.css .row-expand).
+ * of the row does whatever that does. Pointed at, a button's background, over the row's own fill if it has one (styles.css .row-expand).
  */
 export function ExpandButton({ label, about, open, onToggle }: { label: string; about?: string; open: boolean; onToggle: () => void }) {
   return (
@@ -13,7 +13,7 @@ export function ExpandButton({ label, about, open, onToggle }: { label: string; 
   );
 }
 
-/** A heading over rows it folds (a board's section, a part of the Background tab's list or a bot's Runs): a row as tall as theirs, its name, how many, then its arrow; pointed at, a row's fill. */
+/** A heading over rows it folds (a board's section, a part of the Background tab's list or a bot's Runs): a row as tall as theirs, its name, how many, then its arrow, the one thing on it to click or to light. */
 export function FoldHeading({ name, count, open, onToggle }: { name: string; count: number; open: boolean; onToggle: () => void }) {
   return (
     <div className="kanban-heading">

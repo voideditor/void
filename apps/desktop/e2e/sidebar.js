@@ -477,7 +477,7 @@ const savedThreads = () => savedChats(DATA);
   const blogState = await stateOf("Blog chat");
   await openKanban("notes");
   const notesStates = { draft: await stateOf("Draft a post"), jot: await stateOf("Jot down ideas") };
-  const last = STATUS_FIRST ? "row-buttons task-more" : "task-state";
+  const last = "row-buttons task-more";
   const ready = { group: "sessions", status: "ready", why: null, last, dot: null };
   check(
     same(blogState, { group: "sessions", status: "needs_you", why: null, last, dot: "asking" }) && same(notesStates, { draft: ready, jot: ready }),
@@ -682,7 +682,7 @@ const savedThreads = () => savedChats(DATA);
     { names: await projectNames(), ...emptied },
   );
 
-  // ---- on the board, a task's ⋯ at its right end, over its status (the user's call, Dec 23: "the ... should go in rightmost column")
+  // ---- on the board, a task's ⋯ at its right end, over its time (the user's call, Dec 23: "the ... should go in rightmost column")
   await openKanban("shop", { done: true });
   await longRow.waitFor();
   const rows = { project: shopRow, task: dbRow, long: longRow };
@@ -692,13 +692,10 @@ const savedThreads = () => savedChats(DATA);
   const centers = {};
   for (const [name, row] of Object.entries({ task: dbRow, long: longRow, login: loginRow })) {
     const more = await box(row.locator(".task-more > button svg"));
-    const state = await box(row.locator(".task-state"));
-    // First in its row, its status is as far in from its start as its ⋯ is from its end.
-    const [start, end] = await row.evaluate((r) => [r.getBoundingClientRect().left, r.getBoundingClientRect().right]);
-    const middle = (state.left + state.right) / 2;
-    centers[name] = { more: Math.round((more.left + more.right) / 2), state: Math.round(STATUS_FIRST ? end - (middle - start) : middle) };
+    const time = await box(row.locator(".task-time"));
+    centers[name] = { more: Math.round(more.right), time: Math.round(time.right) };
   }
-  check(new Set(Object.values(centers).map((c) => c.more)).size === 1 && Object.values(centers).every((c) => c.state === c.more), "each task's ⋯ icon in its status's middle, at its row's right end, or as far in from there as its status is from its start", centers);
+  check(new Set(Object.values(centers).map((c) => c.more)).size === 1 && Object.values(centers).every((c) => c.time === c.more), "each task's ⋯ icon ends where its time does, at its row's right end", centers);
   const projectRights = [];
   for (const name of ["shop", "blog", "notes"]) projectRights.push(Math.round((await box(projectRow(name).locator(".row-buttons > button").last())).right));
   const rowRight = Math.round((await box(shopRow)).right);

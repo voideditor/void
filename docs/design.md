@@ -810,10 +810,13 @@ tool and shows its input.
 A session on a board, under Sessions or Team, as Linear has one and Claude's list: a row 36 tall at least (`--text-md`), as wide as its
 heading, everything on the one line, 8 apart. First its group's tag or status
 symbol, with groups on (Group tag, below), 12 in from where its heading's name starts (Andrew's call, Dec 28: "tabbed out slightly from the dropdown"; an agent's a level in for each level
-down); with groups off, nothing and no room for it, its title there. Then its title and, right after it, its line counts; at its right end, as far in from it as its heading's name is from its start (11, as a sidebar row's: Hover buttons), its dot (the user's calls,
-Dec 23: the tag "on the left of its title", the dot "at the row's rightmost side"; Dec 26: "make it so status dots always go on
-the right side in sidebar,projectboard,tabs etc; tag goes to left of title in projectboard/sidebar", over Andrew's dot first and
-tag after the title), only while there's something to see (`ActivityDot`, `--dot`, 8 across,
+down); with groups off, nothing and no room for it, its title there; a session with triggers has their icon there, as a PR bot has its robot, its
+title after it (Triggers). At its right (`.task-marks`), 8 apart: its line counts, its history, its dot, who (a face, or Just me) and, last, its
+time, as far in from its end as its heading's name is from its start (11: Hover buttons). The user's calls, Dec 28: "put the owner and hour on
+the very right on the board instead of having status go tho the very right", "+N -M on the right again" (the dot was last from Dec 23, as
+a sidebar row's and a tab's still is; the counts after the title for a day). One that isn't there leaves no room, so the rest move right (Dec 28: "if the user icon is
+absent move items to the irght, dont give user icon its own column"), but the dot, whose 14 is kept: nothing moves as it comes and
+goes. On All projects every row keeps room for all of them, so its project's name is under the others'. Its dot shows only while there's something to see (`ActivityDot`, `--dot`, 8 across,
 Claude's): its agents at work, a calm gray (`--running`), breathing from full to
 half and back every 2s, so it's plain it's alive and never near gone (the user's call, Dec 23: "the pulsihng dot is too slow
 and it becomes too invisible"; from Dec 22, to a quarter every 3s: "the pulse animation thing color looks too prominent should
@@ -834,16 +837,12 @@ until the last one ends, even if the reply has finished. Past items and side cha
 A yellow `TriangleAlert` (14px, `--warning`, “Interrupted”) replaces the dot for an interrupted chat
 on an open task until the chat continues. A pending request for attention takes priority. Opening the row leads
 to the chat that needs attention or was interrupted. No icon on a section's heading. On
-hover or with the menu open, ⋯ takes its status's place, at its right end (the user's call, Dec 23: "the ... should go in
-rightmost column"; till then over its time), its time and Just me still shown. Its time has a 24px column, its status a 14px one 8 past it. History and who
-(24: a face, or Just me) are 8 apart, right against the time (`.task-marks`), with no room kept for one that isn't there: with nobody to show,
-history is where they'd be (the user's call, Dec 28: "if the user icon is absent move items to the irght, dont give user icon its own
-column"). On All projects every row keeps room for both, so its project's name is under the others'. The title takes the
+hover or with the menu open, ⋯ takes its time's place, at its right end (the user's call, Dec 23: "the ... should go in
+rightmost column"), its dot and who still shown. Its time and who are 24 wide, its dot's place 14. The title takes the
 remaining space and truncates with an ellipsis. No Run on a row (the user's call, Dec 18: "remove the overlayed playbutton ... just dont have that"): a task not
-started (one an older version saved so) starts as a message is sent to it. On the board and in the sidebar, the
-`+N −M` line counts (3px between the two) come right after the title (after its arrow, if it has one), 8 past it, always whole: a long
-title's cut short before they are (the user's call, Dec 28: "on the left side of that gap area instead of the right ... prioritize it
-over the text"; right-aligned till then). On All projects, the project
+started (one an older version saved so) starts as a message is sent to it. The `+N −M` line counts (3px between the two)
+are always whole: a long title's cut short before they are (the user's call, Dec 28: "prioritize it over the text"). In the sidebar they come right
+after the title (after its arrow, if it has one). On All projects, the project
 name is a column between those and what's at the right (the user's call, Dec 27: "a column between text and the right aligned stuff"):
 `--text-sm`, `--faint`, every row's at one left edge, 96px capped at a quarter of the title column, with an ellipsis if needed. Below
 240px of title space, it disappears to keep the task name visible.
@@ -867,7 +866,7 @@ date are GitHub's, from its repository's PR list (their app shares it while it's
 by hand, so it says nothing of a merge), and only one not listed there is Open, or Merged once their task's Done. The line counts are
 the session's own, as its tab has them (what isn't committed in its worktree: Line counts), never its agents' (+N −M, `--text-sm`, `--added`
 and `--removed`, its digits tabular; no tooltip, they say what they are). Then its history, and
-a teammate's Avatar (20, their name its tooltip); yours leave it blank but for the Just me mark on private ones. Last, when you last wrote to it, 8 before its dot's place (24, right-aligned, `--text-sm` in `--faint`, refreshed every 20 s by `useNow`). Its
+a teammate's Avatar (20, their name its tooltip); yours leave it blank but for the Just me mark on private ones. Last, when you last wrote to it, at its right end (24, right-aligned, `--text-sm` in `--faint`, refreshed every 20 s by `useNow`). Its
 buttons (See history, its group's tag, its ⋯) show the pointing hand and the row the arrow, so a click on one reads apart
 from a click on the row, which opens the task; its heading's + too, as a sidebar project row's +
 has it (the user's call, Dec 23: "why ... is the new session thing not cursor pointer then the other thing is").
@@ -875,8 +874,8 @@ Under a session's row, those of the agents under it, just as in the sidebar (`ne
 board, nested sessions should appear basically exactly the way they do in the sidebar"; till then a session had one row, its
 agents none): each a level in for each level down, at any depth, in their bar's order, its dot and title moved in (22 a level)
 and every other column where it is; a row with agents under it has the sidebar's arrow right after its name, folding them away
-in both at once (`foldedSessions.ts`); no branch drawn to them. One with triggers, an agent's too, has their mark between
-its name and that arrow (Triggers), on the board alone. Its background (`--hover`, `--radius-md`) is 1 in from its top and
+in both at once (`foldedSessions.ts`); no branch drawn to them. One with triggers, an agent's too, has their icon before
+its name (Triggers), on the board alone, those under it in from its name as under any. Its background (`--hover`, `--radius-md`) is 1 in from its top and
 bottom, the rows touching. Yours (on your other computers too) are under Sessions; your teammates' under Team, each one's
 together, A–Z by name, no headings of their own nor extra indent (the user's call, Dec 25: "Sessions should be my sessions,
 Team should be teammate sessions"; one list, a line between the two, from Dec 22). Each section shows ten at first, then See more (`.kanban-more`, the user's call, Dec 22): a row as
@@ -1250,7 +1249,7 @@ What folds has a caret (`ui/Caret.tsx`), one everywhere, working the same everyw
 everywhere"): a chevron 10 wide in `--muted`, pointing right while it's folded and down while it's open, turned at once.
 **Where**: right after its name ("immediate right of all leftmost text, never on right side unless extreme exception"), its box 5 from what's
 before it and 5 from what's after it, in every line and button alike (the user's call, Dec 28: "the left and right padding on the dropdown
-arrows is not consistent"; `.caret`: a line with a gap of its own gives it as `--fold-gap`, and it's taken back; after a session's triggers' mark, 5 from its icon),
+arrows is not consistent"; `.caret`: a line with a gap of its own gives it as `--fold-gap`, and it's taken back),
 before any detail that follows the name (a changed file's folder, a skill's description, a plugin's state), after a heading's count.
 Never before the name, nor at the row's end. An arrow that opens a menu follows its words too (a pill's, the team switcher's); a menu's
 entry's own, to a submenu, is at its right, as every menu's is.
@@ -1271,7 +1270,7 @@ its caret none of its own (the user's call, Dec 27: "click anywhere not just the
 caret a button"). It looks as a project's row does in the sidebar (Dec 27: "styled exactly like the project items in the left
 sidebar"): its name 12, regular, `--muted`, its count 4 after it (`--faint`), then its caret (at its far right for a day, till Andrew's call of Dec 28).
 A row that does something else clicked folds what's under it by one button everywhere (`ExpandButton`, `.row-expand`: the Caret in a button 20 by 24, right after
-the name (a session's triggers' mark, if it has one, between them), its background, as it's pointed at, `--selected`, 16 square close round the caret, 2 from what's before and after it, that room a click too; Andrew's calls, Dec 27: "it needs to
+the name, its background, as it's pointed at, `--selected`, 16 square close round the caret, 2 from what's before and after it, that room a click too; Andrew's calls, Dec 27: "it needs to
 appear just like any other collapsible item"; Dec 28: "much smaller tighter bg hover effect/size (not icon size but button size)"): a project, a session, a
 turn's Modified files. It alone folds; a row's fill shows as any part of the row's pointed at, its arrow too, and a click on the rest does what
 the row does. Anything new that folds a row's own uses it. While the reply waits for a
@@ -2100,7 +2099,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
     project's name where a session's is; no owner and no status. Its ⋯ where a session's is, and right-click: Rename (R),
     Delete… (D; asked first, its instructions and what it learned going with it, a team's "for the whole team"). Clicked, its
     page (A PR bot). The board's filter leaves its rows all: they aren't sessions (Filter).
-  - **Sessions**: yours, those with triggers among them, their mark after their name (Triggers), a row each, the agents under it in rows under that, a level in for each level down (Task row), the rows slightly in from their heading, 12, as every section's are (Andrew's call, Dec 28: "rows on projectboard should be tabbed out slightly from the dropdown"; not at all from Dec 24). Its + (New session, `.new-session`: the box's
+  - **Sessions**: yours, those with triggers among them, their icon before their name (Triggers), a row each, the agents under it in rows under that, a level in for each level down (Task row), the rows slightly in from their heading, 12, as every section's are (Andrew's call, Dec 28: "rows on projectboard should be tabbed out slightly from the dropdown"; not at all from Dec 24). Its + (New session, `.new-session`: the box's
     description focused, and the box lit (Lit), as from New › Session: the user's call, Dec 27, "make the + in Sessions highlght the input box thing") is shown as PR bots' is.
   - **Team**: your teammates', the same, with nothing to add to it.
 
@@ -2456,8 +2455,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   agent. A session with some is a session in all else: its row, its page, its place on the board.
   Set in four places, the same menu: its row's menu › Triggers › (T; the board's and the sidebar's), its mark, its chat's + (Add files), and the
   task box's +, for the session it makes (The board).
-  **Its mark** (`TriggerMark`, `.trigger-mark`), only with some: `Radio` 12 in `--faint`, in a row button (24, Hover buttons), between
-  its name and its fold arrow on its board row (the user's call, Dec 27: "between the text and the expand/collapse caret instead of after"), and at its title bar's right, before who made it (the chat the page is, an
+  **Its mark** (`TriggerMark`, `.trigger-mark`), only with some: `Radio`, in a row button (24, Hover buttons): on its board row 14 in
+  `--muted`, before its name, where a PR bot's robot is, its name 8 after it (the user's call, Dec 28: "on the left just like the bots icons"; after the name for two days),
+  and 12 in `--faint` at its title bar's right, before who made it (the chat the page is, an
   agent's its own). Not in the sidebar. Its tooltip says what it is, Triggers (Andrew's call, Dec 28: "a 1-2 word tooltip on it that says what it is"; when each runs is said to screen readers: "Every hour on the hour", "PRs into main"). A teammate's has the icon and tooltip, no button;
   yours, clicked, its triggers' menu.
   **Its triggers are a menu** (`triggerEntries`, `TriggerList`; Andrew's calls, Dec 27: "make triggers for sessions a dropdown instead, adn simplify

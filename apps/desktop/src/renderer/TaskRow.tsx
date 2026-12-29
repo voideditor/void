@@ -53,19 +53,23 @@ export const agentsOf = (row: Row): Row[] => (row.kind === "local" ? row.agents 
 /** Whether `chat` is one of `rows`' or under one, at any depth. */
 export const holds = (rows: readonly Row[], chat: string): boolean => rows.some((row) => row.key === chat || holds(agentsOf(row), chat));
 
-/** A row where it's drawn: `depth`, how many levels in; `open`, whether the agents' under it show there too (none under it, null). */
-export type Nested = { row: Row; depth: number; open: boolean | null };
+/**
+ * A row where it's drawn: `depth`, how many levels in; `past`, how many of the sessions it's under have their triggers' icon before their
+ * name, so it's in from that name, as under any; `open`, whether the agents' under it show there too (none under it, null).
+ */
+export type Nested = { row: Row; depth: number; past: number; open: boolean | null };
 
 /**
  * `rows` as the board draws them, top to bottom, nested as in the sidebar (SidebarSessions.tsx RowTree; the user's call, Dec 25:
  * "in the board, nested sessions should appear basically exactly the way they do in the sidebar"): each followed by its agents',
  * a level in for each level down, at any depth, unless they're folded away (`folded`: foldedSessions.ts).
  */
-export function nested(rows: readonly Row[], folded: ReadonlySet<string>, depth = 0): Nested[] {
+export function nested(rows: readonly Row[], folded: ReadonlySet<string>, depth = 0, past = 0): Nested[] {
   return rows.flatMap((row) => {
     const agents = agentsOf(row);
     const open = agents.length > 0 ? !folded.has(row.key) : null;
-    return [{ row, depth, open }, ...(open ? nested(agents, folded, depth + 1) : [])];
+    const icon = row.kind === "local" && row.chat.triggers?.length ? 1 : 0;
+    return [{ row, depth, past, open }, ...(open ? nested(agents, folded, depth + 1, past + icon) : [])];
   });
 }
 
@@ -145,18 +149,17 @@ export function reachRow(row: Row): void {
 }
 
 /**
- * A task's group's tag where its heading's name starts, its title past it (an agent's, both a level in for each level down), its
- * arrow with agents under it, then its lines, which end at the same edge with or without history. Then its pull requests, who
- * made it (or Just me), when you last wrote to it, and at its right end its dot (the user's calls, Dec 23; Dec 26: "make it so
- * status dots always go on the right side ... tag goes to left of title"). The ⋯ covers the dot on hover. No Run (the user's
- * call, Dec 18).
+ * A task's group's tag, its triggers' icon, its title (an agent's, all a level in for each level down), its arrow with agents under
+ * it. At its right, its lines, its pull requests, its dot, who made it (or Just me) and, last, when you last wrote to it (the user's
+ * call, Dec 28: "put the owner and hour on the very right ... instead of having status go"), which the ⋯ covers on hover. No Run
+ * (the user's call, Dec 18).
  */
-export function TaskRow({ row, depth, open, person, menu, renaming, selected, onRenamed, onOpen, history, lines, relabel, canRetrigger, drag }: TaskRowProps) {
+export function TaskRow({ row, depth, past, open, person, menu, renaming, selected, onRenamed, onOpen, history, lines, relabel, canRetrigger, drag }: TaskRowProps) {
   const read = () => reachRow(row);
   const line = (
     <div
       className={clsx("list-item task-row", depth > 0 && "sub", row.place && "placed")}
-      style={depth > 0 ? { "--depth": depth } : undefined}
+      style={depth > 0 ? { "--depth": depth + past } : undefined}
       {...(!renaming && drag)}
       role="button"
       aria-description={row.shared ? "Shared with team" : undefined}
@@ -179,23 +182,23 @@ export function TaskRow({ row, depth, open, person, menu, renaming, selected, on
     >
       <RowLead row={row} relabel={relabel} />
       <span className="task-title">
-        {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
+        {/* Its triggers' icon where a PR bot's robot is, before its name (the user's call, Dec 28). */}
         {row.kind === "local" && <TriggerMark chat={row.chat} canChange={canRetrigger} />}
+        {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
         {open !== null && !renaming && <RowFold row={row} open={open} />}
-        {lines}
         {/* On every project's board, its project's name, a column between those and what's at the right. */}
         {row.place && <span className="task-place">{row.place}</span>}
       </span>
       <span className="task-marks">
+        {lines}
         <span className="task-history">{history}</span>
+        {!STATUS_FIRST && <RowState row={row} className="task-state" />}
         <RowPerson person={person} shared={row.shared} />
       </span>
       <RowTime at={row.at} />
       <span className="row-buttons task-more">
         <MoreMenu entries={menu} align="end" />
       </span>
-      {/* Where its status goes, as a sidebar row's (RowState). */}
-      {!STATUS_FIRST && <RowState row={row} className="task-state" />}
     </div>
   );
   return <RightClickMenu entries={menu}>{line}</RightClickMenu>;

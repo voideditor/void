@@ -124,7 +124,7 @@ function menuIn(row: TaskRowData, context: MenuContext): MenuEntry[] {
   return [viewOnBoard(row, context.actions), "separator", ...menuOf(row, context, "sidebar")];
 }
 
-type ItemProps = Nested & { selected: boolean; context: MenuContext; renaming: boolean; onRenamed: (title: string | null) => void; onRename: (() => void) | undefined };
+type ItemProps = Omit<Nested, "past"> & { selected: boolean; context: MenuContext; renaming: boolean; onRenamed: (title: string | null) => void; onRename: (() => void) | undefined };
 
 /**
  * A chat's row, a session's own or an agent's alike, a level in for each level down (`depth`): its group's tag, right before its

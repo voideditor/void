@@ -154,7 +154,7 @@ const [RAN, NEVER, BLANK, REPEAT] = ["1", "2", "3", "4"].map((n) => `${n.repeat(
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).first().click();
   const row = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
   await row("Compacted").waitFor();
-  check((await row("Feature").locator(".trigger-mark").count()) === 1 && (await row("Compacted").locator(".trigger-mark").count()) === 0, "a session with triggers has a mark after its name, one without none");
+  check((await row("Feature").locator(".trigger-mark").count()) === 1 && (await row("Compacted").locator(".trigger-mark").count()) === 0, "a session with triggers has a mark by its name, one without none");
   await row("Feature").locator(".trigger-mark").hover();
   // What it is (Andrew's call, Dec 28: "a 1-2 word tooltip on it that says what it is"; none, Dec 27).
   const tip = await page.getByRole("tooltip").textContent({ timeout: 3000 }).catch(() => null);

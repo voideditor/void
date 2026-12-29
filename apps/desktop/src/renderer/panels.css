@@ -719,7 +719,7 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   color: var(--removed);
 }
 
-/* What triggers a session or a PR bot (TriggerButton), right after its name, before its fold arrow: a button too, in --faint. */
+/* What triggers a session or a PR bot (TriggerButton), right after its name: a button too, in --faint. On a session's board row it's before it (ui.css .task-title). */
 .trigger-mark {
   flex: none;
   margin-left: -4px;

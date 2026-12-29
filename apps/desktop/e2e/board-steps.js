@@ -191,8 +191,7 @@ const bots = () => {
 
   // ---- a started task's state: its dot alone (no group icon: the sidebar's rows' way), blue while its agents finished
   // since it was last shown (--dot-new, flat: the user's call, Dec 23, "colors shouldnt be gradient just simple color"), 8
-  // across (Claude's), at its row's right end (the user's calls, Dec 23 and 26): in its status's middle, 8 from the row's end (as
-  // its tag from its start: Dec 25, "tag shuld have same amount ot its right/left that the ... has on its right/left"); its title
+  // across (Claude's), in its status's middle, 8 before who's (Just me's here), which its time is after (the user's call, Dec 28); its title
   // slightly in from its heading's name (Andrew's call, Dec 28); no state icon by the title
   const states = { receipt: await statusOf("Add the receipt"), totals: await statusOf("Fix the totals") };
   const under = await row("Add the receipt").evaluate((r) => {
@@ -208,8 +207,8 @@ const bots = () => {
     return {
       // True, or how far its middle is from there.
       centered: Math.abs(slot.left + slot.width / 2 - (dot.left + dot.width / 2)) <= 0.5 || +(dot.left + dot.width / 2 - (slot.left + slot.width / 2)).toFixed(2),
-      // From its end; first in its row, from its start.
-      end: Math.round(r.firstElementChild.matches(".task-state") ? slot.left - r.getBoundingClientRect().left : r.getBoundingClientRect().right - slot.right),
+      // To who's; first in its row, from its start.
+      end: Math.round(r.firstElementChild.matches(".task-state") ? slot.left - r.getBoundingClientRect().left : r.querySelector(".task-person").getBoundingClientRect().left - slot.right),
       alone: r.querySelectorAll(".task-state > :not(.row-buttons)").length === 1 && !r.querySelector(".task-state > :not(.row-buttons) svg"),
       size: Math.round(dot.width),
       titleIn: Math.round(title.left - name.left),
@@ -217,8 +216,8 @@ const bots = () => {
     };
   });
   check(
-    states.receipt.dot === "new" && states.totals.dot === null && states.receipt.icons === 0 && states.totals.icons === 0 && same(under, { centered: true, end: 11, alone: true, size: 8, titleIn: GROUPS_ON || STATUS_FIRST ? 34 : 12, blue: true }),
-    "an unseen task has a flat blue dot 8 across at its row's right end (in its status's middle, 11 in, as a sidebar row's), its title 12 past the heading's name (34 with groups on). A seen task has no activity dot. Neither has a state icon by its title",
+    states.receipt.dot === "new" && states.totals.dot === null && states.receipt.icons === 0 && states.totals.icons === 0 && same(under, { centered: true, end: STATUS_FIRST ? 23 : 8, alone: true, size: 8, titleIn: GROUPS_ON || STATUS_FIRST ? 34 : 12, blue: true }),
+    "an unseen task has a flat blue dot 8 across in its status's middle, 8 before who's, its title 12 past the heading's name (34 with groups on). A seen task has no activity dot. Neither has a state icon by its title",
     { states, under },
   );
 
@@ -240,27 +239,26 @@ const bots = () => {
   const slots = await page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => {
     const box = (selector) => r.querySelector(selector)?.getBoundingClientRect();
     const marks = box(":scope > .task-marks");
-    const [history, who] = [".task-history", ".task-person"].map((name) => box(`:scope > .task-marks > ${name}:not(:empty)`));
+    const [history, state, who] = [".task-history", ".task-state", ".task-person"].map((name) => box(`:scope > .task-marks > ${name}${name === ".task-state" ? "" : ":not(:empty)"}`));
     const icon = box(".task-history .row-pr svg");
     const [end, time] = [box(".task-title"), box(":scope > .task-time")];
-    // Its history then who's, 8 apart, against its time: one of them, that's where it is (the user's call, Dec 28).
+    // Its lines, its history, its status (its room kept) and who's, 8 apart, against its time: one that isn't there leaves no room (the user's calls, Dec 28).
     const near = (a, b) => Math.abs(a - b) < 0.01;
-    const [title, counts] = [box(".task-title > .label"), box(".task-title > .line-counts")];
+    const counts = box(":scope > .task-marks > .line-counts");
+    const packed = [counts, history, state, who, time].filter(Boolean);
     return {
-      packed: (!who || (who.width === 24 && near(who.right, time.left - 8))) && (!history || near(history.right, (who ?? time).left - 8)),
+      packed: packed.every((b, i) => i === 0 || near(b.left - packed[i - 1].right, 8)),
       iconIn: icon ? near(icon.left - history.left, 5) : true,
       gap: near(marks.left - end.right, 8),
-      // Its counts right after its title, or its arrow (the user's call, Dec 28).
-      after: !counts || (counts.left - title.right >= 8 && counts.left - title.right < 48),
     };
   }));
-  check(slots.every((s) => s.packed && s.iconIn && s.gap && s.after), "a row's history and who's are against its time, no room kept for one that isn't there, its counts right after the title", slots);
+  check(slots.every((s) => s.packed && s.iconIn && s.gap), "a row's counts, history, status and who's are against its time, 8 apart, no room kept for one that isn't there but its status", slots);
   // Just me in the who column, where a face would be (the user's call, Dec 19: "the justme move to the who or justme").
   const justMe = (title) => row(title).locator(":scope > .task-marks > .task-person > .task-share-icon").count();
   // Its work is all committed (docs/design.md, Line counts: what isn't, alone).
   const receiptTitle = await row("Add the receipt").locator(".task-title").evaluate((t) => [...t.children].map((c) => (c.matches(".line-counts") ? c.textContent : c.className)));
   check(same(receiptTitle, ["label"]) && (await justMe("Add the receipt")) === 1, "without history, all its work committed, a private task's title is its name alone; Just me in its who column", receiptTitle);
-  check((await row("Fix the totals").locator(".task-title > .line-counts:last-child").count()) === 1 && (await justMe("Fix the totals")) === 1, "on a private task with changes, the counts end its title; Just me in its who column");
+  check((await row("Fix the totals").locator(".task-marks > .line-counts:first-child").count()) === 1 && (await justMe("Fix the totals")) === 1, "on a private task with changes, the counts are first at its right; Just me in its who column");
   // Pointed at, no tooltip (Andrew's call, Dec 27; the triggers' has one again from Dec 28), and a button's background, pointed at or its menu
   // open (Andrew's call, Dec 26: "make it so pr histoyr appears as a button instead of getting no bg when hovered").
   const boardHistory = row("Fix the totals").locator(".row-pr");
@@ -280,7 +278,7 @@ const bots = () => {
   await page.keyboard.press("Escape");
   await page.locator(".menu").waitFor({ state: "detached" });
   check(same(listed, ["2 pushes", "#5 Totals, first go", "#7 In a PR"]), "history: the latest pushes, one after another, in one line, over both pull requests; a closed one by when it closed", listed);
-  const counts = row("Fix the totals").locator(".task-title > .line-counts");
+  const counts = row("Fix the totals").locator(".task-marks > .line-counts");
   const inPrWork = await counts.evaluate((el) => ({ text: el.textContent, label: el.getAttribute("aria-label") }));
   check(
     inPrWork.text === "+3−0" && inPrWork.label === "Changes: 3 lines added, 0 removed",

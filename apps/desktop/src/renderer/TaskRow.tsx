@@ -128,8 +128,8 @@ interface TaskRowProps extends Nested {
   onOpen: (e?: MouseEvent) => void;
   /** Its pushes and pull requests, if any. */
   history: ReactNode;
-  /** Its lines (+N −M: rowMenus.tsx rowDetails): its own; folded, its agents' too. */
-  lines: ReactNode;
+  /** Its icon for work not committed yet (rowMenus.tsx rowDetails): its own; folded, its agents' too. */
+  changes: ReactNode;
   /** Yours: its group's tag a button, its menu changing it (`labels`, all of them). */
   relabel?: Relabel | undefined;
   /** Yours: its triggers changed from their mark. */
@@ -145,12 +145,12 @@ export function reachRow(row: Row): void {
 }
 
 /**
- * A task's group's tag, its triggers' icon, its title (an agent's, all a level in for each level down), its arrow with agents under
- * it. At its right, its lines, its pull requests, its dot, who made it (or Just me) and, last, when you last wrote to it (the user's
+ * A task's group's tag, its title (an agent's, both a level in for each level down), its triggers' icon, its arrow with agents under
+ * it. At its right, its icon for changes, its pull requests, its dot, who made it (or Just me) and, last, when you last wrote to it (the user's
  * call, Dec 28: "put the owner and hour on the very right ... instead of having status go"), which the ⋯ covers on hover. No Run
  * (the user's call, Dec 18).
  */
-export function TaskRow({ row, depth, open, person, menu, renaming, selected, onRenamed, onOpen, history, lines, relabel, canRetrigger, drag }: TaskRowProps) {
+export function TaskRow({ row, depth, open, person, menu, renaming, selected, onRenamed, onOpen, history, changes, relabel, canRetrigger, drag }: TaskRowProps) {
   const read = () => reachRow(row);
   const line = (
     <div
@@ -178,15 +178,15 @@ export function TaskRow({ row, depth, open, person, menu, renaming, selected, on
     >
       <RowLead row={row} relabel={relabel} />
       <span className="task-title">
-        {/* Its triggers' icon where a PR bot's robot is, before its name (the user's call, Dec 28). */}
-        {row.kind === "local" && <TriggerMark chat={row.chat} canChange={canRetrigger} />}
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
+        {/* Between its name and its arrow (Andrew's call, Dec 29, as from Dec 27; before its name for a day). */}
+        {row.kind === "local" && <TriggerMark chat={row.chat} canChange={canRetrigger} />}
         {open !== null && !renaming && <RowFold row={row} open={open} />}
         {/* On every project's board, its project's name, a column between those and what's at the right. */}
         {row.place && <span className="task-place">{row.place}</span>}
       </span>
       <span className="task-marks">
-        {lines}
+        {changes}
         <span className="task-history">{history}</span>
         {!STATUS_FIRST && <RowState row={row} className="task-state" />}
         <RowPerson person={person} shared={row.shared} />

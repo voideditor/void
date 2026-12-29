@@ -305,16 +305,16 @@ const triggerOf = (title) => titled(title)?.triggers?.[0];
     weekly.task && { projectId: weekly.task.projectId, unassigned: weekly.task.unassigned, opened: weekly.opened, cleared: weekly.cleared },
   );
   await recur("Check the logs", "Every day");
-  // Each a session's row in Sessions, their mark before its title, which says when; none on a row with no trigger.
+  // Each a session's row in Sessions, their mark after its title, which says when; none on a row with no trigger.
   const marks = await page.evaluate(() =>
     [...document.querySelectorAll(".kanban .task-row")].flatMap((r) => {
-      const mark = r.querySelector(".task-title > .trigger-mark:first-child:has(+ .label)");
+      const mark = r.querySelector(".task-title > .label + .trigger-mark");
       return mark ? [[r.dataset.title, r.closest(".kanban-group").dataset.group, mark.getAttribute("aria-description").replace(/\s+/g, " ")]] : [];
     }),
   );
   check(
     same(marks.map(([title, group]) => [title, group]), [["Check the logs", "sessions"], ["Update dependencies", "sessions"]]) && /^Every day at /.test(marks[0][2]) && / at 9:30 AM$/.test(marks[1][2]) && (await page.locator(".kanban .trigger-mark").count()) === 2,
-    "on the board, in Sessions, as any (newest first): their mark before each one's title, saying when it runs; none on the rest",
+    "on the board, in Sessions, as any (newest first): their mark after each one's title, saying when it runs; none on the rest",
     marks,
   );
   // The board's filter tells them apart, now that there are some.

@@ -154,8 +154,8 @@ function TaskItem({ row, depth, open, selected, context, renaming, onRenamed, on
     );
   }
   const menu = menuIn(row, context);
-  // Folded, its agents' lines and pull requests too (rowDetails), as on the board.
-  const { lines, history } = rowDetails(row, context, open);
+  // Folded, its agents' changes and pull requests too (rowDetails), as on the board.
+  const { changes, history } = rowDetails(row, context, open);
   return (
     <RightClickMenu entries={menu}>
       <Row
@@ -174,7 +174,7 @@ function TaskItem({ row, depth, open, selected, context, renaming, onRenamed, on
         after={open !== null && <RowFold row={row} open={open} />}
         end={
           <>
-            {lines}
+            {changes}
             {history}
             <span className="row-end">
               {!STATUS_FIRST && mark}

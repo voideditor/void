@@ -122,12 +122,9 @@
   justify-self: end;
 }
 
-/* Its lines 8 after its words, then its state (.tab-mark), at its end. */
-.main-tab > .main-tab-lines {
+/* Its icon for changes 8 after its words, then its state (.tab-mark), at its end. */
+.main-tab > .changes-icon {
   margin-left: 8px;
-  gap: 4px;
-  font-size: var(--text-xs);
-  white-space: nowrap;
 }
 
 /* Close over the content without widening the tab. The main tab's end already has a 4px margin. */
@@ -719,7 +716,7 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   color: var(--removed);
 }
 
-/* What triggers a session or a PR bot (TriggerButton), right after its name: a button too, in --faint. On a session's board row it's before it (ui.css .task-title). */
+/* What triggers a session or a PR bot (TriggerButton), right after its name, before its fold arrow: a button too, in --faint. */
 .trigger-mark {
   flex: none;
   margin-left: -4px;

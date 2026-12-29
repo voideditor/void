@@ -583,8 +583,6 @@ svg {
 .skill-trigger > .skill-name,
 .block-head > .label,
 .task-title > .task-place,
-.task-marks > .line-counts,
-.project-tasks .row > .line-counts,
 .side-new-option > :is(.count, .line-counts),
 .task-time,
 .modal-title,
@@ -741,9 +739,8 @@ svg {
   visibility: hidden;
 }
 
-/* Its changes at its right, whole: the title's cut short first, as on the board (ui.css). Then its history, only the space it needs, ahead of the fixed menu slot. */
-.project-tasks .row > .line-counts {
-  flex: none;
+/* Its icon for changes at its right, as on the board. Then its history, only the space it needs, ahead of the fixed menu slot. */
+.project-tasks .row > .changes-icon {
   margin-inline: 8px 4px;
 }
 
@@ -815,7 +812,12 @@ svg {
   color: var(--removed);
 }
 
-/* Lines added and removed (+N −M, LineCounts), in a row or in Changes, with tabular digits. */
+/* Work not committed yet (ChangesIcon), whole: a long title's cut short first. */
+.changes-icon {
+  flex: none;
+}
+
+/* Lines added and removed (+N −M, LineCounts), in a chat's line or in Changes, with tabular digits. */
 .line-counts {
   display: inline-flex;
   flex: none;

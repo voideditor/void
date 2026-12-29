@@ -367,7 +367,7 @@ const savedThreads = () => savedChats(DATA);
     "the board's groups' headings (PR bots, none in it yet, then Sessions): each a button, its name and count, then its caret (the user's call, Dec 27)",
     headings,
   );
-  check((await page.locator(".sidebar .tree .group > .row :is(.line-counts, .row-pr, .pr-step)").count()) === 0, "the sidebar's project headings have no line counts, history or next steps");
+  check((await page.locator(".sidebar .tree .group > .row :is(.line-counts, .changes-icon, .row-pr, .pr-step)").count()) === 0, "the sidebar's project headings have no icon for changes, history or next steps");
   await away();
   await shot("preview-sidebar.png", { x: 0, y: 40, width: 290, height: 470 });
 
@@ -728,7 +728,7 @@ const savedThreads = () => savedChats(DATA);
   await openKanban("shop", { done: true });
   await longRow.click();
   await titleIs(DOCS_TASK);
-  await page.locator(".main-tab-item .main-tab-lines").first().waitFor({ timeout: 5000 });
+  await page.locator(".main-tab-item .changes-icon").first().waitFor({ timeout: 5000 });
   check(
     (await shows(DOCS_TASK)) && (await page.locator(".side").count()) === 0,
     "clicking a task's row opens it: its chat, nothing beside it, though its branch has changes",

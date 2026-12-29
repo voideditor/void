@@ -747,7 +747,7 @@
 }
 
 /*
- * The board's sessions' and bots' rows share a grid: its group's tag, its title (a bot's, its robot first), then its lines, its
+ * The board's sessions' and bots' rows share a grid: its group's tag, its title (a bot's, its robot first), then its icon for changes, its
  * history, its status and who (a face, or Just me), as wide as what's there (.task-marks), and at its right end its time (the user's
  * call, Dec 28: "the owner and hour on the very right ... instead of having status go"; its status from Dec 23), its ⋯ over it, as far in from its end as its tag is from its start (the user's call, Dec 25: "the ... button on
  * rhs has more space to its right than the tag does to the left; namely tag shuld have same amount ot its right/left that the ...
@@ -768,9 +768,9 @@
   border-radius: var(--radius-md);
 }
 
-/* On every project's board, room for all of them (its lines' 80, its history's 44, for how many pushes, its status's 14, who's 24) on every row, so its project's name (.task-place) is at one left edge. */
+/* On every project's board, room for all of them (its changes' 14, its history's 44, for how many pushes, its status's 14, who's 24) on every row, so its project's name (.task-place) is at one left edge. */
 .list-item.placed {
-  --marks: calc(80px + 44px + 14px + var(--control-sm) + 3 * 8px);
+  --marks: calc(14px + 44px + 14px + var(--control-sm) + 3 * 8px);
 }
 
 .list-item:is(.task-row, .bot-row) > * {
@@ -821,7 +821,7 @@
 }
 
 /*
- * Its lines, its history, its status and who's, 8 apart, against its time (the user's calls, Dec 28: "+N -M on the right again", "the owner
+ * Its icon for changes, its history, its status and who's, 8 apart, against its time (the user's call, Dec 28: "the owner
  * and hour on the very right"): one that isn't there leaves no room ("dont give user icon its own column") but its status, 14, so nothing
  * moves as it comes and goes.
  */
@@ -856,26 +856,15 @@
 }
 
 /* As wide as it is rounded up to a whole pixel, so what follows it is on whole pixels (a heading's arrow after its name and count too). */
-:is(.task-title, .task-marks) > :is(.label, .line-counts),
+.task-title > .label,
 .kanban-heading > :is(.label, .kanban-count),
 .main-tab > .label {
   width: calc-size(max-content, round(up, size, 1px));
 }
 
-/* Its line counts whole: the title's cut short first (the user's call, Dec 28: "prioritize it over the text"). */
-.task-marks > .line-counts {
-  flex: none;
-}
-
-/* A session's triggers' icon before its name, as a PR bot's robot is (the user's call, Dec 28: "on the left just like the bots icons"): 14 in 14, --muted, its button's room round that over what's beside it. */
-.task-title > .trigger-mark:first-child {
-  margin-inline: calc((14px - var(--control-sm)) / 2);
-  color: var(--muted);
-}
-
-.task-title > .trigger-mark:first-child > svg {
-  width: 14px;
-  height: 14px;
+/* As far after its triggers' icon as after a name: that button's room round it (6) taken back. */
+.task-title > .trigger-mark + .row-expand {
+  margin-left: calc(-6px - var(--fold-gap));
 }
 
 /*
@@ -890,7 +879,7 @@
   font-size: var(--text-sm);
 }
 
-/* At the board's narrowest, keep the task name visible beside its counts. */
+/* At the board's narrowest, keep the task name visible beside what's at its right. */
 @container task-title (width < 240px) {
   .task-place {
     display: none;

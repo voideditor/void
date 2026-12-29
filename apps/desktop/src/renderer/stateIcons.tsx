@@ -50,6 +50,20 @@ export const StepDoneIcon = createLucideIcon("StepDone", [
   ["path", { d: "m7.5 12.5 3 3 6-6.5", className: "step-done-check", key: "check" }],
 ]);
 
+/** Work not committed yet: a plus over a minus, in --added and --removed (`.changes-icon`), half green, half red (Andrew's call, Dec 29). */
+const DiffIcon = createLucideIcon("Diff", [
+  ["path", { d: "M12 2.5v11M6.5 8h11", className: "added", key: "plus" }],
+  ["path", { d: "M6.5 19.5h11", className: "removed", key: "minus" }],
+]);
+
+/**
+ * A session's work not committed yet, on its row and its tab alike: that there's some, never how much, and apart from its dot, which is
+ * what it's doing (Andrew's call, Dec 29: "put a half red half green icon in place of the +N -M (dont cmbine it with status")).
+ */
+export function ChangesIcon() {
+  return <DiffIcon size={14} className="changes-icon" role="img" aria-label="Uncommitted changes" />;
+}
+
 /**
  * A Session's (New ›'s): two speech bubbles, one over the other (the user's pick, Dec 20: "two bubbles is good we should use
  * that"; lucide's Play till then). Drawn as Claude's icons are.

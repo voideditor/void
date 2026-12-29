@@ -339,8 +339,8 @@ async function launch() {
     await dialog.waitFor({ state: "detached" });
     return { lit: boardLit, title };
   };
-  const order = await onBoard(NIGHTLY).locator(".task-title").evaluate((t) => ["trigger-mark", "label", "row-expand"].map((name) => t.querySelector(`:scope > .${name}`).getBoundingClientRect().left));
-  check(order[0] < order[1] && order[1] < order[2], "its triggers' mark before its name, its arrow after (the user's call, Dec 28)", order);
+  const order = await onBoard(NIGHTLY).locator(".task-title").evaluate((t) => ["label", "trigger-mark", "row-expand"].map((name) => t.querySelector(`:scope > .${name}`).getBoundingClientRect().left));
+  check(order[0] < order[1] && order[1] < order[2], "its triggers' mark between its name and its arrow (Andrew's call, Dec 29)", order);
   await onBoard(NIGHTLY).locator(".row-expand").click();
   await onBoard(HELPER).waitFor({ state: "detached" });
   const under1 = await onto(onBoard(LINKS), onBoard(NIGHTLY));

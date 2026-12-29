@@ -45,11 +45,17 @@ export function Tip({ label, side = "top", align = "center", cut = false, openOn
   );
 }
 
+/** The Escape a tooltip last took, by when it was pressed: Radix gives the key to what's in front, and nothing under it hears of it. */
+const taken = { at: -1 };
+
+/** Whether a tooltip took this key press (an Escape) for itself: what it's over (a menu) can then take it as its own. */
+export const tipTook = (event: Event): boolean => event.timeStamp === taken.at;
+
 /**
  * A tooltip's content, where it stays (usePopupBounds) read as it's shown: a hidden one reads nothing, so a long chat's
  * hundreds aren't all drawn again each time the browser comes beside it or goes.
  */
 function TipContent({ ref, ...props }: ComponentProps<typeof Tooltip.Content>) {
   const bounds = usePopupBounds();
-  return <Tooltip.Content ref={ref} {...props} {...bounds} />;
+  return <Tooltip.Content ref={ref} {...props} {...bounds} onEscapeKeyDown={(event) => { taken.at = event.timeStamp; }} />;
 }

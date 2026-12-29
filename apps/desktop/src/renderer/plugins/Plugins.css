@@ -67,6 +67,7 @@
   flex: 1;
   align-items: center;
   gap: 8px;
+  --fold-gap: 8px;
   min-width: 0;
   height: 100%;
   text-align: left;

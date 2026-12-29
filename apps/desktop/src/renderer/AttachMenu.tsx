@@ -4,7 +4,7 @@ import type { RefObject } from "react";
 import { platform } from "./api";
 import { fieldOf, isAttachShortcut, pickFor } from "./FileCards";
 import { usePopupBounds } from "./popups";
-import { useMenu, type MenuEntry } from "./RightClickMenu";
+import { escapeAgain, useMenu, type MenuEntry } from "./RightClickMenu";
 import { Tip } from "./Tip";
 import { Keys } from "./ui/Keys";
 
@@ -37,6 +37,7 @@ export function AttachMenu({ box, disabled, takesFiles, adds = NONE }: {
       <DropdownMenu.Portal>
         <DropdownMenu.Content className="menu" side="top" sideOffset={10} align="start" {...bounds}
           onKeyDown={(event) => {
+            escapeAgain(event);
             if (!isAttachShortcut(event.nativeEvent)) return;
             event.preventDefault();
             if (!event.repeat) event.currentTarget.querySelector<HTMLElement>('[role="menuitem"]')?.click();

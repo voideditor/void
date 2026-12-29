@@ -388,7 +388,7 @@ const savedThreads = () => savedChats(DATA);
     return {
       top: [...document.querySelectorAll(".sidebar-top .row .label")].map((l) => l.textContent),
       bottom: [...document.querySelectorAll(".sidebar-bottom .row .label")].map((l) => l.textContent),
-      extras: document.querySelectorAll(".sidebar :is(.sidebar-top, .tree, .sidebar-bottom) :is([data-chat], [data-title], .row-caret, .caret, .lucide-message-square)").length,
+      extras: document.querySelectorAll(".sidebar :is(.sidebar-top, .tree, .sidebar-bottom) :is([data-chat], [data-title], .row-caret, .caret:not(.row-expand .caret), .lucide-message-square)").length,
       slots: rows.map((r) => r.querySelector(".row-main").firstElementChild?.className),
       text: [...new Set(rows.map((r) => style(r.querySelector(".label"))))],
       newTask: style(newTask.querySelector(".label")),
@@ -417,7 +417,7 @@ const savedThreads = () => savedChats(DATA);
     "at the sidebar's top, New (signed out, no org switcher over it); at its bottom, Settings",
     { top: look.top, bottom: look.bottom },
   );
-  check(look.extras === 0, "no row has a caret, a chat's icon, or a chat of its own");
+  check(look.extras === 0, "no row has a caret but its fold button's, a chat's icon, or a chat of its own");
   check(look.slots.every((c) => c === "label"), "each row is its name alone, no letter before it", look.slots);
   check(
     look.text.length === 1 && look.text[0] === look.groupName && look.text[0] !== look.newTask,
@@ -626,11 +626,11 @@ const savedThreads = () => savedChats(DATA);
   await page.locator(".kanban .new-chat .composer-add").click();
   await page.getByRole("menuitem", { name: "Triggers" }).hover();
   await page.getByRole("menuitem", { name: "PR changes" }).waitFor();
-  noProjectBox.triggers = await page.locator(".menu").last().locator(".menu-item > .label").allInnerTexts();
+  noProjectBox.triggers = await page.locator(".menu").last().locator("[role=menuitem]").allInnerTexts();
   await page.keyboard.press("Escape");
   await page.locator(".menu").waitFor({ state: "detached" });
   check(
-    same(noProjectBox, { group: 0, triggers: ["Schedule", "PR changes", "Slack", "Datadog", "Webhook"] }),
+    same(noProjectBox, { group: 0, triggers: ["Schedule", "PR changes"] }),
     "No project's box has the same triggers to add as a project board's, and no group picker",
     noProjectBox,
   );

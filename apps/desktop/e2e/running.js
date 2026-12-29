@@ -220,9 +220,9 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   check(JSON.stringify(tips) === JSON.stringify(["Background agent", "Background command"]) && /\blucide-sparkles\b/.test(kindIcons[0] ?? "") && /\blucide-square-terminal\b/.test(kindIcons[1] ?? ""), "each card's kind and tooltip: Background agent (Sparkles), Background command (SquareTerminal)", { tips, kindIcons });
 
   // ---- its filter by type, a board's (Filter.tsx), at each heading's right end (Andrew's calls, Dec 27: "put a filter icon on the
-  // right", "both running and past should have a filter icon"), each its own section's: a menu of each kind by its rows' icon, any number on, their icons in its button, the counts too; Clear, all again
+  // right", "both running and past should have a filter icon"), its caret being after its count (Dec 28), each its own section's: a menu of each kind by its rows' icon, any number on, their icons in its button, the counts too; Clear, all again
   const filter = page.locator('.side-body .running-part[data-part="Running"] > .heading-tools > .filter-button');
-  const atRight = await filter.evaluate((el) => Math.round(el.closest(".running-part").getBoundingClientRect().right - el.getBoundingClientRect().right));
+  const atRight = await filter.evaluate((el) => Math.round(el.closest(".running-part").querySelector(".kanban-heading").getBoundingClientRect().right - el.getBoundingClientRect().right));
   await filter.click();
   const menu = page.locator(".menu");
   await menu.waitFor();
@@ -244,7 +244,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   byType.all = await shown();
   const [one, two] = [`work:${agent}`, `work:${command}`];
   check(
-    atRight >= 0 && atRight <= 6 && same(pastFilter, [null]) && same(options.map((o) => o.name), ["Background agents", "Commands", "PR bots"]) && options[0].icon.includes("lucide-sparkles") && options[1].icon.includes("lucide-square-terminal") && options[2].icon.includes("bot-icon") &&
+    atRight === 3 && same(pastFilter, [null]) && same(options.map((o) => o.name), ["Background agents", "Commands", "PR bots"]) && options[0].icon.includes("lucide-sparkles") && options[1].icon.includes("lucide-square-terminal") && options[2].icon.includes("bot-icon") &&
       same(byType, {
         agents: { keys: [one], count: "1", on: "Background agents" },
         both: { keys: [one, two], count: "2", on: "Background agents, Commands" },

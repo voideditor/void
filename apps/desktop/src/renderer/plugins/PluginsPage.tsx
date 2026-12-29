@@ -221,7 +221,7 @@ function AddedRow({ plugin, adding }: { plugin: PluginInfo; adding: Adding }) {
         <button type="button" className="plugin-open" aria-expanded={tools ? open : undefined} disabled={!tools} onClick={() => setOpen((was) => !was)}>
           <Logo url={plugin.icon ?? importedIcon(title)} dark={plugin.iconDark} />
           <span className="label">{title}</span>
-          {tools && <Caret open={open} />}
+          {tools && <Caret />}
           <span className={clsx("list-detail", error !== undefined && "plugin-failed")}>{detailOf(status, tools, error)}</span>
         </button>
         <span className="plugin-end">

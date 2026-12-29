@@ -75,13 +75,13 @@ const countsOf = (rows) => rows.evaluateAll((els, inLine) => els.map((el) => {
 
 /**
  * Each one's counts in its line, 8 after its words, on its words' baseline (not at the right, and in its fold button: the user's
- * calls, Dec 22); its caret (where it has one) close after them, its box 2 on: 6 to the chevron shut, counting the 4 of its 12
- * at its left (the user's call, Dec 22: "> often has way too much space to its left").
+ * calls, Dec 22); its caret (where it has one) after them, its box 5 on, as in every line that folds
+ * (the user's call, Dec 28: "the left and right padding on the dropdown arrows is not consistent").
  */
 async function aligned(rows) {
   const offsets = await rows.locator(IN_LINE).evaluateAll((counts) => counts.map((el) => {
     const words = el.parentElement.querySelector(".tool-group-title, .tool-call-title");
-    const caret = el.nextElementSibling?.matches(".tool-call-chevron") ? el.nextElementSibling.getBoundingClientRect().left - el.getBoundingClientRect().right : 2;
+    const caret = el.nextElementSibling?.matches(".caret") ? el.nextElementSibling.getBoundingClientRect().left - el.getBoundingClientRect().right : 5;
     // Where its words sit: a box with no height put on their baseline.
     const baseline = (line) => {
       const probe = document.createElement("span");
@@ -93,7 +93,7 @@ async function aligned(rows) {
     };
     return { gap: el.getBoundingClientRect().left - words.getBoundingClientRect().right, caret, baseline: baseline(el.querySelector(".added")) - baseline(words) };
   }));
-  const fits = ({ gap, caret, baseline }) => Math.abs(gap - 8) <= 0.5 && Math.abs(caret - 2) <= 0.5 && Math.abs(baseline) <= 0.5;
+  const fits = ({ gap, caret, baseline }) => Math.abs(gap - 8) <= 0.5 && Math.abs(caret - 5) <= 0.5 && Math.abs(baseline) <= 0.5;
   assert.ok(offsets.length && offsets.every(fits), JSON.stringify(offsets));
 }
 
@@ -146,12 +146,13 @@ async function check(page) {
   });
   assert.deepEqual(look, { added: true, removed: true, tabular: true });
   await aligned(group);
-  // Pointed at, its words are a step less dim (the user's call, Dec 27), with no background (a line of the reply, not a button:
-  // Dec 22), its counts in their own colors; the arrow over it, and its words not text to select (the app's, not text: Dec 22).
+  // Pointed at, a background behind it, its words and its counts in the colors they had (Andrew's call, Dec 28: "nothing should have
+  // color change on hover"); the arrow over it, and its words not text to select (the app's, not text: Dec 22).
   const drawn = () => toggle.evaluate((el) => {
     const both = [el, el.querySelector(".tool-group-title")];
+    const before = getComputedStyle(el, "::before");
     return {
-      behind: both.map((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e, "::before").content]),
+      behind: before.content === "none" ? null : before.backgroundColor,
       counts: [".added", ".removed"].map((c) => getComputedStyle(el.querySelector(c)).color),
       words: both.map((e) => getComputedStyle(e).color),
     };
@@ -159,8 +160,8 @@ async function check(page) {
   const rest = await drawn();
   await counts.hover();
   const pointed = await drawn();
-  assert.deepEqual([pointed.behind, pointed.counts], [rest.behind, rest.counts]);
-  assert.ok(pointed.words[0] !== rest.words[0] && pointed.words[1] === pointed.words[0], JSON.stringify({ rest, pointed }));
+  assert.deepEqual([pointed.words, pointed.counts], [rest.words, rest.counts]);
+  assert.ok(rest.behind === null && pointed.behind !== null && pointed.behind !== "rgba(0, 0, 0, 0)", JSON.stringify({ rest, pointed }));
   assert.deepEqual(await counts.evaluate((el) => [el, el.closest(".tool-group-head").querySelector(".tool-group-title")].map((e) => [getComputedStyle(e).cursor, getComputedStyle(e).userSelect])), [["default", "none"], ["default", "none"]]);
   await capture("folded-pointed");
   await page.mouse.move(0, 0);

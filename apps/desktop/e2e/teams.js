@@ -178,12 +178,14 @@ const mutedNow = (page) => page.evaluate(() => {
   // Every team's members read once the teams are known: by now, as the user would open them.
   await sleep(1500);
 
-  // ---- the team switcher's menu: under its row, its right edge at the row's, where its up/down arrows are (the user's call, Dec 17)
+  // ---- the team switcher's menu: under its row, its left edge at the row's, its arrow after its name (Andrew's call, Dec 28)
   await page.locator(".team-switcher").click();
   await page.locator(".team-menu").waitFor();
   await sleep(200);
   let at = await page.evaluate(boxes, { row: ".team-switcher", menu: ".team-menu" });
-  check(near(at.menu.r, at.row.r) && at.menu.y >= at.row.b, "the team switcher's menu: under its row, its right edge at the row's (its up/down arrows')", at);
+  check(near(at.menu.x, at.row.x) && at.menu.y >= at.row.b, "the team switcher's menu: under its row, its left edge at the row's", at);
+  const arrowAfter = await page.locator(".team-switcher").evaluate((el) => el.querySelector(".team-switcher-chevron").getBoundingClientRect().left - el.querySelector(".label").getBoundingClientRect().right);
+  check(arrowAfter >= 0 && arrowAfter <= 8, "its arrow right after the team's name", arrowAfter);
   const teams = await page.locator(".team-menu .menu-item .label").allTextContents();
   check(same(teams.slice(0, 2), ["Acme", "Side project"]), "its teams: the one it owns and the one it's in", teams);
 

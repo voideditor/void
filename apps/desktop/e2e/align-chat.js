@@ -218,8 +218,8 @@ const HELPERS = () => {
         // Edited... etc those colapsible lines", "dont start with a link or number or icon"); what's after them, a failed
         // call's mark, on their lowercase letters' middle, as carets are.
         first: heads.filter((h) => h.firstElementChild !== label(h)).map((h) => h.textContent),
-        icons: heads.flatMap((h) => [...h.querySelectorAll(":scope > svg:not(.tool-call-chevron, .caret)")].map((svg) => a.off(svg, label(h)))),
-        chevrons: heads.flatMap((h) => [...h.querySelectorAll(".tool-call-chevron, .caret")].map((c) => a.off(c, label(h)))),
+        icons: heads.flatMap((h) => [...h.querySelectorAll(":scope > svg:not(.caret)")].map((svg) => a.off(svg, label(h)))),
+        chevrons: heads.flatMap((h) => [...h.querySelectorAll(".caret")].map((c) => a.off(c, label(h)))),
         narrow,
         disclosure: [a.box(message).right - a.box(caret).right, message.offsetHeight - q(".tool-group-head", group).offsetHeight],
         // Opened, a run's lines in a box under its line, never along a rule (the user's call, Dec 22: "for dropdown subitems
@@ -377,9 +377,9 @@ const HELPERS = () => {
         // The shown tab: a background, as a picked row's, no line under it.
         underline: tabs.filter((t) => t.classList.contains("selected")).map((t) => getComputedStyle(t).backgroundColor !== "rgba(0, 0, 0, 0)" && ["none", "normal"].includes(getComputedStyle(t, "::after").content)),
         tree: nodes.flatMap((el) => [...el.querySelectorAll(":scope > svg, :scope > .file-icon, .file-node-unsaved")].map((icon) => a.off(icon, q(".file-node-name", el)))),
-        // A folder's files and folders with their chevrons under its icon; a row as far in on each side.
-        nested: a.round(a.box(q(".file-node-chevron", node("src/util"))).center - a.box(q(".file-node-chevron + svg", node("src"))).center),
-        rowSides: a.round(a.box(q(".file-node-chevron", node("src"))).left - a.box(node("src")).left - (a.box(node("src")).right - a.box(q(".file-node-unsaved", node("src"))).right)),
+        // A folder's files and folders with their icons under its name, its caret right after that; a row as far in on each side.
+        nested: a.round(a.box(q(":scope > svg", node("src/util"))).left - a.box(q(".file-node-name", node("src"))).left),
+        rowSides: a.round(a.box(q(":scope > svg", node("src"))).left - a.box(node("src")).left - (a.box(node("src")).right - a.box(q(".file-node-unsaved", node("src"))).right)),
         open: [a.off(q(".file-tab-unsaved", tab), q(".label", tab)), a.off(q(".file-tab-close", tab), q(".label", tab))],
         openLine: getComputedStyle(tab).backgroundColor !== "rgba(0, 0, 0, 0)" && ["none", "normal"].includes(getComputedStyle(tab, "::after").content),
       };
@@ -387,7 +387,7 @@ const HELPERS = () => {
     check(near(got.tabs), `${theme}: the column's tabs' icons and ×s, its + and its buttons on the tabs' words' lowercase letters' middle`, got.tabs);
     check(got.underline.length > 0 && got.underline.every(Boolean) && got.openLine, `${theme}: the shown tab and the open file's tab: a background, as a picked row's, no line under them`, { tab: got.underline, file: got.openLine });
     check(near(got.tree) && near(got.open), `${theme}: the file tree's chevrons, icons and dots, and an open file's dot and ×, on their names' lowercase letters' middle`, { tree: got.tree, open: got.open });
-    check(near([got.nested, got.rowSides]), `${theme}: a folder's files with their chevrons under its icon; a row as far in on each side`, { nested: got.nested, sides: got.rowSides });
+    check(near([got.nested, got.rowSides]), `${theme}: a folder's files with their icons under its name; a row as far in on each side`, { nested: got.nested, sides: got.rowSides });
   });
   await page.locator(".side-tabs .side-tab", { hasText: "Changes" }).locator(".side-tab-main").click();
   await page.locator(".side .review-bar").waitFor({ timeout: 10000 });
@@ -406,7 +406,7 @@ const HELPERS = () => {
         middles: [...pills.map((p) => q(".pill-label", p)), q(".review-totals", bar)].map((el) => a.round(a.words(el).xMid - a.box(bar).mid)),
         // Its totals at its end, 8 in.
         end: a.round(a.box(bar).right - a.box(q(".review-totals .removed", bar)).right),
-        header: [header.querySelector(".changed-file-chevron"), header.querySelector(".file-icon"), ...buttons.map((b) => q("svg", b))].map((icon) => a.off(icon, q(".changed-file-name", header))),
+        header: [header.querySelector(".changed-file-name > .caret"), header.querySelector(".file-icon"), ...buttons.map((b) => q("svg", b))].map((icon) => a.off(icon, q(".changed-file-name", header))),
         // Its ⋯ (its last button) as far in from its end as from its top and bottom (docs/design.md, Hover buttons).
         headerEnd: (() => {
           const row = a.box(header), last = a.box(buttons.at(-1));

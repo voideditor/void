@@ -252,8 +252,8 @@ async function check(page, app) {
   const title = await group.locator(".tool-group-title").first().boundingBox();
   const first = await thumbs.first().boundingBox();
   assert.ok(first.y >= title.y + title.height && Math.abs(first.x - title.x) <= 2, JSON.stringify({ title, first }));
-  // Pointed at: nothing behind the line, as at rest (the user's call, Dec 22: "dont like them feeling like buttons ... just
-  // normal with no bg"), its words and chevron a step less dim, all alike (Dec 27: "should all get slightly less dimm when hovered").
+  // Pointed at: --hover behind the line, nothing at rest, its words and chevron all alike and as they were (Andrew's call, Dec 28:
+  // "nothing should have color change on hover").
   const look = () => toggle.evaluate((el) => {
     const probe = document.createElement("span");
     probe.style.backgroundColor = "var(--hover)";
@@ -265,7 +265,7 @@ async function check(page, app) {
   const rest = await look();
   await toggle.hover();
   const pointed = await look();
-  assert.ok(!rest.behind.includes(rest.hover) && pointed.behind.join() === rest.behind.join() && rest.colors.length === 1 && pointed.colors.length === 1 && pointed.colors[0] !== rest.colors[0], JSON.stringify({ rest, pointed }));
+  assert.ok(!rest.behind.includes(rest.hover) && pointed.behind[1] === rest.hover && rest.colors.length === 1 && pointed.colors.join() === rest.colors.join(), JSON.stringify({ rest, pointed }));
   await aligned();
   await capture("collapsed");
   // Its counts in its line, before its caret (the user's calls, Dec 22; tool-lines.js checks where); its pictures on a row of
@@ -355,7 +355,7 @@ async function check(page, app) {
   const calls = group.locator(".tool-call");
   assert.deepEqual(await calls.evaluateAll((rows) => rows.map((row) => row.querySelectorAll(".tool-thumbnail").length)), [1, 0, 1, 0, 0, 1, 2]);
   const imageCalls = page.locator(".tool-call:has(.tool-thumbnail)");
-  assert.equal(await imageCalls.locator("button.tool-call-head, .tool-call-chevron, .tool-call-body").count(), 0);
+  assert.equal(await imageCalls.locator("button.tool-call-head, .caret, .tool-call-body").count(), 0);
   await aligned();
   await capture("expanded");
   await openMenu(calls.nth(2).locator(".tool-thumbnail img"));

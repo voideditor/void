@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { ChevronRight, Code, Eye, Folder, FolderOpen } from "lucide-react";
+import { Code, Eye, Folder, FolderOpen } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { createContext, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
@@ -23,6 +23,7 @@ import { MarkdownFile } from "./MarkdownFile";
 import { isMarkdown } from "./markdownPieces";
 import { RightClickMenu } from "./RightClickMenu";
 import { Tip } from "./Tip";
+import { Caret } from "./ui/Caret";
 import { TabClose } from "./ui/TabClose";
 import type { FilesTab } from "./sideTabs";
 import "./FilesView.css";
@@ -231,8 +232,8 @@ function Explorer({ entries, selected, onOpen }: { entries: Entry[]; selected: s
             width={size.width}
             height={size.height}
             rowHeight={24}
-            // A folder's files and folders with their chevrons under its icon.
-            indent={18}
+            // A folder's files and folders with their icons under its name.
+            indent={19}
             padding={4}
             openByDefault={false}
             disableDrag
@@ -260,10 +261,10 @@ function FileNode({ node, style }: NodeRendererProps<Entry>) {
   return (
     <RightClickMenu entries={node.isLeaf ? fileMenu(node.data.path, node.id) : []} disabled={!node.isLeaf}>
       {/* Only an open file is picked: a folder opened or shut isn't. */}
-      <div style={style} className={clsx("file-node", node.isLeaf && node.id === open && "selected")} data-path={node.id}>
-        <ChevronRight size={12} className={clsx("file-node-chevron", node.isOpen && "open", node.isLeaf && "leaf")} />
+      <div style={style} className={clsx("file-node", !node.isLeaf && "folder", node.isLeaf && node.id === open && "selected")} data-path={node.id}>
         {node.isLeaf ? <FileIcon name={node.data.name} size={14} /> : <FolderIcon size={14} />}
         <span className="file-node-name">{node.data.name}</span>
+        {!node.isLeaf && <Caret open={node.isOpen} />}
         {unsaved && <span className="file-node-unsaved" role="img" aria-label="Unsaved" />}
       </div>
     </RightClickMenu>

@@ -726,8 +726,12 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   color: var(--faint);
 }
 
-.trigger-mark:disabled {
-  pointer-events: none;
+/* A teammate's, not yours to change: as big as the button, nothing to click. */
+.trigger-sign {
+  display: grid;
+  place-items: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
 }
 
 /* The task box's trigger, once it has one: its icon, its picker and what takes it off, together. */
@@ -739,48 +743,26 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
 }
 
 /*
- * Which pull requests (PrRule.tsx), a trigger's fields in its menu, as a schedule's are: a line each, its word in a column of its own, so
- * what's picked lines up.
+ * Which pull requests (PrRule.tsx), a menu's fields as a schedule's are (ui.css .fields): what happens to one, a checkbox each with its
+ * words, 16 apart; its files' globs and what they do, under how they're taken.
  */
-.pr-rule {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: 440px;
-  padding: 4px;
-}
-
-.pr-rule-line {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-
-.pr-rule-line > .schedule-word {
-  flex: none;
-  width: 56px;
-  line-height: var(--control-md);
-}
-
-.pr-rule-value {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  min-width: 0;
-  min-height: var(--control-md);
-}
-
 .pr-rule-events {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px;
-  margin-left: -4px;
+  gap: 4px 16px;
 }
 
-.tab.pr-rule-event {
-  height: var(--control-md);
-  padding: 0 8px;
-  border-radius: var(--radius-sm);
+.pr-rule-event {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--control-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pr-rule-event > .checkbox {
+  margin-top: 0;
 }
 
 .pr-rule-files {
@@ -791,24 +773,105 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   min-width: 0;
 }
 
-/* What a field or a switch does, by it. */
-.pr-rule-about {
+/*
+ * A session's triggers (TriggerList.tsx), in their menu, 344 wide whatever's in it. A row each, a menu's entry of two lines: its kind's
+ * icon, level with its first; when it runs, its caret right after; under that, --muted --text-sm, when it next runs or on what, in whole
+ * words, on as many lines as they take. Its Remove over its end; its fields under it, open, from where its words start. Then, after a
+ * line, what adds one: two buttons (outlined, 28 tall, as a button is), side by side; and what's coming, --faint.
+ */
+/*
+ * Its menu's as wide whether or not it's long enough to scroll: the scrollbar's room comes out of the list, never added to the menu.
+ * And a little taller than a menu of entries gets (460, where there's room): two triggers and a rule with all its options open fit.
+ */
+.menu[data-radix-menu-content]:has(> div > .trigger-list) {
+  width: 354px;
+  max-height: min(460px, var(--radix-dropdown-menu-content-available-height, var(--radix-context-menu-content-available-height, 100vh)));
+}
+
+.trigger-head {
+  position: relative;
+}
+
+.menu-item.trigger-row {
+  align-items: flex-start;
+  height: auto;
+  padding: 5px calc(var(--control-sm) + 8px) 5px var(--inset-row);
+  white-space: normal;
+}
+
+.trigger-row > svg {
+  margin-top: 3px;
+}
+
+.trigger-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.trigger-name {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  line-height: var(--leading-md);
+}
+
+.trigger-about {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+/* There while its row's pointed at, the keys are in its trigger, or it's open. */
+.trigger-remove {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  visibility: hidden;
+}
+
+.trigger-head:is(:hover, :focus-within) > .trigger-remove,
+.trigger[data-open] .trigger-remove {
+  visibility: visible;
+}
+
+.trigger-fields > .fields {
+  width: auto;
+  padding-left: calc(var(--inset-row) + 22px);
+}
+
+.trigger-add {
+  display: flex;
+  gap: 8px;
+  padding: 4px var(--inset-row);
+}
+
+.trigger-add > .menu-item {
+  flex: 1;
+  justify-content: center;
+  gap: 6px;
+  height: var(--control-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.trigger-add > .menu-item > .label {
+  flex: none;
+}
+
+.trigger-what,
+.trigger-note {
+  margin: 0;
+  padding: 4px var(--inset-row);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+.trigger-what {
   color: var(--muted);
 }
 
-.pr-rule-value > .pr-rule-about {
-  margin-left: 8px;
+.trigger-note {
+  color: var(--faint);
 }
-
-.input.pr-rule-globs {
-  flex: 1;
-  width: auto;
-  min-width: 0;
-  height: var(--control-md);
-}
-
-.pr-rule-files > .input.pr-rule-globs {
-  flex: none;
-  width: 100%;
-}
-

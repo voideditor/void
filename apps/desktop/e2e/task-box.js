@@ -230,19 +230,26 @@ const triggerOf = (title) => titled(title)?.triggers?.[0];
   // leaves the session.
   const schedulePill = page.locator('.kanban .composer-settings > .box-trigger .pill[aria-label="How often"]');
   const panel = page.locator(".menu .schedule").last();
-  /** The schedule's fields, as shown: which period's picked, the week's days on, and its time. */
+  /** The schedule's fields, as shown: how it repeats (Repeat's choice picked), the week's days on (where it has them to pick), and its time. */
   const fieldsOf = () =>
     panel.evaluate((p) => ({
-      every: [...p.querySelectorAll(".schedule-option")].find((o) => o.dataset.state === "active")?.querySelector(".label")?.textContent ?? null,
-      days: [...p.querySelectorAll(".schedule-day")].filter((d) => d.dataset.state === "on").map((d) => d.getAttribute("aria-label")),
-      at: p.querySelector(".schedule-time")?.value ?? p.querySelector('.schedule-number[aria-label="Minute past the hour"]')?.value ?? null,
+      every: p.querySelector('[aria-label="Repeat"] .pill-label')?.textContent ?? null,
+      days: [...p.querySelectorAll('.schedule-day[aria-pressed="true"]')].map((d) => d.getAttribute("aria-label")),
+      at: p.querySelector(".schedule-time")?.value ?? p.querySelector('[aria-label="Minute past the hour"]')?.value ?? null,
     }));
+  /** Repeat's choice picked from its list; the one it's on already, left. */
+  const repeat = async (name) => {
+    if ((await panel.locator('[aria-label="Repeat"] .pill-label').innerText()) === name) return;
+    await panel.locator('[aria-label="Repeat"]').click();
+    await page.getByRole("option", { name, exact: true }).click();
+    await page.getByRole("option").first().waitFor({ state: "detached" });
+  };
   const recur = async (title, period, set = async () => {}) => {
     await schedule();
     check(await schedulePill.isVisible(), "a schedule picked: its pill under the box");
     await schedulePill.click();
     await panel.waitFor();
-    await panel.locator(".schedule-option", { hasText: period }).click();
+    await repeat(period);
     await set();
     await page.keyboard.press("Escape");
     await panel.waitFor({ state: "detached" });
@@ -254,29 +261,30 @@ const triggerOf = (title) => titled(title)?.triggers?.[0];
     await row(title).waitFor({ timeout: 5000 });
     return { task, opened: !!opened, cleared: (await boxTrigger.count()) === 0 };
   };
-  // Weekly, today and tomorrow at 9:30 AM: picked in the pill's menu (its time typed); Hourly then keeps its minute (:30),
-  // Weekly again its days and time, as they were.
+  // Every week, today and tomorrow at 9:30 AM: picked in the pill's menu (its time typed); every hour then keeps its minute (:30); every 2
+  // hours is Custom's; every week again its days and time, as they were.
   const today = new Date().getDay();
   const dayName = (day) => new Intl.DateTimeFormat(undefined, { weekday: "long" }).format(new Date(2024, 0, 7 + day));
   const carried = {};
-  const weekly = await recur("Update dependencies", "Weekly", async () => {
+  const weekly = await recur("Update dependencies", "Every week", async () => {
     await panel.locator(`.schedule-day[aria-label="${dayName((today + 1) % 7)}"]`).click();
     await panel.locator(".schedule-time").fill("09:30");
     carried.weekly = await fieldsOf();
-    await panel.locator(".schedule-option", { hasText: "Hourly" }).click();
+    await repeat("Every hour");
     carried.hourly = { ...(await fieldsOf()), pill: (await schedulePill.innerText()).replace(/\s+/g, " ").trim() };
-    // Every 2 hours: its count typed
-    await panel.locator('.schedule-number[aria-label="How many hours"]').fill("2");
+    // Every 2 hours: Custom, its count typed
+    await repeat("Custom…");
+    await panel.locator('[aria-label="How many hours"]').fill("2");
     carried.twoHours = (await schedulePill.innerText()).replace(/\s+/g, " ").trim();
-    await panel.locator(".schedule-option", { hasText: "Weekly" }).click();
+    await repeat("Every week");
     carried.back = { ...(await fieldsOf()), pill: (await schedulePill.innerText()).replace(/\s+/g, " ").trim() };
   });
   const both = [dayName(today), dayName((today + 1) % 7)];
   check(
-    carried.weekly?.every === "Weekly" && same([...carried.weekly.days].sort(), [...both].sort()) && carried.weekly.at === "09:30" &&
-      carried.hourly.every === "Hourly" && carried.hourly.at === "30" && carried.hourly.days.length === 0 && carried.hourly.pill === "Every hour at 30 minutes past" && carried.twoHours === "Every 2 hours at 30 minutes past" &&
+    carried.weekly?.every === "Every week" && same([...carried.weekly.days].sort(), [...both].sort()) && carried.weekly.at === "09:30" &&
+      carried.hourly.every === "Every hour" && carried.hourly.at === "30" && carried.hourly.days.length === 0 && carried.hourly.pill === "Every hour at 30 minutes past" && carried.twoHours === "Every 2 hours at 30 minutes past" &&
       same(carried.back.days, carried.weekly.days) && carried.back.at === "09:30" && carried.back.pill.endsWith(" at 9:30 AM"),
-    "its schedule, in the pill's menu: Weekly, two days, 9:30; Hourly keeps its minute (30 minutes past), every 2 hours typed; Weekly again its days and time",
+    "its schedule, in the pill's menu: every week, two days, 9:30; every hour keeps its minute (30 minutes past); Custom, every 2 hours typed; every week again its days and time",
     carried,
   );
   const kept = weekly.task?.triggers?.[0];
@@ -296,7 +304,7 @@ const triggerOf = (title) => titled(title)?.triggers?.[0];
     "and made now, a session started and opened, as any is, the next one's box with no trigger",
     weekly.task && { projectId: weekly.task.projectId, unassigned: weekly.task.unassigned, opened: weekly.opened, cleared: weekly.cleared },
   );
-  await recur("Check the logs", "Daily");
+  await recur("Check the logs", "Every day");
   // Each a session's row in Sessions, their mark right after its title, which says when; none on a row with no trigger.
   const marks = await page.evaluate(() =>
     [...document.querySelectorAll(".kanban .task-row")].flatMap((r) => {
@@ -316,9 +324,9 @@ const triggerOf = (title) => titled(title)?.triggers?.[0];
   await page.getByRole("menuitem", { name: "Clear", exact: true }).click();
   await page.locator(".menu").waitFor({ state: "detached" });
   check(same(triggered, ["Check the logs", "Update dependencies"]), "the board's filter: Has a trigger, those alone", triggered);
-  // Its menu's Triggers ›, right after Group: its schedule's fields right there (Daily picked, now's time), nothing to run it or say
-  // (the user's call, Dec 27). Hourly picked: changed at once, its minute kept, next within the hour.
-  const inMenu = (el) => [...el.closest(".menu").querySelectorAll(":scope > .menu-item > .label")].map((l) => l.textContent);
+  // Its menu's Triggers ›, right after Group: its row, and under it its schedule's fields right there (every day picked, at 9), nothing
+  // to run it or say (the user's call, Dec 27), then what adds one. Every hour picked: changed at once, its minute kept, next within the hour.
+  const inMenu = (el) => [...el.closest(".menu").querySelectorAll(".trigger-row, .trigger-add [role=menuitem]:not([data-disabled])")].map((e) => e.getAttribute("aria-label") ?? e.textContent);
   await row("Check the logs").click({ button: "right" });
   const its = await menu();
   await page.locator(".menu .menu-item", { hasText: "Triggers" }).hover();
@@ -326,20 +334,22 @@ const triggerOf = (title) => titled(title)?.triggers?.[0];
   const under = await panel.evaluate(inMenu);
   const dayMinute = triggerOf("Check the logs")?.schedule.minute;
   const daily = await fieldsOf();
-  const options = await panel.locator(".schedule-option .label").allInnerTexts();
-  await panel.locator(".schedule-option", { hasText: "Hourly" }).click();
+  await panel.locator('[aria-label="Repeat"]').click();
+  const options = await page.getByRole("option").allInnerTexts();
+  await page.getByRole("option", { name: "Every hour", exact: true }).click();
   const hour = await until(() => {
     const now = triggerOf("Check the logs");
     return now?.schedule.every === "hour" && now.schedule.minute === dayMinute && now.nextAt > Date.now() && now.nextAt <= Date.now() + 60 * 60_000 && now;
   }, 5000);
   check(
-    its.indexOf("Triggers") === its.indexOf(GROUPS_ON ? "Group" : "Rename") + 1 && its.includes("Group") === GROUPS_ON && !its.includes("Priority") && !its.includes("Status") && its.includes("Delete…") && same(options, ["Minutes", "Hourly", "Daily", "Weekly", "Monthly"]) && daily.every === "Daily" && same(under, ["Add trigger", "Remove"]) && !!hour && (await panel.isVisible()),
-    "its menu: Triggers › right after Group (no Priority or Status), its schedule's fields (its kinds down the left, Daily picked), Add trigger and Remove alone under them; Hourly picked: saved at once, its minute kept, next within the hour, the menu still open",
+    its.indexOf("Triggers") === its.indexOf(GROUPS_ON ? "Group" : "Rename") + 1 && its.includes("Group") === GROUPS_ON && !its.includes("Priority") && !its.includes("Status") && its.includes("Delete…") && same(options, ["Every hour", "Every day", "Weekdays", "Every week", "Every month", "Custom…"]) && daily.every === "Every day" && same(under, ["Every day at 9:00 AM", "Schedule", "PR changes"]) && !!hour && (await panel.isVisible()),
+    "its menu: Triggers › right after Group (no Priority or Status), its trigger's row, its schedule's fields under it (Repeat's choices, every day picked), and what adds one; every hour picked: saved at once, its minute kept, next within the hour, the menu still open",
     { its, options, daily, under, hour },
   );
   // Taken off: the session stays, with no mark; the other's schedule as it was.
-  await page.getByRole("menuitem", { name: "Remove", exact: true }).click();
+  await page.locator(".menu .trigger-remove").click();
   const removed = await until(() => titled("Check the logs") && !triggerOf("Check the logs"), 5000);
+  await page.keyboard.press("Escape");
   await page.locator(".menu").first().waitFor({ state: "detached" });
   const left = { rows: (await shown()).includes("Check the logs"), mark: await row("Check the logs").locator(".trigger-mark").count(), other: triggerOf("Update dependencies") };
   check(!!removed && same(left, { rows: true, mark: 0, other: kept }), "its trigger removed: a session still, with no mark; the other's schedule as it was", { removed: !!removed, left });
@@ -350,14 +360,14 @@ const triggerOf = (title) => titled(title)?.triggers?.[0];
   await page.keyboard.press("Escape");
   await closeSettingsAfterProject(page);
 
-  await recur("Rotate the keys", "Hourly");
+  await recur("Rotate the keys", "Every hour");
   await row("Rotate the keys").click({ button: "right" });
   await page.locator(".menu .menu-item", { hasText: "Delete…" }).click();
   await page.locator(".alert-buttons .button.danger").click();
   const deleted = await until(() => !titled("Rotate the keys"), 10000);
   check(!!deleted, "one with a trigger deleted, as any session: gone, its schedule with it", titled("Rotate the keys"));
   // Its mark opens its menu, not the session. Due, it's told so in its own chat, and replied to; no session made beside it.
-  const water = await recur("Water the plants", "Hourly");
+  const water = await recur("Water the plants", "Every hour");
   await until(() => titled("Water the plants")?.messages.at(-1)?.role === "assistant", 15000);
   const asked = (t) => (t?.messages ?? []).filter((m) => m.role === "user").map((m) => [m.app === true, m.text]);
   await row("Water the plants").locator(".trigger-mark").click();

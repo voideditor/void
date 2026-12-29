@@ -152,7 +152,7 @@ const byId = (id) => saved().find((t) => t.id === id);
       looks.onHeadings &&
       looks.rowIcons &&
       looks.headings.length > 1 &&
-      looks.headings.every((h) => h.caret === h.color && h.color === looks.headings[0].color && h.after === 2) &&
+      looks.headings.every((h) => h.caret === h.color && h.color === looks.headings[0].color && h.after === 5) &&
       looks.headings[0].fill !== "rgba(0, 0, 0, 0)" &&
       looks.headings.slice(1).every((h) => h.fill === "rgba(0, 0, 0, 0)"),
     "3. Rows show their group only when set and keep their state in the last column, no status icon. A heading's caret is right after its count; only the one pointed at has a background, its words and caret as dark as the others'",

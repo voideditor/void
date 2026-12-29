@@ -278,7 +278,7 @@ const bots = () => {
   await page.keyboard.press("Escape");
   await page.locator(".menu").waitFor({ state: "detached" });
   check(same(listed, ["2 pushes", "#5 Totals, first go", "#7 In a PR"]), "history: the latest pushes, one after another, in one line, over both pull requests; a closed one by when it closed", listed);
-  // That there's some, never how much, green then red, apart from its status's dot (Andrew's call, Dec 29).
+  // That there's some, never how much, green over red, apart from its status's dot (Andrew's call, Dec 29).
   const icon = row("Fix the totals").locator(".task-marks > .changes-dot");
   const said = await icon.evaluate((el) => ({ label: el.getAttribute("aria-label"), fill: getComputedStyle(el, "::before").backgroundImage, counts: document.querySelectorAll(".kanban .task-row .line-counts").length }));
   const colors = await page.evaluate(() => ["--added", "--removed"].map((name) => {
@@ -288,7 +288,7 @@ const bots = () => {
     probe.remove();
     return color;
   }));
-  check(same(said, { label: "Uncommitted changes", fill: `linear-gradient(to right, ${colors[0]} 50%, ${colors[1]} 50%)`, counts: 0 }), "a session with work not committed yet has a dot for it, half green, half red, and no +N −M on any row", { said, colors });
+  check(same(said, { label: "Uncommitted changes", fill: `linear-gradient(${colors[0]} 50%, ${colors[1]} 50%)`, counts: 0 }), "a session with work not committed yet has a dot for it, green over red, and no +N −M on any row", { said, colors });
   check((await page.locator('.kanban button[aria-label="Start"], .kanban .task-step, .kanban .pr-step').count()) === 0, "no next step's Start, no next step's column anywhere");
 
   // The same dot for changes and history in the sidebar. Even an owned session keeps the last slot free for ⋯.

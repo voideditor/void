@@ -51,9 +51,9 @@ export const StepDoneIcon = createLucideIcon("StepDone", [
 ]);
 
 /**
- * A session's work not committed yet, on its row and its tab alike: a dot, its left half green and its right half red, that there's some,
+ * A session's work not committed yet, on its row and its tab alike: a dot, its top half green and its bottom half red, that there's some,
  * never how much. Beside its status's dot, never in its place, as that's what it's doing (Andrew's calls, Dec 29: "dont cmbine it with
- * status", "a half green half red dot, not an icon. green half left red right").
+ * status", "a half green half red dot, not an icon", "green on top instead of left").
  */
 export const ChangesDot = () => <span className="changes-dot" role="img" aria-label="Uncommitted changes" />;
 

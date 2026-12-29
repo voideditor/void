@@ -813,7 +813,7 @@ svg {
   color: var(--removed);
 }
 
-/* Work not committed yet (ChangesDot): a dot as big as a status's (8) in as much room (14), green then red. Whole: a long title's cut short first. */
+/* Work not committed yet (ChangesDot): a dot as big as a status's (8) in as much room (14), green over red. Whole: a long title's cut short first. */
 .changes-dot {
   display: grid;
   flex: none;
@@ -827,7 +827,7 @@ svg {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: linear-gradient(to right, var(--added) 50%, var(--removed) 50%);
+  background: linear-gradient(var(--added) 50%, var(--removed) 50%);
 }
 
 /* Lines added and removed (+N −M, LineCounts), in a chat's line or in Changes, with tabular digits. */

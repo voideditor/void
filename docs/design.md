@@ -1331,9 +1331,9 @@ Dec 21 and on no screen since, went on sending sessions to a branch no longer us
 ### Uncommitted changes — `ChangesDot`, and line counts — `LineCounts`, `.line-counts` (`startOf`, main/status.ts)
 
 A session with work it hasn't committed (any line added or removed: `hasChanges`, `status.open`) has a dot for it on its tab, its row in
-the sidebar and its row on the board: as big as a status's (8, in 14), its left half `--added`, its right half `--removed`, both always, however many lines
+the sidebar and its row on the board: as big as a status's (8, in 14), its top half `--added`, its bottom half `--removed`, both always, however many lines
 of each. How many is only in Changes. It's beside its status's dot, which is what it's doing, never in its place (Andrew's calls, Dec 29: "put a
-half red half green icon in place of the +N -M (dont cmbine it with status; keep it seaprte)", "a half green half red dot, not an icon. green half left red right", over a purple dot in the dot's place he had
+half red half green icon in place of the +N -M (dont cmbine it with status; keep it seaprte)", "a half green half red dot, not an icon", "green on top instead of left", over a purple dot in the dot's place he had
 tried that day; +N −M on each till then). No tooltip; "Uncommitted changes" to a screen reader. Nothing once it's all committed. An
 agent's, never the uncommitted changes of its task's it was copied with, but in a file it's changed too once it's committed some.
 

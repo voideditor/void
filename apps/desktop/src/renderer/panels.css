@@ -122,11 +122,6 @@
   justify-self: end;
 }
 
-/* Its dot for changes 8 after its words, then its state (.tab-mark), at its end. */
-.main-tab > .changes-dot {
-  margin-left: 5px;
-}
-
 /* Close over the content without widening the tab. The main tab's end already has a 4px margin. */
 .main-tab-end:has(> .main-tab-close:only-child) {
   position: absolute;

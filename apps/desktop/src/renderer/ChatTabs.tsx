@@ -6,7 +6,7 @@ import type { AgentThread } from "../shared/types";
 import { NameInput } from "./NameInput";
 import { dragFrom, tabBarTarget, useDropSpot, useDropTarget, type Dragged, type DropTarget, type Onto } from "./sessionDrag";
 import type { ChatState } from "./sessionState";
-import { ChangesDot, IconIn, markOf } from "./stateIcons";
+import { IconIn, markOf } from "./stateIcons";
 import { useShownTabInView, useTabScrollbar } from "./tabScrollbar";
 import { Tip } from "./Tip";
 import { Keys } from "./ui/Keys";
@@ -30,7 +30,7 @@ export interface AgentTab {
   onPick: () => void;
   /** Only the owner can close an agent on a shared task. */
   onClose?: CloseAction;
-  /** It has work of its own not committed yet (taskTabs.ts hasChanges): an icon after its words. */
+  /** It has work of its own not committed yet (taskTabs.ts hasChanges): its dot says so (stateIcons.tsx markOf). */
   changed?: boolean | undefined;
   /** As it's reached (pointed at, or by the keyboard): what picking it shows read (its chat's messages: readAhead). */
   read?: (() => void) | undefined;
@@ -88,10 +88,10 @@ export function MainTabs({ view, label, state, changed, read, onChange, onClose,
       <Tabs.List ref={list} className="main-tab-list" aria-label="Task chats" {...scrollbar.events}>
         {tabs.map(({ key, value, label, state: doing, onPick, onClose, onRename: rename, changed: uncommitted, read: reach, drag: dragged }, i) => {
           // Its status, as its row in the sidebar has it (the user's call, Dec 22: "the state should be reflected in the tab too").
-          const icon = <IconIn className="tab-mark" {...markOf(doing ?? null)} />;
+          const icon = <IconIn className="tab-mark" {...markOf(doing ?? null, uncommitted)} />;
           // Its place's name (the session's own, then 1 on), for the checks that pick a tab by its place: never shown.
           const place = i === 0 ? "Main agent" : `Agent ${i}`;
-          return <TabItem key={key} value={value} label={label} icon={icon} selected={value === view} onPick={onPick} onClose={onClose} onRename={rename} changed={uncommitted} onPointerEnter={reach} onFocus={reach} data-place={place} data-insert={insertAt(spot, i, tabs.length)} {...dragFrom(dragged ? { ...dragged, icon } : null)} />;
+          return <TabItem key={key} value={value} label={label} icon={icon} selected={value === view} onPick={onPick} onClose={onClose} onRename={rename} onPointerEnter={reach} onFocus={reach} data-place={place} data-insert={insertAt(spot, i, tabs.length)} {...dragFrom(dragged ? { ...dragged, icon } : null)} />;
         })}
         {onAddAgent && (
           <Tip label={<>New agent<Keys keys="⌘T" className="tip-keys" /></>} side="bottom">
@@ -127,24 +127,22 @@ function useTabBar(into: Onto | undefined, agents: readonly AgentTab[], list: Re
 interface TabItemProps extends HTMLAttributes<HTMLDivElement> {
   value: string;
   label: string;
-  /** At its end, after its words and its changes': an icon (MainTabs': its state's, `.tab-mark`), its × over it as it's pointed at. */
+  /** At its end, after its words: an icon (MainTabs': its state's, `.tab-mark`), its × over it as it's pointed at. */
   icon?: ReactNode;
   selected: boolean;
   onPick: () => void;
   onClose?: CloseAction;
   /** Its chat renamed (AgentTab's): double-clicked, its words a field of their own, in place. */
   onRename?: ((title: string) => void) | undefined;
-  /** Work not committed yet (AgentTab's): its icon 8 after its words, before its state. */
-  changed?: boolean | undefined;
 }
 
 /**
  * Picked when clicked, not when pressed (as a Radix tab is). Double-clicked, one that can be renamed (`onRename`) has its words
  * typed over in place, as a sidebar row's are (the user's call, Dec 26: "add double click on tab to rename"): its name picked,
- * Enter or a click away keeps what's typed, Escape leaves it as it was; its changes' dot and state where they were. What's pressed in
+ * Enter or a click away keeps what's typed, Escape leaves it as it was; its state where it was. What's pressed in
  * its field is the field's alone: no tab picked, dragged or renamed again.
  */
-export function TabItem({ value, label, icon, selected, onPick, onClose, onRename, changed, ...trigger }: TabItemProps) {
+export function TabItem({ value, label, icon, selected, onPick, onClose, onRename, ...trigger }: TabItemProps) {
   const [renaming, setRenaming] = useState(false);
   // Clicked anywhere but its ×, the tab's picked, as its words are.
   const pick = (e: MouseEvent) => {
@@ -163,13 +161,11 @@ export function TabItem({ value, label, icon, selected, onPick, onClose, onRenam
               if (next) onRename(next);
             }}
           />
-          {changed && <ChangesDot />}
           {icon}
         </span>
       ) : (
         <Tabs.Trigger value={value} className="main-tab" data-view={value} onMouseDown={(e) => e.preventDefault()} onClick={onPick} onDoubleClick={onRename && (() => setRenaming(true))}>
           <span className="label">{label}</span>
-          {changed && <ChangesDot />}
           {/* Its state at its end, where its × shows as it's pointed at (the user's calls, Dec 24: "the status indicator dot should go
               on right side of tabs not left"; Dec 26, again), as a sidebar row's status is where its ⋯ shows. */}
           {icon}

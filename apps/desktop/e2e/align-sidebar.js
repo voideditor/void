@@ -337,7 +337,7 @@ function kanbanRows() {
       // Its state's dot, before who's and its time (RowState's: the user's call, Dec 28).
       dot: box(row.querySelector(".task-state .activity-dot")),
       title: box(title),
-      lines: box(row.querySelector(":scope > .task-marks > .changes-dot")),
+      lines: !!row.querySelector(".line-counts"),
       // Neither has any room of its own with nothing in it (the user's call, Dec 28: "dont give user icon its own column").
       marks: box(row.querySelector(":scope > .task-marks")),
       history: box(row.querySelector(":scope > .task-marks > .task-history:not(:empty)")),
@@ -366,6 +366,7 @@ function kanbanRows() {
       icons: heading.querySelectorAll(":scope > .state-icon").length,
       label: words(heading.querySelector(":scope > .label")),
       count: words(heading.querySelector(":scope > .kanban-count")),
+      labelBox: box(heading.querySelector(":scope > .label")),
       countBox: box(heading.querySelector(":scope > .kanban-count")),
       // What's last at its right end (PR bots' +, Sessions'), beside it in its group.
       plus: box(heading.closest(".kanban-group")?.querySelector(":scope > .heading-tools > :last-child svg:last-child, :scope > .heading-add svg")),
@@ -623,12 +624,7 @@ function checkKanban(theme, { rows, headings }) {
     at("only private tasks show Just me, in the who column where a face would be. Both rows keep matching backgrounds and aligned timestamps"),
     [privateRow, teamRow].map((r) => [r?.name, r?.background, r?.ghost, r?.creator]),
   );
-  const counts = rows.filter((r) => r.lines);
-  check(
-    counts.some((r) => !r.prs) && counts.every((r) => r.lines.x >= r.title.r + 8 - 0.01 && Math.abs(r.lines.r + 8 - (r.history ?? (STATUS_FIRST ? r.creator ?? r.timeCell : r.state)).x) < 0.01) && rows.every((r) => Math.abs(r.title.r + 8 - r.marks.x) < 0.01),
-    at("its dot for changes at the right, 8 before its history, or its status with none; the title's cell ends 8px before what's at the right"),
-    counts.map((r) => [r.name, r.label.box.r, r.lines.x, r.lines.r, r.ghost, r.marks, r.title.r]),
-  );
+  check(rows.every((r) => !r.lines && Math.abs(r.title.r + 8 - r.marks.x) < 0.01), at("no line counts on a row (Andrew's call, Dec 29); its title's cell ends 8px before what's at its right"), rows.map((r) => [r.name, r.lines, r.marks, r.title.r]));
   check(
     // Its time at its right end (the user's call, Dec 28: "the owner and hour on the very right"), as far in from it as its tag (its first
     // column) is from its start, so its ⋯ is too (Dec 25: "tag shuld have same amount ot its right/left that the ... has"); before it
@@ -661,7 +657,6 @@ function checkKanban(theme, { rows, headings }) {
   const middles = offBy(
     rows.flatMap((r) => [
       [`${named(r)} who sees it`, r.ghost?.cy, r.row.cy],
-      [`${named(r)} dot for changes`, r.lines?.cy, r.row.cy],
       [`${named(r)} avatar`, r.person?.cy, r.row.cy],
       [`${named(r)} dot`, r.dot?.cy, r.row.cy],
       ...r.buttons.map((b) => [`${named(r)} ${b.label}`, b.box.cy, r.row.cy]),
@@ -709,8 +704,9 @@ function checkKanban(theme, { rows, headings }) {
       // Its rows slightly in from its name, 12 (Andrew's call, Dec 28): there their group's tags (an agent's 22
       // further in for each level down), the tag the usual 8 before their titles (the user's call, Dec 22: "too much space between
       // leftmost icon and name of session can u reduce?"); their status before who's and their time, a dot (8
-      // across) in its middle. Its caret 5 after its count, as in every line that folds (the user's call, Dec 28).
-      ...(h.count ? offBy([[`${h.group}'s caret off 5 after its count`, h.caret.x - h.countBox.r, 5]]) : []),
+      // across) in its middle. Its count 5 after its name, and its caret's
+      // background (3 round the caret) 5 after that (the user's call, Dec 29).
+      ...(h.count ? offBy([[`${h.group}'s count off 5 after its name`, h.countBox.x - h.labelBox.r, 5], [`${h.group}'s caret off 8 after its count`, h.caret.x - h.countBox.r, 8]]) : []),
       ...offBy(under.filter((r) => r.dot).map((r) => [`${named(r)}'s dot in its status's middle`, r.state.cx, r.dot.cx])),
       // A teammate's row with no group has no tag (nothing to change it with): a group of only those, nothing to line up.
       ...offBy(under.filter((r) => r.lead).map((r) => [`${h.group}'s name off ${named(r)}'s tag`, h.label.left + 12, r.lead.x - r.inset])),

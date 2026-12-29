@@ -9,7 +9,7 @@ type Lines = { added: number; removed: number };
 
 /**
  * Lines added and removed (+N −M), while there are any: New tab's Changes', a worktree's since it was made; or a tool call's (ToolLines).
- * A session's are never on its row or its tab, only an icon that it has some (stateIcons.tsx ChangesDot).
+ * A session's are never on its row or its tab, only that it has some (its dot: stateIcons.tsx markOf).
  */
 export function LineCounts({ lines, className }: { lines: Lines; className?: string }) {
   if (lines.added + lines.removed === 0) return null;

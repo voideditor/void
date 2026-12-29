@@ -684,12 +684,13 @@ svg {
   display: grid;
   flex: none;
   place-items: center;
-  width: 20px;
+  width: 26px;
   height: var(--control-sm);
-  /* Its background 2 from what's before and after it, so its arrow's as far from both as every caret is (ui.css .caret), that room a click too. */
+  /* Its background 5 from what's before and after it, as a heading's count is from its name and a triggers' button from its (the user's call, Dec 29:
+     "it just looks closer to the 11 than the 11 is to the Sessions word"; 2 till then), that room a click too. */
   margin-inline: calc(0px - var(--fold-gap, 0px));
   border: solid transparent;
-  border-width: 4px 2px;
+  border-width: 4px 5px;
   border-radius: var(--radius-md);
   background-clip: padding-box;
   color: var(--muted);
@@ -740,11 +741,7 @@ svg {
   visibility: hidden;
 }
 
-/* Its dot for changes at its right, as on the board. Then its history, only the space it needs, ahead of the fixed menu slot. */
-.project-tasks .row > .changes-dot {
-  margin-inline: 8px 4px;
-}
-
+/* Its history, only the space it needs, ahead of the fixed menu slot. */
 .project-tasks .row > .row-pr {
   flex: none;
 }
@@ -811,23 +808,6 @@ svg {
 
 .removed {
   color: var(--removed);
-}
-
-/* Work not committed yet (ChangesDot): a dot as big as a status's (8) in as much room (14), green over red. Whole: a long title's cut short first. */
-.changes-dot {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 14px;
-  height: 14px;
-}
-
-.changes-dot::before {
-  content: "";
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: linear-gradient(var(--added) 50%, var(--removed) 50%);
 }
 
 /* Lines added and removed (+N −M, LineCounts), in a chat's line or in Changes, with tabular digits. */
@@ -1184,8 +1164,8 @@ svg {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 6px;
-  --fold-gap: 6px;
+  gap: 5px;
+  --fold-gap: 5px;
   height: 36px;
   padding: 0 var(--board-in, var(--inset-row));
   color: var(--muted);
@@ -1304,6 +1284,31 @@ svg {
   }
 }
 
+/* Work not committed yet (ChangesDot), as big: green over red. */
+.changes-dot {
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: var(--radius-full);
+  background: linear-gradient(var(--added) 50%, var(--removed) 50%);
+}
+
+/* That and what it's doing, one dot (markOf): the left half of the one, the right half of the other, which alone breathes. */
+.split-dot {
+  display: grid;
+}
+
+.split-dot > * {
+  grid-area: 1 / 1;
+}
+
+.split-dot > .changes-dot {
+  clip-path: inset(0 50% 0 0);
+}
+
+.split-dot > .activity-dot {
+  clip-path: inset(0 0 0 50%);
+}
+
 @keyframes running-pulse {
   0%,
   100% {
@@ -1339,9 +1344,7 @@ svg {
   cursor: pointer;
 }
 
-/* Its count, a little nearer its name than the gap. */
 .kanban-count {
-  margin-left: -2px;
   color: var(--faint);
   font-weight: normal;
 }

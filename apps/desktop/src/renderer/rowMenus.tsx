@@ -11,7 +11,6 @@ import type { MenuEntry } from "./RightClickMenu";
 import { canTrigger, triggerEntries } from "./Triggers";
 import type { Confirm } from "./ConfirmDialog";
 import { openSide } from "./sideTabs";
-import { ChangesDot } from "./stateIcons";
 import { hasChanges } from "./taskTabs";
 import { agentsOf, holds, RowHistory, type Row, type RowEvent } from "./TaskRow";
 import { report } from "./ui/ErrorPopups";
@@ -51,7 +50,7 @@ export function openRow(row: Row, { accountId, actions }: MenuContext) {
   actions.openRemote(row.task.id);
 }
 
-/** The board and sidebar share the dot for changes, history and where a history entry opens. */
+/** The board and sidebar share whether there are changes, history and where a history entry opens. */
 /** A row and the rows of the agents under it, at any depth. */
 const withUnder = (row: Row): Row[] => [row, ...agentsOf(row).flatMap(withUnder)];
 
@@ -63,7 +62,7 @@ function historyOf(rows: readonly Row[]): RowEvent[] {
 }
 
 /**
- * A row's dot for work not committed yet and its pull requests, as it's drawn: its own; or, with the agents under it hidden (`open` false:
+ * Whether a row has work not committed yet, and its pull requests, as it's drawn: its own; or, with the agents under it hidden (`open` false:
  * folded), its own and every one's under it, at any depth, so a folded session never hides what its agents did (the user's call, Dec 26: it
  * did, a bug). Open, each row says its own (taskTabs.ts hasChanges).
  */
@@ -71,7 +70,7 @@ export function rowDetails(row: Row, { statuses, actions }: Pick<MenuContext, "s
   const rows = open === false ? withUnder(row) : [row];
   const shown = rows.length > 1 ? { ...row, history: historyOf(rows) } : row;
   return {
-    changes: rows.some((r) => r.kind === "local" && hasChanges(statuses, r.worktreePath, r.overPath)) && <ChangesDot />,
+    changed: rows.some((r) => r.kind === "local" && hasChanges(statuses, r.worktreePath, r.overPath)),
     history: shown.history.length > 0 && <RowHistory row={shown} onOpen={(url) => openPr(row, url, actions)} />,
   };
 }

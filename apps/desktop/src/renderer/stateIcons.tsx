@@ -51,11 +51,10 @@ export const StepDoneIcon = createLucideIcon("StepDone", [
 ]);
 
 /**
- * A session's work not committed yet, on its row and its tab alike: a dot, its top half green and its bottom half red, that there's some,
- * never how much. Beside its status's dot, never in its place, as that's what it's doing (Andrew's calls, Dec 29: "dont cmbine it with
- * status", "a half green half red dot, not an icon", "green on top instead of left").
+ * A session's work not committed yet: a dot, its top half green and its bottom half red, that there's some, never how much (Andrew's calls,
+ * Dec 29: "a half green half red dot, not an icon", "green on top instead of left"). Where its status's is, beside or in place of it: markOf.
  */
-export const ChangesDot = () => <span className="changes-dot" role="img" aria-label="Uncommitted changes" />;
+const ChangesDot = () => <span className="changes-dot" role="img" aria-label="Uncommitted changes" />;
 
 /**
  * A Session's (New ›'s): two speech bubbles, one over the other (the user's pick, Dec 20: "two bubbles is good we should use
@@ -131,5 +130,21 @@ export function InterruptedIcon() {
   return <TriangleAlert size={14} className="interrupted-icon" role="img" aria-label="Interrupted" />;
 }
 
-/** A chat's state's icon (sessionState.ts), on its row and its tab alike, and what it shows (IconIn's `shows`): with none, nothing (""). */
-export const markOf = (state: Activity | "interrupted" | null) => ({ shows: state ?? "", icon: state === "interrupted" ? <InterruptedIcon /> : <ActivityDot activity={state} /> });
+/**
+ * A chat's state's icon (sessionState.ts), on its row and its tab alike, and what it shows (IconIn's `shows`): with none, nothing ("").
+ * With work not committed yet (`changed`), one dot says both, that its left half and its state its right; with no state, that alone, whole
+ * (Andrew's call, Dec 29: "put the changes o nthe left side if there are any, and the status dot on the right side. if there is no status
+ * dot, show just the changes dot"). Interrupted's a triangle, not a dot: alone.
+ */
+export function markOf(state: Activity | "interrupted" | null, changed = false): { shows: string; icon: ReactNode } {
+  if (state === "interrupted") return { shows: state, icon: <InterruptedIcon /> };
+  if (!changed) return { shows: state ?? "", icon: <ActivityDot activity={state} /> };
+  if (!state) return { shows: "changes", icon: <ChangesDot /> };
+  const both = (
+    <span className="split-dot">
+      <ChangesDot />
+      <ActivityDot activity={state} />
+    </span>
+  );
+  return { shows: `changes ${state}`, icon: both };
+}

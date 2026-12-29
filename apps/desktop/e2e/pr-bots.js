@@ -123,6 +123,11 @@ async function alone() {
   const words = await mark.getAttribute("aria-description");
   await rule({});
   check(before === "All PRs" && !!branches && words === "PRs into main" && (await page.locator(".kanban").isVisible()), "its board row has its trigger's icon, which changes it there", { before, branches, words });
+  // One with nothing to check by yet has its trigger there too, every pull request (Andrew's call, Dec 29, over "Not set up yet").
+  await page.evaluate((id) => window.api.addRepoReviewer({ projectId: id, name: "Blank", instructions: "" }), read("repo-reviewers").find((b) => b.id === bot).projectId);
+  const blank = page.locator('.kanban .review-row[data-bot="Blank"]');
+  const blankSays = { mark: await blank.locator(".trigger-mark").getAttribute("aria-description", { timeout: 5000 }).catch(() => null), title: await blank.locator(".task-title").innerText() };
+  check(blankSays.mark === "All PRs" && blankSays.title === "Blank", "a new one with no instructions has a trigger already, on every pull request", blankSays);
   await row.click();
   await page.locator(".bot-page .running-row").first().waitFor();
   await page.locator(".bot-page .running-row").first().click();

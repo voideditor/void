@@ -116,11 +116,7 @@ function ReviewRow({ bot, color, place, menu, renaming, onRenamed, onOpen }: { b
       </span>
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={bot.name} onDone={onRenamed} /> : <NameIn id={bot.id} className="label" text={bot.name} />}
-        {bot.instructions.trim() ? (
-          <PrRuleMenu align="start" rule={bot.rule} projectId={bot.projectId} onChange={(rule) => setReviewerRule(bot.id, rule)} trigger={<TriggerButton words={ruleText(bot.rule)} />} />
-        ) : (
-          <span className="review-unset">Not set up yet</span>
-        )}
+        <PrRuleMenu align="start" rule={bot.rule} projectId={bot.projectId} onChange={(rule) => setReviewerRule(bot.id, rule)} trigger={<TriggerButton words={ruleText(bot.rule)} />} />
         {place && <span className="task-place">{place}</span>}
       </span>
       <span className="task-time" />

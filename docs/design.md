@@ -2095,7 +2095,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
     session's title starts, then its name, 8 after it (the user's call, Dec 27: "tabbed out as if they were part of the text, not part
     of the area to the left"; renamed there as a session's is), then its trigger's
     icon, a session's (`TriggerButton`: Triggers; Andrew's call, Dec 27, "insted of writing which prs the bot is triggerd by, just add a trigger
-    icon like eveywhere else"), its menu which pull requests (`PrRuleMenu`), changed there ("Not set up yet", `--text-sm`, `--faint`, till it says what to check), and on All projects its
+    icon like eveywhere else"), its menu which pull requests (`PrRuleMenu`), changed there (one with nothing to check by yet too: every new one starts on every pull request but drafts; Andrew's call, Dec 29, over "Not set up yet"), and on All projects its
     project's name where a session's is; no owner and no status. Its ⋯ where a session's is, and right-click: Rename (R),
     Delete… (D; asked first, its instructions and what it learned going with it, a team's "for the whole team"). Clicked, its
     page (A PR bot). The board's filter leaves its rows all: they aren't sessions (Filter).

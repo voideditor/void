@@ -32,33 +32,30 @@ export function useSessionRows({ state, projects, statuses, actions, scope }: { 
     const mine = (row: Row) => row.kind === "local" && ownsSession(row.chat, state.accountId);
     // A row's group changed: one of several picked, all of them (yours); else its own.
     const relabelled = (row: Row) => (many && selection.selected.has(row.key) ? picked : [row]).flatMap((r) => (r.kind === "local" && mine(r) ? [r.chat.id] : []));
-    const draw = ({ row, ...level }: Nested) => {
-      const details = rowDetails(row, context, level.open);
-      return (
-        <TaskRow
-          key={row.key}
-          row={row}
-          {...level}
-          person={teammateOf(state, row)?.name ?? null}
-          // One of several picked: what's done to them all; else its own.
-          menu={many && selection.selected.has(row.key) ? many : menuOf(row, context, scope)}
-          renaming={renaming === row.key}
-          selected={selection.selected.has(row.key)}
-          onRenamed={(title) => {
-            setRenaming(null);
-            renameThread(row.key, title);
-          }}
-          onOpen={(e) => {
-            if (e && selection.pick(rows.map((r) => r.key), row.key, e)) return;
-            openRow(row, context);
-          }}
-          {...details}
-          canRetrigger={mine(row)}
-          relabel={mine(row) ? { labels: context.labels, onChange: (id) => setLabel(relabelled(row), id) } : undefined}
-          drag={mine(row) ? dragFrom(dragOf(row, "board", <RowState row={row} changed={details.changed} className="row-mark" />)) : undefined}
-        />
-      );
-    };
+    const draw = ({ row, ...level }: Nested) => (
+      <TaskRow
+        key={row.key}
+        row={row}
+        {...level}
+        person={teammateOf(state, row)?.name ?? null}
+        // One of several picked: what's done to them all; else its own.
+        menu={many && selection.selected.has(row.key) ? many : menuOf(row, context, scope)}
+        renaming={renaming === row.key}
+        selected={selection.selected.has(row.key)}
+        onRenamed={(title) => {
+          setRenaming(null);
+          renameThread(row.key, title);
+        }}
+        onOpen={(e) => {
+          if (e && selection.pick(rows.map((r) => r.key), row.key, e)) return;
+          openRow(row, context);
+        }}
+        {...rowDetails(row, context, level.open)}
+        canRetrigger={mine(row)}
+        relabel={mine(row) ? { labels: context.labels, onChange: (id) => setLabel(relabelled(row), id) } : undefined}
+        drag={mine(row) ? dragFrom(dragOf(row, "board", <RowState row={row} className="row-mark" />)) : undefined}
+      />
+    );
     return (list) => dropRows(list, mine, draw);
   };
   return { drawer, letGo: selection.letGo, context };

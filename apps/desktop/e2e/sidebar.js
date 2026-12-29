@@ -728,7 +728,7 @@ const savedThreads = () => savedChats(DATA);
   await openKanban("shop", { done: true });
   await longRow.click();
   await titleIs(DOCS_TASK);
-  await page.locator('.main-tab-item .activity-dot[data-activity="changed"]').first().waitFor({ timeout: 5000 });
+  await page.locator(".main-tab-item .main-tab-lines").first().waitFor({ timeout: 5000 });
   check(
     (await shows(DOCS_TASK)) && (await page.locator(".side").count()) === 0,
     "clicking a task's row opens it: its chat, nothing beside it, though its branch has changes",

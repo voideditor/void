@@ -117,9 +117,9 @@ Groups' colors (`--label-red`, `--label-orange`, `--label-yellow`, `--label-gree
 (called a group on screen, never a label; Group tag), the same in light and dark; the status symbols are in `--muted`, but
 Done's in `--label-green` and Canceled's in `--label-red`. Flat, every one,
 never a gradient (the user's call, Dec 23: "colors shouldnt be gradient just simple color"; a hue shift till then), and so are
-a row's asking, new-to-you and uncommitted dots (`--dot-asking`, orange; `--dot-new`, blue; `--dot-changed`, purple; Andrew's call, Dec 25: "its fine as solid"): a
-group's tag is told from them by its shape and its place, right after its row's title, not by its color, so groups have orange, blue and
-purple too (Andrew's call, Dec 25: "dont take orange and blue out"). A group's name is only in its picker and tooltips, never on a row.
+a row's asking and new-to-you dots (`--dot-asking`, orange; `--dot-new`, blue; Andrew's call, Dec 25: "its fine as solid"): a
+group's tag is told from them by its shape and its place, right after its row's title, not by its color, so groups have orange and
+blue too (Andrew's call, Dec 25: "dont take orange and blue out"). A group's name is only in its picker and tooltips, never on a row.
 
 ### Type
 
@@ -728,7 +728,7 @@ The first is 2 in from the bar's left (a side column's, 4); more than fit scroll
 its edges: scrolled, they run right to the bar's edge (or to the buttons after them), never cut off short of it over a
 strip of the bar, the insets inside what scrolls. Their scrollbar VS Code's (the list's own hidden): a thumb 3 high,
 `--scrollbar`, floating over the bar's bottom edge, taking no room, fading in quickly as they're pointed at or scrolled by the
-user, and out as soon as the pointer leaves them (scrolled while not pointed at, a moment after); a wheel turned up or down scrolls them sideways. The tab shown is kept in sight, whole (its × too),
+user, and out as soon as the pointer leaves them (scrolled while not pointed at, a moment after); a wheel turned up or down scrolls them sideways. The tab shown is kept in sight, whole (its × and its lines too),
 with a generous 64 of what's before it and 32 of what's after (the + after the last) in sight with it: picked, or as the
 bar narrows (the column beside the chat opening as it's clicked), it's scrolled no further than that needs, at once, only
 its bar scrolling. The tabs' bar is as wide as its tabs and their +, no wider (narrowing, as more than fit, to scroll).
@@ -737,7 +737,7 @@ Tabbing to the close button also reveals it, with a focus ring and a tooltip nam
 The 18px square button sits 4px from the right edge, over an agent tab's state, or a side or file tab's label or unsaved
 dot. A side or file tab's content fades to transparent in the 12px before the ×. Both the mask and button appear and disappear
 in the same frame. The tab keeps its width. File tabs are at least 48px wide so a click in the center selects the file.
-A task tab has 10px of padding at its start, its state's slot 2 after its name and 4 from its end (Andrew's
+A task tab has 10px of padding at each end, 8px from its name to the line counts, and 4px between the counts (Andrew's
 spacing, back at the user's call, Dec 23: "tab spaces should just be what Andrew had ... no space devoted to x").
 Each tab and its × show the pointing hand. The bar behind them shows the arrow.
 A count after a tab's words is a `.count`. A header tab's words are as wide as they are rounded up to a
@@ -811,10 +811,10 @@ A session on a board, under Sessions or Team, as Linear has one and Claude's lis
 heading, everything on the one line, 8 apart. First its group's tag or status
 symbol, with groups on (Group tag, below), 12 in from where its heading's name starts (Andrew's call, Dec 28: "tabbed out slightly from the dropdown"; an agent's a level in for each level
 down); with groups off, nothing and no room for it, its title there; a session with triggers has their icon there, as a PR bot has its robot, its
-title after it (Triggers). At its right (`.task-marks`), 8 apart: its history, its dot, who (a face, or Just me) and, last, its
+title after it (Triggers). At its right (`.task-marks`), 8 apart: its line counts, its history, its dot, who (a face, or Just me) and, last, its
 time, as far in from its end as its heading's name is from its start (11: Hover buttons). The user's calls, Dec 28: "put the owner and hour on
-the very right on the board instead of having status go tho the very right" (the dot was last from Dec 23, as
-a sidebar row's and a tab's still is). One that isn't there leaves no room, so the rest move right (Dec 28: "if the user icon is
+the very right on the board instead of having status go tho the very right", "+N -M on the right again" (the dot was last from Dec 23, as
+a sidebar row's and a tab's still is; the counts after the title for a day). One that isn't there leaves no room, so the rest move right (Dec 28: "if the user icon is
 absent move items to the irght, dont give user icon its own column"), but the dot, whose 14 is kept: nothing moves as it comes and
 goes. On All projects every row keeps room for all of them, so its project's name is under the others'. Its dot shows only while there's something to see (`ActivityDot`, `--dot`, 8 across,
 Claude's): its agents at work, a calm gray (`--running`), breathing from full to
@@ -823,8 +823,7 @@ and it becomes too invisible"; from Dec 22, to a quarter every 3s: "the pulse an
 be less prominent color, and pulse should be slow ... and more visible"; till then silver flowing through a hue shift, a faint
 glow breathing). Every dot at work breathes in step across boards and the sidebar, a dot's first
 frame too. For reduced motion it stays still and full. Asking you, `--dot-asking` (it wins over at work); done since you
-last looked, `--dot-new`; with none of those, work not committed yet, `--dot-changed` (Uncommitted changes; Andrew's call, Dec 29:
-"instead of showing +n -m ... just show purple dot if there is no other dot"); none with nothing of that: its place blank, on a tab, a sidebar row and a board row alike (the user's
+last looked, `--dot-new`; none once you've seen it: its place blank, on a tab, a sidebar row and a board row alike (the user's
 calls, Dec 17: "no longer put a dot if it should be blank"; Dec 24: "never replace what should be "blank" with "darkish dot"";
 Dec 26, again, over Andrew's faint idle dot, which he tried once more that day and took out: "remove idle status indicators"). One changing changes at once, nothing fading (State icon). A
 session's dot is its own chat's alone, never merged with its tabs' (the user's call, Dec 22: "just give each one its own
@@ -841,8 +840,9 @@ to the chat that needs attention or was interrupted. No icon on a section's head
 hover or with the menu open, ⋯ takes its time's place, at its right end (the user's call, Dec 23: "the ... should go in
 rightmost column"), its dot and who still shown. Its time and who are 24 wide, its dot's place 14. The title takes the
 remaining space and truncates with an ellipsis. No Run on a row (the user's call, Dec 18: "remove the overlayed playbutton ... just dont have that"): a task not
-started (one an older version saved so) starts as a message is sent to it. No line counts on
-a row, here or in the sidebar, nor on a tab: its purple dot says there are some (Uncommitted changes). On All projects, the project
+started (one an older version saved so) starts as a message is sent to it. The `+N −M` line counts (3px between the two)
+are always whole: a long title's cut short before they are (the user's call, Dec 28: "prioritize it over the text"). In the sidebar they're
+at the right too, before its history (Andrew's call, Dec 29: "put the +N -M on the right again"; after the title for a day). On All projects, the project
 name is a column between those and what's at the right (the user's call, Dec 27: "a column between text and the right aligned stuff"):
 `--text-sm`, `--faint`, every row's at one left edge, 96px capped at a quarter of the title column, with an ellipsis if needed. Below
 240px of title space, it disappears to keep the task name visible.
@@ -863,8 +863,10 @@ are one line (“3 pushes”, the newest's age). A push is only said, in `--mute
 note): Changes shows what isn't committed, a branch or a commit, never what one push sent (the user's call, Dec 22). A PR
 (`#N` and its title) opens in a tab beside the chat named “PR 12” (no #). A teammate’s PR opens on GitHub; its state and
 date are GitHub's, from its repository's PR list (their app shares it while it's open or merged; their task's Done is set
-by hand, so it says nothing of a merge), and only one not listed there is Open, or Merged once their task's Done. After its history
-and its dot, a teammate's Avatar (20, their name its tooltip); yours leave it blank but for the Just me mark on private ones. Last, when you last wrote to it, at its right end (24, right-aligned, `--text-sm` in `--faint`, refreshed every 20 s by `useNow`). Its
+by hand, so it says nothing of a merge), and only one not listed there is Open, or Merged once their task's Done. The line counts are
+the session's own, as its tab has them (what isn't committed in its worktree: Line counts), never its agents' (+N −M, `--text-sm`, `--added`
+and `--removed`, its digits tabular; no tooltip, they say what they are). Then its history, and
+a teammate's Avatar (20, their name its tooltip); yours leave it blank but for the Just me mark on private ones. Last, when you last wrote to it, at its right end (24, right-aligned, `--text-sm` in `--faint`, refreshed every 20 s by `useNow`). Its
 buttons (See history, its group's tag, its ⋯) show the pointing hand and the row the arrow, so a click on one reads apart
 from a click on the row, which opens the task; its heading's + too, as a sidebar project row's +
 has it (the user's call, Dec 23: "why ... is the new session thing not cursor pointer then the other thing is").
@@ -886,7 +888,7 @@ far as a row that must show: one View on board or Back goes to. The heading's co
 filter leaves (Filter), and See more's tens are of sessions too, each with its agents' rows. Within each person's, newest written to first: by when you last sent it a message (its
 own chats', not its agents'), else when it was started or made (the user's call, Dec 21: "ordered by the time the user last
 sent a message, and not be draggable or reorderable"). A row keeps its place as its agents work, ask or finish (only its
-dot, its pull requests and its time tell) and rises to the top as you write to it; nothing's dragged into an
+dot, its pull requests, its +N −M and its time tell) and rises to the top as you write to it; nothing's dragged into an
 order. A session's row dragged onto another's, here as in the sidebar, moves it under that one, asked first (Moving sessions); a
 click opens its own chat, as its dot is its own chat's (its tabs each have a row of their own under it).
 
@@ -1189,8 +1191,8 @@ Right-click the tool label for the call's input and output.
 A call that changes files (an edit, a write, a patch: the app's tools, Claude Code's, Codex's, OpenCode's, Cursor's, an ACP
 agent's) shows the lines it changed in its line, 8 after its words, right before its caret, inside its fold button, never
 at the right (the user's calls, Dec 22: "put after the ran tools thing instead of right aligning it", then in the line
-before the caret): `LineCounts` (+N −M, `--text-sm`, `--added` and `--removed`, its digits tabular, a pixel
-up onto its words' baseline). Its thumbnails stay on their row under it. A write counts all its
+before the caret): `LineCounts` (+N −M, `--text-sm`, `--added` and `--removed`, its digits tabular, as a task's row
+has them, a pixel up onto its words' baseline). Its thumbnails stay on their row under it. A write counts all its
 lines as added; an edit, its old and new text's lines that differ; a patch, its `+` and `-` lines, over all its files.
 They show once its input is all in (asking to be allowed too), never while it streams, nor for one that failed or was
 refused, nor where it changed none. A run of calls shows theirs added up, even when folded; opened, each call its own
@@ -1326,15 +1328,12 @@ schedule runs is first brought up to its project's default branch, while it has 
 the newest of the branch it was merged into (Task row), and no setting says otherwise: a project's Merge into, saved before
 Dec 21 and on no screen since, went on sending sessions to a branch no longer used.
 
-### Uncommitted changes — `hasChanges`, and line counts — `LineCounts`, `.line-counts` (`startOf`, main/status.ts)
+### Line counts — `LineCounts`, `.line-counts` (`startOf`, main/status.ts)
 
-A session with work it hasn't committed (any line added or removed: `status.open`) has a purple dot, on its tab, its row in the sidebar
-and its row on the board, where nothing its chat's doing has one (Task row): how many lines is only in Changes (Andrew's call, Dec 29:
-"completely remove that, and just show purple dot if there is no other dot and there are any nonzero n or m changes"; +N −M on each till
-then, from Dec 26 of what isn't committed). Nothing once it's all committed. An agent's, never the uncommitted changes of its task's it was
-copied with, but in a file it's changed too once it's committed some.
-
-Changes', among a new
+A session's lines (+N −M: its tab's; its row's, in the sidebar and on the board) are what it hasn't committed (`status.open`;
+Andrew's call, Dec 26: "make it so the changes shown on the left sidebar are by default uncommitted changes, not All changes"; from
+Dec 24, all since it was made): nothing once it's all committed. An agent's, never the uncommitted changes of its task's it was
+copied with, but in a file it's changed too once it's committed some. Changes', among a new
 tab's choices and in its bar on All changes, what it shows first, are its work since it was made, committed or not,
 counted from where it was forked: a task's, from the branch it was made off (the one picked for it, else the checkout's,
 as it was then); an agent's, from its task's branch as it was copied, its task's uncommitted changes too (they aren't its
@@ -1345,9 +1344,9 @@ As a pull request's lines count: what it's taken in since of the branch it was m
 isn't its work, nor what they've taken in of it: an agent moved onto a newer main than its task has, for a pull request of its
 own, counts as that pull request does. So each tab says only its own work, never its parent's again (the user's call, Dec 24: "not
 just the tabs though but the counts in the right sidebar and any other places"; from Dec 15, what wasn't committed yet).
-Nor its agents': a session's dot says the same everywhere, on its tab, its row in the sidebar and its row on the board
-(`hasChanges`, renderer/taskTabs.ts), its own chat's worktree's alone, but for a row with its agents folded away, which says
-theirs too (the user's call, Dec 26) (the user's call, Dec 25: "the changes appear on the session parent even tho they should appear on the child ... it
+Nor its agents': a session has the same count everywhere, on its tab, its row in the sidebar and its row on the board
+(`linesOf`, renderer/taskTabs.ts), its own chat's worktree's alone, however much more its agents did, as its dot is its own
+chat's (the user's call, Dec 25: "the changes appear on the session parent even tho they should appear on the child ... it
 should all be consistent"; from Dec 15, its row had its agents' added up when that was more). An agent working where the
 chat over it does has none: they're that one's.
 Uncommitted, in Changes' picker, still shows only what isn't committed.
@@ -1996,7 +1995,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Projects): the same name size and color, row height, and hover and selection backgrounds, with no arrow, as nothing opens
   out under it. The + appears on hover and stays while its menu is open. Use it to add an existing GitHub repository or
   folder, or create a new one.
-  Each session in All projects shows its project name in `--text-sm` and `--faint`, in a column after its title (Task row).
+  Each session in All projects shows its project name in `--text-sm` and `--faint`, in a column after its title and line counts (Task row).
   Its composer initially targets the last project written to, or the first available project.
   All projects and No project use the same project picker beside the worktree picker. Project names use
   the standard menu text size and color. The picker includes No project, New project and suggested
@@ -2037,18 +2036,19 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   while it's pointed at), its menu the group picker, lined up with its left edge (the user's call, Dec 26: "tag goes to left of
   title in projectboard/sidebar").
   With groups off, no space for it: a title starts where its project's name does (Task row). A clipped title stays faded on hover, without a tooltip.
-  Right-align the See history button; omit it when there's none. The rightmost slot shows ⋯ on hover or while the menu is open, never just for being the session shown (the
+  Right after the title, the board’s line counts (Line counts), whole; right-align the See history button. Omit either when
+  absent. The rightmost slot shows ⋯ on hover or while the menu is open, never just for being the session shown (the
   user's call, Dec 22: "only do it on hover like everyting else"; Mathew's, Dec 20, had it there); while the ⋯ is hidden,
   its dot (`RowState`) or opening spinner is where it goes (the user's calls, Dec 23: the dot "at the row's rightmost side";
   Dec 26: "status dots always go on the right side"). The
-  title and history stay
+  title, counts and history stay
   in place. Every dot at work flows in step across all projects, including dots that appear later. Respect reduced motion.
   Under each of your chats, the agents under it, each a row a level in for each level down, at any depth (22 in for each; the user's calls, Dec 22: "the tab
   sessions appear in the left side bar under the thing that controls them. And can be collapsed"; Dec 24: "should allow
   nesting infinitely deep, not just shallow"), in their bar's order, each a session's row in all (Dec 24: agents "should
   basiclly be treated as swarm manager"): its group's tag right before its title (Dec 24: "all agent should get a tag to
   their immediate left of the text just like at root level"), its own state's dot at its end (each its own, never merged:
-  Task row) and history, the same ⋯ menu (Dec 24: "same ... menu for
+  Task row), its own line counts and history, the same ⋯ menu (Dec 24: "same ... menu for
   agents"); clicked, its own page, its own tab first, the agents directly under it after it (Tabs); picked out while its
   page is shown, on any of that page's tabs; dragged, it moves (Moving sessions). A chat with agents under it has an arrow right after its name, as a
   project has, no room kept after it: clicked, they're folded away under it, or shown again; open unless folded, kept as
@@ -2283,19 +2283,19 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   a chat's folder only where it works, never whose it is; each with its ×, which
   archives it after asking (Dialog). A tab of a chat of yours, double-clicked, has its name typed over in place, as its sidebar
   row's is (`TabItem`, `NameInput`; the user's call, Dec 26: "add double click on tab to rename"): its name picked, Enter or a
-  click away keeps what's typed, Escape leaves it as it was, its state where it was; what's pressed in it is its
+  click away keeps what's typed, Escape leaves it as it was, its lines and state where they were; what's pressed in it is its
   own (no tab picked or dragged); a teammate's, not renamed. Every tab but the first is dragged along the bar into
   another place, a line in `--accent` where it'd go (never before the first), or out of it (Moving sessions); the first, the
   bar's own, dragged, takes its chat and the agents under it, as its row does. Each tab is as a session is (the user's call, Dec 22: "a
-  tab is basically a session"): at its end, after its words, what its agent's doing (`tabState`, `chatState`,
+  tab is basically a session"): at its end, after its words and lines, what its agent's doing (`tabState`, `chatState`,
   `.tab-mark`; before its words till Dec 24, the user's call: "the status indicator dot should go on right side of tabs"; Dec 26,
   again, over Andrew's move back before them), pointed at, its × in its place, as a sidebar row's ⋯ takes its status's; its status as
   its row in the sidebar has it, on every tab, however many (the user's call, Dec 22: "I'm just asking you to add the status
   indicator into the tab"): asking you, the orange dot (`ActivityDot`); cut off by a quit, Interrupted; at work (a reply,
   its background agents, commands or subagents), the breathing dot; new to you (a reply for you ended
-  since the tab was last shown; never the tab shown), `--dot-new`; work of its own not committed yet, `--dot-changed`; else nothing, blank, as a row's place is (the user's calls,
+  since the tab was last shown; never the tab shown), `--dot-new`; else nothing, blank, as a row's place is (the user's calls,
   Dec 17: "no longer put a dot if it should be blank"; Dec 24: "never replace what should be "blank" with "darkish dot""; Dec 26,
-  again). Its slot is the ×'s (18 across, the dot in its middle as the × is in its own, 2 after its words, 4 from the
+  again). Its slot is the ×'s (18 across, the dot in its middle as the × is in its own, 2 after its words and lines, 4 from the
   tab's end), kept with or without a state (the user's call, Dec 24: "tab dot/x button should be same size, so we have
   placeholder for status dot/xbutton"), so no tab changes width as a reply begins and ends, and its words are never under its ×;
   there at once as it changes (State icon). A turn an agent owed the agent that asked it
@@ -2718,9 +2718,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   files ("4 files": each its icon, name, folder and lines; one picked, it's gone to, opened; none, "No changed files",
   Empty); at its right, 8 in, the lines
   what it shows adds and removes, all told (+N −M, `--text-sm`, `--added` and `--removed`, digits tabular, as few
-  characters as say each, lowercase: 128, 1.2k). A task's tabs
-  say only that there are some, by a purple dot (Uncommitted changes): each its own worktree's alone, and none till that worktree's status is
-  read, so a new agent never shows another's first.
+  characters as say each, lowercase: 128, 1.2k). Each of a task's tabs (its Main agent's, each agent's) says its worktree's uncommitted lines (Line counts: a new agent's, none) at its end, where its × is, once it has
+  some: each tab its own worktree's alone (an agent's, its branch's; never its task's, which is the Main agent's), and
+  none till that worktree's status is read (one still being made has none, so a new agent never shows another's counts
+  first). Both counts share one line at `--text-xs` (11), using tabular digits and the same compact numbers as the board
+  (+132 −17, +1.2k −345). Their exact values are in the accessible label. The tab grows to fit the counts.
+  The × appears after them, over the tab's state. Clicking the counts selects the tab.
   The bar is always there (its totals empty while they're read, its changes read as the column opens), and another scope
   picked keeps what was shown till its changes are read: nothing blanks or moves. Among a new tab's choices, Changes says
   its worktree's lines since it was made (+N −M, Line counts) right after its word, as a row's indicators follow its words. A changed file's row (its icon, its name, its caret, its folder), pointed at, has no fill of its own over the one it has (Caret), its ↗ and ⋯
@@ -2819,7 +2822,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   file under its reply picked: A turn's edits): that commit's changes, picked in its bar as "This turn".
 - **The New tab**: its choices as large list items, 240 wide, 2 apart, all of them at once (nothing folded), together in
   the pane's middle, its groups 12 apart: Side Chat (`MessageSquare`, beside a chat with a worktree) and Background
-  (`Layers`, beside a chat; one open already shows, and the new tab goes); then in pairs Changes (with its worktree's lines since it was made at its right, +N −M) and
+  (`Layers`, beside a chat; one open already shows, and the new tab goes); then in pairs Changes (with its worktree's lines since it was made at its right, +N −M, as its task's tabs count them) and
   Files, Terminal and Browser (with how many previews it offers, empty, right after its word: Count; none, nothing; the user's
   call, Dec 24), PR and CI (without a folder, Browser and PR alone). In the middle when there's room, else
   from the top, scrolled (a short half).

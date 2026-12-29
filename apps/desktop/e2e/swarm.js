@@ -176,14 +176,14 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   // is its Main agent's), watched from + till its branch's status is read (its tab's lines). Nor are its task's lines ever on
   // its row in the sidebar, there from the first frame, while it's still where its task works.
   await page.locator(".thread-composer [role=textbox]").first().waitFor({ timeout: 10000 });
-  await page.locator('.project-tasks .row:not(.sub)[data-title="Build the checkout page"] .activity-dot[data-activity="changed"]').waitFor({ timeout: 10000 });
+  await page.locator('.project-tasks .row:not(.sub)[data-title="Build the checkout page"] .line-counts').waitFor({ timeout: 10000 });
   await page.evaluate(() => {
     const seen = (window.__floatSeen = { commits: 0, floating: 0, rows: 0, counted: 0 });
     window.__floatWatch = new MutationObserver(() => {
       seen.commits++;
       if (document.querySelector(".thread[data-chat] > :not(.messages, .thread-composer)")) seen.floating++;
       if (document.querySelector(".project-tasks .row.sub")) seen.rows++;
-      if (document.querySelector('.project-tasks .row.sub .activity-dot[data-activity="changed"]')) seen.counted++;
+      if (document.querySelector(".project-tasks .row.sub .line-counts")) seen.counted++;
     });
     window.__floatWatch.observe(document.body, { childList: true, subtree: true });
   });
@@ -208,16 +208,16 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   );
   check(same(await tabs(), ["Main agent", "Agent 1"]) && (await shownTab()) === "Agent 1", "once it's made, its tab as it was, still shown", await tabs());
   // Its work starts where it was made (docs/design.md, Line counts): off the task's branch at its commit, its files as they
-  // were copied (the task's not committed, not its work), so it has no changes yet and its tab says none. Kept with its mark.
+  // were copied (the task's not committed, not its work), so it has no lines yet and its tab says none. Kept with its mark.
   const fork = await until(() => (agent && forks()[agent.worktreePath]) || null, 15000);
   const agentStatus = await until(() => page.evaluate(async (dir) => (await window.api.getStatus("p-demo"))[dir] ?? null, agent?.worktreePath ?? ""), 15000);
   const floatSeen = await page.evaluate(() => (window.__floatWatch.disconnect(), window.__floatSeen));
   check(!!agentStatus && floatSeen.commits > 0 && floatSeen.floating === 0, "nothing over its input box throughout, till its branch's status is read", { read: !!agentStatus, ...floatSeen });
   await sleep(500);
-  const tabCounts = await page.locator('.main-header .main-tab-item[data-place="Agent 1"]').locator('.activity-dot[data-activity="changed"]').count();
+  const tabCounts = await page.locator('.main-header .main-tab-item[data-place="Agent 1"]').locator(".main-tab-lines").count();
   check(
     fork?.branch === "checkout" && fork.at === head(TASK) && !!fork.files && same(agentStatus?.total, { added: 0, removed: 0 }) && same(agentStatus?.open, { added: 0, removed: 0 }) && agentStatus.added > 0 && tabCounts === 0,
-    "a new agent's work starts where it was made: off the task's branch, at its commit, with its files as copied; no purple dot on its tab",
+    "a new agent's work starts where it was made: off the task's branch, at its commit, with its files as copied; no lines on its tab",
     { fork, total: agentStatus?.total, open: agentStatus?.open, tabCounts },
   );
   // What it says isn't committed is its own alone, its task's copied files never (Andrew's call, Dec 26: uncommitted changes, not

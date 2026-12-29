@@ -11,7 +11,8 @@ import type { MenuEntry } from "./RightClickMenu";
 import { canTrigger, triggerEntries } from "./Triggers";
 import type { Confirm } from "./ConfirmDialog";
 import { openSide } from "./sideTabs";
-import { hasChanges } from "./taskTabs";
+import { LineCounts } from "./LineCounts";
+import { linesOf } from "./taskTabs";
 import { agentsOf, holds, RowHistory, type Row, type RowEvent } from "./TaskRow";
 import { report } from "./ui/ErrorPopups";
 
@@ -50,7 +51,7 @@ export function openRow(row: Row, { accountId, actions }: MenuContext) {
   actions.openRemote(row.task.id);
 }
 
-/** The board and sidebar share history, and where a history entry opens. */
+/** The board and sidebar share counts, history and where a history entry opens. */
 /** A row and the rows of the agents under it, at any depth. */
 const withUnder = (row: Row): Row[] => [row, ...agentsOf(row).flatMap(withUnder)];
 
@@ -62,15 +63,18 @@ function historyOf(rows: readonly Row[]): RowEvent[] {
 }
 
 /**
- * Whether a row has work not committed yet, and its pull requests, as it's drawn: its own; or, with the agents under it hidden (`open` false:
- * folded), its own and every one's under it, at any depth, so a folded session never hides what its agents did (the user's call, Dec 26: it
- * did, a bug). Open, each row says its own (taskTabs.ts hasChanges).
+ * A row's lines and pull requests, as it's drawn: its own; or, with the agents under it hidden (`open` false: folded), its own and every one's under it, at any depth, added up, so a folded session never
+ * hides what its agents did (the user's call, Dec 26: it did, a bug). Open, each row says its own (taskTabs.ts linesOf).
  */
 export function rowDetails(row: Row, { statuses, actions }: Pick<MenuContext, "statuses" | "actions">, open: boolean | null = null) {
   const rows = open === false ? withUnder(row) : [row];
+  const lines = rows.reduce((all, r) => {
+    const own = r.kind === "local" ? linesOf(statuses, r.worktreePath, r.overPath) : { added: 0, removed: 0 };
+    return { added: all.added + own.added, removed: all.removed + own.removed };
+  }, { added: 0, removed: 0 });
   const shown = rows.length > 1 ? { ...row, history: historyOf(rows) } : row;
   return {
-    changed: rows.some((r) => r.kind === "local" && hasChanges(statuses, r.worktreePath, r.overPath)),
+    lines: row.kind === "local" ? <LineCounts lines={lines} /> : null,
     history: shown.history.length > 0 && <RowHistory row={shown} onOpen={(url) => openPr(row, url, actions)} />,
   };
 }

@@ -875,7 +875,7 @@ board, nested sessions should appear basically exactly the way they do in the si
 agents none): each a level in for each level down, at any depth, in their bar's order, its dot and title moved in (22 a level)
 and every other column where it is; a row with agents under it has the sidebar's arrow right after its name, folding them away
 in both at once (`foldedSessions.ts`); no branch drawn to them. One with triggers, an agent's too, has their icon before
-its name (Triggers), on the board alone, those under it in from its name as under any. Its background (`--hover`, `--radius-md`) is 1 in from its top and
+its name (Triggers), on the board alone, those under it one level in, as under any (the user's call, Dec 28, over two). Its background (`--hover`, `--radius-md`) is 1 in from its top and
 bottom, the rows touching. Yours (on your other computers too) are under Sessions; your teammates' under Team, each one's
 together, A–Z by name, no headings of their own nor extra indent (the user's call, Dec 25: "Sessions should be my sessions,
 Team should be teammate sessions"; one list, a line between the two, from Dec 22). Each section shows ten at first, then See more (`.kanban-more`, the user's call, Dec 22): a row as

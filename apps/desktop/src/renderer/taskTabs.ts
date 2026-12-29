@@ -7,17 +7,14 @@ import { chatState, goingOf, type ChatState } from "./sessionState";
 import type { AgentChat, Shell } from "./shell";
 import type { ShellActions } from "./shellActions";
 
-const NO_LINES = { added: 0, removed: 0 };
-
 /**
- * A chat's lines (docs/design.md, Line counts), its tab's and its row's alike: what isn't committed yet of its work in the worktree
- * it works in (`at`: status.open; Andrew's call, Dec 26: "by default uncommitted changes, not All changes"), never its agents'. None where the chat over
- * it works too (`over`): that one's tab and row have them (a new agent's there only till its branch is made). None till its
- * status is read (one being made has none).
+ * Whether a chat has work it hasn't committed yet (docs/design.md, Uncommitted changes), its tab's and its row's dot alike: any line added or
+ * removed in the worktree it works in (`at`: status.open), never its agents'. Not where the chat over it works too (`over`): that's that one's
+ * (a new agent's there only till its branch is made). Nor till its status is read (one being made has none).
  */
-export function linesOf(statuses: Record<string, WorktreeStatus> | undefined, at: string | null | undefined, over?: string | null): { added: number; removed: number } {
-  const status = at && at !== over ? statuses?.[at] : undefined;
-  return status?.open ?? NO_LINES;
+export function hasChanges(statuses: Record<string, WorktreeStatus> | undefined, at: string | null | undefined, over?: string | null): boolean {
+  const open = at && at !== over ? statuses?.[at]?.open : undefined;
+  return !!open && open.added + open.removed > 0;
 }
 
 /**
@@ -76,7 +73,7 @@ export function agentTabs(shell: Shell, actions: ShellActions, statuses: Record<
     key,
     label,
     state: tabState(shell, chat, going),
-    lines: linesOf(statuses, chat.worktreePath, page?.worktreePath),
+    changed: hasChanges(statuses, chat.worktreePath, page?.worktreePath),
     read: () => readAhead(chat.id),
     onPick: () => openTab(chat.id),
     onClose: closeOf(shell, chat, actions),

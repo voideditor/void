@@ -128,8 +128,8 @@ interface TaskRowProps extends Nested {
   onOpen: (e?: MouseEvent) => void;
   /** Its pushes and pull requests, if any. */
   history: ReactNode;
-  /** Its lines (+N −M: rowMenus.tsx rowDetails): its own; folded, its agents' too. */
-  lines: ReactNode;
+  /** It has work not committed yet (rowMenus.tsx rowDetails): its own; folded, its agents' too. */
+  changed: boolean;
   /** Yours: its group's tag a button, its menu changing it (`labels`, all of them). */
   relabel?: Relabel | undefined;
   /** Yours: its triggers changed from their mark. */
@@ -146,11 +146,11 @@ export function reachRow(row: Row): void {
 
 /**
  * A task's group's tag, its triggers' icon, its title (an agent's, all a level in for each level down), its arrow with agents under
- * it. At its right, its lines, its pull requests, its dot, who made it (or Just me) and, last, when you last wrote to it (the user's
+ * it. At its right, its pull requests, its dot, who made it (or Just me) and, last, when you last wrote to it (the user's
  * call, Dec 28: "put the owner and hour on the very right ... instead of having status go"), which the ⋯ covers on hover. No Run
  * (the user's call, Dec 18).
  */
-export function TaskRow({ row, depth, open, person, menu, renaming, selected, onRenamed, onOpen, history, lines, relabel, canRetrigger, drag }: TaskRowProps) {
+export function TaskRow({ row, depth, open, person, menu, renaming, selected, onRenamed, onOpen, history, changed, relabel, canRetrigger, drag }: TaskRowProps) {
   const read = () => reachRow(row);
   const line = (
     <div
@@ -176,7 +176,7 @@ export function TaskRow({ row, depth, open, person, menu, renaming, selected, on
         onOpen();
       }}
     >
-      <RowLead row={row} relabel={relabel} />
+      <RowLead row={row} changed={changed} relabel={relabel} />
       <span className="task-title">
         {/* Its triggers' icon where a PR bot's robot is, before its name (the user's call, Dec 28). */}
         {row.kind === "local" && <TriggerMark chat={row.chat} canChange={canRetrigger} />}
@@ -186,9 +186,8 @@ export function TaskRow({ row, depth, open, person, menu, renaming, selected, on
         {row.place && <span className="task-place">{row.place}</span>}
       </span>
       <span className="task-marks">
-        {lines}
         <span className="task-history">{history}</span>
-        {!STATUS_FIRST && <RowState row={row} className="task-state" />}
+        {!STATUS_FIRST && <RowState row={row} changed={changed} className="task-state" />}
         <RowPerson person={person} shared={row.shared} />
       </span>
       <RowTime at={row.at} />
@@ -201,25 +200,25 @@ export function TaskRow({ row, depth, open, person, menu, renaming, selected, on
 }
 
 /** What a board row starts with, where a sidebar row's icon is: its status (STATUS_FIRST), or its group; nothing, nor any room for one, with groups off (GROUPS_ON; the user's call, Dec 27: "not left indent the items"). */
-function RowLead({ row, relabel }: Pick<TaskRowProps, "row" | "relabel">) {
-  if (STATUS_FIRST) return <RowState row={row} className="task-state" />;
+function RowLead({ row, changed, relabel }: Pick<TaskRowProps, "row" | "changed" | "relabel">) {
+  if (STATUS_FIRST) return <RowState row={row} changed={changed} className="task-state" />;
   return GROUPS_ON && <RowGroup label={row.label} relabel={relabel} className="task-lead" />;
 }
 
 /**
  * What a session's doing, on its board row and its sidebar row alike, in its place there (`className`), changing in place
  * (IconIn): its dot alone, its own chat's (asking you, cut off by a quit, at work, or new to you: sessionState.ts; none of
- * those, its place blank: markOf).
+ * those, purple with work not committed yet, `changed`, else its place blank: markOf).
  */
-export function RowState({ row, className }: { row: Row; className: string }) {
-  return <IconIn className={className} {...stateOf(row, useContext(OpeningRemote) === row.key && row.kind === "remote")} />;
+export function RowState({ row, changed, className }: { row: Row; changed: boolean; className: string }) {
+  return <IconIn className={className} {...stateOf(row, changed, useContext(OpeningRemote) === row.key && row.kind === "remote")} />;
 }
 
 /** A row's state's icon, and what it shows (IconIn's `shows`). */
-function stateOf(row: Row, opening: boolean): { shows: string; icon: ReactNode } {
+function stateOf(row: Row, changed: boolean, opening: boolean): { shows: string; icon: ReactNode } {
   if (opening) return { shows: "opening", icon: <LoaderCircle className="spin" size={14} aria-label="Opening session" /> };
   // No statuses (the user's call, Dec 21): every session's its dot alone, what its agents are doing.
-  return markOf(doingOf(row));
+  return markOf(doingOf(row), changed);
 }
 
 /** What a session's doing, as its dot shows it: its own chat's state, or a teammate's as the team's cloud has it; null, idle. */

@@ -135,8 +135,8 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   const sideButton = page.locator('.panel-toggles button[aria-label="Side panel"]');
   /** Each half's tabs, its top's then its bottom's ("name *" the one in front). */
   const halves = () => page.locator(".side-tabs").evaluateAll((bars) => bars.map((bar) => [...bar.querySelectorAll(".side-tab")].map((el) => `${el.innerText.trim()}${el.classList.contains("selected") ? " *" : ""}`)));
-  // Its changes counted (its tab's lines): they're known, and still nothing's beside it.
-  await page.locator(".main-tab-item .main-tab-lines").waitFor({ timeout: 5000 });
+  // Its changes known (its tab's dot), and still nothing's beside it.
+  await page.locator('.main-tab-item .activity-dot[data-activity="changed"]').waitFor({ timeout: 5000 });
   const first = { halves: await halves(), pressed: await sideButton.getAttribute("aria-pressed") };
   check(same(first, { halves: [], pressed: "false" }), "a chat with changes starts with its column hidden: Changes doesn't open by itself", first);
   await sideButton.click();

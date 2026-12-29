@@ -583,8 +583,6 @@ svg {
 .skill-trigger > .skill-name,
 .block-head > .label,
 .task-title > .task-place,
-.task-marks > .line-counts,
-.project-tasks .row > .line-counts,
 .side-new-option > :is(.count, .line-counts),
 .task-time,
 .modal-title,
@@ -741,12 +739,7 @@ svg {
   visibility: hidden;
 }
 
-/* Its changes at its right, whole: the title's cut short first, as on the board (ui.css). Then its history, only the space it needs, ahead of the fixed menu slot. */
-.project-tasks .row > .line-counts {
-  flex: none;
-  margin-inline: 8px 4px;
-}
-
+/* Its history, only the space it needs, ahead of the fixed menu slot. */
 .project-tasks .row > .row-pr {
   flex: none;
 }
@@ -1262,7 +1255,7 @@ svg {
   grid-area: 1 / 1;
 }
 
-/* A row's dot uses --busy for a question, --unread for a new result and --running, breathing, while at work. With none of those, nothing (ActivityDot). */
+/* A row's dot: --dot-asking for a question, --dot-new for a new result, --running, breathing, while at work; with none of those, --dot-changed for work not committed yet, else nothing (ActivityDot). */
 .activity-dot {
   width: var(--dot);
   height: var(--dot);
@@ -1275,6 +1268,10 @@ svg {
 
 .activity-dot[data-activity="new"] {
   background: var(--dot-new);
+}
+
+.activity-dot[data-activity="changed"] {
+  background: var(--dot-changed);
 }
 
 /*

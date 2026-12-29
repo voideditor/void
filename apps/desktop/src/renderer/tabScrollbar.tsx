@@ -98,7 +98,7 @@ function revealed(el: HTMLElement): number | null {
 }
 
 /**
- * The tab shown kept in sight in its list, whole (its × and its lines too), a generous bit of what's before it and a bit of
+ * The tab shown kept in sight in its list, whole (its × too), a generous bit of what's before it and a bit of
  * what's after in sight with it, at once: as it's picked, and as the list narrows (the column beside the chat opening as a
  * tab's clicked) or widens. Only its list scrolls (scrollIntoView would scroll the panes round it too). `shown`, the shown
  * tab's value.

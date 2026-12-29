@@ -59,11 +59,14 @@ export const SessionIcon = createLucideIcon("Session", [
   ["path", { d: "M9 8.5V7a3.5 3.5 0 0 1 3.5-3.5h5.5A3.5 3.5 0 0 1 21.5 7v2A3.5 3.5 0 0 1 18 12.5h-2.5", key: "back" }],
 ]);
 
-const ACTIVITY: Record<Activity, string> = { running: "Running", asking: "Needs feedback", new: "New" };
+/** What a session's dot says: what it's doing, or, with nothing of that to say, that it has work it hasn't committed. */
+type Dot = Activity | "changed";
+
+const ACTIVITY: Record<Dot, string> = { running: "Running", asking: "Needs feedback", new: "New", changed: "Uncommitted changes" };
 
 /** A session's state, as a filter names it (BoardFilter.tsx): idle, none of the others. */
 export type SessionState = Activity | "interrupted" | "idle";
-const STATES: Record<SessionState, string> = { ...ACTIVITY, interrupted: "Interrupted", idle: "Idle" };
+const STATES: Record<SessionState, string> = { running: ACTIVITY.running, asking: ACTIVITY.asking, new: ACTIVITY.new, interrupted: "Interrupted", idle: "Idle" };
 export const stateName = (state: SessionState): string => STATES[state];
 
 /**
@@ -100,13 +103,13 @@ function syncBeacon(dot: HTMLSpanElement | null) {
 
 /**
  * A row's or a tab's dot, Claude's size (8 across), only while there's something to see: its agents at work (a calm gray,
- * breathing, every dot in step), asking you (orange; it wins over at work), or done since you last looked (blue). Nothing once
- * you've seen it: its place blank, on the board, in the sidebar and on a tab (the user's calls, Dec 17, after a faint dot
+ * breathing, every dot in step), asking you (orange; it wins over at work), or done since you last looked (blue); with none of those, work not committed yet
+ * (purple; Andrew's call, Dec 29: "just show purple dot if there is no other dot"). Else nothing: its place blank, on the board, in the sidebar and on a tab (the user's calls, Dec 17, after a faint dot
  * there: "no longer put a dot if it should be blank"; Dec 24, on tabs: "never replace what should be "blank" with "darkish
  * dot""; Dec 26, again, a faint one tried once more that day), its room kept: a tab's is its ×'s (panels.css .tab-mark), so it never changes width as a reply begins
  * and ends.
  */
-export function ActivityDot({ activity }: { activity: Activity | null }) {
+export function ActivityDot({ activity }: { activity: Dot | null }) {
   if (!activity) return null;
   return (
     <span
@@ -124,5 +127,12 @@ export function InterruptedIcon() {
   return <TriangleAlert size={14} className="interrupted-icon" role="img" aria-label="Interrupted" />;
 }
 
-/** A chat's state's icon (sessionState.ts), on its row and its tab alike, and what it shows (IconIn's `shows`): with none, nothing (""). */
-export const markOf = (state: Activity | "interrupted" | null) => ({ shows: state ?? "", icon: state === "interrupted" ? <InterruptedIcon /> : <ActivityDot activity={state} /> });
+/**
+ * A chat's state's icon (sessionState.ts), on its row and its tab alike, and what it shows (IconIn's `shows`): with none, that it has work
+ * not committed yet (`changed`: taskTabs.ts hasChanges); with none of that, nothing ("").
+ */
+export function markOf(state: Activity | "interrupted" | null, changed = false) {
+  if (state === "interrupted") return { shows: state, icon: <InterruptedIcon /> };
+  const dot = state ?? (changed ? "changed" : null);
+  return { shows: dot ?? "", icon: <ActivityDot activity={dot} /> };
+}

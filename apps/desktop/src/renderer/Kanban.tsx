@@ -53,7 +53,7 @@ function tasksOf(state: AppState, project: Project, statuses: Statuses, going: G
     return {
       chat,
       worktreePath,
-      // Where the chat over it works (an agent's): working there too, its lines are that one's (taskTabs.ts linesOf), and its history.
+      // Where the chat over it works (an agent's): working there too, its changes are that one's (taskTabs.ts hasChanges), and its history.
       overPath: byId(chat.parentId ?? "")?.worktreePath ?? null,
       status: request ? "needs_you" as const : taskStatus(chats, activity),
       // Its dot: its own chat's state alone (sessionState.ts), as each of its tabs has its own, on its tab and on its row

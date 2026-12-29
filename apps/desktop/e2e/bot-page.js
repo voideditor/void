@@ -781,7 +781,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   check(empty === "No runs yet" && (await page.locator(".bot-page .running-row").count()) === 0, "a bot with no runs: “No runs yet”, in its middle (Empty)", empty);
   await tab("Learnings").click();
   const unlearned = await page.locator(".bot-page .bot-learnings .empty-state").innerText({ timeout: 3000 }).catch(() => null);
-  check(unlearned === "Nothing learned yet. It keeps notes here as it reviews.", "nothing learned: its Learnings say so, in their middle", unlearned);
+  check(unlearned === "Nothing learned yet", "nothing learned: its Learnings say so, in their middle", unlearned);
   await tab("Instructions").click();
   const docs = await until(() => instructionsOf().then((c) => (c?.text ? c : null)), 3000);
   check(docs?.text === "Check the docs read well.", "instructions an earlier version saved under a `# Instructions` line: shown without it", docs);

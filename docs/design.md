@@ -2633,7 +2633,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   its page on its Instructions, typed in at their end ("which links them to the instructions page ... if they do manual").
   **Learnings** is what it's learned (PR bots), a card as Settings' are of them, oldest first, in Instructions' column (720 at
   most, 24 in all round), each its words, whole and selectable, and Delete (`Trash2`) at its right. With none, "Nothing learned
-  yet. It keeps notes here as it reviews." in its middle (Empty).
+  yet" in its middle (Empty; Andrew's call, Dec 29, over a second sentence on what's kept there).
   **Runs** is the pull requests it reviewed, the team's too, each a group under its number and title ("#42 Round totals to
   cents"; as the Background tab's groups are: name, count, Caret; open at first), the one
   with the latest run first, and under each a row a review of its commits, newest first, a level in from its heading: the

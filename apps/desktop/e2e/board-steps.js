@@ -301,11 +301,12 @@ const bots = () => {
   await session.locator(".line-counts").waitFor();
   const sideLayout = () => session.evaluate((r) => {
     const box = (selector) => r.querySelector(selector).getBoundingClientRect();
-    const title = box(".row-main .label"), lines = box(".line-counts"), history = box(".row-pr"), more = box(".row-buttons");
+    const title = box(".row-main .label"), lines = box(".line-counts"), history = box(".row-pr"), more = box(".row-buttons"), fill = box(".row-fill");
     return {
       counts: r.querySelector(".line-counts").textContent,
       positions: [title.right, lines.left, history.left, more.left],
-      ordered: title.right <= lines.left && lines.right <= history.left && history.right <= more.left,
+      // Its changes at its right (Andrew's call, Dec 29), 4 before its history.
+      ordered: title.right <= fill.left && fill.right <= lines.left && Math.abs(history.left - lines.right - 4) < 0.5 && history.right <= more.left,
       menu: getComputedStyle(r.querySelector(".row-buttons")).visibility,
     };
   });

@@ -841,8 +841,8 @@ hover or with the menu open, ⋯ takes its time's place, at its right end (the u
 rightmost column"), its dot and who still shown. Its time and who are 24 wide, its dot's place 14. The title takes the
 remaining space and truncates with an ellipsis. No Run on a row (the user's call, Dec 18: "remove the overlayed playbutton ... just dont have that"): a task not
 started (one an older version saved so) starts as a message is sent to it. The `+N −M` line counts (3px between the two)
-are always whole: a long title's cut short before they are (the user's call, Dec 28: "prioritize it over the text"). In the sidebar they come right
-after the title (after its arrow, if it has one). On All projects, the project
+are always whole: a long title's cut short before they are (the user's call, Dec 28: "prioritize it over the text"). In the sidebar they're
+at the right too, before its history (Andrew's call, Dec 29: "put the +N -M on the right again"; after the title for a day). On All projects, the project
 name is a column between those and what's at the right (the user's call, Dec 27: "a column between text and the right aligned stuff"):
 `--text-sm`, `--faint`, every row's at one left edge, 96px capped at a quarter of the title column, with an ellipsis if needed. Below
 240px of title space, it disappears to keep the task name visible.

@@ -130,7 +130,7 @@ type ItemProps = Nested & { selected: boolean; context: MenuContext; renaming: b
  * A chat's row, a session's own or an agent's alike, a level in for each level down (`depth`): its group's tag, right before its
  * title (the user's calls, Dec 23: "on the left of its title"; Dec 24: "all agent should get a tag to their immediate left of
  * the text just like at root level"; Dec 26: "tag goes to left of title in projectboard/sidebar"), its title (with agents under
- * it, its arrow right after it, as a project's: `open`, they're shown under it or folded), its changes, then at its right its history, then its status in
+ * it, its arrow right after it, as a project's: `open`, they're shown under it or folded), then at its right its changes, its history and its status in
  * the fixed slot for ⋯, while that's hidden (Dec 23: the dot "at the row's rightmost side"; Dec 26: "status dots always go on the
  * right side"); the same ⋯ menu on every row (Dec 24: "same ... menu for agents"). Double-click one of yours to rename it in place.
  */
@@ -171,14 +171,10 @@ function TaskItem({ row, depth, open, selected, context, renaming, onRenamed, on
         {...(onRename && { onDoubleClick: onRename })}
         // Dragged onto another chat's rows (or the tab bar shown), it moves under that one; what's dropped on its own is SessionDrop's.
         {...dragFrom(dragOf(row, "row", mark))}
-        after={
-          <>
-            {open !== null && <RowFold row={row} open={open} />}
-            {lines}
-          </>
-        }
+        after={open !== null && <RowFold row={row} open={open} />}
         end={
           <>
+            {lines}
             {history}
             <span className="row-end">
               {!STATUS_FIRST && mark}

@@ -173,17 +173,17 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
 
   // ---- +: an agent, a plain chat on a branch of its own, its tab there and shown at once (in the task's worktree till its own
   // is made); nothing swapped in. Nothing floats over its input box (no button of the app's: what ships a task's work
-  // is its Main agent's), watched from + till its branch's status is read (its tab's icon for changes). Nor are its task's lines ever on
+  // is its Main agent's), watched from + till its branch's status is read (its tab's dot for changes). Nor are its task's lines ever on
   // its row in the sidebar, there from the first frame, while it's still where its task works.
   await page.locator(".thread-composer [role=textbox]").first().waitFor({ timeout: 10000 });
-  await page.locator('.project-tasks .row:not(.sub)[data-title="Build the checkout page"] .changes-icon').waitFor({ timeout: 10000 });
+  await page.locator('.project-tasks .row:not(.sub)[data-title="Build the checkout page"] .changes-dot').waitFor({ timeout: 10000 });
   await page.evaluate(() => {
     const seen = (window.__floatSeen = { commits: 0, floating: 0, rows: 0, counted: 0 });
     window.__floatWatch = new MutationObserver(() => {
       seen.commits++;
       if (document.querySelector(".thread[data-chat] > :not(.messages, .thread-composer)")) seen.floating++;
       if (document.querySelector(".project-tasks .row.sub")) seen.rows++;
-      if (document.querySelector(".project-tasks .row.sub .changes-icon")) seen.counted++;
+      if (document.querySelector(".project-tasks .row.sub .changes-dot")) seen.counted++;
     });
     window.__floatWatch.observe(document.body, { childList: true, subtree: true });
   });
@@ -214,10 +214,10 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   const floatSeen = await page.evaluate(() => (window.__floatWatch.disconnect(), window.__floatSeen));
   check(!!agentStatus && floatSeen.commits > 0 && floatSeen.floating === 0, "nothing over its input box throughout, till its branch's status is read", { read: !!agentStatus, ...floatSeen });
   await sleep(500);
-  const tabCounts = await page.locator('.main-header .main-tab-item[data-place="Agent 1"]').locator(".changes-icon").count();
+  const tabCounts = await page.locator('.main-header .main-tab-item[data-place="Agent 1"]').locator(".changes-dot").count();
   check(
     fork?.branch === "checkout" && fork.at === head(TASK) && !!fork.files && same(agentStatus?.total, { added: 0, removed: 0 }) && same(agentStatus?.open, { added: 0, removed: 0 }) && agentStatus.added > 0 && tabCounts === 0,
-    "a new agent's work starts where it was made: off the task's branch, at its commit, with its files as copied; no icon for changes on its tab",
+    "a new agent's work starts where it was made: off the task's branch, at its commit, with its files as copied; no dot for changes on its tab",
     { fork, total: agentStatus?.total, open: agentStatus?.open, tabCounts },
   );
   // What it says isn't committed is its own alone, its task's copied files never (Andrew's call, Dec 26: uncommitted changes, not

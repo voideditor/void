@@ -337,7 +337,7 @@ function kanbanRows() {
       // Its state's dot, before who's and its time (RowState's: the user's call, Dec 28).
       dot: box(row.querySelector(".task-state .activity-dot")),
       title: box(title),
-      lines: box(row.querySelector(":scope > .task-marks > .changes-icon")),
+      lines: box(row.querySelector(":scope > .task-marks > .changes-dot")),
       // Neither has any room of its own with nothing in it (the user's call, Dec 28: "dont give user icon its own column").
       marks: box(row.querySelector(":scope > .task-marks")),
       history: box(row.querySelector(":scope > .task-marks > .task-history:not(:empty)")),
@@ -353,7 +353,7 @@ function kanbanRows() {
     };
   });
   const headings = [...document.querySelectorAll(".kanban .kanban-heading")].map((heading) => {
-    const caret = heading.querySelector(":scope > .caret");
+    const caret = heading.querySelector(":scope > .heading-fold > .caret");
     const b = box(heading);
     return {
       group: heading.closest(".kanban-group")?.dataset.group,
@@ -626,7 +626,7 @@ function checkKanban(theme, { rows, headings }) {
   const counts = rows.filter((r) => r.lines);
   check(
     counts.some((r) => !r.prs) && counts.every((r) => r.lines.x >= r.title.r + 8 - 0.01 && Math.abs(r.lines.r + 8 - (r.history ?? (STATUS_FIRST ? r.creator ?? r.timeCell : r.state)).x) < 0.01) && rows.every((r) => Math.abs(r.title.r + 8 - r.marks.x) < 0.01),
-    at("its icon for changes at the right, 8 before its history, or its status with none; the title's cell ends 8px before what's at the right"),
+    at("its dot for changes at the right, 8 before its history, or its status with none; the title's cell ends 8px before what's at the right"),
     counts.map((r) => [r.name, r.label.box.r, r.lines.x, r.lines.r, r.ghost, r.marks, r.title.r]),
   );
   check(
@@ -661,7 +661,7 @@ function checkKanban(theme, { rows, headings }) {
   const middles = offBy(
     rows.flatMap((r) => [
       [`${named(r)} who sees it`, r.ghost?.cy, r.row.cy],
-      [`${named(r)} icon for changes`, r.lines?.cy, r.row.cy],
+      [`${named(r)} dot for changes`, r.lines?.cy, r.row.cy],
       [`${named(r)} avatar`, r.person?.cy, r.row.cy],
       [`${named(r)} dot`, r.dot?.cy, r.row.cy],
       ...r.buttons.map((b) => [`${named(r)} ${b.label}`, b.box.cy, r.row.cy]),

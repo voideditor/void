@@ -242,9 +242,9 @@ const bots = () => {
     const [history, state, who] = [".task-history", ".task-state", ".task-person"].map((name) => box(`:scope > .task-marks > ${name}${name === ".task-state" ? "" : ":not(:empty)"}`));
     const icon = box(".task-history .row-pr svg");
     const [end, time] = [box(".task-title"), box(":scope > .task-time")];
-    // Its icon for changes, its history, its status (its room kept) and who's, 8 apart, against its time: one that isn't there leaves no room (the user's calls, Dec 28).
+    // Its dot for changes, its history, its status (its room kept) and who's, 8 apart, against its time: one that isn't there leaves no room (the user's calls, Dec 28).
     const near = (a, b) => Math.abs(a - b) < 0.01;
-    const counts = box(":scope > .task-marks > .changes-icon");
+    const counts = box(":scope > .task-marks > .changes-dot");
     const packed = [counts, history, state, who, time].filter(Boolean);
     return {
       packed: packed.every((b, i) => i === 0 || near(b.left - packed[i - 1].right, 8)),
@@ -258,8 +258,8 @@ const bots = () => {
   // Its work is all committed (docs/design.md, Uncommitted changes).
   const receiptTitle = await row("Add the receipt").locator(".task-title").evaluate((t) => [...t.children].map((c) => c.className));
   check(same(receiptTitle, ["label"]) && (await justMe("Add the receipt")) === 1, "without history, all its work committed, a private task's title is its name alone; Just me in its who column", receiptTitle);
-  check((await row("Fix the totals").locator(".task-marks > .changes-icon:first-child").count()) === 1 && (await justMe("Fix the totals")) === 1, "on a private task with changes, their icon is first at its right; Just me in its who column");
-  // Pointed at, no tooltip (Andrew's call, Dec 27; the triggers' has one again from Dec 28), and a button's background, pointed at or its menu
+  check((await row("Fix the totals").locator(".task-marks > .changes-dot:first-child").count()) === 1 && (await justMe("Fix the totals")) === 1, "on a private task with changes, their dot is first at its right; Just me in its who column");
+  // Pointed at, no tooltip (Andrew's call, Dec 27; again, Dec 29), and a button's background, pointed at or its menu
   // open (Andrew's call, Dec 26: "make it so pr histoyr appears as a button instead of getting no bg when hovered").
   const boardHistory = row("Fix the totals").locator(".row-pr");
   const background = () => boardHistory.evaluate((el) => getComputedStyle(el).backgroundColor);
@@ -278,9 +278,9 @@ const bots = () => {
   await page.keyboard.press("Escape");
   await page.locator(".menu").waitFor({ state: "detached" });
   check(same(listed, ["2 pushes", "#5 Totals, first go", "#7 In a PR"]), "history: the latest pushes, one after another, in one line, over both pull requests; a closed one by when it closed", listed);
-  // That there's some, never how much, green over red, apart from its dot (Andrew's call, Dec 29).
-  const icon = row("Fix the totals").locator(".task-marks > .changes-icon");
-  const said = await icon.evaluate((el) => ({ label: el.getAttribute("aria-label"), colors: [".added", ".removed"].map((part) => getComputedStyle(el.querySelector(part)).stroke), counts: document.querySelectorAll(".kanban .task-row .line-counts").length }));
+  // That there's some, never how much, green then red, apart from its status's dot (Andrew's call, Dec 29).
+  const icon = row("Fix the totals").locator(".task-marks > .changes-dot");
+  const said = await icon.evaluate((el) => ({ label: el.getAttribute("aria-label"), fill: getComputedStyle(el, "::before").backgroundImage, counts: document.querySelectorAll(".kanban .task-row .line-counts").length }));
   const colors = await page.evaluate(() => ["--added", "--removed"].map((name) => {
     const probe = document.body.appendChild(document.createElement("i"));
     probe.style.color = `var(${name})`;
@@ -288,19 +288,19 @@ const bots = () => {
     probe.remove();
     return color;
   }));
-  check(same(said, { label: "Uncommitted changes", colors, counts: 0 }), "a session with work not committed yet has one icon for it, a green plus over a red minus, and no +N −M on any row", { said, colors });
+  check(same(said, { label: "Uncommitted changes", fill: `linear-gradient(to right, ${colors[0]} 50%, ${colors[1]} 50%)`, counts: 0 }), "a session with work not committed yet has a dot for it, half green, half red, and no +N −M on any row", { said, colors });
   check((await page.locator('.kanban button[aria-label="Start"], .kanban .task-step, .kanban .pr-step').count()) === 0, "no next step's Start, no next step's column anywhere");
 
-  // The same icon for changes and history in the sidebar. Even an owned session keeps the last slot free for ⋯.
+  // The same dot for changes and history in the sidebar. Even an owned session keeps the last slot free for ⋯.
   const arrow = page.locator('.tree .row-expand[aria-description="demo"]');
   if ((await arrow.getAttribute("aria-expanded")) === "false") await arrow.click();
   const session = page.locator('.project-tasks .row[data-title="Fix the totals"]');
   const historyButton = session.getByRole("button", { name: "See history" });
   await historyButton.locator(".push-icon").waitFor();
-  await session.locator(".changes-icon").waitFor();
+  await session.locator(".changes-dot").waitFor();
   const sideLayout = () => session.evaluate((r) => {
     const box = (selector) => r.querySelector(selector).getBoundingClientRect();
-    const title = box(".row-main .label"), lines = box(".changes-icon"), history = box(".row-pr"), more = box(".row-buttons"), fill = box(".row-fill");
+    const title = box(".row-main .label"), lines = box(".changes-dot"), history = box(".row-pr"), more = box(".row-buttons"), fill = box(".row-fill");
     return {
       counts: r.querySelectorAll(".line-counts").length,
       positions: [title.right, lines.left, history.left, more.left],
@@ -319,7 +319,7 @@ const bots = () => {
   );
   // Its agent's row under it says the agent's own (the user's call, Dec 25: "the changes appear on the session parent even tho
   // they should appear on the child"), as their tabs do (below).
-  const agentChanged = await until(async () => (await page.locator('.project-tasks .row.sub[data-title="Agent 1"] .changes-icon').count()) === 1, 5000);
+  const agentChanged = await until(async () => (await page.locator('.project-tasks .row.sub[data-title="Agent 1"] .changes-dot').count()) === 1, 5000);
   check(!!agentChanged, "its agent's row under it in the sidebar says the agent has work of its own not committed yet");
   // Pointed at there, a background as its ⋯ has (the user's call, Dec 22: "add it like a normal button there").
   const sideBackground = await historyButton.evaluate((el) => getComputedStyle(el).backgroundColor);
@@ -354,7 +354,7 @@ const bots = () => {
         return {
           open: own.querySelector(".row-expand").getAttribute("aria-expanded"),
           arrow: Math.round(arrow.left - name.right),
-          agent: agent && { in: Math.round(agent.querySelector(words).getBoundingClientRect().left - name.left), changes: !!agent.querySelector(".changes-icon"), dot: !!agent.querySelector(".activity-dot"), arrow: !!agent.querySelector(".row-expand") },
+          agent: agent && { in: Math.round(agent.querySelector(words).getBoundingClientRect().left - name.left), changes: !!agent.querySelector(".changes-dot"), dot: !!agent.querySelector(".activity-dot"), arrow: !!agent.querySelector(".row-expand") },
         };
       };
       return { sidebar: look(".project-tasks .row", ".row-main > .label"), board: look(".kanban .task-row", ".task-title > .label") };
@@ -439,7 +439,7 @@ const bots = () => {
   await page.locator(".page-title .crumb").click();
   await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
 
-  // ---- each of a task's tabs says by an icon at its end that its own worktree has work not committed yet, no +N −M (Andrew's call,
+  // ---- each of a task's tabs says by a dot at its end that its own worktree has work not committed yet, no +N −M (Andrew's call,
   // Dec 29). The × shows over its state without moving the tab.
   await row("Fix the totals").click();
   // Its Changes opened: its column's button, then Changes in its new tab.
@@ -451,26 +451,26 @@ const bots = () => {
   check(same(opened, { front: "Changes", totals: "+4 −0" }), "Changes opens on all the Main agent's lines since it was made (its commit's too), not Agent 1's", opened);
   const agentTab = page.locator(`.main-tab-item[data-place="Agent 1"]`);
   await agentTab.waitFor({ timeout: 5000 });
-  await until(async () => (await page.locator(".main-tab-item .changes-icon").count()) === 2, 8000);
+  await until(async () => (await page.locator(".main-tab-item .changes-dot").count()) === 2, 8000);
   await page.mouse.move(0, 0);
-  const tabIcons = await page.locator(".main-tab-item").evaluateAll((tabs) => tabs.map((t) => [t.dataset.place, t.querySelectorAll(".changes-icon").length, t.querySelectorAll(".line-counts").length]));
-  // The icon sits 8px after the label, then the tab's state's slot at its end, 2 after it: the ×'s room (18), 4 from the tab
+  const tabIcons = await page.locator(".main-tab-item").evaluateAll((tabs) => tabs.map((t) => [t.dataset.place, t.querySelectorAll(".changes-dot").length, t.querySelectorAll(".line-counts").length]));
+  // The dot's room (14, it 8 in its middle) starts 5px after the label, then the tab's state's slot at its end, 2 after it: the ×'s room (18), 4 from the tab
   // edge, blank or its dot (the user's calls, Dec 24: "the status indicator dot should go on right side of tabs"; "tab dot/x
   // button should be same size, so we have placeholder for status dot/xbutton"; Dec 26, again).
-  const sideBySide = await page.locator(".main-tab-item .changes-icon").evaluateAll((all) =>
+  const sideBySide = await page.locator(".main-tab-item .changes-dot").evaluateAll((all) =>
     all.every((icon) => {
       const tab = icon.closest(".main-tab-item");
       const [box, words, edge, mark] = [icon, tab.querySelector(".label"), tab, tab.querySelector(".tab-mark")].map((el) => el.getBoundingClientRect());
-      return Math.abs(box.width - 14) <= 0.5 && Math.abs(box.left - words.right - 8) <= 1 && Math.abs(mark.left - box.right - 2) <= 1 && Math.abs(mark.width - 18) <= 0.5 && Math.abs(edge.right - mark.right - 4) <= 1;
+      return Math.abs(box.width - 14) <= 0.5 && Math.abs(box.left - words.right - 5) <= 1 && Math.abs(mark.left - box.right - 2) <= 1 && Math.abs(mark.width - 18) <= 0.5 && Math.abs(edge.right - mark.right - 4) <= 1;
     }),
   );
   const restWidth = (await agentTab.boundingBox()).width;
   await agentTab.hover();
-  // Pointed at, its × over its state's slot, exactly, which makes way for it; its icon for changes as it was, clear of it.
+  // Pointed at, its × over its state's slot, exactly, which makes way for it; its dot for changes as it was, clear of it.
   const hovered = await until(() => agentTab.evaluate((t) => {
     const close = t.querySelector(".main-tab-close");
     const mark = t.querySelector(".tab-mark");
-    const [x, icon, dot] = [close, t.querySelector(".changes-icon"), mark].map((el) => el.getBoundingClientRect());
+    const [x, icon, dot] = [close, t.querySelector(".changes-dot"), mark].map((el) => el.getBoundingClientRect());
     return getComputedStyle(close).opacity === "1" && getComputedStyle(mark).visibility === "hidden" &&
       Math.abs(x.left - dot.left) <= 0.5 && Math.abs(x.right - dot.right) <= 0.5 && icon.right <= x.left;
   }), 2000);
@@ -478,7 +478,7 @@ const bots = () => {
   await page.mouse.move(0, 0);
   check(
     same(tabIcons, [["Main agent", 1, 0], ["Agent 1", 1, 0]]) && sideBySide && hovered && Math.abs(hoverWidth - restWidth) < 0.5,
-    "each tab with work not committed yet has its icon, no +N −M, its state after it; pointed at, its × over its state, without changing width",
+    "each tab with work not committed yet has its dot for them, no +N −M, its state after it; pointed at, its × over its state, without changing width",
     { tabIcons, sideBySide, hovered, restWidth, hoverWidth },
   );
   // Idle, nothing in its state's place: on its tab and its row in the sidebar alike, an agent's as its session's (the user's calls,
@@ -489,12 +489,12 @@ const bots = () => {
   });
   const idles = [...idle.tabs, ...idle.rows];
   check(idles.length === 4 && idles.every((n) => n === 0), "idle, a session and its agent alike have nothing in their state's place, on their tabs and their rows", idle);
-  // Its icon for changes picks the tab, as its words do.
+  // Its dot for changes picks the tab, as its words do.
   await agentTab.locator(".main-tab").click();
   await until(async () => (await page.locator(`.main-tab-item.selected`).getAttribute("data-place")) === "Agent 1", 3000);
-  await page.locator(`.main-tab-item[data-place="Main agent"]`).locator(".changes-icon").click();
+  await page.locator(`.main-tab-item[data-place="Main agent"]`).locator(".changes-dot").click();
   const pickedByIcon = await until(async () => (await page.locator(`.main-tab-item.selected`).getAttribute("data-place")) === "Main agent", 3000);
-  check(!!pickedByIcon, "clicking its icon for changes picks the tab", await page.locator(`.main-tab-item.selected`).getAttribute("data-place"));
+  check(!!pickedByIcon, "clicking its dot for changes picks the tab", await page.locator(`.main-tab-item.selected`).getAttribute("data-place"));
   // The session's own tab's ×: asked first as a tab's × is, its button a menu of its other tabs, for which leads next; Cancel keeps it.
   await page.locator(`.main-tab-item[data-place="Main agent"]`).hover();
   await page.locator(`.main-tab-item[data-place="Main agent"]`).locator(".main-tab-close").click();

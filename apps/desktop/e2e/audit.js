@@ -158,15 +158,22 @@ const byId = (id) => saved().find((t) => t.id === id);
     "3. Rows show their group only when set and keep their state at the right, no status icon. A heading's caret is right after its count; only the one pointed at has a background, its words and caret as dark as the others'",
     looks,
   );
-  // All of it folds it, its caret no button of its own (the user's call, Dec 27).
+  // Its caret pointed at has a background of its own, as a project's in the sidebar has (Andrew's call, Dec 29).
   const heading = page.locator(".kanban-heading").first();
+  const fillOf = async (caret) => {
+    await caret.hover();
+    return caret.evaluate((el) => getComputedStyle(el).backgroundColor);
+  };
+  const fills = { heading: await fillOf(heading.locator(".heading-fold")), project: await fillOf(page.locator(".sidebar .row-expand").first()) };
+  check(fills.heading === fills.project && fills.heading !== "rgba(0, 0, 0, 0)", "3. A heading's caret pointed at has a button's background, as a project's in the sidebar", fills);
+  // All of it folds it, its caret doing what the rest does (the user's call, Dec 27).
   const foldedBy = [];
   for (const at of [heading.locator(".label"), heading.locator(".caret")]) {
     const was = await heading.getAttribute("aria-expanded");
     await at.click();
     foldedBy.push((await heading.getAttribute("aria-expanded")) !== was);
   }
-  check(foldedBy.every(Boolean) && (await heading.locator("button").count()) === 0, "3. A heading folds clicked on its name, or on its caret, no button of its own", foldedBy);
+  check(foldedBy.every(Boolean) && (await heading.locator("button").count()) === 0, "3. A heading folds clicked on its name, or on its caret", foldedBy);
   // The board's sections top to bottom, no icon on any heading (its rows have theirs: the user's call, Dec 17).
   const statuses = await page.evaluate(() =>
     [...document.querySelectorAll(".kanban-heading")].map((h) => [h.querySelector(".label")?.textContent, h.closest(".kanban-group")?.dataset.group, h.querySelectorAll(".state-icon").length]),
@@ -451,15 +458,15 @@ const byId = (id) => saved().find((t) => t.id === id);
     { allMenu, justMeOn, projectId: drafted?.projectId, visibility: drafted?.visibility, offAgain },
   );
   check((await page.locator(".sidebar-head-label").getAttribute("aria-pressed")) === "true" && (await page.locator(".tree .row.selected").count()) === 0, "18. Projects clicked: every project's tasks, Projects picked out, no project");
-  // Each row's project, a column between its title and what's at its right, its icon for changes first (the user's calls, Dec 27 and 28): every row's at one left edge.
+  // Each row's project, a column between its title and what's at its right, its dot for changes first (the user's calls, Dec 27 and 28): every row's at one left edge.
   const places = await page.locator(".kanban .task-row .task-place").evaluateAll((tags) =>
     tags.map((tag) => {
-      const [title, counts] = [".task-title > .label", ".task-marks > .changes-icon"].map((part) => tag.closest(".task-row").querySelector(part)?.getBoundingClientRect());
+      const [title, counts] = [".task-title > .label", ".task-marks > .changes-dot"].map((part) => tag.closest(".task-row").querySelector(part)?.getBoundingClientRect());
       const place = tag.getBoundingClientRect();
       return { left: Math.round(place.left), between: title.right <= place.left && (!counts || counts.left >= place.right) };
     }),
   );
-  check(places.length > 1 && places.every((p) => p.between && p.left === places[0].left), "54. On every project's board, each row's project in a column between its title and its icon for changes", places);
+  check(places.length > 1 && places.every((p) => p.between && p.left === places[0].left), "54. On every project's board, each row's project in a column between its title and its dot for changes", places);
   // All projects defaults to the last project written to. A choice opens its own board with the draft.
   const projectPill = page.locator('.kanban .composer button[aria-label="Project"]');
   // (Each pill's hidden <select>, Radix's, left out.)

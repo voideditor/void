@@ -156,9 +156,9 @@ const [RAN, NEVER, BLANK, REPEAT] = ["1", "2", "3", "4"].map((n) => `${n.repeat(
   await row("Compacted").waitFor();
   check((await row("Feature").locator(".trigger-mark").count()) === 1 && (await row("Compacted").locator(".trigger-mark").count()) === 0, "a session with triggers has a mark by its name, one without none");
   await row("Feature").locator(".trigger-mark").hover();
-  // What it is (Andrew's call, Dec 28: "a 1-2 word tooltip on it that says what it is"; none, Dec 27).
-  const tip = await page.getByRole("tooltip").textContent({ timeout: 3000 }).catch(() => null);
-  check(tip === "Triggers", "its mark pointed at: its tooltip says what it is", tip);
+  // No tooltip (Andrew's call, Dec 29: "remove the Triggers tooltips"). One would be there by now (Tip's wait).
+  await sleep(900);
+  check((await page.locator(".tooltip").count()) === 0, "its mark pointed at: no tooltip");
   await page.mouse.move(0, 0);
   await row("Compacted").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Triggers" }).hover();

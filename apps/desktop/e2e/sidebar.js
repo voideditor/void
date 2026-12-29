@@ -346,7 +346,7 @@ const savedThreads = () => savedChats(DATA);
     [...document.querySelectorAll(".kanban .kanban-group > .kanban-heading")].map((h) => ({
       name: h.querySelector(".label")?.textContent,
       count: h.querySelector(".kanban-count")?.textContent ?? null,
-      caret: h.matches("button[aria-expanded]") && !!h.querySelector(":scope > .kanban-count + svg.caret:last-child"),
+      caret: h.matches("button[aria-expanded]") && !!h.querySelector(":scope > .kanban-count + .heading-fold:last-child > svg.caret"),
       icon: !!h.querySelector(".state-icon"),
       // Its sessions, not their agents under them.
       rows: String(h.closest(".kanban-group").querySelectorAll(".task-row:not(.sub), .bot-row").length),
@@ -367,7 +367,7 @@ const savedThreads = () => savedChats(DATA);
     "the board's groups' headings (PR bots, none in it yet, then Sessions): each a button, its name and count, then its caret (the user's call, Dec 27)",
     headings,
   );
-  check((await page.locator(".sidebar .tree .group > .row :is(.line-counts, .changes-icon, .row-pr, .pr-step)").count()) === 0, "the sidebar's project headings have no icon for changes, history or next steps");
+  check((await page.locator(".sidebar .tree .group > .row :is(.line-counts, .changes-dot, .row-pr, .pr-step)").count()) === 0, "the sidebar's project headings have no dot for changes, history or next steps");
   await away();
   await shot("preview-sidebar.png", { x: 0, y: 40, width: 290, height: 470 });
 
@@ -728,7 +728,7 @@ const savedThreads = () => savedChats(DATA);
   await openKanban("shop", { done: true });
   await longRow.click();
   await titleIs(DOCS_TASK);
-  await page.locator(".main-tab-item .changes-icon").first().waitFor({ timeout: 5000 });
+  await page.locator(".main-tab-item .changes-dot").first().waitFor({ timeout: 5000 });
   check(
     (await shows(DOCS_TASK)) && (await page.locator(".side").count()) === 0,
     "clicking a task's row opens it: its chat, nothing beside it, though its branch has changes",

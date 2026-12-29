@@ -128,7 +128,7 @@ interface TaskRowProps extends Nested {
   onOpen: (e?: MouseEvent) => void;
   /** Its pushes and pull requests, if any. */
   history: ReactNode;
-  /** Its icon for work not committed yet (rowMenus.tsx rowDetails): its own; folded, its agents' too. */
+  /** Its dot for work not committed yet (rowMenus.tsx rowDetails): its own; folded, its agents' too. */
   changes: ReactNode;
   /** Yours: its group's tag a button, its menu changing it (`labels`, all of them). */
   relabel?: Relabel | undefined;
@@ -146,7 +146,7 @@ export function reachRow(row: Row): void {
 
 /**
  * A task's group's tag, its title (an agent's, both a level in for each level down), its triggers' icon, its arrow with agents under
- * it. At its right, its icon for changes, its pull requests, its dot, who made it (or Just me) and, last, when you last wrote to it (the user's
+ * it. At its right, its dot for changes, its pull requests, its status's dot, who made it (or Just me) and, last, when you last wrote to it (the user's
  * call, Dec 28: "put the owner and hour on the very right ... instead of having status go"), which the ⋯ covers on hover. No Run
  * (the user's call, Dec 18).
  */

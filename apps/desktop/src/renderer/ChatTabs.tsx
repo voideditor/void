@@ -6,7 +6,7 @@ import type { AgentThread } from "../shared/types";
 import { NameInput } from "./NameInput";
 import { dragFrom, tabBarTarget, useDropSpot, useDropTarget, type Dragged, type DropTarget, type Onto } from "./sessionDrag";
 import type { ChatState } from "./sessionState";
-import { ChangesIcon, IconIn, markOf } from "./stateIcons";
+import { ChangesDot, IconIn, markOf } from "./stateIcons";
 import { useShownTabInView, useTabScrollbar } from "./tabScrollbar";
 import { Tip } from "./Tip";
 import { Keys } from "./ui/Keys";
@@ -141,7 +141,7 @@ interface TabItemProps extends HTMLAttributes<HTMLDivElement> {
 /**
  * Picked when clicked, not when pressed (as a Radix tab is). Double-clicked, one that can be renamed (`onRename`) has its words
  * typed over in place, as a sidebar row's are (the user's call, Dec 26: "add double click on tab to rename"): its name picked,
- * Enter or a click away keeps what's typed, Escape leaves it as it was; its changes' icon and state where they were. What's pressed in
+ * Enter or a click away keeps what's typed, Escape leaves it as it was; its changes' dot and state where they were. What's pressed in
  * its field is the field's alone: no tab picked, dragged or renamed again.
  */
 export function TabItem({ value, label, icon, selected, onPick, onClose, onRename, changed, ...trigger }: TabItemProps) {
@@ -163,13 +163,13 @@ export function TabItem({ value, label, icon, selected, onPick, onClose, onRenam
               if (next) onRename(next);
             }}
           />
-          {changed && <ChangesIcon />}
+          {changed && <ChangesDot />}
           {icon}
         </span>
       ) : (
         <Tabs.Trigger value={value} className="main-tab" data-view={value} onMouseDown={(e) => e.preventDefault()} onClick={onPick} onDoubleClick={onRename && (() => setRenaming(true))}>
           <span className="label">{label}</span>
-          {changed && <ChangesIcon />}
+          {changed && <ChangesDot />}
           {/* Its state at its end, where its × shows as it's pointed at (the user's calls, Dec 24: "the status indicator dot should go
               on right side of tabs not left"; Dec 26, again), as a sidebar row's status is where its ⋯ shows. */}
           {icon}

@@ -136,7 +136,7 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   /** Each half's tabs, its top's then its bottom's ("name *" the one in front). */
   const halves = () => page.locator(".side-tabs").evaluateAll((bars) => bars.map((bar) => [...bar.querySelectorAll(".side-tab")].map((el) => `${el.innerText.trim()}${el.classList.contains("selected") ? " *" : ""}`)));
   // Its changes known (its tab's icon for them), and still nothing's beside it.
-  await page.locator(".main-tab-item .changes-icon").waitFor({ timeout: 5000 });
+  await page.locator(".main-tab-item .changes-dot").waitFor({ timeout: 5000 });
   const first = { halves: await halves(), pressed: await sideButton.getAttribute("aria-pressed") };
   check(same(first, { halves: [], pressed: "false" }), "a chat with changes starts with its column hidden: Changes doesn't open by itself", first);
   await sideButton.click();

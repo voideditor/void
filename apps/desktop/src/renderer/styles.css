@@ -677,9 +677,10 @@ svg {
  * What folds what's under a row that does something else clicked (ExpandButton), one everywhere: very small (10, the user's call, Dec 17: "arrow should be very small even smaller"), 24 tall to
  * click, --muted; pointed at, a background 16 square close round it (Andrew's call, Dec 28: "much smaller tighter ... not icon size but
  * button size"; 20 from Dec 26), the arrow as dark as it was (Dec 28: "nothing should have color change on hover"), its row's fill as when its row is pointed at (Dec 24).
- * Never pressed: open is its arrow pointing down.
+ * Never pressed: open is its arrow pointing down. A heading's caret looks the same, though all of the heading folds (FoldHeading: Andrew's call, Dec 29).
  */
-.row-expand {
+.row-expand,
+.heading-fold {
   display: grid;
   flex: none;
   place-items: center;
@@ -694,11 +695,11 @@ svg {
   color: var(--muted);
 }
 
-.row-expand:hover {
+:is(.row-expand, .heading-fold):hover {
   background-color: var(--selected);
 }
 
-.row-expand > .caret {
+:is(.row-expand, .heading-fold) > .caret {
   margin: 0;
   color: inherit;
 }
@@ -739,8 +740,8 @@ svg {
   visibility: hidden;
 }
 
-/* Its icon for changes at its right, as on the board. Then its history, only the space it needs, ahead of the fixed menu slot. */
-.project-tasks .row > .changes-icon {
+/* Its dot for changes at its right, as on the board. Then its history, only the space it needs, ahead of the fixed menu slot. */
+.project-tasks .row > .changes-dot {
   margin-inline: 8px 4px;
 }
 
@@ -812,9 +813,21 @@ svg {
   color: var(--removed);
 }
 
-/* Work not committed yet (ChangesIcon), whole: a long title's cut short first. */
-.changes-icon {
+/* Work not committed yet (ChangesDot): a dot as big as a status's (8) in as much room (14), green then red. Whole: a long title's cut short first. */
+.changes-dot {
+  display: grid;
   flex: none;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+}
+
+.changes-dot::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: linear-gradient(to right, var(--added) 50%, var(--removed) 50%);
 }
 
 /* Lines added and removed (+N −M, LineCounts), in a chat's line or in Changes, with tabular digits. */
@@ -1178,10 +1191,6 @@ svg {
   color: var(--muted);
   font-size: var(--text-sm);
   text-align: left;
-}
-
-.kanban-heading > .caret {
-  color: inherit;
 }
 
 /*

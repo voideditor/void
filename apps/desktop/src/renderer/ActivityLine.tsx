@@ -8,7 +8,7 @@ import { Caret } from "./ui/Caret";
 import { useShown } from "./kept";
 import { arrived } from "./runWords";
 import { describeCall, groupLine, running, useRows, type GroupItem, type Part } from "./ToolCall";
-import { ToolImages, ToolLines } from "./ToolImages";
+import { asideOf, RunBody, ToolLines } from "./ToolImages";
 import { VoidBraille } from "./ui/VoidBraille";
 import { useHeld, WordsIn } from "./ui/WordsIn";
 
@@ -73,11 +73,12 @@ export function EndsWithActivity({ children, end, activity, stopped = false }: {
  * `leaving`: its reply's over, it fades out (.reply-left), then it's gone (`onLeft`).
  */
 export function ActivityLine({ id, calls, words, atOnce = false, leaving = false, onLeft }: Activity & { leaving?: boolean; onLeft?: () => void }) {
-  const [open, setOpen] = useRunOpen(id);
+  const [picked, setOpen] = useRunOpen(id);
   const { rows, gallery, lines } = useRows(calls);
   const held = useHeld({ words }, LINE_HOLD, !atOnce);
   const was = held.before && held.before.words !== held.now.words ? held.before.words : null;
   const opens = calls.length > 0;
+  const open = picked && opens;
   // Faded out, then its row closed (.reply-left): gone.
   const left = (e: TransitionEvent<HTMLDivElement>) => {
     if (leaving && e.target === e.currentTarget && e.propertyName === "height") onLeft?.();
@@ -85,8 +86,8 @@ export function ActivityLine({ id, calls, words, atOnce = false, leaving = false
   // One head throughout, its fold off while there's nothing to open: the cube on it never starts over, nor do its words.
   return (
     <Collapsible.Root
-      className={clsx(leaving ? "reply-left" : "reply-pending tool-group", gallery.length > 0 && "with-aside")}
-      open={open && opens}
+      className={clsx(leaving ? "reply-left" : "reply-pending tool-group", asideOf(open, gallery))}
+      open={open}
       onOpenChange={setOpen}
       disabled={!opens}
       onTransitionEnd={left}
@@ -98,8 +99,7 @@ export function ActivityLine({ id, calls, words, atOnce = false, leaving = false
         <ToolLines lines={lines} />
         {opens && <Caret />}
       </Collapsible.Trigger>
-      <ToolImages gallery={gallery} start={0} count={gallery.length} />
-      {open && opens && <Collapsible.Content className="tool-group-body">{rows.map(groupLine)}</Collapsible.Content>}
+      <RunBody open={open} gallery={gallery}>{() => rows.map(groupLine)}</RunBody>
     </Collapsible.Root>
   );
 }

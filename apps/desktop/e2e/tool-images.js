@@ -353,6 +353,7 @@ async function check(page, app) {
   const result = await watch(page, () => toggle.click(), { hoverLag: true });
   assert.ok(result.ok && result.settled, describe(result).join("\n"));
   const calls = group.locator(".tool-call");
+  assert.equal(await group.locator(":scope > .tool-aside").count(), 0, "opened, the run's own row of pictures is gone (Andrew's call, Dec 29)");
   assert.deepEqual(await calls.evaluateAll((rows) => rows.map((row) => row.querySelectorAll(".tool-thumbnail").length)), [1, 0, 1, 0, 0, 1, 2]);
   const imageCalls = page.locator(".tool-call:has(.tool-thumbnail)");
   assert.equal(await imageCalls.locator("button.tool-call-head, .caret, .tool-call-body").count(), 0);

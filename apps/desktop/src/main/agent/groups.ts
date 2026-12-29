@@ -1,4 +1,4 @@
-import { tintOf, type Label, type LabelIcon } from "../../shared/labels";
+import { GROUPS_ON, tintOf, type Label, type LabelIcon } from "../../shared/labels";
 import { lookup, upOf } from "../../shared/sessions";
 import type { ThreadHead } from "../../shared/types";
 import type { Store } from "../store";
@@ -41,7 +41,7 @@ export function taskLabels(threads: readonly ThreadHead[], labels: readonly Labe
 
 /** A chat's group, for its system prompt: read only as far as it takes (one with its own tag, or under none, its own). */
 export async function groupOf(store: Store, thread: ThreadHead): Promise<Label | null> {
-  const labels = await store.labels();
+  const labels = GROUPS_ON ? await store.labels() : [];
   if (labels.length === 0) return null;
   if (thread.labelId !== undefined || !upOf(thread)) return named(labels, thread.labelId);
   return taskLabels(await store.threads(), labels)(thread);

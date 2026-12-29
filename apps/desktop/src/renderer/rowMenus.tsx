@@ -1,16 +1,14 @@
 import { ArrowUpRight, UsersRound } from "lucide-react";
-import { subtreeOf } from "../shared/sessions";
-import { ownsSession, type AppState, type Bot, type ThreadInfo, type Worktree } from "../shared/types";
+import { GROUPS_ON } from "../shared/labels";
+import { ownsSession, type AppState, type ThreadInfo, type Worktree } from "../shared/types";
 import { api } from "./api";
-import { canRun } from "./botActions";
-import { repeatMenu } from "./repeatMenu";
 import type { BoardActions, LocalRow, MenuContext, Scope } from "./Kanban";
 import { labelMenu } from "./GroupMenu";
 import { revealOnBoard } from "./moved";
 import { openProject, ownsRow } from "./openProjects";
 import { markRead, markUnread } from "./queries";
 import type { MenuEntry } from "./RightClickMenu";
-import { chatState, goingOf } from "./sessionState";
+import { canTrigger, triggerEntries } from "./Triggers";
 import type { Confirm } from "./ConfirmDialog";
 import { openSide } from "./sideTabs";
 import { LineCounts } from "./LineCounts";
@@ -20,8 +18,8 @@ import { report } from "./ui/ErrorPopups";
 
 /* A session's row's menus and what clicking it opens, on the board and in the sidebar alike (Kanban.tsx, Sidebar.tsx). */
 
-/** What a bot's row and its menu are drawn from too: its session's chats, none of which have rows. */
-export type BotContext = MenuContext & { state: AppState };
+/** What a board's rows and their menus are drawn from. */
+export type RowsContext = MenuContext & { state: AppState };
 
 export function renameMenu(chat: ThreadInfo, context: MenuContext): MenuEntry[] {
   if (!ownsSession(chat, context.accountId)) return [];
@@ -53,19 +51,6 @@ export function openRow(row: Row, { accountId, actions }: MenuContext) {
   actions.openRemote(row.task.id);
 }
 
-/** The chats a bot's row speaks for: its session's own and those of the agents under it, which have no rows of their own. */
-const chatsOfBot = (state: AppState, own: ThreadInfo): ThreadInfo[] => [own, ...subtreeOf(state.threads.filter((t) => !t.archivedAt), own.id)];
-
-/**
- * Clicking a bot's row opens its session, on the chat of it that's waiting on you (an agent's, a tab still, on the bar of the one
- * over it), else its own. It isn't in the sidebar, so its project isn't opened out there.
- */
-export function openBot(own: ThreadInfo, { state, actions }: BotContext) {
-  const going = goingOf(state);
-  const chat = chatsOfBot(state, own).find((t) => chatState(t, going) === "asking") ?? own;
-  actions.openChat(chat.id, undefined, chat.id === own.id ? undefined : chat.parentId);
-}
-
 /** The board and sidebar share counts, history and where a history entry opens. */
 /** A row and the rows of the agents under it, at any depth. */
 const withUnder = (row: Row): Row[] => [row, ...agentsOf(row).flatMap(withUnder)];
@@ -78,8 +63,7 @@ function historyOf(rows: readonly Row[]): RowEvent[] {
 }
 
 /**
- * A row's lines and pull requests, as it's drawn: its own; or, with the agents under it hidden (`open` false: folded; a bot's
- * session's, whose agents have no rows), its own and every one's under it, at any depth, added up, so a folded session never
+ * A row's lines and pull requests, as it's drawn: its own; or, with the agents under it hidden (`open` false: folded), its own and every one's under it, at any depth, added up, so a folded session never
  * hides what its agents did (the user's call, Dec 26: it did, a bug). Open, each row says its own (taskTabs.ts linesOf).
  */
 export function rowDetails(row: Row, { statuses, actions }: Pick<MenuContext, "statuses" | "actions">, open: boolean | null = null) {
@@ -104,12 +88,11 @@ function openPr(row: Row, url: string, actions: BoardActions) {
 
 /**
  * Mark as unread, a session whose own chat finished something: new to you again, its blue dot back; while it's unread, Mark as
- * read. Its own chat alone, as each of its tabs has its own state (the user's call, Dec 22), but a bot's (`chats`, all of its
- * session's). None on one with nothing finished yet.
+ * read. Its own chat alone, as each of its tabs has its own state (the user's call, Dec 22). None on one with nothing finished yet.
  */
-export function readOf({ chat, unread }: Pick<LocalRow, "chat" | "unread">, chats: ThreadInfo[] = [chat]): MenuEntry[] {
-  const finished = chats.flatMap((t) => (t.finishedAt ? [t.id] : []));
-  if (finished.length === 0) return [];
+export function readOf({ chat, unread }: Pick<LocalRow, "chat" | "unread">): MenuEntry[] {
+  if (!chat.finishedAt) return [];
+  const finished = [chat.id];
   if (unread) return [{ label: "Mark as read", key: "u", run: () => markRead(finished) }];
   return [{ label: "Mark as unread", key: "u", run: () => markUnread(finished) }];
 }
@@ -125,21 +108,6 @@ const awayOf = ({ chat }: LocalRow, { actions }: MenuContext): MenuEntry[] => [
   { label: "Archive", key: "a", run: () => actions.archiveSession(chat.id) },
   { label: "Delete…", key: "d", danger: true, run: () => actions.deleteSession(chat.id) },
 ];
-
-/** A bot's row's menu (docs/design.md, The board): Run now and its settings, then what a session's row has of its session (once it has one); its name and its Delete… are the bot's. */
-export function botMenuOf(bot: Bot, session: Row | undefined, context: BotContext): MenuEntry[] {
-  const { state, actions } = context;
-  const own = session?.kind === "local" ? [readOf(session, chatsOfBot(state, session.chat)), placeMenu(session, context)] : [];
-  return parts(
-    [
-      { label: "Run now", key: "n", disabled: !canRun(state, bot), run: () => void actions.runBot(bot) },
-      { label: "Settings", key: "s", run: () => actions.openBotSettings(bot) },
-    ],
-    ...own,
-    [{ label: "Rename", key: "r", run: () => context.rename(bot.id) }],
-    [{ label: "Delete…", key: "d", danger: true, run: () => actions.removeBot(bot) }],
-  );
-}
 
 /** Where a session's own chat works, opened or named. */
 function placeMenu({ chat, worktreePath }: LocalRow, context: MenuContext): MenuEntry[] {
@@ -158,11 +126,10 @@ export function menuOf(row: Row, context: MenuContext, from: Scope["kind"] | "si
     return own ? [viewOnBoard(row, context.actions)] : [{ note: "This is someone else's session", icon: <UsersRound size={14} aria-hidden /> }];
   }
   const { chat } = row;
-  // One that repeats: when, first (Repeats ›).
-  const repeats: MenuEntry[] = row.repeats ? [{ label: "Repeats", submenu: repeatMenu(chat.id, row.repeats) }] : [];
-  const group = ownsSession(chat, context.accountId) ? [labelMenu(context.labels, [chat])] : [];
+  const triggers: MenuEntry[] = canTrigger(chat, context.accountId) ? [{ label: "Triggers", key: "t", submenu: triggerEntries(chat) }] : [];
+  const group = GROUPS_ON && ownsSession(chat, context.accountId) ? [labelMenu(context.labels, [chat])] : [];
   // Group › under Rename (the user's calls, Dec 22: "put group below rename"; Dec 26, back in the menus).
-  return parts([...repeats, ...readOf(row)], placeMenu(row, context), [...renameMenu(chat, context), ...group], awayOf(row, context));
+  return parts(readOf(row), placeMenu(row, context), [...renameMenu(chat, context), ...group, ...triggers], awayOf(row, context));
 }
 
 /** Those of `rows` under none of the others: archived or deleted, one takes the agents under it with it. */
@@ -180,7 +147,7 @@ export function manyMenuOf(rows: Row[], context: MenuContext, confirm: Confirm):
   const unmark: MenuEntry[] = finished.length > 0 ? [{ label: "Mark as unread", key: "u", run: () => markUnread(finished) }] : [];
   const read: MenuEntry[] = unread.length > 0 ? [{ label: "Mark as read", key: "u", run: () => markRead(unread) }] : unmark;
   // Group › in its own part, where a single session's (under Rename, which several have none of) is.
-  return parts(read, [labelMenu(context.labels, local.map((r) => r.chat))], [
+  return parts(read, GROUPS_ON ? [labelMenu(context.labels, local.map((r) => r.chat))] : [], [
     { label: `Archive ${local.length}`, key: "a", run: () => topmost(local).forEach((r) => context.actions.archiveSession(r.chat.id)) },
     { label: `Delete ${local.length}…`, key: "d", danger: true, run: () => void deleteAll(local, context.actions, confirm) },
   ]);

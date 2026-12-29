@@ -11,6 +11,9 @@ import { platform } from "./api";
 import { FileCards, useFileTarget } from "./FileCards";
 import { MessageField } from "./MessageField";
 import { typingName } from "./NameInput";
+import { noProviderNow, noProviderShown } from "./queries";
+import type { MenuEntry } from "./RightClickMenu";
+import { followLink } from "./settingsLinks";
 import { useSkillMenu } from "./SkillMenu";
 import { Tip } from "./Tip";
 import { useErrorPopup } from "./ui/ErrorPopups";
@@ -43,6 +46,8 @@ export interface ComposerProps {
   onSubmit: (text: string) => Promise<void>;
   /** ⌘Enter (Ctrl+Enter off a Mac): the task box's sends what's picked and stays on the board. */
   onSubmitAlt?: ((text: string) => Promise<void>) | undefined;
+  /** What's sent is a teammate's agent's to answer: it needs no provider here. */
+  answeredElsewhere?: boolean;
   /** Takes the focus as it's drawn (unless told not to). */
   autoFocus?: boolean | undefined;
   /** Changes once per message put back in this composer, not when typing or switching chats. */
@@ -64,11 +69,12 @@ export interface ComposerProps {
   /** Files dropped on the window while this box is the one they're for (Attachments, useFileTarget); `onError` says why some weren't, or clears. */
   onAttach: ((files: FileUIPart[]) => void) | null;
   onError: (message: string | null) => void;
+  /** What its + adds besides files (AttachMenu). */
+  adds?: MenuEntry[] | undefined;
   /** The task box's, opened out: atop the box, its title (`head`); along its bottom, left of Send, its pickers (`props`, there while it's out). Just me, first of its buttons, opened out or not (`beside`). */
   head?: ReactNode;
   props?: ReactNode;
   beside?: ReactNode;
-  kindPicker?: ReactNode;
   /** Under the box, at its left (pickers) and at its right (the model's). */
   children?: ReactNode;
   trailing: ReactNode;
@@ -141,11 +147,21 @@ const canSend = ({ busy, saving, allowWhileSaving }: ComposerProps) => !busy && 
 /**
  * Sending what's typed, once it's `ready`: ↩; ⌘↩ (Ctrl+↩ off a Mac) the task box's way, staying (`onSubmitAlt`), from its
  * title too (⇧↩ is a line more). Sent and the board kept, the cursor's in its description for the next, sent from its title or not.
+ * With no provider to answer it, it isn't sent: it stays in the box, and Settings opens where one's added (Lit).
  */
-function useSending({ onSubmit, onSubmitAlt }: ComposerProps, input: RefObject<EditorView | null>, typed: { text: string; ready: boolean; stopVoice: () => void }) {
+function useSending({ onSubmit, onSubmitAlt, answeredElsewhere }: ComposerProps, input: RefObject<EditorView | null>, typed: { text: string; ready: boolean; stopVoice: () => void }) {
+  const looking = useRef(false);
+  const unanswerable = async () => {
+    looking.current = true;
+    const none = await noProviderNow();
+    looking.current = false;
+    if (none) followLink({ to: "add-provider" });
+    return none;
+  };
   const submit = async (send = onSubmit) => {
-    if (!typed.ready) return;
+    if (!typed.ready || looking.current) return;
     typed.stopVoice();
+    if (!answeredElsewhere && noProviderShown() && (await unanswerable())) return;
     if (send === onSubmitAlt) input.current?.focus();
     await send(typed.text.trim()).catch(() => {});
   };
@@ -209,7 +225,7 @@ export function Composer(composer: ComposerProps) {
         {head && <label className="composer-head" onKeyDown={onEnter}>{head}</label>}
         <FileCards className="composer-files" files={files} onRemove={onRemoveFile} />
         {/* The picker would take the focus, which ends dictation. */}
-        <AttachMenu box={box} disabled={busy || voice.active} takesFiles={!!onAttach} />
+        <AttachMenu box={box} disabled={busy || voice.active} takesFiles={!!onAttach} adds={composer.adds} />
         {voice.meter}
         <MessageField
           ref={input}
@@ -239,7 +255,6 @@ export function Composer(composer: ComposerProps) {
         {props && <div className="composer-props">{props}</div>}
         <div className="composer-actions">
           {beside}
-          {composer.kindPicker}
           {voice.button}
           <SendButton ready={ready} busy={busy} onStop={empty ? onStop : undefined} onResume={empty ? composer.onResume : undefined} />
         </div>

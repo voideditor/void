@@ -7,11 +7,13 @@ import { useOpenIn } from "./fileMenu";
 import type { BoardActions, Scope, Statuses } from "./Kanban";
 import { labelsOf, setLabel } from "./labels";
 import { renameThread } from "./queries";
-import { manyMenuOf, menuOf, openRow, rowDetails, type BotContext } from "./rowMenus";
-import { TaskRow, type Nested, type Row } from "./TaskRow";
+import { manyMenuOf, menuOf, openRow, rowDetails, type RowsContext } from "./rowMenus";
+import { dragFrom } from "./sessionDrag";
+import { dragOf, dropRows } from "./SessionDrop";
+import { RowState, TaskRow, type Nested, type Row } from "./TaskRow";
 
-/** What draws a row, told every one drawn, top to bottom, none folded away under another (what ⇧ picks along). */
-export type Drawer = (drawn: Nested[]) => (at: Nested) => ReactNode;
+/** What draws a list's rows, told every one drawn on the board, top to bottom, none folded away under another (what ⇧ picks along). */
+export type Drawer = (drawn: Nested[]) => (list: Nested[]) => ReactNode;
 
 /**
  * A board's sessions as rows (docs/design.md, Task row), the agents under each under its own (TaskRow.tsx nested), each picked,
@@ -22,7 +24,7 @@ export function useSessionRows({ state, projects, statuses, actions, scope }: { 
   const [renaming, setRenaming] = useState<string | null>(null);
   const selection = useSelection();
   const confirm = useConfirm();
-  const context: BotContext = { state, accountId: state.accountId, labels: labelsOf(state), projects, statuses, actions, openIn: useOpenIn(), rename: setRenaming };
+  const context: RowsContext = { state, accountId: state.accountId, labels: labelsOf(state), projects, statuses, actions, openIn: useOpenIn(), rename: setRenaming };
   const drawer: Drawer = (drawn) => {
     const rows = drawn.map(({ row }) => row);
     const picked = rows.filter((r) => selection.selected.has(r.key));
@@ -30,7 +32,7 @@ export function useSessionRows({ state, projects, statuses, actions, scope }: { 
     const mine = (row: Row) => row.kind === "local" && ownsSession(row.chat, state.accountId);
     // A row's group changed: one of several picked, all of them (yours); else its own.
     const relabelled = (row: Row) => (many && selection.selected.has(row.key) ? picked : [row]).flatMap((r) => (r.kind === "local" && mine(r) ? [r.chat.id] : []));
-    return ({ row, ...level }) => (
+    const draw = ({ row, ...level }: Nested) => (
       <TaskRow
         key={row.key}
         row={row}
@@ -49,9 +51,12 @@ export function useSessionRows({ state, projects, statuses, actions, scope }: { 
           openRow(row, context);
         }}
         {...rowDetails(row, context, level.open)}
+        canRetrigger={mine(row)}
         relabel={mine(row) ? { labels: context.labels, onChange: (id) => setLabel(relabelled(row), id) } : undefined}
+        drag={mine(row) ? dragFrom(dragOf(row, "board", <RowState row={row} className="row-mark" />)) : undefined}
       />
     );
+    return (list) => dropRows(list, mine, draw);
   };
   return { drawer, letGo: selection.letGo, context };
 }

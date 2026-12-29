@@ -1,5 +1,5 @@
 import type { TaskStatus } from "../shared/kanban";
-import type { BotColor, OutgoingMessage, Team, TeammateMessages } from "../shared/types";
+import type { BotColor, OutgoingMessage, Review, Team, TeammateMessages } from "../shared/types";
 
 export type InboxRow = Pick<OutgoingMessage, "id" | "text"> & {
   status: OutgoingMessage["status"] | "revoked";
@@ -79,6 +79,41 @@ export type TaskRow = {
   rank: string | null;
 };
 
+export type PrBotRow = {
+  id: string;
+  project_id: string;
+  org_id: string;
+  name: string;
+  color: BotColor;
+  system_prompt: string;
+  enabled: boolean;
+  /** Its PrRule, as JSON. */
+  trigger: unknown;
+  model: string | null;
+  effort: string | null;
+  fast: boolean | null;
+  created_at: string;
+};
+
+export type PrReviewRow = {
+  id: string;
+  bot_id: string;
+  project_id: string;
+  org_id: string;
+  reviewer: string;
+  pr_number: number;
+  pr_title: string;
+  pr_url: string;
+  head_sha: string;
+  status: Review["state"];
+  summary: string | null;
+  comment: string | null;
+  comment_id: number | null;
+  comment_url: string | null;
+  created_at: string;
+  finished_at: string | null;
+};
+
 type Columns<Row> = { Row: Row; Insert: Partial<Row>; Update: Partial<Row>; Relationships: [] };
 /** A table whose rows point at another's: its foreign key `Key`, from `From` to `Table`'s `To` (so a select can embed it). */
 type Pointing<Row, Key extends string, From extends string[], Table extends string, To extends string[]> = Omit<Columns<Row>, "Relationships"> & { Relationships: [{ foreignKeyName: Key; columns: From; isOneToOne: false; referencedRelation: Table; referencedColumns: To }] };
@@ -107,7 +142,11 @@ export type Database = {
       tasks: Pointing<TaskRow, "tasks_project", ["project_id", "org_id"], "projects", ["id", "org_id"]>;
       task_chats: Pointing<{ id: string; task_id: string; conversation_id: string | null; kind: "manager" | "agent"; ordinal: number; title: string; branch: string | null }, "task_chats_task_id_fkey", ["task_id"], "tasks", ["id"]>;
       messages: Pointing<{ id: string; chat_id: string; seq: number; role: string; parts: unknown; done: boolean; created_at: string; sender_id: string | null; inbox_id: string | null; is_app: boolean; via_chat?: boolean; source_chat_id?: string | null }, "messages_chat_id_fkey", ["chat_id"], "task_chats", ["id"]>;
-      pr_bots: Columns<{ id: string; project_id: string; org_id: string; name: string; color: BotColor; system_prompt: string; enabled: boolean; created_at: string }>;
+      // A project's PR bots, each review of theirs a member's computer made, and what each has learned (supabase/migrations'
+      // local_pr_bots). A bot with no trigger is one the old cloud ran: not the app's.
+      pr_bots: Columns<PrBotRow>;
+      pr_bot_reviews: Columns<PrReviewRow>;
+      pr_bot_learnings: Columns<{ id: string; bot_id: string; project_id: string; org_id: string; content: string; updated_at: string }>;
     };
     Views: Nothing;
     Functions: {

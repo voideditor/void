@@ -1,4 +1,4 @@
-import { lookName, sameLook, type Label, type Look } from "../shared/labels";
+import { GROUPS_ON, lookName, sameLook, type Label, type Look } from "../shared/labels";
 import type { AppState, ThreadInfo } from "../shared/types";
 import { api } from "./api";
 import { queryClient, stateKey, updateState } from "./queries";
@@ -14,8 +14,8 @@ const NO_LABELS: Label[] = [];
 /** The labels sessions can be put under, in the order made. */
 export const labelsOf = (state: AppState): Label[] => state.labels ?? NO_LABELS;
 
-/** A session's label, if it has one that's still there. */
-export const labelOf = (state: AppState, chat: Pick<ThreadInfo, "labelId">): Label | undefined => (chat.labelId ? labelsOf(state).find((l) => l.id === chat.labelId) : undefined);
+/** A session's label, if it has one that's still there, while groups are shown. */
+export const labelOf = (state: AppState, chat: Pick<ThreadInfo, "labelId">): Label | undefined => (GROUPS_ON && chat.labelId ? labelsOf(state).find((l) => l.id === chat.labelId) : undefined);
 
 /** A look's group: the first of that look (two of one, from before a look was a group, both kept), or none yet. */
 export const labelFor = (labels: Label[], look: Look): Label | undefined => labels.find((l) => sameLook(l, look));

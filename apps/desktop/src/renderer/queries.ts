@@ -2,14 +2,13 @@ import { hashKey, notifyManager, QueryClient, queryOptions, replaceEqualDeep, sk
 import { useCallback, useInsertionEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { changedSettings, firstModel, onAnotherAccount, withSettings, type SettingsChange } from "../shared/chatSettings";
-import { sendingAtOnce } from "../shared/newChat";
-import { withChange } from "../shared/bots";
+import type { PrRule, Trigger } from "../shared/triggers";
 import { shareNext } from "../shared/shareNext";
-import type { AgentThread, AiSettings, AppState, AppUpdate, BotChange, BrowserState, Effort, PendingComment, ProjectDestination, ProjectSetup, RequestAnswer, Suggestion, TeamProjectLink, ThreadInfo, WorktreeStatus } from "../shared/types";
+import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, Effort, PendingComment, ProjectDestination, ProjectSetup, RequestAnswer, Suggestion, TeamProjectLink, ThreadInfo, WorktreeStatus } from "../shared/types";
 import { api, errorMessage } from "./api";
 import type * as CodeEditor from "./CodeEditor";
 import { readKnown } from "./diff/read";
-import { heldMessages, useMaking, withMaking } from "./making";
+import { useMaking, withMaking } from "./making";
 import { report, showError } from "./ui/ErrorPopups";
 
 // Data only changes through the app's own calls, which update the cache; git status polls. Kept, not dropped once unseen
@@ -84,6 +83,16 @@ function shareState(old: unknown, next: unknown): unknown {
 export function useAiSettings(): AiSettings | undefined {
   useDrawnWithChanges(aiSettingsKey);
   return useQuery(aiSettingsQuery).data;
+}
+
+/** Whether there's no provider to reply with, as last read. */
+export const noProviderShown = (): boolean => queryClient.getQueryData(aiSettingsKey)?.models.length === 0;
+
+/** The same, read again now: one may have come since (Ollama started, an agent signed in to). */
+export async function noProviderNow(): Promise<boolean> {
+  const read = await api.getAiSettings().catch(() => null);
+  if (read?.models.length) showAiSettings(read);
+  return read?.models.length === 0;
 }
 
 /** AI settings shown: as an answer has them (a provider connected), or changed (a function of those shown). */
@@ -406,21 +415,6 @@ export const showStopping = (id: string) => save(() => api.getState(), (s) => (s
 /** A message sent as the chat `id`'s stopped reply ends: its turn's next, shown going on at once (main/threads.ts send). */
 export const goingOn = (id: string) => (s: AppState): AppState => (s.stopping.includes(id) ? { ...s, stopping: s.stopping.filter((x) => x !== id) } : s);
 
-/**
- * The user's queued messages `ids` in the chat `id` sent now, into the reply going (main/queues.ts); or as it's stopped (`stop`,
- * the user's Stop: chatEditing.ts stopOrReset), taking none of them in, they're the next turn. Shown so from the frame it's
- * asked, not once the main process has them.
- */
-export const sendQueued = (id: string, ids: readonly string[], stop = false) => {
-  const sent = new Set(ids);
-  const shown = (s: AppState): AppState => {
-    const held = heldMessages(s, id);
-    if (!held?.steers?.some((x) => sent.has(x.id) && !x.sending)) return s;
-    return { ...s, ...(stop && { steering: s.steering.filter((x) => x !== id) }), messages: { ...s.messages, [id]: { ...held, steers: sendingAtOnce(held.steers, sent) } } };
-  };
-  return updateState(() => api.sendQueued(id, [...ids], stop).then(() => api.getState()), shown);
-};
-
 export const editThread = (id: string, request: () => Promise<AppState>, change: (thread: ThreadInfo) => ThreadInfo) =>
   save(request, (s) => ({ ...s, threads: s.threads.map((t) => (t.id === id ? change(t) : t)) }));
 
@@ -456,7 +450,7 @@ export const renameThread = (threadId: string, title: string | null) => {
   if (title) editThread(threadId, () => api.renameThread(threadId, title), (t) => ({ ...t, title }));
 };
 
-/** A review bot's model, and that model's effort and fast mode, picked on its page: saved, shown as they're picked. */
+/** A PR bot's model, and that model's effort and fast mode, picked on its page: saved, shown as they're picked. */
 export const setReviewerSettings = (id: string, settings: { model: string; effort?: Effort | undefined; fast?: boolean | undefined }) =>
   save(
     () => api.setRepoReviewerSettings(id, settings),
@@ -470,31 +464,18 @@ export const setReviewerSettings = (id: string, settings: { model: string; effor
     }),
   );
 
-/** Show the selected target immediately. Null follows the project's default branch. */
-export const setReviewerMergeInto = (id: string, branch: string | null) =>
-  save(
-    () => api.setRepoReviewerMergeInto(id, branch),
-    (s) => ({
-      ...s,
-      repoReviewers: s.repoReviewers.map((r) => {
-        if (r.id !== id) return r;
-        const { mergeInto: _, ...rest } = r;
-        return branch ? { ...rest, mergeInto: branch } : rest;
-      }),
-    }),
-  );
+/** A PR bot's trigger changed on its page: shown at once, then saved. */
+export const setReviewerRule = (id: string, rule: PrRule) =>
+  save(() => api.setRepoReviewerRule(id, rule), (s) => ({ ...s, repoReviewers: s.repoReviewers.map((r) => (r.id === id ? { ...r, rule } : r)) }));
+
+/** A session's triggers changed: shown at once, then saved. When a schedule's next due is the main process's to say. */
+export const setTriggers = (threadId: string, triggers: Trigger[]) => editThread(threadId, () => api.setTriggers(threadId, triggers), (t) => ({ ...t, triggers }));
 
 export const renameProject = (projectId: string, name: string) =>
   save(() => api.renameProject(projectId, name), (s) => ({ ...s, projects: s.projects.map((p) => (p.id === projectId ? { ...p, name } : p)) }));
 
 export const reorderProjects = (ids: string[]) =>
   save(() => api.reorder("project", null, ids), (s) => ({ ...s, projects: [...s.projects].sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)) }));
-
-/** A recurring task taken out (its row's Repeats › Never): gone at once, then saved. */
-export const removeRecurring = (id: string) => save(() => api.deleteRecurring(id), (s) => ({ ...s, recurring: s.recurring.filter((r) => r.id !== id) }));
-
-/** A bot changed in its settings or on its row: shown at once, then saved. A schedule's next time is the main process's to say. */
-export const changeBot = (id: string, change: BotChange) => save(() => api.changeBot(id, change), (s) => ({ ...s, bots: s.bots.map((b) => (b.id === id ? withChange(b, change) : b)) }));
 
 export const unarchive = (threadId: string) => save(() => api.archiveThread(threadId, false));
 export const restoreWorktree = (projectId: string, worktreePath: string) => save(() => api.archiveWorktree(projectId, worktreePath, false));

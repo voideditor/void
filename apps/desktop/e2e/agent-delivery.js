@@ -311,7 +311,7 @@ test("direct messages steer Main without waiting or reparenting it", async (t) =
 });
 
 test("siblings can address each other, not control each other or reach another task", async (t) => {
-  const { familyOf, namedAgent, findChild } = require("../dist/main/agent/agents");
+  const { familyOf, namedAgent, findUnder } = require("../dist/main/agent/agents");
   const { id, saved } = await chat(t, { role: undefined, title: "Task" });
   const store = data.store;
   const page = randomUUID(), api = randomUUID(), tests = randomUUID(), other = randomUUID();
@@ -329,7 +329,7 @@ test("siblings can address each other, not control each other or reach another t
   assert.equal(namedAgent(family, "API").relation, "your sibling");
   assert.throws(() => namedAgent(family, "Tests"), /More than one/);
   assert.throws(() => namedAgent(family, other), /No available agent/);
-  await assert.rejects(findChild(store, a, api), /No available agent/);
+  await assert.rejects(findUnder(store, a, api), /No available agent/);
   const target = namedAgent(family, tests);
   await deliver(target.chat.id, "Try again", { parentId: target.parentId, fromAgent: { id: a.id, name: "Agent 1" } });
   assert.equal((await store.need(tests)).parentId, api);

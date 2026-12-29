@@ -20,6 +20,12 @@ function runnable(file: string): boolean {
 /** Whether `file` is a program: a file (not a folder) the user can run. Throws where it can't be looked at (a folder the app can't enter). */
 export const isProgram = (file: string | null): file is string => !!file && statSync(file, { throwIfNoEntry: false })?.isFile() === true && runnable(file);
 
+/**
+ * The files a program can be, by its name: on Windows with the extension of one that can be started (cursor-agent.cmd; npm's
+ * opencode.cmd, which has a shell script named opencode beside it, for Git's bash, that Windows can't start).
+ */
+export const programFiles = (program: string): string[] => (windows ? [".exe", ".cmd", ".bat"].map((ext) => program + ext) : [program]);
+
 /** The first `program` in the folders of `PATH`, or null; on Windows, with each of PATHEXT's extensions (gh.exe, az.cmd) first. */
 export function onPath(program: string, PATH: string | undefined): string | null {
   const exts = windows ? (process.env.PATHEXT || ".COM;.EXE;.BAT;.CMD").split(";").filter(Boolean) : [];

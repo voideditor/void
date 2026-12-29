@@ -55,7 +55,7 @@
  * comment on the line), the number as it was.
  */
 .icon-button:is(.on, [aria-expanded="true"]),
-.tab:is([data-state="active"], [aria-selected="true"], .selected),
+.tab:is([data-state="active"], [data-state="on"], [aria-selected="true"], .selected),
 .list-item.task-row[data-selected]::before,
 .list-item.running-row.selected::before,
 .list-item:is(.selected, [aria-selected="true"], [data-state="active"]),
@@ -88,15 +88,6 @@
  */
 .row.selected:is(:hover, [data-hover-held], [data-state="open"], :has(.row-button[aria-expanded="true"]))::before {
   background: linear-gradient(var(--hover), var(--hover)), var(--selected);
-}
-
-/* A row's history (its pushes and pull requests, the newest one's icon) in the board's history column: never a background,
-   pointed at, pressed or its menu open, its icon alone (the users' calls, Dec 21: "the bg on hover for PR/merge history
-   column is bad remove"; Dec 22: "no bg on hover or active or any time"). Beside a session in the sidebar, it's as its ⋯ is
-   (Andrew's call, Dec 22: "add it like a normal button there"). */
-.task-history .row-button.row-pr,
-.task-history .row-button.row-pr:is(:hover, :active, :focus-visible, [aria-expanded="true"], [data-state="open"]) {
-  background: none;
 }
 
 /* Words with no room for all of them: on one line, cut short with an ellipsis. */
@@ -767,7 +758,7 @@
   --row-bg: 34px;
   display: grid;
   grid-template-columns:
-    [lead] calc(var(--title-in, 52px) - var(--board-in, var(--inset-row)) - 8px + var(--depth, 0) * (14px + 8px)) [title] minmax(0, 1fr)
+    [lead] auto [title] minmax(0, 1fr)
     [history] var(--control-sm) [person] var(--control-sm) [time] var(--control-sm) [state] 14px;
   gap: 8px;
   height: auto;
@@ -794,12 +785,22 @@
   height: var(--control-sm);
 }
 
-.task-lead {
+.task-lead,
+.task-state:first-child {
   grid-column: lead;
-  justify-self: end;
+  margin-left: calc(var(--depth, 0) * (14px + 8px));
 }
 
-/* Its status (its dot), 14, at its right end. */
+.task-lead ~ .task-title {
+  --lead-in: calc(14px + 8px);
+}
+
+/* With nothing before it, no room for it either (the user's call, Dec 27: "not left indent the items ... besides the symmetric px"): the grid's gap taken back. */
+.task-title:first-child {
+  margin-left: calc(var(--depth, 0) * (14px + 8px) - 8px);
+}
+
+/* Its status (its dot), 14, at its right end; or first in its row (STATUS_FIRST), where a tag goes. */
 .task-state {
   grid-column: state;
 }
@@ -854,31 +855,35 @@
   width: calc-size(max-content, round(up, size, 1px));
 }
 
-/* Right-align the details together: line counts, then project name. */
-.task-title > :nth-child(1 of .line-counts, .task-place) {
-  margin-left: auto;
-}
-
+/* Its line counts right after its title, whole: the title's cut short first (the user's call, Dec 27: "on the left side of that gap area
+   instead of the right ... prioritize it over the text"). */
 .task-title > .line-counts {
-  justify-content: flex-end;
+  flex: none;
 }
 
-/* Its arrow right after its name, as in the sidebar: no gap before it (its box has room of its own). */
+.task-title > .row-expand + .line-counts {
+  margin-left: -4px;
+}
+
+/* Its arrow as far after its name as in the sidebar (styles.css .row-expand): these rows' gap taken back. */
 .task-title > .row-expand {
-  margin-left: -8px;
+  margin-left: -6px;
 }
 
-/* Keep room for the name and its changes on a narrow All projects board. */
+/*
+ * Its project's name on every project's board, a column of its own before what's right-aligned (the user's call, Dec 27), every row's at
+ * one left edge: 96, a quarter of a title's cell on a narrow board (one with nothing before its title, not a level in, whatever its own has).
+ */
 .task-place {
   flex: 0 0 96px;
-  max-width: round(down, 100% / 3, 1px);
-  text-align: right;
+  max-width: round(down, (100% + var(--lead-in, 0px) + var(--depth, 0) * (14px + 8px)) / 4, 1px);
+  margin-left: auto;
   color: var(--faint);
   font-size: var(--text-sm);
 }
 
 /* At the board's narrowest, keep the task name visible beside its counts. */
-@container task-title (width < 180px) {
+@container task-title (width < 240px) {
   .task-place {
     display: none;
   }
@@ -890,7 +895,7 @@
   place-items: center;
 }
 
-/* A bot's row (BoardBots.tsx), in a session's columns: its group's tag where every row's is, then its robot, in --muted, 8 before its name. */
+/* A PR bot's row (BoardReviews.tsx), in a session's columns: its robot where every row's group's tag is. */
 .bot-icon {
   flex: none;
   color: var(--muted);
@@ -1562,13 +1567,13 @@ svg.group-icon {
   -webkit-app-region: no-drag;
 }
 
-/* A menu holding a schedule: as wide as it is (wider than a menu's most). */
-.menu:has(> div > .schedule) {
+/* A menu holding a trigger's fields, its schedule or its pull requests: as wide as they are (wider than a menu's most). */
+.menu:has(> div > :is(.schedule, .pr-rule)) {
   max-width: none;
 }
 
 /*
- * A bot's schedule (Schedule.tsx), its trigger's pill's menu, with tabs as Settings has them: down its left, its kinds
+ * A trigger's schedule (Schedule.tsx), its trigger's pill's menu, with tabs as Settings has them: down its left, its kinds
  * (Minutes, Hourly, Daily, Weekly, Monthly), each a row 96 wide, --control-md tall, its words at its left
  * in --text (pointed at --hover, picked --selected); 4 past them (as far as the menu's edge is before them), a line, then the
  * picked one's fields, a line each: its
@@ -2563,8 +2568,8 @@ body[style*="pointer-events: none"]::before {
   margin-top: 16px;
 }
 
-/* Invite people and a bot's settings use the alert layout at the regular dialog layer, below their menus and confirmation alerts. */
-.alert:is(.invite, .bot-settings),
+/* Invite people uses the alert layout at the regular dialog layer, below its menus and confirmation alerts. */
+.alert.invite,
 .modal {
   z-index: 41;
   display: flex;
@@ -2572,7 +2577,7 @@ body[style*="pointer-events: none"]::before {
   width: min(560px, calc(100vw - 48px));
 }
 
-.alert:is(.invite, .bot-settings) {
+.alert.invite {
   max-height: calc(100vh - 48px);
 }
 

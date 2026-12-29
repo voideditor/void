@@ -1,5 +1,5 @@
 import { PUT_AWAY_BY_A_MESSAGE } from "../shared/newChat";
-import { answersTaken, type Approval, type EnvRequest, type KeyScope, type MergeProposal, type MessagePermission, type PluginRequest, type QuestionRequest, type RequestAnswer, type SessionProposal, type UserRequest } from "../shared/types";
+import { answersTaken, type Approval, type EnvRequest, type KeyScope, type MessagePermission, type PluginRequest, type Proposal, type QuestionRequest, type RequestAnswer, type UserRequest } from "../shared/types";
 
 const pending = new Map<string, { request: UserRequest; resolve: (answer: RequestAnswer) => void }>();
 
@@ -16,30 +16,35 @@ const ALLOW: Record<string, string> = {
   write_file: "Allow a file change",
   edit_file: "Allow a file change",
   str_replace_based_edit_tool: "Allow a file change",
-  set_bot_instructions: "Allow a bot change",
   browser_upload: "Allow an upload",
   browser_open: "Allow opening a file",
   browser_navigate: "Allow opening a file",
 };
 
-/** A request in a few words, as its notification says it: one question, what it asks, whichever tool asked it. */
-export function requestLabel(request: { kind: "approval"; tool: string } | MessagePermission | PluginRequest | QuestionRequest | SessionProposal | MergeProposal | { kind: "env"; name: string }): string {
+/** What a proposal asks, by name (its card's question: ProposalStep). */
+function proposed(request: Proposal): string {
   switch (request.kind) {
-    case "approval":
-      return ALLOW[request.tool] ?? "Allow a tool";
-    case "env":
-      return `Enter ${request.name}`;
-    case "message":
-      return request.by ? `Send a message to ${request.by}’s agent` : `Send a message to ${request.title}`;
-    case "plugin":
-      return `Connect ${request.server.title}?`;
-    case "questions":
-      return request.questions.length === 1 ? (request.questions[0]?.question ?? "Answer a question") : "Answer questions";
     case "session":
-      return `Start “${request.title}” under this session?`;
+      return `Start “${request.title}”?`;
     case "merge":
-      return `Move “${request.title}” under this session?`;
+      return request.into === null ? `Make “${request.title}” its own session?` : `Move “${request.title}” under “${request.into}”?`;
+    case "trigger":
+      return request.remove ? `Remove a trigger from “${request.session}”?` : `Add a trigger to “${request.session}”?`;
+    case "archive":
+      return `Archive “${request.title}”?`;
+    case "pr-bot":
+      return request.bot === null ? `Add the PR bot “${request.name}”?` : `Change the PR bot “${request.bot}”?`;
   }
+}
+
+/** A request in a few words, as its notification says it: one question, what it asks, whichever tool asked it. */
+export function requestLabel(request: { kind: "approval"; tool: string } | MessagePermission | PluginRequest | QuestionRequest | Proposal | { kind: "env"; name: string }): string {
+  if (request.kind === "approval") return ALLOW[request.tool] ?? "Allow a tool";
+  if (request.kind === "env") return `Enter ${request.name}`;
+  if (request.kind === "message") return request.by ? `Send a message to ${request.by}’s agent` : `Send a message to ${request.title}`;
+  if (request.kind === "plugin") return `Connect ${request.server.title}?`;
+  if (request.kind === "questions") return request.questions.length === 1 ? (request.questions[0]?.question ?? "Answer a question") : "Answer questions";
+  return proposed(request);
 }
 
 /** Waits for the user's answer; `onChange` runs as it's asked and as it's answered. The reply stopped, it's skipped (null). */
@@ -86,6 +91,9 @@ function taken(request: UserRequest, answer: RequestAnswer): RequestAnswer {
     // Skip's null, as a question's, apart from a message written in the chat instead (questionsAtSend's false).
     case "session":
     case "merge":
+    case "trigger":
+    case "archive":
+    case "pr-bot":
       return answer === true || null;
     case "questions":
       return answersTaken(request.questions, answer);
@@ -98,7 +106,7 @@ export function answerRequest(id: string, answer: RequestAnswer): void {
 }
 
 /**
- * Capture questions, message drafts and proposals (a plugin, a session, a move) waiting when the user sent a chat message
+ * Capture questions, message drafts and proposals (a plugin, a session, a move, a trigger, a PR bot's change) waiting when the user sent a chat message
  * (`asked`, whether any were). Release them once that message is saved (`skip`): skipped, but with false (Skip's is null), so
  * an agent that asked is told they wrote instead.
  */

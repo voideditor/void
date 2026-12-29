@@ -1,6 +1,6 @@
-// A no-folder chat in the built app, with messages sent while its reply goes (docs/design.md, Sending while a reply goes):
-// the user's own wait in their queues, each its own, the send-now one interrupting the reply as its wait's over (no wait here,
-// --mock-ai, but where a check asks for one), the later one once the turn's ended, and the next turn answers them; the app's,
+// A no-folder chat in the built app, with messages sent while its reply goes (docs/design.md, Sending while a reply goes): the
+// user's own wait in their queues, each its own, till the turn's end here, most of these stand-in agents having no way to take one
+// in as it goes (e2e/send-now.js has those that do); sent now, they stop the reply, and the next turn answers them; the app's,
 // agents' and other chats' steer it, taken in as it goes.
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -15,6 +15,9 @@ async function enter(page, text) {
   await input.fill(text);
   await input.press("Enter");
 }
+
+/** All that's queued sent now, by the words under it (Send, or Send above): an agent that can't be cut into is stopped for it. */
+const sendNow = (page) => page.locator(".messages:not([hidden]) .steer-queue-actions").last().getByRole("button", { name: /^Send/ }).click();
 
 async function attach(page, name) {
   const composer = page.locator(".composer:visible");
@@ -40,6 +43,11 @@ const CUT_OFF = /^<your-reply-cut-off>\n[^\n]*\n([\s\S]*?)\n<\/your-reply-cut-of
 const asked = (prompt) => String(prompt).replace(CUT_OFF, "");
 const toldOf = (prompt) => CUT_OFF.exec(String(prompt))?.[1] ?? null;
 
+/** No reply going, however it ended, and what that saves saved. Asked from here: waitForFunction takes an async function's promise for a yes. */
+async function idle(page) {
+  for (const end = Date.now() + 20_000; await page.evaluate(async () => (await window.api.getState()).replying.length); await new Promise((r) => setTimeout(r, 20))) assert.ok(Date.now() < end, "no reply going");
+}
+
 function savedChat(page, id) {
   return page.evaluate(async (id) => ({ ...(await window.api.getState()).threads.find((t) => t.id === id), ...(await window.api.readChat(id)) }), id);
 }
@@ -54,7 +62,7 @@ async function capture(app, page, suffix = "") {
   }
 }
 
-test("a message sent as the reply goes waits in the send-now queue, then interrupts it: shown sent as it stops, on the same activity line, and the next turn answers it", async (t) => {
+test("a message sent now as the reply goes stops it: shown sent as it stops, on the same activity line, and the next turn answers it", async (t) => {
   const { app, page, errors } = await folderless(t, RETINA);
   // Stub the agent: each turn works till it's stopped, as a real one does. The store, MCP bridge, reports, streaming and
   // follow-up path are the app's own.
@@ -114,13 +122,14 @@ test("a message sent as the reply goes waits in the send-now queue, then interru
   await control.evaluate((c, id) => c.running(id), id);
   await log.getByRole("button", { name: "1 background agent running" }).waitFor();
   assert.equal(await page.locator(".composer [role=textbox]:visible").getAttribute("aria-placeholder"), `Send a message, ${process.platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} adds to queue`, "while a reply goes: Send a message, and that ⌘↩ queues");
-  // A background agent's report waits for the turn, out of sight; the user's message, sent, interrupts it.
+  // A background agent's report waits for the turn, out of sight; the user's message, sent now, interrupts it.
   const cube = await log.locator(".reply-pending canvas.void-braille").elementHandle();
   const report = "[agent report] Background agent Helper says\n\n> Checked the totals";
   await control.evaluate((c, args) => c.deliver(...args), [id, report]);
   await send("Also check refunds");
+  await sendNow(page);
   const sent = (text) => log.locator(".user-message", { hasText: text });
-  // In the send-now queue till it goes (at once here: no wait under --mock-ai), then shown sent, the reply stopping for it.
+  // Queued till it's sent, then shown sent, the reply stopping for it.
   const going = (text) => log.locator(".user-message:not(.queued)", { hasText: text });
   const first = going("Also check refunds");
   await first.waitFor();
@@ -154,10 +163,11 @@ test("a message sent as the reply goes waits in the send-now queue, then interru
   // one, which Stop resets to, the user's call, Dec 23): the message stays, unanswered, and nothing follows it.
   await control.evaluate((c) => c.hold(2));
   await send("Check shipping too");
+  await sendNow(page);
   await going("Check shipping too").waitFor();
   await page.locator('.composer button[aria-label="Stop"]').click();
   await control.evaluate((c) => c.held.get(2).resolve());
-  await page.waitForFunction(async () => !(await window.api.getState()).replying.length);
+  await idle(page);
   await log.locator(".reply-pending").waitFor({ state: "detached" });
   const saved = await savedChat(page, id);
   assert.deepEqual(await control.evaluate((c) => ({ prompts: c.prompts.length, stopped: c.stopped })), { prompts: 2, stopped: [1, 2] });
@@ -177,6 +187,7 @@ test("a message sent as the reply goes waits in the send-now queue, then interru
   await send("Check taxes");
   await log.getByText("Working on turn 3").waitFor();
   await send("Check duties");
+  await sendNow(page);
   await waits("Check duties");
   await page.locator('.composer button[aria-label="Stop"]').click();
   await send("And fees");
@@ -411,7 +422,7 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   }
   await steer("Next turn");
   await log.getByText("Follow-up complete").waitFor();
-  await page.waitForFunction(async () => !(await window.api.getState()).replying.length);
+  await idle(page);
   await log.locator(".reply-pending").waitFor({ state: "detached" });
   assert.equal(await log.locator(".chat-plan").count(), 0, "the completed plan stays in history on the next turn");
   const actual = await control.evaluate(({ prompts, received }) => ({ prompts, received }));
@@ -428,7 +439,7 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   assert.deepEqual(errors, []);
 });
 
-test("before the first output, another send is a message of its own: the reply interrupted for it, the next turn answering both", { timeout: 30000 }, async (t) => {
+test("before the first output, another sent now is a message of its own: the reply interrupted for it, the next turn answering both", { timeout: 30000 }, async (t) => {
   const { app, page, errors } = await folderless(t);
   const agent = await app.evaluateHandle(({ app }) => {
     const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
@@ -456,8 +467,9 @@ test("before the first output, another send is a message of its own: the reply i
   const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
   await attach(page, "refunds.txt");
   await enter(page, "Include refunds");
+  await sendNow(page);
   await log.getByText("Both answered").waitFor();
-  await page.waitForFunction(async () => !(await window.api.getState()).replying.length);
+  await idle(page);
   // Never joined (the user's call, Dec 23: "messages should be indepedent and not concatenated"): a bubble each, its files its own.
   assert.deepEqual(await bubbles.allTextContents(), [first, "Include refunds"]);
   assert.deepEqual(await log.locator(".file-card-name").allTextContents(), ["cart.txt", "refunds.txt"]);
@@ -470,7 +482,7 @@ test("before the first output, another send is a message of its own: the reply i
   assert.deepEqual(errors, []);
 });
 
-test("while a reply goes, Enter's messages wait together then interrupt it, ⌘↩'s wait for its turn to end: each its own; Edit and × put them back above what's typed", { timeout: 60000 }, async (t) => {
+test("while a reply goes that can take nothing in, Enter's messages and ⌘↩'s wait for its turn to end: each its own; × puts one back above what's typed, Send now sends one, Send above all", { timeout: 60000 }, async (t) => {
   const { app, page, errors } = await folderless(t, "--queue-wait=1500");
   const agent = await app.evaluateHandle(({ app }) => {
     const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
@@ -508,13 +520,15 @@ test("while a reply goes, Enter's messages wait together then interrupt it, ⌘�
   await input.fill("Later one");
   await input.press(process.platform === "darwin" ? "Meta+Enter" : "Control+Enter");
   assert.ok(await until(async () => JSON.stringify(await queued()) === JSON.stringify({ now: ["Now one", "Now two"], later: ["Later one"] }), 1200), "the send-now queue's two over the later one's, each a bubble");
-  // The send-now queue, its wait over: the reply interrupted for it, its messages the next turn's, the later one still waiting.
-  assert.ok(await until(async () => (await turns()) === 2), "the reply interrupted for the send-now queue");
-  assert.deepEqual(await agent.evaluate((a) => a.seen.aborted), [0]);
-  assert.deepEqual(await queued(), { later: ["Later one"] });
-  // That turn ended: the later queue goes, a turn of its own.
-  await agent.evaluate((a) => a.finish(1));
-  assert.ok(await until(async () => (await turns()) === 3), "the later queue sent once the turn ended");
+  // The send-now queue's wait over, nothing's stopped for it (the user's call, Dec 25: "i dont want interrupt mode only now"): it
+  // waits on, there to be sent now.
+  await page.waitForTimeout(2500);
+  assert.deepEqual(await queued(), { now: ["Now one", "Now two"], later: ["Later one"] });
+  assert.deepEqual([await turns(), await agent.evaluate((a) => a.seen.aborted)], [1, []]);
+  // The turn ended: both queues go, in the order they're shown, the next turn's.
+  await agent.evaluate((a) => a.finish(0));
+  assert.ok(await until(async () => (await turns()) === 2), "both queues sent once the turn ended");
+  assert.match(await agent.evaluate((a) => String(a.seen.prompts.at(-1))), /Now one\n\nNow two\n\nLater one$/);
   assert.deepEqual(await queued(), {});
   const users = (await savedChat(page, id)).messages.filter((m) => m.role === "user").map((m) => m.text);
   assert.deepEqual(users, ["Start", "Now one", "Now two", "Later one"]);
@@ -538,7 +552,24 @@ test("while a reply goes, Enter's messages wait together then interrupt it, ⌘�
   assert.ok(await until(async () => (await typedIn(input)) === "Later B\n\nLater C\nLater A\ntyped already"), "Cancel above: all of it back, above what's typed");
   assert.deepEqual(await queued(), {});
   assert.equal((await savedChat(page, id)).steers, undefined);
-  await agent.evaluate((a) => a.finish(2));
+  // A message's Send now sends it alone; Send above, both queues', in the order they're shown waiting: Enter's first, though typed last.
+  await input.fill("Later D");
+  await input.press(process.platform === "darwin" ? "Meta+Enter" : "Control+Enter");
+  await enter(page, "Now three");
+  await enter(page, "Now four");
+  assert.ok(await until(async () => JSON.stringify(await queued()) === JSON.stringify({ now: ["Now three", "Now four"], later: ["Later D"] })));
+  const four = log.locator(".queued-row", { hasText: "Now four" });
+  await four.hover();
+  await four.getByRole("button", { name: "Send now", exact: true }).click();
+  assert.ok(await until(async () => (await turns()) === 3), "the reply interrupted for the one sent now");
+  assert.match(await agent.evaluate((a) => String(a.seen.prompts.at(-1))), /Now four$/);
+  assert.deepEqual(await queued(), { now: ["Now three"], later: ["Later D"] }, "the rest left queued");
+  await sendNow(page);
+  assert.ok(await until(async () => (await turns()) === 4), "the reply interrupted for all of it");
+  assert.match(await agent.evaluate((a) => String(a.seen.prompts.at(-1))), /Now three\n\nLater D$/);
+  assert.deepEqual(await agent.evaluate((a) => a.seen.aborted), [1, 2]);
+  assert.deepEqual(await queued(), {});
+  await agent.evaluate((a) => a.finish(3));
   assert.deepEqual(errors, []);
 });
 
@@ -631,7 +662,7 @@ test("an interrupted save restores the unsent messages and a last-second accepta
     return load("./state").steered(id, "Check the rate", [], {});
   }, id);
   await log.getByText("Late input answered", { exact: true }).waitFor();
-  await page.waitForFunction(async () => !(await window.api.getState()).replying.length);
+  await idle(page);
   await log.locator(".reply-pending").waitFor({ state: "detached" });
   assert.deepEqual(await agent.jsonValue(), { received: ["Check the rate"], prompts: ["Check shipping", "Check the rate"] });
   assert.equal(await log.getByText("Check the rate", { exact: true }).count(), 1);
@@ -676,7 +707,7 @@ test("an agent without live steering gets one ordered follow-up, even for repeat
   assert.deepEqual(await agent.evaluate((a) => a.prompts), ["Initial request"]);
   await agent.evaluate((a) => a.end.resolve());
   await log.getByText("Answered together", { exact: true }).waitFor();
-  await page.waitForFunction(async () => !(await window.api.getState()).replying.length);
+  await idle(page);
   await log.locator(".reply-pending").waitFor({ state: "detached" });
   assert.deepEqual((await agent.evaluate((a) => a.prompts)).map(asked), ["Initial request", [withFiles(each[0], files[0]), each[1], withFiles(each[2], files[1])].join("\n\n")]);
   assert.deepEqual(await bubbles.allTextContents(), ["Initial request", ...each]);
@@ -772,7 +803,7 @@ test("Codex places input at the user item and retracts only the abandoned draft,
   assert.equal(await log.locator(".messages-inner > .reply-pending").count(), 1, "the activity line stays, under the text, till the turn's done");
   await capture(app, page, "-order");
   await server.evaluate((s) => s.notify("turn/completed", { turn: { id: "turn", status: "completed" } }));
-  await page.waitForFunction(async () => !(await window.api.getState()).replying.length);
+  await idle(page);
   await log.locator(".reply-pending").waitFor({ state: "detached" });
   const saved = await page.evaluate(async () => {
     const chats = await Promise.all((await window.api.getState()).threads.map((t) => window.api.readChat(t.id)));
@@ -828,7 +859,7 @@ test("the API loop picks up an interruption after a text-only response with no t
   assert.deepEqual(await log.locator(".user-message .message-text").allTextContents(), [first, next]);
   await api.evaluate((a) => a.hold.resolve());
   await log.getByText("user: /messages", { exact: true }).waitFor();
-  await page.waitForFunction(async () => !(await window.api.getState()).replying.length);
+  await idle(page);
   await log.locator(".reply-pending").waitFor({ state: "detached" });
   assert.deepEqual(await api.evaluate((a) => a.requests), [[first], [first, next]]);
   const saved = await savedChat(page, id);
@@ -897,8 +928,10 @@ test("a reply stopping for the user's message shows as it's saved from the frame
     };
     requestAnimationFrame(look);
   });
-  await control.evaluate((c) => c.lag(true));
   await enter(page, "Also check refunds");
+  await log.locator(".queued", { hasText: "Also check refunds" }).waitFor();
+  await control.evaluate((c) => c.lag(true));
+  await sendNow(page);
   await log.getByText("Answered turn 2").waitFor();
   await control.evaluate((c) => c.lag(false));
   const frames = await page.evaluate(() => {
@@ -919,6 +952,7 @@ test("a reply stopping for the user's message shows as it's saved from the frame
   await log.getByText("Checking turn 3").waitFor();
   await line.filter({ hasText: "Running sleep" }).waitFor();
   await enter(page, "And taxes");
+  await sendNow(page);
   await until("the message saved", async () => (await savedChat(page, id)).steers?.some((s) => s.text === "And taxes"));
   const shipping = (await savedChat(page, id)).messages.find((m) => m.text === "Review shipping");
   await page.evaluate(([id, at]) => window.api.editMessage(id, at, { text: "Review the cart" }), [id, shipping.id]);

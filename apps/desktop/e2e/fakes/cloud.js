@@ -13,12 +13,12 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { randomUUID } = require("node:crypto");
 
-const TABLES = ["profiles", "devices", "orgs", "org_members", "projects", "tasks", "task_chats", "messages", "chat_inbox", "pr_bots", "pr_bot_runs", "memories", "skills"];
+const TABLES = ["profiles", "devices", "orgs", "org_members", "projects", "tasks", "task_chats", "messages", "chat_inbox", "pr_bots", "pr_bot_runs", "pr_bot_reviews", "pr_bot_learnings", "memories", "skills"];
 /** What an embed joins on: the row's column and the embedded table's. */
 const JOINS = { "tasks.projects": ["project_id", "id"], "messages.task_chats": ["chat_id", "id"], "task_chats.tasks": ["task_id", "id"] };
 const RESERVED = new Set(["select", "order", "limit", "offset", "on_conflict", "columns", "or"]);
 /** Each table's unique keys besides its id, as supabase/migrations names them. */
-const UNIQUE = { messages: { messages_chat_seq: ["chat_id", "seq"] }, projects: { projects_org_id_repo_key: ["org_id", "repo"] } };
+const UNIQUE = { messages: { messages_chat_seq: ["chat_id", "seq"] }, projects: { projects_org_id_repo_key: ["org_id", "repo"] }, pr_bot_reviews: { pr_bot_reviews_bot_id_head_sha_key: ["bot_id", "head_sha"] } };
 const now = () => new Date().toISOString();
 const b64url = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 
@@ -197,6 +197,8 @@ async function fakeCloud(seed, options = {}) {
       && member(r.owner_id, r.org_id) && member(r.sender_id, r.org_id)
       && db.tasks.some((t) => t.id === r.task_id && t.device_id === r.device_id && shared(t)),
     pr_bots: (who, r) => member(who, r.org_id),
+    pr_bot_reviews: (who, r) => member(who, r.org_id),
+    pr_bot_learnings: (who, r) => member(who, r.org_id),
     pr_bot_runs: (who, r) => db.projects.some((p) => p.id === r.project_id && member(who, p.org_id)),
   };
   const visible = (table, who) => db[table].filter((r) => readable[table](who, r));
@@ -265,7 +267,9 @@ async function fakeCloud(seed, options = {}) {
     task_chats: () => ({ created_at: now(), updated_at: now(), branch: null, ordinal: 0, conversation_id: null }),
     messages: () => ({ created_at: now(), updated_at: now(), done: false, parts: [], is_app: false, sender_id: null, inbox_id: null, via_chat: false }),
     devices: (who) => ({ id: randomUUID(), user_id: who }),
-    pr_bots: () => ({ id: randomUUID(), created_at: now(), enabled: true }),
+    pr_bots: () => ({ id: randomUUID(), created_at: now(), enabled: true, trigger: null, model: null, effort: null, fast: null }),
+    pr_bot_reviews: (who) => ({ id: randomUUID(), reviewer: who, status: "running", summary: null, comment: null, comment_id: null, comment_url: null, created_at: now(), finished_at: null }),
+    pr_bot_learnings: (who) => ({ id: randomUUID(), created_by: who, created_at: now(), updated_at: now() }),
   };
 
   const denied = (message) => Object.assign(new Error(message), { code: "42501", status: 403 });
@@ -279,7 +283,7 @@ async function fakeCloud(seed, options = {}) {
   };
   const taskOrg = (task) => db.tasks.find((t) => t.id === task)?.org_id;
   const orgOf = {
-    tasks: (r) => r.org_id, projects: (r) => r.org_id, memories: (r) => r.org_id, skills: (r) => r.org_id, pr_bots: (r) => r.org_id,
+    tasks: (r) => r.org_id, projects: (r) => r.org_id, memories: (r) => r.org_id, skills: (r) => r.org_id, pr_bots: (r) => r.org_id, pr_bot_reviews: (r) => r.org_id, pr_bot_learnings: (r) => r.org_id,
     task_chats: (r) => taskOrg(r.task_id),
     messages: (r) => taskOrg(db.task_chats.find((c) => c.id === r.chat_id)?.task_id),
   };
@@ -292,6 +296,8 @@ async function fakeCloud(seed, options = {}) {
     tasks: (who, r) => r.creator_id === who && member(who, r.org_id),
     task_chats: (who, r) => db.tasks.some((t) => t.id === r.task_id && writable.tasks(who, t)),
     messages: (who, r) => db.task_chats.some((c) => c.id === r.chat_id && writable.task_chats(who, c)),
+    // As supabase/migrations' local_pr_bots: a review is its reviewer's alone to write, of a bot of the app's.
+    pr_bot_reviews: (who, r) => r.reviewer === who && member(who, r.org_id) && db.pr_bots.some((b) => b.id === r.bot_id && b.org_id === r.org_id && b.trigger),
   };
   const mayWrite = (table, who, row) => !writable[table] || writable[table](who, row);
   const invalid = (message) => Object.assign(new Error(message), { code: "22023", status: 400 });
@@ -658,9 +664,23 @@ async function fakeCloud(seed, options = {}) {
     return { status: 200, json: { ok: true } };
   }
 
+  /** The website's comment on a pull request, as Void's GitHub App (apps/site's /api/pr-bot-comment): there only once a check says it's installed (`options.gitHubApp`). */
+  const posted = [];
+  function prComment(who, { review }) {
+    const row = db.pr_bot_reviews.find((r) => r.id === review && r.reviewer === who);
+    if (!row?.comment) return { status: 404, json: { error: "No such review.", code: "not_found" } };
+    if (!options.gitHubApp) return { status: 409, json: { error: "Void’s GitHub App isn’t installed on this repository.", code: "not_installed" } };
+    const before = db.pr_bot_reviews.find((r) => r.bot_id === row.bot_id && r.pr_number === row.pr_number && r.comment_id);
+    const id = before?.comment_id ?? 7000 + posted.length;
+    posted.push({ id, pr: row.pr_number, body: row.comment });
+    Object.assign(row, { comment_id: id, comment_url: `${row.pr_url}#issuecomment-${id}` });
+    return { status: 200, json: { id, url: row.comment_url } };
+  }
+
   function answer(req, url, body) {
     const who = subject(/^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1]);
     if (url.pathname === "/api/billing" && req.method === "POST" && !url.search) return bill(who, body);
+    if (url.pathname === "/api/pr-bot-comment" && req.method === "POST") return prComment(who, body);
     const prefer = req.headers.prefer ?? "";
     const one = (req.headers.accept ?? "").includes("vnd.pgrst.object");
     const [, kind, name] = /^\/(?:rest\/v1\/(rpc\/)?|auth\/v1\/)([\w/]+)$/.exec(url.pathname) ?? [];
@@ -775,7 +795,7 @@ async function fakeCloud(seed, options = {}) {
     realtime?.close();
     server.close();
   }
-  return { url, db, requests, refused, refusing, missing, signIn, billing, realtime, close };
+  return { url, db, requests, refused, refusing, missing, posted, signIn, billing, realtime, close };
 }
 
 module.exports = { fakeCloud };

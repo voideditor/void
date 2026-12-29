@@ -109,7 +109,6 @@ async function check(app) {
   const listen = async (key) => {
     const idle = await geometry();
     assert.ok(idle.controls.includes("Model"));
-    assert.ok(!idle.controls.includes("Makes"));
     if (key) await input.press(key);
     else await start.click();
     await stop.waitFor();
@@ -170,10 +169,9 @@ async function check(app) {
       await update(session, { type: "listening" });
       await stop.locator(".lucide-check").waitFor();
       assert.equal(await meter.getAttribute("data-opening"), null);
-      const kind = await page.locator('.new-chat .composer-actions [aria-label="Makes"]').boundingBox();
-      const voice = await stop.boundingBox();
-      assert.equal(voice.x - (kind.x + kind.width), 2);
-      assert.equal(voice.y, kind.y);
+      // Right before Send, level with it.
+      const [voice, sends] = [await stop.boundingBox(), await send.boundingBox()];
+      assert.ok(voice.x + voice.width <= sends.x && Math.abs(voice.y + voice.height / 2 - (sends.y + sends.height / 2)) <= 0.5, JSON.stringify({ voice, sends }));
     }
     await shot(`${box}-empty-listening`);
     await say(session, "Unsaved", "Unsaved");

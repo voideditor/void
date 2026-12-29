@@ -589,9 +589,9 @@ function installRecorder() {
     // Files: two opened from the tree; the one in front closed by its ×, the other then by ⌘W (the column has the focus).
     await (await click(sideTab("files")))();
     await page.waitForFunction(...front("files"));
-    const editing = (file) => [(file) => document.querySelector(".file-tab.selected .label")?.textContent === file && !!document.querySelector(".file-editor .cm-content .cm-line"), file];
+    const editing = (file) => [(file) => document.querySelector(".file-tab.selected .label")?.textContent === file && !!document.querySelector(".file-editor .cm-content .cm-line, .markdown-file h1"), file];
     for (const file of ["README.md", "AGENTS.md"]) await show(`${label}: ${file}, opened from the tree beside the chat`, await click(page.locator(`.file-node[data-path="${file}"]`)), editing(file));
-    const closed = (file) => !document.querySelector('[aria-label="Close AGENTS.md"]') && document.querySelector(".file-tab.selected .label")?.textContent === file && !!document.querySelector(".file-editor .cm-content .cm-line");
+    const closed = (file) => !document.querySelector('[aria-label="Close AGENTS.md"]') && document.querySelector(".file-tab.selected .label")?.textContent === file && !!document.querySelector(".file-editor .cm-content .cm-line, .markdown-file h1");
     await show(`${label}: the file in front's ×, the one before it in front`, await click(page.locator('.file-tab button[aria-label="Close AGENTS.md"]')), [closed, "README.md"]);
     await show(`${label}: ⌘W, on the file in front`, () => shortcut("W", "meta"), () => !document.querySelector(".file-tab") && !!document.querySelector(".file-editor-pane .empty-state"));
     // Each tab closed while it's in front: its × (the browser's, ⌘W), the one after it in front, until the column closes.
@@ -1071,22 +1071,20 @@ function installRecorder() {
   await show("+, on a task: its agent's tab and chat at once", await click(page.locator('.main-header button[aria-label="New agent"]')), agentShown(1));
   await show("⌘T, on a task: another agent's tab and chat at once", () => shortcut("T", "meta"), agentShown(2));
 
-  // A bot made (its board's Bots' +, write my own; its onboarding's first pages read before): once the onboarding has closed, its
-  // settings over the board at once, no frame in between.
+  // A PR bot made (its board's PR bots' +, write my own; its onboarding's first pages read before): once the onboarding has closed,
+  // its page at once, on its Instructions, no frame in between.
   await (await click(projectRow("demo")))();
   await page.waitForFunction(...newPage("main", null));
   await page.evaluate(() => localStorage.setItem("bot-onboarding-seen", "1"));
-  await page.locator('.kanban-group[data-group="bots"] > .kanban-heading').hover();
-  await page.locator(".kanban .new-bot").click();
-  await page.locator(".onboard-own").waitFor();
+  await page.locator('.kanban-group[data-group="reviews"] > .kanban-heading').hover();
+  await page.locator(".kanban .new-review").click();
+  await page.locator(".ro-onboard-own").waitFor();
   await show(
-    "Bots' +, write my own: a bot made, its settings",
-    await click(page.locator(".onboard-own")),
-    [() => document.querySelector(".bot-settings .alert-title")?.textContent === "New bot settings", null],
+    "PR bots' +, write my own: a PR bot made, its page",
+    await click(page.locator(".ro-onboard-own")),
+    [() => document.querySelector(".bot-page .page-title .bar-title")?.textContent === "PR bot: New PR bot" && !!document.querySelector(".bot-page .bot-instructions-box"), null],
     { bottom: false },
   );
-  await page.keyboard.press("Escape");
-  await page.locator(".bot-settings").waitFor({ state: "detached" });
   // A worktree picked in the Kanban's box (its project's Kanban, from its row; the Kanban stays): one with another agent's chats
   // to go on with, then one without.
   await (await click(projectRow("demo")))();
@@ -1180,8 +1178,8 @@ function installRecorder() {
     const kinds = frames.map(kind);
     const order = kinds.filter((k, i) => k !== kinds[i - 1]).map((k) => k.split(" ")[0]);
     check(
-      // Its box's pills as sent (what it makes, then its worktree, main), its folder still there.
-      order.join(" ") === "board chat asks" && frames[0].page.includes(" · main · "),
+      // Its box's pills as sent (its worktree, main, first), its folder still there.
+      order.join(" ") === "board chat asks" && frames[0].page.startsWith("main · "),
       "a task that can't be made: its page at once, whole and still, then its board, its folder found gone: Folder disconnected in its box's place from the frame it's back",
       short(frames.filter((_, i) => kinds[i] === "other" || kinds[i] !== kinds[i - 1] || i === frames.length - 1)),
     );

@@ -293,8 +293,14 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
 
   // Another file opens beside it; edits are kept while another is in front.
   await node("README.md").click();
+  // A Markdown file as it reads first, its source a click away (docs/design.md, A Markdown file).
+  const read = page.locator(".markdown-file");
+  await read.locator("h1", { hasText: /^Demo$/ }).waitFor({ timeout: 5000 });
+  check(same(await fileTabs(), ["app.ts", "README.md *"]) && (await page.locator(".code-editor").count()) === 0, "another file opens in a tab beside it, in front: a Markdown file, as it reads", await fileTabs());
+  await shot("markdown");
+  await page.locator('.file-bar button[aria-label="View source"]').click();
   await until(async () => (await editorText()).startsWith("# Demo"));
-  check(same(await fileTabs(), ["app.ts", "README.md *"]), "another file opens in a tab beside it, in front", await fileTabs());
+  check((await read.count()) === 0, "its button shows its source, to edit");
   await page.locator(".code-editor .cm-line", { hasText: "How to run it." }).click();
   await page.keyboard.press("End");
   await page.keyboard.type(" Quickly.");
@@ -303,6 +309,11 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   await page.locator(".file-tab", { hasText: "README.md" }).locator(".file-tab-main").click();
   await until(async () => (await editorText()).startsWith("# Demo"));
   check((await editorText()).includes("How to run it. Quickly.") && same(await fileTabs(), ["app.ts", "README.md • *"]), "an unsaved edit is kept while another file's in front", await fileTabs());
+  await page.locator('.file-bar button[aria-label="Preview"]').click();
+  await read.waitFor({ timeout: 5000 });
+  check((await read.innerText()).includes("How to run it. Quickly.") && same(await fileTabs(), ["app.ts", "README.md • *"]), "shown as it reads again, its unsaved edit's in it", await read.innerText());
+  await page.locator('.file-bar button[aria-label="View source"]').click();
+  await until(async () => (await editorText()).startsWith("# Demo"));
   // Move keyboard focus off the tab before checking pointer-only behavior.
   await page.locator(".code-editor .cm-content").click();
   await checkTabOverlay(page, page.locator(".file-tab", { hasText: "README.md" }), check);
@@ -320,7 +331,8 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   // ⌘W where the files are closes the file in front, not the Files tab; asking first, as its × does, when it has unsaved edits.
   await node("README.md").click();
   await until(async () => same(await fileTabs(), ["app.ts", "README.md *"]));
-  await page.locator(".code-editor .cm-line", { hasText: "How to run it." }).click();
+  check((await read.count()) === 1, "closed and opened again, a Markdown file's as it reads");
+  await read.locator("p", { hasText: "How to run it." }).click();
   await press("W", "meta");
   await until(async () => same(await fileTabs(), ["app.ts *"]), 3000);
   check(same(await fileTabs(), ["app.ts *"]) && (await sideTabs()).includes("Files") && (await shownSideTab()) === "Files", "⌘W in the Files tab closes the file in front, and the Files tab stays", { files: await fileTabs(), side: await sideTabs() });

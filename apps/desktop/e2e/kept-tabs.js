@@ -74,7 +74,7 @@ async function run(page, app) {
   fs.writeFileSync(path.join(world.CHECKOUT, "README.md"), "# Shop, open\n");
   await page.locator('.side-body .changes [data-path="README.md"]').waitFor({ timeout: 15000 });
   // Its tab's line counts, read on their own time, have it too: they'd change in a frame looked at below.
-  await page.locator(".main-tab-item.selected", { hasText: "+24" }).waitFor({ timeout: 30000 });
+  await page.locator(".main-tab-item.selected", { hasText: "+21" }).waitFor({ timeout: 30000 });
   check((await page.locator(".side-body .changes").evaluate((el) => el.scrollTop)) === 0, "Changes at its top, a file over the first changed: at its top still");
   // Far down, it's drawn as it's scrolled to (near.tsx).
   await page.locator('.side-body .changes [data-path="src/receipt.ts"]').evaluate((el) => el.scrollIntoView());
@@ -268,27 +268,27 @@ async function run(page, app) {
   const moved = await closeTab("Changes");
   check(same(moved, { low: ["Background", "CI"], halves: ["files", "ci"] }), "a tab dragged to the bottom half: ⌘W closes it, not the top half's", moved);
 
-  // ---- a bot's page: Runs, a run's Transcript open; Instructions and back; the board and back
+  // ---- a PR bot's page: Runs, a run's pull request open; Instructions and back; the board and back
   await showBoard();
-  await page.locator('.kanban .bot-row[data-bot="Code quality"]').click();
+  await page.locator('.kanban .review-row[data-bot="Code quality"]').click();
   await page.locator(".bot-page").waitFor();
   const botTab = (name) => page.locator(".bot-page .main-header .main-tab", { hasText: name });
   await botTab("Runs").click();
   await page.locator(".bot-page .running-row").first().click();
-  await page.locator(".bot-page .bot-transcript").waitFor();
+  await page.locator(".bot-page .bot-transcript .pr-conversation").waitFor();
   const botPlace = () =>
     page.evaluate(() => ({
       tab: document.querySelector(".bot-page .main-tab[data-state=active] .label")?.textContent ?? null,
-      transcript: !!document.querySelector(".bot-page .bot-transcript"),
+      pr: document.querySelector(".bot-page .bot-transcript .pr-title-link")?.textContent ?? null,
       picked: document.querySelector(".bot-page .running-row.selected")?.dataset.running ?? null,
     }));
   const botWas = await botPlace();
-  check(botWas.tab === "Runs" && botWas.transcript && botWas.picked !== null, "a bot's Runs, a run's Transcript open beside them", botWas);
+  check(botWas.tab === "Runs" && botWas.pr === "Round totals to cents #12" && botWas.picked !== null, "a PR bot's Runs, a run's pull request open beside them", botWas);
   await botTab("Instructions").click();
   await page.locator(".bot-page .bot-main .bot-instructions-box").waitFor();
   await back("its Instructions, then Runs again", botTab("Runs"), botPlace, botWas);
   await showBoard();
-  await back("the board, then its row again", page.locator('.kanban .bot-row[data-bot="Code quality"]'), botPlace, botWas);
+  await back("the board, then its row again", page.locator('.kanban .review-row[data-bot="Code quality"]'), botPlace, botWas);
 
   // ---- a chat left partway up, then more chats shown than are kept (KeptChats.tsx): drawn anew, at the message it was left at
   await openTask("Long talk");

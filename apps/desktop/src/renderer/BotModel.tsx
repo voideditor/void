@@ -1,32 +1,44 @@
 import { useQuery } from "@tanstack/react-query";
-import { reviewerBranch } from "../shared/reviewRuns";
+import { Play } from "lucide-react";
 import type { Effort, RepoReviewer } from "../shared/types";
 import { api } from "./api";
 import { ModelPicker } from "./ModelPicker";
-import { setReviewerMergeInto, setReviewerSettings, useAiSettings, useAppState } from "./queries";
-import { PillMenu, type MenuEntry } from "./RightClickMenu";
+import { PrRulePill } from "./PrRule";
+import { setReviewerRule, setReviewerSettings, useAiSettings } from "./queries";
+import { Dropdown, type MenuEntry } from "./RightClickMenu";
 import { BotIcon } from "./ui/BotIcon";
+import { showError } from "./ui/ErrorPopups";
+
+/** Which pull requests it reviews, first at the foot of its Instructions tab, its robot before it (docs/design.md, PR bots). */
+export const BotTrigger = ({ bot }: { bot: RepoReviewer }) => <PrRulePill align="start" icon={<BotIcon color={undefined} size={14} />} rule={bot.rule} onChange={(rule) => setReviewerRule(bot.id, rule)} />;
 
 /**
- * When the user would have it run, first at the foot of its Instructions tab, its robot before it (the user's call, Dec 21:
- * "bots should just have an option of being run when something is about to be merged into a branch ... the picker of when it
- * will run should simply ask which branch"): Runs before merging into <branch>, with the project's default branch selected
- * until another is picked. Nothing runs a bot by itself: the Main agent's told
- * of it in its system prompt, and runs it then (run_reviewers).
+ * Run, at its title bar's right (the user's call, Dec 26: "can also manually trigger if really want"): a menu of its project's open pull
+ * requests, anyone's; one picked, reviewed now, its Runs shown (`onRun`). Off till it says what to check.
  */
-export function BotTiming({ bot }: { bot: RepoReviewer }) {
-  const project = useAppState()?.projects.find((p) => p.id === bot.projectId);
-  const { data, refetch } = useQuery({ queryKey: ["into-branches", bot.projectId, project?.path], queryFn: () => api.intoBranches(bot.projectId), staleTime: 0 });
-  const picked = reviewerBranch(bot, project);
-  const branches = data?.branches ?? (picked ? [picked] : []);
-  // Keep the selected branch visible even if it no longer exists.
-  const listed = picked && !branches.includes(picked) ? [picked, ...branches] : branches;
-  const fallback = project?.defaultBranch ?? null;
-  const entries: MenuEntry[] = listed.length
-    ? listed.map((b) => ({ label: b, id: b, checked: b === picked, ...(b === fallback && { detail: "Default" }), run: () => setReviewerMergeInto(bot.id, b === fallback ? null : b) }))
-    : [{ empty: "No branches" }];
-  const text = picked ? `Runs before merging into ${picked}` : "Runs before merging";
-  return <PillMenu label="When it runs" icon={<BotIcon color={undefined} size={14} />} text={text} entries={entries} onOpenChange={(open) => open && void refetch()} />;
+export function RunBot({ bot, onRun }: { bot: RepoReviewer; onRun: () => void }) {
+  // Asked of GitHub only as its menu opens.
+  const { data, isError, refetch } = useQuery({ queryKey: ["open-prs", bot.projectId], queryFn: () => api.openPullRequests(bot.projectId), enabled: false });
+  const none = isError ? "Couldn’t reach GitHub" : "No open pull requests";
+  const run = (number: number) => {
+    onRun();
+    api.runPrBot(bot.id, number).catch((err: unknown) => showError("Couldn’t run the PR bot", err));
+  };
+  const entries: MenuEntry[] = data?.length ? data.map(({ number, title, url }) => ({ id: url, label: `#${number} ${title}`, run: () => run(number) })) : [{ empty: data || isError ? none : "Loading…" }];
+  return (
+    <Dropdown
+      align="end"
+      entries={entries}
+      disabled={!bot.instructions.trim()}
+      onOpenChange={(open) => open && void refetch()}
+      trigger={
+        <button type="button" className="button small run-bot">
+          <Play size={14} fill="currentColor" />
+          Run
+        </button>
+      }
+    />
+  );
 }
 
 /**

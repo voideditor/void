@@ -54,12 +54,12 @@ let cached: Promise<Record<string, string>> | null = null;
  * The environment a terminal would have. Apps opened from the Dock (or a desktop's launcher) don't get the PATH and other
  * variables the shell profile sets up (Homebrew, nvm…), so the shell's asked once: as a session of its own, without the terminal
  * the app may have been started from, which an interactive shell would otherwise take (and stop the app). On Windows, apps get
- * the user's whole environment.
+ * the user's whole environment, its PATH named Path there, by which nothing would find it in a copy.
  */
 export function shellEnv(): Promise<Record<string, string>> {
   cached ??= (async () => {
     const base = Object.fromEntries(Object.entries(env).filter((e): e is [string, string] => e[1] !== undefined));
-    if (windows) return base;
+    if (windows) return Object.fromEntries(Object.entries(base).map(([key, value]) => [key.toUpperCase() === "PATH" ? "PATH" : key, value]));
     const marker = "__VOID_ENV__";
     const said = await sessionOutput(userShell, ["-ilc", `printf '${marker}'; env -0`], 10_000).catch(() => "");
     const found: Record<string, string> = {};

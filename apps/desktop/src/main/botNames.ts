@@ -3,14 +3,14 @@ import { nameTask } from "./ai";
 import * as repoReviewers from "./repoReviewers";
 import { stateChanged } from "./state";
 
-/** A review bot named by the model (ai.ts nameTask) in place of `was`: unless it's been renamed since. */
+/** A PR bot named by the model (ai.ts nameTask) in place of `was`: unless it's been renamed since. */
 export async function nameBotByModel(id: string, was: string, instructions: string): Promise<void> {
-  const name = await nameTask(instructions, "review");
+  const name = await nameTask(instructions, "bot");
   if (name && name !== was && (await repoReviewers.renameIf(id, was, name).catch(() => false))) stateChanged();
 }
 
 /**
- * One made with nothing written (its board's Bots' +), still called New bot, once what it checks is written (its box left on
+ * One made with nothing written (its board's PR bots' +), still called New PR bot, once what it checks is written (its box left on
  * its page, or by the session that builds it): named by the model from that, as a session is from what it's asked (the user's
  * call, Dec 18).
  */

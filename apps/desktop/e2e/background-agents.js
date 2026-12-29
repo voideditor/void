@@ -4,7 +4,7 @@
 // with one final answer. Two started at once report together, one turn for both. One waited for (wait) reports
 // as that call's result, nothing after. message_agent asks one more (its conversation goes on), and reaches a busy one at its
 // next tool call; interrupt_agent stops its turn, no report; your Stop on its card leaves its parent a line, which wakes nothing;
-// kill_agent archives it, off its card, into Settings' Archived sidebar items (not one closed with its parent); message_agent also
+// archive_agent archives it, off its card, into Settings' Archived sidebar items (not one closed with its parent); message_agent also
 // reaches its parent; list_agents lists its whole family. One that failed says so. A task's agent with one at work isn't
 // done: its report comes once that one's has.
 // Usage: node e2e/background-agents.js
@@ -179,12 +179,12 @@ const firstLine = (m) => m.text.split("\n")[0];
   check(firstLine(lineMessage) === "[agent report] Background agent Card one was stopped by the user" && saved(M).messages.at(-1).id === lineMessage.id && !(await replying(M)), "your Stop on its card: a line for its parent, which starts no turn", saved(M).messages.slice(had).map(firstLine));
   check(saved(child("Card one").id).stopped?.by === "you", "it's marked stopped, by you", saved(child("Card one").id).stopped);
 
-  // ---- kill_agent: stopped and archived, off its card
+  // ---- archive_agent: stopped and archived, off its card
   await send(background("Doomed", LONG));
   await until(async () => (await replying(child("Doomed")?.id)) && !(await replying(M)), "the doomed one at work");
   const doomed = child("Doomed").id;
-  r = await ask(tool("kill_agent", { agent: "Doomed" }), "kill_agent");
-  check(same(r.out?.killed, ["Doomed"]) && !!saved(doomed).archivedAt && !(await replying(doomed)) && !(await cards(M))["Doomed"], "kill_agent stops it and archives it: its card's gone", { out: r.out, archived: saved(doomed).archivedAt });
+  r = await ask(tool("archive_agent", { agent: "Doomed" }), "archive_agent");
+  check(same(r.out?.archived, ["Doomed"]) && !!saved(doomed).archivedAt && !(await replying(doomed)) && !(await cards(M))["Doomed"], "archive_agent stops it and archives it: its card's gone", { out: r.out, archived: saved(doomed).archivedAt });
 
   // ---- Direct messages go to Main independently of the one final result, even with wait and read_only.
   count = reports().length;
@@ -223,7 +223,7 @@ const firstLine = (m) => m.text.split("\n")[0];
 
   // ---- a task's agent that ends its turn with a background agent at work isn't done: its report comes once that one's has
   count = reports().length;
-  await send(tool("start_agent", { title: "Branch one", prompt: background("Branch helper", LONG) }));
+  await send(tool("start_session", { title: "Branch one", prompt: background("Branch helper", LONG) }));
   const agent = await until(() => threads().find((t) => (!!t.parentId && !t.role) && t.title === "Branch one"), "the agent's chat");
   await until(async () => saved(agent.id).messages.at(-1)?.role === "assistant" && !(await replying(agent.id)), "the agent's first turn");
   const helping = (await state()).subagents[agent.id] ?? 0;
@@ -257,14 +257,14 @@ const firstLine = (m) => m.text.split("\n")[0];
   await until(async () => (await cards(M))["Doomed"] && (await closedRows()).length === 0, "its card back, and it off Archived sidebar items");
   check(!saved(doomed).archivedAt, "restored from there: its card's back in its parent's Background tab, and it's off Archived sidebar items");
   await leaveSettings();
-  r = await ask(tool("kill_agent", { agent: "Doomed" }), "kill_agent");
+  r = await ask(tool("archive_agent", { agent: "Doomed" }), "archive_agent");
   await closedChats();
   await page.click('button[aria-label="Delete Doomed"]');
   const asked = page.getByRole("alertdialog");
   const title = await asked.locator(".alert-title").textContent();
   await asked.getByRole("button", { name: "Delete", exact: true }).click();
   await until(async () => !saved(doomed) && (await closedRows()).length === 0, "it deleted");
-  check(title === "Delete “Doomed”?" && same(r.out?.killed, ["Doomed"]), "killed again, its Delete there asks first, then deletes it", { title, out: r.out });
+  check(title === "Delete “Doomed”?" && same(r.out?.archived, ["Doomed"]), "killed again, its Delete there asks first, then deletes it", { title, out: r.out });
   await leaveSettings();
   await page.evaluate((id) => window.api.archiveThread(id, true), M);
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));

@@ -1,7 +1,8 @@
 // A Claude Code turn's words, as the app hears them (cli-agents/claude-code.ts's ClaudeTurn, from the build): streamed as
 // they're written, then sent again whole, a block to a message (its text block 0 there, though it streamed as block 1
 // after its thinking). Said once, not twice (a task's name came out "Fix totalsFix totals"); said whole when nothing came
-// streamed; and a message with two text blocks says both. A web search of its own gives links to what it found.
+// streamed; and a message with two text blocks says both. A web search of its own gives links to what it found. And which result
+// ends it, as what the user sends now cuts what it's doing (e2e/send-now.js has the real one's).
 // Usage: node e2e/claude-turn.js   (after a build)
 const path = require("node:path");
 const { ClaudeTurn } = require(path.join(__dirname, "..", "dist", "main", "cli-agents", "claude-code.js"));
@@ -56,5 +57,36 @@ search.handle({ type: "user", parent_tool_use_id: null, message: { role: "user",
 const shown = [{ type: "tool-start", id: "s1", name: "WebSearch", server: null, input: { query: "newest electron" } }, { type: "tool-end", id: "s1", output: [releases, site], error: false }];
 check(JSON.stringify(calls) === JSON.stringify(shown), "a web search: what it looked for, then links to what it found, each once", calls);
 
-console.log(failures === 0 ? "\nall passed" : `\n${failures} failed`);
-process.exit(failures === 0 ? 0 : 1);
+/** Where a turn ends, by which of `steps` (from 1), each a message sent now (its ID) or a result; where each was first placed; and why it failed. */
+async function ending(steps) {
+  const turn = new ClaudeTurn({ emit() {} });
+  const placed = {};
+  let at = 0;
+  let end = null;
+  void turn.finished.then(() => (end = at));
+  for (const step of steps) {
+    at++;
+    if (typeof step === "string") turn.cutBy(step, () => (placed[step] ??= at));
+    else turn.handle({ type: "result", subtype: "success", is_error: false, result: "", session_id: "s", ...step });
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  return [end, placed, turn.failure];
+}
+const cut = { subtype: "error_during_execution", is_error: true, errors: ["Request interrupted"], terminal_reason: "aborted_tools", queued_turn_count: 1 };
+const ENDINGS = [
+  ["nothing sent now: its result ends it", [{}], [1, {}, null]],
+  ["a message sent now: the result of what it cut isn't the end, nor a failure, but where it's placed; its answer's, which names it, is", ["a", cut, { user_message_uuids: ["a"] }], [3, { a: 2 }, null]],
+  ["its answer's not naming it, with nothing left waiting: the end too", ["a", cut, { queued_turn_count: 0 }], [3, { a: 2 }, null]],
+  ["answered in the turn going, whose one result names it", ["a", { user_message_uuids: ["asked", "a"] }], [2, { a: 2 }, null]],
+  ["two, one after the other: the second's answer ends it", ["a", "b", { ...cut, queued_turn_count: 2 }, { user_message_uuids: ["a"], queued_turn_count: 1 }, { user_message_uuids: ["b"], queued_turn_count: 0 }], [5, { a: 3, b: 3 }, null]],
+  ["its answer failing is the turn's failure", ["a", cut, { user_message_uuids: ["a"], is_error: true, result: "Overloaded" }], [3, { a: 2 }, "Overloaded"]],
+];
+
+(async () => {
+  for (const [what, steps, want] of ENDINGS) {
+    const got = await ending(steps);
+    check(JSON.stringify(got) === JSON.stringify(want), what, got);
+  }
+  console.log(failures === 0 ? "\nall passed" : `\n${failures} failed`);
+  process.exit(failures === 0 ? 0 : 1);
+})();

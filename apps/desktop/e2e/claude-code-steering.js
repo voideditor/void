@@ -3,7 +3,8 @@
 // `steerChannel`, from the build), its tool served over Void's own MCP bridge (bridge.ts), against a stand-in for Anthropic's
 // API on this machine. A steer given as the tool's call ends, before its result's sent back (as cli-agents/reply.ts gives it),
 // goes to the model in the very request that carries that result, in the same turn: no turn of its own after. Two go in
-// together, in order. Once the turn's over, a steer isn't written (the reply sends it then, as a message of its own). And what
+// together, in order. One given as a call of its own web search ends goes in the same way. Once the turn's over, a steer isn't
+// written (the reply sends it then, as a message of its own). What's sent now, cutting what it's doing, is e2e/send-now.js's. And what
 // that Claude Code's model is offered: Void's tools, each in full, and of its own only its web search; and never the notes Claude
 // Code keeps for itself about a project, which go to it without Void's setting (the control). No real model, account or credits: Claude Code's home is a scratch one, its API key made up, every request to the stand-in.
 // Usage: node e2e/claude-code-steering.js   (after a build)
@@ -39,13 +40,14 @@ const electron = require.resolve("electron");
 require.cache[electron] = { id: electron, filename: electron, loaded: true, exports: { app: { isPackaged: false } } };
 
 const sdk = createRequire(require.resolve("@anthropic-ai/claude-agent-sdk"));
-const CLAUDE = path.join(path.dirname(sdk.resolve(`@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}/package.json`)), "claude");
+const CLAUDE = path.join(path.dirname(sdk.resolve(`@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}/package.json`)), process.platform === "win32" ? "claude.exe" : "claude");
 const { options, steerChannel } = require(path.join(APP, "dist", "main", "cli-agents", "claude-code.js"));
 const { serve } = require(path.join(APP, "dist", "main", "cli-agents", "bridge.js"));
 
-// ---- the stand-in API: the turn's first request is answered with a call of the slow tool; the next, with "done". Requests that
-// aren't the turn's (no tools given) are answered "ok".
-const api = { turn: [], tools: [], noted: false, keys: new Set(), bearer: 0, other: new Set() };
+// ---- the stand-in API: the turn's first request is answered with a call of the slow tool, or of its web search (`search`); the
+// next, with "done". Requests that aren't the turn's (the app's tool not among theirs: the search's own) are answered "ok".
+const api = { turn: [], tools: [], search: false, noted: false, keys: new Set(), bearer: 0, other: new Set() };
+const SEARCHED = { query: "newest electron" };
 const json = (res, value, status = 200) => {
   res.writeHead(status, { "content-type": "application/json" });
   res.end(JSON.stringify(value));
@@ -62,7 +64,7 @@ function stream(res, body, block, stop) {
     send("content_block_delta", { index: 0, delta: { type: "text_delta", text: block.text } });
   } else {
     send("content_block_start", { index: 0, content_block: { ...block, input: {} } });
-    send("content_block_delta", { index: 0, delta: { type: "input_json_delta", partial_json: "{}" } });
+    send("content_block_delta", { index: 0, delta: { type: "input_json_delta", partial_json: JSON.stringify(block.input ?? {}) } });
   }
   send("content_block_stop", { index: 0 });
   send("message_delta", { delta: { stop_reason: stop, stop_sequence: null }, usage: { output_tokens: 10 } });
@@ -86,7 +88,7 @@ const server = http.createServer((req, res) => {
     api.turn.push(body.messages);
     api.tools = body.tools;
     api.noted ||= raw.includes(NOTE);
-    if (api.turn.length === 1) return stream(res, body, { type: "tool_use", id: "toolu_e2e_slow", name: TOOL }, "tool_use");
+    if (api.turn.length === 1) return stream(res, body, { type: "tool_use", id: "toolu_e2e_slow", ...(api.search ? { name: "WebSearch", input: SEARCHED } : { name: TOOL }) }, "tool_use");
     stream(res, body, { type: "text", text: "done" }, "end_turn");
   });
 });
@@ -109,23 +111,27 @@ const words = (m) => (typeof m.content === "string" ? m.content : m.content.map(
 /**
  * A turn as Void runs Claude Code for a chat (its options, its steering input), whose one tool call gives `steers` to it as the
  * call ends, before its result goes back. What the turn's requests were, its results, and what `take` said of a steer after it.
- * `control`: with Claude Code's own notes as it has them by itself.
+ * `control`: with Claude Code's own notes as it has them by itself. `search`: the call's its own web search's, the steers given as
+ * the app gives them then (AgentTurn.ending).
  */
-async function turn(port, steers, control = false) {
-  Object.assign(api, { turn: [], tools: [], noted: false });
+async function turn(port, steers, { control = false, search = false } = {}) {
+  Object.assign(api, { turn: [], tools: [], search, noted: false });
   const { query } = await import("@anthropic-ai/claude-agent-sdk");
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), TURN_MS);
   let finish = () => {};
   const finished = new Promise((resolve) => (finish = resolve));
   const channel = steerChannel(finished);
+  const give = async () => {
+    for (const text of steers.splice(0)) await channel.take(text);
+  };
   const tools = new Map([["slow", { description: "A slow tool: call it once.", inputSchema: { type: "object", properties: {} }, call: async () => {
-    for (const text of steers) await channel.take(text);
+    await give();
     return [{ type: "text", text: "slow done" }];
   } }]]);
   const served = await serve(tools, abort.signal);
   const stderr = [];
-  const o = options({ path: CLAUDE }, { cwd: CWD, model: "claude-opus-5-5", effort: null, fast: null, session: null, prompt: "", system: "Call the slow tool once, then say done.", mcp: served.mcp, ephemeral: true, env: { PATH: process.env.PATH, HOME }, approve: async () => false, emit: () => {}, signal: abort.signal, stderr, abort });
+  const o = options({ path: CLAUDE }, { cwd: CWD, model: "claude-opus-5-5", effort: null, fast: null, session: null, prompt: "", system: "Call the slow tool once, then say done.", mcp: served.mcp, ephemeral: true, env: { PATH: process.env.PATH, HOME }, approve: async () => false, emit: () => {}, ending: give, signal: abort.signal, stderr, abort });
   if (control) o.settings = Object.fromEntries(Object.entries(o.settings).filter(([name]) => name !== "autoMemoryEnabled"));
   o.env = { ...o.env, ...isolated(port) };
   const results = [];
@@ -173,14 +179,19 @@ function carried(requests, texts) {
 
   // ---- two steers, in the order given
   const steers = ["First this.", "Then that."];
-  const two = await turn(port, steers);
+  const two = await turn(port, [...steers]);
   const twoIn = carried(two.requests, steers);
   check(!two.error && two.results.length === 1 && twoIn.at === 1 && twoIn.inOrder, "two steers: both in that request, in the order given, in the one turn", { twoIn, results: two.results, error: two.error });
+
+  // ---- a steer as it searches the web, in a call that isn't the app's
+  const searching = await turn(port, ["Only stable ones."], { search: true });
+  const searchingIn = carried(searching.requests, ["Only stable ones."]);
+  check(!searching.error && searching.results.length === 1 && searchingIn.at === 1 && searchingIn.inOrder, "a steer sent as it searches the web: in the request with what it found, in the same turn", { searchingIn, results: searching.results, error: searching.error });
 
   // ---- what its model's offered, and told
   const offered = one.tools.filter((t) => !t.defer_loading).map((t) => t.name).sort();
   check(same(offered, ["WebSearch", TOOL].sort()), "offered Void's tools in full, and of its own only its web search", one.tools.map((t) => [t.name, !!t.defer_loading]));
-  const control = await turn(port, [], true);
+  const control = await turn(port, [], { control: true });
   check(!one.noted && !two.noted && control.noted, "never the notes it keeps for itself about the project, which it sends without Void's setting", { one: one.noted, two: two.noted, control: control.noted, error: control.error });
 
   // ---- once the turn's over, nothing's written

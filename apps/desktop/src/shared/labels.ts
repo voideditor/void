@@ -1,4 +1,16 @@
 /**
+ * Groups, shown or not: off for now (the user's call, Dec 26: "can u tempo remove the tags for a bit completely"). Off, no tag, menu,
+ * filter or agent's tool has them, a tag's room in a row left empty; what's in which group is kept.
+ */
+export const GROUPS_ON: boolean = false;
+
+/**
+ * Where a session's status is in its row, on the board and in the sidebar: last, under its ⋯ (the user's call, Dec 26, having tried
+ * it first twice), or first, in the room its group's tag has while groups are shown (so never with them).
+ */
+export const STATUS_FIRST: boolean = false;
+
+/**
  * A group's color (tokens.css, --label-*): flat, the same in light and dark (the user's call, Dec 23: "colors shouldnt be
  * gradient just simple color"); a rainbow, then gray. Its tag's, or its status symbol's.
  */

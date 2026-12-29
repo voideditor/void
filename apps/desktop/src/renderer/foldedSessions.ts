@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { savedIds, saveIds } from "./savedIds";
 
 /**
  * Chats whose agents are folded away, in the sidebar and on the board at once (docs/design.md, The sidebar: the agents under
@@ -9,24 +10,11 @@ import { useSyncExternalStore } from "react";
 const KEY = "sidebar-folded-sessions";
 const listeners = new Set<() => void>();
 
-function saved(): ReadonlySet<string> {
-  try {
-    const kept: unknown = JSON.parse(localStorage.getItem(KEY) ?? "[]");
-    return new Set(Array.isArray(kept) ? kept.filter((id): id is string => typeof id === "string") : []);
-  } catch {
-    return new Set();
-  }
-}
-
-let folded = saved();
+let folded = savedIds(KEY);
 
 function change(next: ReadonlySet<string>): void {
   folded = next;
-  try {
-    localStorage.setItem(KEY, JSON.stringify([...next]));
-  } catch {
-    // Not kept: open next time.
-  }
+  saveIds(KEY, next);
   for (const changed of listeners) changed();
 }
 

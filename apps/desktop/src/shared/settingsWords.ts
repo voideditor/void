@@ -12,6 +12,9 @@ export const SIGN_IN_STOPPED = "Signing in was stopped.";
 /** A coding agent signed out, found as a reply's run: where to sign in again, its Sign in. */
 export const signInAgain = (name: string) => `${name} isn't signed in. Sign in again in Settings › Providers.`;
 
+/** A coding agent that won't work in a folder it hasn't been told to trust, the user having the app not tell it to: where to have it. */
+export const trustWanted = (name: string) => `${name} only works in folders it trusts. Turn on Trust projects in ${name}, in Settings › Toggles.`;
+
 /** No provider to reply or compact with, or none for a chat's model: where to add one, Add a provider. */
 export const PROVIDER_WANTED = {
   toReply: "Add a provider in Settings to get replies.",

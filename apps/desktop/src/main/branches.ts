@@ -30,7 +30,7 @@ export async function intoBranches(repo: string): Promise<{ branches: string[]; 
   return { branches: repoDefault ? [repoDefault, ...rest] : rest, repoDefault };
 }
 
-const gitOrigin = (cwd: string, ...args: string[]) => exec("git", args, {
+export const gitOrigin = (cwd: string, ...args: string[]) => exec("git", args, {
   cwd, timeout: 20_000, maxBuffer: 256 * 1024 * 1024,
   env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_ASKPASS: "", GCM_INTERACTIVE: "never", SSH_ASKPASS_REQUIRE: "never" },
 });

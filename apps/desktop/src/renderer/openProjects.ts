@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { isSessionRoot } from "../shared/sessions";
 import { NO_PROJECT, ownsSession, type AppState, type Project } from "../shared/types";
+import { savedIds, saveIds } from "./savedIds";
 import type { Row } from "./TaskRow";
 
 /** My sessions, including those on my other computers. Check the task's own chat, not its agents. */
@@ -26,24 +27,11 @@ export function sidebarProjects(state: AppState): Project[] {
 const KEY = "sidebar-opened-projects";
 const listeners = new Set<() => void>();
 
-function saved(): ReadonlySet<string> {
-  try {
-    const kept: unknown = JSON.parse(localStorage.getItem(KEY) ?? "[]");
-    return new Set(Array.isArray(kept) ? kept.filter((id): id is string => typeof id === "string") : []);
-  } catch {
-    return new Set();
-  }
-}
-
-let opened = saved();
+let opened = savedIds(KEY);
 
 function change(next: ReadonlySet<string>): void {
   opened = next;
-  try {
-    localStorage.setItem(KEY, JSON.stringify([...next]));
-  } catch {
-    // Not kept: closed next time.
-  }
+  saveIds(KEY, next);
   for (const changed of listeners) changed();
 }
 

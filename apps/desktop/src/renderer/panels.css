@@ -609,11 +609,6 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   gap: 0;
 }
 
-/* Its filter by type (a segmented control: All, Agents, Commands), atop its groups, its left where their names start, 8 over the first. */
-.running-filter {
-  margin: 0 0 8px var(--inset-row);
-}
-
 /* The arrow over it, as over a board's row (the user's call, Dec 17); its Stop, a button in it, the hand, as a board row's buttons
    have it. Its state's icon a level in from its heading's name. */
 .list-item.running-row {
@@ -724,54 +719,96 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   color: var(--removed);
 }
 
-/*
- * A bot's settings (BotSettings.tsx; docs/design.md, A bot): its parts 16 apart, each under its name, in a card as Settings' are;
- * taller than the window, they scroll, their title and buttons in place.
- */
-.bot-settings-body {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  /* Out to the dialog's edges, for a field's ring and the scrollbar. */
-  margin: 16px -20px 0;
-  padding: 0 20px;
-  overflow-y: auto;
-}
-
-.bot-settings-body > * {
+/* What triggers a session or a PR bot (TriggerButton), right after its name, before its fold arrow: a button too, in --faint. */
+.trigger-mark {
   flex: none;
+  margin-left: -4px;
+  color: var(--faint);
 }
 
-.bot-settings-head {
-  margin: 0 0 8px;
-  font-size: var(--text-md);
-  font-weight: var(--weight-medium);
-  line-height: var(--leading-md);
+.trigger-mark:disabled {
+  pointer-events: none;
 }
 
-/* What it'll start with: as tall as it is, from three lines to eight, then it scrolls. */
-.first-message {
-  display: block;
-  height: auto;
-  min-height: calc(3 * var(--leading-lg) + 18px);
-  max-height: calc(8 * var(--leading-lg) + 18px);
-  padding: 8px 10px;
-  font: inherit;
-  line-height: var(--leading-lg);
-  field-sizing: content;
-  resize: none;
-}
-
-/* A trigger's kind's icon, on its name's line, 8 before it: the row's 12, less 4. What removes it is the row's 12 from what changes it (the user's call, Dec 25: "the icon is too close to the changer"), further than Settings' own. */
-.trigger > svg {
-  flex: none;
-  align-self: flex-start;
-  margin: 3px -4px 0 0;
+/* The task box's trigger, once it has one: its icon, its picker and what takes it off, together. */
+.box-trigger {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
   color: var(--muted);
 }
 
-/* Its + under those icons, its words under their names. */
-.bot-settings .button.add-row {
+/*
+ * Which pull requests (PrRule.tsx), a trigger's fields in its menu, as a schedule's are: a line each, its word in a column of its own, so
+ * what's picked lines up.
+ */
+.pr-rule {
+  display: flex;
+  flex-direction: column;
   gap: 8px;
+  width: 440px;
+  padding: 4px;
+}
+
+.pr-rule-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.pr-rule-line > .schedule-word {
+  flex: none;
+  width: 56px;
+  line-height: var(--control-md);
+}
+
+.pr-rule-value {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  min-height: var(--control-md);
+}
+
+.pr-rule-events {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-left: -4px;
+}
+
+.tab.pr-rule-event {
+  height: var(--control-md);
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+}
+
+.pr-rule-files {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* What a field or a switch does, by it. */
+.pr-rule-about {
+  color: var(--muted);
+}
+
+.pr-rule-value > .pr-rule-about {
+  margin-left: 8px;
+}
+
+.input.pr-rule-globs {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  height: var(--control-md);
+}
+
+.pr-rule-files > .input.pr-rule-globs {
+  flex: none;
+  width: 100%;
 }
 

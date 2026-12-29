@@ -15,6 +15,7 @@ const { execFileSync } = require("node:child_process");
 const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
+const { STATUS_FIRST } = require("../dist/shared/labels");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
@@ -326,17 +327,15 @@ function kanbanRows() {
       group: row.closest(".kanban-group")?.dataset.group,
       row: box(row),
       // Each column's left edge, but for how far in it is.
-      columns: [...row.children].map((el) => box(el).x - (el.matches(".task-lead, .task-title") ? inset : 0)),
+      columns: [...row.children].map((el) => box(el).x - (el.matches(".task-lead, .task-title, .task-state:first-child") ? inset : 0)),
       // Just me, in its who column (the user's call, Dec 19: "the justme move to the who or justme").
       ghost: box(row.querySelector(":scope > .task-person > .task-share-icon svg")),
       background: [getComputedStyle(row).background, fill.background, fill.boxShadow].join(" "),
       label: text(title?.querySelector(":scope > .label")),
-      // Its group's tag (yours with none, the blank one, there while hidden), in its first column (RowGroup's).
-      lead: box(row.querySelector(":scope > .task-lead .group-icon")),
+      // Its group's tag (yours with none, the blank one, there while hidden), in its first column (RowGroup's); with groups off, its status.
+      lead: box(row.querySelector(":scope > .task-lead .group-icon, :scope > .task-state:first-child")),
       // Its state's dot, in its last column, at its right end (RowState's: the user's calls, Dec 23 and 26).
       dot: box(row.querySelector(":scope > .task-state .activity-dot")),
-      // A Repeats row's icon there instead (the user's call, Dec 17: icons on rows, none on headings).
-      icon: box(row.querySelector(":scope > .task-state > .state-icon")),
       title: box(title),
       lines: box(title?.querySelector(":scope > .line-counts")),
       history: box(row.querySelector(":scope > .task-history")),
@@ -362,13 +361,11 @@ function kanbanRows() {
       // Its edges and height, its rows' too.
       edges: { x: b.x, r: b.r, h: b.h },
       caret: box(caret),
-      // No icon of its own; its arrow after its count.
+      // No icon of its own; its caret at its far right.
       icons: heading.querySelectorAll(":scope > .state-icon").length,
       label: words(heading.querySelector(":scope > .label")),
       count: words(heading.querySelector(":scope > .kanban-count")),
-      // Its count's own box, its words' rounded up to a whole pixel (ui.css): what its arrow is after.
-      countBox: box(heading.querySelector(":scope > .kanban-count")),
-      // What's last at its right end (Bots' +, Sessions'), beside it in its group.
+      // What's last at its right end (PR bots' +, Sessions'), beside it in its group.
       plus: box(heading.closest(".kanban-group")?.querySelector(":scope > .heading-tools > :last-child svg:last-child, :scope > .heading-add svg")),
     };
   });
@@ -626,17 +623,19 @@ function checkKanban(theme, { rows, headings }) {
   );
   const counts = rows.filter((r) => r.lines);
   check(
-    counts.some((r) => !r.prs) && counts.every((r) => r.lines.x >= r.label.box.r + 8 && r.lines.r === r.title.r && r.title.r + 8 === r.history.x),
-    at("line counts end 8px before the history column, including when it is empty"),
+    counts.some((r) => !r.prs) && counts.every((r) => r.lines.x >= r.label.box.r + 8 && r.lines.x < r.label.box.r + 48 && r.lines.r <= r.title.r) && rows.every((r) => r.title.r + 8 === r.history.x),
+    at("line counts right after the title (or its arrow), whole; the title's cell ends 8px before the history column, including when it is empty"),
     counts.map((r) => [r.name, r.label.box.r, r.lines.x, r.lines.r, r.ghost, r.history, r.title.r]),
   );
   check(
     // Its status after its time, at its right end (the user's calls, Dec 23 and 26), as far in from it as its tag (its first
     // column) is from its start, so its ⋯ is too (Dec 25: "tag shuld have same amount ot its right/left that the ... has").
     rows.every((r) => [r.history, r.creator, r.timeCell].every((cell, i) => cell?.w === 24 && cell.x === r.history.x + 32 * i)
-      && r.state?.w === 14 && Math.abs(r.state.x - (r.timeCell.r + 8)) < 0.01 && Math.abs(r.row.r - r.state.r - (r.columns[0] - r.row.x)) < 0.01
+      && r.state?.w === 14 && Math.abs(r.row.r - (r.timeCell.r + 8 + 14) - (r.columns[0] - r.row.x)) < 0.01
+      // With groups off, its status is that first column (the user's call, Dec 26: "put the status things back on the left").
+      && Math.abs(r.state.x - (!STATUS_FIRST ? r.timeCell.r + 8 : r.columns[0] + r.inset)) < 0.01
       && (!r.prs || r.prs.cx === r.history.cx) && (!r.person || r.person.cx === r.creator.cx)),
-    at("history, who and time columns are centered 32px apart with empty columns reserved; the status 8 past the time, as far in from the row's end as its tag from its start"),
+    at("history, who and time columns are centered 32px apart with empty columns reserved; the last 14 (its status's, or its ⋯'s alone) 8 past the time, as far in from the row's end as its first column from its start"),
     rows.map((r) => [r.name, r.history.cx, r.creator.cx, r.timeCell.cx, r.state?.x, r.state?.r, r.row.r, r.columns[0] - r.row.x]),
   );
   const centered = offCenter(
@@ -679,8 +678,9 @@ function checkKanban(theme, { rows, headings }) {
   );
   check(pixels.length === 0, at("the task rows' who-sees-it icons, avatars and buttons are on whole pixels"), pixels);
   // Its icon in its status's middle, at the row's right end (the user's call, Dec 23: "the ... should go in rightmost column").
-  const atEnd = rows.flatMap((r) => r.buttons.flatMap((b) => (r.state && Math.abs(b.svg.cx - r.state.cx) > 0.5 ? [[`${named(r)} ${b.label}`, b.svg.cx, r.state.cx]] : [])));
-  check(rows.some((r) => r.buttons.length > 0) && atEnd.length === 0, at("each task's ⋯ icon in its status's middle, at its row's right end"), atEnd);
+  const lastOf = (r) => r.timeCell.r + 8 + 7;
+  const atEnd = rows.flatMap((r) => r.buttons.flatMap((b) => (Math.abs(b.svg.cx - lastOf(r)) > 0.5 ? [[`${named(r)} ${b.label}`, b.svg.cx, lastOf(r)]] : [])));
+  check(rows.some((r) => r.buttons.length > 0) && atEnd.length === 0, at("each task's ⋯ icon in its last column's middle, at its row's right end"), atEnd);
   const lefts = (pick) => [...new Set(rows.map(pick).filter((v) => v !== undefined && v !== null).map(r2))];
   const columns = [lefts((r) => r.label && r.label.left - r.inset), ...rows[0].columns.map((_, i) => lefts((r) => r.columns[i]))].filter((l) => l.length > 1).map((l) => `not one edge: ${l}`);
   check(rows.length > 1 && rows.some((r) => r.inset > 0) && columns.length === 0, at("the task rows' names, and each of their columns, start at one edge, an agent's tag and name 22 in for each level down"), { columns, rows: rows.map((r) => [r.name, r2(r.label?.left ?? 0), ...r.columns.map(r2)]) });
@@ -691,9 +691,9 @@ function checkKanban(theme, { rows, headings }) {
     const under = rows.filter((r) => r.group === h.group);
     const middle = (h.background.y + h.background.b) / 2;
     return [
-      // On its name's capitals' middle (Needs you, Ready: what the eye goes by), not its lowercase letters' as a row's.
+      // On its name's lowercase letters' middle, as a row's: it looks as a project's row in the sidebar (the user's call, Dec 27).
       ...(h.icons ? [`${h.group}'s heading has an icon`] : []),
-      ...offBy([[`${h.group}'s caret off its name's capitals' middle`, h.caret.cy, h.label.capMid]]),
+      ...offCenter([[`${h.group}'s caret off its name's middle`, h.caret, h.label]]),
       ...offBy([[`${h.group}'s caret off its middle`, h.caret.cy, middle]], 0.01),
       ...offBy(
         under.flatMap((r) => [
@@ -705,21 +705,20 @@ function checkKanban(theme, { rows, headings }) {
       // Its rows not a level in (the user's calls, Dec 23: "do not tab it out in the projectboard"; Dec 26, again), nor its name
       // (Dec 24: "drop down text isn't supposed to be tabbed out tho"): its name where their group's tags are (an agent's 22
       // further in for each level down), the tag the usual 8 before their titles (the user's call, Dec 22: "too much space between
-      // leftmost icon and name of session can u reduce?"); their status at their right end, a Repeats icon filling its 14, a dot (8
-      // across) by its middle 7 in. Its arrow 4 after its count (the user's call, Dec 24: "for sessions/bots it right arrow should
-      // go on right not left").
-      ...(h.count ? offBy([[`${h.group}'s arrow off 4 after its count`, h.caret.x - h.countBox.r, 4]]) : []),
-      ...offBy(under.filter((r) => r.icon).map((r) => [`${named(r)}'s icon in its status's place`, r.state.x, r.icon.x])),
+      // leftmost icon and name of session can u reduce?"); their status at their right end, a dot (8
+      // across) by its middle 7 in. Its caret at its far right, over their dots and ⋯ (the user's call, Dec 27: "to the very right").
+      ...offBy(under.filter((r) => r.dot).map((r) => [`${h.group}'s caret off ${named(r)}'s dot`, h.caret.cx, r.dot.cx])),
+      ...offBy(under.filter((r) => r.buttons.length).map((r) => [`${h.group}'s caret off ${named(r)}'s ⋯`, h.caret.cx, r.buttons.at(-1).svg.cx])),
       ...offBy(under.filter((r) => r.dot).map((r) => [`${named(r)}'s dot in its status's middle`, r.state.cx, r.dot.cx])),
       // A teammate's row with no group has no tag (nothing to change it with): a group of only those, nothing to line up.
       ...offBy(under.filter((r) => r.lead).map((r) => [`${h.group}'s name off ${named(r)}'s tag`, h.label.left, r.lead.x - r.inset])),
       ...offPixels([[`${h.group}'s caret`, h.caret]]),
-      // What's at its right end, over its rows' ⋯.
-      ...(h.plus ? offBy(under.filter((r) => r.buttons.length).map((r) => [`${h.group}'s + off ${named(r)}'s ⋯`, h.plus.cx, r.buttons.at(-1).svg.cx])) : []),
+      // What adds to it 23 before its caret: its button's 24 box 4 before a dot's room (14).
+      ...(h.plus ? offBy([[`${h.group}'s + off 23 before its caret`, h.caret.cx - h.plus.cx, 23]]) : []),
       ...(h.count ? offBy([[`${h.group}'s count off its name's baseline`, h.count.baseline, h.label.baseline]]) : [`${h.group}'s count missing`]),
     ];
   });
-  check(shown.length > 0 && heads.length === 0, at("each group's heading: no icon, its name, its count on its name's baseline, then its caret 4 after it on its name's capitals' middle, in its middle; as tall and wide as its rows; its name over their tags, their icons and dots at their end"), heads);
+  check(shown.length > 0 && heads.length === 0, at("each group's heading: no icon, its name, its count on its name's baseline, its caret at its far right over their dots and ⋯, on its name's middle, in its middle; as tall and wide as its rows; its name over their tags, their icons and dots at their end"), heads);
 }
 
 /**
@@ -1006,8 +1005,7 @@ function checkSettings(theme, page, s) {
     await openKanban("demo");
     checkMenu(theme, "the board's ⋯ menu", await menu(() => page.locator(".board-more").click()));
     checkMenu(theme, "a task's right-click menu", await menu(() => featureRow.click({ button: "right" })));
-    // In the footer, ↩ marks the selected kind.
-    checkMenu(theme, "the box's Makes", await menu(() => page.click('.kanban .composer-actions > button[aria-label="Makes"]')));
+    checkMenu(theme, "the box's +", await menu(() => page.click(".kanban .new-chat .composer-add")));
     checkMenu(
       theme,
       "a project's ⋯ menu",

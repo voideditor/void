@@ -2,8 +2,8 @@
 // reply's push failed for want of GitHub has a card under it (GitHub isn't connected, with Connect GitHub); the PR pane asks in
 // its place (Connect GitHub to see this task's pull requests), no error popup. The card's Connect GitHub opens the dialog at its
 // steps (no reason first: the card said it): 1 of 2, the GitHub CLI's code; 2 of 2, Void authorized on GitHub; then the agent's
-// told to try again, the card's gone, and the PR pane lists pull requests. A PR reviewer, with Void's servers out of reach (as
-// the checks' are), says so as before and doesn't ask for GitHub first. Replies come from the mock model (--mock-ai); a
+// told to try again, the card's gone, and the PR pane lists pull requests. A PR bot, with Void's servers out of reach (as
+// the checks' are), is made here all the same, GitHub not asked for. Replies come from the mock model (--mock-ai); a
 // stand-in GitHub CLI, first on PATH, is signed out till its sign-in's approved here; the account's a stand-in (account.ts).
 // Usage: node e2e/connect-github.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
@@ -137,30 +137,28 @@ const fake = () => JSON.parse(fs.readFileSync(path.join(DATA, "fake-account.json
   });
   const dialog = page.getByRole("alertdialog");
 
-  // ---- a bot (its board's Bots' +, write my own; its onboarding's first pages read before): Void's servers out of reach, it's
-  // made all the same, GitHub not asked for. Its settings open once it's made (docs/design.md, A bot), its first message typed in
-  // at once.
+  // ---- a PR bot (its board's PR bots' +, write my own; its onboarding's first pages read before): Void's servers out of reach,
+  // it's made all the same, GitHub not asked for. Its page opens once it's made, on its Instructions, typed in at once.
   await page.locator(".tree .row-main", { hasText: "shop" }).click();
   await page.evaluate(() => localStorage.setItem("bot-onboarding-seen", "1"));
-  await page.locator('.kanban-group[data-group="bots"] > .kanban-heading').hover();
-  await page.locator(".kanban .new-bot").click();
-  await page.locator(".onboard-own").click();
-  const settings = page.locator(".bot-settings");
-  await settings.locator(".first-message").fill("Check the cart's totals");
+  await page.locator('.kanban-group[data-group="reviews"] > .kanban-heading').hover();
+  await page.locator(".kanban .new-review").click();
+  await page.locator(".ro-onboard-own").click();
+  await page.locator(".bot-page .bot-instructions-box:focus").waitFor();
+  await page.locator(".bot-page .bot-instructions-box").fill("Check the cart's totals");
   const bots = () => {
-    const file = path.join(DATA, "bots.json");
+    const file = path.join(DATA, "repo-reviewers.json");
     return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : [];
   };
   await until(() => bots().some((b) => b.instructions === "Check the cart's totals"));
   const madeHere = bots().find((b) => b.instructions === "Check the cart's totals");
-  const itsSettings = await settings.locator(".alert-title").textContent({ timeout: 500 }).catch(() => null);
+  const itsPage = await page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null);
   check(
-    !!madeHere && itsSettings === "New bot settings" && (await page.locator('.error-popup[data-state="open"]').count()) === 0 && (await dialog.count()) === 0,
-    "a bot, Void's servers out of reach: made here all the same (its settings opened), no error, no Connect GitHub",
-    { madeHere, itsSettings },
+    !!madeHere && itsPage === "PR bot: New PR bot" && (await page.locator('.error-popup[data-state="open"]').count()) === 0 && (await dialog.count()) === 0,
+    "a PR bot, Void's servers out of reach: made here all the same (its page opened), no error, no Connect GitHub",
+    { madeHere, itsPage },
   );
-  await page.keyboard.press("Escape");
-  await settings.waitFor({ state: "detached" });
+  await page.locator(".bot-page .page-title .crumb").click();
 
   // ---- the chat: under its last reply, whose push failed for want of GitHub, a card saying so, with Connect GitHub
   await page.locator(".kanban .task-row", { hasText: "Push the branch" }).click({ timeout: 15000 });

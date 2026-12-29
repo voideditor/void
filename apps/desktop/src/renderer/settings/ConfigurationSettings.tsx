@@ -5,7 +5,7 @@ import type { SearchEngine, TeammateMessages, Theme } from "../../shared/types";
 import { defaultWorktreeMode, type WorktreeMode } from "../../shared/worktreeMode";
 import { api, platform } from "../api";
 import { Picker } from "../Picker";
-import { updateStatus, useAppUpdate, useDrawnWithChanges } from "../queries";
+import { updateStatus, useAiSettings, useAppUpdate, useDrawnWithChanges } from "../queries";
 import { showError } from "../ui/ErrorPopups";
 import { Switch } from "../ui/Switch";
 import { Setting } from "./ProjectSettings";
@@ -150,9 +150,9 @@ function MessagePermission({ account, direction, label, tip }: { account: string
   );
 }
 
-/** Whether a PR review is canceled once its commit's branch has a newer one (main/prReviews.ts): on at first. */
+/** Whether a PR bot's review is canceled once its pull request has a newer commit (main/prBotRuns.ts): on at first. */
 export const ReviewSettings = () => (
-  <SwitchSetting label="Interrupt PR reviews" tip="Should we cancel old PR reviews?" query="cancel-stale-reviews" get={api.getCancelStaleReviews} set={api.setCancelStaleReviews} />
+  <SwitchSetting label="Interrupt PR bots" tip="Should we cancel old PR reviews?" query="cancel-stale-reviews" get={api.getCancelStaleReviews} set={api.setCancelStaleReviews} />
 );
 
 export const CommitCreditSetting = () => (
@@ -164,6 +164,13 @@ export const CommitCreditSetting = () => (
     set={api.setCommitCredit}
   />
 );
+
+/** Whether Cursor's told to trust the projects it works in, which it won't start in otherwise (main/projectTrust.ts): on at first. Only where Cursor's a provider. */
+export function ProjectTrustSetting() {
+  const cursor = useAiSettings()?.providers.some((provider) => provider.id === "cursor-agent");
+  if (!cursor) return null;
+  return <SwitchSetting label="Trust projects in Cursor" tip="Let Cursor start in your projects and run their hooks." query="project-trust" get={api.getProjectTrust} set={api.setProjectTrust} />;
+}
 
 /** Whether the computer's kept awake while an agent's at work (main/caffeinate.ts): Caffeinate at first. */
 export const CaffeinateSettings = () => (

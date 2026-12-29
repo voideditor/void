@@ -18,7 +18,7 @@ export function putBackOf(message: Message, steers: Steer[] = []): { text: strin
 }
 
 /** A chat's requests a message the user sends puts away, skipped (main/requests.ts questionsAtSend): the agent was waiting on them. */
-export const PUT_AWAY_BY_A_MESSAGE: ReadonlySet<UserRequest["kind"]> = new Set(["questions", "message", "plugin", "session", "merge"]);
+export const PUT_AWAY_BY_A_MESSAGE: ReadonlySet<UserRequest["kind"]> = new Set(["questions", "message", "plugin", "session", "merge", "trigger", "archive", "pr-bot"]);
 
 export const joinedText = (first: string, next: string) => [first, next].filter(Boolean).join("\n");
 
@@ -28,12 +28,12 @@ export function queueSteer(queue: Steer[], next: Steer): Steer[] {
 }
 
 /**
- * The user's own queued messages (`ids`) being sent, all at once (Steer.sending): as the window shows them from the frame it's
+ * The user's own queued messages (`ids`) sent now, all at once (Steer.atOnce): as the window shows them from the frame it's
  * asked, and as they're saved. In the order they're shown waiting, the send-now queue's before the later one's.
  */
 export function sendingAtOnce(steers: Steer[], ids: ReadonlySet<string>): Steer[] {
   const asShown = [...steers.filter((s) => s.queue !== "later"), ...steers.filter((s) => s.queue === "later")];
-  return asShown.map((s) => (ids.has(s.id) && localInput(s) ? { ...s, queue: "now", sending: true } : s));
+  return asShown.map((s) => (ids.has(s.id) && localInput(s) ? { ...s, queue: "now", sending: true, atOnce: true } : s));
 }
 
 /** A prompt is still replaceable during Thinking, but never once the model has spoken, called a tool or taken more input. */
@@ -122,11 +122,11 @@ export function userMessage(sent: Pick<Message, "id" | "createdAt" | "sender" | 
 /** A model ID a chat can keep (main/ai.ts isModel). */
 const isModel = (id: unknown): id is string => typeof id === "string" && id.length > 0 && id.length < 300;
 
-/** The optimistic and saved versions of a new chat share its model settings, visibility, priority, status, recurring task and bot. */
+/** The optimistic and saved versions of a new chat share its model settings, visibility, priority, and status. */
 export const givenOf = (
   input: CreateThreadInput,
   inProject: boolean,
-): Pick<Thread, "model" | "effort" | "fast" | "autoApprove" | "visibility" | "priority" | "recurringId" | "botId" | "doneAt" | "canceledAt" | "todo" | "shelved"> => ({
+): Pick<Thread, "model" | "effort" | "fast" | "autoApprove" | "visibility" | "priority" | "doneAt" | "canceledAt" | "todo" | "shelved"> => ({
   ...(isModel(input.model) && { model: input.model }),
   ...(input.effort && { effort: input.effort }),
   ...(input.fast && { fast: true }),
@@ -134,6 +134,4 @@ export const givenOf = (
   ...(inProject && input.visibility && { visibility: input.visibility }),
   ...(input.priority && { priority: input.priority }),
   ...(input.status && placedAt(input.status, Date.now(), false)),
-  ...(input.recurringId ? { recurringId: input.recurringId } : {}),
-  ...(input.botId ? { botId: input.botId } : {}),
 });

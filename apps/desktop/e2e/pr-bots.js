@@ -8,7 +8,7 @@ const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { fakeCloud } = require("./fakes/cloud");
-const { prWorld, checks, until } = require("./lib/prWorld");
+const { prWorld, checks, until, sleep } = require("./lib/prWorld");
 
 const { check, result } = checks();
 const ANY = { types: ["opened", "synchronize", "ready_for_review", "reopened"], branches: [] };

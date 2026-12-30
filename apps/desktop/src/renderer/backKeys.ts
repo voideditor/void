@@ -12,6 +12,8 @@ export const pageBox = () => document.querySelector<HTMLElement>(`:is(.conversat
 let stepping = false;
 /** The page shown was come to by ⌘← or ⌘→, nothing clicked nor gone to otherwise since: with nothing focused, ↩ and Escape are its box's (toBox). */
 let steppedTo = false;
+/** The box of the page left by it, shown till the next one is read: never sent from. */
+let left: HTMLElement | null = null;
 /** A page gone to by anything else (a link, a notification, a click): its box has the focus, as ever. */
 export const steppedOff = () => {
   stepping = steppedTo = false;
@@ -26,8 +28,10 @@ function toBox(event: KeyboardEvent): void {
   if (!steppedTo || event.defaultPrevented || event.isComposing || (key !== "Enter" && key !== "Escape")) return;
   const onButton = key === "Escape" && target instanceof HTMLElement && target.matches("button, a") && !target.closest(OWN_KEYS);
   if (target !== document.body && !onButton) return;
+  const box = pageBox();
+  if (!box || box === left) return;
   const press = new KeyboardEvent("keydown", { key, code, shiftKey, metaKey, ctrlKey, altKey, repeat, cancelable: true });
-  pageBox()?.dispatchEvent(press);
+  box.dispatchEvent(press);
   if (press.defaultPrevented) event.preventDefault();
 }
 
@@ -70,6 +74,7 @@ export function useBackKeys(s: Shell) {
       // Out of an empty box, which stays drawn on a board: the keys are the page's from here.
       if (event.target instanceof HTMLElement && event.target.matches(WORDS)) event.target.blur();
       stepping = steppedTo = true;
+      left = pageBox();
       go[key]();
     };
     // Heard first: what's pressed next ends it, but another ⌘← or ⌘→, which begins it anew (a modifier alone is on its way to one).

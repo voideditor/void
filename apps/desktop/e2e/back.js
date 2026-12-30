@@ -56,7 +56,7 @@ thread(PLAN, null, "Plan the release", {
 });
 
 (async () => {
-  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA } });
+  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_PROVIDER_ENV: JSON.stringify({ ANTHROPIC_API_KEY: "made-up" }) } });
   const page = await app.firstWindow();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 860));
   const logs = [];
@@ -302,13 +302,18 @@ thread(PLAN, null, "Plan the release", {
   const going = () => page.evaluate(async () => (await window.api.getState()).replying.length);
   await page.keyboard.press("Enter");
   const sent = await until(async () => (await going()) === 1 && (await box.textContent()) === "", 5000);
+  await page.keyboard.press("Escape");
+  const stopped = await until(async () => (await going()) === 0, 5000);
+  // With nothing to stop, it does nothing: the next ⌘← still goes back.
+  await box.fill("Another thought");
   await page.locator(".page-title .crumb").locator("visible=true").click();
   await shows("board demo");
   await back();
   await shows(LINKED);
   await page.keyboard.press("Escape");
-  const stopped = await until(async () => (await going()) === 0, 5000);
-  check(away && !!sent && !!stopped, "↩ and Escape on a session come to by ⌘←, its box not focused: its draft sent, then its reply stopped", { away, sent, stopped });
+  await page.keyboard.press("Meta+ArrowLeft");
+  const on = await shows("board demo");
+  check(away && !!sent && !!stopped && on.ok, "↩ and Escape on a session come to by ⌘←, its box not focused: its draft sent, then its reply stopped; with nothing to stop, the next ⌘← goes on back", { away, sent, stopped, on });
 
   check(logs.length === 0, "no errors", logs);
   await app.close();

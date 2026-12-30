@@ -1800,7 +1800,7 @@ clicked opens its page in the tab's place (A run), under a bar of its own: ← B
 "remoev the background icon ... and replace it with a back button"; no Back of its own beside it: they'd do the same) ›
 its name (a review's, its PR bot's robot and name, words alone: the name itself a link was "too
 confusing", the user's call, Dec 22), and at a review's bar's right **Jump to PR bot** (a crumb with `ArrowUpRight`, as Jump to session is on a PR
-bot's page), which opens its PR bot's page on its Runs, that review's row flashing (Andrew's call, Dec 29; its arrow alone in a column under 360); none for one since deleted. Clicked, the list again as it was left (scrolled, folded: As it was left), the row come back from ringed
+bot's page), which opens its PR bot's page on its Runs, that review's row flashing (Andrew's call, Dec 29; its arrow alone in a column under 360); none for one since deleted, nor on a review from before pull requests alone were reviewed. Clicked, the list again as it was left (scrolled, folded: As it was left), the row come back from ringed
 there as a board's is (Rows gone to). A task's agents (Agent 1…) aren't
 here: each is a session of its own, in its tab; nor is a background agent its reply waited on: it's a call in the chat,
 whose line opens its page.

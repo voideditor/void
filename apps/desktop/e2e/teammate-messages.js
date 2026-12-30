@@ -163,7 +163,7 @@ async function checkRemoteMenus(page) {
     await page.keyboard.press("Escape");
     await menu.waitFor({ state: "hidden" });
   };
-  assert.equal(await board.locator(".task-person .avatar").innerText(), "SR");
+  assert.equal(await board.locator(".task-title > .task-avatar .avatar").innerText(), "SR");
   await check(board, true, [note]);
   const info = menu.getByRole("menuitem", { name: note });
   assert.ok(await info.isDisabled());

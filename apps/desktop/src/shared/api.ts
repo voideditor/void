@@ -196,6 +196,8 @@ export interface Api {
   openPullRequests: (projectId: string) => Promise<ReviewedPr[]>;
   /** A PR bot run now on an open pull request, one it's reviewed already too. */
   runPrBot: (id: string, pullRequest: number) => Promise<void>;
+  /** A review going here stopped, by its run (its row's Stop): canceled, nothing said on the pull request, and that commit not reviewed again by itself. */
+  stopReview: (runId: string) => Promise<void>;
   /** What a PR bot has learned, oldest first; and one of them deleted, those left. */
   botLearnings: (id: string) => Promise<BotLearning[]>;
   deleteBotLearning: (id: string, learning: string) => Promise<BotLearning[]>;

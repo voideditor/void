@@ -172,6 +172,10 @@ async function check(page) {
   const calls = group.locator(".tool-group-body > .tool-call");
   await calls.nth(expected.length - 1).waitFor();
   assert.deepEqual(await countsOf(calls), expected);
+  // As a line outside it is, but with nothing behind it pointed at (Andrew's call, Dec 29).
+  await calls.first().locator(".tool-call-head").hover();
+  const behind = (el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el, "::before").content];
+  assert.deepEqual(await calls.first().locator(".tool-call-head").evaluate(behind), ["rgba(0, 0, 0, 0)", "none"]);
   await aligned(replies.locator(".tool-call"));
   await page.mouse.move(0, 0);
   await capture("opened");

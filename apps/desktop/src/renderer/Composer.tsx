@@ -10,7 +10,7 @@ import { hearing, useDictation } from "./Dictation";
 import { platform } from "./api";
 import { FileCards, useFileTarget } from "./FileCards";
 import { MessageField } from "./MessageField";
-import { typingName } from "./NameInput";
+import { focusElsewhere } from "./backKeys";
 import { noProviderNow, noProviderShown } from "./queries";
 import type { MenuEntry } from "./RightClickMenu";
 import { followLink } from "./settingsLinks";
@@ -232,8 +232,8 @@ export function Composer(composer: ComposerProps) {
           draftId={composer.draftId}
           text={text}
           placeholder={placeholder}
-          // Not away from a name being typed in place (typingName): it's focused only as it's made.
-          autoFocus={autoFocus && !typingName()}
+          // Not away from a name being typed in place nor on a page come to by ⌘← (focusElsewhere): it's focused only as it's made.
+          autoFocus={autoFocus && !focusElsewhere()}
           readOnly={busy}
           extensions={extensions}
           onUpdate={onUpdate}

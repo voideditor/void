@@ -231,7 +231,8 @@ const TOOLS: [string, Describe][] = [
   ["list_pr_bots list_reviewers", () => step(Search, "Check", "on the PR bots")],
   ["set_reviewer_instructions", (i) => named(FilePen, `Saved instructions for ${str(i.reviewer)}`)],
   ["run_reviewers", (i) => step(BotIcon, "Run", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? clip(listed(i.reviewers)) : "the PR bots", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? listed(i.reviewers) : "the PR bots")],
-  // A review's verdict, with its magnifier (as its runs have it).
+  // A PR bot's: what its pull request changes, what it's learned, and its verdict, with its magnifier (as its runs have it).
+  ["pr_diff", () => step(FileText, "Read", "the pull request’s changes")], ["save_learning", () => named(BookOpen, "Saved a learning")], ["delete_learning", () => named(BookOpen, "Deleted a learning")],
   ["finish_review", (i) => (str(i.verdict) === "pass" ? named(SearchCheck, `Passed: ${str(i.summary)}`) : named(SearchX, `Failed: ${str(i.summary)}`))],
   // Archiving itself; an earlier version's bots.
   ["archive_self", () => step(Archive, "Archive", "this session")],

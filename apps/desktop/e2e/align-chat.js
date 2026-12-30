@@ -223,9 +223,9 @@ const HELPERS = () => {
         narrow,
         disclosure: [a.box(message).right - a.box(caret).right, message.offsetHeight - q(".tool-group-head", group).offsetHeight],
         // Opened, a run's lines in a box under its line, never along a rule (the user's call, Dec 22: "for dropdown subitems
-        // never use quote lines |"): the box's edge where the line's words start; its rows 4 in from its hairline, their words
-        // 8 into them, so all in one column.
-        runLines: [...body.querySelectorAll(":scope > * > .tool-call-head")].flatMap((h) => [a.round(a.box(h).left - inside - 4), a.round(a.words(label(h)).left - a.box(h).left - 8)]),
+        // never use quote lines |"): the box's edge where the line's words start; its lines 12 in from its hairline, as they are outside
+        // it (Andrew's call, Dec 29), so all in one column.
+        runLines: [...body.querySelectorAll(":scope > * > .tool-call-head")].flatMap((h) => [a.round(a.box(h).left - inside - 12), a.round(a.words(label(h)).left - a.box(h).left), h.offsetHeight - q(".tool-group-head", group).offsetHeight]),
         box: a.round(a.box(body).left - a.words(q(".tool-group-title", group)).left),
         steps: [...document.querySelectorAll(".messages-inner > .chat-plan:last-child .todo-step")].map((s) => a.off(q(":scope > svg", s), q(":scope > span", s))),
         // A file sent, as its card: its icon, and its words (its name over what it is), each on the card's middle.
@@ -261,7 +261,7 @@ const HELPERS = () => {
     check(got.first.length === 0 && near(got.icons) && near(got.chevrons), `${theme}: tool and message lines start with their words, no icon before them; a failed call's mark and carets centered on lowercase letters`, { first: got.first, icons: got.icons, chevrons: got.chevrons });
     check(near(got.disclosure), `${theme}: a received message's header stops at the caret and is as tall as a tool group's`, got.disclosure);
     check(got.narrow, `${theme}: the chat name truncates before its arrow and the caret in a narrow chat`);
-    check(near(got.runLines) && near([got.box]), `${theme}: a run's lines in a box under its line, its edge where the line's words start, its rows 4 in, their words 8 into them`, { runLines: got.runLines, box: got.box });
+    check(near(got.runLines) && near([got.box]), `${theme}: a run's lines in a box under its line, its edge where the line's words start, its lines 12 in, as tall as one outside it`, { runLines: got.runLines, box: got.box });
     check(near(got.steps), `${theme}: a checklist's icons on their steps' lowercase letters' middle`, got.steps);
     check(near([got.sentFile, got.sentFileInChip]), `${theme}: a file sent, as its card: its icon and its words (name over what it is) on the card's middle`, { icon: got.sentFile, words: got.sentFileInChip });
     check(near([got.runButton]), `${theme}: a shell block's run button under its command, at its first letter`, got.runButton);

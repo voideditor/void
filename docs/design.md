@@ -583,10 +583,11 @@ shows on hover, with its space reserved. Tabs overlay their × on the content.
 
 32 tall over its 1px `--border`. A page's top bar is its title bar: its crumbs (Project › title), where it has a project,
 then its title (`.bar-title`, 500) and a detail (`.bar-detail`, `--muted`) at the left; nothing else to click, and it
-moves the window. What's clicked goes in a bar under it, the same: the page's tabs at the left, its actions (`.bar-actions`: icon buttons and ghost buttons, 4
+moves the window, as no other bar does. What's clicked goes in a bar under it, the same: the page's tabs at the left, its actions (`.bar-actions`: icon buttons and ghost buttons, 4
 apart) at the right; over a chat, the column beside it has its tabs in that row too, under the title bar, which spans
-both. A page with nothing to click has its title bar alone (the Kanban, Plugins). Where nothing's in a bar, it moves the
-window; a press there never reaches the page (the window's drag area keeps it), so the main process tells the page
+both. A page with nothing to click has its title bar alone (the Kanban, Plugins). Where nothing's in the title bar, it moves the
+window, and it alone, as it's the one at the window's top: a bar of tabs, a pane's and a page's under it never do (Andrew's call, Dec 29:
+"fix everywhere besides the app's true header"; every bar did till then); a press there never reaches the page (the window's drag area keeps it), so the main process tells the page
 (`window:drag-pressed`, as it's pressed: `will-move`) and the page leaves the text field typed in, as a press anywhere
 else leaves it (the user's call, Dec 18: "I'm clicking out of text in header etc and it's not unfocusing").
 
@@ -703,6 +704,8 @@ highlighted as View on board does, not selected, and scrolled to only if it's ou
 shouldnt scroll them to the place on the board where the thing is"). Its filters are as they were left (Filter).
 
 ⌘← and ⌘→ do the same wherever the keys aren't a field's: nothing focused, a button, a row, a chat's box with nothing in it.
+A page come to by them doesn't give its box the focus, as opening it does, till something's clicked or pressed: with a draft in it, it'd
+keep the next ⌘← to itself (Andrew's call, Dec 29: "make cmd back/forth not focus that inputarea").
 In a field with words in it they go to the line's start or end. A menu, a dialog or a list keeps its own (`backKeys.ts`).
 ⌘W goes back too, on a page with no tab to close, but not from a board. A session with no other tabs it leaves for its
 project's board, whatever page opened it (Layouts, The board).
@@ -815,8 +818,9 @@ tool and shows its input.
 A session on a board, under Sessions or Team, as Linear has one and Claude's list: a row 36 tall at least (`--text-md`), as wide as its
 heading, everything on the one line, 8 apart. First its group's tag or status
 symbol, with groups on (Group tag, below), 12 in from where its heading's name starts (Andrew's call, Dec 28: "tabbed out slightly from the dropdown"; an agent's a level in for each level
-down); with groups off, nothing and no room for it, its title there, then its triggers' icon and its arrow
-(Triggers). At its right (`.task-marks`), 8 apart: its line counts, its history, its dot, who (a face, or Just me) and, last, its
+down); with groups off, nothing and no room for it, its title there (a teammate's session's, after their Avatar, 8 before it, whole however long
+the title is: Andrew's call, Dec 29, "to the left of their text ... basically inline"; at its right from Dec 19), then its triggers' icon and its arrow
+(Triggers). At its right (`.task-marks`), 8 apart: its line counts, its history, its dot, Just me on a private one and, last, its
 time, as far in from its end as its heading's name is from its start (11: Hover buttons). The user's calls, Dec 28: "put the owner and hour on
 the very right on the board instead of having status go tho the very right", "+N -M on the right again" (the dot was last from Dec 23, as
 a sidebar row's and a tab's still is; the counts after the title for a day). One that isn't there leaves no room, so the rest move right (Dec 28: "if the user icon is
@@ -1011,7 +1015,7 @@ With some on, their icons are in it, 6 apart, four at most, then +N, then its ow
 surprise (one with no icon, Idle, by its name).
 
 Clicked, a menu, dense as every menu is: a group of entries for each thing to filter by, its name over them as a menu's group's
-(`.menu-label`), each entry its icon (in a room 20 wide, so all their words start at one edge) and its name:
+(`.menu-label`; none where there's one thing alone, as in Background: Andrew's call, Dec 29), each entry its icon (in a room 20 wide, so all their words start at one edge) and its name:
 - **Status**: a session's dot (Task row), the most pressing first: Needs feedback, Interrupted, New, Running, Idle.
 - **Triggers**, once one of your sessions has any: Has a trigger (`Radio`), a session with one or with an agent under it that
   has one, at any depth: how what were bots and repeating sessions are found.
@@ -1135,13 +1139,15 @@ else nothing. Its caret close after what's before it (Caret; the user's call,
 Dec 22: "> often has way too much space to its left"), always the line's last ("the rightarrow > should always appear
 rightmost of everything"). Center the caret in the line and lift the words 1.5px so their lowercase letters line up
 with it, open or closed. Opened, a run of calls is in a box under its line, never along a rule (a hairline of `--edge`,
-`--radius-lg`, 4 in: "for dropdown subitems never use quote lines |"): a row each, what one opens to under it, as far in as its words; what a call, a report or a message opens to
+`--radius-lg`, 8 over and under and 12 at its sides: "for dropdown subitems never use quote lines |"), each line in it as it is outside, as tall, as far
+from the next (8) and what it opens to under it, but nothing behind one pointed at (Andrew's call, Dec 29: "the sub tool items should not get
+a bg when hovered. they should basically appear in the tool group expansion the same way they appear ooutside it"; rows filled across from Dec 22); what a call, a report or a message opens to
 is in a box too (a hairline of `--edge`, `--radius-md`), no line inside it. A call that reads, writes or edits a file, with
 nothing under it, opens that file beside the chat clicked anywhere on its line, as a reply's link to it does (the user's call,
 Dec 22: "the edited X files dropdown thing the rows don't appear clickable ... when I click one IT should open that file"); one
 that changed it, its lines added and removed after its words, opens its change instead: Changes beside the chat on its turn's
 diff, gone to the file, or, its turn still going, on what's not committed (Dec 23: "when there's +- change it should take you
-to the diff thing not the raw file"). In an opened run, every row alike, whatever draws it (a call's line, an earlier plan's, an agent's report or message): all of it a click (the user's call, Dec 23: "check all rows behave similarly ... do it in general"), filled across with `--hover` as it's pointed at. The disclosure ends at the caret. One a click does something on has `--hover` behind it as it's pointed
+to the diff thing not the raw file"). In an opened run, every line alike, whatever draws it (a call's line, an earlier plan's, an agent's report or message; the user's call, Dec 23: "check all rows behave similarly ... do it in general"). The disclosure ends at the caret. One a click does something on has `--hover` behind it as it's pointed
 at, as every row that folds (Caret; Andrew's call, Dec 28; none from Dec 22, a step less dim from Dec 27), `--radius-sm`, 6 past its words and 1 over and under, its
 words, icons and caret as they were; one with nothing to open stays as it is. A background agent's or command's line, and the one counting those running
 (Running), go to the Background tab, so they're buttons (`.tool-call-button`): the same behind them,
@@ -1763,7 +1769,7 @@ way: "even if its 0 items ... let u click/hover it"). Running starts open and Pa
 visible. Keep each as it was left across pages, tabs and tasks (As it was left). At each heading's right end, over its rows' states: its own
 filter, as a board heading's + is, there while its heading's pointed at, and always while anything's picked in it (Andrew's call, Dec 29: "make Running and
 Past styled the same as the headers on the board"; always there till then) (Dec 27: "both running and past should have a filter icon"), by type (the user's call, Dec 20: "add a filter on the top to filter by type"), a board's (Filter; Andrew's call, Dec 27: "put a filter
-icon on the right", over a row of icons atop the groups till then): Background agents (`Sparkles`, as their rows), Commands (`SquareTerminal`) and
+icon on the right", over a row of icons atop the groups till then): Agents (`Sparkles`, as their rows; "Background agents" till Dec 29, Andrew's call, with a "Type" heading over them), Commands (`SquareTerminal`) and
 PR bots (their robot), any number on, their icons in its button; its group and its count show those alone, kept as it was left while the app's open. The robot is only ever by a PR bot's name or its review ("user should easily be able
 to tell if its a swarm vs a bot ... ideally ... organization tells you"), never by a session's; a background agent has `Sparkles` instead, in
 `--muted` as any icon, never the robot (Bot icon): a review's row is its PR bot's robot, its name, and the
@@ -1780,20 +1786,22 @@ row has (`ActivityDot`, Task row: flowing and breathing in step with every other
 Dec 22: "can we use the same pulsing loader for in-progress items that we use in the left sidebar"). Then an agent's or
 command's is `CircleCheck` in `--added` or `CircleX` in `--removed`. An interruption uses `TriangleAlert` in `--warning`.
 Put the status in the icon's tooltip and accessible name, not in the row's text. A review's icon shows its verdict: `Search`, 14; `SearchCheck` in `--added` once it
-passed the commit, `SearchX` in `--removed` once it failed, `SearchSlash` if canceled for a newer commit.
+passed the commit, `SearchX` in `--removed` once it failed, `SearchSlash` if canceled, for a newer commit or by you (its page says which: "Canceled due to a newer commit", "You stopped it").
 Next, the kind's icon with its tooltip (Background agent, `Sparkles`; Background command, `SquareTerminal`; PR bot,
 its robot: Bot icon), then what the agent's for, the command's program name (`programOf`, `--font-mono`,
-`--text-sm`), or “PR bot: ” and the PR bot's name. A review's commit (“Commit: ” and its short id) lines up at the right
+`--text-sm`), or the PR bot's name alone, its robot saying what it is (Andrew's call, Dec 29: "stop adding 'PR bot:'"). A review's commit (“Commit: ” and its short id) lines up at the right
 before the time, as in a PR bot's Runs (the user's call, Dec 18). Show elapsed time (a stopwatch, “14s”) or when it
-ended (“5m ago”), then Stop (`Square`, 12, a small icon button named by its tooltip) while a background agent or
-command goes, here only (none on its page). Stopped so, its agent's told nothing (it's the user's), and a branch's
+ended (“5m ago”), then Stop (`Square`, 12, a small icon button named by its tooltip) while a background agent, a
+command or a review goes, here only (none on its page; a review's, Andrew's call, Dec 29; none for one a teammate's computer runs). A review
+stopped is Canceled and comments nothing; a newer commit is reviewed as ever. Stopped so, its agent's told nothing (it's the user's), and a branch's
 agent waiting only on it reports to its Main agent as its turn's end would.
 Nothing run at all, "Nothing has run yet" in its middle (Empty). A row
 clicked opens its page in the tab's place (A run), under a bar of its own: ← Background (one button: Back's arrow,
 `ArrowLeft`, 16, `--muted`, 6 before its word, not the tab's icon; the user's call, Dec 22:
 "remoev the background icon ... and replace it with a back button"; no Back of its own beside it: they'd do the same) ›
-its name (a review's, its PR bot's robot and name, words alone: not a link to the PR bot's page, the user's call, Dec 22: "too
-confusing"). Clicked, the list again as it was left (scrolled, folded: As it was left), the row come back from ringed
+its name (a review's, its PR bot's robot and name, words alone: the name itself a link was "too
+confusing", the user's call, Dec 22), and at a review's bar's right **Jump to PR bot** (a crumb with `ArrowUpRight`, as Jump to session is on a PR
+bot's page), which opens its PR bot's page (Andrew's call, Dec 29); none for one since deleted. Clicked, the list again as it was left (scrolled, folded: As it was left), the row come back from ringed
 there as a board's is (Rows gone to). A task's agents (Agent 1…) aren't
 here: each is a session of its own, in its tab; nor is a background agent its reply waited on: it's a call in the chat,
 whose line opens its page.
@@ -2549,7 +2557,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   other ai's run them; they should really be pr-triggered. they should be able to view them, and propose editing them, but not
   run them"). Its prompt names those set up, and says that they come by themselves and comment on the pull request. A person
   can run one by hand (A PR bot).
-- **A PR bot** (`BotPage`): its page, as a task's is, titled its robot and “PR bot: ” and its name: what its row opens,
+- **A PR bot** (`BotPage`): its page, as a task's is, titled its robot and its name alone (Andrew's call, Dec 29): what its row opens,
   and a new one's once it's made (its onboarding, below), unless a session builds it; in the board's place, the sidebar as it was (its project picked
   out). Its title bar a task's (`.page-title`): its crumbs › its name, and at its right **Run** (`RunBot`, a small button, `Play` 14;
   Mathew's call, Dec 26: "can also manually trigger if really want"): a menu of the repository's open pull requests, anyone's
@@ -2698,7 +2706,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   worktree is being made, a new tab offers the same choices as when it is ready. A choice that needs the folder waits for it.
   Split, the column's two halves sit one over the other, each its own bar of tabs (its + making a new tab in that half; the
   header's buttons in the top one's) and its own tab shown, a line between them (dragged, it sizes them; 120 each at the
-  least); the bottom bar doesn't move the window. The only split there is: a tab dragged (a few pixels first, so a click
+  least). The only split there is: a tab dragged (a few pixels first, so a click
   stays a click) follows the pointer as its look (below); along a bar it
   slides the others aside, dropped among them it goes there; over the column's bottom half (not split), that half is lit
   (`--accent` at 10%, outlined in it at 40%), and let go there, the column splits, the tab alone below; split, a half it's

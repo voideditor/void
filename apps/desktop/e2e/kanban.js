@@ -290,7 +290,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
       icon: r.querySelector(".task-state > .state-icon")?.dataset.state ?? null,
       dot: !!r.querySelector(".task-state > *"),
       headingIcons: group.querySelectorAll(".kanban-heading .state-icon").length,
-      avatar: r.querySelector(".task-person .avatar")?.textContent ?? null,
+      avatar: r.querySelector(".avatar")?.textContent ?? null,
       height: Math.round(r.getBoundingClientRect().height),
       buttons: getComputedStyle(r.querySelector(".row-buttons")).visibility,
       runs: r.querySelectorAll(".task-run").length,

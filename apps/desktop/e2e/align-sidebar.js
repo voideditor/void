@@ -344,8 +344,8 @@ function kanbanRows() {
       creator: box(row.querySelector(":scope > .task-marks > .task-person:not(:empty)")),
       added: text(row.querySelector(":scope > .task-marks > .line-counts .added")),
       prs: box(row.querySelector(":scope > .task-marks > .task-history .row-pr svg")),
-      person: box(row.querySelector(":scope > .task-marks > .task-person .avatar")),
-      personName: text(row.querySelector(":scope > .task-marks > .task-person .label")),
+      // A teammate's: before its name (Andrew's call, Dec 29).
+      person: box(row.querySelector(":scope > .task-title > .task-avatar .avatar")),
       time: words(row.querySelector(":scope > .task-time")),
       // Its time's cell, at the far right, its ⋯ over it.
       timeCell: box(row.querySelector(":scope > .task-time")),
@@ -622,7 +622,7 @@ function checkKanban(theme, { rows, headings }) {
   check(
     privateRow?.ghost && Math.abs(privateRow.ghost.cx - privateRow.creator.cx) <= 0.5 &&
       teamRow && !teamRow.ghost && privateRow.timeCell.x === teamRow.timeCell.x && privateRow.background === teamRow.background,
-    at("only private tasks show Just me, in the who column where a face would be. Both rows keep matching backgrounds and aligned timestamps"),
+    at("only private tasks show Just me, in the who column. Both rows keep matching backgrounds and aligned timestamps"),
     [privateRow, teamRow].map((r) => [r?.name, r?.background, r?.ghost, r?.creator]),
   );
   const counts = rows.filter((r) => r.lines);
@@ -640,7 +640,7 @@ function checkKanban(theme, { rows, headings }) {
       && r.state?.w === 14 && Math.abs(r.row.r - r.timeCell.r - (r.columns[0] - r.row.x - 12)) < 0.01
       // With groups off, its status is that first column (the user's call, Dec 26: "put the status things back on the left").
       && Math.abs(r.state.x - (!STATUS_FIRST ? (r.creator ?? r.timeCell).x - 8 - 14 : r.columns[0] + r.inset)) < 0.01
-      && (!r.prs || Math.abs(r.prs.cx - r.history.x - 12) < 0.01) && (!r.person || r.person.cx === r.creator.cx)),
+      && (!r.prs || Math.abs(r.prs.cx - r.history.x - 12) < 0.01) && (!r.person || (r.person.w === 20 && r.person.h === 20 && r.person.x === r.title.x))),
     at("history (its icon at its start, how many pushes after it), status, who and time 8px apart, with no room for who on a row with nobody; its time as far in from the row's end as its first column from its start, but for the 12 its rows are in from their heading"),
     rows.map((r) => [r.name, r.history, r.creator, r.timeCell.cx, r.state?.x, r.state?.r, r.row.r, r.columns[0] - r.row.x]),
   );
@@ -655,12 +655,11 @@ function checkKanban(theme, { rows, headings }) {
   check(centered.length === 0, at("on every task's row, who sees it, its avatar, pull requests and buttons sit on the middle of its name's lowercase letters"), centered);
   const words = offBy(
     rows.flatMap((r) => [
-      [`${named(r)} person's baseline`, r.personName?.baseline, r.label?.baseline],
       [`${named(r)} line counts' baseline`, r.added?.baseline, r.label?.baseline],
       [`${named(r)} time's baseline`, r.time?.baseline, r.label?.baseline],
     ]),
   );
-  check(words.length === 0, at("line counts, creator and time share the task name's baseline"), words);
+  check(words.length === 0, at("line counts and time share the task name's baseline"), words);
   const middles = offBy(
     rows.flatMap((r) => [
       [`${named(r)} who sees it`, r.ghost?.cy, r.row.cy],
@@ -688,7 +687,7 @@ function checkKanban(theme, { rows, headings }) {
   const atEnd = rows.flatMap((r) => r.buttons.flatMap((b) => (Math.abs(b.svg.cx - lastOf(r)) > 0.5 ? [[`${named(r)} ${b.label}`, b.svg.cx, lastOf(r)]] : [])));
   check(rows.some((r) => r.buttons.length > 0) && atEnd.length === 0, at("each task's ⋯ icon at its row's right end, over its time"), atEnd);
   const lefts = (pick) => [...new Set(rows.map(pick).filter((v) => v !== undefined && v !== null).map(r2))];
-  const columns = [lefts((r) => r.label && r.label.left - r.inset), ...rows[0].columns.map((_, i) => lefts((r) => r.columns[i]))].filter((l) => l.length > 1).map((l) => `not one edge: ${l}`);
+  const columns = [lefts((r) => r.label && !r.person && r.label.left - r.inset), ...rows[0].columns.map((_, i) => lefts((r) => r.columns[i]))].filter((l) => l.length > 1).map((l) => `not one edge: ${l}`);
   check(rows.length > 1 && rows.some((r) => r.inset > 0) && columns.length === 0, at("the task rows' names, and each of their columns, start at one edge, an agent's tag and name 22 in for each level down"), { columns, rows: rows.map((r) => [r.name, r2(r.label?.left ?? 0), ...r.columns.map(r2)]) });
   // Each group's heading over its rows: its caret on its name, in its middle; as tall and wide as they are; its name over their
   // tags.

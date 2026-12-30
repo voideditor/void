@@ -718,10 +718,10 @@ async function teamScreens() {
     // Past starts folded. Open it for the stopped items below.
     const past = page.locator('.side-body .running-part[data-part="Past"] > .kanban-heading');
     if ((await past.getAttribute("aria-expanded")) === "false") await past.click();
-    // Its filter by type: its menu, Background agents on, then shut, its icon in the button; then all again.
+    // Its filter by type: its menu, Agents on, then shut, its icon in the button; then all again.
     const typeFilter = page.locator(".side-body .running-part[data-part=\"Running\"] > .heading-tools > .filter-button");
     await typeFilter.click();
-    await page.getByRole("menuitem", { name: "Background agents", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Agents", exact: true }).click();
     await sleep(300);
     await shot("running-filter-menu");
     await page.keyboard.press("Escape");

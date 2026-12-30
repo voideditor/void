@@ -76,9 +76,8 @@ export function BotPage({ shell, view, crumb }: { shell: Shell; view: Extract<Vi
       <header className="bar page-title">
         {crumb}
         <BotIcon color={botColor(bot.id, state.repoReviewers)} />
-        {/* "PR bot: " before its name, "Session: " before a session's (the user's calls, Dec 17: "so i can even follow"; Dec 26). */}
         {/* Its name swapped in place as it changes, as a session's (the model's, for one made with none: NameIn). */}
-        <NameIn id={bot.id} className="bar-title" text={`PR bot: ${bot.name}`} />
+        <NameIn id={bot.id} className="bar-title" text={bot.name} />
         <span className="bot-tools"><RunBot bot={bot} onRun={() => shell.setView(botPage(bot, "runs"))} /></span>
       </header>
       <Group orientation="horizontal" className="main-split">

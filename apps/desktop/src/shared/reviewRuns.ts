@@ -1,5 +1,5 @@
-/** A PR reviewer's verdict (Thread.review, ReviewRun.review): canceled too, once a newer commit made it stale. */
-export type Review = { state: "running" | "none" | "canceled" } | { state: "passed"; summary: string; critique?: string } | { state: "failed"; summary: string; critique?: string };
+/** A PR reviewer's verdict (Thread.review, ReviewRun.review): canceled too, once a newer commit made it stale, or by you (its Stop). */
+export type Review = { state: "running" | "none" } | { state: "canceled"; by?: "you" } | { state: "passed"; summary: string; critique?: string } | { state: "failed"; summary: string; critique?: string };
 
 /** The pull request a review's of. */
 export interface ReviewedPr { number: number; title: string; url: string }

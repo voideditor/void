@@ -78,6 +78,15 @@ async function runBot(botId: string, number: number): Promise<void> {
   await askReview(botId, project, { pr, task });
 }
 
+/** Its row's Stop: canceled by the user, and the next one's turn. One another copy of the app runs (settleLeft) is that one's to stop. */
+async function stopByHand(runId: string): Promise<void> {
+  const run = (await going()).find((r) => r.id === runId);
+  if (!run) return;
+  if (run.app && run.app.pid !== thisApp.pid) throw new Error("Another copy of Void on this computer is running it. Stop it there.");
+  await stop(run, { state: "canceled", by: "you" });
+  void look();
+}
+
 async function projectOf(id: string): Promise<Project> {
   const project = (await store.projects()).find((p) => p.id === id && !p.removedAt);
   if (!project?.path) throw new Error("This project has no folder on this computer.");
@@ -91,6 +100,7 @@ export const prBotHandlers = {
   setCancelStaleReviews: async (on) => (await settings.change((saved) => ({ ...saved, cancelStale: on }))).cancelStale !== false,
   openPullRequests: async (projectId) => (await openPullRequests((await projectOf(projectId)).path)).map(({ number, title, url }) => ({ number, title, url })),
   runPrBot: runBot,
+  stopReview: stopByHand,
 } satisfies Partial<Handlers>;
 
 /** Signed out (stopSessions.ts): the reviews waiting stop as those going do, so none starts by itself once someone's signed in. */

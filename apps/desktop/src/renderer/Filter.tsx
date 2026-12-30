@@ -62,7 +62,8 @@ export function FilterButton({ filter, small = false }: { filter: Filtering; sma
   if (facets.every((f) => f.choices.length === 0)) return null;
   const entries: MenuEntry[] = facets.flatMap((facet, i): MenuEntry[] => [
     ...(i > 0 ? ["separator" as const] : []),
-    { heading: facet.name },
+    // One alone needs no name over it: the list it's over says what it is (Andrew's call, Dec 29).
+    ...(facets.length > 1 ? [{ heading: facet.name }] : []),
     // Each icon in a room as wide as a face, so every entry's words start at one edge; its words name it, not its icon too.
     ...facet.choices.map((choice): MenuEntry => ({ id: `${facet.id}:${choice.key}`, label: choice.name, icon: <span className="menu-icon-room" aria-hidden>{choice.icon}</span>, checked: isOn(facet, choice), keep: true, run: () => toggle(facet, choice) })),
   ]);

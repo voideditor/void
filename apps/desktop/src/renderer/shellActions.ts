@@ -400,6 +400,11 @@ export function useShellActions(s: Shell) {
       }, report);
     },
     newChat: (key: string) => newSideChat(s, key),
+    /** A PR bot's page, from a review of its in the Background tab. */
+    openBot: (id: string) => {
+      const bot = s.state.repoReviewers.find((b) => b.id === id);
+      if (bot) s.setView(botPage(bot));
+    },
   });
   useEffect(() => {
     const offs = [

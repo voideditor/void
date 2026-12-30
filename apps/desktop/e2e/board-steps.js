@@ -642,12 +642,12 @@ const bots = () => {
       rule: r?.querySelector(".task-title > .label + .trigger-mark")?.getAttribute("aria-description") ?? null,
       // A task's columns, but for those it has nothing for.
       columns: r ? [...r.children].map((c) => c.className) : null,
-      person: !!r?.querySelector(".avatar, .task-person, .task-share-icon"),
+      person: !!r?.querySelector(".avatar, .task-avatar, .task-person, .task-share-icon"),
       count: document.querySelector('.kanban-group[data-group="reviews"] .kanban-count')?.textContent,
     };
   });
   check(
-    same(made?.rule, { types: ["opened", "synchronize", "ready_for_review", "reopened"], branches: [] }) && made.instructions.length > 0 && madePage === "PR bot: Tests" && itsWords === made.instructions && same(bot, { name: "Tests", rule: "All PRs", columns: ["task-lead", "task-title", "task-time", "row-buttons task-more"], person: false, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
+    same(made?.rule, { types: ["opened", "synchronize", "ready_for_review", "reopened"], branches: [] }) && made.instructions.length > 0 && madePage === "Tests" && itsWords === made.instructions && same(bot, { name: "Tests", rule: "All PRs", columns: ["task-lead", "task-title", "task-time", "row-buttons task-more"], person: false, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
     "an example started: a PR bot of the project's, with its name and words, its page opened on them; back on the board, in PR bots, its name and which pull requests it reviews, in a task's columns (its robot first; no personal owner; its ⋯ at its right end); GitHub not asked for",
     { made, madePage, itsWords, bot },
   );
@@ -656,7 +656,7 @@ const bots = () => {
   // Clicked: its page, not its project's settings.
   await page.locator(".kanban .review-row").click();
   const botOpened = await itsPage();
-  check(botOpened === "PR bot: Tests" && (await page.locator(".page.project-settings").count()) === 0, "a PR bot clicked: its page, not its project's settings", botOpened);
+  check(botOpened === "Tests" && (await page.locator(".page.project-settings").count()) === 0, "a PR bot clicked: its page, not its project's settings", botOpened);
   await page.locator(".bot-page .page-title .crumb").click();
   await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
 

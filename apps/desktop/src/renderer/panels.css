@@ -16,7 +16,6 @@
   align-self: stretch;
   min-width: 0;
   margin: 0 -8px;
-  -webkit-app-region: no-drag;
 }
 
 .main-tabs:last-child {
@@ -337,10 +336,6 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-}
-
-.side-tabs[data-place="low"] {
-  -webkit-app-region: no-drag;
 }
 
 /*

@@ -306,6 +306,12 @@
   flex: 0 1 auto;
 }
 
+/* At its bar's right end, whole: the title before it cut short first. */
+.bar.sub-bar > .crumb.go-to.at-end {
+  flex: none;
+  margin-left: auto;
+}
+
 .crumb.go-to > .label {
   position: relative;
   top: -1px;

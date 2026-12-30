@@ -14,19 +14,19 @@ import { whenSettingsRead } from "./SettingsModal";
 import { closeFileTab } from "./fileDrafts";
 import { findCommand } from "./find/state";
 import { startDeleting } from "./making";
-import { WORDS } from "./MessageField";
 import type { NewTask } from "./NewChat";
 import { addFolder, created, makeProject } from "./projectMaking";
 import { archiveSession, closeTab, deleteSession } from "./sessionActions";
 import type { NewProjectAsk } from "./newProject";
 import { aiSettingsKey, chatOriginQuery, editThread, openWhenRead, putState, queryClient, refreshWorktree, renameProject, setProjectFolder, setUpProject, settingsProject, stateKey, unarchive, updateState, useStableCallbacks } from "./queries";
+import { pageBox } from "./backKeys";
 import { revealRow } from "./moved";
 import { botPage, boxAt, boxOf, showing, type Box, type Shell, type View } from "./shell";
 import { focusSideChat, newSideChat } from "./SideChats";
 import { chooseBrowser, closedSide, closeFile, closeSide, openBrowser, openFile, openSide, showKey, tabsOf, withPanes, type Panes, type SideTab } from "./sideTabs";
 import { boardTarget, type Target } from "./target";
 import { report, showError } from "./ui/ErrorPopups";
-import { userAt } from "./userAt";
+import { userAt, userInChat } from "./userAt";
 
 declare global {
   interface WindowEventMap {
@@ -361,7 +361,7 @@ function typeIntoChat(event: KeyboardEvent) {
   // A button takes Space as a click; menus, dialogs and lists take keys of their own.
   if (onButton && (event.key === " " || focused.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="tree"]'))) return;
   // Focused as the key goes down, the box gets the character, or what's pasted.
-  document.querySelector<HTMLElement>(`:is(.conversation, .kanban, .remote-task) ${WORDS}`)?.focus();
+  pageBox()?.focus();
 }
 
 function listen<K extends keyof WindowEventMap>(type: K, handler: (event: WindowEventMap[K]) => void, capture = false) {
@@ -411,6 +411,7 @@ export function useShellActions(s: Shell) {
     openBot: (id: string, run: string) => {
       const bot = s.state.repoReviewers.find((b) => b.id === id);
       if (!bot) return;
+      userInChat();
       s.setView(botPage(bot, "runs", run));
       revealRow(`.bot-page .running-row[data-running="run:${CSS.escape(run)}"]`);
     },

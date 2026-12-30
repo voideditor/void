@@ -6,10 +6,35 @@ import { typingName } from "./NameInput";
 import { useStableCallbacks } from "./queries";
 import type { Shell } from "./shell";
 
+/** The input box of the page shown: its chat's, or its board's. */
+export const pageBox = () => document.querySelector<HTMLElement>(`:is(.conversation, .kanban, .remote-task) ${WORDS}`);
+
 let stepping = false;
-const done = () => {
-  stepping = false;
+/** The page shown was come to by ⌘← or ⌘→, nothing clicked nor gone to otherwise since: with nothing focused, ↩ and Escape are its box's (toBox). */
+let steppedTo = false;
+/** The box of the page left by it, shown till the next one is read: never sent from. */
+let left: HTMLElement | null = null;
+/** A page gone to by anything else (a link, a notification, a click): its box has the focus, as ever. */
+export const steppedOff = () => {
+  stepping = steppedTo = false;
 };
+
+/**
+ * ↩ and Escape on a page come to by ⌘← are its box's, as they'd be with the focus in it: its draft sent, its reply stopped. The focus stays
+ * where it is, so the next ⌘← is the page's. A button focused keeps ↩, its click, as a question answered by it (AskOptions.tsx) does.
+ */
+function toBox(event: KeyboardEvent): void {
+  const { key, code, shiftKey, metaKey, ctrlKey, altKey, repeat, target } = event;
+  if (!steppedTo || event.defaultPrevented || event.isComposing || (key !== "Enter" && key !== "Escape")) return;
+  const onButton = key === "Escape" && target instanceof HTMLElement && target.matches("button, a") && !target.closest(OWN_KEYS);
+  if (target !== document.body && !onButton) return;
+  const box = pageBox();
+  if (!box || box === left) return;
+  const press = new KeyboardEvent("keydown", { key, code, shiftKey, metaKey, ctrlKey, altKey, repeat, cancelable: true });
+  box.dispatchEvent(press);
+  if (press.defaultPrevented) event.preventDefault();
+}
+
 /**
  * Whether the focus is to be left where it is as a page shows, not given to its input box: a name's being typed in place (typingName),
  * or it was come to by ⌘← or ⌘→, nothing pressed, clicked or asked of a menu since, as the next ⌘← would be its draft's (its line's start), going back no
@@ -40,6 +65,7 @@ export function useBackKeys(s: Shell) {
   const go = useStableCallbacks({ pageTo: s.pageTo, ArrowLeft: () => s.goBack(), ArrowRight: () => s.goForward() });
   useEffect(() => {
     const keyed = (event: KeyboardEvent) => {
+      toBox(event);
       const key = event.key;
       const command = platform === "darwin" ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
       if ((key !== "ArrowLeft" && key !== "ArrowRight") || !command || event.shiftKey || event.altKey || event.defaultPrevented || !free(event.target)) return;
@@ -47,22 +73,23 @@ export function useBackKeys(s: Shell) {
       if (!go.pageTo(key === "ArrowLeft" ? "past" : "next")) return;
       // Out of an empty box, which stays drawn on a board: the keys are the page's from here.
       if (event.target instanceof HTMLElement && event.target.matches(WORDS)) event.target.blur();
-      stepping = true;
+      stepping = steppedTo = true;
+      left = pageBox();
       go[key]();
     };
     // Heard first: what's pressed next ends it, but another ⌘← or ⌘→, which begins it anew (a modifier alone is on its way to one).
     const pressed = (event: KeyboardEvent) => {
-      if (!["Meta", "Control"].includes(event.key)) done();
+      if (!["Meta", "Control", "Shift", "Alt"].includes(event.key)) stepping = false;
     };
     window.addEventListener("keydown", pressed, true);
-    window.addEventListener("pointerdown", done, true);
+    window.addEventListener("pointerdown", steppedOff, true);
     window.addEventListener("keydown", keyed);
     // The keys the main process takes before the page has them (⌘T, ⌃Tab).
-    const off = on("app:command", done);
+    const off = on("app:command", steppedOff);
     return () => {
       off();
       window.removeEventListener("keydown", pressed, true);
-      window.removeEventListener("pointerdown", done, true);
+      window.removeEventListener("pointerdown", steppedOff, true);
       window.removeEventListener("keydown", keyed);
     };
   }, [go]);

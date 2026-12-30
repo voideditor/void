@@ -705,7 +705,7 @@ shouldnt scroll them to the place on the board where the thing is"). Its filters
 
 ⌘← and ⌘→ do the same wherever the keys aren't a field's: nothing focused, a button, a row, a chat's box with nothing in it.
 A page come to by them doesn't give its box the focus, as opening it does, till something's clicked or pressed: with a draft in it, it'd
-keep the next ⌘← to itself (Andrew's call, Dec 29: "make cmd back/forth not focus that inputarea"). Typing or pasting there still goes into the box.
+keep the next ⌘← to itself (Andrew's call, Dec 29: "make cmd back/forth not focus that inputarea"). Typing or pasting there still goes into the box, ↩ sends its draft and Escape stops its reply.
 In a field with words in it they go to the line's start or end. A menu, a dialog or a list keeps its own (`backKeys.ts`).
 ⌘W goes back too, on a page with no tab to close, but not from a board. A session with no other tabs it leaves for its
 project's board, whatever page opened it (Layouts, The board).
@@ -1800,7 +1800,7 @@ clicked opens its page in the tab's place (A run), under a bar of its own: ← B
 "remoev the background icon ... and replace it with a back button"; no Back of its own beside it: they'd do the same) ›
 its name (a review's, its PR bot's robot and name, words alone: the name itself a link was "too
 confusing", the user's call, Dec 22), and at a review's bar's right **Jump to PR bot** (a crumb with `ArrowUpRight`, as Jump to session is on a PR
-bot's page), which opens its PR bot's page on its Runs, that review's row flashing (Andrew's call, Dec 29; its arrow alone in a column under 360); none for one since deleted. Clicked, the list again as it was left (scrolled, folded: As it was left), the row come back from ringed
+bot's page), which opens its PR bot's page on its Runs, that review's row flashing (Andrew's call, Dec 29; its arrow alone in a column under 360); none for one since deleted, nor on a review from before pull requests alone were reviewed. Clicked, the list again as it was left (scrolled, folded: As it was left), the row come back from ringed
 there as a board's is (Rows gone to). A task's agents (Agent 1…) aren't
 here: each is a session of its own, in its tab; nor is a background agent its reply waited on: it's a call in the chat,
 whose line opens its page.

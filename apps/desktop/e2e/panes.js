@@ -221,8 +221,9 @@ const server = http.createServer((req, res) => {
         buttons: [...document.querySelectorAll(".page-title button")].map((b) => b.className),
       };
     })(),
-    drag: getComputedStyle(document.querySelector(".side-tabs")).webkitAppRegion,
-    noDrag: [".side-tab-list", '.side-tabs > [aria-label="New tab"]', ".side-tabs .panel-toggles"].map((s) => getComputedStyle(document.querySelector(s)).webkitAppRegion),
+    // The title bar alone moves the window (Andrew's call, Dec 29).
+    drag: getComputedStyle(document.querySelector(".page-title")).webkitAppRegion,
+    still: [".side-tabs", ".main-header", ".side-tab-list", '.side-tabs > [aria-label="New tab"]', ".side-tabs .panel-toggles"].map((s) => getComputedStyle(document.querySelector(s)).webkitAppRegion),
   }));
   check(near(bars.headerRight, l.chat.right) && bars.headerTop === bars.barTop && bars.headerBottom === bars.barBottom, "the chat's tabs are only over the chat, level with the column's", bars);
   check(
@@ -235,7 +236,7 @@ const server = http.createServer((req, res) => {
     "over both, the title bar: its project (the way back to its board) › the task's title, across the chat and the column",
     bars.title,
   );
-  check(bars.drag === "drag" && bars.noDrag.every((r) => r === "no-drag"), "the column's header moves the window, as the chat's does, but for its tabs and buttons", bars);
+  check(bars.drag === "drag" && bars.still.every((r) => r !== "drag"), "the title bar moves the window; the chat's tabs and the column's don't", bars);
   // + after the column's tabs: the task tabs' own, a small icon button (24, Plus 14), --hover behind it pointed at, as an ×'s is.
   const looks = async (selector) => {
     const el = page.locator(selector).first();

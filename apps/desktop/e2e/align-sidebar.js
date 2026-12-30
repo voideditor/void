@@ -687,7 +687,7 @@ function checkKanban(theme, { rows, headings }) {
   const atEnd = rows.flatMap((r) => r.buttons.flatMap((b) => (Math.abs(b.svg.cx - lastOf(r)) > 0.5 ? [[`${named(r)} ${b.label}`, b.svg.cx, lastOf(r)]] : [])));
   check(rows.some((r) => r.buttons.length > 0) && atEnd.length === 0, at("each task's ⋯ icon at its row's right end, over its time"), atEnd);
   const lefts = (pick) => [...new Set(rows.map(pick).filter((v) => v !== undefined && v !== null).map(r2))];
-  const columns = [lefts((r) => r.label && !r.person && r.label.left - r.inset), ...rows[0].columns.map((_, i) => lefts((r) => r.columns[i]))].filter((l) => l.length > 1).map((l) => `not one edge: ${l}`);
+  const columns = [lefts((r) => (r.label && !r.person ? r.label.left - r.inset : null)), ...rows[0].columns.map((_, i) => lefts((r) => r.columns[i]))].filter((l) => l.length > 1).map((l) => `not one edge: ${l}`);
   check(rows.length > 1 && rows.some((r) => r.inset > 0) && columns.length === 0, at("the task rows' names, and each of their columns, start at one edge, an agent's tag and name 22 in for each level down"), { columns, rows: rows.map((r) => [r.name, r2(r.label?.left ?? 0), ...r.columns.map(r2)]) });
   // Each group's heading over its rows: its caret on its name, in its middle; as tall and wide as they are; its name over their
   // tags.

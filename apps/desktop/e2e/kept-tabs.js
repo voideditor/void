@@ -195,7 +195,7 @@ async function run(page, app) {
   const runningWas = await runningPlace();
   await page.locator('.side-body .running-part[data-part="Past"] .running-row[data-running^="run:"]').first().click();
   await page.locator(".side-body .running-item").waitFor();
-  await back("a run's page, then Back", page.locator(".side-body .sub-bar > .crumb:not(.bot-crumb)"), runningPlace, runningWas);
+  await back("a run's page, then Back", page.locator(".side-body .sub-bar > .crumb:not(.go-to)"), runningPlace, runningWas);
   await sideTab("Changes").click();
   await back("Background again, after another tab", sideTab("Background"), runningPlace, runningWas);
 

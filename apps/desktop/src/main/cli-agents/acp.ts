@@ -1,6 +1,4 @@
 import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
 import { z } from "zod";
 import { SAID_NO } from "../../shared/saidNo";
 import { trustWanted } from "../../shared/settingsWords";
@@ -12,8 +10,9 @@ import { askFor, describe, failed, outputOf, Text, ToolCall, type Described } fr
 import { ACP_SPECS, candidates, type AcpSpec } from "./acp-specs";
 import { stdioServer } from "./bridge";
 import { CursorReply, mcpCall, unnamed } from "./cursor";
+import { emptyFolder, noFolder } from "./own-folders";
 import { notHandled, onServer, RpcProcess, within, type Json, type Said } from "./rpc";
-import { agentEnv, Calls, CUT_HEARD_MS, CUT_MS, messageOf, notHere, notSignedIn, promptParts, saidBy, signInAgain, stopped, type Agent, type AgentModel, type AgentPrompt, type AgentTurn, type CutIn, type Found, type Levels, type PromptPart, type SignIn } from "./types";
+import { agentEnv, Calls, CUT_HEARD_MS, CUT_MS, messageOf, notHere, notSignedIn, promptParts, saidBy, signInAgain, stopped, StuckConversation, type Agent, type AgentModel, type AgentPrompt, type AgentTurn, type CutIn, type Found, type Levels, type PromptPart, type SignIn } from "./types";
 
 /**
  * Agents that speak the Agent Client Protocol (agentclientprotocol.com has it all), as the ACP registry, Conductor and
@@ -96,14 +95,22 @@ const thoughtOption = (options: ConfigOption[]) => options.find((o) => o.categor
 /** Its levels, and (where `current` is the model's own, a session's first) its default. */
 const levelsOf = (option: ConfigOption, current: boolean): Levels => ({ efforts: option.options.map((o) => o.value), ...(current && option.currentValue ? { defaultEffort: option.currentValue } : {}) });
 
-/** The turn's session, resumed (without its history replayed) or loaded; else, or if the agent no longer has it, a new one. */
+/**
+ * The turn's session, resumed (without its history replayed) or loaded; else a new one. One the agent won't go on with (it no longer
+ * has it, or it was in another folder: OpenCode's) is stuck: the prompt has only what's new since, so the chat starts another, told
+ * what's been said (reply.ts).
+ */
 async function openSession(acp: RpcProcess, at: { spec: AcpSpec; turn: AgentTurn; capabilities: Capabilities; settings: Record<string, Json> }): Promise<{ id: string; session: Session; fresh: boolean }> {
   const id = at.turn.session;
   if (id) {
+    let refused: Error | null = null;
     for (const way of [at.capabilities.sessionCapabilities?.resume ? "session/resume" : "", at.capabilities.loadSession ? "session/load" : ""].filter(Boolean)) {
       const session = await acp.request({ method: way, params: { sessionId: id, ...at.settings }, schema: Session.nullable() }).catch((cause: unknown) => (acp.failure ? Promise.reject(acp.failure) : new Error(messageOf(cause))));
       if (!(session instanceof Error)) return { id, session: session ?? Session.parse({}), fresh: false };
+      refused = session;
     }
+    // In its words, which can be that it doesn't trust the folder (`trusting`): then it's asked again, trusting it.
+    if (refused) throw new StuckConversation(refused.message);
   }
   const session = await acp.request({ method: "session/new", params: at.settings, schema: Session });
   if (!session.sessionId) throw new Error(`${at.spec.name} didn't start a conversation.`);
@@ -151,6 +158,7 @@ function sessionSettings(turn: AgentTurn, capabilities: Capabilities): { setting
 const SIGNED_OUT = /authenticat|not logged in|sign in|log in/i;
 
 function userError(spec: AcpSpec, cause: unknown): Error {
+  if (cause instanceof StuckConversation) return cause;
   const message = messageOf(cause);
   if (SIGNED_OUT.test(message)) return new Error(`${signInAgain(spec.name)} (${message})`);
   if (/quota|resource.?exhausted|rate.?limit|usage limit/i.test(message)) return new Error(`You've hit your plan's ${spec.name} limit: ${message}`);
@@ -377,7 +385,7 @@ const probe = (spec: AcpSpec, found: Found, env: Record<string, string>): Promis
 
 /** In an empty folder of its own. */
 async function probeOnce(spec: AcpSpec, at: { found: Found; env: Record<string, string>; trusted: boolean }): Promise<AgentModel[]> {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), `void-${spec.id}-`));
+  const dir = emptyFolder(spec.id);
   const acp = server(spec, { ...at, cwd: dir });
   try {
     const session = await within(initialize(acp).then(() => acp.request({ method: "session/new", params: { cwd: dir, mcpServers: [] }, schema: Session })), ASK_MS);
@@ -439,7 +447,7 @@ async function signInTo(spec: AcpSpec, { env, signal, going, terminal }: SignIn)
   if (!file) throw notHere(spec.name);
   signal.throwIfAborted();
   const found: Found = { path: file, how: spec.how };
-  const acp = server(spec, { found, cwd: os.tmpdir(), env });
+  const acp = server(spec, { found, cwd: noFolder(), env });
   const stop = () => void acp.stop();
   signal.addEventListener("abort", stop, { once: true });
   let ways: AuthMethod[];

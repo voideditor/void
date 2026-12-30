@@ -13,6 +13,7 @@ import { agentIdentity } from "../identity";
 import { asText, parseAs } from "../json";
 import { isProgram, pathDirs } from "../which";
 import { settingsSignIn, type SettingsSignIn } from "./claude-settings";
+import { noFolder } from "./own-folders";
 import { within } from "./rpc";
 import { agentEnv, CUT_HEARD_MS, messageOf, notHere, runSignIn, signInAgain, standIns, StuckConversation, type Agent, type AgentModel, type AgentPrompt, type AgentTurn, type CutIn, type Found, type SearchLink, type SentNow, type Usage } from "./types";
 
@@ -443,7 +444,7 @@ async function asked<T>(found: Found, env: Record<string, string>, ask: (session
   }
   const by = await signInBy(found);
   // Opted in to fast mode, it says whether this sign-in can have it.
-  const options: Options = { pathToClaudeCodeExecutable: found.path, cwd: os.tmpdir(), env: sdkEnv(env, found, by), settingSources: [], persistSession: false, settings: { ...by?.settings, fastMode: true } };
+  const options: Options = { pathToClaudeCodeExecutable: found.path, cwd: noFolder(), env: sdkEnv(env, found, by), settingSources: [], persistSession: false, settings: { ...by?.settings, fastMode: true } };
   const session = query({ prompt: idle(), options });
   try {
     return await within(ask(session), ASK_MS);

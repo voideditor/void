@@ -5,7 +5,8 @@
 // way to take it (Cursor, Gemini CLI; an image, Hermes), it's never stopped for it, and it's the next turn's; where it has one, it's
 // given it as a call runs, never as it writes. One it hadn't read isn't lost as another's sent now, or it's stopped. Sent now, it's told
 // what it had written, and what it says as it winds down isn't in the chat. A folder it won't start in till it trusts it: it's told to,
-// if the user has it so. By the app's buttons, with every kind of agent: e2e/send-now.js.
+// if the user has it so. A chat with no folder works in one of the app's own that no other account can write in, or open; and one whose
+// agent won't go on with its session (OpenCode, from another folder) starts another, told what's been said. By the app's buttons, with every kind of agent: e2e/send-now.js.
 // Usage: node e2e/acp-turn.js   (after a build)
 const fs = require("node:fs");
 const path = require("node:path");
@@ -19,6 +20,9 @@ const WORK = path.join(TMP, "acp-turn");
 const LOG = path.join(WORK, "log.jsonl");
 const PLAN = path.join(WORK, "plan.json");
 const STAND_IN = path.join(WORK, "agent");
+/** The app's data, its own folders in it (own-folders.ts). */
+const DATA = path.join(WORK, "data");
+process.env.VOID_DATA_DIR = DATA;
 fs.rmSync(WORK, { recursive: true, force: true });
 fs.mkdirSync(WORK, { recursive: true });
 /** The chat's prompt and tools, and the user's shell, which a reply is made with: a tool of the app's. */
@@ -47,7 +51,7 @@ const fs = require("node:fs");
 const { STAND_IN_LOG, STAND_IN_PLAN } = process.env;
 const { prompts, about, untrusted } = JSON.parse(fs.readFileSync(STAND_IN_PLAN, "utf8"));
 const note = (line) => fs.appendFileSync(STAND_IN_LOG, JSON.stringify(line) + "\\n");
-note({ started: process.argv.slice(2) });
+note({ started: process.argv.slice(2), cwd: process.cwd() });
 const send = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\\n");
 const answers = new Map();
 const update = (it) => send({ method: "session/update", params: { sessionId: "s1", update: it } });
@@ -107,10 +111,11 @@ const flag = (name) => path.join(WORK, name);
  * A chat's reply from the agent `id`, which does `prompts` for each of its prompts. `seen` hears each chunk as it's written, with a
  * way to send the user's messages (`send`) and to stop it (`stop`); `slowly` is what taking those in waits on. In `folder` (null, a
  * chat with none), which it won't start in, `untrusted`, till it's told to trust it, as it may be if the user `trusts` projects. What
- * it was told, the chunks, what the user was asked, and whether what was sent was left for the next turn.
+ * it was told, the chunks, what the user was asked, and whether what was sent was left for the next turn. `earlier`: the chat's messages
+ * before, answered in the agent's session "s0".
  */
-async function reply(id, { prompts, about = {}, folder = WORK, untrusted = false, trusts = true, seen = () => {}, slowly }) {
-  for (const file of fs.readdirSync(WORK)) if (file !== path.basename(STAND_IN)) fs.rmSync(path.join(WORK, file), { recursive: true });
+async function reply(id, { prompts, about = {}, folder = WORK, untrusted = false, trusts = true, seen = () => {}, slowly, earlier = [] }) {
+  for (const file of fs.readdirSync(WORK)) if (![STAND_IN, DATA].includes(path.join(WORK, file))) fs.rmSync(path.join(WORK, file), { recursive: true });
   fs.writeFileSync(PLAN, JSON.stringify({ prompts, about, untrusted }));
   const queue = [];
   const asked = [];
@@ -135,7 +140,7 @@ async function reply(id, { prompts, about = {}, folder = WORK, untrusted = false
     process.exit(1);
   }, 60_000);
   const { chunks } = await agentChunks({
-    thread: { id: "chat", messages: [{ id: "m1", role: "user", text: "Fix the tests.", createdAt: 1 }] },
+    thread: { id: "chat", messages: [...earlier, { id: "m1", role: "user", text: "Fix the tests.", createdAt: 1 }], ...(earlier.length && { agentSession: { agent: id, id: "s0" } }) },
     ctx: { cwd: folder, signal: stop.signal, approve: async (_id, tool, summary) => asked.push([tool, summary]) > 0 }, store: {}, trusts, steers,
     via: { provider: id, agent: ACP_AGENTS.find((a) => a.id === id), found: { path: STAND_IN, how: "Test" }, model: "", effort: null, fast: null }, learned() {}, failed: (why) => (at.failed = why), keep: async () => {},
   });
@@ -290,7 +295,26 @@ const sendsAt = (id, text, files) => (chunk, at) => {
   const other = await reply("gemini-cli", { untrusted: true, prompts: HI });
   check(isDeepStrictEqual(starts(other.log), [false]) && /^Gemini CLI: .*Workspace Trust Required/.test(other.failed ?? ""), "another agent that says so, with no way known to tell it, has its own words shown", seenOf(other));
 
-  const failed = [cursor, gemini, waits, image, writing, late, both, halted, read, wound, ended, again, trusted, willing, own].map((r) => r.failed).filter(Boolean);
+  // ---- a chat with no folder: one of the app's own, never in the temp folder, which on Linux every account can write in
+  const NO_FOLDER = path.join(DATA, "no-folder");
+  const worksIn = (r) => r.log.flatMap((l) => (l.cwd ? [l.cwd] : []));
+  const open = () => (fs.statSync(NO_FOLDER).mode & 0o777).toString(8);
+  check(isDeepStrictEqual(worksIn(own), [NO_FOLDER, NO_FOLDER].map((dir) => fs.realpathSync(dir))) && open() === "700", "a chat with no folder works in one of the app's own, that only the user can open", { worksIn: worksIn(own), open: open() });
+  fs.chmodSync(NO_FOLDER, 0o777);
+  const closed = await reply("opencode-cli", { folder: null, prompts: HI });
+  check(open() === "700" && !closed.failed, "one that others could open is closed to them first", { open: open(), failed: closed.failed });
+  fs.rmSync(NO_FOLDER, { recursive: true });
+  fs.symlinkSync(WORK, NO_FOLDER);
+  const linked = await reply("opencode-cli", { folder: null, prompts: HI });
+  check(linked.log.length === 0 && /isn't a folder of yours/.test(linked.failed ?? ""), "a link there isn't followed: nothing's started, and the chat says why", seenOf(linked));
+  fs.rmSync(NO_FOLDER);
+
+  // ---- a session it won't go on with, as OpenCode one from another folder (its stand-in has none to load)
+  const earlier = [{ id: "e1", role: "user", text: "Call me Sam.", createdAt: 0 }, { id: "e2", role: "assistant", text: "Hi Sam.", createdAt: 0, finished: true }];
+  const moved = await reply("opencode-cli", { earlier, about: { agentCapabilities: { loadSession: true, mcpCapabilities: { http: true } } }, prompts: HI });
+  check(moved.told.length === 1 && /<conversation-so-far>[^]*Call me Sam\.[^]*Hi Sam\.[^]*Fix the tests\./.test(moved.words[0]) && isDeepStrictEqual(said(moved.chunks), ["Hi."]), "a session it won't go on with: it starts another, told what's been said, and answers once", { ...seenOf(moved), words: moved.words });
+
+  const failed = [cursor, gemini, waits, image, writing, late, both, halted, read, wound, ended, again, trusted, willing, own, closed, moved].map((r) => r.failed).filter(Boolean);
   check(failed.length === 0, "none of these failed", failed);
 
   console.log(failures ? `\n${failures} failed` : "\nall passed");

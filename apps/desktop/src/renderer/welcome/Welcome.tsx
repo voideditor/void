@@ -166,23 +166,31 @@ function GoogleWaiting() {
 function Entry({ account, form }: { account: Account; form: Form }) {
   const { email, setEmail, address, password, setPassword, busy, go, submit, askForCode, google, onSignedIn } = account;
   const shape = FORMS[form];
+  // Its button's there to click from the start: with something missing, it says what, and goes to its field.
+  const missing = lacking(address, password);
   const enter = async () => {
+    if (missing) throw new Error(missing.say);
     const result = form === "sign up" ? await api.signUp(address, password) : await api.signIn(address, password);
     // Signed in; else a code's been emailed to confirm the email.
     if (result?.confirm === false) onSignedIn(result.state);
     else askForCode("signup");
   };
   return (
-    <Step title="Welcome to Void" words="Please sign in to get started. This only takes a second.">
+    <Step title="Welcome to Void" words="Please sign in to get started.">
       <div className="welcome-column">
         <button type="button" className="button primary large" disabled={busy} onClick={google}><GoogleMark />Continue with Google</button>
         <div className="divider middle">or</div>
-        <form className="welcome-column" onSubmit={submit(enter)} noValidate>
+        <form
+          className="welcome-column"
+          noValidate
+          onSubmit={(event) => {
+            if (missing) event.currentTarget.querySelector<HTMLInputElement>(`input[type=${missing.field}]`)?.focus();
+            submit(enter)(event);
+          }}
+        >
           <input className="input large" type="email" placeholder="Email" aria-label="Email" autoComplete="email" spellCheck={false} value={email} onChange={(event) => setEmail(event.target.value)} />
-          <div className="welcome-row">
-            <input className="input large" type="password" placeholder="Password" aria-label="Password" autoComplete={shape.password} value={password} onChange={(event) => setPassword(event.target.value)} />
-            <button type="submit" className="button primary large" disabled={!isEmail(address) || !password || busy}>{shape.submit}</button>
-          </div>
+          <input className="input large" type="password" placeholder="Password" aria-label="Password" autoComplete={shape.password} value={password} onChange={(event) => setPassword(event.target.value)} />
+          <button type="submit" className="button large welcome-send" disabled={busy}>{shape.submit}</button>
           {form === "log in" && <button type="button" className="link welcome-forgot" onClick={() => go("forgot")}>Forgot password?</button>}
         </form>
       </div>
@@ -227,6 +235,12 @@ function OneField({ account, view }: { account: Account; view: "code" | "forgot"
   };
   const { title, words, field } = steps[view];
   return <Step title={title} words={words}><Field {...field} /></Step>;
+}
+
+/** What logging in or signing up still needs, the first of it: its field, and what to say. */
+function lacking(address: string, password: string): { field: "email" | "password"; say: string } | null {
+  if (!isEmail(address)) return { field: "email", say: "Enter a valid email address." };
+  return password ? null : { field: "password", say: "Enter a password." };
 }
 
 const isEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);

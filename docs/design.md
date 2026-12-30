@@ -1954,7 +1954,9 @@ box had only the question, nothing to answer in (the user: "this image attached 
 
 Nothing to show in a pane: `<EmptyState>` (`ui/EmptyState.tsx`): one line in `--muted` in the pane's middle, and under
 it, 12 down, the one button that would fill it, if there is one. An empty browser tab offers the previews its chat linked
-instead, if there are any (A preview). Nothing in a list inside a page (Settings' archived sidebar items,
+instead, if there are any (A preview). A board with no session on it and no PR bot (`BoardWelcome`): in its middle, over its box,
+“Welcome to Void” (`--text-2xl` 500) and Void's logo in its words' color after it (`VoidMark`, 20, 8 on), and under it, 4 down, “Start
+your first session below.” in `--muted` (Andrew's call, Dec 29); not where its folder's disconnected, with no box to start one in. Nothing in a list inside a page (Settings' archived sidebar items,
 the board's tasks, plugins found): `.empty`, the line alone in its first row's place, as that row is: one of the list's own
 rows (its class, so as tall and as far in), its words where that row's words are (a heading's at its left, 8 in; past a
 plugin's logo, a pull request's icon), in `--muted`, nothing about it pointed at, and nothing of the row's look (a card's
@@ -3440,10 +3442,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   column 400 wide, 120 from the left (360 wide, 40 in, in a window under 860), centered down the window. A step at a
   time, each its title, 16 under it its words in `--muted` (their lines balanced, never a last word alone), 32 under them what it asks, its fields and buttons all
   large, 8 apart. The account step opens on signing up: its title ("Welcome to Void"), its words, then Continue with
-  Google (primary, Google's G before its words), "or" in a divider, the email field, then the password field and Create
-  account (primary) side by side, all as wide as the column; and 16 under the form, in its middle, Already have an
-  account? Log in (`--text-md` in `--muted`, Log in a link). Logging in is the same, its words too (“Please sign in to get started. 
-  This only takes a second.”; Andrew's call, Dec 29), its button
+  Google (primary, Google's G before its words), "or" in a divider, the email field, the password field, then Create account
+  (outlined, 16 under them), one under the other, all as wide as the column (Andrew's call, Dec 29: "stacked is better but with
+  continue with google primary and email secondary"). That button's never disabled for what's missing: clicked, an error popup says
+  what, its field focused; and 16 under the form, in its middle, Already have an
+  account? Log in (`--text-md` in `--muted`, Log in a link). Logging in is the same, its words too (“Please sign in to get
+  started.”; Andrew's call, Dec 29), its button
   Continue, Forgot password?, a link, in the middle 8 under them, and Don't have an account? Sign up under it. Its
   code's step says "A code is on its way to" the email. Then AI connections; GitHub isn't a step: it's asked for where
   it's used (Connect GitHub). A step that's a field and its button (a code emailed, a new password) has them side by

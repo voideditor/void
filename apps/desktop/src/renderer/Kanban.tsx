@@ -7,6 +7,7 @@ import { agentsIndex, isSessionRoot, lookup, subtreeOf } from "../shared/session
 import { isSideChat, type AppState, type Project, type PullRequestSummary, type ThreadInfo, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
 import { boardFacets, BoardContent, contentOf, newEntries } from "./BoardContent";
+import { BoardWelcome } from "./BoardWelcome";
 import { FilterButton, useFilter } from "./Filter";
 import { Find } from "./find/FindBar";
 import { setIncognito, useIncognito } from "./incognito";
@@ -179,6 +180,7 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
             <BoardContent {...board} />
             {suggestions}
           </div>
+          {!project?.needsSetup && content.reviews.length + rows.length === 0 && <BoardWelcome />}
         </div>
       </RightClickMenu>
       {composer}

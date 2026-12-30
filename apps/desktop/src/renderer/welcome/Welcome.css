@@ -63,7 +63,6 @@
 /* A step's fields and buttons (and what else it can do, under it), 8 apart. */
 .welcome-form,
 .welcome-column,
-.welcome-row,
 .welcome-links {
   display: flex;
   gap: 8px;
@@ -74,14 +73,19 @@
   margin-top: 32px;
 }
 
-/* Logging in or signing up: Continue with Google, "or", the email, then the password and its button, one under the other;
-   Forgot password?, a link, in the middle under them. */
+/* Logging in or signing up: Continue with Google, "or", the email, the password, then their button, one under the other, each as wide
+   as the column (Andrew's call, Dec 29: "stacked is better but with continue with google primary and email secondary"); Forgot
+   password?, a link, in the middle under them. */
 .welcome-column {
   flex-direction: column;
 }
 
 .welcome-column .welcome-column {
   margin-top: 0;
+}
+
+.welcome-send {
+  margin-top: 8px;
 }
 
 .welcome-forgot {
@@ -95,7 +99,7 @@
   text-align: center;
 }
 
-:is(.welcome-row, .welcome-form) .input {
+.welcome-form .input {
   flex: 1;
 }
 
@@ -132,5 +136,11 @@
   .welcome-copy {
     left: 40px;
     width: 360px;
+  }
+
+  /* "Welcome to Void" on one line there too, a few pixels past the column. */
+  .welcome-copy > h1 {
+    width: max-content;
+    max-width: calc(100% + 16px);
   }
 }

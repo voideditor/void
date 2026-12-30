@@ -6,7 +6,7 @@
 // as it works has that turn's result go to the chat it's under as it ends: once, a line if it's stopped, and new to the user
 // all the same; moved again first, to the one it's under then, or to none. Then two switched: a session dropped on one right
 // under it, and one dropped on the one it's right under, by their rows, or by the one over it dropped on the other's tab bar;
-// asked first, the others under the one on top now, each told; never a bot's session.
+// asked first, the others under the one on top now, each told. One with triggers moves as any, them with it.
 // Driven through the built app, hidden, --mock-ai: its model calls a tool for "/tool@<ms> <name> <json>" (that long after its
 // step begins), lists what it was sent for "/messages", and else quotes the last thing said to it, a word at a time.
 // Usage: node e2e/session-moves.js
@@ -56,7 +56,6 @@ git(REPO, "commit", "-qm", "init");
 const save = (file, value) => fs.writeFileSync(path.join(DATA, file), JSON.stringify(value));
 save("projects.json", [{ id: "p-demo", name: "demo", path: REPO }]);
 save("cli-agents.json", { codex: { found: { path: path.join(BIN, "stand-in"), how: "Test" }, models: [{ id: "test", label: "Test" }] } });
-save("bots.json", [{ id: "bot-1", projectId: "p-demo", name: "Nightly summary", instructions: "Sum up the day", triggers: [] }]);
 let made = 0;
 /** A chat of the user's, each in a worktree of its own, answered once, a minute older than the last. */
 function chat(title, fields = {}) {
@@ -72,7 +71,9 @@ function chat(title, fields = {}) {
 const [PLAN, TOTALS, DOCS, ICON, LOGS, LINKS, PARTS, SIGN] = ["Plan the work", "Fix the totals", "Write the docs", "Draw the icon", "Tidy the logs", "Check the links", "Name the parts", "Paint the sign"].map((title) => chat(title));
 // A coding agent's (a stand-in's), by how its turn takes what comes as it works.
 const [TAKES, LATE, NEVER] = ["takes", "late", "never"].map((how) => chat(`Coding agent, ${how}`, { model: "codex/test" }));
-const NIGHTLY = chat("Nightly summary", { botId: "bot-1" });
+// On a schedule, not due while the test runs.
+const NIGHTLY_AT = { id: "t-nightly", kind: "schedule", schedule: { every: "day", interval: 1, minute: 0, hour: 21, days: [1], date: 1 }, nextAt: Date.now() + 86_400_000 };
+const NIGHTLY = chat("Nightly summary", { triggers: [NIGHTLY_AT] });
 const HELPER = chat("Read the news", { parentId: NIGHTLY.id });
 
 const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.id}.json`), "utf8"));
@@ -308,14 +309,61 @@ async function launch() {
   const far = saved(LOGS).messages.at(-1).text;
   check(near.startsWith("[agent report] Draw the icon left\n") && near.includes("reach it with message_agent by name.") && far.startsWith("[agent report] Draw the icon left\n") && far.includes("reach it with message_chat."), "the chat one leaves is told how to reach it where it is now", { near, far });
 
-  // ---- by the tab bar of the one under it; and never a bot's session
+  // ---- by the tab bar of the one under it; and one with triggers moved, them with it
   await move(ICON, DOCS);
   await show(DOCS);
   await page.locator(".main-tabs .main-tab-item").nth(1).waitFor();
   asked = await drop(row(PLAN), page.locator(".main-tabs .main-tab-item").first(), "Cancel");
   check(same(asked.lit, ["tabs"]) && asked.title === "Switch “Plan the work” and “Write the docs”?" && saved(DOCS).parentId === PLAN.id, "its row dropped on the tab bar of one right under it asks the same; canceled, nothing moves", asked);
-  const refused = await page.evaluate(([a, b]) => Promise.all([window.api.planMove(a, b), window.api.planMove(b, a)].map((plan) => plan.then(() => "none", (err) => err.message))), [NIGHTLY.id, HELPER.id]);
-  check(refused.every((why) => why.includes("“Nightly summary” is a bot's session, so it can't switch places with another.")), "a bot's session switches with none", refused);
+  await move(NIGHTLY, LOGS);
+  const nested = { over: saved(NIGHTLY).parentId, under: await under(NIGHTLY), triggers: saved(NIGHTLY).triggers };
+  await move(NIGHTLY, null);
+  const out = { over: saved(NIGHTLY).parentId ?? null, under: await under(NIGHTLY), triggers: saved(NIGHTLY).triggers };
+  check(
+    same(nested, { over: LOGS.id, under: ["Read the news"], triggers: [NIGHTLY_AT] }) && same(out, { over: null, under: ["Read the news"], triggers: [NIGHTLY_AT] }),
+    "one with triggers goes under another, and out again, as any session does, the one under it and its triggers with it",
+    { nested, out },
+  );
+
+  // ---- on the board, the same (the user's call, Dec 26: "it should worko n the board too not just left sidebar"): onto a session's
+  // rows, lit as one, asked first; onto Sessions, out again; the board kept, the row shown where it went, its session's opened out
+  await gone;
+  await page.locator(".tree .row-main", { hasText: "demo" }).first().click();
+  const onBoard = (t) => page.locator(`.kanban .task-row[data-title="${t.title}"]`);
+  const onto = async (from, to) => {
+    const boardLit = await dragTo(page, from, to);
+    const dialog = page.getByRole("alertdialog");
+    await dialog.waitFor();
+    const title = await dialog.locator(".alert-title").textContent();
+    await dialog.getByRole("button", { name: "Move", exact: true }).click();
+    await dialog.waitFor({ state: "detached" });
+    return { lit: boardLit, title };
+  };
+  const order = await onBoard(NIGHTLY).locator(".task-title").evaluate((t) => ["label", "trigger-mark", "row-expand"].map((name) => t.querySelector(`:scope > .${name}`).getBoundingClientRect().left));
+  const gaps = await onBoard(NIGHTLY).locator(".task-title").evaluate((t) => {
+    const [name, mark, arrow] = [":scope > .label", ":scope > .trigger-mark", ":scope > .row-expand > .caret"].map((part) => t.querySelector(part).getBoundingClientRect());
+    return [mark.left - name.right, arrow.left - mark.right].map(Math.round);
+  });
+  check(same(gaps, [5, 8]), "its triggers' button 5 from its name, and its arrow's background (3 round the arrow) 5 from that (the user's call, Dec 29)", gaps);
+  check(order[0] < order[1] && order[1] < order[2], "its triggers' mark between its name and its arrow (Andrew's call, Dec 29)", order);
+  await onBoard(NIGHTLY).locator(".row-expand").click();
+  await onBoard(HELPER).waitFor({ state: "detached" });
+  const under1 = await onto(onBoard(LINKS), onBoard(NIGHTLY));
+  await until(() => saved(LINKS).parentId === NIGHTLY.id);
+  await onBoard(LINKS).waitFor();
+  const kept1 = { sub: await onBoard(LINKS).evaluate((el) => el.matches(".sub")), board: await page.locator(".kanban").isVisible() };
+  const out1 = await onto(onBoard(LINKS), page.locator('.kanban-group[data-group="sessions"] .kanban-heading'));
+  await until(() => !saved(LINKS).parentId);
+  await page.locator(`.kanban .task-row:not(.sub)[data-title="${LINKS.title}"]`).waitFor();
+  check(
+    same([under1, kept1, out1], [
+      { lit: [`board:${NIGHTLY.id}`], title: `Move “${LINKS.title}” under “${NIGHTLY.title}”?` },
+      { sub: true, board: true },
+      { lit: ["board-sessions"], title: `Move “${LINKS.title}” out of “${NIGHTLY.title}”?` },
+    ]) && (await page.locator(".kanban").isVisible()),
+    "on the board, a row dragged onto another's goes under it, and onto Sessions, out again: asked first, the board still shown",
+    { under1, kept1, out1 },
+  );
 
   await app.close();
   console.log(failures === 0 ? "all checks passed" : `${failures} check(s) failed`);

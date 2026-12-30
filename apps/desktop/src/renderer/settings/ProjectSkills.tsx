@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { skillName } from "../../shared/skillName";
 import type { MemoryScope, ProjectSkill, SkillDraft } from "../../shared/types";
 import { api } from "../api";
 import { useConfirm } from "../ConfirmDialog";
+import { Caret } from "../ui/Caret";
 import { useErrorPopup } from "../ui/ErrorPopups";
 import "./Settings.css";
 import { IconAction, skillsQuery } from "./ProjectSettings";
@@ -29,8 +30,8 @@ function SkillBox({ skill, opened, resets, onSave, onDelete }: { skill: ProjectS
     <Collapsible.Root className="skill" data-skill={skill.name} defaultOpen={opened}>
       <div className="skill-head">
         <Collapsible.Trigger className="skill-trigger">
-          <ChevronRight size={12} className="skill-chevron" />
           <span className="skill-name">{skill.name}</span>
+          <Caret />
           {skill.description && <span className="skill-description">{skill.description}</span>}
         </Collapsible.Trigger>
         <IconAction label="Delete skill…" onClick={onDelete}><Trash2 size={14} /></IconAction>

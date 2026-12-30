@@ -56,7 +56,9 @@ The first quota reached applies. These are conservative launch settings. A chat 
 | Project name / repository | 200 trimmed characters and 800 raw bytes / 1,024 bytes |
 | Device platform or architecture / OS or app version | 128 / 256 bytes per field |
 | Display name / team name | 100 trimmed characters each. Display names also have a 400-byte raw cap |
-| Reviewer | 8 colors per project, 60 trimmed characters and 240 raw bytes per name, 20,000 prompt characters |
+| PR bot | 60 trimmed characters and 240 raw bytes per name, 20,000 prompt characters, 16 KiB of trigger JSON. No cap per project beyond the daily quota above. Several can share a color |
+| PR bot learning | 2,000 trimmed characters and 8 KiB, at most 100 per bot |
+| PR bot review | 60,000 comment, 4,000 summary and 1,000 title characters, 2,048 per link |
 | Memory | 120 name characters and 8,000 content characters per memory |
 | Contact form | 200 name, 320 email, 200 role and 5,000 reason characters |
 
@@ -82,7 +84,38 @@ Realtime tells the desktop when to check `chat_inbox`. On reconnect it also read
 
 When a shared chat moves to another session in the app, its `task_chats` row moves too. The [move migration](../supabase/migrations/20261226030000_move_shared_chats.sql) allows that only between two sessions with the same creator, in the same team. The chat keeps its messages, and its requests move with it, so a teammate can still take one back and the owner can still accept it. If the other session is on a different computer, requests that are still waiting are closed. The desktop moves the chats first and then deletes the session they left, because deleting it first would delete their requests as well.
 
+## PR bots that run in the app
+
+The [local PR bots migration](../supabase/migrations/20261226120000_local_pr_bots.sql) lets a review run on the Mac of whoever’s session made the pull request, on their own AI account. A `pr_bots` row with a `trigger` is one of these. One without belongs to the old cloud runner, and `pr_bots_for` gives that runner only its own.
+
+- **`pr_bot_learnings`** holds what a bot has learned. Every member of the team can read, add, change and delete them, on projects still on the team’s list.
+- **`pr_bot_reviews`** holds one review per bot and commit. Adding the row claims the commit, so two Macs never both review it. A member can add a review only as themselves, and change or delete only their own. The team can read them all. No code or diff has a column of its own, but a review’s comment can quote some.
+
+As with sessions, nothing is added or changed while team sharing is off, and one’s own rows can still be deleted. Both tables are metered and live.
+
+### Commenting on a pull request
+
+`POST /api/pr-bot-comment` on the site posts a review as Void’s GitHub App. The app can write to every repository it’s installed on, so the route comments only when all of these hold:
+
+1. The review is the caller’s own, it passed or failed, and they’re still in the team. `pr_bot_comment_target` decides this, and only the service role can call it.
+2. The caller’s GitHub account is verified (`profiles.github_id` with a matching Auth identity) and can write to that repository. The account’s numeric ID has to match too, as logins change hands.
+3. The pull request is in the project’s repository.
+
+Each installation token covers that one repository, with pull request and metadata access. A bot keeps one comment per pull request, which starts with a hidden marker. The route edits a comment only if this app made it, on that pull request, with that bot’s marker, because teammates can write `comment_id` themselves. Two calls at the same moment for a bot’s first comment on a pull request can still add two. Mentions and bot commands in the text are defused.
+
+The site needs these variables, on the server only:
+
+| Variable | Value |
+|---|---|
+| `VOID_GITHUB_APP_ID` | The GitHub App’s ID |
+| `VOID_GITHUB_APP_PRIVATE_KEY` | Its private key (PEM). Line breaks can be written as `\n` |
+| `SUPABASE_SERVICE_ROLE_KEY` | Already set for billing |
+
+Without the first two the route answers 409, and the desktop posts from the user’s own GitHub account.
+
 ## Paid pull request reviews
+
+These limits are for the old cloud runner’s bots. Reviews that run in the app use their reviewer’s own AI account.
 
 Each bot on a commit counts separately. Reservations persist across bot or team deletion. All reviewer windows roll.
 

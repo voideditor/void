@@ -1,4 +1,3 @@
-import { ChevronRight } from "lucide-react";
 import { createContext, memo, useContext, useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import type { TurnEdits, TurnFile } from "../shared/turnEdits";
 import { readChange } from "./DiffView";
@@ -6,6 +5,7 @@ import { FileIcon } from "./FileIcon";
 import { compact } from "./LineCounts";
 import { NearRows, NearView, runsOf } from "./near";
 import { useStableCallbacks } from "./queries";
+import { ExpandButton } from "./ui/ExpandButton";
 import { holdHover } from "./ui/holdHover";
 import "./TurnEdits.css";
 
@@ -17,8 +17,8 @@ import "./TurnEdits.css";
  * isnt hoverable anymore"). Every row does something: its head opens Changes beside the chat on the turn's diff; a file's row,
  * that diff gone to it; See more, the rest of its files under them, and See less, its first four again. Its head's arrow, right
  * after its words, folds all under it away and back (the user's call, Dec 23: "a little dropdown arrow to the immediate right of
- * modified N files text and clicking just that arrow should collapse/expand everything below it. No bg hover effect for it use
- * same arrow we use type styles in sidebar"): the sidebar's project arrow, `.row-expand`.
+ * modified N files text and clicking just that arrow should collapse/expand everything below it ... use
+ * same arrow we use type styles in sidebar"): the arrow everything folds by (ExpandButton).
  */
 
 /** Where a chat's turns' edits are, and what they do: its worktree, and Changes opened on a turn's file. */
@@ -84,9 +84,7 @@ export const TurnEditsBlock = memo(function TurnEditsBlock({ edits }: { edits: T
           <button type="button" className="turn-edits-open" onFocus={() => read()} onClick={() => open()}>
             <span className="turn-edits-title">{`Modified ${filesWord(edits.count)}`}</span>
           </button>
-          <button type="button" className="row-expand" aria-label="Files" aria-expanded={!shut} onClick={() => setShut(!shut)}>
-            <ChevronRight size={10} />
-          </button>
+          <ExpandButton label="Files" open={!shut} onToggle={() => setShut(!shut)} />
         </span>
         <Counts added={edits.added} removed={edits.removed} />
       </div>

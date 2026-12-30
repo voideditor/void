@@ -167,7 +167,7 @@ export function options(found: Found, turn: AgentTurn & { stderr: string[]; abor
     // The app's system prompt and tools in place of Claude Code's, but its web search, in a chat (none for a quick answer); none of
     // the user's Claude Code settings (their hooks, permissions or CLAUDE.md: the app's prompt has the worktree's instructions already).
     systemPrompt: turn.system,
-    tools: mcp ? [SEARCH] : [],
+    tools: mcp && !turn.shut ? [SEARCH] : [],
     settingSources: [],
     ...(mcp ? { mcpServers: { [mcp.name]: { type: "http", url: mcp.url, headers: { Authorization: `Bearer ${mcp.token}` }, timeout: DAY_MS } }, strictMcpConfig: true } : {}),
     ...(turn.ephemeral ? { persistSession: false } : {}),

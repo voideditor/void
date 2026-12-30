@@ -206,19 +206,21 @@ async function openMessage(page, row, name, chat, takeShots) {
   assert.equal(await row.locator(".chat-message-body:visible, .message-copy:visible").count(), 0);
   if (takeShots) await capture(page, name, false);
 
-  // Blank space beyond the caret doesn't open the message. The leading arrow does: pointed at, the arrow cursor, and no
-  // background (a line of the chat, not a button: the user's calls, Dec 22).
+  // Blank space beyond the caret doesn't open the message. The leading arrow does: pointed at, the arrow cursor, and a
+  // background behind the line, its words as dark as they were (Andrew's call, Dec 28: what folds has a row's background).
   const { width, height } = await row.boundingBox();
   await row.click({ position: { x: width - 8, y: height / 2 } });
   assert.equal(await toggle.getAttribute("aria-expanded"), "false");
   const look = () => head.evaluate((el, y) => {
     const { left, top } = el.getBoundingClientRect();
-    return { fill: getComputedStyle(el, "::before").backgroundColor, cursor: getComputedStyle(document.elementFromPoint(left + 6, top + y)).cursor };
+    return { fill: getComputedStyle(el, "::before").backgroundColor, color: getComputedStyle(el).color, cursor: getComputedStyle(document.elementFromPoint(left + 6, top + y)).cursor };
   }, height / 2);
   const rest = await look();
   const arrow = { position: { x: 6, y: height / 2 } };
   await head.hover(arrow);
-  assert.deepEqual(await look(), { ...rest, cursor: "default" });
+  const pointed = await look();
+  assert.ok(rest.fill === "rgba(0, 0, 0, 0)" && pointed.fill !== rest.fill, JSON.stringify({ rest, pointed }));
+  assert.deepEqual(pointed, { ...rest, fill: pointed.fill, cursor: "default" });
   await head.click(arrow);
   await text.waitFor();
   assert.equal(await toggle.getAttribute("aria-expanded"), "true");

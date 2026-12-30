@@ -31,7 +31,7 @@ export interface AgentTab {
   onPick: () => void;
   /** Only the owner can close an agent on a shared task. */
   onClose?: CloseAction;
-  /** Its worktree's lines since it was made, committed or not (its Changes tab's All changes): at its end, while there are any. */
+  /** Its worktree's lines not committed yet: at its end, while there are any. */
   lines?: Lines | undefined;
   /** As it's reached (pointed at, or by the keyboard): what picking it shows read (its chat's messages: readAhead). */
   read?: (() => void) | undefined;

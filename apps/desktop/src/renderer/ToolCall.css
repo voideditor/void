@@ -12,6 +12,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
+  --fold-gap: 7px;
   max-width: 100%;
   padding: 1px 0;
   color: var(--muted);
@@ -37,9 +38,37 @@ button:is(.tool-call-head, .tool-group-head),
 }
 
 /*
- * Pointed at, a line that opens stays as it is, no background nor a new color: it's a line of the reply, not a button (the
- * user's call, Dec 22: "dont like them feeling like buttons ... just normal with no bg"). Its caret says it opens.
+ * Pointed at, a line a click does something on has --hover behind it, as every row that folds has, its words, icons and caret as
+ * they were (Andrew's call, Dec 28: "nothing should have color change on hover"; a step less dim with no background from Dec 27).
+ * Its words stay where every line's are: the fill goes 6 past them and 1 over and under. One with nothing to open stays as it is.
  */
+button:is(.tool-call-head, .tool-group-head):not(:disabled, .tool-call-button):hover::before,
+.chat-message-head:has(.chat-message-toggle):hover::before {
+  content: "";
+  position: absolute;
+  inset: var(--line-fill, -1px -6px);
+  z-index: -1;
+  border-radius: var(--radius-sm);
+  background: var(--hover);
+  pointer-events: none;
+}
+
+/*
+ * A background agent's or command's line, and the one that counts those running, go to the Background tab: a button's, filled
+ * as it's pointed at (Andrew's call, Dec 27: "show bg color in the bg when hovered like a button"). Its words stay where every
+ * line's are: the fill goes 6 past them and 1 over and under, all a reply's box draws (styles.css).
+ */
+.tool-call-button {
+  max-width: calc(100% + 12px);
+  margin: -1px -6px;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+}
+
+.tool-call-button:hover {
+  background: var(--hover);
+}
+
 :is(.tool-call-head, .tool-group-head):focus-visible > :is(.tool-call-title, .tool-group-title),
 .chat-message-toggle:focus-visible {
   text-decoration: underline;
@@ -60,10 +89,13 @@ button:is(.tool-call-head, .tool-group-head),
   user-select: text;
 }
 
-/* Its caret close after what's before it (the user's call, Dec 22: "> often has way too much space to its left"): 6 between
-   shut, 5 open, counting the room the chevron has in its own box (4 of its 12 at its left; turned down, 3). */
-:is(.tool-call-head, .tool-group-head, .chat-message-head) > :is(.tool-call-chevron, .caret) {
-  margin-left: -5px;
+/* Its caret as in every line that folds (ui.css .caret); the arrow of one that goes elsewhere (12, less room in its box) as far after its words. */
+:is(.tool-call-head, .tool-group-head, .chat-message-head) > :is(.tool-call-away, .caret) {
+  color: inherit;
+}
+
+.tool-call-head > .tool-call-away {
+  margin-left: -3px;
 }
 
 /*
@@ -197,16 +229,13 @@ button:is(.tool-call-head, .tool-group-head),
 }
 
 .tool-group-body :is(.tool-call-head, .chat-message-head) {
+  --line-fill: 0;
   width: calc(100% + 16px);
   max-width: none;
   min-height: var(--control-md);
-  margin-inline: -8px;
+  margin: 0 -8px;
   padding: 4px 8px;
   border-radius: var(--radius-sm);
-}
-
-.tool-group-body :is(button.tool-call-head, .chat-message-head:has(.chat-message-toggle)):hover {
-  background: var(--hover);
 }
 
 /* Keep the exit note with its output and scroll the whole result together. */

@@ -519,7 +519,7 @@ function launch() {
       };
     }, root);
   /** Placed as the design has it: 22 in from the box's left as Send's is from its right, level with Send, the words (and hint) 6 after it (its +'s room to them the same as to the box's edge: the user's call, Dec 20). */
-  const placedWell = (p) => p.label === "Add file or folder" && p.icon && p.before && near(p.in, 22, 0.5) && near(p.sendIn, 22, 0.5) && near(p.level, 0, 0.5) && near(p.after, 6, 0.5) && (p.hintAfter === null || near(p.hintAfter, 6, 0.5));
+  const placedWell = (p) => p.label === "Add" && p.icon && p.before && near(p.in, 22, 0.5) && near(p.sendIn, 22, 0.5) && near(p.level, 0, 0.5) && near(p.after, 6, 0.5) && (p.hintAfter === null || near(p.hintAfter, 6, 0.5));
   const plus = page.locator(".thread .composer .composer-add");
   await plus.waitFor({ timeout: 5000 });
   const placed = await plusIn(".thread");
@@ -529,14 +529,14 @@ function launch() {
     placed,
   );
   // Clicked, a menu of what it adds (the user's call, Dec 20: "+ should open a menu with optionns, not just have file system
-  // picker immediatel open"): files and folders, and nothing else (no Take a screenshot: the user's call, Dec 23).
+  // picker immediatel open"): files and folders, and a trigger (the user's call, Dec 26), nothing else (no Take a screenshot: the user's call, Dec 23).
   await plus.click();
   await page.getByRole("menu").waitFor();
   // Each item's words, not its keys (⌘U, drawn beside them).
   const offered = await page.getByRole("menuitem").locator(".label").allTextContents();
   await page.keyboard.press("Escape");
   await page.getByRole("menu").waitFor({ state: "detached" });
-  check(same(offered.map((t) => t.trim()), process.platform === "darwin" ? ["Add file or folder"] : ["Add file", "Add folder"]), "chat: the + clicked, a menu of what it adds: files or folders (the system's picker)", offered);
+  check(same(offered.map((t) => t.trim()), [...(process.platform === "darwin" ? ["Add file or folder"] : ["Add file", "Add folder"]), "Triggers"]), "chat: the + clicked, a menu of what it adds: files or folders (the system's picker), or a trigger", offered);
   await page.mouse.move(0, 0);
   // More than a line (Shift+↩), as the board's box (the user's call, Dec 19: "the chatbars in projectboard and chats should
   // act the same ... why does shift+enter not work in chat the same as it does in projectboard"): its words the box's whole

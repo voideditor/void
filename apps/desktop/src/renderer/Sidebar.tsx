@@ -3,12 +3,11 @@ import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import clsx from "clsx";
-import { ChevronRight, ChevronsUpDown, Download, LoaderCircle, MessagesSquare, Plus, Settings } from "lucide-react";
+import { ChevronDown, Download, LoaderCircle, MessagesSquare, Plus, Settings } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { memo, useMemo, useState, type AnimationEvent, type ReactNode } from "react";
 import { NO_PROJECT, type AppState, type CloudState, type Project, type ThreadInfo } from "../shared/types";
 import { api } from "./api";
-import { takesBots } from "./BoardContent";
 import { takesReviews } from "./BoardReviews";
 import { boardState, type BoardActions, type Scope } from "./Kanban";
 import { toggleProject, useOpenProjects } from "./openProjects";
@@ -28,6 +27,7 @@ import { ProjectTasks, useSessions } from "./SidebarSessions";
 import { syncIconAnimation } from "./stateIcons";
 import { Tip } from "./Tip";
 import { showError } from "./ui/ErrorPopups";
+import { ExpandButton } from "./ui/ExpandButton";
 import { useLate } from "./ui/useLate";
 
 type SidebarActions = Pick<ShellActions, "openKanban" | "openSettings" | "openShare" | "openChatRequests" | "newTask" | "newTaskIn" | "askNewProject" | "nameProject" | "openPendingProject" | "openAll" | "reachProjectDelete" | "showProjectDelete" | "goBack" | "goForward"> & BoardActions;
@@ -163,8 +163,7 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; selected:
   // New session first: its board, its box making a Session, its description focused (the user's calls, Dec 17).
   const menu: MenuEntry[] = [
     { label: "New session", key: "n", run: () => actions.newTaskIn(project.id) },
-    ...(takesReviews(project) ? [{ label: "New PR review", key: "p", run: () => actions.newReview(project.id) }] : []),
-    ...(takesBots(project) ? [{ label: "New bot", key: "b", run: () => actions.newBot(project.id) }] : []),
+    ...(takesReviews(project) ? [{ label: "New PR bot", key: "p", run: () => actions.newReview(project.id) }] : []),
     "separator",
     { label: "Rename", key: "r", run: () => setRenaming(project.id) },
     { label: "Project settings", key: "s", read: () => void readSettings(), run: () => actions.showProjectInSettings(project.id) },
@@ -195,11 +194,7 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; selected:
             selected={selected}
             dragProps={{ ...sortable.attributes, ...sortable.listeners }}
             fill={sortable.listeners}
-            after={
-              <button type="button" className="row-expand" aria-label="Sessions" aria-description={project.name} aria-expanded={open} onClick={onToggle}>
-                <ChevronRight size={10} />
-              </button>
-            }
+            after={<ExpandButton label="Sessions" about={project.name} open={open} onToggle={onToggle} />}
             onClick={() => actions.openKanban(project.id)}
             onDoubleClick={() => setRenaming(project.id)}
             buttons={
@@ -284,13 +279,13 @@ function TeamSwitcher({ cloud, onShare }: { cloud: CloudState; onShare: () => vo
           <Row
             icon={<span className="mark">{team.name.trim().charAt(0).toUpperCase() || "?"}</span>}
             label={team.name}
-            end={switching ? <LoaderCircle size={14} className="spin team-switcher-chevron" aria-label="Switching teams" /> : <ChevronsUpDown size={14} className="team-switcher-chevron" />}
+            after={switching ? <LoaderCircle size={12} className="spin team-switcher-chevron" aria-label="Switching teams" /> : <ChevronDown size={12} className="team-switcher-chevron" aria-hidden />}
           />
         </div>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        {/* Lined up with its right edge, where its up/down arrows are (the user's call, Dec 17: this one alone). */}
-        <DropdownMenu.Content className="menu team-menu" align="end" sideOffset={4} {...bounds}>
+        {/* Lined up with its left, its arrow after its name (Andrew's call, Dec 28; its right till then, as its arrows were). */}
+        <DropdownMenu.Content className="menu team-menu" align="start" sideOffset={4} {...bounds}>
           {cloud.teams.map((o) => (
             <DropdownMenu.Item key={o.id} className="menu-item" data-checked={o.id === cloud.currentTeam || undefined} onSelect={() => pick(o.id)}>
               <span className="label">{o.name}</span>

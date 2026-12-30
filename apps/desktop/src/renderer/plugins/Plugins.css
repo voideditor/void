@@ -67,6 +67,7 @@
   flex: 1;
   align-items: center;
   gap: 8px;
+  --fold-gap: 8px;
   min-width: 0;
   height: 100%;
   text-align: left;
@@ -183,7 +184,9 @@
     --list-gap: 16px;
   }
 
-  .connect-step-title br {
-    display: none;
+  /* Its words smaller, so its lists keep their room. */
+  .connect-step-about {
+    font-size: var(--text-md);
+    line-height: var(--leading-md);
   }
 }

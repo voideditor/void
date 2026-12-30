@@ -37,15 +37,15 @@ export function teamEmail(kind: "trial_ending" | "sync_paused", teamName: string
   });
 }
 
-/** Andrew's words to a new account, as he'd type them in Gmail: no heading, button or footer. */
+/** Andrew's words to a new account, as he'd type them in Gmail: no heading, link, button or footer. */
 export function welcomeEmail(name: string | null) {
   const hi = `Hi ${firstName(name) ?? "there"},`;
-  const asks = " Devs, and I saw that you recently signed up for the app. I wanted to ask where you found Void, and what you were hoping to get out of it! (was it swarms, or free models, or something else?)";
+  const asks = "I'm one of the Void Devs, and I saw that you recently signed up for the app. I wanted to ask where you found Void, and what you were hoping to get out of it! (was it swarms, or free models, or something else?)";
   const helps = "Super helpful to the team, even if it's just a few words :)";
   return {
     subject: "Where did you find Void?",
-    text: [hi, `I'm one of the Void <${siteUrl}>${asks}`, helps, "Best,\nAndrew @ Void"].join("\n\n"),
-    html: [escapeHtml(hi), `I'm one of the <a href="${siteUrl}">Void</a>${asks}`, helps, "Best,<br>Andrew @ Void"]
+    text: [hi, asks, helps, "Best,\nAndrew @ Void"].join("\n\n"),
+    html: [escapeHtml(hi), asks, helps, "Best,<br>Andrew @ Void"]
       .map(paragraph => `<p>${paragraph}</p>`).join("\n"),
   };
 }

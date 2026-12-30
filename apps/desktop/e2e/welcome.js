@@ -32,8 +32,9 @@ const USED = path.join(WORK, "used");
 const OUT = path.join(TMP, "shots");
 const EMAIL = "someone@example.com";
 const WELCOME = "Welcome to Void";
-const LOG_IN = "Log in to start working with sessions and Void agents.";
-const SIGN_UP = "Sign up to start working with sessions and Void agents.";
+// Both forms' words, and each one's button, which tells them apart.
+const LOG_IN = "Please sign in to get started. · Continue";
+const SIGN_UP = "Please sign in to get started. · Create account";
 
 let failures = 0;
 function check(ok, what, got) {
@@ -103,8 +104,13 @@ const shot = async (app, name) => {
 const shown = (page) => until(() => page.evaluate(() => (document.querySelector(".welcome") ? "welcome" : document.querySelector(".sidebar") ? "app" : null)), 15000);
 const title = (page) => page.evaluate(() => document.querySelector(".welcome h1")?.innerText.replace(/\s+/g, " ") ?? null);
 const titled = (page, text) => until(async () => (await title(page)) === text);
-// A step's words: the column's own paragraph, under its title.
-const words = (page) => page.evaluate(() => document.querySelector(".welcome-copy > p:not([class])")?.innerText ?? null);
+// A step's words: the column's own paragraph, under its title; signing up's and logging in's, then their form's button.
+const wordsShown = () => {
+  const said = document.querySelector(".welcome-copy > p:not([class])")?.innerText ?? null;
+  const send = document.querySelector("form.welcome-column button[type=submit]")?.innerText;
+  return send ? `${said} · ${send}` : said;
+};
+const words = (page) => page.evaluate(wordsShown);
 const worded = (page, text) => until(async () => (await words(page)) === text);
 // Signing up instead, or logging in: the line under the form.
 const switchLine = (page) => page.evaluate(() => document.querySelector(".welcome-switch")?.innerText.replace(/\s+/g, " ") ?? null);
@@ -154,7 +160,7 @@ const pastConnections = async (page) => {
     // From one screen to the next at once: its words in as it's clicked, and no transition drawing the two over each other
     // (the user's call, Dec 21: "the previous and current page overlap in a buggy way").
     const atOnce = await page.evaluate(() => ({
-      words: document.querySelector(".welcome-copy > p:not([class])")?.innerText ?? null,
+      words: [".welcome-copy > p:not([class])", "form.welcome-column button[type=submit]"].map((part) => document.querySelector(part)?.innerText).join(" · "),
       transitions: document.getAnimations().filter((a) => String(a.effect?.pseudoElement ?? "").startsWith("::view-transition")).length,
     }));
     check(atOnce.words === LOG_IN && atOnce.transitions === 0, "Log in, under the form: the next screen at once, never drawn over the one before", atOnce);
@@ -171,7 +177,8 @@ const pastConnections = async (page) => {
         inked++;
         if (((i - 3) / 4) % art.width < clear) near++;
       }
-      const row = document.querySelector(".welcome-row").getBoundingClientRect();
+      const row = document.querySelector(".welcome-send").getBoundingClientRect();
+      const stack = [...document.querySelectorAll("form.welcome-column > :is(input, .welcome-send)")].map((el) => el.getBoundingClientRect());
       const forgot = document.querySelector(".welcome-forgot").getBoundingClientRect();
       return {
         background: getComputedStyle(document.querySelector(".welcome")).backgroundColor,
@@ -190,6 +197,9 @@ const pastConnections = async (page) => {
         })(),
         forgot: { link: document.querySelector(".welcome-forgot").classList.contains("link"), off: Math.round(forgot.left + forgot.width / 2 - (row.left + row.width / 2)), under: forgot.top >= row.bottom },
         google: document.querySelector(".welcome-column > .button").className,
+        send: document.querySelector(".welcome-send").className,
+        // The email, the password and their button, each under the one before, all as wide as Google's.
+        stacked: stack.length === 3 && stack.every((r, i) => (i === 0 || r.top >= stack[i - 1].bottom + 8) && r.width === document.querySelector(".welcome-column > .button").getBoundingClientRect().width),
         // What moves the window: each part of the screen that drags it.
         drags: [document.querySelector(".welcome"), ...document.querySelectorAll(".welcome *")]
           .filter((el) => [getComputedStyle(el).getPropertyValue("-webkit-app-region"), getComputedStyle(el).getPropertyValue("app-region")].includes("drag"))
@@ -212,7 +222,7 @@ const pastConnections = async (page) => {
       { look, first, switch: await switchLine(page) },
     );
     check(look.forgot.link && Math.abs(look.forgot.off) <= 1 && look.forgot.under, "Forgot password?, a link, in the middle under the password field", look.forgot);
-    check(look.google.split(" ").includes("primary"), "Continue with Google: primary, as Continue is", look.google);
+    check(look.google.split(" ").includes("primary") && !look.send.split(" ").includes("primary") && look.stacked, "Continue with Google: primary; the email, the password and Continue (outlined) stacked under it, as wide (Andrew's call, Dec 29)", { google: look.google, send: look.send, stacked: look.stacked });
     check(Math.abs(look.orMiddle.off) <= 1 && JSON.stringify(look.orMiddle.lines) === JSON.stringify(["::before", "::after"]), "\"or\" in the middle of its divider, a line from either side", look.orMiddle);
     check(
       look.drags.length === 1 && look.drags[0].class === "titlebar" && look.drags[0].top === 0 && look.drags[0].height === (process.platform === "darwin" ? 48 : 12) && look.drags[0].width === 1280,
@@ -221,7 +231,17 @@ const pastConnections = async (page) => {
     );
     await shot(app, "log-in");
 
-    check(await button(page, "Continue").isDisabled(), "Continue waits for an email and a password");
+    // Its button's there to click from the start: what's missing said, and its field gone to.
+    const without = [];
+    for (const [name, value] of [["Email", EMAIL], ["Password", ""]]) {
+      await button(page, "Continue").click();
+      without.push([await until(async () => (await popupOf(page))?.message ?? null, 3000), await page.evaluate(() => document.activeElement?.placeholder ?? null)]);
+      if (value) await field(page, name).fill(value);
+      await page.locator(".error-popup button[aria-label='Close']").first().click();
+      await until(async () => !(await popupOf(page)), 3000);
+    }
+    await field(page, "Email").fill("");
+    check(JSON.stringify(without) === JSON.stringify([["Enter a valid email address.", "Email"], ["Enter a password.", "Password"]]), "Continue with something missing says what, and goes to its field", without);
     await field(page, "Email").fill(EMAIL);
     await field(page, "Password").fill("wrong");
     await button(page, "Continue").click();
@@ -298,7 +318,7 @@ const pastConnections = async (page) => {
     const list = imports.locator(".plugins-list");
     check(await list.evaluate((el) => el.clientHeight === el.children[4].getBoundingClientRect().bottom - el.firstElementChild.getBoundingClientRect().top &&
       el.scrollHeight > el.clientHeight), "the imports list shows exactly five rows before scrolling");
-    check(await page.locator(".connect-step-about").innerText() === "Add plugins for your agents.", "the plugin step uses the short description");
+    check(await page.locator(".connect-step-about").innerText() === "Plugins let you connect your agents to your tools and third-party accounts. You can always do this later.", "the plugin step says what plugins are for, and that they can wait");
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(760, 480));
     await page.waitForFunction(() => innerHeight === 480);
     const go = button(page, "Continue");
@@ -316,6 +336,12 @@ const pastConnections = async (page) => {
     await pastConnections(page);
     const opened = await until(async () => (await shown(page)) === "app");
     check(opened === true, "the code right: the app opens", await shown(page));
+    // Nothing on its board yet: that said in its middle, over the box that makes the first.
+    const empty = await page.locator(".kanban-welcome").evaluate((el) => {
+      const [words, board, box] = [el, document.querySelector(".kanban-scroll"), document.querySelector(".kanban .composer")].map((part) => part.getBoundingClientRect());
+      return { text: el.innerText.replace(/\s+/g, " "), logo: el.querySelectorAll("h1 > svg").length, middle: Math.abs(words.left + words.width / 2 - (board.left + board.width / 2)) <= 8, over: words.bottom <= box.top };
+    });
+    check(JSON.stringify(empty) === JSON.stringify({ text: "Welcome to Void Start your first session below.", logo: 1, middle: true, over: true }), "a board with nothing on it: Welcome to Void, its logo, and where to start", empty);
     const after = await app.evaluate(({ nativeTheme }) => nativeTheme.themeSource);
     const kept = JSON.parse(fs.readFileSync(path.join(FRESH, "getting-started.json"), "utf8"));
     check(kept.done === true && saved(FRESH).privacy === false && after === "dark", "getting started's kept as done, sharing's on (as it is unless turned off), and the theme's back to the app's own (dark, none picked)", { kept, saved: saved(FRESH), after });

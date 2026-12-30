@@ -1,7 +1,7 @@
 import { chatLink } from "../../shared/chatLinks";
 import { byTabOrder } from "../../shared/newChat";
 import { CUT, ENDED, isMove } from "../../shared/reports";
-import { isAgent, lookup, sessionIdOf, subtreeOf } from "../../shared/sessions";
+import { isAgent, isWithin, lookup, sessionIdOf, subtreeOf } from "../../shared/sessions";
 import { savedLog } from "../../shared/messages";
 import type { StopBy } from "../../shared/cutOff";
 import type { Message, Thread, ThreadHead, ThreadInfo, WorkItem, WorkLog } from "../../shared/types";
@@ -16,13 +16,14 @@ import { pendingRequests } from "../requests";
 import type { Store } from "../store";
 import { stopCommandsOf, stopTasksOf } from "../tasks";
 import { line, reportAll, reportsHeld } from "./reports";
+import { triggersOf } from "./triggerInput";
 
 /** Direct messages travel anywhere within a task. Delegated results go only to the worker's parent,
  * batched into one turn, or returned to a waiting caller. A user stop or archive leaves a line without waking it. */
 
 const git = async (cwd: string, ...args: string[]) => (await exec("git", args, { cwd, timeout: GIT_MS, maxBuffer: 16 * 1024 * 1024 })).stdout;
 
-/** Who's stopping a chat's turn, said as it's stopped (its parent: interrupt_agent, kill_agent, a wait given up); none said, you. */
+/** Who's stopping a chat's turn, said as it's stopped (its parent: interrupt_agent, archive_agent, a wait given up); none said, you. */
 export const stoppedBy = (id: string, by: StopBy): void => void stopping.set(id, by);
 
 /** A background agent its parent's turn waits on (start_background_agent's wait): what hears its report as its turn ends. */
@@ -99,9 +100,12 @@ export function namedAgent(members: Member[], name: string): Member {
   return member;
 }
 
-/** Control is restricted to children, even though messages can cross the tree. */
-export async function findChild(store: Store, chat: ThreadHead, name: string): Promise<ThreadHead> {
-  return namedAgent((await childrenOf(store, chat)).map((c) => ({ chat: c, relation: "your child" })), name).chat;
+/** One a chat can stop or close by name: any agent or background agent under it, at any depth, though messages can cross the tree. */
+export async function findUnder(store: Store, me: ThreadHead, name: string): Promise<ThreadHead> {
+  const threads: ThreadHead[] = await store.threads();
+  const byId = lookup(threads);
+  const under = threads.filter((t) => !t.archivedAt && t.id !== me.id && t.projectId === me.projectId && (isAgent(t) || t.role === "background") && isWithin(t, me.id, byId));
+  return namedAgent(under.map((chat) => ({ chat, relation: "under you" })), name).chat;
 }
 
 /**
@@ -168,6 +172,7 @@ export async function describe(store: Store, chat: ThreadHead | Thread, more: { 
     kind: chat.role === "background" ? "background agent" : "agent",
     ...(more.relation && { relation: more.relation, startedBy: parent?.title ?? null }),
     ...standing(chat, messages, waits),
+    ...triggersOf(chat),
     link: chat.role === "background" ? null : chatLink(chat.title, chat.id),
     previews: await previewsOf([chat.id]),
     ...(await ownBranch(store, chat, parent)),
@@ -356,7 +361,7 @@ export function waitFor(id: string, signal: AbortSignal): Promise<string> {
 }
 
 /**
- * kill_agent: a child and all under it (its children, theirs, and their side chats) stopped by its parent (so no report, no
+ * archive_agent, on one under it: a child and all under it (its children, theirs, and their side chats) stopped by its parent (so no report, no
  * line) and archived; its parent's other reports go, if they waited only on it.
  */
 export async function killTree(store: Store, child: ThreadHead): Promise<ThreadHead[]> {

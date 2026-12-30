@@ -58,7 +58,7 @@ function bridge() {
   const read = (id) => (id === "chat" ? { version: 1, messages } : null);
   const defaults = { model: null, autoApprove: false, efforts: {}, fast: {} };
   const cloud = { available: false, currentTeam: null, me: null, teams: [] };
-  const state = { projects, cloud, threads, closedBackgroundAgents: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], stopping: [], steering: [], replyingSince: {}, subagents: {}, work: {}, requests: [], bots: [], recurring: [], repoReviewers: [], reviewRuns: [] };
+  const state = { projects, cloud, threads, closedBackgroundAgents: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], stopping: [], steering: [], replyingSince: {}, subagents: {}, work: {}, requests: [], repoReviewers: [], reviewRuns: [] };
   navigator.clipboard.write = async ([item]) => {
     window.copied = await createImageBitmap(await item.getType("image/png"));
   };
@@ -252,20 +252,20 @@ async function check(page, app) {
   const title = await group.locator(".tool-group-title").first().boundingBox();
   const first = await thumbs.first().boundingBox();
   assert.ok(first.y >= title.y + title.height && Math.abs(first.x - title.x) <= 2, JSON.stringify({ title, first }));
-  // Pointed at: nothing behind the line, as at rest (the user's call, Dec 22: "dont like them feeling like buttons ... just
-  // normal with no bg"), its words and chevron in their own color (hover never recolors).
+  // Pointed at: --hover behind the line, nothing at rest, its words and chevron all alike and as they were (Andrew's call, Dec 28:
+  // "nothing should have color change on hover").
   const look = () => toggle.evaluate((el) => {
     const probe = document.createElement("span");
     probe.style.backgroundColor = "var(--hover)";
     document.body.append(probe);
     const hover = getComputedStyle(probe).backgroundColor;
     probe.remove();
-    return { before: getComputedStyle(el, "::before").backgroundColor, hover, colors: [el, ...el.querySelectorAll("*")].map((c) => getComputedStyle(c).color).join() };
+    return { behind: [getComputedStyle(el).backgroundColor, getComputedStyle(el, "::before").backgroundColor], hover, colors: [...new Set([el, ...el.querySelectorAll("*")].map((c) => getComputedStyle(c).color))] };
   });
   const rest = await look();
   await toggle.hover();
   const pointed = await look();
-  assert.ok(rest.before !== rest.hover && pointed.before === rest.before && pointed.colors === rest.colors, JSON.stringify({ rest, pointed }));
+  assert.ok(!rest.behind.includes(rest.hover) && pointed.behind[1] === rest.hover && rest.colors.length === 1 && pointed.colors.join() === rest.colors.join(), JSON.stringify({ rest, pointed }));
   await aligned();
   await capture("collapsed");
   // Its counts in its line, before its caret (the user's calls, Dec 22; tool-lines.js checks where); its pictures on a row of
@@ -353,9 +353,10 @@ async function check(page, app) {
   const result = await watch(page, () => toggle.click(), { hoverLag: true });
   assert.ok(result.ok && result.settled, describe(result).join("\n"));
   const calls = group.locator(".tool-call");
+  assert.equal(await group.locator(":scope > .tool-aside").count(), 0, "opened, the run's own row of pictures is gone (Andrew's call, Dec 29)");
   assert.deepEqual(await calls.evaluateAll((rows) => rows.map((row) => row.querySelectorAll(".tool-thumbnail").length)), [1, 0, 1, 0, 0, 1, 2]);
   const imageCalls = page.locator(".tool-call:has(.tool-thumbnail)");
-  assert.equal(await imageCalls.locator("button.tool-call-head, .tool-call-chevron, .tool-call-body").count(), 0);
+  assert.equal(await imageCalls.locator("button.tool-call-head, .caret, .tool-call-body").count(), 0);
   await aligned();
   await capture("expanded");
   await openMenu(calls.nth(2).locator(".tool-thumbnail img"));

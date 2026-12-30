@@ -1,7 +1,8 @@
 import type { FileUIPart } from "ai";
 import { CornerDownRight, Folder, GitBranch, Plus, User, X } from "lucide-react";
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
-import { NO_PROJECT, type AgentThread, type Project, type Schedule, type Visibility } from "../shared/types";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import type { NewTrigger } from "../shared/triggers";
+import { NO_PROJECT, type AgentThread, type Project, type Visibility } from "../shared/types";
 import { AgentIcon } from "./AgentIcon";
 import { errorMessage } from "./api";
 import { useBranchPicker } from "./branchPicker";
@@ -12,62 +13,45 @@ import { setIncognito, useIncognito } from "./incognito";
 import { WORDS } from "./MessageField";
 import { ModelPicker } from "./ModelPicker";
 import { useNewProjectMenu, type NewProjectAsk } from "./newProject";
-import { RepeatsIcon } from "./reviewIcons";
-import { SessionIcon } from "./stateIcons";
 import { PermissionPicker } from "./PermissionPicker";
-import { Picker, SearchPicker } from "./Picker";
+import { SearchPicker } from "./Picker";
 import { setDefaultModel, useAgentThreads, useSuggestions } from "./queries";
 import { PillMenu, type MenuEntry } from "./RightClickMenu";
-import { newSchedule, SchedulePill } from "./Schedule";
 import type { Box, Shell } from "./shell";
 import type { FilesAt, ShellActions } from "./shellActions";
 import { boardTarget, projectTarget, rememberBoardTarget, type Target } from "./target";
+import { boxTriggerEntries, BoxTrigger, triggersEntry } from "./Triggers";
+import { light } from "./ui/light";
 
 const NEW_WORKTREE = "__new_worktree__";
 
-/**
- * What the box makes: a Session or Repeats (a session on a schedule), those two alone (the user's calls, Dec 17: no Backlog;
- * every row a session; "rename recurring to repeats everywhere"). A review bot's made by its board's Bots' + (BoardBots; the
- * user's call, Dec 22: "remove the Review bot from the main chat thing").
- */
-export type Kind = "run" | "recurring";
-// No tooltip on any in Makes' menu (the user's call, Dec 20: "get rid of tooltips for the session/reviewbot/recurring picker menu").
-const KIND: Record<Kind, { label: string; icon: ReactNode }> = {
-  run: { label: "Session", icon: <SessionIcon size={14} /> },
-  recurring: { label: "Repeats", icon: <RepeatsIcon size={14} /> },
-};
-const isKind = (value: string): value is Kind => Object.hasOwn(KIND, value);
-
-/** New ›'s entries (docs/design.md, The board): what the box makes, in Makes' order, each with Makes' icon; one picked, `pick` told which. */
-export const newEntries = (pick: (kind: Kind) => void): MenuEntry[] => Object.keys(KIND).filter(isKind).map((kind) => ({ label: KIND[kind].label, icon: KIND[kind].icon, run: () => pick(kind) }));
-
-/** What a box is asked (askBox): what it makes. */
-type Ask = { kind: Kind };
-/** The board's box shown, to ask (`useAsked`), and its project; and what's asked of the one about to be drawn (askBox). */
-let asking: { projectId: string | null; ask: (asked: Ask) => void } | null = null;
-let waiting: Ask | null = null;
+/** The board's box shown, to ask (`useAsked`), and its project; and whether the one about to be drawn is asked (askBox). */
+let asking: { projectId: string | null; ask: (lit: boolean) => void } | null = null;
+let waiting = false;
 
 /**
- * New › picked on a board (no project given: the box shown), + New, a project's row's New session (`projectId`): its box
- * making `kind`, its description focused, what's typed in it kept, folded or out as it was, never
- * opened out (the user's call, Dec 17: "it should not open expanded mode but instead just focus the chat and choose the
- * correct setting"). The box shown, if it's that project's (its board's, or All projects' with it picked); else the one
- * drawn next, as its board shows, takes it as it's drawn (none drawn then, it's forgotten).
+ * New › Session on a board (no project given: the box shown), + New, a project's row's New session (`projectId`): its box, its
+ * description focused, what's typed in it kept, folded or out as it was, never opened out (the user's call, Dec 17: "it should not
+ * open expanded mode but instead just focus the chat and choose the correct setting"). The box shown, if it's that project's (its
+ * board's, or All projects' with it picked); else the one drawn next, as its board shows, takes it as it's drawn (none drawn then,
+ * it's forgotten). Asked for from its own board (New › Session, Sessions' +), it's lit too, as what a link goes to is (the user's call, Dec
+ * 27: "make the + in Sessions highlght the input box thing").
  */
-export function askBox(kind: Kind, projectId?: string): void {
-  if (asking && (projectId === undefined || asking.projectId === projectId)) return asking.ask({ kind });
-  waiting = { kind };
+export function askBox(projectId?: string): void {
+  if (asking && (projectId === undefined || asking.projectId === projectId)) return asking.ask(projectId === undefined);
+  waiting = true;
   window.setTimeout(() => {
-    waiting = null;
+    waiting = false;
   });
 }
 
-/** How the box shown is asked (askBox): `asked` told what's asked of it, while it's shown; its project, which it's asked for. */
-function useAsked(projectId: string | null, asked: (asked: Ask) => void) {
+/** How the box shown is asked (askBox): `asked` told, while it's shown, and whether to light it; its project, which it's asked for. */
+function useAsked(projectId: string | null, asked: (lit: boolean) => void) {
   const latest = useEffectEvent(asked);
   useEffect(() => {
-    const mine = { projectId, ask: (ask: Ask) => latest(ask) };
+    const mine = { projectId, ask: latest };
     asking = mine;
+    if (waiting) latest(false);
     return () => {
       if (asking === mine) asking = null;
     };
@@ -75,67 +59,73 @@ function useAsked(projectId: string | null, asked: (asked: Ask) => void) {
 }
 
 /**
- * The box's placeholder, a question for what's picked (the user's words, Dec 20). Nothing of its keys: ⌘↩ (Ctrl+Enter off a
- * Mac) sends it and stays on the board, never said here ("dont mention this in the chatbar").
+ * The box's placeholder, a question (the user's words, Dec 20). Nothing of its keys: ⌘↩ (Ctrl+Enter off a Mac) sends it and stays on
+ * the board, never said here ("dont mention this in the chatbar").
  */
-const HINT: Record<Kind, string> = {
-  run: "What should we work on?",
-  recurring: "What should I repeat?",
-};
+const HINT = "What should we work on?";
 
-/** What the box sends: what it makes, its name (blank, the model names it), its label and who sees it. */
-export type NewTask = { title: string; visibility: Visibility } & ({ kind: "run" } | { kind: "recurring"; schedule: Schedule });
-
-type Fields = { kind: Kind };
-const NO_FIELDS: Fields = { kind: "run" };
+/** What the box sends: its name (blank, the model names it), who sees it, and what sends it messages from then on. */
+export type NewTask = { title: string; visibility: Visibility; trigger?: NewTrigger | undefined };
 
 export const firstLine = (text: string) => text.replace(/\n[\s\S]*/, "").trim().slice(0, 80);
+
+/** The trigger picked in each board's box and not sent, by its draft's key: there as its words are when the board's come back to, till the app quits. */
+const triggers = new Map<string, NewTrigger>();
+function keepTrigger(key: string, trigger: NewTrigger | null): void {
+  if (trigger) triggers.set(key, trigger);
+  else triggers.delete(key);
+}
 
 /** The board keeps its draft, its words and files, by project and worktree (composerDrafts.ts). */
 function useEditor(target: Target, onMoved: () => void) {
   const key = draftKey(target);
   const { text, files } = useDraftOf(key);
   const [typedFor, setTypedFor] = useState(key);
-  const [fields, setFields] = useState<Fields>(() => (waiting ? { ...NO_FIELDS, kind: waiting.kind } : NO_FIELDS));
+  // What'll send it messages (docs/design.md, Triggers): set here, it's the session's as it's made.
+  const [trigger, showTrigger] = useState(() => triggers.get(key) ?? null);
+  const setTrigger = (picked: NewTrigger | null) => {
+    keepTrigger(key, picked);
+    showTrigger(picked);
+  };
   if (key !== typedFor) {
     setTypedFor(key);
-    setFields(waiting ? { ...NO_FIELDS, kind: waiting.kind } : NO_FIELDS);
+    showTrigger(triggers.get(key) ?? null);
     onMoved();
   }
   const area = useRef<HTMLDivElement>(null);
   /** What's in it, its board's draft: its words, and its files (as they were, if not given). */
   const write = (typed: string, attached?: FileUIPart[]) => setDraft(key, { text: typed, ...(attached && { files: attached }) });
-  // New picks what the box makes and returns focus to it after its menu closes, keeping the draft.
-  useAsked(target.projectId, ({ kind }) => {
-    setFields((was) => ({ ...was, kind }));
-    window.setTimeout(() => area.current?.querySelector<HTMLElement>(WORDS)?.focus());
+  // New returns focus to it after its menu closes, keeping the draft.
+  const focus = () => void window.setTimeout(() => area.current?.querySelector<HTMLElement>(WORDS)?.focus());
+  useAsked(target.projectId, (lit) => {
+    focus();
+    const drawn = area.current?.querySelector<HTMLElement>(".composer-box");
+    if (lit && drawn) light(drawn);
   });
   return {
-    area, text, files, fields, write,
-    change: (next: Partial<Fields>) => setFields((was) => ({ ...was, ...next })),
-    clear: () => setFields(NO_FIELDS),
-    /** Another place picked for it: what's typed and attached goes with it. */
-    move: (to: Target) => moveDraft(key, draftKey(to)),
+    area, text, files, trigger, setTrigger, write, focus,
+    /** Another place picked for it: what's typed, attached and picked goes with it (a trigger, not to no project: it has none to have). */
+    move: (to: Target) => {
+      moveDraft(key, draftKey(to));
+      if (!trigger) return;
+      keepTrigger(key, null);
+      if (to.projectId !== null) keepTrigger(draftKey(to), trigger);
+    },
     type: (typed: string) => write(typed),
   };
 }
 
 /**
- * The task type stays inside the box beside dictation and Send. No group picker under it: a session's group is picked on its
+ * Its trigger, added with its +, is by its model. No group picker under it: a session's group is picked on its
  * row, in the board's group column (the user's call, Dec 22: "remove the group picker thing under the chatbar it shoundt be
  * there only in columns").
  */
 export function NewChat({ shell: { state, view, justMeFor }, box: here, actions }: { shell: Shell; box: Box; actions: ShellActions }) {
   const { target } = here;
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const project = state.projects.find((p) => p.id === target.projectId);
   const onNoProject = view.kind === "new" && target.projectId === NO_PROJECT;
-  // A recurring task's schedule, once it's changed: till then every day at now's time (as one made now would be asked again).
-  const [picked, setSchedule] = useState<Schedule | null>(null);
-  const schedule = picked ?? newSchedule();
   const box = useEditor(target, () => setError(null));
-  const making = isKind(box.fields.kind) ? box.fields.kind : NO_FIELDS.kind;
   const justMe = useJustMe(justMeFor);
   // Picking a project opens its board. Picking a worktree keeps the board. Both take the draft with them.
   const move = (moved: Target, via: "project" | "worktree") => {
@@ -146,28 +136,20 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
   /** Just me applies to one task and resets when the task is sent. */
   // ⌘↩ (`stay`): sent, the board stays, its new row on it (the user's call, Dec 20: "cmd+enter to send without going to the
   // chat").
-  const submit = (how: Kind, stay = false) => async (typed: string) => {
-    setBusy(true);
+  const submit = (stay = false) => (typed: string): Promise<void> => {
+    const { files, trigger } = box;
+    // Its page shows at once, so the box clears at once (what was typed and attached is put back if it fails: startChat).
+    box.write("", []);
     setError(null);
-    const { files } = box;
-    // Sent: a session's page shows at once, so the box clears at once (what was typed and attached put back if
-    // it fails); a recurring one's shows once it's made, so till then it keeps what's typed (no frame between of the board
-    // with its box emptied), and its files after, as it takes none.
-    const shut = () => box.write("", how === "run" ? [] : files);
-    if (how === "run") shut();
-    const task = { title: "", visibility: justMe.on ? "private" : "shared" } as const;
-    const made: NewTask = how === "recurring" ? { ...task, kind: how, schedule } : { ...task, kind: how };
     try {
-      await actions.makeTask(here, { text: typed, files, task: made, stay });
-      if (how !== "run") shut();
+      actions.makeTask(here, { text: typed, files, task: { title: "", visibility: justMe.on ? "private" : "shared", ...(trigger && { trigger }) }, stay });
       if (justMe.on) setIncognito(justMe.on, false);
-      box.clear();
+      box.setTrigger(null);
+      return Promise.resolve();
     } catch (err) {
       box.write(typed, files);
       setError(errorMessage(err));
-      throw err;
-    } finally {
-      setBusy(false);
+      return Promise.reject(err instanceof Error ? err : new Error(errorMessage(err)));
     }
   };
   // Its files go to its own draft as it's drawn, the team's shown now, even when they come later (a screenshot taken).
@@ -178,8 +160,8 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
         <Composer
           draftId={draftKey(target)}
           projectId={target.projectId}
-          placeholder={HINT[making]}
-          busy={busy}
+          placeholder={HINT}
+          busy={false}
           error={error}
           onClearError={() => setError(null)}
           text={box.text}
@@ -188,38 +170,24 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
           onRemoveFile={(file) => actions.changeFiles((all) => all.filter((f) => f !== file), filesAt)}
           onAttach={(added) => actions.changeFiles((all) => [...all, ...added], filesAt)}
           onError={setError}
+          // One a box: it's changed, or taken off, by its pill.
+          adds={target.projectId !== null ? [triggersEntry(boxTriggerEntries(box.trigger, target.projectId, box.setTrigger))] : undefined}
           beside={justMe.pill}
-          kindPicker={<KindPicker kind={making} onChange={(kind) => box.change({ kind })} />}
           trailing={
             <div className="composer-settings">
-              {making === "recurring" && <SchedulePill schedule={schedule} onChange={setSchedule} />}
+              {box.trigger && <BoxTrigger trigger={box.trigger} projectId={target.projectId} onChange={box.setTrigger} />}
               <ModelPicker onChange={setDefaultModel} onOpenSettings={actions.openApiKeys} />
               <PermissionPicker />
             </div>
           }
-          onSubmit={submit(making)}
-          onSubmitAlt={submit(making, true)}
+          onSubmit={submit()}
+          onSubmitAlt={submit(true)}
         >
-          <WorktreePicker target={target} project={project} session={making === "run"} onPick={(to) => move(to, "worktree")} />
+          <WorktreePicker target={target} project={project} onPick={(to) => move(to, "worktree")} />
           {(view.kind === "all" || onNoProject) && <ProjectPicker projects={state.projects.filter((p) => !p.remote)} target={target} onPick={(id) => move(boardTarget(state.projects, id), "project")} onAsk={(what) => actions.askNewProject(what, here)} />}
         </Composer>
       </div>
     </div>
-  );
-}
-
-/** What the box makes, ↩ at the picked one's right, no tooltips. */
-function KindPicker({ kind, onChange }: { kind: Kind; onChange: (kind: Kind) => void }) {
-  const keysOf = (value: string) => (value === kind ? "↩" : undefined);
-  return (
-    <Picker
-      label="Makes"
-      align="end"
-      icon={KIND[kind].icon}
-      value={kind}
-      options={Object.entries(KIND).map(([value, option]) => ({ value, ...option, keys: keysOf(value) }))}
-      onChange={(value) => isKind(value) && onChange(value)}
-    />
   );
 }
 
@@ -229,9 +197,9 @@ function checkoutLabel(project: Project | undefined) {
   return project.git && project.checkoutBranch === null ? "Detached HEAD" : project.branch;
 }
 
-function WorktreePicker({ target, project, session, onPick }: { target: Target; project: Project | undefined; session: boolean; onPick: (target: Target) => void }) {
+function WorktreePicker({ target, project, onPick }: { target: Target; project: Project | undefined; onPick: (target: Target) => void }) {
   const worktrees = project?.worktrees ?? [];
-  const repo = session && project?.git && project.branch ? project : undefined;
+  const repo = project?.git && project.branch ? project : undefined;
   const { branches, onOpenChange, onWarm } = useBranchPicker(repo);
   const checkedOut = new Set([project?.checkoutBranch, ...worktrees.map((w) => w.branch)]);
   const bases = new Set(branches.filter((b) => !checkedOut.has(b)));

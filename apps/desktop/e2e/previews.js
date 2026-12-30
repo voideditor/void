@@ -263,8 +263,8 @@ const saved = (id) => threads().find((t) => t.id === id);
   /** The Main agent once `n` reports are in, answered, and it's done. */
   const reported = (n) => until(async () => reportsIn() >= n && saved(threadId).messages.at(-1).role === "assistant" && !(await page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), threadId)), "its agent's report, answered", 40000);
   let reports = reportsIn();
-  const started = (await ask(tool("start_agent", { title: "Add pricing", prompt: tool("start_preview", { title: "Pricing", html: "<h1>Pricing</h1>" }) }))).reply;
-  const branchChat = threads().find((t) => t.worktreePath === outputOf(started, "start_agent")?.worktree);
+  const started = (await ask(tool("start_session", { title: "Add pricing", prompt: tool("start_preview", { title: "Pricing", html: "<h1>Pricing</h1>" }) }))).reply;
+  const branchChat = threads().find((t) => t.worktreePath === outputOf(started, "start_session")?.worktree);
   await reported(++reports);
   r = await call("list_agents", {});
   const listed = r.out?.agents?.[0];
@@ -311,7 +311,7 @@ const saved = (id) => threads().find((t) => t.id === id);
   await page.evaluate((id) => window.api.stopReply(id), threadId);
   await until(async () => !(await page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), threadId)), "the Main agent's reply stopped");
   const told = saved(branchChat?.id)?.messages.at(-1)?.text ?? "";
-  check(told.includes("start a preview with start_preview") && !/wrap_up|start_agent|message_parent/.test(told), "agents get the same preview guidance without a reporting protocol", told.slice(-600));
+  check(told.includes("start a preview with start_preview") && !/wrap_up|start_session|message_parent/.test(told), "agents get the same preview guidance without a reporting protocol", told.slice(-600));
 
   // ---- the Main agent reads its agent's chat, as Claude's agents read their other sessions: the newest messages, each the
   // words and the tool calls, a line each, paged back; and finds it by what was run in it

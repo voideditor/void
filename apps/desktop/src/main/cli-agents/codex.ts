@@ -219,7 +219,7 @@ class CodexTurn {
   /** Starts the turn on its thread, and waits for it to end. */
   private async converse(): Promise<void> {
     const { codex, turn } = this;
-    const config = threadConfig(codex.start.env, turn.mcp);
+    const config = threadConfig(codex.start.env, turn.mcp, !turn.shut);
     const settings: Record<string, Json> = { cwd: turn.cwd, model: turn.model || null, approvalPolicy: "untrusted", sandbox: "workspace-write", config, baseInstructions: turn.system, developerInstructions: developer(turn.mcp), ephemeral: turn.ephemeral };
     await this.home.connect();
     // Private chats already checked the login in connect(). Detect sign-out early on older chats too.

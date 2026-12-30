@@ -3,7 +3,7 @@ import type { ModelOption } from "../../shared/types";
 import type { ModelChoice } from "./context";
 
 /**
- * The models a chat can be put on (start_agent's and start_background_agent's model), by ID and name: every one that can reply
+ * The models a chat can be put on (start_session's and start_background_agent's model), by ID and name: every one that can reply
  * now, each once. Of a provider with several accounts, those of the account the chat's on (`own`, its connection's ID), which
  * its agents stay on; else its first's.
  */

@@ -13,6 +13,7 @@ const { TMP } = require("./lib/scratch");
 const { checkCrumbSpacing } = require("./lib/crumbs");
 const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
 const { savedChats } = require("./lib/saved");
+const { GROUPS_ON } = require("../dist/shared/labels");
 const WORK = path.join(TMP, "audit");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -128,16 +129,21 @@ const byId = (id) => saved().find((t) => t.id === id);
     const r = document.querySelector(".kanban .task-row");
     return {
       // A row with no group (these checks' tasks have none): nothing where its group's tag goes, its row not pointed at.
-      noGroup: r?.querySelector(".task-lead > .group-button[data-empty]")?.checkVisibility({ visibilityProperty: true }) === false,
-      // A task's state is its row's, in its last column, at its right end (the user's calls, Dec 23 and 26): its dot alone (none
-      // with nothing new). No icon by its title but Just me's, right after its change counts, and the arrow over its agents' rows.
+      noGroup: r?.querySelector(".task-lead > .group-button[data-empty]")?.checkVisibility({ visibilityProperty: true }) !== true,
+      // A task's state is its row's, at its right, before who's and its time (the user's call, Dec 28): its dot alone (none
+      // with nothing new). No icon by its title but the arrow over its agents' rows.
       onRows: [...document.querySelectorAll(".kanban .task-row .task-title svg")].filter((icon) => !icon.closest(".task-share-icon, .row-expand")).length,
-      states: document.querySelectorAll(".kanban .task-row > .task-state:last-child").length,
+      states: document.querySelectorAll(".kanban .task-row > .task-state:first-child, .kanban .task-row > .task-marks > .task-state").length,
       rows: document.querySelectorAll(".kanban .task-row").length,
       onHeadings: [...document.querySelectorAll(".kanban-heading")].every((h) => !h.querySelector(".state-icon")),
       rowIcons: [...document.querySelectorAll(".kanban .task-row")].every((r) => !r.querySelector(".task-state > .state-icon")),
-      // A heading's background is its ::before's, 1 in from its top and bottom, as its rows' are.
-      headings: [...document.querySelectorAll(".kanban-heading")].map((h) => getComputedStyle(h, "::before").backgroundColor),
+      // Pointed at, a heading has a row's background, its words and caret as dark as they were (Andrew's call, Dec 28).
+      headings: [...document.querySelectorAll(".kanban-heading")].map((h) => ({
+        fill: getComputedStyle(h, "::before").backgroundColor,
+        color: getComputedStyle(h).color,
+        caret: getComputedStyle(h.querySelector(".caret")).color,
+        after: Math.round(h.querySelector(".caret").getBoundingClientRect().left - h.querySelector(".kanban-count").getBoundingClientRect().right),
+      })),
     };
   });
   check(
@@ -146,18 +152,35 @@ const byId = (id) => saved().find((t) => t.id === id);
       looks.onHeadings &&
       looks.rowIcons &&
       looks.headings.length > 1 &&
-      looks.headings[0] !== "rgba(0, 0, 0, 0)" &&
-      looks.headings.slice(1).every((bg) => bg === "rgba(0, 0, 0, 0)"),
-    "3. Rows show their group only when set and keep their state in the last column, no status icon. Only the hovered heading is highlighted",
+      looks.headings.every((h) => h.caret === h.color && h.color === looks.headings[0].color && h.after === 8) &&
+      looks.headings[0].fill !== "rgba(0, 0, 0, 0)" &&
+      looks.headings.slice(1).every((h) => h.fill === "rgba(0, 0, 0, 0)"),
+    "3. Rows show their group only when set and keep their state at the right, no status icon. A heading's caret is right after its count; only the one pointed at has a background, its words and caret as dark as the others'",
     looks,
   );
+  // Its caret pointed at has a background of its own, as a project's in the sidebar has (Andrew's call, Dec 29).
+  const heading = page.locator(".kanban-heading").first();
+  const fillOf = async (caret) => {
+    await caret.hover();
+    return caret.evaluate((el) => getComputedStyle(el).backgroundColor);
+  };
+  const fills = { heading: await fillOf(heading.locator(".heading-fold")), project: await fillOf(page.locator(".sidebar .row-expand").first()) };
+  check(fills.heading === fills.project && fills.heading !== "rgba(0, 0, 0, 0)", "3. A heading's caret pointed at has a button's background, as a project's in the sidebar", fills);
+  // All of it folds it, its caret doing what the rest does (the user's call, Dec 27).
+  const foldedBy = [];
+  for (const at of [heading.locator(".label"), heading.locator(".caret")]) {
+    const was = await heading.getAttribute("aria-expanded");
+    await at.click();
+    foldedBy.push((await heading.getAttribute("aria-expanded")) !== was);
+  }
+  check(foldedBy.every(Boolean) && (await heading.locator("button").count()) === 0, "3. A heading folds clicked on its name, or on its caret", foldedBy);
   // The board's sections top to bottom, no icon on any heading (its rows have theirs: the user's call, Dec 17).
   const statuses = await page.evaluate(() =>
     [...document.querySelectorAll(".kanban-heading")].map((h) => [h.querySelector(".label")?.textContent, h.closest(".kanban-group")?.dataset.group, h.querySelectorAll(".state-icon").length]),
   );
   // Every session of yours in Sessions, whatever it's doing (the user's calls, Dec 21: "all sessions should just go in
-  // Sessions"; Dec 26: PR Review over Bots, Repeats under them; Andrew's, Dec 25: "but bots on top").
-  const GROUPS = { "PR Review": "reviews", Bots: "bots", Repeats: "recurring", Sessions: "sessions", Team: "team" };
+  // Sessions"; Dec 26: "so just pr bots, my sessions, team sessions").
+  const GROUPS = { "PR bots": "reviews", Sessions: "sessions", Team: "team" };
   const names = Object.keys(GROUPS);
   // Each dot, and whether it's over an icon.
   const dots = await page.evaluate(() =>
@@ -168,7 +191,7 @@ const byId = (id) => saved().find((t) => t.id === id);
       statuses.every(([name, group, icons]) => GROUPS[name] === group && icons === 0) &&
       statuses.every(([name], i) => i === 0 || names.indexOf(statuses[i - 1][0]) < names.indexOf(name)) &&
       dots.every(([, , overIcon]) => !overIcon),
-    "45. The board's sections top to bottom, no icon on a heading: PR Review, Bots, Repeats, Sessions, Team; a session's dot alone where its state goes",
+    "45. The board's sections top to bottom, no icon on a heading: PR bots, Sessions, Team; a session's dot alone where its state goes",
     { statuses, dots },
   );
   // A row's menu (right-click, as its ⋯'s): no Status or Priority (the user's call, Dec 21), its Group › right under Rename
@@ -178,14 +201,14 @@ const byId = (id) => saved().find((t) => t.id === id);
   const rowMenu = await menu();
   await page.keyboard.press("Escape");
   await page.locator(".menu").first().waitFor({ state: "detached" });
-  check(!rowMenu.includes("Priority") && !rowMenu.includes("Status") && rowMenu[rowMenu.indexOf("Rename") + 1] === "Group", "A row's menu: no Status or Priority, its Group right under Rename", rowMenu);
+  check(!rowMenu.includes("Priority") && !rowMenu.includes("Status") && rowMenu[rowMenu.indexOf("Rename") + 1] === (GROUPS_ON ? "Group" : "Triggers"), "A row's menu: no Status or Priority, its Group, while there are groups, right under Rename", rowMenu);
   const placed = await page.evaluate(() => {
     const box = (q) => document.querySelector(q).getBoundingClientRect();
     return {
       // Its ⋯ in its title bar, at its right, its one filter just before it, 4 apart (docs/design.md, Filter); none at a list's heading.
       inTitleBar: document.querySelectorAll(".kanban .board-bar .board-more").length,
-      filters: [...document.querySelectorAll(".kanban .board-bar .board-filter, .kanban .heading-tools [aria-label^='Filter']")].map((b) => b.getAttribute("aria-label")),
-      filterGap: Math.round(box(".board-more").left - box(".kanban .board-filter").right),
+      filters: [...document.querySelectorAll(".kanban .board-bar .filter-button, .kanban .heading-tools [aria-label^='Filter']")].map((b) => b.getAttribute("aria-label")),
+      filterGap: Math.round(box(".board-more").left - box(".kanban .filter-button").right),
       // Its lists 8 under its title bar's line.
       under: Math.round(box(".kanban-tasks").top - box(".board-bar").bottom),
       line: getComputedStyle(document.querySelector(".kanban .board-bar")).borderBottomColor,
@@ -252,7 +275,7 @@ const byId = (id) => saved().find((t) => t.id === id);
     await page.mouse.click(700, rows.y + rows.height + 20);
   };
   await clickRoom();
-  await page.locator(".kanban .board-filter").focus();
+  await page.locator(".kanban .filter-button").focus();
   // Focused, a tooltip opens then or not at all (Radix's, on focus, with no delay; Tip's onFocus stops it unless it's
   // :focus-visible): drawn by the next frames, if it does.
   await frames(2);
@@ -435,11 +458,15 @@ const byId = (id) => saved().find((t) => t.id === id);
     { allMenu, justMeOn, projectId: drafted?.projectId, visibility: drafted?.visibility, offAgain },
   );
   check((await page.locator(".sidebar-head-label").getAttribute("aria-pressed")) === "true" && (await page.locator(".tree .row.selected").count()) === 0, "18. Projects clicked: every project's tasks, Projects picked out, no project");
-  // Each row's project, at the right end of its title's column: every row's lined up there.
+  // Each row's project, a column between its title and what's at its right, its line counts first (the user's calls, Dec 27 and 28): every row's at one left edge.
   const places = await page.locator(".kanban .task-row .task-place").evaluateAll((tags) =>
-    tags.map((tag) => Math.round(tag.closest(".task-title").getBoundingClientRect().right - tag.getBoundingClientRect().right)),
+    tags.map((tag) => {
+      const [title, counts] = [".task-title > .label", ".task-marks > .line-counts"].map((part) => tag.closest(".task-row").querySelector(part)?.getBoundingClientRect());
+      const place = tag.getBoundingClientRect();
+      return { left: Math.round(place.left), between: title.right <= place.left && (!counts || counts.left >= place.right) };
+    }),
   );
-  check(places.length > 1 && places.every((gap) => gap === 0), "54. On every project's board, each row's project right-aligned at its title's column's end", places);
+  check(places.length > 1 && places.every((p) => p.between && p.left === places[0].left), "54. On every project's board, each row's project in a column between its title and its line counts", places);
   // All projects defaults to the last project written to. A choice opens its own board with the draft.
   const projectPill = page.locator('.kanban .composer button[aria-label="Project"]');
   // (Each pill's hidden <select>, Radix's, left out.)

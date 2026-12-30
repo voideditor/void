@@ -601,24 +601,19 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
  * The column's Background tab (docs/design.md, Running), as a board is (Kanban): Running now, then Past, each a group, its
  * heading a row (.kanban-heading: name, count, caret) and its rows under it, every row 36 tall, touching (the user's
  * call, Dec 17: no cards, no gaps, no bubble on a count). A row a level in from its heading (the user's call, Dec 17:
- * "these runs should be tabbed out"): its state's icon 22 past its heading's name (an icon's room, 14, and 8), then its
- * kind's, then its words; a command's preview in --font-mono, how long or how long ago, and Stop while it goes.
+ * "these runs should be tabbed out"): its kind's icon 12 past its heading's name, as a board's rows are (styles.css --row-in), then its
+ * words; a command's preview in --font-mono, how long or how long ago, and Stop while it goes.
  * One clicked: its page, under a bar of its own (Background › its name).
  */
 .running-page > .messages-inner {
   gap: 0;
 }
 
-/* Its filter by type (a segmented control: All, Agents, Commands), atop its groups, its left where their names start, 8 over the first. */
-.running-filter {
-  margin: 0 0 8px var(--inset-row);
-}
-
 /* The arrow over it, as over a board's row (the user's call, Dec 17); its Stop, a button in it, the hand, as a board row's buttons
-   have it. Its state's icon a level in from its heading's name. */
+   have it. Its kind's icon a level in from its heading's name. */
 .list-item.running-row {
   height: 36px;
-  padding-left: calc(var(--inset-row) + 14px + 8px);
+  padding: 0 var(--board-in) 0 var(--row-in);
   border-radius: 0;
 }
 
@@ -724,54 +719,159 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   color: var(--removed);
 }
 
-/*
- * A bot's settings (BotSettings.tsx; docs/design.md, A bot): its parts 16 apart, each under its name, in a card as Settings' are;
- * taller than the window, they scroll, their title and buttons in place.
- */
-.bot-settings-body {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  /* Out to the dialog's edges, for a field's ring and the scrollbar. */
-  margin: 16px -20px 0;
-  padding: 0 20px;
-  overflow-y: auto;
-}
-
-.bot-settings-body > * {
+/* What triggers a session or a PR bot (TriggerButton), right after its name, before its fold arrow: a button too, in --faint. */
+.trigger-mark {
   flex: none;
+  margin-left: -4px;
+  color: var(--faint);
 }
 
-.bot-settings-head {
-  margin: 0 0 8px;
-  font-size: var(--text-md);
-  font-weight: var(--weight-medium);
-  line-height: var(--leading-md);
+/* A teammate's, not yours to change: as big as the button, nothing to click. */
+.trigger-sign {
+  display: grid;
+  place-items: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
 }
 
-/* What it'll start with: as tall as it is, from three lines to eight, then it scrolls. */
-.first-message {
-  display: block;
-  height: auto;
-  min-height: calc(3 * var(--leading-lg) + 18px);
-  max-height: calc(8 * var(--leading-lg) + 18px);
-  padding: 8px 10px;
-  font: inherit;
-  line-height: var(--leading-lg);
-  field-sizing: content;
-  resize: none;
-}
-
-/* A trigger's kind's icon, on its name's line, 8 before it: the row's 12, less 4. What removes it is the row's 12 from what changes it (the user's call, Dec 25: "the icon is too close to the changer"), further than Settings' own. */
-.trigger > svg {
-  flex: none;
-  align-self: flex-start;
-  margin: 3px -4px 0 0;
+/* The task box's trigger, once it has one: its icon, its picker and what takes it off, together. */
+.box-trigger {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
   color: var(--muted);
 }
 
-/* Its + under those icons, its words under their names. */
-.bot-settings .button.add-row {
-  gap: 8px;
+/*
+ * Which pull requests (PrRule.tsx), a menu's fields as a schedule's are (ui.css .fields): what happens to one, a checkbox each with its
+ * words, 16 apart; its files' globs and what they do, under how they're taken.
+ */
+.pr-rule-events {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
 }
 
+.pr-rule-event {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--control-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pr-rule-event > .checkbox {
+  margin-top: 0;
+}
+
+.pr-rule-files {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+/*
+ * A session's triggers (TriggerList.tsx), in their menu, 344 wide whatever's in it. A row each, a menu's entry of two lines: its kind's
+ * icon, level with its first; when it runs, its caret right after; under that, --muted --text-sm, when it next runs or on what, in whole
+ * words, on as many lines as they take. Its Remove over its end; its fields under it, open, from where its words start. Then, after a
+ * line, what adds one: two buttons (outlined, 28 tall, as a button is), side by side; and what's coming, --faint.
+ */
+/*
+ * Its menu's as wide whether or not it's long enough to scroll: the scrollbar's room comes out of the list, never added to the menu.
+ * And a little taller than a menu of entries gets (460, where there's room): two triggers and a rule with all its options open fit.
+ */
+.menu[data-radix-menu-content]:has(> div > .trigger-list) {
+  width: 354px;
+  max-height: min(460px, var(--radix-dropdown-menu-content-available-height, var(--radix-context-menu-content-available-height, 100vh)));
+}
+
+.trigger-head {
+  position: relative;
+}
+
+.menu-item.trigger-row {
+  align-items: flex-start;
+  height: auto;
+  padding: 5px calc(var(--control-sm) + 8px) 5px var(--inset-row);
+  white-space: normal;
+}
+
+.trigger-row > svg {
+  margin-top: 3px;
+}
+
+.trigger-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.trigger-name {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  line-height: var(--leading-md);
+}
+
+.trigger-about {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+/* There while its row's pointed at, the keys are in its trigger, or it's open. */
+.trigger-remove {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  visibility: hidden;
+}
+
+.trigger-head:is(:hover, :focus-within) > .trigger-remove,
+.trigger[data-open] .trigger-remove {
+  visibility: visible;
+}
+
+.trigger-fields > .fields {
+  width: auto;
+  padding-left: calc(var(--inset-row) + 22px);
+}
+
+.trigger-add {
+  display: flex;
+  gap: 8px;
+  padding: 4px var(--inset-row);
+}
+
+.trigger-add > .menu-item {
+  flex: 1;
+  justify-content: center;
+  gap: 6px;
+  height: var(--control-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.trigger-add > .menu-item > .label {
+  flex: none;
+}
+
+.trigger-what,
+.trigger-note {
+  margin: 0;
+  padding: 4px var(--inset-row);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+.trigger-what {
+  color: var(--muted);
+}
+
+.trigger-note {
+  color: var(--faint);
+}

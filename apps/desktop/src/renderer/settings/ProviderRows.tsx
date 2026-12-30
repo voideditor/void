@@ -56,7 +56,7 @@ export function SuggestedRow({ agent: { id, name, account } }: { agent: (typeof 
       <span className="setting-label">
         <ProviderIcon provider={{ id, name }} />
         <span className="setting-name">{name}</span>
-        <span className="setting-about">Use Void for free with your own {account} account.</span>
+        <span className="setting-about">Free with your {account} account.</span>
       </span>
       <SignInButton {...signIn} />
     </div>

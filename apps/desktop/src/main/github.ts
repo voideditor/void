@@ -46,13 +46,14 @@ async function gh(args: string[], { cwd, input, timeout = 30_000, partly = false
     child.stdin?.end(input);
   });
 }
-const json = async <T>(schema: z.ZodType<T>, args: string[], options?: Parameters<typeof gh>[1]) => schema.parse(JSON.parse(await gh(args, options)));
+/** What the GitHub CLI says, read as `schema` has it. */
+export const ghJson = async <T>(schema: z.ZodType<T>, args: string[], options?: Parameters<typeof gh>[1]) => schema.parse(JSON.parse(await gh(args, options)));
 /**
  * What GitHub answers a GraphQL query, by its fields' names: one that isn't there (a pull request, say) is null, the rest as asked.
  * Given up on past `ms`, however gh hangs.
  */
 export async function askGitHub(host: string, query: string, ms: number): Promise<Record<string, unknown>> {
-  const ask = () => json(z.object({ data: z.record(z.string(), z.unknown()) }), ["api", "--hostname", host, "graphql", "-f", `query=${query}`], { timeout: ms + 1000, partly: true });
+  const ask = () => ghJson(z.object({ data: z.record(z.string(), z.unknown()) }), ["api", "--hostname", host, "graphql", "-f", `query=${query}`], { timeout: ms + 1000, partly: true });
   return (await timeLimited(ms, "GitHub took too long to answer. Try again in a minute.", ask)).data;
 }
 /** A GitHub login: letters, digits and single hyphens, 39 at most; anything else the CLI says isn't one. */
@@ -182,7 +183,7 @@ export async function cloneRepo(repo: string, folder: string): Promise<void> {
 /** `-c` options giving a commit an author when git has none: the GitHub account, by its no-reply address. */
 async function identity(folder: string): Promise<string[]> {
   if (await exec("git", ["var", "GIT_COMMITTER_IDENT"], { cwd: folder }).then(() => true, () => false)) return [];
-  const user = await json(z.object({ login: z.string(), id: z.number(), name: z.string().nullish() }), ["api", "user"]);
+  const user = await ghJson(z.object({ login: z.string(), id: z.number(), name: z.string().nullish() }), ["api", "user"]);
   return ["-c", `user.name=${user.name || user.login}`, "-c", `user.email=${user.id}+${user.login}@users.noreply.github.com`];
 }
 
@@ -252,7 +253,7 @@ export function repoPullRequests(repo: string): Promise<PullRequestSummary[]> {
   const cached = listed.get(repo);
   if (cached && Date.now() - cached.at < 60_000) return cached.prs;
   const fields = "number,title,url,state,isDraft,author,baseRefName,headRefName,createdAt,mergedAt,closedAt,isCrossRepository";
-  const prs = json(Listed, ["pr", "list", "--state", "all", "--limit", "200", "--json", fields], { cwd: repo, timeout: 15_000 }).then(
+  const prs = ghJson(Listed, ["pr", "list", "--state", "all", "--limit", "200", "--json", fields], { cwd: repo, timeout: 15_000 }).then(
     (all) => {
       const ours = all.flatMap(({ isCrossRepository, ...pr }) => (isCrossRepository ? [] : [pr])).sort((a, b) => b.createdAt - a.createdAt);
       lastListed.set(repo, ours);
@@ -307,7 +308,7 @@ async function resolvePullRequest(input: string, cwd: string | null): Promise<Pu
   const number = /^#?(\d+)$/.exec(text)?.[1];
   if (!number) throw new Error("That isn’t a pull request: give its number or its URL.");
   if (!cwd) throw new Error("Give the pull request’s URL: there’s no repository here to find its number in.");
-  const found = parsePullRequestUrl((await json(z.object({ url: z.string() }), ["pr", "view", number, "--json", "url"], { cwd })).url);
+  const found = parsePullRequestUrl((await ghJson(z.object({ url: z.string() }), ["pr", "view", number, "--json", "url"], { cwd })).url);
   if (!found) throw new Error("Couldn’t find that pull request.");
   return found;
 }
@@ -317,7 +318,7 @@ export async function pullRequest(input: string, cwd: string | null): Promise<Pu
   const number = String(ref.number);
   const fields = "number,title,body,url,state,isDraft,author,baseRefName,headRefName,createdAt,mergedAt,closedAt,additions,deletions,comments,reviews";
   const [{ comments, reviews, ...view }, changes, lines] = await Promise.all([
-    json(Viewed, ["pr", "view", number, "--repo", repoArg(ref), "--json", fields]),
+    ghJson(Viewed, ["pr", "view", number, "--repo", repoArg(ref), "--json", fields]),
     // A diff GitHub won't give (too large, say) leaves the rest to see.
     gh(["pr", "diff", number, "--repo", repoArg(ref), "--color", "never"]).then(
       (diff) => ({ diff }),

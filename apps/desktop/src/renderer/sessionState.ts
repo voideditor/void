@@ -14,7 +14,7 @@ export type ChatState = "asking" | "interrupted" | "running" | "new";
 export type Going = Pick<AppState, "requests" | "teammateRequests" | "subagents" | "work"> & { replying: ReadonlySet<string>; reviewing: ReadonlySet<string> };
 
 export function goingOf(state: AppState): Going {
-  const reviewing = new Set(state.reviewRuns.filter((r) => r.review.state === "running").map((r) => r.task));
+  const reviewing = new Set(state.reviewRuns.flatMap((r) => (r.review.state === "running" && r.task !== null ? [r.task] : [])));
   // A chat stopped is idle from the frame it's stopped, not once its agent's ended its turn (ThreadView).
   const replying = new Set(state.replying.filter((id) => !state.stopping.includes(id)));
   return { requests: state.requests, teammateRequests: state.teammateRequests, subagents: state.subagents, work: state.work, replying, reviewing };

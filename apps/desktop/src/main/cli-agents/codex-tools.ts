@@ -62,9 +62,9 @@ function ownServersOff(env: Record<string, string>): Record<string, Json> {
  * chat's, its web search too (the user's call, Dec 24), of the web as it is, as an API key's model's is: "cached", Codex's own
  * default, is a copy that can be old, and the app's tools read live pages anyway.
  */
-export function threadConfig(env: Record<string, string>, mcp: McpServer | null): Record<string, Json> {
+export function threadConfig(env: Record<string, string>, mcp: McpServer | null, searches = true): Record<string, Json> {
   const app = mcp && { [`mcp_servers.${mcp.name}`]: { url: mcp.url, default_tools_approval_mode: "approve", tool_timeout_sec: DAY_SECONDS, bearer_token_env_var: TOKEN_VAR, omit_tools_from: ["deferred", "code_mode"] } };
-  return { ...OWN_TOOLS_OFF, web_search: mcp ? "live" : "disabled", ...ownServersOff(env), ...app };
+  return { ...OWN_TOOLS_OFF, web_search: mcp && searches ? "live" : "disabled", ...ownServersOff(env), ...app };
 }
 
 /** Told its model (its developer instructions), with the app's tools: what's left of its own isn't for them. */

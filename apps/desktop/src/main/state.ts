@@ -5,7 +5,6 @@ import type { FileUIPart } from "ai";
 import { shareNext } from "../shared/shareNext";
 import { isHiddenChat, NO_PROJECT, type AppState, type ClosedBackgroundAgent, type Message, type Project, type Steer, type ThreadInfo, type WorkItem, type Worktree } from "../shared/types";
 import { backgroundWork } from "./agent/agents";
-import { botsFile } from "./bots";
 import { currentAccount } from "./account";
 import { interrupt, replyingThreads, replyStarts, replyTo, steeringThreads, stoppingThreads } from "./ai";
 import { runningSubagents } from "./backgroundChats";
@@ -22,13 +21,13 @@ import { emit, stateAnswer } from "./ipc";
 import { lastKnown } from "./lastKnown";
 import { arrange, inPlaces, serialized } from "./layout";
 import { appMessage } from "./messages";
-import * as recurring from "./recurring";
 import * as repoReviewers from "./repoReviewers";
 import { pendingRequests } from "./requests";
 import * as reviewRuns from "./reviewRuns";
 import { addSteer, appendSteers, steerOf } from "./steering";
 import type { Layout, StoredProject } from "./store";
 import { stopTasksOf, workOf } from "./tasks";
+import * as teamPrBots from "./teamPrBots";
 import { listedIn, teamProjects, type Listed } from "./teamProjects";
 
 /** Each chat's background commands and background agents, its commands first, as its Background tab lists them. */
@@ -207,8 +206,8 @@ const readState = shareNext((): Promise<AppState> =>
     const threads = allThreads.filter((t) => !isHiddenChat(t) && t.role !== "background" && inView(t)).sort((a, b) => a.createdAt - b.createdAt);
     const projects = await Promise.all(ordered.items.map((l) => shownProject(l, threads, layout, own)));
     if (JSON.stringify([layout.projects, layout.worktrees]) !== before) await store.saveLayout(layout);
-    const [allBots, recurrings, reviewers, runs, background, localAccount, labels] = await Promise.all([
-      botsFile.read(), recurring.list(), repoReviewers.list(), reviewRuns.list(), backgroundWork(store),
+    const [reviewers, runs, teamRuns, background, localAccount, labels] = await Promise.all([
+      repoReviewers.list(), reviewRuns.list(), teamPrBots.runs(), backgroundWork(store),
       !cloudState().me && threads.some((t) => t.creator) ? currentAccount() : null,
       store.labels(),
     ]);
@@ -231,12 +230,9 @@ const readState = shareNext((): Promise<AppState> =>
       ...(accountId && { accountId }),
       remoteTasks: remoteTasks(),
       teammateRequests: teammateRequests(),
-      bots: inShown(allBots),
-      recurring: inShown(recurrings),
-      // Those that ran in the cloud (made before it was off) are kept, but out of the app for now: it shows its own. So are
-      // those saved from a task's reviewer agent, from while tasks had those (`when`).
-      repoReviewers: inShown(reviewers.filter((r) => r.runs.kind === "local" && !r.when)),
-      reviewRuns: inShown(runs),
+      // Another team's, of a project in both, are that team's to show.
+      repoReviewers: inShown(reviewers.filter((r) => r.teamId === undefined || r.teamId === team)),
+      reviewRuns: inShown([...runs, ...teamRuns].sort((a, b) => a.at - b.at)),
       labels,
     });
   }),
@@ -308,7 +304,7 @@ export async function steered(threadId: string, value: string, files: FileUIPart
   return true;
 }
 
-/** Says `text` in the chat as the user (a review's round, a recurring task's words again), and has it replied to. */
+/** Says `text` in the chat as the user (a review's round), and has it replied to. */
 export async function say(threadId: string, text: string): Promise<void> {
   if (await steered(threadId, text, [], { app: true }).catch(() => false)) return;
   const sent = await store

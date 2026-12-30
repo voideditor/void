@@ -17,6 +17,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { RETINA } = require("./lib/retina");
 const { flashOf } = require("./lib/flash");
+const { GROUPS_ON, STATUS_FIRST } = require("../dist/shared/labels");
 const WORK = path.join(TMP, "project-tasks");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -114,10 +115,12 @@ const launch = async () => {
     const arrowButton = row.querySelector(".row-expand");
     return {
       expanded: arrowButton.getAttribute("aria-expanded"),
-      // Its box (24 wide, as ⋯'s) right after the words, never over them; its icon (10, very small) centered in it, 7 on.
+      // Its box (26 by 24) right after the words, its background (16 square) 5 from them; its icon (10, very small) centered in that, 8 on.
       gap: Math.round(arrowButton.getBoundingClientRect().left - row.querySelector(".row-main > .label").getBoundingClientRect().right),
       icon: Math.round(arrowButton.querySelector("svg").getBoundingClientRect().left - row.querySelector(".row-main > .label").getBoundingClientRect().right),
       size: [arrowButton.offsetWidth, arrowButton.offsetHeight],
+      // What's filled as it's pointed at: its box less its clear border.
+      fill: [arrowButton.clientWidth, arrowButton.clientHeight],
       moreSize: [row.querySelector(".row-buttons button").offsetWidth, row.querySelector(".row-buttons button").offsetHeight],
       background: getComputedStyle(arrowButton).backgroundColor,
       arrow: getComputedStyle(arrowButton).cursor,
@@ -127,12 +130,13 @@ const launch = async () => {
   });
   await arrow().hover();
   const hovered = await arrow().evaluate((b) => getComputedStyle(b).backgroundColor);
-  // Very small (10), in the middle of a box as big as its ⋯'s, with no background of its own, pointed at or not (the user's
-  // calls, Dec 17; Dec 25: "way too small (not int terms of how it looks, but in terms of the padding and clickable region)").
+  const colors = await arrow().evaluate((b) => { const hot = getComputedStyle(b).color; const probe = document.createElement("span"); probe.style.color = "var(--muted)"; b.append(probe); const muted = getComputedStyle(probe).color; probe.remove(); return [hot, muted]; });
+  // Very small (10), a click about as big as its ⋯'s, with a background close round it as it's pointed at (Andrew's calls, Dec 28:
+  // "much smaller tighter bg hover effect"; Dec 25: "way too small (not int terms of how it looks, but in terms of the padding and clickable region)").
   check(
-    looks.expanded === "false" && Math.abs(looks.gap) <= 1 && Math.abs(looks.icon - 7) <= 1 && same(looks.size, [24, 24]) && same(looks.moreSize, looks.size) && hovered === looks.background,
-    "a project's arrow right after its name, as big to click as its ⋯, its chevron in the middle, closed, no background of its own",
-    { looks, hovered },
+    looks.expanded === "false" && Math.abs(looks.gap) <= 1 && Math.abs(looks.icon - 8) <= 1 && same(looks.size, [26, 24]) && same(looks.fill, [16, 16]) && same(looks.moreSize, [24, 24]) && looks.background === "rgba(0, 0, 0, 0)" && hovered !== looks.background && colors[0] === colors[1],
+    "a project's arrow right after its name, about as big to click as its ⋯, closed, a background 16 square round its chevron only as it's pointed at, the chevron as dark as it was",
+    { looks, hovered, colors },
   );
   check(looks.arrow === "pointer" && looks.more === "pointer" && looks.plus === "pointer", "the pointing hand over a project's arrow and ⋯, and over Projects' +", looks);
 
@@ -171,36 +175,38 @@ const launch = async () => {
   // Dec 26, both again); with no group, its blank tag in that room while it's pointed at.
   const listRow = page.locator('.project-tasks .row[data-title="Started two"]');
   const rowLook = () =>
-    listRow.evaluate((row) => {
+    listRow.evaluate((row, [groups, first]) => {
       const r = (el) => el.getBoundingClientRect();
       const title = r(row.querySelector(".row-main > .label"));
       const end = row.querySelector(".row-end");
       const lead = row.querySelector(".row-main > .row-mark");
-      const status = end.querySelector(":scope > .row-mark");
+      // With no tag nor status before it, its title's what's first: 8 in, where its project's name is (the user's call, Dec 27).
+      const start = lead ? r(lead).left : title.left + 3;
+      const status = first ? lead : end.querySelector(":scope > .row-mark");
       const group = row.querySelector(":scope > .row-lead .group-button[data-empty]");
       const more = end.querySelector(".row-buttons");
       return {
         aligned: [...row.parentElement.querySelectorAll(".row-main > .label")].every((label) => r(label).left === title.left),
         // Its end's icon (its status's 14, its ⋯'s) as far in from the row's end as its group's room is from its start (the
         // user's call, Dec 25: "tag shuld have same amount ot its right/left that the ... has on its right/left"): 0 apart.
-        end: Math.round(r(row).right - r(end).right + (r(end).width - 14) / 2) - Math.round(r(lead).left - r(row).left),
+        end: Math.round(r(row).right - r(end).right + (r(end).width - 14) / 2) - Math.round(start - r(row).left),
         status: getComputedStyle(status).visibility,
-        group: getComputedStyle(group).visibility,
+        group: group && getComputedStyle(group).visibility,
         // The blank tag's look on its group's room, its middle on that room's.
-        over: Math.abs(r(group.querySelector("svg")).left + r(group.querySelector("svg")).width / 2 - (r(lead).left + 7)) <= 1,
+        over: !groups || Math.abs(r(group.querySelector("svg")).left + r(group.querySelector("svg")).width / 2 - (r(lead).left + 7)) <= 1,
         more: getComputedStyle(more).visibility,
-        separate: r(lead).width === 14 && r(lead).right < title.left && title.right <= r(end).left && r(end).width === 24,
+        separate: (!lead || (r(lead).width === 14 && r(lead).right < title.left)) && title.right <= r(end).left && r(end).width === 24,
         titleWidth: title.width,
-        leadLeft: r(lead).left,
+        leadLeft: start,
       };
-    });
+    }, [GROUPS_ON, STATUS_FIRST]);
   const atRest = await rowLook();
   await listRow.hover();
   const pointed = await rowLook();
   await page.mouse.move(700, 400);
   check(
-    atRest.aligned && atRest.end === 0 && atRest.separate && atRest.status === "visible" && atRest.over && atRest.group === "hidden" && atRest.more === "hidden" &&
-      same(pointed, { ...atRest, status: "hidden", group: "visible", more: "visible" }) && !(await listRow.locator(".avatar").count()),
+    atRest.aligned && atRest.end === 0 && atRest.separate && atRest.status === "visible" && atRest.over && atRest.group === (GROUPS_ON ? "hidden" : null) && atRest.more === "hidden" &&
+      same(pointed, { ...atRest, ...(!STATUS_FIRST && { status: "hidden" }), ...(GROUPS_ON && { group: "visible" }), more: "visible" }) && !(await listRow.locator(".avatar").count()),
     "a session's group's room left of aligned titles (its blank tag there while it's pointed at), its status at its end as far in as that room, its ⋯ there in its place when it's pointed at, no avatar",
     { atRest, pointed },
   );
@@ -212,7 +218,7 @@ const launch = async () => {
   await page.mouse.move(700, 400);
   const endLook = () => shownRow.evaluate((row) => ({
     selected: row.classList.contains("selected"),
-    status: getComputedStyle(row.querySelector(".row-end > .row-mark")).visibility,
+    status: getComputedStyle(row.querySelector(".row-end > .row-mark") ?? row.querySelector(".row-main > .row-mark")).visibility,
     more: getComputedStyle(row.querySelector(".row-end > .row-buttons")).visibility,
   }));
   const shownEnd = await until(async () => {
@@ -255,14 +261,14 @@ const launch = async () => {
   const shown = await taskThree.locator(".row-buttons").evaluate((el) => getComputedStyle(el).visibility);
   const short = await sideMenu("Task 3");
   await page.keyboard.press("Escape");
-  check(shown === "visible" && same(short.labels, ["View on board", "Mark as unread", "Rename", "Group", "Archive", "Delete…"]) && short.icon, "a task's ⋯ starts with View on board, then its board row's menu", { shown, short });
+  check(shown === "visible" && same(short.labels, ["View on board", "Mark as unread", "Rename", ...(GROUPS_ON ? ["Group"] : []), "Triggers", "Archive", "Delete…"]) && short.icon, "a task's ⋯ starts with View on board, then its board row's menu", { shown, short });
   await page.locator(".kanban .task-row", { hasText: "Task 3" }).hover();
   await page.locator('.kanban .task-row[data-title="Task 3"] .row-buttons button[aria-label="More"]').click();
   const boardMenu = await page.locator(".menu .menu-item > .label").allTextContents();
   await page.keyboard.press("Escape");
   const status = await page.evaluate(() => document.querySelector('.kanban .task-row[data-title="Task 3"] .task-state > .task-status')?.getAttribute("aria-label") ?? null);
   check(
-    same(boardMenu, ["Mark as unread", "Rename", "Group", "Archive", "Delete…"]) && status === null,
+    same(boardMenu, ["Mark as unread", "Rename", ...(GROUPS_ON ? ["Group"] : []), "Triggers", "Archive", "Delete…"]) && status === null,
     "the task's board menu: Mark as unread, Rename, Group, Archive, Delete… (no Priority), and no Status button on its row",
     { boardMenu, status },
   );
@@ -491,8 +497,8 @@ const launch = async () => {
   const session = await until(() => page.evaluate(() => (document.activeElement?.matches(".kanban .new-chat [role=textbox]") ? document.querySelector(".kanban .board-title")?.textContent : null)), 3000);
   check(projectMenu[0] === "New session" && session === "demo", "a project's ⋯: New session first, which opens its board, its box focused", { projectMenu, session });
 
-  // ---- a project's New bot (under New session): its onboarding, over whatever page is shown (a task's here), as its board's
-  // Bots' + opens it; closed, that page still, no bot made.
+  // ---- a project's New PR bot (under New session): its onboarding, over whatever page is shown (a task's here), as its board's
+  // PR bots' + opens it; closed, that page still, no bot made.
   const pickFromMenu = async (label) => {
     await project().locator(":scope > .row").hover();
     await project().locator(':scope > .row .row-buttons button[aria-label="More"]').click();
@@ -500,13 +506,13 @@ const launch = async () => {
   };
   await page.locator('.kanban .task-row[data-title="Started one"]').click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Started one");
-  await pickFromMenu("New bot");
-  await page.locator(".onboard").waitFor();
+  await pickFromMenu("New PR bot");
+  await page.locator(".ro-onboard").waitFor();
   const under = await page.locator(".page-title .bar-title").textContent();
   await page.keyboard.press("Escape");
-  await page.locator(".onboard").waitFor({ state: "detached" });
-  const unmade = { under, after: await page.locator(".page-title .bar-title").textContent(), bots: (await page.evaluate(() => window.api.getState())).bots.length };
-  check(same(unmade, { under: "Started one", after: "Started one", bots: 0 }), "New bot from a task's page: its onboarding over it; closed, that page still, no bot made", unmade);
+  await page.locator(".ro-onboard").waitFor({ state: "detached" });
+  const unmade = { under, after: await page.locator(".page-title .bar-title").textContent(), bots: (await page.evaluate(() => window.api.getState())).repoReviewers.length };
+  check(same(unmade, { under: "Started one", after: "Started one", bots: 0 }), "New PR bot from a task's page: its onboarding over it; closed, that page still, no bot made", unmade);
   // New session from All projects: its board, its description focused.
   await page.locator(".sidebar-head-label").click();
   await page.waitForFunction(() => document.querySelector(".sidebar-head-label")?.getAttribute("aria-pressed") === "true");

@@ -1,19 +1,37 @@
-import { useState, type ReactNode } from "react";
-import type { AppState, Bot, ThreadInfo } from "../shared/types";
+import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import type { AppState, ThreadInfo } from "../shared/types";
+import { unfoldOnBoard } from "./foldedSessions";
 import { useRevealing } from "./moved";
 import { ownsRow } from "./openProjects";
-import { holds, type Row } from "./TaskRow";
-import { Caret } from "./ui/Caret";
+import { savedIds, saveIds } from "./savedIds";
+import type { useDropTarget } from "./sessionDrag";
+import { agentsOf, holds, type Row } from "./TaskRow";
+import { FoldHeading } from "./ui/ExpandButton";
 import { holdHover } from "./ui/holdHover";
 
 /**
- * The board's sections, top to bottom (the user's call, Dec 25: "3 categores - Sessions, Team, and Bots", "but bots on top"): each
- * folds. PR Review over them, and Repeats under Bots (the user's call, Dec 26: "Bring back Repeats and review bots as they were").
+ * The board's sections, top to bottom (the user's call, Dec 26: "so just pr bots, my sessions, team sessions"; what repeats, and what were
+ * bots, are sessions with triggers): each folds.
  */
-export type SectionId = "reviews" | "bots" | "recurring" | "sessions" | "team";
+export type SectionId = "reviews" | "sessions" | "team";
 
-/** The bot whose session a row is; none for a person's, or once its bot's deleted (it's its maker's then). */
-export const botOf = (state: AppState, row: Row): Bot | undefined => (row.kind === "local" && row.chat.botId ? state.bots.find((b) => b.id === row.chat.botId) : undefined);
+/** Which sections are folded, each board's its own (`board`, whose): kept on this computer as they're left, as folded sessions are (the user's call, Dec 27). */
+const FOLDED = "board-folded-sections";
+let left = savedIds(FOLDED);
+
+export function useFoldedSections(board: string) {
+  const [all, setAll] = useState(left);
+  useEffect(() => {
+    if (all === left) return;
+    left = all;
+    saveIds(FOLDED, all);
+  }, [all]);
+  const keyOf = (id: SectionId) => `${board}:${id}`;
+  const has = (id: SectionId) => all.has(keyOf(id));
+  /** Folded, or opened. */
+  const toggle = (id: SectionId) => setAll(new Set(has(id) ? [...all].filter((key) => key !== keyOf(id)) : [...all, keyOf(id)]));
+  return { has, toggle, open: (id: SectionId) => has(id) && toggle(id) };
+}
 
 /** The teammate whose session it is; null, yours. */
 export function teammateOf(state: AppState, row: Row): ThreadInfo["creator"] | null {
@@ -23,8 +41,6 @@ export function teammateOf(state: AppState, row: Row): ThreadInfo["creator"] | n
 
 /** The section a session's in. */
 export function sectionOf(state: AppState, row: Row): SectionId {
-  if (botOf(state, row)) return "bots";
-  if (row.group === "recurring") return "recurring";
   return teammateOf(state, row) ? "team" : "sessions";
 }
 
@@ -71,11 +87,20 @@ export function SeeMore({ onClick }: { onClick: () => void }) {
   );
 }
 
-/** What's gone to on the board (View on board, `asked`; or Back), an agent's by its session's, till it's shown: told (`show`) as the board's drawn, so what's still in its way each time (a fold, a filter, a See more) is cleared. */
+/** The chats over `chat` in `row`'s tree, `row`'s first. */
+const over = (row: Row, chat: string): string[] => {
+  const next = agentsOf(row).find((agent) => holds([agent], chat));
+  return next ? [row.key, ...over(next, chat)] : [];
+};
+
+/** What's gone to on the board (View on board, `asked`; or Back), an agent's by its session's, till it's shown: told (`show`) as the board's drawn, so what's still in its way each time (a fold, a filter, a See more) is cleared; the sessions it's under, folded on the board, opened out for one asked for. */
 export function useGoneTo(rows: Row[], show: (row: Row, asked: boolean) => void): void {
   const revealing = useRevealing();
   const row = revealing ? rows.find((r) => holds([r], revealing.key)) : undefined;
   if (revealing && row) show(row, revealing.asked);
+  useLayoutEffect(() => {
+    if (row && revealing?.asked) unfoldOnBoard(over(row, revealing.key));
+  }, [revealing, row]);
 }
 
 /**
@@ -92,23 +117,21 @@ export function useOpenAdded<Item extends { key: string; synced: boolean }>(scop
   for (const item of items) if (!item.synced && !seen.keys.has(item.key)) show(item);
 }
 
-/** A section: its heading, folding what's in it (`children`), and what's at the heading's right end (`tools`: a + that adds to it, its filter). */
-export function BoardSection({ id, name, count, folded, onFold, tools, children }: {
+/** A section: its heading, all of it folding what's in it (`children`), and at its right end what adds to it (`tools`: a +). */
+export function BoardSection({ id, name, count, folded, onFold, tools, drop, children }: {
   id: SectionId;
   name: string;
   count: number;
   folded: boolean;
   onFold: () => void;
   tools?: ReactNode;
+  /** As a place a drag can end (sessionDrag.tsx). */
+  drop?: ReturnType<typeof useDropTarget>;
   children: ReactNode;
 }) {
   return (
-    <section className="kanban-group" data-group={id}>
-      <button type="button" className="kanban-heading" aria-expanded={!folded} onClick={onFold}>
-        <span className="label">{name}</span>
-        <span className="kanban-count">{count}</span>
-        <Caret open={!folded} />
-      </button>
+    <section className="kanban-group" data-group={id} {...drop}>
+      <FoldHeading name={name} count={count} open={!folded} onToggle={onFold} />
       <div className="heading-tools">{tools}</div>
       {!folded && children}
     </section>

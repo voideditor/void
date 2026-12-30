@@ -17,6 +17,7 @@ const ELECTRON = require("electron");
 const { RETINA } = require("./lib/retina");
 const { TMP, shotPrefix } = require("./lib/scratch");
 const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
+const { GROUPS_ON, STATUS_FIRST } = require("../dist/shared/labels");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "kanban");
 const DATA = path.join(WORK, "data");
@@ -141,13 +142,13 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
       toggles: document.querySelectorAll(".panel-toggles").length,
       boxAtBottom: !!composer && window.innerHeight - composer.bottom < 80,
       under: [...(kanban?.querySelectorAll(".composer-footer .composer-options > :is(button, .pill)") ?? [])].map((el) => el.getAttribute("aria-label") ?? el.textContent),
-      makes: kanban?.querySelector('.composer-box .composer-actions > .pill[aria-label="Makes"]')?.textContent,
+      trigger: kanban?.querySelectorAll(".composer-footer .box-trigger").length,
       eye: kanban?.querySelectorAll(".composer-eye").length,
     };
   });
   check(
-    home.title === "demo" && home.more === 1 && home.tabs === 0 && home.toggles === 0 && home.boxAtBottom && JSON.stringify(home.under) === JSON.stringify(["Worktree"]) && home.makes === "Session" && home.eye === 0,
-    "the board shows the project name and ⋯ without tabs or a side column, with Session inside the box and Worktree below it, no group picker (the user's call, Dec 22)",
+    home.title === "demo" && home.more === 1 && home.tabs === 0 && home.toggles === 0 && home.boxAtBottom && JSON.stringify(home.under) === JSON.stringify(["Worktree"]) && home.trigger === 0 && home.eye === 0,
+    "the board shows the project name and ⋯ without tabs or a side column, with Worktree below the box and Trigger at its right, no group picker (the user's call, Dec 22)",
     home,
   );
   const stateOf = (title) => row(title).evaluate((el) => el.dataset.status ?? null).catch(() => null);
@@ -166,7 +167,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     runs: await page.locator(".kanban .task-run").count(),
   };
   check(
-    JSON.stringify(placed.headings) === JSON.stringify(["PR Review", "Bots", "Sessions"]) && placed.group === "sessions" && JSON.stringify(placed.states) === JSON.stringify(["backlog", "ready"]) && placed.runs === 0,
+    JSON.stringify(placed.headings) === JSON.stringify(["PR bots", "Sessions"]) && placed.group === "sessions" && JSON.stringify(placed.states) === JSON.stringify(["backlog", "ready"]) && placed.runs === 0,
     "an unstarted task sits in Sessions with the active one",
     placed,
   );
@@ -229,9 +230,10 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   });
   const sharing = (name) => row(name).evaluate((r) => {
     // Just me in its who column, where a face would be (the user's call, Dec 19: "the justme move to the who or justme").
-    const who = r.querySelector(":scope > .task-person");
+    const who = r.querySelector(":scope > .task-marks > .task-person");
     const icon = who.querySelector(':scope > .task-share-icon[aria-label="Just me"] svg.lucide-user');
     const creator = who.getBoundingClientRect();
+    const marks = r.querySelector(":scope > .task-marks").getBoundingClientRect();
     const time = r.querySelector(".task-time").getBoundingClientRect();
     return {
       description: r.getAttribute("aria-description"),
@@ -239,16 +241,16 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
       justMe: icon?.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && icon.getBoundingClientRect().width === 14,
       inWho: !!icon && Math.abs(icon.getBoundingClientRect().left + 7 - (creator.left + creator.width / 2)) <= 0.5,
       x: icon?.getBoundingClientRect().left,
-      timeX: time.left, gap: time.left - creator.right, timeWidth: time.width, timeInset: r.getBoundingClientRect().right - time.right,
+      timeX: time.left, gap: time.left - marks.right, timeWidth: time.width, timeInset: r.getBoundingClientRect().right - time.right,
     };
   });
   const choreShare = await sharing("Private chore");
   const docsShare = await sharing("Write the docs");
   check(
     choreShare.justMe && choreShare.inWho && choreShare.description === null && docsShare.unmarked && docsShare.description === "Shared with team" &&
-      // The time, then its status (14) at the row's right end, 8 past it, 8 in (as its tag from its start).
-      choreShare.timeX === docsShare.timeX && [choreShare, docsShare].every((slot) => slot.gap === 8 && slot.timeWidth === 24 && slot.timeInset === 33),
-    "Just me in the who column, where a face would be. Shared tasks announce sharing on the row. Both place the time right after the who column",
+      // The time at the row's right end, 11 in (the user's call, Dec 28).
+      choreShare.timeX === docsShare.timeX && [choreShare, docsShare].every((slot) => slot.gap === 8 && slot.timeWidth === 24 && slot.timeInset === 11),
+    "Just me in the who column, where a face would be. Shared tasks announce sharing on the row. Both place the time right after it",
     { choreShare, docsShare },
   );
   const unghosted = await page.locator(".kanban .composer .just-me").waitFor({ state: "detached", timeout: 5000 }).then(() => true, () => false);
@@ -268,7 +270,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     overlay: !!document.querySelector(".overlay"),
   }));
   check(repo.title === "demo" && JSON.stringify(repo.rows.slice(0, 2)) === JSON.stringify(["Name", "Folder"]) && repo.fullPage && repo.settings && !repo.overlay, "Project settings fills the window with the project name and folder", repo);
-  check(!repo.rows.some((label) => label === "Reviewers" || label === "Repeats"), "Project settings omits Reviewers and Repeats", repo.rows);
+  check(!repo.rows.some((label) => label === "Reviewers" || label === "PR bots" || label === "Triggers"), "Project settings omits PR bots and triggers: they're the board's", repo.rows);
   await page.keyboard.press("Escape");
   await closeSettingsAfterProject(page);
   await row("Write the docs").waitFor();
@@ -297,11 +299,10 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     };
   });
   check(
-    JSON.stringify(rowLook.columns) === JSON.stringify(["task-lead", "task-title", "task-history", "task-person", "task-time", "row-buttons task-more", "task-state"]) &&
-      // Its rows not a level in (the user's calls, Dec 23: "do not tab it out in the projectboard"; Dec 26, again), nor its
-      // heading's name (Dec 24: "drop down text isn't supposed to be tabbed out tho"): the title 22 past the heading's name, 30
-      // into the row (8, its tag's room, 14, and 8).
-      rowLook.under === 22 && rowLook.inset === 33 &&
+    JSON.stringify(rowLook.columns) === JSON.stringify([...(STATUS_FIRST ? ["task-state"] : []), ...(GROUPS_ON ? ["task-lead"] : []), "task-title", "task-marks", "task-time", "row-buttons task-more"]) &&
+      // Its rows slightly in from their heading's name, 12 (Andrew's call, Dec 28: "tabbed out slightly from the dropdown"), so
+      // 23 from the row's start; with groups on, past its tag's room (14, and 8).
+      rowLook.under === (GROUPS_ON || STATUS_FIRST ? 34 : 12) && rowLook.inset === (GROUPS_ON || STATUS_FIRST ? 45 : 23) &&
       rowLook.icon === null && !rowLook.dot &&
       rowLook.headingIcons === 0 &&
       rowLook.avatar === null &&
@@ -318,11 +319,17 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   const ring = () => row(T.title).evaluate((r) => getComputedStyle(r.querySelector(".task-lead > .group-button[data-empty]")).visibility);
   let ringAway = null;
   let ringOn = null;
-  await until(async () => (ringAway = await ring()) === "hidden", 3000);
-  await row(T.title).locator(".task-title > .label").hover();
-  await until(async () => (ringOn = await ring()) === "visible", 3000);
-  await page.mouse.move(2, 400);
-  check(ringAway === "hidden" && ringOn === "visible", "a row with no group: its blank tag only while it's pointed at", { ringAway, ringOn });
+  if (GROUPS_ON) {
+    await until(async () => (ringAway = await ring()) === "hidden", 3000);
+    await row(T.title).locator(".task-title > .label").hover();
+    await until(async () => (ringOn = await ring()) === "visible", 3000);
+    await page.mouse.move(2, 400);
+    check(ringAway === "hidden" && ringOn === "visible", "a row with no group: its blank tag only while it's pointed at", { ringAway, ringOn });
+  } else {
+    await row(T.title).hover();
+    const tags = await page.locator(".kanban :is(.group-button, .group-mark, .group-icon)").count();
+    check(tags === 0, "groups off: no tag on any row, pointed at or not", tags);
+  }
   await row("Private chore").hover();
   const privateHover = await rowFill("Private chore");
   const hover = await row("Private chore").evaluate((r) => {
@@ -331,17 +338,18 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     const time = r.querySelector(".task-time");
     const state = r.querySelector(".task-state");
     const visible = (el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true });
-    const [dots, slot] = [more.querySelector("svg").getBoundingClientRect(), state.getBoundingClientRect()];
+    const dots = more.querySelector("svg").getBoundingClientRect();
     return {
-      visible: visible(share) && visible(more) && visible(time) && !visible(state),
+      visible: visible(share) && visible(more) && !visible(time) && visible(state),
       inset: r.querySelector(".task-title").getBoundingClientRect().left - r.getBoundingClientRect().left,
       x: share.getBoundingClientRect().left,
-      clear: time.getBoundingClientRect().right < more.getBoundingClientRect().left,
-      aligned: Math.abs(dots.left + dots.width / 2 - (slot.left + slot.width / 2)) <= 0.5,
+      // Over its time alone, its icon ending where that does.
+      clear: share.getBoundingClientRect().right < more.getBoundingClientRect().left,
+      aligned: Math.abs(dots.right - time.getBoundingClientRect().right) <= 0.5,
     };
   });
-  // Its ⋯ at its right end, over its status (the user's call, Dec 23: "the ... should go in rightmost column"), as the sidebar's.
-  check(hover.visible && hover.x === choreShare.x && hover.clear && hover.aligned && hover.inset === rowLook.inset, "on hover ⋯ takes its status's place at the row's right end, and keeps the title, Just me and the time in place", hover);
+  // Its ⋯ at its right end, over its time (the user's call, Dec 23: "the ... should go in rightmost column"), as the sidebar's.
+  check(hover.visible && hover.x === choreShare.x && hover.clear && hover.aligned && hover.inset === rowLook.inset, "on hover ⋯ takes its time's place at the row's right end, and keeps the title, its status and Just me in place", hover);
   await row("Write the docs").hover();
   check(privateHover === (await rowFill("Write the docs")), "private and shared tasks use the same hover background");
 
@@ -623,12 +631,12 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.locator(".kanban").waitFor({ timeout: 5000 });
   check((await page.locator(".kanban .board-title").innerText()) === "demo", "the project's row, clicked from a task, opens its Kanban");
 
-  // ---- few tasks: from the top all the same, just under its title bar; no PR Reviewers
+  // ---- few tasks: from the top all the same, just under its title bar
   const apart = await page.evaluate(() => {
     const box = (q) => document.querySelector(q).getBoundingClientRect();
-    return { over: Math.round(box(".kanban-tasks").top - box(".kanban > .board-bar").bottom), bar: document.querySelectorAll(".kanban .board-tabs").length, inTitle: !!document.querySelector(".kanban > .board-bar .board-tools"), bots: document.querySelectorAll(".kanban-bots").length };
+    return { over: Math.round(box(".kanban-tasks").top - box(".kanban > .board-bar").bottom), bar: document.querySelectorAll(".kanban .board-tabs").length, inTitle: !!document.querySelector(".kanban > .board-bar .board-tools") };
   });
-  check(apart.over >= 0 && apart.over < 16 && apart.bar === 0 && apart.inTitle && apart.bots === 0, "few, the tasks are from the top all the same, just under its title bar, its ⋯ in that; no PR Reviewers", apart);
+  check(apart.over >= 0 && apart.over < 16 && apart.bar === 0 && apart.inTitle, "few, the tasks are from the top all the same, just under its title bar, its ⋯ in that", apart);
 
   // ---- New project: how it's made first; New folder, named, there at once (its row, its page), then made, with no GitHub remote
   await page.locator('.sidebar-head button[aria-label="New project"]').click();

@@ -2,12 +2,13 @@
 // MessageField.tsx): typing taken back a run at a time,
 // not a character at a time (a pause, the caret moved, or typing turned to deleting ends a run); redo puts it back, the next
 // edit drops what's left to redo; the Edit menu's Undo the same; a box the app sets (a sent message cleared) starts again
-// there. In the board's box, a bot's instructions and an input (a group's title, in a board row's group picker), as a person types: words,
+// there. In the board's box, a trigger's message, a PR bot's instructions and an input (a group's title, in a board row's group picker), as a person types: words,
 // a pause between.
 // Driven through the built app, hidden, --mock-ai, on lib/world.js's world.
 // Usage: node e2e/undo.js
 const { typedIn } = require("./lib/box");
 const { seed, launch } = require("./lib/world");
+const { GROUPS_ON } = require("../dist/shared/labels");
 
 let failures = 0;
 function check(ok, what, got) {
@@ -86,6 +87,7 @@ async function run(app, page) {
 
   // ---- an input (a group's title, in its row's group picker: its tag on the board, shown while its row's pointed at; the box
   // has none: the user's call, Dec 22, "remove the group picker thing under the chatbar"): the same
+  if (GROUPS_ON) {
   const row = page.locator(".kanban .task-row").first();
   await row.hover();
   await row.locator("button.group-button").click();
@@ -101,22 +103,10 @@ async function run(app, page) {
   check(same(named, ["Release ", ""]), "an input (a group's title): a word at a time too", named);
   await page.keyboard.press("Escape");
   await name.waitFor({ state: "detached", timeout: 3000 });
+  }
 
-  // ---- a bot's first message, in its settings till it has run: the same
-  await page.locator('.kanban .bot-row[data-title="Code quality"]').click();
-  const instructions = page.locator(".bot-settings .first-message");
-  await instructions.waitFor({ timeout: 5000 });
-  await instructions.click();
-  await page.keyboard.press("Meta+ArrowDown");
-  const before = await instructions.inputValue();
-  await typeWords(page, [" Check ", "the ", "docs."]);
-  const bot = await presses(page, instructions, "Meta+z", 3);
-  check(same(bot, [`${before} Check the `, `${before} Check `, before]), "a bot's first message: a word at a time too, back to what it was", { before, bot });
-  await page.keyboard.press("Escape");
-  await page.locator(".bot-settings").waitFor({ state: "detached" });
-
-  // ---- a PR review's instructions: the same
-  await page.locator('.kanban .bot-row[data-bot="Code quality"]').click();
+  // ---- a PR bot's instructions: the same
+  await page.locator('.kanban .review-row[data-bot="Code quality"]').click();
   await page.locator(".bot-page .main-header .main-tab", { hasText: "Instructions" }).click();
   const told = page.locator(".bot-page .bot-instructions-box");
   await told.waitFor({ timeout: 5000 });
@@ -125,7 +115,7 @@ async function run(app, page) {
   const was = await told.inputValue();
   await typeWords(page, [" Check ", "the ", "docs."]);
   const review = await presses(page, told, "Meta+z", 3);
-  check(same(review, [`${was} Check the `, `${was} Check `, was]), "a PR review's instructions: a word at a time too, back to what they were", { was, review });
+  check(same(review, [`${was} Check the `, `${was} Check `, was]), "a PR bot's instructions: a word at a time too, back to what they were", { was, review });
 
   // ---- a box the app sets (a message sent, the box cleared): its history starts again there, what was sent never put back
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();

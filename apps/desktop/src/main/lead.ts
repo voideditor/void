@@ -4,7 +4,7 @@ import { isRepository } from "./git";
 import type { Store } from "./store";
 
 /**
- * The agents a chat leads (start_agent's): any chat but a side chat, a background agent or a review's, a session's own or an
+ * The agents a chat leads (start_session's, under its own): any chat but a side chat, a background agent or a review's, a session's own or an
  * agent alike (the user's call, Dec 24: "agents should basiclly be treated as swarm manager"), working in a worktree of a
  * project's repository. The agents it starts are under it, and theirs under them.
  */

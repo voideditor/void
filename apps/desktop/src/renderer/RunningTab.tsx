@@ -234,7 +234,6 @@ function groupsOf(listed: Entry[], by: GroupBy, folds: Folds): Group[] {
 /** What the Background tab's filter tells its rows apart by (the user's call, Dec 20: "filter by type"): each its rows' own icon. */
 const TYPES: Facet[] = [{
   id: "type",
-  name: "Type",
   choices: [
     { key: "agent", name: "Agents", icon: <Sparkles size={14} /> },
     { key: "command", name: "Commands", icon: <SquareTerminal size={14} /> },
@@ -287,6 +286,9 @@ function CommandCrumb({ title, command }: { title: string; command: string }) {
   );
 }
 
+/** Goes to a bot's page, on its Runs, the row of its review `run` flashing. */
+export type OpenBot = (id: string, run: string) => void;
+
 /** The bot whose review `pick` is, unless it's been deleted since. */
 function useBotOf(pick: Pick): string | undefined {
   const state = useAppState();
@@ -301,7 +303,7 @@ function useBotOf(pick: Pick): string | undefined {
  * Dec 22: a link there was "too confusing"), and at the right Jump to PR bot, as its bot's page has Jump to session (Andrew's call,
  * Dec 29), while there's one to go to.
  */
-function RunningItem({ pick, entry, cwd, onBack, onOpenFile, onOpenBot }: { pick: Pick; entry: Entry | undefined; cwd: string | null; onBack: () => void; onOpenFile: OpenFile; onOpenBot: (id: string) => void }) {
+function RunningItem({ pick, entry, cwd, onBack, onOpenFile, onOpenBot }: { pick: Pick; entry: Entry | undefined; cwd: string | null; onBack: () => void; onOpenFile: OpenFile; onOpenBot: OpenBot }) {
   const bot = useBotOf(pick);
   const title = entry?.command !== undefined ? <CommandCrumb title={entry.title} command={entry.command} /> : <>{entry?.bot}<span className="bar-title">{entry?.title}</span></>;
   return (
@@ -314,7 +316,7 @@ function RunningItem({ pick, entry, cwd, onBack, onOpenFile, onOpenBot }: { pick
         <CrumbSeparator />
         {title}
         {bot && (
-          <button type="button" className="crumb go-to at-end" onClick={() => onOpenBot(bot)}>
+          <button type="button" className="crumb go-to at-end" aria-label="Jump to PR bot" onClick={() => onOpenBot(bot, pick.id)}>
             <span className="label">Jump to PR bot</span>
             <ArrowUpRight size={14} aria-hidden />
           </button>
@@ -331,7 +333,7 @@ function RunningItem({ pick, entry, cwd, onBack, onOpenFile, onOpenBot }: { pick
  * tab's place, Background to the list as it was left (Kept: folded, scrolled), the row come back from flashing there as a
  * moved row does (Moved rows; the user's call, Dec 22: "highlights the thing in a blue pang").
  */
-export function RunningTab({ owner, runs, pick: requested, cwd, onPick, onOpenFile, onOpenBot }: { owner: string | null; runs: readonly ReviewRun[] | null; pick: RunningPick; cwd: string | null; onPick: (pick: RunningPick) => void; onOpenFile: OpenFile; onOpenBot: (id: string) => void }) {
+export function RunningTab({ owner, runs, pick: requested, cwd, onPick, onOpenFile, onOpenBot }: { owner: string | null; runs: readonly ReviewRun[] | null; pick: RunningPick; cwd: string | null; onPick: (pick: RunningPick) => void; onOpenFile: OpenFile; onOpenBot: OpenBot }) {
   const state = useAppState();
   const entries = useMemo(() => (state ? entriesOf(state, owner, runs ?? []) : []), [state, owner, runs]);
   const [folds, setFolds] = useState<Folds>({ past: false });

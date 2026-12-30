@@ -1,6 +1,6 @@
 import { realpathSync } from "node:fs";
 import path from "node:path";
-import type { ReviewRun, Thread, WorktreesFolder } from "../shared/types";
+import type { Review, ReviewRun, Thread, WorktreesFolder } from "../shared/types";
 import type { ReviewAccess } from "./agent/context";
 import { dataFile, store } from "./data";
 import type { Handlers } from "./ipc";
@@ -16,6 +16,14 @@ const file = dataFile<ReviewRun[]>("review-runs.json", () => []);
 const forgotten = dataFile<string[]>("reviewed-commits.json", () => []);
 
 export const list = (): Promise<ReviewRun[]> => file.read();
+
+/** Those a person stopped that are still ending, as their Stop leaves them: shown so at once, never waited on (docs/design.md, a stopped reply). */
+export const stopping = new Map<string, Review>();
+/** As the app shows them; `list` has them as they are, going till they're ended (prBotRuns.ts finish). */
+export const shown = async (): Promise<ReviewRun[]> => (await list()).map((r) => {
+  const review = r.review.state === "running" ? stopping.get(r.id) : undefined;
+  return review ? { ...r, review } : r;
+});
 
 /** What a bot reviews once: a commit (by its sha), whichever pull requests have it. */
 export const keyOf = (reviewerId: string, sha: string): string => `${reviewerId} ${sha}`;

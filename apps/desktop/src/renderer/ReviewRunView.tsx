@@ -118,7 +118,7 @@ const OUTCOME: Partial<Record<Review["state"], string>> = { passed: "Passed", fa
 function Verdict({ review }: { review: Review }) {
   const outcome = OUTCOME[review.state];
   if (!outcome) return null;
-  const canceled = review.state === "canceled" && review.by === "you" ? "You stopped it" : "Canceled due to a newer commit";
+  const canceled = review.state === "canceled" && review.by === "you" ? "You stopped this review" : "Canceled due to a newer commit";
   const said = review.state === "passed" || review.state === "failed" ? review.summary : canceled;
   return (
     <section className="review-verdict" data-verdict={review.state} aria-label="Verdict">

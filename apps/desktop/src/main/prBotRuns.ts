@@ -78,12 +78,20 @@ async function runBot(botId: string, number: number): Promise<void> {
   await askReview(botId, project, { pr, task });
 }
 
-/** Its row's Stop: canceled by the user, and the next one's turn. One another copy of the app runs (settleLeft) is that one's to stop. */
+/** Its row's Stop: canceled by the user, shown so at once however long it takes to end, and the next one's turn. One another copy of the app runs (settleLeft) is that one's to stop. */
 async function stopByHand(runId: string): Promise<void> {
   const run = (await going()).find((r) => r.id === runId);
   if (!run) return;
   if (run.app && run.app.pid !== thisApp.pid) throw new Error("Another copy of Void on this computer is running it. Stop it there.");
-  await stop(run, { state: "canceled", by: "you" });
+  const verdict: Review = { state: "canceled", by: "you" };
+  reviewRuns.stopping.set(run.id, verdict);
+  emit("state:changed");
+  try {
+    await stop(run, verdict);
+  } finally {
+    reviewRuns.stopping.delete(run.id);
+    emit("state:changed");
+  }
   void look();
 }
 

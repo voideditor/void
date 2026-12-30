@@ -7,7 +7,8 @@ import { Dropdown, type MenuEntry } from "./RightClickMenu";
 type FacetId = "status" | "group" | "creator" | "trigger" | "type";
 /** One of a facet's choices: its icon and its name, as its menu entry has them. */
 export type Choice = { key: string; name: string; icon: ReactNode };
-export type Facet = { id: FacetId; name: string; choices: Choice[] };
+/** `name`: over its choices in the menu; none for a list's only one (Background's: Andrew's call, Dec 29). */
+export type Facet = { id: FacetId; name?: string; choices: Choice[] };
 /** What a row is, by each of its list's facets: several, for a session that has the agents' under it too (its status). */
 export type Facts = Readonly<Partial<Record<FacetId, readonly string[]>>>;
 /** What's picked: of each facet, any of these; none of one, whatever it is. */
@@ -62,8 +63,7 @@ export function FilterButton({ filter, small = false }: { filter: Filtering; sma
   if (facets.every((f) => f.choices.length === 0)) return null;
   const entries: MenuEntry[] = facets.flatMap((facet, i): MenuEntry[] => [
     ...(i > 0 ? ["separator" as const] : []),
-    // One alone needs no name over it: the list it's over says what it is (Andrew's call, Dec 29).
-    ...(facets.length > 1 ? [{ heading: facet.name }] : []),
+    ...(facet.name ? [{ heading: facet.name }] : []),
     // Each icon in a room as wide as a face, so every entry's words start at one edge; its words name it, not its icon too.
     ...facet.choices.map((choice): MenuEntry => ({ id: `${facet.id}:${choice.key}`, label: choice.name, icon: <span className="menu-icon-room" aria-hidden>{choice.icon}</span>, checked: isOn(facet, choice), keep: true, run: () => toggle(facet, choice) })),
   ]);

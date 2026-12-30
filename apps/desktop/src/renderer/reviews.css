@@ -87,6 +87,15 @@
   text-align: right;
 }
 
+/* In a bot's Runs, going and stopped rows in one list, Stop is in when's place (52 wide), so its commit ends where the others' do. */
+.bot-page .running-row:has(> .running-stop) > .list-time {
+  display: none;
+}
+
+.bot-page .running-row > .running-stop {
+  margin-left: 36px;
+}
+
 .running-row > .state-icon:last-child {
   margin-left: 4px;
 }
@@ -306,10 +315,20 @@
   flex: 0 1 auto;
 }
 
-/* At its bar's right end, whole: the title before it cut short first. */
+/* At its bar's right end, whole: the title before it cut short first. In a narrow column its arrow alone, so the title keeps its room. */
 .bar.sub-bar > .crumb.go-to.at-end {
   flex: none;
   margin-left: auto;
+}
+
+.running-item {
+  container-type: inline-size;
+}
+
+@container (width < 360px) {
+  .crumb.go-to.at-end > .label {
+    display: none;
+  }
 }
 
 .crumb.go-to > .label {

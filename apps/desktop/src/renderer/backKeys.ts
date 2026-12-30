@@ -1,6 +1,6 @@
 import { EditorView } from "@codemirror/view";
 import { useEffect } from "react";
-import { platform } from "./api";
+import { on, platform } from "./api";
 import { WORDS } from "./MessageField";
 import { typingName } from "./NameInput";
 import { useStableCallbacks } from "./queries";
@@ -12,7 +12,7 @@ const done = () => {
 };
 /**
  * Whether the focus is to be left where it is as a page shows, not given to its input box: a name's being typed in place (typingName),
- * or it was come to by ⌘← or ⌘→, nothing pressed or clicked since, as the next ⌘← would be its draft's (its line's start), going back no
+ * or it was come to by ⌘← or ⌘→, nothing pressed, clicked or asked of a menu since, as the next ⌘← would be its draft's (its line's start), going back no
  * further (Andrew's call, Dec 29).
  */
 export const focusElsewhere = () => typingName() || stepping;
@@ -37,13 +37,14 @@ function free(target: EventTarget | null): boolean {
  * with words in it, or a menu, a dialog or a list, which keep them.
  */
 export function useBackKeys(s: Shell) {
-  const go = useStableCallbacks({ ArrowLeft: () => s.goBack(), ArrowRight: () => s.goForward() });
+  const go = useStableCallbacks({ pageTo: s.pageTo, ArrowLeft: () => s.goBack(), ArrowRight: () => s.goForward() });
   useEffect(() => {
     const keyed = (event: KeyboardEvent) => {
       const key = event.key;
       const command = platform === "darwin" ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
       if ((key !== "ArrowLeft" && key !== "ArrowRight") || !command || event.shiftKey || event.altKey || event.defaultPrevented || !free(event.target)) return;
       event.preventDefault();
+      if (!go.pageTo(key === "ArrowLeft" ? "past" : "next")) return;
       // Out of an empty box, which stays drawn on a board: the keys are the page's from here.
       if (event.target instanceof HTMLElement && event.target.matches(WORDS)) event.target.blur();
       stepping = true;
@@ -56,7 +57,10 @@ export function useBackKeys(s: Shell) {
     window.addEventListener("keydown", pressed, true);
     window.addEventListener("pointerdown", done, true);
     window.addEventListener("keydown", keyed);
+    // The keys the main process takes before the page has them (⌘T, ⌃Tab).
+    const off = on("app:command", done);
     return () => {
+      off();
       window.removeEventListener("keydown", pressed, true);
       window.removeEventListener("pointerdown", done, true);
       window.removeEventListener("keydown", keyed);

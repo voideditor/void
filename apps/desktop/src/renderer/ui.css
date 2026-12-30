@@ -96,7 +96,7 @@
 .label,
 .task-place,
 .pill-label,
-.bar:is(.page-title, .sub-bar) > .crumb-sep + .bar-title,
+.bar:is(.page-title, .sub-bar) > :is(.crumb-sep, .bot-icon) + .bar-title,
 .list-detail,
 .archived .where,
 .bar.board-bar > .board-title,

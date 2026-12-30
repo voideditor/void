@@ -719,8 +719,7 @@ that board and turns off once the task is sent, or once the board's left for ano
 Dec 18: "if i navigate away to other page it should turn just me off"; held only while the app's open). While its board shows in Just me, the whole window is violet
 (`.app.incognito`: the page, the sidebar a shade deeper, the lines, the input box, hover and picked rows all of that hue,
 nothing plain white or black) and the task box says it (its Just me pill); nothing at the board's top does.
-On a GitHub board, only Just me tasks show an icon (`User`, 14 wide, `--muted`), in a row's who column, where a face
-would be (the user's call, Dec 19, the board's columns: "the justme move to the who or justme").
+On a GitHub board, only Just me tasks show an icon (`User`, 14 wide, `--muted`), at a row's right, before its time (the user's call, Dec 19, the board's columns: "the justme move to the who or justme").
 Shared rows have the accessible description "Shared with team". Both use the normal row background.
 
 ### Tabs — `.tab`, `.tab-bar`
@@ -876,7 +875,7 @@ date are GitHub's, from its repository's PR list (their app shares it while it's
 by hand, so it says nothing of a merge), and only one not listed there is Open, or Merged once their task's Done. The line counts are
 the session's own, as its tab has them (what isn't committed in its worktree: Line counts), never its agents' (+N −M, `--text-sm`, `--added`
 and `--removed`, its digits tabular; no tooltip, they say what they are). Then its history, and
-a teammate's Avatar (20, their name its tooltip); yours leave it blank but for the Just me mark on private ones. Last, when you last wrote to it, at its right end (24, right-aligned, `--text-sm` in `--faint`, refreshed every 20 s by `useNow`). Its
+the Just me mark on private ones (a teammate's Avatar, 20, their name its tooltip, is before its title). Last, when you last wrote to it, at its right end (24, right-aligned, `--text-sm` in `--faint`, refreshed every 20 s by `useNow`). Its
 buttons (See history, its group's tag, its ⋯) show the pointing hand and the row the arrow, so a click on one reads apart
 from a click on the row, which opens the task; its heading's + too, as a sidebar project row's +
 has it (the user's call, Dec 23: "why ... is the new session thing not cursor pointer then the other thing is").
@@ -1015,7 +1014,7 @@ With some on, their icons are in it, 6 apart, four at most, then +N, then its ow
 surprise (one with no icon, Idle, by its name).
 
 Clicked, a menu, dense as every menu is: a group of entries for each thing to filter by, its name over them as a menu's group's
-(`.menu-label`; none where there's one thing alone, as in Background: Andrew's call, Dec 29), each entry its icon (in a room 20 wide, so all their words start at one edge) and its name:
+(`.menu-label`; none in Background, which has one thing alone: Andrew's call, Dec 29), each entry its icon (in a room 20 wide, so all their words start at one edge) and its name:
 - **Status**: a session's dot (Task row), the most pressing first: Needs feedback, Interrupted, New, Running, Idle.
 - **Triggers**, once one of your sessions has any: Has a trigger (`Radio`), a session with one or with an agent under it that
   has one, at any depth: how what were bots and repeating sessions are found.
@@ -1786,14 +1785,14 @@ row has (`ActivityDot`, Task row: flowing and breathing in step with every other
 Dec 22: "can we use the same pulsing loader for in-progress items that we use in the left sidebar"). Then an agent's or
 command's is `CircleCheck` in `--added` or `CircleX` in `--removed`. An interruption uses `TriangleAlert` in `--warning`.
 Put the status in the icon's tooltip and accessible name, not in the row's text. A review's icon shows its verdict: `Search`, 14; `SearchCheck` in `--added` once it
-passed the commit, `SearchX` in `--removed` once it failed, `SearchSlash` if canceled, for a newer commit or by you (its page says which: "Canceled due to a newer commit", "You stopped it").
+passed the commit, `SearchX` in `--removed` once it failed, `SearchSlash` if canceled, for a newer commit or by you (its page says which: "Canceled due to a newer commit", "You stopped this review").
 Next, the kind's icon with its tooltip (Background agent, `Sparkles`; Background command, `SquareTerminal`; PR bot,
 its robot: Bot icon), then what the agent's for, the command's program name (`programOf`, `--font-mono`,
 `--text-sm`), or the PR bot's name alone, its robot saying what it is (Andrew's call, Dec 29: "stop adding 'PR bot:'"). A review's commit (“Commit: ” and its short id) lines up at the right
 before the time, as in a PR bot's Runs (the user's call, Dec 18). Show elapsed time (a stopwatch, “14s”) or when it
 ended (“5m ago”), then Stop (`Square`, 12, a small icon button named by its tooltip) while a background agent, a
 command or a review goes, here only (none on its page; a review's, Andrew's call, Dec 29; none for one a teammate's computer runs). A review
-stopped is Canceled and comments nothing; a newer commit is reviewed as ever. Stopped so, its agent's told nothing (it's the user's), and a branch's
+stopped is Canceled at once, however long it takes to end, and comments nothing; a newer commit is reviewed as ever. Stopped so, its agent's told nothing (it's the user's), and a branch's
 agent waiting only on it reports to its Main agent as its turn's end would.
 Nothing run at all, "Nothing has run yet" in its middle (Empty). A row
 clicked opens its page in the tab's place (A run), under a bar of its own: ← Background (one button: Back's arrow,
@@ -1801,7 +1800,7 @@ clicked opens its page in the tab's place (A run), under a bar of its own: ← B
 "remoev the background icon ... and replace it with a back button"; no Back of its own beside it: they'd do the same) ›
 its name (a review's, its PR bot's robot and name, words alone: the name itself a link was "too
 confusing", the user's call, Dec 22), and at a review's bar's right **Jump to PR bot** (a crumb with `ArrowUpRight`, as Jump to session is on a PR
-bot's page), which opens its PR bot's page (Andrew's call, Dec 29); none for one since deleted. Clicked, the list again as it was left (scrolled, folded: As it was left), the row come back from ringed
+bot's page), which opens its PR bot's page on its Runs, that review's row flashing (Andrew's call, Dec 29; its arrow alone in a column under 360); none for one since deleted. Clicked, the list again as it was left (scrolled, folded: As it was left), the row come back from ringed
 there as a board's is (Rows gone to). A task's agents (Agent 1…) aren't
 here: each is a session of its own, in its tab; nor is a background agent its reply waited on: it's a call in the chat,
 whose line opens its page.
@@ -2670,8 +2669,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   18: "when u get to runs its a bit too long", "runs page seems to not be centering the stuff"; Dec 19, from 560: "the
   runs box ought to have a smaller maxwidth ... the rows are still way too big"). Status systems agree on this (Carbon's status indicators, Dynatrace's, SAP Fiori's status labels,
   NN/g on indicators): a status's color on the icon alone in a
-  list of many (colored words shout), its word there too, never its color alone; an id, at a row's end, lined up as a commit list's are. No
-  button of its own; clicked, its pull request opens in a column at
+  list of many (colored words shout), its word there too, never its color alone; an id, at a row's end, lined up as a commit list's are. Its
+  one button, Stop, while it goes on this computer, where when it was is on the others (Dec 29); clicked, its pull request opens in a column at
   the page's right (the user's call, Dec 26: "the runs tab should appear like before, but link to a pr page"), as a task's side column is beside its chat: under the title bar, its tab bar level with the page's
   (the tabs over the list alone), the split's handle between, down to the page's foot, half the width at first (320 at the
   least, the page 360). One tab, `GitPullRequest` and its number ("#42"), with its ×; under it, where the session that opened it is here, a bar with one link, "Jump to

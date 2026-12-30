@@ -5,7 +5,8 @@
 // Send now, and Stop with messages waiting, cut what the agent's doing (a tool's call as it runs, half a sentence), and it answers
 // them next, and any it had but hadn't got to.
 // Claude Code and Codex are the real ones, those the app comes with, their model a stand-in on this computer (lib/standInModel.js):
-// what's checked is what their model was sent, so an update of either that changes how they take a message fails here. Cursor,
+// what's checked is what their model was sent (each message once: the user's report, Dec 26, "sometimes messages get double sent";
+// sent-once.js has every way a turn can end), so an update of either that changes how they take a message fails here. Cursor,
 // OpenCode and Hermes, which can't come with the checks, are stand-ins (lib/standInAcp.js). No account, no credits.
 // Usage: node e2e/send-now.js [part ...]   (after a build); --parts lists them.
 const assert = require("node:assert/strict");
@@ -16,7 +17,7 @@ const { _electron: electron } = require("playwright-core");
 const { savedChats } = require("./lib/saved");
 const { TMP } = require("./lib/scratch");
 const { launcher } = require("./lib/standInAcp");
-const { standInModel, SLOW_PAGE, WRITES_SLOWLY, ASKS, HALF } = require("./lib/standInModel");
+const { standInModel, SLOW_PAGE, WRITES_SLOWLY, THINKS, ASKS, HALF } = require("./lib/standInModel");
 
 const APP = path.join(__dirname, "..");
 /** Enter's messages wait this long here (10 s in the app). */
@@ -137,6 +138,53 @@ async function launch(name, { id, asks = false, set }) {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.locator(".new-chat").waitFor();
   return { app, page, model, data, work, errors };
+}
+
+/** Stopped before it's said a word, an agent has what it was sent: its model never reads that twice, whatever's sent or pressed next. */
+async function once({ at, model, page, log, box, send, says, idle, queued, sendAll }) {
+  const [alone, first, second] = ["alone", "first", "second"].map((which) => `${THINKS}, ${which}`);
+  const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
+  const read = () => model.asks.at(-1).map(([, words]) => words).join("\n");
+  /** Its model has been asked, with `text` in it. */
+  const asked = (text) => until(() => read().includes(text));
+  /** As a Stop past the first 5 s is: before, a message alone goes back in the box. */
+  const stop = async () => (await page.evaluate((id) => window.api.stopReply(id), id), idle());
+  const eachOnce = (what, texts) => {
+    const counts = texts.map((text) => [text, read().split(`«${text}»`).length - 1]);
+    check(counts.every(([, n]) => n === 1), at(what), { counts, asked: model.asks.at(-1) });
+  };
+
+  await send(alone);
+  await asked(alone);
+  await stop();
+  await send("Then the footer");
+  check(await says("Answered: Then the footer"), at("stopped as it thought, then sent another: that's answered"), await log.innerText());
+  await idle();
+  eachOnce("its model has each once", [alone, "Then the footer"]);
+
+  // Sent now as it thinks, then stopped before it's said a word to that.
+  await send(first);
+  await asked(first);
+  await send(second, LATER);
+  await until(async () => (await queued()) === 1);
+  await sendAll.click();
+  await asked(second);
+  await stop();
+  const asks = model.asks.length;
+  await page.locator('.composer button[aria-label="Resume"]').click();
+  check(await until(() => model.asks.length > asks), at("Resume, with nothing new, asks it again"));
+  eachOnce("with neither message sent again", [first, second]);
+  await stop();
+
+  // Enter pressed twice, the second as the first's still being handled.
+  await box.fill("«Ship it»");
+  await Promise.all([page.keyboard.press("Enter"), page.keyboard.press("Enter")]);
+  check(await says("Answered: Ship it"), at("Enter pressed twice: answered once"), await log.innerText());
+  await idle();
+  const sent = [alone, "Then the footer", first, second, "Ship it"];
+  eachOnce("and at the end its model has every message once", sent);
+  const bubbles = await log.locator(".user-message .message-text").allTextContents();
+  check(bubbles.slice(-sent.length).join() === sent.map((text) => `«${text}»`).join(), at("each once in the chat, in order"), bubbles);
 }
 
 async function kind(name) {
@@ -287,6 +335,7 @@ async function kind(name) {
       const line = told().filter((m) => /^session\/(prompt|cancel)$/.test(m.method ?? "")).map((m) => (m.method === "session/cancel" ? "cancel" : (m.params.prompt.map((p) => p.text).join(" ").match(/«[^»]+»/g) ?? []).join("")));
       check(!told().some((m) => m.broke) && !line.some((words, i) => words === "cancel" && !line[i + 1]), at("each turn cut was cancelled, then sent what cut it"), line);
     }
+    if (real && !named) await once({ at, model, page, log, box, send, says, idle, queued, sendAll });
     check(errors.length === 0, at("no error in the page"), errors);
   } finally {
     await app.close();

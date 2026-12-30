@@ -13,7 +13,7 @@ import { worktreeChanged } from "../status";
 import type { Store } from "../store";
 import { serve, type McpContent, type Tool } from "./bridge";
 import { Delivery } from "./delivery";
-import { agentPrompt, askedIn } from "./prompts";
+import { agentPrompt, askedIn, hadOf, sinceReply } from "./prompts";
 import { messageOf, StuckConversation, type AgentEvent, type AgentTurn, type Levels } from "./types";
 
 /**
@@ -32,8 +32,8 @@ type OutputPart = Extract<ModelOutput, { type: "content" }>["value"][number];
  * its usual speed), what its turns learn of its levels (`learned`), and the user's environment.
  */
 type ChatAgent = AgentModelOf & Pick<AgentTurn, "effort" | "fast" | "learned" | "env">;
-/** `asked`: what the turn answers, in words, for an agent that can forget that (types.ts `forgets`). `steers`: a chat's turn's steering, which takes in what the user sent as it went (steering.ts); none for a subagent's. `skills`: its project's, for a message that calls one. */
-type AgentReply = Omit<AgentTurn, "mcp" | "emit" | "model" | "steerable" | "ending"> & ChatAgent & { tools: AppTools; write: (chunk: UIMessageChunk) => void; keepPartial: (session: string) => Promise<void>; asked: string | null; steers?: Steered | undefined; skills?: ProjectSkill[] | undefined };
+/** `asked`: what the turn answers, in words, for an agent that can forget that (types.ts `forgets`). `steers`: a chat's turn's steering, which takes in what the user sent as it went (steering.ts); none for a subagent's. `skills`: its project's, for a message that calls one. `has` hears of a message in its conversation: by its ID, or none, its prompt's. */
+type AgentReply = Omit<AgentTurn, "mcp" | "emit" | "model" | "steerable" | "ending"> & ChatAgent & { tools: AppTools; write: (chunk: UIMessageChunk) => void; keepPartial: (session: string) => Promise<void>; asked: string | null; steers?: Steered | undefined; skills?: ProjectSkill[] | undefined; has: (id: string | undefined) => void };
 
 /** A tool's description: its own, or (one made from the chat's context) what it gives with none. */
 function describe(tool: AppTool): string {
@@ -164,8 +164,11 @@ function compactionPart(write: (chunk: UIMessageChunk) => void, closeText: () =>
   };
 }
 
+/** A call of the agent's own tool, as it starts. */
+const callOf = ({ id, name, server, input }: Extract<AgentEvent, { type: "tool-start" }>): UIMessageChunk => ({ type: "tool-input-available", toolCallId: id, toolName: server ? `${server}: ${name}` : name, input: input ?? {}, dynamic: true });
+
 /** One of the agent's turns, written as chunks: its conversation's session, to go on with. */
-async function agentReply({ agent, found, tools, write: put, keepPartial, asked, steers, skills, ...turn }: AgentReply): Promise<{ session: string | null }> {
+async function agentReply({ agent, found, tools, write: put, keepPartial, asked, steers, skills, has, ...turn }: AgentReply): Promise<{ session: string | null }> {
   const write = (chunk: UIMessageChunk) => {
     delivery.saw(chunk);
     put(chunk);
@@ -180,7 +183,7 @@ async function agentReply({ agent, found, tools, write: put, keepPartial, asked,
     writing = "";
   };
   const delivery = new Delivery({
-    steers, signal: turn.signal, skills, asked, endCalls: tools.cut, unfinished: () => writing,
+    steers, signal: turn.signal, skills, asked, had: has, endCalls: tools.cut, unfinished: () => writing,
     accepted: (message) => {
       closeText();
       write({ type: "steering-message", id: message.id, parts: (message.parts ?? [{ type: "text", text: message.text }]).filter((part) => part.type === "text" || part.type === "file") });
@@ -202,6 +205,8 @@ async function agentReply({ agent, found, tools, write: put, keepPartial, asked,
       case "session":
         session = event.id;
         return;
+      case "has":
+        return has(event.id);
       case "text":
         if (!event.delta) return;
         if (!text) {
@@ -216,7 +221,7 @@ async function agentReply({ agent, found, tools, write: put, keepPartial, asked,
         if (event.server === "void") return;
         closeText();
         own.add(event.id);
-        return write({ type: "tool-input-available", toolCallId: event.id, toolName: event.server ? `${event.server}: ${event.name}` : event.name, input: event.input ?? {}, dynamic: true });
+        return write(callOf(event));
       case "tool-end":
         return ended(event);
       case "compaction":
@@ -274,11 +279,11 @@ export async function agentAnswer({ agent, found, model }: AgentModelOf, ask: { 
 
 /**
  * A chat's reply from a coding agent: one of its turns, with the chat's system prompt and tools (its background agents chats of
- * their own, agent/agents.ts); its conversation's kept with the chat (`keep`), and the next goes on with it. After a reply that
- * failed partway, it goes on in that one (`resumed`), as an API key's model does (agent/loop.ts). `trusts`: whether projects are
- * (projectTrust.ts). `failed` hears why one did.
+ * their own, agent/agents.ts); its conversation's kept with the chat (`keep`), with which messages it has, and the next goes on
+ * with it. After a reply that failed partway, it goes on in that one (`resumed`), as an API key's model does (agent/loop.ts).
+ * `trusts`: whether projects are (projectTrust.ts). `failed` hears why one did.
  */
-export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; store: Store; via: AgentModelOf & Pick<AgentTurn, "effort" | "fast">; trusts: boolean; steers: Steered; learned: (levels: Levels) => void; keep: (session: string) => Promise<unknown>; failed: (why: string) => void }): Promise<Produced> {
+export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; store: Store; via: AgentModelOf & Pick<AgentTurn, "effort" | "fast">; trusts: boolean; steers: Steered; learned: (levels: Levels) => void; keep: (session: string, has: string[]) => Promise<unknown>; failed: (why: string) => void }): Promise<Produced> {
   const { thread, ctx, store, via, trusts, steers, learned, keep, failed } = turn;
   const chat: ChatAgent = { ...via, learned, env: await shellEnv() };
   // The reply's own, not a call's (appTools).
@@ -290,11 +295,14 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
   const chunks = new ReadableStream<UIMessageChunk>({
     start: async (controller) => {
       let partial = false;
+      /** The messages since the last reply that are in its conversation, by ID. */
+      let has = new Set<string>();
       const write = (chunk: UIMessageChunk) => controller.enqueue(chunk);
       write({ type: "start", messageId: resumed?.id ?? randomUUID(), messageMetadata: { from: thread.messages.length, ...(resumed && { resumes: true }) } });
       /** In the agent's conversation `from`, or (none) a new one, told what's been said. */
-      const reply = (from: string | null) =>
-        agentReply({
+      const reply = (from: string | null) => {
+        has = new Set(from === null ? [] : hadOf(thread));
+        return agentReply({
           ...chat,
           session: from,
           prompt: agentPrompt(thread, from !== null, { skills: ctx.skills?.list, forgets: via.agent.forgets }),
@@ -306,6 +314,7 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
           tools,
           steers,
           skills: ctx.skills?.list,
+          has: (id) => (id === undefined ? sinceReply(thread).map((m) => m.id) : [id]).forEach((one) => has.add(one)),
           ephemeral: false,
           shut: !!ctx.review,
           signal,
@@ -313,7 +322,7 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
           approve: ({ id, tool, summary }) => ctx.approve(id ?? randomUUID(), tool, summary).catch(() => false),
           // Keep Cursor's new session only if there's a partial reply for Retry to continue.
           keepPartial: async (id) => {
-            if (partial && via.agent.id === "cursor-agent") await keep(id);
+            if (partial && via.agent.id === "cursor-agent") await keep(id, []);
           },
           write: (chunk) => {
             if (chunk.type === "text-delta" || "toolCallId" in chunk) partial = true;
@@ -321,12 +330,13 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
             write(chunk);
           },
         });
+      };
       try {
         const done = await reply(session).catch((error: unknown) => {
           if (!session || signal.aborted || !(error instanceof StuckConversation)) throw error;
           return reply(null);
         });
-        if (done.session) await keep(done.session);
+        if (done.session) await keep(done.session, [...has]);
         write({ type: "finish", finishReason: signal.aborted ? "other" : "stop" });
       } catch (error) {
         failed(messageOf(error));

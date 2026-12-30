@@ -2,12 +2,13 @@
 // computer that answers as Anthropic's Messages API and OpenAI's Responses API do. What it answers goes by what the user said last,
 // each of their messages marked «so», which finds it whatever the agent wraps it in: «Read the slow page» calls the app's web_fetch,
 // on a page of this server's that's held open till it's let go (`pages`); «Ask me something» asks with its ask_user_options; «Write
-// slowly» writes half a sentence, then nothing more; anything else is said back ("Answered: …"). Every conversation it's sent is kept (`asks`), as [who, words] lines. No account, no
+// slowly» writes half a sentence, then nothing more; «Think for long…» is never answered a word; anything else is said back ("Answered: …"). Every conversation it's sent is kept (`asks`), as [who, words] lines. No account, no
 // credits, nothing leaves this computer.
 const http = require("node:http");
 
 const SLOW_PAGE = "Read the slow page";
 const WRITES_SLOWLY = "Write slowly";
+const THINKS = "Think for long";
 const ASKS = "Ask me something";
 const HALF = "Half a sentence";
 /** How the app asks for a chat's name (shared/internalPrompts.ts NAMING). */
@@ -43,8 +44,9 @@ function answerTo(lines) {
   if (said.at(-1) === SLOW_PAGE) return { call: "read" };
   if (said.at(-1) === ASKS) return { call: "ask" };
   if (said.at(-1) === WRITES_SLOWLY) return { half: true };
+  if (said.at(-1)?.startsWith(THINKS)) return { thinks: true };
   // Half a sentence that was cut off isn't in every agent's record: what was asked before it was, is.
-  const asked = said.filter((words) => words !== WRITES_SLOWLY);
+  const asked = said.filter((words) => words !== WRITES_SLOWLY && !words.startsWith(THINKS));
   if (asked.length > 0) return { say: `Answered: ${asked.join(", ")}` };
   return { say: after.some(([who]) => who === "result") ? "Read it." : "ok" };
 }
@@ -63,6 +65,7 @@ function claudeAnswers(res, body, answer, { id, url }) {
   const send = (type, data) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
   const usage = { input_tokens: 1000, output_tokens: 10, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 };
   send("message_start", { message: { id: `msg_${id}`, type: "message", role: "assistant", model: body.model, content: [], stop_reason: null, stop_sequence: null, usage } });
+  if (answer.thinks) return;
   if (answer.call) {
     const { name, args } = callOf(answer, body, url);
     send("content_block_start", { index: 0, content_block: { type: "tool_use", id: `toolu_${id}`, name, input: {} } });
@@ -84,6 +87,7 @@ function openaiAnswers(res, body, answer, { id, url }) {
   const usage = { input_tokens: 100, input_tokens_details: { cached_tokens: 0 }, output_tokens: 10, output_tokens_details: { reasoning_tokens: 0 }, total_tokens: 110 };
   const response = `resp_${id}`;
   send("response.created", { response: { id: response } });
+  if (answer.thinks) return;
   const call = answer.call && callOf(answer, body, url);
   const item = call
     ? { type: "function_call", id: `fc_${id}`, call_id: `call_${id}`, arguments: call.args, name: call.name, ...(call.namespace && { namespace: call.namespace }) }
@@ -164,4 +168,4 @@ async function standInModel() {
   return { url, asks, pages, other, close };
 }
 
-module.exports = { standInModel, marked, SLOW_PAGE, WRITES_SLOWLY, ASKS, HALF };
+module.exports = { standInModel, marked, SLOW_PAGE, WRITES_SLOWLY, THINKS, ASKS, HALF };

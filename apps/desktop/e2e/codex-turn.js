@@ -131,6 +131,7 @@ process.stdin.on("data", (chunk) => {
     ] } });
     else if (m.method === "account/login/start" && login === "error") said({ id: m.id, error: { code: -32000, message: "Rejected " + m.params.accessToken } });
     else if (m.method === "account/login/start") said({ id: m.id, result: { type: m.params.type } });
+    else if (m.method === "thread/resume" && m.params.threadId === "gone") said({ id: m.id, error: { code: -32600, message: "no rollout found for thread id gone" } });
     else if (m.method === "thread/start" || m.method === "thread/resume") {
       threadId = m.params.threadId ?? "t1";
       tools = Object.hasOwn(m.params.config, "mcp_servers.void");
@@ -285,6 +286,9 @@ const messages = () => fs.readFileSync(LOG, "utf8").trim().split("\n").map((line
   const [first, second] = asks.filter((m) => m.method === "turn/start").map((m) => m.params.input.map((part) => part.text).join("\n"));
   check(!/heron/.test(first) && /<conversation-so-far>[\s\S]*User: The code word is heron\.[\s\S]*You: Noted\.[\s\S]*<\/conversation-so-far>[\s\S]*What was the code word\?/.test(second), "told what's been said, which the old one knew", { first, second });
   check(freed.kept === "void:t1" && freed.seen.some((c) => c.type === "text-delta" && c.delta === "Done."), "and the chat's kept with the new one", freed.kept);
+  const gone = await reply("gone");
+  const restarted = gone.said.filter((m) => m.method === "turn/start").map((m) => m.params.input.map((part) => part.text).join("\n"));
+  check(!gone.error && restarted.length === 1 && /<conversation-so-far>[\s\S]*heron[\s\S]*What was the code word\?/.test(restarted[0]) && gone.kept === "void:t1", "one Codex no longer has starts anew too, told what's been said", { restarted, error: gone.error, kept: gone.kept });
   const busy = await reply("busy");
   check(busy.error === `Codex: ${REFUSED.busy}` && busy.said.filter((m) => m.method === "turn/start").length === 1 && busy.kept === null, "one that fails otherwise says why, and isn't started again", { error: busy.error, kept: busy.kept });
 

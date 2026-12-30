@@ -14,7 +14,7 @@ import { asText, parseAs } from "../json";
 import { isProgram, pathDirs } from "../which";
 import { settingsSignIn, type SettingsSignIn } from "./claude-settings";
 import { within } from "./rpc";
-import { agentEnv, CUT_HEARD_MS, messageOf, notHere, runSignIn, signInAgain, standIns, type Agent, type AgentModel, type AgentPrompt, type AgentTurn, type CutIn, type Found, type SearchLink, type Usage } from "./types";
+import { agentEnv, CUT_HEARD_MS, messageOf, notHere, runSignIn, signInAgain, standIns, StuckConversation, type Agent, type AgentModel, type AgentPrompt, type AgentTurn, type CutIn, type Found, type SearchLink, type SentNow, type Usage } from "./types";
 
 /**
  * Claude Code on the user's Claude plan: their own login, run through Anthropic's Agent SDK. Its own tools are turned off, but
@@ -203,8 +203,10 @@ export class ClaudeTurn {
   private readonly searches = new Set<string>();
   /** Its compaction: going (its status says so), ending (its status moved on, its boundary not come yet), made (its summary next). */
   private compacting: "no" | "going" | "ending" | "made" = "no";
-  /** What the user sent now (steerChannel's `cutIn`) that it hasn't answered yet, by the IDs it was written with: each told once it's on to it. */
-  private readonly sentNow = new Map<string, () => void>();
+  /** Whether it's begun on its prompt; null, once that's ended: begun and ended, stopped or not, it's in its conversation (e2e/sent-once.js, the real one). */
+  private begun: boolean | null = false;
+  /** What the user sent now (steerChannel's `cutIn`) that it hasn't answered yet, by the IDs it was written with: each told once it's on to it, and once it's in its conversation. */
+  private readonly sentNow = new Map<string, SentNow>();
   /** What that cut has ended: the next result's its answer's. */
   private cutEnded = false;
   private unanswered: NodeJS.Timeout | undefined;
@@ -215,14 +217,15 @@ export class ClaudeTurn {
   constructor(private readonly turn: AgentTurn) {}
 
   /** `id` is being written to it, to cut what it's doing: the result that comes of what's cut isn't the turn's end, but where `placed` is. */
-  cutBy(id: string, placed: () => void): void {
-    this.sentNow.set(id, placed);
+  cutBy(id: string, say: SentNow): void {
+    this.sentNow.set(id, say);
     this.cutEnded = false;
   }
 
   handle(message: SDKMessage): void {
     clearTimeout(this.unanswered);
     if (message.type === "system") this.turn.emit({ type: "session", id: message.session_id });
+    if (message.type === "system" && message.subtype === "init" && this.begun === false) this.begun = true;
     this.compaction(message);
     if (message.type === "stream_event" && !message.parent_tool_use_id) this.streamEvent(message.event);
     if (message.type === "assistant") this.assistant(message);
@@ -264,10 +267,15 @@ export class ClaudeTurn {
 
   private result(message: Extract<SDKMessage, { type: "result" }>): void {
     this.turn.emit({ type: "session", id: message.session_id });
+    if (this.begun) this.turn.emit({ type: "has" });
+    this.begun = null;
     // What it was doing ended for what the user sent now, which it answers next: named by its answer's result, or, not named, the
     // one after, with nothing left waiting. If it never answers, that's the turn's end after all, and the chat's follow-up does.
-    for (const placed of this.sentNow.values()) placed();
-    for (const id of message.user_message_uuids ?? []) this.sentNow.delete(id);
+    for (const { placed } of this.sentNow.values()) placed();
+    for (const id of message.user_message_uuids ?? []) {
+      this.sentNow.get(id)?.had();
+      this.sentNow.delete(id);
+    }
     if (this.cutEnded && !message.queued_turn_count) this.sentNow.clear();
     if (this.sentNow.size > 0) {
       this.cutEnded = true;
@@ -336,7 +344,7 @@ type Sent = Pick<SDKUserMessage, "uuid" | "priority">;
  * came: stopped and gone on from in a new process instead, it adds a reply of its own that it never wrote ("No response
  * requested."). It stays open until the turn's result (`finished`): Claude Code asks for permissions over it too.
  */
-export function steerChannel(finished: Promise<void>, cutBy: (id: string, placed: () => void) => void = () => {}) {
+export function steerChannel(finished: Promise<void>, cutBy: (id: string, say: SentNow) => void = () => {}) {
   const waiting: { prompt: AgentPrompt; sent: Sent; written: (sent: boolean) => void }[] = [];
   let wake = () => {};
   let over = false;
@@ -371,9 +379,9 @@ export function steerChannel(finished: Promise<void>, cutBy: (id: string, placed
     if (sent) await new Promise((resolve) => setTimeout(resolve, STEER_READ_MS));
     return sent;
   };
-  const cutIn: CutIn = async (prompt, { cut, placed }) => {
+  const cutIn: CutIn = async (prompt, { cut, placed, had }) => {
     const uuid = randomUUID();
-    cutBy(uuid, placed);
+    cutBy(uuid, { placed, had });
     const sent = await write(prompt, { priority: "now", uuid });
     if (sent) setTimeout(cut, CUT_HEARD_MS);
     return sent;
@@ -390,7 +398,7 @@ async function runTurn(found: Found, turn: AgentTurn): Promise<void> {
   const abort = new AbortController();
   const claude = new ClaudeTurn(turn);
   const stderr: string[] = [];
-  const steers = steerChannel(claude.finished, (id, placed) => claude.cutBy(id, placed));
+  const steers = steerChannel(claude.finished, (id, say) => claude.cutBy(id, say));
   turn.steerable?.(steers.take, "tool", steers.cutIn);
   const by = await signInBy(found);
   const q = query({ prompt: steers.input(turn.prompt), options: options(found, { ...turn, stderr, abort }, by) });
@@ -515,9 +523,9 @@ export const claudeCode: Agent = {
     try {
       await runTurn(found, turn);
     } catch (error) {
-      // A conversation Claude Code no longer has (its first turn failed before it was saved): a new one.
+      // A conversation Claude Code no longer has (its first turn failed before it was saved): a new one, told what's been said.
       if (!turn.session || turn.signal.aborted || !/No conversation found with session ID/i.test(messageOf(error))) throw error;
-      await runTurn(found, { ...turn, session: null });
+      throw new StuckConversation(messageOf(error));
     }
   },
 };

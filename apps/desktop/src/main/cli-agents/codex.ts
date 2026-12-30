@@ -79,13 +79,14 @@ const ERRORS = new Map([["unauthorized", SIGNED_OUT], ["modelNotFound", "Codex c
  */
 const STUCK = /Function 'web\.run' is reserved/;
 
-/** The thread it goes on with: the session's, or (none, or one Codex doesn't have) a new one. */
+/** The thread it goes on with: the session's, or (none) a new one. One Codex doesn't have, the chat starts anew, told what's been said (reply.ts). */
 async function thread(codex: RpcProcess, turn: AgentTurn & { settings: Record<string, Json> }): Promise<string> {
   if (turn.session) {
     try {
       return (await codex.request({ method: "thread/resume", params: { threadId: turn.session, ...turn.settings }, schema: Started })).thread.id;
     } catch (error) {
       if (codex.failure || turn.signal.aborted || !/no rollout found|invalid session id|not found/i.test(messageOf(error))) throw error;
+      throw new StuckConversation(messageOf(error));
     }
   }
   return (await codex.request({ method: "thread/start", params: turn.settings, schema: Started })).thread.id;
@@ -135,6 +136,8 @@ class CodexTurn {
   private readonly codex: RpcProcess;
   /** Its turn's being cut for what the user sends now (`cutIn`): told as it ends, which isn't the run's end. */
   private cut: (() => void) | null = null;
+  /** Its prompt's in its thread: the turn's, or what the user sent now since. */
+  private had = () => this.emit({ type: "has" });
 
   constructor(
     found: Found,
@@ -160,7 +163,7 @@ class CodexTurn {
   }
 
   /** What the user sends now: its turn's interrupted, and `prompt` is its thread's next, in this same run. */
-  private readonly cutIn: CutIn = async (prompt, { cut, placed }) => {
+  private readonly cutIn: CutIn = async (prompt, { cut, placed, had }) => {
     const { threadId, turnId, codex } = this;
     const stoppedByUser = () => this.turn.signal.aborted;
     if (!threadId || !turnId || stoppedByUser()) return false;
@@ -177,6 +180,7 @@ class CodexTurn {
     this.turnId = null;
     this.messages.cut();
     placed();
+    this.had = had;
     // It's told nothing more, then.
     if (stoppedByUser()) {
       this.finish();
@@ -239,8 +243,8 @@ class CodexTurn {
   }
 
   private emit(event: AgentEvent): void {
-    // Stopped, only how what was under way ended.
-    if (this.turn.signal.aborted && event.type !== "tool-end") return;
+    // Stopped, only how what was under way ended, and what's in its thread.
+    if (this.turn.signal.aborted && event.type !== "tool-end" && event.type !== "has") return;
     this.turn.emit(event);
   }
 
@@ -288,8 +292,9 @@ class CodexTurn {
   private endItem(item: Item): void {
     this.startItem(item);
     switch (item.type) {
+      // In its thread. Its prompt has no ID of ours (turn/start isn't given one), a steer its own.
       case "userMessage":
-        return;
+        return item.clientId ? this.emit({ type: "has", id: item.clientId }) : this.had();
       case "agentMessage":
         return this.endMessage(item);
       case "contextCompaction":

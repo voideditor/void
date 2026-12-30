@@ -19,6 +19,8 @@ interface Delivering {
   unfinished: () => string;
   /** A message is in its conversation, here. */
   accepted: (message: Message) => void;
+  /** It says a message, by ID, is in its conversation for good, a stop or not (types.ts AgentEvent's `has`). */
+  had: (id: string) => void;
 }
 
 const failed = (err: unknown) => console.error("Couldn't deliver queued messages", err);
@@ -104,7 +106,9 @@ export class Delivery {
       // What asks for nothing is in the chat now, for its next turn: nothing's cut for it.
       if (unread.length === 0 && messages.every((message) => message.quiet)) return true;
       const about = [...cutOffAt(unfinished(), this.asked ?? ""), ...unreadAt(unread.map(([message]) => this.partsOf(message)))];
-      const asked = [...unread.map(([message]) => message), ...messages].map(wordsOf);
+      const all = [...unread.map(([message]) => message), ...messages];
+      const asked = all.map(wordsOf);
+      const had = () => all.forEach(({ id }) => this.reply.had(id));
       // The calls under way end once, by the time the agent's on to the prompt: those it makes after are the prompt's.
       let cutting = true;
       const cut = () => {
@@ -116,7 +120,7 @@ export class Delivery {
         for (const [message, at] of unread) if (this.unread.delete(message) && at === null) accepted(message);
         messages.splice(0).forEach(accepted);
       };
-      const given = await cutIn(promptOf([...about, ...messages.flatMap(this.partsOf)]), { cut, placed }).catch(() => false);
+      const given = await cutIn(promptOf([...about, ...messages.flatMap(this.partsOf)]), { cut, placed, had }).catch(() => false);
       steers.undelivered = !given;
       if (this.asked !== null) this.asked = [this.asked, ...asked].join("\n\n");
       return given;

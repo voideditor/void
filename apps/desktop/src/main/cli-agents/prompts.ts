@@ -92,16 +92,23 @@ export function askedIn({ messages }: Pick<Thread, "messages">): string {
   return before.slice(before.map((m) => m.role).lastIndexOf("assistant") + 1).map(wordsOf).filter(Boolean).join("\n\n");
 }
 
+const lastReplyIn = (thread: Thread) => thread.messages.map((m) => m.role).lastIndexOf("assistant");
+/** The messages sent since the chat's last reply, and which of them its agent's conversation has already, by ID (Thread.agentSession). */
+export const sinceReply = (thread: Thread) => thread.messages.slice(lastReplyIn(thread) + 1).filter((m) => m.role === "user");
+export const hadOf = (thread: Thread) => sinceReply(thread).flatMap((m) => (thread.agentSession?.has?.includes(m.id) ? [m.id] : []));
+
 /**
- * An agent's turn's prompt: the user's messages since its last reply; with a new conversation, the chat so far quoted before them.
+ * An agent's turn's prompt: the messages since its last reply; with a new conversation, the chat so far quoted before them. Going on
+ * in one, never those it has already (hadOf): a turn stopped before its first words leaves no reply after them, and they'd go twice
+ * (the user's report, Dec 26: "sometimes messages get double sent"). None left (Resume), it's told to go on.
  * `forgets`: its last reply cut off, it's told what that was answering too (types.ts).
  */
 export function agentPrompt(thread: Thread, goingOn: boolean, { skills, forgets }: { skills?: ProjectSkill[] | undefined; forgets?: true | undefined } = {}): AgentPrompt {
-  const lastReply = thread.messages.map((m) => m.role).lastIndexOf("assistant");
+  const lastReply = lastReplyIn(thread);
+  const had = goingOn ? hadOf(thread) : [];
+  const fresh = sinceReply(thread).filter((m) => !had.includes(m.id));
   // A resumed turn can also start a new CLI session.
-  const now = thread.messages.at(-1)?.role === "assistant"
-    ? [{ type: "text" as const, text: "Go on from where you stopped." }]
-    : thread.messages.slice(lastReply + 1).flatMap((m) => (m.role === "user" ? modelParts(m, inlineImage, skills) : []));
+  const now = fresh.length === 0 ? [{ type: "text" as const, text: "Go on from where you stopped." }] : fresh.flatMap((m) => modelParts(m, inlineImage, skills));
   const before = thread.messages.slice(0, lastReply + 1);
   if (goingOn) return promptOf([...cutOff(thread.messages[lastReply], forgets ? askedIn({ messages: thread.messages.slice(0, lastReply) }) : ""), ...now]);
   if (before.length === 0) return promptOf(now);

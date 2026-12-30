@@ -631,6 +631,11 @@ it at its core"); ended outright only if it hasn't ended its turn 5 s on. Every 
 chat from before, was the user stopping it, never to be mentioned. And every agent going on in its conversation after a reply
 it was cut off in (stopped, or a message sent into it) is told so with its next prompt, with the last of what the user saw of
 it (`cli-agents/reply.ts` cutOff): an agent's own record can lose what it had written as it was stopped.
+A message goes to an agent once (the user's report, Dec 26: "sometimes messages get double sent"). Stopped before its first
+words, a reply leaves nothing in the chat to say the messages before it were read, so Claude Code and Codex say which are in their
+conversation, that's kept with the chat (`Thread.agentSession`'s `has`), and the next prompt leaves those out; Resume then asks
+it to go on. One not known to be there goes again, never lost: an ACP agent's, which can't say, or a reply's that failed. A
+conversation its agent no longer has starts anew, told the whole chat.
 When you stop a chat, a reply runs out of steps or fails, or Void quits during a reply,
 the empty input box offers Resume in Send’s place (`Play`, 16px, filled, no ring round it, tooltip “Resume”; Send's own mark
 is `ArrowUp` alone, 20px, no ring either: the user's call, Dec 23, "the send button should just be a arrow no ... RING AROUND

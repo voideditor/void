@@ -72,14 +72,14 @@ const signInKey = (all) => Object.keys(all).find((k) => k.endsWith("-auth-token"
   const offline = await launch(cloud.url);
   // Its teams asked of the server, and not reached: when the team went, before.
   check(await until(() => offline.said().includes("couldn't read the account's teams"), 45000), "offline: the server tried, not reached", offline.said().slice(-600));
-  const shown = { welcome: await offline.page.getByText("Welcome to Void").count(), team: await team(offline.page), kept: kept(), signedIn: !!account()[key] };
+  const shown = { welcome: await offline.page.locator(".welcome").count(), team: await team(offline.page), kept: kept(), signedIn: !!account()[key] };
   check(same(shown, { welcome: 0, team: "Acme", kept: true, signedIn: true }), "offline, its token expired: still signed in, its team shown as kept, its sign-in kept", shown);
   await offline.app.close();
 
   // A server that refuses the expired sign-in (this one can't renew it): signed out, as ever.
   const refusing = await fakeCloud(SEED);
   const refused = await launch(refusing.url);
-  const welcome = await refused.page.getByText("Welcome to Void").first().waitFor({ timeout: 30000 }).then(() => true, () => false);
+  const welcome = await refused.page.locator(".welcome").first().waitFor({ timeout: 30000 }).then(() => true, () => false);
   check(welcome && !account()[key], "the sign-in refused by the server: signed out, the welcome shown, the sign-in gone", { welcome, signedIn: !!account()[key] });
   await refused.app.close();
   refusing.close();

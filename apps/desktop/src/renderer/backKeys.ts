@@ -6,10 +6,26 @@ import { typingName } from "./NameInput";
 import { useStableCallbacks } from "./queries";
 import type { Shell } from "./shell";
 
+/** The input box of the page shown: its chat's, or its board's. */
+export const pageBox = () => document.querySelector<HTMLElement>(`:is(.conversation, .kanban, .remote-task) ${WORDS}`);
+
 let stepping = false;
 const done = () => {
   stepping = false;
 };
+/** A page gone to by anything else (a link, a notification): its box has the focus, as ever. */
+export const steppedOff = done;
+
+/** ↩ and Escape on a page come to by ⌘← are its box's, as they'd be with the focus in it: its draft sent, its reply stopped. */
+function toBox(event: KeyboardEvent): void {
+  const box = document.activeElement === document.body ? pageBox() : null;
+  if (!box || (event.key !== "Enter" && event.key !== "Escape")) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  box.focus();
+  const { key, code, shiftKey, metaKey, ctrlKey, altKey } = event;
+  box.dispatchEvent(new KeyboardEvent("keydown", { key, code, shiftKey, metaKey, ctrlKey, altKey, bubbles: true, cancelable: true }));
+}
 /**
  * Whether the focus is to be left where it is as a page shows, not given to its input box: a name's being typed in place (typingName),
  * or it was come to by ⌘← or ⌘→, nothing pressed, clicked or asked of a menu since, as the next ⌘← would be its draft's (its line's start), going back no
@@ -52,7 +68,10 @@ export function useBackKeys(s: Shell) {
     };
     // Heard first: what's pressed next ends it, but another ⌘← or ⌘→, which begins it anew (a modifier alone is on its way to one).
     const pressed = (event: KeyboardEvent) => {
-      if (!["Meta", "Control"].includes(event.key)) done();
+      if (["Meta", "Control", "Shift", "Alt"].includes(event.key)) return;
+      const came = stepping;
+      done();
+      if (came) toBox(event);
     };
     window.addEventListener("keydown", pressed, true);
     window.addEventListener("pointerdown", done, true);

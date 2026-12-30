@@ -290,6 +290,26 @@ thread(PLAN, null, "Plan the release", {
   const goneBack = await shows("board demo");
   check(!!gone && gone.at === LINKED && goneBack.ok, "the one that linked it archived while its page shows: ⌘← passes over that and goes to the board", { gone, goneBack });
 
+  // ↩ and Escape on a session come to by ⌘←, its box not focused, are its box's: its draft sent, its reply stopped.
+  await page.locator('.kanban .task-row[data-title="Fix the totals"]').click();
+  await shows(LINKED);
+  await box.fill('/tool bash {"command":"sleep 20"}');
+  await page.locator(".page-title .crumb").locator("visible=true").click();
+  await shows("board demo");
+  await back();
+  await shows(LINKED);
+  const away = await page.evaluate(() => document.activeElement === document.body);
+  const going = () => page.evaluate(async () => (await window.api.getState()).replying.length);
+  await page.keyboard.press("Enter");
+  const sent = await until(async () => (await going()) === 1 && (await box.textContent()) === "", 5000);
+  await page.locator(".page-title .crumb").locator("visible=true").click();
+  await shows("board demo");
+  await back();
+  await shows(LINKED);
+  await page.keyboard.press("Escape");
+  const stopped = await until(async () => (await going()) === 0, 5000);
+  check(away && !!sent && !!stopped, "↩ and Escape on a session come to by ⌘←, its box not focused: its draft sent, then its reply stopped", { away, sent, stopped });
+
   check(logs.length === 0, "no errors", logs);
   await app.close();
   console.log(failures === 0 ? "\nall passed" : `\n${failures} failed`);

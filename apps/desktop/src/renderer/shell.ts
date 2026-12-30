@@ -23,6 +23,7 @@ import { closedSide, closeSide, noPanes, openChat, sideChatsOf, tabsOf, withChat
 import { boardTarget, chatsIn, isPlace, projectTarget, type Target } from "./target";
 import { report } from "./ui/ErrorPopups";
 import { lightTab } from "./ui/light";
+import { steppedOff } from "./backKeys";
 import { userInChat, userWent } from "./userAt";
 
 /** The board's task destination. What's typed and attached in its box is its draft, by that place (composerDrafts.ts). */
@@ -384,6 +385,7 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
    */
   const openThread = (threadId: string, alongside?: () => void, bar?: string) => {
     userInChat();
+    steppedOff();
     alongside?.();
     const beside = s.state.threads.find((t) => t.id === threadId)?.sideOf;
     if (beside) openBeside((p) => openChat(p, threadId), beside);

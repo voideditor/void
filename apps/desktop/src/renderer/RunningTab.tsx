@@ -289,11 +289,11 @@ function CommandCrumb({ title, command }: { title: string; command: string }) {
 /** Goes to a bot's page, on its Runs, the row of its review `run` flashing. */
 export type OpenBot = (id: string, run: string) => void;
 
-/** The bot whose review `pick` is, unless it's been deleted since. */
+/** The bot whose review `pick` is, unless it's been deleted since; none for one from before pull requests alone were reviewed, which its Runs don't list. */
 function useBotOf(pick: Pick): string | undefined {
   const state = useAppState();
-  const reviewer = pick.kind === "run" ? state?.reviewRuns.find((r) => r.id === pick.id)?.reviewerId : undefined;
-  return state?.repoReviewers.find((b) => b.id === reviewer)?.id;
+  const run = pick.kind === "run" ? state?.reviewRuns.find((r) => r.id === pick.id && r.pr) : undefined;
+  return state?.repoReviewers.find((b) => b.id === run?.reviewerId)?.id;
 }
 
 /**

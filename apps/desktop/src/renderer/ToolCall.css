@@ -225,6 +225,13 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled, .tool-call-button):h
   content: none;
 }
 
+/* With nothing behind it here, it goes no further than its words, which a narrow chat's group would scroll across to. */
+.tool-group-body .tool-call-button {
+  max-width: 100%;
+  margin: 0;
+  padding: 1px 0;
+}
+
 .tool-group-body .tool-call-button:hover {
   background: none;
 }

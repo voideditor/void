@@ -3,12 +3,13 @@
   overflow: hidden;
 }
 
-/* In from the column's edges as Changes' rows are, with as much room before its chevron as after its last part. Pointed at, or
+/* In from the column's edges as Changes' rows are, with as much room before its icon as after its last part. Pointed at, or
    while its right-click menu is open, --hover behind it (ui.css). */
 .file-node {
   display: flex;
   align-items: center;
   gap: 5px;
+  --fold-gap: 5px;
   height: var(--control-sm);
   margin: 0 0 0 6px;
   padding-right: var(--inset-row);
@@ -21,12 +22,8 @@
   color: var(--muted);
 }
 
-.file-node-chevron {
+.file-node > :first-child {
   margin-left: 8px;
-}
-
-.file-node-chevron.leaf {
-  visibility: hidden;
 }
 
 /* Lifted a pixel (styles.css): its lowercase letters' middle on its icons' and dot's, in the row's middle. */

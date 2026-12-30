@@ -338,22 +338,34 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   );
 
   // ---- which pull requests, as a GitHub Actions workflow says it (the user's call, Dec 26: "ok copy gh actions"): on what, into
-  // which branches, changing which files, and drafts too; each saved as it's picked or its field's left, the pill saying which
+  // which branches, changing which files, and drafts too; each saved as it's picked or made a chip, the pill saying which
   const rulePill = page.locator('.bot-page .bot-instructions-foot button[aria-label="Which pull requests"]');
   const ruleOf = () => reviewers().find((r) => r.id === "b-tests")?.rule;
   const rule = page.locator(".menu .pr-rule");
   const fieldsNow = () =>
-    rule.evaluate((el) => ({
-      on: [...el.querySelectorAll('.pr-rule-event[data-state="on"]')].map((b) => b.textContent),
-      into: el.querySelector('input[aria-label="Branches"]').value,
-      files: el.querySelector('[aria-label="Files"] [data-state="checked"]')?.textContent ?? null,
-      which: el.querySelector('input[aria-label="Which files"]')?.value ?? null,
-      drafts: el.querySelector('[aria-label="Include drafts"]').getAttribute("data-state"),
-    }));
+    rule.evaluate((el) => {
+      // A field's chips, each as typed; null where the field isn't there (its files', with Any).
+      const chips = (label) => {
+        const field = el.querySelector(`input[aria-label="${label}"]`);
+        return field ? [...field.closest(".chips").querySelectorAll(".chip:not(.suggested) .chip-label")].map((c) => c.textContent) : null;
+      };
+      return {
+        names: [...el.querySelectorAll(".fields-label")].map((l) => l.textContent).filter(Boolean),
+        on: [...el.querySelectorAll('.pr-rule-event .checkbox[data-state="checked"]')].map((b) => b.getAttribute("aria-label")),
+        into: chips("Branches"),
+        files: el.querySelector('[aria-label="Files"] [aria-checked="true"]')?.textContent ?? null,
+        which: chips("Which files"),
+        drafts: el.querySelector('[aria-label="Include drafts"]')?.getAttribute("data-state") ?? null,
+      };
+    });
   await rulePill.click();
   await rule.waitFor();
+  // At first its branch and the two things most rules go by; the rest under More options.
+  const ruleShort = await fieldsNow();
+  await rule.locator(".fields-more").click();
   const ruleFirst = await fieldsNow();
-  await rule.locator('.pr-rule-event:text-is("Reopened")').click();
+  await rule.locator('.checkbox[aria-label="Reopened"]').click();
+  // One typed again is kept once: main's there already.
   await rule.locator('input[aria-label="Branches"]').fill("main, release/**");
   await rule.locator('input[aria-label="Branches"]').press("Enter");
   await rule.locator('[aria-label="Files"] .tab:text-is("Only")').click();
@@ -363,20 +375,20 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const CHANGED = { types: ["opened", "synchronize", "ready_for_review"], branches: ["main", "release/**"], paths: ["src/**"], drafts: true };
   const ruleSaved = await until(() => same(ruleOf(), CHANGED), 5000);
   const ruleAfter = { fields: await fieldsNow(), pill: (await rulePill.locator(".pill-label").textContent())?.trim() };
-  // Back as it was.
-  await rule.locator('.pr-rule-event:text-is("Reopened")').click();
-  await rule.locator('input[aria-label="Branches"]').fill("main");
-  await rule.locator('input[aria-label="Branches"]').press("Enter");
+  // Back as it was: Backspace in a field with nothing typed takes its last chip off; Any, its files with it.
+  await rule.locator('.checkbox[aria-label="Reopened"]').click();
+  await rule.locator('input[aria-label="Branches"]').press("Backspace");
   await rule.locator('[aria-label="Files"] .tab:text-is("Any")').click();
   await rule.locator('[aria-label="Include drafts"]').click();
   const ruleBack = await until(() => same(ruleOf(), RULE), 5000);
   await page.keyboard.press("Escape");
   await rule.waitFor({ state: "detached" });
   check(
-    same(ruleFirst, { on: ["Opened", "New commit", "Ready for review", "Reopened"], into: "main", files: "Any", which: null, drafts: "unchecked" }) &&
-      !!ruleSaved && same(ruleAfter, { fields: { on: ["Opened", "New commit", "Ready for review"], into: "main, release/**", files: "Only", which: "src/**", drafts: "checked" }, pill: "PRs into main or release/**" }) && !!ruleBack,
-    "which pull requests: its events, branches, files and drafts, each saved as it's changed, its pill saying which; changed back, as it was",
-    { ruleFirst, ruleAfter, now: ruleOf() },
+    same(ruleShort, { names: ["Into", "When"], on: ["Opened", "New commits"], into: ["main"], files: null, which: null, drafts: null }) &&
+      same(ruleFirst, { names: ["Into", "When", "Also", "Files", "Drafts"], on: ["Opened", "New commits", "Ready for review", "Reopened"], into: ["main"], files: "Any", which: null, drafts: "unchecked" }) &&
+      !!ruleSaved && same(ruleAfter, { fields: { names: ["Into", "When", "Also", "Files", "Drafts"], on: ["Opened", "New commits", "Ready for review"], into: ["main", "release/**"], files: "Only", which: ["src/**"], drafts: "checked" }, pill: "PRs into main or release/**" }) && !!ruleBack,
+    "which pull requests: its branches and what happens at once, the rest under More options, each by name, each saved as it's changed, its pill saying which; changed back, as it was",
+    { ruleShort, ruleFirst, ruleAfter, now: ruleOf() },
   );
 
   // ---- its model in the line at its Instructions' foot, under its words as a box's is under what's typed in it (the model
@@ -519,10 +531,10 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const runsPicked = await page.locator(".bot-page .main-header .main-tab-item.selected .label").textContent();
   check(
     same(listed.map(({ when: _, metaEnd: __, verdictEnd: ___, ...r }) => r), [
-      { run: "run:run-totals", verdict: "failed", group: "#7 Round totals to cents", apart: [8], verdictLast: true, status: "Failed", plain: true, found: "Nothing tests the rounding", foundPlain: true, commit: SHORT, tall: 36, under: 22, buttons: 0 },
-      { run: "run:run-receipt", verdict: "passed", group: "#6 Add the receipt page", apart: [8], verdictLast: true, status: "Passed", plain: true, found: null, foundPlain: null, commit: SHA.receipt.slice(0, 7), tall: 36, under: 22, buttons: 0 },
+      { run: "run:run-totals", verdict: "failed", group: "#7 Round totals to cents", apart: [8], verdictLast: true, status: "Failed", plain: true, found: "Nothing tests the rounding", foundPlain: true, commit: SHORT, tall: 36, under: 12, buttons: 0 },
+      { run: "run:run-receipt", verdict: "passed", group: "#6 Add the receipt page", apart: [8], verdictLast: true, status: "Passed", plain: true, found: null, foundPlain: null, commit: SHA.receipt.slice(0, 7), tall: 36, under: 12, buttons: 0 },
     ]) && listed.every((r) => / ago$/.test(r.when ?? "") && r.verdictEnd !== null && r.verdictEnd <= 12) && new Set(listed.map((r) => r.metaEnd)).size === 1 && new Set(listed.map((r) => r.verdictEnd)).size === 1 && same(parts, [["#7 Round totals to cents", "true"], ["#6 Add the receipt page", "true"]]) && runsPicked === "Runs",
-    "Runs (picked): the pull requests it reviewed, each under its number and title (open), the latest run's first, none for a run of a commit alone, from before; under each, a row a review of its commits (36 tall): a level in from its heading, its bot's robot 22 past its heading's name, then its word 8 after it (Passed, Failed: the text's own color), then what it found (a fail's, muted), and at its right which commit (lined up row to row), when, then its verdict's icon, the only colored part, at its right end (lined up row to row); no button",
+    "Runs (picked): the pull requests it reviewed, each under its number and title (open), the latest run's first, none for a run of a commit alone, from before; under each, a row a review of its commits (36 tall): a level in from its heading, its bot's robot 12 past its heading's name, as a board's rows are, then its word 8 after it (Passed, Failed: the text's own color), then what it found (a fail's, muted), and at its right which commit (lined up row to row), when, then its verdict's icon, the only colored part, at its right end (lined up row to row); no button",
     { listed, parts, runsPicked },
   );
 
@@ -769,7 +781,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   check(empty === "No runs yet" && (await page.locator(".bot-page .running-row").count()) === 0, "a bot with no runs: “No runs yet”, in its middle (Empty)", empty);
   await tab("Learnings").click();
   const unlearned = await page.locator(".bot-page .bot-learnings .empty-state").innerText({ timeout: 3000 }).catch(() => null);
-  check(unlearned === "Nothing learned yet. It keeps notes here as it reviews.", "nothing learned: its Learnings say so, in their middle", unlearned);
+  check(unlearned === "Nothing learned yet", "nothing learned: its Learnings say so, in their middle", unlearned);
   await tab("Instructions").click();
   const docs = await until(() => instructionsOf().then((c) => (c?.text ? c : null)), 3000);
   check(docs?.text === "Check the docs read well.", "instructions an earlier version saved under a `# Instructions` line: shown without it", docs);

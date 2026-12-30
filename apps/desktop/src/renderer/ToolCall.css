@@ -12,6 +12,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
+  --fold-gap: 7px;
   max-width: 100%;
   padding: 1px 0;
   color: var(--muted);
@@ -37,13 +38,19 @@ button:is(.tool-call-head, .tool-group-head),
 }
 
 /*
- * Pointed at, a line a click does something on is a step less dim, all of it that's gray, its words, icons and caret, with no
- * background (Andrew's call, Dec 27: "Ran commands and its icon should all get slightly less dimm when hovered"; Dec 22:
- * "just normal with no bg"). One with nothing to open stays as it is.
+ * Pointed at, a line a click does something on has --hover behind it, as every row that folds has, its words, icons and caret as
+ * they were (Andrew's call, Dec 28: "nothing should have color change on hover"; a step less dim with no background from Dec 27).
+ * Its words stay where every line's are: the fill goes 6 past them and 1 over and under. One with nothing to open stays as it is.
  */
-button:is(.tool-call-head, .tool-group-head):not(:disabled):hover,
-.chat-message-head:has(.chat-message-toggle):hover {
-  color: color-mix(in srgb, var(--muted), var(--text) 35%);
+button:is(.tool-call-head, .tool-group-head):not(:disabled, .tool-call-button):hover::before,
+.chat-message-head:has(.chat-message-toggle):hover::before {
+  content: "";
+  position: absolute;
+  inset: var(--line-fill, -1px -6px);
+  z-index: -1;
+  border-radius: var(--radius-sm);
+  background: var(--hover);
+  pointer-events: none;
 }
 
 /*
@@ -82,11 +89,13 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled):hover,
   user-select: text;
 }
 
-/* Its caret close after what's before it (the user's call, Dec 22: "> often has way too much space to its left"): 6 between
-   shut, 5 open, counting the room the chevron has in its own box (4 of its 12 at its left; turned down, 3). */
-:is(.tool-call-head, .tool-group-head, .chat-message-head) > :is(.tool-call-chevron, .caret) {
-  margin-left: -5px;
+/* Its caret as in every line that folds (ui.css .caret); the arrow of one that goes elsewhere (12, less room in its box) as far after its words. */
+:is(.tool-call-head, .tool-group-head, .chat-message-head) > :is(.tool-call-away, .caret) {
   color: inherit;
+}
+
+.tool-call-head > .tool-call-away {
+  margin-left: -3px;
 }
 
 /*
@@ -220,16 +229,13 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled):hover,
 }
 
 .tool-group-body :is(.tool-call-head, .chat-message-head) {
+  --line-fill: 0;
   width: calc(100% + 16px);
   max-width: none;
   min-height: var(--control-md);
   margin: 0 -8px;
   padding: 4px 8px;
   border-radius: var(--radius-sm);
-}
-
-.tool-group-body :is(button.tool-call-head, .chat-message-head:has(.chat-message-toggle)):hover {
-  background: var(--hover);
 }
 
 /* Keep the exit note with its output and scroll the whole result together. */

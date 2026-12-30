@@ -1,4 +1,6 @@
 import type { FileUIPart } from "ai";
+import { Collapsible } from "radix-ui";
+import type { ReactNode } from "react";
 import { CHAT_IMAGE } from "../shared/chatImages";
 import { viewFrom } from "./FileCards";
 import { imageMenu } from "./imageMenu";
@@ -54,6 +56,19 @@ export function ToolImages(pictures: Pictures) {
     </div>
   );
 }
+
+/**
+ * Under a run's line: folded, all its pictures; opened, its calls (`children`), each with its own under its line, never the run's there too
+ * (Andrew's call, Dec 29: "when a tool group is expanded, its grouped images disappear"). Folded, no body, rather than Radix's hidden one,
+ * nor its rows made: a long chat has hundreds of runs.
+ */
+export function RunBody({ open, gallery, children }: { open: boolean; gallery: FileUIPart[]; children: () => ReactNode }) {
+  if (open) return <Collapsible.Content className="tool-group-body">{children()}</Collapsible.Content>;
+  return <ToolImages gallery={gallery} start={0} count={gallery.length} />;
+}
+
+/** A run's class for the row its pictures take under its line, while they're there (RunBody). */
+export const asideOf = (open: boolean, gallery: FileUIPart[]) => !open && gallery.length > 0 && "with-aside";
 
 /** Each of them, never a +N in place of some: they've the row under the line to themselves (the user's call, Dec 23: "don't say +1 etc just show them all since we have the space"). */
 function Thumbnails({ gallery, start, count }: Pictures) {

@@ -38,8 +38,8 @@ export function ConnectStep({ onDone }: { onDone: () => void }) {
 
   return (
     <div className="connect-step">
-      <h1 className="connect-step-title">Your <br />tools</h1>
-      <p className="connect-step-about">Add plugins for your agents.</p>
+      <h1 className="connect-step-title">Your tools</h1>
+      <p className="connect-step-about">Plugins let you connect your agents to your tools and third-party accounts. You can always do this later.</p>
       <div className="connect-step-list">
         {offered.length > 0 && (
           <section className="connect-step-part connect-step-imports">

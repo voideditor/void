@@ -200,8 +200,8 @@ async function launch(providerEnv) {
   const rows = await page.locator(".provider-row").evaluateAll((els) => els.map((el) => [el.querySelector(".setting-name").textContent, el.querySelector(".setting-about").textContent, el.querySelector(".button.primary").textContent]));
   check(
     same(rows, [
-      ["Claude Code", "Use Void for free with your own Claude account.", "Sign in"],
-      ["Codex", "Use Void for free with your own ChatGPT account.", "Sign in"],
+      ["Claude Code", "Free with your Claude account.", "Sign in"],
+      ["Codex", "Free with your ChatGPT account.", "Sign in"],
     ]) && (await page.locator(".connect-list").count()) === 0,
     "with none connected, Claude Code and Codex each have a row, with a primary Sign in; the list's opened by Add a provider",
     rows,

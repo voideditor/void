@@ -1,8 +1,8 @@
-import { ChevronRight } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { memo, useRef, type ReactNode } from "react";
 import { hoverAfterFold, useFileToggle } from "../changedFileToggle";
 import { FileIcon } from "../FileIcon";
+import { Caret } from "../ui/Caret";
 import { Near, NearParts } from "../near";
 import { Lines, type Notes } from "./Lines";
 import { folderOf, nameOf, wordsIn, type ChangedFile, type Line, type Piece } from "./text";
@@ -24,11 +24,15 @@ function FileLabel({ file: { path, from, added, removed } }: { file: ChangedFile
             <span className="changed-file-name">
               <span className="changed-file-name-start">{name.slice(0, name.length - end.length)}</span>
               {end && <span className="changed-file-name-end">{end}</span>}
+              <Caret />
             </span>
             {folder && <span className="changed-file-folder">{folder}</span>}
           </>
         ) : (
-          <span className="changed-file-name">{`${from} → ${path}`}</span>
+          <span className="changed-file-name">
+            <span className="changed-file-name-start">{`${from} → ${path}`}</span>
+            <Caret />
+          </span>
         )}
       </span>
       <span className="changed-file-counts">
@@ -67,7 +71,6 @@ export const FileDiff = memo(function FileDiff({ file, open, onOpenChange, onTog
     <Collapsible.Root ref={box} className="changed-file" data-type={file.type} disabled={empty} open={open && !empty} onOpenChange={toggle}>
       <div className="changed-file-header" onClick={hoverAfterFold}>
         <Collapsible.Trigger className="changed-file-toggle">
-          <ChevronRight size={14} className="changed-file-chevron" />
           <FileLabel file={file} />
         </Collapsible.Trigger>
         {actions}

@@ -5,7 +5,7 @@ import { subtreeOf } from "../shared/sessions";
 import type { AppState, ThreadInfo } from "../shared/types";
 import { api } from "./api";
 import { useConfirm, type Confirm } from "./ConfirmDialog";
-import { unfoldSessions } from "./foldedSessions";
+import { unfoldOnBoard } from "./foldedSessions";
 import { revealOnBoard } from "./moved";
 import { moveQuestion } from "./MovePreview";
 import { updateState } from "./queries";
@@ -230,7 +230,7 @@ export function DragLook() {
 /** The chat dragged shown where it went, under `into`: opened; one dragged on a board, its row there, the board kept. */
 function showMoved({ from, id }: Dragged, into: string | null): void {
   if (from !== "board") return void window.dispatchEvent(new CustomEvent("void:open-chat", { detail: id }));
-  if (into) unfoldSessions([into]);
+  if (into) unfoldOnBoard([into]);
   revealOnBoard(id, () => {});
 }
 

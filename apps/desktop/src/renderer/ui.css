@@ -31,6 +31,7 @@
 .archived li:hover,
 .kanban-heading:hover::before,
 .kanban-group:has(> .heading-tools > :is(:hover, [aria-expanded="true"])) > .kanban-heading::before,
+:is(.internal-prompt-trigger, .skill-trigger):hover,
 .send:hover:not(:disabled),
 .main-tab-item:hover,
 .side-tab:hover,
@@ -43,8 +44,11 @@
 .file-node:is(:hover, [data-state="open"]),
 .file-tab:is(:hover, [data-state="open"]),
 .pr-list-item:hover,
-.schedule-option:hover,
-.schedule-day:hover {
+.schedule-day:hover,
+.fields-more:hover,
+.chip-remove:hover,
+.chip.suggested:hover,
+.stepper-arrows > button:hover:enabled {
   background: var(--hover);
 }
 
@@ -75,9 +79,7 @@
 .side-tab.selected,
 .settings-nav-item[data-state="active"],
 .file-node.selected,
-.file-tab.selected,
-.schedule-option[data-state="active"],
-.schedule-day[data-state="on"] {
+.file-tab.selected {
   background: var(--selected);
 }
 
@@ -148,14 +150,14 @@
 }
 
 /* Disabled; or aria-disabled, when a tooltip says why, so it can still be pointed at: 40%, as is Back while it's off, and
-   a changed file's chevron or buttons while they are. */
+   a changed file's caret or buttons while they are. */
 .button:disabled,
 .button[aria-disabled="true"],
 .setting[aria-disabled="true"],
 .setting[data-disabled] > :not(.setting-label),
 .page-back[aria-disabled="true"],
 .main-tab-item:hover .main-tab-close:disabled,
-.changed-file-toggle[data-disabled] .changed-file-chevron,
+.changed-file-toggle[data-disabled] .caret,
 .changed-file-header .row-button:disabled {
   opacity: 0.4;
 }
@@ -745,10 +747,9 @@
 }
 
 /*
- * The board's sessions' and bots' rows share a grid: its group's tag, its title (a bot's, its robot first), then its history, who
- * (a face, or Just me: "the justme move to the who or justme") and time, each a button's width even when empty, and at its right
- * end its status (the user's calls, Dec 23: the tag "on the left of its title", the dot "at the row's rightmost side"; Dec 26,
- * both again), its ⋯ over it, as far in from its end as its tag is from its start (the user's call, Dec 25: "the ... button on
+ * The board's sessions' and bots' rows share a grid: its group's tag, its title (a bot's, its robot first), then its lines, its
+ * history, its status and who (a face, or Just me), as wide as what's there (.task-marks), and at its right end its time (the user's
+ * call, Dec 28: "the owner and hour on the very right ... instead of having status go"; its status from Dec 23), its ⋯ over it, as far in from its end as its tag is from its start (the user's call, Dec 25: "the ... button on
  * rhs has more space to its right than the tag does to the left; namely tag shuld have same amount ot its right/left that the ...
  * has on its right/left"; it was 12), both 11 in, as a sidebar row's are (`--board-in`: the user's call, Dec 26, "it should be
  * the same as in sidebar"; 8 till then). An agent's tag and title are a level in for each level down (`--depth`), as in the
@@ -759,12 +760,17 @@
   display: grid;
   grid-template-columns:
     [lead] auto [title] minmax(0, 1fr)
-    [history] var(--control-sm) [person] var(--control-sm) [time] var(--control-sm) [state] 14px;
+    [marks] var(--marks, auto) [time] var(--control-sm);
   gap: 8px;
   height: auto;
   min-height: 36px;
-  padding: 0 var(--board-in, var(--inset-row));
+  padding: 0 var(--board-in, var(--inset-row)) 0 var(--row-in, var(--inset-row));
   border-radius: var(--radius-md);
+}
+
+/* On every project's board, room for all of them (its lines' 80, its history's 44, for how many pushes, its status's 14, who's 24) on every row, so its project's name (.task-place) is at one left edge. */
+.list-item.placed {
+  --marks: calc(80px + 44px + 14px + var(--control-sm) + 3 * 8px);
 }
 
 .list-item:is(.task-row, .bot-row) > * {
@@ -800,11 +806,6 @@
   margin-left: calc(var(--depth, 0) * (14px + 8px) - 8px);
 }
 
-/* Its status (its dot), 14, at its right end; or first in its row (STATUS_FIRST), where a tag goes. */
-.task-state {
-  grid-column: state;
-}
-
 .task-state > * {
   grid-area: 1 / 1;
 }
@@ -819,24 +820,29 @@
   background: var(--selected);
 }
 
-.task-history {
-  grid-column: history;
-}
-
-.task-person {
-  grid-column: person;
+/*
+ * Its lines, its history, its status and who's, 8 apart, against its time (the user's calls, Dec 28: "+N -M on the right again", "the owner
+ * and hour on the very right"): one that isn't there leaves no room ("dont give user icon its own column") but its status, 14, so nothing
+ * moves as it comes and goes.
+ */
+.task-marks {
+  grid-column: marks;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .task-time {
   grid-column: time;
 }
 
-/* Its ⋯ at its rightmost, its middle dot on its status's place, which it hides as it shows (the user's call, Dec 23: "the ...
-   should go in rightmost column"). */
+/* Its ⋯ at its rightmost, over its time, which it hides as it shows (the user's call, Dec 23: "the ... should go in rightmost column"):
+   its icon (14) as far in as its time is. */
 .list-item:is(.task-row, .bot-row) > .task-more {
-  grid-column: state;
-  justify-self: center;
-  margin-inline: calc((14px - var(--control-sm)) / 2);
+  grid-column: time;
+  justify-self: end;
+  margin-right: calc((14px - var(--control-sm)) / 2);
 }
 
 .task-title {
@@ -845,29 +851,27 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  --fold-gap: 8px;
   min-width: 0;
 }
 
 /* As wide as it is rounded up to a whole pixel, so what follows it is on whole pixels (a heading's arrow after its name and count too). */
-.task-title > :is(.label, .line-counts),
+:is(.task-title, .task-marks) > :is(.label, .line-counts),
 .kanban-heading > :is(.label, .kanban-count),
 .main-tab > .label {
   width: calc-size(max-content, round(up, size, 1px));
 }
 
-/* Its line counts right after its title, whole: the title's cut short first (the user's call, Dec 27: "on the left side of that gap area
-   instead of the right ... prioritize it over the text"). */
-.task-title > .line-counts {
+/* Its line counts whole: the title's cut short first (the user's call, Dec 28: "prioritize it over the text"). */
+.task-marks > .line-counts {
   flex: none;
 }
 
-.task-title > .row-expand + .line-counts {
-  margin-left: -4px;
-}
-
-/* Its arrow as far after its name as in the sidebar (styles.css .row-expand): these rows' gap taken back. */
-.task-title > .row-expand {
-  margin-left: -6px;
+/* Its triggers' button, 20 square, its background 5 from its name, and the arrow's 5 after that (styles.css .row-expand) (the user's call, Dec 29: "everything needs consistent margin"). */
+.task-title > .trigger-mark {
+  width: 20px;
+  height: 20px;
+  margin-left: calc(5px - var(--fold-gap));
 }
 
 /*
@@ -892,7 +896,13 @@
 .task-history,
 .task-person {
   display: grid;
+  flex: none;
   place-items: center;
+  min-width: var(--control-sm);
+}
+
+.task-marks > :empty:not(.task-state) {
+  display: none;
 }
 
 /* A PR bot's row (BoardReviews.tsx), in a session's columns: its robot where every row's group's tag is. */
@@ -1153,6 +1163,143 @@ svg.group-icon {
 }
 
 /*
+ * A stepper (ui/Stepper.tsx): a number's field, 28 tall as any field, its digits in its middle, typed; at its right, inside its
+ * outline, an arrow up over an arrow down (10, a half of it each), one on a click. Outlined --accent while it's typed in, as a field.
+ */
+.stepper {
+  display: inline-flex;
+  flex: none;
+  height: var(--control-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--input);
+  overflow: hidden;
+}
+
+.stepper:focus-within {
+  border-color: var(--accent);
+}
+
+.stepper-input {
+  width: 28px;
+  padding: 0 0 0 4px;
+  border: 0;
+  background: none;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+}
+
+.stepper-arrows {
+  display: flex;
+  flex-direction: column;
+  width: 16px;
+}
+
+.stepper-arrows > button {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  color: var(--muted);
+}
+
+.stepper-arrows > button:disabled {
+  color: var(--faint);
+}
+
+/*
+ * Chips (ui/Chips.tsx): a few short values in one field, 28 tall as any field, more lines as they need them. Each a chip (20 tall, on --bubble,
+ * --radius-xs, in --font-mono --text-sm: a branch or a glob, as typed), its × (10, in 16) at its end, --hover behind it pointed at;
+ * after them, what's typed, the field's placeholder there with none. Outlined --accent while it's typed in, as a field.
+ */
+.chips {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: var(--control-md);
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--input);
+  cursor: text;
+}
+
+.chips:focus-within {
+  border-color: var(--accent);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  height: var(--control-xs);
+  padding-left: 6px;
+  border-radius: var(--radius-xs);
+  background: var(--bubble);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  cursor: default;
+}
+
+.chip-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chip-remove {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin: 0 2px;
+  border-radius: var(--radius-xs);
+  color: var(--muted);
+}
+
+/* The keys in a stepper's field or a chips': the ring's round all of it, as round a field (its own would be cut off inside it). */
+:root[data-tabbing] :is(.stepper, .chips):has(> input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Outweighs the ring every focused thing has (styles.css: a list of selectors, as heavy as its heaviest). */
+:root[data-tabbing] :is(.stepper, .chips) > :is(.stepper-input, .chips-input):focus-visible {
+  outline: none;
+}
+
+/* As wide as what's typed in it, the rest of its line its own: it goes to a line of its own only once that doesn't fit. */
+.chips-input {
+  flex: 1;
+  field-sizing: content;
+  min-width: 12px;
+  height: var(--control-xs);
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  user-select: text;
+}
+
+.chips-input::placeholder {
+  color: var(--faint);
+}
+
+/* One offered, not there yet: outlined, a + before it, at the field's end. */
+.chip.suggested {
+  gap: 4px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+/*
  * List items: every list's rows (the files' tree, Changes' files, Settings' lists, other agents' chats, the New tab's
  * choices) are these, as the sidebar's and a menu's are: 28 tall (large 32), an icon in --muted 8 before the words; pointed
  * at, --hover; the one shown, --selected. Back in a settings header, its section links and a pull request to pick use these too.
@@ -1200,7 +1347,7 @@ svg.group-icon {
   visibility: hidden;
 }
 
-[data-dragging] .task-row:hover > :is(.task-time, .task-person) {
+[data-dragging] .task-row:hover > :is(.task-time, .task-marks) {
   visibility: visible;
 }
 
@@ -1249,26 +1396,27 @@ svg.group-icon {
 }
 
 /*
- * A chevron that turns as what it's on opens or closes (docs/design.md, Caret): a project's caret, after its name, an
- * internal prompt's, a tool call's, a changed file's (in --muted), a folder's, pointing right while it's closed and down while it's
- * open.
+ * What says a line folds, one everywhere (docs/design.md, Caret; Andrew's call, Dec 28): right after its name, pointing right while what
+ * it opens is closed and down while it's open. A line that only folds is all a click, and pointed at has a row's --hover behind it,
+ * its words and caret as they were. Only an arrow that's a button of its own, or a heading's, has a background of its own (styles.css .row-expand).
+ * As far from what's before it as from what's after it, 5 and its box's own room, in every line (the user's call, Dec 28: "the left and
+ * right padding on the dropdown arrows is not consistent"): a line that spaces what's in it says by how much (`--fold-gap`), taken back here.
  */
-.caret,
-.internal-prompt-chevron,
-.skill-chevron,
-.tool-call-chevron,
-.changed-file-chevron,
-.file-node-chevron {
+.caret {
+  flex: none;
+  margin-left: calc(5px - var(--fold-gap, 0px));
   color: var(--muted);
 }
 
+.caret:not(:last-child) {
+  margin-right: calc(5px - var(--fold-gap, 0px));
+}
+
 .caret.open,
-.internal-prompt[data-state="open"] .internal-prompt-chevron,
-.skill[data-state="open"] .skill-chevron,
-:is(.tool-call, .tool-group, .todo, .compacted, .agent-report, .terminal-ran)[data-state="open"] > :is(.tool-call-head, .tool-group-head) > .tool-call-chevron,
-.changed-file[data-state="open"] .changed-file-chevron,
-.file-node-chevron.open {
-  transform: rotate(90deg);
+[aria-expanded="true"] > .caret,
+[aria-expanded="true"] > .heading-fold > .caret,
+[aria-expanded="true"] .changed-file-name > .caret {
+  rotate: 90deg;
 }
 
 /* A group of rows' name, over them: as dark as they are; its line its size's, so what's under it stays on whole pixels. */
@@ -1567,102 +1715,106 @@ svg.group-icon {
   -webkit-app-region: no-drag;
 }
 
-/* A menu holding a trigger's fields, its schedule or its pull requests: as wide as they are (wider than a menu's most). */
-.menu:has(> div > :is(.schedule, .pr-rule)) {
-  max-width: none;
-}
-
 /*
- * A trigger's schedule (Schedule.tsx), its trigger's pill's menu, with tabs as Settings has them: down its left, its kinds
- * (Minutes, Hourly, Daily, Weekly, Monthly), each a row 96 wide, --control-md tall, its words at its left
- * in --text (pointed at --hover, picked --selected); 4 past them (as far as the menu's edge is before them), a line, then the
- * picked one's fields, a line each: its
- * word in a column of its own (Every, At, On, On day), then its field and its words (a number's field 40 wide: typed, or ↑ ↓;
- * a time's the system's; a week's days round, each its letter). As tall as its tabs whatever's picked, so nothing moves.
+ * A menu's fields (docs/design.md, Fields in a menu: a trigger's schedule, Schedule.tsx, or its pull requests, PrRule.tsx): 344 wide
+ * whatever they are, a line each, as tall as a field (28), 6 apart; each line's name (--muted) in a column of its own, 48 wide, its
+ * fields 8 after it, 8 apart; the words between them --muted. Its fields are the app's own: fields, a picker (outlined, as a
+ * setting's), a segmented control, checkboxes, a switch.
  */
-.schedule {
+.fields {
   display: flex;
-  gap: 4px;
-  width: 376px;
-}
-
-.schedule-every {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  gap: 2px;
-  width: 96px;
-}
-
-/* Its words at its left, its key at its right (a menu entry's, --faint). */
-.schedule-option {
-  display: flex;
-  align-items: center;
-  height: var(--control-md);
-  padding: 0 8px;
-  border-radius: var(--radius-sm);
-  color: var(--text);
-  text-align: left;
-}
-
-.schedule-option > .menu-key {
-  padding-left: 8px;
-}
-
-.schedule-fields {
-  display: flex;
-  flex: 1;
   flex-direction: column;
   gap: 6px;
-  min-width: 0;
-  padding-left: 12px;
-  border-left: 1px solid var(--border);
-  outline: none;
+  width: 344px;
+  padding: 4px var(--inset-row) 8px;
 }
 
-.schedule-line {
+.fields-line {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: var(--control-md);
+  min-height: var(--control-md);
 }
 
-.schedule-word {
-  color: var(--muted);
-  white-space: nowrap;
+.fields-line.top {
+  align-items: flex-start;
 }
 
-.schedule-line > .schedule-word:first-child {
+.fields-label {
   flex: none;
-  width: 44px;
+  width: 48px;
+  color: var(--muted);
+  line-height: var(--control-md);
 }
 
-.schedule-days {
-  display: flex;
-  gap: 2px;
+.fields-words {
+  color: var(--muted);
 }
 
-.schedule-day {
-  width: var(--control-md);
-  height: var(--control-md);
-  border-radius: 50%;
+/* What a field does, under it. */
+.fields-about {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+/* A picker among them: outlined, as a setting's is, its words in --text, as wide as its longest choice needs, its chevron at its end. */
+.fields .pill {
+  justify-content: space-between;
+  min-width: 136px;
+  padding: 0 6px 0 8px;
+  border: 1px solid var(--border);
+  background: var(--input);
   color: var(--text);
 }
 
+.fields .pill-chevron {
+  color: var(--muted);
+}
+
+/* What shows the rest of them (More options): a line that only folds, its caret after its words, where their names are. */
+.fields-more {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  height: var(--control-sm);
+  margin-left: -6px;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+}
+
+/* A week's days: round, 28 across, each its letter; on, the accent's own (--on-accent on --accent), as a checkbox checked is. */
+.schedule-days {
+  display: flex;
+  gap: 4px;
+}
+
+.schedule-day {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--control-md);
+  height: var(--control-md);
+  border-radius: var(--radius-full);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.schedule-day[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
 .input.schedule-time {
-  width: 116px;
+  flex: none;
+  width: 104px;
   font: inherit;
 }
 
 /* The system's clock button: its hour, minute and AM/PM are typed, or stepped with ↑ ↓. */
 .schedule-time::-webkit-calendar-picker-indicator {
   display: none;
-}
-
-.input.schedule-number {
-  width: 40px;
-  padding: 0;
-  text-align: center;
 }
 
 /*

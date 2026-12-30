@@ -1,31 +1,23 @@
-import { ChartNoAxesColumn, Clock, GitPullRequest, Hash, Plus, Trash2, Webhook, X, type LucideIcon } from "lucide-react";
-import { anyPullRequest, ruleText, type NewTrigger, type Trigger, type TriggerKind } from "../shared/triggers";
+import { X } from "lucide-react";
+import { nextRun } from "../shared/schedule";
+import type { NewTrigger, Trigger } from "../shared/triggers";
 import { ownsSession, type ThreadInfo } from "../shared/types";
 import type { Align } from "./popups";
-import { PrRuleFields, PrRulePill } from "./PrRule";
-import { setTriggers } from "./queries";
+import { PrRulePill } from "./PrRule";
+import { setTriggers, useAppState } from "./queries";
 import { Dropdown, type MenuEntry } from "./RightClickMenu";
-import { newSchedule, ScheduleFields, SchedulePill, scheduleText } from "./Schedule";
+import { SchedulePill } from "./Schedule";
 import { TriggerIcon } from "./stateIcons";
 import { Tip } from "./Tip";
-import { TriggerButton } from "./ui/TriggerButton";
+import { TriggerList, triggerText } from "./TriggerList";
+import { TriggerButton, TriggerSign } from "./ui/TriggerButton";
+
+export { triggerText } from "./TriggerList";
 
 /* What sends a session messages (docs/design.md, Triggers): a schedule, or its project's pull requests. Any session's, an agent's alike. */
 
-const KINDS: Record<TriggerKind, LucideIcon> = { schedule: Clock, pull_request: GitPullRequest };
-
-/** What else will: named where it'll be added, nothing to pick yet (the user's calls, Dec 24: "leave placeholders for webhooks and slack"; Dec 26, Datadog too). */
-const COMING: [string, LucideIcon][] = [["Slack", Hash], ["Datadog", ChartNoAxesColumn], ["Webhook", Webhook]];
-
-/** What can be a trigger, each `pick`ed as a new one: every day at now's time, or every pull request but drafts. Picked, the menu stays, the new one in it. */
-const newTriggerEntries = (pick: (trigger: NewTrigger) => void): MenuEntry[] => [
-  { label: "Schedule", icon: <Clock size={14} />, keep: true, run: () => pick({ kind: "schedule", schedule: newSchedule() }) },
-  { label: "PR changes", icon: <GitPullRequest size={14} />, keep: true, run: () => pick({ kind: "pull_request", rule: anyPullRequest() }) },
-  ...COMING.map(([label, Icon]): MenuEntry => ({ label, icon: <Icon size={14} />, detail: "Coming soon", disabled: true, run: () => {} })),
-];
-
-/** When, in a few words: "Every day at 9:00 AM", "PRs into main". */
-export const triggerText = (trigger: NewTrigger): string => (trigger.kind === "schedule" ? scheduleText(trigger.schedule) : ruleText(trigger.rule));
+/** As many as a session can have (main/triggers.ts). */
+const MOST = 20;
 
 /** The same within a sentence: "every day at 9:00 AM", "on PRs into main". */
 export const triggerPhrase = (trigger: NewTrigger): string => {
@@ -34,32 +26,26 @@ export const triggerPhrase = (trigger: NewTrigger): string => {
 };
 
 /** What changes when the task box's runs: its schedule's picker, or its pull requests'. */
-function TriggerPill<T extends NewTrigger>({ trigger, onChange }: { trigger: T; onChange: (trigger: T) => void }) {
+function TriggerPill<T extends NewTrigger>({ trigger, projectId, onChange }: { trigger: T; projectId: string | null; onChange: (trigger: T) => void }) {
   if (trigger.kind === "schedule") return <SchedulePill schedule={trigger.schedule} onChange={(schedule) => onChange({ ...trigger, schedule })} />;
-  return <PrRulePill rule={trigger.rule} onChange={(rule) => onChange({ ...trigger, rule })} />;
+  return <PrRulePill rule={trigger.rule} projectId={projectId} onChange={(rule) => onChange({ ...trigger, rule })} />;
 }
 
 /** Triggers ›, in a row's menu and a box's +: `entries`, its session's, or the new one's. */
 export const triggersEntry = (entries: MenuEntry[]): MenuEntry => ({ label: "Triggers", icon: <TriggerIcon size={14} />, submenu: entries });
 
-/** The fields that say when one runs, each change made at once. */
-function fieldsOf<T extends NewTrigger>(trigger: T, onChange: (trigger: T) => void) {
-  if (trigger.kind === "schedule") return <ScheduleFields schedule={trigger.schedule} onChange={(schedule) => onChange({ ...trigger, schedule })} />;
-  return <PrRuleFields rule={trigger.rule} onChange={(rule) => onChange({ ...trigger, rule })} />;
-}
-
-/** The task box's, for the session it makes, in its + as a session's are in its own: none, what can be one; one, its fields. One a box. */
-export function boxTriggerEntries(trigger: NewTrigger | null, onChange: (trigger: NewTrigger | null) => void): MenuEntry[] {
-  if (!trigger) return newTriggerEntries(onChange);
-  return [{ id: "box", panel: fieldsOf(trigger, onChange) }, "separator", { label: "Remove", icon: <Trash2 size={14} />, run: () => onChange(null) }];
+/** The task box's, for the session it makes, in its + as a session's are in its own: none, what can be one; one, its row and fields. One a box. */
+export function boxTriggerEntries(trigger: NewTrigger | null, projectId: string | null, onChange: (trigger: NewTrigger | null) => void): MenuEntry[] {
+  const list = <TriggerList triggers={trigger ? [{ ...trigger, id: "box" }] : []} projectId={projectId} most={1} newId={() => "box"} onAdd={(_, asked) => onChange(asked)} onChange={(_, next) => onChange(next)} onRemove={() => onChange(null)} />;
+  return [{ id: "triggers", panel: list }];
 }
 
 /** The task box's trigger, once one's picked in its + (boxTriggerEntries): its pill, and a × that takes it off. */
-export function BoxTrigger({ trigger, onChange }: { trigger: NewTrigger; onChange: (trigger: NewTrigger | null) => void }) {
+export function BoxTrigger({ trigger, projectId, onChange }: { trigger: NewTrigger; projectId: string | null; onChange: (trigger: NewTrigger | null) => void }) {
   return (
     <span className="box-trigger">
       <TriggerIcon size={14} aria-hidden />
-      <TriggerPill trigger={trigger} onChange={onChange} />
+      <TriggerPill trigger={trigger} projectId={projectId} onChange={onChange} />
       <Tip label="Remove trigger">
         <button type="button" className="icon-button small" aria-label="Remove trigger" onClick={() => onChange(null)}>
           <X size={12} />
@@ -69,38 +55,44 @@ export function BoxTrigger({ trigger, onChange }: { trigger: NewTrigger; onChang
   );
 }
 
-/** One more for a session. When it's next due is the main process's to say (main/triggers.ts). */
-function addTrigger(chat: Triggered, asked: NewTrigger): void {
-  const id = crypto.randomUUID();
-  setTriggers(chat.id, [...(chat.triggers ?? []), asked.kind === "schedule" ? { id, kind: asked.kind, schedule: asked.schedule, nextAt: 0 } : { id, kind: asked.kind, rule: asked.rule, since: 0 }]);
+/**
+ * A trigger as it'll be saved, `asked` at `now` (main/triggers.ts keptTrigger, which has the last word): a schedule set or changed
+ * counts from now, next due by that; one as it was is as it was. So what's shown at once is what comes back.
+ */
+function kept(id: string, asked: NewTrigger, was: Trigger | undefined, now: number): Trigger {
+  const own = { id, ...(asked.text && { text: asked.text }) };
+  if (asked.kind === "pull_request") return { ...own, kind: asked.kind, rule: asked.rule, since: was?.kind === "pull_request" ? was.since : now };
+  const { from: _, ...schedule } = asked.schedule;
+  if (was?.kind === "schedule") {
+    const { from: __, ...before } = was.schedule;
+    if (JSON.stringify(before) === JSON.stringify(schedule)) return was;
+  }
+  const set = { ...schedule, from: now };
+  return { ...own, kind: asked.kind, schedule: set, nextAt: nextRun(set, now) };
 }
 
-type Triggered = Pick<ThreadInfo, "id" | "triggers">;
-
-/** One of a session's triggers in a menu: the fields that say when it runs, each change saved as it's made, then `more` and Remove. */
-function fieldEntries(chat: Triggered, trigger: Trigger, more: MenuEntry[] = []): MenuEntry[] {
-  const all = chat.triggers ?? [];
-  const change = (next: Trigger) => setTriggers(chat.id, all.map((t) => (t.id === trigger.id ? next : t)));
-  return [{ id: trigger.id, panel: fieldsOf(trigger, change) }, "separator", ...more, { label: "Remove", icon: <Trash2 size={14} />, run: () => setTriggers(chat.id, all.filter((t) => t.id !== trigger.id)) }];
+/** A session's triggers, read as they are now (its menu may have been made before they changed), each change saved as it's made. */
+function SessionTriggers({ chatId }: { chatId: string }) {
+  const chat = useAppState()?.threads.find((t) => t.id === chatId);
+  const all = chat?.triggers ?? [];
+  return (
+    <TriggerList
+      triggers={all}
+      projectId={chat?.projectId}
+      most={MOST}
+      newId={() => crypto.randomUUID()}
+      onAdd={(id, asked) => setTriggers(chatId, [...all, kept(id, asked, undefined, Date.now())])}
+      onChange={(id, next) => setTriggers(chatId, all.map((t) => (t.id === id ? kept(id, next, t, Date.now()) : t)))}
+      onRemove={(id) => setTriggers(chatId, all.filter((t) => t.id !== id))}
+    />
+  );
 }
 
 /**
- * A session's triggers as a menu, its mark's, its row's menu's Triggers › and its chat's +'s alike (the user's call, Dec 27: "make triggers for sessions a
- * dropdown instead"): none, what can be one; one, its fields right there; several, a row each saying when, its fields beside it.
+ * A session's triggers as a menu, its mark's, its row's menu's Triggers › and its chat's +'s alike (the user's call, Dec 27: "make triggers
+ * for sessions a dropdown instead"): all of them in it, a row each, and what adds one (TriggerList; Andrew's call, Dec 28).
  */
-export function triggerEntries(chat: Triggered): MenuEntry[] {
-  const { triggers = [] } = chat;
-  const kinds = newTriggerEntries((asked) => addTrigger(chat, asked));
-  const [first, ...others] = triggers;
-  if (!first) return kinds;
-  const add: MenuEntry = { label: "Add trigger", icon: <Plus size={14} />, submenu: kinds };
-  if (others.length === 0) return fieldEntries(chat, first, [add]);
-  const rows = triggers.map((trigger): MenuEntry => {
-    const Icon = KINDS[trigger.kind];
-    return { id: trigger.id, label: triggerText(trigger), icon: <Icon size={14} />, submenu: fieldEntries(chat, trigger) };
-  });
-  return [...rows, "separator", add];
-}
+export const triggerEntries = (chat: Pick<ThreadInfo, "id">): MenuEntry[] => [{ id: "triggers", panel: <SessionTriggers chatId={chat.id} /> }];
 
 /**
  * A session's triggers' mark, wherever it's named (its board row, its title bar): named Triggers (when each runs, for a screen reader);
@@ -109,7 +101,7 @@ export function triggerEntries(chat: Triggered): MenuEntry[] {
 export function TriggerMark({ chat, canChange, align = "start" }: { chat: ThreadInfo; canChange: boolean; align?: Align }) {
   if (!chat.triggers?.length) return null;
   const words = chat.triggers.map(triggerText).join(", ");
-  if (!canChange) return <TriggerButton words={words} disabled />;
+  if (!canChange) return <TriggerSign words={words} />;
   return <Dropdown align={align} entries={() => triggerEntries(chat)} trigger={<TriggerButton words={words} />} />;
 }
 

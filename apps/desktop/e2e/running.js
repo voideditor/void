@@ -220,9 +220,15 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   check(JSON.stringify(tips) === JSON.stringify(["Background agent", "Background command"]) && /\blucide-sparkles\b/.test(kindIcons[0] ?? "") && /\blucide-square-terminal\b/.test(kindIcons[1] ?? ""), "each card's kind and tooltip: Background agent (Sparkles), Background command (SquareTerminal)", { tips, kindIcons });
 
   // ---- its filter by type, a board's (Filter.tsx), at each heading's right end (Andrew's calls, Dec 27: "put a filter icon on the
-  // right", "both running and past should have a filter icon"), just before its caret, each its own section's: a menu of each kind by its rows' icon, any number on, their icons in its button, the counts too; Clear, all again
+  // right", "both running and past should have a filter icon"), its caret being after its count (Dec 28), each its own section's: a menu of each kind by its rows' icon, any number on, their icons in its button, the counts too; Clear, all again
   const filter = page.locator('.side-body .running-part[data-part="Running"] > .heading-tools > .filter-button');
-  const atRight = await filter.evaluate((el) => Math.round(el.closest(".running-part").querySelector(".kanban-heading > .caret").getBoundingClientRect().left - el.getBoundingClientRect().right));
+  const atRight = await filter.evaluate((el) => Math.round(el.closest(".running-part").querySelector(".kanban-heading").getBoundingClientRect().right - el.getBoundingClientRect().right));
+  // There as a board heading's + is, while its heading's pointed at, and always while anything's picked in it (Andrew's call, Dec 29).
+  const seen = () => filter.evaluate((el) => getComputedStyle(el).opacity === "1");
+  await page.mouse.move(0, 0);
+  const there = { rest: !(await until(async () => !(await seen()), 2000)) };
+  await page.locator('.side-body .running-part[data-part="Running"] > .kanban-heading').hover();
+  there.pointed = await seen();
   await filter.click();
   const menu = page.locator(".menu");
   await menu.waitFor();
@@ -239,12 +245,18 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   await pick("Commands");
   await pick("PR bots");
   byType.bots = await shown();
+  await page.keyboard.press("Escape");
+  await menu.waitFor({ state: "detached" });
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.mouse.move(0, 0);
+  there.picked = await seen();
+  await filter.click();
   await pick("Clear");
   await menu.waitFor({ state: "detached" });
   byType.all = await shown();
   const [one, two] = [`work:${agent}`, `work:${command}`];
   check(
-    atRight >= 4 && atRight <= 8 && same(pastFilter, [null]) && same(options.map((o) => o.name), ["Background agents", "Commands", "PR bots"]) && options[0].icon.includes("lucide-sparkles") && options[1].icon.includes("lucide-square-terminal") && options[2].icon.includes("bot-icon") &&
+    atRight === 6 && same(there, { rest: false, pointed: true, picked: true }) && same(pastFilter, [null]) && same(options.map((o) => o.name), ["Background agents", "Commands", "PR bots"]) && options[0].icon.includes("lucide-sparkles") && options[1].icon.includes("lucide-square-terminal") && options[2].icon.includes("bot-icon") &&
       same(byType, {
         agents: { keys: [one], count: "1", on: "Background agents" },
         both: { keys: [one, two], count: "2", on: "Background agents, Commands" },
@@ -252,8 +264,8 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
         bots: { keys: [], count: "0", on: "PR bots" },
         all: { keys: [one, two], count: "2", on: null },
       }),
-    "its filter, at its right: each kind by its icon, any of them on, their rows alone and the counts too; Clear, all of them again; Past's its own, not on with it",
-    { atRight, pastFilter, options, byType },
+    "its filter, at its right, as far in as a board heading's +, there while its heading's pointed at or it's on: each kind by its icon, any of them on, their rows alone and the counts too; Clear, all of them again; Past's its own, not on with it",
+    { atRight, there, pastFilter, options, byType },
   );
 
   // ---- the command's card clicked: its page in the tab, Back and Background › the command, how it stands (no Stop: that's on its

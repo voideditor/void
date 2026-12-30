@@ -52,7 +52,8 @@ export function useFilter(list: string, facets: readonly Facet[]) {
 
 /**
  * A list's filter, at its top right: a board's in its title bar beside its ⋯ (the user's call, Dec 26: "put it on the very top"), the
- * Background tab's over each heading's end (Dec 27: "both running and past should have a filter icon"; `small`, as what's there is). An icon button, the
+ * Background tab's over each heading's end (Dec 27: "both running and past should have a filter icon"; `small`, as what's there is, and with nothing
+ * picked shown as a board heading's + is, while its heading's pointed at: Andrew's call, Dec 29). An icon button, the
  * icons of what's picked before its own; clicked, a menu of every choice, a group a facet, each in words with its icon, on or
  * off as it's clicked, the menu staying open; Clear under them while any is on.
  */
@@ -73,7 +74,7 @@ export function FilterButton({ filter, small = false }: { filter: Filtering; sma
       tip="Filter"
       entries={entries}
       trigger={
-        <button type="button" className={clsx("icon-button filter-button", small && "small")} aria-label="Filter" aria-description={picked.map((c) => c.name).join(", ") || undefined} data-on={picked.length > 0 || undefined}>
+        <button type="button" className={clsx("icon-button filter-button", small && "small", small && picked.length === 0 && "heading-add")} aria-label="Filter" aria-description={picked.map((c) => c.name).join(", ") || undefined} data-on={picked.length > 0 || undefined}>
           {shown.map((c) => (
             // One with no icon (Idle), its name.
             <span key={c.key} className="filter-pick">{c.icon ?? c.name}</span>

@@ -346,7 +346,7 @@ const savedThreads = () => savedChats(DATA);
     [...document.querySelectorAll(".kanban .kanban-group > .kanban-heading")].map((h) => ({
       name: h.querySelector(".label")?.textContent,
       count: h.querySelector(".kanban-count")?.textContent ?? null,
-      caret: h.matches("button[aria-expanded]") && !!h.querySelector(":scope > .kanban-count + svg.caret:last-child"),
+      caret: h.matches("button[aria-expanded]") && !!h.querySelector(":scope > .kanban-count + .heading-fold:last-child > svg.caret"),
       icon: !!h.querySelector(".state-icon"),
       // Its sessions, not their agents under them.
       rows: String(h.closest(".kanban-group").querySelectorAll(".task-row:not(.sub), .bot-row").length),
@@ -388,7 +388,7 @@ const savedThreads = () => savedChats(DATA);
     return {
       top: [...document.querySelectorAll(".sidebar-top .row .label")].map((l) => l.textContent),
       bottom: [...document.querySelectorAll(".sidebar-bottom .row .label")].map((l) => l.textContent),
-      extras: document.querySelectorAll(".sidebar :is(.sidebar-top, .tree, .sidebar-bottom) :is([data-chat], [data-title], .row-caret, .caret, .lucide-message-square)").length,
+      extras: document.querySelectorAll(".sidebar :is(.sidebar-top, .tree, .sidebar-bottom) :is([data-chat], [data-title], .row-caret, .caret:not(.row-expand .caret), .lucide-message-square)").length,
       slots: rows.map((r) => r.querySelector(".row-main").firstElementChild?.className),
       text: [...new Set(rows.map((r) => style(r.querySelector(".label"))))],
       newTask: style(newTask.querySelector(".label")),
@@ -417,7 +417,7 @@ const savedThreads = () => savedChats(DATA);
     "at the sidebar's top, New (signed out, no org switcher over it); at its bottom, Settings",
     { top: look.top, bottom: look.bottom },
   );
-  check(look.extras === 0, "no row has a caret, a chat's icon, or a chat of its own");
+  check(look.extras === 0, "no row has a caret but its fold button's, a chat's icon, or a chat of its own");
   check(look.slots.every((c) => c === "label"), "each row is its name alone, no letter before it", look.slots);
   check(
     look.text.length === 1 && look.text[0] === look.groupName && look.text[0] !== look.newTask,
@@ -477,7 +477,7 @@ const savedThreads = () => savedChats(DATA);
   const blogState = await stateOf("Blog chat");
   await openKanban("notes");
   const notesStates = { draft: await stateOf("Draft a post"), jot: await stateOf("Jot down ideas") };
-  const last = STATUS_FIRST ? "row-buttons task-more" : "task-state";
+  const last = "row-buttons task-more";
   const ready = { group: "sessions", status: "ready", why: null, last, dot: null };
   check(
     same(blogState, { group: "sessions", status: "needs_you", why: null, last, dot: "asking" }) && same(notesStates, { draft: ready, jot: ready }),
@@ -626,11 +626,11 @@ const savedThreads = () => savedChats(DATA);
   await page.locator(".kanban .new-chat .composer-add").click();
   await page.getByRole("menuitem", { name: "Triggers" }).hover();
   await page.getByRole("menuitem", { name: "PR changes" }).waitFor();
-  noProjectBox.triggers = await page.locator(".menu").last().locator(".menu-item > .label").allInnerTexts();
+  noProjectBox.triggers = await page.locator(".menu").last().locator("[role=menuitem]").allInnerTexts();
   await page.keyboard.press("Escape");
   await page.locator(".menu").waitFor({ state: "detached" });
   check(
-    same(noProjectBox, { group: 0, triggers: ["Schedule", "PR changes", "Slack", "Datadog", "Webhook"] }),
+    same(noProjectBox, { group: 0, triggers: ["Schedule", "PR changes"] }),
     "No project's box has the same triggers to add as a project board's, and no group picker",
     noProjectBox,
   );
@@ -682,7 +682,7 @@ const savedThreads = () => savedChats(DATA);
     { names: await projectNames(), ...emptied },
   );
 
-  // ---- on the board, a task's ⋯ at its right end, over its status (the user's call, Dec 23: "the ... should go in rightmost column")
+  // ---- on the board, a task's ⋯ at its right end, over its time (the user's call, Dec 23: "the ... should go in rightmost column")
   await openKanban("shop", { done: true });
   await longRow.waitFor();
   const rows = { project: shopRow, task: dbRow, long: longRow };
@@ -692,13 +692,10 @@ const savedThreads = () => savedChats(DATA);
   const centers = {};
   for (const [name, row] of Object.entries({ task: dbRow, long: longRow, login: loginRow })) {
     const more = await box(row.locator(".task-more > button svg"));
-    const state = await box(row.locator(".task-state"));
-    // First in its row, its status is as far in from its start as its ⋯ is from its end.
-    const [start, end] = await row.evaluate((r) => [r.getBoundingClientRect().left, r.getBoundingClientRect().right]);
-    const middle = (state.left + state.right) / 2;
-    centers[name] = { more: Math.round((more.left + more.right) / 2), state: Math.round(STATUS_FIRST ? end - (middle - start) : middle) };
+    const time = await box(row.locator(".task-time"));
+    centers[name] = { more: Math.round(more.right), time: Math.round(time.right) };
   }
-  check(new Set(Object.values(centers).map((c) => c.more)).size === 1 && Object.values(centers).every((c) => c.state === c.more), "each task's ⋯ icon in its status's middle, at its row's right end, or as far in from there as its status is from its start", centers);
+  check(new Set(Object.values(centers).map((c) => c.more)).size === 1 && Object.values(centers).every((c) => c.time === c.more), "each task's ⋯ icon ends where its time does, at its row's right end", centers);
   const projectRights = [];
   for (const name of ["shop", "blog", "notes"]) projectRights.push(Math.round((await box(projectRow(name).locator(".row-buttons > button").last())).right));
   const rowRight = Math.round((await box(shopRow)).right);

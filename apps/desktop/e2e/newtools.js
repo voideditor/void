@@ -240,7 +240,7 @@ const server = http.createServer((req, res) => {
   const short = (output) => output && { ...output, data: output.data?.slice(0, 16) };
   // A call that returns an image has no fold of its own for it (no caret, nothing under its line): its thumbnail alone. A file's
   // read is a line that opens the file, never a fold (the user's call, Dec 22: "when I click one IT should open that file").
-  const showsLogo = async (reply) => !(await reply.locator(".tool-call-chevron, .tool-call-body, .tool-call-head[aria-expanded]").count()) && await until(() => reply.locator(".tool-thumbnail img").evaluate((el) => el.complete && el.naturalWidth === 1));
+  const showsLogo = async (reply) => !(await reply.locator(".caret, .tool-call-body, .tool-call-head[aria-expanded]").count()) && await until(() => reply.locator(".tool-thumbnail img").evaluate((el) => el.complete && el.naturalWidth === 1));
   const answer = (button) => async () => {
     await page.locator('.asks button:text-is("Allow")').last().waitFor({ timeout: 15000 });
     await page.locator(`.asks button:text-is("${button}")`).last().click();

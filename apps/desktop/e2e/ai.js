@@ -789,7 +789,7 @@ const litIn = (page, selector) =>
   check(
     // Its dot its own chat's alone (the user's call, Dec 22: "just give each one its own state"): the reply streams in its
     // agent's tab, so not on its row; its status's still Working.
-    working && JSON.stringify(marks) === JSON.stringify({ group: "sessions", last: !STATUS_FIRST ? "task-state" : "row-buttons task-more", dot: null, beacon: false, before: 0, spinners: 0 }),
+    working && JSON.stringify(marks) === JSON.stringify({ group: "sessions", last: "row-buttons task-more", dot: null, beacon: false, before: 0, spinners: 0 }),
     `status: while its agent's reply streams, its session's Working, its row's dot its own chat's (none), nothing before its title, no spinner (${JSON.stringify(marks)})`,
   );
   check((await projectRow.locator(".row-main > :not(.label)").count()) === 0, "status: the project's row in the sidebar has none: its name alone");

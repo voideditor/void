@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { NAMING } from "../../shared/internalPrompts";
 import { api } from "../api";
 import { useAppState } from "../queries";
+import { Caret } from "../ui/Caret";
 import "./Settings.css";
 
 /** One of them: its name, opening to what it's for and its words, to read. */
@@ -12,8 +12,8 @@ function PromptBox({ id, name, about, text }: { id: string; name: string; about:
     <Collapsible.Root className="internal-prompt" data-prompt={id}>
       <div className="internal-prompt-head">
         <Collapsible.Trigger className="internal-prompt-trigger">
-          <ChevronRight size={12} className="internal-prompt-chevron" />
           <span className="internal-prompt-name">{name}</span>
+          <Caret />
         </Collapsible.Trigger>
       </div>
       <Collapsible.Content className="internal-prompt-body">

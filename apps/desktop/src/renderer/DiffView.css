@@ -125,16 +125,12 @@
   text-align: left;
 }
 
-.changed-file-chevron {
-  color: var(--muted);
-}
-
 /* Its name, then its folder: with too little room for both, the folder wraps onto a second line, which doesn't show, so it goes whole. */
 .changed-file-path {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  column-gap: 6px;
+  column-gap: 5px;
   min-width: 0;
   height: 1.45em;
   overflow: hidden;
@@ -144,6 +140,13 @@
   display: flex;
   min-width: 0;
   white-space: pre;
+}
+
+/* Right after its name, its folder after it, in the row's middle (the name's a pixel up). */
+.changed-file-name > .caret {
+  position: relative;
+  top: 1px;
+  align-self: center;
 }
 
 /* Too long, a name's start gives way with an ellipsis; its end stays. */

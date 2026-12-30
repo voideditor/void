@@ -6,7 +6,7 @@ import type { BoardGroup, TaskStatus } from "../shared/kanban";
 import { GROUPS_ON, STATUS_FIRST, type Label } from "../shared/labels";
 import type { AppState, Project, PullRequestSummary, RemoteTask, ThreadInfo, WorktreeStatus } from "../shared/types";
 import { readAhead } from "./chatMessages";
-import { toggleSession } from "./foldedSessions";
+import { toggleSession, type RowPlace } from "./foldedSessions";
 import { NameInput } from "./NameInput";
 import { RowGroup, type Relabel } from "./GroupMenu";
 import { PullRequestIcon } from "./PullRequestIcon";
@@ -69,9 +69,9 @@ export function nested(rows: readonly Row[], folded: ReadonlySet<string>, depth 
   });
 }
 
-/** Its arrow, right after its name, in the sidebar and on the board alike: its agents' rows under it folded away, or shown again. */
-export function RowFold({ row, open }: Pick<Nested, "row"> & { open: boolean }) {
-  return <ExpandButton label="Tabs" about={row.title} open={open} onToggle={() => toggleSession(row.key)} />;
+/** Its arrow, right after its name, in the sidebar and on the board alike: its agents' rows under it folded away, or shown again, there alone (`place`). */
+export function RowFold({ row, open, place }: Pick<Nested, "row"> & { open: boolean; place: RowPlace }) {
+  return <ExpandButton label="Tabs" about={row.title} open={open} onToggle={() => toggleSession(place, row.key)} />;
 }
 
 /**
@@ -145,17 +145,16 @@ export function reachRow(row: Row): void {
 }
 
 /**
- * A task's group's tag where its heading's name starts, its title past it (an agent's, both a level in for each level down), its
- * arrow with agents under it, then its lines, which end at the same edge with or without history. Then its pull requests, who
- * made it (or Just me), when you last wrote to it, and at its right end its dot (the user's calls, Dec 23; Dec 26: "make it so
- * status dots always go on the right side ... tag goes to left of title"). The ⋯ covers the dot on hover. No Run (the user's
- * call, Dec 18).
+ * A task's group's tag, its title (an agent's, both a level in for each level down), its triggers' icon, its arrow with agents under
+ * it. At its right, its lines, its pull requests, its dot, who made it (or Just me) and, last, when you last wrote to it (the user's
+ * call, Dec 28: "put the owner and hour on the very right ... instead of having status go"), which the ⋯ covers on hover. No Run
+ * (the user's call, Dec 18).
  */
 export function TaskRow({ row, depth, open, person, menu, renaming, selected, onRenamed, onOpen, history, lines, relabel, canRetrigger, drag }: TaskRowProps) {
   const read = () => reachRow(row);
   const line = (
     <div
-      className={clsx("list-item task-row", depth > 0 && "sub")}
+      className={clsx("list-item task-row", depth > 0 && "sub", row.place && "placed")}
       style={depth > 0 ? { "--depth": depth } : undefined}
       {...(!renaming && drag)}
       role="button"
@@ -180,20 +179,22 @@ export function TaskRow({ row, depth, open, person, menu, renaming, selected, on
       <RowLead row={row} relabel={relabel} />
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
+        {/* Between its name and its arrow (Andrew's call, Dec 29, as from Dec 27; before its name for a day). */}
         {row.kind === "local" && <TriggerMark chat={row.chat} canChange={canRetrigger} />}
-        {open !== null && !renaming && <RowFold row={row} open={open} />}
-        {lines}
+        {open !== null && !renaming && <RowFold row={row} open={open} place="board" />}
         {/* On every project's board, its project's name, a column between those and what's at the right. */}
         {row.place && <span className="task-place">{row.place}</span>}
       </span>
-      <span className="task-history">{history}</span>
-      <RowPerson person={person} shared={row.shared} />
+      <span className="task-marks">
+        {lines}
+        <span className="task-history">{history}</span>
+        {!STATUS_FIRST && <RowState row={row} className="task-state" />}
+        <RowPerson person={person} shared={row.shared} />
+      </span>
       <RowTime at={row.at} />
       <span className="row-buttons task-more">
         <MoreMenu entries={menu} align="end" />
       </span>
-      {/* Where its status goes, as a sidebar row's (RowState). */}
-      {!STATUS_FIRST && <RowState row={row} className="task-state" />}
     </div>
   );
   return <RightClickMenu entries={menu}>{line}</RightClickMenu>;
@@ -253,18 +254,22 @@ function runsOf(history: RowEvent[]): { event: RowEvent; pushes: number }[] {
   return runs;
 }
 
+const pushesWord = (n: number) => (n === 1 ? "1 push" : `${n} pushes`);
+
 /**
- * Show the newest event's icon on the history button. The menu lists the same events in order, pushes one after another
- * as one line ("Pushed 3 times", the newest's age): a pull request opens the PR; a push is only said, nothing to pick (the
+ * Show the newest event's icon on the history button and, for pushes, how many right after it, both the button (Andrew's call,
+ * Dec 28: "just put the number 18 to the immediate right"); a pull request's icon alone, as a number by it reads as its own. The menu
+ * lists the same events in order, pushes one after another as one line ("3 pushes", the newest's age): a pull request opens the PR; a push is only said, nothing to pick (the
  * user's call, Dec 22: Changes shows what isn't committed, a branch or a commit, never what one push sent).
  */
 export function RowHistory({ row, onOpen }: { row: Row; onOpen: (url: string) => void }) {
   const { menu, entry, loading } = useReadMenu();
   const { history } = row;
-  const [newest] = history;
+  const runs = runsOf(history);
+  const [newest] = runs;
   if (!newest) return null;
-  const entries = runsOf(history).map(({ event, pushes }, index): MenuEntry => {
-    if (event.kind === "push") return { id: `push ${event.at} ${index}`, note: pushes > 1 ? `Pushed ${pushes} times` : "Pushed", icon: <EventIcon event={event} />, detail: since(event.at) };
+  const entries = runs.map(({ event, pushes }, index): MenuEntry => {
+    if (event.kind === "push") return { id: `push ${event.at} ${index}`, note: pushesWord(pushes), icon: <EventIcon event={event} />, detail: since(event.at) };
     const { url, number, title } = event.pr;
     const show = () => onOpen(url);
     const pick = row.kind === "remote" ? { run: show } : entry(url, () => readPr(url, row.chat.projectId), show);
@@ -272,8 +277,9 @@ export function RowHistory({ row, onOpen }: { row: Row; onOpen: (url: string) =>
     return { id: url, label: `#${number} ${title}`, icon, detail: since(event.at), ...pick };
   });
   const button = (
-    <button type="button" className="row-button row-pr" aria-label="See history">
-      <EventIcon event={newest} />
+    <button type="button" className="row-button row-pr" aria-label="See history" aria-description={newest.event.kind === "push" ? pushesWord(newest.pushes) : undefined}>
+      <EventIcon event={newest.event} />
+      {newest.event.kind === "push" && <span className="row-pushes">{newest.pushes}</span>}
     </button>
   );
   return <Dropdown entries={entries} {...menu} trigger={button} align="end" />;

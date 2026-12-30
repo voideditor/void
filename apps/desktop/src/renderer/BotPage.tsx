@@ -304,7 +304,7 @@ function Learnings({ bot }: { bot: RepoReviewer }) {
   };
   if (error) return <div className="bot-learnings"><EmptyState>Couldn’t read what it’s learned</EmptyState></div>;
   if (!data) return <div className="bot-learnings" />;
-  if (data.length === 0) return <div className="bot-learnings"><EmptyState>Nothing learned yet. It keeps notes here as it reviews.</EmptyState></div>;
+  if (data.length === 0) return <div className="bot-learnings"><EmptyState>Nothing learned yet</EmptyState></div>;
   return (
     <div className="bot-learnings-page">
       <ul className="bot-learnings-list settings-card">

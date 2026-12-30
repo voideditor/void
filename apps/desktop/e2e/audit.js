@@ -130,15 +130,20 @@ const byId = (id) => saved().find((t) => t.id === id);
     return {
       // A row with no group (these checks' tasks have none): nothing where its group's tag goes, its row not pointed at.
       noGroup: r?.querySelector(".task-lead > .group-button[data-empty]")?.checkVisibility({ visibilityProperty: true }) !== true,
-      // A task's state is its row's, in its last column, at its right end (the user's calls, Dec 23 and 26): its dot alone (none
-      // with nothing new). No icon by its title but Just me's, right after its change counts, and the arrow over its agents' rows.
+      // A task's state is its row's, at its right, before who's and its time (the user's call, Dec 28): its dot alone (none
+      // with nothing new). No icon by its title but the arrow over its agents' rows.
       onRows: [...document.querySelectorAll(".kanban .task-row .task-title svg")].filter((icon) => !icon.closest(".task-share-icon, .row-expand")).length,
-      states: document.querySelectorAll(".kanban .task-row > .task-state:is(:first-child, :last-child)").length,
+      states: document.querySelectorAll(".kanban .task-row > .task-state:first-child, .kanban .task-row > .task-marks > .task-state").length,
       rows: document.querySelectorAll(".kanban .task-row").length,
       onHeadings: [...document.querySelectorAll(".kanban-heading")].every((h) => !h.querySelector(".state-icon")),
       rowIcons: [...document.querySelectorAll(".kanban .task-row")].every((r) => !r.querySelector(".task-state > .state-icon")),
-      // A heading's background is its ::before's, 1 in from its top and bottom, as its rows' are.
-      headings: [...document.querySelectorAll(".kanban-heading")].map((h) => getComputedStyle(h, "::before").backgroundColor),
+      // Pointed at, a heading has a row's background, its words and caret as dark as they were (Andrew's call, Dec 28).
+      headings: [...document.querySelectorAll(".kanban-heading")].map((h) => ({
+        fill: getComputedStyle(h, "::before").backgroundColor,
+        color: getComputedStyle(h).color,
+        caret: getComputedStyle(h.querySelector(".caret")).color,
+        after: Math.round(h.querySelector(".caret").getBoundingClientRect().left - h.querySelector(".kanban-count").getBoundingClientRect().right),
+      })),
     };
   });
   check(
@@ -147,20 +152,28 @@ const byId = (id) => saved().find((t) => t.id === id);
       looks.onHeadings &&
       looks.rowIcons &&
       looks.headings.length > 1 &&
-      looks.headings[0] !== "rgba(0, 0, 0, 0)" &&
-      looks.headings.slice(1).every((bg) => bg === "rgba(0, 0, 0, 0)"),
-    "3. Rows show their group only when set and keep their state in the last column, no status icon. Only the hovered heading is highlighted",
+      looks.headings.every((h) => h.caret === h.color && h.color === looks.headings[0].color && h.after === 8) &&
+      looks.headings[0].fill !== "rgba(0, 0, 0, 0)" &&
+      looks.headings.slice(1).every((h) => h.fill === "rgba(0, 0, 0, 0)"),
+    "3. Rows show their group only when set and keep their state at the right, no status icon. A heading's caret is right after its count; only the one pointed at has a background, its words and caret as dark as the others'",
     looks,
   );
-  // All of it folds it, its caret no button of its own (the user's call, Dec 27).
+  // Its caret pointed at has a background of its own, as a project's in the sidebar has (Andrew's call, Dec 29).
   const heading = page.locator(".kanban-heading").first();
+  const fillOf = async (caret) => {
+    await caret.hover();
+    return caret.evaluate((el) => getComputedStyle(el).backgroundColor);
+  };
+  const fills = { heading: await fillOf(heading.locator(".heading-fold")), project: await fillOf(page.locator(".sidebar .row-expand").first()) };
+  check(fills.heading === fills.project && fills.heading !== "rgba(0, 0, 0, 0)", "3. A heading's caret pointed at has a button's background, as a project's in the sidebar", fills);
+  // All of it folds it, its caret doing what the rest does (the user's call, Dec 27).
   const foldedBy = [];
   for (const at of [heading.locator(".label"), heading.locator(".caret")]) {
     const was = await heading.getAttribute("aria-expanded");
     await at.click();
     foldedBy.push((await heading.getAttribute("aria-expanded")) !== was);
   }
-  check(foldedBy.every(Boolean) && (await heading.locator("button").count()) === 0, "3. A heading folds clicked on its name, or on its caret, no button of its own", foldedBy);
+  check(foldedBy.every(Boolean) && (await heading.locator("button").count()) === 0, "3. A heading folds clicked on its name, or on its caret", foldedBy);
   // The board's sections top to bottom, no icon on any heading (its rows have theirs: the user's call, Dec 17).
   const statuses = await page.evaluate(() =>
     [...document.querySelectorAll(".kanban-heading")].map((h) => [h.querySelector(".label")?.textContent, h.closest(".kanban-group")?.dataset.group, h.querySelectorAll(".state-icon").length]),
@@ -445,15 +458,15 @@ const byId = (id) => saved().find((t) => t.id === id);
     { allMenu, justMeOn, projectId: drafted?.projectId, visibility: drafted?.visibility, offAgain },
   );
   check((await page.locator(".sidebar-head-label").getAttribute("aria-pressed")) === "true" && (await page.locator(".tree .row.selected").count()) === 0, "18. Projects clicked: every project's tasks, Projects picked out, no project");
-  // Each row's project, a column after its title and its line counts (the user's calls, Dec 27 and 28): every row's at one left edge.
+  // Each row's project, a column between its title and what's at its right, its line counts first (the user's calls, Dec 27 and 28): every row's at one left edge.
   const places = await page.locator(".kanban .task-row .task-place").evaluateAll((tags) =>
     tags.map((tag) => {
-      const [title, counts] = [".label", ".line-counts"].map((part) => tag.parentElement.querySelector(`:scope > ${part}`)?.getBoundingClientRect());
+      const [title, counts] = [".task-title > .label", ".task-marks > .line-counts"].map((part) => tag.closest(".task-row").querySelector(part)?.getBoundingClientRect());
       const place = tag.getBoundingClientRect();
-      return { left: Math.round(place.left), between: title.right <= place.left && (!counts || (counts.left >= title.right && counts.right <= place.left)) };
+      return { left: Math.round(place.left), between: title.right <= place.left && (!counts || counts.left >= place.right) };
     }),
   );
-  check(places.length > 1 && places.every((p) => p.between && p.left === places[0].left), "54. On every project's board, each row's project in a column after its title and its line counts", places);
+  check(places.length > 1 && places.every((p) => p.between && p.left === places[0].left), "54. On every project's board, each row's project in a column between its title and its line counts", places);
   // All projects defaults to the last project written to. A choice opens its own board with the draft.
   const projectPill = page.locator('.kanban .composer button[aria-label="Project"]');
   // (Each pill's hidden <select>, Radix's, left out.)

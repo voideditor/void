@@ -8,7 +8,7 @@ import { askedOf } from "../shared/messages";
 import { reportedAs } from "../shared/reports";
 import { saidNo } from "../shared/saidNo";
 import type { Approval, RequestAnswer, UserRequest, WorkItem } from "../shared/types";
-import { AgentLine, AgentReport, chevron, Compacted, Fold, SentToAgent } from "./AppLines";
+import { AgentLine, AgentReport, Compacted, Fold, SentToAgent } from "./AppLines";
 import { useOpenFile } from "./fileLinks";
 import { useOpenChange } from "./TurnEdits";
 import { pluginCall, pluginProvider, proposalLabel } from "./plugins/toolName";
@@ -16,9 +16,10 @@ import { isProposal, proposalLine } from "./proposalLines";
 import { MenuOn, type MenuEntry } from "./RightClickMenu";
 import { arrived, runWords, type Said } from "./runWords";
 import { BotIcon, StepDoneIcon, StepDotIcon } from "./stateIcons";
-import { imagesOf, ToolImages, ToolLines, type Pictures } from "./ToolImages";
+import { asideOf, imagesOf, RunBody, ToolImages, ToolLines, type Pictures } from "./ToolImages";
 import { addedUp, callLines, type Lines } from "./toolLines";
 import { isRecord, isString, outputText, shownOutput, str } from "./ToolOutput";
+import { Caret } from "./ui/Caret";
 import { VoidBraille } from "./ui/VoidBraille";
 import { ActivityAtEnd, useRunOpen } from "./activity";
 import "./ToolCall.css";
@@ -360,16 +361,14 @@ export function ToolGroup({ id, calls }: { id: string; calls: GroupItem[] }) {
   if (calls.length <= 1 && !busy) return rows[0] && groupLine(rows[0]);
   const words = busy ? "Running tools" : runWords(doneOf(calls))[1];
   return (
-    <Collapsible.Root className={clsx("tool-group", gallery.length > 0 && "with-aside")} open={open} onOpenChange={setOpen}>
+    <Collapsible.Root className={clsx("tool-group", asideOf(open, gallery))} open={open} onOpenChange={setOpen}>
       <Collapsible.Trigger className="tool-group-head">
         <span className="tool-group-title">{waiting ? "Waiting for you" : words}</span>
         <CallState failed={false} busy={busy} waiting={waiting} />
         <ToolLines lines={lines} />
-        {chevron}
+        <Caret />
       </Collapsible.Trigger>
-      <ToolImages gallery={gallery} start={0} count={gallery.length} />
-      {/* Closed, no body, rather than Radix's hidden one: a long chat has hundreds of groups. */}
-      {open && <Collapsible.Content className="tool-group-body">{rows.map(groupLine)}</Collapsible.Content>}
+      <RunBody open={open} gallery={gallery}>{() => rows.map(groupLine)}</RunBody>
     </Collapsible.Root>
   );
 }
@@ -444,7 +443,7 @@ function CallLine({ part, pictures, lines, waiting }: CallRow) {
       <span className="tool-call-title">{words}</span>
       <CallState failed={failed} busy={false} waiting={waiting} />
       <ToolLines lines={lines} />
-      {body && chevron}
+      {body && <Caret />}
     </>
   );
   return (
@@ -489,7 +488,7 @@ function WorkLine({ part, work, onOpen }: { part: Part; work: WorkItem; onOpen: 
         <button type="button" className="tool-call-head tool-call-opens tool-call-button" onClick={onOpen}>
           <span className="tool-call-title">{title}</span>
           <CallState failed={failed} busy={false} />
-          <ArrowUpRight size={12} className="tool-call-chevron" />
+          <ArrowUpRight size={12} className="tool-call-away" />
         </button>
       </div>
     </MenuOn>

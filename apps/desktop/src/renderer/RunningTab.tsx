@@ -178,7 +178,7 @@ type PartProps = { group: Group; /** At its heading's right end: its filter. */ 
 
 /**
  * A part of the list, as a board's group is (Kanban): its heading a row as tall as its rows, its name and how many
- * (`.kanban-count`, no bubble), its caret at its far right, no icon (the user's calls, Dec 17 and 27); clicked, it folds or opens, none
+ * (`.kanban-count`, no bubble), then its caret, no icon (the user's calls, Dec 17 and 27); clicked, it folds or opens, none
  * in it too (Dec 17).
  */
 function Part({ group: { label, entries, open }, tools, picked, onFold, onPick }: PartProps) {

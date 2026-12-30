@@ -8,7 +8,7 @@ const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { fakeCloud } = require("./fakes/cloud");
-const { prWorld, checks, until } = require("./lib/prWorld");
+const { prWorld, checks, until, sleep } = require("./lib/prWorld");
 
 const { check, result } = checks();
 const ANY = { types: ["opened", "synchronize", "ready_for_review", "reopened"], branches: [] };
@@ -110,6 +110,10 @@ async function alone() {
   // Its trigger's icon after its name, as a session's (the user's call, Dec 27), its menu changing it there, saved.
   const mark = row.locator(".trigger-mark");
   const before = await mark.getAttribute("aria-description");
+  // Pointed at, no tooltip (Andrew's call, Dec 29). One would be there by now (Tip's wait).
+  await mark.hover();
+  await sleep(900);
+  check((await page.locator(".tooltip").count()) === 0, "its trigger's icon pointed at: no tooltip");
   await mark.click();
   await page.locator('.pr-rule [aria-label="Branches"]').fill("main");
   // Its menu shut as it's typed: what's typed is saved.
@@ -161,6 +165,11 @@ async function several() {
   const going = () => runs().filter((r) => r.review.state === "running");
   const shown = (await state()).repoReviewers.map((b) => b.name);
   check(shown.join() === "One,Two,Three,Blank" && read("repo-reviewers").length === 6, "the old cloud's and a reviewer agent's are kept, never shown", shown);
+  // With nothing to check by yet, it has its trigger's icon all the same, on every pull request (Andrew's call, Dec 29, over "Not set up yet").
+  await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).first().click();
+  const blankRow = page.locator('.kanban .review-row[data-bot="Blank"]');
+  const blankSays = { mark: await blankRow.locator(".trigger-mark").getAttribute("aria-description", { timeout: 5000 }).catch(() => null), title: (await blankRow.locator(".task-title").innerText()).trim() };
+  check(blankSays.mark === "All PRs" && blankSays.title === "Blank", "one with no instructions yet has its trigger on its row, every pull request", blankSays);
   const made = await page.evaluate(() => window.api.createProject("Fresh", "local"));
   check(!(await state()).repoReviewers.some((b) => b.projectId === made.projectId), "a new project has none");
   await looked();

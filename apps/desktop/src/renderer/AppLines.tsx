@@ -1,4 +1,4 @@
-import { ArrowUpRight, ChevronRight, LoaderCircle, MessagesSquare, Sparkles, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, LoaderCircle, MessagesSquare, Sparkles, type LucideIcon } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { useContext, useId, useState, type ReactNode } from "react";
 import { linkedChat } from "../shared/chatLinks";
@@ -10,8 +10,6 @@ import { Caret } from "./ui/Caret";
 import { useAppState } from "./queries";
 import { agentLabel, CallState, commandPreview, inputOf, isRecord, menuOf, running, WorkLinks, type Part } from "./ToolCall";
 
-export const chevron = <ChevronRight size={12} className="tool-call-chevron" />;
-
 /**
  * A line that opens to what's under it: a checklist's steps, what a compacted chat was, an agent's report. Its words first, no
  * icon before them; `end`, how it ended, after them, its caret last.
@@ -22,7 +20,7 @@ export function Fold({ className, title, end, open = false, body, children }: { 
       <Collapsible.Trigger className="tool-call-head">
         <span className="tool-call-title">{title}</span>
         {end && <span className="tool-call-end">{end}</span>}
-        {chevron}
+        <Caret />
       </Collapsible.Trigger>
       <Collapsible.Content className={body}>{children}</Collapsible.Content>
     </Collapsible.Root>

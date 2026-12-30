@@ -40,7 +40,7 @@ function watch(page) {
         below: !!box && above.every((el) => el.getBoundingClientRect().bottom <= box.top + 0.5),
         belowPlan: !plan || (!!box && plan.getBoundingClientRect().bottom <= box.top + 0.5),
         left: box ? Math.round(box.left - inner.getBoundingClientRect().left) : null,
-        opens: !!line?.querySelector(":scope > .tool-group-head > .tool-call-chevron"),
+        opens: !!line?.querySelector(":scope > .tool-group-head > .caret"),
       });
     };
     tick();
@@ -170,7 +170,7 @@ test("one activity line at the chat's end: Thinking, then the run's call by name
     await ran.waitFor();
     assert.equal(await ran.getAttribute("data-state"), "open");
     await lineSays("Thinking");
-    assert.equal(await line.locator(".tool-call-chevron").count(), 0);
+    assert.equal(await line.locator(".caret").count(), 0);
 
     // A compaction says so on the line, then the next run after the plan's update.
     await emit({ type: "compaction", state: "started" });
@@ -292,7 +292,7 @@ test("answered as its line fades out, a reply's line is straight back; a message
   // Shown as it'll be saved from the frame it's sent (shared/messages.ts withStopped): its one call's line, Stopped.
   assert.equal(await log.locator(".messages-inner > .reply").last().locator(".tool-call-title", { hasText: "Run sleep" }).count(), 1, "the run's in its reply as it stops");
   assert.equal(await log.locator(".tool-group-head", { hasText: "Running tools" }).count(), 0, "shown stopped already: nothing still running");
-  assert.equal(await log.locator(".reply-pending .tool-call-chevron").count(), 0, "and not on the line");
+  assert.equal(await log.locator(".reply-pending .caret").count(), 0, "and not on the line");
   assert.equal(await log.locator("canvas.void-braille").count(), 1);
   // Its turn over, its call ends stopped, and the message waiting goes as the next turn, which ends at once too; then
   // there's no line.

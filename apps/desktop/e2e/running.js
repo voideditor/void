@@ -226,7 +226,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   // There as a board heading's + is, while its heading's pointed at, and always while anything's picked in it (Andrew's call, Dec 29).
   const seen = () => filter.evaluate((el) => getComputedStyle(el).opacity === "1");
   await page.mouse.move(0, 0);
-  const there = { rest: await seen() };
+  const there = { rest: !(await until(async () => !(await seen()), 2000)) };
   await page.locator('.side-body .running-part[data-part="Running"] > .kanban-heading').hover();
   there.pointed = await seen();
   await filter.click();

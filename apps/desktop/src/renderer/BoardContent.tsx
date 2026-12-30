@@ -106,7 +106,7 @@ export function BoardContent({ scope, scopeKey, rows, content, filter, context, 
   const { state, projects, actions } = context;
   const pages = usePages(scopeKey);
   const folded = useFoldedSections(scopeKey);
-  const under = useFoldedSessions();
+  const under = useFoldedSessions("board");
   const kept = (id: "sessions" | "team") => content[id].filter((r) => filter.keeps(factsOf(state, r)));
   const [sessions, team] = [kept("sessions"), kept("team")];
   const [renaming, setRenaming] = useState<string | null>(null);

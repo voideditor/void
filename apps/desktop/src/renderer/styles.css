@@ -1207,9 +1207,15 @@ svg {
   opacity: 0;
 }
 
+/* The filter's kept a moment as it goes, so it's there from its menu shutting till the focus is back on it, never gone for a frame between. */
+.filter-button.heading-add {
+  transition: opacity 0s 100ms;
+}
+
 .kanban-group:has(> :is(.kanban-heading, .heading-tools):hover) .heading-add,
 .heading-add:is(:focus, [aria-expanded="true"], [data-landing]) {
   opacity: 1;
+  transition: none;
 }
 
 /* An entry's icon in its menu (the board filter's): as wide as a face (20), so their words start at one edge, an icon or none. */

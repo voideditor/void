@@ -6,7 +6,7 @@ import { ownsSession, type AppState, type CreateThreadInput, type RepoReviewer }
 import { api } from "./api";
 import { NEW_TAB } from "./ChatTabs";
 import { draftKey, draftOf, isBlank, setDraft } from "./composerDrafts";
-import { unfoldSessions } from "./foldedSessions";
+import { unfoldOnBoard } from "./foldedSessions";
 import { setIncognito } from "./incognito";
 import { accountOf, startMaking, startReply, taskBeingMade } from "./making";
 import type { NewTask } from "./NewChat";
@@ -54,7 +54,7 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = fa
   const root = taskRootOf(withIt, shown);
   if (ownsSession(root, accountOf(s.state, [chat]))) openProject(chat.projectId);
   // The board stays, its row in sight there: in a worktree a session works in, it's one of that one's (making.ts), under its row.
-  if (stay) unfoldSessions(chainOf(withIt, shown).map((t) => t.id));
+  if (stay) unfoldOnBoard(chainOf(withIt, shown).map((t) => t.id));
   else {
     // Its task keeps the column its board had, if it had tabs (shown if it was), and the boards' is closed and empty again;
     // with none, the task's is its own first one (hidden, with no tabs).

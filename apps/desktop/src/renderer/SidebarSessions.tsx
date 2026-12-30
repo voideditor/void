@@ -75,7 +75,7 @@ export function ProjectTasks({ board, project, rows, statuses, current, page, ac
   const openIn = useOpenIn();
   const context = useMemo((): MenuContext => ({ accountId, labels, projects: [project], statuses, actions, openIn, rename: setRenaming }), [accountId, labels, project, statuses, actions, openIn]);
   const list = useRef<HTMLDivElement>(null);
-  const folded = useFoldedSessions();
+  const folded = useFoldedSessions("sidebar");
   const marked = page !== null && holds(rows, page) ? page : current;
   useLayoutEffect(() => {
     if (current) list.current?.querySelector(".row.selected")?.scrollIntoView({ block: "nearest" });
@@ -171,7 +171,7 @@ function TaskItem({ row, depth, open, selected, context, renaming, onRenamed, on
         {...(onRename && { onDoubleClick: onRename })}
         // Dragged onto another chat's rows (or the tab bar shown), it moves under that one; what's dropped on its own is SessionDrop's.
         {...dragFrom(dragOf(row, "row", mark))}
-        after={open !== null && <RowFold row={row} open={open} />}
+        after={open !== null && <RowFold row={row} open={open} place="sidebar" />}
         end={
           <>
             {lines}

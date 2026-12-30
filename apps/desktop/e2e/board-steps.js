@@ -346,7 +346,7 @@ const bots = () => {
 
   // ---- nested on the board as in the sidebar (the user's call, Dec 25: "in the board, nested sessions should appear basically
   // exactly the way they do in the sidebar"): the agent's row right under its session's, as far in, its arrow as far from its
-  // name, the agent's lines and dot its own; its arrow, clicked on either, folds the agent's row away on both
+  // name, the agent's lines and dot its own; its arrow, clicked on either, folds the agent's row away there alone
   const nesting = () =>
     page.evaluate(() => {
       const look = (rows, words) => {
@@ -366,9 +366,15 @@ const bots = () => {
   await row("Fix the totals").locator(".row-expand").click();
   const foldedOnBoard = await nesting();
   await session.locator(".row-expand").click();
+  const foldedInBoth = await nesting();
+  await session.locator(".row-expand").click();
   const openedInSidebar = await nesting();
-  check(same(foldedOnBoard, { sidebar: foldedLook, board: foldedLook }) && same(openedInSidebar, nestedLook) && (await page.locator(".kanban").count()) === 1, "its arrow on the board folds it away in both, the sidebar's shows it again in both; neither opens the session", { foldedOnBoard, openedInSidebar });
-  // View on board, on the agent's row in the sidebar: its own row lit there, not its session's.
+  check(
+    same(foldedOnBoard, { sidebar: openLook, board: foldedLook }) && same(foldedInBoth, { sidebar: foldedLook, board: foldedLook }) && same(openedInSidebar, foldedOnBoard) && (await page.locator(".kanban").count()) === 1,
+    "its arrow on the board folds it away there alone, the sidebar's in the sidebar alone (Andrew's call, Dec 29); neither opens the session",
+    { foldedOnBoard, foldedInBoth, openedInSidebar },
+  );
+  // View on board, on the agent's row in the sidebar, its session folded on the board: opened out there, its own row lit, not its session's.
   await page.locator('.project-tasks .row.sub[data-title="Agent 1"]').click({ button: "right" });
   await page.getByRole("menuitem", { name: "View on board" }).click();
   const lit = await flashOf(page, '.kanban .task-row.sub[data-title="Agent 1"]').catch(() => null);

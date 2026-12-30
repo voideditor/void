@@ -89,8 +89,8 @@ const FAILED: Record<AccountView, string> = {
 };
 
 const FORMS = {
-  "log in": { verb: "Log in", submit: "Continue", password: "current-password", other: "sign up", ask: "Don’t have an account? ", instead: "Sign up" },
-  "sign up": { verb: "Sign up", submit: "Create account", password: "new-password", other: "log in", ask: "Already have an account? ", instead: "Log in" },
+  "log in": { submit: "Continue", password: "current-password", other: "sign up", ask: "Don’t have an account? ", instead: "Sign up" },
+  "sign up": { submit: "Create account", password: "new-password", other: "log in", ask: "Already have an account? ", instead: "Log in" },
 } as const;
 
 /** The account step's fields, where it is, and what it does: each change of screen at once; what's sent waits while one's going. */
@@ -173,7 +173,7 @@ function Entry({ account, form }: { account: Account; form: Form }) {
     else askForCode("signup");
   };
   return (
-    <Step title="Welcome to Void" words={`${shape.verb} to start working with sessions and Void agents.`}>
+    <Step title="Welcome to Void" words="Please sign in to get started. This only takes a second.">
       <div className="welcome-column">
         <button type="button" className="button primary large" disabled={busy} onClick={google}><GoogleMark />Continue with Google</button>
         <div className="divider middle">or</div>

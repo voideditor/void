@@ -53,7 +53,10 @@
   line-height: var(--leading-2xl);
 }
 
-.app-error .welcome-copy > :is(h1, p) {
+/* Its lines about as long as each other, never a last word alone. */
+.welcome-copy > p,
+.connect-step-about,
+.app-error .welcome-copy > h1 {
   text-wrap: balance;
 }
 

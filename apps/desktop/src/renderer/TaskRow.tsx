@@ -6,7 +6,7 @@ import type { BoardGroup, TaskStatus } from "../shared/kanban";
 import { GROUPS_ON, STATUS_FIRST, type Label } from "../shared/labels";
 import type { AppState, Project, PullRequestSummary, RemoteTask, ThreadInfo, WorktreeStatus } from "../shared/types";
 import { readAhead } from "./chatMessages";
-import { toggleSession } from "./foldedSessions";
+import { toggleSession, type RowPlace } from "./foldedSessions";
 import { NameInput } from "./NameInput";
 import { RowGroup, type Relabel } from "./GroupMenu";
 import { PullRequestIcon } from "./PullRequestIcon";
@@ -69,9 +69,9 @@ export function nested(rows: readonly Row[], folded: ReadonlySet<string>, depth 
   });
 }
 
-/** Its arrow, right after its name, in the sidebar and on the board alike: its agents' rows under it folded away, or shown again. */
-export function RowFold({ row, open }: Pick<Nested, "row"> & { open: boolean }) {
-  return <ExpandButton label="Tabs" about={row.title} open={open} onToggle={() => toggleSession(row.key)} />;
+/** Its arrow, right after its name, in the sidebar and on the board alike: its agents' rows under it folded away, or shown again, there alone (`place`). */
+export function RowFold({ row, open, place }: Pick<Nested, "row"> & { open: boolean; place: RowPlace }) {
+  return <ExpandButton label="Tabs" about={row.title} open={open} onToggle={() => toggleSession(place, row.key)} />;
 }
 
 /**
@@ -181,7 +181,7 @@ export function TaskRow({ row, depth, open, person, menu, renaming, selected, on
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
         {/* Between its name and its arrow (Andrew's call, Dec 29, as from Dec 27; before its name for a day). */}
         {row.kind === "local" && <TriggerMark chat={row.chat} canChange={canRetrigger} />}
-        {open !== null && !renaming && <RowFold row={row} open={open} />}
+        {open !== null && !renaming && <RowFold row={row} open={open} place="board" />}
         {/* On every project's board, its project's name, a column between those and what's at the right. */}
         {row.place && <span className="task-place">{row.place}</span>}
       </span>

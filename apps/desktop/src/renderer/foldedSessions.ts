@@ -1,33 +1,40 @@
 import { useSyncExternalStore } from "react";
 import { savedIds, saveIds } from "./savedIds";
 
+/** Where a chat's row is: the sidebar's, or a board's. */
+export type RowPlace = "sidebar" | "board";
+
 /**
- * Chats whose agents are folded away, in the sidebar and on the board at once (docs/design.md, The sidebar: the agents under
- * each chat under its row, a level in, at any depth; the user's call, Dec 22: "you don't have to look at all the subsessions ...
+ * Chats whose agents are folded away, in the sidebar and on the boards each their own (Andrew's call, Dec 29: "the expansion state of the
+ * sessions need to be independent between left sidebar and board"; both at once till then), by docs/design.md, The sidebar: the agents under
+ * each chat under its row, a level in, at any depth (the user's call, Dec 22: "you don't have to look at all the subsessions ...
  * you can expand and collapse"). Open unless folded, kept as they're left on this computer, as its open projects are
  * (openProjects.ts).
  */
-const KEY = "sidebar-folded-sessions";
+const KEYS: Record<RowPlace, string> = { sidebar: "sidebar-folded-sessions", board: "board-folded-sessions" };
 const listeners = new Set<() => void>();
 
-let folded = savedIds(KEY);
+// The boards' as the sidebar's were, kept when they were one, till one's folded or opened there.
+const folded: Record<RowPlace, ReadonlySet<string>> = { sidebar: savedIds(KEYS.sidebar), board: savedIds(KEYS.board, KEYS.sidebar) };
 
-function change(next: ReadonlySet<string>): void {
-  folded = next;
-  saveIds(KEY, next);
+function change(place: RowPlace, next: ReadonlySet<string>): void {
+  // The boards' kept as they are now, before the sidebar's change.
+  if (place === "sidebar") saveIds(KEYS.board, folded.board);
+  folded[place] = next;
+  saveIds(KEYS[place], next);
   for (const changed of listeners) changed();
 }
 
-/** Its arrow clicked: its tabs folded away under it, or shown again. */
-export function toggleSession(id: string): void {
-  const next = new Set(folded);
+/** Its arrow clicked: its tabs folded away under it there, or shown again. */
+export function toggleSession(place: RowPlace, id: string): void {
+  const next = new Set(folded[place]);
   if (!next.delete(id)) next.add(id);
-  change(next);
+  change(place, next);
 }
 
-/** Those of `ids` that are folded opened out: a chat just made under them shows (boxTasks.ts). */
-export function unfoldSessions(ids: readonly string[]): void {
-  if (ids.some((id) => folded.has(id))) change(new Set([...folded].filter((id) => !ids.includes(id))));
+/** Those of `ids` that are folded on the board opened out: a chat just made or moved under them (boxTasks.ts, sessionDrag.tsx), or gone to there, shows. */
+export function unfoldOnBoard(ids: readonly string[]): void {
+  if (ids.some((id) => folded.board.has(id))) change("board", new Set([...folded.board].filter((id) => !ids.includes(id))));
 }
 
 const subscribe = (changed: () => void) => {
@@ -35,4 +42,4 @@ const subscribe = (changed: () => void) => {
   return () => void listeners.delete(changed);
 };
 
-export const useFoldedSessions = (): ReadonlySet<string> => useSyncExternalStore(subscribe, () => folded);
+export const useFoldedSessions = (place: RowPlace): ReadonlySet<string> => useSyncExternalStore(subscribe, () => folded[place]);

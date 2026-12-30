@@ -875,7 +875,8 @@ Under a session's row, those of the agents under it, just as in the sidebar (`ne
 board, nested sessions should appear basically exactly the way they do in the sidebar"; till then a session had one row, its
 agents none): each a level in for each level down, at any depth, in their bar's order, its dot and title moved in (22 a level)
 and every other column where it is; a row with agents under it has the sidebar's arrow right after its name, folding them away
-in both at once (`foldedSessions.ts`); no branch drawn to them. One with triggers, an agent's too, has their icon after
+there alone, the sidebar's as they are (`foldedSessions.ts`; Andrew's call, Dec 29: "the expansion state of the sessions need to be independent
+between left sidebar and board"; both at once till then); no branch drawn to them. One with triggers, an agent's too, has their icon after
 its name, before its arrow (Triggers), on the board alone. Its background (`--hover`, `--radius-md`) is 1 in from its top and
 bottom, the rows touching. Yours (on your other computers too) are under Sessions; your teammates' under Team, each one's
 together, A–Z by name, no headings of their own nor extra indent (the user's call, Dec 25: "Sessions should be my sessions,
@@ -2055,9 +2056,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   agents"); clicked, its own page, its own tab first, the agents directly under it after it (Tabs); picked out while its
   page is shown, on any of that page's tabs; dragged, it moves (Moving sessions). A chat with agents under it has an arrow right after its name, as a
   project has, no room kept after it: clicked, they're folded away under it, or shown again; open unless folded, kept as
-  it's left on this computer (`foldedSessions.ts`). Folded, its row is picked out for any page under it shown.
+  it's left on this computer, the board's own apart (`foldedSessions.ts`). Folded, its row is picked out for any page under it shown.
   Both local and remote sidebar menus start with View on board (`ArrowUpRight`, V). It opens the project board,
-  clears what's in the row's way there, scrolls to it and flashes it blue (Rows gone
+  clears what's in the row's way there (a session it's under folded there too), scrolls to it and flashes it blue (Rows gone
   to; an agent's, its own, under its session's). Then a local chat's menu is its board row's (Task row): Mark as read or
   unread, Open in, Copy worktree name, Rename, Group ›, Triggers ›, Archive and Delete… (an agent's, it and the agents under it). A remote session also offers
   Open pull request (P) when available.
@@ -2857,8 +2858,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   name) to its tools, compact list items under its name, each with a picker at its right: Ask or Allow. Adding asks first,
   in an alert ("Add Weather"; a package's, "Add Files?"), for what's needed (keys, as labeled fields) and, for a package,
   shows the command it will run (Code), its button Add.
-- **Connecting plugins, in the first run** (`ConnectStep`): in the column the flow gives it, its title ("Your tools") and
-  words as the Welcome screen's other steps have theirs (the display face; `--text-2xl` in `--muted`, 16 under); then, 32
+- **Connecting plugins, in the first run** (`ConnectStep`): in the column the flow gives it, its title ("Your tools", on one line: Andrew's call, Dec 29) and
+  words ("Plugins let you connect your agents to your tools and third-party accounts. You can always do this later.") as the Welcome screen's other steps have theirs (the display face; `--text-2xl` in `--muted`, 16 under); then, 32
   down and 24 apart, each part under a section label, 4 apart: In your other apps, the servers set up there, each an option
   (checked), with the plugin’s logo beside its name on a single 28px row. Show just the source app icons at the right,
   14px square and 8px apart, with accessible names. Popular shows the first six curated plugins as the Plugins page lists them.
@@ -2867,7 +2868,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Popular in view. In windows at least 760px tall, allow room for all six Popular rows. With more than five imports,
   put Deselect all (Select all when empty) at the right of the label and the selected count in `--muted` 12px
   beside Continue. Keep Continue (primary, large) in view, 32 below the list at the left. In windows under 600px tall,
-  keep the title on one line and use 16px before and after the list.
+  use 16px before and after the list, and `--text-md` for its words.
 - **Setting explanations** are a line under the setting's name, `--text-sm` in `--muted` (`.setting-about`), the same way
   on every setting, never an icon to point at (the user's call, Dec 20: "nonuniform way of doing text and descriptions"; an
   `Info` (i) beside its name till then).
@@ -2956,7 +2957,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   removed, is gone in that frame, its models from every model menu with it (a pill showing one, the same model on another of its
   accounts, else the default model, in its place). Claude Code and Codex, till they're connected, each have a row of their own
   under those connected (the user's call, Dec 24: "each get a default suggestion row with just a sign in button cuz theyre so
-  common"): “Use Void for free with your own Claude account.” (ChatGPT, Codex's) under its name, a primary Sign in at its right.
+  common"): “Free with your Claude account.” (ChatGPT, Codex's; Andrew's call, Dec 29) under its name, a primary Sign in at its right.
   Then, at the left under them, Add a provider (an Add's row: its + and words, hidden while adding one), which opens the list
   to pick one from (the coding agents first, under no heading, Claude Code's and Codex's names each with Recommended
   after them, a Count, one that's there already with Connected; then Popular, then All providers; its search's ×, as Escape,
@@ -3437,11 +3438,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   computer; always dark. The cube in dots with the V through it (the brand's Halftone, dark, through, in `--faint` to
   `--text`) bleeds off the window's right and fades out toward the words, none of it under them or within 40 of them: a
   column 400 wide, 120 from the left (360 wide, 40 in, in a window under 860), centered down the window. A step at a
-  time, each its title, 16 under it its words in `--muted`, 32 under them what it asks, its fields and buttons all
+  time, each its title, 16 under it its words in `--muted` (their lines balanced, never a last word alone), 32 under them what it asks, its fields and buttons all
   large, 8 apart. The account step opens on signing up: its title ("Welcome to Void"), its words, then Continue with
   Google (primary, Google's G before its words), "or" in a divider, the email field, then the password field and Create
   account (primary) side by side, all as wide as the column; and 16 under the form, in its middle, Already have an
-  account? Log in (`--text-md` in `--muted`, Log in a link). Logging in is the same, its words saying so, its button
+  account? Log in (`--text-md` in `--muted`, Log in a link). Logging in is the same, its words too (“Please sign in to get started. 
+  This only takes a second.”; Andrew's call, Dec 29), its button
   Continue, Forgot password?, a link, in the middle 8 under them, and Don't have an account? Sign up under it. Its
   code's step says "A code is on its way to" the email. Then AI connections; GitHub isn't a step: it's asked for where
   it's used (Connect GitHub). A step that's a field and its button (a code emailed, a new password) has them side by

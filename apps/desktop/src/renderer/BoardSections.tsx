@@ -1,10 +1,11 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import type { AppState, ThreadInfo } from "../shared/types";
+import { unfoldOnBoard } from "./foldedSessions";
 import { useRevealing } from "./moved";
 import { ownsRow } from "./openProjects";
 import { savedIds, saveIds } from "./savedIds";
 import type { useDropTarget } from "./sessionDrag";
-import { holds, type Row } from "./TaskRow";
+import { agentsOf, holds, type Row } from "./TaskRow";
 import { FoldHeading } from "./ui/ExpandButton";
 import { holdHover } from "./ui/holdHover";
 
@@ -86,11 +87,20 @@ export function SeeMore({ onClick }: { onClick: () => void }) {
   );
 }
 
-/** What's gone to on the board (View on board, `asked`; or Back), an agent's by its session's, till it's shown: told (`show`) as the board's drawn, so what's still in its way each time (a fold, a filter, a See more) is cleared. */
+/** The chats over `chat` in `row`'s tree, `row`'s first. */
+const over = (row: Row, chat: string): string[] => {
+  const next = agentsOf(row).find((agent) => holds([agent], chat));
+  return next ? [row.key, ...over(next, chat)] : [];
+};
+
+/** What's gone to on the board (View on board, `asked`; or Back), an agent's by its session's, till it's shown: told (`show`) as the board's drawn, so what's still in its way each time (a fold, a filter, a See more) is cleared; the sessions it's under, folded on the board, opened out for one asked for. */
 export function useGoneTo(rows: Row[], show: (row: Row, asked: boolean) => void): void {
   const revealing = useRevealing();
   const row = revealing ? rows.find((r) => holds([r], revealing.key)) : undefined;
   if (revealing && row) show(row, revealing.asked);
+  useLayoutEffect(() => {
+    if (row && revealing?.asked) unfoldOnBoard(over(row, revealing.key));
+  }, [revealing, row]);
 }
 
 /**

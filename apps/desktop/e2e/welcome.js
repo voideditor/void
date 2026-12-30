@@ -32,8 +32,9 @@ const USED = path.join(WORK, "used");
 const OUT = path.join(TMP, "shots");
 const EMAIL = "someone@example.com";
 const WELCOME = "Welcome to Void";
-const LOG_IN = "Log in to start working with sessions and Void agents.";
-const SIGN_UP = "Sign up to start working with sessions and Void agents.";
+// Both forms' words, and each one's button, which tells them apart.
+const LOG_IN = "Please sign in to get started. This only takes a second. · Continue";
+const SIGN_UP = "Please sign in to get started. This only takes a second. · Create account";
 
 let failures = 0;
 function check(ok, what, got) {
@@ -103,8 +104,13 @@ const shot = async (app, name) => {
 const shown = (page) => until(() => page.evaluate(() => (document.querySelector(".welcome") ? "welcome" : document.querySelector(".sidebar") ? "app" : null)), 15000);
 const title = (page) => page.evaluate(() => document.querySelector(".welcome h1")?.innerText.replace(/\s+/g, " ") ?? null);
 const titled = (page, text) => until(async () => (await title(page)) === text);
-// A step's words: the column's own paragraph, under its title.
-const words = (page) => page.evaluate(() => document.querySelector(".welcome-copy > p:not([class])")?.innerText ?? null);
+// A step's words: the column's own paragraph, under its title; signing up's and logging in's, then their form's button.
+const wordsShown = () => {
+  const said = document.querySelector(".welcome-copy > p:not([class])")?.innerText ?? null;
+  const send = document.querySelector("form.welcome-column button[type=submit]")?.innerText;
+  return send ? `${said} · ${send}` : said;
+};
+const words = (page) => page.evaluate(wordsShown);
 const worded = (page, text) => until(async () => (await words(page)) === text);
 // Signing up instead, or logging in: the line under the form.
 const switchLine = (page) => page.evaluate(() => document.querySelector(".welcome-switch")?.innerText.replace(/\s+/g, " ") ?? null);
@@ -154,7 +160,7 @@ const pastConnections = async (page) => {
     // From one screen to the next at once: its words in as it's clicked, and no transition drawing the two over each other
     // (the user's call, Dec 21: "the previous and current page overlap in a buggy way").
     const atOnce = await page.evaluate(() => ({
-      words: document.querySelector(".welcome-copy > p:not([class])")?.innerText ?? null,
+      words: [".welcome-copy > p:not([class])", "form.welcome-column button[type=submit]"].map((part) => document.querySelector(part)?.innerText).join(" · "),
       transitions: document.getAnimations().filter((a) => String(a.effect?.pseudoElement ?? "").startsWith("::view-transition")).length,
     }));
     check(atOnce.words === LOG_IN && atOnce.transitions === 0, "Log in, under the form: the next screen at once, never drawn over the one before", atOnce);
@@ -298,7 +304,7 @@ const pastConnections = async (page) => {
     const list = imports.locator(".plugins-list");
     check(await list.evaluate((el) => el.clientHeight === el.children[4].getBoundingClientRect().bottom - el.firstElementChild.getBoundingClientRect().top &&
       el.scrollHeight > el.clientHeight), "the imports list shows exactly five rows before scrolling");
-    check(await page.locator(".connect-step-about").innerText() === "Add plugins for your agents.", "the plugin step uses the short description");
+    check(await page.locator(".connect-step-about").innerText() === "Plugins let you connect your agents to your tools and third-party accounts. You can always do this later.", "the plugin step says what plugins are for, and that they can wait");
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(760, 480));
     await page.waitForFunction(() => innerHeight === 480);
     const go = button(page, "Continue");

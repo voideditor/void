@@ -502,11 +502,11 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   if ((await pastHead.getAttribute("aria-expanded")) === "false") await pastHead.click();
   await review.click();
   const stoppedPage = page.locator(".side-body .running-item");
-  await stoppedPage.getByText("You stopped this review").waitFor({ timeout: 5000 });
+  await stoppedPage.getByText("Canceled by you").waitFor({ timeout: 5000 });
   await stoppedPage.getByRole("button", { name: "Jump to PR bot" }).click();
   await page.locator(".bot-page").waitFor({ timeout: 5000 });
   const jumped = { page: await page.locator(".bot-page .page-title .bar-title").textContent(), row: await until(async () => (await page.locator(`.bot-page .running-row[data-running="run:${byYou?.id}"]`).count()) === 1, 5000) };
-  check(jumped.page === "Code quality" && !!jumped.row, "its page says You stopped this review; its Jump to PR bot opens its bot's page, on its Runs, that review in them", jumped);
+  check(jumped.page === "Code quality" && !!jumped.row, "its page says Canceled by you; its Jump to PR bot opens its bot's page, on its Runs, that review in them", jumped);
 
   await app.close();
   // Its own commands' (their numbers no one else's), so a failure here leaves none running; no one else's.

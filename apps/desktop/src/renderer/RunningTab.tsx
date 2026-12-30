@@ -316,10 +316,12 @@ function RunningItem({ pick, entry, cwd, onBack, onOpenFile, onOpenBot }: { pick
         <CrumbSeparator />
         {title}
         {bot && (
-          <button type="button" className="crumb go-to at-end" aria-label="Jump to PR bot" onClick={() => onOpenBot(bot, pick.id)}>
-            <span className="label">Jump to PR bot</span>
-            <ArrowUpRight size={14} aria-hidden />
-          </button>
+          <Tip label="Jump to PR bot" cut>
+            <button type="button" className="crumb go-to at-end" onClick={() => onOpenBot(bot, pick.id)}>
+              <span className="label">Jump to PR bot</span>
+              <ArrowUpRight size={14} aria-hidden />
+            </button>
+          </Tip>
         )}
       </div>
       {pick.kind === "work" ? <WorkView key={pick.id} chat={pick.chat} id={pick.id} cwd={cwd} onOpenFile={onOpenFile} /> : <ReviewRunView key={pick.id} id={pick.id} cwd={cwd} onOpenFile={onOpenFile} />}

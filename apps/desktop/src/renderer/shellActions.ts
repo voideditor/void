@@ -405,7 +405,7 @@ export function useShellActions(s: Shell) {
     openBot: (id: string, run: string) => {
       const bot = s.state.repoReviewers.find((b) => b.id === id);
       if (!bot) return;
-      s.setView(botPage(bot, "runs"));
+      s.setView(botPage(bot, "runs", run));
       revealRow(`.bot-page .running-row[data-running="run:${CSS.escape(run)}"]`);
     },
   });

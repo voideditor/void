@@ -42,7 +42,7 @@ export type View =
   | { kind: "agent"; projectId: string; thread: AgentThread }
   | { kind: "remote"; taskId: string; chatId: string | null }
   // A bot's page (docs/design.md, A PR bot), on one of its tabs.
-  | { kind: "bot"; projectId: string; botId: string; tab: BotTab }
+  | { kind: "bot"; projectId: string; botId: string; tab: BotTab; /** Its Runs on this review of its, its group open: Jump to PR bot's. */ reveal?: string }
   | { kind: "making-project"; key: string }
   // All projects defaults to the last project written to. Picking a worktree or attaching a file fixes its target.
   | { kind: "all"; pick?: Target };
@@ -56,9 +56,9 @@ export type BotTab = "runs" | "instructions" | "learnings";
 const botTabs = new Map<string, BotTab>();
 
 /** A bot's page (docs/design.md, A PR bot), on `tab`: at first, its Runs (the user's call, Dec 22); after, the tab it was last on. */
-export function botPage(bot: RepoReviewer, tab: BotTab = botTabs.get(bot.id) ?? "runs"): View {
+export function botPage(bot: RepoReviewer, tab: BotTab = botTabs.get(bot.id) ?? "runs", reveal?: string): View {
   botTabs.set(bot.id, tab);
-  return { kind: "bot", projectId: bot.projectId, botId: bot.id, tab };
+  return { kind: "bot", projectId: bot.projectId, botId: bot.id, tab, ...(reveal && { reveal }) };
 }
 
 /** A session's place in a repository (docs/design.md, A task): its project, and where its own chat works. */

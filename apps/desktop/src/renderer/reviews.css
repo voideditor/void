@@ -315,7 +315,7 @@
   flex: 0 1 auto;
 }
 
-/* At its bar's right end, whole: the title before it cut short first. In a narrow column its arrow alone, so the title keeps its room. */
+/* At its bar's right end, whole: the title before it cut short first. In a narrow column its arrow alone (its words its tooltip: Tip's `cut`), so the title keeps its room. */
 .bar.sub-bar > .crumb.go-to.at-end {
   flex: none;
   margin-left: auto;
@@ -326,8 +326,12 @@
 }
 
 @container (width < 360px) {
+  .bar.sub-bar > .crumb.go-to.at-end {
+    gap: 0;
+  }
+
   .crumb.go-to.at-end > .label {
-    display: none;
+    width: 0;
   }
 }
 

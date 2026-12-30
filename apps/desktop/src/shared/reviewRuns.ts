@@ -26,6 +26,8 @@ export interface ReviewRun {
   instructions?: string;
   /** Its verdict and feedback: reviewing, passed or failed (what it found), none given, or canceled (a newer commit came). */
   review: Review;
+  /** Only as the app's shown it: one a person stopped, still ending (main/reviewRuns.ts shown), its chat not all saved yet. */
+  ending?: true;
   /** When it started (ms since the epoch). */
   at: number;
   /** The team's database has its commit as this computer's (main/teamPrBots.ts claim): how it comes out is told there. */

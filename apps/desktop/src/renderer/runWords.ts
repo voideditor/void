@@ -1,4 +1,4 @@
-import { FilePen, FileText, Globe, MessagesSquare, Search, SquareTerminal, Wrench, type LucideIcon } from "lucide-react";
+import { FileDiff, FilePen, FileText, Globe, MessagesSquare, Search, SquareTerminal, Wrench, type LucideIcon } from "lucide-react";
 
 /**
  * A done call in a run (ToolCall's describeCall): its tool, its table's icon, verb and what it's done to (`what` short,
@@ -27,6 +27,7 @@ const KINDS: Kind[] = [
   { is: (s) => s.name.startsWith("browser_"), icon: Globe, many: () => "used the browser" },
   { is: (s) => s.icon === Globe && verbIs(s, "Read"), icon: Globe, files: true, many: (n) => `read ${n} pages` },
   { is: (s) => verbIs(s, "Search the web"), icon: Search, many: (n) => `searched the web ${times(n)}` },
+  { is: (s) => s.icon === FileDiff && verbIs(s, "Read"), icon: FileDiff, many: () => "read the changes" },
   { is: (s) => s.icon === FileText && verbIs(s, "Read"), icon: FileText, files: true, many: (n) => `read ${n} files` },
   { is: (s) => s.icon === Search && verbIs(s, "Search for", "Look for", "List"), icon: Search, many: (n) => `searched ${times(n)}` },
   { is: (s) => s.icon === MessagesSquare, icon: MessagesSquare, many: () => "looked through chats" },

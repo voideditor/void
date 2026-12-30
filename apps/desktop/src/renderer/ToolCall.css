@@ -211,7 +211,7 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled, .tool-call-button):h
   max-height: min(360px, 50vh);
   overflow-y: auto;
   margin: 4px 0 2px;
-  padding: 8px 12px;
+  padding: 8px calc(12px - var(--scrollbar-size)) 8px 12px;
   border: var(--hairline) solid var(--edge);
   border-radius: var(--radius-lg);
 }

@@ -42,9 +42,11 @@ const TABS: { value: BotTab; label: string; icon?: ReactNode }[] = [
   { value: "runs", label: "Runs" },
 ];
 
+type BotView = Extract<View, { kind: "bot" }>;
+
 /** Each tab's page (`tab`, a kept one's: BotTab): Runs, the pull requests it reviewed; Learnings, what it's learned; Instructions, what it checks. */
-function TabPage({ tab, bot, shell, runs, picked, onPick }: { tab: string; bot: RepoReviewer; shell: Shell; runs: ReviewRun[]; picked: string | undefined; onPick: (run: string | null) => void }) {
-  if (tab === "runs") return <Runs runs={runs} bots={shell.state.repoReviewers} picked={picked} onPick={onPick} />;
+function TabPage({ tab, bot, view, shell, runs, picked, onPick }: { tab: string; view: BotView; bot: RepoReviewer; shell: Shell; runs: ReviewRun[]; picked: string | undefined; onPick: (run: string | null) => void }) {
+  if (tab === "runs") return <Runs runs={runs} view={view} bots={shell.state.repoReviewers} picked={picked} onPick={onPick} />;
   if (tab === "learnings") return <Learnings bot={bot} />;
   return <Instructions key={bot.id} bot={bot} shell={shell} onOpenSettings={() => shell.settingsAt({ to: "add-provider" })} />;
 }
@@ -55,7 +57,7 @@ function TabPage({ tab, bot, shell, runs, picked, onPick }: { tab: string; bot: 
  * its chat: under the title bar, its tab level with the page's, the split's handle between; it stays as the tabs change, as that
  * column does, till its × closes it, and as the page is left and come back to (KeptBots keeps it).
  */
-export function BotPage({ shell, view, crumb }: { shell: Shell; view: Extract<View, { kind: "bot" }>; crumb: ReactNode }) {
+export function BotPage({ shell, view, crumb }: { shell: Shell; view: BotView; crumb: ReactNode }) {
   const { state } = shell;
   const runs = useMemo(() => state.reviewRuns.filter((r) => r.reviewerId === view.botId && r.pr).reverse(), [state.reviewRuns, view.botId]);
   const tabs = useDrawn(view.tab);
@@ -87,7 +89,7 @@ export function BotPage({ shell, view, crumb }: { shell: Shell; view: Extract<Vi
           </header>
           <Find id={`bot:${bot.id}:${view.tab}`} region="main" />
           {/* Each tab kept as it was left while the other's shown: its runs folded, where each is scrolled, its instructions being changed. */}
-          <Kept ids={tabs} shown={view.tab} view={(tab) => <TabPage tab={tab} bot={bot} shell={shell} runs={runs} picked={picked?.id} onPick={setOpen} />} />
+          <Kept ids={tabs} shown={view.tab} view={(tab) => <TabPage tab={tab} view={view} bot={bot} shell={shell} runs={runs} picked={picked?.id} onPick={setOpen} />} />
         </Panel>
         {picked?.pr && (
           <PullRequest
@@ -277,7 +279,7 @@ function saidOf({ review, comment }: ReviewRun) {
  * in the other place ... make sure those two places are synced"), and whose computer ran it, a teammate's. The one whose pull request is
  * open picked out; one clicked, that opens (BotPage). None yet: Empty.
  */
-function Runs({ runs, bots, picked, onPick }: { runs: ReviewRun[]; bots: RepoReviewer[]; picked: string | undefined; onPick: (id: string) => void }) {
+function Runs({ runs, view, bots, picked, onPick }: { runs: ReviewRun[]; view: BotView; bots: RepoReviewer[]; picked: string | undefined; onPick: (id: string) => void }) {
   const entries = useMemo(() => runs.map((run) => {
     const found = saidOf(run);
     const { read: _, ...entry } = runEntry(run, bots);
@@ -285,6 +287,12 @@ function Runs({ runs, bots, picked, onPick }: { runs: ReviewRun[]; bots: RepoRev
     return { ...entry, title: VERDICT_WORD[run.review.state], ...(found && { result: found }), meta: run.by ? `${run.by} · ${commit}` : commit, group: { id: run.pr?.url ?? "", label: `#${run.pr?.number} ${run.pr?.title}` } };
   }), [runs, bots]);
   const [folds, setFolds] = useState<Folds>({});
+  // One jumped to shows, its group folded or not: once for each jump, so it folds again after.
+  const [revealed, setRevealed] = useState<BotView | null>(null);
+  if (view.reveal && view !== revealed) {
+    setRevealed(view);
+    setFolds({ ...folds, [runs.find((r) => r.id === view.reveal)?.pr?.url ?? ""]: true });
+  }
   return <RunningList by="own" entries={entries} folds={folds} picked={picked && `run:${picked}`} onFold={setFolds} onPick={(pick) => onPick(pick.id)} />;
 }
 

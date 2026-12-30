@@ -137,6 +137,23 @@ async function alone() {
   await page.locator(".bot-learnings", { hasText: "Nothing learned yet" }).waitFor();
   check(Object.keys(read("bot-learnings", {})).length === 0, "a learning deleted on its page is gone", read("bot-learnings"));
 
+  // Stopped by hand, then run again at once: canceled, its chat kept, and a second one of the same commit begun (Andrew's call, Dec 29).
+  const halted = push(feature.tree, "i.md", "review slowly\n");
+  await until(() => runOf(halted)?.review.state === "running" && fs.existsSync(path.join(data, "threads", `${runOf(halted).chat}.json`)));
+  const { id: haltedRun, reviewerId } = runOf(halted);
+  const seen = await page.evaluate(async ([run, botId]) => {
+    const stop = window.api.stopReview(run);
+    const again = window.api.stopReview(run);
+    const state = async () => (await window.api.getState()).reviewRuns.find((r) => r.id === run).review;
+    const first = await state();
+    await Promise.all([stop, again]);
+    await window.api.runPrBot(botId, 7);
+    return { first, last: await state() };
+  }, [haltedRun, reviewerId]);
+  const rerun = await until(() => runs().filter((r) => r.commit.sha === halted).length === 2);
+  check([seen.first, seen.last].every((r) => r.state === "canceled" && r.by === "you") && !!rerun, "Stop pressed twice: canceled by you from the first, and never going again; run again, another review of that commit", { seen, runs: runs().filter((r) => r.commit.sha === halted).map((r) => r.review) });
+  fs.rmSync(path.join(feature.tree, "i.md"));
+
   // Quit as it reviews: settled as the app opens again, and not left going.
   const cut = push(feature.tree, "j.md", "review slowly\n");
   await until(() => runOf(cut)?.review.state === "running");

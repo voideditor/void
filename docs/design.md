@@ -1785,7 +1785,7 @@ row has (`ActivityDot`, Task row: flowing and breathing in step with every other
 Dec 22: "can we use the same pulsing loader for in-progress items that we use in the left sidebar"). Then an agent's or
 command's is `CircleCheck` in `--added` or `CircleX` in `--removed`. An interruption uses `TriangleAlert` in `--warning`.
 Put the status in the icon's tooltip and accessible name, not in the row's text. A review's icon shows its verdict: `Search`, 14; `SearchCheck` in `--added` once it
-passed the commit, `SearchX` in `--removed` once it failed, `SearchSlash` if canceled, for a newer commit or by you (its page says which: "Canceled due to a newer commit", "You stopped this review").
+passed the commit, `SearchX` in `--removed` once it failed, `SearchSlash` if canceled, for a newer commit or by you (its page says which: "Canceled due to a newer commit", "Canceled by you").
 Next, the kind's icon with its tooltip (Background agent, `Sparkles`; Background command, `SquareTerminal`; PR bot,
 its robot: Bot icon), then what the agent's for, the command's program name (`programOf`, `--font-mono`,
 `--text-sm`), or the PR bot's name alone, its robot saying what it is (Andrew's call, Dec 29: "stop adding 'PR bot:'"). A review's commit (“Commit: ” and its short id) lines up at the right

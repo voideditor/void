@@ -9,7 +9,7 @@ import { ImageViewer, useWindowDrops } from "./FileCards";
 import { Find } from "./find/FindBar";
 import { PanelToggles, useRowWidths } from "./rowLayout";
 import { agentKey, agentTabValue, MainTabs } from "./ChatTabs";
-import { agentTabs, closeOf, hasChanges, ownTabDrag, ownTabLabel, renameOf, tabBarOf, tabState } from "./taskTabs";
+import { agentTabs, closeOf, linesOf, ownTabDrag, ownTabLabel, renameOf, tabBarOf, tabState } from "./taskTabs";
 import { useIncognito, useIncognitoLeft } from "./incognito";
 import { KeptBots } from "./BotPage";
 import { NewReviewOnboard } from "./ReviewOnboard";
@@ -322,7 +322,8 @@ function TaskTabs({ shell, actions }: PageProps) {
       label={ownTabLabel(shell)}
       state={tabState(shell, chat)}
       view={shownAgent ? agentTabValue(shownAgent.key) : "chat"}
-      changed={!!shell.agentChats && hasChanges(statuses, shell.task && chat?.worktreePath)}
+      // A task's page (its agents' + there): its slot from the first frame, its worktree made or not yet.
+      lines={shell.agentChats ? linesOf(statuses, shell.task && chat?.worktreePath) : undefined}
       {...(chat && {
         read: () => readAhead(chat.id),
         onClose: closeOf(shell, chat, actions),

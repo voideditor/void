@@ -32,8 +32,7 @@ export function useSessionRows({ state, projects, statuses, actions, scope }: { 
     const mine = (row: Row) => row.kind === "local" && ownsSession(row.chat, state.accountId);
     // A row's group changed: one of several picked, all of them (yours); else its own.
     const relabelled = (row: Row) => (many && selection.selected.has(row.key) ? picked : [row]).flatMap((r) => (r.kind === "local" && mine(r) ? [r.chat.id] : []));
-    const draw = ({ row, ...level }: Nested) => drawRow({ row, ...level }, rowDetails(row, context, level.open));
-    const drawRow = ({ row, ...level }: Nested, details: ReturnType<typeof rowDetails>) => (
+    const draw = ({ row, ...level }: Nested) => (
       <TaskRow
         key={row.key}
         row={row}
@@ -51,10 +50,10 @@ export function useSessionRows({ state, projects, statuses, actions, scope }: { 
           if (e && selection.pick(rows.map((r) => r.key), row.key, e)) return;
           openRow(row, context);
         }}
-        {...details}
+        {...rowDetails(row, context, level.open)}
         canRetrigger={mine(row)}
         relabel={mine(row) ? { labels: context.labels, onChange: (id) => setLabel(relabelled(row), id) } : undefined}
-        drag={mine(row) ? dragFrom(dragOf(row, "board", <RowState row={row} changed={details.changed} className="row-mark" />)) : undefined}
+        drag={mine(row) ? dragFrom(dragOf(row, "board", <RowState row={row} className="row-mark" />)) : undefined}
       />
     );
     return (list) => dropRows(list, mine, draw);

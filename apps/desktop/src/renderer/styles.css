@@ -583,6 +583,8 @@ svg {
 .skill-trigger > .skill-name,
 .block-head > .label,
 .task-title > .task-place,
+.task-marks > .line-counts,
+.project-tasks .row > .line-counts,
 .side-new-option > :is(.count, .line-counts),
 .task-time,
 .modal-title,
@@ -741,7 +743,12 @@ svg {
   visibility: hidden;
 }
 
-/* Its history, only the space it needs, ahead of the fixed menu slot. */
+/* Its changes at its right, whole: the title's cut short first, as on the board (ui.css). Then its history, only the space it needs, ahead of the fixed menu slot. */
+.project-tasks .row > .line-counts {
+  flex: none;
+  margin-inline: 8px 4px;
+}
+
 .project-tasks .row > .row-pr {
   flex: none;
 }
@@ -810,7 +817,7 @@ svg {
   color: var(--removed);
 }
 
-/* Lines added and removed (+N −M, LineCounts), in a chat's line or in Changes, with tabular digits. */
+/* Lines added and removed (+N −M, LineCounts), in a row, a chat's line or in Changes, with tabular digits. */
 .line-counts {
   display: inline-flex;
   flex: none;
@@ -1282,31 +1289,6 @@ svg {
   .activity-dot[data-activity="running"] {
     animation: running-pulse 2s ease-in-out infinite;
   }
-}
-
-/* Work not committed yet (ChangesDot), as big: green over red. */
-.changes-dot {
-  width: var(--dot);
-  height: var(--dot);
-  border-radius: var(--radius-full);
-  background: linear-gradient(var(--added) 50%, var(--removed) 50%);
-}
-
-/* That and what it's doing, one dot (markOf): the left half of the one, the right half of the other, which alone breathes. */
-.split-dot {
-  display: grid;
-}
-
-.split-dot > * {
-  grid-area: 1 / 1;
-}
-
-.split-dot > .changes-dot {
-  clip-path: inset(0 50% 0 0);
-}
-
-.split-dot > .activity-dot {
-  clip-path: inset(0 0 0 50%);
 }
 
 @keyframes running-pulse {

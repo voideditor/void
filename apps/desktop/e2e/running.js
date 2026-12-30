@@ -233,14 +233,16 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   const menu = page.locator(".menu");
   await menu.waitFor();
   const options = await menu.locator(".menu-item").evaluateAll((els) => els.map((el) => ({ name: el.querySelector(".label")?.textContent, icon: el.querySelector("svg")?.getAttribute("class") ?? "" })));
+  // One thing to filter by: no heading over it (Andrew's call, Dec 29).
+  const headings = await menu.locator(".menu-label").count();
   const pick = (name) => page.getByRole("menuitem", { name, exact: true }).click();
   const shown = async () => ({ keys: (await cards("Running")).map((c) => c.key), count: await page.locator('.side-body .running-part[data-part="Running"] > .kanban-heading .kanban-count').innerText(), on: await filter.getAttribute("aria-description") });
-  await pick("Background agents");
+  await pick("Agents");
   const byType = { agents: await shown() };
   await pick("Commands");
   byType.both = await shown();
   const pastFilter = await page.locator('.side-body .running-part[data-part="Past"] > .heading-tools > .filter-button').evaluateAll((all) => all.map((el) => el.getAttribute("aria-description")));
-  await pick("Background agents");
+  await pick("Agents");
   byType.commands = await shown();
   await pick("Commands");
   await pick("PR bots");
@@ -256,16 +258,16 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   byType.all = await shown();
   const [one, two] = [`work:${agent}`, `work:${command}`];
   check(
-    atRight === 6 && same(there, { rest: false, pointed: true, picked: true }) && same(pastFilter, [null]) && same(options.map((o) => o.name), ["Background agents", "Commands", "PR bots"]) && options[0].icon.includes("lucide-sparkles") && options[1].icon.includes("lucide-square-terminal") && options[2].icon.includes("bot-icon") &&
+    atRight === 6 && same(there, { rest: false, pointed: true, picked: true }) && same(pastFilter, [null]) && same(options.map((o) => o.name), ["Agents", "Commands", "PR bots"]) && headings === 0 && options[0].icon.includes("lucide-sparkles") && options[1].icon.includes("lucide-square-terminal") && options[2].icon.includes("bot-icon") &&
       same(byType, {
-        agents: { keys: [one], count: "1", on: "Background agents" },
-        both: { keys: [one, two], count: "2", on: "Background agents, Commands" },
+        agents: { keys: [one], count: "1", on: "Agents" },
+        both: { keys: [one, two], count: "2", on: "Agents, Commands" },
         commands: { keys: [two], count: "1", on: "Commands" },
         bots: { keys: [], count: "0", on: "PR bots" },
         all: { keys: [one, two], count: "2", on: null },
       }),
     "its filter, at its right, as far in as a board heading's +, there while its heading's pointed at or it's on: each kind by its icon, any of them on, their rows alone and the counts too; Clear, all of them again; Past's its own, not on with it",
-    { atRight, there, pastFilter, options, byType },
+    { atRight, there, pastFilter, options, headings, byType },
   );
 
   // ---- the command's card clicked: its page in the tab, Back and Background › the command, how it stands (no Stop: that's on its
@@ -486,7 +488,25 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
     });
     return got?.verdict === "running" && got;
   }, 5000);
-  check(botShown?.count === "3" && botShown.label === "PR bot: Code quality" && botShown.inView, "the line clicked: the Background tab, the PR bot reviewing under Running with the agent and command (PR bot: Code quality, its magnifier turning), in view", botShown);
+  check(botShown?.count === "3" && botShown.label === "Code quality" && botShown.inView, "the line clicked: the Background tab, the PR bot reviewing under Running with the agent and command (its name alone, its magnifier turning), in view", botShown);
+
+  // ---- its Stop, as an agent's and a command's (Andrew's call, Dec 29): canceled, by you, and gone from Running; its page says so,
+  // and its Jump to PR bot opens its bot's page
+  const review = page.locator('.side-body .running-row[data-running^="run:"]');
+  await page.locator('.side-body .running-part[data-part="Running"] .running-row[data-running^="run:"]').getByRole("button", { name: "Stop" }).click();
+  const readRun = () => JSON.parse(fs.readFileSync(path.join(DATA, "review-runs.json"), "utf8"))[0];
+  const byYou = await until(() => readRun().review.state === "canceled" && readRun(), 10000);
+  const leftRunning = await until(async () => (await page.locator('.side-body .running-part[data-part="Running"] .running-row[data-running^="run:"]').count()) === 0, 5000);
+  check(byYou?.review.by === "you" && !byYou.comment && !!leftRunning, "Stop on a PR bot's review: canceled by you, nothing commented, no longer under Running", readRun());
+  const pastHead = page.locator('.side-body .running-part[data-part="Past"] > .kanban-heading');
+  if ((await pastHead.getAttribute("aria-expanded")) === "false") await pastHead.click();
+  await review.click();
+  const stoppedPage = page.locator(".side-body .running-item");
+  await stoppedPage.getByText("Canceled by you").waitFor({ timeout: 5000 });
+  await stoppedPage.getByRole("button", { name: "Jump to PR bot" }).click();
+  await page.locator(".bot-page").waitFor({ timeout: 5000 });
+  const jumped = { page: await page.locator(".bot-page .page-title .bar-title").textContent(), row: await until(async () => (await page.locator(`.bot-page .running-row[data-running="run:${byYou?.id}"]`).count()) === 1, 5000) };
+  check(jumped.page === "Code quality" && !!jumped.row, "its page says Canceled by you; its Jump to PR bot opens its bot's page, on its Runs, that review in them", jumped);
 
   await app.close();
   // Its own commands' (their numbers no one else's), so a failure here leaves none running; no one else's.

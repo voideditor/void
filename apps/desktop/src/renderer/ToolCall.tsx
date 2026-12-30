@@ -137,10 +137,10 @@ const preview: Describe = (i) => {
   const line = `Preview: ${str(i.title)}`;
   return { icon: AppWindow, verb: null, what: clip(line, 60), full: isString(i.command) ? `${line}, running ${i.command}` : line };
 };
-/** A review bot's look at its commit's changes (the Changes tab's icon): some files', or all of them. */
-const commitChanges: Describe = (i) => {
+/** A PR bot's look at its pull request's changes, or an earlier version's at its commit's (the Changes tab's icon): some files', or all of them. */
+const changesOf = (of: string): Describe => (i) => {
   const paths = Array.isArray(i.paths) ? i.paths.map(str).filter(Boolean) : [];
-  return paths.length === 0 ? step(FileDiff, "Read", "the commit's changes") : step(FileDiff, "Read", `the changes to ${clip(paths.map(baseName).join(", "))}`, `the changes to ${paths.join(", ")}`);
+  return paths.length === 0 ? step(FileDiff, "Read", `the ${of}'s changes`) : step(FileDiff, "Read", `the changes to ${clip(paths.map(baseName).join(", "))}`, `the changes to ${paths.join(", ")}`);
 };
 /** Codex's gives a patch; Cursor's, the file. */
 const patch: Describe = (i) => {
@@ -161,7 +161,7 @@ const TOOLS: [string, Describe][] = [
   ["list list_dir list_dir_v2", on(Search, "List", file, baseName)],
   ["glob Glob file_search glob_file_search", on(Search, "Look for", pattern, clip)],
   ["grep Grep rg ripgrep_raw_search grep_search codebase_search semantic_search_full", on(Search, "Search for", pattern, clip)],
-  ["commit_diff", commitChanges],
+  ["commit_diff", changesOf("commit")], ["pr_diff", changesOf("pull request")],
   ["WebFetch webfetch web_fetch", on(Globe, "Read", field("url"), site)],
   ["WebSearch", (i) => webSearch(str(i.query))],
   // The provider's search: OpenAI's names no query.
@@ -231,7 +231,8 @@ const TOOLS: [string, Describe][] = [
   ["list_pr_bots list_reviewers", () => step(Search, "Check", "on the PR bots")],
   ["set_reviewer_instructions", (i) => named(FilePen, `Saved instructions for ${str(i.reviewer)}`)],
   ["run_reviewers", (i) => step(BotIcon, "Run", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? clip(listed(i.reviewers)) : "the PR bots", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? listed(i.reviewers) : "the PR bots")],
-  // A review's verdict, with its magnifier (as its runs have it).
+  // A PR bot's: what it learns, and its verdict, with its magnifier (as its runs have it).
+  ["save_learning", (i) => step(BookOpen, "Write", "a learning", `a learning: ${str(i.learning)}`)], ["delete_learning", () => step(BookOpen, "Delete", "a learning")],
   ["finish_review", (i) => (str(i.verdict) === "pass" ? named(SearchCheck, `Passed: ${str(i.summary)}`) : named(SearchX, `Failed: ${str(i.summary)}`))],
   // Archiving itself; an earlier version's bots.
   ["archive_self", () => step(Archive, "Archive", "this session")],

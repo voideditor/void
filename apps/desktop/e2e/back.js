@@ -169,6 +169,39 @@ thread(PLAN, null, "Plan the release", {
     { closed, asked, viaKeys },
   );
 
+  // ---- ⌘← and ⌘→ over and over, with words in each session's box: a page come to by them leaves the focus out of its box, which would
+  // keep the next ⌘← for its line's start (Andrew's call, Dec 29); a click in it, its own again
+  await openBoard();
+  await openLinks();
+  await box.fill("Half a thought");
+  await openLinked();
+  await box.fill("Another");
+  await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+  const steps = [];
+  for (const [key, at] of [["ArrowLeft", LINKS], ["ArrowLeft", "board demo"], ["ArrowRight", LINKS], ["ArrowRight", LINKED], ["ArrowLeft", LINKS]]) {
+    await page.keyboard.press(`Meta+${key}`);
+    const got = await shows(at);
+    steps.push({ key, ok: got.ok, at: got.at, typing: await page.evaluate(() => !!document.activeElement?.closest(".composer")) });
+  }
+  check(steps.every((s) => s.ok && !s.typing), "⌘← and ⌘→ go on from page to page past sessions with words in their boxes, none of which takes the focus", steps);
+  // Pasted with nothing focused, it goes in the box all the same: focused as the keys go down (the clipboard's every test's, so nothing's put on it).
+  await page.keyboard.press("Meta+v");
+  check(await box.evaluate((el) => el === document.activeElement), "⌘V on a page come to by ⌘←, its box not focused: into its box");
+  await box.fill("Half a thought");
+  await box.click();
+  await page.keyboard.press("Meta+ArrowLeft");
+  const own = await shows(LINKS);
+  check(own.ok && (await box.textContent()) === "Half a thought", "clicked in, ⌘← is its box's again", own);
+  await box.fill("");
+
+  // ---- what moves the window: the title bar alone, never a bar inside the page (Andrew's call, Dec 29)
+  await column.click();
+  await page.locator(".side-body").locator("visible=true").first().waitFor({ timeout: 3000 });
+  const drags = await page.evaluate(() => [...document.querySelectorAll("*")].filter((el) => el.checkVisibility() && getComputedStyle(el).getPropertyValue("app-region") === "drag" && !el.parentElement.closest(".page-title")).map((el) => ({ class: el.className, top: el.getBoundingClientRect().top })));
+  check(drags.length > 0 && drags.every((d) => d.top === 0), "only the bar along the window's top moves it, not the column's tabs nor the page's", drags);
+  await column.click();
+  await page.locator(".side-body").locator("visible=true").waitFor({ state: "detached", timeout: 3000 });
+
   // ---- a board is a page as any: the linked session's page, its project's name (its board), the task from there: back goes to
   // the board
   await openLinked();

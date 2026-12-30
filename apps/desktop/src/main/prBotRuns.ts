@@ -71,11 +71,27 @@ async function runBot(botId: string, number: number): Promise<void> {
   const project = await projectOf(bot.projectId);
   const pr = (await openPullRequests(project.path)).find((p) => p.number === number);
   if (!pr) throw new Error(`Pull request #${number} isn’t open any more.`);
-  if ((await going()).some((r) => r.reviewerId === botId && r.commit.sha === pr.headRefOid)) return;
+  const now = (await going()).find((r) => r.reviewerId === botId && r.commit.sha === pr.headRefOid);
+  // One just stopped is over as it's shown: once it's ended, it runs again.
+  if (now && !reviewRuns.stopOf(now.id)) return;
+  if (now) await reviewRuns.stopOf(now.id);
   await team.unclaim(botId, pr.headRefOid);
   await reviewRuns.again(botId, pr.headRefOid);
   const task = (await reviewRuns.list()).find((r) => r.pr?.url === pr.url && r.task !== null)?.task ?? null;
   await askReview(botId, project, { pr, task });
+}
+
+/** Its row's Stop: canceled by the user, shown so at once however long it takes to end, and the next one's turn. One another copy of the app runs (settleLeft) is that one's to stop. */
+async function stopByHand(runId: string): Promise<void> {
+  const run = (await going()).find((r) => r.id === runId);
+  if (!run) return;
+  if (run.app && run.app.pid !== thisApp.pid) throw new Error("Another copy of Void on this computer is running it. Stop it there.");
+  // Done already, its verdict on its way: that's how it ends.
+  if (ended.has(run.id) && !reviewRuns.stopOf(run.id)) return;
+  const stopped = reviewRuns.stopping(run.id, (verdict) => stop(run, verdict));
+  emit("state:changed");
+  await stopped.finally(() => emit("state:changed"));
+  void look();
 }
 
 async function projectOf(id: string): Promise<Project> {
@@ -91,6 +107,7 @@ export const prBotHandlers = {
   setCancelStaleReviews: async (on) => (await settings.change((saved) => ({ ...saved, cancelStale: on }))).cancelStale !== false,
   openPullRequests: async (projectId) => (await openPullRequests((await projectOf(projectId)).path)).map(({ number, title, url }) => ({ number, title, url })),
   runPrBot: runBot,
+  stopReview: stopByHand,
 } satisfies Partial<Handlers>;
 
 /** Signed out (stopSessions.ts): the reviews waiting stop as those going do, so none starts by itself once someone's signed in. */

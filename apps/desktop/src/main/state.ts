@@ -207,7 +207,7 @@ const readState = shareNext((): Promise<AppState> =>
     const projects = await Promise.all(ordered.items.map((l) => shownProject(l, threads, layout, own)));
     if (JSON.stringify([layout.projects, layout.worktrees]) !== before) await store.saveLayout(layout);
     const [reviewers, runs, teamRuns, background, localAccount, labels] = await Promise.all([
-      repoReviewers.list(), reviewRuns.list(), teamPrBots.runs(), backgroundWork(store),
+      repoReviewers.list(), reviewRuns.shown(), teamPrBots.runs(), backgroundWork(store),
       !cloudState().me && threads.some((t) => t.creator) ? currentAccount() : null,
       store.labels(),
     ]);

@@ -138,7 +138,7 @@ svg {
 }
 
 /* A row or tab can sit flush with its scrolling container, which clips an outside ring. */
-:root[data-tabbing] :is(.row-main, .list-item, .menu-item, .command, .main-tab, .side-tab-main, .file-tab-main, .composer-props button, .tool-group-body .tool-call-head):focus-visible {
+:root[data-tabbing] :is(.row-main, .list-item, .menu-item, .command, .main-tab, .side-tab-main, .file-tab-main, .composer-props button):focus-visible {
   outline-offset: -2px;
 }
 
@@ -1156,6 +1156,12 @@ svg {
   padding-left: var(--title-in);
   border-radius: 0;
   color: var(--muted);
+}
+
+/* Under teammates' sessions, past where their faces are (20, and 8). */
+.kanban-group[data-group="team"] .kanban-more,
+.kanban-group[data-group="team"] .kanban-empty {
+  padding-left: calc(var(--title-in) + 28px);
 }
 
 /*

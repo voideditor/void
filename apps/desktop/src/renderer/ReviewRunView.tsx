@@ -1,4 +1,4 @@
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions, useQuery } from "@tanstack/react-query";
 import type { UIMessage } from "ai";
 import { Collapsible } from "radix-ui";
 import { useMemo } from "react";
@@ -12,8 +12,8 @@ import { RunView } from "./RunView";
 import { MessageList } from "./ThreadView";
 import { Caret } from "./ui/Caret";
 
-/** A review's chat as saved: read again once it's done (its verdict in, its reply saved), as it stays from then on. */
-const chatQuery = (run: ReviewRun) => queryOptions({ queryKey: ["review-chat", run.id, run.review.state], queryFn: () => api.reviewChat(run.id) });
+/** A review's chat as saved: read again as it's stopped, and once it's done (its verdict in, its reply saved), as it stays from then on. */
+const chatQuery = (run: ReviewRun) => queryOptions({ queryKey: ["review-chat", run.id, run.review.state, run.ending === true], queryFn: () => api.reviewChat(run.id) });
 /** A review's chat read before its page shows (its card reached, then clicked), so it shows whole. */
 export const readRun = (run: ReviewRun) => queryClient.ensureQueryData(chatQuery(run));
 
@@ -24,7 +24,7 @@ export const readRun = (run: ReviewRun) => queryClient.ensureQueryData(chatQuery
  */
 export function ReviewRunView({ id, cwd, onOpenFile }: { id: string; cwd: string | null; onOpenFile: (file: string, line: number | null) => void }) {
   const run = useAppState()?.reviewRuns.find((r) => r.id === id);
-  const { data } = useQuery({ ...chatQuery(run ?? NO_RUN), enabled: !!run });
+  const { data } = useQuery({ ...chatQuery(run ?? NO_RUN), enabled: !!run, placeholderData: keepPreviousData });
   // Its first message is the app's own to its bot (prBotRuns.ts begin): drawn apart, as Void's (SentByVoid); the rest as a chat's.
   const { asked, messages } = useMemo(() => {
     const all = (data ?? []).map((m): UIMessage => ({ id: m.id, role: m.role, parts: m.parts ?? [{ type: "text", text: m.text }] }));
@@ -118,7 +118,8 @@ const OUTCOME: Partial<Record<Review["state"], string>> = { passed: "Passed", fa
 function Verdict({ review }: { review: Review }) {
   const outcome = OUTCOME[review.state];
   if (!outcome) return null;
-  const said = review.state === "passed" || review.state === "failed" ? review.summary : "Canceled due to a newer commit";
+  const canceled = review.state === "canceled" && review.by === "you" ? "Canceled by you" : "Canceled due to a newer commit";
+  const said = review.state === "passed" || review.state === "failed" ? review.summary : canceled;
   return (
     <section className="review-verdict" data-verdict={review.state} aria-label="Verdict">
       {/* "Verdict:", then how it came out: its word and icon together, as a status is everywhere (the user's call, Dec 18), its

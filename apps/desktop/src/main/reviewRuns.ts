@@ -1,6 +1,6 @@
 import { realpathSync } from "node:fs";
 import path from "node:path";
-import type { ReviewRun, Thread, WorktreesFolder } from "../shared/types";
+import type { Review, ReviewRun, Thread, WorktreesFolder } from "../shared/types";
 import type { ReviewAccess } from "./agent/context";
 import { dataFile, store } from "./data";
 import type { Handlers } from "./ipc";
@@ -16,6 +16,22 @@ const file = dataFile<ReviewRun[]>("review-runs.json", () => []);
 const forgotten = dataFile<string[]>("reviewed-commits.json", () => []);
 
 export const list = (): Promise<ReviewRun[]> => file.read();
+
+/** Those a person stopped, by what ends each, as their Stop leaves them: shown so at once, never waited on (docs/design.md, a stopped reply). */
+const STOPPED: Review = { state: "canceled", by: "you" };
+const stops = new Map<string, Promise<void>>();
+/** One stopped, `end` ending it with what its Stop leaves; pressed again, or run again (prBotRuns.ts), that same end is what's waited on. One that fails is as it was. */
+export function stopping(id: string, end: (verdict: Review) => Promise<void>): Promise<void> {
+  const ending = stops.get(id) ?? end(STOPPED).catch((err: unknown) => {
+    stops.delete(id);
+    throw err;
+  });
+  stops.set(id, ending);
+  return ending;
+}
+export const stopOf = (id: string): Promise<void> | undefined => stops.get(id);
+/** As the app shows them; `list` has them as they are, going till they're ended (prBotRuns.ts finish). */
+export const shown = async (): Promise<ReviewRun[]> => (await list()).map((r) => (r.review.state === "running" && stops.has(r.id) ? { ...r, review: STOPPED, ending: true } : r));
 
 /** What a bot reviews once: a commit (by its sha), whichever pull requests have it. */
 export const keyOf = (reviewerId: string, sha: string): string => `${reviewerId} ${sha}`;

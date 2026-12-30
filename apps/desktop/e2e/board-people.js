@@ -61,8 +61,11 @@ async function exercise(page, release) {
   assert.deepEqual([await bots.count(), await sessions.count(), await theirs.count()], ["1", "25", "15"]);
   assert.deepEqual(await sessions.titles(), mine.slice(0, 10));
   assert.deepEqual(await theirs.titles(), [...ada, ...lee.slice(0, 2)]);
-  assert.deepEqual(await sessions.section.locator(".task-person").allTextContents(), Array(10).fill(""));
-  assert.deepEqual(await theirs.section.locator(".task-person").allTextContents(), [...Array(8).fill("AW"), "LP", "LP"]);
+  assert.equal(await sessions.section.locator(".task-avatar").count(), 0);
+  assert.deepEqual(await theirs.section.locator(".task-title > .task-avatar:first-child").allTextContents(), [...Array(8).fill("AW"), "LP", "LP"]);
+  // Before its name, whole however long that is (Andrew's call, Dec 29: "make sure it doesnt shrink/grow or overflow").
+  const faces = await theirs.section.locator(".task-avatar").evaluateAll((all) => all.map((el) => [el.offsetWidth, el.offsetHeight, el.getBoundingClientRect().right + 8 - el.nextElementSibling.getBoundingClientRect().left]));
+  assert.ok(faces.length === 10 && faces.every(([width, height, gap]) => width === 20 && height === 20 && Math.abs(gap) < 0.01), JSON.stringify(faces));
   assert.equal(await page.locator(".kanban-heading .avatar, .bot-row .avatar").count(), 0);
   console.log("ok   your sessions across devices in Sessions, teammates' A–Z in Team, with avatars on teammates only");
 

@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { ArrowLeft, ChevronDown, Sparkles, Square, SquareTerminal } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, ChevronDown, Sparkles, Square, SquareTerminal } from "lucide-react";
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { Popover } from "radix-ui";
@@ -100,8 +100,7 @@ export function runEntry(run: ReviewRun, bots: readonly RepoReviewer[]): Entry {
     going,
     since: run.at,
     ended: going ? null : run.at,
-    // "PR bot: " before its name (the user's calls, Dec 17: "so i can even follow"; Dec 26).
-    title: `PR bot: ${run.reviewer}`,
+    title: run.reviewer,
     // The commit by its short id alone (no subject: read as a task's, the user's call, Dec 17), at the row's right, before
     // when, lined up row to row (a status's icon and words lead a row; an id's at its end: the user's call, Dec 18).
     meta: `Commit: ${run.commit.sha.slice(0, 7)}`,
@@ -109,6 +108,8 @@ export function runEntry(run: ReviewRun, bots: readonly RepoReviewer[]): Entry {
     kind: <BotIcon color={botColor(run.reviewerId, bots)} />,
     kindName: "PR bot",
     bot: <BotIcon color={botColor(run.reviewerId, bots)} />,
+    // Here, not on a teammate's computer.
+    ...(going && !run.by && { stop: () => void api.stopReview(run.id).catch(report) }),
     read: () => readRun(run),
   };
 }
@@ -233,9 +234,8 @@ function groupsOf(listed: Entry[], by: GroupBy, folds: Folds): Group[] {
 /** What the Background tab's filter tells its rows apart by (the user's call, Dec 20: "filter by type"): each its rows' own icon. */
 const TYPES: Facet[] = [{
   id: "type",
-  name: "Type",
   choices: [
-    { key: "agent", name: "Background agents", icon: <Sparkles size={14} /> },
+    { key: "agent", name: "Agents", icon: <Sparkles size={14} /> },
     { key: "command", name: "Commands", icon: <SquareTerminal size={14} /> },
     { key: "bot", name: "PR bots", icon: <BotIcon color={undefined} /> },
   ],
@@ -286,13 +286,25 @@ function CommandCrumb({ title, command }: { title: string; command: string }) {
   );
 }
 
+/** Goes to a bot's page, on its Runs, the row of its review `run` flashing. */
+export type OpenBot = (id: string, run: string) => void;
+
+/** The bot whose review `pick` is, unless it's been deleted since. */
+function useBotOf(pick: Pick): string | undefined {
+  const state = useAppState();
+  const reviewer = pick.kind === "run" ? state?.reviewRuns.find((r) => r.id === pick.id)?.reviewerId : undefined;
+  return state?.repoReviewers.find((b) => b.id === reviewer)?.id;
+}
+
 /**
  * One's page, as a task's is from its board: ← Background (Back's arrow and its name: one button, which goes back to the
  * list; the user's call, Dec 22: "remoev the background icon ... and replace it
- * with a back button") › what it is, then what it did (A run). A review's, its bot's robot and name, words alone, not a link
- * to the bot's page (the user's call, Dec 22: "too confusing").
+ * with a back button") › what it is, then what it did (A run). A review's, its bot's robot and name, words alone (the user's call,
+ * Dec 22: a link there was "too confusing"), and at the right Jump to PR bot, as its bot's page has Jump to session (Andrew's call,
+ * Dec 29), while there's one to go to.
  */
-function RunningItem({ pick, entry, cwd, onBack, onOpenFile }: { pick: Pick; entry: Entry | undefined; cwd: string | null; onBack: () => void; onOpenFile: OpenFile }) {
+function RunningItem({ pick, entry, cwd, onBack, onOpenFile, onOpenBot }: { pick: Pick; entry: Entry | undefined; cwd: string | null; onBack: () => void; onOpenFile: OpenFile; onOpenBot: OpenBot }) {
+  const bot = useBotOf(pick);
   const title = entry?.command !== undefined ? <CommandCrumb title={entry.title} command={entry.command} /> : <>{entry?.bot}<span className="bar-title">{entry?.title}</span></>;
   return (
     <div className="running-item">
@@ -303,6 +315,14 @@ function RunningItem({ pick, entry, cwd, onBack, onOpenFile }: { pick: Pick; ent
         </button>
         <CrumbSeparator />
         {title}
+        {bot && (
+          <Tip label="Jump to PR bot" cut>
+            <button type="button" className="crumb go-to at-end" onClick={() => onOpenBot(bot, pick.id)}>
+              <span className="label">Jump to PR bot</span>
+              <ArrowUpRight size={14} aria-hidden />
+            </button>
+          </Tip>
+        )}
       </div>
       {pick.kind === "work" ? <WorkView key={pick.id} chat={pick.chat} id={pick.id} cwd={cwd} onOpenFile={onOpenFile} /> : <ReviewRunView key={pick.id} id={pick.id} cwd={cwd} onOpenFile={onOpenFile} />}
     </div>
@@ -315,7 +335,7 @@ function RunningItem({ pick, entry, cwd, onBack, onOpenFile }: { pick: Pick; ent
  * tab's place, Background to the list as it was left (Kept: folded, scrolled), the row come back from flashing there as a
  * moved row does (Moved rows; the user's call, Dec 22: "highlights the thing in a blue pang").
  */
-export function RunningTab({ owner, runs, pick: requested, cwd, onPick, onOpenFile }: { owner: string | null; runs: readonly ReviewRun[] | null; pick: RunningPick; cwd: string | null; onPick: (pick: RunningPick) => void; onOpenFile: OpenFile }) {
+export function RunningTab({ owner, runs, pick: requested, cwd, onPick, onOpenFile, onOpenBot }: { owner: string | null; runs: readonly ReviewRun[] | null; pick: RunningPick; cwd: string | null; onPick: (pick: RunningPick) => void; onOpenFile: OpenFile; onOpenBot: OpenBot }) {
   const state = useAppState();
   const entries = useMemo(() => (state ? entriesOf(state, owner, runs ?? []) : []), [state, owner, runs]);
   const [folds, setFolds] = useState<Folds>({ past: false });
@@ -343,7 +363,7 @@ export function RunningTab({ owner, runs, pick: requested, cwd, onPick, onOpenFi
       ids={page ? ["list", page] : ["list"]}
       shown={page ?? "list"}
       view={(id) =>
-        id === "list" ? <RunningList by="time" filters={filters} entries={entries} folds={folds} onFold={setFolds} onPick={onPick} /> : pick && <RunningItem pick={pick} entry={entries.find((e) => e.key === id)} cwd={cwd} onBack={() => back(id)} onOpenFile={onOpenFile} />
+        id === "list" ? <RunningList by="time" filters={filters} entries={entries} folds={folds} onFold={setFolds} onPick={onPick} /> : pick && <RunningItem pick={pick} entry={entries.find((e) => e.key === id)} cwd={cwd} onBack={() => back(id)} onOpenFile={onOpenFile} onOpenBot={onOpenBot} />
       }
     />
   );

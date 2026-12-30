@@ -154,7 +154,7 @@ const fake = () => JSON.parse(fs.readFileSync(path.join(DATA, "fake-account.json
   const madeHere = bots().find((b) => b.instructions === "Check the cart's totals");
   const itsPage = await page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null);
   check(
-    !!madeHere && itsPage === "PR bot: New PR bot" && (await page.locator('.error-popup[data-state="open"]').count()) === 0 && (await dialog.count()) === 0,
+    !!madeHere && itsPage === "New PR bot" && (await page.locator('.error-popup[data-state="open"]').count()) === 0 && (await dialog.count()) === 0,
     "a PR bot, Void's servers out of reach: made here all the same (its page opened), no error, no Connect GitHub",
     { madeHere, itsPage },
   );

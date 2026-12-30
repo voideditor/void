@@ -96,7 +96,7 @@
 .label,
 .task-place,
 .pill-label,
-.bar:is(.page-title, .sub-bar) > .crumb-sep + .bar-title,
+.bar:is(.page-title, .sub-bar) > :is(.crumb-sep, .bot-icon) + .bar-title,
 .list-detail,
 .archived .where,
 .bar.board-bar > .board-title,
@@ -569,7 +569,7 @@
 
 /*
  * Bars: across the top of the chat and each pane, 32 tall over their 1px line. Tabs or a title at the left, actions at the
- * right, 4 apart. Where nothing's in it, it moves the window.
+ * right, 4 apart.
  */
 .bar {
   --bar-gap: 4px;
@@ -580,10 +580,14 @@
   height: calc(var(--bar) + 1px);
   padding: 0 6px 0 8px;
   border-bottom: 1px solid var(--border);
+}
+
+/* The title bar alone, at the window's top, moves the window, where nothing's in it (Andrew's call, Dec 29: none "besides the app's true header"). */
+.bar.page-title {
   -webkit-app-region: drag;
 }
 
-.bar :is(button, input, a, [role="tab"], [role="tablist"]) {
+.bar.page-title :is(button, input, a, [role="tab"], [role="tablist"]) {
   -webkit-app-region: no-drag;
 }
 
@@ -1033,6 +1037,7 @@ svg.group-icon {
 .task-share-icon,
 .task-avatar {
   display: inline-flex;
+  flex: none;
   color: var(--muted);
 }
 

@@ -1082,7 +1082,7 @@ function installRecorder() {
   await show(
     "PR bots' +, write my own: a PR bot made, its page",
     await click(page.locator(".ro-onboard-own")),
-    [() => document.querySelector(".bot-page .page-title .bar-title")?.textContent === "PR bot: New PR bot" && !!document.querySelector(".bot-page .bot-instructions-box"), null],
+    [() => document.querySelector(".bot-page .page-title .bar-title")?.textContent === "New PR bot" && !!document.querySelector(".bot-page .bot-instructions-box"), null],
     { bottom: false },
   );
   // A worktree picked in the Kanban's box (its project's Kanban, from its row; the Kanban stays): one with another agent's chats

@@ -10,7 +10,7 @@ import { toggleSession, type RowPlace } from "./foldedSessions";
 import { NameInput } from "./NameInput";
 import { RowGroup, type Relabel } from "./GroupMenu";
 import { PullRequestIcon } from "./PullRequestIcon";
-import { RowPerson } from "./RowPeople";
+import { RowOwner, RowPerson } from "./RowPeople";
 import { prsQuery, readPr, useReadMenu } from "./queries";
 import { OpeningRemote, readRemote } from "./remoteReads";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
@@ -146,7 +146,7 @@ export function reachRow(row: Row): void {
 
 /**
  * A task's group's tag, its title (an agent's, both a level in for each level down), its triggers' icon, its arrow with agents under
- * it. At its right, its lines, its pull requests, its dot, who made it (or Just me) and, last, when you last wrote to it (the user's
+ * it. At its right, its lines, its pull requests, its dot, its Just me mark and, last, when you last wrote to it (the user's
  * call, Dec 28: "put the owner and hour on the very right ... instead of having status go"), which the ⋯ covers on hover. No Run
  * (the user's call, Dec 18).
  */
@@ -178,6 +178,7 @@ export function TaskRow({ row, depth, open, person, menu, renaming, selected, on
     >
       <RowLead row={row} relabel={relabel} />
       <span className="task-title">
+        <RowOwner person={person} shared={row.shared} />
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
         {/* Between its name and its arrow (Andrew's call, Dec 29, as from Dec 27; before its name for a day). */}
         {row.kind === "local" && <TriggerMark chat={row.chat} canChange={canRetrigger} />}
@@ -189,7 +190,7 @@ export function TaskRow({ row, depth, open, person, menu, renaming, selected, on
         {lines}
         <span className="task-history">{history}</span>
         {!STATUS_FIRST && <RowState row={row} className="task-state" />}
-        <RowPerson person={person} shared={row.shared} />
+        <RowPerson shared={row.shared} />
       </span>
       <RowTime at={row.at} />
       <span className="row-buttons task-more">

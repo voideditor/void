@@ -272,8 +272,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     };
   });
   check(
-    same(opened, { crumb: "demo", title: "PR bot: Tests", facts: [], tools: ["Run"], backs: 0, tabs: ["Instructions", "Learnings", "Runs"], roomAfter: [0, 0, 0], icons: [[], [], []], picked: "Runs", adds: 0, settings: 0, composer: 0 }),
-    "a bot clicked: its page (not its project's settings): demo › PR bot: Tests, Run at its right, no Back under it, Instructions, Learnings, then Runs (picked), none with room after its words; no text box",
+    same(opened, { crumb: "demo", title: "Tests", facts: [], tools: ["Run"], backs: 0, tabs: ["Instructions", "Learnings", "Runs"], roomAfter: [0, 0, 0], icons: [[], [], []], picked: "Runs", adds: 0, settings: 0, composer: 0 }),
+    "a bot clicked: its page (not its project's settings): demo › Tests, Run at its right, no Back under it, Instructions, Learnings, then Runs (picked), none with room after its words; no text box",
     opened,
   );
   check(same(await pickedOut(), ["demo"]), "a bot's page highlights its project in the sidebar", await pickedOut());
@@ -422,7 +422,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await title.fill("Tests 2");
   await title.press("Enter");
   const renamedTo = await until(() => nameOf() === "Tests 2" && nameOf(), 3000);
-  const crumbSays = await until(() => page.evaluate(() => document.querySelector(".page-title .bar-title")?.textContent === "PR bot: Tests 2"), 3000);
+  const crumbSays = await until(() => page.evaluate(() => document.querySelector(".page-title .bar-title")?.textContent === "Tests 2"), 3000);
   await title.click();
   await title.fill("Nope");
   await title.press("Escape");
@@ -558,7 +558,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     }))),
   };
   check(
-    same(shown, { tab: "#7", pr: "Round totals to cents #7", picked: ["run:run-totals"], right: true, cards: 2, said: true, page: "PR bot: Tests" }),
+    same(shown, { tab: "#7", pr: "Round totals to cents #7", picked: ["run:run-totals"], right: true, cards: 2, said: true, page: "Tests" }),
     "a run clicked: its pull request at the list's right, what the bot said there with the rest, the list staying, its row picked out, the bot's page still",
     shown,
   );
@@ -657,8 +657,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     };
   }, RUN);
   check(
-    same(runOpened, { run: "PR bot: Tests", ask: ASK, drawn: true, verdict: "Verdict:Failed", labelFirst: true, iconWithWord: true, found: "Nothing tests the rounding", atEnd: true }),
-    "clicked: its run's page (PR bot: its bot), its review chat from its first message, Void's (outlined, in plain words, Sent by Void); at its end its Verdict: its word and its icon together (Failed), the icon after it, then what it found",
+    same(runOpened, { run: "Tests", ask: ASK, drawn: true, verdict: "Verdict:Failed", labelFirst: true, iconWithWord: true, found: "Nothing tests the rounding", atEnd: true }),
+    "clicked: its run's page (its bot's name), its review chat from its first message, Void's (outlined, in plain words, Sent by Void); at its end its Verdict: its word and its icon together (Failed), the icon after it, then what it found",
     runOpened,
   );
   // Opened at its top, its first message in sight, not scrolled down to its Verdict (the user's call, Dec 18: "dont make it
@@ -717,18 +717,18 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     "what its first message says, Sent by Void with it, selectable; so are its Verdict's words",
     { voidTaken, verdictTaken },
   );
-  // There, its bot's robot and name, words alone: not a link to the bot's page (the user's call, Dec 22: "too confusing"); the
-  // bar's one button ← Background.
+  // There, its bot's robot and name, words alone (the user's call, Dec 22: a link there was "too confusing"); the bar's buttons
+  // ← Background and, at its right, Jump to PR bot (Andrew's call, Dec 29).
   await checkCrumbSpacing(page.locator(`${RUN} .sub-bar > .crumb-sep`), "The background task", check);
   const runBar = await page.evaluate((RUN) => {
     const bar = document.querySelector(`${RUN} .sub-bar`);
     return { words: bar?.querySelector(":scope > .crumb-sep + .bot-icon + .bar-title")?.textContent ?? null, buttons: [...(bar?.querySelectorAll("button, a") ?? [])].map((b) => b.textContent) };
   }, RUN);
-  check(same(runBar, { words: "PR bot: Tests", buttons: ["Background"] }), "on the run's page there, its bot's robot and name, words alone: no link to the bot's page", runBar);
+  check(same(runBar, { words: "Tests", buttons: ["Background", "Jump to PR bot"] }), "on the run's page there, its bot's robot and name, words alone, and Jump to PR bot", runBar);
   await goBack();
   await page.locator(".bot-page .bot-transcript .pr-conversation").waitFor({ timeout: 5000 });
   const returned = await page.evaluate(() => ({ page: document.querySelector(".bot-page .page-title .bar-title")?.textContent ?? null, picked: [...document.querySelectorAll(".bot-page .running-row.selected")].map((c) => c.dataset.running) }));
-  check(same(returned, { page: "PR bot: Tests", picked: ["run:run-totals"] }), "⌘←: the bot's page, on Runs, the run's pull request open as it was, its card picked out", returned);
+  check(same(returned, { page: "Tests", picked: ["run:run-totals"] }), "⌘←: the bot's page, on Runs, the run's pull request open as it was, its card picked out", returned);
 
   await page.locator(".bot-page .bot-transcript .side-tab").hover();
   await page.locator('.bot-page .bot-transcript button[aria-label="Close #7"]').click();
@@ -1109,7 +1109,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const ownLine = await page.locator(".ro-onboard-or").evaluate((el) => ({ words: el.innerText.trim(), link: el.querySelector("button")?.textContent ?? null, nav: el.closest(".ro-onboard").querySelectorAll(".ro-onboard-nav button").length }));
   check(same(ownLine, { words: "Start from one of these, or write my own", link: "write my own", nav: 2 }), "a new one's: write my own is a link in the line between Build for me and the bots to start from", ownLine);
   await page.locator(".ro-onboard-own").click();
-  const madeShown = await until(async () => (await page.locator(".bot-page .page-title .bar-title").textContent().catch(() => null)) === "PR bot: New PR bot", 10000);
+  const madeShown = await until(async () => (await page.locator(".bot-page .page-title .bar-title").textContent().catch(() => null)) === "New PR bot", 10000);
   await until(() => page.evaluate(() => document.activeElement?.matches(".bot-page .bot-instructions-box")), 3000);
   const blank = (await instructionsOf())?.text;
   // With nothing to check by, it's run on nothing.

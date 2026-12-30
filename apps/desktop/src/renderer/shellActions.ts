@@ -20,6 +20,7 @@ import { addFolder, created, makeProject } from "./projectMaking";
 import { archiveSession, closeTab, deleteSession } from "./sessionActions";
 import type { NewProjectAsk } from "./newProject";
 import { aiSettingsKey, chatOriginQuery, editThread, openWhenRead, putState, queryClient, refreshWorktree, renameProject, setProjectFolder, setUpProject, settingsProject, stateKey, unarchive, updateState, useStableCallbacks } from "./queries";
+import { revealRow } from "./moved";
 import { botPage, boxAt, boxOf, showing, type Box, type Shell, type View } from "./shell";
 import { focusSideChat, newSideChat } from "./SideChats";
 import { chooseBrowser, closedSide, closeFile, closeSide, openBrowser, openFile, openSide, showKey, tabsOf, withPanes, type Panes, type SideTab } from "./sideTabs";
@@ -344,16 +345,22 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
   };
 }
 
-// Typing with nothing to type into focused (the page, or a button, like a sidebar row's) types into the chat's input box.
+/** ⌘V (Ctrl+V off a Mac). */
+const pastes = (event: KeyboardEvent) => event.key.toLowerCase() === "v" && !event.altKey && (platform === "darwin" ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey);
+
+/** A character, no shortcut. */
+const isTyped = (event: KeyboardEvent) => !event.metaKey && !event.ctrlKey && !event.altKey && event.key.length === 1;
+
+// Typing or pasting with nothing to type into focused (the page, one come to by ⌘←, or a button, like a sidebar row's) goes into the chat's input box.
 function typeIntoChat(event: KeyboardEvent) {
   dictationShortcut(event);
-  if ([event.defaultPrevented, event.isComposing, event.metaKey, event.ctrlKey, event.altKey, event.key.length !== 1].some(Boolean)) return;
+  if (event.defaultPrevented || event.isComposing || !(pastes(event) || isTyped(event))) return;
   const focused = document.activeElement;
   const onButton = focused instanceof HTMLButtonElement || focused instanceof HTMLAnchorElement;
   if (focused && focused !== document.body && !onButton) return;
   // A button takes Space as a click; menus, dialogs and lists take keys of their own.
   if (onButton && (event.key === " " || focused.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="tree"]'))) return;
-  // Focused as the key goes down, the box gets the character.
+  // Focused as the key goes down, the box gets the character, or what's pasted.
   document.querySelector<HTMLElement>(`:is(.conversation, .kanban, .remote-task) ${WORDS}`)?.focus();
 }
 
@@ -400,6 +407,13 @@ export function useShellActions(s: Shell) {
       }, report);
     },
     newChat: (key: string) => newSideChat(s, key),
+    /** A PR bot's page, from a review of its in the Background tab: on its Runs, that one's row flashing, as Jump to session's does. */
+    openBot: (id: string, run: string) => {
+      const bot = s.state.repoReviewers.find((b) => b.id === id);
+      if (!bot) return;
+      s.setView(botPage(bot, "runs", run));
+      revealRow(`.bot-page .running-row[data-running="run:${CSS.escape(run)}"]`);
+    },
   });
   useEffect(() => {
     const offs = [

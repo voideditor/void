@@ -1751,11 +1751,12 @@ styles"): all its kinds together, none special (the user's call, Dec 20: "i dont
 time: Running (what still goes: background agents and
 commands, and reviews, newest first), then Past (what's ended, the latest to end first), each a group (`.kanban-group`),
 there with none in it too, each row's kind's icon saying what it is; its heading a row
-(`FoldHeading`, 36 tall: its name at its left, 8 in, how many (`.kanban-count`, `--faint`, no
+(`FoldHeading`, 36 tall: its name at its left, 11 in, how many (`.kanban-count`, `--faint`, no
 bubble), then its caret, as a board's heading has them (Caret), no icon ("just dropdown")), all of it folding or opening it, none in it too (nothing shows either
 way: "even if its 0 items ... let u click/hover it"). Running starts open and Past starts folded, its count still
-visible. Keep each as it was left across pages, tabs and tasks (As it was left). At each heading's right end, over its rows' states, always there: its own
-filter (Dec 27: "both running and past should have a filter icon"), by type (the user's call, Dec 20: "add a filter on the top to filter by type"), a board's (Filter; Andrew's call, Dec 27: "put a filter
+visible. Keep each as it was left across pages, tabs and tasks (As it was left). At each heading's right end, over its rows' states: its own
+filter, as a board heading's + is, there while its heading's pointed at, and always while anything's picked in it (Andrew's call, Dec 29: "make Running and
+Past styled the same as the headers on the board"; always there till then) (Dec 27: "both running and past should have a filter icon"), by type (the user's call, Dec 20: "add a filter on the top to filter by type"), a board's (Filter; Andrew's call, Dec 27: "put a filter
 icon on the right", over a row of icons atop the groups till then): Background agents (`Sparkles`, as their rows), Commands (`SquareTerminal`) and
 PR bots (their robot), any number on, their icons in its button; its group and its count show those alone, kept as it was left while the app's open. The robot is only ever by a PR bot's name or its review ("user should easily be able
 to tell if its a swarm vs a bot ... ideally ... organization tells you"), never by a session's; a background agent has `Sparkles` instead, in
@@ -1766,8 +1767,8 @@ Under each, its rows (`.running-row`), as a board's are: 36 tall, touching, no o
 short with an ellipsis, its commit and when kept in line with the rows' under it (the user's call, Dec 19: "overflow issues
 if bot title too long? check on this"), `--hover` behind one pointed at (its
 ::before, 1 in), `--selected` behind the one picked, the arrow over it and the hand over its Stop; each a level in
-from its heading (the user's call, Dec 17: "these runs should be tabbed out"). Its kind's icon starts 22 past the
-heading's name (an icon's room, 14, and 8); its state icon is at its right end, after its time and Stop (State icon: every status
+from its heading (the user's call, Dec 17: "these runs should be tabbed out"). Its kind's icon starts 12 past the
+heading's name, as a board's rows do (Andrew's call, Dec 29; 22 till then); its state icon is at its right end, after its time and Stop (State icon: every status
 rightmost, the user's call, Dec 24). Anything at work, an agent, a command or a review, shows the at-work dot a session's
 row has (`ActivityDot`, Task row: flowing and breathing in step with every other), in an icon's room (the user's call,
 Dec 22: "can we use the same pulsing loader for in-progress items that we use in the left sidebar"). Then an agent's or
@@ -2087,7 +2088,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   projectboard looks different location from agent slightly fix"), its sections from the top, each with a heading as wide as its rows and 36px tall. The heading has no
   background, pointed at or not (Caret). No room between sections, nor between a heading
   and its rows: headings and rows all 36 tall, touching, every line as far from the next (the user's call, Dec 17). Nothing of a heading's out in the
-  column's margin: its name at its left, 8 in, its count after it, as a project's in the sidebar, then its caret (Caret), no icon (the user's
+  column's margin: its name at its left, 11 in, its count after it, as a project's in the sidebar, then its caret (Caret), no icon (the user's
   call, Dec 17). All of it folds or opens its section (`FoldHeading`: Caret; Dec 27),
   each board's its own, kept on this computer as it's left, a restart too, as folded sessions are
   (`useFoldedSections`; the user's call, Dec 27: "why does the expansion/compression state of the items on the board not save"). At its right end, over its rows' ⋯ (`.heading-tools`): a + that adds to it. The board's one filter, in its title bar, keeps what every section shows (Filter).

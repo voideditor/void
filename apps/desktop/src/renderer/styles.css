@@ -1083,8 +1083,10 @@ svg {
  * Its rows are slightly in from their headings, 12 (Andrew's call, Dec 28: "tabbed out slightly from the dropdown"; not at all from Dec
  * 23): what each starts with, its title, or its tag with groups on (the title then past it, an icon's room, 14, and 8). A heading's
  * name is as far in from its left edge as a row's ⋯ is from its right (`--board-in`, 11: their 24 boxes 6 in), as a sidebar row's.
+ * The Background tab's list and a bot's Runs, the same (Andrew's call, Dec 29: "make Running and Past styled the same as the headers on the board").
  */
 .kanban-tasks,
+.running-page > .messages-inner,
 .drag-stack {
   --board-in: calc(var(--inset-row) + 3px);
   --row-in: calc(var(--board-in) + 12px);
@@ -1182,8 +1184,8 @@ svg {
 
 /*
  * What's at a heading's right end, small icon buttons over it, 2 apart, the last over its rows' ⋯: a + that adds to its section (Bots' a bot, Sessions' a session), then
- * its filter, last, so every section's is under the one over it. The filter's always there (what it leaves out would be missed
- * otherwise); the + only while its heading's row is pointed at, as a row's ⋯ is (the user's call, Dec 22: "bots and sessions should
+ * its filter, last, so every section's is under the one over it. The filter's always there while it leaves anything out (it would be missed
+ * otherwise); with nothing picked, it and the + only while its heading's row is pointed at, as a row's ⋯ is (the user's call, Dec 22: "bots and sessions should
  * only have + button visible on hover over that row on projectboard"), its menu's open, it has the focus (an onboarding closed from
  * the keyboard hands it back, with no ring), or an onboarding's drawn back into it (data-landing); hidden by its opacity, so it's
  * there to be tabbed to and clicked where it is. Beside the heading's own button, not in it: the heading's background stays while

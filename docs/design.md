@@ -705,7 +705,7 @@ shouldnt scroll them to the place on the board where the thing is"). Its filters
 
 ⌘← and ⌘→ do the same wherever the keys aren't a field's: nothing focused, a button, a row, a chat's box with nothing in it.
 A page come to by them doesn't give its box the focus, as opening it does, till something's clicked or pressed: with a draft in it, it'd
-keep the next ⌘← to itself (Andrew's call, Dec 29: "make cmd back/forth not focus that inputarea").
+keep the next ⌘← to itself (Andrew's call, Dec 29: "make cmd back/forth not focus that inputarea"). Typing or pasting there still goes into the box.
 In a field with words in it they go to the line's start or end. A menu, a dialog or a list keeps its own (`backKeys.ts`).
 ⌘W goes back too, on a page with no tab to close, but not from a board. A session with no other tabs it leaves for its
 project's board, whatever page opened it (Layouts, The board).

@@ -184,6 +184,10 @@ thread(PLAN, null, "Plan the release", {
     steps.push({ key, ok: got.ok, at: got.at, typing: await page.evaluate(() => !!document.activeElement?.closest(".composer")) });
   }
   check(steps.every((s) => s.ok && !s.typing), "⌘← and ⌘→ go on from page to page past sessions with words in their boxes, none of which takes the focus", steps);
+  // Pasted with nothing focused, it goes in the box all the same: focused as the keys go down (the clipboard's every test's, so nothing's put on it).
+  await page.keyboard.press("Meta+v");
+  check(await box.evaluate((el) => el === document.activeElement), "⌘V on a page come to by ⌘←, its box not focused: into its box");
+  await box.fill("Half a thought");
   await box.click();
   await page.keyboard.press("Meta+ArrowLeft");
   const own = await shows(LINKS);

@@ -587,7 +587,7 @@ moves the window, as no other bar does. What's clicked goes in a bar under it, t
 apart) at the right; over a chat, the column beside it has its tabs in that row too, under the title bar, which spans
 both. A page with nothing to click has its title bar alone (the Kanban, Plugins). Where nothing's in the title bar, it moves the
 window, and it alone, as it's the one at the window's top: a bar of tabs, a pane's and a page's under it never do (Andrew's call, Dec 29:
-"fix everywhere besides the app's true header"; every bar did till then); a press there never reaches the page (the window's drag area keeps it), so the main process tells the page
+"you need to fix everywhere besides the app's true header"; every bar did till then); a press there never reaches the page (the window's drag area keeps it), so the main process tells the page
 (`window:drag-pressed`, as it's pressed: `will-move`) and the page leaves the text field typed in, as a press anywhere
 else leaves it (the user's call, Dec 18: "I'm clicking out of text in header etc and it's not unfocusing").
 

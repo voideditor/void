@@ -176,7 +176,6 @@ thread(PLAN, null, "Plan the release", {
   await box.fill("Half a thought");
   await openLinked();
   await box.fill("Another");
-  await page.locator(".page-title .bar-title").locator("visible=true").click();
   await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
   const steps = [];
   for (const [key, at] of [["ArrowLeft", LINKS], ["ArrowLeft", "board demo"], ["ArrowRight", LINKS], ["ArrowRight", LINKED], ["ArrowLeft", LINKS]]) {

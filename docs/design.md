@@ -1272,7 +1272,8 @@ entry's own, to a submenu, is at its right, as every menu's is.
 plugin, a skill, an internal prompt), its caret doing no more than the rest; pointed at, it has a row's `--hover` behind it, as any row a click
 does something on. Its words and caret stay as dark as they were: nothing changes color pointed at (Andrew's call, Dec 28: "the dropdown
 button and typically nothing should have color change on hover"). A row that does something else
-clicked folds by its arrow alone (`ExpandButton`, below), and that arrow, and a heading's, has a background of its own.
+clicked folds by its arrow alone (`ExpandButton`, below), and that arrow has a background of its own and the hand; a heading's, which
+does what the rest of it does, neither.
 In a menu, a line that folds is an entry of it (a trigger's row: Triggers): lit as every entry is, pointed at or come to by the keys.
 In a chat, what
 opens (a run of tool calls, a compaction, an agent's report, what a command the user ran from a reply printed; a command's
@@ -1281,8 +1282,11 @@ chevron after its words, turning down as it opens (a background agent's or backg
 instead, `ArrowUpRight`, and opens its page in the side column's Background tab: A run). Use the program name for
 command previews throughout (`programOf`, usually the first word: `npm` for `cd app && FOO=1 npm test`), in `--font-mono`.
 A heading over rows (`FoldHeading`: a board's section, Running and Past, a PR bot's Runs' groups) is all a button that folds them,
-wherever it's clicked (the user's call, Dec 27: "click anywhere not just the caret"), its caret pointed at with a background of its own, as
-`ExpandButton`'s below (`.heading-fold`; Andrew's call, Dec 29: "make it so the caret appears like a button like the other carets in the sidebar"). It looks as a project's row does in the sidebar (Dec 27: "styled exactly like the project items in the left
+wherever it's clicked (the user's call, Dec 27: "click anywhere not just the caret"), its caret in `ExpandButton`'s place (`.heading-fold`)
+but with no background of its own, pointed at or not, nor the hand: the heading's fill is all that shows, as its caret does no more than the
+rest (the user's call, Dec 31: "you should only have a bg hover effect if there's like a new functionality that wouldn't otherwise be present
+where the mouse is"; Andrew's button look, Dec 29, "make it so the caret appears like a button like the other carets in the sidebar", till
+then). It looks as a project's row does in the sidebar (Dec 27: "styled exactly like the project items in the left
 sidebar"): its name 12, regular, `--muted`, its count 5 after it (`--faint`), then its caret, its background 5 after that (at its far right for a day, till Andrew's call of Dec 28).
 A row that does something else clicked folds what's under it by one button everywhere (`ExpandButton`, `.row-expand`: the Caret in a button 26 by 24, right after
 the name, its background, as it's pointed at, `--selected`, 16 square close round the caret, 5 from what's before and after it (the user's call, Dec 29: "it just looks closer to the 11 than the 11 is to the Sessions word"; 2 for a day), that room a click too; Andrew's calls, Dec 27: "it needs to
@@ -2102,8 +2106,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   PR bots' and sessions' rows keep their own menus. With nothing on it, nothing is written on it (the user's call, Dec 20). Under it,
   scrolled, a column at most 760 wide in the middle (`--bar-width`, its box's: the user's call, Dec 20, of the redesign's
   board, its rows' places "look way better"; 1100 till then; 32 in at least, as a chat's: Dec 19, "the bar for
-  projectboard looks different location from agent slightly fix"), its sections from the top, each with a heading as wide as its rows and 36px tall. The heading has no
-  background, pointed at or not (Caret). No room between sections, nor between a heading
+  projectboard looks different location from agent slightly fix"), its sections from the top, each with a heading as wide as its rows and 36px tall. The heading,
+  pointed at, has a row's fill, its caret no background of its own (Caret). No room between sections, nor between a heading
   and its rows: headings and rows all 36 tall, touching, every line as far from the next (the user's call, Dec 17). Nothing of a heading's out in the
   column's margin: its name at its left, 11 in, its count after it, as a project's in the sidebar, then its caret (Caret), no icon (the user's
   call, Dec 17). All of it folds or opens its section (`FoldHeading`: Caret; Dec 27),

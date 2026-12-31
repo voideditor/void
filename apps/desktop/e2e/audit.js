@@ -158,14 +158,20 @@ const byId = (id) => saved().find((t) => t.id === id);
     "3. Rows show their group only when set and keep their state at the right, no status icon. A heading's caret is right after its count; only the one pointed at has a background, its words and caret as dark as the others'",
     looks,
   );
-  // Its caret pointed at has a background of its own, as a project's in the sidebar has (Andrew's call, Dec 29).
+  // Its caret pointed at has no background of its own, nor the hand: all of the heading folds, so it's the heading's fill alone (the
+  // user's call, Dec 31: "you should only have a bg hover effect if there's like a new functionality"); a project's arrow in the
+  // sidebar, which does what its row doesn't, keeps its own.
   const heading = page.locator(".kanban-heading").first();
-  const fillOf = async (caret) => {
+  const lookOf = async (caret) => {
     await caret.hover();
-    return caret.evaluate((el) => getComputedStyle(el).backgroundColor);
+    return caret.evaluate((el) => ({ fill: getComputedStyle(el).backgroundColor, cursor: getComputedStyle(el).cursor }));
   };
-  const fills = { heading: await fillOf(heading.locator(".heading-fold")), project: await fillOf(page.locator(".sidebar .row-expand").first()) };
-  check(fills.heading === fills.project && fills.heading !== "rgba(0, 0, 0, 0)", "3. A heading's caret pointed at has a button's background, as a project's in the sidebar", fills);
+  const fills = { heading: await lookOf(heading.locator(".heading-fold")), headingFill: await heading.evaluate((el) => getComputedStyle(el, "::before").backgroundColor), project: await lookOf(page.locator(".sidebar .row-expand").first()) };
+  check(
+    same(fills.heading, { fill: "rgba(0, 0, 0, 0)", cursor: "default" }) && fills.headingFill !== "rgba(0, 0, 0, 0)" && fills.project.fill !== "rgba(0, 0, 0, 0)" && fills.project.cursor === "pointer",
+    "3. A heading's caret pointed at has no background of its own nor the hand, the heading's fill alone; a project's arrow in the sidebar keeps its own, and the hand",
+    fills,
+  );
   // All of it folds it, its caret doing what the rest does (the user's call, Dec 27).
   const foldedBy = [];
   for (const at of [heading.locator(".label"), heading.locator(".caret")]) {

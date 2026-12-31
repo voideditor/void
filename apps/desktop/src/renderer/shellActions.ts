@@ -206,8 +206,8 @@ function taskActions(s: Shell) {
     deleteSession: (id: string, asked = false) => removeOnce(id, () => deleteSession(s, id, asked)),
     /** A tab's ×, any session's (sessionActions.ts). */
     closeTab: (id: string) => removeOnce(id, () => closeTab(s, id)),
-    /** A chat opened; `alongside`, what else opening it changes, then too; `bar`, as a tab of the chat over it (openThread). */
-    openChat: (threadId: string, alongside?: () => void, bar?: string) => {
+    /** A chat opened; `alongside`, what else opening it changes, then too. */
+    openChat: (threadId: string, alongside?: () => void) => {
       const chat = s.state.threads.find((t) => t.id === threadId);
       if (!chat) return;
       // A chat closed reopens as it's opened; one whose worktree's archived (its session's, archived with it) opens only to
@@ -216,7 +216,7 @@ function taskActions(s: Shell) {
       s.openThread(threadId, () => {
         if (chat.archivedAt && !away) editThread(chat.id, () => api.archiveThread(chat.id, false), reopened);
         alongside?.();
-      }, bar);
+      });
     },
     remove: (id: string) => removeOnce(id, () => removeChat(s, id)),
   };

@@ -5,8 +5,8 @@ import { useMemo, useRef, useState, type HTMLAttributes, type MouseEvent, type R
 import type { AgentThread } from "../shared/types";
 import { LineCounts } from "./LineCounts";
 import { NameInput } from "./NameInput";
-import { dragFrom, tabBarTarget, useDropSpot, useDropTarget, type Dragged, type DropTarget, type Onto } from "./sessionDrag";
 import { ariaKeys, NEW_AGENT_KEYS } from "./sideKeys";
+import { dragFrom, tabBarTarget, useDropSpot, useDropTarget, type BarTab, type Dragged, type DropTarget, type Onto } from "./sessionDrag";
 import type { ChatState } from "./sessionState";
 import { IconIn, markOf } from "./stateIcons";
 import { useShownTabInView, useTabScrollbar } from "./tabScrollbar";
@@ -119,16 +119,20 @@ function insertAt(spot: number | null, i: number, count: number): "before" | "af
 
 /**
  * The bar as a place a drag ends (sessionDrag.tsx tabBarTarget): its own chat's, yours (`into`), its tabs after its own in their
- * order (`agents`' chats), as the bar draws them (`list`'s).
+ * order, each with the chat it reports to (`agents`' chats: every agent of its session's), as the bar draws them (`list`'s).
  */
 function useTabBar(into: Onto | undefined, agents: readonly AgentTab[], list: RefObject<HTMLDivElement | null>): DropTarget | null {
   const { chat, projectId = null, over = null } = into ?? {};
-  const order = agents.flatMap((a) => (a.drag ? [a.drag.id] : []));
-  const key = order.join(",");
-  return useMemo(
-    () => (chat ? tabBarTarget({ chat, projectId, over }, { order: key ? key.split(",") : [], tabs: () => [...(list.current?.querySelectorAll(".main-tab-item") ?? [])] }) : null),
-    [chat, projectId, over, key, list],
-  );
+  const family = agents.flatMap((a) => (a.drag ? [`${a.drag.id}>${a.drag.over ?? ""}`] : []));
+  const key = family.join(",");
+  return useMemo(() => {
+    if (!chat) return null;
+    const tabs = (key ? key.split(",") : []).map((tab): BarTab => {
+      const [id = "", by = ""] = tab.split(">");
+      return { id, over: by || null };
+    });
+    return tabBarTarget({ chat, projectId, over }, { family: tabs, tabs: () => [...(list.current?.querySelectorAll(".main-tab-item") ?? [])] });
+  }, [chat, projectId, over, key, list]);
 }
 
 interface TabItemProps extends HTMLAttributes<HTMLDivElement> {

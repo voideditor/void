@@ -2282,24 +2282,22 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Only the user moves the task on the board. Older chats may show “Marked done”.
   A saved Done status is independent of whether a pull request has merged. Its pull request merged, once none of its
   chats is at work, the task goes on past it (Task row: a task goes on as long as it's written to).
-- **A task**: what a task's row opens, in the board's place, the sidebar as it was; an agent's row, its page as a session's
-  is (its own while agents report to it, else its manager's, on its tab: Tabs). Its title bar (`.page-title`, 40 tall over
-  its line, 8 taller than the tab bar under it): its project › the chats over its tab bar's own, a crumb each, its session's
-  first (clicked, that one's page) › that chat's title (`--text-md`, 500), and at its right who made it (Project ›
+- **A task**: what a task's row opens, in the board's place, the sidebar as it was; an agent's row, its session's page, on its
+  own tab (Tabs). Its title bar (`.page-title`, 40 tall over
+  its line, 8 taller than the tab bar under it): its project › its session's title (`--text-md`, 500), the same on each of its
+  tabs (no crumbs of the chats over an agent's: the user's call, Dec 31, below), and at its right who made it (Project ›
   title), each 10 from the chevron between them (the user's call, Dec 23: "spacing is off here too big"). The owner clicks
   the title in this bar (the text cursor over it) to edit it in place, even on an agent’s tab (the user's call, Dec 23:
   "sessnin name should be editable"; a double-click alone wasn't found). The field starts
   with the whole title selected. Enter or clicking away saves;
   Escape or an empty title keeps the original. A teammate’s title is read-only.
-  The tab bar starts with its own chat's tab, always first; then the agents directly under that chat, never theirs, which are
-  on their own bars (the user's call, Dec 24: "tabs should show direct children results"). Which bar a chat's shown on: the
-  one it was picked on, as long as it's one of that bar's (a tab picked, its own tab, ⌃Tab, +, a closed tab's place: the
-  user's call, Dec 24, "it should just switch to that tab without changing the main selected thing"; `View.page`); opened
-  anywhere else (its row, the board, a link, a crumb), its own: it first, the agents directly under it after it, whether or
-  not any are (the user's call, Dec 24: "the selected thing should mean that it's viewing that selected agent as first tab
-  and other direct children agents as other tabs"; `shell.ts pageOf`; till then, one with none under it was on the one it
-  reports to's). The sidebar marks that bar's own chat's row, whichever of its tabs is picked ("when I click a children tab
-  the sidebar tab active should not change"). Each is named as a session is, by its chat's title, never by its place (the user's call, Dec 22: "tabs no longer get called 'Main agent' or 'Agent 1' or
+  A session has one tab bar, whichever of its chats is shown (`shell.ts pageOf`; the user's call, Dec 31: "the fact that the
+  shown tabs depend on the agent is bad, it should show everything down from root agent in tabs"): its own chat's tab, always
+  first, then every agent under it, at any depth, each after the one it reports to, those under one in their order, as the
+  sidebar lists them, so nothing on the bar moves or reorders as another of them's picked (from Dec 24 till then, each chat's
+  own bar of the agents directly under it). The tab picked and the row marked in the sidebar are one chat's, always (Dec 31:
+  "whatever tab you're selecting is the same as whatever agent row you're selecting in the left sidebar"; that bar's own
+  chat's row from Dec 24): a tab picked marks its row, a row clicked picks its tab. Each is named as a session is, by its chat's title, never by its place (the user's call, Dec 22: "tabs no longer get called 'Main agent' or 'Agent 1' or
   whatever, they all get the name of their session"): the first its session's title, as its row has it; a new one (+), New
   session till its first message names it, as a session's is, its first line, then the model's (its branch renamed with
   it); each as wide as its words, at most as a side tab is (220), its name cut short past that, no room kept after a short
@@ -2313,7 +2311,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   row's is (`TabItem`, `NameInput`; the user's call, Dec 26: "add double click on tab to rename"): its name picked, Enter or a
   click away keeps what's typed, Escape leaves it as it was, its lines and state where they were; what's pressed in it is its
   own (no tab picked or dragged); a teammate's, not renamed. Every tab but the first is dragged along the bar into
-  another place, a line in `--accent` where it'd go (never before the first), or out of it (Moving sessions); the first, the
+  another place among those it's beside (they report to the one it does), the tabs of the agents under it going with it, a
+  line in `--accent` where it'd go (never before the first, nor under another chat: that's a drop on that chat's row), or out
+  of it (Moving sessions); the first, the
   bar's own, dragged, takes its chat and the agents under it, as its row does. Each tab is as a session is (the user's call, Dec 22: "a
   tab is basically a session"): at its end, after its words and lines, what its agent's doing (`tabState`, `chatState`,
   `.tab-mark`; before its words till Dec 24, the user's call: "the status indicator dot should go on right side of tabs"; Dec 26,

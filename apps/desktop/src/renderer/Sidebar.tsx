@@ -44,8 +44,7 @@ function syncSpinners({ target, animationName }: AnimationEvent) {
  * The projects (dragged into order), No project, the projects being made (`pending`) and the one being named (`naming`), and
  * the app's own rows; `shown`, where the page is: a board, or the project of the task it shows (its row picked out then too,
  * but while it's opened out: then the task's own row is). Each project opened out by its arrow lists its sessions
- * under it (ProjectTasks), the chat whose tab bar is shown (`page`, in the task shown, `current`; the chat shown, `thread`, one
- * of its tabs) marked there. At its very top, by the window's buttons, Back and Forward through the pages viewed (`history`).
+ * under it (ProjectTasks), the chat shown (`page`, `thread`'s, in the task shown, `current`) marked there, as its tab is. At its very top, by the window's buttons, Back and Forward through the pages viewed (`history`).
  */
 export const Sidebar = memo(function Sidebar(props: { state: AppState; history: PageHistory; projects: Project[]; shown: Scope | null; thread: ThreadInfo | null; page: string | null; current: string | null; pending: { key: string; name: string }[]; pendingShown: string | null; naming: boolean; actions: SidebarActions }) {
   const { state, history, projects, shown, thread, page, current, pending, pendingShown, naming, actions } = props;

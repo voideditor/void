@@ -546,11 +546,11 @@ const savedThreads = () => savedChats(DATA);
   check((await titleIs("blog")) && (await expanded()) === wasOpen, "clicking a project's name opens its board without toggling sessions");
   await page.locator(".kanban .new-chat [role=textbox]").fill("Draft a new post");
   await showTab("Plan the shop", "Agent 1");
-  // Its session's row the selected one, whichever of that bar's tabs shows (the user's call, Dec 24: "when I click a children
-  // tab the sidebar tab active should not change").
+  // The row of the chat its tab shows the selected one (the user's call, Dec 31: "whatever tab you're selecting is the same as
+  // whatever agent row you're selecting in the left sidebar"; its session's, whichever tab, from Dec 24).
   check(
-    same(await selected(), ["Plan the shop"]),
-    "on its tasks' pages: opened from its board, its project opened out here; the row of the chat whose tab bar shows (its session's, on its agent's tab) the selected one, not its project's",
+    same(await selected(), ["Pick a theme"]),
+    "on its tasks' pages: opened from its board, its project opened out here; the row of the chat its tab shows (its agent's, on its agent's tab) the selected one, not its project's",
     await selected(),
   );
   const titleField = page.getByRole("textbox", { name: "Session name", exact: true });
@@ -571,7 +571,7 @@ const savedThreads = () => savedChats(DATA);
   await titleField.fill(longName);
   await titleField.press("Enter");
   const sessionRow = page.locator(`.project-tasks .row:not(.sub)[data-title="${longName}"]`);
-  check((await shows(longName, "Agent 1")) && same(await selected(), [longName]) && (await sessionRow.count()) === 1 && (await planSaved(longName)), "Enter saves the session name and updates the sidebar without switching tabs");
+  check((await shows(longName, "Agent 1")) && same(await selected(), ["Pick a theme"]) && (await sessionRow.count()) === 1 && (await planSaved(longName)), "Enter saves the session name and updates the sidebar without switching tabs");
   const clipped = sessionRow.locator(".row-main > .label");
   await clipped.hover();
   // Watch past the 400ms tooltip delay; a native title on the label or an ancestor would also show on hover.
@@ -582,7 +582,7 @@ const savedThreads = () => savedChats(DATA);
   await header.dblclick();
   await titleField.fill("Plan the shop");
   await page.locator(".thread-composer [role=textbox]:visible").click();
-  check((await titleIs("Plan the shop")) && same(await selected(), ["Plan the shop"]) && (await planSaved("Plan the shop")), "clicking back into the composer also saves the session name");
+  check((await titleIs("Plan the shop")) && same(await selected(), ["Pick a theme"]) && (await planSaved("Plan the shop")), "clicking back into the composer also saves the session name");
   // The fade's its scroll timeline's, read by the browser as it draws a frame: a frame behind the name.
   const whole = page.locator('.project-tasks .row:not(.sub)[data-title="Plan the shop"] .row-main.fit > .label');
   for (let waited = 0; waited < 3000 && (await whole.evaluate(fade)) !== "0px"; waited += 50) await page.waitForTimeout(50);

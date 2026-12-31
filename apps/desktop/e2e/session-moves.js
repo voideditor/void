@@ -5,7 +5,7 @@
 // that takes it, is too late for it or never asks: one turn each time, and what it never read goes with its next. One dragged
 // as it works has that turn's result go to the chat it's under as it ends: once, a line if it's stopped, and new to the user
 // all the same; moved again first, to the one it's under then, or to none. Then two switched: a session dropped on one right
-// under it, and one dropped on the one it's right under, by their rows, or by the one over it dropped on the other's tab bar;
+// under it, and one dropped on the one it's right under, by their rows (a session's tab bar is its own: one dropped there, nothing);
 // asked first, the others under the one on top now, each told. One with triggers moves as any, them with it.
 // Driven through the built app, hidden, --mock-ai: its model calls a tool for "/tool@<ms> <name> <json>" (that long after its
 // step begins), lists what it was sent for "/messages", and else quotes the last thing said to it, a word at a time.
@@ -309,12 +309,14 @@ async function launch() {
   const far = saved(LOGS).messages.at(-1).text;
   check(near.startsWith("[agent report] Draw the icon left\n") && near.includes("reach it with message_agent by name.") && far.startsWith("[agent report] Draw the icon left\n") && far.includes("reach it with message_chat."), "the chat one leaves is told how to reach it where it is now", { near, far });
 
-  // ---- by the tab bar of the one under it; and one with triggers moved, them with it
+  // ---- its row dropped on its session's tab bar, one under it shown: that bar is its own (one bar for all of a session's chats,
+  // whichever shows: the user's call, Dec 31), so nothing's lit, asked or moved; and one with triggers moved, them with it
   await move(ICON, DOCS);
   await show(DOCS);
-  await page.locator(".main-tabs .main-tab-item").nth(1).waitFor();
-  asked = await drop(row(PLAN), page.locator(".main-tabs .main-tab-item").first(), "Cancel");
-  check(same(asked.lit, ["tabs"]) && asked.title === "Switch “Plan the work” and “Write the docs”?" && saved(DOCS).parentId === PLAN.id, "its row dropped on the tab bar of one right under it asks the same; canceled, nothing moves", asked);
+  await page.locator(".main-tabs .main-tab-item").nth(2).waitFor();
+  const onOwnBar = await dragTo(page, row(PLAN), page.locator(".main-tabs .main-tab-item").first());
+  await sleep(300);
+  check(same(onOwnBar, []) && (await page.getByRole("alertdialog").count()) === 0 && saved(DOCS).parentId === PLAN.id && saved(ICON).parentId === DOCS.id, "its row dropped on its own session's tab bar, one under it shown: nothing lit, asked or moved", onOwnBar);
   await move(NIGHTLY, LOGS);
   const nested = { over: saved(NIGHTLY).parentId, under: await under(NIGHTLY), triggers: saved(NIGHTLY).triggers };
   await move(NIGHTLY, null);

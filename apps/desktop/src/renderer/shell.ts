@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { agentsUnder, isAgent, lookup, sessionIdOf } from "../shared/sessions";
+import { isAgent, lookup, sessionIdOf, subtreeOf } from "../shared/sessions";
 import { isSideChat, type AgentThread, type AiSettings, type AppState, type NewProjectKind, type Project, type RepoReviewer, type ThreadInfo } from "../shared/types";
 import { api } from "./api";
 import { agentKey, NEW_TAB } from "./ChatTabs";
@@ -37,9 +37,8 @@ export interface Box {
  */
 export type View =
   | ({ kind: "new" } & Box)
-  // A chat, on the tab bar it was picked on (`page`, that bar's own chat: picking a tab never changes its bar, the user's call,
-  // Dec 24: "it should just switch to that tab without changing the main selected thing"); opened anywhere else, on its own (pageOf).
-  | { kind: "thread"; threadId: string; page?: string }
+  // A chat, on its session's tab bar (pageOf).
+  | { kind: "thread"; threadId: string }
   | { kind: "agent"; projectId: string; thread: AgentThread }
   | { kind: "remote"; taskId: string; chatId: string | null }
   // A bot's page (docs/design.md, A PR bot), on one of its tabs.
@@ -114,17 +113,18 @@ export interface AgentChat {
 }
 
 /**
- * The chat whose tab bar `chat`'s shown on, opened anywhere but on a tab of the bar shown (which keeps that bar: View's `page`):
- * its own, its tab first, the agents directly under it after it, its row the one marked in the sidebar (docs/design.md, A task;
- * the user's calls, Dec 24: "tabs should show direct children results"; "the selected thing should mean that it's viewing that
- * selected agent as first tab and other direct children agents as other tabs"). A side chat's, its chat's.
+ * The chat whose tab bar `chat`'s shown on: its session's own, the top of the open chats over it, its tab first and every agent
+ * under it after it, at any depth, whichever of them is shown, so nothing on the bar moves as another's picked (docs/design.md, A
+ * task; the user's call, Dec 31: "it should show everything down from root agent in tabs"; each chat's own bar of those directly
+ * under it from Dec 24). A side chat's, its chat's; one archived, opened to read, its own (it's no tab of theirs).
  */
 export function pageOf(state: AppState, chat: ThreadInfo): ThreadInfo {
   const over = chat.role === "side" ? state.threads.find((t) => t.id === chat.sideOf && !t.archivedAt) : undefined;
-  return over ? pageOf(state, over) : chat;
+  if (over) return pageOf(state, over);
+  return chat.archivedAt ? chat : (chainOf(state, chat)[0] ?? chat);
 }
 
-/** The chats over `chat`, each the one the next reports to, its session's own first: its title bar's crumbs, after its project's. */
+/** The chats over `chat`, each the one the next reports to, its session's own first: where it is (chatCrumbs.ts), its tab bar's the first (pageOf). */
 export function chainOf(state: AppState, chat: ThreadInfo): ThreadInfo[] {
   const byId = lookup(state.threads);
   const chain: ThreadInfo[] = [];
@@ -136,17 +136,12 @@ export function chainOf(state: AppState, chat: ThreadInfo): ThreadInfo[] {
   return chain;
 }
 
-/** The bar a chat was picked on (View's `page`), while it's still one of that bar's tabs: its own chat, or an agent directly under it. */
-function barOf(state: AppState, view: View, chat: ThreadInfo): ThreadInfo | undefined {
-  const bar = view.kind === "thread" && view.page !== undefined ? state.threads.find((t) => t.id === view.page && !t.archivedAt) : undefined;
-  return bar && (bar.id === chat.id || (chat.parentId === bar.id && isAgent(chat))) ? bar : undefined;
-}
-
 /**
- * A tab bar's tabs after its own chat's (`page`), in their order (byTabOrder): the agents directly under it (shared/sessions.ts),
- * wherever each works, open ones, each named by its chat's title (the user's call, Dec 22: "they all get the name of their
- * session"). One alone on a branch the app made for it (a worktree of the app's, not the bar's own chat's, no other open chat
- * there) is keyed by that branch, which its × takes too.
+ * A tab bar's tabs after its own chat's (`page`): every agent under it, at any depth, each after the one it reports to, those under
+ * one in their order (byTabOrder), as the sidebar lists them (shared/sessions.ts subtreeOf), wherever each works, open ones, each
+ * named by its chat's title (the user's call, Dec 22: "they all get the name of their session"). One alone on a branch the app
+ * made for it (a worktree of the app's, not the bar's own chat's, no other open chat there) is keyed by that branch, which its ×
+ * takes too.
  */
 function agentsOf(threads: ThreadInfo[], project: Project | undefined, page: ThreadInfo): AgentChat[] {
   const open = threads.filter((t) => !t.archivedAt);
@@ -155,7 +150,7 @@ function agentsOf(threads: ThreadInfo[], project: Project | undefined, page: Thr
     const alone = worktree && worktree.own && !worktree.isMain && worktree.path !== page.worktreePath && chatsIn(open, worktree.path).every((t) => t.id === chat.id);
     return alone ? worktree : null;
   };
-  return agentsUnder(open, page.id).map((chat) => ({ key: branchOf(chat)?.path ?? chat.id, chat }));
+  return subtreeOf(open, page.id).map((chat) => ({ key: branchOf(chat)?.path ?? chat.id, chat }));
 }
 
 /** A box's board: its project's (with a worktree picked in the box, that's the box's); with none, every project's. */
@@ -204,15 +199,15 @@ function rowOf(view: View, taskRoot: ThreadInfo | undefined): string | null {
 
 /**
  * What a page shows, and where: its chat, its place and its session's (docs/design.md, A task), its tab bar's own chat (`page`:
- * pageOf) and the tabs after it (null outside a session's chats); its board and box (and the project its Just me is for), its
- * crumb's project and its row there.
+ * pageOf, its session's) and the tabs after it (null outside a session's chats); its board and box (and the project its Just me is
+ * for), its crumb's project and its row there.
  */
 function locate(state: AppState, view: View) {
   const at = placeOf(state, view);
   const project = state.projects.find((p) => p.id === at?.projectId);
   const thread = view.kind === "thread" ? state.threads.find((t) => t.id === view.threadId) : undefined;
   const taskRoot = thread && taskRootOf(state, thread);
-  const page = thread && (barOf(state, view, thread) ?? pageOf(state, thread));
+  const page = thread && pageOf(state, thread);
   const task = taskOf(project, taskRoot, at);
   const board = boardOf(view, project);
   // Where the page is, for the sidebar: its board, or the project of the task (or chat) it shows.
@@ -222,7 +217,6 @@ function locate(state: AppState, view: View) {
     thread, at, task, taskRoot, page, board, here, box, justMeFor: board?.kind === "project" ? board.project.id : board?.kind ?? null, back: view.kind === "new" ? null : project,
     row: rowOf(view, taskRoot),
     agentChats: page ? agentsOf(state.threads, project, page) : null,
-    over: page ? chainOf(state, page) : [],
     ...reviewsOf(state, task),
     // A PR review's page is in its project, at no place with chats: ⌃Tab goes from it to its board's box, not into a chat there.
     atPlace: view.kind === "new" ? isPlace(view.target, state.projects) : view.kind !== "bot",
@@ -380,21 +374,21 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
     show(boxAt(target));
   };
   /**
-   * A chat shown, on its own tab bar, or as a tab of the one over it (`bar`); a side chat, its chat, its column open on it
-   * (docs/design.md, A side chat); and what else it changes (`alongside`).
+   * A chat shown, on its session's tab bar; a side chat, its chat, its column open on it (docs/design.md, A side chat); and what
+   * else it changes (`alongside`).
    */
-  const openThread = (threadId: string, alongside?: () => void, bar?: string) => {
+  const openThread = (threadId: string, alongside?: () => void) => {
     userInChat();
     steppedOff();
     alongside?.();
     const beside = s.state.threads.find((t) => t.id === threadId)?.sideOf;
     if (beside) openBeside((p) => openChat(p, threadId), beside);
-    s.setView({ kind: "thread", threadId: beside ?? threadId, ...(bar !== undefined && { page: bar }) });
+    s.setView({ kind: "thread", threadId: beside ?? threadId });
   };
-  /** One of the tab bar shown's tabs shown (picked, ⌃Tab'd to, made, or in a closed one's place), on that bar (View's `page`). */
+  /** One of the tab bar shown's tabs shown (picked, ⌃Tab'd to, made, or in a closed one's place). */
   const openTab = (threadId: string) => {
     userInChat();
-    s.setView({ kind: "thread", threadId, ...(s.page && { page: s.page.id }) });
+    s.setView({ kind: "thread", threadId });
   };
   const showBoard = (target: Target, show: (view: View) => void = s.setView) => (s.boxPlaces.has(draftKey(target)) ? show(boxAt(target)) : startNew(target, show));
   /** A project's board (none: All projects), its box making a Session, focused, folded or out as it was (the user's call, Dec 17). */

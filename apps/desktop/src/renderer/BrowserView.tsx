@@ -161,7 +161,7 @@ function showBrowser(id: string, el: HTMLElement) {
  * docs/design.md, Find) in a bar of its own between them, the page moved down for it: nothing of the app's can be drawn over
  * the page.
  */
-export function BrowserView({ id, chat, visible, find }: { id: string; chat: string | null; visible: boolean; find?: ReactNode }) {
+export function BrowserView({ id, chat, onBehind, visible, find }: { id: string; chat: string | null; /** A preview picked while it's empty, to open in a tab behind. */ onBehind: (preview: string) => void; visible: boolean; find?: ReactNode }) {
   const viewport = useRef<HTMLDivElement>(null);
   const page = useBrowserState(id);
   const blank = !page?.url || page.url === "about:blank";
@@ -206,7 +206,7 @@ export function BrowserView({ id, chat, visible, find }: { id: string; chat: str
       </form>
       {find && <div className="bar browser-find">{find}</div>}
       <div className="browser-viewport" ref={viewport} data-page={showPage || undefined}>
-        {page && <Meanwhile id={id} chat={chat} page={page} blank={blank} />}
+        {page && <Meanwhile id={id} chat={chat} page={page} blank={blank} onBehind={onBehind} />}
       </div>
     </div>
   );
@@ -216,8 +216,8 @@ export function BrowserView({ id, chat, visible, find }: { id: string; chat: str
  * What's in the box while no page is over it: a page on its way (a preview's server starting, an app drawing itself), the cube,
  * once that's taken a moment, then a picture of the page for that to fade out over; an empty tab, what goes in it.
  */
-function Meanwhile({ id, chat, page, blank }: { id: string; chat: string | null; page: BrowserState; blank: boolean }) {
-  if (blank && !page.loading) return <LinkedPreviews tab={id} chat={chat} />;
+function Meanwhile({ id, chat, page, blank, onBehind }: { id: string; chat: string | null; page: BrowserState; blank: boolean; onBehind: (preview: string) => void }) {
+  if (blank && !page.loading) return <LinkedPreviews tab={id} chat={chat} onBehind={onBehind} />;
   if (!page.waiting) return null;
   if (page.still) return <img src={page.still} alt="" />;
   return <PageLoading label="Loading the page"><VoidBraille /></PageLoading>;

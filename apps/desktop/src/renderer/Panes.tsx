@@ -3,7 +3,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { flushSync } from "react-dom";
 import type { Pane } from "../shared/types";
-import { api, platform } from "./api";
+import { api } from "./api";
 import { isAttachment } from "./attachmentFiles";
 import { BrowserView } from "./BrowserView";
 import { CiView, ciQuery } from "./CiView";
@@ -11,14 +11,14 @@ import { DiffView, readChanges } from "./DiffView";
 import { FilesView } from "./FilesView";
 import { FindBar, FindPlace, useFind, type FindScope } from "./find/FindBar";
 import { KeptViews } from "./kept";
-import { useLinkedPreviews } from "./LinkedPreviews";
+import { isBehind, useLinkedPreviews } from "./LinkedPreviews";
 import { PullRequestView } from "./PullRequestView";
 import { filesQuery, openWhenRead, prsQuery, queryClient, useProjectStatus } from "./queries";
 import { RunningTab } from "./RunningTab";
 import type { SideActions } from "./shellActions";
 import type { Column, KeptTabs } from "./SideChats";
 import { DropZone, NAMES, SideDrag, SideTabs, useDragging, type Kind } from "./SideTabBar";
-import { chooseRunning, chooseSide, choosePullRequest, runningBehind, sideBehind, closeFile, isKept, openFile, openRunning, openSide, pickPrPart, showFile, showSource, type KeptTab, type Panes, type Place, type SideTab } from "./sideTabs";
+import { chooseRunning, chooseSide, choosePullRequest, firstOf, closeFile, isKept, openFile, openRunning, openSide, pickPrPart, showFile, showSource, type KeptTab, type Panes, type Place, type SideTab } from "./sideTabs";
 import { TerminalView } from "./TerminalView";
 import { LineCounts } from "./LineCounts";
 
@@ -103,7 +103,7 @@ function SideBody({ tab, find, at: { column, cwd, projectId, actions, owner }, c
     case "terminal":
       return cwd !== null && <TerminalView key={cwd} cwd={cwd} />;
     case "browser":
-      return <SideBrowser key={tab.id} id={tab.id} chat={owner} find={find.state.open && <FindBar find={find} />} />;
+      return <SideBrowser key={tab.id} id={tab.id} chat={owner} onBehind={(preview) => actions.previewBehind(preview, owner, tab.id)} find={find.state.open && <FindBar find={find} />} />;
     case "chat":
       return chat(tab.id);
     case "new":
@@ -163,15 +163,15 @@ export function KeptTabViews({ kept: { kept, boxes, shown, tabOf }, at }: { kept
  * A browser tab's page: hidden while a tab's dragged, or it'd take the pointer from the drag (it's drawn over the app). Its
  * find's bar (`find`) under its toolbar.
  */
-function SideBrowser({ id, chat, find }: { id: string; chat: string | null; find: ReactNode }) {
+function SideBrowser({ id, chat, onBehind, find }: { id: string; chat: string | null; onBehind: (preview: string) => void; find: ReactNode }) {
   const dragging = useDragging();
-  return <BrowserView id={id} chat={chat} visible={!dragging} find={find} />;
+  return <BrowserView id={id} chat={chat} onBehind={onBehind} visible={!dragging} find={find} />;
 }
 
 /** A choice of the New tab's (`behind`: with ⌘ or ⇧ held, its tab made behind this one, which stays: sideTabs.ts addBehind): a large list item, its icon and name, then its `count`; what it shows read as the pointer (or the focus) comes to it. */
 function Choice({ icon: Icon, label, count, read, onChoose }: { icon: LucideIcon; label: string; count?: ReactNode; read?: () => void; onChoose: (behind: boolean) => void }) {
   return (
-    <button type="button" className="list-item large side-new-option" onPointerEnter={read} onFocus={read} onClick={(e) => onChoose(e.shiftKey || (platform === "darwin" ? e.metaKey : e.ctrlKey))}>
+    <button type="button" className="list-item large side-new-option" onPointerEnter={read} onFocus={read} onClick={(e) => onChoose(isBehind(e))}>
       <Icon size={16} />
       <span className="label">{label}</span>
       {count}
@@ -198,7 +198,7 @@ function NewTab({ column, tabKey, cwd, projectId, chat, canChat, coming, actions
   const choose = (kind: Kind, behind: boolean) => {
     void api.trackPane(KINDS[kind].pane);
     if (kind === "browser") return actions.openBrowser(tabKey, behind);
-    if (behind) return actions.update((p) => sideBehind(p, tabKey, kind), column);
+    if (behind) return actions.behind(tabKey, firstOf(kind), column);
     const chosen = () => actions.update((p) => chooseSide(p, tabKey, kind), column);
     const reading = read(kind);
     if (!reading) return chosen();
@@ -211,7 +211,8 @@ function NewTab({ column, tabKey, cwd, projectId, chat, canChat, coming, actions
   const groups = NEW_TAB_GROUPS.map((group) => group.filter(can)).filter((group) => group.length > 0);
   const running = (behind: boolean) => {
     void api.trackPane("running");
-    actions.update((p) => (behind ? runningBehind(p, tabKey) : chooseRunning(p, tabKey)));
+    if (behind) return actions.behind(tabKey, firstOf("running"));
+    actions.update((p) => chooseRunning(p, tabKey));
   };
   // A side chat asked for before its chat's worktree is made: made as soon as it can be.
   const asked = useRef<{ behind: boolean } | null>(null);

@@ -237,6 +237,8 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOTE.id}.json`), JSON.stringify(N
   await choice("Browser").click({ modifiers: ["Shift"] });
   await until(async () => (await sideTabs()).length === start.length + 2);
   await choice("Files").click({ modifiers: ["Shift"] });
+  const lit = await until(() => page.evaluate(() => document.querySelector('.side-tabs [data-linked]')?.textContent === "Files"), 3000);
+  check(!!lit, "one that's open already is lit in the bar, so the click shows where it went", lit);
   const behind = await sideTabs();
   check(same(behind, [...start, "Files", "Browser"]), "⌘- or ⇧-clicked, a New tab's choice opens behind, once, the New tab still in front", { start, behind });
   const agents = await page.locator(".main-header .main-tab-item").count();

@@ -2798,7 +2798,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   first, in its middle as a new tab has its choices: each a large list item, `AppWindow` 16, its own title (never the link's
   words, which are a sentence's: "view it in both themes"); one another chat made, that chat's name › its title, as its
   link says it ("Checkout flow › Checkout prototype"; the user's call, Dec 24), both in the row's color, the chat's name cut
-  short first; at its right, how long ago the last message to link it was (`.list-time`, "5m ago"; Andrew's call, Dec 31); all as wide as the longest needs, 240 to 480. They're there from the tab's first frame, and never in one
+  short first; at its right, how long ago the last message to link it was (`.list-time`, "5m ago", 52 wide at least; Andrew's call, Dec 31); ⌘ or ⇧ held, one picked opens in a tab behind, as the New tab's choices do; all as wide as the longest needs, 240 to 480. They're there from the tab's first frame, and never in one
   opened for a page. One that wouldn't open (its file, or its server's worktree, gone) isn't offered. One picked opens in
   that tab, even if it's open in another; if it can't, why (Error popup), and the list again. With none, "No page open"
   (Empty).
@@ -2853,7 +2853,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (`Layers`, beside a chat; one open already shows, and the new tab goes); then in pairs Changes (with its worktree's lines since it was made at its right, +N −M, as its task's tabs count them) and
   Files, Terminal and Browser (with how many previews it offers, empty, right after its word: Count; none, nothing; the user's
   call, Dec 24), PR and CI (without a folder, Browser and PR alone). ⌘ or ⇧ held, one picked opens in a tab of its own behind, at its
-  half's end, and the New tab stays (Andrew's call, Dec 31: "simply adds the tab and keeps the current page open"). In the middle when there's room, else
+  half's end, and the New tab stays, the tab lit in the bar, made now or there already (Andrew's call, Dec 31: "simply adds the tab and keeps the current page open"). In the middle when there's room, else
   from the top, scrolled (a short half).
 - **A side chat** (Side Chat, from the New tab; `Thread.role` "side", `Thread.sideOf` the chat it's beside): a chat in the column, its
   tab in the New tab's place, named Side Chat 1, Side Chat 2… (numbered among its column's side chats, oldest first), `MessageSquare`

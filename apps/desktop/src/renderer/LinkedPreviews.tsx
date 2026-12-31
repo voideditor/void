@@ -1,6 +1,7 @@
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { AppWindow } from "lucide-react";
-import { api } from "./api";
+import type { MouseEvent } from "react";
+import { api, platform } from "./api";
 import { isHeld } from "./chatMessages";
 import { useNow } from "./clock";
 import { ago } from "./time";
@@ -17,13 +18,16 @@ import { showError } from "./ui/ErrorPopups";
 export const useLinkedPreviews = (chat: string | null) =>
   useQuery({ queryKey: ["linked-previews", chat], queryFn: chat !== null && isHeld(chat) ? () => api.linkedPreviews(chat) : skipToken, staleTime: 0 }).data;
 
+/** A click with ⌘ (Ctrl off a Mac) or ⇧ held: what's picked opens in a tab behind (sideTabs.ts addBehind). */
+export const isBehind = (e: MouseEvent) => e.shiftKey || (platform === "darwin" ? e.metaKey : e.ctrlKey);
+
 /**
  * What an empty browser tab (`tab`) has in its middle (docs/design.md, A preview): the previews the chat it's beside links,
  * as a new tab has its choices, one picked opening in this tab; with none, that it's empty. One another chat made is that
  * chat's name › its own, as its link says it. At its right, how long ago the last message to link it was, as every list's rows have it (Andrew's
  * call, Dec 31).
  */
-export function LinkedPreviews({ tab, chat }: { tab: string; chat: string | null }) {
+export function LinkedPreviews({ tab, chat, onBehind }: { tab: string; chat: string | null; onBehind: (preview: string) => void }) {
   const data = useLinkedPreviews(chat);
   // Each's age goes on while it's shown.
   useNow();
@@ -34,7 +38,7 @@ export function LinkedPreviews({ tab, chat }: { tab: string; chat: string | null
       <div className="side-new-group linked-previews" role="group" aria-label="Previews">
         {data.map(({ id, title, by, at }) => (
           <Tip key={id} label={by === undefined ? title : <><bdi>{by}</bdi><CrumbSeparator /><bdi>{title}</bdi></>} cut>
-            <button type="button" className="list-item large" onClick={() => open(id)}>
+            <button type="button" className="list-item large" onClick={(e) => (isBehind(e) ? onBehind(id) : open(id))}>
               <AppWindow size={16} />
               {by !== undefined && (
                 <>

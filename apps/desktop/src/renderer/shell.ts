@@ -10,7 +10,7 @@ import type { Scope } from "./Kanban";
 import { draftKey } from "./composerDrafts";
 import { agentBeingMade, startMaking } from "./making";
 import { WORDS } from "./MessageField";
-import { returnToBoard, whenDrawn } from "./moved";
+import { lightSide, returnToBoard } from "./moved";
 import { askBox } from "./NewChat";
 import { sidebarProjects } from "./openProjects";
 import { usePageHistory, type Way } from "./pageHistory";
@@ -22,7 +22,6 @@ import { useReadFirst } from "./readFirst";
 import { closedSide, closeSide, noPanes, openChat, sideChatsOf, tabsOf, withChats, withFirstTab, withoutBoard, withoutFolder, withPanes, type Panes } from "./sideTabs";
 import { boardTarget, chatsIn, isPlace, projectTarget, type Target } from "./target";
 import { report } from "./ui/ErrorPopups";
-import { lightTab } from "./ui/light";
 import { steppedOff } from "./backKeys";
 import { userInChat, userWent } from "./userAt";
 
@@ -344,7 +343,7 @@ function sideColumn(s: ShellState) {
     const next = change(was);
     const tab = (next.at === "low" ? next.low : next)?.shown;
     openBeside(change, key);
-    if (tab && tabsOf(was).some((t) => t.key === tab)) whenDrawn(`.side-tab[data-key="${CSS.escape(tab)}"]`, lightTab);
+    if (tab && tabsOf(was).some((t) => t.key === tab)) lightSide(tab);
   };
   const hideSide = () => {
     userInChat();

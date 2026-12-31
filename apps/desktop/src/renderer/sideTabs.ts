@@ -269,8 +269,11 @@ export function chooseSide(panes: Panes, key: string, kind: SingleKind | "pr" | 
  */
 export const addBehind = (panes: Panes, key: string, tab: SideTab): Panes =>
   tabsOf(panes).some((t) => t.key === tab.key) ? panes : inHalf(panes, key, (half) => ({ ...half, side: [...half.side, tab] }));
-export const sideBehind = (panes: Panes, key: string, kind: SingleKind | "pr" | "files"): Panes => addBehind(panes, key, kind === "files" ? NO_FILES : tabOf(kind));
-export const runningBehind = (panes: Panes, key: string): Panes => addBehind(panes, key, { kind: "running", key: RUNNING_KEY, pick: null });
+/** A tab of `kind` as it first is. */
+export function firstOf(kind: SingleKind | "pr" | "files" | "running"): SideTab {
+  if (kind === "running") return { kind, key: RUNNING_KEY, pick: null };
+  return kind === "files" ? NO_FILES : tabOf(kind);
+}
 
 /** A new tab becomes the Background tab, on its list; one open already shows instead, and the new tab goes. */
 export function chooseRunning(panes: Panes, key: string): Panes {
@@ -285,7 +288,7 @@ export function chooseBrowser(panes: Panes, key: string, id: string, behind = fa
 
 /** A new tab becomes the side chat `id`'s; or, the chat couldn't be made, its tab a new tab again. */
 export const chooseChat = (panes: Panes, key: string, id: string, behind = false): Panes => (behind ? addBehind(panes, key, chatTab(id)) : replace(panes, key, chatTab(id)));
-export const unchooseChat = (panes: Panes, id: string): Panes => replace(panes, chatTab(id).key, tabOf("new"));
+export const unchooseChat = (panes: Panes, id: string, behind: boolean): Panes => (behind ? closeSide(panes, chatTab(id).key) : replace(panes, chatTab(id).key, tabOf("new")));
 
 export const choosePullRequest = (panes: Panes, key: string, url: string): Panes =>
   inHalf(panes, key, (half) => ({ ...half, side: half.side.map((t) => (t.key === key && t.kind === "pr" ? { ...t, url } : t)) }));

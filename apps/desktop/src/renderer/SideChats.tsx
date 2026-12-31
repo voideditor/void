@@ -13,7 +13,8 @@ import { WORDS } from "./MessageField";
 import { answer, changeSettings, chatOriginQuery, goingOn, putState, queryClient, updateState } from "./queries";
 import type { Shell } from "./shell";
 import type { ShellActions, SideActions } from "./shellActions";
-import { chooseChat, isKept, openRunning, openTurn, shownTabs, tabsOf, unchooseChat } from "./sideTabs";
+import { lightSide } from "./moved";
+import { chatTab, chooseChat, isKept, openRunning, openTurn, shownTabs, tabsOf, unchooseChat } from "./sideTabs";
 import { chatRepo } from "./target";
 import { ThreadView } from "./ThreadView";
 import { report } from "./ui/ErrorPopups";
@@ -98,14 +99,15 @@ export function newSideChat(s: Shell, key: string, behind = false) {
   const chat = sideChatBeingMade(s.state, beside, crypto.randomUUID(), { origin: queryClient.getQueryData(chatOriginQuery.queryKey), ai: s.aiSettings });
   const done = startMaking(chat);
   s.updatePanes((p) => chooseChat(p, key, chat.id, behind), beside.id);
-  if (!behind) focusSideChat();
+  if (behind) lightSide(chatTab(chat.id).key);
+  else focusSideChat();
   api.createSideChat(beside.id, chat.id).then(
     ({ state: next }) => {
       putState(next);
       done(true);
     },
     (err: unknown) => {
-      s.updatePanes((p) => unchooseChat(p, chat.id), beside.id);
+      s.updatePanes((p) => unchooseChat(p, chat.id, behind), beside.id);
       done(false);
       report(err);
     },

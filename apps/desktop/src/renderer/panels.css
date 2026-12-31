@@ -435,6 +435,12 @@
   max-width: min(480px, 100%);
 }
 
+/* When each was last linked: a column as wide whatever it says ("just now", "10m ago"), so the list never moves as it changes. */
+.linked-previews .list-time {
+  min-width: 52px;
+  text-align: right;
+}
+
 /*
  * The chat that made one, before its ›: cut short first, down to enough to say which it is, and only then the preview's own
  * name. At 1000 to 1 that name still gave a hair, so its end went to an ellipsis.

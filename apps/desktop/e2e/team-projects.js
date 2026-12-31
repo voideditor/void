@@ -456,10 +456,11 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   const sideBefore = listOf(SIDE);
   await projectRow("demo").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Delete project…" }).click();
-  // Its own settings, at their end, Delete project lit there (the user's call, Dec 20).
-  await page.locator('.page.project-settings [data-section="delete"] .setting[data-linked]').waitFor();
-  check(!(await page.getByRole("alertdialog").count()) && listOf(ACME).some((p) => p.name === "demo" && p.on),
-    "The sidebar shortcut opens the project's settings at Delete project without deleting the project");
+  // Its own settings, at their end where Delete project is, its question already open over them (the user's call, Dec 20).
+  await page.locator(".page.project-settings").waitFor();
+  await page.getByRole("alertdialog").waitFor({ timeout: 5000 });
+  check(!(await page.locator("[data-linked]").count()) && listOf(ACME).some((p) => p.name === "demo" && p.on),
+    "The sidebar shortcut opens the project's settings at Delete project, its question open, without deleting the project");
   await askDeleteProject(page, "demo");
   const alert = page.getByRole("alertdialog");
   await alert.waitFor({ timeout: 5000 });

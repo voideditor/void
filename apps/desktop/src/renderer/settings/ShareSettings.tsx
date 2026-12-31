@@ -75,7 +75,7 @@ function TeamProjects({ cloud, projects, actions, teamId }: TeamProjectProps & {
  * A team this computer doesn't share with yet (main/sharing.ts) has no link to copy till it's asked first (Create link…, Add
  * a member). Last, Create a new team.
  */
-export function TeamsSettings({ cloud, projects, actions, show }: TeamProjectProps & { show: (el: HTMLElement) => void }) {
+export function TeamsSettings({ cloud, projects, actions, show, newTeam }: TeamProjectProps & { show: (el: HTMLElement) => void; newTeam: object | null }) {
   const billing = useBilling(cloud);
   // An owner can approve our request after we've already returned from the browser. Main publishes changes in AppState.
   useQuery({
@@ -103,7 +103,7 @@ export function TeamsSettings({ cloud, projects, actions, show }: TeamProjectPro
           </TeamSettings>
         </div>
       ))}
-      <CreateTeam />
+      <CreateTeam asked={newTeam} />
     </>
   );
 }
@@ -341,13 +341,22 @@ function TeamName({ team }: { team: Team }) {
  * Create a new team: New team, which becomes a field for its name and Create team beside it. Enter or Create team makes it,
  * its maker its owner, and it's the team picked (theirs alone: nothing's shared with it till they invite someone, asked first:
  * main/sharing.ts); with nothing typed, nothing's made and New team's back, as on Escape or a click away. A click away with a
- * name typed leaves it as it is.
+ * name typed leaves it as it is. `asked`, a link to it (Invite people…'s New team), each afresh: its field open, ready to type
+ * in, as Add provider's list opens.
  */
-function CreateTeam() {
+function CreateTeam({ asked }: { asked: object | null }) {
   const client = useQueryClient();
   const [naming, setNaming] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [seen, setSeen] = useState<object | null>(null);
+  if (asked && asked !== seen) {
+    setSeen(asked);
+    setNaming(true);
+  }
   const field = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (asked) field.current?.focus();
+  }, [asked]);
   useOwnEscape(field);
   const create = () => {
     const name = field.current?.value.replace(/\s+/g, " ").trim();

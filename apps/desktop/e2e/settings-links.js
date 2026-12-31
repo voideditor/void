@@ -1,10 +1,11 @@
-// Links into Settings (docs/design.md, Lit), driven in the built app, hidden, with --mock-ai: each opens Settings with what it
-// points at in the middle of its page (as near as the page scrolls) and lights it, the button it asks to press: a ring round
-// it flashing once, on from the start, its background its own; a link while another's lit moves the light. Every link there is: the
-// model menu's + › Add provider, Providers' Add a provider; Invite people…'s New team, Team's New team; an error's words that
-// say where in Settings, a chat's Interrupted line's or a popup's: a signed-out coding agent's "Settings › Providers", its Sign
-// in (its row's; its form's, opened, where it has none). With no provider: the input box's Add provider, and a failed reply's
-// "in Settings", Add a provider too. No frame on the way to one flashes or jumps (lib/frames.js). Opening a project from Settings preserves its exact position on return.
+// Links into Settings (docs/design.md, Lit), driven in the built app, hidden, with --mock-ai: each opens Settings on its page
+// with what it asks for ready there, focused, in the middle of the page (as near as the page scrolls), never ringed (the
+// user's call, Dec 31: "we way overuse that"). Every link there is: the model menu's + (Providers' list, open, its search
+// focused); Invite people…'s New team (Team's New team's field, open); an error's words that say where in Settings, a chat's
+// Interrupted line's or a popup's: a signed-out coding agent's "Settings › Providers", its Sign in (its row's; its form's,
+// opened, where it has none). With no provider: the input box's Add provider, a message sent, and a failed reply's "in
+// Settings": Providers' list, open. No frame on the way to one flashes or jumps (lib/frames.js). A project opened from
+// Settings' Team keeps its exact position on return, and rings that project's row there: the one ring left.
 // Usage: node e2e/settings-links.js
 const fs = require("node:fs");
 const path = require("node:path");
@@ -32,106 +33,58 @@ const SEED = {
 const SIGNED_OUT = "Claude Code isn't signed in. Sign in again in Settings › Providers. (Not logged in · Please run /login)";
 
 /**
- * In the page: what's lit ([data-linked]): how many are; the one's words, its section, how far its middle is from Settings'
- * page's middle, how far the page's scrolled of as far as it goes; its light's timing and what it changes (its keyframes').
+ * In the page: what Settings shows as a link's followed (docs/design.md, Lit): the section chosen; what has the focus (its
+ * text, or its placeholder, or its name); whether that's in the middle of the page (as near as it scrolls); and how many
+ * things are lit, which is none: a link never rings what it points at.
  */
-function litNow() {
-  const all = [...document.querySelectorAll("[data-linked]")];
+function shownNow() {
   const view = document.querySelector(".settings-page");
-  const el = all[0];
-  if (!el || !view) return { count: all.length };
+  const el = document.activeElement;
+  if (!view || !el) return null;
   const box = el.getBoundingClientRect();
   const port = view.getBoundingClientRect();
-  const anim = el.getAnimations().find((a) => a.animationName === "linked");
-  const timing = anim?.effect.getComputedTiming();
-  const frames = anim?.effect.getKeyframes() ?? [];
   return {
-    count: all.length,
-    text: (el.textContent || el.getAttribute("placeholder") || "").trim(),
+    chosen: document.querySelector(".settings-nav-item[aria-current]")?.textContent,
+    focused: (el.textContent || el.getAttribute("placeholder") || el.getAttribute("aria-label") || "").trim(),
     section: el.closest("[data-section]")?.dataset.section,
     off: Math.round((box.top + box.height / 2 - (port.top + port.height / 2)) * 10) / 10,
     scrolled: view.scrollTop,
     max: view.scrollHeight - view.clientHeight,
-    times: timing?.iterations,
-    each: timing?.duration,
-    changes: [...new Set(frames.flatMap((f) => Object.keys(f).filter((k) => !["offset", "computedOffset", "easing", "composite"].includes(k))))].sort(),
-    chosen: document.querySelector(".settings-nav-item[aria-current]")?.textContent,
+    lit: document.querySelectorAll("[data-linked]").length,
   };
 }
 
 /** Its middle at the page's middle (to a pixel or two), or the page as far as it scrolls that way. */
 const centered = (at) => Math.abs(at.off) <= 2 || (at.off < 0 && at.scrolled <= 1) || (at.off > 0 && at.scrolled >= at.max - 1);
 
-/**
- * In the page: the light on what's lit, followed each frame from its start (put back to it: by now it may be partway through)
- * till it's out (8 s at most): how many times its ring came on (its outline's color from clear to not), ms to its first coming
- * on, ms to its going out (no data-linked), and every background it had.
- */
-function lightTimes() {
-  return new Promise((resolve) => {
-    const el = document.querySelector("[data-linked]");
-    const anim = el?.getAnimations().find((a) => a.animationName === "linked");
-    if (!el || !anim) return resolve(null);
-    anim.currentTime = 0;
-    const litAt = performance.now();
-    const solid = (color) => !/^rgba\(.*, 0\)$|transparent/.test(color);
-    let on = false;
-    let flashes = 0;
-    let first = null;
-    const backgrounds = new Set();
-    const tick = () => {
-      const now = Math.round(performance.now() - litAt);
-      const style = getComputedStyle(el);
-      backgrounds.add(style.backgroundColor);
-      if (!el.hasAttribute("data-linked")) return resolve({ flashes, first, out: now, backgrounds: [...backgrounds] });
-      const ring = style.outlineStyle === "solid" && solid(style.outlineColor);
-      if (ring && !on) flashes++;
-      if (ring && first === null) first = now;
-      on = ring;
-      if (now > 8000) return resolve({ flashes, first, out: null, backgrounds: [...backgrounds] });
-      requestAnimationFrame(tick);
-    };
-    tick();
-  });
-}
-
-/** What's lit, `text`, in `section`, chosen as `chosen`: one thing alone, its ring flashing once, in the page's middle. */
-async function litAt(page, what, { text, section, chosen }) {
-  await page.waitForFunction((t) => [...document.querySelectorAll("[data-linked]")].some((el) => (el.textContent || el.getAttribute("placeholder") || "").trim() === t), text, { timeout: 5000 }).catch(() => {});
-  const at = await page.evaluate(litNow);
-  check(at.count === 1 && at.text === text && at.section === section && at.chosen === chosen, `${what}: Settings on ${chosen}, its ${text} lit, nothing else`, at);
-  check(at.times === 1 && at.each === 3200 && at.changes.length > 0 && at.changes.every((k) => k.startsWith("outline")), `${what}: a ring, once, fading slowly, 3.2 s in all; nothing else of it changed (not its background)`, at);
-  check(centered(at), `${what}: in the middle of the page, as near as it scrolls`, at);
+/** Settings on `chosen`, `focused` focused (what the link asks for, ready), in the page's middle, nothing lit. */
+async function readyAt(page, what, { focused, section, chosen }) {
+  const ready = (at) => !!at && at.chosen === chosen && at.section === section && at.focused === focused;
+  await page.waitForFunction((want) => {
+    const el = document.activeElement;
+    return document.querySelector(".settings-nav-item[aria-current]")?.textContent === want.chosen && (el?.textContent || el?.getAttribute("placeholder") || el?.getAttribute("aria-label") || "").trim() === want.focused;
+  }, { focused, chosen }, { timeout: 5000 }).catch(() => {});
+  const at = await page.evaluate(shownNow);
+  check(ready(at), `${what}: Settings on ${chosen}, ${focused} focused, ready`, at);
+  check(!!at && at.lit === 0, `${what}: nothing lit (a link never rings what it points at)`, at);
+  check(!!at && centered(at), `${what}: in the middle of the page, as near as it scrolls`, at);
   return at;
-}
-
-/** Its ring on from the start, once, then slowly out (3.2 s), its background its own throughout. */
-async function litFor(page, what) {
-  // Leave the pointer where it clicked: a hover change during the watch would paint a third frame.
-  const times = await page.evaluate(lightTimes);
-  check(
-    !!times && times.flashes === 1 && times.first <= 50 && times.out >= 3100 && times.out <= 4200 && times.backgrounds.length === 1,
-    `${what}: its ring on from the start, once, then it's slowly out (3.2 s), its background its own throughout`,
-    times,
-  );
 }
 
 const settingsShut = (page) => page.locator(".page.settings").waitFor({ state: "detached", timeout: 5000 });
 
 /**
  * `link` followed: pointed at first, as a hand would (Settings read meanwhile), then clicked, every frame on the way the
- * one before or the one after it: nothing flashing, blank, late or jumping. Check the light inside the watch: by the time
- * it settles, every finite animation has ended and the app has removed data-linked.
+ * one before or the one after it: nothing flashing, blank, late or jumping. What it opens checked inside the watch.
  */
-async function follow(page, what, link, lit) {
+async function follow(page, what, link, ready) {
   await link.hover();
   const frames = await watch(page, async () => {
-    await lit?.before?.();
+    await ready?.before?.();
     await link.click();
-    if (!lit) return;
-    await litAt(page, what, lit);
-    await lit.during?.();
-    await litFor(page, what);
+    if (!ready) return;
+    await readyAt(page, what, ready);
+    await ready.during?.();
   }, { hoverLag: true, timeout: 8000 });
   check(frames.ok && frames.settled, `${what}: Settings shown at once, whole, nothing flashing or jumping`, frames.ok && frames.settled ? undefined : describe(frames));
 }
@@ -154,7 +107,11 @@ async function failedReply(page, text, where) {
 /** An error's words, and which of them are a link. */
 const said = (words) => words.evaluate((el) => ({ message: el.textContent, links: [...el.querySelectorAll("button.link")].map((b) => b.textContent) }));
 
-/** The project list can be reached from its section or by scrolling. Back and Escape keep both the scroll and the chosen section. */
+/**
+ * A project's settings opened from Team's list are over Settings, kept as it was: Back and Escape keep its scroll and the
+ * chosen section, and ring the project's row there, where the user came back to (Lit: "when you click back, you can show the
+ * indicator on it").
+ */
 async function projectLinks(page) {
   const settings = page.locator(".page.settings");
   const view = settings.locator(".settings-page");
@@ -167,13 +124,10 @@ async function projectLinks(page) {
   await settings.locator(".settings-nav-item", { hasText: /^Team$/ }).click();
   await settings.locator('[data-section="share"][data-state="active"]').waitFor();
   for (const [name, exit] of [["shop", "Back"], ["blog", "Escape"]]) {
-    if (exit === "Escape") {
-      // A few lines up from the end, with the links still visible. Reopening the selected section would lose this offset.
-      await view.evaluate((el) => { el.scrollTop -= 57; });
-      await settings.locator('[data-section="share"][data-state="inactive"]').waitFor();
-    }
+    // A few lines down the page, with the links still visible.
+    if (exit === "Escape") await view.evaluate((el) => { el.scrollTop = Math.min(57, el.scrollHeight - el.clientHeight); });
     const before = await position();
-    const link = settings.locator('.team-projects[data-current]').getByRole("button", { name: `Open ${name} settings`, exact: true });
+    const link = settings.locator(".team-projects[data-current]").getByRole("button", { name: `Open ${name} settings`, exact: true });
     await follow(page, "Team › " + name, link);
     const title = await project.locator(".project-settings-title").textContent();
     check(title === name && (await settings.count()) === 1, name + " has its own page over the existing Settings page", title);
@@ -182,25 +136,30 @@ async function projectLinks(page) {
     await project.waitFor({ state: "detached", timeout: 5000 });
     await settings.waitFor({ timeout: 5000 });
     const after = await position();
-    check(before.top > 0 && before.top === after.top && before.section === after.section,
-      exit + " returns to the exact position and selected section in Settings", { before, after });
+    const lit = await settings.evaluate((el) => [...el.querySelectorAll("[data-linked]")].map((row) => row.matches(".team-project-row") && row.querySelector("[data-project-id]")?.getAttribute("aria-label")));
+    check(before.top === after.top && before.section === after.section, exit + " returns to the exact position and selected section in Settings", { before, after });
+    check(JSON.stringify(lit) === JSON.stringify([`Open ${name} settings`]), exit + ": the project's row lit there, alone", lit);
   }
   await settings.locator(".page-back").click();
   await settingsShut(page);
 }
 
-/** With a provider, and in a team: the model menu's Add provider, Invite people…'s New team, a signed-out agent's popup. */
+/** With a provider, and in a team: the model menu's +, Invite people…'s New team, a signed-out agent's popup. */
 async function connected(world, options) {
   const { app, page, errors } = await launch(world, options);
   await page.locator(".team-switcher").waitFor({ timeout: 20000 });
   await projectLinks(page);
   await openChat(page);
 
-  // ---- a coding agent signed out: its chat says where to sign in again, those words a link there
+  // ---- a coding agent signed out: its chat says where to sign in again, those words a link there, to its Sign in, focused
   const line = await failedReply(page, "fail signed out", interruptedLine(page, "Claude Code isn't signed in"));
   const words = await said(line);
   check(words.message === `Interrupted: ${SIGNED_OUT}` && JSON.stringify(words.links) === JSON.stringify(["Settings › Providers"]), "signed out: the chat says where to sign in again, Settings › Providers a link", words);
-  await follow(page, "the chat's Settings › Providers", line.locator("button.link"), { text: "Sign in", section: "providers", chosen: "Providers" });
+  const signIn = { focused: "Sign in", section: "providers", chosen: "Providers" };
+  await follow(page, "the chat's Settings › Providers", line.locator("button.link"), {
+    ...signIn,
+    during: async () => check((await page.locator('.page.settings .provider-row[data-sign-in="Claude Code"] > .button.primary:focus').count()) === 1, "it's Claude Code's row's primary Sign in that's focused"),
+  });
   await page.locator(".page-back").click();
   await settingsShut(page);
 
@@ -210,46 +169,32 @@ async function connected(world, options) {
   const popupWords = await said(popup.locator(".error-popup-message"));
   check(popupWords.message === SIGNED_OUT && JSON.stringify(popupWords.links) === JSON.stringify(["Settings › Providers"]), "an error popup's Settings › Providers is a link too", popupWords);
 
-  // ---- the model menu's + › Add provider: Providers' Add a provider, every frame on the way the one before or after
+  // ---- the model menu's +: Providers, their list open, its search focused (the user's call, Dec 31: "the added provider
+  // thing should start opened"), every frame on the way the one before or after
   await page.locator('.thread-composer button[aria-label="Model"]').click();
-  await page.locator('.model-menu-rail button[aria-label="Add provider"]').click();
-  await follow(page, "the model menu's Add provider", page.locator(".menu .menu-item", { hasText: "Add provider" }), {
-    text: "Add a provider", section: "providers", chosen: "Providers",
-  });
+  await follow(page, "the model menu's +", page.locator('.model-menu-rail button[aria-label="Add provider"]'), { focused: "Search providers", section: "providers", chosen: "Providers" });
+  // Escape steps back out of the list first, then shuts Settings.
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await settingsShut(page);
 
-  // ---- Invite people…'s New team: Team's New team
+  // ---- Invite people…'s New team: Team's New team's field, open and focused
   const invite = async () => {
     await page.locator(".team-switcher").click();
     await page.locator(".team-menu .menu-item", { hasText: "Invite people…" }).click();
     await page.waitForFunction(() => document.querySelector(".alert.invite .copy-field input")?.value.includes("/join/invite-"), null, { timeout: 10000 });
     return page.locator(".alert.invite .alert-aside");
   };
-  await follow(page, "Invite people…'s New team", await invite(), { text: "New team", section: "share", chosen: "Team" });
+  await follow(page, "Invite people…'s New team", await invite(), { focused: "Team name", section: "share", chosen: "Team" });
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await settingsShut(page);
 
-  // ---- a link while another's lit: New team lit, the popup's Settings › Providers clicked (over Settings); the light moves
-  // to Claude Code's Sign in, its row's, New team out at once
+  // ---- a link while Settings is open on another page: New team's field open on Team's, the popup's Settings › Providers
+  // clicked (over Settings): Providers' page, Claude Code's Sign in focused; the popup stays, for Retry once signed in
   await (await invite()).click();
-  const newTeam = page.locator('.settings-section[data-section="share"] .share-new .button');
-  // Held lit as soon as it's lit (its light's 0.9 s, maybe less than following the next link takes), so it's lit as that's
-  // followed.
-  await newTeam.and(page.locator("[data-linked]")).evaluate((el) => el.getAnimations().forEach((a) => a.pause()));
-  await litAt(page, "New team again", { text: "New team", section: "share", chosen: "Team" });
-  let wasLit = null;
-  await follow(page, "the popup's Settings › Providers, over Settings", popup.locator(".error-popup-message button.link"), {
-    text: "Sign in", section: "providers", chosen: "Providers",
-    before: async () => {
-      wasLit = await newTeam.evaluate((el) => el.hasAttribute("data-linked"));
-    },
-    during: async () => {
-      const out = await newTeam.evaluate((el) => ({ lit: el.hasAttribute("data-linked"), animations: el.getAnimations().length }));
-      check(wasLit === true && !out.lit && out.animations === 0, "the light moved: New team, lit as the link was followed, out at once", { wasLit, ...out });
-      check((await page.locator('.page.settings .provider-row[data-sign-in="Claude Code"] > .button.primary[data-linked]').count()) === 1, "Claude Code's row has its primary Sign in button lit");
-    },
-  });
+  await readyAt(page, "New team again", { focused: "Team name", section: "share", chosen: "Team" });
+  await follow(page, "the popup's Settings › Providers, over Settings", popup.locator(".error-popup-message button.link"), signIn);
   check((await popup.count()) === 1, "the popup stays, for Retry once signed in");
   await page.locator(".page-back").click();
   await settingsShut(page);
@@ -263,17 +208,20 @@ async function noProvider(world, options) {
   for (const file of ["api-keys.json", "known-providers.json"]) fs.rmSync(path.join(world.DATA, file));
   const { app, page, errors } = await launch(world, options);
   await openChat(page);
-  const add = { text: "Add a provider", section: "providers", chosen: "Providers" };
-  await follow(page, "none connected, the input box's Add provider", page.locator('.thread-composer button.pill:has-text("Add provider")'), add);
-  await page.keyboard.press("Escape");
-  await settingsShut(page);
+  const list = { focused: "Search providers", section: "providers", chosen: "Providers" };
+  const shut = async () => {
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await settingsShut(page);
+  };
+  await follow(page, "none connected, the input box's Add provider", page.locator('.thread-composer button.pill:has-text("Add provider")'), list);
+  await shut();
 
   const box = page.locator(".thread-composer [role=textbox]");
   await box.fill("Hello there");
   await box.press("Enter");
-  await litAt(page, "none connected, a message sent", add);
-  await page.keyboard.press("Escape");
-  await settingsShut(page);
+  await readyAt(page, "none connected, a message sent", list);
+  await shut();
   check((await box.innerText()).trim() === "Hello there", "none connected, what was sent is still in the box");
   await box.fill("");
 
@@ -288,7 +236,7 @@ async function noProvider(world, options) {
   await line.waitFor({ timeout: 15000 });
   const words = await said(line);
   check(words.message === "Interrupted: Add a provider in Settings to get replies." && JSON.stringify(words.links) === JSON.stringify(["Settings"]), "no provider: the chat says to add one in Settings, Settings a link", words);
-  await follow(page, "the chat's Settings, none connected", line.locator("button.link"), add);
+  await follow(page, "the chat's Settings, none connected", line.locator("button.link"), list);
   await app.close();
   return errors;
 }

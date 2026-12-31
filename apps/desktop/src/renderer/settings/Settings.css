@@ -155,7 +155,7 @@
  * button, a button a button, a value plain --muted words; a list (members, keys, skills, what's closed or archived) rows of
  * its own under its label, as the board's are. Nothing boxed and no lines between rows (Dec 19), sections apart.
  */
-.settings-section + .settings-section {
+.project-settings .settings-section + .settings-section {
   margin-top: 40px;
 }
 
@@ -619,28 +619,44 @@
   flex: none;
 }
 
-/* New skill: a row of its own under them, 40 tall as every row is, its button in its middle. */
-.skill-actions {
-  padding-block: 8px;
-}
-
 /* The first of a group of sections in Settings' nav (SettingsModal's `apart`): a little room over it. */
 .settings-nav-item[data-apart] {
   margin-top: 12px;
 }
 
+/*
+ * The 2 between the nav's rows, seen but never dead (the user's call, Dec 31: "there shouldn't be an empty gap where you can't
+ * click between these ... if they're super close together, it should either be hovering over one or the other"): each row's
+ * hit area reaches halfway across it, as tabs' do (its own background where it was), so the pointer's on one or the next. The
+ * room round a group, and under Back, stays the room that sets them apart.
+ */
+.settings-nav-item {
+  position: relative;
+}
+
+.settings-nav-item::after {
+  content: "";
+  position: absolute;
+  inset: -1px 0;
+}
+
+.settings-nav-item[data-apart]::after {
+  top: 0;
+}
+
+.settings-nav-item[data-end]::after {
+  bottom: 0;
+}
+
+/* What's typed in or copied from in Settings, outlined --accent while it has the focus, as every field is: what opens one
+   focused (New team's name, Add a member's invite link) shows where it went. */
+.settings-page :is(.setting input, .copy-field > .input, .share-new-form .input):focus {
+  border-color: var(--accent);
+}
+
 /* Plugins in Settings: each group's name over its card, its rows the card's (below), its buttons at their right. */
 .settings-page .plugin-end {
   margin-right: 0;
-}
-
-/*
- * Plugins searched: About, all there is under it, can be scrolled to the page's top as any section can (24 down, the page's
- * own 32 under it). So the page is never too short for where it's scrolled, and the field typed in stays put as the list gets
- * short; and About chosen leaves the list's end out of view, where it'd load page after page of what's found.
- */
-.settings-page:has(.plugins-page[data-searching]) > .settings-section:last-child {
-  min-height: calc(100vh - 24px - 32px);
 }
 
 /*
@@ -799,7 +815,7 @@
   font-size: var(--text-sm);
 }
 
-.settings-page :is(.button:not(.primary), .setting .pill, .copy-field > .input, .setting input) {
+.settings-page :is(.button:not(.primary), .setting .pill, .copy-field > .input, .setting input, .share-new-form .input) {
   border-color: var(--control-line);
   background-color: var(--bg);
 }

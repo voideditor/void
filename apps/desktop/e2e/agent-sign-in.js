@@ -266,6 +266,8 @@ ${acp("cursor", [{ type: "terminal", id: "login", name: "Log in", args: ["--logi
   await page.keyboard.press("Enter");
   check(await isConnected("Cursor", "Cursor plan"), "Enter typed in it: signed in, Cursor's connected", await connected());
   const trusts = async () => ({ on: (await trust.getAttribute("data-state")) === "checked", saved: await page.evaluate(() => window.api.getProjectTrust()) });
+  // On Toggles' page (each section a page of its own), then back to Providers'.
+  await page.locator(".settings-nav").getByRole("button", { name: "Toggles", exact: true }).click();
   await trust.waitFor();
   const atFirst = await trusts();
   await trust.click();
@@ -274,6 +276,7 @@ ${acp("cursor", [{ type: "terminal", id: "login", name: "Log in", args: ["--logi
   await trust.click();
   const back = await until(async () => { const now = await trusts(); return now.on && now.saved && now; }, 5000);
   check(untold === 0 && atFirst.on && atFirst.saved && !!off && !!back, "Trust projects in Cursor: in Toggles once Cursor's connected, on; clicked, off and saved so; clicked again, on", { untold, atFirst, off, back });
+  await page.locator(".settings-nav").getByRole("button", { name: "Providers", exact: true }).click();
 
   // ---- signed in already: removed, then Sign in connects it at once, nothing opened
   const pages = opened().length;

@@ -99,16 +99,14 @@ const popupsStill = (page) =>
     .waitForFunction(() => !document.querySelector('.error-popup[data-state="closed"]') && !document.getAnimations().some((a) => a.playState === "running" && a.effect?.target?.closest?.(".error-popups")), null, { timeout: 5000 })
     .catch(() => {});
 
-/** What a link into Settings points at (`selector`): lit (data-linked, its animation running), and in the page's view. */
-const litIn = (page, selector) =>
-  page.evaluate((selector) => {
-    const el = document.querySelector(selector);
-    const view = document.querySelector(".settings-page");
-    if (!el || !view) return null;
-    const box = el.getBoundingClientRect();
-    const page = view.getBoundingClientRect();
-    return { lit: el.hasAttribute("data-linked") && getComputedStyle(el).animationName === "linked", inView: box.top >= page.top && box.bottom <= page.bottom, text: (el.textContent || el.getAttribute("placeholder") || "").trim() };
-  }, selector);
+/** Settings on Providers, their list open, its search focused, nothing lit (docs/design.md, Lit): what Add provider opens. */
+const listOpen = (page) =>
+  page.evaluate(() => ({
+    chosen: document.querySelector('.settings-nav-item[aria-current="true"]')?.textContent ?? null,
+    focused: !!document.activeElement?.matches('.page.settings [data-section="providers"] .connect-list .command-input'),
+    lit: document.querySelectorAll("[data-linked]").length,
+  }));
+const ready = (got) => got.chosen === "Providers" && got.focused && got.lit === 0;
 
 (async () => {
   fs.rmSync(WORK, { recursive: true, force: true });
@@ -126,12 +124,15 @@ const litIn = (page, selector) =>
 
   let { app, page } = await launch();
 
-  // 1. A new chat with no provider: it isn't sent. It stays in the box, and Settings opens at Add a provider.
+  // 1. A new chat with no provider: it isn't sent. It stays in the box, and Settings opens on Providers, their list open.
   await pickWorktree(page);
   await send(page, "Hello there");
-  await page.waitForSelector(".page.settings .connect-another[data-linked]", { timeout: 5000 }).catch(() => {});
-  check((await litIn(page, '.page.settings [data-section="providers"] .connect-another'))?.lit === true, "no provider: sending opens Settings, Add a provider lit");
+  await page.waitForSelector(".page.settings .connect-list .command-input", { timeout: 5000 }).catch(() => {});
+  const sentOpen = await until(async () => { const got = await listOpen(page); return ready(got) && got; }, 3000);
+  check(!!sentOpen, "no provider: sending opens Settings on Providers, their list open, its search focused, nothing lit", sentOpen || (await listOpen(page)));
   check(!fs.existsSync(path.join(DATA, "threads")) || threads().length === 0, "no provider: no chat is made");
+  // Escape steps back out of the list first, then shuts Settings.
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await page.locator(".page.settings").waitFor({ state: "detached", timeout: 5000 });
   check((await page.locator(".composer [role=textbox]").innerText()).trim() === "Hello there", "no provider: what was typed is still in the box");
@@ -152,7 +153,7 @@ const litIn = (page, selector) =>
 
   // 2. Settings: connect, disconnect and connect providers with keys (fake encryptor), pick a model.
   await page.click('.composer button.pill:has-text("Add provider")'); // opens Settings
-  await page.waitForSelector(".page.settings .connect-another");
+  await page.waitForSelector(".page.settings .connect-list .command-input");
   const tabs = await page.locator(".settings-nav-item").allTextContents();
   check(
     JSON.stringify(tabs) === JSON.stringify(["Account", "Team", "New projects", "Providers", "Toggles", "Internal prompts", "Archived sessions", "Archived sidebar items", "Plugins", "About"]),
@@ -160,9 +161,9 @@ const litIn = (page, selector) =>
     tabs,
   );
   check((await page.locator('.settings-nav-item[aria-current="true"]').textContent()) === "Providers", "settings: Add provider opens it on Providers");
-  // With none connected too, where one's connected: Add a provider, lit (Lit), under Claude Code's and Codex's rows.
-  const addLit = await litIn(page, '.page.settings [data-section="providers"] .connect-another');
-  check(!!addLit?.lit && addLit.inView, "settings: with none connected, Add provider lights Add a provider", addLit);
+  // With none connected too, where one's connected: their list open, under Claude Code's and Codex's rows, its search focused.
+  const pillOpen = await until(async () => { const got = await listOpen(page); return ready(got) && got; }, 3000);
+  check(!!pillOpen, "settings: with none connected, Add provider opens their list, its search focused, nothing lit", pillOpen || (await listOpen(page)));
   const sectionDark = await page.evaluate(() => {
     const color = (q) => getComputedStyle(document.querySelector(q)).color;
     return { section: color(".settings-page h2.settings-heading"), setting: color(".settings-page .setting-name") };

@@ -293,7 +293,7 @@ to" the team's name, "Share this link to invite people." Owners of paid teams al
 Free teams have no billing controls here. Show the invite link and member list. Owners can
 reset the link or remove a member from the corresponding ⋯ menu after confirming. The team name appears only
 in the title. Done receives focus on open. Enter, Escape or a click outside closes the dialog. New team at the
-bottom left opens Settings › Team at the New team button.
+bottom left opens Settings › Team, its New team's field open, focused (Lit), the focus left there as the dialog shuts.
 
 ### Labeled field — `.field`
 
@@ -411,8 +411,8 @@ A row the user's taken to (View on board; the one come back from, by Back or a b
 goes to it at once if it's out of view (no smooth scroll), and a ring round it, 2 of `--accent` (white in the dark; inside a
 row's fill, which its box would clip outside), holds a moment and fades away over 3.2 s, ease-out, slowly enough to follow
 (the user's calls, Dec 23: "universally remove the blue fadeout thing it should just be a white ring type thing that slowly
-fades instead"; Dec 26, again over a blue film: "revoke nonstandard ui changes"), not ringed as a link into Settings is
-(Lit). It waits for the row to be visible: on a board, View on board clears what's in its way first, its section opened if it's folded,
+fades instead"; Dec 26, again over a blue film: "revoke nonstandard ui changes"), as a project's row come back to in
+Settings is (Lit). It waits for the row to be visible: on a board, View on board clears what's in its way first, its section opened if it's folded,
 the board's filter cleared if that hides it (Filter); Back leaves both as they were. Its See more's gone on to. An agent's is its own, under its session's.
 A newer reveal cancels the previous one, and puts out its ring. In the Background
 tab, the row of the page come back from rings the same (Running). PR bots' + does as a new one's onboarding is closed into it
@@ -525,7 +525,7 @@ Add a member, or Invite people… (Share your work with <team>?: Void will secur
 so everyone in <team> can see them. Other teams and workspaces are not affected. What gets shared?, a link: Cancel or
 Share; the user's words, Dec 20). What gets shared? opens in Finder one folder of the team's, `sharedFiles.ts`, made afresh
 from this computer's files each time: its README, Sessions (each as Share sends its chats), Memories and Skills (each file
-named for its project too). Void keeps them in files of every team's (threads/, local/), so the folder is a copy. Share: its link there (Add a member's lit), and what's made in it goes up: its sessions
+named for its project too). Void keeps them in files of every team's (threads/, local/), so the folder is a copy. Share: its link there (Add a member's focused), and what's made in it goes up: its sessions
 (Just me's stay here; so do archived ones: Archive takes one down from the team, Restore sends it again, the user's call,
 Dec 21), its projects on its list, their skills, and each memory with its session. Agents can create, revise and delete
 memories on this computer before sharing. Void uploads an agent-written memory as `manual` only when the task it came
@@ -546,24 +546,31 @@ its online features are separate.
 
 ### Lit — `[data-linked]`, `SettingsLink`
 
-What a link sends the user to, shown and lit. A link into Settings (`SettingsLink`) opens it once it's read (as its row
-in the sidebar does: read as the link's reached, pointed at or come to by the keyboard) on what it points at, its middle
-in the middle of the page, as near as the page scrolls (not at the page's top, as a section chosen is), and lights it:
-a ring round it (2 of `--accent`, white in the dark, 2 out from its edge; an outline, so nothing moves), once, on from the
-start, held a moment, then fading slowly away, 3.2 s in all, as round a moved row (the user's calls, Dec 22: "just have it
-flicker once", "dont have an inital pause at all just have it start highlighted"; Dec 23: "a white ring type thing that
-slowly fades"), and it's out; its background, words and own outline as they were. What's lit is the button the link asks them to press, else its row: every link names one. A card's row lit (a team's project, its plan, its owner), the card's whole width, has the ring inside it (the card's edges would clip one outside) with rounded corners (`--radius-md`; the user's call, Dec 20: "rounded not sharp square"). So does a tab
-beside the chat a link goes back to (Link), in its own corners: its bar would clip one outside. Linked to again, its
-light starts over; another lit, the one before is out at once. The links: the model menu's + › Add provider and the
-input box's Add provider, Providers' Add a provider; Invite people…'s New team,
-Team's New team; an error popup's words that say where in Settings (Error popup): a coding agent signed out, its
-"Settings › Providers", its Sign in, its row's (its form's, opened, where it has none); a provider asked for ("Add a provider in Settings to get
-replies."), its "Settings", Add a provider; and a message sent with no provider connected, Add a provider too: it isn't sent, but
-stays in its box, for once one is (Andrew's call, Dec 25; a teammate's agent's needs none here). Checks follow each (`e2e/settings-links.js`). A board's row gone to (View on
-board, Back) and PR bots' + (its onboarding closed into it) ring the same, by the app (Rows gone to). In
-Settings itself, Team's Add a
-member lights its team's invite link (the field) the same way: out of sight (under a fade too), brought to the page's
-middle first, at once; in sight, lit where it is (`e2e/teams.js`).
+Where the user's come back to, shown and lit: a ring round it (2 of `--accent`, white in the dark, 2 out from its edge; an
+outline, so nothing moves), once, on from the start, held a moment, then fading slowly away, 3.2 s in all, as round a moved
+row (the user's calls, Dec 22: "just have it flicker once", "dont have an inital pause at all just have it start
+highlighted"; Dec 23: "a white ring type thing that slowly fades"), and it's out; its background, words and own outline as
+they were. Only there (the user's call, Dec 31, of a ring on every link into Settings: "we way overuse that"): Back from a
+project's settings to Settings › Team's list they were opened from rings that project's row ("when you click back, you
+can show the indicator on it"); a board's row gone to (View on board, Back) and PR bots' + (its onboarding closed into it)
+ring the same, by the app (Rows gone to). A card's row lit, the card's whole width, has the ring inside it (the card's
+edges would clip one outside) with rounded corners (`--radius-md`; the user's call, Dec 20: "rounded not sharp square").
+So does a tab beside the chat a link goes back to (Link), in its own corners: its bar would clip one outside. Lit again,
+its light starts over; another lit, the one before is out at once.
+
+A link into Settings (`SettingsLink`) opens it once it's read (as its row in the sidebar does: read as the link's reached,
+pointed at or come to by the keyboard) on its page, what it asks for ready there, never ringed: what it points at brought
+into sight where it's out of it, its middle in the page's middle as near as the page scrolls (taller than the page, its
+top at the page's top). The links: Add provider (the model menu's +, the input box's Add provider; an error popup's
+"Settings" where a provider's asked for, "Add a provider in Settings to get replies."; and a message sent with no provider
+connected, which isn't sent, but stays in its box, for once one is: Andrew's call, Dec 25; a teammate's agent's needs none
+here), Providers with their list open, its search focused, its outline saying so (the user's call, Dec 31: "the added
+provider thing should start opened"); a coding agent signed out (its error popup's "Settings › Providers", the model menu's
+Sign in), its Sign in focused, its row's (its form's, opened, where it has none); Invite people…'s New team, Team's New
+team's field open, focused; a team's View team (the team limit's), its team's card from its name; billing's way back from
+the web, its team's plan, the plan saying what came of it. Checks follow each (`e2e/settings-links.js`). In Settings
+itself, Team's Add a member focuses its team's invite link (the field), its outline saying so: out of sight (under a fade
+too), brought to the page's middle first, at once (`e2e/teams.js`).
 
 ### Pill — `.pill`
 
@@ -1584,8 +1591,8 @@ that appears in the top right of the main content section and the other that app
 right sidebar"): the main area (a chat, a board, a teammate's session) and the column beside it (the tab in
 front in their half, where it's split). Which is where the user is (The side column): in the column, its;
 anywhere else, the main area's; a browser tab's page having the focus, that tab's. In Settings
-or Project settings, ⌘F and ⌘G use the page in front instead, across all its sections but not the navigation. Each page has
-its own find. Escape in the field closes just Find; another dialog over the page blocks Find underneath it. Its bar floats
+or Project settings, ⌘F and ⌘G use the page in front instead, never its navigation: in Settings, the section shown (each a
+page of its own); in Project settings, all its sections. Each page has its own find. Escape in the field closes just Find; another dialog over the page blocks Find underneath it. Its bar floats
 at that place's top right, 6 under the bar over it (and under a tab's own bars: Changes', a pull request's parts', Files'
 open files', a run's) and 16 in from its right, as a field (28 tall, `--input`, outlined in `--border` whether it's typed in
 or not, as a list's search is; `--radius-sm`) that floats (`--shadow-md`), 280 wide (less where there's less room): what's
@@ -1721,8 +1728,15 @@ Settings and Project settings fill the window. Back (14px arrow in `--muted`) is
 title bar, as a section's row is, 8 more under it before the sections (the user's call, Dec 19: "in settings shouldnt Back
 be in the sidebar not the top bar?"). No ×: Back and Escape leave (the user's call, Dec 19: "there shouldnt be an x button
 in settings"); the header above the content, empty, moves the window. The sidebar lists the sections below Back. The header stays visible as the content scrolls.
+In Settings each section is a page of its own (the user's call, Dec 31: "each of these tabs should be its own thing. It
+shouldn't just be one scrollable page"): the one picked in the sidebar shown alone, scrolling on its own, from its top the
+first time, then where it was left (picked again while it's shown, its top); the others kept as they were, out of sight
+(a provider's sign-in half typed, the plugins searched). Project settings, small, stays one page of all its sections
+("this should obviously be a single page"), its sidebar following the one in view. The 2 between the sidebar's rows is no
+gap to the pointer: each row's hit area reaches halfway across it, so the pointer's always on one or the next ("there
+shouldn't be an empty gap where you can't click between these"); the room round a group, and under Back, stays theirs.
 Back returns to an unsaved sign-in if one needs attention. Escape steps back from a provider form
-to the list before closing Settings.
+to the list before closing Settings, while Providers is the page shown.
 
 ### Braille cube — `VoidBraille`, `.void-braille`
 
@@ -1994,8 +2008,8 @@ the chat, they sit 16 to the left of that page so the error and the live page bo
 A menu's card (`--input`, a `--border` line, `--radius-md`,
 `--shadow-md`), 320 wide: ⚠ (`CircleAlert`, 14, `--danger`), then what failed (`--text-md` 500, "Couldn’t …"), and why
 under it (`--text-sm` in `--muted`; past 8 lines it scrolls); both can be selected and copied, as a dialog's words can; its
-words that say where in Settings a link there (Link, Lit: "Sign in again in Settings › Providers.", the agent's Sign in; "Add
-a provider in Settings…", Add a provider), the popup kept, for Retry once that's done; Retry (a small button, 8 under them)
+words that say where in Settings a link there (Link, Lit: "Sign in again in Settings › Providers.", the agent's Sign in,
+focused; "Add a provider in Settings…", the providers' list, open), the popup kept, for Retry once that's done; Retry (a small button, 8 under them)
 where trying again can help; × (a small icon button) at its top right. It slides in from the right (0.15s); dragged, it
 stays put: it's never swiped away, and a drag over its words selects them. Closed, it fades (0.1s) and never takes the
 pointer as it goes: a click or a folder dropped where it was reaches what's under it at once. It stays till it's closed, retried, or what
@@ -2045,9 +2059,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Session description, keeping its draft. On the open board it keeps the chosen worktree and attachments too.
   The right-click and ⋯ menus offer New session (N), New PR bot (P; a repository's), Rename (R), Project settings (S)
   and Delete project… (except for No project). New session focuses the composer, and keeps
-  its draft and expansion state. New PR bot opens its onboarding over the page shown (A PR bot). Project settings opens Settings → Team with the current team’s entire project
-  row highlighted. Delete project… opens that project's own settings with Delete project highlighted at the
-  bottom. Deletion requires confirmation.
+  its draft and expansion state. New PR bot opens its onboarding over the page shown (A PR bot). Project settings opens that
+  project's own settings at once, alone, Back going back to where the user was (the user's call, Dec 31: "project settings,
+  that should link you to the project settings ... it shouldn't link you to this page"; Settings › Team, its row lit, till
+  then); the board's ⋯ too. Delete project… opens them at their end, where Delete project is, its question (Deletion requires
+  confirmation) already open over them, as a … says; cancelled, there.
   A team repository that hasn't been set up here shows the team's sessions and the Folder disconnected notice.
   **No project** has a repository in the app's folder and holds unfiled sessions. It stays in the composer picker.
   Hide its sidebar row when you have no unarchived sessions there. On startup open the first visible project,
@@ -2218,12 +2234,14 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   nothing asked or archived (the user's call, Dec 24: "if a session doesnt have any children, can we jut make cmd+w close
   out of it and go back to project board instead of proposing to archive it"); a teammate's too, no tab of it yours to
   close. On a page with no tab, it goes back, as ⌘← does (Back and forward).
-- **Project settings** (`ProjectSettingsPage`) uses the same full-window layout and section navigation as Settings.
-  Every project shows General, Environment variables, Memories and Skills in that order.
+- **Project settings** (`ProjectSettingsPage`) uses the same full-window layout and section navigation as Settings, all its
+  sections one page (Page). Every project shows General, Environment, Memories and Skills in that order (the section's
+  name Environment, never Environment variables: the user's call, Dec 31).
   Keep unavailable settings in place and disable their controls.
-  The project name heads General. Project settings in the board and sidebar menus opens Settings and
-  highlights the project’s link under the current team. Open the link for details. Back and Escape return to
-  the same section and scroll position in Settings. Closing Settings returns to the original view.
+  The project name heads General. Project settings in the board and sidebar menus opens them at once, alone, Back and
+  Escape going back to where the user was. Opened from Settings › Team's list (each project's link there), they're over
+  Settings, kept as it was: Back and Escape return to the same section and scroll position in Settings, the project's row
+  lit (Lit). Closing Settings returns to the original view.
   A 14px icon beside each setting’s name identifies its scope. Its tooltip and accessible name say
   **Syncs across the team** (`UsersRound`) or **Only you** (`UserRound`).
   Edit the name directly in the field on the right. Enter or clicking away saves it. Escape cancels.
@@ -2234,10 +2252,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Task changes use the repository default as their base unless an earlier version saved a local
   target that still exists here or on origin. Pushing a task branch leaves its changes visible until they reach that base.
   Any team member can add a project. Delete project appears at the bottom of Project settings in a separate
-  card outside the navigation. The sidebar shortcut opens that card. Deletion asks for confirmation.
+  card outside the navigation. The menus' Delete project… opens them at that card, its question open. Deletion asks for confirmation.
   It deletes the team's shared project data, including its environment variables. Local folders stay on disk.
   The built-in No project entry has no delete action.
-  **Environment variables** lists this project's environment variable names and hides their values. An empty list shows **None**.
+  **Environment** lists this project's environment variable names and hides their values. An empty list shows **None**.
   A project not shared has who they're for (Only you) just after the section's title, as every row's is after its name.
   Each key on a team project indicates Local or Shared. Eligible keys have a scope picker and confirmation naming
   the team. Everyone on that team can use and copy a shared key. Any current member can change or revoke it. Shared variables stay with the team when someone leaves.
@@ -2875,9 +2893,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   is a Settings section's): Added, In your other apps, and All plugins: the curated ones, about
   30 makers' own servers on the web, picked by hand (`main/plugins/curated.ts`), each its logo; searched, those that match,
   then the registry's (none twice; more as it's scrolled to its end; a search not answered yet keeps the last one's list
-  till its own comes, never a spinner in its place). Searched, the page has room under it for About to be scrolled to its
-  top, so the field stays where it is however short the list gets, and About chosen never has the list's end in view,
-  loading more. Each plugin a large list item: its logo, its name, a detail (an added one's state: its tools'
+  till its own comes, never a spinner in its place). Each plugin a large list item: its logo, its name, a detail (an added one's state: its tools'
   count, "Connecting…", "Signing in…", "Sign in needed", why it failed, in `--danger`; a listed one's description; another
   app’s, its source apps' icons at the right before Add), and at its right its one action as a small button, rightmost (+ Add,
   whatever it takes to add: on the web or a package, or from another app; Sign in, Enter key, Retry, Cancel), a spinner while
@@ -2911,8 +2927,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   the project name and a chevron immediately after the name. Each row is a single 40px-tall link spanning
   the card, with its gear aligned to the Team projects heading. On hover the highlight fills the row
   and the dividers touching its top and bottom edges disappear.
-  Beside the navigation, every section, one under the other, 40 apart, in a column at most 600 wide in
-  the middle, as Grok Build's Settings are (the user's call, Dec 20: "see how grokbot styles their settings? we need to make
+  Beside the navigation, the section picked, a page of its own (Page; in Project settings, every section, one under the
+  other, 40 apart), in a column at most 600 wide in the middle, as Grok Build's Settings are (the user's call, Dec 20: "see how grokbot styles their settings? we need to make
   ours extremely similar to how they style it, no styling weirdness"; it reverses Dec 19's plain rows, no boxes or lines):
   its name, a page's title (`.settings-heading`, `--text-xl`, medium, no rule after it), then its settings in a card
   (`.settings-card`; Team's teams, each `.team-settings`, and Plugins' groups, each `.plugins-list`, cards of their own):
@@ -2937,15 +2953,20 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (an invite link's, a folder's) is VS Code's Discard All Changes, `DiscardIcon` (the user's call, Dec 20). The boxes are on the page's own color, a step back from the
   card's, outlined (`--control-line`, `--text` at 14%), 24 tall, words 12; pointed at, `--hover` over them and the hand.
   A list (members, keys, join requests, a team's projects) is under its name in its row, its rows under it; what adds to
-  it (Add a member, Add a provider, New skill, New team) a row of its own under it, at its left, not a box (the user's
-  rule, Dec 20: "add a XYZ which goes under a list of things, but this should look different from RHS"): a + (in
-  `--muted`) where the rows' words start, then its words; pointed at, a background. A group's name over its card
+  it (Add a member, Add a provider, New skill) a row of its own under it, at its left, not a box (the user's rule, Dec 20:
+  "add a XYZ which goes under a list of things, but this should look different from RHS"), the card's whole row (the
+  user's call, Dec 31: "the bg hover effect should be on the whole row ... i hover over this row and just nothing happens"):
+  a + (in `--muted`) where the rows' words start, then its words; pointed at anywhere, the whole row darkened to the card's
+  sides, and a click anywhere on it adds. A button at its right (a team's Delete team or Leave team) is its own, over it:
+  pointed at, it's lit alone, not the row ("the whole row should light up except if you're over the leave team"). New team,
+  under the teams' cards, not in one, is a button of its own, the same + and words, pointed at, a background behind them.
+  A group's name over its card
   (Plugins' Added, In your other apps, All plugins), `--text-sm` in `--muted`. A folder (New projects' two, a project's):
   its picker at its row's right, its folder's icon and name in it (cut short at 220), another chosen by it or dropped on
-  it; its path under the row's name; with none, Add folder… in its place. A section
-  chosen is scrolled to 24 down, just under the page's top fade. Its sections' list follows the page: the one across the
-  line a divider's height down (so one scrolled to is) is chosen, or at the page's end, the last. A link into Settings
-  shows what it points at in the middle of the page, lit (Lit). Internal prompts shows, read-only, Chat title (what titles a new chat), then the System prompt.
+  it; its path under the row's name; with none, Add folder… in its place. In Project settings, a section chosen is scrolled
+  to 24 down, just under the page's top fade, and its sections' list follows the page: the one across the line a divider's
+  height down (so one scrolled to is) is chosen, or at the page's end, the last. A link into Settings opens its page with
+  what it asks for ready there (Lit). Internal prompts shows, read-only, Chat title (what titles a new chat), then the System prompt.
   Its caret after its name (Caret), it opens to the description and prompt.
   "Skills" is kept for skills proper (files an agent picks up by what they're for). Account: Email (Sign out at its right: "See you again soon, Sam.", then, with any running, "Note that
   this will stop your 3 running sessions."; the user's call, Dec 26: "logging out should interupt all the sessions". Each stops

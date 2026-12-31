@@ -44,21 +44,26 @@ const signsInHere = (providers: ProviderStatus[], agent: string) => {
   return its.length > 0 ? its.some((p) => p.off && p.off !== "missing") : SUGGESTED.some((s) => s.name === agent);
 };
 
+/** A link that opens Providers on something (SettingsLink): their list to add one from, or a coding agent's Sign in. */
+export type ProvidersLink = { to: "add-provider" } | { to: "sign-in"; agent: string };
+
 /**
  * Settings › Providers: those replies can come from (connected here, found in the environment, or running on this
  * computer), those lost since among them, disabled; Claude Code and Codex, each with its Sign in, till they're connected; and
  * connecting another, as OpenCode does: any of models.dev's providers, each in its ways of signing in, or any
- * OpenAI-compatible API. `signIn`, a link to a coding agent's Sign in (signed out, a reply's popup said so): its row's, or
- * where it has none its form's, opened as it comes, each such link afresh.
+ * OpenAI-compatible API. `link`, each afresh as it comes: Add provider's (the model menu's +, the input box's, a reply that
+ * needs one), their list open, its search ready to type in (the user's call, Dec 31: "the added provider thing should start
+ * opened"); or a coding agent's Sign in (signed out, a reply's popup said so): its row's, or where it has none its form's,
+ * opened.
  */
-export function ProviderSettings({ onUnsavedChange, onEscapeChange, signIn }: Steps & { signIn: { agent: string } | null }) {
+export function ProviderSettings({ onUnsavedChange, onEscapeChange, link }: Steps & { link: ProvidersLink | null }) {
   const { settings, connect } = useAiSettingsChange();
   const confirm = useConfirm();
   const [connecting, setConnecting] = useState(false);
-  const [linked, setLinked] = useState<{ link: { agent: string }; n: number } | null>(null);
-  if (settings && signIn && signIn !== linked?.link) {
-    setLinked({ link: signIn, n: (linked?.n ?? 0) + 1 });
-    setConnecting(!signsInHere(settings.providers, signIn.agent));
+  const [linked, setLinked] = useState<{ link: ProvidersLink; n: number } | null>(null);
+  if (settings && link && link !== linked?.link) {
+    setLinked({ link, n: (linked?.n ?? 0) + 1 });
+    setConnecting(link.to === "add-provider" || !signsInHere(settings.providers, link.agent));
   }
   if (!settings) return null;
   const { providers } = settings;
@@ -86,7 +91,7 @@ export function ProviderSettings({ onUnsavedChange, onEscapeChange, signIn }: St
         <ConnectProvider
           key={linked?.n ?? 0}
           providers={providers}
-          agent={linked?.link.agent ?? null}
+          agent={linked?.link.to === "sign-in" ? linked.link.agent : null}
           onConnect={(id, method, values) => connect(() => api.connectProvider(id, method, values)).then(done)}
           onSignedIn={done}
           onCancel={done}

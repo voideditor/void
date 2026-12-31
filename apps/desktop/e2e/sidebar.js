@@ -1177,10 +1177,16 @@ const savedThreads = () => savedChats(DATA);
     await menuItems(),
   );
   await page.getByRole("menuitem", { name: "Delete project…" }).click();
-  // Its own settings, at their end, Delete project lit there (the user's call, Dec 20: delete "in that project's settings and at
-  // the bottom").
-  await page.locator('.page.project-settings [data-section="delete"] .setting[data-linked]').waitFor({ timeout: 5000 });
-  check(!(await alert.count()) && (await blogRow.count()) === 1, "Delete project… opens the project's settings at Delete project, lit, without prompting yet");
+  // Its own settings, at their end where Delete project is, its question already open over them, nothing lit (the user's
+  // calls, Dec 20: delete "in that project's settings and at the bottom"; Dec 31, of the ring: "we way overuse that").
+  await page.locator(".page.project-settings").waitFor({ timeout: 5000 });
+  await alert.waitFor({ timeout: 5000 });
+  const atEnd = await page.evaluate(() => {
+    const view = document.querySelector(".page.project-settings .settings-page").getBoundingClientRect();
+    const card = document.querySelector('.page.project-settings [data-section="delete"]').getBoundingClientRect();
+    return card.top >= view.top && card.bottom <= view.bottom && !document.querySelector("[data-linked]");
+  });
+  check(atEnd && (await blogRow.count()) === 1, "Delete project… opens the project's settings at Delete project, its question open, nothing lit, nothing deleted yet");
   await askDeleteProject(page, "blog");
   const deleteProjectAsk = await alertText();
   check(

@@ -138,7 +138,8 @@ async function check(page) {
   await open();
   assert.equal(await projectSettings.locator(".project-settings-title").innerText(), "Orbit");
   assert.equal(await page.locator(".overlay").count(), 0);
-  assert.equal(await settings.count(), 1);
+  // Opened at once from its menu, alone: no Settings under it.
+  assert.equal(await settings.count(), 0);
   await projectSettings.getByRole("button", { name: "Add folder…" }).evaluate((target) => {
     const dataTransfer = new DataTransfer();
     dataTransfer.items.add(new File([], "orbit"));
@@ -148,13 +149,13 @@ async function check(page) {
   assert.deepEqual(await page.evaluate(() => window.memories.setup), ["project", "folder", "/tmp/orbit"]);
   console.log("ok dropping a folder sends its path to team project setup");
   await heading.waitFor();
-  const variables = projectSettings.locator('[data-section="env-vars"] [data-setting="Environment variables"]');
+  const variables = projectSettings.locator('[data-section="env-vars"] [data-setting="Environment"]');
   const removeVariable = await askRemoveKey(page, variables.locator(".saved-project-key", { hasText: "SHOP_REGION" }));
   await removeVariable.getByRole("button", { name: "Remove key" }).click();
   await variables.getByText("None", { exact: true }).waitFor();
   assert.equal(await variables.getAttribute("aria-disabled"), "true");
   console.log("ok removing the last environment variable leaves the disabled row in place");
-  assert.deepEqual(await projectSettings.locator(".settings-nav-item").allInnerTexts(), ["General", "Environment variables", "Memories", "Skills"]);
+  assert.deepEqual(await projectSettings.locator(".settings-nav-item").allInnerTexts(), ["General", "Environment", "Memories", "Skills"]);
   const general = projectSettings.locator('[data-section="general"]');
   assert.deepEqual(await general.locator(".setting-name").allInnerTexts(), ["Name", "Folder"]);
   assert.equal(await general.locator(".project-folder-row .setting-label > .setting-about").textContent(), "Or drop a folder here");

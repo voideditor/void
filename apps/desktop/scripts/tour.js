@@ -438,13 +438,11 @@ async function teamScreens() {
   await page.mouse.move(0, 0);
   await shot("settings-team-rename");
   await page.keyboard.press("Escape");
+  // Add a member: its team's invite link focused, its outline saying so.
   await acme.locator(".share-add .add-row").click();
-  await page.locator("[data-linked]").waitFor();
+  await page.waitForFunction(() => document.activeElement?.matches(".copy-field > .input"));
   await page.mouse.move(0, 0);
-  // Hold the ring for both color schemes. The animation finishes after one flash.
-  await page.evaluate(() => document.querySelector("[data-linked]")?.getAnimations().forEach((a) => ((a.currentTime = 300), a.pause())));
-  await shot("settings-team-invite-lit");
-  await page.evaluate(() => document.querySelector("[data-linked]")?.getAnimations().forEach((a) => a.finish()));
+  await shot("settings-team-invite-focused");
   await page.locator(".share-new .button").click();
   await page.keyboard.type("Design");
   await page.mouse.move(0, 0);
@@ -531,8 +529,6 @@ async function teamScreens() {
     for (const close of await page.locator('.side-tab[data-side-tab="running"] .side-tab-close').all()) await close.click();
     if (await page.locator(".side-body").count()) await page.locator('button[aria-label="Side panel"]').first().click();
   };
-  /** What a link lit (Lit), its ring held on for the picture: it flashes once, 0.9 s in all, and a shot's two schemes take longer. */
-  const holdLit = () => page.evaluate(() => document.querySelector("[data-linked]")?.getAnimations().forEach((a) => ((a.currentTime = 300), a.pause())));
   /** The New tab's choices shown (all at once: nothing's folded). */
   const openByHand = async () => {
     await page.locator(".side-body .side-new-option").first().waitFor();
@@ -1081,18 +1077,14 @@ async function teamScreens() {
     await shot(name);
     await find.press("Escape");
   };
-  // Open Project settings from the board's ⋯ menu.
+  // Open Project settings from the board's ⋯ menu: its own page, at once, alone.
   const projectSettings = page.locator(".page.project-settings");
   const openProjectSettings = async () => {
     await page.locator(".board-more").click();
     await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
-    await page.locator('.page.settings [data-section="share"] .team-projects[data-current] .team-project-row[data-linked] .project-settings-link[aria-label$=" settings"]').click();
+    await projectSettings.waitFor();
   };
-  const returnToBoard = async () => {
-    await projectSettings.waitFor({ state: "detached" });
-    await page.keyboard.press("Escape");
-    await page.locator(".page.settings").waitFor({ state: "detached" });
-  };
+  const returnToBoard = () => projectSettings.waitFor({ state: "detached" });
   if (!ONLY.length || ONLY.includes("project-settings")) {
     await openProjectSettings();
     await projectSettings.locator(".project-settings-title").waitFor();
@@ -1246,17 +1238,16 @@ async function teamScreens() {
   await page.keyboard.press("Escape");
   await page.locator(".page.settings").waitFor({ state: "detached" });
 
-  // A link into Settings (docs/design.md, Lit): what it points at in the middle of the page, lit 5 s. The model menu's + ›
-  // Add provider, Providers' Add a provider; an error popup's (here a reply's refused before it's begun) Settings › Providers,
-  // a coding agent signed out, a link to the agent's Sign in, its row's.
+  // A link into Settings (docs/design.md, Lit): its page, what it asks for ready there, never ringed. The model menu's +:
+  // Providers' list, open, its search focused; an error popup's (here a reply's refused before it's begun) Settings ›
+  // Providers, a coding agent signed out, a link to the agent's Sign in, its row's, focused.
   await openTask("Add the checkout flow");
   await page.click('.thread-composer button[aria-label="Model"]');
   await page.locator('.model-menu-rail button[aria-label="Add provider"]').click();
-  await page.locator(".menu .menu-item", { hasText: "Add provider" }).click();
-  await page.locator(".page.settings .connect-another[data-linked]").waitFor();
+  await page.waitForFunction(() => document.activeElement?.matches(".page.settings .connect-list .command-input"));
   await page.mouse.move(0, 0);
-  await holdLit();
   await shot("settings-linked");
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await page.locator(".page.settings").waitFor({ state: "detached" });
   const signedOut = page.locator('.error-popup[data-state="open"]', { hasText: "isn't signed in" });
@@ -1268,9 +1259,8 @@ async function teamScreens() {
   await sleep(400);
   await shot("error-popup-settings-link");
   await signedOut.getByRole("button", { name: "Settings › Providers" }).click();
-  await page.locator('.page.settings .provider-row[data-sign-in="Claude Code"] [data-linked]').waitFor();
+  await page.waitForFunction(() => document.activeElement?.matches('.page.settings .provider-row[data-sign-in="Claude Code"] > .button.primary'));
   await page.mouse.move(0, 0);
-  await holdLit();
   await shot("settings-linked-sign-in");
   await page.locator(".page-back").click();
   await page.locator(".page.settings").waitFor({ state: "detached" });

@@ -154,8 +154,10 @@ const readJson = (file) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(fil
     "What gets shared?: the team's folder, its session as Share sends it, the memory from it and the project's skill; nothing uploaded", { files, session });
   await own.getByRole("button", { name: "Add a member" }).click();
   await ask("Andrew’s team").getByRole("button", { name: "Share", exact: true }).click();
-  await own.locator(".copy-field .input[data-linked]").waitFor({ timeout: 10000 }).catch(() => {});
-  const lit = await own.locator(".copy-field .input[data-linked]").count();
+  // Shared with once said yes to, its invite link focused, its outline saying so (docs/design.md, Lit: no ring).
+  const focusedLink = () => own.evaluate((el) => !!el.querySelector(".copy-field > .input") && document.activeElement === el.querySelector(".copy-field > .input"));
+  await within(focusedLink);
+  const lit = (await focusedLink()) ? 1 : 0;
   const up = await within(() =>
     cloud.db.tasks.some((t) => t.id === OWN && t.org_id === STARTER) &&
     cloud.db.projects.some((p) => p.org_id === STARTER && p.repo === "github.com/acme/demo") &&
@@ -164,7 +166,7 @@ const readJson = (file) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(fil
     !readJson(memoriesFile)["p-demo"]?.length && !readJson(skillsFile)["p-demo"]?.length);
   const moved = { lit, up, memories: readJson(memoriesFile)["p-demo"] ?? [], skills: readJson(skillsFile)["p-demo"] ?? [] };
   check(lit === 1 && up && moved.memories.length === 0 && moved.skills.length === 0,
-    "Add a member, Share: its invite link lit; the session, its project, its memory and the skill up on the team, gone from here", moved);
+    "Add a member, Share: its invite link focused; the session, its project, its memory and the skill up on the team, gone from here", moved);
 
   // ---- a team joined elsewhere: asked; Not now leaves it shown, not shared with; Create link… there asks again
   await closeSettings();

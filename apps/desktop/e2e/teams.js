@@ -1,10 +1,10 @@
 // Teams, signed in to a stand-in for the cloud (e2e/fakes/cloud.js): the team switcher's menu and Projects' tooltip at their
 // rows' right ends; Invite people… (the team shown's settings, its invite link copied on a click, nothing picked out,
 // no name editor or Add a member, New team a link to Settings › Team, its New
-// team lit in the middle of the page); Settings › Team, every team the account's in (one it owns and one it was invited
-// to), what only owners can do there for that team's owners alone, all of it there as it opens: a name typed over only once
-// Edit's pressed, in place, Escape putting it back, Enter or a click away saving it (shown at once); Add a member lighting
-// its team's invite link, brought to the page's middle if it's out of sight; New team's field and Create team, nothing made
+// team's field open, focused, in the middle of the page); Settings › Team, every team the account's in (one it owns and one
+// it was invited to), what only owners can do there for that team's owners alone, all of it there as it opens: a name typed
+// over in place, Escape putting it back, Enter or a click away saving it (shown at once); Add a member, its card's whole row,
+// focusing its team's invite link, brought to the page's middle if it's out of sight; New team's field and Create team, nothing made
 // with nothing typed, a name typed making it; each team's projects listed under that team. Usage data (to a stand-in for
 // PostHog): a team joined, made or shared with and a link copied, once each, with no team's name or ID.
 // Usage: node e2e/teams.js
@@ -111,9 +111,9 @@ function saysOf([selector, ms]) {
 }
 
 /**
- * In the page: Settings' `selector` (a team's invite link) as Add a member shows it: lit (data-linked, its "linked" animation
- * running), how many things are, whether it's all in sight (clear of the page's fades), how far its middle is from the page's,
- * and how far the page's scrolled.
+ * In the page: Settings' `selector` (a team's invite link) as Add a member shows it: focused, its outline --accent (as every
+ * field's is while it has the focus), how many things are lit (none: docs/design.md, Lit), whether it's all in sight (clear of
+ * the page's fades), how far its middle is from the page's, and how far the page's scrolled.
  */
 function shownLink(selector) {
   const el = document.querySelector(selector);
@@ -122,8 +122,12 @@ function shownLink(selector) {
   const fade = parseFloat(getComputedStyle(view).scrollPaddingTop) || 0;
   const box = el.getBoundingClientRect();
   const port = view.getBoundingClientRect();
+  const probe = document.body.appendChild(document.createElement("i"));
+  probe.style.color = "var(--accent)";
+  const accent = getComputedStyle(probe).color;
+  probe.remove();
   return {
-    lit: el.hasAttribute("data-linked") && getComputedStyle(el).animationName === "linked" && el.getAnimations().some((a) => a.animationName === "linked" && a.playState === "running"),
+    focused: document.activeElement === el && getComputedStyle(el).borderTopColor === accent,
     litCount: document.querySelectorAll("[data-linked]").length,
     inSight: box.top >= port.top + fade && box.bottom <= port.bottom - fade,
     off: Math.round(box.top + box.height / 2 - (port.top + port.height / 2)),
@@ -135,16 +139,6 @@ function shownLink(selector) {
 /** Its middle at the page's middle (to a pixel or two), or the page as far as it scrolls that way. */
 const centered = (at) => Math.abs(at.off) <= 2 || (at.off < 0 && at.scrolled <= 1) || (at.off > 0 && at.scrolled >= at.max - 1);
 
-/** What a link into Settings points at (`selector`): lit (data-linked, its animation running), and in the page's view. */
-const litIn = (page, selector) =>
-  page.evaluate((selector) => {
-    const el = document.querySelector(selector);
-    const view = document.querySelector(".settings-page");
-    if (!el || !view) return null;
-    const box = el.getBoundingClientRect();
-    const page = view.getBoundingClientRect();
-    return { lit: el.hasAttribute("data-linked") && getComputedStyle(el).animationName === "linked", inView: box.top >= page.top && box.bottom <= page.bottom, text: (el.textContent || el.getAttribute("placeholder") || "").trim() };
-  }, selector);
 
 /** --muted as the page has it, rgb(…): an icon's color. */
 const mutedNow = (page) => page.evaluate(() => {
@@ -229,7 +223,8 @@ const mutedNow = (page) => page.evaluate(() => {
   await checkAccessPrompt(dialog.locator(".share-member", { hasText: "Sam Rivera" }), "Remove member", "Remove Sam Rivera?", "Sam Rivera will lose access to Acme. Are you sure you want to continue?");
   check(await dialog.isVisible() && (await field.inputValue()) === originalLink && await dialog.locator(".share-member", { hasText: "Sam Rivera" }).isVisible(), "Cancel returns to Invite people with the link and member unchanged");
 
-  // ---- New team: a link at the buttons' left, on Done's line; it shows Settings › Team, its button in the middle, lit
+  // ---- New team: a link at the buttons' left, on Done's line; it shows Settings › Team, its New team's field open, focused, in
+  // the middle of the page, nothing lit (docs/design.md, Lit)
   at = await page.evaluate(boxes, { dialog: ".alert.invite", link: ".alert.invite .alert-aside", done: ".alert.invite .alert-buttons .button.primary", title: ".alert.invite .alert-title" });
   const linkText = await dialog.locator(".alert-aside").textContent();
   check(
@@ -245,15 +240,17 @@ const mutedNow = (page) => page.evaluate(() => {
   const shown = await page.evaluate(() => {
     const view = document.querySelector(".settings-page");
     const fade = parseFloat(getComputedStyle(view).scrollPaddingTop) || 0;
-    const button = document.querySelector('.settings-section[data-section="share"] .share-new .button').getBoundingClientRect();
+    const field = document.querySelector('.settings-section[data-section="share"] .share-new .share-new-form .input');
+    const at = field?.getBoundingClientRect();
     const page = view.getBoundingClientRect();
-    return { chosen: document.querySelector(".settings-nav-item[aria-current]")?.textContent, top: button.top, bottom: button.bottom, pageTop: page.top + fade, pageBottom: page.bottom - fade, scrolled: view.scrollTop };
+    return { chosen: document.querySelector(".settings-nav-item[aria-current]")?.textContent, focused: !!field && document.activeElement === field, lit: document.querySelectorAll("[data-linked]").length, top: at?.top, bottom: at?.bottom, pageTop: page.top + fade, pageBottom: page.bottom - fade, scrolled: view.scrollTop };
   });
-  const newTeamLit = await litIn(page, '.settings-section[data-section="share"] .share-new .button');
-  check(!!newTeamLit?.lit && newTeamLit.text === "New team", "what it links to lit (Lit): Team's New team", newTeamLit);
   const middle = Math.abs((shown.top + shown.bottom) / 2 - (shown.pageTop + shown.pageBottom) / 2) <= 2;
-  check(shown.chosen === "Team" && middle && shown.scrolled > 0, "it opens Settings on Team, its New team in the middle of the page", shown);
+  check(shown.chosen === "Team" && shown.focused && shown.lit === 0 && middle && shown.scrolled > 0, "it opens Settings on Team, its New team's field open and focused in the middle of the page, nothing lit", shown);
   check(!(await page.locator(".connect-list :focus").count()), "the provider picker leaves the focus in the requested settings");
+  // Escape, nothing typed: New team back, Settings still open.
+  await page.keyboard.press("Escape");
+  await settings.locator(".share-new").getByRole("button", { name: "New team", exact: true }).waitFor({ timeout: 3000 });
 
   // ---- Settings › Team: every team the account's in, as the switcher lists them; owners' controls on the one it owns alone
   const team = (teamId) => page.locator(`.team-settings[data-team="${teamId}"]`);
@@ -411,22 +408,21 @@ const mutedNow = (page) => page.evaluate(() => {
   const away = { name: await nameField.inputValue(), saved: cloud.db.orgs.find((o) => o.id === ACME).name };
   check(same(away, { name: "Acme", saved: "Acme" }), "a click away saves it too", away);
 
-  // ---- Add a member: its team's invite link lit (Lit); out of sight, brought to the page's middle first (Side project's, its
-  // button scrolled to the page's top); in sight, lit where it is, nothing scrolled (Acme's, its button at the page's foot),
-  // the one lit before out at once.
+  // ---- Add a member: its team's invite link focused, its outline saying so (never a ring: docs/design.md, Lit); out of sight,
+  // brought to the page's middle first (Side project's, its row scrolled to the page's top); in sight, focused where it is,
+  // nothing scrolled (Acme's, its row at the page's foot).
   const addMember = (teamId) => team(teamId).locator(".share-add .add-row");
   const INVITE = (teamId) => `.team-settings[data-team="${teamId}"] .copy-field > .input`;
   await addMember(SIDE).evaluate((el) => el.scrollIntoView({ block: "start" }));
   const hidden = await page.evaluate(shownLink, INVITE(SIDE));
   await addMember(SIDE).click();
   const brought = await page.evaluate(shownLink, INVITE(SIDE));
-  check(!hidden.inSight && brought.lit && brought.litCount === 1 && brought.inSight && centered(brought), "Add a member: its team's invite link, out of sight, brought to the page's middle and lit", { hidden, brought });
+  check(!hidden.inSight && brought.focused && brought.litCount === 0 && brought.inSight && centered(brought), "Add a member: its team's invite link, out of sight, brought to the page's middle and focused", { hidden, brought });
   await addMember(ACME).evaluate((el) => el.scrollIntoView({ block: "end" }));
   const there = await page.evaluate(shownLink, INVITE(ACME));
   await addMember(ACME).click();
-  const litThere = await page.evaluate(shownLink, INVITE(ACME));
-  const sideOut = await page.evaluate((s) => !document.querySelector(s).hasAttribute("data-linked"), INVITE(SIDE));
-  check(there.inSight && litThere.lit && litThere.litCount === 1 && litThere.scrolled === there.scrolled && sideOut, "in sight: lit where it is, nothing scrolled; the one lit before out", { there, litThere, sideOut });
+  const focusedThere = await page.evaluate(shownLink, INVITE(ACME));
+  check(there.inSight && focusedThere.focused && focusedThere.litCount === 0 && focusedThere.scrolled === there.scrolled, "in sight: focused where it is, nothing scrolled", { there, focusedThere });
 
   // ---- Settings opens whole: Team as tall from its first frame (every team's members read already)
   await page.keyboard.press("Escape");

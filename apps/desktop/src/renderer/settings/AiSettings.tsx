@@ -99,13 +99,12 @@ export function ProviderSettings({ onUnsavedChange, onEscapeChange, link }: Step
           onEscapeChange={onEscapeChange}
         />
       ) : (
-        // Its words, at the left, as the page's other buttons are; while one's being added, the list or its form in its place.
-        <div className="connect-buttons">
-          <button type="button" className="button add-row connect-another" onClick={() => show(true)}>
-            <Plus size={14} />
-            Add a provider
-          </button>
-        </div>
+        // Under them, the card's whole row, its words at the left (an Add row: Settings.css); while one's being added, the list
+        // or its form in its place.
+        <button type="button" className="add-row connect-another" onClick={() => show(true)}>
+          <Plus size={14} />
+          <span className="label">Add a provider</span>
+        </button>
       )}
     </>
   );

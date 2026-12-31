@@ -490,7 +490,7 @@ async function browse(url) {
   });
   const border = await page.evaluate(() => {
     const probe = document.createElement("span");
-    probe.style.color = "var(--border)";
+    probe.style.color = "var(--accent)";
     document.body.append(probe);
     const want = getComputedStyle(probe).color;
     probe.remove();
@@ -498,7 +498,7 @@ async function browse(url) {
   });
   check(
     searchLook.field === "command-input" && searchLook.type === "text" && searchLook.wrap === "command-search" && !!searchLook.clear && searchLook.clear.top === 2 && searchLook.clear.bottom === 2 && searchLook.clear.right === 2 && searchLook.focused && border.got === border.want,
-    "the plugins' search is a list's search, as a provider's is: Clear inside it at its right (2 in each way), its outline --border while typed in",
+    "the plugins' search is a list's search, as a provider's is: Clear inside it at its right (2 in each way), its outline --accent while typed in",
     { searchLook, border },
   );
   await page.locator('.plugins-page button[aria-label="Clear"]').click();

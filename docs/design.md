@@ -273,8 +273,10 @@ tooltip says why), its icon `--faint`, nothing behind it. Named by a tooltip (`T
 28 tall, `--radius-sm`, outlined in `--border` on `--input`, 8 in, `--text-md`; its placeholder `--faint`; its outline
 `--accent` while it's typed in. Growing to more lines, its padding keeps one line 28 tall. `.large` (32 tall, 10 in) beside
 a large button. A list's search (`SearchField`, `.command-search` around a `.command-input`: a provider's and the
-plugins', in Settings; a model picker's) is one field everywhere: its outline stays `--border` while it's typed in (it's
-what's typed in, on its list), and its × is inside it at its right (a small icon button, 12), as far in from its end as from
+plugins', in Settings; a model picker's) is one field everywhere: in a menu (a model picker's), its outline stays `--border`
+while it's typed in (it's what's typed in, on its list); in Settings, it's a field as Settings' others are, on the page's
+color, outlined `--control-line`, `--accent` while it's typed in (never `--input`'s warmer shade there: the user's call, Dec 31,
+"the color on the search bar looks like brown"); and its × is inside it at its right (a small icon button, 12), as far in from its end as from
 its top and bottom (2), what's typed stopping short of it: Cancel where the search closes its list (a provider's), Clear
 while something's typed (the plugins'), no tooltip (an × says it). Never the browser's own search ×; no Cancel button
 besides.
@@ -283,7 +285,8 @@ besides.
 
 A value to copy (a team's invite link), as shadcn's input group with a copy button has it: a read-only Field, cut short at
 its end, Copy inside it at its right (a small icon button, 14, "Copy" its tooltip), as far in from its end as from its top
-and bottom (2), what's shown stopping short of it; over the field, the text cursor. A click on the field or on Copy copies it, nothing picked out (no highlight), Copy a check
+and bottom (2), what's shown stopping short of it; over the field, the hand, never the text cursor, as nothing in it can be
+selected (the user's call, Dec 31: "there shouldn't be a cursor like change if you can't select it"). A click on the field or on Copy copies it, nothing picked out (no highlight), Copy a check
 then "Copied" (`--text-sm`, 4 apart, 6 in) in `--muted`, its icon's color, for 1.5s, over the field's end. No Copy button besides.
 
 ### Invite people — `InviteDialog`
@@ -2286,7 +2289,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (as Archived sidebar items' Delete all), opens their synced folder. Read again as the
   section's shown and as the app's come back to, so a teammate's change shows. A project not on a shared team's list has
   its own skills on this computer (**Only you** after the section's title). No project or a team project out of reach
-  shows None, greyed, as Environment variables' with none (the user's call, Dec 20: the longer line was "a bit wordy").
+  shows None, greyed, as Environment's with none (the user's call, Dec 20: the longer line was "a bit wordy").
 - **Shell commands** (`main/agent/shell.ts`, `main/agent/panels.ts`). Agents use the conversation, worktree
   context and repository instructions to decide which commands to run. Git and GitHub CLI commands follow
   the same path as any other command. **Ask** shows the command with Allow and Deny. **Full access**
@@ -2987,7 +2990,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   call, Dec 23). **Teammates can message my AI** covers both teammates and their AI agents. It starts on Ask (the user's
   call, Dec 20), so nobody else's message runs an agent unasked. Those are for new accounts: existing ones keep their choice. Each setting applies across all teams and devices.
   Each team's Members are one list under its name, each other member's Remove member at its right (owners'); its last row Add a member,
-  at its left, and Delete team (an owner's, but the account's only team) or Leave team at its right (the user's call,
+  the whole row (an Add's: it focuses the team's invite link, its outline saying so, Lit), and Delete team (an owner's, but the account's only team) or Leave team at its right (the user's call,
   Dec 20: "delete team/leave team should go in last row with add a team member but on rhs"). Its name, an owner's, a field at
   its row's right, typed in where it is (saved as it's left or on Enter, Escape putting it back); a member's, its words
   there in `--muted`. Its invite link a field to copy at its row's right (Copied over its end as it's copied); right beside
@@ -2997,7 +3000,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   it's unavailable.
   Opening another team’s project switches teams before displaying its settings. Any member can revoke keys left inactive by older versions.
   **Providers** and **Plugins** each manage their own connections on this computer. They apply across
-  projects and stay private to this setup. Project keys appear only in their project's **Environment variables** section
+  projects and stay private to this setup. Project keys appear only in their project's **Environment** section
   while the project is active.
   Providers that require an API key include “API” in their names throughout Settings and the model picker
   (OpenAI API, Anthropic API). Each connected provider's row has its logo (Provider icon) 8 before its name, then whose account
@@ -3009,10 +3012,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   accounts, else the default model, in its place). Claude Code and Codex, till they're connected, each have a row of their own
   under those connected (the user's call, Dec 24: "each get a default suggestion row with just a sign in button cuz theyre so
   common"): “Free with your Claude account.” (ChatGPT, Codex's; Andrew's call, Dec 29) under its name, a primary Sign in at its right.
-  Then, at the left under them, Add a provider (an Add's row: its + and words, hidden while adding one), which opens the list
-  to pick one from (the coding agents first, under no heading, Claude Code's and Codex's names each with Recommended
-  after them, a Count, one that's there already with Connected; then Popular, then All providers; its search's ×, as Escape,
-  goes back), then the one
+  Then, under them, Add a provider (an Add's row, the card's whole row: its + and words, hidden while adding one), which
+  opens the list to pick one from, its search focused (the coding agents first, under no heading, Claude Code's and Codex's
+  names each with Recommended after them, a Count, one that's there already with Connected; then Popular, then All
+  providers; each its logo before its name, as a connected one's row has it, its name's first letter on a square where
+  there's none (Provider icon; the user's call, Dec 31: "put a logo next to all of these"); its search's ×, as Escape, goes
+  back), then the one
   picked's ways of signing in (its back button, as Escape, goes back to the list, what was typed dropped; Connect, a
   primary button, alone, at the left under what it takes: no + while one's being added, where it'd read as Add
   provider). A coding agent's (Claude Code, Codex, an ACP agent) uses a primary Sign in button in its place, no words over it: connected at

@@ -191,23 +191,28 @@ async function launch(providerEnv) {
   };
 
   // ---- none yet: the reply box offers to connect one, which opens Settings on Providers: Claude Code and Codex, each with its
-  // Sign in, then Add a provider, which opens the list
+  // Sign in, then the list to add one from, open already, its search focused (the user's call, Dec 31: "the added provider
+  // thing should start opened")
   await page.locator(".new-chat").waitFor();
   check(await page.isVisible('.composer button.pill:has-text("Add provider")'), "no provider: the reply box offers to connect one");
   await page.click('.composer button.pill:has-text("Add provider")');
   await page.locator(".page.settings").waitFor();
   check((await page.locator('.settings-nav-item[aria-current="true"]').textContent()) === "Providers", "it opens Settings on Providers");
   const rows = await page.locator(".provider-row").evaluateAll((els) => els.map((el) => [el.querySelector(".setting-name").textContent, el.querySelector(".setting-about").textContent, el.querySelector(".button.primary").textContent]));
+  await page.locator(".connect-list [cmdk-item]").first().waitFor();
+  const searching = await page.evaluate(() => document.activeElement?.matches(".connect-list .command-input"));
   check(
     same(rows, [
       ["Claude Code", "Free with your Claude account.", "Sign in"],
       ["Codex", "Free with your ChatGPT account.", "Sign in"],
-    ]) && (await page.locator(".connect-list").count()) === 0,
-    "with none connected, Claude Code and Codex each have a row, with a primary Sign in; the list's opened by Add a provider",
-    rows,
+    ]) && (await page.locator(".connect-list").count()) === 1 && searching,
+    "with none connected, Claude Code and Codex each have a row, with a primary Sign in; the reply box's Add provider opens the list under them, its search focused",
+    { rows, searching },
   );
-  await page.getByRole("button", { name: "Add a provider", exact: true }).click();
-  await page.locator(".connect-list [cmdk-item]").first().waitFor();
+  // Each its logo before its name, as a connected one's row has it: one with none known, its name's first letter (drawn, so
+  // not in its words).
+  const marks = await page.locator(".connect-list [cmdk-item]").evaluateAll((items) => items.map((i) => ({ name: i.querySelector(".label").textContent, logo: !!i.querySelector(":scope > .provider-icon"), words: i.innerText.split("\n")[0] })));
+  check(marks.length > 0 && marks.every((m) => m.logo && m.words === m.name), "each provider listed has its logo (or its letter) before its name, its words its name alone", marks.filter((m) => !m.logo || m.words !== m.name));
   const listed = await page.locator(".connect-list [cmdk-group]").evaluateAll((groups) =>
     groups.map((g) => [g.querySelector("[cmdk-group-heading]")?.textContent ?? null, [...g.querySelectorAll("[cmdk-item]")].map((i) => i.querySelector(".label")?.textContent)]),
   );
@@ -275,12 +280,18 @@ async function launch(providerEnv) {
   check(same(await connected(), [["Amazon Bedrock", "AWS profile work · us-east-1"]]), "connected, it shows how", await connected());
   // Add a provider, under those connected, as every Add is under its list: its + where the rows' logos are, then its words
   // (the user's rule, Dec 20: not a box, as what's at a row's right is).
+  // The card's whole row (the user's call, Dec 31: "the bg hover effect should be on the whole row"), lit pointed at anywhere.
   const addAt = await page.evaluate(() => {
     const add = [...document.querySelectorAll(".settings-page button")].find((b) => b.textContent === "Add a provider");
     const logo = document.querySelector(".settings-page .setting:has(.provider-how) .provider-icon");
-    return add && logo ? { addRow: add.matches(".button.add-row"), left: Math.round(add.querySelector("svg.lucide-plus").getBoundingClientRect().left - logo.getBoundingClientRect().left) } : null;
+    const card = add?.closest(".settings-card");
+    return add && logo && card ? { addRow: add.matches(".add-row:not(.button)"), left: Math.round(add.querySelector("svg.lucide-plus").getBoundingClientRect().left - logo.getBoundingClientRect().left), wide: Math.round(add.getBoundingClientRect().width) === card.clientWidth } : null;
   });
-  check(same(addAt, { addRow: true, left: 0 }), "Add a provider: its + where the providers' logos are, not a box", addAt);
+  const addRow = page.locator(".settings-page .add-row.connect-another");
+  const rowBox = await addRow.boundingBox();
+  await page.mouse.move(rowBox.x + rowBox.width - 20, rowBox.y + rowBox.height / 2);
+  const litAcross = await addRow.evaluate((el) => getComputedStyle(el).backgroundColor !== "rgba(0, 0, 0, 0)");
+  check(same(addAt, { addRow: true, left: 0, wide: true }) && litAcross, "Add a provider: the card's whole row, its + where the providers' logos are, not a box; pointed at its far end, lit", { addAt, litAcross });
   check(
     same(readJson("providers.json")?.["amazon-bedrock"], { method: "aws-profile", settings: { profile: "work", region: "us-east-1" } }) && !readJson("api-keys.json"),
     "saved as the profile and region, with no secret",

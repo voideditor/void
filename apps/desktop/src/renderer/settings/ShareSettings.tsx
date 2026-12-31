@@ -197,16 +197,17 @@ export function useTeamsRead(cloud: CloudState) {
 
 /**
  * Its last row (the user's call, Dec 20: "delete team/leave team should go in last row with add a team member but on rhs"):
- * Add a member under its members, at their left, as every Add is under its list; Delete team (an owner's, but the account's
- * only team) or Leave team at its right.
+ * Add a member under its members, at their left, as every Add is under its list, the row's own: pointed at anywhere, the whole
+ * row's lit, and a click anywhere adds (the user's call, Dec 31: "the whole row should light up except if you're over the
+ * leave team"); Delete team (an owner's, but the account's only team) or Leave team at its right, a button of its own over it.
  */
 function TeamEnd({ owner, onAddMember, onDelete, onLeave }: { owner: boolean; onAddMember: (button: HTMLElement) => void; onDelete: (() => void) | null; onLeave: () => void }) {
   const end = owner ? onDelete : onLeave;
   return (
     <div className="share-add">
-      <button type="button" className="button add-row" onClick={(e) => onAddMember(e.currentTarget)}>
+      <button type="button" className="add-row" onClick={(e) => onAddMember(e.currentTarget)}>
         <Plus size={14} />
-        Add a member
+        <span className="label">Add a member</span>
       </button>
       {end && (
         <button type="button" className="button share-end" onClick={end}>
@@ -384,7 +385,8 @@ function CreateTeam({ asked }: { asked: object | null }) {
           <button type="submit" className="button primary" disabled={creating}>Create team</button>
         </form>
       ) : (
-        <button type="button" className="button add-row" onClick={() => setNaming(true)}>
+        // Under the teams' cards, not in one: a button of its own, as an Add looks (Settings.css).
+        <button type="button" className="button add-button" onClick={() => setNaming(true)}>
           <Plus size={14} />
           New team
         </button>

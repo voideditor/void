@@ -266,7 +266,7 @@ const mutedNow = (page) => page.evaluate(() => {
     actions: await buttonsOf(teamName(teamId)),
     linkActions: await buttonsOf(team(teamId).locator(".setting:has(.copy-field)")),
     removes: await team(teamId).locator(".share-member").getByRole("button", { name: "Remove member", exact: true }).count(),
-    addMember: await team(teamId).locator(".share-add .button").allTextContents(),
+    addMember: await team(teamId).locator(".share-add > button").allTextContents(),
   });
   const owned = await controls(ACME);
   check(
@@ -286,19 +286,30 @@ const mutedNow = (page) => page.evaluate(() => {
   );
   await checkAccessPrompt(team(ACME).locator(".share-member", { hasText: "Sam Rivera" }), "Remove member", "Remove Sam Rivera?", "Sam Rivera will lose access to Acme. Are you sure you want to continue?");
   await checkAccessPrompt(team(SIDE).locator(".share-add"), "Leave team", "Leave Side project?", "You’ll lose access to Side project. Are you sure you want to continue?");
-  // Add a member, its + where the avatars start, a row of its own under the last member (40 tall, its button in its middle);
-  // Delete team at that row's right, every box of the card ending where it does (the user's rules, Dec 20).
+  // Add a member, its + where the avatars start, a row of its own under the last member (40 tall), the card's whole row (the
+  // user's call, Dec 31: "the whole row should light up except if you're over the leave team"); Delete team at that row's right,
+  // a button of its own over it, every box of the card ending where it does (the user's rules, Dec 20).
   at = await team(ACME).evaluate((el) => {
     const box = (e) => e.getBoundingClientRect();
-    const [plus, add, last, person, end] = [el.querySelector(".share-add .button svg"), el.querySelector(".share-add .button"), [...el.querySelectorAll(".share-member")].at(-1), el.querySelector(".share-person"), el.querySelector(".share-add .share-end")].map(box);
+    const [plus, add, last, person, end] = [el.querySelector(".share-add .add-row svg"), el.querySelector(".share-add .add-row"), [...el.querySelectorAll(".share-member")].at(-1), el.querySelector(".share-person"), el.querySelector(".share-add .share-end")].map(box);
     const rights = [el.querySelector(".setting-field"), el.querySelector(".copy-field"), el.querySelector(".share-end")].map((e) => Math.round(box(e).right));
-    return { plusX: plus.x, personX: person.x, addMiddle: add.top + add.height / 2, lastBottom: last.bottom, endRight: Math.round(end.right), rights };
+    return { plusX: plus.x, personX: person.x, addMiddle: add.top + add.height / 2, lastBottom: last.bottom, wide: Math.round(add.width) === el.clientWidth, endRight: Math.round(end.right), rights };
   });
   check(
-    near(at.plusX, at.personX) && near(at.addMiddle, at.lastBottom + 20) && new Set(at.rights).size === 1,
-    "Add a member sits under the last member, its + where the avatars start; Delete team at its row's right, the name, the invite link and it ending on one edge",
+    near(at.plusX, at.personX) && near(at.addMiddle, at.lastBottom + 20) && at.wide && new Set(at.rights).size === 1,
+    "Add a member sits under the last member, the card's whole row, its + where the avatars start; Delete team at its row's right, the name, the invite link and it ending on one edge",
     at,
   );
+  // Pointed at anywhere but Delete team, the whole row's lit; at Delete team, Delete team alone.
+  const lastRow = team(ACME).locator(".share-add");
+  const rowAt = await lastRow.boundingBox();
+  const endAt = await lastRow.locator(".share-end").boundingBox();
+  const lit = () => lastRow.evaluate((row) => ({ row: getComputedStyle(row.querySelector(".add-row")).backgroundColor !== "rgba(0, 0, 0, 0)", end: row.querySelector(".share-end").matches(":hover") }));
+  await page.mouse.move(endAt.x - 40, rowAt.y + rowAt.height / 2);
+  const overRow = await lit();
+  await page.mouse.move(endAt.x + endAt.width / 2, endAt.y + endAt.height / 2);
+  const overEnd = await lit();
+  check(overRow.row && !overRow.end && !overEnd.row && overEnd.end, "Add a member's row lit wherever it's pointed at, not while Delete team is", { overRow, overEnd });
 
   // ---- Lock link: right beside its owners' invite link (the user's call, Dec 20: "a lock symbol next to the invite link"),
   // Reset link at its left; a click locks it on the team at once (lock_invite), the same link still there, and unlocks it.
@@ -469,7 +480,7 @@ const mutedNow = (page) => page.evaluate(() => {
     gone: !cloud.db.orgs.some((o) => o.id === ACME),
     listed: await page.locator(".team-settings").evaluateAll((els) => els.map((el) => el.dataset.team)),
     shown: await page.locator(".team-switcher .label").textContent(),
-    lastRow: await team(SIDE).locator(".share-add .button").allTextContents(),
+    lastRow: await team(SIDE).locator(".share-add > button").allTextContents(),
     renamable: await teamName(SIDE).locator(".setting-field").count(),
   };
   check(

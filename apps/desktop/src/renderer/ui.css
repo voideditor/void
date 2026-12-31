@@ -335,7 +335,9 @@
 /*
  * A value to copy, in a field (a team's invite link): read-only, cut short at its end, Copy (a small icon button) inside it
  * at its right, as far in from its end as from its top and bottom (2), what's shown stopping short of it. A click on either
- * copies it: its words picked out, Copy a check in --muted (its icon's color) for 1.5s.
+ * copies it, nothing picked out, Copy a check in --muted (its icon's color) for 1.5s; so over it, the hand, never the text
+ * cursor, as nothing in it can be selected (the user's call, Dec 31: "there shouldn't be a cursor like change if you can't
+ * select it").
  */
 .copy-field {
   position: relative;
@@ -348,7 +350,7 @@
   padding-right: calc(var(--control-sm) + 8px);
   overflow: hidden;
   text-overflow: ellipsis;
-  cursor: text;
+  cursor: pointer;
 }
 
 /* As a search's × is in it (.command-search). */

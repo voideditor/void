@@ -375,7 +375,8 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   const said = (who) => `Received a message from ${who}`;
   const titles = ["Read cart.ts", "Updated the plan", "Received the result from Agent 1", said("Agent 4"), ...Array.from({ length: 14 }, (_, i) => said(i % 2 ? "Shipping" : "Refunds")), "Read totals.ts"];
   assert.deepEqual(await group.locator(".tool-call-title").allTextContents(), titles);
-  await group.getByText("Updated the plan").click();
+  // Its own line, by its words exactly: the run's line says it too ("Read 2 files, updated the plan").
+  await group.getByText("Updated the plan", { exact: true }).click();
   assert.deepEqual(await group.locator(".todo-step.completed").allTextContents(), ["Totals", "Refunds", "Tax"]);
   await group.getByText("Received a message from Refunds").first().click();
   await group.locator(".tool-call-report").getByText("Finding 0").waitFor();

@@ -58,7 +58,16 @@ const world = seed("reply-ends");
     window.__outlinedDone = true;
     return window.__outlined;
   });
-  if (!ended.ok) console.log(`     outlined boxes from Send, as they changed:\n${outlined.map((o) => `       @${o.t}ms ${o.key || "none"}`).join("\n")}`);
+  if (!ended.ok) {
+    console.log(`     outlined boxes from Send, as they changed:\n${outlined.map((o) => `       @${o.t}ms ${o.key || "none"}`).join("\n")}`);
+    // The wrong frames' extra boxes' own atoms, where each was drawn (the report leaves that out under a layout animation): their
+    // look's every box from the frame before Send, and before's and after's.
+    const lookOf = (atom) => atom.split("|").slice(4).join("|");
+    const looks = new Set(ended.problems.flatMap((p) => p.extra ?? []).filter((a) => a.startsWith("B|")).map(lookOf));
+    const ofLook = (atoms) => [...atoms].filter((a) => a.startsWith("B|") && looks.has(lookOf(a))).map((a) => a.split("|")[1]);
+    const drawn = chat.log.filter((e) => e.f >= frames[going].f).flatMap((e) => ofLook(e.add).map((at) => `@${e.t}ms +${at}`).concat(ofLook(e.del).map((at) => `@${e.t}ms -${at}`)));
+    console.log(`     boxes of that look (left,top,width,height): before ${JSON.stringify(ofLook(ended.before.keys()))}, after ${JSON.stringify(ofLook(ended.after.keys()))}; drawn and gone:\n${drawn.map((d) => `       ${d}`).join("\n")}`);
+  }
 
   check(errors.length === 0, "no errors on the page", errors);
   await app.close();

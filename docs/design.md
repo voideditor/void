@@ -1936,7 +1936,8 @@ ends with a run of calls, which opens under it, what its call does (Tool activit
 words change in place at most once a second, the new crossfading over the old in 400ms while the line's width glides
 (`WordsIn`), its caret coming with a run to open; with reduced motion, at once. It stays through streaming text,
 the pauses between calls and after prose, and goes only while the agent waits on the user, and when the reply ends: it fades
-out where it was over 400ms (`--line-fade`), then its row closes over 250ms, what's under it gliding up (the user's call,
+out where it was over 400ms (`--line-fade`), its cube gone at once (nothing's at work then; its room kept, so its words stay
+where they are), then its row closes over 250ms, what's under it gliding up (the user's call,
 Dec 22: “when it disappears can we make it fade out instead of abruptly vanishing”); out of sight or with reduced motion,
 at once; stopped, at once too, from the frame Stop's pressed, no cube turning as it fades (the user's call, Dec 23: "when I
 stop there's a loading symbol fuck that"); should the reply go on meanwhile, it's back at once. It's

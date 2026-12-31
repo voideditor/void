@@ -82,11 +82,15 @@ export function showFocused(el: HTMLElement) {
   el.focus({ preventScroll: true });
 }
 
-/** Back, Settings' one way out but Escape: no × (the user's call, Dec 19: "there shouldnt be an x button in settings"). */
+/**
+ * Back, Settings' one way out but Escape: no × (the user's call, Dec 19: "there shouldnt be an x button in settings"). With a
+ * provider's sign-in typed but not saved, never dimmed (Mathew's call, Dec 31: "in place never disabled"): its tooltip says
+ * why it won't close, and a click goes to it (SettingsModal's onOpenChange).
+ */
 function SettingsExit({ unsaved }: { unsaved: boolean }) {
   const exit = (
     <Dialog.Close asChild>
-      <button type="button" className="page-back" aria-disabled={unsaved || undefined}>
+      <button type="button" className="page-back">
         <ArrowLeft size={14} />
         <span className="label">Back</span>
       </button>

@@ -224,7 +224,8 @@ readable. Disabled is 40% (Button).
 - `.small` (24 tall, 8 in) beside a list or in an error popup; `.large` (32, 14 in) in a dialog or alone under a chat.
 
 Disabled: 40%. One whose tooltip says why is `aria-disabled` instead, so it can
-still be pointed at.
+still be pointed at. Never in Settings: there, one that can't do it now is as it is, and says why as it's clicked (Project
+settings).
 
 ### Segmented control — `.segmented`
 
@@ -380,8 +381,10 @@ unseen. Interrupt PR bots, Credit Void on commits, Trust projects in Cursor and 
 While agents are running offers Caffeinate or Don’t caffeinate in a dropdown (`Picker`, a pill). The pill shows the
 current choice. The same goes for a choice of a few (New worktree mode offers Void's version or Git's default).
 Settings' dropdowns are words alone, no icon in the pill or its list, outlined on `--input` at the row's right,
-its list lined up with its right. When a setting depends on another that's off, its row stays in place at 40% opacity
-and its picker is disabled.
+its list lined up with its right. One that can't be changed now (it depends on another that's off, or what it picks from
+isn't there yet) stays in place, as it is, never dimmed, its picker never disabled: clicked, it says why, or goes to what's
+missing (Default model with no provider: Providers' list to add one); while it's read or saved, a click does nothing
+more (Project settings, below).
 
 ### Schedule — `ScheduleFields`, `SchedulePill`, `.schedule`
 
@@ -606,7 +609,7 @@ A link into Settings (`SettingsLink`) opens it once it's read (as its row in the
 pointed at or come to by the keyboard) on its page, what it asks for ready there, not ringed (but a project's row, above):
 what it points at brought into sight where it's out of it, its middle in the page's middle as near as the page scrolls
 (taller than the page, its top at the page's top). The links: a project's menus' Project settings, Team's list, its row
-ringed; Add provider (the model menu's +, the input box's Add provider; an error popup's
+ringed; Add provider (the model menu's +, the input box's Add provider; Toggles' Default model with no provider; an error popup's
 "Settings" where a provider's asked for, "Add a provider in Settings to get replies."; and a message sent with no provider
 connected, which isn't sent, but stays in its box, for once one is: Andrew's call, Dec 25; a teammate's agent's needs none
 here), Providers with their list open, its search focused, its outline saying so (the user's call, Dec 31: "the added
@@ -1907,7 +1910,8 @@ first time, then where it was left (picked again while it's shown, its top); the
 ("this should obviously be a single page"), its sidebar following the one in view. The 2 between the sidebar's rows is no
 gap to the pointer: each row's hit area reaches halfway across it, so the pointer's always on one or the next ("there
 shouldn't be an empty gap where you can't click between these"); the room round a group, and under Back, stays theirs.
-Back returns to an unsaved sign-in if one needs attention. Escape steps back from a provider form
+Back returns to an unsaved sign-in if one needs attention, never dimmed meanwhile, its tooltip saying why (“Save or
+cancel first”). Escape steps back from a provider form
 to the list before closing Settings, while Providers is the page shown.
 
 ### Braille cube — `VoidBraille`, `.void-braille`
@@ -2464,7 +2468,13 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **Project settings** (`ProjectSettingsPage`) uses the same full-window layout and section navigation as Settings, all its
   sections one page (Page). Every project shows General, Environment, Memories and Skills in that order (the section's
   name Environment, never Environment variables: the user's call, Dec 31).
-  Keep unavailable settings in place and disable their controls.
+  Keep unavailable settings in place (Andrew's call, Dec 20), never disabled or dimmed (Mathew's call, Dec 31: "in place
+  never disabled but make sure to keep everything andrew added"): every row and control stays where it is, as it is;
+  clicked, one that can't do it now says why, in an error popup as signing up's missing field does (Welcome), or goes to
+  what's missing, as a link into Settings does (Settings links); while what it changes is read or saved, a click does
+  nothing more, as on Manage billing or Check for updates (`aria-busy`). A Save or a Create that's meaningless with
+  nothing typed is never off either: pressed, it says what's missing, its field focused (Connect), or does nothing and puts
+  things back (Create team).
   The project name heads General. Project settings in the board and sidebar menus opens Settings › Team, the project's row
   ringed (Lit); the project's link there opens them. Opened from Settings › Team's list, they're over Settings, kept as it
   was: Back and Escape return to the same section and scroll position in Settings, the project's row lit (Lit). Closing
@@ -2497,7 +2507,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   `Look for project memories about <words>`.
   For a local project (Sharing), **Only you** follows the row's name. The button opens this computer's folder of
   memories, one file each and a README. For No project or a team project out of reach (another team shown, signed out),
-  the button stays visible and disabled.
+  the button stays as it is, never disabled: clicked, an error popup says why (“No project doesn’t keep memories.”, “Sign in
+  to see Orbit’s memories.”, “Switch to Studio to see Orbit’s memories.”), its description saying it too.
   For a shared project, **Syncs across the team** follows the row's name. The button opens the team's synced folder:
   a subfolder named for each teammate, one file per memory named for its topic (its name, its author, how it was made
   and when, then what it says), and a README saying so (the user's call, Dec 19: "memory folder
@@ -2513,7 +2524,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (as Archived sidebar items' Delete all), opens their synced folder. Read again as the
   section's shown and as the app's come back to, so a teammate's change shows. A project not on a shared team's list has
   its own skills on this computer (**Only you** after the section's title). No project or a team project out of reach
-  shows None, greyed, as Environment's with none (the user's call, Dec 20: the longer line was "a bit wordy").
+  shows None, as Environment's with none (the user's call, Dec 20: the longer line was "a bit wordy"), in `--muted` as
+  every empty line is, never faded (Empty).
 - **Shell commands** (`main/agent/shell.ts`, `main/agent/panels.ts`). Agents use the conversation, worktree
   context and repository instructions to decide which commands to run. Git and GitHub CLI commands follow
   the same path as any other command. **Ask** shows the command with Allow and Deny. **Full access**
@@ -3311,7 +3323,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   chat list. Each turn uses the current Codex login in memory. Sign-in and token refresh stay with the original Codex
   profile. Older chats resume in their original profile so they keep their full history.
   Toggles uses switches for on/off settings and dropdowns for other choices.
-  **Default model** stays visible and disabled while no provider offers a model. Permissions shows the latest
+  **Default model** stays in place while no provider offers a model, never disabled: its pill says No provider yet, and
+  clicked, it opens Providers' list to add one, its search focused, as Add provider does. Permissions shows the latest
   choice of Ask or Full access (a new install's, Full access), as in the task box (A chat’s settings).
   **Credit Void on commits** is on by default. Turn it off to stop adding `void-editor` as a
   co-author on agent commits and the first commit in new projects.

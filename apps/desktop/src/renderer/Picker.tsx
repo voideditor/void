@@ -40,12 +40,7 @@ function useBackToTyping() {
   };
 }
 
-/**
- * A pill-shaped dropdown: `options`, or `groups` of them, each under its heading. Its list, as every menu: the one picked by
- * its background (--selected), darker than the one pointed at's, no check. `align`: which edge of the pill it lines up with,
- * its left unless the pill's at the right of what it's in.
- */
-export function Picker({ label, icon, value, placeholder, options = [], groups = [], onChange, align = "start", disabled = false }: {
+interface PickerProps {
   label: string;
   icon?: ReactNode;
   value: string;
@@ -54,12 +49,28 @@ export function Picker({ label, icon, value, placeholder, options = [], groups =
   groups?: { label: string; options: Option[] }[];
   onChange: (value: string) => void;
   align?: Align;
-  disabled?: boolean;
-}) {
+  waiting?: boolean;
+  instead?: (() => void) | undefined;
+}
+
+/**
+ * A pill-shaped dropdown: `options`, or `groups` of them, each under its heading. Its list, as every menu: the one picked by
+ * its background (--selected), darker than the one pointed at's, no check. `align`: which edge of the pill it lines up with,
+ * its left unless the pill's at the right of what it's in. Never disabled or dimmed (docs/design.md, Settings): `waiting`,
+ * its value being read or saved, a click does nothing more; `instead`, nothing to pick from it now, what a click does in its
+ * list's place (says why, or goes to what's missing: Default model with no provider, Providers' list to add one).
+ */
+export function Picker({ label, icon, value, placeholder, options = [], groups = [], onChange, align = "start", waiting = false, instead }: PickerProps) {
   const bounds = usePopupBounds();
   const [open, setOpen] = useState(false);
   const back = useBackToTyping();
   const all = [...options, ...groups.flatMap((g) => g.options)];
+  const opened = (next: boolean) => {
+    if (next && waiting) return;
+    if (next && instead) return instead();
+    if (next) back.remember();
+    setOpen(next);
+  };
   const item = ({ value, label, icon, keys, tip }: Option) => (
     <Select.Item key={value} value={value} className="menu-item">
       {icon}
@@ -79,8 +90,8 @@ export function Picker({ label, icon, value, placeholder, options = [], groups =
   return (
     // Picked only from its list: a key typed while the pill has the focus (it's back on it once one's picked) picks nothing
     // (Radix's would, by its first letter); it goes to the chat's input box, as one typed on any button does (typeIntoChat).
-    <Select.Root value={value} disabled={disabled} onValueChange={(next) => open && onChange(next)} open={open} onOpenChange={(next) => (next && back.remember(), setOpen(next))}>
-      <Select.Trigger className="pill" aria-label={label}>
+    <Select.Root value={value} onValueChange={(next) => open && onChange(next)} open={open} onOpenChange={opened}>
+      <Select.Trigger className="pill" aria-label={label} aria-busy={waiting || undefined}>
         {icon}
         <span className="pill-label"><Select.Value placeholder={placeholder} /></span>
         <Select.Icon className="pill-chevron"><ChevronDown size={12} /></Select.Icon>

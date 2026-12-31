@@ -149,13 +149,10 @@
   white-space: nowrap;
 }
 
-/* Disabled; or aria-disabled, when a tooltip says why, so it can still be pointed at: 40%, as is Back while it's off, and
-   a changed file's caret or buttons while they are. */
+/* Disabled; or aria-disabled, when a tooltip says why, so it can still be pointed at: 40%, as a changed file's caret or
+   buttons while they are. Never in Settings (docs/design.md, Settings: in place, never disabled). */
 .button:disabled,
 .button[aria-disabled="true"],
-.setting[aria-disabled="true"],
-.setting[data-disabled] > :not(.setting-label),
-.page-back[aria-disabled="true"],
 .changed-file-toggle[data-disabled] .caret,
 .changed-file-header .row-button:disabled {
   opacity: 0.4;

@@ -172,8 +172,17 @@ const ready = (got) => got.chosen === "Providers" && got.focused && got.lit === 
   const section = (name) => page.locator(".settings-nav").getByRole("button", { name, exact: true }).click();
   await section("Toggles");
   const defaultModel = page.getByRole("combobox", { name: "Default model", exact: true });
-  check((await defaultModel.isVisible()) && (await defaultModel.isDisabled()), "Default model stays visible and disabled without a provider");
+  check(
+    (await defaultModel.isVisible()) && (await defaultModel.isEnabled()) && (await defaultModel.innerText()) === "No provider yet",
+    "Default model stays in place without a provider, never disabled, saying there's none yet",
+  );
   await shot(app, "2-settings-empty.png");
+  // Clicked, it goes to what's missing (Mathew's call, Dec 31: "in place never disabled"): Providers, their list open, as Add
+  // provider opens it.
+  await defaultModel.click();
+  await page.waitForFunction(() => document.activeElement?.matches(".page.settings .connect-list .command-input"), null, { timeout: 5000 }).catch(() => {});
+  const toAdd = await listOpen(page);
+  check(ready(toAdd), "and clicked, it opens Providers, their list open, its search focused", toAdd);
   await section("Providers");
 
   /** Picks a provider in the list, opening it if it isn't, and types its key. */
@@ -191,7 +200,7 @@ const ready = (got) => got.chosen === "Providers" && got.focused && got.lit === 
   check(saved?.hint === "ABCD" && Buffer.from(saved.encrypted, "base64").toString() === anthropicKey, "save key: stored via the fake encryptor");
   check(!keysFile.includes(anthropicKey), "save key: plain key not in the file");
   await section("Toggles");
-  check((await defaultModel.isEnabled()) && (await defaultModel.innerText()).includes("Claude Opus 5.5"), "connecting a provider enables Default model with Claude Opus 5.5");
+  check((await defaultModel.isEnabled()) && (await defaultModel.innerText()).includes("Claude Opus 5.5"), "connecting a provider: Default model shows Claude Opus 5.5");
   await section("Providers");
   const pageKnows = await page.evaluate(async () => JSON.stringify(await window.api.getAiSettings()));
   check(!pageKnows.includes(anthropicKey) && pageKnows.includes("API key ••••ABCD"), "page only learns the hint");
@@ -202,7 +211,11 @@ const ready = (got) => got.chosen === "Providers" && got.focused && got.lit === 
   // Gone from the list at once; its key cleared as it's answered.
   check(await until(() => !("anthropic" in readJson("api-keys.json"))), "disconnect: the key removed from the file");
   await section("Toggles");
-  check((await defaultModel.isVisible()) && (await defaultModel.isDisabled()), "disconnecting the last provider disables Default model in place");
+  await defaultModel.filter({ hasText: "No provider yet" }).waitFor({ timeout: 5000 }).catch(() => {});
+  check(
+    (await defaultModel.isVisible()) && (await defaultModel.isEnabled()) && (await defaultModel.innerText()) === "No provider yet",
+    "disconnecting the last provider leaves Default model in place, saying there's none yet, never disabled",
+  );
   await section("Providers");
 
   await typeKey("Anthropic", anthropicKey);
@@ -235,19 +248,23 @@ const ready = (got) => got.chosen === "Providers" && got.focused && got.lit === 
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
   await typeKey("OpenAI", "sk-e2e-fake-openai-WXYZ");
   await section("Toggles");
-  await page.click(".page-back", { force: true }); // force: it's aria-disabled
+  await page.click(".page-back");
   await page.locator('.settings-nav-item[aria-current="true"]', { hasText: /^Providers$/ }).waitFor({ timeout: 3000 });
   check((await page.inputValue('input[aria-label="OpenAI API key"]')) === "sk-e2e-fake-openai-WXYZ", "settings: trying to close shows the unsaved key, as typed");
   // Closing or showing Providers is one choice, as Back's asked (SettingsModal's onOpenChange), and nothing eases it shut:
   // Providers shown, it's stayed open.
   check(await page.isVisible(".page.settings"), "settings: an unsaved key keeps it open");
-  check((await page.getAttribute(".page-back", "aria-disabled")) === "true", "settings: Back is grayed out meanwhile");
+  const back = await page.evaluate(() => {
+    const el = document.querySelector(".page-nav > .page-back");
+    return { off: el.getAttribute("aria-disabled") ?? el.disabled, opacity: getComputedStyle(el).opacity };
+  });
+  check(back.off === false && back.opacity === "1", "settings: Back never dimmed or off meanwhile (pressed, it shows the unsaved sign-in)", back);
   // No × (the user's call, Dec 19: "there shouldnt be an x button in settings"): Back, pressed anyway, keeps it open, on its
   // unsaved sign-in.
   check((await page.locator(".page .dialog-close").count()) === 0, "settings: no ×, Back and Escape its ways out");
   const closeSettings = page.locator(".page-nav > .page-back");
   await section("Toggles");
-  await closeSettings.click({ force: true });
+  await closeSettings.click();
   await page.locator('.settings-nav-item[aria-current="true"]', { hasText: /^Providers$/ }).waitFor({ timeout: 3000 });
   check((await page.inputValue('input[aria-label="OpenAI API key"]')) === "sk-e2e-fake-openai-WXYZ", "settings: Back, pressed anyway, protects an unsaved sign-in");
   await page.mouse.move(4, 300); // a click closes a tooltip until the pointer comes back
@@ -262,7 +279,12 @@ const ready = (got) => got.chosen === "Providers" && got.focused && got.lit === 
   await page.keyboard.press("Escape");
   await page.locator('form[aria-label="Connect OpenAI API"]').waitFor({ state: "detached", timeout: 3000 }).catch(() => {});
   check((await page.isVisible(".connect-list")) && (await page.isVisible(".page.settings")), "settings: Escape goes back to the providers' list, Settings still open");
-  check((await page.getAttribute(".page-back", "aria-disabled")) === null, "settings: what was typed dropped, nothing unsaved");
+  // What was typed dropped, nothing's unsaved: Back closes it now (opened again, it's on Providers, as it was left).
+  await closeSettings.click();
+  const shut = await page.waitForSelector(".page.settings", { state: "detached", timeout: 3000 }).then(() => true, () => false);
+  check(shut, "settings: what was typed dropped, nothing unsaved: Back closes it");
+  await page.locator(".sidebar-bottom .row-main", { hasText: /^Settings$/ }).click();
+  await page.locator('.settings-nav-item[aria-current="true"]', { hasText: /^Providers$/ }).waitFor({ timeout: 5000 });
   await typeKey("OpenAI", "sk-e2e-fake-openai-WXYZ");
   await page.click('button[aria-label="Connect OpenAI API"]');
   await page.waitForSelector("text=API key ••••WXYZ");

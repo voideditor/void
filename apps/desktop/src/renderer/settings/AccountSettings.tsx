@@ -57,7 +57,7 @@ export function AccountSettings({ me }: { me: string | null }) {
     <>
       {/* Its row from the first frame, the email (its value, by its name) once it's read: nothing under it moves as it comes. */}
       <Setting label="Email" value={setup ? (setup.email ?? "Signed in") : ""}>
-        <button type="button" className="button" disabled={!setup} onClick={signOut}>Sign out</button>
+        <button type="button" className="button" aria-busy={!setup || undefined} onClick={() => setup && signOut()}>Sign out</button>
       </Setting>
       {/* Its row from the first frame, what it is once both are read: it never says one thing, then another. */}
       <Setting label="GitHub" value={known ? github : ""}>

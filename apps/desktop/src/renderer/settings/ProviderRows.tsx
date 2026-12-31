@@ -28,7 +28,7 @@ export function ProviderRow({ provider, title, adds, onRemove }: { provider: Pro
           <span className="setting-value provider-how">{[provider.account, provider.how].filter(Boolean).join(" · ")}</span>
           {off ? <span className="setting-about provider-off">{offWords(provider)}</span> : usage && <UsageLimits limits={usage} />}
         </span>
-        {adds && <IconAction label="Add another account" disabled={!!another.going} onClick={another.start}><UserPlus size={14} /></IconAction>}
+        {adds && <IconAction label="Add another account" busy={!!another.going} onClick={another.start}><UserPlus size={14} /></IconAction>}
         <IconAction label="Remove provider" onClick={onRemove}><Trash2 size={14} /></IconAction>
         {signsIn && <SignInButton {...again} />}
       </div>

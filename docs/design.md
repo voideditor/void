@@ -893,7 +893,10 @@ board, nested sessions should appear basically exactly the way they do in the si
 agents none): each a level in for each level down, at any depth, in their bar's order, its dot and title moved in (22 a level)
 and every other column where it is; a row with agents under it has the sidebar's arrow right after its name, folding them away
 there alone, the sidebar's as they are (`foldedSessions.ts`; Andrew's call, Dec 29: "the expansion state of the sessions need to be independent
-between left sidebar and board"; both at once till then); no branch drawn to them. One with triggers, an agent's too, has their icon after
+between left sidebar and board"; both at once till then); no branch drawn to them on the board; in the sidebar, while a session's rows
+are pointed at, VS Code's indent guides: a hairline (`--border`) down each level its agents are in, under where the title of the one they
+report to starts, through all under it, nothing at rest (the user's call, Dec 31: "if I hover over an agent with a parent, show dimly the
+vertical line(s), however VS Code does this ... subtle"). One with triggers, an agent's too, has their icon after
 its name, before its arrow (Triggers), on the board alone. Its background (`--hover`, `--radius-md`) is 1 in from its top and
 bottom, the rows touching. Yours (on your other computers too) are under Sessions; your teammates' under Team, each one's
 together, A–Z by name, no headings of their own nor extra indent (the user's call, Dec 25: "Sessions should be my sessions,

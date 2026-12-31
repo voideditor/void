@@ -470,6 +470,28 @@ svg {
 }
 
 /*
+ * Indent guides, as VS Code's tree draws them on hover: while a session's rows are pointed at, a hairline (--border) down each
+ * level its agents are in, under where the title of the chat they report to starts, through the rows of all under that one;
+ * nothing at rest, nothing moved (the user's call, Dec 31: "if I hover over an agent with a parent, show dimly the vertical
+ * line(s), however VS Code does this ... subtle").
+ */
+.project-tasks .row.sub::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 8px;
+  width: calc(var(--depth, 0) * (14px + 8px));
+  background: repeating-linear-gradient(to right, var(--border) 0 1px, transparent 1px calc(14px + 8px));
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.project-tasks > .session-rows:hover .row.sub::after {
+  visibility: visible;
+}
+
+/*
  * A tab named as its session is: as wide as its words, at most as a side tab is (220), its name cut short past that; no room
  * kept after a short one (the user's call, Dec 24: "why does the runs tab have room to its right? remove"): its × has a room
  * of its own (panels.css .tab-mark), never over its words.

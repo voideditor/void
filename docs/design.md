@@ -1286,8 +1286,10 @@ A heading over rows (`FoldHeading`: a board's section, Running and Past, a PR bo
 wherever it's clicked (the user's call, Dec 27: "click anywhere not just the caret"), its caret pointed at with a background of its own, as
 `ExpandButton`'s below (`.heading-fold`; Andrew's call, Dec 29: "make it so the caret appears like a button like the other carets in the sidebar"). It looks as a project's row does in the sidebar (Dec 27: "styled exactly like the project items in the left
 sidebar"): its name 12, regular, `--muted`, its count 5 after it (`--faint`), then its caret, its background 5 after that (at its far right for a day, till Andrew's call of Dec 28).
-A row that does something else clicked folds what's under it by one button everywhere (`ExpandButton`, `.row-expand`: the Caret in a button 26 by 24, right after
-the name, its background, as it's pointed at, `--selected`, 16 square close round the caret, 5 from what's before and after it (the user's call, Dec 29: "it just looks closer to the 11 than the 11 is to the Sessions word"; 2 for a day), that room a click too; Andrew's calls, Dec 27: "it needs to
+A row that does something else clicked folds what's under it by one button everywhere (`ExpandButton`, `.row-expand`: the Caret in a button 14 square,
+`--radius-xs`, all it clicks and all that's lit as it's pointed at (`--selected`), nothing past it, 2 after the name and 5 before what's after it
+(the user's call, Dec 31: "extra hover space ... beyond what the background indicates ... the hover background should be more precise ... even
+smaller ... closer to the text"; a 26 by 24 box, its fill 16 in it, 5 from the name, till then); Andrew's calls, Dec 27: "it needs to
 appear just like any other collapsible item"; Dec 28: "much smaller tighter bg hover effect/size (not icon size but button size)"): a project, a session, a
 turn's Modified files. It alone folds; a row's fill shows as any part of the row's pointed at, its arrow too, and a click on the rest does what
 the row does. Anything new that folds a row's own uses it. While the reply waits for a
@@ -2046,11 +2048,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   **No project** has a repository in the app's folder and holds unfiled sessions. It stays in the composer picker.
   Hide its sidebar row when you have no unarchived sessions there. On startup open the first visible project,
   or All projects when none are visible.
-  Right after a project's name, its arrow (`ExpandButton`: Caret; very small, in a box 20 by 24 to
-  click; pointed at, a background 16 square, its arrow as dark as it was:
-  the user's calls, Dec 17; Dec 28; Dec 25, of a box 16 wide: "way too small (not int terms of how it looks, but in terms of the
-  padding and clickable region)", "the icon should be centered in the thing"; its box from where the name's words end, never
-  over them) points down
+  Right after a project's name, its arrow (`ExpandButton`: Caret; very small, in a box 14 square, 2 after the words, all it
+  clicks; pointed at, that box's background, its arrow as dark as it was: the user's calls, Dec 31, of a 20 by 24 box lit 16
+  square: "extra hover space ... beyond what the background indicates", "closer to the text"; Dec 17; Dec 28; the icon centered
+  in it; its box from where the name's words end, never over them) points down
   while the list is open. The sidebar lists all your sessions, including those on your other computers, in
   board order: newest written to first (the user's call, Dec 21). Teammates’ sessions and PR bots stay on the board. Archived sessions
   are in Settings. With none, nothing shows under it and nothing says so (the user's call, Dec 20: "just dont say these

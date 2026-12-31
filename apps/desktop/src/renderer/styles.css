@@ -708,6 +708,20 @@ svg {
   color: inherit;
 }
 
+/*
+ * A row's arrow (ExpandButton): its own box all it clicks and lights, nothing past what's lit, 14 square (--radius-xs), its caret in
+ * its middle, 2 after the words and 5 before what's after it (the user's call, Dec 31: "extra hover space ... beyond what the
+ * background indicates ... the hover background should be more precise ... even smaller ... closer to the text"; a 26 by 24 box,
+ * its fill 16 in it, 5 from the words, till then).
+ */
+.row-expand {
+  width: 14px;
+  height: 14px;
+  margin-inline: calc(2px - var(--fold-gap, 0px)) calc(5px - var(--fold-gap, 0px));
+  border: 0;
+  border-radius: var(--radius-xs);
+}
+
 /* Where rows start with a tag or their status (main.tsx), its room is kept on a quiet session and See more too. */
 [data-row-icons] .see-more .row-main::before {
   content: "";

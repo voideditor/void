@@ -344,7 +344,7 @@ async function launch() {
     const [name, mark, arrow] = [":scope > .label", ":scope > .trigger-mark", ":scope > .row-expand > .caret"].map((part) => t.querySelector(part).getBoundingClientRect());
     return [mark.left - name.right, arrow.left - mark.right].map(Math.round);
   });
-  check(same(gaps, [5, 8]), "its triggers' button 5 from its name, and its arrow's background (3 round the arrow) 5 from that (the user's call, Dec 29)", gaps);
+  check(same(gaps, [5, 4]), "its triggers' button 5 from its name (the user's call, Dec 29), and its arrow's background (2 round the arrow) 2 from that (Dec 31)", gaps);
   check(order[0] < order[1] && order[1] < order[2], "its triggers' mark between its name and its arrow (Andrew's call, Dec 29)", order);
   await onBoard(NIGHTLY).locator(".row-expand").click();
   await onBoard(HELPER).waitFor({ state: "detached" });

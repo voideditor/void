@@ -360,7 +360,7 @@ const bots = () => {
       };
       return { sidebar: look(".project-tasks .row", ".row-main > .label"), board: look(".kanban .task-row", ".task-title > .label") };
     });
-  const [openLook, foldedLook] = [{ open: "true", arrow: 0, agent: { in: 22, counts: "+7−0", dot: false, arrow: false } }, { open: "false", arrow: 0, agent: null }];
+  const [openLook, foldedLook] = [{ open: "true", arrow: 2, agent: { in: 22, counts: "+7−0", dot: false, arrow: false } }, { open: "false", arrow: 2, agent: null }];
   const nestedLook = await nesting();
   check(same(nestedLook, { sidebar: openLook, board: openLook }), "on the board, a session's agent is under it just as in the sidebar", nestedLook);
   await row("Fix the totals").locator(".row-expand").click();

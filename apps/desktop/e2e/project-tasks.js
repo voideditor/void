@@ -115,11 +115,11 @@ const launch = async () => {
     const arrowButton = row.querySelector(".row-expand");
     return {
       expanded: arrowButton.getAttribute("aria-expanded"),
-      // Its box (26 by 24) right after the words, its background (16 square) 5 from them; its icon (10, very small) centered in that, 8 on.
+      // Its box (14 square, all its background and all it clicks) 2 after the words; its icon (10, very small) centered in it, 4 on.
       gap: Math.round(arrowButton.getBoundingClientRect().left - row.querySelector(".row-main > .label").getBoundingClientRect().right),
       icon: Math.round(arrowButton.querySelector("svg").getBoundingClientRect().left - row.querySelector(".row-main > .label").getBoundingClientRect().right),
       size: [arrowButton.offsetWidth, arrowButton.offsetHeight],
-      // What's filled as it's pointed at: its box less its clear border.
+      // What's filled as it's pointed at: its box, no clear border round it (the user's call, Dec 31).
       fill: [arrowButton.clientWidth, arrowButton.clientHeight],
       moreSize: [row.querySelector(".row-buttons button").offsetWidth, row.querySelector(".row-buttons button").offsetHeight],
       background: getComputedStyle(arrowButton).backgroundColor,
@@ -131,11 +131,11 @@ const launch = async () => {
   await arrow().hover();
   const hovered = await arrow().evaluate((b) => getComputedStyle(b).backgroundColor);
   const colors = await arrow().evaluate((b) => { const hot = getComputedStyle(b).color; const probe = document.createElement("span"); probe.style.color = "var(--muted)"; b.append(probe); const muted = getComputedStyle(probe).color; probe.remove(); return [hot, muted]; });
-  // Very small (10), a click about as big as its ⋯'s, with a background close round it as it's pointed at (Andrew's calls, Dec 28:
-  // "much smaller tighter bg hover effect"; Dec 25: "way too small (not int terms of how it looks, but in terms of the padding and clickable region)").
+  // Very small (10), a background close round it as it's pointed at, its click no bigger than that (the user's call, Dec 31: "extra
+  // hover space ... beyond what the background indicates", "even smaller", "closer to the text"; Andrew's, Dec 28: "much smaller tighter bg hover effect").
   check(
-    looks.expanded === "false" && Math.abs(looks.gap) <= 1 && Math.abs(looks.icon - 8) <= 1 && same(looks.size, [26, 24]) && same(looks.fill, [16, 16]) && same(looks.moreSize, [24, 24]) && looks.background === "rgba(0, 0, 0, 0)" && hovered !== looks.background && colors[0] === colors[1],
-    "a project's arrow right after its name, about as big to click as its ⋯, closed, a background 16 square round its chevron only as it's pointed at, the chevron as dark as it was",
+    looks.expanded === "false" && Math.abs(looks.gap - 2) <= 1 && Math.abs(looks.icon - 4) <= 1 && same(looks.size, [14, 14]) && same(looks.fill, [14, 14]) && same(looks.moreSize, [24, 24]) && looks.background === "rgba(0, 0, 0, 0)" && hovered !== looks.background && colors[0] === colors[1],
+    "a project's arrow 2 after its name, closed, a background 14 square round its chevron only as it's pointed at, all it clicks, the chevron as dark as it was",
     { looks, hovered, colors },
   );
   check(looks.arrow === "pointer" && looks.more === "pointer" && looks.plus === "pointer", "the pointing hand over a project's arrow and ⋯, and over Projects' +", looks);

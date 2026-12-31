@@ -23,11 +23,10 @@ import { ChatBranch, ChatPickers } from "./ChatPickers";
 import { Composer } from "./Composer";
 import { GitHubWanted, TRY_AGAIN } from "./GitHubWanted";
 import { useFarReplies } from "./farReplies";
-import { FileLinks } from "./fileLinks";
-import { ChatOf, Markdown } from "./Markdown";
+import { Markdown } from "./Markdown";
 import { useStableCallbacks } from "./queries";
 import { Interruption, Paused, useResume, useStoppedShown } from "./Resume";
-import { RightClickMenus, type MenuEntry } from "./RightClickMenu";
+import type { MenuEntry } from "./RightClickMenu";
 import { Running, useWorkLinks } from "./Running";
 import { useSteers, waiting, withActivity, withSent } from "./Steers";
 import { activityWords, EndsWithActivity, runOf, type Activity } from "./ActivityLine";
@@ -39,6 +38,7 @@ import { useErrorPopup } from "./ui/ErrorPopups";
 import { Notice } from "./ui/Notice";
 import { ResettingContext, UndoReset } from "./UserBubble";
 import { SentTimes } from "./sentTimes";
+import { ChatPane } from "./ChatPane";
 import { UserMessage } from "./UserMessage";
 import { Widget } from "./Widget";
 import { newAbove, newLineAt, useNewLine, useNewMark, type NewMark } from "./newMark";
@@ -310,21 +310,6 @@ function ChatLog({ thread, messages, onRun, onOpenEdits, requests, plan, going, 
         </SentTimes>
       </TurnEditsOf.Provider>
     </PendingRequests.Provider>
-  );
-}
-
-/** A chat's messages (`children`), scrolled by `scroll`; the files they mention, in `worktree`, linked to open; the chat (`chat`) they're in. */
-export function ChatPane({ scroll, chat = null, worktree, onOpenFile, children }: { scroll: ReturnType<typeof useChatScroll>; chat?: string | null; worktree: string | null; onOpenFile: ThreadViewProps["onOpenFile"]; children: ReactNode }) {
-  return (
-    <div className="messages" ref={scroll.scrollRef}>
-      <RightClickMenus>
-        <div className="messages-inner" ref={scroll.contentRef}>
-          <ChatOf.Provider value={chat}>
-            <FileLinks worktree={worktree} onOpen={onOpenFile}>{children}</FileLinks>
-          </ChatOf.Provider>
-        </div>
-      </RightClickMenus>
-    </div>
   );
 }
 

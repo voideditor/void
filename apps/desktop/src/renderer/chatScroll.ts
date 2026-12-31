@@ -155,7 +155,8 @@ export function useChatScroll(ready: boolean, fromTop = false) {
     void scrollToBottom("instant");
     if (scrollRef.current) scrollQuietly(scrollRef.current, state);
   }, [scrollRef, scrollToBottom, state]);
-  return { scrollRef, contentRef, scrollToBottom, toEnd };
+  // At its end or near it (the library's: 70 from it), drawn again only as that changes: what a button back down shows by (ScrollDown).
+  return { scrollRef, contentRef, scrollToBottom, toEnd, atBottom: stick.isAtBottom };
 }
 
 /** Chromium also clicks after dragging across a button's text. Keep the selection, not a toggle or an answer. */

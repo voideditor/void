@@ -1896,6 +1896,16 @@ by the page's clock, so one drawn again carries on its turn. Background work alo
 
 Only the input box and its own controls stay fixed. Status, requests, suggestions and messages scroll with the conversation.
 
+### Scrolled up — `ScrollDown`, `.scroll-down`
+
+A chat scrolled up from its end (a side chat, an agent's chat or a run's page too) has a round button 8 over its input box (over
+its messages' end where it has none), in the middle: `ArrowDown` 16 in `--text`, 32 across (`--control-lg`), in the box's color
+(`--input`) with a `--border` line and `--shadow-sm` round it, as a file card's × has; pointed at, `--hover` over its color, so it
+stays solid. Clicked, the chat goes back down to its latest message, smoothly (at once, for reduced motion), and the button's gone;
+none at the chat's end or within 70 of it (the chat's own sense of being at its end, `useChatScroll`'s `atBottom`), so a reply
+streaming in at the end never shows it. It's over the messages, never the box, from a place with no height between them, and comes
+and goes at once, so nothing moves (the user's call, Dec 31: "make it so the standard down arrow appears if you're scrolled up").
+
 ### Running — `Running`, `RunningTab`
 
 Running counts follow the plan. The chat's background agents and commands, and in the Main chat the PR bots reviewing the

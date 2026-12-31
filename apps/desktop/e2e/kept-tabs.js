@@ -311,6 +311,19 @@ async function run(page, app) {
   for (const title of ["Fix totals", "Add a receipt page", "Write the docs", "Set up the repo", "Add the checkout flow"]) await openTask(title);
   await showBoard();
   await back("more chats shown since than are kept, then it again", page.locator('.kanban .task-row[data-title="Long talk"]'), chatPlace, chatWas);
+
+  // Partway up, a round button 8 over its box, in its middle (docs/design.md, Scrolled up), there from the frame it shows (above);
+  // clicked, the chat goes back down to its end, smoothly, and the button's gone there.
+  const thread = page.locator(".chat-place .thread:visible");
+  const down = thread.locator(".scroll-down");
+  const [button, box] = await Promise.all([down.boundingBox(), thread.locator(".composer-box").boundingBox()]);
+  check(!!button && !!box && Math.abs(button.y + button.height + 8 - box.y) <= 1 && Math.abs(button.x + button.width / 2 - (box.x + box.width / 2)) <= 1, "partway up, a round button 8 over the box, in its middle", { button, box });
+  await down.click();
+  const ended = await page.waitForFunction(() => {
+    const el = document.querySelector(".chat-place .messages:not([hidden])");
+    return !!el && el.scrollHeight - el.clientHeight - el.scrollTop <= 2 && !el.closest(".thread")?.querySelector(".scroll-down");
+  }, null, { timeout: 5000 }).then(() => true, () => false);
+  check(ended, "clicked, the chat at its end and the button gone");
 }
 
 (async () => {

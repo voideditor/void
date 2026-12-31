@@ -9,7 +9,8 @@ import { chatFile } from "./chatFile";
 import { useChatScroll } from "./chatScroll";
 import { agentThreadQuery } from "./queries";
 import { latestPlan } from "./ChatPlan";
-import { ChatPane, MessageList } from "./ThreadView";
+import { ChatPane } from "./ChatPane";
+import { MessageList } from "./ThreadView";
 import { SentTimes } from "./sentTimes";
 
 // Messages a read didn't change stay the same objects (TanStack Query keeps equal data), and so do their UI messages: only

@@ -1207,6 +1207,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const runOff = { disabled: await page.locator(".bot-page .run-bot").isDisabled(), entries: runEntries, writeTo: !!writeTo };
   // The model names it as its page is left (the user's call, Dec 18: "bots are autonamed ... following similar rules to how it
   // works for sessions"), its Title Case saved in sentence case (Dec 19: "no All Cap Titles, it should be Sentence caps").
+  // A new bot reviews a pull request opened, given new commits or made ready, not one reopened (shared/triggers.ts DEFAULT_PR_EVENTS).
   const WRITTEN = "Check the copy reads well\nNo jargon.\nAI title: Copy Check";
   await page.keyboard.type(WRITTEN);
   const made = await until(() => reviewers().find((r) => r.instructions === WRITTEN), 5000);
@@ -1218,7 +1219,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await goBack();
   const madeNamed = await until(async () => (await botRow("Copy check").count()) === 1 && reviewers().find((r) => r.id === made?.id)?.name === "Copy check", 10000);
   check(
-    !!madeShown && blank === "" && same(runOff, { disabled: false, entries: ["Write instructions W"], writeTo: true }) && made?.name === "New PR bot" && made.projectId === "p-demo" && same(made.rule, { ...RULE, branches: [] }) && typeof made.model === "string" && same(madePage, { picked: "Instructions", crumbs: ["demo"], onboardings: 0 }) && !!madeNamed,
+    !!madeShown && blank === "" && same(runOff, { disabled: false, entries: ["Write instructions W"], writeTo: true }) && made?.name === "New PR bot" && made.projectId === "p-demo" && same(made.rule, { types: ["opened", "synchronize", "ready_for_review"], branches: [] }) && typeof made.model === "string" && same(madePage, { picked: "Instructions", crumbs: ["demo"], onboardings: 0 }) && !!madeNamed,
     "its Write my own: a New PR bot, its page opened on its Instructions, blank, its Review PR's one entry Write instructions (W; never off), typed in at once (every line saved as typed), on any pull request, with a new session's model; its page left, named by the model, in sentence case",
     { madeShown, blank, runOff, made, madePage, madeNamed },
   );

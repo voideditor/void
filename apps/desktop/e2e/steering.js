@@ -110,7 +110,7 @@ test("a message sent now as the reply goes stops it: shown sent as it stops, on 
   const send = async (text) => {
     const input = page.locator(".composer [role=textbox]:visible");
     await input.fill(text);
-    await page.locator('.composer button[aria-label="Send"]:enabled').waitFor();
+    await page.locator('.composer button[aria-label="Send"][data-ready]').waitFor();
     await input.press("Enter");
   };
   await send("Review checkout");
@@ -262,7 +262,7 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   });
   const input = page.locator(".composer [role=textbox]:visible");
   await input.fill("Review checkout");
-  await page.locator('.composer button[aria-label="Send"]:enabled').waitFor();
+  await page.locator('.composer button[aria-label="Send"][data-ready]').waitFor();
   await input.press("Enter");
   const log = page.locator(".messages:not([hidden])");
   await log.locator(".chat-plan").waitFor();

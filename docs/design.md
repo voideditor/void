@@ -158,7 +158,7 @@ for a bar's title, a primary or danger button; `--weight-bold`
 | --- | --- | --- |
 | `--bar` | 32 (and its 1px line) | The bars across the top of the chat and each pane |
 | `--tab-bar` | 28 (and its 1px line) | Tabs inside a pane: a pull request's, Changes' history, open files |
-| `--control-lg` | 32 | A dialog's buttons, Send, the New tab's choices, Settings' list items |
+| `--control-lg` | 32 | A dialog's buttons, Send and the mic beside it, the New tab's choices, Settings' list items |
 | `--control-md` | 28 | Buttons, fields, pills, icon buttons, list items, menu items |
 | `--control-sm` | 24 | Small buttons and icon buttons: in a row, in a note, a pane's actions beside a list |
 | `--control-xs` | 20 | A tag: the Auto modes' tab on the input box |
@@ -428,8 +428,8 @@ What's typed in a chat's box or the board's is typed in CodeMirror's editor, the
 hold only letters, and a skill called is a thing among them (Skills). It's as a text box was: in the box's font and
 lines (`--text-lg`, the board's `--text-md`, 21 a line), its spelling checked, none of a code editor's ways (a new line
 keeps no indent; with nothing selected, copy and cut take nothing; text pasted or dropped goes in where it's put, files
-to the box), its caret where it was as it's focused again. What's typed shows with all it changes (Send lit, the
-placeholder gone, the buttons under it) in one frame. Other fields (an answer's, a message's edit box, instructions) are
+to the box), its caret where it was as it's focused again. What's typed shows with all it changes (Send back in Stop's or
+Resume's place, the placeholder gone, the buttons under it) in one frame. Other fields (an answer's, a message's edit box, instructions) are
 the browser's own.
 
 ### Undo in text — `installTextUndo` (`textUndo.ts`), `MessageField`
@@ -638,9 +638,8 @@ conversation, that's kept with the chat (`Thread.agentSession`'s `has`), and the
 it to go on. One not known to be there goes again, never lost: an ACP agent's, which can't say, or a reply's that failed. A
 conversation its agent no longer has starts anew, told the whole chat.
 When you stop a chat, a reply runs out of steps or fails, or Void quits during a reply,
-the empty input box offers Resume in Send’s place (`Play`, 16px, filled, no ring round it, tooltip “Resume”; Send's own mark
-is `ArrowUp` alone, 20px, no ring either: the user's call, Dec 23, "the send button should just be a arrow no ... RING AROUND
-IT", "whenever u use a play button make it filled in not unfilled"; Run in terminal's `Play` filled too). Typing or attaching a file
+the empty input box offers Resume in Send’s place (its circle faint: Send; its `Play` 16px, filled, tooltip “Resume”; the user's
+call, Dec 23, "whenever u use a play button make it filled in not unfilled"; Run in terminal's `Play` filled too). Typing or attaching a file
 brings Send back. Resume takes an explicit click or keyboard activation. An empty Return in the text field does nothing.
 After an update, quit or crash, the chat keeps the partial reply and completed tool calls. An “Interrupted” line
 in the conversation shows a yellow `TriangleAlert` (13px, `--warning`). Use the same warning at 14px for interrupted
@@ -1512,6 +1511,21 @@ Every input box that takes files has it (the
 user's call, Dec 19: "plus button should be on all chat bars ... not just the agent but also projectboard"): a chat's, and
 the board's task box, before its words as a chat's, or stacked at its bottom left, as Send is at its bottom right. A teammate's task's box takes none (what's sent there is words alone), so has none. The board's
 box sits where a chat's does: 32 in from its pane's sides, 12 under its choices.
+
+### Send — `SendButton`, `.send`
+
+At an input box's bottom right, 6 in from its corner, a circle 32 across (`--control-lg`): Send, its arrow (`SendGlyph`) in the
+middle; in its place while a reply goes and the box is empty, Stop, a filled `Square` (12); after a reply's stopped or cut
+off, Resume (Interrupted). Send and Stop are filled with `--accent`, their marks `--on-accent`, as a primary button is (the
+user's calls, Dec 31: "It needs to be a solid circle", "the send button needs a very prominent background"; a bare arrow and
+square till then, a round `--hover` behind them pointed at: "It looks really stupid"). Resume, less than they are, has
+`--selected` behind its mark in `--text` ("It needs a faint background at least"). Pointed at, Send and Stop take a film of
+their mark's color (12%, as any filled button: Button), Resume `--hover` over its fill: inside the circle, never a ring
+round it ("whatever the hover effect is ... goes around that outline"). Pressed, it looks as pointed at.
+Send is there as it is with nothing to send too, never dimmed or off (no control refuses its click): pressed then, it puts the
+cursor in the box. While what's sent is saved (a Resume's, `/compact`), a `LoaderCircle` (16) turns in it. Its arrow and the
+mic are named once, each at the size it's drawn for (`ui/composerGlyphs.tsx`: `SendGlyph`, `MicGlyph`). Every input box has
+these in the same place, to the pixel: a board's, a chat's, a side chat's.
 
 ### Dictation — `Dictation`, `.dictation`
 

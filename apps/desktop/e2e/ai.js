@@ -77,7 +77,7 @@ async function shot(app, name) {
 async function send(page, text) {
   await page.fill(".composer [role=textbox]", text);
   // The next draft can be typed while a queued message is still saving. Enter is enabled with Send.
-  await page.locator('.composer button[aria-label="Send"]:enabled').waitFor({ timeout: 5000 });
+  await page.locator('.composer button[aria-label="Send"][data-ready]').waitFor({ timeout: 5000 });
   await page.press(".composer [role=textbox]", "Enter");
 }
 

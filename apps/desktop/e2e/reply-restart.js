@@ -182,7 +182,7 @@ for (const scenario of ["a normal quit", "an update", "a process kill"]) test(`r
   const live = await agent(first.app, true);
   const input = first.page.locator(".new-chat [role=textbox]");
   await input.fill(question);
-  await first.page.locator('.new-chat button[aria-label="Send"]:enabled').waitFor();
+  await first.page.locator('.new-chat button[aria-label="Send"][data-ready]').waitFor();
   await input.press("Enter");
   await first.page.getByText(partial, { exact: true }).waitFor();
   const id = await first.page.locator(".thread[data-chat]").getAttribute("data-chat");
@@ -288,7 +288,7 @@ for (const how of ["quit", "crash"]) test(`a chat interrupted before its first w
   const live = await agent(first.app, "silent");
   const input = first.page.locator(".new-chat [role=textbox]");
   await input.fill(question);
-  await first.page.locator('.new-chat button[aria-label="Send"]:enabled').waitFor();
+  await first.page.locator('.new-chat button[aria-label="Send"][data-ready]').waitFor();
   await input.press("Enter");
   await live.evaluate((c) => c.started.promise);
   if (how === "quit") await first.app.close();
@@ -362,7 +362,7 @@ for (const [how, hold] of [["Stop", true], ["Escape", "silent"]]) test(`resume a
   await input.press("Enter");
   await input.fill("A different request");
   await send.waitFor();
-  assert.ok(await send.isEnabled());
+  assert.equal(await send.getAttribute("data-ready"), "true");
   assert.equal(await resume.count(), 0);
   await input.fill("");
   await resume.waitFor();
@@ -372,7 +372,7 @@ for (const [how, hold] of [["Stop", true], ["Escape", "silent"]]) test(`resume a
     box.dispatchEvent(new DragEvent("drop", { dataTransfer, bubbles: true, cancelable: true }));
   });
   await send.waitFor();
-  assert.ok(await send.isEnabled());
+  assert.equal(await send.getAttribute("data-ready"), "true");
   await page.locator(".composer-files .file-card").hover();
   await page.locator(".composer-files .file-card-remove").click();
   await resume.waitFor();
@@ -381,7 +381,7 @@ for (const [how, hold] of [["Stop", true], ["Escape", "silent"]]) test(`resume a
   await page.getByText(continuation, { exact: true }).waitFor();
   await send.waitFor();
   assert.equal(await resume.count(), 0);
-  assert.ok(await send.isDisabled());
+  assert.equal(await send.getAttribute("data-ready"), null);
   const after = await chat();
   assert.equal(after.stopped, undefined);
   assert.equal(after.messages.filter((m) => m.text === question).length, 1);
@@ -492,7 +492,7 @@ test("Stop withdraws a reply the page hasn't started yet: its one message reset 
   await page.fill(".new-chat [role=textbox]", question);
   await page.press(".new-chat [role=textbox]", "Enter");
   await page.getByText(continuation, { exact: true }).waitFor();
-  await page.locator('.thread-composer .send[aria-label="Send"]:disabled').waitFor();
+  await page.locator('.thread-composer .send[aria-label="Send"]:not([data-ready])').waitFor();
   const id = await page.locator(".thread").getAttribute("data-chat");
   // Hold the page's response to chat:reply until Stop lands in the main process.
   const pending = await app.evaluateHandle(({ app, BrowserWindow }) => {
@@ -521,7 +521,7 @@ test("Stop withdraws a reply the page hasn't started yet: its one message reset 
   assert.equal(await live.evaluate((c) => c.prompts.length), 1);
   await input.fill("Focus on shipping instead");
   await input.press("Enter");
-  await page.locator('.thread-composer .send[aria-label="Send"]:disabled').waitFor();
+  await page.locator('.thread-composer .send[aria-label="Send"]:not([data-ready])').waitFor();
   const saved = await page.evaluate(async () => {
     const [info] = (await window.api.getState()).threads;
     return { ...info, ...(await window.api.readChat(info.id)) };
@@ -811,7 +811,7 @@ test("Resume after the step limit continues the same reply with a pause icon, an
   await page.locator(".ran-out .lucide-circle-pause").waitFor();
   assert.equal(await page.locator(".interrupted-icon").count(), 0);
   await resume.click();
-  const send = page.locator('.thread-composer .send[aria-label="Send"]:disabled');
+  const send = page.locator('.thread-composer .send[aria-label="Send"]:not([data-ready])');
   await send.waitFor();
   const { messages } = await page.evaluate(async () => window.api.readChat((await window.api.getState()).threads[0].id));
   assert.deepEqual(messages.map((m) => m.role), ["user", "assistant"]);

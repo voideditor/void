@@ -88,9 +88,11 @@ async function check(app) {
     const { x, y, width, height } = actions.getBoundingClientRect();
     return { x, y, width, height, words: el.getBoundingClientRect().width, send: actions.querySelector(".send").getBoundingClientRect().toJSON(), controls, footer: footer.innerText };
   });
+  // Send, never turned off: ready (data-ready) with words to send.
   const checkSend = async () => {
     assert.equal(await send.getAttribute("aria-label"), "Send");
-    assert.equal(await send.isEnabled(), !!(await input.textContent()).trim());
+    assert.ok(await send.isEnabled());
+    assert.equal((await send.getAttribute("data-ready")) === "true", !!(await input.textContent()).trim());
   };
   /** Waits for the box shown to hold `text`; if it never does, says what it holds, where its caret is and if dictation's on. */
   const draft = async (text) => {
@@ -177,7 +179,7 @@ async function check(app) {
     await say(session, "Unsaved", "Unsaved");
     await say(session, "Unsaved words", "Unsaved words");
     await escapeAndUndo(session, "Unsaved words", "");
-    assert.ok(await send.isDisabled());
+    assert.equal(await send.getAttribute("data-ready"), null);
     console.log(`ok  The ${box} footer stays unchanged during dictation. Escape keeps the words, and ⌘Z takes them all back.`);
   };
 
@@ -219,7 +221,7 @@ async function check(app) {
   assert.equal(await tentative(), undefined);
   await update(first, { type: "finished" });
   await start.waitFor();
-  assert.ok(await send.isEnabled());
+  assert.equal(await send.getAttribute("data-ready"), "true");
   assert.equal(await input.textContent(), "Review the new layout today");
   console.log("ok  Interim text replaces the selection without jitter. Enter waits for corrections and leaves the draft unsent.");
 

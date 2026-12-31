@@ -1698,6 +1698,18 @@ svg.interrupted-icon {
   margin-right: 2px;
 }
 
+/* The mic's circle clear of Send's, pointed at too: 4 apart, as icon buttons are. */
+.composer-actions > .dictation {
+  margin-right: 4px;
+}
+
+/*
+ * Send, Stop in its place while a reply goes, and Resume after one's stopped (docs/design.md, Send): a circle a large control
+ * tall, its mark in the middle. Send and Stop filled with the text's color, their marks the page's, as a primary button, with
+ * something to send or not (the user's calls, Dec 31: "It needs to be a solid circle", "the send button needs a very prominent
+ * background"); Resume, less than they are, a faint fill ("It needs a faint background at least"). Pointed at, what shows is
+ * inside the circle (Send and Stop: ui.css, a filled button's film), never a ring round it.
+ */
 .send {
   display: grid;
   flex: none;
@@ -1705,10 +1717,18 @@ svg.interrupted-icon {
   width: var(--control-lg);
   height: var(--control-lg);
   border-radius: 50%;
+  background-color: var(--accent);
+  color: var(--on-accent);
 }
 
-.send:disabled {
-  color: var(--faint);
+/* The color alone, under what it gets pointed at: --hover over it, as a chosen row's (a filled button's film is heavy on a faint fill). */
+.send.resume {
+  background-color: var(--selected);
+  color: var(--text);
+}
+
+.send.resume:hover {
+  background-image: linear-gradient(var(--hover), var(--hover));
 }
 
 /*

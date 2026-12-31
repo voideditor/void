@@ -52,12 +52,12 @@ type Send = (text: string, files: FileUIPart[], messageId?: string, how?: SteerH
 
 /**
  * The input box's words (the user's calls, Dec 22: "instead of steer or reply just say in both cases Send a message, cmd enter
- * adds to queue", "if agent isn't running doesn't make sense to say add to queue thing"; Dec 31: "instead of cmd+enter adds to
- * queue, say cmd+enter sends when done"): Send a message; while a reply goes, that ⌘↩ (Ctrl+Enter off a Mac) sends it once the
- * turn's done, where Enter's goes into the reply 10 s after the last.
+ * adds to queue", "if agent isn't running doesn't make sense to say add to queue thing"; Mathew's, Dec 31, after a few hours of
+ * "sends when done": "cmdenter adds to queue is ok to say"): Send a message; while a reply goes, that ⌘↩ (Ctrl+Enter off a Mac)
+ * queues it for the turn's end, where Enter's goes into the reply 10 s after the last.
  */
 const SEND = "Send a message";
-const QUEUEING = `${SEND}, ${platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} sends when done`;
+const QUEUEING = `${SEND}, ${platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} adds to queue`;
 
 function useInlineReply(thread: Thread, send: Send) {
   return useStableCallbacks({

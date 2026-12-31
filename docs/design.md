@@ -2760,7 +2760,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   that same frame, never its room alone first (no flash of blank); what's in view stays where it is as what's over it is drawn,
   or an agent changes it. A file gone to is at the view's top. A line is drawn to its 10,000th character, how many more there
   are after it in `--faint` ("… 48,210 more characters"). In Files,
-  only an open file is picked (a folder opened or shut isn't); its tree takes 36%, as Changes' list does; an open file's
+  only an open file is picked (a folder opened or shut isn't); a file or a folder in its tree, right-clicked, has a file's menu:
+  Open in (the editors, then Finder: a folder opened there, a file shown in its folder), Copy path, Copy relative path, and the
+  tree under them the worktree's own (Open in, Copy path); so do a file's tab there, a changed file in Changes, one in a pull
+  request's Files changed where this computer has it (in the worktree on its branch, else the project's checkout: none for one
+  only on GitHub), and a file's row in a turn's edits (the user's call, Dec 31: "files and folders ... you should be able to
+  right click", "don't overdo it"); its tree takes 36%, as Changes' list does; an open file's
   tab has the words' own size and an × as gray as every tab's. What a chat's agent opens beside it (a terminal, a page) opens in its own
   tab's column, wherever the user is. Its side chats are always among its tabs: after a restart, or reopened from Settings ›
   Archived sidebar items, they're back in it.

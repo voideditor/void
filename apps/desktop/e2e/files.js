@@ -212,9 +212,15 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   await finder.click();
   await until(() => opened().length > 0, 5000);
   check(same(opened(), [`-R ${FEATURE}/src/app.ts`]), "its Open in › Finder shows that file in its folder there", opened());
+  // A folder's the same (the user's call, Dec 31: "I can't right click on folders"), its Finder opening it there.
   await node("src").click({ button: "right" });
-  await sleep(300);
-  check((await page.locator(".menu").count()) === 0, "a folder has no menu");
+  check(same(await menuItems(), FILE_MENU), "right-clicking a folder in the tree: the same menu", await menuItems());
+  await page.locator(".menu .menu-item", { hasText: /^Open in$/ }).hover();
+  const folderFinder = await finder.boundingBox();
+  await page.mouse.move(folderFinder.x + folderFinder.width / 2, folderFinder.y + folderFinder.height / 2, { steps: 12 });
+  await finder.click();
+  await until(() => opened().length > 1, 5000);
+  check(same(opened().at(-1), `${FEATURE}/src`), "a folder's Open in › Finder opens it there", opened());
   await page.locator(".file-tab", { hasText: "app.ts" }).click({ button: "right" });
   check(same(await menuItems(), FILE_MENU), "nor does a file's tab differ: the same menu", await menuItems());
   await page.keyboard.press("Escape");

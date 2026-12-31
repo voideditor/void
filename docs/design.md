@@ -884,7 +884,7 @@ name is a column between those and what's at the right (the user's call, Dec 27:
 240px of title space, it disappears to keep the task name visible.
 History is a row button (24 tall) showing the newest event's icon and, for pushes, how many right after it, 3 on (`--text-sm`, `--muted`), icon and number one
 button (Andrew's call, Dec 28: "just put the number 18 to the immediate right"); a PR's icon alone, as a number by it would read as the PR's. No tooltip ("See history" for screen
-readers, and how many; Andrew's call, Dec 27: "remove the Triggers and history tooltips"), `--selected` behind it on hover and while its menu is open, as its ⋯ has, on the board and in the sidebar (Andrew's call,
+readers, and how many; Andrew's call, Dec 27: "remove the Triggers and history tooltips"; the triggers' bolt has one again: Triggers), `--selected` behind it on hover and while its menu is open, as its ⋯ has, on the board and in the sidebar (Andrew's call,
 Dec 26: "make it so pr histoyr appears as a button instead of getting no bg when hovered"; none on the board from Dec 21). A push shows the branch picker's
 icon (`GitBranch`, 14, `--muted`; the user's call, Dec 24: "show it as a branch icon, the same one we use elsewhere in the
 branch selector"), even after a PR was opened. A PR shows `PullRequestIcon`: open `--pr-open`, merged
@@ -2504,8 +2504,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   icons are (`--faint` till Dec 31), in a button (Hover buttons): on its board row one 20 square,
   5 after its name, the arrow's background 5 after it (the user's call, Dec 29: "everything needs consistent margin"), as a PR bot's is after its own (Andrew's call, Dec 29: "put it between the text and the
   dropdown icon on sessions that have both"; as from Dec 27, before its name for a day on Dec 28), and at its title bar's right one of 24, before who made it (the chat the page is, an
-  agent's its own). Not in the sidebar. No tooltip (Andrew's call, Dec 29: "remove the Triggers tooltips"; one for a day); when each runs is said to screen readers ("Every hour on the hour", "PRs into main"). A teammate's has the icon, no button;
-  yours, clicked, its triggers' menu.
+  agent's its own). Not in the sidebar. Its tooltip says what the bolt is, "Triggers", a PR bot's and a teammate's too (Mathew's call,
+  Dec 31: "I have no idea what it means. There's no tooltip"; none from Andrew's call of Dec 29 till then); when each runs is said to
+  screen readers ("Every hour on the hour", "PRs into main"). A teammate's has the icon, no button; yours, clicked, its triggers' menu.
   **Its triggers are a menu** (`triggerEntries`, `TriggerList`; Andrew's calls, Dec 27: "make triggers for sessions a dropdown instead, adn simplify
   triggers", a dialog till then; Dec 28: all of them in the one menu, no submenu each; then, of that menu packed tight with icons,
   "too info dense need to be more user friendly"), its mark's and its row's menu's submenu alike, as simple as it can be (Mathew's

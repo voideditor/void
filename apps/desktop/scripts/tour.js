@@ -217,7 +217,8 @@ const shooter = (app, page) => async (name) => {
  * request trigger's instead (triggers-prs; a choice pointed at: triggers-prs-hover; its Remove pointed at: triggers-remove-hover), one alone,
  * its fields right there (triggers-one), and what adds one, with none (triggers-add); the box's (box-trigger-menu, then box-trigger, a schedule picked, its menu open); a session with triggers, its mark in its title bar, and its agents' tabs (triggers-session); a PR bot's page:
  * its runs (pr-bot-runs), one's pull request beside them (pr-bot-pr), what it can be run on (pr-bot-run), what it's learned
- * (pr-bot-learnings), what it checks (pr-bot-instructions) and which pull requests (pr-bot-rule); a new one's onboarding, a page each
+ * (pr-bot-learnings), what it checks (pr-bot-instructions) and which pull requests (pr-bot-rule); a PR bot's bolt on the board, its
+ * tooltip (pr-bot-trigger-tip), its menu (pr-bot-trigger) and a branch added there (pr-bot-trigger-branch); a new one's onboarding, a page each
  * (new-pr-bot-1 to new-pr-bot-3), and the page of one started with write my own (new-pr-bot).
  */
 async function boardScreens() {
@@ -293,7 +294,6 @@ async function boardScreens() {
   await rest();
   await sleep(300);
   await shot("triggers-prs");
-  await shut();
   // A choice pointed at, then a trigger's Remove: the row lit round it, the bin darker.
   await page.locator(".menu .pr-rule .check-row").nth(1).hover();
   await sleep(200);
@@ -302,6 +302,7 @@ async function boardScreens() {
   await page.locator(".menu .trigger").nth(1).locator(".trigger-remove").hover();
   await sleep(200);
   await shot("triggers-remove-hover");
+  await shut();
   // One alone: its fields right there.
   await row("Morning summary").locator(".trigger-mark").click();
   await panel.waitFor();
@@ -384,6 +385,25 @@ async function boardScreens() {
   await rest();
   await sleep(300);
   await shot("pr-bot-rule");
+  await shut();
+  // A PR bot's bolt on the board (Security's, on every branch): its tooltip, then its menu (its branches, All, and what starts a run), a branch added.
+  await board("shop");
+  const bolt = page.locator('.kanban .review-row[data-bot="Security"] .trigger-mark');
+  await bolt.hover();
+  await page.locator(".tooltip").waitFor();
+  await sleep(200);
+  await shot("pr-bot-trigger-tip");
+  await bolt.click();
+  await rule.waitFor();
+  await rest();
+  await sleep(300);
+  await shot("pr-bot-trigger");
+  await rule.locator('input[aria-label="Branches"]').fill("release");
+  await page.keyboard.press("Enter");
+  await rest();
+  await sleep(200);
+  await shot("pr-bot-trigger-branch");
+  await rule.locator('input[aria-label="Branches"]').press("Backspace");
   await shut();
   // A new one's onboarding, then its page.
   await board("shop");

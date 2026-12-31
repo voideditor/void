@@ -10,7 +10,7 @@ import { SchedulePill } from "./Schedule";
 import { TriggerIcon } from "./stateIcons";
 import { Tip } from "./Tip";
 import { TriggerList, triggerText } from "./TriggerList";
-import { TriggerButton, TriggerSign } from "./ui/TriggerButton";
+import { TRIGGERS_TIP, TriggerButton, TriggerSign } from "./ui/TriggerButton";
 
 export { triggerText } from "./TriggerList";
 
@@ -95,14 +95,14 @@ function SessionTriggers({ chatId }: { chatId: string }) {
 export const triggerEntries = (chat: Pick<ThreadInfo, "id">): MenuEntry[] => [{ id: "triggers", panel: <SessionTriggers chatId={chat.id} /> }];
 
 /**
- * A session's triggers' mark, wherever it's named (its board row, its title bar): named Triggers (when each runs, for a screen reader);
- * clicked, a menu of them, if they're yours to change (`canChange`). None with none.
+ * A session's triggers' mark, wherever it's named (its board row, its title bar): its bolt, its tooltip Triggers (when each runs, for a
+ * screen reader); clicked, a menu of them, if they're yours to change (`canChange`). None with none.
  */
 export function TriggerMark({ chat, canChange, align = "start" }: { chat: ThreadInfo; canChange: boolean; align?: Align }) {
   if (!chat.triggers?.length) return null;
   const words = chat.triggers.map(triggerText).join(", ");
   if (!canChange) return <TriggerSign words={words} />;
-  return <Dropdown align={align} entries={() => triggerEntries(chat)} trigger={<TriggerButton words={words} />} />;
+  return <Dropdown align={align} tip={TRIGGERS_TIP} entries={() => triggerEntries(chat)} trigger={<TriggerButton words={words} />} />;
 }
 
 /** Whether a session's triggers are the user's to change: its own or an agent's, not a side chat's. */

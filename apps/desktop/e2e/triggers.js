@@ -156,9 +156,9 @@ const [RAN, NEVER, BLANK, REPEAT] = ["1", "2", "3", "4"].map((n) => `${n.repeat(
   await row("Compacted").waitFor();
   check((await row("Feature").locator(".trigger-mark").count()) === 1 && (await row("Compacted").locator(".trigger-mark").count()) === 0, "a session with triggers has a mark by its name, one without none");
   await row("Feature").locator(".trigger-mark").hover();
-  // No tooltip (Andrew's call, Dec 29: "remove the Triggers tooltips"). One would be there by now (Tip's wait).
-  await sleep(900);
-  check((await page.locator(".tooltip").count()) === 0, "its mark pointed at: no tooltip");
+  // Its tooltip says what the bolt is (Mathew's call, Dec 31: "There's no tooltip. There should be a tooltip").
+  const markTip = await page.locator(".tooltip").textContent({ timeout: 5000 }).catch(() => null);
+  check(markTip === "Triggers", "its mark pointed at: its tooltip, Triggers", markTip);
   await page.mouse.move(0, 0);
   await row("Compacted").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Triggers" }).hover();

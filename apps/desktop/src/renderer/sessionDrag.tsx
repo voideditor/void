@@ -215,7 +215,8 @@ let ask: Confirm = async () => false;
 
 /**
  * What's dragged, following the pointer just below and right of it, as tall as what was pressed and no wider: a lifted card
- * (docs/design.md, Moving sessions), its icon and name as its row or tab has them. Over a cover the whole window wide, which
+ * (docs/design.md, Moving sessions), its name and then its state, as its row or tab has them at rest (a row's state at its
+ * end, as a tab's is), whatever its depth. Over a cover the whole window wide, which
  * has the pointer the whole drag (grabbing), so nothing under it looks pointed at.
  */
 export function DragLook() {
@@ -229,8 +230,8 @@ export function DragLook() {
     <div className="drag-cover" aria-hidden>
       <div className="drag-look" style={style}>
         <span className={dragged.from === "tab" ? "main-tab" : "row-main"}>
-          {dragged.icon}
           <span className="label">{dragged.label}</span>
+          {dragged.icon}
         </span>
       </div>
     </div>,

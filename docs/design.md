@@ -810,8 +810,10 @@ whole pixel, so whatever follows the tabs (a task's +) sits on whole pixels, wha
 Every list's rows are these, as the sidebar's (`.row`) and a menu's are: 28 tall (`.large` 32),
 `--radius-sm`, its words 8 in, an icon (14, `--muted`) 8 before them, a detail after them (`.list-detail`, `--text-sm`
 in `--muted`), when at its right end (`.list-time`, `--text-sm` in `--faint`), buttons at its right (`.icon-button.small`). `--hover` when pointed at, unless it's disabled (it has
-nothing to open); `--selected` when it's the one shown, pointed at or not. Rows in a list are 2 apart. The sidebar's rows touch instead: each
-6 taller (34), its background 3 in from its top and bottom, so they seem 6 apart with no space between them that's no row's.
+nothing to open); `--selected` when it's the one shown, pointed at or not. Rows in a list are 2 apart. The sidebar's rows touch instead
+(All projects' too): each 4 taller (32), its background 2 in from its top and bottom, so they seem 4 apart with no space between
+them that's no row's (the user's call, Dec 31: "rows in left sidebar should be very slightly less tall"; 34, their background
+32, till then).
 
 ### Hover buttons — `.row-buttons`, `.row-button`
 
@@ -2673,8 +2675,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   entry of it picks it, as on a Mac (the user's call, Dec 31: dragging from ⋯ "glitches out", the row's card over its menu).
   Its other buttons (its arrow, a tab's ×) act as they're let go of, so from them the row or tab drags, as from the rest of it.
   What's dragged follows it 12 below and right of it, as VS Code's drag image does, so what it's over stays in sight: a
-  lifted card (`.drag-look`: `--input`, `--shadow-md`, no outline), its icon and name as its row or tab has them, as tall as
-  what was pressed and no wider; under it, over everything, a cover with the pointer (grabbing), so nothing under that
+  lifted card (`.drag-look`: `--input`, `--shadow-md`, no outline), its name and then its state as its row or tab has them at
+  rest (a row's name a list item's 8 in, whatever its depth, its state after it, none while it's idle: the user's call, Dec 31,
+  "when i drag a row it has tab space to its left for some reason which looks bad"), as tall as what was pressed and no
+  wider; under it, over everything, a cover with the pointer (grabbing), so nothing under that
   looks pointed at. Where it'd go is lit, as a side tab's half is (`--accent` at 10%, outlined in it at 40%): the chat it'd
   go under, one box round its rows, its own and those under it, over whichever of them it is but one nested in it, which is
   its own (`SessionDrop`, `.session-rows`; the user's call, Dec 23: "visually show it as being draggable into another nest group"), as a

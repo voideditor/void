@@ -425,8 +425,8 @@ const savedThreads = () => savedChats(DATA);
     { rows: look.text, groupName: look.groupName, newTask: look.newTask },
   );
   check(
-    look.heights.every((h) => h === 34) && look.apart.every((a) => a === 0) && same(look.insets, ["1px 1px"]),
-    "each row is one line, 34px tall, touching the next, its background 1 in from its top and bottom: 2 apart, it seems",
+    look.heights.every((h) => h === 32) && look.apart.every((a) => a === 0) && same(look.insets, ["2px 2px"]),
+    "each row is one line, 32px tall, touching the next, its background 2 in from its top and bottom: 4 apart, it seems",
     { heights: look.heights, apart: look.apart, insets: look.insets },
   );
   check(look.under === 0, "the projects start right under their heading", look.under);
@@ -792,7 +792,9 @@ const savedThreads = () => savedChats(DATA);
   const wrapped = await shows("Plan the shop", chatOrder.at(-1));
   check(second && third && backOne && backTwo, "⇧⌘] / ⇧⌘[ and ⌃Tab / ⌃⇧Tab go through the worktree's chats in order, its task's tabs", chatOrder);
   check(wrapped, "and wrap around at the ends");
-  check(same(await selected(), ["Plan the shop"]), "whichever of its chats shows, its session's row in its project's list the selected one (its tab bar's own chat's)", await selected());
+  // The tab picked and the row marked one chat's (the user's call, Dec 31: "whatever tab you're selecting is the same as whatever agent
+  // row you're selecting in the left sidebar"): wrapped round to its last, Set up payments.
+  check(same(await selected(), ["Set up payments"]), "whichever of its chats shows, its row in its project's list the selected one, as its tab is", await selected());
   await shortcut("N", "meta");
   const boxFocused = await boxReady();
   const boardTitle = await page.locator(".kanban .board-title").textContent().catch(() => null);
@@ -1081,7 +1083,7 @@ const savedThreads = () => savedChats(DATA);
   const highlighted = () =>
     page.evaluate(() =>
       [...document.querySelectorAll(".tree .row, .kanban .task-row")]
-        // A row's background is its ::before's: 3 in from its top and bottom in the sidebar, 1 on the Kanban.
+        // A row's background is its ::before's: 2 in from its top and bottom in the sidebar, 1 on the Kanban.
         .filter((row) => !row.classList.contains("selected") && getComputedStyle(row, "::before").backgroundColor !== "rgba(0, 0, 0, 0)")
         .map((row) => row.querySelector(".label")?.textContent),
     );

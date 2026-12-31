@@ -439,7 +439,7 @@ const byId = (id) => saved().find((t) => t.id === id);
     };
   });
   check(
-    headRow.button >= headRow.row - headRow.plus - 8 && headRow.height === 34 && headRow.picked !== "rgba(0, 0, 0, 0)" && headRow.name === "All projects" && headRow.words === headRow.projects,
+    headRow.button >= headRow.row - headRow.plus - 8 && headRow.height === 32 && headRow.picked !== "rgba(0, 0, 0, 0)" && headRow.name === "All projects" && headRow.words === headRow.projects,
     "40. All projects is a line as a project's: all of it clicks but its +; all of it picked out while every project's tasks show, its words as a project's name",
     headRow,
   );
@@ -550,7 +550,8 @@ const byId = (id) => saved().find((t) => t.id === id);
     "20. The project name uses the title's font size and a rounded hover background",
     crumb,
   );
-  await checkCrumbSpacing(page.locator(".page-title > .crumb-sep"), "The session title", check);
+  // The title, renamed clicked, has a crumb's box too, lit pointed at (the user's call, Dec 31): 4 from its fill, its words 10 on.
+  await checkCrumbSpacing(page.locator(".page-title > .crumb-sep"), "The session title", check, 4);
   const inTask = await page.evaluate(() => {
     const marked = [...document.querySelectorAll(".tree .row.selected")];
     return {

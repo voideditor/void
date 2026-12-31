@@ -160,16 +160,19 @@ const placeOf = (id) => {
   const expand = page.locator('.tree .row-expand[aria-description="shop"]');
   if (await expand.getAttribute("aria-expanded") === "true") await expand.click();
   await page.locator('.kanban .task-row[data-title="Review catalog"]').click();
-  const otherClose = page.getByRole("button", { name: "Close Review catalog" });
-  await otherClose.waitFor({ timeout: 5000 });
-  check(await otherClose.isDisabled(), "a different account's local session has a disabled ×");
+  // No × on a tab that can't close (another account's: theirs to close), pointed at or not; its state's room kept, so it's as
+  // wide either way (the user's call, Dec 31: a × that couldn't close showed the hand).
+  await page.locator(".page-title .bar-title", { hasText: "Review catalog" }).waitFor({ timeout: 5000 });
+  const restWidth = await manager.evaluate((el) => el.getBoundingClientRect().width);
+  await manager.hover();
+  const otherTab = { closes: await page.getByRole("button", { name: "Close Review catalog" }).count(), width: await manager.evaluate((el) => el.getBoundingClientRect().width), restWidth };
+  check(otherTab.closes === 0 && otherTab.width === otherTab.restWidth, "a different account's local session's tab has no ×, pointed at, its width as it was", otherTab);
   const highlighted = page.locator('.sidebar .row.selected, .sidebar-head-label[aria-pressed="true"]');
   check((await expand.getAttribute("aria-expanded")) === "false" && (await highlighted.count()) === 0, "another account's local session leaves the project closed and unselected");
   await expand.click();
   const sessions = await page.locator(".project-tasks .row .label").allTextContents();
   check(same(sessions, []), "another account's local session opens from the board but stays out of the sidebar", sessions);
   check((await highlighted.count()) === 0, "expanding the project still leaves nothing selected");
-  await checkTabOverlay(page, manager, check);
   const refused = await page.evaluate(([id, next]) => window.api.archiveLeader(id, next).then(() => false, (err) => String(err).includes("Only the owner")), [OTHER.id, AGENT1.id]);
   check(refused && !placeOf(OTHER.id).archived, "the app also refuses to hand over another account's session");
   check(logs.length === 0, "no errors in the console", logs);

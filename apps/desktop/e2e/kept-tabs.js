@@ -268,7 +268,9 @@ async function run(page, app) {
   const moved = await closeTab("Changes");
   check(same(moved, { low: ["Background", "CI"], halves: ["files", "ci"] }), "a tab dragged to the bottom half: ⌘W closes it, not the top half's", moved);
 
-  // ---- a PR bot's page: Runs, a run's pull request open; Instructions and back; the board and back
+  // ---- a PR bot's page: Runs, a run's pull request open; Instructions and back; the board and its row again, on its Instructions
+  // as every bot opened is (Mathew's call, Dec 31: "when you click on a PR bot it should take you to instructions as the first
+  // thing"), its Runs as they were left
   await showBoard();
   await page.locator('.kanban .review-row[data-bot="Code quality"]').click();
   await page.locator(".bot-page").waitFor();
@@ -288,7 +290,8 @@ async function run(page, app) {
   await page.locator(".bot-page .bot-main .bot-instructions-box").waitFor();
   await back("its Instructions, then Runs again", botTab("Runs"), botPlace, botWas);
   await showBoard();
-  await back("the board, then its row again", page.locator('.kanban .review-row[data-bot="Code quality"]'), botPlace, botWas);
+  await back("the board, then its row again: on its Instructions", page.locator('.kanban .review-row[data-bot="Code quality"]'), botPlace, { ...botWas, tab: "Instructions" });
+  await back("then its Runs", botTab("Runs"), botPlace, botWas);
 
   // ---- a chat left partway up, then more chats shown than are kept (KeptChats.tsx): drawn anew, at the message it was left at
   await openTask("Long talk");

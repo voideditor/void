@@ -2744,9 +2744,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   three tabs, no +, each as it was left, and the
   page too, opened again (As it was left: the last 4 PR bots' kept drawn): Instructions (the user's call, Dec 23:
   "instructions should come before runs tab"), then Learnings (Dec 26: "learnings tab should
-  go left of runs too"), then Runs; Instructions picked as it first opens (the user's call, Dec 31: "when you click on a PR bot it
-  should take you to instructions as the first thing, not to this runs tab"; Runs from Dec 22; after, the tab it was last on; Jump to
-  PR bot opens it on its Runs).
+  go left of runs too"), then Runs; Instructions picked whenever it's opened (its row on its board), whichever tab it was left on
+  (the user's call, Dec 31: "when you click on a PR bot it should take you to instructions as the first thing, not to this runs
+  tab"; Runs from Dec 22, then the tab it was last on till Dec 31), the others as they were left; Back and Forward show it as it
+  was shown; Review PR and Jump to PR bot open it on its Runs.
   **Instructions** is what it checks, as Linear's issue page is (the user's call, Dec 19, version C of its page's:
   "redo the instructions page in a minimalistic descriptions and ui way"): in a column 720 wide at most in the tab's
   middle, 24 in from its sides at least, 40 under the tab bar, its name, a page's title (`--text-2xl`, 600), typed in place as Linear's

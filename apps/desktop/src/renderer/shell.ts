@@ -52,15 +52,13 @@ export const boxAt = (target: Target): View => ({ kind: "new", target });
 /** A bot's page's tabs: the tasks it reviewed; what it checks, as typed. */
 export type BotTab = "runs" | "instructions" | "learnings";
 
-/** Each bot's page's tab as it was last on: opened again (its row on its board), it's on that one (docs/design.md, As it was left). */
-const botTabs = new Map<string, BotTab>();
-
 /**
- * A bot's page (docs/design.md, A PR bot), on `tab`: at first, its Instructions (the user's call, Dec 31: "when you click on a PR bot
- * it should take you to instructions as the first thing, not to this runs tab"; Runs till then); after, the tab it was last on.
+ * A bot's page (docs/design.md, A PR bot), on `tab`: opened (its row on its board), its Instructions, whichever tab it was left
+ * on (the user's call, Dec 31: "when you click on a PR bot it should take you to instructions as the first thing, not to this
+ * runs tab"); each tab as it was left (kept drawn). Back and Forward show it as it was shown (pageHistory.ts keeps its view);
+ * Review PR and Jump to PR bot, its Runs.
  */
-export function botPage(bot: RepoReviewer, tab: BotTab = botTabs.get(bot.id) ?? "instructions", reveal?: string): View {
-  botTabs.set(bot.id, tab);
+export function botPage(bot: RepoReviewer, tab: BotTab = "instructions", reveal?: string): View {
   return { kind: "bot", projectId: bot.projectId, botId: bot.id, tab, ...(reveal && { reveal }) };
 }
 

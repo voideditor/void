@@ -830,8 +830,10 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const docs = await until(() => instructionsOf().then((c) => (c?.text ? c : null)), 3000);
   check(docs?.text === "Check the docs read well.", "instructions an earlier version saved under a `# Instructions` line: shown without it", docs);
 
-  // ---- ⌘←, ⌘W and its project's name: its board. From All projects, All projects › demo › its name: ⌘← goes back there,
-  // and ⌘→ in the board's box, empty, goes forward to the page it left, on the tab it had; All projects goes there too
+  // ---- ⌘←, ⌘W and its project's name: its board. From All projects, All projects › demo › its name, on its Instructions though
+  // it was left on its Runs, as every bot opened is (Mathew's call, Dec 31: "when you click on a PR bot it should take you to
+  // instructions as the first thing"): ⌘← goes back there, and ⌘→ in the board's box, empty, goes forward to the page it left,
+  // on the tab it had then (Runs); All projects goes there too
   await goBack();
   const viaBack = await boardShown("demo");
   await openBot("Tests");
@@ -846,22 +848,25 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.send("app:command", "next-chat", false)));
   await sleep(400);
   const viaNext = (await page.locator(".bot-page .page-title .bar-title", { hasText: "Tests" }).count()) === 1 && (await page.locator(".kanban").count()) === 0;
+  await tab("Runs").click();
   await page.locator(".sidebar-head-label").click();
   await boardShown("All projects");
   await page.locator('.kanban .review-row[data-bot="Tests"]').click();
   await page.locator(".bot-page .page-title .bar-title", { hasText: "Tests" }).waitFor({ timeout: 5000 });
-  await tab("Instructions").click();
+  const pickedTab = () => page.locator(".bot-page .main-header .main-tab-item.selected .label").textContent().catch(() => null);
+  const fromAll = await pickedTab();
   const allCrumbs = await page.locator(".bot-page .page-title .crumb").allInnerTexts();
+  await tab("Runs").click();
   await goBack();
   const viaAll = await boardShown("All projects");
   await page.locator(".kanban .composer [role=textbox]").press("Meta+ArrowRight");
-  const forward = await until(async () => (await page.locator(".bot-page .main-header .main-tab-item.selected .label").textContent().catch(() => null)) === "Instructions", 3000);
+  const forward = await until(async () => (await pickedTab()) === "Runs", 3000);
   await page.locator(".bot-page .page-title .crumb", { hasText: "All projects" }).click();
   const viaAllCrumb = await boardShown("All projects");
   check(
-    !!viaBack && !!viaClose && !!viaName && !!viaNext && same(allCrumbs, ["All projects", "demo"]) && !!viaAll && !!forward && !!viaAllCrumb,
-    "⌘←, ⌘W and its project's name go back to its board (⌃Tab stays on its page); opened from All projects, All projects › demo › its name, ⌘← back there; ⌘→ (the box empty) forward to it, on the tab it had (Instructions); All projects there too",
-    { viaBack, viaClose, viaName, viaNext, allCrumbs, viaAll, forward, viaAllCrumb },
+    !!viaBack && !!viaClose && !!viaName && !!viaNext && fromAll === "Instructions" && same(allCrumbs, ["All projects", "demo"]) && !!viaAll && !!forward && !!viaAllCrumb,
+    "⌘←, ⌘W and its project's name go back to its board (⌃Tab stays on its page); opened from All projects (left on its Runs), All projects › demo › its name, on its Instructions; ⌘← back there; ⌘→ (the box empty) forward to it, on the tab it had (Runs); All projects there too",
+    { viaBack, viaClose, viaName, viaNext, fromAll, allCrumbs, viaAll, forward, viaAllCrumb },
   );
 
   // ---- its Instructions' Onboard me (the user's calls, Dec 18: "it should just be a Onboard me"; Dec 19, version C: the last

@@ -10,7 +10,7 @@ import { stillOpen, thisApp, type AppProcess } from "./instances";
 import { emit, type Handlers } from "./ipc";
 import { appMessage, branchName } from "./messages";
 import { openPullRequests, rangeOf, statOf, subjectOf, type OpenPr } from "./openPullRequests";
-import { showCheck } from "./prCheck";
+import { showBegun, showEnds } from "./prCheck";
 import { comment } from "./prComment";
 import { lookAtPrs } from "./prWatch";
 import { repliesHeld } from "./replies";
@@ -41,8 +41,8 @@ const placeOf = (botId: string, url: string) => `${botId} ${url}`;
 const keepQueue = () => queueFile.change(() => [...wanted.values()]);
 /** Reviews being begun: one's stopped once it's begun (its worktree made, its reply going), not before. */
 const beginning = new Map<string, Promise<void>>();
-/** Their checks being put on GitHub as they begin, so one's ended after it's there, never before. */
-const showing = new Map<string, Promise<void>>();
+/** One being taken for this computer (start): no longer waiting, and with no run of its own yet. */
+let starting: Asked | null = null;
 /** The reviews ended, or ending, since the app opened: each is ended once, by whatever takes it first. */
 const ended = new Set<string>();
 
@@ -56,28 +56,15 @@ function take(run: ReviewRun): boolean {
 const settings = dataFile<{ cancelStale?: boolean }>("pr-reviews.json", () => ({}));
 const cancelsStale = async (): Promise<boolean> => (await settings.read()).cancelStale !== false;
 
-/** Its check as it begins: never waited on by the review. */
-function showBegun(run: ReviewRun): void {
-  const shown = showCheck(run)
-    .then(async (check) => {
-      if (check) await reviewRuns.change(run.id, (r) => ({ ...r, check }));
-    })
-    .catch((err: unknown) => console.error("Couldn't keep whose a check is:", err));
-  showing.set(run.id, shown);
-}
-/** And as it's ended, its comment there by then. */
-async function showEnded(id: string): Promise<void> {
-  await showing.get(id);
-  showing.delete(id);
-  const run = (await reviewRuns.list()).find((r) => r.id === id);
-  if (run) await showCheck(run);
-}
-
-/** The bots with a review of a commit asked for or going here, by name: what an agent's wait on the commit's checks waits for too (checks.ts), on GitHub or not yet. */
-async function reviewing(sha: string): Promise<string[]> {
-  const asked = [...wanted.values()].filter((one) => one.pr.headRefOid === sha);
+/** A commit's bots here, by name: those with a review of it asked for or going, on GitHub or not yet, and those done. What an agent's wait on its checks goes by (checks.ts). */
+async function reviewsOf(sha: string): Promise<{ going: string[]; done: string[] }> {
+  const asked = [...wanted.values(), ...(starting ? [starting] : [])].filter((one) => one.pr.headRefOid === sha);
   const names = await Promise.all(asked.map(async (one) => (await repoReviewers.find(one.botId))?.name));
-  return [...names.flatMap((name) => name ?? []), ...(await going()).flatMap((r) => (r.commit.sha === sha ? [r.reviewer] : []))];
+  const runs = (await reviewRuns.list()).filter((r) => r.commit.sha === sha && r.pr);
+  return {
+    going: [...names.flatMap((name) => name ?? []), ...runs.flatMap((r) => (r.review.state === "running" ? [r.reviewer] : []))],
+    done: runs.flatMap((r) => (r.review.state === "running" ? [] : [r.reviewer])),
+  };
 }
 
 const going = async () => (await reviewRuns.list()).filter((r) => r.review.state === "running");
@@ -147,7 +134,7 @@ export function dropQueuedReviews(): void {
 
 /** From now on; what was being reviewed as an app last quit, settled first. */
 export function startPrBots(): void {
-  countReviews({ on: reviewing, look: () => void lookAtPrs().catch((err: unknown) => console.error("Couldn't look at pull requests:", err)) });
+  countReviews({ of: reviewsOf, look: lookAtPrs });
   void queueFile
     .read()
     .then((left) => {
@@ -169,11 +156,13 @@ async function look(): Promise<void> {
   for (let done = 0; done < asked; ) {
     done = asked;
     await lookOnce().catch((err: unknown) => console.error("couldn't start the reviews asked for:", err));
+    starting = null;
   }
   looking = false;
 }
 
 async function lookOnce(): Promise<void> {
+  void showEnds().catch((err: unknown) => console.error("Couldn't end the reviews' checks:", err));
   await settleLeft(false);
   if (wanted.size === 0 || repliesHeld()) return;
   let room = AT_ONCE - (await going()).length;
@@ -181,10 +170,12 @@ async function lookOnce(): Promise<void> {
   for (const [place, one] of [...wanted].sort(([, a], [, b]) => a.at - b.at)) {
     if (room <= 0) return;
     if (wanted.get(place) !== one) continue;
+    starting = one;
     wanted.delete(place);
     const bot = await repoReviewers.find(one.botId);
     const project = bot && (await projectOf(one.projectId).catch(() => null));
     if (project && !taken.has(reviewRuns.keyOf(bot.id, one.pr.headRefOid)) && (await start({ ...one, project }, bot))) room--;
+    starting = null;
     // Once it has a run of its own, or never will: gone from the queue.
     await keepQueue();
   }
@@ -199,7 +190,7 @@ async function start({ project, pr, task }: Asked & { project: Project }, bot: R
   // Not reached: reviewed all the same, on this computer's word alone.
   const claimed = await team.claim(run).catch(() => null);
   if (claimed === "taken") return false;
-  const made: ReviewRun = { ...run, ...(claimed && { claimed: true as const }) };
+  const made: ReviewRun = { ...run, check: "asked", ...(claimed && { claimed: true as const }) };
   await reviewRuns.add(made);
   emit("state:changed");
   showBegun(made);
@@ -256,7 +247,7 @@ async function finish(run: ReviewRun, worktree: Worktree | null, stopped?: Revie
     if (said) await reviewRuns.change(run.id, (r) => ({ ...r, comment: said }));
     emit("state:changed");
   } else if (claimed) await team.said(run.reviewerId, run.id, { status: review.state, ...("summary" in review && { summary: review.summary }), finished_at: new Date().toISOString() }).catch((err: unknown) => console.error("couldn't tell the team how a review ended:", err));
-  await showEnded(run.id);
+  void showEnds().catch((err: unknown) => console.error("Couldn't end a review's check:", err));
   return review;
 }
 

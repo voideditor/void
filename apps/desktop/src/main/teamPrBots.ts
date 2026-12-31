@@ -193,6 +193,14 @@ export async function said(botId: string, runId: string, change: Said): Promise<
   if (at) ok(await at.s.client.from("pr_bot_reviews").update(change).eq("id", runId).eq("reviewer", at.s.me.id));
 }
 
+/** How a review of this account's came out, on its team's row, whichever team is shown: whether it's there. */
+export async function ended({ id, review }: ReviewRun): Promise<boolean> {
+  const s = cloudSession();
+  if (!s) return false;
+  const summary = "summary" in review ? { summary: review.summary.slice(0, 4000).replace(/[\uD800-\uDBFF]$/, "") } : {};
+  return ok(await s.client.from("pr_bot_reviews").update({ status: review.state, ...summary, finished_at: new Date().toISOString() }).eq("id", id).eq("reviewer", s.me.id).select("id")).length > 0;
+}
+
 /** The team shown's session, to read and write a bot's learnings with, if it's the bot's. */
 export async function learningsAt(botId: string): Promise<{ s: Session; team: string; project: string } | null> {
   const at = await teamBot(botId);

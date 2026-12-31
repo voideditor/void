@@ -2528,8 +2528,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   run starts.
 - **PR bots** (`main/repoReviewers.ts`, `teamPrBots.ts`, `prBotRuns.ts`, `prComment.ts`, `botLearnings.ts`): a project's own reviewers of
   its pull requests, each with a name, what it checks (its instructions), which pull requests it takes (Which pull requests), a
-  model, and what it's learned. Each review ends in a comment on its pull request, and that's all it does (the user's call, Dec
-  26: "the goal of these bots is to leave a pr comment and do nothing else"). A new project has none.
+  model, and what it's learned. Each review ends in a comment on its pull request and a check on its commit, and that's all it does (the
+  user's call, Dec 26: "the goal of these bots is to leave a pr comment and do nothing else"; the check, Andrew's, Dec 30). A new project has none.
   **Whose they are**: the team's, where the project's on a team's list (PR bots, their reviews and learnings synced, every
   member's to change), kept here as last read, so they're there offline; can't be reached, they can't be changed, and it says so.
   Any other project's are this computer's, and go up to its team, learnings too, once it's on a list.
@@ -2550,7 +2550,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   repository, or the bot's this computer's own), your GitHub account does. Nobody's mentioned by one (each @ is broken). One
   that couldn't be posted says why on its run's row.
   **Its check** (`main/prCheck.ts`; Andrew's call, Dec 30: "they should be checks") is on the commit, by the bot's name, among CI's:
-  going as it begins, then passed or failed, what it found in a line, and a link to its comment; canceled, or no verdict, it says so.
+  going as it begins, then passed or failed, what it found in a line, and a link to its comment; canceled, or no verdict (which is no pass), it says so. One begun is always ended, tried again till GitHub has it, offline or after a quit.
   Void's GitHub App makes it; where that can't, it's a commit status from your account, which GitHub lists the same. It blocks no merge,
   unless the repository requires it. An agent's watch_checks waits for it as for CI, from when it's asked for here, so before GitHub has it,
   and its report says what each found. Agents are told to read that before they merge or say it's ready, to fix what's really wrong,
@@ -2560,7 +2560,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   **Agents** can see a project's PR bots and what they last said (`list_pr_bots`), and propose a change to one or a new one
   (`create_pr_bot`, `edit_pr_bot`: Asks), a session's own chat alone; never run one (the user's call, Dec 26: "remove the tool that lets
   other ai's run them; they should really be pr-triggered. they should be able to view them, and propose editing them, but not
-  run them"). Its prompt names those set up, and says that they come by themselves and comment on the pull request. A person
+  run them"). Its prompt names those set up, and says to wait for their checks and read what they found (Its check). A person
   can run one by hand (A PR bot).
 - **A PR bot** (`BotPage`): its page, as a task's is, titled its robot and its name alone (Andrew's call, Dec 29): what its row opens,
   and a new one's once it's made (its onboarding, below), unless a session builds it; in the board's place, the sidebar as it was (its project picked

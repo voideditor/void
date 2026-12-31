@@ -65,9 +65,22 @@ async function alone() {
   check(JSON.stringify(four?.review.summary.split(" ").sort()) === JSON.stringify(READS), "a review's tools only read: no commands, pages, plugins or other chats", four?.review.summary);
   check(comments().length === 1, "still one comment", comments().length);
   const ends = await until(() => [second, slow, next].every((sha) => checksOf(sha).length === 2) && [second, slow, next].map((sha) => checksOf(sha)[1]));
-  check(ends?.map((s) => s.state).join() === "failure,error,success" && ends[1].description === "Canceled due to a newer commit" && ends[0].description.length <= 140, "one that failed, one canceled and one that passed: each its check's end", [second, slow, next].map(checksOf));
+  check(ends?.map((s) => s.state).join() === "failure,error,success" && ends[1].description === "Canceled" && ends[0].description.length <= 140, "one that failed, one canceled and one that passed: each its check's end", [second, slow, next].map(checksOf));
   const left = () => fs.readdirSync(path.join(data, "review-worktrees"), { recursive: true }).filter((f) => String(f).endsWith("README.md"));
   check(!!(await until(() => left().length === 0)), "a review's worktree goes once it's done", left());
+
+  // GitHub out of reach as one ends: its check's ended once it's back, never left at reviewing.
+  fs.rmSync(path.join(feature.tree, "d.md"));
+  const cutOff = push(feature.tree, "e.md", "review slowly\n");
+  await until(() => checksOf(cutOff).length === 1);
+  github.down(true);
+  await page.evaluate((run) => window.api.stopReview(run), runOf(cutOff).id);
+  await sleep(1000);
+  const unsent = checksOf(cutOff).length === 1 && runOf(cutOff).review.state === "canceled" && runOf(cutOff).check === "you";
+  github.down(false);
+  const sent = await until(() => checksOf(cutOff).length === 2 && runOf(cutOff).check === "over");
+  check(unsent && !!sent && checksOf(cutOff)[1].state === "error", "GitHub out of reach as a review ends: its check's ended once it's back", { unsent, checks: checksOf(cutOff), run: runOf(cutOff) });
+  fs.rmSync(path.join(feature.tree, "e.md"));
 
   // Nobody's here: a fork's branch may have the name of one of ours.
   git(main, "push", "-q", "origin", "main:refs/heads/elsewhere");

@@ -137,28 +137,32 @@ test("ten chats waiting on three pull requests cost one request a look, and each
 });
 
 test("PR bots are waited on with CI: one not on GitHub yet, then what it found", async () => {
-  const bots = new Set(["UI Review"]);
+  const bots = { going: ["UI Review", "Docs"], done: [] };
   let looked = 0;
-  countReviews({ on: async (commit) => (commit === A ? [...bots] : []), look: () => looked++ });
+  countReviews({ of: async (commit) => (commit === A ? bots : { going: [], done: [] }), look: async () => void looked++ });
   try {
-    const ci = { commit: A, suites: [suite({ build: "SUCCESS" })] };
+    // CI has a job of a bot's name, which failed: its own, never hidden by the bot.
+    const ci = { commit: A, suites: [suite({ build: "SUCCESS", Docs: "FAILURE" })] };
     github({ "#1": ci });
     const chat = newChat();
     const began = await watch(chat, ["1"]);
-    assert.ok(!began.finished && began.report.includes("1 passed, 1 still going"), JSON.stringify(began));
+    assert.ok(!began.finished && began.report.includes("1 passed, 1 failed, 2 still going"), JSON.stringify(began));
     assert.equal(looked, 1, "pull requests looked at as it's asked");
     await looks(3);
     assert.equal(reports(chat).length, 0, "CI done, its review isn't");
-    bots.clear();
-    github({ "#1": { ...ci, statuses: [{ context: "UI Review", state: "FAILURE", targetUrl: "https://github.com/acme/demo/pull/1#issuecomment-9", createdAt: AGO, description: "Escape does\nnothing" }] } });
+    Object.assign(bots, { going: [], done: bots.going });
+    github({ "#1": { ...ci, statuses: [{ context: "UI Review", state: "FAILURE", targetUrl: "https://github.com/acme/demo/pull/1#issuecomment-9", createdAt: AGO, description: "Escape does\nnothing" }, { context: "Docs", state: "SUCCESS", targetUrl: "https://github.com/acme/demo/pull/1#issuecomment-10", createdAt: AGO, description: "One typo" }] } });
     await until(() => reports(chat).length === 1, "its report");
-    assert.match(reports(chat)[0], /1 passed, 1 failed\n[^]*- UI Review failed: https:\/\/github\.com\/acme\/demo\/pull\/1#issuecomment-9\n {2}It says: Escape does nothing/);
+    assert.match(reports(chat)[0], /2 passed, 2 failed\n[^]*- Docs failed: \S+\n {2}Its log: [^]*- UI Review failed: Escape does nothing\n {2}Its comment: \S+#issuecomment-9\n- Docs passed: One typo\n {2}Its comment: \S+#issuecomment-10/);
     // Another commit's reviews aren't this one's.
-    bots.add("UI Review");
+    bots.going = ["UI Review"];
     github({ "#2": { commit: B, suites: [suite({ build: "SUCCESS" })] } });
     assert.equal((await watch(newChat(), ["2"])).finished, true);
+    // Still looking for what was just opened: nothing's over yet.
+    countReviews({ of: async () => ({ going: [], done: [] }), look: () => new Promise(() => {}) });
+    assert.equal((await watch(newChat(), ["2"])).finished, false);
   } finally {
-    countReviews({ on: async () => [], look: () => {} });
+    countReviews({ of: async () => ({ going: [], done: [] }), look: async () => {} });
   }
 });
 

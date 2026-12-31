@@ -119,6 +119,14 @@ export function openSide(panes: Panes, kind: SingleKind | "new" | "pr", url: str
   return show(panes, open || tabOf(kind, url));
 }
 
+/** A pull request a link opens, in its one tab: on its conversation, by a link to something said there (a PR bot's comment). */
+export function openPrLink(panes: Panes, link: string): Panes {
+  const [url = link, at = ""] = link.split("#");
+  const opened = openSide(panes, "pr", url);
+  const tab = /^(issuecomment|discussion|pullrequestreview)/.test(at) && tabsOf(opened).find((t) => t.kind === "pr" && t.url === url);
+  return tab ? pickPrPart(opened, tab.key, "conversation") : opened;
+}
+
 /** A new tab at the end of a half, shown (its + clicked). */
 export const openNew = (panes: Panes, at: Place): Panes =>
   inHalf(panes, at, (half) => {

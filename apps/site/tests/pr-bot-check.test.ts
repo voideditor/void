@@ -58,12 +58,12 @@ test("a review begun is a check on its commit, going, with a token for checks on
   const [made, ...more] = wrote(calls);
   assert.equal(more.length, 0);
   assert.equal(made.route, paths.create);
-  assert.deepEqual(made.body, { name: "UI Review", external_id: review, details_url: row.pr_url, status: "in_progress", output: { title: "Reviewing", summary: "Reviewing" }, head_sha: sha });
+  assert.deepEqual(made.body, { name: "UI Review", external_id: review, details_url: row.pr_url, status: "in_progress", output: { title: "Reviewing", summary: "This PR bot is reviewing the commit." }, head_sha: sha });
 });
 
 test("ended, that same check says how it came out, mentioning no one, with a link to its comment", async t => {
   const runs = [{ id: 7, external_id: "another", app: { id: 99 } }, { id: 9, external_id: review, app: { id: 1 } }, { id: 8, external_id: review, app: { id: 99 } }];
-  for (const [status, conclusion, title] of [["passed", "success", "All @\u{200B}ada asked"], ["failed", "failure", "All @\u{200B}ada asked"], ["canceled", "cancelled", "Canceled"], ["none", "neutral", "No verdict"]]) {
+  for (const [status, conclusion, title] of [["passed", "success", "All @\u{200B}ada asked"], ["failed", "failure", "All @\u{200B}ada asked"], ["canceled", "cancelled", "Canceled"], ["none", "failure", "No verdict"]]) {
     const said = status === "passed" || status === "failed";
     const calls = transport(t, { [paths.list]: { check_runs: runs }, [paths.row]: [{ ...row, status, summary: said ? "All @ada asked" : null, comment_url: said ? link : null }] });
     assert.equal((await ask()).status, 200);
@@ -71,7 +71,8 @@ test("ended, that same check says how it came out, mentioning no one, with a lin
     assert.equal(edit.route, paths.edit);
     assert.equal(edit.body.status, "completed");
     assert.equal(edit.body.conclusion, conclusion);
-    assert.deepEqual(edit.body.output, { title, summary: said ? `[What it found](${link})` : title });
+    const page = { canceled: "The review was stopped before it ended.", none: "The review ended without a verdict." }[status];
+    assert.deepEqual(edit.body.output, { title, summary: page ?? `[Full review](${link})` });
     t.mock.restoreAll();
   }
 });

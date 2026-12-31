@@ -23,7 +23,7 @@ import { pageBox } from "./backKeys";
 import { revealRow } from "./moved";
 import { botPage, boxAt, boxOf, showing, type Box, type Shell, type View } from "./shell";
 import { focusSideChat, newSideChat } from "./SideChats";
-import { chooseBrowser, closedSide, closeFile, closeSide, openBrowser, openFile, openSide, showKey, tabsOf, withPanes, type Panes, type SideTab } from "./sideTabs";
+import { chooseBrowser, closedSide, closeFile, closeSide, openBrowser, openFile, openPrLink, openSide, showKey, tabsOf, withPanes, type Panes, type SideTab } from "./sideTabs";
 import { boardTarget, type Target } from "./target";
 import { report, showError } from "./ui/ErrorPopups";
 import { userAt, userInChat } from "./userAt";
@@ -239,7 +239,7 @@ function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
     },
     /** A pull request in a PR tab beside the chat shown, any other page in a browser tab of its own; either way in front. */
     openUrl: (url: string) => {
-      if (PR_URL.test(url)) return s.openLinked((p) => openSide(p, "pr", url));
+      if (PR_URL.test(url)) return s.openLinked((p) => openPrLink(p, url));
       const owner = s.sideKey;
       const link = `${owner}\n${address(url)}`;
       const made = linkTabs.get(link);

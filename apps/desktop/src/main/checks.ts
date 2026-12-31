@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import { askGitHub } from "./github";
 
@@ -39,6 +40,8 @@ export interface Check {
   job: number | null;
   /** What it says of itself in a line (a PR bot's, what it found); a job says nothing, its log has it. */
   said: string | null;
+  /** A PR bot's. */
+  bot?: boolean;
 }
 
 /** Where a target's checks stand. `done`: none's going. `settled`: and none has been for SETTLED_MS. */
@@ -137,23 +140,28 @@ function asked(t: CheckTarget): string {
 export type Answer = Standing | null | Error;
 
 /**
- * PR bots' reviews on this computer (prBotRuns.ts, which this knows nothing else of): `on`, the bots with one of a commit asked for or
- * going, by name, whose checks may not be on GitHub yet; `look`, the pull requests looked at now, so a push just made is found.
+ * PR bots' reviews on this computer (prBotRuns.ts, which this knows nothing else of): `of`, a commit's bots, by name, going (asked for
+ * too, whose checks may not be on GitHub yet) and done; `look`, the pull requests looked at, so a push just made is found.
  */
-interface Reviews { on: (commit: string) => Promise<string[]>; look: () => void }
-let reviews: Reviews = { on: async () => [], look: () => {} };
+interface Reviews { of: (commit: string) => Promise<{ going: string[]; done: string[] }>; look: () => Promise<void> }
+let reviews: Reviews = { of: async () => ({ going: [], done: [] }), look: async () => {} };
 export const countReviews = (from: Reviews): void => void (reviews = from);
-export const lookForReviews = (): void => reviews.look();
+/** The pull requests looked at now: whether they were in time, or it goes on by itself. */
+export const lookForReviews = (): Promise<boolean> => Promise.race([reviews.look().then(() => true, () => false), delay(ASK_MS / 2, false, { ref: false })]);
 
-/** A commit's checks, with those reviews among them, going, where GitHub hasn't them. */
+/** A commit's checks, a bot's told apart from CI's, with those reviewing it among them, going, where GitHub hasn't them. */
 async function withReviews(target: CheckTarget, answer: Answer): Promise<Answer> {
   if (!answer || answer instanceof Error || "run" in target) return answer;
-  const names = new Set(await reviews.on(answer.commit).catch(() => []));
-  for (const c of answer.checks) if (c.state === "going") names.delete(c.name);
-  if (names.size === 0) return answer;
+  const { going, done } = await reviews.of(answer.commit).catch(() => ({ going: [], done: [] }));
+  if (going.length + done.length === 0) return answer;
+  const [missing, bots] = [new Set(going), new Set([...going, ...done])];
+  // A job of CI's can have a bot's name, and is its own.
+  const all = answer.checks.map((c) => (c.job === null && bots.has(c.name) ? { ...c, bot: true } : c));
+  for (const c of all) if (c.bot && c.state === "going") missing.delete(c.name);
+  if (missing.size === 0) return { ...answer, checks: all };
   // One reviewing it again: what it said before isn't how it stands.
-  const others = answer.checks.filter((c) => !names.has(c.name));
-  return { ...answer, checks: [...others, ...[...names].map((name): Check => ({ name: oneLine(name), ...GOING, url: null, job: null, said: null }))], done: false, settled: false };
+  const others = all.filter((c) => !c.bot || !missing.has(c.name));
+  return { ...answer, checks: [...others, ...[...missing].map((name): Check => ({ name: oneLine(name), ...GOING, url: null, job: null, said: null, bot: true }))], done: false, settled: false };
 }
 
 /** One request's targets, all on one host. It never throws: what it couldn't ask is each target's own answer. */

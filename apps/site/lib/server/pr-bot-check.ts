@@ -4,9 +4,13 @@ import { asked, failed, notFound, notInstalled, onGitHub, quietly, timeLimit, un
 // A PR bot's review as a check on the commit it's of, by the bot's name, as Void's GitHub App: going, then how it came out. Asked as the
 // review begins and as it ends, by whoever's Mac runs it. How it stands is read from its row, never from the request.
 
-/** A row's status as GitHub's conclusion. One still going has none. */
-const CONCLUSIONS: Partial<Record<string, string>> = { passed: "success", failed: "failure", canceled: "cancelled", none: "neutral" };
+/** A row's status as GitHub's conclusion. One still going has none; one that ended with no verdict is no pass (neutral counts as one). */
+const CONCLUSIONS: Partial<Record<string, string>> = { passed: "success", failed: "failure", canceled: "cancelled", none: "failure" };
 const WORDS: Partial<Record<string, string>> = { running: "Reviewing", canceled: "Canceled", none: "No verdict" };
+/** Its page's words, with no comment to link. */
+const NO_COMMENT: Partial<Record<string, string>> = {
+  running: "This PR bot is reviewing the commit.", canceled: "The review was stopped before it ended.", none: "The review ended without a verdict.",
+};
 const TITLE_LIMIT = 250;
 
 interface Run { id: number; external_id: string | null; app: { id: number } | null }
@@ -22,7 +26,7 @@ export function checkBody(review: string, row: Reviewed) {
     external_id: review,
     ...(link && { details_url: link }),
     ...(conclusion ? { status: "completed", conclusion } : { status: "in_progress" }),
-    output: { title, summary: row.comment_url ? `[What it found](${row.comment_url})` : title },
+    output: { title, summary: row.comment_url ? `[Full review](${row.comment_url})` : NO_COMMENT[row.status] ?? "The review’s comment couldn’t be posted." },
   };
 }
 

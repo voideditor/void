@@ -37,6 +37,8 @@ export interface Check {
   url: string | null;
   /** A GitHub Actions job's id, which its log is read by. */
   job: number | null;
+  /** What it says of itself in a line (a PR bot's, what it found); a job says nothing, its log has it. */
+  said: string | null;
 }
 
 /** Where a target's checks stand. `done`: none's going. `settled`: and none has been for SETTLED_MS. */
@@ -49,12 +51,12 @@ export interface Standing {
 
 const SUITE = `fragment S on CheckSuite {
   status conclusion updatedAt workflowRun { url workflow { name } }
-  checkRuns(first: 100, filterBy: { checkType: LATEST }) { nodes { databaseId name status conclusion detailsUrl } }
+  checkRuns(first: 100, filterBy: { checkType: LATEST }) { nodes { databaseId name status conclusion detailsUrl title } }
 }`;
 // By check suites, not the commit's statusCheckRollup: that leaves out runs started by hand (workflow_dispatch).
-const COMMIT = `fragment C on Commit { oid checkSuites(last: 50) { nodes { ...S } } status { contexts { context state targetUrl createdAt } } }`;
+const COMMIT = `fragment C on Commit { oid checkSuites(last: 50) { nodes { ...S } } status { contexts { context state targetUrl createdAt description } } }`;
 
-const Run = z.object({ databaseId: z.number().nullable(), name: z.string(), status: z.string(), conclusion: z.string().nullable(), detailsUrl: z.string().nullable() });
+const Run = z.object({ databaseId: z.number().nullable(), name: z.string(), status: z.string(), conclusion: z.string().nullable(), detailsUrl: z.string().nullable(), title: z.string().nullish() });
 const Suite = z.object({
   status: z.string(),
   conclusion: z.string().nullable(),
@@ -65,7 +67,7 @@ const Suite = z.object({
 const Commit = z.object({
   oid: z.string(),
   checkSuites: z.object({ nodes: z.array(Suite) }).nullable(),
-  status: z.object({ contexts: z.array(z.object({ context: z.string(), state: z.string(), targetUrl: z.string().nullable(), createdAt: z.string() })) }).nullable(),
+  status: z.object({ contexts: z.array(z.object({ context: z.string(), state: z.string(), targetUrl: z.string().nullable(), createdAt: z.string(), description: z.string().nullish() })) }).nullable(),
 });
 type CommitChecks = z.infer<typeof Commit>;
 const Answered = z.union([
@@ -85,6 +87,7 @@ const outcome = (conclusion: string | null): Pick<Check, "state" | "how"> => {
 const GOING = { state: "going", how: "is still going" } as const;
 /** A check's name is whoever wrote the workflow's, a stranger's on a public pull request: a name in a message, never lines of it. */
 const oneLine = (name: string) => name.replace(/\s+/g, " ").slice(0, 120);
+const saidIn = (words: string | null | undefined) => words?.replace(/\s+/g, " ").trim().slice(0, 300) || null;
 
 /** A suite's checks. One with neither a workflow nor checks is an app's that has nothing to say here (Vercel's stays queued for good): none. */
 function checksOf({ status, conclusion, workflowRun, checkRuns }: z.infer<typeof Suite>): Check[] {
@@ -94,20 +97,21 @@ function checksOf({ status, conclusion, workflowRun, checkRuns }: z.infer<typeof
     ...(run.status === "COMPLETED" ? outcome(run.conclusion) : GOING),
     url: run.detailsUrl,
     job: workflowRun ? run.databaseId : null,
+    said: workflowRun ? null : saidIn(run.title),
   }));
   if (!workflowRun) return runs;
   // What its jobs here don't say, said by the workflow's own name: it's going though they've ended (more are to start), or it
   // failed though none of them did (it couldn't run at all, or the one that did is past the first 100).
   const own = going ? GOING : outcome(conclusion);
   const said = own.state === "passed" || own.state === "skipped" || runs.some((r) => r.state === own.state);
-  return said ? runs : [...runs, { name: oneLine(workflowRun.workflow.name), ...own, url: workflowRun.url, job: null }];
+  return said ? runs : [...runs, { name: oneLine(workflowRun.workflow.name), ...own, url: workflowRun.url, job: null, said: null }];
 }
 
 function standingOf({ oid, checkSuites, status }: CommitChecks): Standing {
   const suites = (checkSuites?.nodes ?? []).map((s) => ({ at: s.updatedAt, checks: checksOf(s) })).filter((s) => s.checks.length > 0);
   const statuses = (status?.contexts ?? []).map((c) => ({
     at: c.createdAt,
-    checks: [{ name: oneLine(c.context), ...(c.state === "PENDING" || c.state === "EXPECTED" ? GOING : outcome(c.state)), url: c.targetUrl, job: null }],
+    checks: [{ name: oneLine(c.context), ...(c.state === "PENDING" || c.state === "EXPECTED" ? GOING : outcome(c.state)), url: c.targetUrl, job: null, said: saidIn(c.description) }],
   }));
   const all = [...suites, ...statuses];
   const checks = all.flatMap((s) => s.checks);
@@ -131,6 +135,26 @@ function asked(t: CheckTarget): string {
 
 /** Where a target's checks stand; null, GitHub has no such thing; or why it couldn't be asked. */
 export type Answer = Standing | null | Error;
+
+/**
+ * PR bots' reviews on this computer (prBotRuns.ts, which this knows nothing else of): `on`, the bots with one of a commit asked for or
+ * going, by name, whose checks may not be on GitHub yet; `look`, the pull requests looked at now, so a push just made is found.
+ */
+interface Reviews { on: (commit: string) => Promise<string[]>; look: () => void }
+let reviews: Reviews = { on: async () => [], look: () => {} };
+export const countReviews = (from: Reviews): void => void (reviews = from);
+export const lookForReviews = (): void => reviews.look();
+
+/** A commit's checks, with those reviews among them, going, where GitHub hasn't them. */
+async function withReviews(target: CheckTarget, answer: Answer): Promise<Answer> {
+  if (!answer || answer instanceof Error || "run" in target) return answer;
+  const names = new Set(await reviews.on(answer.commit).catch(() => []));
+  for (const c of answer.checks) if (c.state === "going") names.delete(c.name);
+  if (names.size === 0) return answer;
+  // One reviewing it again: what it said before isn't how it stands.
+  const others = answer.checks.filter((c) => !names.has(c.name));
+  return { ...answer, checks: [...others, ...[...names].map((name): Check => ({ name: oneLine(name), ...GOING, url: null, job: null, said: null }))], done: false, settled: false };
+}
 
 /** One request's targets, all on one host. It never throws: what it couldn't ask is each target's own answer. */
 async function askTogether(targets: CheckTarget[]): Promise<Answer[]> {
@@ -160,7 +184,7 @@ export async function askChecks(targets: readonly CheckTarget[], together = TOGE
     const got = await askTogether(request);
     for (const [i, t] of request.entries()) answers.set(keyOf(t), got[i] ?? null);
   }));
-  return targets.map((t) => answers.get(keyOf(t)) ?? null);
+  return Promise.all(targets.map((t) => withReviews(t, answers.get(keyOf(t)) ?? null)));
 }
 
 /** What's waited on, told of at each look. */

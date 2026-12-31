@@ -93,7 +93,7 @@ The [local PR bots migration](../supabase/migrations/20261226120000_local_pr_bot
 
 As with sessions, nothing is added or changed while team sharing is off, and one’s own rows can still be deleted. Both tables are metered and live.
 
-### Commenting on a pull request
+### Commenting on a pull request, and its check
 
 `POST /api/pr-bot-comment` on the site posts a review as Void’s GitHub App. The app can write to every repository it’s installed on, so the route comments only when all of these hold:
 
@@ -103,6 +103,8 @@ As with sessions, nothing is added or changed while team sharing is off, and one
 
 Each installation token covers that one repository, with pull request and metadata access. A bot keeps one comment per pull request, which starts with a hidden marker. The route edits a comment only if this app made it, on that pull request, with that bot’s marker, because teammates can write `comment_id` themselves. Two calls at the same moment for a bot’s first comment on a pull request can still add two. Mentions and bot commands in the text are defused.
 
+`POST /api/pr-bot-check` shows the review as a check on its commit, under the bot’s name, as it begins and as it ends. The first two conditions hold for it too, except that a review needs no verdict yet. How it stands is read from the review’s row, never from the request, and its token covers checks and metadata on that one repository. The reviewer’s own Mac writes that row, so a check says what their review said: it’s no proof against someone who can already write to the repository. Don’t rely on one as the only required check.
+
 The site needs these variables, on the server only:
 
 | Variable | Value |
@@ -111,7 +113,7 @@ The site needs these variables, on the server only:
 | `VOID_GITHUB_APP_PRIVATE_KEY` | Its private key (PEM). Line breaks can be written as `\n` |
 | `SUPABASE_SERVICE_ROLE_KEY` | Already set for billing |
 
-Without the first two the route answers 409, and the desktop posts from the user’s own GitHub account.
+Without the first two, both routes answer 409, and the desktop posts the comment, and a commit status in place of the check, from the user’s own GitHub account.
 
 ## Paid pull request reviews
 

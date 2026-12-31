@@ -104,5 +104,5 @@ export function prBotTools(ctx: ToolContext, { projectId }: Pick<TaskLead, "proj
 /** What a session's agent is told of its project's PR bots: they come by themselves, and what they say is on the pull request. None, nothing said. */
 export const botLines = (bots: readonly string[] | null | undefined): string[] =>
   bots?.length
-    ? [`This project has PR bots, which review pull requests by themselves when they're opened or pushed to, and comment there: ${bots.map((b) => JSON.stringify(b)).join(", ")}. You can't run them. When you open a pull request or push to one, they take a few minutes, so if the user wants their comments handled, read them on the pull request then.`]
+    ? [`This project has PR bots, which review pull requests by themselves when they're opened or pushed to: ${bots.map((b) => JSON.stringify(b)).join(", ")}. You can't run them. Each shows as a check on the pull request, with what it found in a comment.\n\nAfter you open a pull request or push to one, use watch_checks, which waits for them along with CI. Read what they found before you merge it or say it's ready. Fix what's really wrong, and tell the user what you left and why. After one round of fixes, tell the user what's left instead of going again.`]
     : [];

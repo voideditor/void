@@ -2549,6 +2549,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   commit's short id, then what it found, then "PR bot in Void". Void's GitHub App posts it; where that can't (it isn't on the
   repository, or the bot's this computer's own), your GitHub account does. Nobody's mentioned by one (each @ is broken). One
   that couldn't be posted says why on its run's row.
+  **Its check** (`main/prCheck.ts`; Andrew's call, Dec 30: "they should be checks") is on the commit, by the bot's name, among CI's:
+  going as it begins, then passed or failed, what it found in a line, and a link to its comment; canceled, or no verdict, it says so.
+  Void's GitHub App makes it; where that can't, it's a commit status from your account, which GitHub lists the same. It blocks no merge,
+  unless the repository requires it. An agent's watch_checks waits for it as for CI, from when it's asked for here, so before GitHub has it,
+  and its report says what each found. Agents are told to read that before they merge or say it's ready, to fix what's really wrong,
+  and after one round of fixes to say what's left rather than go again.
   **What it learns** is its own (the user's call, Dec 26: "each should get its own memories independent from the team's"): it saves
   and deletes them as it reviews (`save_learning`, `delete_learning`; 100 at most), only it is told them, and its page lists them.
   **Agents** can see a project's PR bots and what they last said (`list_pr_bots`), and propose a change to one or a new one
@@ -3095,7 +3101,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   "npm test" failed (exit code 1)" (finished, with exit code 0; was killed, and by what signal, if one ended it), then its
   id, all of its command if that line cut it short, and the last 30 lines of what it printed (no colors, its
   project's secrets hidden); a preview's server too, once it served (A preview). The chat shows a `SquareTerminal`
-  report in the tool group. CI an agent waits on (watch_checks, `main/agent/checks.ts`) is as a command in the background:
+  report in the tool group. CI and PR bots an agent waits on (watch_checks, `main/agent/checks.ts`) is as a command in the background:
   its line and row say “checks”, its page how they stand, Stop ends the wait, and its report's line is whole (“Checks on
   #12 finished: 17 passed, 1 failed”), opening to each that failed. Asked once they've finished, it's a line, “Checked CI”,
   opening to the same. Every chat waiting is one request to GitHub every 30 s, and no chat waits on that request; the app

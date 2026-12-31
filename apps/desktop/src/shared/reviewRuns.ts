@@ -17,6 +17,8 @@ export interface ReviewRun {
   pr?: ReviewedPr;
   /** Its comment on the pull request, once it's there; or why it couldn't be. */
   comment?: { id: number; url: string; as: "app" | "you" } | { failed: string };
+  /** Whose its check on the commit is (main/prCheck.ts), once it's there: Void's GitHub App's, or a status of the user's own. */
+  check?: "app" | "you";
   /** The teammate whose computer ran it: nothing of it is here but this. */
   by?: string;
   commit: { sha: string; subject: string };

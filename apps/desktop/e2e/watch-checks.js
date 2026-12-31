@@ -34,7 +34,7 @@ else {
   const data = {};
   asked.forEach(([, alias, pr, at], i) => {
     const is = state[names[i]];
-    const commit = is && { oid: is.commit, checkSuites: { nodes: is.suites }, status: { contexts: [] } };
+    const commit = is && { oid: is.commit, checkSuites: { nodes: is.suites }, status: { contexts: is.statuses || [] } };
     if (pr) data[alias] = { pullRequest: commit ? { commits: { nodes: [{ commit }] } } : null };
     else if (at) data[alias] = { object: commit || null };
     else data[alias] = is ? { checkSuite: { ...is.suites[0], commit: { oid: is.commit } } } : null;
@@ -63,6 +63,7 @@ require("../dist/main/data").openStore();
 // A report starts its chat's turn: no model to have one here.
 require("../dist/main/ai").replyTo = () => {};
 const { checkTools, goOnWaiting } = require("../dist/main/agent/checks");
+const { countReviews } = require("../dist/main/checks");
 const { stopAllTasks, stopTasksOf, workOf } = require("../dist/main/tasks");
 
 const threadFile = (chat) => path.join(DATA, "threads", `${chat}.json`);
@@ -133,6 +134,32 @@ test("ten chats waiting on three pull requests cost one request a look, and each
   assert.ok(all.filter((chat) => !second.includes(chat)).every((chat) => reports(chat).length === 0), "the others go on waiting");
   assert.equal(workOf()[second[0]][0].exitCode, 1);
   await until(() => !calls().at(-1).includes("#2"), "it asked for no more");
+});
+
+test("PR bots are waited on with CI: one not on GitHub yet, then what it found", async () => {
+  const bots = new Set(["UI Review"]);
+  let looked = 0;
+  countReviews({ on: async (commit) => (commit === A ? [...bots] : []), look: () => looked++ });
+  try {
+    const ci = { commit: A, suites: [suite({ build: "SUCCESS" })] };
+    github({ "#1": ci });
+    const chat = newChat();
+    const began = await watch(chat, ["1"]);
+    assert.ok(!began.finished && began.report.includes("1 passed, 1 still going"), JSON.stringify(began));
+    assert.equal(looked, 1, "pull requests looked at as it's asked");
+    await looks(3);
+    assert.equal(reports(chat).length, 0, "CI done, its review isn't");
+    bots.clear();
+    github({ "#1": { ...ci, statuses: [{ context: "UI Review", state: "FAILURE", targetUrl: "https://github.com/acme/demo/pull/1#issuecomment-9", createdAt: AGO, description: "Escape does\nnothing" }] } });
+    await until(() => reports(chat).length === 1, "its report");
+    assert.match(reports(chat)[0], /1 passed, 1 failed\n[^]*- UI Review failed: https:\/\/github\.com\/acme\/demo\/pull\/1#issuecomment-9\n {2}It says: Escape does nothing/);
+    // Another commit's reviews aren't this one's.
+    bots.add("UI Review");
+    github({ "#2": { commit: B, suites: [suite({ build: "SUCCESS" })] } });
+    assert.equal((await watch(newChat(), ["2"])).finished, true);
+  } finally {
+    countReviews({ on: async () => [], look: () => {} });
+  }
 });
 
 test("GitHub hanging on one holds up no call, no other chat, and no look after it", async () => {

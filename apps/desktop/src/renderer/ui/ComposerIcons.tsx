@@ -42,3 +42,16 @@ export function MicIcon({ size = 20, className, ...props }: IconProps) {
     </svg>
   );
 }
+
+/**
+ * A chat's way back down, scrolled up (docs/design.md, Scrolled up): Send's arrow turned over, nothing else changed (the user's
+ * call, Dec 31: "please custom make the downarrow thing for scroll to bottom indicator, the icon"; lucide's ArrowDown 16 till
+ * then), so the round button over an input box and Send in it, as big as each other, hold one arrow, down and up.
+ */
+export function ScrollDownIcon({ size = 20, className, ...props }: IconProps) {
+  return (
+    <svg className={clsx("scroll-down-icon", className)} width={size} height={size} viewBox="0 0 20 20" aria-hidden {...LINES} {...props}>
+      <path d="M10 4.5v11M5.5 11 10 15.5l4.5-4.5" />
+    </svg>
+  );
+}

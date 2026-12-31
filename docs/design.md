@@ -165,8 +165,8 @@ for a bar's title, a primary or danger button; `--weight-bold`
 
 Icons are lucide's, their lines 1.75 wide (`LucideProvider`, in `main.tsx`): 16 in bars and icon buttons, 14 in rows,
 menus and buttons with words, 12 for a × or a chevron. Ours where lucide has none that's right (`ui/GroupIcon.tsx`: a group's
-tag and status symbols; the robot, a push), drawn for 14, their corners soft; an input box's Send arrow and microphone (`ui/ComposerIcons.tsx`:
-Send and dictation's marks), drawn for 20, their lines 2. A setting's row is 36.
+tag and status symbols; the robot, a push), drawn for 14, their corners soft; an input box's Send arrow and microphone, and the
+arrow back down over it (`ui/ComposerIcons.tsx`: Send and dictation's marks), drawn for 20, their lines 2. A setting's row is 36.
 
 ### Space
 
@@ -1627,7 +1627,7 @@ user's call, Dec 19: "plus button should be on all chat bars ... not just the ag
 the board's task box, before its words as a chat's, or stacked at its bottom left, as Send is at its bottom right. A teammate's task's box takes none (what's sent there is words alone), so has none. The board's
 box sits where a chat's does: 32 in from its pane's sides, 12 under its choices.
 
-### Send and dictation's marks — `SendIcon`, `MicIcon`
+### Send and dictation's marks — `SendIcon`, `MicIcon`, `ScrollDownIcon`
 
 An input box's two marks are ours, drawn as a pair (`ui/ComposerIcons.tsx`; the user's call, Dec 31: "this icon looks really
 shitty ... custom make those"; lucide's `ArrowUp` 20 and `Mic` 16 till then). Both on a grid of 20, a unit of it a pixel, shown
@@ -1641,6 +1641,11 @@ shown smaller: at 16 their lines would be 1.6, off the pixels they're drawn on.
 - **Dictate** (`MicIcon`): a microphone, its capsule solid (5 by 9, its ends round), as Send's disc, Stop's square and Resume's
   triangle are: a microphone at a glance, where an outlined capsule's inside would be 2 across. Its cradle a half circle about
   the capsule's lower end's middle, 1.5 clear of it all the way round, its arms a half up; then a stem. 12 across, 15 tall.
+- **Back down** (`ScrollDownIcon`: Scrolled up): Send's arrow turned over, nothing else changed, in the round button over an
+  input box (the user's call, Dec 31: "please custom make the downarrow thing for scroll to bottom indicator, the icon"; lucide's
+  `ArrowDown` 16 till then). That button is as big as Send, a little way from it, so the two hold one arrow, down and up; what
+  tells them apart is the button, outlined where Send is filled. Picked from 12: shorter, smaller (9 by 11, at 16), lighter (1.5,
+  1.75), its head narrower and wider, set half a pixel lower, to a line, its head alone.
 
 Picked from 13 arrows (heads wide, small, shallow, steep, sharp and solid; shafts short and long; a block), the one picked in
 four widths of line, and 20 microphones (capsules outlined and solid, narrow and wide; cradles deep and bare; with a base and
@@ -1921,7 +1926,7 @@ Only the input box and its own controls stay fixed. Status, requests, suggestion
 ### Scrolled up — `ScrollDown`, `.scroll-down`
 
 A chat scrolled up from its end (a side chat, an agent's chat or a run's page too) has a round button 8 over its input box (over
-its messages' end where it has none), in the middle: `ArrowDown` 16 in `--text`, 32 across (`--control-lg`), in the box's color
+its messages' end where it has none), in the middle: `ScrollDownIcon` 20 (Send and dictation's marks) in `--text`, 32 across (`--control-lg`), in the box's color
 (`--input`) with a `--border` line and `--shadow-sm` round it, as a file card's × has; pointed at, `--hover` over its color, so it
 stays solid. Clicked, the chat goes back down to its latest message, smoothly (at once, for reduced motion), and the button's gone;
 none at the chat's end or within 70 of it (the chat's own sense of being at its end, `useChatScroll`'s `atBottom`), so a reply

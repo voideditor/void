@@ -2737,8 +2737,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   and a new one's once it's made (its onboarding, below), unless a session builds it; in the board's place, the sidebar as it was (its project picked
   out). Its title bar a task's (`.page-title`): its crumbs › its name, and at its right **Review PR** (`RunBot`, a small button, its
   words then a `ChevronDown` 12, as a menu's button has it; Mathew's call, Dec 26: "can also manually trigger if really want"; ▶ Run
-  till Dec 31, a play button whose effect couldn't be told): a menu of the repository's open pull requests, anyone's
-  ("#42 Round totals to cents"), read as it opens ("Loading…", "No open pull requests", "Couldn’t reach GitHub"); one picked is
+  till Dec 31, a play button whose effect couldn't be told): a menu of the repository's open pull requests, anyone's, each
+  as a pull request's named everywhere (Mathew's call, Dec 31, "basically always"): its title, then its number right after
+  it, faint (the entry's `tag`: "Round totals to cents #42"), the title cut short first, at the menu's edge, read as it opens ("Loading…", "No open pull requests", "Couldn’t reach GitHub"); one picked is
   reviewed now, one reviewed already too, and Runs shows. Never off: till it says what to check, its one entry is Write
   instructions, which shows its Instructions, typed in at their end. Under it,
   three tabs, no +, each as it was left, and the

@@ -283,13 +283,28 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   check(same(await pickedOut(), ["demo"]), "a bot's page highlights its project in the sidebar", await pickedOut());
   const botBars = await bars();
   // ---- Review PR: its project's open pull requests, one to pick (the user's call, Dec 26: "can also manually trigger if really want";
-  // Dec 31, ▶ Run till then, a play button whose effect couldn't be told)
+  // Dec 31, ▶ Run till then, a play button whose effect couldn't be told), each as a pull request's named everywhere (Mathew's call,
+  // Dec 31, "basically always"): its title, then its number right after it, faint
   await page.locator(".bot-page .run-bot").click();
   await page.locator(".menu .menu-item", { hasText: "#7" }).waitFor({ timeout: 5000 });
-  const runnable = await page.locator(".menu .menu-item > .label").allInnerTexts();
+  const runnable = await page.evaluate(() => {
+    const probe = document.createElement("span");
+    probe.style.color = "var(--faint)";
+    document.querySelector(".menu").append(probe);
+    const faint = getComputedStyle(probe).color;
+    probe.remove();
+    return [...document.querySelectorAll(".menu .menu-item")].map((item) => {
+      const [label, tag] = [item.querySelector(":scope > .label"), item.querySelector(":scope > .label + .menu-tag")];
+      return { title: label?.textContent ?? null, number: tag?.textContent ?? null, faint: !!tag && getComputedStyle(tag).color === faint, after: !!tag && Math.round(tag.getBoundingClientRect().left - label.getBoundingClientRect().right) };
+    });
+  });
   await page.keyboard.press("Escape");
   await page.locator(".menu").waitFor({ state: "detached" });
-  check(same(runnable, ["#7 Round totals to cents", "#6 Add the receipt page"]), "Review PR: a menu of its project's open pull requests, newest first", runnable);
+  check(
+    same(runnable, [{ title: "Round totals to cents", number: "#7", faint: true, after: 8 }, { title: "Add the receipt page", number: "#6", faint: true, after: 8 }]),
+    "Review PR: a menu of its project's open pull requests, newest first, each its title, then its number right after it, faint",
+    runnable,
+  );
   // ---- its Learnings: what it's learned, oldest first, each there to delete, asked first
   await tab("Learnings").click();
   const learnings = page.locator(".bot-page .bot-learnings-list > li");

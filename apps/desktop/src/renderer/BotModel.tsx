@@ -29,7 +29,9 @@ export function RunBot({ bot, onRun, onWrite }: { bot: RepoReviewer; onRun: () =
     onRun();
     api.runPrBot(bot.id, number).catch((err: unknown) => showError("Couldn’t run the PR bot", err));
   };
-  const prs: MenuEntry[] = data?.length ? data.map(({ number, title, url }) => ({ id: url, label: `#${number} ${title}`, run: () => run(number) })) : [{ empty: data || isError ? none : "Loading…" }];
+  // Each as its tab and the history menu name a pull request (Mathew's call, Dec 31, "basically always"): its title, then its number,
+  // faint (`tag`), the title cut short first.
+  const prs: MenuEntry[] = data?.length ? data.map(({ number, title, url }) => ({ id: url, label: title, tag: `#${number}`, run: () => run(number) })) : [{ empty: data || isError ? none : "Loading…" }];
   return (
     <Dropdown
       align="end"

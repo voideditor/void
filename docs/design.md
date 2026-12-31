@@ -2439,7 +2439,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   “Write the tests”?", "We'll put “Write the tests” on top, with “Fix totals” nested under it." (with others under that one:
   "…, with “Fix totals” and its other children nested under it."), then Cancel or Switch. What it'd do is the main process's
   (`planMove`), checked as it's done: one that can't be says why, in an error, in place of the dialog. The pointer
-  drags, a few pixels first so a click's a click (not the browser's own drag, which a tab's press keeps from starting).
+  drags, a few pixels first so a click's a click (not the browser's own drag, which a tab's press keeps from starting). A press
+  on a row's button that opens a menu as it's pressed (its ⋯, its history) is that menu's alone, never a drag: dragging to an
+  entry of it picks it, as on a Mac (the user's call, Dec 31: dragging from ⋯ "glitches out", the row's card over its menu).
+  Its other buttons (its arrow, a tab's ×) act as they're let go of, so from them the row or tab drags, as from the rest of it.
   What's dragged follows it 12 below and right of it, as VS Code's drag image does, so what it's over stays in sight: a
   lifted card (`.drag-look`: `--input`, `--shadow-md`, no outline), its icon and name as its row or tab has them, as tall as
   what was pressed and no wider; under it, over everything, a cover with the pointer (grabbing), so nothing under that

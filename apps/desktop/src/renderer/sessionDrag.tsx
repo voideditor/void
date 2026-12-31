@@ -140,10 +140,21 @@ function followEdges(): void {
   requestAnimationFrame(followEdges);
 }
 
+/**
+ * A press on a row's button that opens a menu as it's pressed (its ⋯, its history): that menu's alone, never a drag, so dragging to
+ * an entry picks it, as on a Mac (the user's call, Dec 31: dragging from ⋯ "glitches out", its row's copy over its menu). Its other
+ * buttons (its arrow, a tab's ×) act as they're let go of, so dragged from, the row or tab drags, as the rest of it does.
+ */
+const opensMenu = (e: ReactPointerEvent<HTMLElement>, on: Element): boolean => {
+  const button = on.closest("[aria-haspopup]");
+  if (button === null || button === e.currentTarget) return false;
+  return e.currentTarget.contains(button);
+};
+
 /** A plain press of the main button (⌘- and ⇧-clicks pick rows): moved a few pixels, the drag starts; let go, it's dropped. */
 function press(e: ReactPointerEvent<HTMLElement>, dragged: Dragged): void {
   // React passes its menus' presses up to it, though they're not in it.
-  if (!(e.target instanceof Element) || !e.currentTarget.contains(e.target)) return;
+  if (!(e.target instanceof Element) || !e.currentTarget.contains(e.target) || opensMenu(e, e.target)) return;
   if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || drag) return;
   const source = e.currentTarget;
   const pointer = e.pointerId;

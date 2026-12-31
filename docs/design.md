@@ -2763,8 +2763,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   between its name and its words (the user's call, Dec 19: "this row shouldnt go between title and instructions ... either
   on top or very bottom"): at the tab's very bottom, 12 under its words and 16 over its edge, as a box's model sits under
   what's typed in it, one line of what it is, `--muted`, each part in a control's room, 4 apart, their words on one level
-  (a pixel up, as words beside icons are), its robot where its name and words start (too narrow for one line, the rest goes
-  to the next): which pull requests it reviews (`BotTrigger`, its robot (14) before its pill's words: Which pull requests), then
+  (a pixel up, as words beside icons are), its first icon where its name and words start (too narrow for one line, the rest
+  goes to the next): which pull requests it reviews (`BotTrigger`, a pull request's icon, `GitPullRequest` 14 in the line's
+  `--muted`, before its pill's words, as its board row's mark has it: never the robot, which is the bot's own; Which pull
+  requests), then
   its model (the model picker every box has, `ModelPicker`,
   `BotModel`: the model its reviews reply with, and that model's effort and fast mode, saved as they're picked; a PR bot is
   made with the model a new session starts with, and one with none of its own replies with that and

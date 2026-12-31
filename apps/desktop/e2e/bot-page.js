@@ -200,10 +200,10 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       const fills =
         look.borderTopWidth === "0px" && look.backgroundColor === "rgba(0, 0, 0, 0)" && look.outlineStyle === "none" &&
         Math.abs(left - right) <= 1 && left >= 24 && r.width <= 720.5 && r.height > main.height * 0.6 && !!title && title.bottom <= r.top && Math.abs(title.left - r.left) <= 0.5 && Math.abs(title.width - r.width) <= 0.5 && !!foot && foot.top >= r.bottom;
-      // Which pull requests it reviews.
+      // Which pull requests it reviews, a pull request's icon before it (as its board row's mark has).
       const timing = document.querySelector('.bot-page .bot-instructions-foot button[aria-label="Which pull requests"]');
       const noteWords = timing?.querySelector(".pill-label")?.textContent.trim() ?? "";
-      return { title: document.querySelector(".bot-page .bot-instructions-title")?.value ?? null, text: box.value, note: noteWords || null, robot: !!timing?.querySelector("svg.bot-icon"), fills };
+      return { title: document.querySelector(".bot-page .bot-instructions-title")?.value ?? null, text: box.value, note: noteWords || null, prIcon: !!timing?.querySelector(":scope > svg.lucide-git-pull-request:first-child") && !timing.querySelector("svg.bot-icon"), fills };
     });
   const NOTE = "PRs into main";
   /**
@@ -315,30 +315,37 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await page.locator(".bot-page .bot-instructions-box").waitFor({ timeout: 3000 });
   const instructions = await instructionsOf();
   check(
-    same(instructions, { title: "Tests", text: TESTS, note: NOTE, robot: true, fills: true }),
-    "its Instructions: its name as the page's title, right under it what it checks, as typed, every line, plain words on the page as Linear's description (no box, no background), in a column in the tab's middle; its robot and which pull requests it reviews under them, at the tab's foot; no input box",
+    same(instructions, { title: "Tests", text: TESTS, note: NOTE, prIcon: true, fills: true }),
+    "its Instructions: its name as the page's title, right under it what it checks, as typed, every line, plain words on the page (no box, no background), in a column in the tab's middle; which pull requests it reviews under them, at the tab's foot, a pull request's icon before it (as its board row's mark), not a robot; no input box",
     instructions,
   );
 
   // Its words 12 under its name; at the tab's very bottom, under its words, one line of what it is (the user's call, Dec 19:
-  // "this row shouldnt go between title and instructions ... either on top or very bottom"): its robot where its name and
-  // words start and which pull requests, its model's picker, its Onboard me, 12 under its words and 16 over the tab's bottom.
+  // "this row shouldnt go between title and instructions ... either on top or very bottom"): which pull requests, its pull
+  // request icon (14, as a pill's icon, in the line's --muted, as its board row's mark is) where its name and words start, its
+  // model's picker, its Onboard me, 12 under its words and 16 over the tab's bottom.
   const footLine = await page.evaluate(() => {
     const tab = document.querySelector(".bot-page .bot-instructions").getBoundingClientRect();
     const title = document.querySelector(".bot-page .bot-instructions-title").getBoundingClientRect();
     const foot = document.querySelector(".bot-page .bot-instructions-foot");
     const line = foot.getBoundingClientRect();
-    const robot = foot.querySelector('button[aria-label="Which pull requests"] svg.bot-icon').getBoundingClientRect();
+    const prIcon = foot.querySelector('button[aria-label="Which pull requests"] svg.lucide-git-pull-request');
+    const icon = prIcon.getBoundingClientRect();
+    const probe = document.createElement("span");
+    probe.style.color = "var(--muted)";
+    foot.append(probe);
+    const muted = getComputedStyle(probe).color;
+    probe.remove();
     const box = document.querySelector(".bot-page .bot-instructions-box").getBoundingClientRect();
     const parts = [...foot.querySelectorAll(":scope button")].map((el) => el.getAttribute("aria-label") ?? el.textContent.trim());
     // Its three parts' words on one level, each a pixel up as words beside icons are.
     const bottoms = ['button[aria-label="Which pull requests"] .pill-label', 'button[aria-label="Model"] .pill-label', ".bot-onboard > .button > .label"].map((q) => foot.querySelector(q)?.getBoundingClientRect().bottom ?? NaN);
     const level = Math.max(...bottoms) - Math.min(...bottoms) <= 0.5;
-    return { wordsUnder: Math.round(box.top - title.bottom), robotAtName: Math.round(robot.left - title.left), parts, level, underWords: Math.round(line.top - box.bottom), overBottom: Math.round(tab.bottom - line.bottom) };
+    return { wordsUnder: Math.round(box.top - title.bottom), iconAtName: Math.round(icon.left - title.left), iconSize: [icon.width, icon.height], iconMuted: getComputedStyle(prIcon).color === muted, parts, level, underWords: Math.round(line.top - box.bottom), overBottom: Math.round(tab.bottom - line.bottom) };
   });
   check(
-    same(footLine, { wordsUnder: 12, robotAtName: 0, parts: ["Which pull requests", "Model", "Onboard me"], level: true, underWords: 12, overBottom: 16 }),
-    "its words 12 under its name; at the tab's very bottom, 12 under its words, one line: its robot (where its name starts) and which pull requests, its model's picker, Onboard me, their words on one level",
+    same(footLine, { wordsUnder: 12, iconAtName: 0, iconSize: [14, 14], iconMuted: true, parts: ["Which pull requests", "Model", "Onboard me"], level: true, underWords: 12, overBottom: 16 }),
+    "its words 12 under its name; at the tab's very bottom, 12 under its words, one line: which pull requests, its pull request icon (14, --muted) where its name starts, its model's picker, Onboard me, their words on one level",
     footLine,
   );
 

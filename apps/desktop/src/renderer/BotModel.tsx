@@ -1,16 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, GitPullRequest } from "lucide-react";
 import type { Effort, RepoReviewer } from "../shared/types";
 import { api } from "./api";
 import { ModelPicker } from "./ModelPicker";
 import { PrRulePill } from "./PrRule";
 import { setReviewerRule, setReviewerSettings, useAiSettings } from "./queries";
 import { Dropdown, type MenuEntry } from "./RightClickMenu";
-import { BotIcon } from "./ui/BotIcon";
 import { showError } from "./ui/ErrorPopups";
 
-/** Which pull requests it reviews, first at the foot of its Instructions tab, its robot before it (docs/design.md, PR bots). */
-export const BotTrigger = ({ bot }: { bot: RepoReviewer }) => <PrRulePill align="start" icon={<BotIcon color={undefined} size={14} />} rule={bot.rule} projectId={bot.projectId} onChange={(rule) => setReviewerRule(bot.id, rule)} />;
+/**
+ * Which pull requests it reviews, first at the foot of its Instructions tab (docs/design.md, PR bots): a pull request's icon before
+ * it, as its row's mark on its board has (14, as a pill's icon is, in the line's --muted).
+ */
+export const BotTrigger = ({ bot }: { bot: RepoReviewer }) => <PrRulePill align="start" icon={<GitPullRequest size={14} />} rule={bot.rule} projectId={bot.projectId} onChange={(rule) => setReviewerRule(bot.id, rule)} />;
 
 /**
  * Review PR, at its title bar's right (the user's call, Dec 26: "can also manually trigger if really want"), its words saying what it

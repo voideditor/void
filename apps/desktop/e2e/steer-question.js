@@ -5,7 +5,7 @@
 // message. Asked with nothing waiting, the reply waits on it, asked as any question with no options to pick is: answered in its
 // box, its answer shows in a box of its own where it was asked and the reply goes on with it; a message sent instead interrupts
 // the reply, its call ending stopped, titled with nothing, and the next turn answers it. The input box says "Send a message",
-// and while a reply goes (waiting on a question too) "Send a message, ⌘↩ adds to queue" (the user's calls, Dec 22).
+// and while a reply goes (waiting on a question too) "Send a message, ⌘↩ sends when done" (the user's calls, Dec 22 and 31).
 // Usage: node e2e/steer-question.js [shot-prefix]   (with a prefix, its screens light and dark in <scratch>/shots)
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -105,9 +105,10 @@ const saved = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${CHA
     }, text), `the bubble "${text}"`).then((found) => found.title);
   const placeholder = () => box.getAttribute("aria-placeholder");
   // The input box's words (the user's calls, Dec 22: "instead of steer or reply just say in both cases Send a message, cmd enter
-  // adds to queue", "if agent isn't running doesn't make sense to say add to queue thing").
+  // adds to queue", "if agent isn't running doesn't make sense to say add to queue thing"; Dec 31: "instead of cmd+enter adds to
+  // queue, say cmd+enter sends when done").
   const SEND = "Send a message";
-  const QUEUEING = `${SEND}, ${process.platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} adds to queue`;
+  const QUEUEING = `${SEND}, ${process.platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} sends when done`;
   // What the reply asks, each a whole question (the user's call, Dec 23: "all things should be questions when it uses that tool").
   const SIZE = "What size should it be?";
   const FONT = "Which font should it use?";

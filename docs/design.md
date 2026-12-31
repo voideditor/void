@@ -1582,7 +1582,7 @@ names the new branch, as it reads the worktree's own.
 
 ### Add files — `AttachMenu`, `.composer-add`
 
-A chat's input box (“Send a message”; while a reply goes, “Send a message, ⌘↩ adds to queue”) starts its words' line with a + (`Plus`, an `.icon-button`, named Add), as
+A chat's input box (“Send a message”; while a reply goes, “Send a message, ⌘↩ sends when done”) starts its words' line with a + (`Plus`, an `.icon-button`, named Add), as
 Claude's does (the user's call, Dec 19: "make it so theres a + button to the left of the placeholder like how claude does it
 too"): at the box's bottom left as Send is at its bottom right, its middle 22 in from the box's edge as Send's is from the
 other, on one line's middle as Send's; the words 6 after it, its +'s room to them the same as to the box's edge (Dec 20).
@@ -3487,9 +3487,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   goes above what's typed there, never over it (all of it in the order it came, a blank line between). Nothing to reorder.
   Sent, they keep their look: the user's messages one after another, sent, being sent or queued, sit 2 apart ("when a stack
   of messages in a queue sends it should appear ... with the same layout/spacing").
-  A chat's input box says “Send a message”, and while a reply goes “Send a message, ⌘↩ adds to queue” (the user's calls,
-  Dec 22: "instead of steer or reply just say in both cases Send a message, cmd enter adds to queue", "if agent isn't
-  running doesn't make sense to say add to queue thing"). A board's task box and a teammate's chat keep their own words:
+  A chat's input box says “Send a message”, and while a reply goes “Send a message, ⌘↩ sends when done” (Ctrl+Enter off a
+  Mac; the user's calls, Dec 22: "instead of steer or reply just say in both cases Send a message, cmd enter adds to queue",
+  "if agent isn't running doesn't make sense to say add to queue thing"; Dec 31: "instead of cmd+enter adds to queue, say
+  cmd+enter sends when done"). A board's task box and a teammate's chat keep their own words:
   there ⌘↩ queues nothing. Stop with messages queued, or sent and not read yet, sends them all now, as Send now does; Stop again
   stops it. The
   app quitting, crashing or stopped with messages queued, they count as sent (the user's call, Dec 23): kept as they're

@@ -1,9 +1,9 @@
-import { ArrowDown } from "lucide-react";
 import type { ReactNode } from "react";
 import type { useChatScroll } from "./chatScroll";
 import { FileLinks } from "./fileLinks";
 import { ChatOf } from "./Markdown";
 import { RightClickMenus } from "./RightClickMenu";
+import { ScrollDownIcon } from "./ui/ComposerIcons";
 
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -40,7 +40,7 @@ function ScrollDown({ atBottom, onDown }: { atBottom: boolean; onDown: (animatio
     <div className="scroll-down-place">
       {!atBottom && (
         <button type="button" className="scroll-down" aria-label="Scroll to bottom" onClick={() => onDown(reducedMotion.matches ? "instant" : "smooth")}>
-          <ArrowDown size={16} />
+          <ScrollDownIcon size={20} />
         </button>
       )}
     </div>

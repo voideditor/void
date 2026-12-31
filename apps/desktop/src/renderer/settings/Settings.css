@@ -272,16 +272,23 @@
 }
 
 /* A folder's path under its name: one line, as far as what's at the row's right, cut short with an ellipsis there (never
-   under its buttons). */
-.setting-about:has(> .folder-path) {
+   under its buttons). Its words selectable, the text cursor over them, as text that can be selected on any page. */
+.setting-about:has(> .folder-path-line) {
   max-width: none;
 }
 
-.setting-about > .folder-path {
+.folder-path-line {
+  display: block;
+  min-width: 0;
+}
+
+.folder-path-line > .folder-path {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  cursor: text;
+  user-select: text;
 }
 
 /* A field as its value: a name typed in where it is (no Edit), an invite link to copy; 24 tall, as wide as what's in it. */

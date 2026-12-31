@@ -237,6 +237,24 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   check(same(accountRows, ["Email", "GitHub"]), "Account: Email and GitHub alone (no GitHub Access: PR bots run on your computer)", accountRows);
   await shot("providers");
 
+  // ---- a folder's path (New projects' two, a project's): its words selectable, the text cursor over them, all of it by a
+  // double click (the user's call, Dec 31: "should be able to select it and copy it"); right-clicked, its own menu, as the
+  // Files tree's: Open in, then Copy path
+  await choose("New projects");
+  const folderPath = page.locator('.page.settings [data-section="projects"] .folder-path').first();
+  const whole = await folderPath.textContent();
+  const pathLook = await folderPath.evaluate((el) => ({ select: getComputedStyle(el).userSelect, cursor: getComputedStyle(el).cursor }));
+  await folderPath.dblclick();
+  const selected = await page.evaluate(() => window.getSelection()?.toString());
+  await folderPath.click({ button: "right" });
+  const pathMenu = await page.locator('[role="menu"] [role="menuitem"]').evaluateAll((items) => items.map((i) => i.querySelector(".label")?.textContent));
+  await page.keyboard.press("Escape");
+  check(
+    same(pathLook, { select: "text", cursor: "text" }) && !!whole && selected === whole && same(pathMenu, ["Open in", "Copy path"]),
+    "a folder's path: selectable, the text cursor over it, all of it on a double click; right-clicked, Open in and Copy path",
+    { pathLook, whole, selected, pathMenu },
+  );
+
   // ---- Toggles
   await choose("Toggles");
   got = await shownAlone("configurations", "Toggles");

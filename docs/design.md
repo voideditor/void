@@ -2966,7 +2966,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   A group's name over its card
   (Plugins' Added, In your other apps, All plugins), `--text-sm` in `--muted`. A folder (New projects' two, a project's):
   its picker at its row's right, its folder's icon and name in it (cut short at 220), another chosen by it or dropped on
-  it; its path under the row's name; with none, Add folder… in its place. In Project settings, a section chosen is scrolled
+  it; its path under the row's name, its words selectable as any text that can be (the text cursor over them; dragged
+  across, or all of it by a double or triple click; ⌘C copies: the user's call, Dec 31, "should be able to select it and copy
+  it"), right-clicked its own menu as the Files tree's has it, Open in, then Copy path; with none, Add folder… in its place.
+  In Project settings, a section chosen is scrolled
   to 24 down, just under the page's top fade, and its sections' list follows the page: the one across the line a divider's
   height down (so one scrolled to is) is chosen, or at the page's end, the last. A link into Settings opens its page with
   what it asks for ready there (Lit). Internal prompts shows, read-only, Chat title (what titles a new chat), then the System prompt.

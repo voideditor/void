@@ -183,6 +183,22 @@ export const prQuery = (url: string, projectId: string | null) =>
 /** A pull request read as what opens it is reached (pointed at, or by the keyboard). */
 export const readPr = (url: string, projectId: string | null) => queryClient.ensureQueryData({ ...prQuery(url, projectId), revalidateIfStale: true });
 
+/** How long what deleting a session asks about is taken as it was read: a click's time after its Delete… was reached, no more. */
+const DELETION_FRESH = 5_000;
+const deletionQuery = (id: string) => queryOptions({ queryKey: ["session-deletion", id], queryFn: () => api.sessionDeletion(id), staleTime: DELETION_FRESH, gcTime: 60_000 });
+
+/**
+ * What deleting a session asks about (its words, and the folders that go with it: main/sessionLife.ts, its git read there), read
+ * as its Delete… is reached (pointed at, or by the keyboard), so its question shows in the frame the menu shuts in.
+ */
+export const readDeletion = (id: string) => queryClient.fetchQuery(deletionQuery(id));
+
+/** What deleting it asks about, read lately; none, it's to be read first. */
+export function deletionRead(id: string): { detail: string; paths: string[] } | null {
+  const state = queryClient.getQueryState(deletionQuery(id).queryKey);
+  return state?.data && Date.now() - state.dataUpdatedAt < DELETION_FRESH ? state.data : null;
+}
+
 /**
  * Keep the choice in place until we can draw the whole result. A slow read marks only the item picked. Picking
  * something else or dismissing its menu leaves the read in the cache without opening it later.

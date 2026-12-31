@@ -1550,7 +1550,10 @@ till it shuts),, or beside it (a submenu, a `ChevronRight` at its right), as New
 project does in a menu of other things. A submenu can be a picker of its own instead of entries (Group ›: the group picker). A submenu opens at its menu's right, where there's room in the window, else at
 its left. On a chat's page with the browser beside it (a view drawn over the page, which would hide them), a menu and a
 tooltip stay in the chat's pane instead. One that removes or deletes (Remove…, Delete…) is in `--danger`, its icon too,
-not `--muted`. A list
+not `--muted`. What an item opens shows in the frame its menu shuts in, never a frame between (Mathew's rule: whatever
+appears next appears at once): what it needs is read as it's reached (a session's Delete… asks what goes with it, which the app
+reads from its folders: `read`), and one chosen before that's read (its key, at once) leaves its menu open till it is, then
+shuts it with what it opens (`wait`). A list
 searched (the models) fades only at its end, so nothing under its search looks like a shadow.
 
 The model menu (`ModelPicker`), in `--text-sm`, its rows and search 24 tall (`.compact`'s), one size, 180 wide (as narrow as Effort, its longest level beside it, leaves room for) and 280

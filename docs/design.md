@@ -1693,8 +1693,9 @@ caret move (or the start) back out at once, the recognizer's corrections and pau
 
 A shortcut, where a menu's item or a tooltip shows one: its keys in a row, centered on the words beside them; ⌘, ⇧, ⌥, ⌃,
 ↩, ← and → drawn (lucide's `Command`, `ArrowBigUp`, `Option`, `ChevronUp`, `CornerDownLeft`, `ArrowLeft`, `ArrowRight`, 12), as a
-font's glyphs for them sit off the line's middle (↩, ⌃ and the arrows high, ⌘ low) and aren't every font's; any other key
-as typed. A drawn key's character is still its words, unseen (a screen reader's, the page's text). An input box's
+font's glyphs for them sit off the line's middle (↩, ⌃ and the arrows high, ⌘ low) and aren't every font's; ` (Terminal's ⌃`)
+drawn too, our own (`Grave`, 12: a stroke down to the right, high where the character sits, as long as ⌃'s arm and as heavy),
+as a font's is a speck at that size (Dec 31: "barely legible"); any other key as typed. A drawn key's character is still its words, unseen (a screen reader's, the page's text). An input box's
 placeholder, over it where its words would be (`.composer-hint`, `--faint`, one line, cut short), has its keys drawn the
 same way.
 

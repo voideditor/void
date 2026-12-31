@@ -125,6 +125,8 @@ const error = (page) => until(async () => (await popupOf(page))?.message ?? null
 const noted = (page) => page.locator('.error-popup[data-state="open"]').count();
 const fake = (dir) => JSON.parse(fs.readFileSync(path.join(dir, "fake-account.json"), "utf8"));
 const saved = (dir) => JSON.parse(fs.readFileSync(path.join(dir, "analytics.json"), "utf8"));
+/** What new chats start with (chat-settings.json), once the app's started: null before. */
+const latest = (dir) => (fs.existsSync(path.join(dir, "chat-settings.json")) ? JSON.parse(fs.readFileSync(path.join(dir, "chat-settings.json"), "utf8")) : null);
 const button = (page, name) => page.locator(".welcome").getByRole("button", { name, exact: true });
 const field = (page, name) => page.locator(`.welcome input[placeholder="${name}"]`);
 const waiting = (page) => page.locator(".welcome .welcome-waiting").count();
@@ -144,6 +146,9 @@ const pastConnections = async (page) => {
   {
     const { app, page, logs } = await launch(FRESH);
     check((await shown(page)) === "welcome", "with nothing set up, getting started shows instead of the app", await shown(page));
+    // A new install's new chats have Full access (the user's call, Dec 31), kept as its latest; the chats from before go by Ask.
+    const access = await until(() => latest(FRESH)?.before && latest(FRESH));
+    check(access?.autoApprove === true && access.before.autoApprove === false, "a new install: its new chats start with Full access", access);
     // As the app's theme draws it (Playwright pins a page to light otherwise).
     await page.emulateMedia({ colorScheme: null });
     const theme = await app.evaluate(({ nativeTheme }) => ({ source: nativeTheme.themeSource, dark: nativeTheme.shouldUseDarkColors }));
@@ -466,6 +471,8 @@ const pastConnections = async (page) => {
   {
     const { app, page, logs } = await launch(USED);
     check((await shown(page)) === "app", "with projects on file from before, it goes straight to the app", await shown(page));
+    // None picked there: it still asks first, never given Full access unasked.
+    check(latest(USED)?.autoApprove === undefined && latest(USED)?.before?.autoApprove === false, "and, none picked, its new chats still ask first", latest(USED));
     check(logs.length === 0, "no errors", logs);
     await app.close();
   }

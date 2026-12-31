@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { app } from "electron";
 
 /**
@@ -7,10 +8,27 @@ import { app } from "electron";
  * one forward (`onSecond`, with what it was opened with); one given a folder of its own (VOID_DATA_DIR) starts beside it.
  */
 export function oneCopy(onSecond: (argv: string[]) => void): void {
-  if (!app.requestSingleInstanceLock()) {
+  if (installedRuns() || !app.requestSingleInstanceLock()) {
     console.error("Void is already running with this data folder; set VOID_DATA_DIR to run this copy beside it.");
     app.exit(0);
     return;
   }
   app.on("second-instance", (_event, argv) => onSecond(argv));
+}
+
+/**
+ * For a checkout's copy on the Mac without a folder of its own: whether the installed app runs, on that same folder. An installed
+ * app from before this lock takes none on the Mac, so the lock alone would let this copy start beside it.
+ */
+function installedRuns(): boolean {
+  if (process.platform !== "darwin" || app.isPackaged || process.env.VOID_DATA_DIR) return false;
+  try {
+    const ps = execFileSync("/bin/ps", ["-axo", "pid=,comm="], { encoding: "utf8", timeout: 2000 });
+    return ps.split("\n").some((line) => {
+      const [, pid, exe] = /^\s*(\d+)\s+(.*)$/.exec(line) ?? [];
+      return Number(pid) !== process.pid && (exe ?? "").endsWith("/Void.app/Contents/MacOS/Void");
+    });
+  } catch {
+    return false;
+  }
 }

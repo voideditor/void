@@ -3508,7 +3508,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   - ⌘↩ (Ctrl+Enter off a Mac): the later queue, the canonical one. It goes once the reply's turn has ended, the AI
     completely stopped (Steer.queue "later"); a turn interrupted for the send-now queue isn't that end: it waits for the
     next one's.
-  - Sent now, by a message's **Send now** or its queue's **Send above** (below), or by Stop, which sends all that's queued, and
+  - Sent now, by a message's **Send now** or its queue's **Send queue** (below), or by Stop, which sends all that's queued, and
     what was sent with Enter that the agent has yet to read (it's in a long call): at once, whatever the agent's doing (Andrew's,
     Dec 26: "does Send now even do anything right now?", as it went in at the next step too; "can we make sure all the big
     providers - claude, codex, cursor, and the others - can properly be both steered and 'Send now'ed"). The same for every agent
@@ -3529,11 +3529,14 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Mathew's, Dec 31: "should be slightly fainter, more so"), the buttons under them as they are. Both queues alike ("visually sendnow stack
   buttons same as sendlater"): each message, pointed at, has its × (`X`, Cancel) at its left, which takes it out of its queue
   and puts it back in the input box, and its **Send now** (`ArrowUp`), which sends it now (above), it alone ("instead
-  of edit button should be x button"). Under each queue, always shown, words for all that's queued above them, both queues'
-  as far as there (small ghost buttons, `--hover` behind them pointed at): **Cancel above**, which takes all of it out and puts
-  it back in the box, and **Send above**, which sends all of it now; with one message above, **Cancel** and **Send**
-  ("instead of saying send all/cancel all it should say send/cancel above ... By above I mean the whole stack of sendnow then
-  sendlater queues", "should always be visible not just on hover and be buttons with bg hover effect"). Back in the box, it
+  of edit button should be x button"). Under each queue, always shown, words for that queue alone, never the other's (small
+  ghost buttons, `--hover` behind them pointed at): **Cancel queue**, which takes all of it out and puts it back in the box,
+  and **Send queue**, which sends all of it now; with one message in it, **Cancel** and **Send** (Mathew's call, Dec 31:
+  "instead of cancel above it should say cancel queue for queue and act accordingly and also send queue"; from Dec 23 they
+  were Cancel above and Send above, the later queue's taking the send-now one's with it; "should always be visible not just
+  on hover and be buttons with bg hover effect"). A queue sent leaves the other as it was, to go as it would have: the
+  send-now one's when its wait's over (an agent with no way in as it goes: at its turn's end), the later one's at the turn's
+  end. Back in the box, it
   goes above what's typed there, never over it (all of it in the order it came, a blank line between). Nothing to reorder.
   Sent, they keep their look: the user's messages one after another, sent, being sent or queued, sit 2 apart ("when a stack
   of messages in a queue sends it should appear ... with the same layout/spacing").

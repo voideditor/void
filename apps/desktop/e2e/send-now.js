@@ -204,7 +204,7 @@ async function kind(name) {
   const says = (text) => log.getByText(text, { exact: true }).waitFor().then(() => true, () => false);
   const idle = () => until(async () => (await page.evaluate(async () => (await window.api.getState()).replying.length)) === 0);
   const chat = () => savedChats(data)[0];
-  // All that's queued: the words under it, Send or Send above. One message's own is its Send now, as it's pointed at.
+  // The last queue's: the words under it, Send or Send queue, that queue alone. One message's own is its Send now, as it's pointed at.
   const sendAll = log.locator(".steer-queue-actions").last().getByRole("button", { name: /^Send/ });
   /** A reply going, a call that reads a page under way: that page. */
   const slow = async (ms) => {
@@ -272,7 +272,16 @@ async function kind(name) {
     await send("Then this", LATER);
     await until(async () => (await queued()) === (waits ? 2 : 1));
     await sendAll.click();
-    check((await until(() => slowPage.gone, 6000)) && (await says("Answered: Already sent, Then this")), at("one sent before, not yet taken in, isn't lost as another's sent now: both are answered"), await log.innerText());
+    const cut = await until(() => slowPage.gone, 6000);
+    // Where the one sent with Enter still waits in its own queue (an agent with no way in as it goes), the later queue's Send sends
+    // that queue alone (Mathew's call, Dec 31): the other goes as it would have, at the turn's end, answered all the same, with it
+    // or after it.
+    const answeredBoth = () => until(async () => {
+      const said = (await log.innerText()).split("\n").flatMap((line) => (line.startsWith("Answered: ") ? line.slice("Answered: ".length).split(", ") : []));
+      return said.includes("Already sent") && said.includes("Then this");
+    }, 20000);
+    const answered = waits ? await answeredBoth() : await says("Answered: Already sent, Then this");
+    check(cut && answered, at("one sent before, not yet taken in, isn't lost as another's sent now: both are answered"), await log.innerText());
     await idle();
 
     // ---- Stop, with one sent that's waiting for that: as Send now

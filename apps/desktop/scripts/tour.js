@@ -1059,7 +1059,8 @@ async function teamScreens() {
   }
   if (!ONLY.length || ONLY.includes("chat-compacted")) {
     const group = page.locator(".messages:not([hidden]) .tool-group");
-    await group.locator(".tool-group-head").click();
+    // Opened already when the plan's line was shown (chat-plan-line): the same run, so not clicked shut again.
+    if (!(await group.locator(".compacted .tool-call-head").isVisible())) await group.locator(".tool-group-head").click();
     await group.locator(".compacted .tool-call-head").click();
     await group.locator(".compacted-summary").waitFor();
     await shot("chat-compacted");

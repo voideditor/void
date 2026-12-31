@@ -5,12 +5,17 @@ import { Fragment, type ComponentProps, type ReactNode } from "react";
 export type Activity = "running" | "asking" | "new";
 
 /**
- * A trigger's, wherever one's named (a session's or a PR bot's mark, Triggers ›, the box's): a lightning bolt, our own (Mathew's call,
- * Dec 31: "can we just make it like a lightning bolt ... the simplest, easiest to understand icon for trigger"; lucide's Radio till
- * then, a signal nobody could read). Slim and upright, its two halves 5.5 across, so it isn't Fast's wider Zap. Drawn as lucide's
- * are, its tips softened by their round joins.
+ * A session's schedule, wherever it's named (its mark, Schedule in its menus, the box's, the board's filter, an agent's card): a media
+ * player's repeat, two arrows round a rounded rectangle, their heads solid, Mathew's pick for Repeats of Dec 20 (22 of the icon gallery,
+ * "use 22 repeats instead"), back for what runs again by itself (his call, Dec 31: "for scheduled either use the one we were using a bit
+ * back or custom make it"; lucide's Radio, a signal "no wifi-looking icon anywhere", till then). A PR bot's is the pull request's own.
  */
-export const TriggerIcon = createLucideIcon("Trigger", [["path", { d: "M13 2 6.5 13H12l-1 9 6.5-11H12z", key: "bolt" }]]);
+export const ScheduleIcon = createLucideIcon("Schedule", [
+  ["path", { d: "M4 11.5V10a3.5 3.5 0 0 1 3.5-3.5h10", key: "top" }],
+  ["path", { d: "M17.5 4.25 20.5 6.5 17.5 8.75Z", fill: "currentColor", key: "top-head" }],
+  ["path", { d: "M20 12.5V14a3.5 3.5 0 0 1-3.5 3.5h-10", key: "bottom" }],
+  ["path", { d: "M6.5 15.25 3.5 17.5 6.5 19.75Z", fill: "currentColor", key: "bottom-head" }],
+]);
 
 /**
  * A bot's robot, our own, drawn as Claude's icons are: a squircle head (17 by 12.5, between a square and an oval, curved all

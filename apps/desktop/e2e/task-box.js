@@ -1,7 +1,7 @@
 // The board's task box, filter, order and groups (docs/design.md, The board): your sessions in Sessions, your teammates' in Team,
 // newest written to first; a row's group (its tag, right after its title) changed from its tag, by the keys too; Team's
 // filter. The box makes a session, and only that: no group picker, no Name, Status or Priority (the user's calls, Dec 21 and 22);
-// its trigger, picked in it, is the session's from then on (docs/design.md, Triggers).
+// its schedule, set in it, is the session's from then on (docs/design.md, Triggers).
 // Usage: node e2e/task-box.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -103,12 +103,14 @@ const triggerOf = (title) => titled(title)?.triggers?.[0];
   const menu = () => page.locator(".menu .menu-item .label").allInnerTexts();
   const add = page.locator(".kanban .new-chat .composer-add");
   const boxTrigger = page.locator(".kanban .composer-settings > .box-trigger");
-  /** The box given a schedule, its menu shut. */
+  /** The box given a schedule (its +'s Schedule, Never till every day is picked), its menu shut. */
   const schedule = async () => {
     await add.click();
-    await page.getByRole("menuitem", { name: "Triggers" }).hover();
     await page.getByRole("menuitem", { name: "Schedule" }).click();
     await page.locator(".menu .schedule").waitFor();
+    await page.locator('.menu .schedule [aria-label="How often"]').click();
+    await page.getByRole("option", { name: "Every day", exact: true }).click();
+    await page.getByRole("option").first().waitFor({ state: "detached" });
     await page.keyboard.press("Escape");
     await page.locator(".menu").first().waitFor({ state: "detached" });
   };
@@ -225,8 +227,8 @@ const triggerOf = (title) => titled(title)?.triggers?.[0];
   );
   }
 
-  // ---- a trigger picked in the box: a session as any other, in Sessions, made now and opened, then sent a message on its
-  // schedule. Its row a session's, their mark after its title; its menu's Triggers › changes when, and takes it off, which
+  // ---- a schedule set in the box: a session as any other, in Sessions, made now and opened, then sent a message on its
+  // schedule. Its row a session's, their mark after its title; its menu's Schedule changes when, and Never takes it off, which
   // leaves the session.
   const schedulePill = page.locator('.kanban .composer-settings > .box-trigger .pill[aria-label="How often"]');
   const panel = page.locator(".menu .schedule").last();
@@ -319,17 +321,17 @@ const triggerOf = (title) => titled(title)?.triggers?.[0];
   );
   // The board's filter tells them apart, now that there are some.
   await page.locator(".kanban .board-bar .filter-button").click();
-  await page.getByRole("menuitem", { name: "Has a trigger", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Has a schedule", exact: true }).click();
   const triggered = await shown();
   await page.getByRole("menuitem", { name: "Clear", exact: true }).click();
   await page.locator(".menu").waitFor({ state: "detached" });
-  check(same(triggered, ["Check the logs", "Update dependencies"]), "the board's filter: Has a trigger, those alone", triggered);
-  // Its menu's Triggers ›, right after Group: its row, and under it its schedule's fields right there (every day picked, at 9), nothing
-  // to run it or say (the user's call, Dec 27), then what adds one. Every hour picked: changed at once, its minute kept, next within the hour.
-  const inMenu = (el) => [...el.closest(".menu").querySelectorAll(".trigger-row, .menu-item.trigger-add")].map((e) => e.getAttribute("aria-label") ?? e.querySelector(".label")?.textContent);
+  check(same(triggered, ["Check the logs", "Update dependencies"]), "the board's filter: Has a schedule, those alone", triggered);
+  // Its menu's Schedule, right after Group, no submenu: chosen, its schedule's fields in the menu's place (every day picked, at 9, when it
+  // next runs), nothing to run it or say (the user's call, Dec 27). Every hour picked: changed at once, its minute kept, next within the hour.
+  const inMenu = (el) => ({ names: [...el.querySelectorAll(".fields-label")].map((n) => n.textContent), next: el.querySelector(".fields-note")?.textContent ?? null, others: el.closest(".menu").querySelectorAll(":scope > [role=menuitem]").length });
   await row("Check the logs").click({ button: "right" });
   const its = await menu();
-  await page.locator(".menu .menu-item", { hasText: "Triggers" }).hover();
+  await page.getByRole("menuitem", { name: "Schedule", exact: true }).click();
   await panel.waitFor();
   const under = await panel.evaluate(inMenu);
   const dayMinute = triggerOf("Check the logs")?.schedule.minute;
@@ -342,12 +344,12 @@ const triggerOf = (title) => titled(title)?.triggers?.[0];
     return now?.schedule.every === "hour" && now.schedule.minute === dayMinute && now.nextAt > Date.now() && now.nextAt <= Date.now() + 60 * 60_000 && now;
   }, 5000);
   check(
-    its.indexOf("Triggers") === its.indexOf(GROUPS_ON ? "Group" : "Rename") + 1 && its.includes("Group") === GROUPS_ON && !its.includes("Priority") && !its.includes("Status") && its.includes("Delete…") && same(options, ["Every hour", "Every day", "Weekdays", "Every week", "Every month", "Custom…"]) && daily.every === "Every day" && same(under, ["Every day at 9:00 AM", "Pull requests"]) && !!hour && (await panel.isVisible()),
-    "its menu: Triggers › right after Group (no Priority or Status), its trigger's row, its schedule's fields under it (How often's choices, every day picked), and what adds the other kind; every hour picked: saved at once, its minute kept, next within the hour, the menu still open",
+    its.indexOf("Schedule") === its.indexOf(GROUPS_ON ? "Group" : "Rename") + 1 && its.includes("Group") === GROUPS_ON && !its.includes("Priority") && !its.includes("Status") && its.includes("Delete…") && same(options, ["Never", "Every hour", "Every day", "Weekdays", "Every week", "Every month", "Custom…"]) && daily.every === "Every day" && same(under.names, ["How often", "Time"]) && /^Next run (today|tomorrow) at 9:00 AM$/.test(under.next ?? "") && under.others === 0 && !!hour && (await panel.isVisible()),
+    "its menu: Schedule right after Group (no Priority or Status), no submenu; chosen, its schedule's fields alone in the menu's place (How often's choices, every day picked, when it next runs); every hour picked: saved at once, its minute kept, next within the hour, the menu still open",
     { its, options, daily, under, hour },
   );
-  // Taken off: the session stays, with no mark; the other's schedule as it was.
-  await page.locator(".menu .trigger-remove").click();
+  // Taken off (How often, Never): the session stays, with no mark; the other's schedule as it was.
+  await repeat("Never");
   const removed = await until(() => titled("Check the logs") && !triggerOf("Check the logs"), 5000);
   await page.keyboard.press("Escape");
   await page.locator(".menu").first().waitFor({ state: "detached" });

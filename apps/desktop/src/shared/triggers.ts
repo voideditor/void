@@ -29,8 +29,9 @@ export interface PrRule {
 }
 
 /**
- * What sends a session a message (docs/design.md, Triggers): a schedule, next due at `nextAt` (ms since the epoch), or its
- * project's pull requests, those opened from your sessions on this computer. `text`, what it says; none, the app's words for it.
+ * What sends a session a message (docs/design.md, Triggers): a schedule, next due at `nextAt` (ms since the epoch). `text`, what it says;
+ * none, the app's words for it. A pull request one is what a session could have till Dec 31, kept as it was but never run: only PR bots
+ * run on pull requests now (Mathew's call: "triggers for running after PR shouldn't exist in sessions").
  */
 export type Trigger = { id: string; text?: string } & ({ kind: "schedule"; schedule: Schedule; nextAt: number } | { kind: "pull_request"; rule: PrRule; since: number });
 export type TriggerKind = Trigger["kind"];
@@ -106,13 +107,4 @@ export function ruleText({ branches }: PrRule): string {
   if (branches.length === 0) return "All PRs";
   if (branches.length > 2) return `PRs into ${branches.length} branches`;
   return `PRs into ${branches.join(" or ")}`;
-}
-
-/** Several at once, the first of these. */
-const SAID: readonly [PrEvent, string][] = [["synchronize", "has a new commit"], ["opened", "was opened"], ["reopened", "was reopened"], ["ready_for_review", "is ready for review"]];
-
-/** What a pull request trigger says: the pull request, and what happened to it. */
-export function prText(events: readonly PrEvent[], pr: { number: number; title: string; url: string; sha: string }): string {
-  const what = SAID.find(([event]) => events.includes(event))?.[1] ?? "changed";
-  return `Pull request #${pr.number} (${JSON.stringify(pr.title)}) ${what}, now at ${pr.sha.slice(0, 7)}: ${pr.url}`;
 }

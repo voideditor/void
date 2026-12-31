@@ -8,13 +8,14 @@ import * as repoReviewers from "./repoReviewers";
 import { repliesHeld } from "./replies";
 import { shownWorktrees } from "./state";
 import type { StoredProject } from "./store";
-import { firePr, triggered } from "./triggers";
 
 /**
- * The pull requests opened from your sessions on this computer, watched for what triggers go by (docs/design.md, Triggers; the user's
- * call, Dec 26: "for now pr bots should be run on whoever's computer did the pr in void"): once a minute, and as a session's turn
- * ends, one request of GitHub's for each repository with a PR bot or a pull request trigger, none for the rest. A pull request is a session's as its
- * branch is one a session here works on, never a fork's: a stranger's is nobody's here, so nothing's ever triggered by one.
+ * The pull requests opened from your sessions on this computer, watched for the PR bots that review them (docs/design.md, PR bots; the
+ * user's call, Dec 26: "for now pr bots should be run on whoever's computer did the pr in void"): once a minute, and as a session's turn
+ * ends, one request of GitHub's for each repository with a PR bot, none for the rest. A pull request is a session's as its branch is one a
+ * session here works on, never a fork's: a stranger's is nobody's here, so nothing's ever triggered by one. Only PR bots run on pull
+ * requests (Mathew's call, Dec 31: "triggers for running after PR shouldn't exist in sessions"): a session's pull request trigger of
+ * before then is kept with it, but nothing's told of one.
  *
  * What happened since the last look is worked out from where each was then, kept here, so what happens while the app's closed is seen as it
  * next opens: as GitHub Actions has it, but for several pushes between looks, which are one.
@@ -64,20 +65,12 @@ async function takes(rule: PrRule, events: PrEvent[], pr: OpenPr, repo: string):
 export type Review = (botId: string, project: StoredProject & { path: string }, at: Pick<SessionPr, "pr" | "task">) => Promise<void>;
 let review: Review = async () => {};
 
-/** What happened to one pull request, told to each bot and chat it triggers: opened, to those there by then. */
-async function tell(project: StoredProject & { path: string }, { pr, task, chats }: SessionPr, events: PrEvent[], since: number): Promise<void> {
+/** What happened to one pull request, told to each bot it triggers: opened, to those there by then. */
+async function tell(project: StoredProject & { path: string }, { pr, task }: SessionPr, events: PrEvent[], since: number): Promise<void> {
   const isNew = (from: number) => !events.includes("opened") || pr.createdAt >= Math.max(from, since);
   const failed = (err: unknown) => console.error(`Couldn't tell of pull request #${pr.number}:`, err);
   for (const bot of await repoReviewers.ofProject(project.id)) {
     if (bot.instructions.trim() && isNew(bot.since ?? 0) && (await takes(bot.rule, events, pr, project.path).catch(() => false))) await review(bot.id, project, { pr, task }).catch(failed);
-  }
-  for (const chat of await triggered()) {
-    // Never told of its own pushes: it'd answer each with another.
-    if (chat.projectId !== project.id || chats.includes(chat.id)) continue;
-    for (const trigger of chat.triggers ?? []) {
-      if (trigger.kind !== "pull_request" || !isNew(trigger.since) || !(await takes(trigger.rule, events, pr, project.path).catch(() => false))) continue;
-      await firePr(chat.id, trigger, events, { number: pr.number, title: pr.title, url: pr.url, sha: pr.headRefOid }).catch(failed);
-    }
   }
 }
 
@@ -95,10 +88,10 @@ async function lookAt(project: StoredProject & { path: string }): Promise<void> 
   for (const { at, events } of happened) await tell(project, at, events, since);
 }
 
-/** The projects with a PR bot that says what to check, or an open session with a pull request trigger. */
+/** The projects with a PR bot that says what to check. */
 async function watching(): Promise<(StoredProject & { path: string })[]> {
-  const [bots, chats, projects] = await Promise.all([repoReviewers.list(), triggered(), store.projects()]);
-  const wanted = new Set<string | null>([...bots.filter((b) => b.instructions.trim()).map((b) => b.projectId), ...chats.filter((t) => t.triggers?.some((one) => one.kind === "pull_request")).map((t) => t.projectId)]);
+  const [bots, projects] = await Promise.all([repoReviewers.list(), store.projects()]);
+  const wanted = new Set<string | null>(bots.filter((b) => b.instructions.trim()).map((b) => b.projectId));
   return projects.flatMap(({ path, ...p }) => (path && !p.removedAt && wanted.has(p.id) ? [{ ...p, path }] : []));
 }
 

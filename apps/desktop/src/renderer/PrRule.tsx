@@ -116,7 +116,10 @@ export function ruleAbout({ types, paths, pathsIgnore, drafts }: PrRule): string
 
 type RuleMenuProps = { rule: PrRule; projectId?: string | null | undefined; align?: "start" | "end"; onChange: (rule: PrRule) => void };
 
-/** Which pull requests, changed in a menu from `trigger`; `tip`, its tooltip (a PR bot's mark's: Triggers). */
+/** What a rule's menu is named: its pill's, and a PR bot's mark's tooltip (its pull request's icon after its name). */
+export const PR_RULE = "Which pull requests";
+
+/** Which pull requests, changed in a menu from `trigger`; `tip`, its tooltip (a PR bot's mark's: PR_RULE). */
 export const PrRuleMenu = ({ rule, projectId, align = "end", trigger, tip, onChange }: RuleMenuProps & { trigger: ReactElement; tip?: string }) => (
   <Dropdown align={align} tip={tip} entries={[{ id: "pr-rule", panel: <PrRuleFields rule={rule} projectId={projectId} onChange={onChange} /> }]} trigger={trigger} />
 );
@@ -127,7 +130,7 @@ export function PrRulePill({ icon, ...menu }: RuleMenuProps & { icon?: ReactNode
     <PrRuleMenu
       {...menu}
       trigger={
-        <button type="button" className="pill" aria-label="Which pull requests">
+        <button type="button" className="pill" aria-label={PR_RULE}>
           {icon}
           <span className="pill-label">{ruleText(menu.rule)}</span>
           <ChevronDown size={12} className="pill-chevron" />

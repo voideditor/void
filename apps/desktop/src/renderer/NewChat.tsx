@@ -20,7 +20,7 @@ import { PillMenu, type MenuEntry } from "./RightClickMenu";
 import type { Box, Shell } from "./shell";
 import type { FilesAt, ShellActions } from "./shellActions";
 import { boardTarget, projectTarget, rememberBoardTarget, type Target } from "./target";
-import { boxTriggerEntries, BoxTrigger, triggersEntry } from "./Triggers";
+import { boxScheduleEntry, BoxTrigger } from "./Triggers";
 import { light } from "./ui/light";
 
 const NEW_WORKTREE = "__new_worktree__";
@@ -142,7 +142,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
     box.write("", []);
     setError(null);
     try {
-      actions.makeTask(here, { text: typed, files, task: { title: "", visibility: justMe.on ? "private" : "shared", ...(trigger && { trigger }) }, stay });
+      actions.makeTask(here, { text: typed, files, task: { title: "", visibility: justMe.on ? "private" : "shared", ...(trigger?.kind === "schedule" && { trigger }) }, stay });
       if (justMe.on) setIncognito(justMe.on, false);
       box.setTrigger(null);
       return Promise.resolve();
@@ -171,11 +171,11 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
           onAttach={(added) => actions.changeFiles((all) => [...all, ...added], filesAt)}
           onError={setError}
           // One a box: it's changed, or taken off, by its pill.
-          adds={target.projectId !== null ? [triggersEntry(boxTriggerEntries(box.trigger, target.projectId, box.setTrigger))] : undefined}
+          adds={target.projectId !== null ? [boxScheduleEntry(box.trigger, box.setTrigger)] : undefined}
           beside={justMe.pill}
           trailing={
             <div className="composer-settings">
-              {box.trigger && <BoxTrigger trigger={box.trigger} projectId={target.projectId} onChange={box.setTrigger} />}
+              {box.trigger && <BoxTrigger trigger={box.trigger} onChange={box.setTrigger} />}
               <ModelPicker onChange={setDefaultModel} onOpenSettings={actions.openApiKeys} />
               <PermissionPicker />
             </div>

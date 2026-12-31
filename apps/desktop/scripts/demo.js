@@ -92,7 +92,7 @@ const TRIGGERED = [
     ],
   },
   {
-    id: TRIAGE, title: "Bug triage", branch: "bug-triage", how: null, triggers: [every(hourly), { id: randomUUID(), kind: "pull_request", rule: { types: ["opened"], branches: ["main"], paths: ["src/checkout/**"] }, since: Date.now(), text: "If this fixes a bug you’re on, stop work on it and close its session." }],
+    id: TRIAGE, title: "Bug triage", branch: "bug-triage", how: null, triggers: [every(hourly)],
     asked: "Look for new bugs in our GitHub issues. Start an agent for each: find the code it’s in, reproduce it, and if the fix is small, open a pull request.\n\nIf it isn’t, write up the cause and where to look, and ask who should take it.",
     runs: [
       [hour(25), "One new issue: order emails are sent twice when a payment is retried. I started an agent to fix it."],

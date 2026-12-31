@@ -1787,6 +1787,15 @@ svg.group-icon {
   line-height: var(--leading-sm);
 }
 
+/* What they come to, under them all (a schedule's next run): a line of its own, its words where the names start; nothing to press. */
+.fields-note {
+  margin: 0;
+  padding: 2px var(--inset-row) 4px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
 /* A picker among them: outlined, as a setting's is, its words in --text, as wide as its longest choice needs, its chevron at its end. */
 .fields .pill {
   justify-content: space-between;

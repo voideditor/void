@@ -1,11 +1,12 @@
 import { StateEffect, StateField, type TransactionSpec } from "@codemirror/state";
 import { Decoration, EditorView, type DecorationSet, type ViewUpdate } from "@codemirror/view";
-import { Check, LoaderCircle, Mic } from "lucide-react";
+import { Check, LoaderCircle } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type CompositionEvent, type FocusEvent, type KeyboardEvent as ReactKeyEvent, type RefObject } from "react";
 import { api, canDictate, on } from "./api";
 import { useShown } from "./kept";
 import { spoken, WORDS } from "./MessageField";
 import { Tip } from "./Tip";
+import { MicIcon } from "./ui/ComposerIcons";
 import { showError } from "./ui/ErrorPopups";
 import { Keys } from "./ui/Keys";
 
@@ -166,8 +167,8 @@ function Dictation({ phase, toggle, busy }: DictationProps) {
   const finishing = phase === "finishing";
   // Even while warming up, clicking the mic again stops it.
   const face = () => {
-    if (!phase) return <Mic size={16} />;
-    if (phase === "starting" || phase === "installing") return <Mic size={16} className="dictation-opening" />;
+    if (!phase) return <MicIcon size={20} />;
+    if (phase === "starting" || phase === "installing") return <MicIcon size={20} className="dictation-opening" />;
     if (phase === "listening") return <Check size={16} className="dictation-face" />;
     return <LoaderCircle size={16} className="spin dictation-face" />;
   };

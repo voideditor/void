@@ -319,8 +319,8 @@ async function run(page, app) {
   // clicked, the chat goes back down to its end, smoothly, and the button's gone there.
   const thread = page.locator(".chat-place .thread:visible");
   const down = thread.locator(".scroll-down");
-  const [button, box] = await Promise.all([down.boundingBox(), thread.locator(".composer-box").boundingBox()]);
-  check(!!button && !!box && Math.abs(button.y + button.height + 8 - box.y) <= 1 && Math.abs(button.x + button.width / 2 - (box.x + box.width / 2)) <= 1, "partway up, a round button 8 over the box, in its middle", { button, box });
+  const [button, field] = await Promise.all([down.boundingBox(), thread.locator(".composer-box").boundingBox()]);
+  check(!!button && !!field && Math.abs(button.y + button.height + 8 - field.y) <= 1 && Math.abs(button.x + button.width / 2 - (field.x + field.width / 2)) <= 1, "partway up, a round button 8 over the box, in its middle", { button, field });
   await down.click();
   const ended = await page.waitForFunction(() => {
     const el = document.querySelector(".chat-place .messages:not([hidden])");

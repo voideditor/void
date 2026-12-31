@@ -261,7 +261,7 @@ nothing between two is no row's, each pointed at with a row's `--hover` and a cl
 the lines are hoverable half of them aren't", "there's this gap here between the options"; a line each, 6 apart, a 48 column of
 names, till then):
 - **A row with a control** (`FieldRow`, 28): its name at its left, a plain word or two in `--muted` (How often, Time, Branches: never
-  a curt one, "less curt" of Repeat and At, nor an icon that needs a tooltip to be read: Andrew's call, Dec 28), its control at its
+  a curt one, "less curt" of Repeat and At, nor an icon that needs a tooltip to be read: Andrew's call, Dec 28: "too info dense need to be more user friendly"), its control at its
   right, the app's own at a menu's size, 24 tall (as Settings' are): a picker (a pill outlined on `--input`, its words `--text`, its
   chevron at its end, as a setting's), a field, a stepper, a week's days, chips filling what's left. A press on its own room is its
   control's, as a label's is (a picker's list opens, a field takes the keys), but where its controls are several (a week's days, a
@@ -1238,7 +1238,8 @@ equate BG hover to interaction events"): pointed at anywhere on it, `--hover` be
 the things tightly"), `--radius-sm`, 6 before its words, as far past its last mark's ink (a caret's is 3.33 in from its box), 1 over and
 under, that room a click too, so nothing shown pointed at is dead; its words, icons and caret as they were (Andrew's call, Dec 28); the hand
 over it, as over a row in a box a click does something on. One with nothing to open stays as it is. A background agent's or command's line,
-and the one counting those running (Running), go to the Background tab: lines as any other, the same behind them and the hand. A tool's
+and the one counting those running (Running), go to the Background tab: lines as any other, the same behind them (Andrew's call, Dec 27: "show bg color in the bg when
+hovered like a button") and the hand. A tool's
 line, its counts and a plan's steps are the app's, not text: never the text cursor, and a drag picks out none of their words (the user's
 call, Dec 22: "dont want the normal plain toolcalls to appear as selectable text ... cursor default"); a link in a line keeps a link's hand. Right-click a
 line to copy its input and output. Results, errors and request text can be selected and copied. A drag to select text never
@@ -2736,7 +2737,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   run, shown or said to its agent, so nothing's lost and nothing fires that can't be seen.
   Set in four places, the same fields: Schedule (S wherever it is) in its row's menu (the board's and the sidebar's), its mark, its
   chat's + (Add files, with its icon as that menu's entries have), and the task box's +, for the session it makes (The board). **Schedule, never a submenu** (Mathew's call, Dec 31: "no nested
-  hierarchy in menu, it should just say Schedule instead of Triggers"): an entry whose fields take its menu's own place as it's chosen
+  hierarchy in menu, it should just say Schedule instead of Triggers"; its triggers a menu of their own till then, from Andrew's calls,
+  Dec 27: "make triggers for sessions a dropdown instead, adn simplify triggers", a dialog till then; Dec 28: all of them in the one
+  menu, no submenu each; then, of that menu packed tight with icons, "too info dense need to be more user friendly"): an entry whose
+  fields take its menu's own place as it's chosen
   (a menu's `opens`: Menu), its other entries gone till the menu's opened again.
   **Triggers**, right after Schedule wherever it is (T: its row's menu, its chat's + and the box's, in the +'s with `Webhook` 14, the
   hooks that set one off: neither the old signal nor Fast's bolt): what sets a session off besides the clock, nothing to set yet, so what it opens in the

@@ -123,7 +123,7 @@ export function openSide(panes: Panes, kind: SingleKind | "new" | "pr", url: str
 export function openPrLink(panes: Panes, link: string): Panes {
   const [url = link, at = ""] = link.split("#");
   const opened = openSide(panes, "pr", url);
-  const tab = /^(issuecomment|discussion|pullrequestreview)/.test(at) && tabsOf(opened).find((t) => t.kind === "pr" && t.url === url);
+  const tab = /^(issuecomment|pullrequestreview)/.test(at) && tabsOf(opened).find((t) => t.kind === "pr" && t.url === url);
   return tab ? pickPrPart(opened, tab.key, "conversation") : opened;
 }
 

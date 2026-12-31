@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import { newSettings } from "../shared/chatSettings";
 import type { RepoReviewer, Review, ReviewRun, Thread, Worktree } from "../shared/types";
 import { aiSettings, interrupt, reply } from "./ai";
@@ -10,7 +11,7 @@ import { stillOpen, thisApp, type AppProcess } from "./instances";
 import { emit, type Handlers } from "./ipc";
 import { appMessage, branchName } from "./messages";
 import { openPullRequests, rangeOf, statOf, subjectOf, type OpenPr } from "./openPullRequests";
-import { showBegun, showEnds } from "./prCheck";
+import { commenting, showBegun, showEnds } from "./prCheck";
 import { comment } from "./prComment";
 import { lookAtPrs } from "./prWatch";
 import { repliesHeld } from "./replies";
@@ -28,6 +29,8 @@ import * as team from "./teamPrBots";
 const checks = process.argv.includes("--mock-ai");
 const EVERY = (checks && Number(process.env.VOID_REVIEW_EVERY_MS)) || 5000;
 const AT_ONCE = 2;
+/** How long a bot's deletion waits for its checks to be ended. */
+const GONE_MS = 10_000;
 
 type Project = StoredProject & { path: string };
 /** A review asked for: `task`, where the session that opened the pull request works; none, run by hand on one no session here did. */
@@ -231,7 +234,17 @@ const worktreeOf = (chat: Thread | null): Worktree | null => (chat?.worktreePath
  * gave if it gave one, else `stopped` (canceled), else none; then its comment, unless it was stopped. Till then it's going, so one
  * the app quits meanwhile is settled, its worktree with it, as it opens again.
  */
-async function finish(run: ReviewRun, worktree: Worktree | null, stopped?: Review): Promise<Review> {
+async function finish(run: ReviewRun, worktree: Worktree | null, stopped?: Review): Promise<void> {
+  commenting.add(run.id);
+  try {
+    await settle(run, worktree, stopped);
+  } finally {
+    commenting.delete(run.id);
+    void showEnds().catch((err: unknown) => console.error("Couldn't end a review's check:", err));
+  }
+}
+
+async function settle(run: ReviewRun, worktree: Worktree | null, stopped?: Review): Promise<void> {
   const repo = (await store.projects()).find((p) => p.id === run.projectId)?.path;
   if (repo && worktree) await deleteWorktree(repo, worktree).catch((err: unknown) => console.error("couldn't remove a review's worktree:", err));
   const given = (await store.thread(run.chat))?.review;
@@ -247,8 +260,6 @@ async function finish(run: ReviewRun, worktree: Worktree | null, stopped?: Revie
     if (said) await reviewRuns.change(run.id, (r) => ({ ...r, comment: said }));
     emit("state:changed");
   } else if (claimed) await team.said(run.reviewerId, run.id, { status: review.state, ...("summary" in review && { summary: review.summary }), finished_at: new Date().toISOString() }).catch((err: unknown) => console.error("couldn't tell the team how a review ended:", err));
-  void showEnds().catch((err: unknown) => console.error("Couldn't end a review's check:", err));
-  return review;
 }
 
 /** A review going, stopped once it's begun, unless it's ended meanwhile: its reply, then the rest of it (finish). */
@@ -287,6 +298,18 @@ async function settleLeft(starting: boolean): Promise<void> {
     if (run.app ? await isOpen(run.app) : !starting) continue;
     if (take(run)) await finish(run, worktreeOf(await store.thread(run.chat)));
   }
+}
+
+/** A bot about to be deleted: none of its reviews left waiting, going, or a check saying so. Its team's rows go with it, and the app's checks are ended by them. */
+export async function forgetBot(botId: string): Promise<void> {
+  for (const [place, one] of wanted) if (one.botId === botId) wanted.delete(place);
+  await keepQueue();
+  const its = (await going()).filter((r) => r.reviewerId === botId && (!r.app || r.app.pid === thisApp.pid));
+  if (its.length === 0) return;
+  await Promise.all(its.map((run) => stop(run, { state: "canceled", by: "you" })));
+  // Offline, it's deleted all the same.
+  await Promise.race([showEnds(), delay(GONE_MS)]);
+  void look();
 }
 
 /** A session's folder deleted: what's asked for there forgotten, its reviews going stopped, and no longer said to be its. */

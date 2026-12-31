@@ -86,7 +86,7 @@ function counted(checks: Check[]): string {
 
 const more = (all: Check[]) => (all.length > LISTED ? [`- and ${all.length - LISTED} more`] : []);
 /** What one says of itself, then where the rest is: a PR bot's comment, or its page. */
-const told = (c: Check) => `- ${c.name} ${c.how}${c.said ? `: ${c.said}` : ""}${c.url ? `\n  ${c.bot ? "Its comment" : "Its page"}: ${c.url}` : ""}`;
+const told = (c: Check) => `- ${c.name} ${c.how}${c.said ? `: ${c.said}` : ""}${c.url ? `\n  ${c.bot && c.url.includes("#") ? "Its comment" : "Its page"}: ${c.url}` : ""}`;
 
 /** Each check that failed, and how to read its log: one request, whatever its name (gh run view --log prints nothing for a job with a slash in its). */
 function failures({ target }: Named, { checks }: Standing): string[] {

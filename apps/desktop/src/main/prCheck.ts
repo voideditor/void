@@ -51,7 +51,9 @@ async function show(run: ReviewRun): Promise<"app" | "you" | null> {
 
 /** Those being begun, so one's ended after it's there, never before; and those being ended. */
 const beginning = new Map<string, Promise<void>>();
-const ending = new Set<string>();
+const ending = new Map<string, Promise<void>>();
+/** Those whose review is over but not its comment, which the check links: ended after it (prBotRuns.ts finish). */
+export const commenting = new Set<string>();
 /** When each that couldn't be ended is tried again, and how often it's been. */
 const later = new Map<string, { at: number; tries: number }>();
 const DAY_MS = 24 * 60 * 60_000;
@@ -70,25 +72,26 @@ export function showBegun(run: ReviewRun): void {
   beginning.set(run.id, shown);
 }
 
-async function showEnd(id: string): Promise<void> {
-  if (ending.has(id)) return;
-  ending.add(id);
-  try {
-    await beginning.get(id);
-    const run = (await reviewRuns.list()).find((r) => r.id === id);
-    if (!run?.check || run.check === "over" || run.review.state === "running") return;
-    const tries = (later.get(id)?.tries ?? 0) + 1;
-    const over = (await show(run)) !== null || (run.check === "asked" && tries >= UNSEEN_TRIES) || Date.now() - run.at > DAY_MS;
-    if (!over) return void later.set(id, { at: Date.now() + Math.min(FIRST_MS * 2 ** (tries - 1), MOST_MS), tries });
-    later.delete(id);
-    await reviewRuns.change(id, (r) => ({ ...r, check: "over" }));
-  } finally {
-    ending.delete(id);
-  }
+async function end(id: string): Promise<void> {
+  await beginning.get(id);
+  const run = (await reviewRuns.list()).find((r) => r.id === id);
+  if (!run?.check || run.check === "over" || run.review.state === "running") return;
+  const tries = (later.get(id)?.tries ?? 0) + 1;
+  const over = (await show(run)) !== null || (run.check === "asked" && tries >= UNSEEN_TRIES) || Date.now() - run.at > DAY_MS;
+  if (!over) return void later.set(id, { at: Date.now() + Math.min(FIRST_MS * 2 ** (tries - 1), MOST_MS), tries });
+  later.delete(id);
+  await reviewRuns.change(id, (r) => ({ ...r, check: "over" }));
+}
+
+/** One ended, once at a time. */
+function showEnd(id: string): Promise<void> {
+  const now = ending.get(id) ?? end(id).finally(() => ending.delete(id));
+  ending.set(id, now);
+  return now;
 }
 
 /** Each review done whose check doesn't say so yet, shown so, but one tried a moment ago: as each is done, and at each look. Never waited on. */
 export async function showEnds(): Promise<void> {
-  const due = (await reviewRuns.list()).filter((r) => r.check && r.check !== "over" && r.review.state !== "running" && (later.get(r.id)?.at ?? 0) <= Date.now());
+  const due = (await reviewRuns.list()).filter((r) => !commenting.has(r.id) && r.check && r.check !== "over" && r.review.state !== "running" && (later.get(r.id)?.at ?? 0) <= Date.now());
   await Promise.all(due.map((r) => showEnd(r.id).catch((err: unknown) => console.error("Couldn't end a check:", err))));
 }

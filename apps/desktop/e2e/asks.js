@@ -491,8 +491,8 @@ const saved = (t) => JSON.parse(threadFile(t));
   const RUNNER = "Which test runner should we use?";
   const NAME = "What should we name the API?";
   // While a reply goes (the user's calls, Dec 22: "instead of steer or reply just say in both cases Send a message, cmd enter adds
-  // to queue").
-  const QUEUEING = `Send a message, ${process.platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} adds to queue`;
+  // to queue"; Dec 31: "instead of cmd+enter adds to queue, say cmd+enter sends when done").
+  const QUEUEING = `Send a message, ${process.platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} sends when done`;
   await clearNotes();
   await send(`/tool ask_user_text ${JSON.stringify({ question: REVIEW })}`);
   await waitingOn(REVIEW);

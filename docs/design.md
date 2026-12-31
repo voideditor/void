@@ -204,8 +204,10 @@ error popups, `--shadow-lg` for dialogs. Anything raised has a 1px `--border` to
 
 ### Dimmed
 
-`--dimmed` (50%) marks what an edit will take away (Editing a message), and grays the later queue's messages; `--dimmed-less`
-(65%) the send-now queue's, a little less (the user's call, Dec 23). Disabled is 40% (Button).
+`--dimmed` (50%) marks what an edit will take away (Editing a message). Queued messages are grayed: `--dimmed-less` (65%) the
+send-now queue's, a little (the user's call, Dec 23), and `--dimmed-more` (40%) the later queue's, clearly more, so they read
+as sent later (Mathew's call, Dec 31: "should be slightly fainter, more so, so it's clear they're really sent later"), still
+readable. Disabled is 40% (Button).
 
 ## Components
 
@@ -357,7 +359,7 @@ color; where that would read as its negative or fade, its brand's own version fo
 its light one's place, `.logo-light`: `ui/logo.ts`'s `themed`), from its kit or site (`assets/logos/`) or drawn as its brand
 draws it, never the light one inverted or recolored: Hermes's girl on a disc, as Nous Research's seal for dark; Hugging
 Face's monochrome logo; Notion's block, Postman's astronaut, Zapier's wordmark and Datadog's Bits, white; Atlassian's blue
-for dark; Exa's logomark, white. Its ink on a paper of its own (Hermes's disc, Notion's block) is the page's color
+for dark; Exa's logomark, white; Void's own cube, its outline light (an empty board's, `BoardWelcome`). Its ink on a paper of its own (Hermes's disc, Notion's block) is the page's color
 (`.logo-ink`). A server's icon from the registry: its own for dark, where its icons have one.
 
 ### Option — `.option`
@@ -774,7 +776,10 @@ a bar, 24 in a pane's `.tab-bar`), no line under it; dragged, on `--bg`. Pointed
 each tab is its trigger all over and halfway across the room either side (one unseen strip, the trigger's own, its × above
 it), so along them the pointer is always over one, and there it's pointed at, clicked, right-clicked, dragged and
 middle-clicked as on its words, right of its × too (the user's calls, Dec 17); a + reaches across its half the same way.
-The first is 2 in from the bar's left (a side column's, 4); more than fit scroll sideways in their bar (the page never scrolls for them), out to
+The first is 2 in from the bar's left (a side column's, 4), and the chat's + after the last as far from what ends its bar,
+2: from the side panel's toggle, as the column's + is from it, or, the side panel open, from the chat's column's edge, all of
+the + its own there, over the room the split line is grabbed by (Mathew's call, Dec 31: "this rightmost plus button ... has
+too much space to its right, more than the left most tab has to its left"); more than fit scroll sideways in their bar (the page never scrolls for them), out to
 its edges: scrolled, they run right to the bar's edge (or to the buttons after them), never cut off short of it over a
 strip of the bar, the insets inside what scrolls. Their scrollbar VS Code's (the list's own hidden): a thumb 3 high,
 `--scrollbar`, floating over the bar's bottom edge, taking no room, fading in quickly as they're pointed at or scrolled by the
@@ -1585,7 +1590,7 @@ names the new branch, as it reads the worktree's own.
 
 ### Add files — `AttachMenu`, `.composer-add`
 
-A chat's input box (“Send a message”; while a reply goes, “Send a message, ⌘↩ adds to queue”) starts its words' line with a + (`Plus`, an `.icon-button`, named Add), as
+A chat's input box (“Send a message”; while a reply goes, “Send a message, ⌘↩ sends when done”) starts its words' line with a + (`Plus`, an `.icon-button`, named Add), as
 Claude's does (the user's call, Dec 19: "make it so theres a + button to the left of the placeholder like how claude does it
 too"): at the box's bottom left as Send is at its bottom right, its middle 22 in from the box's edge as Send's is from the
 other, on one line's middle as Send's; the words 6 after it, its +'s room to them the same as to the box's edge (Dec 20).
@@ -2129,8 +2134,12 @@ box had only the question, nothing to answer in (the user: "this image attached 
 Nothing to show in a pane: `<EmptyState>` (`ui/EmptyState.tsx`): one line in `--muted` in the pane's middle, and under
 it, 12 down, the one button that would fill it, if there is one. An empty browser tab offers the previews its chat linked
 instead, if there are any (A preview). A board with no session on it and no PR bot (`BoardWelcome`): in its middle, over its box,
-“Welcome to Void” (`--text-2xl` 500) and Void's logo in its words' color after it (`VoidMark`, 20, 8 on), and under it, 4 down, “Start
-your first session below.” in `--muted` (Andrew's call, Dec 29); not where its folder's disconnected, with no box to start one in. Nothing in a list inside a page (Settings' archived sidebar items,
+Void's logo, the app icon's cube (`--logo`, 40 square), and 12 under it “What should we work on?” (`--text-2xl` 500), nothing
+more, the box under them saying what to do in it (Andrew's call, Dec 29, a welcome there; Mathew's, Dec 31: "should say What
+should we work on?", "the logo ... should be the standard logo", not the one-color line glyph that followed the words). The
+cube is its brand's drawing for small sizes (`brand/void-logo/svg/favicon.svg`, its edges on whole pixels; `assets/logos/void.svg`),
+and on dark its brand's own for dark, the same cube with its outline light (`void-dark.svg`), so its dark top doesn't sink
+into the page (Logo); not where its folder's disconnected, with no box to start one in. Nothing in a list inside a page (Settings' archived sidebar items,
 the board's tasks, plugins found): `.empty`, the line alone in its first row's place, as that row is: one of the list's own
 rows (its class, so as tall and as far in), its words where that row's words are (a heading's at its left, 8 in; past a
 plugin's logo, a pull request's icon), in `--muted`, nothing about it pointed at, and nothing of the row's look (a card's
@@ -2307,8 +2316,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   on project boards. There is no side column on the board.
   The task box stays at the bottom, as wide as the board's rows and at least 28px from each side
   (`--kanban-inset`, `--text-md`). It makes a session, and only that: one that's to run by itself is a session given a
-  trigger (below), and a PR bot is made from its section. Its placeholder a question, nothing of its keys (the user's words,
-  Dec 20): "What should we work on?". Each board keeps its own draft, words and attachments, by team, project
+  trigger (below), and a PR bot is made from its section. Its placeholder says what to do in it, coding or chatting, nothing
+  of its keys: "Ask or build anything" (Mathew's call, Dec 31: the empty board asks "What should we work on?" over it now, so
+  the box doesn't too; a question from Dec 20 till then). Each board keeps its own draft, words and attachments, by team, project
   and worktree, across restarts (Drafts). Switching boards restores the draft immediately.
   Shift+Enter adds a line, and a line more (typed, or pasted) is only that. The box has no fold-out: no Name, Status or
   Priority (the user's call, Dec 21: "remove expansion of the input area completely on the board (no Name field, etc)").
@@ -3494,7 +3504,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   answered, and goes then. A stopped turn says no more, whatever its agent: what it streams as it winds down isn't kept.
   At the chat's end, under all that's been said, the send-now queue's messages, each its own bubble in the order they came,
   then the later queue's, a queue's 2 apart, almost on top of each other; every one grayed, the send-now queue's a little
-  (`--dimmed-less`), the later one's more (`--dimmed`) (the user's calls, Dec 23). Both queues alike ("visually sendnow stack
+  (`--dimmed-less`), the later one's clearly more (`--dimmed-more`), so it reads as sent later (the user's calls, Dec 23;
+  Mathew's, Dec 31: "should be slightly fainter, more so"), the buttons under them as they are. Both queues alike ("visually sendnow stack
   buttons same as sendlater"): each message, pointed at, has its × (`X`, Cancel) at its left, which takes it out of its queue
   and puts it back in the input box, and its **Send now** (`ArrowUp`), which sends it now (above), it alone ("instead
   of edit button should be x button"). Under each queue, always shown, words for all that's queued above them, both queues'
@@ -3505,9 +3516,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   goes above what's typed there, never over it (all of it in the order it came, a blank line between). Nothing to reorder.
   Sent, they keep their look: the user's messages one after another, sent, being sent or queued, sit 2 apart ("when a stack
   of messages in a queue sends it should appear ... with the same layout/spacing").
-  A chat's input box says “Send a message”, and while a reply goes “Send a message, ⌘↩ adds to queue” (the user's calls,
-  Dec 22: "instead of steer or reply just say in both cases Send a message, cmd enter adds to queue", "if agent isn't
-  running doesn't make sense to say add to queue thing"). A board's task box and a teammate's chat keep their own words:
+  A chat's input box says “Send a message”, and while a reply goes “Send a message, ⌘↩ sends when done” (Ctrl+Enter off a
+  Mac; the user's calls, Dec 22: "instead of steer or reply just say in both cases Send a message, cmd enter adds to queue",
+  "if agent isn't running doesn't make sense to say add to queue thing"; Dec 31: "instead of cmd+enter adds to queue, say
+  cmd+enter sends when done"). A board's task box and a teammate's chat keep their own words:
   there ⌘↩ queues nothing. Stop with messages queued, or sent and not read yet, sends them all now, as Send now does; Stop again
   stops it. The
   app quitting, crashing or stopped with messages queued, they count as sent (the user's call, Dec 23): kept as they're

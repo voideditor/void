@@ -341,12 +341,24 @@ const pastConnections = async (page) => {
     await pastConnections(page);
     const opened = await until(async () => (await shown(page)) === "app");
     check(opened === true, "the code right: the app opens", await shown(page));
-    // Nothing on its board yet: that said in its middle, over the box that makes the first.
+    // Nothing on its board yet: in its middle, over the box that makes the first, Void's logo (its brand's own for the theme
+    // shown, one of its two) over a question; the box says what to do in it.
     const empty = await page.locator(".kanban-welcome").evaluate((el) => {
       const [words, board, box] = [el, document.querySelector(".kanban-scroll"), document.querySelector(".kanban .composer")].map((part) => part.getBoundingClientRect());
-      return { text: el.innerText.replace(/\s+/g, " "), logo: el.querySelectorAll("h1 > svg").length, middle: Math.abs(words.left + words.width / 2 - (board.left + board.width / 2)) <= 8, over: words.bottom <= box.top };
+      const theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      const logos = [...el.querySelectorAll(".kanban-welcome-logo > svg")].filter((svg) => getComputedStyle(svg).display !== "none");
+      const [logo, heading] = [logos[0], el.querySelector("h1")].map((part) => part?.getBoundingClientRect());
+      return {
+        text: el.innerText.replace(/\s+/g, " "), logo: logos.map((svg) => `${svg.getAttribute("class") === `logo-${theme}` ? "the theme's" : svg.getAttribute("class")} ${logo.width}x${logo.height}`),
+        above: !!logo && logo.bottom <= heading.top, middle: Math.abs(words.left + words.width / 2 - (board.left + board.width / 2)) <= 8, over: words.bottom <= box.top,
+        hint: document.querySelector(".kanban .composer [role=textbox]").ariaPlaceholder,
+      };
     });
-    check(JSON.stringify(empty) === JSON.stringify({ text: "Welcome to Void Start your first session below.", logo: 1, middle: true, over: true }), "a board with nothing on it: Welcome to Void, its logo, and where to start", empty);
+    check(
+      JSON.stringify(empty) === JSON.stringify({ text: "What should we work on?", logo: ["the theme's 40x40"], above: true, middle: true, over: true, hint: "Ask or build anything" }),
+      "a board with nothing on it: Void's logo, the theme's one, over What should we work on?, the box under them saying Ask or build anything",
+      empty,
+    );
     const after = await app.evaluate(({ nativeTheme }) => nativeTheme.themeSource);
     const kept = JSON.parse(fs.readFileSync(path.join(FRESH, "getting-started.json"), "utf8"));
     check(kept.done === true && saved(FRESH).privacy === false && after === "dark", "getting started's kept as done, sharing's on (as it is unless turned off), and the theme's back to the app's own (dark, none picked)", { kept, saved: saved(FRESH), after });

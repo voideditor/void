@@ -151,13 +151,14 @@ const triggerOf = (title) => titled(title)?.triggers?.[0];
   await page.locator(".menu").waitFor({ state: "detached" });
   check(same(await shown(), all) && (await teamCount()) === "3", "Clear: all again, the menu shut", await shown());
 
-  // ---- its placeholder, a question (the user's words, Dec 20), nothing of its keys; where its words would be
+  // ---- its placeholder, what to do in it (Mathew's call, Dec 31: the empty board's heading asks the question now), nothing of
+  // its keys; where its words would be
   const hint = await page.evaluate(() => {
     const [shown, field] = [".new-chat .composer-hint", ".new-chat .composer [role=textbox]"].map((s) => document.querySelector(s));
     const [a, b] = [shown, field].map((el) => el.getBoundingClientRect());
     return { text: shown.textContent, read: field.ariaPlaceholder, keys: shown.querySelectorAll(".key-drawn").length, over: Math.abs(a.left - b.left) < 1 && Math.abs(a.top - b.top) < 1 };
   });
-  check(same(hint, { text: "What should we work on?", read: "What should we work on?", keys: 0, over: true }), "the task box's placeholder: “What should we work on?”, where its words would be, no keys drawn in it", hint);
+  check(same(hint, { text: "Ask or build anything", read: "Ask or build anything", keys: 0, over: true }), "the task box's placeholder: “Ask or build anything”, where its words would be, no keys drawn in it", hint);
 
   // ---- it makes a session, nothing to pick it by; what'll send it messages is added with its + (below); no group
   // picker: a session's group is picked on its row (the user's calls, Dec 22: "remove the group picker thing under the chatbar", "remove the label picker from the

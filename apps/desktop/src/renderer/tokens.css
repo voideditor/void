@@ -131,6 +131,8 @@
   /* An image a tool gave, as the chat shows it under its line: big enough to make out (the user's call, Dec 23: "the png things
      that appear should be several times larger"). */
   --thumbnail: 96px;
+  /* Void's own logo heading a page (an empty board's): big enough to make out its cube's faces and edges. */
+  --logo: 40px;
 
   /* Space: a pane's content in from its edges; a row's words in from its. */
   --scrollbar-size: 10px;
@@ -150,10 +152,13 @@
   --shadow-md: 0 8px 24px rgb(0 0 0 / 0.12), 0 1px 3px rgb(0 0 0 / 0.06);
   --shadow-lg: 0 24px 64px rgb(0 0 0 / 0.22);
 
-  /* Dimmed content previews what a message edit would remove; and the later queue's messages, waiting for the turn's end. */
+  /* Dimmed content previews what a message edit would remove; another chat's message, waiting to be taken in. */
   --dimmed: 0.5;
   /* The send-now queue's messages: grayed, a little less than the later queue's (the user's call, Dec 23). */
   --dimmed-less: 0.65;
+  /* The later queue's messages, waiting for the turn's end: clearly fainter than the send-now queue's (Mathew's call, Dec 31:
+     "should be slightly fainter, more so, so it's clear they're really sent later"). */
+  --dimmed-more: 0.4;
 
   font-family: var(--ui-font);
   font-size: var(--text-md);

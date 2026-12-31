@@ -37,14 +37,15 @@
   scrollbar-width: none;
 }
 
+/*
+ * 2 at both ends: the + after the last tab as far from what ends the bar (the side panel's toggle, or the column's edge) as the
+ * first tab is from its left (Mathew's call, Dec 31: "this rightmost plus button ... has too much space to its right, more
+ * than the left most tab has to its left").
+ */
 .main-tab-list {
   flex: 1;
   align-items: center;
-  padding: 0 8px 0 2px;
-}
-
-.main-tabs:last-child > .main-tab-list {
-  padding-right: 6px;
+  padding: 0 2px;
 }
 
 .side-tab-list {
@@ -245,6 +246,12 @@
 
 .icon-button:is(.tab-add, .main-tab-add) {
   position: relative;
+}
+
+/* The chat's +, 2 from its column's edge with the side panel open: all of it its own, over the room the split line there is
+   grabbed by (4 either side of it), as the first tab is over the sidebar's. */
+.icon-button.main-tab-add {
+  z-index: 1;
 }
 
 .icon-button.tab-add::before {

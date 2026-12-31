@@ -121,7 +121,7 @@ test("a message sent now as the reply goes stops it: shown sent as it stops, on 
   const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
   await control.evaluate((c, id) => c.running(id), id);
   await log.getByRole("button", { name: "1 background agent running" }).waitFor();
-  assert.equal(await page.locator(".composer [role=textbox]:visible").getAttribute("aria-placeholder"), `Send a message, ${process.platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} adds to queue`, "while a reply goes: Send a message, and that ⌘↩ queues");
+  assert.equal(await page.locator(".composer [role=textbox]:visible").getAttribute("aria-placeholder"), `Send a message, ${process.platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} sends when done`, "while a reply goes: Send a message, and that ⌘↩ sends it when the turn is done");
   // A background agent's report waits for the turn, out of sight; the user's message, sent now, interrupts it.
   const cube = await log.locator(".reply-pending .void-braille").elementHandle();
   const report = "[agent report] Background agent Helper says\n\n> Checked the totals";
@@ -514,7 +514,7 @@ test("while a reply goes that can take nothing in, Enter's messages and ⌘↩'s
   await enter(page, "Start");
   assert.ok(await until(async () => (await turns()) === 1));
   const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
-  assert.equal(await input.getAttribute("aria-placeholder"), `Send a message, ${process.platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} adds to queue`);
+  assert.equal(await input.getAttribute("aria-placeholder"), `Send a message, ${process.platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} sends when done`);
   await enter(page, "Now one");
   await enter(page, "Now two");
   await input.fill("Later one");

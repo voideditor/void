@@ -105,7 +105,7 @@ test("one activity line at the chat's end: Thinking, then the run's call by name
   const send = async (text) => {
     await control.evaluate((c) => c.next());
     await input.fill(text);
-    await page.locator('.composer button[aria-label="Send"]:enabled').waitFor();
+    await page.locator('.composer button[aria-label="Send"][data-ready]').waitFor();
     await input.press("Enter");
     await control.evaluate((c) => c.started.promise);
   };
@@ -234,7 +234,7 @@ test("answered as its line fades out, a reply's line is straight back; a message
   const log = page.locator(".messages:not([hidden])");
   const input = page.locator(".composer [role=textbox]:visible");
   await input.fill("Look around");
-  await page.locator('.composer button[aria-label="Send"]:enabled').waitFor();
+  await page.locator('.composer button[aria-label="Send"][data-ready]').waitFor();
   await input.press("Enter");
   await control.evaluate((c) => c.started.promise);
   const lineSays = (words) => log.locator(".messages-inner > .reply-pending .tool-group-title", { hasText: new RegExp(`^${words}$`) }).waitFor();
@@ -327,7 +327,7 @@ test("come back to while a call of its run still goes, the New line over it: eac
   const line = log.locator(".messages-inner > .reply-pending");
   const input = page.locator(".composer [role=textbox]:visible");
   await input.fill("Look around");
-  await page.locator('.composer button[aria-label="Send"]:enabled').waitFor();
+  await page.locator('.composer button[aria-label="Send"][data-ready]').waitFor();
   await input.press("Enter");
   await control.evaluate((c) => c.started.promise);
   // Two calls done and a third going: the run, on the line.

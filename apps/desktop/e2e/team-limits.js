@@ -128,7 +128,7 @@ async function limits(app, page, db, data) {
   };
   const answered = async (count) => {
     await page.locator(".thread .reply:visible").nth(count - 1).waitFor();
-    await page.locator('.thread-composer [aria-label="Send"]:disabled').waitFor();
+    await page.locator('.thread-composer [aria-label="Send"]:not([data-ready])').waitFor();
     await until("the local reply to finish", () => page.evaluate(async () => (await window.api.getState()).replying.length === 0));
   };
   const rounds = async (n) => {

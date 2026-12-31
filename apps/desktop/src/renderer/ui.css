@@ -32,7 +32,6 @@
 .kanban-heading:hover::before,
 .kanban-group:has(> .heading-tools > :is(:hover, [aria-expanded="true"])) > .kanban-heading::before,
 :is(.internal-prompt-trigger, .skill-trigger):hover,
-.send:hover:not(:disabled),
 .main-tab-item:hover,
 .side-tab:hover,
 .ci-item[href]:hover,
@@ -214,10 +213,12 @@
 }
 
 /* Pointed at, a button in its own color has a film of its words' color
-   over it, as Create PR's halves do: lighter on a dark fill, darker on a light one, so it shows on any. */
+   over it, as Create PR's halves do: lighter on a dark fill, darker on a light one, so it shows on any. Send's circle too,
+   the film inside it. */
 .button:is(.primary, .danger):hover:not(:disabled, [aria-disabled="true"]),
 .split-button > .button[data-state="open"],
-.update-card:hover > .update-button {
+.update-card:hover > .update-button,
+.send:hover {
   background-image: linear-gradient(color-mix(in srgb, currentColor 12%, transparent) 0 0);
 }
 
@@ -257,12 +258,17 @@
   color: var(--faint);
 }
 
-/* A check while listening, a spinner only while the final words come in. */
-.dictation:not(:disabled) .dictation-face {
-  color: var(--text);
+/*
+ * The mic: Send's size and shape beside it, its --hover a circle as Send is (the user's call, Dec 31: "the dictation background
+ * should be circular. Since the send button is circular"); dictating, pressed (.on), the voice's meter in its place.
+ */
+.dictation {
+  width: var(--control-lg);
+  height: var(--control-lg);
+  border-radius: 50%;
 }
 
-/* Drawn just after the words. No movement or active color until the microphone is ready. */
+/* No movement or active color until the microphone is ready: the mic's own --muted till then. */
 .dictation-meter {
   /* As big as where it's put, never making it bigger. */
   contain: strict;
@@ -272,9 +278,8 @@
   pointer-events: none;
 }
 
-.dictation-meter[data-opening],
-.dictation .dictation-opening {
-  color: var(--faint);
+.dictation-meter[data-opening] {
+  color: var(--muted);
 }
 
 .dictating {

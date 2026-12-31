@@ -158,7 +158,7 @@ for a bar's title, a primary or danger button; `--weight-bold`
 | --- | --- | --- |
 | `--bar` | 32 (and its 1px line) | The bars across the top of the chat and each pane |
 | `--tab-bar` | 28 (and its 1px line) | Tabs inside a pane: a pull request's, Changes' history, open files |
-| `--control-lg` | 32 | A dialog's buttons, Send, the New tab's choices, Settings' list items |
+| `--control-lg` | 32 | A dialog's buttons, Send and the mic beside it, the New tab's choices, Settings' list items |
 | `--control-md` | 28 | Buttons, fields, pills, icon buttons, list items, menu items |
 | `--control-sm` | 24 | Small buttons and icon buttons: in a row, in a note, a pane's actions beside a list |
 | `--control-xs` | 20 | A tag: the Auto modes' tab on the input box |
@@ -429,8 +429,8 @@ What's typed in a chat's box or the board's is typed in CodeMirror's editor, the
 hold only letters, and a skill called is a thing among them (Skills). It's as a text box was: in the box's font and
 lines (`--text-lg`, the board's `--text-md`, 21 a line), its spelling checked, none of a code editor's ways (a new line
 keeps no indent; with nothing selected, copy and cut take nothing; text pasted or dropped goes in where it's put, files
-to the box), its caret where it was as it's focused again. What's typed shows with all it changes (Send lit, the
-placeholder gone, the buttons under it) in one frame. Other fields (an answer's, a message's edit box, instructions) are
+to the box), its caret where it was as it's focused again. What's typed shows with all it changes (Send back in Stop's or
+Resume's place, the placeholder gone, the buttons under it) in one frame. Other fields (an answer's, a message's edit box, instructions) are
 the browser's own.
 
 ### Undo in text — `installTextUndo` (`textUndo.ts`), `MessageField`
@@ -640,9 +640,8 @@ conversation, that's kept with the chat (`Thread.agentSession`'s `has`), and the
 it to go on. One not known to be there goes again, never lost: an ACP agent's, which can't say, or a reply's that failed. A
 conversation its agent no longer has starts anew, told the whole chat.
 When you stop a chat, a reply runs out of steps or fails, or Void quits during a reply,
-the empty input box offers Resume in Send’s place (`Play`, 16px, filled, no ring round it, tooltip “Resume”; Send's own mark
-is `SendIcon` alone, 20px, no ring either: the user's call, Dec 23, "the send button should just be a arrow no ... RING AROUND
-IT", "whenever u use a play button make it filled in not unfilled"; Run in terminal's `Play` filled too). Typing or attaching a file
+the empty input box offers Resume in Send’s place (its circle faint: Send; its `Play` 16px, filled, tooltip “Resume”; the user's
+call, Dec 23, "whenever u use a play button make it filled in not unfilled"; Run in terminal's `Play` filled too). Typing or attaching a file
 brings Send back. Resume takes an explicit click or keyboard activation. An empty Return in the text field does nothing.
 After an update, quit or crash, the chat keeps the partial reply and completed tool calls. An “Interrupted” line
 in the conversation shows a yellow `TriangleAlert` (13px, `--warning`). Use the same warning at 14px for interrupted
@@ -1534,29 +1533,49 @@ Picked from 13 arrows (heads wide, small, shallow, steep, sharp and solid; shaft
 four widths of line, and 20 microphones (capsules outlined and solid, narrow and wide; cradles deep and bare; with a base and
 without), each looked at at its own size, at 1x and 2x, light and dark. The queue's Send now keeps lucide's `ArrowUp` 14: a row's icon, among a row's.
 
+### Send — `SendButton`, `.send`
+
+At an input box's bottom right, 6 in from its corner, a circle 32 across (`--control-lg`): Send, its arrow (`SendIcon`) in the
+middle; in its place while a reply goes and the box is empty, Stop, a filled `Square` (12); after a reply's stopped or cut
+off, Resume (Interrupted). Send and Stop are filled with `--accent`, their marks `--on-accent`, as a primary button is (the
+user's calls, Dec 31: "It needs to be a solid circle", "the send button needs a very prominent background"; a bare arrow and
+square till then, a round `--hover` behind them pointed at: "It looks really stupid"). Resume, less than they are, has
+`--selected` behind its mark in `--text` ("It needs a faint background at least"). Pointed at, Send and Stop take a film of
+their mark's color (12%, as any filled button: Button), Resume `--hover` over its fill: inside the circle, never a ring
+round it ("whatever the hover effect is ... goes around that outline"). Pressed, it looks as pointed at.
+Send is there as it is with nothing to send too, never dimmed or off (no control refuses its click): pressed then, it puts the
+cursor in the box. While what's sent is saved (a Resume's, `/compact`), a `LoaderCircle` (16) turns in it. Its arrow and the
+mic are ours, drawn as a pair (Send and dictation's marks). Every input box has
+these in the same place, to the pixel: a board's, a chat's, a side chat's.
+
 ### Dictation — `Dictation`, `.dictation`
 
-On Apple silicon with macOS 26 or later, the voice button (`MicIcon` 20, Send and dictation's marks; tooltip with ⌥D; ⌃⇧D works too) sits left of Send
-(the user's call, Dec 22: "make the dictation shortcut option d"; ⌥V till then).
-Clicked, it's at once the Stop dictation button. Until the microphone is open, the mic and the meter's five dots
-are still in `--faint`. During a model download “Downloading the speech model…” replaces the dots. As listening starts,
-the mic becomes a `Check` 16 in `--text` and the bars spring open once and settle into the voice level over 320ms
-(no bounce with reduced motion). A spinning `LoaderCircle` 16 appears only while finishing the last words.
-While listening, a small meter (`.dictation-meter`, a canvas in the words' place) sits 6 after the last word, on its
-line's middle, as the caret would; at the box's start in an empty box, which then has no placeholder. Never over the
-words: with no room left on their line, it waits for the next. Five rounded bars in `--text`, 2 wide and 4 apart (18 in
-all), 8, 14, 18, 14 and 8 tall at full volume, each swaying a little on its own; quieter speech moves them more than its
-share, and silence leaves dots. They rise quickly and settle more slowly. With reduced motion the bars hold still.
-Clicking the check (“Stop dictation”), Enter or Escape finishes recognition and keeps the draft for editing (the user's
+On Apple silicon with macOS 26 or later, the voice button (`MicIcon` 20, `--muted`, tooltip with ⌥D; ⌃⇧D works too: the user's
+call, Dec 22, "make the dictation shortcut option d"; ⌥V till then) sits 4 left of Send, as big and as round (32, its `--hover` a
+circle: the user's call, Dec 31, "the dictation background should be circular. Since the send button is circular").
+Clicked, it's at once the Stop dictation button: pressed (`.on`, `--selected` behind it), the voice's meter (`.dictation-meter`,
+a canvas as big as the button) in the mic's place; pressed again, it stops, the words kept. No other button for it (the
+user's call, Dec 31: "the person speaking indicator thing should go where the check mark currently goes, and clicking it
+should start and stop the dictation, and the check button just shouldn't exist"; a `Check` till then, the meter after the
+words). Nothing else in the box moves.
+The meter: five rounded bars in its middle, 2 wide and 4 apart (18 in all), 8, 14, 18, 14 and 8 tall at full volume, each
+swaying a little on its own; silent, a small still wave of them, 30% of that (five dots would read as ⋯ in a button); quieter
+speech moves them more than its share. They rise quickly and settle more slowly. Until the microphone is open the wave is
+still, in the mic's `--muted`; as listening starts it's `--text`, and the bars spring open once and settle into the voice
+level over 320ms (no bounce with reduced motion, where the bars hold still). Finishing the last words, they settle back to
+the still wave, the mic back once the words are in: never a spinner.
+An empty box says what is happening: “Listening…” once the microphone's open, “Downloading the speech model…” during a model
+download; else its own placeholder.
+Clicking the meter (“Stop dictation”), ⌥D, Enter or Escape finishes recognition and keeps the draft for editing (the user's
 call, Dec 22: "pressing esc should stop the dictation").
 Send stays in place and immediately sends the visible draft, including any tentative word.
 The draft stays in place. Its newest tentative word appears in `--muted` until the next word or a final reading.
 It stays editable while listening, Shift-Enter for a new line: typing or moving the caret keeps the words so far, and the
-next go at the caret, as typed ones would. The add button and ⌘U wait till dictation ends: the file picker would take the
-focus.
+next go at the caret, as typed ones would. The add button and ⌘U finish it first, its words kept, as moving to any other
+control does (their picker takes the focus).
 It types only into that box: following the caret into any field of the window was tried and undone (the user's call, Dec 22:
 "too confusing").
-An empty box says what is happening. The pickers below stay unchanged. ⌘Z takes the words dictated since the last edit or
+The pickers below stay unchanged. ⌘Z takes the words dictated since the last edit or
 caret move (or the start) back out at once, the recognizer's corrections and pauses in them, and restores the selection
 (Undo in text; "can we make it so that the dictation step is undoable").
 

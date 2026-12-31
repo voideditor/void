@@ -199,10 +199,6 @@
   cursor: pointer;
 }
 
-.main-tab-close:disabled {
-  cursor: default;
-}
-
 /* + after the column's tabs: the task tabs' own (a small icon button, Plus 14), looking and pointed at the same; 1 after
    its list's 1 of room at its end (where its last tab's strip reaches: the list's scrolling clips what's outside it). */
 .icon-button.tab-add {

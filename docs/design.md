@@ -741,7 +741,9 @@ user, and out as soon as the pointer leaves them (scrolled while not pointed at,
 with a generous 64 of what's before it and 32 of what's after (the + after the last) in sight with it: picked, or as the
 bar narrows (the column beside the chat opening as it's clicked), it's scrolled no further than that needs, at once, only
 its bar scrolling. The tabs' bar is as wide as its tabs and their +, no wider (narrowing, as more than fit, to scroll).
-Agent, side panel and file tabs show their × while the pointer is over the tab, including when closing is disabled.
+Agent, side panel and file tabs show their × while the pointer is over the tab. One that can't be closed (a teammate's
+session's tabs: theirs to close) has none, pointed at or not, its room its state's, kept, so it's as wide either way, nothing of
+it dimmed: never a × that can't close (the user's call, Dec 31, of one that showed the hand).
 Tabbing to the close button also reveals it, with a focus ring and a tooltip naming the action and the tab.
 The 18px square button sits 4px from the right edge, over an agent tab's state, or a side or file tab's label or unsaved
 dot. A side or file tab's content fades to transparent in the 12px before the ×. Both the mask and button appear and disappear

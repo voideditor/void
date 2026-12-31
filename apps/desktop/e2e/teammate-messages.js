@@ -9,7 +9,6 @@ const { setTimeout: sleep } = require("node:timers/promises");
 const { fakeCloud } = require("./fakes/cloud");
 const { typedIn } = require("./lib/box");
 const { TMP } = require("./lib/scratch");
-const { checkTabOverlay } = require("./lib/tabOverlay");
 const { quiet } = require("./lib/quiet");
 const { flashOf } = require("./lib/flash");
 
@@ -128,14 +127,16 @@ async function checkCopy(page, item, text) {
 
 async function checkRemoteMainClose(page, selected) {
   const tab = page.locator(`.remote-task .main-tab-item[data-place="Main agent"]`);
-  const close = tab.locator("button.main-tab-close");
-  await close.waitFor();
-  assert.ok(await close.isDisabled(), "a teammate's Main agent × is disabled");
-  await checkTabOverlay(page, tab, assert.ok);
-  // Click the actual location to catch clicks falling through to the tab behind the disabled button.
-  const { x, y, width, height } = await close.boundingBox();
-  await page.mouse.click(x + width / 2, y + height / 2);
-  assert.equal(await page.getByRole("dialog").count(), 0);
+  await tab.waitFor();
+  // No × on a tab that can't close (a teammate's: theirs to close), pointed at or not; its state's room kept, so its width
+  // never changes (the user's call, Dec 31: a × that couldn't close showed the hand).
+  const width = () => tab.evaluate((el) => el.getBoundingClientRect().width);
+  const resting = await width();
+  const mark = await tab.locator(".tab-mark").boundingBox();
+  await page.mouse.move(mark.x + mark.width / 2, mark.y + mark.height / 2);
+  assert.equal(await tab.locator(".main-tab-close").count(), 0, "a teammate's Main agent has no ×");
+  assert.equal(await width(), resting, "its tab as wide pointed at");
+  await page.mouse.move(0, 0);
   // By its place (ChatTabs data-place), as each's named after its session now.
   assert.equal(await page.locator('.remote-task .main-tab-item:has(> .main-tab[data-state="active"])').getAttribute("data-place"), selected);
 }

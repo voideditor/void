@@ -18,7 +18,10 @@ export const NEW_TAB = "new";
 
 export const agentKey = (thread: AgentThread) => `${thread.agent}:${thread.id}`;
 
-/** Omit the × on tabs without a close action. Pass null for a disabled × on hover. */
+/**
+ * A tab's ×: none without a close action, null or undefined (a teammate's session's tabs: theirs to close), its room its
+ * state's, kept, so the tab's as wide either way; never a × that can't close (the user's call, Dec 31).
+ */
 type CloseAction = (() => void) | null | undefined;
 
 /** A task's agent, as its tab in the task's header: picked, it shows the agent's chat; its × deletes its branch, asking first. */
@@ -178,7 +181,7 @@ export function TabItem({ value, label, icon, selected, onPick, onClose, onRenam
           {icon}
         </Tabs.Trigger>
       )}
-      {onClose !== undefined && (
+      {onClose && (
         <span className="main-tab-end" role="presentation" onClick={pick}>
           <TabClose kind="main" label={label} onClose={onClose} />
         </span>

@@ -73,7 +73,7 @@
 .sidebar-head [aria-expanded="true"] > .row-button,
 .pill-remove:hover,
 .side-tab-close:hover,
-.main-tab-close:hover:enabled,
+.main-tab-close:hover,
 .file-tab-close:hover,
 .pr-comment-delete:hover,
 .main-tab-item.selected,
@@ -157,7 +157,6 @@
 .setting[aria-disabled="true"],
 .setting[data-disabled] > :not(.setting-label),
 .page-back[aria-disabled="true"],
-.main-tab-item:hover .main-tab-close:disabled,
 .changed-file-toggle[data-disabled] .caret,
 .changed-file-header .row-button:disabled {
   opacity: 0.4;

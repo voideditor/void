@@ -243,9 +243,11 @@ const mutedNow = (page) => page.evaluate(() => {
     const field = document.querySelector('.settings-section[data-section="share"] .share-new .share-new-form .input');
     const at = field?.getBoundingClientRect();
     const page = view.getBoundingClientRect();
-    return { chosen: document.querySelector(".settings-nav-item[aria-current]")?.textContent, focused: !!field && document.activeElement === field, lit: document.querySelectorAll("[data-linked]").length, top: at?.top, bottom: at?.bottom, pageTop: page.top + fade, pageBottom: page.bottom - fade, scrolled: view.scrollTop };
+    return { chosen: document.querySelector(".settings-nav-item[aria-current]")?.textContent, focused: !!field && document.activeElement === field, lit: document.querySelectorAll("[data-linked]").length, top: at?.top, bottom: at?.bottom, pageTop: page.top + fade, pageBottom: page.bottom - fade, scrolled: view.scrollTop, max: view.scrollHeight - view.clientHeight };
   });
-  const middle = Math.abs((shown.top + shown.bottom) / 2 - (shown.pageTop + shown.pageBottom) / 2) <= 2;
+  // In the page's middle, or as near as it scrolls: at the page's end, where New team is, the page scrolled as far as it goes.
+  const off = (shown.top + shown.bottom) / 2 - (shown.pageTop + shown.pageBottom) / 2;
+  const middle = Math.abs(off) <= 2 || (off > 0 && shown.scrolled >= shown.max - 1);
   check(shown.chosen === "Team" && shown.focused && shown.lit === 0 && middle && shown.scrolled > 0, "it opens Settings on Team, its New team's field open and focused in the middle of the page, nothing lit", shown);
   check(!(await page.locator(".connect-list :focus").count()), "the provider picker leaves the focus in the requested settings");
   // Escape, nothing typed: New team back, Settings still open.
@@ -420,19 +422,21 @@ const mutedNow = (page) => page.evaluate(() => {
   check(same(away, { name: "Acme", saved: "Acme" }), "a click away saves it too", away);
 
   // ---- Add a member: its team's invite link focused, its outline saying so (never a ring: docs/design.md, Lit); out of sight,
-  // brought to the page's middle first (Side project's, its row scrolled to the page's top); in sight, focused where it is,
-  // nothing scrolled (Acme's, its row at the page's foot).
+  // brought to the page's middle first (Acme's, its row scrolled to the page's top, its members between it and its link); in
+  // sight, focused where it is, nothing scrolled (Side project's, its row at the page's foot, its two members over it). The
+  // ring a project's row had on the way back from its settings, above, out first.
+  await page.waitForFunction(() => !document.querySelector("[data-linked]"), null, { timeout: 5000 }).catch(() => {});
   const addMember = (teamId) => team(teamId).locator(".share-add .add-row");
   const INVITE = (teamId) => `.team-settings[data-team="${teamId}"] .copy-field > .input`;
-  await addMember(SIDE).evaluate((el) => el.scrollIntoView({ block: "start" }));
-  const hidden = await page.evaluate(shownLink, INVITE(SIDE));
-  await addMember(SIDE).click();
-  const brought = await page.evaluate(shownLink, INVITE(SIDE));
-  check(!hidden.inSight && brought.focused && brought.litCount === 0 && brought.inSight && centered(brought), "Add a member: its team's invite link, out of sight, brought to the page's middle and focused", { hidden, brought });
-  await addMember(ACME).evaluate((el) => el.scrollIntoView({ block: "end" }));
-  const there = await page.evaluate(shownLink, INVITE(ACME));
+  await addMember(ACME).evaluate((el) => el.scrollIntoView({ block: "start" }));
+  const hidden = await page.evaluate(shownLink, INVITE(ACME));
   await addMember(ACME).click();
-  const focusedThere = await page.evaluate(shownLink, INVITE(ACME));
+  const brought = await page.evaluate(shownLink, INVITE(ACME));
+  check(!hidden.inSight && brought.focused && brought.litCount === 0 && brought.inSight && centered(brought), "Add a member: its team's invite link, out of sight, brought to the page's middle and focused", { hidden, brought });
+  await addMember(SIDE).evaluate((el) => el.scrollIntoView({ block: "end" }));
+  const there = await page.evaluate(shownLink, INVITE(SIDE));
+  await addMember(SIDE).click();
+  const focusedThere = await page.evaluate(shownLink, INVITE(SIDE));
   check(there.inSight && focusedThere.focused && focusedThere.litCount === 0 && focusedThere.scrolled === there.scrolled, "in sight: focused where it is, nothing scrolled", { there, focusedThere });
 
   // ---- Settings opens whole: Team as tall from its first frame (every team's members read already)

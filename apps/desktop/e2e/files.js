@@ -229,7 +229,7 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   // ---- no setting picks a default to open in: Settings › Toggles has no Editor
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await page.locator(".settings-nav-item", { hasText: /^Toggles$/ }).click();
-  await page.locator(".settings-page .setting").first().waitFor();
+  await page.locator('.settings-page .settings-section[data-state="active"] .setting').first().waitFor();
   check((await page.locator('.settings-page button[aria-label="Editor"]').count()) === 0, "Settings › Toggles has no Editor to pick a default from");
   await page.keyboard.press("Escape");
   await page.locator(".page.settings").waitFor({ state: "detached" });

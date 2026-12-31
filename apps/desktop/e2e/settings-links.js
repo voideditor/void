@@ -139,6 +139,8 @@ async function projectLinks(page) {
     const lit = await settings.evaluate((el) => [...el.querySelectorAll("[data-linked]")].map((row) => row.matches(".team-project-row") && row.querySelector("[data-project-id]")?.getAttribute("aria-label")));
     check(before.top === after.top && before.section === after.section, exit + " returns to the exact position and selected section in Settings", { before, after });
     check(JSON.stringify(lit) === JSON.stringify([`Open ${name} settings`]), exit + ": the project's row lit there, alone", lit);
+    // Its ring out (3.2 s) before the next link's followed: a ring ending in the frames watched isn't that link's to show.
+    await page.waitForFunction(() => !document.querySelector("[data-linked]"), null, { timeout: 6000 });
   }
   await settings.locator(".page-back").click();
   await settingsShut(page);

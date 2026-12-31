@@ -318,7 +318,7 @@ async function reopenBilling(app, page) {
   await reopened.locator(".loading").waitFor({ timeout: 10_000 });
   await app.evaluate(() => globalThis.finishLoading());
   // Settings › Team's page, its plan in sight (come back to from billing on the web: the plan says what came of it, no ring).
-  await reopened.locator('.page.settings [data-section="share"][data-state="active"] .team-settings .setting-plan').waitFor({ timeout: 15_000 });
+  await reopened.locator('.page.settings [data-section="share"][data-state="active"] .team-settings .setting-plan').first().waitFor({ timeout: 15_000 });
   assert.equal(app.windows().length, 1);
   console.log("ok   a macOS billing link reopens the last closed window on Settings › Team without activate");
 }
@@ -338,7 +338,7 @@ async function inviteSettings(app, page) {
   await invite.getByRole("button", { name: "Done" }).click();
   assert.equal(await openLink(app, "void-desktop://billing?team=other"), false);
   assert.equal(await openLink(app, "void-desktop://billing"), true);
-  await page.locator('.page.settings [data-section="share"][data-state="active"] .team-settings .setting-plan').waitFor();
+  await page.locator('.page.settings [data-section="share"][data-state="active"] .team-settings .setting-plan').first().waitFor();
   assert.equal(await page.evaluate(async () => (await window.api.getState()).cloud.currentTeam), SIDE);
   await page.locator(".page.settings .settings-nav-item", { hasText: /^Team$/ }).click();
   console.log("ok   only the exact billing link opens Settings › Team and leaves the selected team alone");

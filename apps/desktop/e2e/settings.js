@@ -146,6 +146,8 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
         view: view.clientHeight,
         scrolled: view.scrollTop,
         tall: view.scrollHeight,
+        // Where a page's section starts: under the page's own room at its top.
+        pad: parseFloat(getComputedStyle(view).paddingTop) || 0,
         ids: all.map((s) => s.dataset.section),
         headings: all.map((s) => (s.firstElementChild.matches(".settings-heading") ? s.firstElementChild.textContent : null)),
         sections: all.filter((s) => !s.hidden).map((s) => ({
@@ -168,7 +170,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   /** `id` the page shown, alone, from the page's top unless `scrolled`, `label` chosen in the sidebar. */
   const shownAlone = (id, label, scrolled = 0) => until(async () => {
     const got = await layout();
-    return got.sections.length === 1 && got.sections[0].id === id && got.sections[0].top === 0 && got.scrolled === scrolled && same(got.chosen, [label]) && got;
+    return got.sections.length === 1 && got.sections[0].id === id && got.sections[0].top === got.pad && got.scrolled === scrolled && same(got.chosen, [label]) && got;
   }, 4000);
 
   // ---- the board's and the sidebar's Project settings (S): that project's own settings, at once, alone (the user's call, Dec 31:

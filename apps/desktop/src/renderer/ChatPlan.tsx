@@ -1,6 +1,7 @@
 import { isToolUIPart, type UIMessage } from "ai";
 import { fieldsOf } from "../shared/messages";
-import { isTodo, PlanBox, showsToolCall, type Part, type PlanState } from "./ToolCall";
+import type { PlanState } from "./PlanSteps";
+import { isTodo, PlanBox, showsToolCall, type Part } from "./ToolCall";
 
 /** The current plan (latestPlan), shown only while its turn runs, and how its reply is: working, or waiting on the user's answer. */
 export interface ShownPlan {
@@ -44,8 +45,9 @@ export function latestPlan(messages: UIMessage[]): Part | null {
   return null;
 }
 
-export function ChatPlan({ part }: { part: Part | null }) {
-  return part && <div className="chat-plan"><PlanBox part={part} /></div>;
+/** The plan box, its current step as its reply is (`state`: working, or waiting on the user's answer). */
+export function ChatPlan({ part, state }: { part: Part | null; state: PlanState }) {
+  return part && <div className="chat-plan"><PlanBox part={part} state={state} /></div>;
 }
 
 /**
@@ -58,5 +60,5 @@ export function ChatPlan({ part }: { part: Part | null }) {
 export function placePlan(shown: UIMessage[], plan: ShownPlan | null) {
   if (!plan) return { inReply: null, card: null };
   if (plan.state === "working" && shown.at(-1)?.role === "assistant") return { inReply: plan.part, card: null };
-  return { inReply: null, card: <ChatPlan key="plan" part={plan.part} /> };
+  return { inReply: null, card: <ChatPlan key="plan" part={plan.part} state={plan.state} /> };
 }

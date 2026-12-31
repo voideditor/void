@@ -427,8 +427,9 @@ async function check(page, app) {
   await viewer.waitFor({ state: "hidden" });
   console.log("ok a single image opens on its own");
 
-  // The report's line, not the picture's ("Read final.png", a button too since its line opens the picture).
-  const report = page.locator(".reply .tool-call-report button.tool-call-head");
+  // The report's line, the reply's one that folds (its report under it once opened), not the picture's ("Read final.png", a
+  // button too, since it opens the picture, but nothing to fold).
+  const report = page.locator(".reply button.tool-call-head[aria-expanded]");
   await report.click();
   const icon = page.locator(".tool-call-report img");
   await icon.evaluate((img) => img.decode());

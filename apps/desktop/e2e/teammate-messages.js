@@ -336,7 +336,8 @@ async function caller(cloud, page, who) {
         const [first, last] = [buttons[0], buttons.at(-1)].map((b) => b?.getBoundingClientRect());
         return {
           head: head?.textContent,
-          dot: !!head?.querySelector('.activity-dot[data-activity="asking"]'),
+          // First, at the box's left edge, its words after it (Andrew's call, Dec 31).
+          dot: !!head?.firstElementChild?.matches('.activity-dot[data-activity="asking"]') && Math.abs(head.firstElementChild.getBoundingClientRect().left - box.left) < 1,
           over: !!over && over.bottom <= box.top && Math.abs(over.left - box.left) < 1,
           buttons: buttons.map((b) => b.textContent + (b.classList.contains("primary") ? " (filled)" : "")),
           atRight: !!first && !!last && first.right <= last.left && last.left - first.right < 8 && box.right - last.right < 20,

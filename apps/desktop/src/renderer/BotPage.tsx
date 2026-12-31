@@ -273,18 +273,21 @@ function saidOf({ review, comment }: ReviewRun) {
 }
 
 /**
- * The pull requests a bot reviewed (RunningList, by their own group), each under its number and title, its rows this bot's reviews
- * of its commits, each the row that review has in its session's Background tab (runEntry, drawn by the one Row): its verdict's
- * icon, its bot's robot, its words, and at its right which commit and when (the user's call, Dec 22: "exactly as it appears
- * in the other place ... make sure those two places are synced"), and whose computer ran it, a teammate's. The one whose pull request is
- * open picked out; one clicked, that opens (BotPage). None yet: Empty.
+ * The pull requests a bot reviewed (RunningList, by their own group), each under its title and number, no count (the user's call,
+ * Dec 31: "there shouldn't be a count"), its rows this bot's reviews of its commits, each the row that review has in its session's
+ * Background tab (runEntry, drawn by the one Row: the user's call, Dec 22, "make sure those two places are synced"), its words in
+ * this order (Dec 31): its bot's robot and name, "just so it's clear"; its verdict's icon right before its word, "because it
+ * literally represents what the verdict is"; what it found; and at its right whose computer ran it (a teammate's), which commit,
+ * its tooltip saying so, and when. The one whose pull request is open picked out; one clicked, that opens (BotPage). None yet: Empty.
  */
 function Runs({ runs, view, bots, picked, onPick }: { runs: ReviewRun[]; view: BotView; bots: RepoReviewer[]; picked: string | undefined; onPick: (id: string) => void }) {
   const entries = useMemo(() => runs.map((run) => {
     const found = saidOf(run);
-    const { read: _, ...entry } = runEntry(run, bots);
-    const commit = run.commit.sha.slice(0, 7);
-    return { ...entry, title: VERDICT_WORD[run.review.state], ...(found && { result: found }), meta: run.by ? `${run.by} · ${commit}` : commit, group: { id: run.pr?.url ?? "", label: `#${run.pr?.number} ${run.pr?.title}` } };
+    const { read: _, meta: __, state, ...entry } = runEntry(run, bots);
+    const verdict = { icon: state, word: VERDICT_WORD[run.review.state] };
+    // Its bot's name as it is now, as the page's title says it (a run keeps the one it had then: one renamed since, or named by the model).
+    const title = bots.find((b) => b.id === run.reviewerId)?.name ?? entry.title;
+    return { ...entry, title, state: null, verdict, ...(found && { result: found }), commit: { sha: run.commit.sha.slice(0, 7), by: run.by }, group: { id: run.pr?.url ?? "", label: run.pr?.title ?? "", number: `#${run.pr?.number}` } };
   }), [runs, bots]);
   const [folds, setFolds] = useState<Folds>({});
   // One jumped to shows, its group folded or not: once for each jump, so it folds again after.

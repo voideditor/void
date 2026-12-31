@@ -53,12 +53,20 @@ interface Entry {
   kindName: string;
   /** A review's bot's robot, before its name atop its page. */
   bot?: ReactNode;
-  /** The group it's listed under where a list groups by its own (a bot's Runs: its task's). */
-  group?: { id: string; label: string };
+  /** The group it's listed under where a list groups by its own (a bot's Runs: its pull request's title, and its number after it). */
+  group?: { id: string; label: string; number?: string };
+  /**
+   * A review's verdict, where its row says it (a bot's Runs): its icon, in its color, right before its word, after the bot's name
+   * (the user's call, Dec 31: "this reviewer icon should go near the verdict because it literally represents what the verdict
+   * is"); its state's then not at the row's end too.
+   */
+  verdict?: { icon: ReactNode; word: string };
   /** What its review found, after its verdict's word (a bot's Runs: a fail's what it found), as any detail is. */
   result?: { verdict: string; text: string };
   /** Which commit, at its right before when (a review's): a row's id, as a commit list has it, lined up row to row. */
   meta?: string;
+  /** A bot's Runs' commit, in `meta`'s place: whose computer ran it, a teammate's, then its short id, its tooltip saying what that is. */
+  commit?: { sha: string; by?: string | undefined };
   stop?: () => void;
   /** What its page shows, read as its card's reached (pointed at, or by the keyboard): clicked, its page shows whole. */
   read?: () => Promise<unknown>;
@@ -128,10 +136,10 @@ const pressed = (open: () => void) => (e: KeyboardEvent) => {
 };
 
 /**
- * A row, as a board's is (36 tall, touching the next): a level in from its heading, its kind's icon 22 past its heading's
+ * A row, as a board's is (36 tall, touching the next): a level in from its heading, its kind's icon 12 past its heading's
  * name (named by its tooltip), then its words; how long it's been at it (or how long ago it ended), Stop while
- * it goes, and its state at its right end, 12 in, as a board row's; the one open beside the list (a bot's Runs' Transcript)
- * picked out.
+ * it goes, and its state at its right end, 12 in, as a board row's; the one open beside the list (a bot's Runs' pull request)
+ * picked out. A review on its bot's Runs says its verdict after its bot's name instead, its icon with its word.
  */
 function Row({ entry, picked, onOpen }: { entry: Entry; picked: boolean; onOpen: () => void }) {
   const { stop, read } = entry;
@@ -144,12 +152,19 @@ function Row({ entry, picked, onOpen }: { entry: Entry; picked: boolean; onOpen:
         <span className="running-kind">{entry.kind}</span>
       </Tip>
       <NameIn id={entry.key} className={clsx("label", entry.type === "command" && "running-preview")} text={entry.title} />
+      {entry.verdict && (
+        <span className="running-verdict">
+          {entry.verdict.icon}
+          <span className="label">{entry.verdict.word}</span>
+        </span>
+      )}
       {entry.result && (
         <span className="list-detail running-result" data-verdict={entry.result.verdict}>
           {entry.result.text}
         </span>
       )}
       {entry.meta && <span className="list-detail running-meta">{entry.meta}</span>}
+      {entry.commit && <RunCommit {...entry.commit} />}
       {entry.going ? <Stopwatch since={entry.since} className="list-time" /> : <span className="list-time">{ago(entry.ended ?? entry.since, true)}</span>}
       {stop && (
         <Tip label="Stop">
@@ -167,25 +182,46 @@ function Row({ entry, picked, onOpen }: { entry: Entry; picked: boolean; onOpen:
         </Tip>
       )}
       {/* Its state rightmost, as every status is (the user's call, Dec 24: "status indicator dot everywhere should ALWAYS be on
-          rhs rightmost part"). */}
-      {entry.state}
+          rhs rightmost part"), but where its verdict says it with its word. */}
+      {!entry.verdict && entry.state}
     </div>
   );
 }
 
-/** A group of the list: its id (its fold's), its name, its rows, and whether it's open. */
-type Group = { id: string; label: string; entries: Entry[]; open: boolean };
+/**
+ * A review's commit on its bot's Runs, at its right before when: the teammate whose computer ran it (none, this one), then its
+ * short id, "Commit" its tooltip (the user's call, Dec 31: "whatever this hash is i have no idea ... there should probably be a
+ * tooltip for it").
+ */
+function RunCommit({ sha, by }: { sha: string; by?: string | undefined }) {
+  return (
+    <>
+      {by && <span className="list-detail running-by">{by}</span>}
+      {by && <span className="list-detail running-dot" aria-hidden>·</span>}
+      <Tip label="Commit">
+        <span className="list-detail running-meta running-sha">{sha}</span>
+      </Tip>
+    </>
+  );
+}
+
+/**
+ * A group of the list: its id (its fold's), its name, its rows, and whether it's open; `counted`, how many it has after its name (a
+ * time's: Running, Past), or its `number` there (a pull request's).
+ */
+type Group = { id: string; label: string; number?: string | undefined; counted: boolean; entries: Entry[]; open: boolean };
 type PartProps = { group: Group; /** At its heading's right end: its filter. */ tools: ReactNode; picked: string | undefined; onFold: (open: boolean) => void; onPick: (pick: Pick) => void };
 
 /**
  * A part of the list, as a board's group is (Kanban): its heading a row as tall as its rows, its name and how many
  * (`.kanban-count`, no bubble), then its caret, no icon (the user's calls, Dec 17 and 27); clicked, it folds or opens, none
- * in it too (Dec 17).
+ * in it too (Dec 17). A pull request's (a bot's Runs) is its title, then its number, no count (the user's call, Dec 31: "why is
+ * there a number here ... there shouldn't be a count").
  */
-function Part({ group: { label, entries, open }, tools, picked, onFold, onPick }: PartProps) {
+function Part({ group: { label, number, counted, entries, open }, tools, picked, onFold, onPick }: PartProps) {
   return (
     <section className="kanban-group running-part" data-part={label}>
-      <FoldHeading name={label} count={entries.length} open={open} onToggle={() => onFold(!open)} />
+      <FoldHeading name={label} {...(counted ? { count: entries.length } : { number })} open={open} onToggle={() => onFold(!open)} />
       {tools && <div className="heading-tools">{tools}</div>}
       {open && entries.length > 0 && (
         <div className="kanban-rows running-rows">
@@ -219,12 +255,12 @@ function groupsOf(listed: Entry[], by: GroupBy, folds: Folds): Group[] {
       { id: "running", label: "Running", entries: going(listed) },
       { id: "past", label: "Past", entries: ended(listed) },
     ];
-    return times.map((t) => ({ ...t, open: folds[t.id] ?? true }));
+    return times.map((t) => ({ ...t, counted: true, open: folds[t.id] ?? true }));
   }
   const groups = new Map<string, Group>();
   for (const e of [...listed].sort((a, b) => b.since - a.since)) {
-    const { id, label } = e.group ?? { id: "", label: "" };
-    const group = groups.get(id) ?? { id, label, entries: [], open: folds[id] ?? true };
+    const { id, label, number } = e.group ?? { id: "", label: "" };
+    const group = groups.get(id) ?? { id, label, number, counted: false, entries: [], open: folds[id] ?? true };
     group.entries.push(e);
     groups.set(id, group);
   }

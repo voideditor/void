@@ -59,25 +59,96 @@
 }
 
 /*
- * A bot's Runs, no longer than they need be (the user's calls, Dec 18: "when u get to runs its a bit too long"; Dec 19: "the
- * runs box ought to have a smaller maxwidth ... the rows are still way too big"): a column 462 wide at most, about what a
- * row's words take (its verdict, what it found, its commit and when, cut short past that: 440) and its robot (14, and its
- * gap, 8: the user's call, Dec 22), in the page's middle (the user's call, Dec 18: "runs page seems to not be centering the
- * stuff").
+ * A bot's Runs in its other tabs' column, in the page's middle, its headings' words where its Instructions' start (720 wide at most,
+ * and its headings' inset either side), so going from one tab to the next never moves where its words start (the user's call, Dec
+ * 31: "the title here looks completely off"; 462 from Dec 19, narrower than its tabs'). Each pull request's heading is its title in
+ * the text's own color, as a row's words are (it names what its rows are of, not a section), then its number in --faint, as a pull
+ * request's list has it, then its caret; its title cut short first.
  */
 .bot-page .running-page > .messages-inner {
-  max-width: 462px;
+  max-width: calc(720px + 2 * var(--board-in));
 }
 
-/* How it came out, a word, always whole: what it found is cut short, where the row runs out of room. */
-.bot-page .running-row > .label {
-  flex-shrink: 0;
+.bot-page .running-part > .kanban-heading > .label {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-size: var(--text-md);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kanban-heading > .kanban-number {
+  position: relative;
+  top: -1px;
+  flex: none;
+  color: var(--faint);
+}
+
+/*
+ * How it came out, after its bot's name: its verdict's icon, in its color, 4 before its word, the two one thing (a status's icon
+ * and word together, as everywhere), always whole. What it found is cut short first where the row runs out of room, then its
+ * bot's name and whose computer ran it; its verdict, its commit and when never.
+ */
+.running-verdict {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
+.running-verdict > .label {
+  position: relative;
+  top: -1px;
+}
+
+/* Shrunk so much faster than the names that they lose nothing while it has room to give: not even a fraction of a pixel, which an ellipsis shows. */
+.bot-page .running-row > .running-result {
+  flex-shrink: 1000000;
 }
 
 /* Which commit (a review's), at its right before when, lined up row to row, as a commit list's ids are. */
 .running-row > .running-meta {
   flex: none;
   margin-left: auto;
+}
+
+/*
+ * A bot's Runs': whose computer ran it (a teammate's), a dot, then its id, 4 apart, as words with a dot between them are: its name
+ * cut short where the row runs out of room, as its bot's is, after what it found; its id whole.
+ */
+.running-row > .running-by {
+  flex: 0 1 auto;
+  margin-left: auto;
+}
+
+.running-row > .running-dot {
+  flex: none;
+  margin-inline: -4px;
+}
+
+.running-row > .running-by ~ .running-sha {
+  margin-left: 0;
+}
+
+/*
+ * Too narrow for them whole (its pull request open beside the list, the window narrow), no teammate's name at all, then no bot's name
+ * either, its robot left, as the page's title names it: never one cut to a letter or two.
+ */
+@container messages (width < 400px) {
+  .bot-page .running-row > :is(.running-by, .running-dot) {
+    display: none;
+  }
+
+  .bot-page .running-row > .running-sha {
+    margin-left: auto;
+  }
+}
+
+@container messages (width < 340px) {
+  .bot-page .running-row > .label {
+    display: none;
+  }
 }
 
 /* Its when after it in a column of its own, its words at its right, so every row's commit ends where the next one's does. */

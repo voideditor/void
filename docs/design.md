@@ -1779,7 +1779,8 @@ PR bots (their robot), any number on, their icons in its button; its group and i
 to tell if its a swarm vs a bot ... ideally ... organization tells you"), never by a session's; a background agent has `Sparkles` instead, in
 `--muted` as any icon, never the robot (Bot icon): a review's row is its PR bot's robot, its name, and the
 commit by its short id alone (its subject, read as a task's name, not there). Its PR bot's Runs list it as the same row
-(`runEntry`, drawn by the one `Row`), with words of their own (A PR bot), so a change to it here is one there.
+(`runEntry`, drawn by the one `Row`), with words of their own and its verdict's icon beside its word (A PR bot), so a change to it here
+is one there.
 Under each, its rows (`.running-row`), as a board's are: 36 tall, touching, no outline, a name too long for its row cut
 short with an ellipsis, its commit and when kept in line with the rows' under it (the user's call, Dec 19: "overflow issues
 if bot title too long? check on this"), `--hover` behind one pointed at (its
@@ -2667,22 +2668,29 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   **Learnings** is what it's learned (PR bots), a card as Settings' are of them, oldest first, in Instructions' column (720 at
   most, 24 in all round), each its words, whole and selectable, and Delete (`Trash2`) at its right. With none, "Nothing learned
   yet" in its middle (Empty; Andrew's call, Dec 29, over a second sentence on what's kept there).
-  **Runs** is the pull requests it reviewed, the team's too, each a group under its number and title ("#42 Round totals to
-  cents"; as the Background tab's groups are: name, count, Caret; open at first), the one
+  **Runs** is the pull requests it reviewed, the team's too, each a group under its title, then its number in `--faint` (`.kanban-number`,
+  as a pull request's list has it: "Round totals to cents #42"; the user's call, Dec 31: "you're showing the number and then there's no
+  ... it should either be a different color"), then its Caret, no count ("there shouldn't be a count"); its title in the text's own
+  color at `--text-md`, as a row's words are, as it names what its rows are of (Dec 31: "the color of the text is wrong"), cut short
+  before its number and caret are; all of it folds it, as the Background tab's groups do (Caret); open at first; the one
   with the latest run first, and under each a row a review of its commits, newest first, a level in from its heading: the
-  very row that review has in its session's Background tab (Running), the robot 22 past its heading's name, then its
-  words, 8 apart, its verdict's icon, in its color, at its right end (the user's call, Dec 22: "[check | fail looking glass]
-  [bot icon] [thing] exactly as it appears in the other place. make sure those two places are synced";
-  every status rightmost from Dec 24).
-  Only its words are this page's own, its name being the page's: how it came out, in the text's own color, always
-  whole (Passed, Failed, Reviewing, Canceled, No verdict: the label; each row "says
+  very row that review has in its session's Background tab (Running), the robot 12 past its heading's name, then its words, in this
+  order (the user's call, Dec 31): its PR bot's name as it is now, 8 after the robot ("just so it's clear"); its verdict's icon, in
+  its color, 8 after that, its word 4 after the icon, the two one thing ("this reviewer icon should go near the verdict because it
+  literally represents what the verdict is"; at the row's right end from Dec 24 till then, still there in the Background tab, where
+  it's the row's only status); then what it found; and at its right which commit and when. The verdict's word, in the text's own
+  color, always whole (Passed, Failed, Reviewing, Canceled, No verdict; each row "says
   Passed or Failed", the user's call, Dec 18), then what it found, where it gave one (a pass's nothing: "just say Passed"), or
   that it couldn't comment, and why,
-  as any detail (`--muted`), cut short where the row runs out of room; and at its right which commit, "Commit: " and its short id (no subject: "leave out the commit
-  description"; one a teammate's computer ran, their name and the short id: "Ana Lopez · 81c8301"), then when, in a column of its own (52 wide, its words at its right), so every row's commit ends where
-  the next one's does; its column 462 wide at most, about what a row's words (440) and its robot take, in the page's middle (the user's calls, Dec
-  18: "when u get to runs its a bit too long", "runs page seems to not be centering the stuff"; Dec 19, from 560: "the
-  runs box ought to have a smaller maxwidth ... the rows are still way too big"). Status systems agree on this (Carbon's status indicators, Dynatrace's, SAP Fiori's status labels,
+  as any detail (`--muted`), cut short first where the row runs out of room; and at its right which commit, its short id alone, its
+  tooltip "Commit" (Dec 31: "whatever this hash is i have no idea ... there should probably be a tooltip for it"; no subject: "leave
+  out the commit description"; one a teammate's computer ran, their name, a dot, then the short id: "Ana Lopez · 81c8301", their
+  name cut short as its bot's is, and gone where the list's under 400 wide, its bot's name too under 340, its robot left, the page's
+  title naming it: never one cut to a letter or two), then when, in a column of its own
+  (52 wide, its words at its right), so every row's commit ends where the next one's does. Its column its Instructions', in the page's
+  middle, its headings' words where its Instructions' title starts (720 wide at most and its headings' inset either side), so going
+  from one tab to the next moves nothing (Dec 31: "the title here looks completely off"; 462 from Dec 19). Status systems agree on
+  this (Carbon's status indicators, Dynatrace's, SAP Fiori's status labels,
   NN/g on indicators): a status's color on the icon alone in a
   list of many (colored words shout), its word there too, never its color alone; an id, at a row's end, lined up as a commit list's are. Its
   one button, Stop, while it goes on this computer, where when it was is on the others (Dec 29); clicked, its pull request opens in a column at

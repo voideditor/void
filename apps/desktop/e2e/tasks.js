@@ -521,7 +521,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const apartFrom = { ...proposed, under: "none", trigger: { schedule: { every: "day", time: "09:00" } } };
   message = await decide(O, tool("start_session", apartFrom), "Skip");
   check(
-    JSON.stringify(card) === JSON.stringify([`Start “${proposed.title}”?`, "A new session of its own", "Starts now, then every day at 9:00 AM"]),
+    JSON.stringify(card) === JSON.stringify([`Start new session “${proposed.title}”?`, "Starts now, then every day at 9:00 AM"]),
     "start_session, under none: its card asks to start it, and says when it runs again",
     card,
   );

@@ -1948,10 +1948,10 @@ were two thirds of what a chat started with, and few chats used one).
 
 What an agent would do outside its own session and those under it, or to a PR bot (`ProposalStep`; Agents), is laid out as a plugin's:
 its icon (16, `--muted`: `SessionIcon`, `Merge` for a move, `Radio` for a trigger, `Archive`, or the robot) and question, by name
-(“Start “CI watch”?”, or under another, “Start “CI watch” under “Fix totals”?”; “Move “Fix login” under “Plan the work”?”, “Make “Fix
+(“Start new session “CI watch”?”, or under another, “Start new session “CI watch” under “Fix totals”?”; “Move “Fix login” under “Plan the work”?”, “Make “Fix
 login” its own session?”; “Add a trigger to “Fix totals”?”, “Remove a trigger from “Fix totals”?”; “Archive “Fix totals”?”; “Add the
-PR bot “Docs”?”, “Change the PR bot “Code quality”?”), then what the question doesn't say, if anything (`--text-sm`, `--muted`: “A new
-session of its own”; a new one's trigger by its `Radio` (14), “Starts now, then every day at 9:00 AM”; what goes with one moved or
+PR bot “Docs”?”, “Change the PR bot “Code quality”?”), then what the question doesn't say, if anything (`--text-sm`, `--muted`: a
+new session's trigger by its `Radio` (14), “Starts now, then every day at 9:00 AM”; what goes with one moved or
 archived, and that it can be restored; when a trigger runs; a PR bot's “Renamed “Docs” · Reviews PRs into main · Shared with your
 team”, only what changes, then always whose it is), the agent's reason (`--text-md`), and the words it'd have, whole (Code, 240 tall at
 most, then it scrolls): a new session's first message as it'll be sent, a trigger's own, a PR bot's instructions. **Skip**, then what

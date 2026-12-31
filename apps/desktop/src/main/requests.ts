@@ -25,7 +25,7 @@ const ALLOW: Record<string, string> = {
 function proposed(request: Proposal): string {
   switch (request.kind) {
     case "session":
-      return `Start “${request.title}”?`;
+      return `Start new session “${request.title}”?`;
     case "merge":
       return request.into === null ? `Make “${request.title}” its own session?` : `Move “${request.title}” under “${request.into}”?`;
     case "trigger":

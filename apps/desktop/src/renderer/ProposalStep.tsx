@@ -27,8 +27,8 @@ type Of<K extends Proposal["kind"]> = Extract<Proposal, { kind: K }>;
 function started({ title, into, trigger, prompt }: Of<"session">): Said {
   const icon = <SessionIcon {...ICON} />;
   const runs = trigger && `Starts now, then ${triggerPhrase(trigger)}`;
-  if (into === null) return { icon, title: `Start ${q(title)}?`, what: "A new session of its own", runs, words: prompt, yes: "Start" };
-  return { icon, title: `Start ${q(title)} under ${q(into)}?`, runs, words: prompt, yes: "Start" };
+  if (into === null) return { icon, title: `Start new session ${q(title)}?`, runs, words: prompt, yes: "Start" };
+  return { icon, title: `Start new session ${q(title)} under ${q(into)}?`, runs, words: prompt, yes: "Start" };
 }
 
 function moved(ask: Of<"merge">): Said {

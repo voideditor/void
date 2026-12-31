@@ -252,8 +252,13 @@
   width: 3px;
 }
 
-/* Either bar's +: the hand as its tabs and their × have it (an icon button elsewhere keeps the arrow). */
-.icon-button:is(.tab-add, .main-tab-add) {
+/*
+ * Either bar's +, and the side panel's button at the end of whichever bar it's in: the hand as its tabs and their × have it (an
+ * icon button elsewhere keeps the arrow), every clickable thing in a bar of tabs alike (the user's call, Dec 31: "the hover
+ * effects ... are consistently done").
+ */
+.icon-button:is(.tab-add, .main-tab-add),
+.panel-toggles > .icon-button {
   cursor: pointer;
 }
 

@@ -332,18 +332,18 @@ A command or a value shown as it is, to be read before it's run: `--font-mono` `
 
 ### Code block — `.code-block`
 
-A reply's fenced code (`Markdown`'s `Pre`), as Claude's are: on the reply's own background (no fill of its own), a 1px
+A reply's fenced code (`Markdown`'s `Pre`): on the reply's own background (no fill of its own), a 1px
 `--border` around it, `--radius-md`; as wide as its longest line, the reply's width at most, its lines wrapped (never
 scrolled sideways); `--font-mono` `--text-sm` on `--leading-md`, 8 by 12 in. Colored by its language as the Files tab's
 editor is (CodeMirror's parsers, the `tok-…` colors): the common languages load as the app starts, so their blocks are
 colored from their first frame; one with no language, or one CodeMirror doesn't know, is plain. At its top right, on its
 first line's middle, 8 from its edge, always there: Copy (a small icon button, `Copy` 14, its tooltip "Copy"), a check in
 `--muted` (its icon's color) for 1.5s once it's copied ("Copied"); its words stop short of it, 40 in on the right. A one-line
-shell command, where the chat has a terminal, is smaller (the user's call, Dec 23: "this run and send buttons look like shit,
-should whole ting should be smaller ... the command on 1 line then the 2 buttons on next line"): one box 6 by 10 in (4 at its
-foot), its words on their line, then under them, 2 down, Run in terminal (`Play`) and Copy, 2 apart, 20 square, their icons
-12, at its right, the last's mark under the words' last letter (the user's call, Dec 31: "the play button and the copy button
-should be on the right side ... typically, buttons should go on the right").
+shell command, where the chat has a terminal, is a code block as every other, with Run in terminal (`Play`, its tooltip "Run in
+terminal") before its Copy, 4 apart, both at its top right on its line, its words stopping short of them, 68 in: as tall as its
+one line, no row of its own for them (the user's calls, Dec 23: "should whole ting should be smaller"; Dec 31: "the play button
+and the copy button should be on the right side ... do whatever is standard / looks best"; on a row of their own under its words,
+at the left, then the right, till then).
 
 ### Logo — `.logo`
 

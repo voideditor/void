@@ -233,17 +233,14 @@ const HELPERS = () => {
         // A file sent, as its card: its icon, and its words (its name over what it is), each on the card's middle.
         sentFile: a.centered(q(".messages .file-card-open"), q(".messages .file-card-open > svg")),
         sentFileInChip: a.centered(q(".messages .file-card-open"), q(".messages .file-card-words")),
-        // A one-line command's Run in terminal and Copy under it (the user's call, Dec 23: "the command on 1 line then the 2
-        // buttons on next line"), at its right (Dec 31: "the play button and the copy button should be on the right side"): Copy's
-        // icon's right at the command's last letter's, on the line below; 0 when so.
+        // A one-line command's Run in terminal and Copy at its top right, on its line, as every code block's Copy is (the user's
+        // call, Dec 31: "do whatever is standard / looks best"): their row's middle on its line's lowercase letters' middle and 8 from
+        // its right; 0 when so.
         runButton: (() => {
-          const code = q(".messages .code-block.runnable code");
-          const icon = a.box(q(".messages .code-block.runnable .code-block-actions > :last-child svg"));
-          const words = a.words(code);
-          const range = document.createRange();
-          range.selectNodeContents(code);
-          const right = Math.max(...[...range.getClientRects()].map((r) => r.right));
-          return icon.top >= words.baseline ? a.round(right - icon.right) : 99;
+          const block = q(".messages .code-block.runnable");
+          const actions = a.box(q(".code-block-actions", block));
+          const words = a.words(q("code", block));
+          return Math.abs(actions.mid - words.xMid) <= 1.5 ? a.round(a.box(block).right - actions.right - 8) : 99;
         })(),
       };
     });
@@ -271,7 +268,7 @@ const HELPERS = () => {
     check(near(got.runLines) && near([got.box]), `${theme}: a run's lines in a box under its line, its edge where the line's words start, its lines 12 in, as tall as one outside it`, { runLines: got.runLines, box: got.box });
     check(near(got.steps), `${theme}: a checklist's icons on their steps' lowercase letters' middle`, got.steps);
     check(near([got.sentFile, got.sentFileInChip]), `${theme}: a file sent, as its card: its icon and its words (name over what it is) on the card's middle`, { icon: got.sentFile, words: got.sentFileInChip });
-    check(near([got.runButton]), `${theme}: a shell block's run and copy buttons under its command, at its right, Copy at its last letter`, got.runButton);
+    check(near([got.runButton]), `${theme}: a shell block's run and copy buttons at its top right, on its line, 8 from its right`, got.runButton);
     check(near([send.off]) && new Set(send.inset).size === 1, `${theme}: the composer's ↵ on its line's lowercase letters' middle, as far in from the box's right as from its top and bottom`, send);
   });
 

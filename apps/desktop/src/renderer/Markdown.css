@@ -81,39 +81,13 @@
 }
 
 /*
- * A one-line shell command (Run in terminal): one box, its words on their line, then Run in terminal and Copy under them, small
- * (20, their icons 12), at its right, the last's mark under its words' last letter (the user's calls, Dec 23: "this run and send
- * buttons look like shit, should whole ting should be smaller ... the command on 1 line then the 2 buttons on next line"; Dec 31:
- * "the play button and the copy button should be on the right side ... typically, buttons should go on the right"); less room
- * around it all.
+ * A one-line shell command (Run in terminal): a code block as every other, Run in terminal then Copy at its top right, on its
+ * line, where every block's Copy is, taking no row of their own; its words stop short of them, 68 in (the user's calls, Dec 23:
+ * "should whole ting should be smaller"; Dec 31: "the play button and the copy button should be on the right side ... do
+ * whatever is standard / looks best"; under it, at its left, then its right, till then).
  */
-.code-block.runnable {
-  padding: 6px 10px 4px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-}
-
 .code-block.runnable pre {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-}
-
-.code-block.runnable > .code-block-actions {
-  position: static;
-  justify-content: flex-end;
-  margin: 2px -4px 0 0;
-  gap: 2px;
-}
-
-.code-block.runnable > .code-block-actions .icon-button {
-  width: var(--control-xs);
-  height: var(--control-xs);
-}
-
-.code-block.runnable > .code-block-actions svg {
-  width: 12px;
-  height: 12px;
+  padding-right: 68px;
 }
 
 .markdown pre code {

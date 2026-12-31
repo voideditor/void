@@ -54,7 +54,7 @@ export const agentTabValue = (key: string) => `agent:${key}`;
 
 /**
  * Across the chat's header: the session's own tab, first, named as the session is (`label`), then its other tabs, each named
- * as its chat is, then + for another (⌘T).
+ * as its chat is, then + for another (⌘T), always in sight: however many tabs there are, only they scroll.
  */
 export function MainTabs({ view, label, state, lines, read, onChange, onClose, onRename, agents = [], onAddAgent, into, drag }: {
   /**
@@ -100,13 +100,14 @@ export function MainTabs({ view, label, state, lines, read, onChange, onClose, o
           const place = i === 0 ? "Main agent" : `Agent ${i}`;
           return <TabItem key={key} value={value} label={label} icon={icon} selected={value === view} onPick={onPick} onClose={onClose} onRename={rename} lines={counts} onPointerEnter={reach} onFocus={reach} data-place={place} data-insert={insertAt(spot, i, tabs.length)} {...dragFrom(dragged ? { ...dragged, icon } : null)} />;
         })}
-        {onAddAgent && (
-          <Tip label={<>New agent<Keys keys={NEW_AGENT_KEYS} className="tip-keys" /></>} side="bottom">
-            <button type="button" className="icon-button small main-tab-add" aria-label="New agent" aria-keyshortcuts={ariaKeys(NEW_AGENT_KEYS)} onClick={onAddAgent}><Plus size={14} /></button>
-          </Tip>
-        )}
       </Tabs.List>
       {scrollbar.bar}
+      {/* Outside what scrolls, as the column's + is: right after the last tab while they fit, at the bar's end while they scroll. */}
+      {onAddAgent && (
+        <Tip label={<>New agent<Keys keys={NEW_AGENT_KEYS} className="tip-keys" /></>} side="bottom">
+          <button type="button" className="icon-button small main-tab-add" aria-label="New agent" aria-keyshortcuts={ariaKeys(NEW_AGENT_KEYS)} onClick={onAddAgent}><Plus size={14} /></button>
+        </Tip>
+      )}
     </Tabs.Root>
   );
 }

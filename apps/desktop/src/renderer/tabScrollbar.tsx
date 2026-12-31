@@ -82,7 +82,7 @@ export function useTabScrollbar(list: RefObject<HTMLElement | null>) {
   return { events, bar };
 }
 
-/** Room kept in sight round the tab shown (CSS pixels): a generous bit of what's before it, a bit of what's after (the + after the last). */
+/** Room kept in sight round the tab shown (CSS pixels): a generous bit of what's before it, a bit of what's after (the next tab's start). */
 const BEFORE = 64;
 const AFTER = 32;
 

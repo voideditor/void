@@ -203,10 +203,20 @@ function Viewer({ files, start, from }: Viewing) {
   const ms = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : MS;
   useLayoutEffect(() => {
     const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    closeButton.current?.focus({ preventScroll: true });
+    const focusIn = () => closeButton.current?.focus({ preventScroll: true });
+    focusIn();
+    // Opened from a menu (an image's Open), that menu shuts as it opens, taking the focus with it: the viewer's again a frame on,
+    // so its keys (Escape, the arrows) are its own.
+    const frame = requestAnimationFrame(() => {
+      if (!closeButton.current?.parentElement?.contains(document.activeElement)) focusIn();
+    });
     if (from?.isConnected && image.current) image.current.animate([asCard(from, image.current), AS_ITSELF], { duration: ms, easing: EASE });
     dim.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: EASE });
-    return () => before?.focus({ preventScroll: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      // Back where it was; that gone (the menu's entry it was opened from), on the card or thumbnail it was opened from.
+      (before?.isConnected ? before : from?.closest("button"))?.focus({ preventScroll: true });
+    };
   }, [from, ms]);
   useLayoutEffect(() => {
     if (!from || index !== start) return;

@@ -1039,7 +1039,8 @@ async function teamScreens() {
 
   await openTask("Fix totals");
   await page.locator(".thread-composer [role=textbox]").waitFor();
-  // Its turn over, no plan box (the user's call, Dec 31): its plan's call a line in its reply's run, opened to its steps as they were.
+  // Its turn over, no plan box (the user's call, Dec 31): its plan's call a line in its reply's run, opened to its steps as they were,
+  // its current step a circled dot.
   const run = page.locator(".messages:not([hidden]) .reply .tool-group").last();
   await run.locator(":scope > .tool-group-head").click();
   await run.locator(".todo > .tool-call-head").click();

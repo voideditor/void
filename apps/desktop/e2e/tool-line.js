@@ -150,7 +150,8 @@ test("one activity line at the chat's end: Thinking, then the run's call by name
     // "Instead of saying Running tools, we would say {current tool in tool group that's running}ing"), never Thinking
     // between calls.
     await plan(`plan-${motion}`, 0);
-    // Its current step turns while its turn runs; once it's over, no plan box, its call a line in its reply (newtools.js).
+    // Its current step turns while its reply works (a circled dot while it waits on the user; once its turn's over, no plan box,
+    // its call a line in its reply: newtools.js).
     await log.locator(".chat-plan .todo-step.in_progress > svg.spin").waitFor();
     for (const [i, id] of ["a", "b", "c"].map((n) => `${n}-${motion}`).entries()) {
       await read(id);

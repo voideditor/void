@@ -16,7 +16,7 @@ import { isProposal, proposalLine } from "./proposalLines";
 import { MenuOn, type MenuEntry } from "./RightClickMenu";
 import { arrived, runWords, type Said } from "./runWords";
 import { BotIcon } from "./stateIcons";
-import { PlanSteps } from "./PlanSteps";
+import { PlanSteps, type PlanState } from "./PlanSteps";
 import { asideOf, imagesOf, RunBody, ToolImages, ToolLines, viewPictures, type Pictures } from "./ToolImages";
 import { addedUp, callLines, type Lines } from "./toolLines";
 import { isRecord, isString, outputText, shownOutput, str } from "./ToolOutput";
@@ -496,22 +496,22 @@ export function backgroundCall(request: Approval): { icon: LucideIcon; about: st
   return { icon, about: request.always ? "A background agent wants to use this:" : `A background agent wants to ${verb?.toLowerCase() ?? request.tool}:` };
 }
 
-/** How the chat's current plan's turn runs, as it's shown only while it does (ChatPlan placePlan): its reply working, or waiting on the user's answer. */
-export type PlanState = "working" | "waiting";
-
-/** A checklist an agent keeps, as a reply wrote it (an earlier version of the plan, or one whose turn is over): a line saying how far it's got, which opens to its steps as they were, none turning. */
+/**
+ * A checklist an agent keeps, as a reply wrote it (an earlier version of the plan, or one whose turn is over): a line saying how
+ * far it's got, which opens to its steps as they were, its current one a circled dot, none turning.
+ */
 export const TodoList = ({ part, open = false }: { part: Part; open?: boolean }) => (
-  <Fold className="todo" title={plan(inputOf(part)).what} open={open}><PlanSteps todos={todosOf(inputOf(part))} turns={false} /></Fold>
+  <Fold className="todo" title={plan(inputOf(part)).what} open={open}><PlanSteps todos={todosOf(inputOf(part))} state={null} /></Fold>
 );
 
 /**
  * The chat's current plan (ChatPlan), while its turn runs: its line, Plan alone, never how far it's got (its steps say that), and
  * its steps always shown under it, nothing to fold (the user's calls, Dec 22: "Plan 4 of 7 done shouldnt be collapsible", "dont
- * say plan5 of 8 done leave that off just say plan"), its current step turning.
+ * say plan5 of 8 done leave that off just say plan"), its current step as its reply is (`state`: working, or waiting on the user).
  */
-export const PlanBox = ({ part }: { part: Part }) => (
+export const PlanBox = ({ part, state }: { part: Part; state: PlanState }) => (
   <div className="todo plan-box">
     <div className="tool-call-head"><span className="tool-call-title">Plan</span></div>
-    <PlanSteps todos={todosOf(inputOf(part))} turns />
+    <PlanSteps todos={todosOf(inputOf(part))} state={state} />
   </div>
 );

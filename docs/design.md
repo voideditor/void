@@ -1263,12 +1263,17 @@ were. The checklist scrolls internally above 70% of the window's height (the use
 Its step icons are all gray (`--faint`): a solid disc with its check cut out done (`StepDoneIcon`; the user's call, Dec 22:
 "it shoud have solid checkmarks not hollow"), `CircleX` cancelled, `Circle` to do, a plain solid ring (the user's call, Dec
 22: "make them ... solid rings"; till then dashed, a call from Andrew's branch, Dec 22: "incomplete items are dashed circles
-instead of being closed circles"). The active step is
-`LoaderCircle`, a ring with a gap in it, turning clockwise (`PlanSteps`), whether the reply works or waits for the user (the user's call,
-Dec 31: "this target symbol should be a solid line with a hole in it spinning like we had before"; a circled dot while it waited, from
-Dec 22), on the page's clock, so a plan drawn again in another place (its reply's end, then the chat's) turns on, never starting over;
-still for reduced motion, and in a plan's line in its reply. A plan replaced, or its turn over, is back in its reply, folded, without
-closing an open tool group, in the frame the box goes.
+instead of being closed circles"). The active step, while its reply works, is
+`LoaderCircle`, a ring with a gap in it, turning clockwise (`PlanSteps`; the user's call, Dec 31: "this target symbol should be a solid
+line with a hole in it spinning like we had before"), on the page's clock, so a plan drawn again in another place (its reply's end,
+then the chat's) turns on, never starting over; still for reduced motion. While the reply waits for the user's answer, and in a plan's
+line in its reply (its steps as they were), it's a circled dot (`StepDotIcon`: lucide's CircleDot, its dot filled, 8 of its 24 across;
+from Dec 22), so the two say different things (the user's call, Dec 31, over that day's "spinning like we had before": "keep it if it
+has meaning — but add tooltips too"). Each step's icon, and only it, has a tooltip (Tooltip) saying what it is in a word or two
+(the user's call, Dec 31: "the plan states (check blank, spinning, circlewithdot etc all need a 1-2 word tooltip)"): Done, To do,
+Cancelled, In progress (the turning ring, and the dot in a reply's line), Waiting (the dot while the plan waits on the user); the
+arrow over it, as over the rest of the row. A plan replaced, or its turn over, is back in
+its reply, folded, without closing an open tool group, in the frame the box goes.
 
 A group containing a pending request shows “Waiting for you” even when another tool in the group is running. Individual tools
 doing work keep their spinners. A question's line, from either tool, reads as what it asked.
@@ -1936,8 +1941,9 @@ its messages' end where it has none), in the middle: `ScrollDownIcon` 20 (Send a
 (`--input`) with a `--border` line and `--shadow-sm` round it, as a file card's × has; pointed at, `--hover` over its color, so it
 stays solid. Clicked, the chat goes back down to its latest message, smoothly (at once, for reduced motion), and the button's gone;
 none at the chat's end or within 70 of it (the chat's own sense of being at its end, `useChatScroll`'s `atBottom`), so a reply
-streaming in at the end never shows it. It's over the messages, never the box, from a place with no height between them, and comes
-and goes at once, so nothing moves (the user's call, Dec 31: "make it so the standard down arrow appears if you're scrolled up").
+streaming in at the end never shows it. It's over the messages, never the box, from a place with no height between them that's
+there only while it shows (none of it at the chat's end: nothing between the messages and the box), and comes and goes at once, so
+nothing moves (the user's call, Dec 31: "make it so the standard down arrow appears if you're scrolled up").
 
 ### Running — `Running`, `RunningTab`
 

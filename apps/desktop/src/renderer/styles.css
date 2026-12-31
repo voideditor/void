@@ -2557,7 +2557,7 @@ svg.interrupted-icon {
 /*
  * A chat scrolled up from its end (ScrollDown): a round button 8 over the end of its messages (over its input box, in a chat),
  * in the middle, over the messages, from a place of no height between them and the box, so it never covers the box nor moves a
- * thing; the box's color, a line and a small shadow round it, as a file card's × has, `ArrowDown` 16 in --text; pointed at,
+ * thing; the box's color, a line and a small shadow round it, as a file card's × has, `ScrollDownIcon` 20 in --text; pointed at,
  * --hover over its color, so it stays solid.
  */
 .scroll-down-place {

@@ -82,9 +82,10 @@
 
 /*
  * A one-line shell command (Run in terminal): one box, its words on their line, then Run in terminal and Copy under them, small
- * (20, their icons 12), the first's mark under its words' first letter; less room around it all (the user's call, Dec 23: "this
- * run and send buttons look like shit, should whole ting should be smaller ... the command on 1 line then the 2 buttons on next
- * line").
+ * (20, their icons 12), at its right, the last's mark under its words' last letter (the user's calls, Dec 23: "this run and send
+ * buttons look like shit, should whole ting should be smaller ... the command on 1 line then the 2 buttons on next line"; Dec 31:
+ * "the play button and the copy button should be on the right side ... typically, buttons should go on the right"); less room
+ * around it all.
  */
 .code-block.runnable {
   padding: 6px 10px 4px;
@@ -100,7 +101,8 @@
 
 .code-block.runnable > .code-block-actions {
   position: static;
-  margin: 2px 0 0 -4px;
+  justify-content: flex-end;
+  margin: 2px -4px 0 0;
   gap: 2px;
 }
 

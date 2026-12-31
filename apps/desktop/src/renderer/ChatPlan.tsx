@@ -53,8 +53,8 @@ export function latestPlan(messages: UIMessage[]): Part | null {
  */
 export const checkedOff = (plan: Part | null, ended: boolean): Part | null => (plan && ended ? lastStepDone(plan) : plan);
 
-export function ChatPlan({ part, state = "paused" }: { part: Part | null; state?: PlanState }) {
-  return part && <div className="chat-plan"><PlanBox part={part} state={state} /></div>;
+export function ChatPlan({ part }: { part: Part | null }) {
+  return part && <div className="chat-plan"><PlanBox part={part} /></div>;
 }
 
 /**
@@ -66,5 +66,5 @@ export function ChatPlan({ part, state = "paused" }: { part: Part | null; state?
 export function placePlan(shown: UIMessage[], plan: ShownPlan | null) {
   if (!plan) return { inReply: null, card: null };
   if (plan.state === "working" && shown.at(-1)?.role === "assistant") return { inReply: plan.part, card: null };
-  return { inReply: null, card: <ChatPlan key="plan" part={plan.part} state={plan.state} /> };
+  return { inReply: null, card: <ChatPlan key="plan" part={plan.part} /> };
 }

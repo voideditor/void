@@ -1,3 +1,4 @@
+import clsx from "clsx";
 import { ArrowUpRight, LoaderCircle, MessagesSquare, Sparkles, type LucideIcon } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { useContext, useId, useState, type ReactNode } from "react";
@@ -134,7 +135,7 @@ export function AgentLine({ id, name, text, ended = SAYS, open = false, part, ic
   const toggle = text ? <button type="button" className="chat-message-toggle label" aria-labelledby={label} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{action}</button> : <span>{action}</span>;
   const row = (
     <div className={part ? "tool-call agent-message" : "agent-report"}>
-      <div className="tool-call-head chat-message-head">
+      <div className={clsx("tool-call-head chat-message-head", text && "opens")}>
         <Route id={label} did={toggle} who={<AgentName id={id} name={name} />} whoFirst={whoFirst} />
         <CallState failed={failed} busy={busy && icon !== Sparkles} />
         {end && <span className="tool-call-end">{end}</span>}

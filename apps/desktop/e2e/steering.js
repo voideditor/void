@@ -117,13 +117,13 @@ test("a message sent now as the reply goes stops it: shown sent as it stops, on 
   const log = page.locator(".messages:not([hidden])");
   await log.getByText("Working on turn 1").waitFor();
   await log.locator(".chat-plan").waitFor();
-  await log.locator(":is(.chat-plan, .reply:has(> .chat-plan:last-child)) + .reply-pending canvas.void-braille").waitFor();
+  await log.locator(":is(.chat-plan, .reply:has(> .chat-plan:last-child)) + .reply-pending .void-braille").waitFor();
   const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
   await control.evaluate((c, id) => c.running(id), id);
   await log.getByRole("button", { name: "1 background agent running" }).waitFor();
   assert.equal(await page.locator(".composer [role=textbox]:visible").getAttribute("aria-placeholder"), `Send a message, ${process.platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} adds to queue`, "while a reply goes: Send a message, and that ⌘↩ queues");
   // A background agent's report waits for the turn, out of sight; the user's message, sent now, interrupts it.
-  const cube = await log.locator(".reply-pending canvas.void-braille").elementHandle();
+  const cube = await log.locator(".reply-pending .void-braille").elementHandle();
   const report = "[agent report] Background agent Helper says\n\n> Checked the totals";
   await control.evaluate((c, args) => c.deliver(...args), [id, report]);
   await send("Also check refunds");
@@ -153,7 +153,7 @@ test("a message sent now as the reply goes stops it: shown sent as it stops, on 
   assert.deepEqual(await control.evaluate((c) => c.stopped), [1]);
   assert.ok(JSON.stringify(await control.evaluate((c) => c.prompts[1])).includes("Also check refunds"));
   assert.ok(await cube.isVisible(), "the same cube from the send into the next turn");
-  assert.equal(await log.locator("canvas.void-braille").count(), 1);
+  assert.equal(await log.locator(".void-braille").count(), 1);
   assert.equal(await log.locator(".steers").count(), 0);
   assert.equal(await sent("Also check refunds").count(), 1);
   assert.deepEqual(await log.locator(".user-message .message-text").allTextContents(), ["Review checkout", "Also check refunds"]);
@@ -266,7 +266,7 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   await input.press("Enter");
   const log = page.locator(".messages:not([hidden])");
   await log.locator(".chat-plan").waitFor();
-  const thinkingAfterPlan = log.locator(":is(.chat-plan, .reply:has(> .chat-plan:last-child)) + .reply-pending canvas.void-braille");
+  const thinkingAfterPlan = log.locator(":is(.chat-plan, .reply:has(> .chat-plan:last-child)) + .reply-pending .void-braille");
   await thinkingAfterPlan.waitFor();
   const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
   const steer = (text) => control.evaluate((c, [id, text]) => c.steer(id, text), [id, text]);
@@ -294,7 +294,7 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   await card.getByRole("button", { name: "Deny" }).click();
   assert.equal(await control.evaluate((c) => c.answer), false);
   await card.waitFor({ state: "detached" });
-  const cube = await log.locator(".reply-pending canvas.void-braille").elementHandle();
+  const cube = await log.locator(".reply-pending .void-braille").elementHandle();
   const queued = await savedChat(page, id);
   assert.deepEqual(queued.steers.map((s) => s.text), [report, burst]);
   await control.evaluate((c) => c.ready.resolve());
@@ -315,8 +315,8 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   // The run's on the reply's one activity line, with the same cube: nothing else turns one. The plan follows the chat's end,
   // under the messages taken in as its reply went.
   const active = log.locator(".reply:has-text('Checking checkout') + .reply-pending .tool-group-head", { hasText: "Reading cart.ts" });
-  await active.locator("canvas.void-braille").waitFor();
-  assert.equal(await log.locator("canvas.void-braille").count(), 1, "one cube, on the activity line");
+  await active.locator(".void-braille").waitFor();
+  assert.equal(await log.locator(".void-braille").count(), 1, "one cube, on the activity line");
   const planAfter = (text) => sent(text).evaluate((node) => {
     const plan = node.closest(".messages")?.querySelector(".chat-plan");
     return !!plan && !!(node.compareDocumentPosition(plan) & Node.DOCUMENT_POSITION_FOLLOWING);

@@ -1904,7 +1904,7 @@ svg.interrupted-icon {
   user-select: none;
 }
 
-/* The row stays full width. Only its disclosure, from the arrow to the caret, takes hover and clicks. */
+/* As wide as what's on it; one that opens, the whole line, all of it its disclosure but its chat's name (ToolCall.css). */
 .chat-message-head {
   width: fit-content;
 }
@@ -1934,12 +1934,25 @@ svg.interrupted-icon {
   color: var(--text);
 }
 
-/* Its hit area the whole line, behind the words, so the arrow and caret open it too. */
+/* Its hit area the whole line and its fill's room round it (ToolCall.css), behind the words, so the arrow, the caret and the
+   rest of the line open it too: all on it but the toggle and the chat's name let a click through to it. */
 .chat-message-toggle::after {
   position: absolute;
   z-index: -1;
-  inset: 0;
+  inset: -1px 0 -1px -6px;
   content: "";
+}
+
+.tool-group-body .chat-message-toggle::after {
+  inset: -4px -8px;
+}
+
+.chat-message-head.opens > :is(.chat-message-route, .tool-call-end) {
+  pointer-events: none;
+}
+
+.chat-message-head.opens .chat-message-route > :is(.chat-message-toggle, .chat-link) {
+  pointer-events: auto;
 }
 
 /* Keep the name above the disclosure's hit area, including when the name is truncated. */
@@ -2022,11 +2035,11 @@ svg.interrupted-icon {
 
 /*
  * The user's message sits at the column's right, at most 85% of the column.
- * Reserve the row below it for Copy and Edit (a steer's × in place of Edit), even when hidden.
+ * Reserve the row below it for when it was sent, Copy and Edit (a steer's × in place of Edit), even when hidden.
  */
 .message-row {
   display: grid;
-  grid-template: "message message message message message" auto "actions . copy edit undo" var(--control-sm) / auto 1fr auto auto auto;
+  grid-template: "message message message message message" auto "actions time copy edit undo" var(--control-sm) / auto 1fr auto auto auto;
   align-items: center;
   row-gap: 4px;
   width: fit-content;
@@ -2048,6 +2061,7 @@ svg.interrupted-icon {
  * "buttons should normally go immediately below messages, except if in stack the non-bottommost ones should get it to the left").
  */
 :is(.messages-inner, .steers) > .user-message:is(:has(+ .user-message), :has(+ .steers > .user-message:first-child)):not(.editing) > .message-row:not(.chat-request, .pending-request, .declined-request) {
+  position: relative;
   grid-template: "undo copy edit message" auto / auto auto auto auto;
   column-gap: 4px;
 }
@@ -2123,6 +2137,41 @@ svg.interrupted-icon {
 .message-row:hover > :is(.message-edit, .message-copy),
 :is(.message-edit, .message-copy):focus-visible {
   opacity: 1;
+}
+
+/*
+ * When it was sent (UserBubble's MessageTime), right before its buttons, as a row's time is: --faint, small, its digits
+ * tabular; shown with them as it's pointed at, or one of them has the keyboard's focus. One with the next of its stack under it,
+ * its buttons at its left: before them, out of the row, so the row's no wider for it.
+ */
+.message-time {
+  grid-area: time;
+  justify-self: end;
+  margin-right: 4px;
+  color: var(--faint);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  opacity: 0;
+  user-select: none;
+}
+
+.message-row:is(:hover, :has(> :focus-visible)) > .message-time {
+  opacity: 1;
+}
+
+:is(.messages-inner, .steers) > .user-message:is(:has(+ .user-message), :has(+ .steers > .user-message:first-child)):not(.editing) > .message-row:not(.chat-request, .pending-request, .declined-request) > .message-time {
+  grid-area: auto;
+  position: absolute;
+  top: 50%;
+  right: 100%;
+  margin: 0 var(--undo-gap, 0px) 0 0;
+  translate: 0 -50%;
+}
+
+/* As far from Undo edit, there before its buttons, as from Copy (the gap after the row's first column, empty without it). */
+.message-row:has(> .undo-edit) {
+  --undo-gap: 4px;
 }
 
 .message-copy.done {

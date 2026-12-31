@@ -319,7 +319,8 @@ first line's middle, 8 from its edge, always there: Copy (a small icon button, `
 shell command, where the chat has a terminal, is smaller (the user's call, Dec 23: "this run and send buttons look like shit,
 should whole ting should be smaller ... the command on 1 line then the 2 buttons on next line"): one box 6 by 10 in (4 at its
 foot), its words on their line, then under them, 2 down, Run in terminal (`Play`) and Copy, 2 apart, 20 square, their icons
-12, the first's mark under the words' first letter.
+12, at its right, the last's mark under the words' last letter (the user's call, Dec 31: "the play button and the copy button
+should be on the right side ... typically, buttons should go on the right").
 
 ### Logo — `.logo`
 
@@ -1140,20 +1141,26 @@ Dec 22: "> often has way too much space to its left"), always the line's last ("
 rightmost of everything"). Center the caret in the line and lift the words 1.5px so their lowercase letters line up
 with it, open or closed. Opened, a run of calls is in a box under its line, never along a rule (a hairline of `--edge`,
 `--radius-lg`, 8 over and under and 12 at its sides: "for dropdown subitems never use quote lines |"), each line in it as it is outside, as tall, as far
-from the next (8) and what it opens to under it, but nothing behind one pointed at (Andrew's call, Dec 29: "the sub tool items should not get
-a bg when hovered. they should basically appear in the tool group expansion the same way they appear ooutside it"; rows filled across from Dec 22); what a call, a report or a message opens to
+from the next (8) and what it opens to under it, but each a row filled across with `--hover` as it's pointed at, whatever it does, one that
+opens nothing too (the user's call, Dec 31: "every row should have the bg if one row has bg hover ... the ones that are interactable should have
+a cursor effect so that when you hover over the elements which are not interactive and do have BG hover, it's clear that they are not
+interactive"; none from Andrew's call of Dec 29, filled across from Dec 22): its fill `--radius-md`, 4 in from the box's edge on both sides
+(its scrollbar, 4 wide, in that room) and halfway to the rows before and after it, so one row's meets the next's, as a turn's edits'
+rows do, all of it a click; the hand only over a row a click does something on; what a call, a report or a message opens to
 is in a box too (a hairline of `--edge`, `--radius-md`), no line inside it. A call that reads, writes or edits a file, with
 nothing under it, opens that file beside the chat clicked anywhere on its line, as a reply's link to it does (the user's call,
 Dec 22: "the edited X files dropdown thing the rows don't appear clickable ... when I click one IT should open that file"); one
 that changed it, its lines added and removed after its words, opens its change instead: Changes beside the chat on its turn's
 diff, gone to the file, or, its turn still going, on what's not committed (Dec 23: "when there's +- change it should take you
-to the diff thing not the raw file"). In an opened run, every line alike, whatever draws it (a call's line, an earlier plan's, an agent's report or message; the user's call, Dec 23: "check all rows behave similarly ... do it in general"). The disclosure ends at the caret. One a click does something on has `--hover` behind it as it's pointed
-at, as every row that folds (Caret; Andrew's call, Dec 28; none from Dec 22, a step less dim from Dec 27), `--radius-sm`, 6 past its words and 1 over and under, its
-words, icons and caret as they were; one with nothing to open stays as it is. A background agent's or command's line, and the one counting those running
-(Running), go to the Background tab, so they're buttons (`.tool-call-button`): the same behind them,
-their words staying in line with the others' (his call, Dec 27: "show bg color in the bg when hovered like a button"). A tool's line, its counts and a plan's steps are the app's, not text: the arrow over them, never
-the hand nor the text cursor, and a drag picks out none of their words (the user's call, Dec 22: "dont want the normal
-plain toolcalls to appear as selectable text ... cursor default"); a link in a line keeps a link's hand. Right-click a
+to the diff thing not the raw file"). In an opened run, every line alike, whatever draws it (a call's line, an earlier plan's, an agent's report or message; the user's call, Dec 23: "check all rows behave similarly ... do it in general"). A line a click does something on (it opens, or goes to a file, a change, a picture or the Background
+tab) is all a click, the whole width of its column, wherever it's pointed at (the user's call, Dec 31: "the whole line should be hoverable ...
+equate BG hover to interaction events"): pointed at anywhere on it, `--hover` behind it close round what's on it (Dec 31: "the BG should wrap
+the things tightly"), `--radius-sm`, 6 before its words, as far past its last mark's ink (a caret's is 3.33 in from its box), 1 over and
+under, that room a click too, so nothing shown pointed at is dead; its words, icons and caret as they were (Andrew's call, Dec 28); the hand
+over it, as over a row in a box a click does something on. One with nothing to open stays as it is. A background agent's or command's line,
+and the one counting those running (Running), go to the Background tab: lines as any other, the same behind them and the hand. A tool's
+line, its counts and a plan's steps are the app's, not text: never the text cursor, and a drag picks out none of their words (the user's
+call, Dec 22: "dont want the normal plain toolcalls to appear as selectable text ... cursor default"); a link in a line keeps a link's hand. Right-click a
 line to copy its input and output. Results, errors and request text can be selected and copied. A drag to select text never
 opens a disclosure, follows a link or picks an answer.
 A group of calls scrolls past 360px or half the window height, whichever comes first.
@@ -1179,11 +1186,11 @@ scrolls internally above 70% of the window's height (the user's call, Dec 20: "a
 Its step icons are all gray (`--faint`): a solid disc with its check cut out done (`StepDoneIcon`; the user's call, Dec 22:
 "it shoud have solid checkmarks not hollow"), `CircleX` cancelled, `Circle` to do, a plain solid ring (the user's call, Dec
 22: "make them ... solid rings"; till then dashed, a call from Andrew's branch, Dec 22: "incomplete items are dashed circles
-instead of being closed circles"). The active step's
-`LoaderCircle` turns while the reply works; while the agent waits for the user, and once the reply ends with the plan
-unfinished (not stopped: a stopped turn shows none), `StepDotIcon` takes its place (the user's call, Dec 22: "plan icons are gray instead of colored, and both
-paused and the orange dot are replaced with a circled dot"): lucide's `CircleDot`, its dot filled and 8 of its 24 across,
-twice lucide's (Dec 22: "the dot needs to be bigger"). Replacing or
+instead of being closed circles"). The active step is
+`LoaderCircle`, a ring with a gap in it, turning clockwise (`PlanSteps`), whether the reply works, waits for the user or has ended with the plan
+unfinished (not stopped: a stopped turn shows none; the user's call, Dec 31: "this target symbol should be a solid line with a hole in it
+spinning like we had before"; a circled dot while it waited, from Dec 22), on the page's clock, so a plan drawn again in another place (its
+reply's end, then the chat's) turns on, never starting over; still for reduced motion, and in an earlier version of the plan. Replacing or
 completing a plan puts it back in its reply, folded, without closing an open tool group. Once every step is done,
 there's no plan at the bottom until the agent writes a new one.
 
@@ -1199,7 +1206,9 @@ make out (`--thumbnail`, 96 square, four times the 24 it was: the user's call, D
 several times larger"), 4 apart, `--radius-md`, `--border`, cropped to fill.
 Opening the run shows each call's own thumbnails under its line, and the run's own row of them goes while it's open (Andrew's call,
 Dec 29: "when a tool group is expanded, its grouped images disappear while expanded"). A call that returns an image has no extra
-fold for the image. Click its thumbnail to see it at full size. Right-click the image for Copy image and Save image.
+fold for the image. Click its thumbnail, or its line, to see it at full size (the user's call, Dec 31: "with images you have to be able to ...
+click"). Right-click a thumbnail for Open, Show in Finder (an image an agent read from a file on this computer: its own path, never a saved
+chat's copy), then Copy image and Save image…, their keys at their right; the open image, the same but Open.
 Right-click the tool label for the call's input and output.
 
 A call that changes files (an edit, a write, a patch: the app's tools, Claude Code's, Codex's, OpenCode's, Cursor's, an ACP
@@ -1225,16 +1234,16 @@ An agent’s `message_chat` gets its own full-width row from the first part of t
 before it and never folds into the next one. The receiving chat shows the same row, not a human bubble or an agent
 report.
 
-- The header fits its contents like a tool group, with the same height, alignment and background pointed at, the
-  arrow over it, as over a tool's line. It starts with what happened, “Sent a message to”, “Received a message from”, no icon
+- The header is its line, as a tool group's is: the same height, alignment and background pointed at, close round its
+  words, and the hand over it. It starts with what happened, “Sent a message to”, “Received a message from”, no icon
   before it (Tool activity); a report, “Received the result from Fix totals” or “Received a message from Fix totals”, how its
   turn ended other than by finishing after it (“failed”, “stopped”); a command's, “Ran npm test in the background”; in older
   chats, whose agents ran reviews, “Received the PR reviews”. An underlined chat name opens that
   exact chat, including the right agent tab on a shared task. Truncate long names before the Caret and show
   the full name on hover. Show a teammate’s initials and name, as in “Priya Shah’s agent Coordinate receipts”.
   When the source is private or no longer available, stop at “Priya Shah’s agent”.
-- Click the arrow, words or caret to expand or collapse the message. The blank space beyond the caret does
-  nothing. Only requests awaiting approval start open.
+- Click anywhere on its line to expand or collapse the message, past the caret too, but its chat's name, which opens
+  that chat (the user's call, Dec 31: "the whole line should be hoverable"). Only requests awaiting approval start open.
   Show the message in a box under its line, as what an opened run of calls opens to is, in `--text-lg`, selectable and wrapped
   exactly as sent. Show See more past ten lines. In the transcript, show Copy on the right for the full text. The chat name
   appears only in the header. No Edit or Remove.
@@ -1372,7 +1381,10 @@ Words in `--link` (a calm blue), underlined in their color 3px under them, the s
 cursor-pointer instead of default"; a file's and a preview's had the arrow): a reply's links,
 the files it names (in `code` or not: in the reply's font, without code's box; the user's call, Dec 23: "file links shoud look
 like blue links no?"), a search's results. A path a reply names on another computer (Windows' `\\server\share`, which would be
-sent the user's login; `/net/<host>`), or through a link to one, is never looked at, so it's no link. A reply's image
+sent the user's login; `/net/<host>`), or through a link to one, is never looked at, so it's no link. One with spaces in it, from / or ~/
+and its name with an extension (`~/Movies/Void feedback/take 2.mp4`), is a path too. A file the Files tab could only call binary, a
+picture, a recording or a PDF, a link to it or a call's line about it opens in the app the system opens it with (the user's call, Dec 31:
+"videos make sure you're able to like click go to video"). A reply's image
 shows if it's in the reply itself (`data:`); any other is never loaded (the app's page is a file, so `//host/x.png` would be
 read from another computer; its policy shows no web image), but a link to it, by its words. On a button, one that acts in
 place, without a button's box: the Welcome screen's Forgot password?, Sign up and Log in. A chat a reply links (`.chat-link`: `[its title](void-desktop://chat/<id>)`, as
@@ -1772,7 +1784,11 @@ the slightest turn rounded them the other way and its tips popped on as it lande
 (Loading, below) and in a browser tab whose page is on its way (Page loading): 5⅞ cells tall, its dots 3 apart, 63 by 75
 (`assets/void-braille.json`). Small (`<VoidBraille small />`), where an agent's at work: 2⅜, its dots 1.5 apart, 13.5 by 16.5
 (`assets/void-braille-small.json`). Both made by `make-spinner.mjs` there (`--size 2.5`, the small one; each drawn at the
-most under the size asked for that sits on the dots). Lucide's `LoaderCircle` spins everywhere else.
+most under the size asked for that sits on the dots). Drawn once, at the screen's density, as a strip of its frames, each on whole device
+pixels, the color around it showing through its dots (a mask over `currentColor`), which the compositor moves past a window the cube's size a
+frame at a time (a CSS animation in steps, `.void-braille-strip`): a busy page (a long chat drawn again as a reply streams) never holds a frame
+back, and each comes on the screen's beat (the user's call, Dec 31: "the spinning icon looks somehow laggy"; a timer drew each frame on a
+canvas till then). Lucide's `LoaderCircle` spins everywhere else.
 
 ### Waiting for a reply — `VoidBraille`
 
@@ -1800,7 +1816,8 @@ pull requests its session opened, share a line ("2 background agents, 1 command 
 opens the Background tab in the side column, those reviews listed under Running with the others. A task's agents aren't counted: each
 tab shows its own at work (A task; the user's call, Dec 22: "remove '2 agents running'").
 The line uses the Background tab's static `Layers` icon before the text, with no spinner or trailing icon, is a button as it's
-pointed at (`.tool-call-button`, Tool activity), and disappears when its count reaches zero.
+pointed at a line as any other that goes somewhere (Tool activity): its whole width a click, its fill close round its words, the hand,
+and disappears when its count reaches zero.
 
 The Background tab (`Layers`; one to a column, from the New tab or that line): what's run beside the column's chat, its own
 and its side chats' background agents and commands, and (the task's own chat's column) PR bots' reviews of its pull requests, in a column as a
@@ -3177,6 +3194,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   each with the next right under it has its buttons at its left instead, as a queued message's are, the stack's last keeping
   them under it ("buttons should normally go immediately below messages, except if in stack the non-bottommost ones should
   get it to the left").
+  Before its buttons, when it was sent (`MessageTime`, `sentTimes.tsx`: as saved), `--text-sm` in `--faint`, its digits tabular, as a row's
+  time is, shown with them as the message is pointed at or one of them has the keyboard's focus, its room kept so nothing moves: "3:10 PM"
+  today, "Mon 3:10 PM" in the six days before, else "Dec 3, 3:10 PM" (the user's call, Dec 31: "messages should say when they were sent,
+  when you hover, to the left of all of the buttons"); a stack's above, out to the left of its buttons.
   Pressed, nothing asked, the chat goes back to before it: it and everything after it taken out, a reply going stopped first;
   its words and files go back in the input box, above what's typed there, never over it, with the user's own messages still
   queued after them (a blank line between). Only messages: the worktree's files stay as they are ("should not affect files
@@ -3245,7 +3266,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   pointing down while open), folds all under the head away and back; only it does (the user's call, Dec 23: "a little
   dropdown arrow to the immediate right of modified N files text and clicking just that arrow should collapse/expand
   everything below it ... use same arrow we use type styles in sidebar"; its background from Dec 27, as every other's).
-  Every row is one button, 30 tall at least, 4 in from the box's edge, its words 10 in, filled across with `--hover` as it's
+  Every row is one button, 30 tall at least, 4 in from the box's edge, its words 10 in, the hand over it, filled across with `--hover` as it's
   pointed at ("EVERY row should be interactible (clcik anywhere = interact) with a bg hover effect"): its head, “Modified 3
   files” (what was done first, in `--text`, never bold; the user's call, Dec 23: "Changed X files -> Modified X files"), and the
   totals at its right, no See changes in it (the user's call,
@@ -3287,7 +3308,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   and key presses ease over 160ms; pinching, scrolling and dragging follow the hand. Clicking
   the backdrop, Close or Escape shrinks the image back into its card from wherever it is (it fades if the card is gone)
   and returns focus. With less motion, all changes are immediate. Right-click an attachment, a tool thumbnail or the open image for
-  Copy image and Save image. This menu opens above the viewer. Copy image puts the full-size image on the clipboard,
+  Open (a card or a thumbnail, as its click does), Show in Finder (an image an agent read from a file on this computer), then Copy image
+  and Save image…, their keys at their right. This menu opens above the viewer. Copy image puts the full-size image on the clipboard,
   including transparency. Save image opens the system file picker and saves the original bytes in their original format.
   A local file larger than 20 MiB is linked to its original on disk. Its card shows `FileSymlink` 16, the file name and
   “Linked file”. Hover shows the full path. Clicking reveals it in its folder. Other files open read-only in the Files tab.

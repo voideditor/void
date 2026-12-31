@@ -147,7 +147,8 @@ async function check(page) {
   assert.deepEqual(look, { added: true, removed: true, tabular: true });
   await aligned(group);
   // Pointed at, a background behind it, its words and its counts in the colors they had (Andrew's call, Dec 28: "nothing should have
-  // color change on hover"); the arrow over it, and its words not text to select (the app's, not text: Dec 22).
+  // color change on hover"); the hand over it, a click opening it (the user's call, Dec 31), and its words not text to select (the
+  // app's, not text: Dec 22).
   const drawn = () => toggle.evaluate((el) => {
     const both = [el, el.querySelector(".tool-group-title")];
     const before = getComputedStyle(el, "::before");
@@ -162,7 +163,7 @@ async function check(page) {
   const pointed = await drawn();
   assert.deepEqual([pointed.words, pointed.counts], [rest.words, rest.counts]);
   assert.ok(rest.behind === null && pointed.behind !== null && pointed.behind !== "rgba(0, 0, 0, 0)", JSON.stringify({ rest, pointed }));
-  assert.deepEqual(await counts.evaluate((el) => [el, el.closest(".tool-group-head").querySelector(".tool-group-title")].map((e) => [getComputedStyle(e).cursor, getComputedStyle(e).userSelect])), [["default", "none"], ["default", "none"]]);
+  assert.deepEqual(await counts.evaluate((el) => [el, el.closest(".tool-group-head").querySelector(".tool-group-title")].map((e) => [getComputedStyle(e).cursor, getComputedStyle(e).userSelect])), [["pointer", "none"], ["pointer", "none"]]);
   await capture("folded-pointed");
   await page.mouse.move(0, 0);
   await capture("folded");
@@ -172,10 +173,18 @@ async function check(page) {
   const calls = group.locator(".tool-group-body > .tool-call");
   await calls.nth(expected.length - 1).waitFor();
   assert.deepEqual(await countsOf(calls), expected);
-  // As a line outside it is, but with nothing behind it pointed at (Andrew's call, Dec 29).
-  await calls.first().locator(".tool-call-head").hover();
-  const behind = (el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el, "::before").content];
-  assert.deepEqual(await calls.first().locator(".tool-call-head").evaluate(behind), ["rgba(0, 0, 0, 0)", "none"]);
+  // As a line outside it is, but filled across its row as it's pointed at, 4 in from the box's edge on both sides, whatever it
+  // does (the user's call, Dec 31: "every row should have the bg if one row has bg hover"); a read too, which opens nothing here.
+  for (const row of [calls.first(), calls.nth(expected.indexOf(null))]) {
+    await row.locator(".tool-call-head").hover();
+    const fill = await row.locator(".tool-call-head").evaluate((el) => {
+      const before = getComputedStyle(el, "::before");
+      const box = el.closest(".tool-group-body").getBoundingClientRect();
+      const head = el.getBoundingClientRect();
+      return { shown: before.content !== "none" && before.backgroundColor !== "rgba(0, 0, 0, 0)", left: head.left + parseFloat(before.left) - box.left, right: box.right - (head.right - parseFloat(before.right)) };
+    });
+    assert.ok(fill.shown && Math.abs(fill.left - fill.right) <= 1 && fill.left > 3 && fill.left < 6, JSON.stringify(fill));
+  }
   await aligned(replies.locator(".tool-call"));
   await page.mouse.move(0, 0);
   await capture("opened");

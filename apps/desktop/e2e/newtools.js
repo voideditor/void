@@ -476,10 +476,11 @@ const server = http.createServer((req, res) => {
   ({ message } = await ask(A, tool("todo_write", plan(["completed", "in_progress", "pending"]))));
   check(message.text.includes('{"done":1,"of":3}'), "todo_write tells the model how far along it is", message.text);
   const currentPlan = page.locator(".messages:visible .messages-inner > .chat-plan > .todo");
-  await currentPlan.locator(".in_progress .lucide-step-dot").waitFor();
+  await currentPlan.locator(".in_progress .lucide-loader-circle.spin").waitFor();
   // The reply's activity line fades out under it (.reply-left), gone a moment on.
   await page.locator(".messages:not([hidden]) .messages-inner > .reply-left").waitFor({ state: "detached" });
-  check(!(await currentPlan.locator(".spin").count()) && (await currentPlan.locator("..").evaluate((el) => !el.nextElementSibling)), "an unfinished plan is paused at the bottom once idle");
+  // Its current step still turning, a ring with a gap in it (the user's call, Dec 31: "a solid line with a hole in it spinning").
+  check((await currentPlan.locator(".in_progress > .spin").count()) === 1 && (await currentPlan.locator(".spin").count()) === 1 && (await currentPlan.locator("..").evaluate((el) => !el.nextElementSibling)), "an unfinished plan stays at the bottom once idle, its current step turning");
   const iconColors = await currentPlan.locator(".todo-step > svg").evaluateAll((icons) => icons.map((icon) => getComputedStyle(icon).color));
   check(iconColors.length === 3 && new Set(iconColors).size === 1, "its steps' icons are one gray, done and current too", iconColors);
   const inline = page.locator(".messages:visible .reply .todo");
@@ -607,7 +608,7 @@ const server = http.createServer((req, res) => {
   // A plan and a question in the same turn. Also check the folded header when another call precedes the question.
   const transcript = page.locator(`.thread[data-chat="${A.id}"] .messages:visible .messages-inner`);
   const card = transcript.locator(":scope > .asks");
-  const circledStep = currentPlan.locator(".todo-step.in_progress .lucide-step-dot");
+  const turningStep = currentPlan.locator(".todo-step.in_progress .lucide-loader-circle.spin");
   for (const grouped of [false, true]) {
     const question = grouped ? "Which color?" : "Which style?";
     const calls = [
@@ -621,23 +622,23 @@ const server = http.createServer((req, res) => {
     const result = await ask(A, calls.join("\n"), {
       during: async () => {
         await card.getByText(question, { exact: true }).waitFor({ timeout: 15000 });
-        await circledStep.waitFor({ timeout: 5000 });
+        await turningStep.waitFor({ timeout: 5000 });
         // Waiting on the user, its line says so in words alone, no mark of its own (what waits says so: the box): a run's
         // "Waiting for you", a lone call's its question.
         await (grouped ? group.filter({ hasText: "Waiting for you" }) : head).waitFor({ timeout: 5000 });
         await transcript.locator(":scope > .reply-left").waitFor({ state: "detached" });
         check((await transcript.locator(":scope > .chat-plan + .asks:last-child").count()) === 1 && (await transcript.locator(".chat-plan").count()) === 1,
           "the question comes immediately below the open plan at the end of the scrolling chat");
-        check((await circledStep.count()) === 1 && !(await currentPlan.locator(".spin").count()) && !(await transcript.locator(".reply-pending").count()),
-          "the active step waits as a circled dot and the chat shows no thinking indicator");
+        check((await turningStep.count()) === 1 && (await currentPlan.locator(".spin").count()) === 1 && !(await transcript.locator(".reply-pending").count()),
+          "the active step still turns as the agent waits, and the chat shows no thinking indicator");
         if (grouped) {
-          check((await group.innerText()) === "Waiting for you" && !(await group.locator(".spin, canvas").count()), "the closed group shows it's waiting for the user");
+          check((await group.innerText()) === "Waiting for you" && !(await group.locator(".spin, .void-braille").count()), "the closed group shows it's waiting for the user");
           await group.click();
         }
         await head.waitFor({ timeout: 5000 });
         // Its words first, no icon before them (the user's call, Dec 22: "Remove the icon to the left of Edited... etc those
         // colapsible lines").
-        check(!(await head.locator("svg, canvas").count()),
+        check(!(await head.locator("svg, .void-braille").count()),
           "an unanswered question's line is its words alone: no icon, no spinner");
         await card.getByText("Second", { exact: true }).click();
         // Picked, its one button says Select (the user's call, Dec 22: "Done -> select").
@@ -658,13 +659,13 @@ const server = http.createServer((req, res) => {
     during: async () => {
       const deny = card.getByRole("button", { name: "Deny" });
       await deny.waitFor({ timeout: 15000 });
-      await circledStep.waitFor({ timeout: 5000 });
+      await turningStep.waitFor({ timeout: 5000 });
       await transcript.locator(":scope > .reply-left").waitFor({ state: "detached" });
       check((await transcript.locator(":scope > .chat-plan + .asks:last-child").count()) === 1, "the approval scrolls with the chat just after the plan");
       // Waiting to be allowed, its line says what it will run, in words alone: no mark of its own, no spinner.
       const line = transcript.locator(":scope > .reply").last().locator(".tool-call-head");
       await line.getByText("Run echo", { exact: true }).waitFor({ timeout: 5000 });
-      check((await line.innerText()) === "Run echo" && !(await line.locator(".spin, canvas, svg").count()), "a command awaiting approval isn't shown as running");
+      check((await line.innerText()) === "Run echo" && !(await line.locator(".spin, .void-braille, svg").count()), "a command awaiting approval isn't shown as running");
       await deny.click();
     },
   });
@@ -680,13 +681,13 @@ const server = http.createServer((req, res) => {
           await card.getByRole("button", { name: "Allow", exact: true }).click({ timeout: 15000 });
           // The run's on the reply's activity line, right below the plan, with the chat's one cube.
           const active = transcript.locator(":scope > .reply-pending");
-          await active.locator(".tool-group-head canvas.void-braille").waitFor({ timeout: 10000 });
+          await active.locator(".tool-group-head .void-braille").waitFor({ timeout: 10000 });
           // Its words change at most once a second, naming the call that runs (`until test …`'s program); the line before
           // (waiting on the approval) fades out a moment.
           await active.locator(".tool-group-title", { hasText: /^Running test$/ }).waitFor({ timeout: 5000 });
           await transcript.locator(":scope > .reply-left").waitFor({ state: "detached" });
           const belowPlan = await active.evaluate((line) => !!line.previousElementSibling?.matches(".reply") && !!line.previousElementSibling.lastElementChild?.matches(".chat-plan"));
-          check(belowPlan && await active.innerText() === "Running test" && (await transcript.locator("canvas.void-braille").count()) === 1, "one cube, on the activity line immediately below the plan, naming its call: Running test");
+          check(belowPlan && await active.innerText() === "Running test" && (await transcript.locator(".void-braille").count()) === 1, "one cube, on the activity line immediately below the plan, naming its call: Running test");
           await active.locator(".tool-group-head").click();
           check(await active.locator(".tool-call-head").count() === (grouped ? 2 : 1), "expanding the group shows its tools");
         } finally {

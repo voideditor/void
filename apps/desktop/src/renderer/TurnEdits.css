@@ -2,7 +2,9 @@
  * A turn's edits (docs/design.md, A turn's edits): a box under its reply, a hairline round it and no fill, no line inside it (the
  * user's call, Dec 22: "no dividder line"). A row for its head, each file, and See more where there are more than four: every
  * row one button, filled across as it's pointed at, 4 from the box's edge so its corners follow the box's ("EVERY row should be
- * interactible (clcik anywhere = interact) with a bg hover effect"; its head's too, no See changes in it, Dec 23). Lines added
+ * interactible (clcik anywhere = interact) with a bg hover effect"; its head's too, no See changes in it, Dec 23), the hand over it
+ * as over every row in a chat's box a click does something on (Dec 31: "the ones that are interactable should have a cursor
+ * effect"). Lines added
  * and removed in a column each down all its rows; a row with one kind, its number in the middle of the two.
  */
 .turn-edits {
@@ -43,7 +45,7 @@
   border-radius: var(--radius-md);
   color: var(--text);
   text-align: left;
-  cursor: default;
+  cursor: pointer;
 }
 
 /* A row's fill pointed at, its arrow too, as a sidebar row's (the user's call, Dec 24: hovering the arrow "should treat it a if
@@ -105,7 +107,7 @@
   min-width: 0;
   color: inherit;
   text-align: left;
-  cursor: default;
+  cursor: inherit;
 }
 
 .turn-edits-lines {

@@ -26,6 +26,7 @@ import { composerDraftHandlers } from "./composerDrafts";
 import { memoryHandlers } from "./memories";
 import { skillHandlers } from "./skills";
 import { openStore, store } from "./data";
+import { oneCopy } from "./oneCopy";
 import { blockPageMicrophone, dictationHandlers, dictationWindow } from "./dictation";
 import { editorHandlers } from "./editors";
 import { createWorktree } from "./git";
@@ -396,10 +397,9 @@ async function runSmokeTest(win: BrowserWindow): Promise<void> {
   }
 }
 
-// Opening the app again on Windows or Linux brings this one forward (the Mac does that itself); not for the checks.
-if (process.platform !== "darwin" && !hidden) {
-  if (!app.requestSingleInstanceLock()) app.exit(0);
-  app.on("second-instance", (_event, argv) => {
+// One copy of the app to a data folder (oneCopy.ts); not for the checks, each with a folder of its own.
+if (!hidden) {
+  oneCopy((argv) => {
     if (argv.includes(billingLink)) return openBillingSettings();
     const win = appWindow();
     if (!win) return;

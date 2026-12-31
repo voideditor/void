@@ -1247,9 +1247,8 @@ report.
 
 With **My AI can message teammates** on Ask, Void shows a single expanded message row before sending, even with
 Full access. “Send a message to” names the owner and destination above the literal text. An orange dot and
-“Message permission” come first, then Approve and Reject on the line under them, at the row's left as every ask's buttons
-are, the main one first (the user's calls, Dec 20: "put the buttons as Approve or Reject and put them on left side not right,
-like everything else", then "put Approve and reject below message permission"). Only Approve sends. Folding the text leaves
+“Message permission” come over it, as over every ask, and Reject and Approve are in its last row, at its right, the main one last, as
+every ask's are (Asks; the user's call, Dec 26; at its left, the main one first, from Dec 20). Only Approve sends. Folding the text leaves
 both buttons visible.
 Both agent permission cards omit Copy and its extra line below the message.
 Allow skips this step. The recipient’s **Teammates can message my AI** choice still applies. The user’s own chats

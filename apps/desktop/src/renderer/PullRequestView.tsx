@@ -138,7 +138,8 @@ function PullRequestPage({ url, part, projectId, onPart }: Omit<PullRequestViewP
         </h2>
         <div className="pr-meta">
           <span className={clsx("pr-state", state)}><PullRequestIcon pr={pr} size={13} />{label}</span>
-          <span className="pr-branches"><b>{pr.author}</b> · <code>{pr.headRefName}</code> → <code>{pr.baseRefName}</code></span>
+          {/* Its branches in the words' own font, never mono (Mathew's call, Dec 31: "the branches shouldn't be in mono font"), each on --bubble as a branch's chip is. */}
+          <span className="pr-branches"><b>{pr.author}</b> · <span className="pr-branch">{pr.headRefName}</span> → <span className="pr-branch">{pr.baseRefName}</span></span>
           {/* Its lines, a side with none left out, the one left where the pair was; none, nothing (docs/design.md, Line counts). */}
           {pr.additions + pr.deletions > 0 && (
             <span className="pr-counts">

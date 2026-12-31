@@ -3040,7 +3040,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **A pull request's tab**: atop it, its title (`--text-xl`) and number (`--faint`), the title a link to it on GitHub
   (pointed at, underlined and the hand, its words' color as it was, as a link is), View on GitHub (`ExternalLink`, a small
   icon button named by its tooltip) right after it (the user's call, Dec 17: next to the title, not off at the right);
-  under them its state, who opened it and its branches, and its lines. Its Changes tab can open on one commit (a turn's, a
+  under them its state, who opened it and its branches (each on `--bubble`, `--radius-xs`, as a branch's chip is, in the line's
+  own font: a branch is a name, never mono, Mathew's call, Dec 31: "the branches shouldn't be in mono font"), and its lines
+  (a side with none left out: Line counts). Its Changes tab can open on one commit (a turn's, a
   file under its reply picked: A turn's edits): that commit's changes, picked in its bar as "This turn".
 - **The New tab**: its choices as large list items, 240 wide, 2 apart, all of them at once (nothing folded), together in
   the pane's middle, its groups 12 apart: Side Chat (`MessageSquare`, beside a chat with a worktree) and Background

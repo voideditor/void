@@ -8,7 +8,7 @@ import { revealOnBoard } from "./moved";
 import { openProject, ownsRow } from "./openProjects";
 import { markRead, markUnread } from "./queries";
 import type { MenuEntry } from "./RightClickMenu";
-import { canTrigger, scheduleEntry, triggersEntry } from "./Triggers";
+import { canTrigger, scheduleEntries } from "./Triggers";
 import type { Confirm } from "./ConfirmDialog";
 import { openSide } from "./sideTabs";
 import { LineCounts } from "./LineCounts";
@@ -129,7 +129,7 @@ export function menuOf(row: Row, context: MenuContext, from: Scope["kind"] | "si
   const { chat } = row;
   // Its schedule's fields, right there in the menu, no submenu (Mathew's call, Dec 31: "it should just say Schedule instead of Triggers");
   // then its Triggers, what's coming besides, said there too.
-  const schedule: MenuEntry[] = canTrigger(chat, context.accountId) ? [scheduleEntry(chat, "s"), triggersEntry("t")] : [];
+  const schedule: MenuEntry[] = canTrigger(chat, context.accountId) ? scheduleEntries(chat, { icons: false }) : [];
   const group = GROUPS_ON && ownsSession(chat, context.accountId) ? [labelMenu(context.labels, [chat])] : [];
   // Group › under Rename (the user's calls, Dec 22: "put group below rename"; Dec 26, back in the menus).
   return parts(readOf(row), placeMenu(row, context), [...renameMenu(chat, context), ...group, ...schedule], awayOf(row, context));

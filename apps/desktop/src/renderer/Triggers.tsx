@@ -83,31 +83,34 @@ function SessionSchedule({ chatId }: { chatId: string }) {
   );
 }
 
-/** A session's Schedule, in its row's menu (S) and its chat's +: what it opens is its schedule's fields, right there in the menu. */
-export const scheduleEntry = (chat: Pick<ThreadInfo, "id">, key?: string): MenuEntry => ({
-  label: SCHEDULE,
-  ...(key ? { key } : { icon: <ScheduleIcon size={14} /> }),
-  opens: <SessionSchedule chatId={chat.id} />,
-});
-
 /** What's coming to set a session off by itself besides its schedule, said as it was before Dec 31. */
 const COMING = "Slack, Datadog and webhooks are coming soon.";
 
 /**
- * A session's Triggers, beside its Schedule wherever that is (its row's menu, T; its chat's + and the box's): what sets it off besides
- * the clock, nothing to set yet, so what it opens in the menu's place says what's coming, a quiet line (Mathew's call, Dec 31: "the
- * triggers thing for sessions should still exist but be different from schedule, and they should just say coming soon"). Never pull
- * requests: those are PR bots'.
+ * A session's Triggers, T, beside its Schedule wherever that is: what sets it off besides the clock, nothing to set yet, so what it
+ * opens in the menu's place says what's coming, a quiet line (Mathew's call, Dec 31: "the triggers thing for sessions should still
+ * exist but be different from schedule, and they should just say coming soon"). Never pull requests: those are PR bots'.
  */
-export const triggersEntry = (key?: string): MenuEntry => ({
+const triggersEntry = (icons: boolean): MenuEntry => ({
   label: "Triggers",
-  ...(key ? { key } : { icon: <Webhook size={14} /> }),
+  key: "t",
+  ...(icons && { icon: <Webhook size={14} /> }),
   opens: (
     <div className="menu-item empty">
       <span className="label">{COMING}</span>
     </div>
   ),
 });
+
+/**
+ * A session's Schedule and Triggers, S and T wherever they are (his checklist: a menu's fixed entries have keys, and like menus work
+ * alike): in its row's menu, and in its chat's + with their icons, as every entry in a + has one and none in a row's menu does, so
+ * each menu's words start at one edge. Schedule opens its schedule's fields, right there in the menu.
+ */
+export const scheduleEntries = (chat: Pick<ThreadInfo, "id">, { icons }: { icons: boolean }): MenuEntry[] => [
+  { label: SCHEDULE, key: "s", ...(icons && { icon: <ScheduleIcon size={14} /> }), opens: <SessionSchedule chatId={chat.id} /> },
+  triggersEntry(icons),
+];
 
 /** The box's, for the session it makes: when it'll run, "Starts when sent, then tomorrow at 9:00 AM". */
 const boxNext = (schedule: Schedule, now: number) => `Starts when sent, then ${nextOf(schedule, undefined, now)}`;
@@ -119,14 +122,13 @@ function BoxScheduleFields({ trigger, onChange }: { trigger: NewTrigger | null; 
   return <ScheduleFields schedule={schedule} next={schedule ? boxNext(schedule, now) : undefined} onChange={(to) => onChange(to && { kind: "schedule", schedule: to })} />;
 }
 
-/** The task box's Schedule, in its +: the schedule of the session it makes, its fields right there. One a box. */
-export const boxScheduleEntry = (trigger: NewTrigger | null, onChange: (trigger: NewTrigger | null) => void): MenuEntry => ({
-  label: SCHEDULE,
-  icon: <ScheduleIcon size={14} />,
-  opens: <BoxScheduleFields trigger={trigger} onChange={onChange} />,
-});
+/** The task box's Schedule and Triggers, in its +, as a chat's (S and T, with their icons): its Schedule, that of the session it makes, one a box. */
+export const boxScheduleEntries = (trigger: NewTrigger | null, onChange: (trigger: NewTrigger | null) => void): MenuEntry[] => [
+  { label: SCHEDULE, key: "s", icon: <ScheduleIcon size={14} />, opens: <BoxScheduleFields trigger={trigger} onChange={onChange} /> },
+  triggersEntry(true),
+];
 
-/** The task box's schedule, once one's picked in its + (boxScheduleEntry): its icon, its pill, and a × that takes it off. */
+/** The task box's schedule, once one's picked in its + (boxScheduleEntries): its icon, its pill, and a × that takes it off. */
 export function BoxTrigger({ trigger, onChange }: { trigger: NewTrigger; onChange: (trigger: NewTrigger | null) => void }) {
   const now = useNow();
   if (trigger.kind !== "schedule") return null;

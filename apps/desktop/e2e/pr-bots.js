@@ -291,8 +291,10 @@ async function together(gitHubApp) {
   }, { gitHubApp });
   cloud.signIn(world.data, ME);
   const { app, page, errors, state, looked } = await world.launch({ VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key" });
-  const up = await until(() => cloud.db.pr_bots.find((b) => b.id === mine) && cloud.db.pr_bot_learnings.length === 1 && cloud.db.pr_bots.find((b) => b.id === mine));
-  check(up?.trigger?.types.length === 4 && read("repo-reviewers").length === 0 && !read("bot-learnings")[mine], "a bot made here goes up to its project's team, with what it learned, and from here", { bots: cloud.db.pr_bots, learnings: cloud.db.pr_bot_learnings });
+  // Up, then what it learned, then gone from here, each in turn (prBotLife.ts): waited on till the last, so `up` is only found gone from here.
+  const gone = () => read("repo-reviewers")?.length === 0 && !!read("bot-learnings") && !read("bot-learnings")[mine];
+  const up = await until(() => cloud.db.pr_bot_learnings.length === 1 && gone() && cloud.db.pr_bots.find((b) => b.id === mine));
+  check(up?.trigger?.types.length === 4, "a bot made here goes up to its project's team, with what it learned, and from here", { bots: cloud.db.pr_bots, learnings: cloud.db.pr_bot_learnings, here: [read("repo-reviewers"), read("bot-learnings")] });
   const shown = await until(async () => {
     const { repoReviewers } = await state();
     return repoReviewers.some((b) => b.teamId === TEAM) && repoReviewers;

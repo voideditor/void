@@ -1552,9 +1552,9 @@ caret move (or the start) back out at once, the recognizer's corrections and pau
 
 ### Keys — `Keys`, `.keys`
 
-A shortcut, where a menu's item or a tooltip shows one: its keys in a row, centered on the words beside them; ⌘, ⇧, ⌥,
-↩, ← and → drawn (lucide's `Command`, `ArrowBigUp`, `Option`, `CornerDownLeft`, `ArrowLeft`, `ArrowRight`, 12), as a
-font's glyphs for them sit off the line's middle (↩ and the arrows high, ⌘ low) and aren't every font's; any other key
+A shortcut, where a menu's item or a tooltip shows one: its keys in a row, centered on the words beside them; ⌘, ⇧, ⌥, ⌃,
+↩, ← and → drawn (lucide's `Command`, `ArrowBigUp`, `Option`, `ChevronUp`, `CornerDownLeft`, `ArrowLeft`, `ArrowRight`, 12), as a
+font's glyphs for them sit off the line's middle (↩, ⌃ and the arrows high, ⌘ low) and aren't every font's; any other key
 as typed. A drawn key's character is still its words, unseen (a screen reader's, the page's text). An input box's
 placeholder, over it where its words would be (`.composer-hint`, `--faint`, one line, cut short), has its keys drawn the
 same way.
@@ -2330,7 +2330,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (one start_session made under it, or a message_agent began) is that agent's to read, its report going to it, so it's never new to you
   (`Thread.finishedAt`). The Main agent's chat never counts its tabs' agents at work, nor shows them as background work
   (the user's call, Dec 22: "don't say N agents running. Because it's not a background tab"): their tabs say so (Running);
-  then + at the very right, on every bar (its tooltip "New agent ⌘T"; ⌘T too): a new agent, a plain chat under the bar's own
+  then + at the very right, on every bar (its tooltip "New agent ⌘T"; ⌘T too, wherever the focus is, the side column's
+  too: its own new tab is ⌥⌘T, the user's call, Dec 31): a new agent, a plain chat under the bar's own
   chat (`Thread.parentId`), on a branch of its own, as start_session makes one (a worktree of where that chat works, as it is
   then, its uncommitted changes too, a copy, cloned by the copy-on-write tool, marked as made off it, `Worktree.from`, what
   its work's compared with: no two tabs share a worktree; tabs made one at a time); in a repository with no commit yet, or a
@@ -2704,7 +2705,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   it scroll you down to the verdict, start at the top"). Deleting the PR bot from the board closes its page and returns to the board.
 - **The side column** (`SidePanel`, `SideTabBar`, `sideTabs.ts`): beside a chat, its tabs in the bar under the title bar
   (side chats, Browser, Background, Changes, Files, Terminal, PR, CI, a new tab), + for a new tab (the task tabs' own +: a small icon button,
-  `Plus` 14, looking and pointed at the same), and at its right the button that shows or hides it (Side panel,
+  `Plus` 14, looking and pointed at the same; its tooltip "New tab ⌥⌘T", and ⌥⌘T a new tab at the end of the half the user's in,
+  wherever the focus is: the user's call, Dec 31, ⌘T in the column having made the chat's), and at its right the button that shows or hides it (Side panel,
   `PanelRight`, ⌥⌘B, as VS Code's secondary side bar; Ctrl+Alt+B off a Mac), kept in the window's top right corner: in the
   column's bar, 6 in from its right, while it's shown, else in the chat's header; pressed (`--selected`) while it's shown.
   A browser tab's address, under it, ends where it does (the user's call, Dec 24: "too much padding right of search bar").
@@ -2867,7 +2869,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (`Layers`, beside a chat; one open already shows, and the new tab goes); then in pairs Changes (with its worktree's lines since it was made at its right, +N −M, as its task's tabs count them) and
   Files, Terminal and Browser (with how many previews it offers, empty, right after its word: Count; none, nothing; the user's
   call, Dec 24), PR and CI (without a folder, Browser and PR alone). In the middle when there's room, else
-  from the top, scrolled (a short half).
+  from the top, scrolled (a short half). At each one's right, its key, as a menu's entry has its own (`.side-new-key`, Keys;
+  `sideKeys.ts`, `main/shortcuts.ts`; the user's call, Dec 31: "use the typical keyboard shortcuts"): Side Chat ⌘; (his), Background
+  ⇧⌘U (VS Code's Output), Changes ⌃⇧G (VS Code's Source Control; a Mac's alone, Find previous's elsewhere), Files ⇧⌘E (its
+  Explorer), Terminal ⌃` (its terminal; ⌘J too), Browser ⇧⌘B, PR ⌥⌘P, CI ⌥⌘C. Pressed anywhere on a chat's page, a key does what
+  its choice does: one of a kind there already comes to the front, a side chat, a browser tab and a pull request's are new at the
+  column's end, the column shown; Terminal's alone, with it in front, hides the column again.
 - **A side chat** (Side Chat, from the New tab; `Thread.role` "side", `Thread.sideOf` the chat it's beside): a chat in the column, its
   tab in the New tab's place, named Side Chat 1, Side Chat 2… (numbered among its column's side chats, oldest first), `MessageSquare`
   before its name; there at once, whole, its input box ready to type in, while it's saved (`making.ts`). A chat as any:

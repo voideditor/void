@@ -424,6 +424,16 @@
   width: min(240px, 100%);
 }
 
+/* A choice's key (sideKeys.ts), at its right, as a menu's entry's (.menu-key): faint, the small size, on its words' line. */
+.side-new-key {
+  position: relative;
+  top: -1px;
+  margin-left: auto;
+  padding-left: 20px;
+  color: var(--faint);
+  font-size: var(--text-sm);
+}
+
 /* An empty browser tab's previews (docs/design.md, A preview): as wide as the longest needs. */
 .side-new-group.linked-previews {
   width: calc-size(max-content, round(up, size, 2px));

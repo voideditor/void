@@ -6,6 +6,7 @@ import type { AgentThread } from "../shared/types";
 import { LineCounts } from "./LineCounts";
 import { NameInput } from "./NameInput";
 import { dragFrom, tabBarTarget, useDropSpot, useDropTarget, type Dragged, type DropTarget, type Onto } from "./sessionDrag";
+import { ariaKeys, NEW_AGENT_KEYS } from "./sideKeys";
 import type { ChatState } from "./sessionState";
 import { IconIn, markOf } from "./stateIcons";
 import { useShownTabInView, useTabScrollbar } from "./tabScrollbar";
@@ -100,8 +101,8 @@ export function MainTabs({ view, label, state, lines, read, onChange, onClose, o
           return <TabItem key={key} value={value} label={label} icon={icon} selected={value === view} onPick={onPick} onClose={onClose} onRename={rename} lines={counts} onPointerEnter={reach} onFocus={reach} data-place={place} data-insert={insertAt(spot, i, tabs.length)} {...dragFrom(dragged ? { ...dragged, icon } : null)} />;
         })}
         {onAddAgent && (
-          <Tip label={<>New agent<Keys keys="⌘T" className="tip-keys" /></>} side="bottom">
-            <button type="button" className="icon-button small main-tab-add" aria-label="New agent" onClick={onAddAgent}><Plus size={14} /></button>
+          <Tip label={<>New agent<Keys keys={NEW_AGENT_KEYS} className="tip-keys" /></>} side="bottom">
+            <button type="button" className="icon-button small main-tab-add" aria-label="New agent" aria-keyshortcuts={ariaKeys(NEW_AGENT_KEYS)} onClick={onAddAgent}><Plus size={14} /></button>
           </Tip>
         )}
       </Tabs.List>

@@ -1185,9 +1185,11 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await until(() => page.evaluate(() => document.activeElement?.matches(".bot-page .bot-instructions-box")), 3000);
   const blank = (await instructionsOf())?.text;
   // With nothing to check by, Review PR is never off (the user's call, Dec 15: "disabling ... is shit ux"): its one entry, Write
-  // instructions, takes you to them, typed in at their end.
+  // instructions (its key W, as a menu's fixed entries have one), takes you to them, typed in at their end. Each entry's words,
+  // then its key, as the bot's own menus are read (botMenu).
   await page.locator(".bot-page .run-bot").click();
-  const runEntries = await page.locator(".menu .menu-item").allInnerTexts();
+  await page.locator(".menu .menu-item").first().waitFor();
+  const runEntries = await page.locator(".menu .menu-item").evaluateAll((items) => items.map((i) => `${i.querySelector(".label")?.textContent}${i.querySelector("kbd") ? ` ${i.querySelector("kbd").textContent}` : ""}`));
   await page.locator(".menu .menu-item", { hasText: "Write instructions" }).click();
   await page.locator(".menu").waitFor({ state: "detached" });
   const writeTo = await until(() => page.evaluate(() => document.activeElement?.matches(".bot-page .bot-instructions-box")), 3000);
@@ -1205,8 +1207,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await goBack();
   const madeNamed = await until(async () => (await botRow("Copy check").count()) === 1 && reviewers().find((r) => r.id === made?.id)?.name === "Copy check", 10000);
   check(
-    !!madeShown && blank === "" && same(runOff, { disabled: false, entries: ["Write instructions"], writeTo: true }) && made?.name === "New PR bot" && made.projectId === "p-demo" && same(made.rule, { ...RULE, branches: [] }) && typeof made.model === "string" && same(madePage, { picked: "Instructions", crumbs: ["demo"], onboardings: 0 }) && !!madeNamed,
-    "its Write my own: a New PR bot, its page opened on its Instructions, blank, its Review PR's one entry Write instructions (never off), typed in at once (every line saved as typed), on any pull request, with a new session's model; its page left, named by the model, in sentence case",
+    !!madeShown && blank === "" && same(runOff, { disabled: false, entries: ["Write instructions W"], writeTo: true }) && made?.name === "New PR bot" && made.projectId === "p-demo" && same(made.rule, { ...RULE, branches: [] }) && typeof made.model === "string" && same(madePage, { picked: "Instructions", crumbs: ["demo"], onboardings: 0 }) && !!madeNamed,
+    "its Write my own: a New PR bot, its page opened on its Instructions, blank, its Review PR's one entry Write instructions (W; never off), typed in at once (every line saved as typed), on any pull request, with a new session's model; its page left, named by the model, in sentence case",
     { madeShown, blank, runOff, made, madePage, madeNamed },
   );
   await openBot("Copy check");

@@ -11,6 +11,7 @@ import { useConfirm } from "../ConfirmDialog";
 import { useErrorPopup } from "../ui/ErrorPopups";
 import { PERMISSIONS } from "../PermissionPicker";
 import { Picker } from "../Picker";
+import { ProviderIcon } from "../ProviderIcon";
 import { aiSettingsKey, aiSettingsQuery, removeProvider, setAutoApprove, setDefaultModel, showAiSettings, useAiSettings, useDrawnWithChanges } from "../queries";
 import { SearchField } from "../ui/SearchField";
 import { Setting } from "./ProjectSettings";
@@ -119,8 +120,9 @@ interface ConnectProviderProps extends Steps {
 
 /**
  * The providers to connect, searched, popular ones first (Claude Code and Codex, Recommended: its tag after their names; one
- * there already, Connected), × at the search's right (as Escape) going back to those connected; then the one picked's ways of
- * signing in.
+ * there already, Connected), each its logo before its name as a connected one's row has it (its name's first letter where
+ * there's none), × at the search's right (as Escape) going back to those connected; then the one picked's ways of signing
+ * in. Its search has the focus as it opens, its outline saying so, as a field's does.
  */
 function ConnectProvider({ providers, agent, onConnect, onSignedIn, onCancel, onUnsavedChange, onEscapeChange }: ConnectProviderProps) {
   const choices = useQuery({ queryKey: ["provider-choices"], queryFn: api.providerChoices });
@@ -157,6 +159,7 @@ function ConnectProvider({ providers, agent, onConnect, onSignedIn, onCancel, on
     <Command.Group heading={heading}>
       {choices.data?.filter(shown).map((c) => (
         <Command.Item key={c.id} value={c.id} keywords={[c.name]} className="menu-item" onSelect={() => setChosen(c)}>
+          <ProviderIcon provider={c} />
           <span className="label">{c.name}</span>
           {tag(c) && <span className="count">{tag(c)}</span>}
         </Command.Item>

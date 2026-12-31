@@ -2338,6 +2338,10 @@ svg.group-icon {
   line-height: 1;
 }
 
+.provider-letter::before {
+  content: attr(data-letter);
+}
+
 
 /* An entry's key chooses it while the menu is open. */
 .menu-key {

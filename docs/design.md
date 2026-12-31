@@ -791,10 +791,12 @@ the same name always has the same one. In a board's filter, theirs is what's cli
 
 ### Provider icon — `ProviderIcon`, `.provider-icon`
 
-A model's provider (the model menu's filter): its logo (Lobe Icons; GitLab's, Simple Icons'), 14 square, in the color of
-what it's in, by its ID (models.dev's providers', the coding agents', Hermes's NousResearch) or the start of it, its
-`<title>` taken off, its brand's own for dark where it has one (Hermes's, Hugging Face's: Logo); one with none known (Pi's is
-another Pi's), its name's first letter (`--text-xs` 500) on a square of `--bubble`, `--radius-xs`.
+A model's provider (the model menu's filter, Providers' rows and the list to add one from): its logo (Lobe Icons; GitLab's,
+Simple Icons'), bundled, never fetched, 14 square, in the color of what it's in, by its ID (models.dev's providers' where a
+brand's mark is known for them, the coding agents', Hermes's NousResearch, Muse Code's Meta) or the start of it, its
+`<title>` taken off, its brand's own for dark where it has one (Hermes's, Hugging Face's: Logo); one with none known (most of
+models.dev's gateways; Pi's is another Pi's), its name's first letter (`--text-xs` 500, drawn by its CSS, so it's no part
+of the row's words) on a square of `--bubble`, `--radius-xs`.
 
 ### Bot icon — `BotIcon`
 

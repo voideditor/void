@@ -597,7 +597,9 @@ A session page starts with its project, a button that opens its board, its row t
 projects, All projects is the first button, followed by the project's own. Neither has an arrow before it: Back is a button
 of its own, at the sidebar's top (Back and forward; it shared the first button till Dec 24). A board's name starts where a
 session page's project does, so it never moves between them: 12 in, as the first tab's dot or words are under it. Each
-breadcrumb has a 40px hit area with a 32px hover fill inset 4px from the bar’s edges. Use `CrumbSeparator` in every
+breadcrumb has a 40px hit area with a 32px hover fill inset 4px from the bar’s edges; a session's own title, clicked to rename
+(`SessionTitle`), too, the text cursor over it, its words where they were, so every crumb that does something is lit alike
+(the user's call, Dec 31: "we need a BG hover on ... all of them"). Use `CrumbSeparator` in every
 breadcrumb, including pane headers, preview links, an empty browser tab's previews and closed chat locations. If either item has its own hover background, leave 14px on both sides
 of the visible chevron. Measure from the edge of the hover fill even at rest, and from the text or icon on
 a plain side. That keeps Project › title balanced. When neither item has its own background, leave 8px on

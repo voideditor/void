@@ -16,6 +16,7 @@
 .pill:is(:hover, [data-state="open"]):not(:disabled),
 .bar:is(.page-title, .sub-bar) > .crumb:hover,
 .bar.page-title.board-bar > .board-title[data-renames]:hover,
+.bar.page-title > .session-title:hover,
 .tab:hover,
 .list-item:not(.task-row, .bot-row, .running-row, .kanban-more):is(:hover, :has([aria-haspopup][aria-expanded="true"])):not(:disabled),
 .list-item:is(.task-row, .bot-row, .running-row, .kanban-more):is(:hover, :focus-visible, [data-hover-held], [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
@@ -676,7 +677,8 @@
 
 /* Pointed at, its --hover inside that clear border too (the shared rule's `background` would spread it under the border). */
 .bar.page-title > .crumb:hover,
-.bar.page-title.board-bar > .board-title[data-renames]:hover {
+.bar.page-title.board-bar > .board-title[data-renames]:hover,
+.bar.page-title > .session-title:hover {
   background-clip: padding-box;
 }
 

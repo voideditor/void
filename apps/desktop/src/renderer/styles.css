@@ -1052,6 +1052,35 @@ svg {
   -webkit-app-region: no-drag;
 }
 
+/*
+ * Pointed at, a crumb's box and --hover, as the project's crumb before it and a board's name have (the user's call, Dec 31:
+ * "we need a BG hover on ... all of them"): 32 tall, 4 from the bar's top and bottom, the bar's height its click; its words
+ * where they were, 6 into its fill, the fill 4 from the chevron before it (or, first, where a board's name's is).
+ */
+.bar.page-title > .session-title {
+  height: var(--title-bar);
+  padding: 0 6px;
+  border: solid transparent;
+  border-width: 4px 2px;
+  border-radius: calc(var(--radius-sm) + 2px) / calc(var(--radius-sm) + 4px);
+  background-clip: padding-box;
+  line-height: calc(var(--title-bar) - 8px);
+}
+
+.bar.page-title > .crumb-sep:has(+ .session-title) {
+  --crumb-after: 4px;
+}
+
+.bar.page-title > .crumb-sep + .bar-title.session-title {
+  margin-left: -2px;
+  padding-left: 6px;
+}
+
+.bar.page-title > .bar-title.session-title:first-child {
+  margin-left: -4px;
+  padding-left: 8px;
+}
+
 /* A session's name typed where it shows (its title bar, clicked), as a row's is: no box, picked out to type over. */
 .bar.page-title > .session-rename {
   width: auto;
